@@ -812,6 +812,15 @@ class DeathLink:
     #: Auction), ``opponent`` (Sol'Kanar the Tainted: ``back`` ``""``, CR
     #: 110.2a); ``""`` where it does not come back. Read by nothing yet.
     under: str = ""
+    #: Whether what comes back is not the face that left (CR 712.14: a
+    #: double-faced card put onto the battlefield enters front face up; CR
+    #: 712.14a: "transformed", back face up): a return ``transformed``
+    #: (Kytheon, Hero of Akros; the front-face Sagas), or the card's own back
+    #: face returned front face up (The Argent Etchings), set with
+    #: :attr:`back_face` by :func:`card_leave_links` (a tree's own
+    #: :func:`leave_links` reads only the return's ``enter_transformed``).
+    #: Read by nothing yet.
+    transformed: bool = False
     #: Whether the instruction can name a creature (``filter_can_name_creature``).
     #: A death link always can; a wider link ("destroy target artifact") need not.
     creature: bool = True
@@ -1241,6 +1250,7 @@ def _death_link(
     back: str = "",
     returns: str = "",
     under: str = "",
+    transformed: bool = False,
     creature: bool = True,
     amount: int | None = None,
     mana: int | None = None,
@@ -1295,6 +1305,7 @@ def _death_link(
         back=back,
         returns=returns,
         under=under,
+        transformed=transformed,
         creature=creature,
         amount=amount,
         mana=mana,
@@ -4695,11 +4706,12 @@ def _sets_toughness_to_nothing(sdef: object) -> bool:
 
 class _Return(NamedTuple):
     """How a permanent an exile takes comes back: the link's ``back``,
-    ``returns`` and ``under`` (:func:`_comes_back`)."""
+    ``returns``, ``under`` and ``transformed`` (:func:`_comes_back`)."""
 
     back: str = ""
     returns: str = ""
     under: str = ""
+    transformed: bool = False
 
 
 def _comes_back(
@@ -4727,8 +4739,9 @@ def _comes_back(
     With it, the return's facts, read off the instruction that returns it:
     when (``reads.return_timing``; ``leaves`` for an exile until the card
     leaves), under whose control (``reads.return_control``: an exile until
-    the card leaves without a return of its own, its owner's, CR 610.3c); a
-    return under an opponent's control keeps them with ``back`` ``""``."""
+    the card leaves without a return of its own, its owner's, CR 610.3c) and
+    whether ``transformed`` (CR 712.14a); a return under an opponent's control
+    keeps them with ``back`` ``""``."""
     if unit is not None:
         effects: Iterable[ConceptNode] = unit.effects
     elif isinstance(root, TypedMirrorNode):
@@ -4742,6 +4755,7 @@ def _comes_back(
             "blink",
             return_timing(unit.node if unit is not None else root, node, returned),
             under,
+            getattr(returned, "enter_transformed", None) is True,
         )
     if unit is not None and exiles_until_host_leaves(tree, unit, node):
         linked = linked_return(tree, unit)
@@ -4749,12 +4763,14 @@ def _comes_back(
             "until_leaves",
             RETURNS_LEAVES,
             UNDER_OWNER if linked is None else return_control(linked),
+            getattr(linked, "enter_transformed", None) is True,
         )
     if returned is not None:
         return _Return(
             "",
             return_timing(unit.node if unit is not None else root, node, returned),
             under,
+            getattr(returned, "enter_transformed", None) is True,
         )
     return _Return()
 
@@ -7562,6 +7578,10 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 # controller picks from the hand (a Saga chapter I there is
                 # no cast)
                 link = replace(link, back_face=True, own_moment=False)
+                if link.whose == "self" and link.returns:
+                    # the card's own back face put back with no "transformed"
+                    # enters front face up (CR 712.14): another face
+                    link = replace(link, transformed=not link.transformed)
             if modal or faces:
                 link = replace(link, modal=modal, faces=faces, every_mode_sweeps=every)
             if x_cost and any(t.endswith(":paid") for t in link.narrowed):
