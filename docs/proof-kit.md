@@ -63,7 +63,20 @@ under your normal cache).
 `$MTG_SKILLS_PRECON_SCORE_DIR`, else `~/mtg-skills-work/precon-score`. Both defaults lie
 outside the repo (a dump is about 400 MB and durable; the decks and articles are private)
 and outside the normal cache `~/.cache/mtg-skills` (a cache may be cleared, and the kit's
-cache must never be the user's); a root inside either is refused.
+cache must never be the user's). **What a root may not be:** inside the repo; or a folder
+that IS, LIES IN or HOLDS the user's real cache root, so `/`, the home folder and
+`~/.cache` are no root either. The real cache is found both from `$HOME` and from the
+password database (a changed `HOME` does not hide it) and recognised by what it is, not
+by how its path is spelled: a path is refused when it, or any existing folder on its way
+up (as spelled and resolved, links followed; for a folder not made yet, from its nearest
+existing ancestor), has the device and inode of a real cache root or of one of its
+card-data folders; so a case-variant spelling on a case-insensitive disk
+(`~/.Cache/MTG-skills/kit`), a firmlink and a linked parent are all refused. A real cache
+not made yet is matched from its nearest existing folder, the names still to come compared
+without case (the safer reading). The same test (`_kit_guard.real_cache_refusal`) runs
+BEFORE anything is made (a folder, the marker, a link, a file) in every command that
+writes: `dump`, `quick`, `baseline`, `adopt` and `adopt --prove`, `cleanup`, `duck-build`
+(the dump folder and `--out`) and `precon-score`, and on a dump's or quick dump's `<out>`.
 
 | under the proof kit's root | what |
 |---|---|
@@ -106,18 +119,20 @@ The scoring folder is used by pointing the root at it
   (`workers/_kit_guard.py`, also checked by the command before any step), before it
   imports `mtg_utils`, when: `MTG_SKILLS_CACHE_DIR` is unset; the cache directory, or one
   of the folders the kit links card data into (`mtgjson/`, `phase/`, `phase/card-data/`,
-  `phase/known-tokens/`, `card-ir/`), is a symbolic link, or its resolved path is, holds or
-  lies inside the user's real cache root, or it is the same folder (device and inode) as
-  the real cache's folder of that name (the real cache root, `~/.cache/mtg-skills`, is
-  found both from `$HOME` and from the password database, so a changed `HOME` does not
-  hide it); the cache holds no marker file `PROOF-KIT-PRIVATE-CACHE` (written only by
+  `phase/known-tokens/`, `card-ir/`), is a symbolic link, or holds one that is not a link
+  `prepare` makes (a `LINKED` file pointing at the real cache's file of its name: a
+  planted `AllPrintings.json.idx.pkl.tmp` would be written THROUGH); or it is, lies in or
+  holds the user's real cache root, by device and inode whatever its spelling (the test of
+  "The work roots" above); the cache holds no marker file `PROOF-KIT-PRIVATE-CACHE` (written only by
   `cache.prepare` into a cache it made; the real cache never has one, and `prepare`
   refuses to mark a folder holding card data it did not link itself); the cache has no
   `mtgjson/AllPrintings.json` (the bulk loader would fall back to the real cache's bulk,
   or `/tmp`'s, and write beside it); or that bulk is a regular file with no other link
   (somebody's own download placed in the cache: this rule never protects the real cache,
   whose bulk has a second link as soon as any private cache links it; the folder checks
-  do). The scoring runs' cache is refused the same way (an existing one is marked, or
+  do). `prepare` runs the folder checks before it makes anything, and refuses a private
+  cache holding ANY symbolic link below it, in every folder, but the `LINKED` files' own.
+  The scoring runs' cache is refused the same way (an existing one is marked, or
   refused, by `cache.mark`). A `sitecustomize.py` or `usercustomize.py` in a target's
   `mtg-utils/src` runs at interpreter start, before the guard; `MTG_SKILLS_CACHE_DIR` is
   already the private cache then, so the guard is a mistake-catcher, not a sandbox.
@@ -146,18 +161,26 @@ The scoring folder is used by pointing the root at it
   real mtg-skills cache root as the password database names it (`~/.cache/mtg-skills/`;
   `$MTG_SKILLS_PROOF_KIT_LOCK_DIR` overrides the folder, for the tests); a lock file is no
   card data, and no worker sees that folder. An exclusive `flock` held for the whole
-  command; a second command waits (`--wait`, default an hour) and prints who holds it. EVERY
-  WORKER HOLDS IT TOO: the lock's descriptor is passed to each subprocess, and a `flock`
-  belongs to the open file description they share, so a run killed while its workers still
-  run does not free the lock: it is free when the last worker exits. It replaces the
+  command; a second command waits (`--wait`, default an hour) and prints who holds it; the
+  file holds the holder's line while it is held (and after a killed run). EVERY WORKER
+  HOLDS IT TOO: the lock's descriptor is passed to each subprocess, and a `flock` belongs
+  to the open file description they share. The command NEVER UNLOCKS it: on the way out
+  it closes its own descriptor, so **the lock is free when the last worker exits, whatever
+  stopped the command** (a normal finish, Ctrl-C, `SIGTERM`, `SIGKILL`). It replaces the
   installed kit's `pgrep` guard, which watched process names.
+- **An interrupt starts nothing.** Ctrl-C, or `SIGTERM` (which the two commands turn into
+  the same interrupt), sets a stop flag every track and every step checks before it starts
+  a worker; the running workers (each in its own process group) are sent `SIGTERM`, and
+  `SIGKILL` after 30 s, and waited for; the command exits non-zero (130) having written no
+  `DONE`. A `SIGKILL` of the command leaves its running workers to finish their step
+  (holding the lock until they exit) and starts nothing more.
 
 ## Stamps and refusals
 
 | file | what |
 |---|---|
 | `SRCHASH` | the source: `shasum` lines over every `*.py`, `*.json`, `*.toml` under `mtg-utils/src` (sorted `./` paths), hashed. The installed definition: the same tree stamps the same |
-| `KITHASH` | the kit: sha1 over the bytes of what can change a dump's bytes, in this order: the eight workers that write a full dump's files (`poolall.py`, `facts.py`, `lanesall.py`, `tablescan.py`, `linkvals.py`, `poolx.py`, `needs.py`, `needs_merge.py`), `needs_quick.py`, `_proof_kit/dump.py` and `_proof_kit/quick.py` (`proof-kit kithash`). NOT the guard, `cache.py`, `lock.py` or the CLI: a safety fix must not invalidate every baseline. `verdict.py`, `quick_verdict.py`, `cmp.py`, `sources.py` and `duck/` are outside it too, so **the merge-gate verdict is run from main's checkout, never from the slice's** |
+| `KITHASH` | the kit: sha1 over the bytes of what can change a dump's bytes, in this order: the eight workers that write a full dump's files (`poolall.py`, `facts.py`, `lanesall.py`, `tablescan.py`, `linkvals.py`, `poolx.py`, `needs.py`, `needs_merge.py`), `needs_quick.py`, `_proof_kit/dump.py` and `_proof_kit/quick.py` (`proof-kit kithash`). NOT the guard, `cache.py`, `lock.py` or the CLI: a safety fix must not invalidate every baseline. Two constants outside it CAN change a dump's bytes and are in neither `KITHASH` nor `DATA`: `cache.NO_NETWORK` (the closed network decides that a worker reads the known-tokens fallback) and `LINKED` (the guard's table, `cache.LINKED`: which card-data and card-IR files a worker can read); a change to either needs a new same-bytes proof (an old and a new dump of one tree, compared). `verdict.py`, `quick_verdict.py`, `cmp.py`, `sources.py` and `duck/` are outside it too, so **the merge-gate verdict is run from main's checkout, never from the slice's** |
 | `DATA` | the card data: one line `<size> <mtime ns> <path in the cache>` per file (the bulk, its price file, phase's card-data), links followed, hashed |
 | `MADE` | each dump file a step moved into place, with its sha256 |
 | `DONE` | a finished FULL dump (never written by a quick dump) |
@@ -236,7 +259,21 @@ into the new `DATA`; it cannot tell a baseline dumped over another bulk (every k
 dumped after the real bulk of 2026-11-17 was downloaded). The workers'
 statements are the old kit's, so the same code over the same card data writes the same
 bytes; any later change to a worker changes `KITHASH` again, and no record names it until
-a new proof is made. Proved so far (2026-12-12, in
+a new proof is made.
+
+Two things a NEW root needs to know. It has no `kit-equivalence.json`, and `adopt` reads
+only `<root>/kit-equivalence.json`: copy one that holds the proof (the slice root's below)
+into the new root first, or `adopt` refuses. And an adopted baseline's `DATA` is the
+proof's new dump's, which a root's private cache matches only while the card data is
+unchanged: the next `download-mtgjson` (a new bulk or price file) or a new phase
+card-data file changes the `DATA` of every later dump, and verdicts against an adopted
+baseline then refuse, as they should (re-dump it with `proof-kit baseline`).
+
+Reading a same-bytes comparison: `scan.txt`'s last line is the run's time (`done 71s`
+against `done 69s`), which is NOT a difference; compare the file past its first line and
+that run-time line (as `adopt --prove` does), never past its first line alone. The fix
+round 1 file `fix1/same-bytes-22af7594.txt` printed "SAME BYTES: NO" for that line alone,
+then explained it; its `adopt --prove` below it PASSED. Proved so far (2026-12-12, in
 `~/mtg/tuner-work/cause-graph/impact/proof-kit-in-repo/`): the installed kit of `KITHASH
 3e694e66…` (kit v2 as installed on 2026-12-12), so its baselines (`b5c6922c…` and later)
 can be adopted. Proved again for the fix round's `KITHASH 2db322af…` (2026-12-12,
@@ -788,7 +825,9 @@ scoring run and a dump may overlap. A run refuses a tag whose files exist, a bas
 - **`cleanup`** takes the folders to clean as arguments (the installed one named the
   coordinator's slice folders and its kept baselines in its code), and never leaves the
   work root: a folder given must resolve inside it and not be a link, with no option to
-  override. It removes only dump folders, a folder holding the kit's own stamps `SRCHASH`,
+  override; a work root that is, lies in or holds the real cache (`/`, the home folder,
+  `~/.cache`) is refused. It never walks the root's `cache/`, and checks each folder again
+  just before removing it. It removes only dump folders, a folder holding the kit's own stamps `SRCHASH`,
   `KITHASH` and `MADE`, whole; never one holding a file named `KEEP`, never a loose file
   (the installed one also removed large files by name pattern), never through a link. A
   baseline goes only when named one by one (`--baseline <tree>`); there is no "every

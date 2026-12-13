@@ -29,19 +29,26 @@ is a port: behaviour, file formats and results stay the same.
   `$MTG_SKILLS_PRECON_SCORE_DIR`, else `~/mtg-skills-work/proof-kit` / `.../precon-score`.
   Outside the repo (a dump is about 400 MB and durable, the decks and guides are private) and
   outside `~/.cache/mtg-skills` (a cache may be cleared, and the kit's cache must never be the
-  user's); a root inside either is refused.
+  user's); a root inside the repo is refused, and so is one that is, lies in or HOLDS the
+  real cache (`/`, the home folder, `~/.cache` included), recognised by device and inode
+  whatever the spelling, before anything is made.
 - **A private cache, refused when unsafe.** A worker runs a tree's code over the whole pool,
   and that code writes caches beside the card data it is given. So every worker runs under
   the root's own `cache/`, the card data LINKED in (hard links, else symbolic), and a worker
   refuses to start, before it imports `mtg_utils`, when its cache is unset; when the cache
   or any folder the card data is linked into (`mtgjson/`, `phase/`, `phase/card-data/`,
-  `phase/known-tokens/`, `card-ir/`) is a symbolic link, or is, holds or lies in the real
-  cache by its resolved path or by device and inode (the real cache found from `$HOME` and
-  from the password database); when it holds no `PROOF-KIT-PRIVATE-CACHE` marker (written
+  `phase/known-tokens/`, `card-ir/`) is a symbolic link or holds one the kit did not make,
+  or is, holds or lies in the real cache (the real cache found from `$HOME` and from the
+  password database, and RECOGNISED BY WHAT IT IS: a path, or any existing folder on its
+  way up, spelled or resolved, with the device and inode of a real cache root or of its
+  card-data folders; so a case variant, a firmlink and a changed `HOME` are caught); when it holds no `PROOF-KIT-PRIVATE-CACHE` marker (written
   only by the kit into a cache it made, never into one holding card data it did not link);
   when it lacks the bulk (the loader would fall back to the real one); or when it holds the
   bulk as a sole regular file (somebody's own download). The rule is code
-  (`workers/_kit_guard.py`), shared by the command's own check and the scoring runs' cache.
+  (`workers/_kit_guard.py`), shared by the command's own check and the scoring runs' cache;
+  the same real-cache test runs, before any folder, marker, link or file is made, in every
+  command that writes (on its root, a dump's output folder and `duck-build`'s database), and
+  `prepare` refuses a private cache holding any symbolic link below it but its own.
 - **A dump never downloads.** It refuses, before any worker starts, a private cache
   without phase's card-data for the target's `PHASE_TAG` (read by parsing the target's
   `_phase.py`), or without its known-tokens file where the target ships no committed
@@ -55,14 +62,19 @@ is a port: behaviour, file formats and results stay the same.
   `flock` replaces the `pgrep` guard: `proof-kit.lock` (taken by `dump`, `quick`,
   `baseline`, `adopt`, `cleanup`) and `precon-score.lock` (a scoring run), one file each
   for the user account whatever the work root, in the real mtg-skills cache root; every
-  worker inherits the lock's descriptor, so a killed run's workers still hold it until the
-  last one exits. A scoring run and a dump may overlap.
+  worker inherits the lock's descriptor, and the command never unlocks it (it closes its
+  descriptor), so the lock is free when the last worker exits, whatever stopped the
+  command. An interrupt (Ctrl-C, or `SIGTERM`, turned into one) starts no further step:
+  a stop flag every track and step checks, the running workers ended as a group, a
+  non-zero exit and no `DONE`. A scoring run and a dump may overlap.
 - **`cleanup` stays in the work root.** It refuses any folder outside it (no override),
   removes only folders holding the kit's own stamps and no `KEEP` file, removes a baseline
   only when named, takes the dump lock, and lists by default.
 - **`KITHASH` covers what can change a dump's bytes, and only that**: the nine workers,
   `dump.py` and `quick.py`; not the guard, the cache or the lock, whose fixes must not
-  invalidate every baseline. The verdicts are outside it, so the merge-gate verdict is run
+  invalidate every baseline. Two constants outside it can change a dump's bytes and are in
+  neither `KITHASH` nor `DATA`, `cache.NO_NETWORK` and `LINKED`; a change to either needs a
+  new same-bytes proof. The verdicts are outside it, so the merge-gate verdict is run
   from main's checkout, never from the slice's.
 - **DuckDB stays out of the package.** The four DuckDB scripts are PEP 723 scripts shipped in
   `_proof_kit/duck/` and run with `uv run --script`; `duckdb`, `polars` and `pyarrow` are no
@@ -103,6 +115,13 @@ is a port: behaviour, file formats and results stay the same.
   per root; each is fixed above and pinned by a test that fails on the review's mutation.
   A source that does not exist, or holds no `mtg_utils` package, is refused before any
   stamp, and a dump whose `SRCHASH` names no file is no proof (`verdict`, `baseline`).
+- *Fix round 2 (2026-12-12).* The verifier found the real cache still recognised by a
+  case-sensitive path (on macOS `~/.Cache/MTG-skills/kit` was accepted and filled), checked
+  only after folders were made, and not at all by `adopt` and `cleanup`; and Ctrl-C freed
+  the lock at once (an explicit unlock of the shared description) while the tracks went on
+  starting workers without it. Both are fixed above; the folder list the tests use is a
+  literal, and the tests run under a fixture that keeps every one away from the real
+  cache, the real card data and the real workers.
 
 **Proof (2026-12-12, `~/mtg/tuner-work/cause-graph/impact/proof-kit-in-repo/`).** A full dump
 of main 3d47b695 by `proof-kit dump` equals the installed kit's baseline of the same tree
