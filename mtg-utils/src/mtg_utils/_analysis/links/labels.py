@@ -35,6 +35,11 @@ where a count or an offer is made.
   puts cards at its controller's disposal, does so only when aimed at a
   permanent of its own, and lets them choose among cards with none gained
   (the card family). Nothing reads them yet.
+* :func:`blinks` / :func:`card_blink_links`, :func:`blinks_others` and
+  :func:`blinks_itself` (:data:`BLINK_KEY_VIEWS`) — the exiles that come
+  straight back to their controller, those a maker can aim at another
+  permanent of yours, and those of the card itself (the blink family).
+  Nothing reads them yet.
 """
 
 from __future__ import annotations
@@ -73,6 +78,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     GIVER_EACH,
     GIVER_OPPONENTS,
     GIVER_TARGET,
+    UNDER_OWNER,
+    UNDER_YOU,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -840,3 +847,112 @@ def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
     """The ``land_destruction`` subjects a card's links emit
     (:func:`land_removal_kind`)."""
     return frozenset(kind for link in links if (kind := land_removal_kind(link)))
+
+
+# The blink labels (ADR-0070, "the blink labels: three facts and a view per
+# key"): a blink is a permanent that leaves the battlefield and comes straight
+# back (CR 400.7: a new object; CR 603.6a, 603.6c: it enters and leaves). No
+# blink view is removal (:func:`removes` takes no ``back`` ``blink``), and none
+# is in :data:`KEY_VIEWS`, whose per-card form reads the removal links alone
+# (:func:`card_key_view_links`): :data:`BLINK_KEY_VIEWS` indexes them. Nothing
+# reads them yet.
+
+#: Whose permanent a blink can return under its controller's own control: the
+#: card itself or another permanent of its controller's (CR 110.2).
+_YOUR_OWN: frozenset[str] = frozenset({"self", "yours"})
+
+#: Whose permanent a blink maker can take: one of yours, or either side's.
+_CAN_BE_YOURS: frozenset[str] = frozenset({"yours", "either"})
+
+
+def blinks(link: DeathLink) -> bool:
+    """Whether a link is a blink: an exile the same ability returns from
+    (``back`` ``blink``: CR 400.7) to the player it left, its owner's control
+    (``under`` ``owner``, CR 610.3c) or, for a permanent of your own, yours
+    ("Exile target creature you control, then return that card to the
+    battlefield under your control" — Cloudshift); never an opponent's
+    permanent returned under your control (Housemeld: the coordinator's G122
+    (3)), one redistributed among the players (Thieves' Auction) or one
+    returned under an opponent's control (Sol'Kanar the Tainted, whose
+    ``back`` is ``""``: G124); not returned as another face (``transformed``:
+    Kytheon, Hero of Akros, G122 (1)); by an effect, not a cost; not a
+    planeswalker's ultimate (none on the bulk today). The test is G66's: the
+    permanent comes back to its controller, so a blink is no removal."""
+    return (
+        link.back == "blink"
+        and link.role != "cost"
+        and not link.transformed
+        and not link.ultimate
+        and (
+            link.under == UNDER_OWNER
+            or (link.under == UNDER_YOU and link.whose in _YOUR_OWN)
+        )
+    )
+
+
+def blinks_others(link: DeathLink) -> bool:
+    """The maker view, ``blink_flicker|you|enabler``'s: a blink
+    (:func:`blinks`), or an exile of your own permanents until the card leaves
+    the battlefield (``back`` ``until_leaves``, ``whose`` ``yours``: "exile up
+    to one other target creature you control until this creature leaves the
+    battlefield" — Glorious Protector; CR 610.3; the owner's blink boundary
+    (2) of 2026-12-13) by an effect and not a planeswalker's ultimate, that
+    can take a permanent other than the card (the owner's boundary (1):
+    Aetherling is no maker) and one of yours (``whose`` ``yours`` or
+    ``either``: "exile another target permanent" — Flickerwisp; an
+    opponent's only is no maker, Mystifying Maze: the coordinator's G122
+    (2)). An Oblivion Ring exile that can take either side's permanent stays
+    the removal family's (:func:`exiles_until_it_leaves`)."""
+    delayed = (
+        link.back == "until_leaves"
+        and link.whose == "yours"
+        and link.role != "cost"
+        and not link.ultimate
+    )
+    return (blinks(link) or delayed) and link.whose in _CAN_BE_YOURS
+
+
+def blinks_itself(link: DeathLink) -> bool:
+    """The self-blink view, ``self_blink|you|``'s: a blink (:func:`blinks`)
+    of the card itself (``whose`` ``self``: "Exile this creature. Return it
+    to the battlefield under its owner's control at the beginning of the next
+    end step" — Aetherling). Never :func:`blinks_others`; a card with both
+    kinds of link holds both views."""
+    return blinks(link) and link.whose == "self"
+
+
+#: Each blink view by the key it stands for (the census's and the key slices'
+#: index), apart from :data:`KEY_VIEWS`.
+BLINK_KEY_VIEWS: dict[str, Callable[[DeathLink], bool]] = {
+    "blink_flicker": blinks_others,
+    "self_blink": blinks_itself,
+}
+
+
+def blink_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
+    """One tree's blinks (:func:`blinks`). A tree's own links do not know a
+    back face's return front face up (``DeathLink.transformed``): read a
+    double-faced card with :func:`card_blink_links`."""
+    return tuple(link for link in leave_links(tree) if blinks(link))
+
+
+def card_blink_links(card: dict, share: Share | None = None) -> tuple[DeathLink, ...]:
+    """The card's blinks (:func:`blinks`), over every face, built for
+    ``share`` (``deaths.card_leave_links``)."""
+    return tuple(link for link in card_leave_links(card, share) if blinks(link))
+
+
+def blink_key_view_links(tree: ConceptTree, key: str) -> tuple[DeathLink, ...]:
+    """One tree's links in the blink view of ``key`` (:data:`BLINK_KEY_VIEWS`),
+    with :func:`blink_links`' limit on a back face."""
+    view = BLINK_KEY_VIEWS[key]
+    return tuple(link for link in leave_links(tree) if view(link))
+
+
+def card_blink_key_view_links(
+    card: dict, key: str, share: Share | None = None
+) -> tuple[DeathLink, ...]:
+    """The card's links in the blink view of ``key`` (:data:`BLINK_KEY_VIEWS`),
+    over every face, built for ``share``."""
+    view = BLINK_KEY_VIEWS[key]
+    return tuple(link for link in card_leave_links(card, share) if view(link))
