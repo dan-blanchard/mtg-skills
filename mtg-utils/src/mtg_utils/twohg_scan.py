@@ -254,21 +254,21 @@ def _ir_rows(card: dict) -> _Rows:
     return rows
 
 
-def _ir_removal_reach(card: dict) -> tuple[bool, int | None] | None:
-    """(can hit a planeswalker, mana-value floor) over the card's removal effects
-    (the shared removal walk: destroy / damage / exile / tuck / fight / -X/-X)
-    and the sacrifices another player makes of a permanent they pick (the shared
-    edict walk, on the giver the ``edict_makers`` key reads — Winter, Tormented
-    Loner's "you may sacrifice a creature or planeswalker" is yours, not theirs)
-    — or ``None``
-    when none of them reaches a permanent. Damage reaches the board only when
-    it can reach a permanent ("any target" — Lightning Bolt; "any other target"),
-    never player-only damage (Screeching Soulbreaker's "1 damage to each
+def _ir_removal_reach(card: dict) -> tuple[bool, int | None, bool] | None:
+    """(can hit a planeswalker, mana-value floor, can hit one by damage) over the
+    card's removal effects (the shared removal walk: destroy / damage / exile /
+    tuck / fight / -X/-X) and the sacrifices another player makes of a permanent
+    they pick (the shared edict walk, on the giver the ``edict_makers`` key reads
+    — Winter, Tormented Loner's "you may sacrifice a creature or planeswalker" is
+    yours, not theirs) — or ``None`` when none of them reaches a permanent.
+    Damage reaches the board only when it can reach a permanent ("any target" —
+    Lightning Bolt; "any other target"; "target player or planeswalker" — Lava
+    Axe), never player-only damage (Screeching Soulbreaker's "1 damage to each
     opponent"), and an effect on the card itself reaches nothing (the shared walk
     counts any -X/-X). The floor is the lowest among the reaching effects (Your
     Fate Ends Here → 3; ``None`` when any has none).
     """
-    walkers = False
+    walkers = by_damage = False
     floors: list[int] = []
     answers = (
         *removal_edict_answers(card, soft=True),
@@ -279,14 +279,18 @@ def _ir_removal_reach(card: dict) -> tuple[bool, int | None] | None:
         if rt == "SelfRef":
             continue  # a shrink on the card itself (Loot, the Anomaly's -2/-0)
         if types & _BOARD_TYPES:
-            walkers = walkers or bool(types & _WALKER_TYPES)
+            hits = bool(types & _WALKER_TYPES)
             floors.append(filter_mana_value_floor(effect_filter(c.node)) or 0)
         elif "Any" in types:
-            walkers = True
+            hits = True
             floors.append(0)
+        else:
+            continue
+        walkers = walkers or hits
+        by_damage = by_damage or (hits and c.concept == "deal_damage")
     if not floors:
         return None
-    return walkers, min(floors) or None
+    return walkers, min(floors) or None, by_damage
 
 
 # ── text path (the no-coverage degrade) ──────────────────────────────────────
@@ -428,13 +432,13 @@ def _removal_reach(card: dict, *, ir: bool) -> dict | None:
         reach = _ir_removal_reach(card)
         if reach is None:
             return None
-        walkers, floor = reach
-        # A reach that can take a planeswalker is the bucket's own subject, kept
-        # whatever the role (the coordinator's G125 (2)): the no-board
-        # interaction count reads targeted removal of what the ``removal`` key
-        # holds, and damage that can only hit a player or planeswalker (Lava
-        # Axe) is no longer in the key (the owner's decision of 2026-12-12).
-        if not walkers:
+        walkers, floor, by_damage = reach
+        # Damage that can take a planeswalker is the bucket's own subject, kept
+        # whatever the role (the coordinator's G125 (2)): damage that can only
+        # hit a player or planeswalker (Lava Axe) is out of the ``removal`` key
+        # and so out of the no-board interaction count (the owner's decisions
+        # of 2026-12-12 and 2026-12-14).
+        if not by_damage:
             roles = role_of(card)
             if "interaction" not in roles and "board_wipe" not in roles:
                 return None
