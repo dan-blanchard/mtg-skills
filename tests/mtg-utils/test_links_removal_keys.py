@@ -19,7 +19,9 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
     damages_one,
+    key_view_links,
     land_removal_kinds,
+    removes_its_aura_target,
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import snapshot_records, test_card, test_signals
@@ -431,6 +433,10 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Tetsuo, Imperial Champion",
     }
 )
+#: The ledger pins whose removal is a destroy, not damage (no ``damage`` twin).
+_REMOVAL_LEDGER_DESTROYS = frozenset(
+    {"Argentum Masticore", "Shackles of Treachery", "Callidus Assassin", "Evil Twin"}
+)
 
 
 @pytest.mark.parametrize(
@@ -439,7 +445,7 @@ _REMOVAL_LEDGER_PINS = frozenset(
         # "Destroy target creature."
         ("Murder", {"", "target"}),
         # "Shock deals 2 damage to any target." (CR 115.4)
-        ("Shock", {"", "target"}),
+        ("Shock", {"", "target", "damage"}),
         # "Put target attacking creature on the bottom of its owner's library."
         ("Condemn", {"", "target"}),
         # in by the label, untargeted: "Whenever this creature deals combat damage
@@ -447,7 +453,11 @@ _REMOVAL_LEDGER_PINS = frozenset(
         # decision of 2026-12-12: untargeted, combat-tied kills are in the key)
         ("Ohran Viper", {""}),
         # "Whenever a creature enters, this enchantment deals 2 damage to it."
-        ("Aether Flash", {""}),
+        ("Aether Flash", {"", "damage"}),
+        # an Aura's kill of the creature it enchants: the Aura spell targets it
+        # as it is cast (CR 115.1b; the coordinator's G132 (1)): "If that card is
+        # a land card, destroy that creature."
+        ("Paroxysm", {"", "target"}),
         # in by the label, a delayed kill of a target: "Target creature gains
         # trample ... At the beginning of the next end step, destroy that creature
         # if it attacked this turn" (the coordinator's G119 (1): targeted)
@@ -457,7 +467,14 @@ _REMOVAL_LEDGER_PINS = frozenset(
         # 701.21a)
         ("Sarkhan the Mad", {"", "target"}),
         ("Mercy Killing", {"", "target"}),
-        *((pin, {"", "target"}) for pin in sorted(_REMOVAL_LEDGER_PINS)),
+        *(
+            (
+                pin,
+                {"", "target"}
+                | ({""} if pin in _REMOVAL_LEDGER_DESTROYS else {"damage"}),
+            )
+            for pin in sorted(_REMOVAL_LEDGER_PINS)
+        ),
     ],
 )
 def test_one_permanent_of_another_player_removed_is_removal(name, subjects):
@@ -494,7 +511,7 @@ def test_planeswalker_only_damage_own_permanents_and_picked_sacrifices_are_not(n
 def test_removal_rows_fire_on_their_pins():
     rows = bridges_for("removal")
     assert {pin for row in rows for pin in row.pins} == _REMOVAL_LEDGER_PINS
-    assert {row.subject for row in rows} == {"", "target"}
+    assert {row.subject for row in rows} == {"", "target", "damage"}
     for row in rows:
         for pin in row.pins:
             card = test_card(pin)
@@ -506,14 +523,18 @@ def test_removal_rows_fire_on_their_pins():
 
 def test_the_removal_lane_and_its_view_agree_on_every_snapshot_card():
     """The lane emits per face exactly where the card's links hold a link in the
-    view, and its ``target`` subject exactly where one of them is targeted."""
+    view, its ``target`` subject exactly where one of them is targeted or takes
+    the object the card's own Aura spell targets, and its ``damage`` subject
+    exactly where one deals damage."""
     for card in snapshot_records():
-        idents = {
-            s.subject for tree in trees_for(card, bulk=card) for s in _removal(tree)
-        }
-        view = card_key_view_links(card, "removal")
-        assert ("" in idents) == bool(view), card["name"]
-        assert ("target" in idents) == any(link.targeted for link in view), card["name"]
+        for tree in trees_for(card, bulk=card):
+            idents = {s.subject for s in _removal(tree)}
+            view = key_view_links(tree, "removal")
+            assert ("" in idents) == bool(view), card["name"]
+            assert ("target" in idents) == any(
+                link.targeted or removes_its_aura_target(tree, link) for link in view
+            ), card["name"]
+            assert ("damage" in idents) == any(map(damages_one, view)), card["name"]
 
 
 @pytest.mark.parametrize(
@@ -532,6 +553,9 @@ def test_the_removal_lane_and_its_view_agree_on_every_snapshot_card():
         ("Alaborn Zealot", False),
         ("The Tabernacle at Pendrell Vale", False),
         ("Lava Axe", False),
+        # an Aura spell targets the creature it enchants (CR 115.1b): "If that
+        # card is a land card, destroy that creature" (the coordinator's G132 (1))
+        ("Paroxysm", True),
     ],
 )
 def test_the_removal_preset_counts_targeted_removal(name, in_count):
@@ -547,9 +571,18 @@ def test_the_removal_preset_counts_targeted_removal(name, in_count):
         # damage to a player or planeswalker, by ``direct_damage``
         ("Lava Axe", True),
         # a destroy is no burn (the coordinator's G125 (3))
+        # a damage sweep, damage by its text (the coordinator's G132 (2)):
+        # "Pyroclasm deals 2 damage to each creature."
+        ("Pyroclasm", True),
+        # a ledger row's damage: "X damage to target creature and each other
+        # creature that shares a color with it"
+        ("Brightflame", True),
         ("Murder", False),
         ("Ohran Viper", False),
         ("Condemn", False),
+        # a fight is no burn: "Target creature you control fights target creature
+        # you don't control"
+        ("Prey Upon", False),
     ],
 )
 def test_the_burn_preset_is_damage(name, burn):
@@ -570,12 +603,24 @@ def test_the_2hg_scan_keeps_a_reach_that_can_take_a_planeswalker(name):
     assert reach == {"walkers": True, "mv_floor": None}
 
 
-def test_the_2hg_scan_keeps_an_aura_kill_the_key_holds():
-    """Paroxysm ("If that card is a land card, destroy that creature") is in the
-    ``removal`` key by a kill of the creature it enchants, no ``targeted`` link
-    (CR 115.1b: the Aura permanent targets nothing), so out of the no-board
-    count; the 2HG bucket keeps it by the key."""
+def test_an_auras_kill_of_its_creature_is_the_removal_of_its_target():
+    """Paroxysm ("If that card is a land card, destroy that creature"): the
+    link takes the creature the Aura enchants and is not ``targeted`` (CR
+    115.1b: "An Aura permanent doesn't target anything; only the spell is
+    targeted"), and the key's ``target`` subject reads it as the removal of the
+    Aura spell's target (the coordinator's G132 (1))."""
     card = test_card("Paroxysm")
-    assert _served("Paroxysm", "removal") == {("you", "")}
-    assert not get_preset("removal").matches(card)
+    (tree,) = trees_for(card, bulk=card)
+    (link,) = key_view_links(tree, "removal")
+    assert link.on_host
+    assert not link.targeted
+    assert removes_its_aura_target(tree, link)
     assert classify_card(card)["removal_reach"] == {"walkers": False, "mv_floor": None}
+
+
+def test_an_ultimates_emblem_puts_no_card_in_the_2hg_reach():
+    """Chandra, Spark Hunter's only damage that can take a planeswalker is her
+    [-7] emblem's "deals 3 damage to any target": an ultimate (G118), out of the
+    2HG removal reach (the coordinator's G132 (3))."""
+    row = classify_card(test_card("Chandra, Spark Hunter"))
+    assert row is None or row["removal_reach"] is None

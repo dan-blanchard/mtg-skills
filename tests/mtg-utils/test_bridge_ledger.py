@@ -360,6 +360,12 @@ _MISPARSE_ROWS = {
     "combat_state_target_damage_dropped_target": (
         "the target parsed as a Typed naming no type and no property"
     ),
+    "per_opponent_target_damage_dropped_damage": (
+        "the per-opponent targets parsed as a DamageAll of a Typed naming no type"
+    ),
+    "combat_state_target_damage_dropped_damage": (
+        "the target parsed as a Typed naming no type and no property"
+    ),
 }
 
 # Rows whose match reads structure, not the clause's words: text can't locate
