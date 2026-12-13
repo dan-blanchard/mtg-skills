@@ -8709,12 +8709,29 @@ def exiles_until_host_leaves(
     Haven)."""
     if effect_owner_duration(unit.node, effect_node) == "UntilHostLeavesPlay":
         return True
+    return linked_return(tree, unit) is not None
+
+
+def linked_return(
+    tree: ConceptTree | None, unit: AbilityUnit
+) -> TypedMirrorNode | None:
+    """The instruction of another ability of the card that returns what
+    ``unit`` exiled to the battlefield (a ``ChangeZoneAll`` of
+    ``ExiledBySource`` among :func:`linked_exile_uses`: "When this enchantment
+    leaves the battlefield, return the exiled card to the battlefield under
+    its owner's control" — Oblivion Ring), or ``None``: the older wording of
+    :func:`exiles_until_host_leaves`, whose return states its own controller
+    (:func:`return_control`)."""
     if tree is None:
-        return False
-    return any(
-        tag_of(node) == "ChangeZoneAll"
-        and getattr(node, "destination", None) == "Battlefield"
-        for _other, node in linked_exile_uses(tree, unit)
+        return None
+    return next(
+        (
+            node
+            for _other, node in linked_exile_uses(tree, unit)
+            if tag_of(node) == "ChangeZoneAll"
+            and getattr(node, "destination", None) == "Battlefield"
+        ),
+        None,
     )
 
 
@@ -9817,6 +9834,128 @@ def returns_what_it_took(
         and returned == took
         and (not to or origin in (None, to))
     )
+
+
+def blink_return(
+    effects: Iterable[ConceptNode], took: str | None, to: str = "Exile"
+) -> TypedMirrorNode | None:
+    """The instruction of an ability's chain (``effects``) that puts back on
+    the battlefield what a move of the same ability took, whose target is
+    tagged ``took``, from ``to`` (:func:`returns_what_it_took`): the first
+    that returns it to its controller, else the first that returns it under
+    an opponent's control (Sol'Kanar the Tainted, which
+    :func:`returns_what_it_took` refuses), else ``None``. The one walk behind
+    a leave link's ``back`` and the facts of its return
+    (:func:`return_timing`, :func:`return_control`, ``enter_transformed``)."""
+    under_an_opponent = None
+    for cnode in effects:
+        node = cnode.node
+        if (
+            tag_of(node) not in ("ChangeZone", "ChangeZoneAll")
+            or getattr(node, "destination", None) != "Battlefield"
+        ):
+            continue
+        returned = tag_of(getattr(node, "target", None))
+        origin = getattr(node, "origin", None)
+        under = getattr(node, "enters_under", None)
+        if returns_what_it_took(took, returned, origin, to, under):
+            return node
+        if under_an_opponent is None and returns_what_it_took(
+            took, returned, origin, to
+        ):
+            under_an_opponent = node
+    return under_an_opponent
+
+
+#: When a returned permanent comes back (:func:`return_timing`): in the same
+#: resolution as it left (CR 608.2: "Cloudshift"), on an event a delayed
+#: triggered ability waits for (CR 603.7a), or when the card that exiled it
+#: leaves the battlefield (CR 610.3: an exile "until"). A return at a step is
+#: ``<whose>:<step>`` (:data:`_STEP_TURNS`).
+RETURNS_NOW = "now"
+RETURNS_EVENT = "event"
+RETURNS_LEAVES = "leaves"
+
+#: Whose step a delayed return at "the beginning of the next [step]" waits
+#: for, by phase's condition and its ``binding``: ``next`` the next such step
+#: of any player's turn (``AtNextPhase``: "at the beginning of the next end
+#: step" — Flickerwisp), ``yours`` the controller's next (``AtNextPhaseForPlayer``
+#: with no binding: "at the beginning of your next upkeep" — Obzedat, Ghost
+#: Council), ``owners`` the returned card's owner's next
+#: (``ParentTargetOwner``: "at the beginning of that player's next end step"
+#: — The Eternal Wanderer).
+_STEP_TURNS: dict[tuple[str, str | None], str] = {
+    ("AtNextPhase", None): "next",
+    ("AtNextPhaseForPlayer", None): "yours",
+    ("AtNextPhaseForPlayer", "ParentTargetOwner"): "owners",
+}
+
+
+def return_timing(root: object, took: object, returned: object) -> str:
+    """When ``returned``, the instruction of ability ``root`` that puts back
+    what instruction ``took`` exiled (:func:`blink_return`), does so: the
+    delayed triggered ability each sits in (:func:`delayed_trigger_conditions`,
+    CR 603.7a) told apart. :data:`RETURNS_NOW` where the return sits in the
+    same one as the exile, or in none ("Exile target creature you control,
+    then return that card to the battlefield under your control" —
+    Cloudshift; "you may exile it. If you do, return it" inside Long River
+    Lurker's "Whenever that creature deals combat damage this turn");
+    ``<whose>:<step>`` at the beginning of a step (:data:`_STEP_TURNS`, the
+    step as phase names it: ``next:End`` — Flickerwisp, ``yours:Upkeep`` —
+    Obzedat, Ghost Council, ``owners:DeclareAttackers`` — Noctis, Heir
+    Apparent, ``next:EndCombat``); :data:`RETURNS_EVENT` on any other event
+    ("When this artifact leaves the battlefield or becomes untapped, return
+    that exiled card" — Tawnos's Coffin)."""
+    conditions = delayed_trigger_conditions(root)
+    condition = conditions.get(id(returned))
+    if condition is None or condition is conditions.get(id(took)):
+        return RETURNS_NOW
+    binding = getattr(condition, "binding", None)
+    if not isinstance(binding, str):
+        binding = tag_of(binding)
+    turns = _STEP_TURNS.get((tag_of(condition) or "", binding))
+    step = getattr(condition, "phase", None)
+    if turns is None or not isinstance(step, str):
+        return RETURNS_EVENT
+    return f"{turns}:{step}"
+
+
+#: Under whose control a returned permanent comes back (:func:`return_control`).
+UNDER_OWNER = "owner"
+UNDER_YOU = "you"
+UNDER_EACH = "redistributed"
+UNDER_OPPONENT = "opponent"
+
+#: The ``enters_under`` tags of a return that names its controller.
+_RETURN_CONTROLLERS: dict[str, str] = {
+    "You": UNDER_YOU,
+    # "each player … puts it onto the battlefield … under their control"
+    "ScopedPlayer": UNDER_EACH,
+    **dict.fromkeys(OPPONENT_ACTOR_TAGS, UNDER_OPPONENT),
+}
+
+
+def return_control(returned: object) -> str:
+    """Under whose control the instruction ``returned`` puts a permanent back
+    (its ``enters_under``): :data:`UNDER_YOU` ("return that card to the
+    battlefield under your control" — Cloudshift), :data:`UNDER_EACH` where
+    each player puts one of the exiled cards onto the battlefield under their
+    own control (Thieves' Auction, Gerrymandering), :data:`UNDER_OPPONENT`
+    ("under an opponent's control" — Sol'Kanar the Tainted, which
+    :func:`returns_what_it_took` refuses), else :data:`UNDER_OWNER`: phase
+    writes no ``enters_under`` for "under its owner's control" (Flickerwisp;
+    CR 610.3c: "An object returned to the battlefield this way returns under
+    its owner's control unless otherwise specified"), nor for a return that
+    states none ("Exile Elesh Norn, then return it to the battlefield
+    transformed"), which CR 110.2a puts under the control of the player told
+    to put it there, the ability's controller: the owner for a permanent its
+    controller owns. A tag the table does not name is kept as it is."""
+    under = getattr(returned, "enters_under", None)
+    if not isinstance(under, str):
+        under = tag_of(under)
+    if under is None:
+        return UNDER_OWNER
+    return _RETURN_CONTROLLERS.get(under, under)
 
 
 #: The instructions that take a permanent off the battlefield for good when

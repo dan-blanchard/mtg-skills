@@ -76,6 +76,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     GIVER_EACH,
     GIVER_OPPONENTS,
     MISSING,
+    RETURNS_LEAVES,
+    UNDER_OPPONENT,
     LoggedObject,
     ObjectFacts,
     acts_on_a_group,
@@ -83,6 +85,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
     animates,
     attack_trigger_side,
+    blink_return,
     cast_held,
     cast_trigger_breadth,
     cast_with_keyword_name,
@@ -139,7 +142,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     random_mode_count,
     recipient_check,
     removes_its_card,
-    returns_what_it_took,
+    return_control,
+    return_timing,
     sacrifices_every_match,
     set_off_by_its_cast,
     static_affected,
@@ -793,6 +797,14 @@ class DeathLink:
     #: it), ``until_leaves`` (the card returns what it exiled — Oblivion Ring),
     #: or ``""``.
     back: str = ""
+    #: When a permanent the link exiles comes back (``reads.return_timing``):
+    #: ``now`` (the same resolution — Cloudshift), ``<whose>:<step>`` at the
+    #: beginning of a step a delayed triggered ability waits for (CR 603.7a:
+    #: ``next:End`` — Flickerwisp, ``yours:Upkeep`` — Obzedat, Ghost Council),
+    #: ``event`` on another event (Tawnos's Coffin), ``leaves`` when the card
+    #: leaves the battlefield (``back`` ``until_leaves``, CR 610.3); ``""``
+    #: where it does not come back. Read by nothing yet.
+    returns: str = ""
     #: Whether the instruction can name a creature (``filter_can_name_creature``).
     #: A death link always can; a wider link ("destroy target artifact") need not.
     creature: bool = True
@@ -1220,6 +1232,7 @@ def _death_link(
     types: tuple[str, ...] = (),
     to: str = "graveyard",
     back: str = "",
+    returns: str = "",
     creature: bool = True,
     amount: int | None = None,
     mana: int | None = None,
@@ -1272,6 +1285,7 @@ def _death_link(
         types=types or (("Creature",) if creature else ()),
         to=to,
         back=back,
+        returns=returns,
         creature=creature,
         amount=amount,
         mana=mana,
@@ -2175,7 +2189,7 @@ def _link(
         verb=tag,
         types=types,
         to=to,
-        back=_comes_back(tree, unit, node, root) if to == "exile" else "",
+        **(_comes_back(tree, unit, node, root)._asdict() if to == "exile" else {}),
         creature=bool(hit),
         # a move of "a creature" by each player: one each
         amount=1 if moved_by_each and amount is None else amount,
@@ -4670,49 +4684,61 @@ def _sets_toughness_to_nothing(sdef: object) -> bool:
     )
 
 
+class _Return(NamedTuple):
+    """How a permanent an exile takes comes back: the link's ``back`` and
+    ``returns`` (:func:`_comes_back`)."""
+
+    back: str = ""
+    returns: str = ""
+
+
 def _comes_back(
     tree: ConceptTree,
     unit: AbilityUnit | None,
     node: TypedMirrorNode,
     root: object,
-) -> str:
+) -> _Return:
     """How a permanent an exile of ``unit`` takes returns: ``blink`` when the
     same ability puts what it exiled back onto the battlefield (Cloudshift's
     "then return that card", Flickerwisp's delayed return, Aetherling's
-    "Exile this creature. Return it": ``reads.returns_what_it_took``, CR
-    400.7) to its controller (a return under an opponent's control is none:
-    Sol'Kanar the Tainted, the coordinator's G124), ``until_leaves`` when the
-    exile lasts until the card leaves the battlefield (CR 610.3; the shared
+    "Exile this creature. Return it": ``reads.blink_return`` over
+    ``reads.returns_what_it_took``, CR 400.7) to its controller (a return
+    under an opponent's control is none: Sol'Kanar the Tainted, the
+    coordinator's G124), ``until_leaves`` when the exile lasts until the card
+    leaves the battlefield (CR 610.3; the shared
     ``reads.exiles_until_host_leaves`` reads both wordings: "until this leaves
     the battlefield" — Banishing Light, Banisher Priest — and the older pair
     of triggers — Oblivion Ring),
     else ``""``. An ability the card hands out has no unit: its own chain is
     read from ``root``, its definition ("each of those creatures has '{1}{U}:
     Exile this creature, then return it to the battlefield under your
-    control'" — Deadeye Navigator)."""
+    control'" — Deadeye Navigator).
+
+    With it, when the return happens, read off the instruction that returns
+    it (``reads.return_timing``; ``leaves`` for an exile until the card
+    leaves); a return under an opponent's control keeps it with ``back``
+    ``""``."""
     if unit is not None:
         effects: Iterable[ConceptNode] = unit.effects
     elif isinstance(root, TypedMirrorNode):
         effects = walk_effect_chain(root)
     else:
-        return ""
-    took = tag_of(getattr(node, "target", None))
-    if any(
-        tag_of(cnode.node) in ("ChangeZone", "ChangeZoneAll")
-        and getattr(cnode.node, "destination", None) == "Battlefield"
-        and returns_what_it_took(
-            took,
-            tag_of(getattr(cnode.node, "target", None)),
-            getattr(cnode.node, "origin", None),
-            "Exile",
-            getattr(cnode.node, "enters_under", None),
+        return _Return()
+    returned = blink_return(effects, tag_of(getattr(node, "target", None)))
+    under = return_control(returned) if returned is not None else ""
+    if returned is not None and under != UNDER_OPPONENT:
+        return _Return(
+            "blink",
+            return_timing(unit.node if unit is not None else root, node, returned),
         )
-        for cnode in effects
-    ):
-        return "blink"
     if unit is not None and exiles_until_host_leaves(tree, unit, node):
-        return "until_leaves"
-    return ""
+        return _Return("until_leaves", RETURNS_LEAVES)
+    if returned is not None:
+        return _Return(
+            "",
+            return_timing(unit.node if unit is not None else root, node, returned),
+        )
+    return _Return()
 
 
 def _names_the_made(made: _Made, tag: str, target: object) -> bool:
