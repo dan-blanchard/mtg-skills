@@ -344,6 +344,10 @@ _MISPARSE_ROWS = {
         "the per-opponent target parsed as a Bounce of ParentTarget with no "
         "choice before it"
     ),
+    "self_or_creature_exile_creature_arm_dropped": (
+        "'exile [the card] or up to one target creature' parsed as an exile of "
+        "the card alone"
+    ),
 }
 
 # Rows whose match reads structure, not the clause's words: text can't locate

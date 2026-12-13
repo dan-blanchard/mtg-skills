@@ -8103,6 +8103,162 @@ BRIDGES.update(
 )
 
 
+# ── The blink maker key as a view over the links (ADR-0070, "the blink lanes become
+# labels: the maker key and the self-blink key") ─────────────────────────────
+# ``blink_flicker|you|enabler`` is emitted on the leave links in
+# ``links.labels.blinks_others``. A card whose blink of another permanent of
+# yours the links do not read keeps the key by one of these rows, gap-gated on
+# the card having no link in the view.
+
+_BLINK_KEYS_CENSUS = "MTGJSON + phase v0.133.0 card-data, 2026-12-14"
+
+
+def _no_blink_maker_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``blink_flicker`` key's view
+    (``links.labels.blinks_others``, read per tree as the card reads it)."""
+    # Imported here, as in ``_no_view_link``: the lanes package is initializing.
+    from mtg_utils._analysis.links.labels import blink_key_view_links
+
+    return not blink_key_view_links(tree, "blink_flicker")
+
+
+# Kaya, Ghost Assassin's [0]: "Exile Kaya or up to one target creature. Return that
+# card to the battlefield under its owner's control at the beginning of your next
+# upkeep." Phase v0.133.0 types the exile as one of the card itself (a
+# ``ChangeZone`` of ``SelfRef``) with no target for the creature arm, so her one
+# link is a self-blink and the creature she can exile, either side's, is none.
+_SELF_OR_CREATURE_EXILE_RX = re.compile(
+    r"\bexile [^.]+ or up to one target creature\. return that card to the "
+    r"battlefield under its owner's control\b",
+    re.IGNORECASE,
+)
+
+# Frenetic Sliver: 'All Slivers have "{0}: If this permanent is on the battlefield,
+# flip a coin. If you win the flip, exile this permanent and return it to the
+# battlefield under its owner's control at the beginning of the next end step. If
+# you lose the flip, sacrifice it."' The shared effect walk drops a coin flip's
+# outcomes as the card's own drawback (``reads.is_own_drawback``), so the granted
+# self-blink each other Sliver of yours holds makes no link.
+_FLIP_GATED_GRANTED_BLINK_RX = re.compile(
+    r"\bflip a coin\. if you win the flip, exile this permanent and return it to "
+    r"the battlefield under its owner's control\b",
+    re.IGNORECASE,
+)
+
+# Cosmic Intervention: "If a permanent you control would be put into a graveyard
+# from the battlefield this turn, exile it instead. Return it to the battlefield
+# under its owner's control at the beginning of the next end step." No link shape
+# holds a replacement that changes where a leaving permanent goes (CR 614.1a), and
+# phase v0.133.0 writes the replaced permanent's exile as one of the card itself.
+_REPLACEMENT_BLINK_RX = re.compile(
+    r"\bif a permanent you control would be put into a graveyard from the "
+    r"battlefield this turn, exile it instead\. return it to the battlefield under "
+    r"its owner's control\b",
+    re.IGNORECASE,
+)
+
+# Gossip's Talent's level 3: "Whenever a creature you control deals combat damage
+# to a player, you may exile it, then return it to the battlefield under its
+# owner's control." The links read a trigger's own object only on the events that
+# find it on the battlefield (``deaths._EVENTS_ON_THE_BATTLEFIELD``); combat damage
+# to a player is none of them, so no leave link carries the blink.
+_COMBAT_DAMAGE_BLINK_RX = re.compile(
+    r"\bwhenever a creature you control deals combat damage to a player, you may "
+    r"exile it, then return it to the battlefield under its owner's control\b",
+    re.IGNORECASE,
+)
+
+
+BRIDGES.update(
+    {
+        b.bridge_id: b
+        for b in (
+            Bridge(
+                bridge_id="self_or_creature_exile_creature_arm_dropped",
+                key="blink_flicker",
+                subject="enabler",
+                kind="upstream_parse_failure",
+                todo=_upstream(
+                    "Kaya, Ghost Assassin's 'Exile Kaya or up to one target "
+                    "creature' is typed as an exile of the card alone, the "
+                    "creature arm and its target dropped. Retires on the bump "
+                    "that types the creature arm (the leave link then reads it)"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Kaya, Ghost Assassin), "
+                    f"{_BLINK_KEYS_CENSUS}"
+                ),
+                pins=("Kaya, Ghost Assassin",),
+                gap=_no_blink_maker_link,
+                match=_oracle_match(_SELF_OR_CREATURE_EXILE_RX),
+            ),
+            Bridge(
+                bridge_id="flip_gated_granted_blink_unread",
+                key="blink_flicker",
+                subject="enabler",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): the shared effect walk drops "
+                    "a coin flip's outcomes as the card's own drawback "
+                    "(reads.is_own_drawback), so Frenetic Sliver's granted 'If you "
+                    "win the flip, exile this permanent and return it' makes no "
+                    "link; retires when the walk keeps a self-exile the same "
+                    "outcome returns"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Frenetic Sliver), "
+                    f"{_BLINK_KEYS_CENSUS}"
+                ),
+                pins=("Frenetic Sliver",),
+                gap=_no_blink_maker_link,
+                match=_oracle_match(_FLIP_GATED_GRANTED_BLINK_RX),
+            ),
+            Bridge(
+                bridge_id="replacement_blink_unread",
+                key="blink_flicker",
+                subject="enabler",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): no link shape holds a "
+                    "replacement that changes where a leaving permanent goes (CR "
+                    "614.1a: Cosmic Intervention's 'exile it instead. Return it to "
+                    "the battlefield'), and phase writes the replaced permanent's "
+                    "exile as one of the card itself; retires when the leave walk "
+                    "reads such a replacement over your permanents"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Cosmic Intervention), "
+                    f"{_BLINK_KEYS_CENSUS}"
+                ),
+                pins=("Cosmic Intervention",),
+                gap=_no_blink_maker_link,
+                match=_oracle_match(_REPLACEMENT_BLINK_RX),
+            ),
+            Bridge(
+                bridge_id="combat_damage_blink_unread",
+                key="blink_flicker",
+                subject="enabler",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): a trigger's own object is read "
+                    "only on the events deaths._EVENTS_ON_THE_BATTLEFIELD names, and "
+                    "'Whenever a creature you control deals combat damage to a "
+                    "player' is not among them; retires when the links read that "
+                    "event's object (Gossip's Talent's exiled and returned creature)"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Gossip's Talent), "
+                    f"{_BLINK_KEYS_CENSUS}"
+                ),
+                pins=("Gossip's Talent",),
+                gap=_no_blink_maker_link,
+                match=_oracle_match(_COMBAT_DAMAGE_BLINK_RX),
+            ),
+        )
+    }
+)
+
+
 def bridge_fires(bridge_id: str, tree: ConceptTree) -> bool:
     """Whether the registered bridge fires for this tree (gap AND match)."""
     return BRIDGES[bridge_id].fires(tree)

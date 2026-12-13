@@ -25,10 +25,6 @@ def _idents(name: str) -> set[str]:
         "Conjurer's Closet",
         "Restoration Angel",
         "Flickerwisp",
-        # Modal self-blinks whose "return it" phase binds to the cast trigger's
-        # source (the retirement canary below).
-        "Ojutai Exemplars",
-        "Djinn of the Fountain",
     ],
 )
 def test_a_flicker_enabler_carries_the_enabler_subject(name):
@@ -47,8 +43,11 @@ def test_an_etb_body_keeps_the_bare_blink_ident(name):
 def test_cast_trigger_self_exile_and_return_is_a_blink(name):
     """A cast trigger's mode "Exile this creature, then return it": the return
     names the card itself (``SelfRef``; phase bound it to the cast spell before
-    v0.131.0)."""
-    assert "blink_flicker|you|enabler" in _idents(name)
+    v0.131.0). A blink of the card alone is a self-blink and no maker (the
+    owner's blink boundary (1) of 2026-12-13)."""
+    idents = _idents(name)
+    assert "self_blink|you|" in idents
+    assert "blink_flicker|you|enabler" not in idents
 
 
 # ── (2) power_matters: board-power thresholds ────────────────────────────────

@@ -1907,14 +1907,16 @@ PERMANENT_ENTRY_KEYS: frozenset[str] = frozenset(
     }
 )
 #: The ``(key, subject)`` idents of keys that make a permanent enter only under
-#: that subject: an artifact / enchantment token maker, a blink enabler, a
-#: creature reanimation, a land put, a manifest of yours; and the self-ETB card a
-#: replay engine (Cloudstone Curio) re-delivers.
+#: that subject: an artifact / enchantment token maker, a blink enabler, a card
+#: that blinks itself (no maker, but it enters again each time: the owner's blink
+#: boundary (1) of 2026-12-13), a creature reanimation, a land put, a manifest of
+#: yours; and the self-ETB card a replay engine (Cloudstone Curio) re-delivers.
 PERMANENT_ENTRY_SUBJECTS: frozenset[tuple[str, str]] = frozenset(
     {
         ("artifacts_matter", "token"),
         ("enchantments_matter", "token"),
         ("blink_flicker", "enabler"),
+        ("self_blink", ""),
         ("creature_recursion", "battlefield"),
         ("creature_recursion", "mass"),
         ("ramp", "land"),

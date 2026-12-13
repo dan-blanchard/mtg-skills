@@ -573,8 +573,8 @@ def self_mill_fill(tree: ConceptTree) -> bool:
       ``ChangeZone`` effects in the same unit — one to Hand, one to
       Graveyard — each targeting a ``TrackedSet``/``TrackedSetFiltered``
       back-reference into the revealed group (the SAME back-reference tag
-      :func:`_blink_flicker` / :func:`_topdeck_selection`'s mill-then-cheat
-      arm already read for an analogous "consume the earlier group" shape).
+      :func:`_topdeck_selection`'s mill-then-cheat arm already reads for an
+      analogous "consume the earlier group" shape).
       A ``ChangeZone`` to Graveyard whose target is that back-reference tag
       IS the "rest of a revealed group" by construction — self-mill by
       definition — corpus-confirmed against every task #83 scoping-pass

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.bridge_ledger import bridge_fires, bridges_for
+from mtg_utils._analysis.lanes.board_and_ramp import _blink_flicker
 from mtg_utils._analysis.lanes.stax_and_tempo import _self_blink_lane
 from mtg_utils._analysis.links.deaths import is_back_face
 from mtg_utils._analysis.links.labels import (
@@ -16,6 +18,8 @@ from mtg_utils._analysis.links.labels import (
     blink_key_view_links,
     card_blink_key_view_links,
 )
+from mtg_utils._analysis.signal_base import Signal
+from mtg_utils._analysis.signal_specs import spec_for
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import snapshot_records, test_card, test_signals
 
@@ -49,6 +53,7 @@ def test_a_back_face_saga_put_back_front_face_up_is_in_no_blink_key():
         for tree in trees_for(dict(card)):
             assert not blink_key_view_links(tree, key), (key, tree.name)
     assert not _served("Elesh Norn // The Argent Etchings", "self_blink")
+    assert not _served("Elesh Norn // The Argent Etchings", "blink_flicker")
 
 
 def test_the_tree_form_is_the_card_form_on_every_snapshot_card():
@@ -104,6 +109,103 @@ def test_a_return_as_another_face_or_to_another_player_is_not_self_blink(name):
 def test_the_self_blink_lane_and_its_view_agree_on_every_snapshot_card():
     for card in snapshot_records():
         lane = any(_self_blink_lane(tree) for tree in trees_for(card, bulk=card))
-        assert lane == bool(card_blink_key_view_links(card, "self_blink")), card[
+        assert lane == bool(card_blink_key_view_links(card, "self_blink")), card["name"]
+
+
+# ── blink_flicker|you|enabler ─────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Exile target creature you control, then return that card to the
+        # battlefield under your control."
+        "Cloudshift",
+        "Ephemerate",
+        # "exile another target permanent. Return that card to the battlefield
+        # under its owner's control at the beginning of the next end step."
+        "Flickerwisp",
+        # "Exile each creature you control. Return those cards ..." (a mass blink)
+        "Ghostway",
+        # in by the label: "you may exile any number of non-Angel creatures you
+        # control until this creature leaves the battlefield" (CR 610.3; the
+        # owner's blink boundary (2))
+        "Glorious Protector",
+        # kept by ledger rows: links the leave walk does not read yet
+        "Kaya, Ghost Assassin",
+        "Frenetic Sliver",
+        "Cosmic Intervention",
+        "Gossip's Talent",
+    ],
+)
+def test_a_blink_of_another_permanent_of_yours_is_the_maker_key(name):
+    assert _served(name, "blink_flicker") >= {("you", "enabler")}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # blinks only itself: no maker (the owner's boundary (1))
+        "Aetherling",
+        "Norin the Wary",
+        # an O-Ring exile that can take either side's permanent: removal
+        "Oblivion Ring",
+        # another face (G122 (1)), the back-face Saga too
+        "Kytheon, Hero of Akros // Gideon, Battle-Forged",
+        "Elesh Norn // The Argent Etchings",
+        # an opponent's permanent only (G122 (2)); returned under your control,
+        # can be an opponent's (G122 (3)); under an opponent's control (G124)
+        "Mystifying Maze",
+        "Housemeld",
+        "Sol'Kanar the Tainted",
+    ],
+)
+def test_a_self_blink_removal_another_face_or_a_theft_is_no_maker(name):
+    assert ("you", "enabler") not in _served(name, "blink_flicker")
+
+
+def test_maker_key_rows_fire_on_their_pins():
+    rows = bridges_for("blink_flicker")
+    assert {pin for row in rows for pin in row.pins} == {
+        "Kaya, Ghost Assassin",
+        "Frenetic Sliver",
+        "Cosmic Intervention",
+        "Gossip's Talent",
+    }
+    for row in rows:
+        assert row.subject == "enabler"
+        for pin in row.pins:
+            card = test_card(pin)
+            assert not card_blink_key_view_links(card, "blink_flicker"), pin
+            assert any(
+                bridge_fires(row.bridge_id, tree) for tree in trees_for(card, bulk=card)
+            ), pin
+
+
+def test_the_maker_lane_and_its_view_agree_on_every_snapshot_card():
+    for card in snapshot_records():
+        lane = any(_blink_flicker(tree) for tree in trees_for(card, bulk=card))
+        assert lane == bool(card_blink_key_view_links(card, "blink_flicker")), card[
             "name"
         ]
+
+
+# ── the readers: a self-only blinker keeps its place on the entering and leaves
+#    pages (the owner's boundary (1)) ─────────────────────────────────────────
+
+
+@pytest.mark.parametrize("key", ["creature_etb", "permanent_etb", "ltb_matters"])
+@pytest.mark.parametrize("name", ["Aetherling", "Norin the Wary"])
+def test_a_self_only_blinker_stays_on_the_entering_and_leaves_pages(key, name):
+    spec = spec_for(Signal(key, "you", "", "", "cmd"))
+    card = test_card(name)
+    test_signals(name)
+    assert spec.serve.matches(card) or any(x.serve.matches(card) for x in spec.extras)
+
+
+def test_a_self_only_blinker_leaves_the_blink_page():
+    spec = spec_for(Signal("blink_flicker", "you", "", "", "cmd"))
+    test_signals("Aetherling")
+    assert not spec.serve.matches(test_card("Aetherling"))
+    test_signals("Flickerwisp")
+    assert spec.serve.matches(test_card("Flickerwisp"))

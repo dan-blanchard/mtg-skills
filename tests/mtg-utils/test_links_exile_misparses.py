@@ -56,6 +56,7 @@ def test_chandra_exiles_herself_and_returns_transformed():
     # a return as another face is in no blink key, as her Magic Origins
     # siblings' (Kytheon, Hero of Akros; Jace, Vryn's Prodigy) (G122 (1))
     assert "self_blink|you|" not in keys
+    assert "blink_flicker|you|enabler" not in keys
 
 
 # ── Token copies parked, their delayed exile typed on the chosen creatures ──

@@ -53,7 +53,6 @@ from mtg_utils._card_ir.crosswalk import (
     OPPONENT_ACTOR_TAGS,
     TOKEN_YOURS_SIDES,
     AbilityUnit,
-    ConceptNode,
     ConceptTree,
     _is_static_def,
     adds_creature_type,
@@ -66,7 +65,6 @@ from mtg_utils._card_ir.crosswalk import (
     counts_behind_another_player,
     effect_filter,
     effect_owner_player_scope,
-    effects_exclusive,
     entered_this_turn_filters,
     filter_controller,
     filter_core_types,
@@ -83,7 +81,6 @@ from mtg_utils._card_ir.crosswalk import (
     iter_cost_leaves,
     iter_deep_target_grants,
     iter_delayed_trigger_condition_defs,
-    iter_flip_outcomes,
     iter_mod_sites,
     iter_nested_granted_effect_concepts,
     iter_node_filters,
@@ -104,10 +101,8 @@ from mtg_utils._card_ir.crosswalk import (
     targets_the_card,
     token_creator_side,
     trigger_caster_scope,
-    trigger_counter_filter,
     trigger_def_event,
     trigger_subject_scope,
-    walk_effect_chain,
 )
 from mtg_utils._card_ir.crosswalk.reads import names_attached_object, strips_abilities
 from mtg_utils._card_ir.mirror.runtime import (
@@ -262,178 +257,33 @@ def _lifegain_matters(tree: ConceptTree) -> list[Signal]:
 
 
 def _blink_flicker(tree: ConceptTree) -> list[Signal]:
-    """Exile-and-return-to-battlefield (Flickerwisp, Cloudshift — CR 400.7 / 603.6e).
+    """``blink_flicker|you|enabler``: the blink MAKER, a card that exiles a
+    permanent of yours other than itself and returns it straight to its
+    controller (CR 400.7: a new object, which leaves and enters again, CR
+    603.6a, 603.6c — "Exile target creature you control, then return that card
+    to the battlefield under your control", Cloudshift; "exile another target
+    permanent. Return that card to the battlefield under its owner's control at
+    the beginning of the next end step", Flickerwisp), or exiles your own
+    permanents until it leaves the battlefield (CR 610.3: Glorious Protector,
+    the owner's blink boundary (2) of 2026-12-13). A view over the derived links
+    (ADR-0070, "the blink lanes become labels"): the ``links.labels.
+    blinks_others`` label, which states each condition once. A card that
+    blinks only itself is no maker (Aetherling: ``self_blink``, the owner's
+    boundary (1)); a return as another face (Kytheon, Hero of Akros), of an
+    opponent's permanent only (Mystifying Maze), under your control of one that
+    can be an opponent's (Housemeld) or redistributed among the players
+    (Thieves' Auction) is no maker (the coordinator's G122, G127). The subject
+    ``enabler`` keeps the maker apart from the membership floor's LOW
+    ``blink_flicker|you|`` "worth blinking" body
+    (:func:`blink_flicker_is_maker`). A card the links cannot read yet keeps the
+    key by a bridge-ledger row."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import blink_key_view_links
 
-    The structural-improvement marquee (granularity *a*). The old IR recovered a
-    ``returns_to`` field post-hoc; the crosswalk reconstructs it from the sibling
-    structure: ONE ability unit carrying BOTH a ``ChangeZone`` to Exile AND a
-    ``ChangeZone`` to Battlefield whose target is the previously-exiled object
-    (``ParentTarget`` / ``TrackedSet``). This excludes exile-as-resource with no
-    return (Chrome Mox — exile only) and a battlefield put of a DIFFERENT object
-    (Path to Exile — the searched land's target is ``Any``, not ``ParentTarget``).
-    Scope "you", confidence HIGH — this lane is the MAKER half only (see
-    :func:`blink_flicker_is_maker`), with subject ``enabler``: the floor's
-    ETB-value bodies below keep the bare ``blink_flicker|you|`` ident, so a serve
-    can read the enablers (``blink_flicker|you|enabler``) apart from the bodies
-    worth blinking.
-
-    A SECOND, unrelated producer shares this key: :func:`apply_membership_floor`
-    (called once per card by ``signals.extract_signals`` when its
-    ``include_membership`` flag is set — the commander-only deck-aggregate path,
-    default True) opens a LOW-confidence "cares about being blinked" cross-open
-    off a card's OWN strong ETB value (Academy Journeymage, Mulldrifter — CR
-    603.6 "flicker fodder", not a literal exile+return). That is the task #83
-    preset-scoping "blink_flicker payoff" noise (prec .06 over the raw corpus
-    dump, which ran ``include_membership=True`` uniformly): a 'blink' preset
-    VIEW selecting flicker MAKERS only should either query with
-    ``include_membership=False`` or use :func:`blink_flicker_is_maker` to
-    filter the merged signal list.
-
-    task #86 adds a granted-ability descent
-    (:func:`~mtg_utils._card_ir.crosswalk.iter_nested_granted_effect_concepts`)
-    to the per-unit ``change_zone`` gather: Deadeye Navigator's soulbond
-    static grants each paired creature "{1}{U}: Exile ~, then return it to
-    the battlefield under your control." — a ``GrantAbility`` whose
-    ``definition.effect`` is ``ChangeZone(Exile, target=SelfRef)`` and whose
-    ``definition.sub_ability.effect`` is ``ChangeZone(Battlefield,
-    target=TrackedSet, enters_under='You')`` — the EXACT top-level shape
-    this lane already recognizes, now reachable inside the grant body too.
-    CR 702.95a / 400.7.
-    """
-
-    def _battlefield_exile(c: ConceptNode, unit: AbilityUnit) -> bool:
-        # A blink exiles a BATTLEFIELD object (CR 400.7 — the return is a
-        # new object on the battlefield it left). A graveyard-sourced exile
-        # (Boneyard Parley's "exile up to five target creature cards from
-        # graveyards", visible in one unit since the task #84
-        # ``SeparateIntoPiles`` pile-arm descent) is exile-assisted
-        # REANIMATION, not a flicker of your own board — excluded on the
-        # exile subject's own graveyard evidence (origin field or the
-        # target filter's ``InZone: Graveyard`` predicate).
-        if change_zone_dirs(c.node)[0] == "Graveyard":
-            return False
-        if "Graveyard" in filter_inzone_zones(effect_filter(c.node)):
-            return False
-        # task #86: a "dies" trigger's own "exile it" (``TriggeringSource``
-        # — CR 700.4, the triggering object is ALREADY in the graveyard by
-        # the time a dies trigger resolves) is graveyard-sourced too, even
-        # though phase carries no explicit origin/InZone tag on a bare
-        # ``TriggeringSource`` target — the granted-ability descent
-        # surfaces this for the first time (Timothar, Baron of Bats: the
-        # dying Vampire is exiled from the graveyard, then a CAUSALLY
-        # DISCONNECTED later token combat-damage trigger MAY return it —
-        # delayed reanimation, not a blink of a live permanent; the
-        # ``dies_recursion`` lane's own :func:`~mtg_utils._card_ir.crosswalk.
-        # is_dies_return_trigger` documents the same "dies" = already-in-
-        # graveyard fact).
-        return not (
-            unit.trigger_event == "dies"
-            and tag_of(getattr(c.node, "target", None)) == "TriggeringSource"
-        )
-
-    for unit in tree.units:
-        czs = [c for c in unit.effects if c.concept == "change_zone"]
-        czs += [
-            c
-            for c in iter_nested_granted_effect_concepts(unit.node)
-            if c.concept == "change_zone"
-        ]
-        # A coin flip's outcome the effect walk leaves out as the card's own
-        # drawback (Frenetic Sliver grants each Sliver "flip a coin. If you win
-        # the flip, exile ~ and return it to the battlefield …"): a blink of your
-        # own permanent all the same (CR 400.7: the returned permanent is a new
-        # object). One that returns it transformed (Ral, Monsoon Mage) is the
-        # transform vehicle, not a blink.
-        flip_moves = [
-            c
-            for outcome in iter_flip_outcomes(unit.node)
-            for c in walk_effect_chain(outcome)
-            if c.concept == "change_zone"
-        ]
-        if not any(
-            getattr(c.node, "enter_transformed", False) is True
-            for c in (*czs, *flip_moves)
-        ):
-            czs += flip_moves
-        # A replacement the effect sets up over your permanents ("If a permanent
-        # you control would be put into a graveyard from the battlefield this
-        # turn, exile it instead. Return it to the battlefield …" — Cosmic
-        # Intervention): its exile and return are the blink (CR 614.1a).
-        for n in unit.iter_typed():
-            rep = getattr(n, "replacement", None)
-            if (
-                tag_of(n) == "AddTargetReplacement"
-                and isinstance(rep, TypedMirrorNode)
-                and filter_controller(getattr(rep, "valid_card", None)) == "You"
-            ):
-                czs += [c for c in walk_effect_chain(rep) if c.concept == "change_zone"]
-        exiles = [
-            c
-            for c in czs
-            if change_zone_dirs(c.node)[1] == "Exile" and _battlefield_exile(c, unit)
-        ]
-        if not exiles:
-            continue
-        # phase v0.86.0: a SELF-exile's return step names the object as ``SelfRef``
-        # again (it was a ``TrackedSet`` back-reference through v0.66.0) — Flickering
-        # Spirit, the soulbond body Deadeye Navigator grants. A Saga's chapter-III
-        # "exile this Saga, then return it transformed" has the same shape — and the
-        # returned Saga IS a new object (CR 400.7) — but it is a chapter ability (CR
-        # 714.2b) whose exile-and-return is the transform vehicle, not a blink
-        # engine: the ``self_blink`` lane's adjudicated veto, applied here too; the
-        # old back-reference shape let ~30 Sagas through.
-        self_exile = (
-            any(tag_of(getattr(c.node, "target", None)) == "SelfRef" for c in exiles)
-            and trigger_counter_filter(unit.node)[0] != "lore"
-        )
-        for c in czs:
-            origin, dest = change_zone_dirs(c.node)
-            if dest != "Battlefield":
-                continue
-            # An exile and a return that are alternatives ("put it onto the
-            # battlefield. Otherwise, exile it." — Search for Survivors) never
-            # both happen, so they are no blink.
-            if all(effects_exclusive(unit.node, e.node, c.node) for e in exiles):
-                continue
-            tgt = tag_of(getattr(c.node, "target", None))
-            # A trigger's event object exiled and returned (Gossip's Talent's
-            # "Whenever a creature you control deals combat damage to a player,
-            # you may exile it, then return it"): the same object, a creature
-            # of yours the trigger watches.
-            if (
-                tgt == "TriggeringSource"
-                and not self_exile
-                and _watches_your_permanent(unit)
-                and any(
-                    tag_of(getattr(e.node, "target", None)) == "TriggeringSource"
-                    for e in exiles
-                )
-            ):
-                return [
-                    Signal("blink_flicker", "you", "enabler", "", tree.name, "high")
-                ]
-            if tgt in ("ParentTarget", "TrackedSet") or (  # the SAME exiled object
-                # …but never unearth's Graveyard→Battlefield self-return whose "exile
-                # it" is the delayed cleanup (Anathemancer, Hell's Thunder — CR
-                # 702.84a): graveyard recursion, not a blink.
-                self_exile and origin != "Graveyard" and tgt == "SelfRef"
-            ):
-                return [
-                    Signal("blink_flicker", "you", "enabler", "", tree.name, "high")
-                ]
+    if blink_key_view_links(tree, "blink_flicker"):
+        return [Signal("blink_flicker", "you", "enabler", "", tree.name, "high")]
     return []
-
-
-def _watches_your_permanent(unit: AbilityUnit) -> bool:
-    """A trigger whose event object is a permanent you control other than the
-    card: its watched ``valid_card`` / ``valid_source`` names "you control"."""
-    if unit.origin != "trigger":
-        return False
-    return any(
-        tag_of(w := getattr(unit.node, field, None)) == "Typed"
-        and filter_controller(w) == "You"
-        for field in ("valid_card", "valid_source")
-    )
 
 
 def blink_flicker_is_maker(signal: Signal) -> bool:
@@ -441,9 +291,10 @@ def blink_flicker_is_maker(signal: Signal) -> bool:
     card performs the exile-and-return ITSELF — Flickerwisp, Ephemerate,
     Soulherder) rather than :func:`apply_membership_floor`'s "own ETB value"
     PAYOFF cross-open (Academy Journeymage, Mulldrifter — "worth blinking",
-    never a literal blink). :func:`_blink_flicker` always emits HIGH; the
-    floor always emits LOW — a task #83 preset view wanting MAKERS ONLY
-    (never the "wants to be blinked" membership tell) filters on this. The
+    never a literal blink). :func:`_blink_flicker` (and its bridge-ledger rows)
+    always emits HIGH; the floor always emits LOW — a task #83 preset view
+    wanting MAKERS ONLY (never the "wants to be blinked" membership tell)
+    filters on this. The
     minimal mechanism: no new tree read, just the existing confidence split
     this pair of producers already carries."""
     return signal.key == "blink_flicker" and signal.confidence == "high"

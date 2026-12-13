@@ -824,12 +824,18 @@ _TOKEN_MAKER_EXTRA = SubAvenue(
     serve=Serve(signal_idents=_TOKEN_MAKER_IDENTS),
 )
 # Flicker enablers (CR 603.6a) for a repeated-ETB commander — re-use your own ETBs:
-# the blink lane's exile-and-return of a permanent you control.
+# the blink lane's exile-and-return of a permanent you control; and a card that
+# blinks only itself, which enters and leaves again each time (CR 400.7, 603.6a,
+# 603.6c) though it is no maker (the owner's blink boundary (1) of 2026-12-13: it
+# keeps its place on the "a creature enters" and "leaves the battlefield" pages).
 _FLICKER_EXTRA = SubAvenue(
     "Blink / flicker",
     "exile-and-return your own ETB creatures to re-use their enter triggers "
-    "(Ephemerate / Cloudshift / Conjurer's Closet)",
-    serve=Serve(signal_idents=frozenset({"blink_flicker|you|enabler"})),
+    "(Ephemerate / Cloudshift / Conjurer's Closet), and creatures that blink "
+    "themselves (Aetherling)",
+    serve=Serve(
+        signal_idents=frozenset({"blink_flicker|you|enabler", "self_blink|you|"})
+    ),
     search={"preset_names": ("blink",)},
 )
 # Dies-recursion is a DISTINCT mechanic from flicker (CR: blink exiles to the exile

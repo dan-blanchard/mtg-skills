@@ -299,14 +299,6 @@ the link gaps the census found", 2026-12-13; census
 - **`DeathLink.any_number` is read by nothing**: a count its controller picks (Eerie
   Interlude; Descent of the Dragons) reads `targets` 1 in the removal number and on the
   leaves pages.
-- **One tag set, two copies**: `lanes._shared._SELF_BLINK_RETURN_TAGS` holds the same tags
-  as `reads.BLINK_RETURNS | _ONE_OBJECT_REFERENCES` (the simplify pass left the lane alone).
-- **The blink views' facts read by face only per card** (ADR-0070's amendment "the blink
-  labels: three facts and a view per key"): `DeathLink.transformed` turns over for a back
-  face put back "(front face up)" in `card_leave_links`, beside `back_face`; a tree's own
-  `leave_links` does not know its face, so `labels.blink_links(tree)` and
-  `blink_key_view_links` read The Argent Etchings and the other 9 back-face Sagas as
-  blinks. A key slice that emits per tree reads the card's form for a transforming card.
 - **`DeathLink.under` reads `owner` for a return that states no controller**: phase writes
   no `enters_under` for "under its owner's control" nor for none, which CR 110.2a puts
   under the ability's controller (15 links on 15 cards, 11 legal: Yorion, Sky Nomad;
@@ -329,18 +321,21 @@ the link gaps the census found", 2026-12-13; census
   Voter's Dilemma; effect unmeasured); neither ruff nor ty flags it; an AST test failing
   on a duplicate top-level binding in `_analysis/links/` and `crosswalk/` would catch it
   and the `_CAN_BE_YOURS` shadow the blink facts' first dump found.
-- **For the blink key slices** (census `impact/blink-facts/census.txt`): bridge-ledger rows
-  keep `blink_flicker|you|enabler` on Kaya, Ghost Assassin, Frenetic Sliver, Cosmic
-  Intervention and Gossip's Talent (held link gaps above); ruled (the coordinator's G127): Rescue from the
-  Underworld (a sacrificed creature returned from the graveyard at your next upkeep) is a
-  death and a reanimation, no maker (G127 (1)); Thieves' Auction (each player puts an
-  exiled card onto the battlefield under their own control) is no maker (G127 (2): no
-  `blinks` by the view as built); The Best of Both Worlds: no maker and no ledger row
-  (G127 (3)); the view as built would admit its link once it exists (`whose` yours,
-  `under` owner), so that link's slice must keep it out. Cosima, God of the Voyage (its
-  return is a trigger the exile grants the exiled card) and Lae'zel, Githyanki Warrior (a
-  trigger its cast grants itself) are self-blinks no link reads: in neither `self_blink`
-  nor `blinks_itself`.
+- **What the blink keys left** (ADR-0070's amendment "the blink lanes become labels: the
+  maker key and the self-blink key"; census `impact/blink-keys/`): four bridge-ledger rows
+  keep `blink_flicker|you|enabler` on Kaya, Ghost Assassin (her creature arm, a phase
+  misparse), Frenetic Sliver, Cosmic Intervention and Gossip's Talent (the held link gaps
+  above); each retires when its link exists. Three cards that blink only themselves have no
+  link (Cosima, God of the Voyage: its return is a trigger the exile grants the exiled
+  card; Lae'zel, Githyanki Warrior: a trigger its cast grants itself; Meandering
+  Towershell: its attack trigger's own object): they left the maker key by the owner's
+  boundary (1) and hold no `self_blink`, so the "a creature enters", "permanents entering"
+  and "leaves the battlefield" pages, which they reached through the maker key, no longer
+  offer them; a `self_blink` ledger row each or their links is the coordinator's call. The
+  Best of Both Worlds: no maker and no ledger row (G127 (3)); the view as built would admit
+  its link once it exists (`whose` yours, `under` owner), so that link's slice must keep it
+  out. The membership floor's LOW `blink_flicker|you|` "worth blinking" mark and its
+  cross-open stay (the owner's boundary (3): a later scored slice).
 - **Lumbering Battlement's dropped "until it leaves the battlefield"** ("exile any number of
   other nontoken creatures you control until it leaves the battlefield"): phase writes
   `duration: null` where Glorious Protector's same clause has `UntilHostLeavesPlay`, so the
