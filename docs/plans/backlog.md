@@ -109,23 +109,20 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   - A granted activated ability on its holder is read as yours (CR 602.2): the "any" side
     (a page watching any creature leave) no longer counts an opponent's Sliver bouncing or
     damaging itself, as it never counted an opponent's granted cost.
-  - A PUT OF MILLED CARDS IS A CARD LEAVING YOUR GRAVEYARD, and the need does not see it
-    (the review of the milled-set slice, `~/mtg/tuner-work/cause-graph/drafts/review-lluwen-milled-set.md`,
-    M1): `need_reads._takes_from_your_graveyard` reads only a typed `origin`. With
-    `zone_change_origins(node, root)` it would read a put of milled cards as a card leaving
-    your graveyard (CR 701.17a: a milled card is put into the graveyard; 701.17c: "An
-    effect that refers to a milled card can find that card in the zone it moved to from
-    the library, as long as that zone is a public zone"), admitting Lluwen, Dredger's
-    Insight and the other milled-set puts with no `origin` (56 `ChangeZone`; the 8
-    `ChangeZoneAll` phase types with `origin: Graveyard` already pass) to the "cards
-    leaving your graveyard" pages (Quintorius, History Chaser and nine more
-    commander-eligible cards). Main had Lluwen there only through the wrong recursion key;
-    it is off them now, as every other milled-set put always was. A scored slice. With
-    it: pin the "Creature Land" label in `test_lluwen_asks_no_cards_reaching_your_graveyard`
-    (it fails today on any "reaching your graveyard" label, so a later land need for the
-    Worm ability would break it); and `reads.milled_set` misses three milled sets that sit
-    behind another clause (Elvish Elegy, Ripples of Undeath, Locke, Treasure Hunter; none
-    puts a card on a library, so nothing moves).
+  - Left by "a put of milled cards is a card leaving your graveyard" (ADR-0070's amendment of
+    that name; the put of milled cards itself is done): the "cards leaving your graveyard"
+    need still does not see (a) three milled sets behind another clause, which
+    `reads.milled_set` (the nearest earlier clause) does not reach: Elvish Elegy (a parked
+    perpetual pump between), Ripples of Undeath (a `PayCost`), Locke, Treasure Hunter (a
+    `Token`, which can make what a back reference names); no one walk covers the three
+    without moving `earlier_clause`'s other readers; (b) a put from a graveyard on a
+    library that is no milled set (81 cards, 80 Commander-legal: Glowspore Shaman, Academy
+    Ruins, Haunted Crossroads; the read takes only `change_zone`); (c) a `ChangeZone` with
+    no typed origin whose filter names a graveyard (56 cards, 53 Commander-legal:
+    Counterbore, Extirpate, Gerrard, Weatherlight Hero), which `zone_change_origins`'
+    filter arm would admit. Each is a card leaving a graveyard by CR 603.10a; whose
+    graveyard needs reading for (c) (much of it is graveyard hate aimed at an opponent).
+    Census: `~/mtg/tuner-work/cause-graph/impact/milled-put-leaves-graveyard/census.txt`.
   - `precon-score` cannot use the old scoring folder as its root yet, though
     `docs/proof-kit.md` says to point `MTG_SKILLS_PRECON_SCORE_DIR` at it: the folder's
     `cache-X` was made by the old scripts and holds card data the kit did not link (four
