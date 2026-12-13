@@ -13615,6 +13615,47 @@ def chosen_by_a_scoped_player(
     return None
 
 
+def chosen_by_each_player_of_their_own(root: object, choice: object) -> bool:
+    """Whether a choice (phase's ``TargetOnly``) is one each player makes of a
+    permanent they control: its filter's controller is the scoped player and
+    the wrapper that owns it scopes every player (``player_scope: All``):
+    "Each player chooses a creature they control" (Divine Reckoning). Not
+    "Choose up to one creature" (Duneblast: the controller alone chooses, of
+    any player's) nor "Choose a creature at random" (Last One Standing: one
+    in all)."""
+    return (
+        root is not None
+        and tag_of(choice) == "TargetOnly"
+        and filter_controller(getattr(choice, "target", None)) == "ScopedPlayer"
+        and effect_owner_player_scope(root, choice) == "All"
+    )
+
+
+def spares_tracked_set(target: object) -> bool:
+    """Whether a mass instruction's filter leaves out the tracked set ("the
+    rest": a ``Not InTrackedSet`` property; "Choose up to one creature.
+    Destroy the rest." — Duneblast)."""
+    return any(
+        tag_of(p) == "Not" and tag_of(getattr(p, "prop", None)) == "InTrackedSet"
+        for p in list_field(target, "properties")
+    )
+
+
+def kept_by_each_player(root: object, node: object) -> object | None:
+    """The choice whose permanents a mass instruction spares, where each player
+    made it of their own (:func:`chosen_by_each_player_of_their_own`): the
+    instruction's filter leaves out the tracked set
+    (:func:`spares_tracked_set`) and its nearest earlier clause
+    (:func:`earlier_clause`) is that choice. "Each player chooses a creature
+    they control. Destroy the rest." (Divine Reckoning): each player keeps the
+    creature they chose. ``None`` for any other instruction (Duneblast's
+    ``ChooseObjectsIntoTrackedSet``, which its controller alone makes)."""
+    if root is None or not spares_tracked_set(getattr(node, "target", None)):
+        return None
+    choice = earlier_clause(root, node)
+    return choice if chosen_by_each_player_of_their_own(root, choice) else None
+
+
 def moved_by_each_scoped_player(
     root: object, node: object, target: object, unit: AbilityUnit | None
 ) -> bool:

@@ -121,6 +121,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     is_zone_fact,
     iter_cost_leaves,
     iter_static_defs,
+    kept_by_each_player,
     list_field,
     looped_population,
     memo_on,
@@ -2223,7 +2224,9 @@ def _link(
         targeted=not on_host
         and root is not None
         and effect_targets_object(root, node, unit, target),
-        keeps=_creatures_kept(node) if tag == "ChooseAndSacrificeRest" else 0,
+        keeps=_creatures_kept(node)
+        if tag == "ChooseAndSacrificeRest"
+        else _creatures_each_keeps(root, node),
         # "that player" under "each player …" (Living Death) is every player
         one_player=reach == "all"
         and filter_controller(target) in _ONE_PLAYER
@@ -2485,6 +2488,20 @@ def _creatures_kept(node: TypedMirrorNode) -> int:
     fixed = getattr(count, "max", count)
     value = getattr(fixed, "value", None)
     return value if isinstance(value, int) else 0
+
+
+def _creatures_each_keeps(root: object, node: TypedMirrorNode) -> int:
+    """How many creatures each player keeps where a mass instruction spares
+    what each player chose of their own (``reads.kept_by_each_player``: "Each
+    player chooses a creature they control. Destroy the rest." — Divine
+    Reckoning: one): the number the choice takes, where it can name a
+    creature; else none (Duneblast's choice is its controller's alone)."""
+    choice = kept_by_each_player(root, node)
+    if choice is None or not filter_can_name_creature(
+        getattr(choice, "target", None), self_is_creature=False
+    ):
+        return 0
+    return effect_target_count(root, choice)
 
 
 def _noncreature_arms(

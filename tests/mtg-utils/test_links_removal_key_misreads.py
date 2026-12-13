@@ -7,10 +7,12 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.impact import BOARDS, impact
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
     removes_one,
     sweeps,
+    sweeps_for_a_row,
 )
 from mtg_utils._card_ir.clause_grammar import names_your_own_target
 from mtg_utils.testkit import test_card
@@ -125,6 +127,41 @@ def test_destroy_the_rest_is_a_sweep(name):
     assert link.types == ("Creature",)
     assert sweeps(link)
     assert not removes_one(link)
+
+
+def test_each_players_own_choice_spared_keeps_one_per_player():
+    """'Each player chooses a creature they control. Destroy the rest.'
+    (Divine Reckoning): each player keeps the creature they chose, the keep
+    read off the choice's structure (``reads.kept_by_each_player``), so the
+    number reads Cataclysm's ("Each player chooses ... an artifact, a
+    creature, an enchantment, and a land, then sacrifices the rest") on every
+    board and side, and on Brawl one use is under the wipe line."""
+    (link,) = _links("Divine Reckoning")
+    assert link.keeps == 1
+    reckoning, cataclysm = test_card("Divine Reckoning"), test_card("Cataclysm")
+    for board in BOARDS.values():
+        for side in ("theirs", "yours"):
+            assert impact(reckoning, board, side)[0] == pytest.approx(
+                impact(cataclysm, board, side)[0]
+            )
+    assert not sweeps_for_a_row(reckoning, BOARDS["brawl"])
+    assert sweeps_for_a_row(reckoning, BOARDS["commander"])
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Choose up to one creature. Destroy the rest.": its controller alone
+        # keeps one, of any player's (its ruling: "You decide which creature to
+        # spare")
+        "Duneblast",
+        # "Choose a creature at random, then destroy the rest.": one in all
+        "Last One Standing",
+    ],
+)
+def test_a_choice_not_each_players_keeps_none_per_player(name):
+    (link,) = _links(name)
+    assert link.keeps == 0
 
 
 # ── Land-only destruction read untyped ────────────────────────────────────────

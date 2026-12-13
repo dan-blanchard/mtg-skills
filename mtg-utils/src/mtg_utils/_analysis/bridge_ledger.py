@@ -103,6 +103,10 @@ from mtg_utils._card_ir.crosswalk import (
     trigger_turn_constraint,
     unit_keyword_grants,
 )
+from mtg_utils._card_ir.crosswalk.reads import (
+    chosen_by_each_player_of_their_own,
+    spares_tracked_set,
+)
 from mtg_utils._card_ir.recovery import ANY_TARGET, TARGET_OBJECT
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -1411,13 +1415,12 @@ def keep_n_shape_b_reads(tree: ConceptTree) -> list[tuple[str, str]]:
                 ):
                     continue
                 ctrl = filter_controller(target)
-                owner = effect_owner_player_scope(unit.node, c.node)
                 # One-sidedness first: phase v0.104.0 binds Archfiend of
                 # Depravity's "that player chooses" (an opponent's end step) as
                 # ScopedPlayer under an All wrapper, the symmetric shape.
                 if ctrl in ("You", "ScopedPlayer") and _knw_one_sided(unit, c.node):
                     pending = "opponents"
-                elif ctrl == "ScopedPlayer" and owner == "All":
+                elif chosen_by_each_player_of_their_own(unit.node, c.node):
                     pending = "each"
                 continue
             if (
@@ -1429,15 +1432,6 @@ def keep_n_shape_b_reads(tree: ConceptTree) -> list[tuple[str, str]]:
                 pending = None
         out.extend(_keep_n_tracked_rest(unit))
     return out
-
-
-def _spares_tracked_set(target: object) -> bool:
-    """Whether a mass effect's filter leaves out the tracked set ("the rest":
-    a ``Not InTrackedSet`` property)."""
-    return any(
-        tag_of(p) == "Not" and tag_of(getattr(p, "prop", None)) == "InTrackedSet"
-        for p in getattr(target, "properties", None) or ()
-    )
 
 
 def _keep_n_tracked_rest(unit: AbilityUnit) -> list[tuple[str, str]]:
@@ -1462,7 +1456,7 @@ def _keep_n_tracked_rest(unit: AbilityUnit) -> list[tuple[str, str]]:
             chosen
             and t in ("DestroyAll", "SacrificeAll")
             and set(filter_core_types(target)) & KEEP_N_CHOOSE_TYPES
-            and _spares_tracked_set(target)
+            and spares_tracked_set(target)
         ):
             scope = "opponents" if _knw_one_sided(unit, c.node) else "each"
             out.append((scope, c.raw or ""))
