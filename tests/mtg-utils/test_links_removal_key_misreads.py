@@ -63,6 +63,12 @@ def test_damage_to_a_creature_stays(name):
     assert _creature_damage(name)
 
 
+def test_damage_to_a_spells_controller_is_no_creature_link():
+    """'~ deals that much damage to that creature's or spell's controller'
+    (Justice; a misparsed_shapes row)."""
+    _no_creature_damage("Justice")
+
+
 # ── Your own creature read as either side ─────────────────────────────────────
 
 

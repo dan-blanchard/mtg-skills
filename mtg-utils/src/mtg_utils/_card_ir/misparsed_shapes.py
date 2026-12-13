@@ -830,6 +830,20 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``test_dropped_owned_target_canary`` fails
   once phase types the owner.
 
+* **Damage to a spell's controller typed as damage to the spell.** "Whenever
+  a red creature or spell deals damage, ~ deals that much damage to that
+  creature's or spell's controller" (Justice) is typed as a ``DealDamage`` of
+  ``TriggeringSource``, the source itself. A spell is dealt no damage (CR
+  120.1: battles, creatures, planeswalkers and players are), so where the
+  damage trigger's source can be a spell (a ``Typed`` ``Card`` arm of its
+  ``valid_source``) the recipient is written as phase writes "that source's
+  controller" (Flameblade Angel: ``ParentTargetController``). Of the three
+  damage triggers dealing damage to their ``TriggeringSource`` at v0.133.0,
+  Justice is the only one whose source can be a spell (Guilty Conscience's
+  enchanted creature and Tephraderm's creature are rightly dealt it): no
+  description check. ``test_spell_source_damage_canary`` fails once phase
+  types the controller.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2188,6 +2202,36 @@ def _revealed_card_check(condition: object) -> dict | None:
     return {"type": "RevealedHasCardType", "card_types": list(filt["type_filters"])}
 
 
+def _names_a_spell(filt: object) -> bool:
+    """Whether a source filter can be a spell: a ``Typed`` arm typed ``Card``
+    (phase's spell, Tephraderm's "Whenever a spell deals damage to ~"), the
+    filter itself or an arm of its ``Or``."""
+    if not isinstance(filt, dict):
+        return False
+    if filt.get("type") == "Or":
+        return any(_names_a_spell(arm) for arm in filt.get("filters") or ())
+    return filt.get("type") == "Typed" and "Card" in (filt.get("type_filters") or ())
+
+
+def _spell_sources_damaged(rec: dict) -> list[dict]:
+    """Each ``DealDamage`` of ``TriggeringSource`` in a damage trigger whose
+    source can be a spell: a spell is dealt no damage (CR 120.1: only a
+    battle, creature, planeswalker or player is), so the recipient is the
+    source's controller ("Whenever a red creature or spell deals damage, ~
+    deals that much damage to that creature's or spell's controller" —
+    Justice, the one at v0.133.0)."""
+    return [
+        effect
+        for trig in rec.get("triggers") or ()
+        if isinstance(trig, dict)
+        and trig.get("mode") == "DamageDone"
+        and _names_a_spell(trig.get("valid_source"))
+        for body in _chain(trig.get("execute"))
+        if (effect := body.get("effect") or {}).get("type") == "DealDamage"
+        and (effect.get("target") or {}).get("type") == "TriggeringSource"
+    ]
+
+
 def _chained(bodies: list[dict], tail: object) -> object:
     """``bodies`` chained one after another, then ``tail``; its head."""
     nexts = [*bodies[1:], tail]
@@ -3481,7 +3525,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     dug_exiles = _dug_card_exiles(rec)
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
+    spell_sources = _spell_sources_damaged(rec)
     found = (
+        spell_sources,
         dropped_owned,
         milled_puts,
         dug_exiles,
@@ -3535,6 +3581,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for effect in spell_sources:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"] = {"type": "ParentTargetController"}
     for trig in token_unlesses:
         target = memo[id(trig)]
         assert isinstance(target, dict)

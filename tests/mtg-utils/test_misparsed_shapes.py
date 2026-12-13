@@ -2992,3 +2992,32 @@ def test_dropped_owned_target_canary():
 )
 def test_targets_you_own(text, phrases):
     assert targets_you_own(text) == tuple(frozenset(p) for p in phrases)
+
+
+def _trigger_damage(face: dict, index: int = 0) -> dict:
+    """The ``DealDamage`` effect in a face's trigger's chain."""
+    body = face["triggers"][index]["execute"]
+    while body["effect"]["type"] != "DealDamage":
+        body = body["sub_ability"]
+    return body["effect"]
+
+
+@pytest.mark.retirement_canary
+def test_spell_source_damage_canary():
+    """Justice's "Whenever a red creature or spell deals damage, ~ deals that
+    much damage to that creature's or spell's controller": phase types the
+    damage on ``TriggeringSource``, the source, which can be a spell (no
+    damage is dealt to a spell, CR 120.1). The stage writes Flameblade Angel's
+    "that source's controller" (``ParentTargetController``); Guilty
+    Conscience's and Tephraderm's damage to their creature are left alone."""
+    (rec,) = test_phase_records("Justice")
+    assert _trigger_damage(rec, 1)["target"] == {"type": "TriggeringSource"}, (
+        "misparsed_shapes spell-source damage: RETIRE-READY — phase types "
+        "Justice's controller. Delete _spell_sources_damaged and this canary."
+    )
+    fixed = _trigger_damage(correct_misparsed_shapes(rec), 1)
+    assert fixed["target"] == {"type": "ParentTargetController"}
+    assert _trigger_damage(rec, 1)["target"] == {"type": "TriggeringSource"}
+    for name in ("Guilty Conscience", "Tephraderm"):
+        (other,) = test_phase_records(name)
+        assert correct_misparsed_shapes(other) is other, name
