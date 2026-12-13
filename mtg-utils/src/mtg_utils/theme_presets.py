@@ -2273,7 +2273,6 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "bounce/fight/-X effects (intentionally generous)."
         ),
         signal_keys=(
-            "removal",
             "exile_removal",
             "mass_removal",
             "mass_bounce",
@@ -2281,23 +2280,30 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "bounce_tempo",
             "fight_makers",
         ),
+        # The ``removal`` key's TARGETED removal only (the owner's decision of
+        # 2026-12-14, "targeted removal only"): the count with no measured board
+        # (the 60-card interaction role, the set scan, the search prefilter) reads
+        # removal that targets (Murder, Lightning Bolt), not an untargeted,
+        # combat-tied or granted kill the key also holds (Alaborn Zealot, Ohran
+        # Viper, The Tabernacle at Pendrell Vale): ``removal|you|target``.
+        signal_idents=("removal|you|target",),
         # The toughness half of ``debuff_makers`` (2026-10-23): a power-only
         # shrink — the creature Animate Dead returns gets -1/-0 — removes
         # nothing, so the whole key made Animate Dead an interaction card.
         concept=_toughness_debuff_concept,
         should_match=(
-            "Murder",  # bare `removal` key
+            "Murder",  # removal|you|target
             "Swords to Plowshares",  # exile_removal
             "Wrath of God",  # mass_removal
             "Evacuation",  # mass_bounce
             "Counterspell",  # counter_control
-            "Lightning Bolt",  # removal — "any target" burn (CR 115.4)
+            "Lightning Bolt",  # removal|you|target — "any target" burn (CR 115.4)
             "Boomerang",  # bounce_tempo
             "Prey Upon",  # fight_makers
             "Disfigure",  # a toughness debuff (concept arm)
             "Toxic Deluge",  # mass_removal + a toughness debuff (dynamic -X/-X)
-            "Condemn",  # removal — single-target tuck (task #88)
-            "Chaos Warp",  # removal — single-target tuck, any permanent
+            "Condemn",  # removal|you|target — single-target tuck (task #88)
+            "Chaos Warp",  # removal|you|target — single-target tuck, any permanent
         ),
         should_not_match=(
             "Llanowar Elves",
@@ -2308,6 +2314,10 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             # player-only damage (CR 120.3a: that player loses life) — the
             # `direct_damage` burn lane, never a removal-family key
             "Guttersnipe",
+            # in the `removal` key by an untargeted kill, not the targeted count
+            "Ohran Viper",
+            "Alaborn Zealot",
+            "The Tabernacle at Pendrell Vale",
         ),
     ),
     # Pacify aura (task #87): the dedicated structural concept the

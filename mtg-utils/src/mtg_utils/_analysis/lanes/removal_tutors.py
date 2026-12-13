@@ -794,14 +794,27 @@ def _removal(tree: ConceptTree) -> list[Signal]:
     2026-12-12); damage that can only remove a planeswalker is out (Lava Axe:
     the owner's decision of 2026-12-12), as are a planeswalker's ultimate, an
     exile, a return to hand, a fight, a sweep and lands alone (each its own key).
-    A card the links cannot read yet keeps the key by a bridge-ledger row."""
+    A card the links cannot read yet keeps the key by a bridge-ledger row.
+
+    ``removal|you|target`` beside it where a link of the view is ``targeted``
+    (the permanent is a target its controller chose: CR 115.1, 115.10a): the
+    count of removal with no measured board reads it (the ``removal`` preset;
+    the owner's decision of 2026-12-14, "targeted removal only"). It opens no
+    avenue: the "Removal / interaction" serve counts the bare ident alone. An
+    Aura's kill of the creature it enchants is no ``targeted`` link (the Aura
+    spell targets as it is cast, CR 115.1b, the Aura permanent's ability
+    does not), so no such card holds the subject."""
     # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
     # import would cycle while the ``lanes`` package initializes.
     from mtg_utils._analysis.links.labels import key_view_links
 
-    if key_view_links(tree, "removal"):
-        return [Signal("removal", "you", "", "", tree.name, "high")]
-    return []
+    links = key_view_links(tree, "removal")
+    if not links:
+        return []
+    signals = [Signal("removal", "you", "", "", tree.name, "high")]
+    if any(link.targeted for link in links):
+        signals.append(Signal("removal", "you", "target", "", tree.name, "high"))
+    return signals
 
 
 # ─── Task #83 structural-view helper: removal/edict TARGET TYPE ───────────
