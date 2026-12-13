@@ -202,3 +202,32 @@ removal-row exit is the scored move the owner named; Get Out, Become Anonymous a
 move the removal row as well.
 
 `misparsed_shapes` holds 51 rows (48 before), each but one with its canary.
+
+### The review, the scoring run and the owner's decisions
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-removal-keys-2-fixes.md`)
+read every mover from its text, recounted the movers from the two dumps, recomputed
+Predatory Urge and Paroxysm by hand (0.6240 uses times the kill level 0.915 = 0.5710 on
+Commander; 0.8773 times 0.915 times the condition value 0.70 = 0.5619), scanned the whole
+bulk for a granted activated ability whose effect lands on its holder (four cards:
+Hibernation Sliver, Predatory Urge, Psionic Sliver, and Deadeye Navigator, already yours)
+and ran each mutation against a named test: MERGE AFTER TEXT FIXES, applied in 84c16ba6. Its
+one finding of substance is Lluwen's row (below). Scoring run N169 on 84c16ba6 against N168:
+0 changed swap pairs on the 25, the held-out 20 and the fresh decks (Sliver Swarm, the one
+scoring deck holding a mover, reads 3.658 to 3.624 expected removals, under its floor before
+and after). CI's checks on 84c16ba6: green.
+
+The owner's decisions (by picker, 2026-12-14, after the review):
+
+- **Paroxysm: "In, as built".** It stays in the removal row at one take at the one condition
+  value (0.5619 on Commander against a line of 0.43). A hand reading by the chance of
+  revealing a land at each upkeep (37 lands in 99) gives 0.300 after one upkeep, 0.488
+  after two and 0.606 after three. The +3/+3 it gives the enchanted creature on the other
+  upkeeps is weighed by no number (the backlog).
+- **Lluwen: "Merge now, fix next".** The row writes Glowspore Shaman's "from your graveyard"
+  where the card says "from among the milled cards", so two readers act on the wider
+  wording: the `creature_recursion|you|library` lane and, as a commander, the need
+  "Creature Land cards reaching your graveyard". Both are known wrong on main until the
+  next slice writes phase's `TrackedSetFiltered` form and teaches `draws._library_put` and
+  the `topdeck_stack` lane that a tracked set of milled cards is in the graveyard (Lluwen
+  alone in the bulk has a library put of such a set).

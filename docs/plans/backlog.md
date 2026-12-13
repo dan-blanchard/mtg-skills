@@ -86,6 +86,13 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
     (right by its text). Its trigger repeats each upkeep until a land is revealed; the
     number reads one take at the one condition value (an Aura on its creature counts once),
     a floor.
+    The owner kept it in the removal row ("In, as built", 2026-12-14); the +3/+3 it gives
+    the enchanted creature on every upkeep that reveals no land is weighed by no number.
+  - From the review: `_dropped_owned_targets` matches type words inside any "you own" phrase
+    of the same description; at v0.133.0 that reaches Become Anonymous alone, and the pin
+    bump's census is what would show a future over-match. Remove Enchantments' "destroy all
+    other enchantments" link reads `whose yours` on main, though the item above calls its
+    destroy half real removal: re-read the card before acting on either.
   - A granted activated ability on its holder is read as yours (CR 602.2): the "any" side
     (a page watching any creature leave) no longer counts an opponent's Sliver bouncing or
     damaging itself, as it never counted an opponent's granted cost.
