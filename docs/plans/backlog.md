@@ -127,14 +127,14 @@ switches: the link misreads its recount found", 2026-12-14; outputs
 labels, part three: the removal key", 2026-12-14; outputs
 `~/mtg/tuner-work/cause-graph/impact/removal-key/`)
 
-- **Aura kills and the targeted count.** 26 legal Auras are in the `removal` key only by a
-  kill of the creature they enchant (Paroxysm, Watery Grasp, Yoke of the Damned, Aggression,
-  Venom, Guilty Conscience; `auras.txt`): no such link is `targeted` (CR 115.1b: the Aura
-  permanent targets nothing, the Aura spell does), so none holds `removal|you|target`, and 25
-  leave or never enter the no-board interaction count (the owner's 177 / 41 counted them in);
-  the 2HG removal-reach bucket keeps them by the key. For the crimes slice, which needs the Aura
-  spell's target anyway (CR 303.4a), and an odd offer for the owner (the amendment).
-- **Ledger rows the `removal` key keeps** (23 cards, ten rows, each with a `target` twin)
+- **Aura kills and the crimes page.** The `removal|you|target` subject takes an Aura whose
+  removal is of the object it enchants (`labels.removes_its_aura_target`, the coordinator's
+  G132 (1)); `DeathLink.targeted` stays false for those links (the Aura permanent targets
+  nothing, CR 115.1b), so the crimes slice reads the same Aura test. An Aura whose record
+  drops its enchant restriction (the 27 faces below) reads no enchant ability: none is in
+  the key today.
+- **Ledger rows the `removal` key keeps** (23 cards, eleven rows, each with a `target`
+  twin and, where the removal is damage, a `damage` twin)
   until the links read: a parked clause opening on its own event
   (`deaths._recovered_held`: Argentum Masticore, Chomping Mastasaur, Keranos, Magma
   Pummeler); a parked burn of a counted amount (`deaths._recovered_amount`: nine cards); the
@@ -149,17 +149,21 @@ labels, part three: the removal key", 2026-12-14; outputs
   enchantments; Basalt Golem's delayed one) is in no removal key: the view takes a sacrifice
   only of a target (G125 (4)). Whether an Aura's own creature sacrificed is removal is the
   same question as its destroy, which the key holds.
-- **The `burn` preset lost damage the view does not hold** (`burn-leavers-with-damage.txt`):
-  the three ledger damage cards with no `direct_damage` (Brightflame, Combo Attack, Grim
-  Contest: a concept arm reads links, not rows), damage sweeps (Klauth's Will, Sagittars'
-  Volley, Smash to Dust), and fights (Plow Through, Kogla, the Titan Ape). An odd offer for
-  the owner (the amendment).
-- **The 2HG removal reach moved on 26 legal cards** where G125 (2) asked for none (the
-  amendment): 20 out that lose the key by the rules, and in, three targeted removals newly
-  in the count and three planeswalkers whose ultimate's emblem deals damage to any target
-  (Chandra, Spark Hunter; Koth of the Hammer; Lukka, Wayward Bonder). The walk
-  (`removal_edict_answers`) reads an emblem's damage though it takes no ultimate's own
-  removal: a read of `reads.is_ultimate` on the emblem's maker would take them out.
+- **The `burn` preset's sweep arm reads every damage sweep** (`labels.damages_all`), so
+  196 legal sweeps it never held entered with G132 (2) (Pyroclasm, Anger of the Gods);
+  fights and damage to your own permanents only left by the same ruling.
+- **The shared removal walk's granted-body read takes no ultimate out**
+  (`removal_tutors._removal_answers`' second loop skips no `out_of_reach` unit): an
+  ultimate's emblem damage (Koth of the Hammer's [-5], Chandra, Spark Hunter's [-7]) is an
+  answer of the walk the interaction job read and the `*-removal` presets read. The 2HG
+  scan holds it back on its own side (G132 (3)); fixing the walk moves the job read: its
+  own slice.
+- **A tuner test under a real HOME rebuilds the real signals index.**
+  `_tuner/swaps.need_avenues` seeds the index from `bulk_loader.default_bulk_path()`, which
+  `tests/conftest.py` does not redirect, so a tuner test run outside CI's empty HOME loads,
+  finds stale and rebuilds `~/.cache/mtg-skills/mtgjson/AllPrintings.json.signals.pkl` (it
+  happened on 2026-12-13 from the removal key's slice): "Tests never touch the real caches"
+  is not true of it. Not fixed: run every pytest as CI does until it is.
 - **The crimes page** (its own slice next, the owner's "By the rule"): it still reads the
   key, so 119 legal untargeted kills are newly on it (Ohran Viper, Aether Flash, Alaborn
   Zealot, the Aura kills) and the planeswalker-only burns are off it (Lava Axe and Boros
