@@ -741,6 +741,34 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   can name only the dug card, no read misreads it, and they are left
   alone. ``test_dug_card_exile_canary`` fails once phase types the set.
 
+* **An Aura's destroy after a reveal, typed on the revealed card.** "At the
+  beginning of the upkeep of enchanted creature's controller, that player
+  reveals the top card of their library. If that card is a land card,
+  destroy that creature. Otherwise, it gets +3/+3 until end of turn."
+  (Paroxysm) is parsed as a ``RevealTop``, then a ``Destroy`` of
+  ``ParentTarget`` under a ``TargetMatchesFilter`` of ``Land``: every read
+  takes the destroy as of the revealed land card, checked as a land. The
+  revealed card is in a library, no permanent (CR 110.1), and only a
+  permanent is destroyed or sacrificed (CR 701.8a, 701.21a): "that
+  creature" is the one the Aura enchants (CR 303.4b). The destroy is
+  written in the form phase types for "destroy enchanted creature"
+  (Yoke of the Damned, Parallax Dementia: a ``Typed`` ``Creature`` with
+  ``EnchantedBy``), and its condition in the form phase types for a check
+  of the revealed card ("If it's a land card, untap this creature" —
+  Harsh Deceiver's ``RevealedHasCardType``). Gate: a noncreature,
+  non-bestow Aura's trigger body destroying or sacrificing
+  ``ParentTarget`` right after a reveal, no earlier body naming an object;
+  no description check, the structure alone being exact: census at
+  v0.133.0 (``impact/removal-keys-2-fixes/paroxysm-census.txt``), of the 50
+  bodies (48 faces) with a removal verb on ``ParentTarget`` right after a
+  reveal it is the only destroy or sacrifice (the other 49 are a
+  ``ChangeZone`` of the revealed card), and of the 39 bodies of noncreature
+  Auras' triggers acting on
+  ``ParentTarget`` with no earlier object the others follow no reveal
+  (their ``ParentTarget`` is the trigger's own object, which the links
+  read). ``test_aura_revealed_destroy_canary`` fails once phase types the
+  enchanted creature.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2024,19 +2052,25 @@ _ENCHANTED_CREATURE = {
 }
 
 
+def _noncreature_aura(rec: dict) -> bool:
+    """Whether the face is an Aura that is no creature: a bestow card is a
+    creature when not attached and is not one."""
+    card_type = rec.get("card_type") or {}
+    if not isinstance(card_type, dict):
+        return False
+    if "Aura" not in (card_type.get("subtypes") or ()) or "Creature" in (
+        card_type.get("core_types") or ()
+    ):
+        return False
+    return not any(_raw_keyword(k) == "Bestow" for k in rec.get("keywords") or ())
+
+
 def _aura_self_pumps(rec: dict) -> list[dict]:
     """The pumps a noncreature Aura's trigger writes on ``SelfRef``: a
     noncreature permanent has no power or toughness (CR 208.3), so "it gets
     +3/+3" is the enchanted creature (Paroxysm, the one at v0.131.0). A bestow
     card is a creature when not attached and stays out."""
-    card_type = rec.get("card_type") or {}
-    if not isinstance(card_type, dict):
-        return []
-    if "Aura" not in (card_type.get("subtypes") or ()) or "Creature" in (
-        card_type.get("core_types") or ()
-    ):
-        return []
-    if any(_raw_keyword(k) == "Bestow" for k in rec.get("keywords") or ()):
+    if not _noncreature_aura(rec):
         return []
     return [
         effect
@@ -2046,6 +2080,50 @@ def _aura_self_pumps(rec: dict) -> list[dict]:
         if (effect := body.get("effect") or {}).get("type") == "Pump"
         and (effect.get("target") or {}).get("type") == "SelfRef"
     ]
+
+
+#: The instructions that act on a permanent alone (CR 701.8a: "To destroy a
+#: permanent, move it from the battlefield to its owner's graveyard"; 701.21a:
+#: "A player can't sacrifice something that isn't a permanent").
+_PERMANENT_ONLY_VERBS = frozenset({"Destroy", "Sacrifice"})
+
+
+def _aura_revealed_removals(rec: dict) -> list[dict]:
+    """Each body holding a destroy or sacrifice of ``ParentTarget`` a
+    noncreature Aura's trigger writes right after a reveal, with no earlier
+    body naming an object: the revealed card is in a library, no permanent
+    (CR 110.1), so "that creature" is the enchanted one (Paroxysm, the one at
+    v0.133.0)."""
+    if not _noncreature_aura(rec):
+        return []
+    return [
+        body
+        for trig in rec.get("triggers") or ()
+        if isinstance(trig, dict)
+        for body, earlier in _with_earlier(_chain(trig.get("execute")))
+        if not earlier.object
+        and str((earlier.last or {}).get("type") or "").startswith("Reveal")
+        and (effect := body.get("effect") or {}).get("type") in _PERMANENT_ONLY_VERBS
+        and (effect.get("target") or {}).get("type") == "ParentTarget"
+    ]
+
+
+def _revealed_card_check(condition: object) -> dict | None:
+    """A ``TargetMatchesFilter`` of card types alone, written as phase's check
+    of the revealed card ("If it's a land card, untap ~" — Harsh Deceiver's
+    ``RevealedHasCardType``); ``condition`` itself for any other."""
+    filt = condition.get("filter") if isinstance(condition, dict) else None
+    if not (
+        isinstance(condition, dict)
+        and condition.get("type") == "TargetMatchesFilter"
+        and isinstance(filt, dict)
+        and filt.get("type") == "Typed"
+        and not filt.get("properties")
+        and filt.get("type_filters")
+        and all(isinstance(t, str) for t in filt["type_filters"])
+    ):
+        return condition if isinstance(condition, dict) else None
+    return {"type": "RevealedHasCardType", "card_types": list(filt["type_filters"])}
 
 
 def _chained(bodies: list[dict], tail: object) -> object:
@@ -3231,6 +3309,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     paid_its = _paid_then_it_bodies(rec)
     heroic_its = _heroic_it_effects(rec)
     aura_pumps = _aura_self_pumps(rec)
+    aura_removals = _aura_revealed_removals(rec)
     moved_its = _moved_away_its(rec)
     boons = _flattened_boons(rec)
     bites = _bite_recipients(rec)
@@ -3294,6 +3373,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         paid_its,
         heroic_its,
         aura_pumps,
+        aura_removals,
         moved_its,
         boons,
         bites,
@@ -3457,6 +3537,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "SelfRef"}
+    for body in aura_removals:
+        target = memo[id(body)]
+        assert isinstance(target, dict)
+        target["effect"]["target"] = copy.deepcopy(_ENCHANTED_CREATURE)
+        target["condition"] = _revealed_card_check(target.get("condition"))
     for effect in aura_pumps:
         target = memo[id(effect)]
         assert isinstance(target, dict)

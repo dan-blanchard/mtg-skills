@@ -2860,3 +2860,37 @@ def test_dug_card_exile_canary():
     assert exile(rec)["target"] == {"type": "ParentTarget"}  # untouched
     (surgery,) = test_phase_records("Psychic Surgery")
     assert correct_misparsed_shapes(surgery) is surgery
+
+
+@pytest.mark.retirement_canary
+def test_aura_revealed_destroy_canary():
+    """Paroxysm's "that player reveals the top card of their library. If that
+    card is a land card, destroy that creature": phase types the destroy on
+    ``ParentTarget`` after the ``RevealTop`` under a ``TargetMatchesFilter`` of
+    ``Land``, so every read destroys the revealed land card. The stage writes
+    Yoke of the Damned's "destroy enchanted creature" and Harsh Deceiver's
+    check of the revealed card (``RevealedHasCardType``); Erosion's destroy of
+    its trigger's own land and Coiling Oracle's move of its revealed card are
+    left alone."""
+    (rec,) = test_phase_records("Paroxysm")
+
+    def destroy(face: dict) -> dict:
+        return face["triggers"][0]["execute"]["sub_ability"]
+
+    assert destroy(rec)["effect"]["target"] == {"type": "ParentTarget"}, (
+        "misparsed_shapes Aura revealed destroy: RETIRE-READY — phase types "
+        "Paroxysm's destroy on the enchanted creature. Delete "
+        "_aura_revealed_removals and this canary."
+    )
+    fixed = destroy(correct_misparsed_shapes(rec))
+    assert fixed["effect"]["type"] == "Destroy"
+    assert fixed["effect"]["target"]["type_filters"] == ["Creature"]
+    assert fixed["effect"]["target"]["properties"] == [{"type": "EnchantedBy"}]
+    assert fixed["condition"] == {
+        "type": "RevealedHasCardType",
+        "card_types": ["Land"],
+    }
+    assert destroy(rec)["effect"]["target"] == {"type": "ParentTarget"}  # untouched
+    for name in ("Erosion", "Coiling Oracle"):
+        (other,) = test_phase_records(name)
+        assert correct_misparsed_shapes(other) is other, name

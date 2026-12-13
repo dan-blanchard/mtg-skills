@@ -172,3 +172,49 @@ def test_fix_2_get_out(board, uses, per_use):
     # (``roles.removals_a_game``): 1.1647 / 1.1430 / 1.4830 -> 1.0
     assert not removes_for_a_row(card, board)
     assert removals_a_game(card, board) == 1.0
+
+
+# ── 3. Paroxysm: an Aura's destroy after a reveal ──────────────────────────────
+
+
+def test_paroxysm_destroys_the_creature_it_enchants():
+    # "At the beginning of the upkeep of enchanted creature's controller, that
+    # player reveals the top card of their library. If that card is a land
+    # card, destroy that creature. Otherwise, it gets +3/+3 until end of turn."
+    # The destroy is of the enchanted creature (any player's: "Enchant
+    # creature"), under the check of the revealed card; it was read as a
+    # destroy of the revealed land card, on the "Land destruction" page.
+    card = test_card("Paroxysm")
+    (link,) = card_leave_links(card)
+    assert (link.route, link.whose, link.types, link.conditional) == (
+        "destroy",
+        "either",
+        ("Creature",),
+        True,
+    )
+    assert not card_key_view_links(card, "land_destruction")
+    assert "land_destruction" not in _keys("Paroxysm")
+
+
+@pytest.mark.parametrize(
+    ("board", "uses"),
+    [
+        # Paroxysm ({1}{R} Aura): one take (an Aura goes with the creature it
+        # takes), in the share of seen copies of a 2-mana permanent cast
+        # (0.8300 / 0.8533 / 0.8773, Yoke of the Damned's), at the timed kill
+        # level 0.915 on their side, times the one condition value 0.70 (the
+        # owner's ruling ONE-VALUE: "If that card is a land card"). Was 0 on
+        # both sides; it now counts toward the removal row on every board.
+        (LIMITED, 0.8300),
+        (BRAWL, 0.8533),
+        (COMMANDER, 0.8773),
+    ],
+    ids=_id,
+)
+def test_fix_3_paroxysm(board, uses):
+    card = test_card("Paroxysm")
+    theirs = impact(card, board, "theirs")[0]
+    assert theirs == pytest.approx(uses * 0.915 * 0.70, abs=WITHIN)
+    assert impact(card, board, "yours")[0] == pytest.approx(uses * 0.70, abs=WITHIN)
+    assert removes_for_a_row(card, board)
+    assert removals_a_game(card, board) == pytest.approx(theirs)
