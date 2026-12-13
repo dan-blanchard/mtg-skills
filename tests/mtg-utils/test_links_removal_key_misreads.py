@@ -69,6 +69,12 @@ def test_damage_to_a_spells_controller_is_no_creature_link():
     _no_creature_damage("Justice")
 
 
+def test_damage_to_the_upkeep_player_is_no_creature_link():
+    """'If they don't, ~ deals 2 damage to that player and you tap that
+    creature' (Mind Whip; a misparsed_shapes row)."""
+    _no_creature_damage("Mind Whip")
+
+
 # ── Your own creature read as either side ─────────────────────────────────────
 
 

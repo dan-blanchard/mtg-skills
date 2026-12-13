@@ -410,17 +410,18 @@ def test_a_row_still_turns_what_it_turned_on_every_share():
 
 
 def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
-    """Two leave links are wrong by their card's text (the backlog), and the
-    share moves no number through either: the record's wait or payer is not
-    the instruction's own player there, so each reads as written on every
-    share (main's values on Commander, yours and theirs).
+    """A leave link wrong by its card's text (the backlog), through which the
+    share moves no number: the record's payer is not the instruction's own
+    player there, so it reads as written on every share (main's values on
+    Commander, yours and theirs).
 
     Mind Whip: "At the beginning of the upkeep of enchanted creature's
     controller, that player may pay {3}. If they don't, this Aura deals 2
-    damage to that player and you tap that creature." phase writes the
-    damage on the enchanted creature, a leave link of 2 damage to a creature
-    the text does not give; the damage instruction acts on that creature, not
-    on the player who declines, so its wait is not aligned.
+    damage to that player and you tap that creature." phase wrote the damage
+    on the enchanted creature; a misparsed_shapes row writes it on that
+    player (``_attached_controllers_damaged``: ADR-0070's amendment "before
+    the removal key switches"), so the damage instruction acts on the player
+    who declines (its wait aligned) and it makes no leave link.
 
     Soul Tithe: "At the beginning of the upkeep of enchanted permanent's
     controller, that player sacrifices it unless they pay {X}, where X is its
@@ -434,14 +435,12 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
     assert damage.record.after is not None
     assert (damage.record.after.decider, damage.record.after.aligned) == (
         "chosen_player",
-        False,
+        True,
     )
+    assert not deaths.card_leave_links(test_card("Mind Whip"))
     (payer,) = _site("Soul Tithe", "Sacrifice").record.decides
     assert (payer.who, payer.how, payer.aligned) == ("chosen_player", "unless", False)
-    for name, (yours, theirs) in (
-        ("Mind Whip", (0.4011, 0.4357)),
-        ("Soul Tithe", (0.0, 0.0)),
-    ):
+    for name, (yours, theirs) in (("Soul Tithe", (0.0, 0.0)),):
         card = test_card(name)
         builds = {
             share: [

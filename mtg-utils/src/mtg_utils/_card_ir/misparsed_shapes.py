@@ -844,6 +844,19 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   description check. ``test_spell_source_damage_canary`` fails once phase
   types the controller.
 
+* **"That player" typed as the enchanted object.** "At the beginning of the
+  upkeep of enchanted creature's controller, that player may pay {3}. If
+  they don't, ~ deals 2 damage to that player and you tap that creature"
+  (Mind Whip) is typed with the damage on ``ParentTarget``, the object every
+  other verb of such a trigger names. Phase types every other damage of a
+  trigger at a step of the attached object's controller's turn
+  (``valid_target`` ``ParentTargetController``) on that player (Cursed Land,
+  Festering Wound, Power Leak: ``TriggeringPlayer``), which the damage is
+  written as. Of the 34 such triggers at v0.133.0, Mind Whip's is the only
+  ``DealDamage`` of ``ParentTarget``: no description check.
+  ``test_attached_controller_damage_canary`` fails once phase types the
+  player.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2232,6 +2245,27 @@ def _spell_sources_damaged(rec: dict) -> list[dict]:
     ]
 
 
+def _attached_controllers_damaged(rec: dict) -> list[dict]:
+    """Each ``DealDamage`` of ``ParentTarget`` in a trigger at a step of the
+    turn of the controller of what the card is attached to (phase's
+    ``valid_target`` ``ParentTargetController``): "that player" is the
+    trigger's player, as phase writes for every other such trigger's damage
+    ("At the beginning of the upkeep of enchanted land's controller, ~ deals 1
+    damage to that player" — Cursed Land: ``TriggeringPlayer``), not the
+    attached object its ``ParentTarget`` names for every other verb there
+    ("you tap that creature" — Mind Whip, the one at v0.133.0)."""
+    return [
+        effect
+        for trig in rec.get("triggers") or ()
+        if isinstance(trig, dict)
+        and trig.get("mode") == "Phase"
+        and (trig.get("valid_target") or {}).get("type") == "ParentTargetController"
+        for body in _chain(trig.get("execute"))
+        if (effect := body.get("effect") or {}).get("type") == "DealDamage"
+        and (effect.get("target") or {}).get("type") == "ParentTarget"
+    ]
+
+
 def _chained(bodies: list[dict], tail: object) -> object:
     """``bodies`` chained one after another, then ``tail``; its head."""
     nexts = [*bodies[1:], tail]
@@ -3526,8 +3560,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
     spell_sources = _spell_sources_damaged(rec)
+    attached_controllers = _attached_controllers_damaged(rec)
     found = (
         spell_sources,
+        attached_controllers,
         dropped_owned,
         milled_puts,
         dug_exiles,
@@ -3585,6 +3621,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "ParentTargetController"}
+    for effect in attached_controllers:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"] = {"type": "TriggeringPlayer"}
     for trig in token_unlesses:
         target = memo[id(trig)]
         assert isinstance(target, dict)

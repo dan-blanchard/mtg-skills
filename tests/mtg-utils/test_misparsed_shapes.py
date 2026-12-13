@@ -3021,3 +3021,26 @@ def test_spell_source_damage_canary():
     for name in ("Guilty Conscience", "Tephraderm"):
         (other,) = test_phase_records(name)
         assert correct_misparsed_shapes(other) is other, name
+
+
+@pytest.mark.retirement_canary
+def test_attached_controller_damage_canary():
+    """Mind Whip's "At the beginning of the upkeep of enchanted creature's
+    controller, that player may pay {3}. If they don't, ~ deals 2 damage to
+    that player and you tap that creature": phase types the damage on
+    ``ParentTarget``, the enchanted creature. The stage writes Cursed Land's
+    ``TriggeringPlayer`` and leaves the tap on the creature; Cursed Land is
+    left alone."""
+    (rec,) = test_phase_records("Mind Whip")
+    assert _trigger_damage(rec)["target"] == {"type": "ParentTarget"}, (
+        "misparsed_shapes attached controller damage: RETIRE-READY — phase "
+        "types Mind Whip's player. Delete _attached_controllers_damaged and "
+        "this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)
+    assert _trigger_damage(fixed)["target"] == {"type": "TriggeringPlayer"}
+    tap = fixed["triggers"][0]["execute"]["sub_ability"]["sub_ability"]["effect"]
+    assert tap["type"] == "SetTapState"
+    assert tap["target"] == {"type": "ParentTarget"}
+    (cursed,) = test_phase_records("Cursed Land")
+    assert correct_misparsed_shapes(cursed) is cursed
