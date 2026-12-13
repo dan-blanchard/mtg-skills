@@ -62,12 +62,6 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 switches: the link misreads its recount found", 2026-12-14; outputs
 `~/mtg/tuner-work/cause-graph/impact/removal-key-misreads/`)
 
-- **For ledger rows in the `removal` key's slice:** Brightflame ("X damage to target
-  creature and each other creature that shares a color with it": the targeted creature and
-  a sweep of the creatures sharing a color, two links where the recovered one is reach
-  `all`, untargeted) and Combo Attack ("Two target creatures your team controls each deal
-  damage equal to their power to target creature": one targeted link, its "each" the
-  dealers). One structure (the recovery's `TargetObject` with `Mass`) does not cover both.
 - **"Then sacrifices the rest"** (Global Ruin: "a land of each basic land type"; Stick
   Together: "a party"): typed as a one-permanent edict of a `TrackedSet` (no types), where
   every other permanent is sacrificed; phase's `ChooseAndSacrificeRest` names card types
@@ -129,6 +123,50 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   of the next end step. If you lose the flip, sacrifice that creature", the creature a
   target) has no sacrifice link at all; held.
 
+**What the removal keys' part three left** (ADR-0070's amendment "the removal lanes become
+labels, part three: the removal key", 2026-12-14; outputs
+`~/mtg/tuner-work/cause-graph/impact/removal-key/`)
+
+- **Aura kills and the targeted count.** 26 legal Auras are in the `removal` key only by a
+  kill of the creature they enchant (Paroxysm, Watery Grasp, Yoke of the Damned, Aggression,
+  Venom, Guilty Conscience; `auras.txt`): no such link is `targeted` (CR 115.1b: the Aura
+  permanent targets nothing, the Aura spell does), so none holds `removal|you|target`, and 25
+  leave or never enter the no-board interaction count (the owner's 177 / 41 counted them in);
+  the 2HG removal-reach bucket keeps them by the key. For the crimes slice, which needs the Aura
+  spell's target anyway (CR 303.4a), and an odd offer for the owner (the amendment).
+- **Ledger rows the `removal` key keeps** (23 cards, ten rows, each with a `target` twin)
+  until the links read: a parked clause opening on its own event
+  (`deaths._recovered_held`: Argentum Masticore, Chomping Mastasaur, Keranos, Magma
+  Pummeler); a parked burn of a counted amount (`deaths._recovered_amount`: nine cards); the
+  targeted half of a parked "target creature and each other" damage and Combo Attack's two
+  dealers (one structure, the recovery's `TargetObject` with `Mass`, does not cover both); a
+  parked destroy inside a granted body (Shackles of Treachery); a copy's added abilities
+  (Callidus Assassin, Evil Twin); `OtherBatchSource` (Grim Contest, and The Great Aerie, a
+  plane legal nowhere); Mega Flare's and Sonar Strike's dropped targets (phase); Injury's
+  missing face; Tetsuo's parked condition.
+- **A sacrifice of a permanent named with no "target" and no giver** (an Aura's "that
+  player sacrifices that creature": Lingering Death, Slow Motion; the granted Flux
+  enchantments; Basalt Golem's delayed one) is in no removal key: the view takes a sacrifice
+  only of a target (G125 (4)). Whether an Aura's own creature sacrificed is removal is the
+  same question as its destroy, which the key holds.
+- **The `burn` preset lost damage the view does not hold** (`burn-leavers-with-damage.txt`):
+  the three ledger damage cards with no `direct_damage` (Brightflame, Combo Attack, Grim
+  Contest: a concept arm reads links, not rows), damage sweeps (Klauth's Will, Sagittars'
+  Volley, Smash to Dust), and fights (Plow Through, Kogla, the Titan Ape). An odd offer for
+  the owner (the amendment).
+- **The 2HG removal reach moved on 26 legal cards** where G125 (2) asked for none (the
+  amendment): 20 out that lose the key by the rules, and in, three targeted removals newly
+  in the count and three planeswalkers whose ultimate's emblem deals damage to any target
+  (Chandra, Spark Hunter; Koth of the Hammer; Lukka, Wayward Bonder). The walk
+  (`removal_edict_answers`) reads an emblem's damage though it takes no ultimate's own
+  removal: a read of `reads.is_ultimate` on the emblem's maker would take them out.
+- **The crimes page** (its own slice next, the owner's "By the rule"): it still reads the
+  key, so 119 legal untargeted kills are newly on it (Ohran Viper, Aether Flash, Alaborn
+  Zealot, the Aura kills) and the planeswalker-only burns are off it (Lava Axe and Boros
+  Charm, crimes by CR 700.13).
+- **Incriminate and Star Athlete** hold a targeted sacrifice the view does not take (the
+  player picks one of two targets; the controller may decline): as G125 (4) words it.
+
 **What the removal keys' part two left** (ADR-0070's amendment "the removal lanes become
 labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys-2/`)
 
@@ -164,10 +202,9 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   its odd offers fixed at their cause").
 - **Left by the odd offers' fixes** (that amendment; Paroxysm, Lluwen, Imperfect
   Naturalist, Hibernation Sliver, Get Out and Become Anonymous are done):
-  - Despotic Scepter ("Destroy target permanent you own") reads yours in the links but still
-    holds the hand-written `removal|you|` key: the `removal` key's own slice.
-  - Paroxysm now also holds the hand-written `removal|you|` key, as Yoke of the Damned does
-    (right by its text). Its trigger repeats each upkeep until a land is revealed; the
+  - Paroxysm now also holds the `removal|you|` key, as Yoke of the Damned does (right by
+    its text; since the removal keys' part three, by the view, without its `target`
+    subject: an Aura's kill of its own creature is no `targeted` link). Its trigger repeats each upkeep until a land is revealed; the
     number reads one take at the one condition value (an Aura on its creature counts once),
     a floor.
     The owner kept it in the removal row ("In, as built", 2026-12-14); the +3/+3 it gives
@@ -1980,12 +2017,8 @@ labels: the link gaps the census found", 2026-12-13; census
   link.ultimate` (Ajani Vengeant's [-7] would enter the land key). (The exile and fight
   views take no ultimate since the removal keys' part one, by G118: Gideon Blackblade and
   Will, Scholar of Frost left `exile_removal`.)
-  (b) TELL THE OWNER before the `removal` key switches: 133 legal cards leave it by his
-  decision (2) (planeswalker-only damage: Lava Axe, Boros Charm, Aether Charge; 125 with no
-  other removal key; they also leave today's crimes page), where he was shown 8 and 111;
-  and battle-only damage stays in the key by the coordinator's G119 (3) (Ayara, Widow of
-  the Realm; Invasion of Regatha; Onakke Javelineer; Rampaging Raptor), though the 111 he
-  was shown counted it as leaving. (c) THE CRIMES SERVE needs a second fact for a targeted
+  (b) Done: the owner stood by his decision (2) on its exact list (2026-12-14), and the
+  removal keys' part three built it. (c) THE CRIMES SERVE needs a second fact for a targeted
   PLAYER (Diabolic Edict, Lava Axe) and an Aura spell's target (CR 115.1b); and Berserk's
   class (18 delayed kills of a targeted creature) is `targeted`, so on the crimes page,
   where the owner's sentence named Berserk as staying off: tell him in that slice.
