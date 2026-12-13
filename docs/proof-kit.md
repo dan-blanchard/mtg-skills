@@ -1,0 +1,746 @@
+# The proof kit and the scoring runs
+
+Two developer commands (ADR-0072), like `bump-phase-pin` and `arena-crosscheck`: they read
+private data (the whole card pool, the precon decks and their upgrade guides), write large
+files outside the repo, and never run in CI; their tests do.
+
+- **`proof-kit`** dumps every per-card value the tuner reads, for every card the bulk holds
+  (35,447: `CardPool.by_name`, one per oracle_id), from ONE source tree; keeps one full
+  dump per merged main (a *baseline*); and compares two dumps (`verdict`).
+- **`precon-score`** tunes the precon decks at one commit and lists the swaps that changed
+  against a base run (`quick`), with CI's checks and the guide scoreboards (`full`).
+
+They serve the rule "an independent review before merging anything that changes a number
+or a tune" (CLAUDE.md, Working conventions): a dump says WHAT moved, card by card, so the
+builder and the reviewer read the movers and nothing else; the verdict says whether a
+scoring run is needed. **The kit proves what moved, not that a move is RIGHT**: a builder
+still works each mover by hand from the card's text, and a reviewer still reads cards and
+code and recomputes a sample.
+
+Both were scripts outside the repo until 2026-12-14 (the kit:
+`~/mtg/tuner-work/cause-graph/impact/kit/`; the scoring runs:
+`~/mtg/tuner-work/w-2026-11-27/`). This is their port: the same steps, files, stamps,
+refusals and results; what changed is listed at the end.
+
+## Commands
+
+```
+cd mtg-utils
+uv run proof-kit dump <source> <out> [--noneeds]   # a full dump (about 20 min; --noneeds: 7)
+uv run proof-kit baseline <commit>                 # main's full dump, once per merge
+uv run proof-kit verdict <base dump> <head dump>   # what moved; the VERDICT line
+uv run proof-kit quick <source> <out> <baseline> [--tree <tree>]   # a QUICK dump
+uv run proof-kit quick-verdict <baseline> <quick dump>
+uv run proof-kit cmp pool|facts|lanes|needs <a file> <b file>   # detail, file against file
+uv run proof-kit duck-build <dump> | duck-diff <a> <b> | duck-query <db> "SQL" | duck-proof <dump>
+uv run proof-kit adopt --prove <old kit's dump> <this kit's dump of the same tree>
+uv run proof-kit adopt <old kit's baseline> ...    # copied into this root's baselines/
+uv run proof-kit cleanup <dir>... [--baselines --keep <tree>...] [--delete]
+uv run proof-kit card "<name>" "<name>" ...        # oracle text and rulings, local data only
+uv run proof-kit kithash
+uv run precon-score quick <run> <commit> <base run>
+uv run precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
+uv run precon-score diff <a misses.json> <b misses.json> [--keys k1,k2]
+```
+
+`<source>` is a folder holding `mtg-utils/src` (a worktree, or a copy taken with `git
+archive <sha> mtg-utils/src tests/fixtures/phase_mirror_schema.json`), or a git revision of
+the checkout the command runs from, which is archived into `<root>/tmp/` for the dump and
+removed after. A dump folder that exists is kept and finished, but only one stamped with
+this same source, kit and card data (below).
+
+## The work roots
+
+`proof-kit`'s root is `--root`, else `$MTG_SKILLS_PROOF_KIT_DIR`, else
+`~/mtg-skills-work/proof-kit`; `precon-score`'s is `--root`, else
+`$MTG_SKILLS_PRECON_SCORE_DIR`, else `~/mtg-skills-work/precon-score`. Both defaults lie
+outside the repo (a dump is about 400 MB and durable; the decks and articles are private)
+and outside the normal cache `~/.cache/mtg-skills` (a cache may be cleared, and the kit's
+cache must never be the user's); a root inside either is refused.
+
+| under the proof kit's root | what |
+|---|---|
+| `cache/` | the private cache every worker runs under (below) |
+| `baselines/<tree>/` | main's full dumps, `<tree>` = `git rev-parse <commit>:mtg-utils/src` (a docs-only commit reuses its parent's) |
+| `tmp/` | source copies a dump archived, while it runs |
+| `dump.lock` | held by a dump, a quick dump or a baseline: never two at once |
+| `kit-equivalence.json` | the proofs `adopt --prove` recorded |
+
+| under the scoring root | what |
+|---|---|
+| `roots/25/`, `roots/ho/`, `roots/fresh/` | the three sets: `decks/`, `articles/`, `budgets.json`, `spellbook-cache/` (private) |
+| `cache-X/` | the scoring runs' private cache (the signals index is built here) |
+| `trees/t-<run>/` | the run's detached worktree, removed at the end |
+| `misses-<set>-<run>.json` / `.log`, `index-<run>.log`, `diff-<set>-<base>-<run>.txt`, `sb-<set>-<run>.json` / `.txt`, `sbtime-<set>-<run>.txt`, `ci-<run>.log` | a run's files |
+| `precon-score.lock` | one scoring run at a time (a scoring run and a dump may overlap) |
+
+The installed kit's baselines are used by pointing nothing anywhere: adopt them (below).
+The scoring folder is used by pointing the root at it
+(`MTG_SKILLS_PRECON_SCORE_DIR=~/mtg/tuner-work/w-2026-11-27`): its layout is this one.
+
+## How a dump runs
+
+- **The target's code.** A worker (`_proof_kit/workers/*.py`: `poolall`, `facts`,
+  `lanesall`, `tablescan`, `linkvals`, `poolx`, `needs`, `needs_merge`, `needs_quick`) is a
+  plain script run by file path with the kit checkout's Python and `PYTHONPATH` = the
+  TARGET's `mtg-utils/src` only, so `import mtg_utils` is the target's; the worker checks
+  it is (`_kit_guard.check_target`). Nothing of the kit is imported from the target, and
+  the kit's own code (the orchestration, the verdict) is the checkout's.
+- **The private cache: the safety rule.** The target's code writes caches beside the card
+  data it is given (the loader's index, the phase records, the signals index, the
+  write-back sidecars). So every worker runs with `MTG_SKILLS_CACHE_DIR` = `<root>/cache`,
+  into which the user's card data is LINKED (hard links, else symbolic): the MTGJSON bulk
+  and its price file, phase's card-data and known tokens, the card-IR files, phase's
+  `version.txt` copied. A file already there is kept (a new download is reported, not
+  taken: remove the private copy to take it, and re-dump the baselines).
+  `MTG_SKILLS_TREE_STORE=none`, `MTG_SKILLS_CARD_IR_SPANS=none`, `PYTHONHASHSEED=0` (set
+  order is the same on every run, so two dumps compare raw). **A worker refuses to start**
+  (`workers/_kit_guard.py`, also checked by the command before any step), before it
+  imports `mtg_utils`, when: `MTG_SKILLS_CACHE_DIR` is unset; the directory is the real
+  cache root (`~/.cache/mtg-skills`), lies inside it or holds it (links followed); the
+  cache has no `mtgjson/AllPrintings.json` (the bulk loader would fall back to the real
+  cache's bulk, or `/tmp`'s, and write beside it); or that bulk is a regular file with no
+  other link (a private cache holds the card data linked in, so a sole copy is somebody's
+  own download). The scoring runs' cache is refused the same way.
+- **Steps.** Two tracks side by side (threads running subprocesses): in a full dump
+  lanes -> scan -> link values beside pool -> facts -> poolx; then the Commander need pages
+  as two shares (`needs.py shard=I/2`, joined by `needs_merge.py`) beside the Historic
+  Brawl pages. Each step writes into `<out>/.tmp/`, and only the step that made a file
+  moves it into place and records it in `MADE` (name and sha256). Measured peaks (main
+  fc83b18a): the first phase 4.9 GB, the need pages 6.2 GB; the owner's limit for a dump
+  is 7 GB, and the lock keeps a second dump from starting. Times (installed kit, main fc83b18a):
+  first phase 394 s, need pages 718 s; `proof-kit dump` of main 3d47b695 on 2026-12-12:
+  404 s and 704 s, 1,108 s in all, the first run in a new root included (it also built the
+  private cache's bulk index and phase records, once).
+- **The lock.** `dump.lock` in the root, an exclusive `flock` held for the whole command;
+  a second dump waits (`--wait`, default an hour) and prints who holds it; a killed run
+  frees it. It replaces the installed kit's `pgrep` guard, which watched process names.
+
+## Stamps and refusals
+
+| file | what |
+|---|---|
+| `SRCHASH` | the source: `shasum` lines over every `*.py`, `*.json`, `*.toml` under `mtg-utils/src` (sorted `./` paths), hashed. The installed definition: the same tree stamps the same |
+| `KITHASH` | the kit: sha1 over the bytes of the eight workers that write dump files, `_kit_guard.py`, `_proof_kit/dump.py` and `_proof_kit/cache.py` (`proof-kit kithash`) |
+| `DATA` | the card data: one line `<size> <mtime ns> <path in the cache>` per file (the bulk, its price file, phase's card-data), links followed, hashed |
+| `MADE` | each dump file a step moved into place, with its sha256 |
+| `DONE` | a finished FULL dump (never written by a quick dump) |
+| `QUICK` | a quick dump's report; its `KITHASH` is then `QUICK-not-a-full-dump:<kit hash>` |
+| `COMMIT` | a baseline's commit (always written once the folder is stamped) |
+| `ADOPTED` | a baseline copied from an older kit, and the proof that allowed it |
+
+A dump REFUSES: a folder holding files but no `SRCHASH`; a folder stamped with another
+`SRCHASH`, `KITHASH` or `DATA` ("use a new folder"); a dump file `MADE` does not record
+with its present sha256 (placed by hand, copied in, made by a quick dump, changed after);
+an unsafe cache. `baseline` refuses a folder dumped by another kit (move it aside, or adopt
+it). `quick` refuses an output under `<root>/baselines/`, a non-empty output, a baseline
+that is not a finished full dump (no `DONE`, a `QUICK` stamp, a quick `KITHASH`, a file
+missing), a baseline folder named by no tree git knows (unless `--tree`), and a head whose
+need code (`need_reads.py`, `need_model.py`, `need_builders.py`, `commander_need.py`)
+differs from the baseline's. `verdict` says PROOF NOT VALID on a side with no `DONE`, a
+`KITHASH` or `DATA` that differs, and the anomalies below.
+
+## What each dump file is
+
+| file | written by | one entry is |
+|---|---|---|
+| `pool.json` | `poolall.py` | one card: per board (`limited`, `brawl`, `commander`: `impact.BOARDS`) `theirs` / `yours` (`impact(card, board, side)`), `mana` (`mana_made`), `bodies`, `gained` (`cards_gained`), `removal_row` / `wipe_row` (`labels.removes_for_a_row` / `sweeps_for_a_row`), `events` (`roles.removals_a_game`, before the deck's scaling); `legal` (Commander); `facts` (diagnostic condition facts); `card` (type line, mana value, formats legal / restricted) |
+| `facts.jsonl.gz` | `facts.py` | one card per line: every field of every leave, death, card-draw, mana and body link, the death / leave waits, the label views (a `LOOSE ...` / `ERR ...` string where a read raised) |
+| `lanes.json` | `lanesall.py` | one card: production `extract_signals` (`key|scope|subject|confidence|text`), `card_classify`'s answers, two tuner reads |
+| `scan.txt` / `scan.json` | `tablescan.py` | one `legacy.py` table: each row's recount against its stated count, closures, pairs, loose links |
+| `linkvals.jsonl.gz` | `linkvals.py` (full dumps only) | one card per line: each COUNTED link's own number per board (removal per side), keyed by its index in `facts.jsonl.gz` (its docstring lists what only a private function reaches) |
+| `poolx.json` | `poolx.py` (full dumps only) | one card: the removal number as the need reads call it, per board: `any`, `theirs_dies`, `yours_dies`, `any_dies`, `theirs_blinks`, `yours_blinks`, `any_blinks` |
+| `needs.json.gz` / `needs-brawl.json.gz` | `needs.py` (+ `needs_merge.py`) | every Commander (Historic Brawl) commander's link needs, and per distinct need its page in order and every computed card's row `[satisfies, weak, strength, breadth, impact]` |
+
+## The verdict
+
+`proof-kit verdict <base> <head>` prints what moved (numbers per value; link facts per
+family; lanes; need pages; table rows not ok) and ends with the line a scoring run is
+decided on:
+
+- `VERDICT: nothing the tuner reads moved (no scoring run needed)`
+- `VERDICT: TUNER-READ VALUES MOVED (scoring run needed): ...`
+- `VERDICT: PROOF NOT VALID: ...` (a dump missing or failed, the sides not comparable, a
+  loose or errored link, an ERR in lanes, a table row not ok, the scan's own anomalies: an
+  error, a pair atom, a closure-neither atom, a row missing from the scan, an unexplained
+  atom the base does not have)
+
+Tuner-read: the removal number on either side, the removal and wipe row answers, `events`,
+the token count, the card basics, label booleans, waits, lanes, the need pages. The
+card-draw and mana numbers, the need-read cells (`poolx.json`) and the link values are
+printed, not counted. A side without tier b (a quick dump, or a dump made before kit v2)
+is "not in head (quick)" / "not in base", never a difference; what NEITHER side holds is
+`NOT CHECKED`, on its line and after ` || ` on the VERDICT line. A QUICK dump on either
+side is said first and last. `proof-kit cmp` lists one file's differences in detail.
+
+## Baselines, and adopting an older kit's
+
+`proof-kit baseline <commit>` dumps a merged commit once into `baselines/<tree>/`; it
+reports "baseline exists" for a finished one and refuses one dumped by another kit.
+
+`KITHASH` covers the kit's own files, so moving the scripts into the repo changed it, and a
+verdict refuses two dumps of different kits. Rather than re-dump every kept baseline (20
+minutes each), one proof per old kit is enough: `adopt --prove <old dump> <new dump>`
+compares an old kit's full dump with this kit's full dump of the same tree, file for file
+once decompressed (`pool.json`, `poolx.json`, `linkvals.jsonl.gz`, `facts.jsonl.gz`,
+`lanes.json`, both need files, `scan.json`; `scan.txt` but for its first line, the import
+path, and its `done Ns` line; the two `SRCHASH`), and on success records the pair of
+(`KITHASH`, `DATA`) stamps in `kit-equivalence.json`. `adopt <old baseline>` then COPIES a
+finished old baseline whose stamps are a recorded pair, and whose `MADE` records every
+dump file with its sha256, into this root's `baselines/` with this kit's `KITHASH` and
+`DATA` and an `ADOPTED` note (its `dump.duckdb` is not copied: rebuild it). The workers'
+statements are the old kit's, so the same code over the same card data writes the same
+bytes; any later change to a worker changes `KITHASH` again, and no record names it until
+a new proof is made. Proved so far (2026-12-12, in
+`~/mtg/tuner-work/cause-graph/impact/proof-kit-in-repo/`): the installed kit of `KITHASH
+3e694e66…` (kit v2 as installed on 2026-12-12), so its baselines (`b5c6922c…` and later)
+can be adopted. The installed kit's older baselines (`KITHASH 4a649c6e…`, dumped before
+kit v2's tier b) cannot: the installed kit already refused them as baselines, and a
+`proof-kit baseline` of their commit re-dumps them.
+
+## The quick mode (in-between checks only; never a merge proof)
+
+The owner's decision ("Changed cards only, full at merge"): IN-BETWEEN comparisons (a
+builder's own check, fix rounds, rebases) may recompute the need pages only for the cards
+whose dumped values changed against a baseline; ONE full dump stays the gate before every
+merge, and every baseline is a full dump.
+
+```
+uv run proof-kit quick <source> <out> <root>/baselines/<tree>
+uv run proof-kit quick-verdict <root>/baselines/<tree> <out>
+```
+
+`quick` runs the dump's first phase without tier b (two tracks: lanes -> scan beside
+pool -> facts), then `needs_quick.py` for Commander and Historic Brawl side by side.
+**When it pays:** its need step costs roughly `20 s + 2.7 s per need recomputed in full +
+0.125 s per dirty linked card`, against about 680 s per Commander shard of a full dump.
+Read the `[quick] format ... legal dirty cards N of which linked M linked in full L` line
+of `needs.log`: M under about 20% of L pays; about 45% is break-even, and above it the
+quick dump is SLOWER. A slice that ADDS a link field makes every linked card dirty (9,850
+cards for the `rider` field): run the full dump.
+
+**The guards.** Refused before any step when the head's need code differs from the
+baseline's (git blob ids of the four files against the baseline's tree, its folder name
+or `--tree`). A seeded sample of about 300 CLEAN linked cards per format (seed 20261212;
+seed and size written into `QUICK`) is recomputed through the same statements as the
+dirty cards and compared exactly with the baseline's rows: any difference makes the run
+"QUICK NOT VALID: a clean card moved, run the full dump" (the stamp's first line;
+`quick-verdict` says it first and last). It catches blind spots 1 to 6 below whenever a
+change reaches more than a few cards; it cannot help when only a handful move.
+UNVERIFIED (a warning, not a refusal): `_analysis/links/impact.py`, `bodies.py` or
+`deaths.py` differ from the baseline's; `quick-verdict`'s QUICK READING line is prefixed
+with it. `quick-verdict` refuses a quick dump patched from another baseline than the one
+passed; its VERDICT line always reads PROOF NOT VALID (no DONE, a quick KITHASH, by
+design), and the QUICK READING line under it gives that verdict with exactly those two
+items taken out.
+
+**Kept from being taken for a full dump:** it never holds `DONE`; its `KITHASH` is
+`QUICK-not-a-full-dump:<kit hash>`, so `dump` and `baseline` refuse to adopt or finish it;
+it holds `QUICK` (the baseline patched from, its `SRCHASH` and `COMMIT`, per format the
+dirty card and commander counts, the needs recomputed in full and patched, the sample);
+`needs_quick.py` refuses a baseline with `QUICK` or no `DONE`, and a `KITHASH` or `DATA`
+that differs from the head's.
+
+### How the quick pages are made (`needs_quick.py`)
+
+- DIRTY CARDS: every card whose `pool.json` row (kit v2: with the removal floor's `events`
+  and the card's basics), `facts.jsonl.gz` line or `lanes.json` row differs between the
+  baseline and the head, or that is on one side only. Kit v2's tier b (`poolx.json`, the
+  removal number as the need reads call it, and `linkvals.jsonl.gz`) is dumped by FULL dumps
+  only, so a quick dump does not hold it and blind spot 2 below stands for a quick dump; the
+  full dump at merge compares it. Together these hold
+  every input a page entry reads from the card in today's need reads: its leave, death and
+  body links (`facts`), its numbers (`pool`: `bodies`, the removal number), and its signal
+  idents (`lanes`: `satisfies` reads `extract_signals`' `key|scope|subject`, the same call);
+  its type line is card data (`DATA` must be equal).
+- EVERY commander's list of needs is recomputed (`commander_needs`, about 15 s), so the
+  commanders' need lists, the distinct needs and their idents are exact, not inferred.
+- A DIRTY COMMANDER: its card is dirty or its list of needs differs from the baseline's.
+- A need is recomputed IN FULL when the baseline does not hold it or a dirty commander has it;
+  every other need is PATCHED: the baseline's rows for clean cards are carried, the dirty
+  cards' rows recomputed (one that no longer supplies the need drops off; a new one enters),
+  and the page re-ordered over the patched rows.
+- No page logic is copied: the script parses `needs.py` and executes needs.py's OWN
+  statements in one namespace (the prelude as written; the `linked` comprehension over the
+  dirty cards; per function group the loop body's own `fvals`, `rest`, `vals`, `lead`, `sup`,
+  `tail`, `page`, `entries` and output statements). The only thing put in between is the
+  patch of `vals` before `lead` binds it. The page order reads nothing outside a page entry
+  (`lead` is the row's impact, else its strength, then the name), so re-ordering the patched
+  rows is exact. The structure of `needs.py` is asserted statement by statement; a change to
+  it makes the quick step refuse. `linked` in full (the output's `computed`) is read off the
+  head's facts dump (the same three calls), checked on the dirty cards against needs.py's
+  own comprehension.
+- A report `quick-<format>.json` names every dirty card and why, every dirty commander, and
+  the needs recomputed in full.
+
+### The blind spots: what a quick dump cannot see and a full run can
+
+The quick mode assumes a card's need-page row is a function of its dumped values (facts,
+numbers, lanes) under the need code of the BASELINE. Each of these breaks that, and the full
+run catches each because it recomputes every row of every page from the head's code:
+
+1. A change to what a need's functions return on a card (`need_reads`: `supplies_deaths`,
+   `death_impact`, `death_strength`, `kills_gained`, ...; `need_model.satisfies`; the
+   `strength` order) that leaves every dumped fact, number and lane alike: only the dirty
+   cards' rows are recomputed under the new code; the full run recomputes all of them.
+   (Changes to WHICH needs a commander has, or to a need's ident, ARE seen: every commander's
+   needs are recomputed, and a need the baseline lacks is computed in full.) Now REFUSED when
+   the change is in `need_reads.py`, `need_model.py`, `need_builders.py` or
+   `commander_need.py` themselves; a change elsewhere that reaches them is left to the sample.
+2. Numbers the pages read with arguments the pool dump never takes. The pool reads
+   `impact(card, board, side)` plain; the need reads call `impact` with `blinks=True`, with
+   `dies=True`, with `accepts=` a wait's feed test, on the `"any"` side (which goes through
+   `impact._each_share`, each player's share added), and `kills_gained` on a board changed by
+   the commander's statics (`board_under`). A change that moves only these readings leaves
+   `pool.json` alike. Sharpest case: a card whose only counted links are BLINKS is 0 in every
+   pool number, so it can NEVER become dirty through its numbers, whatever happens to its
+   blink reading. The full run reads them on every card.
+3. A board input read only through the need reads (a `Board` field or a `data/*.json` value
+   that the three boards' unfiltered numbers do not reach): every card's row could move with
+   no dirty card; the full run recomputes them. (An input the pool numbers do read makes the
+   affected cards dirty.)
+4. A card read that is in none of the three dumps: a need read that looks at a card's trees
+   or a crosswalk read directly (need_reads imports `trees_for` and `crosswalk.reads`), not
+   through a link, a number or a signal; or a link field `facts.py` dumps only as a `repr`
+   that hides it. The full run reads the trees themselves.
+5. A need ident (`needs.py`'s `ident`: the functions' names, `repr` of their arguments, keys,
+   idents, types, label) that does not hold everything its functions close over: a changed
+   argument with an unchanged repr keeps the key, and the clean rows are carried. needs.py's
+   own grouping makes the same assumption, so the full run's grouping shares it, but the full
+   run still recomputes every card under the head's arguments.
+6. The baseline's own correctness: clean rows are carried from it as they are. A baseline from
+   another kit or card data is refused; one dumped from a source that is not the true base of
+   the change is not detectable here. The merge gate's full run does not depend on it.
+7. The facts dump holds only the SHARE-LESS build of the leave links
+   (`facts.py`: `card_leave_links(card)`), while the need reads build them for the `"you"` and
+   `"another"` shares (`card_leave_links(card, share)`). A change that moves only a share's
+   build is seen only where it also moves the plain yours / theirs numbers.
+8. Code the page rows run that no dump records: `deaths.feeds(link, wait)` (and
+   `need_reads._aimed`) decide which links feed a wait, but are no fact, number or lane. A
+   change to them moves rows of clean cards (`deaths.py` differing marks the run UNVERIFIED;
+   the sample may catch it).
+9. The graveyard-fill need is not dumped at all, quick OR full: `needs.py` keeps only the link
+   needs (`LINK_READS`: the death, sacrifice and leaves needs, the board need's kills gained,
+   and the sacrifice-lane needs). A change to the fill need (`need_reads.edicts_your_cards`
+   and the like) is seen by no kit dump; check it on its own.
+10. Not a blind spot, by refusal: a change to `needs.py` (the page order, the rows) changes
+   KITHASH, and `needs_quick.py` refuses a baseline dumped under another KITHASH; a change to
+   its statement structure makes it refuse too. `needs_quick.py` itself is not in KITHASH:
+   an edit to it is proved again on a past pair before use.
+
+
+## The DuckDB tables
+
+One dump folder as DuckDB tables, so "which cards ...", "what moved ..." and "which pages
+hold ..." are queries over facts already dumped, not a new script that loads the card
+pool. Built from the dump's own files ONLY: no repo import, no card pool, no cache,
+nothing re-derived. The scripts (`_proof_kit/duck/`) are PEP 723 scripts that `proof-kit`
+runs with `uv run --script`, so `duckdb`, `polars` and `pyarrow` stay out of this
+package's dependencies (ADR-0072).
+
+```
+uv run proof-kit duck-build <dump>              # -> <dump>/dump.duckdb (about 15 s, 2.5 GB peak, 61 MB)
+uv run proof-kit duck-build --check <dump>      # does the database still match the dump's files?
+uv run proof-kit duck-query <dump> "SELECT ..." # read-only; tables unqualified
+uv run proof-kit duck-query a=<dump1> b=<dump2> "SELECT ... FROM a.cells x JOIN b.cells y USING (name, board, cell)"
+uv run proof-kit duck-diff <dump1> <dump2>      # the verdict's counts and the detail behind them
+uv run proof-kit duck-proof <dump>              # rebuild every dump file from the tables, compare bytes
+```
+
+`verdict` stays the gate: `duck-diff` reproduces its counts and shows what is behind them,
+but the VERDICT line a scoring run is decided on is `verdict`'s. The database is built as
+a temporary file beside the dump and renamed when complete; writing it into a dump folder
+changes nothing the kit reads (no stamp reads it, `dump` re-runs only a step whose named
+output is missing).
+
+### Tables (row counts: baseline `dd208ce1…`, main 40cf5d5c)
+
+
+Every card key is `name`: the key `pool.json`, `lanes.json` and the need pages use, and
+`facts.jsonl.gz`'s `name` (`CardPool.by_name`, one card per oracle_id; a two-faced card is
+`"Front // Back"`). Where each column comes from is the script that wrote it; read it there.
+
+| table | ONE ROW is | rows | from |
+|---|---|---|---|
+| `cards` | one card of the dump | 35,447 | (kit v2) `type_line`, `mana_value` (the record's `cmc`), `legal_in` / `restricted_in` (the formats whose `legalities` entry is `legal` / `restricted`): `pool.json`'s `card` (`poolall.py`'s `basics`; NULL in a dump made before v2); `linkvals_line` (line in `linkvals.jsonl.gz`); `pool.json` `legal` (Commander legality only) and its diagnostic `facts` lists as `removal_facts` / `mana_facts` / `draw_facts` (`poolall.py`: condition facts its counted links carry); `facts_line` / `facts_legal` (line in and `legal` of `facts.jsonl.gz`); `lanes.json`'s `cc` list as `own_land_colors`, `mana_source`, `color_sources`, `is_land`, `is_creature`, `land_fetch_profile` and its `tuner` list as `makes_tokens_repeatedly`, `limited_closer_reason` (`lanesall.py`; `mana_source`, `land_fetch_profile` and `limited_closer_reason` are the `repr` text as dumped); `n_signals`; `in_pool` / `in_lanes` flags |
+| `cells` | one card x board x cell | 744,387 (v1); 1,595,115 (v2) | `pool.json` (`poolall.py`): board `limited` / `brawl` / `commander` (`impact.BOARDS`); cell `theirs` / `yours` (`impact(card, board, side)[0]`), `mana` (`mana_made`), `bodies` (`impact.bodies`), `gained` (`cards_gained`) in `value` (DOUBLE), and `removal_row` (`labels.removes_for_a_row`) / `wipe_row` (`labels.sweeps_for_a_row`) in `answer` (BOOLEAN). Kit v2 adds `events` (`pool.json`, every dump: `roles.removals_a_game(card, board)`, the card's events toward the removal row's floor, BEFORE the deck's sum is scaled by the share a game sees) and, from `poolx.json` (`poolx.py`, FULL dumps only), the removal number as the need reads call it, `any` (`impact(card, board, "any")`), `theirs_dies` / `yours_dies` / `any_dies` (`dies=True`), `theirs_blinks` / `yours_blinks` / `any_blinks` (`blinks=True`) |
+| `cells_wide` (view) | one card x board | 106,341 | `cells` pivoted: `theirs, yours, mana, bodies, gained, removal_row, wipe_row` and, in a v2 dump, the eight v2 cells (a database built from a dump made before v2 has only the seven) |
+| `link_values` | one COUNTED link x board x side | 95,844 (main fc83b18a) | (kit v2, FULL dumps only; empty for a quick dump) `linkvals.jsonl.gz` (`linkvals.py`, whose docstring names the function behind each cell): `family` `removal` / `draw` / `mana` / `body`; `side` `theirs` / `yours` on removal rows (the share the number builds them on, `impact.side_share`), NULL on the other families (their numbers have no side); `idx` the link's position in `facts.jsonl.gz`'s list of its family (`links.idx`; family `removal` is `links.family = 'leave'`), the same link where `aligned` (removal only: the share's build has the share-less build's length); `key_face` / `key_ability` (`impact.sum_key`: what `sum_by_ability` adds over; NULL on body rows); cells in DOUBLE columns, NULL where the family has no such cell: removal `value` (`impact.card_link_impact`), `once` / `again` (`impact.once_and_again`; `again` NULL where there is no repeating reading), `per_use` (`impact.card_per_use`), `uses` (`impact.uses` at `card_per_use`'s arguments: the PLAIN reading's count); draw `gained` / `taken` / `filtered` / `worth` (`draw_impact.link_draws`) and `uses` (the plain profile's sum); mana `value` (`link_mana`), `once` / `again` (`link_once_and_again`); body `value` (`impact.body_worth`), `chance` (`impact.body_chance`). `int_cells` names the cells whose dumped value was an int (for the byte-exact rebuild) |
+| `links` | one link: card x family x index | 35,903 | `facts.jsonl.gz` (`facts.py`): `family` `leave` (`deaths.card_leave_links`), `death` (`card_death_links`), `draw` (`draws.card_draw_links`), `mana` (`mana.card_mana_links`), `body` (`bodies.card_body_links`); `idx` the position in that card's list; on leave rows `removes`, `sweeps`, `makes_you_sacrifice` (the `labels` functions of that name, per link). Then EVERY field of `DeathLink` (deaths.py), `DrawLink` (draws.py), `ManaLink` (mana.py), `BodyLink` (bodies.py) as a column, typed (below) |
+| `waits` | one wait: card x index | 1,754 | `facts.jsonl.gz` `waits`: `kind` `death` (`deaths.unit_death_waits`) / `leave` (`unit_leave_waits`), `pays_off_your_sacrifice` (`labels`), every field of `DeathWait` (deaths.py) |
+| `labels` | one card | 35,447 | `facts.jsonl.gz` `labels`: `is_removal`, `is_sweep`, `is_sacrifice_outlet` (`labels.py`), and the counts of the two lists below |
+| `labels_outlet_links` | one link `labels.card_outlet_links` lists | 1,301 | the same `DeathLink` fields as `links` (they repeat a card's leave links; NOT in `links`) |
+| `labels_payoff_waits` | one wait `labels.sacrifice_payoff_waits` lists | 136 | `DeathWait` fields (they repeat `waits`; NOT in `waits`) |
+| `link_fields` | one column of the four tables above | 247 | which field a column holds, its `kind` and SQL type, the `groups` (families, or wait kinds) it holds, and how many values / how many None |
+| `lanes` | one card x distinct signal string | 196,362 | `lanes.json` `signals` (`lanesall.py`: `extract_signals`, `key|scope|subject|confidence|text`, a sorted set): `signal` (the whole string), `lane` (`key|scope|subject`, the repo's "signal key", e.g. `sacrifice_outlets|you|`), `key`, `scope`, `subject`, `confidence`, `text` (the split is at the first four `|`; the text can hold `|`); `idx` its position |
+| `needs` | one need page: board x need | 845 (503 + 342) | `needs.json.gz` (board `commander`) and `needs-brawl.json.gz` (`historic_brawl`) (`needs.py`): `need_key` (the dump's own key, a JSON string: stable ACROSS dumps), `need_no` (its position in the file: stable only WITHIN one dump), `label`, the key's parts: `predicate` / `weak` / `strength` / `breadth` / `impact` (the need's function names, with `_args` / `_kwargs` as dumped), `keys`, `idents`, `types`, `key_label`; `page_len`, `n_values` |
+| `need_pages` (view over `need_page_rows`) | one need x card with a values row | 2,862,608 | the page entry: `place` (1-based on the page; NULL off the page), `part` (`supplier`: satisfies; `weak`: the weak tail; NULL off the page), `satisfies`, `weak`, `strength` (list), `breadth`, `impact`, with `need_key` and `label` from `needs` |
+| `commander_needs` | one commander x need, in its order | 1,822 (1,053 + 769) | the files' `commanders`: `board`, `commander`, `idx`, `need_key` |
+| `meta` | one stamp or count | 17 | `SRCHASH`, `KITHASH`, `DATA`, `DONE`, `QUICK`, `COMMIT` (each present only if the file is; `value` stripped, `raw` exact), `needs.<board>.computed` / `.entries` / `needs.<board>` (`dumped` or `not dumped`), cards per file, `built_at`, `built_by` (the builder's sha256), `duckdb`, `dump_dir` |
+| `files` | one dump file read | 11 | name, bytes, sha256, mtime (what `--check` compares) |
+| `scan`, `scan_text` | one table x section x key of `scan.json`; one line of `scan.txt` | 170; 55 | `tablescan.py`, stored as written (JSON values); `verdict` stays their reader |
+| `dump_errors` | one LOOSE / ERR value the dump holds instead of a list | 0 | `facts.py`'s `guard`, `lanesall.py`'s `safe`: card, file, field, message |
+
+**How a link field is typed** (`duck_build.classify`; `link_fields.kind`). `facts.py` writes
+every scalar of a link as its Python `repr` (`"'yours'"`, `"True"`, `"None"`, `"3"`), a list
+or tuple as a list, a dataclass or named tuple as a dict, a set as a sorted list of reprs. The
+build parses each repr back (only where re-`repr` gives the same text) and types each column:
+`bool` / `int` / `float` / `str` (NULL is the dump's `None`), `list:<type>`, `num` (ints and
+floats mixed: `lands_lost` and `lands_untapped` are a DOUBLE plus `<col>_is_int`), `json` (the
+decoded value as JSON: `branch`, a list of `outcomes.Branch` dicts with their `group`;
+`counter_uses`, None / an int / a string / a `supplies.Refill` dict; `spends`, a list of
+`[supply, count]`; `animation`, None or `[mana, word]`), and `raw` (a value that is no Python
+literal, kept as the dump's JSON text: none today). A field whose kind differs between families
+gets one column per kind (`narrowed`: "Before you query" 13). Field names are kept; `cast`,
+`to` and `window` are SQL keywords: write `"cast"`, `"to"`, `"window"`.
+
+
+### Before you query
+
+1. **One dump = one source tree.** `meta` names it (`SRCHASH`, `COMMIT` where the folder has
+   one: the baselines `ef04…` and `dd20…` have none; they are main b0eb92c6 and 40cf5d5c). A
+   question about another tree needs that tree's dump and its own `proof-kit duck-build` run. If the
+   dump folder changed after the build (a quick dump finished, a file rewritten),
+   `proof-kit duck-build --check` says STALE; rebuild.
+2. **A card with no link has no `links` row; a card with no signal has no `lanes` row.** Count
+   from `cards` with a LEFT JOIN when "no link" must count as a row.
+3. **Need pages hold only the cards `needs.py` computed**: cards with a leave, death or body
+   link (11,235 on Commander, 5,759 on Historic Brawl; `meta needs.<board>.computed`), and of
+   those only the rows it kept: a card that satisfies, is weak, or has a non-zero impact. A
+   card absent from a page has no row, not a zero. `place` NULL = a kept row that is on no
+   page (an impact with neither satisfies nor weak): 56,492 rows on Commander. Each page holds
+   only the Commander-legal cards (Historic Brawl-legal on its board); `cards.legal` is
+   Commander legality only.
+4. **A label is not a need.** 167 Commander needs share the label "token maker consumers".
+   Key a page by `need_key` across dumps (`need_no` differs between dumps), by
+   `(board, need_no)` within one.
+5. **NULLs.** `cells.value` is NULL on the two row answers, `cells.answer` on the five
+   numbers. In `links`, a column is NULL when the link's value was `None`, when the field
+   does not exist in that family (`link_fields.groups`), or when the field is in the row's
+   `absent` list. `absent` is NOT empty: on every one of the 35,903 `links` rows it lists
+   exactly the fields of the OTHER families, the ones no link of the row's family has (64 on
+   a leave or death link, 65 draw, 86 mana, 111 body, on `dd208ce1…`), so "`absent` is
+   non-empty" picks every row and a field in it is NULL for the family reason already; test
+   a field's presence with `link_fields.groups`, not with `absent`. `removes`, `sweeps`,
+   `makes_you_sacrifice` are NULL on every non-leave row. `''` is a real value (no rider, no
+   step), distinct from NULL. `need_pages.weak / strength / breadth / impact` are NULL where
+   the need has no such function. `cards.n_signals` and the `cc` / `tuner` columns are NULL
+   where `dump_errors` holds that card's error.
+6. **`links.card` is the link's own field: the FACE name** (Aclazotz, Deepest Betrayal on
+   "Aclazotz, Deepest Betrayal // Temple of the Dead"); `links.name` is the dump's card. They
+   differ on 1,475 links; on 3 the face is not in the name (Artist Alley's links say
+   "The Art of Magic").
+7. **Links are compared by index**, as `proof-kit verdict` and `proof-kit cmp` do: a link inserted into a
+   card's list shifts every later index, so a "changed" later link may be an unchanged one
+   moved. `proof-kit duck-diff` reports `<added>` / `<removed>` beside the field changes.
+8. **`labels_outlet_links` / `labels_payoff_waits` repeat links and waits** under a label;
+   counting cards by link family, use `links` alone.
+9. **`lanes` is one row per distinct signal string**: one card can carry one lane twice
+   (`high` and `low`, or two texts). Count `DISTINCT name`.
+10. **What the tables do NOT hold**: card text, colours, the concept trees, the scoring
+    decks, anything a script computes beyond what the dump wrote. Since kit v2 they DO hold
+    the type line, mana value and the formats a card is legal in (`cards`; NULL in a dump
+    made before v2), the removal floor's events (`cells`), and each counted link's own number
+    (`link_values`), but not every piece a number is built from: `linkvals.py`'s docstring
+    lists what only a private function reaches (the "any" side per link, the weighing of
+    outcomes over a card, the mana number's uses). `per_use * uses` equals a removal link's
+    `value` only where the link has one plain reading (`uses` is the plain reading's count;
+    the number reads the card's own stay, an X, a count, routes and the count-once ceiling). For card text use `proof-kit card`; for the rest,
+    the code. A planeswalker shows only as links with a non-NULL `loyalty`.
+11. **A page's order is `needs.py`'s lead, and it is often the NAME.** Suppliers first, then
+    the weak tail, each by `impact` descending where the need has an impact function, else by
+    `strength`, else by name: 336 of the 845 needs have neither, so their "top 10" is the
+    first names in the alphabet (Q8's second query shows it: A Little Chat, Abhorrent
+    Overlord, Abjure ...). Read `needs.predicate` / `impact` / `strength` before calling a
+    place a rank. So a "top N" over all pages is no ranking: tell the ranked pages from the
+    alphabetical ones first (`needs.impact` / `needs.strength` are the need's function names,
+    NULL where it has none; on `dd208ce1…`: Commander 319 by impact, 184 by name; Historic
+    Brawl 190 and 152; none by strength), and count places on the ranked pages only. Even on
+    an impact page, rows of equal impact (often 0) are in name order. On D (the fence carries
+    no `sql` tag, so a runner of the ```sql blocks runs only the worked queries):
+```
+SELECT board, CASE WHEN impact IS NOT NULL THEN 'impact' WHEN strength IS NOT NULL THEN 'strength'
+                   ELSE 'name' END AS ordered_by, count(*) AS needs
+FROM needs GROUP BY ALL ORDER BY ALL;
+SELECT p.name, count(*) AS ranked_pages_top10 FROM need_pages p JOIN needs n USING (board, need_key)
+WHERE p.board = 'commander' AND p.place <= 10 AND (n.impact IS NOT NULL OR n.strength IS NOT NULL)
+GROUP BY p.name ORDER BY ranked_pages_top10 DESC, p.name LIMIT 8;
+```
+12. **DuckDB 2.x lambdas** are `list_filter(l, lambda x: x > 0)` (the old `x -> ...` is an
+    error). Use `proof-kit duck-query` (2 GB, 4 threads) or set `memory_limit` yourself: every query
+    below takes milliseconds.
+13. **`narrowed` is two columns.** The field's kind differs between families, so it has one
+    column per kind: `narrowed` is the leave / death links' LIST of narrowings
+    (`['NotColor:Black']`, `[]`), and `narrowed__bool` the draw links' BOOLEAN; each is NULL
+    on every other family (`link_fields` shows the split). A query over draw links that
+    reads `narrowed` gets NULL everywhere; one over leave links that reads `narrowed__bool`
+    likewise.
+14. **Never join `need_pages` across two dumps on `need_key` (kit v2, tested 2026-12-12).**
+    `need_key` is a long JSON string and each side holds about 2.86 million page rows, so a
+    full join on `(board, need_key, name)` of D (`dd208ce1…`) and main fc83b18a
+    (`d21db3a2…`) runs out of memory: at `duck-query`'s 2 GB in 0.7 s, and in a plain
+    DuckDB connection given 4 GB and a spill directory as well (raising the limit is no fix,
+    so `duck-query` keeps 2 GB). What works: match each need's key ONCE, in the small
+    `needs` table, give the pair an integer id, and join the page rows on (id, name), as
+    below (0.2 s, 435 MB; 209,533 rows differ, the count a direct read of the two need files
+    gives, the installed kit's `kit-v2/` proof). For one card or one need, filter BEFORE the join
+    (`WHERE name = '...'` or one `need_key` on each side): that is small whatever its keys.
+```
+WITH m AS (SELECT row_number() OVER () AS kid, board, x.need_no AS na, y.need_no AS nb
+           FROM a.needs x FULL JOIN b.needs y USING (board, need_key)),
+     xa AS (SELECT m.kid, r.name, r.place, r.impact, r.satisfies FROM a.need_page_rows r
+            JOIN m ON r.board = m.board AND r.need_no = m.na),
+     yb AS (SELECT m.kid, r.name, r.place, r.impact, r.satisfies FROM b.need_page_rows r
+            JOIN m ON r.board = m.board AND r.need_no = m.nb)
+SELECT count(*) AS rows_differing FROM xa FULL JOIN yb USING (kid, name)
+WHERE xa.place IS DISTINCT FROM yb.place OR xa.impact IS DISTINCT FROM yb.impact
+   OR xa.satisfies IS DISTINCT FROM yb.satisfies;
+```
+
+
+### Twelve worked queries
+
+Each from a question asked during the links migration. The `-- db:` line names the
+database(s), paths relative to the INSTALLED kit's folder
+(`~/mtg/tuner-work/cause-graph/impact/kit/`), where the baselines they were written for
+live: E = `baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9` (main b0eb92c6), D =
+`baselines/dd208ce1a18f9d7ba989f48b30afc0df234ae6ae` (main 40cf5d5c), B =
+`baselines/8b0be99d7c4910a8ff1a26e747ff54620c90ce2a` (main 7c2d7936); adopted into a work
+root, the same folders are `<root>/baselines/<tree>`. Q1 to Q10 were re-run through
+`proof-kit duck-query` on 2026-12-12 with the answers the installed kit gave
+(`proof-kit-in-repo/readme-queries.txt`); Q11 and Q12 name the installed kit's kit-v2
+proof dumps.
+
+**Q1. Every blink link, by whose permanent, reach and repeat** (`design-blink-label.md` §4:
+162 cards, reach one 154 / all 8, repeatable 71 / one-shot 92).
+```sql
+-- db: baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9
+SELECT whose, reach, repeatable, count(*) AS links, count(DISTINCT name) AS cards
+FROM links WHERE family = 'leave' AND back = 'blink'
+GROUP BY ALL ORDER BY cards DESC;
+SELECT count(DISTINCT name) AS cards,
+       count(DISTINCT name) FILTER (reach = 'one') AS reach_one, count(DISTINCT name) FILTER (reach = 'all') AS reach_all,
+       count(DISTINCT name) FILTER (repeatable) AS repeatable, count(DISTINCT name) FILTER (NOT repeatable) AS one_shot
+FROM links WHERE family = 'leave' AND back = 'blink';
+```
+
+**Q2. A lane against a label** (§4: `blink_flicker|you|enabler` HIGH 218 cards; against "has a
+blink link": both 162, lane only 56, label only 0).
+```sql
+-- db: baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9
+WITH lane AS (SELECT DISTINCT name FROM lanes WHERE lane = 'blink_flicker|you|enabler'),
+     label AS (SELECT DISTINCT name FROM links WHERE family = 'leave' AND back = 'blink')
+SELECT (SELECT count(*) FROM lane) AS lane_cards,
+       count(*) FILTER (lane.name IS NOT NULL AND label.name IS NOT NULL) AS both_,
+       count(*) FILTER (label.name IS NULL) AS lane_only, count(*) FILTER (lane.name IS NULL) AS label_only
+FROM lane FULL JOIN label USING (name);
+```
+
+**Q3. Every card whose removal-row answer differs between two dumps, by board** (`verdict`
+on E to D: removal_row on 38 cards).
+```sql
+-- db: a=baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9 b=baselines/dd208ce1a18f9d7ba989f48b30afc0df234ae6ae
+SELECT board, count(*) AS cards, count(*) FILTER (y.answer) AS entered, count(*) FILTER (NOT y.answer) AS left_
+FROM a.cells x JOIN b.cells y USING (name, board, cell)
+WHERE cell = 'removal_row' AND x.answer <> y.answer GROUP BY board ORDER BY board;
+SELECT name, list(board ORDER BY board) FILTER (y.answer) AS entered_on, list(board ORDER BY board) FILTER (NOT y.answer) AS left_on
+FROM a.cells x JOIN b.cells y USING (name, board, cell)
+WHERE cell = 'removal_row' AND x.answer <> y.answer GROUP BY name ORDER BY name;
+```
+
+**Q4. The wipe-row movers of the wipe-row slice, by board** (`review-wipe-rows.md` A: 23
+cards, Commander 19, Brawl 20, limited 22, every one from in to out; no other cell moved).
+```sql
+-- db: a=baselines/8b0be99d7c4910a8ff1a26e747ff54620c90ce2a b=baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9
+SELECT cell, board, count(*) FILTER (x.answer AND NOT y.answer) AS in_to_out,
+       count(*) FILTER (NOT x.answer AND y.answer) AS out_to_in,
+       count(*) FILTER (x.value IS DISTINCT FROM y.value) AS numbers_moved
+FROM a.cells x JOIN b.cells y USING (name, board, cell)
+WHERE x.answer IS DISTINCT FROM y.answer OR x.value IS DISTINCT FROM y.value
+GROUP BY ALL ORDER BY ALL;
+SELECT count(DISTINCT name) AS cards FROM a.cells x JOIN b.cells y USING (name, board, cell)
+WHERE x.answer IS DISTINCT FROM y.answer OR x.value IS DISTINCT FROM y.value;
+```
+
+**Q5. Every planeswalker card in a removal row only by an ultimate** (`review-wipe-rows.md`
+finding 3, on E: 14 in the limited and Brawl rows, 12 in Commander's; on D the same 14, the
+13 movers of `review-removal-row-ultimates.md` B being these less Dakkon, whose ultimate that
+slice reads differently).
+```sql
+-- db: baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9
+WITH removal AS (
+  SELECT name, bool_and(ultimate) AS only_ultimate, count(*) FILTER (loyalty IS NOT NULL) AS loyalty_links
+  FROM links WHERE family = 'leave' AND removes GROUP BY name)
+SELECT board, count(*) AS cards, list(name ORDER BY name) AS names
+FROM cells JOIN removal USING (name)
+WHERE cell = 'removal_row' AND answer AND only_ultimate AND loyalty_links > 0
+GROUP BY board ORDER BY board;
+```
+
+**Q6. Every rider link, by rider and reach** (`review-wipe-rows.md` C: 41 leave links, 16
+same-name reaching all, 6 attached reaching all, 19 attached reaching one).
+```sql
+-- db: baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9
+SELECT family, rider, reach, count(*) AS links, count(DISTINCT name) AS cards
+FROM links WHERE rider <> '' GROUP BY ALL ORDER BY ALL;
+```
+
+**Q7. The top 25 of one need page before and after** (`brief-review-removal-link-gaps.md` J:
+"token maker consumers", Aether Membrane in, Akim out; `duck-diff` lists every page). The
+label names 167 needs: the page is a `need_key`.
+```sql
+-- db: a=baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9 b=baselines/dd208ce1a18f9d7ba989f48b30afc0df234ae6ae
+WITH x AS (SELECT need_key, list(name ORDER BY place) AS top FROM a.need_pages
+           WHERE board = 'commander' AND label = 'token maker consumers' AND place <= 25 GROUP BY need_key),
+     y AS (SELECT need_key, list(name ORDER BY place) AS top FROM b.need_pages
+           WHERE board = 'commander' AND label = 'token maker consumers' AND place <= 25 GROUP BY need_key)
+SELECT md5(need_key)[:8] AS need, x.top AS before, y.top AS after,
+       list_filter(y.top, lambda c: NOT list_contains(x.top, c)) AS enters,
+       list_filter(x.top, lambda c: NOT list_contains(y.top, c)) AS leaves
+FROM x JOIN y USING (need_key) WHERE x.top <> y.top;
+```
+
+**Q8. Every need page that holds a card in its top 25, with the commanders who carry it; the
+cards most often in a top 10**
+(the question behind `table-b1-3/topn.py`; checked by a direct read of the need files,
+`kit-duck/check_independent.py`).
+```sql
+-- db: baselines/dd208ce1a18f9d7ba989f48b30afc0df234ae6ae
+SELECT p.board, p.label, p.place, p.part, round(p.impact, 3) AS impact,
+       (SELECT list(commander ORDER BY commander) FROM commander_needs c
+        WHERE c.board = p.board AND c.need_key = p.need_key) AS commanders
+FROM need_pages p WHERE p.name = 'Aether Membrane' AND p.place <= 25 ORDER BY p.board, p.place;
+SELECT name, count(*) AS pages_top10 FROM need_pages
+WHERE board = 'commander' AND place <= 10 GROUP BY name ORDER BY pages_top10 DESC, name LIMIT 8;
+```
+
+**Q9. The opponents' side of the removal number, both values, on Commander** (`verdict` E
+to D: theirs on 33 cards; `brief-review-removal-link-gaps.md` F: Day of Black Sun 0 to 6.4247,
+End Hostilities now equals Fumigate, 6.4962).
+```sql
+-- db: a=baselines/ef0484687cd6b3721d2a3a9697232e2ad7f5bbd9 b=baselines/dd208ce1a18f9d7ba989f48b30afc0df234ae6ae
+SELECT name, round(x.value, 4) AS before, round(y.value, 4) AS after
+FROM a.cells x JOIN b.cells y USING (name, board, cell)
+WHERE board = 'commander' AND cell = 'theirs' AND x.value <> y.value ORDER BY y.value - x.value DESC;
+SELECT name, round(value, 4) AS theirs FROM b.cells
+WHERE board = 'commander' AND cell = 'theirs' AND name IN ('Fumigate', 'End Hostilities', 'Day of Black Sun');
+```
+
+**Q10. One card's whole record: its numbers by board, its links' main facts and its lanes**
+(CLAUDE.md, the owner's ruling of 2026-12-04: Possessed Portal "0.099 to 5.668 of your
+creatures a game on Commander").
+```sql
+-- db: baselines/dd208ce1a18f9d7ba989f48b30afc0df234ae6ae
+SELECT board, round(theirs, 3) AS theirs, round(yours, 3) AS yours, mana, bodies, gained, removal_row, wipe_row
+FROM cells_wide WHERE name = 'Possessed Portal' ORDER BY board;
+SELECT family, idx, ability, route, verb, whose, reach, giver, types, certain, repeatable, unpriced, removes, sweeps
+FROM links WHERE name = 'Possessed Portal' ORDER BY family, idx;
+SELECT lane, confidence FROM lanes WHERE name = 'Possessed Portal' ORDER BY idx;
+```
+
+**Q11 (kit v2). A card's events toward the removal floor by board, before and after**
+(`review-removal-row-ultimates.md` D: Ral, Caller of Storms 6.374 to 0.760, Liliana of the
+Veil 1.0 to 0.869, Liliana, Death's Majesty 6.028 to 0). The two v2 proof dumps: main
+40cf5d5c (before the ultimates slice; `noneeds`) and main fc83b18a.
+```sql
+-- db: a=../kit-v2/proof-40cf5d5c-noneeds b=../kit-v2/proof-fc83b18a
+SELECT board, count(*) AS cards, count(*) FILTER (y.value < x.value) AS down, count(*) FILTER (y.value > x.value) AS up
+FROM a.cells x JOIN b.cells y USING (name, board, cell)
+WHERE cell = 'events' AND x.value <> y.value GROUP BY board ORDER BY board;
+SELECT name, round(x.value, 4) AS before, round(y.value, 4) AS after
+FROM a.cells x JOIN b.cells y USING (name, board, cell)
+WHERE board = 'commander' AND cell = 'events' AND x.value <> y.value ORDER BY name;
+```
+Answer (2026-12-12): 22 cards on Commander, 22 limited, 20 Brawl, every one down; on
+Commander Ral 6.3738 to 0.7595, Liliana of the Veil 1.0 to 0.8691, Liliana, Death's
+Majesty 6.028 to 0.0, and Getaway Car 0.7025 to 0.0 (the blink link gaps slice, merged
+between the two).
+
+**Q12 (kit v2). A planeswalker's number from its non-ultimate links alone** (the review's C:
+the stayers' numbers computed per link). Each counted removal link's own value
+(`link_values`) joined to its link (`links`, by `idx`, where `aligned`); within one ability
+key the best link, added over the keys: `sum_by_ability`'s plain case (one face, no `hand:`
+/ `alt:` / `graveyard:` / `ends` key, no outcome weighed). `every_link` equal to `theirs`
+says the plain case holds for that card; where it does not, read the card in `impact.py`.
+```sql
+-- db: ../kit-v2/proof-fc83b18a
+WITH lv AS (
+  SELECT v.name, v.key_face, v.key_ability, v.value, l.ultimate
+  FROM link_values v JOIN links l ON l.name = v.name AND l.family = 'leave' AND l.idx = v.idx
+  WHERE v.family = 'removal' AND v.side = 'theirs' AND v.board = 'commander' AND v.aligned),
+per_key AS (
+  SELECT name, key_face, key_ability, max(value) FILTER (NOT ultimate) AS plain, max(value) AS every_link
+  FROM lv WHERE name IN (SELECT name FROM lv WHERE ultimate) GROUP BY ALL)
+SELECT p.name, round(sum(coalesce(p.plain, 0)), 4) AS without_ultimates, round(sum(p.every_link), 4) AS every_link,
+       round(w.theirs, 4) AS theirs, round(w.events, 4) AS events, w.removal_row
+FROM per_key p JOIN cells_wide w ON w.name = p.name AND w.board = 'commander'
+GROUP BY p.name, w.theirs, w.events, w.removal_row ORDER BY p.name;
+```
+Answer (2026-12-12, `../kit-v2/q12-answer.txt`): 27 walkers with an ultimate link; `every_link`
+equals `theirs` on all 27; `without_ultimates` is the review's per-link figure (Ral 0.7595,
+Nicol Bolas, God-Pharaoh 0.7141, Liliana of the Veil 0.8691; Nicol Bolas, Planeswalker 0, in
+the row by his noncreature [+3], so `events` 1.0) and equals `events` wherever that is under 1.
+
+
+## The scoring runs (`precon-score`)
+
+The tuner on the precon decks (25 + the held-out 20 + the fresh 10, the three `roots/`
+sets) at one commit, against a base run. The decks and guide articles are private and
+stay in the scoring root.
+
+- `precon-score quick <run> <commit> <base>` (was `go-quick.sh`): a detached worktree of
+  the commit (`trees/t-<run>`), the signals index built there into the private cache
+  (`cache-X/`; refused as the proof kit's cache is), `docs/plans/precon-audit/misses.py`
+  OF THAT COMMIT on each set (`misses-<set>-<run>.json` and `.log`), the changed-swap
+  list against `misses-<set>-<base>.json` (`docs/plans/precon-audit/diffswaps.py` of the
+  running checkout: `diff-<set>-<base>-<run>.txt`, its `TOTAL` line printed per set), the
+  worktree removed. No CI and no scoreboard (the builder's saved CI output for the same
+  commit is relied on; guide totals come from the full run that goes with the merge).
+  About 10 minutes on the index code before 22af7594 (K1, main 3d47b695: 616 s, against
+  N167's 9 min 59 s by `go-quick.sh`), about 6 after it.
+- `precon-score full <run> <commit> <base> [--sb-base <run>] [--no-ci]` (was
+  `go-full.sh`): the commit that gets merged, or main's daily backstop. CI's checks on the
+  worktree first (`ci-<run>.log`: ruff, ty, every suite under an empty HOME and cache,
+  the real uv cache kept; `--no-ci` when a saved CI output exists for this very commit),
+  then as quick, then the three scoreboards side by side (`scoreboard.py`, each under
+  `/usr/bin/time -l`: `sb-<set>-<run>.json` / `.txt`, `sbtime-<set>-<run>.txt`) against
+  the last full run's `sb-<set>-<sb-base>.json`.
+- `precon-score diff <a> <b> [--keys ...]` is `diffswaps.py`: per deck, the swaps only in
+  A (-) and only in B (+), each add with the pages that held it.
+
+`PYTHONHASHSEED=0` throughout. ONE scoring run at a time (`precon-score.lock`); a scoring
+run and a dump may overlap. A run refuses a tag whose files exist, a base run with no
+`misses-<set>-<base>.json`, a full run whose scoreboard base has no `sb-<set>-*.json`.
+
+## What the port changed, and what it could not keep
+
+- **Paths.** No path is written into the code: one work root per tool, from an option or
+  an environment variable; the kit's code is the checkout's, the dump's code the target's.
+- **The private cache now holds the card data.** The installed runner linked phase's
+  data into its cache but not the MTGJSON bulk, so its workers loaded the REAL bulk (the
+  loader falls back to `~/.cache/mtg-skills`) and wrote beside it; the safety rule now
+  refuses that. Its `DATA` stamp hashed `ls -lL` lines that named the session's scratch
+  path and, the bulk being absent, covered phase's card-data only; the new `DATA` covers
+  the bulk, its price file and phase's card-data, by size, mtime and path in the cache.
+  The two never compare equal: `adopt` maps one onto the other only through a recorded
+  proof.
+- **`KITHASH`** covers the workers that write dump files, the guard, `dump.py` and
+  `cache.py` (the installed one covered the workers, `dump.sh` and `run.sh`). The quick
+  dump (`quick.py`, `needs_quick.py`), the verdicts and the baseline are not in it, as
+  before (`needs_quick.py` and `dump_quick.sh` were not).
+- **The wait for another dump** is the root's lock, not a `pgrep` pattern. The installed
+  kit's dumps do not take it, and its guard does not see a `proof-kit` process (which is
+  `python`, not `zsh dump.sh`): while both kits are in use, run the installed guard
+  before a `proof-kit` dump, as before.
+- **The memory budget** is the steps' schedule (two tracks, then three page processes,
+  measured under 7 GB), as before: nothing measures or enforces it at run time.
+- **`cleanup`** takes the folders to clean and the baselines to keep as arguments; the
+  installed one named the coordinator's slice folders and its kept baselines in its code.
+- **A scoring run** removes its worktree whatever happens (the installed one left it after
+  a failed step) and refuses to overwrite a run's files (the installed one overwrote
+  them). Its CI step is ported from `tools/ci.sh`.
+- **The workers** are the installed scripts with two guard lines each and their usage
+  lines changed; `ruff format` re-wrapped them. Their statements are unchanged (an AST
+  comparison with the installed scripts, docstrings and guard lines aside, is equal;
+  `needs_merge.py`'s one import line is split in three), and the bytes they write are
+  (the proof).

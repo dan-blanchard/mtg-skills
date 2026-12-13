@@ -1,0 +1,91 @@
+# The proof kit and the scoring runs are developer commands
+
+Every change to the tuner's numbers is checked the same two ways (CLAUDE.md, "an independent
+review before merging anything that changes a number or a tune"): a whole-pool dump of every
+per-card value the tuner reads, before and after, with a verdict on what moved (the PROOF
+KIT); and, when something the tuner reads moved, the tuner run on the 55 precon decks with the
+changed swaps listed against a base run (the SCORING RUNS). Over ten days both grew as scripts
+outside the repo (`~/mtg/tuner-work/cause-graph/impact/kit/`, `impact/terms-1/run.sh`,
+`~/mtg/tuner-work/w-2026-11-27/go-quick.sh` / `go-full.sh` / `diffswaps.py`). They named one
+session's temporary folder, another worktree's virtualenv and the owner's home; their safety
+rule (never run a tree's code against the real card cache) lived in agents' briefs and was
+broken twice; their wait for another dump was a process-name pattern.
+
+**The owner's decision (2026-12-14).** Both move into the repo as developer commands, like
+`bump-phase-pin` and `arena-crosscheck`: a package in `mtg-utils`, CLI entry points, never run
+in CI, documented, with their own tests; dumps and baselines stay outside the repo. The move
+is a port: behaviour, file formats and results stay the same.
+
+**Decision.**
+
+- **Two commands, declared in `mtg-utils/pyproject.toml` only** (no skill re-declares them):
+  `proof-kit` (`dump`, `baseline`, `verdict`, `quick`, `quick-verdict`, `cmp`, `duck-build`,
+  `duck-diff`, `duck-query`, `duck-proof`, `adopt`, `cleanup`, `card`, `kithash`) and
+  `precon-score` (`quick`, `full`, `diff`). The code is `mtg_utils/_proof_kit/` (orchestration,
+  verdicts, scoring) with the CLIs `proof_kit.py` and `precon_score.py`; nothing in production
+  imports it (a test checks). `diffswaps.py` moves beside `misses.py` and `scoreboard.py` in
+  `docs/plans/precon-audit/`, which the scoring runs drive.
+- **One work root per tool**, from `--root`, `$MTG_SKILLS_PROOF_KIT_DIR` /
+  `$MTG_SKILLS_PRECON_SCORE_DIR`, else `~/mtg-skills-work/proof-kit` / `.../precon-score`.
+  Outside the repo (a dump is about 400 MB and durable, the decks and guides are private) and
+  outside `~/.cache/mtg-skills` (a cache may be cleared, and the kit's cache must never be the
+  user's); a root inside either is refused.
+- **A private cache, refused when unsafe.** A worker runs a tree's code over the whole pool,
+  and that code writes caches beside the card data it is given. So every worker runs under
+  the root's own `cache/`, the card data LINKED in (hard links, else symbolic), and a worker
+  refuses to start, before it imports `mtg_utils`, when its cache is unset, is or holds or
+  lies in the real cache, lacks the bulk (the loader would fall back to the real one), or
+  holds the bulk as a sole regular file (somebody's own download). The rule is code
+  (`workers/_kit_guard.py`), shared by the command's own check and the scoring runs' cache.
+- **The target's code, the kit's checkout.** A worker is a plain script run by path with the
+  checkout's Python and `PYTHONPATH` set to the target tree's `mtg-utils/src` only; it checks
+  that the `mtg_utils` it imported is the target's. The stamps stay (`SRCHASH`, `KITHASH`,
+  `DATA`, `COMMIT`, `DONE`, `QUICK`, `MADE`) with every refusal the scripts made.
+- **Orchestration in Python, a lock in the root.** The steps' tracks and the need-page
+  processes run as before (measured under the owner's 7 GB for a dump); `dump.lock` in the
+  root, an exclusive `flock`, replaces the `pgrep` guard; `precon-score.lock` keeps one
+  scoring run at a time; a scoring run and a dump may overlap.
+- **DuckDB stays out of the package.** The four DuckDB scripts are PEP 723 scripts shipped in
+  `_proof_kit/duck/` and run with `uv run --script`; `duckdb`, `polars` and `pyarrow` are no
+  dependency of this package (which every skill installs), and nothing imports the scripts.
+- **Old baselines are adopted, not re-dumped.** Moving the scripts changed `KITHASH`, so a
+  verdict refuses an old baseline against a new dump. One proof per old kit is enough:
+  `adopt --prove` compares an old kit's full dump with this kit's of the same tree, file for
+  file once decompressed, and records the stamp pair; `adopt` then copies an old baseline
+  whose stamps are a recorded pair and whose files `MADE` verifies.
+
+**Consequences.**
+
+- *Why a private cache.* The rule that kept a tree's code from writing beside the user's card
+  data was a sentence in a brief; now a worker cannot start without it. The installed
+  runner's cache never held the bulk, so its workers had read the real one: that is closed.
+- *Why dumps stay outside.* A full dump is about 400 MB, a baseline is kept per merged main,
+  and the decks behind the scoring runs are private; the repo holds the code that makes and
+  reads them, and the doc of what one row of each file is.
+- *Why the quick mode is no merge proof.* It patches the baseline's need pages for the cards
+  whose dumped values moved; a change that moves a page row without moving any dumped value
+  (ten blind spots, `docs/proof-kit.md`) passes unseen unless the seeded clean-card sample
+  happens to hold such a card. One full dump stays the gate before every merge, and every
+  baseline is a full dump.
+- *Why DuckDB is kept out.* The skills install this package; three large libraries for a
+  developer's queries would ride along in every skill's environment. `uv run --script` gives
+  the scripts their own environment, and the package's import path never sees them.
+- The tests (`tests/mtg-utils/test_proof_kit.py`, `test_proof_kit_quick.py`) run in CI on
+  small synthetic dumps and a stub `mtg_utils`: the real workers need the card pool and
+  phase's card data, which CI does not have. The DuckDB round trip is skipped where `duckdb`
+  is not importable.
+- While the installed kit is still in use, its guard does not see a `proof-kit` dump and
+  its dumps do not take the new lock: run its guard before a `proof-kit` dump until it is
+  retired.
+
+**Proof (2026-12-12, `~/mtg/tuner-work/cause-graph/impact/proof-kit-in-repo/`).** A full dump
+of main 3d47b695 by `proof-kit dump` equals the installed kit's baseline of the same tree
+(`b5c6922c…`) file for file once decompressed, and its `SRCHASH` is the same
+(`same-bytes-3d47b695.txt`; 1,108 s); `verdict` prints the installed `verdict.py`'s lines,
+byte for byte, on three pairs (`verdict-*.txt`); `duck-build` and `duck-proof` pass on that
+dump and the ten worked queries run (`duck-3d47b695.txt`, `readme-queries.txt`); `proof-kit
+quick` on the installed kit's pair (a), 407ede97 against main b0eb92c6 re-dumped as this kit's
+baseline, writes need pages equal byte for byte to the full dump's
+(`quick-407ede97.compare.txt`: 62 dirty cards, the sample 0 of 300 per format, as before);
+`precon-score quick K1 3d47b695 N167` shows 0 changed pairs on all three sets in 616 s (N167
+by `go-quick.sh`: 9 min 59 s).
