@@ -78,6 +78,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     RETURNS_LEAVES,
     UNDER_OPPONENT,
+    UNDER_OWNER,
     LoggedObject,
     ObjectFacts,
     acts_on_a_group,
@@ -125,6 +126,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_static_defs,
     kept_by_each_player,
+    linked_return,
     list_field,
     looped_population,
     memo_on,
@@ -805,6 +807,11 @@ class DeathLink:
     #: leaves the battlefield (``back`` ``until_leaves``, CR 610.3); ``""``
     #: where it does not come back. Read by nothing yet.
     returns: str = ""
+    #: Under whose control it comes back (``reads.return_control``): ``owner``
+    #: (CR 610.3c), ``you`` (Cloudshift), ``redistributed`` (Thieves'
+    #: Auction), ``opponent`` (Sol'Kanar the Tainted: ``back`` ``""``, CR
+    #: 110.2a); ``""`` where it does not come back. Read by nothing yet.
+    under: str = ""
     #: Whether the instruction can name a creature (``filter_can_name_creature``).
     #: A death link always can; a wider link ("destroy target artifact") need not.
     creature: bool = True
@@ -1233,6 +1240,7 @@ def _death_link(
     to: str = "graveyard",
     back: str = "",
     returns: str = "",
+    under: str = "",
     creature: bool = True,
     amount: int | None = None,
     mana: int | None = None,
@@ -1286,6 +1294,7 @@ def _death_link(
         to=to,
         back=back,
         returns=returns,
+        under=under,
         creature=creature,
         amount=amount,
         mana=mana,
@@ -4685,11 +4694,12 @@ def _sets_toughness_to_nothing(sdef: object) -> bool:
 
 
 class _Return(NamedTuple):
-    """How a permanent an exile takes comes back: the link's ``back`` and
-    ``returns`` (:func:`_comes_back`)."""
+    """How a permanent an exile takes comes back: the link's ``back``,
+    ``returns`` and ``under`` (:func:`_comes_back`)."""
 
     back: str = ""
     returns: str = ""
+    under: str = ""
 
 
 def _comes_back(
@@ -4714,10 +4724,11 @@ def _comes_back(
     Exile this creature, then return it to the battlefield under your
     control'" — Deadeye Navigator).
 
-    With it, when the return happens, read off the instruction that returns
-    it (``reads.return_timing``; ``leaves`` for an exile until the card
-    leaves); a return under an opponent's control keeps it with ``back``
-    ``""``."""
+    With it, the return's facts, read off the instruction that returns it:
+    when (``reads.return_timing``; ``leaves`` for an exile until the card
+    leaves), under whose control (``reads.return_control``: an exile until
+    the card leaves without a return of its own, its owner's, CR 610.3c); a
+    return under an opponent's control keeps them with ``back`` ``""``."""
     if unit is not None:
         effects: Iterable[ConceptNode] = unit.effects
     elif isinstance(root, TypedMirrorNode):
@@ -4730,13 +4741,20 @@ def _comes_back(
         return _Return(
             "blink",
             return_timing(unit.node if unit is not None else root, node, returned),
+            under,
         )
     if unit is not None and exiles_until_host_leaves(tree, unit, node):
-        return _Return("until_leaves", RETURNS_LEAVES)
+        linked = linked_return(tree, unit)
+        return _Return(
+            "until_leaves",
+            RETURNS_LEAVES,
+            UNDER_OWNER if linked is None else return_control(linked),
+        )
     if returned is not None:
         return _Return(
             "",
             return_timing(unit.node if unit is not None else root, node, returned),
+            under,
         )
     return _Return()
 
