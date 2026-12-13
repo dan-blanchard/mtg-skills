@@ -8259,6 +8259,120 @@ BRIDGES.update(
 )
 
 
+# ``self_blink|you|`` is emitted on the leave links in ``links.labels.blinks_itself``.
+# A card that blinks only itself, whose blink the links do not read, keeps the key by
+# one of these rows (the coordinator's G130 (1): the owner's blink boundary (1) keeps
+# such a card its self-blink key and its place on the entering and leaves pages),
+# gap-gated on the card having no link in the view. None of them is a maker.
+
+
+def _no_self_blink_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``self_blink`` key's view
+    (``links.labels.blinks_itself``, read per tree as the card reads it)."""
+    # Imported here, as in ``_no_view_link``: the lanes package is initializing.
+    from mtg_utils._analysis.links.labels import blink_key_view_links
+
+    return not blink_key_view_links(tree, "self_blink")
+
+
+# Cosima, God of the Voyage: "At the beginning of your upkeep, you may exile Cosima. If
+# you do, it gains "Whenever a land you control enters, if Cosima is exiled, you may put
+# a voyage counter on it. If you don't, return Cosima to the battlefield ..."" The
+# return sits in a trigger the exile grants the exiled card, which the leave walk does
+# not read as the exile's own return (``reads.returns_what_it_took``).
+_GRANTED_RETURN_SELF_BLINK_RX = re.compile(
+    r"\bat the beginning of your upkeep, you may exile [^.]+\. if you do, it gains "
+    r".whenever a land you control enters, if [^.]+ is exiled, you may put a voyage "
+    r"counter on it\. if you don't, return [^.]+ to the battlefield\b",
+    re.IGNORECASE,
+)
+
+# Lae'zel, Githyanki Warrior: "When you cast this spell, it gains "When this creature
+# becomes the target of a spell or ability an opponent controls, you may exile this
+# creature, then return it to the battlefield under its owner's control."" The
+# self-blink is a trigger the card's cast grants it, which the leave walk does not read
+# as an ability of the permanent.
+_CAST_GRANTED_SELF_BLINK_RX = re.compile(
+    r"\bwhen you cast this spell, it gains .when this creature becomes the target "
+    r"of a spell or ability an opponent controls, you may exile this creature, then "
+    r"return it to the battlefield under its owner's control\b",
+    re.IGNORECASE,
+)
+
+# Meandering Towershell: "Whenever this creature attacks, exile it. Return it to the
+# battlefield under your control tapped and attacking at the beginning of the declare
+# attackers step on your next turn." The links read a trigger's own object only on the
+# events deaths._EVENTS_ON_THE_BATTLEFIELD names; attacking is not one of them.
+_ATTACK_SELF_BLINK_RX = re.compile(
+    r"\bwhenever this creature attacks, exile it\. return it to the battlefield under "
+    r"your control tapped and attacking\b",
+    re.IGNORECASE,
+)
+
+
+BRIDGES.update(
+    {
+        b.bridge_id: b
+        for b in (
+            Bridge(
+                bridge_id="granted_return_self_blink_unread",
+                key="self_blink",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): Cosima, God of the Voyage's "
+                    "return is in a trigger the upkeep exile grants the exiled card; "
+                    "retires when the leave walk reads a return a granted trigger of "
+                    "the exiled card makes as the exile's own"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Cosima, God of the Voyage), "
+                    f"{_BLINK_KEYS_CENSUS}"
+                ),
+                pins=("Cosima, God of the Voyage // The Omenkeel",),
+                gap=_no_self_blink_link,
+                match=_oracle_match(_GRANTED_RETURN_SELF_BLINK_RX),
+            ),
+            Bridge(
+                bridge_id="cast_granted_self_blink_unread",
+                key="self_blink",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): Lae'zel, Githyanki Warrior's "
+                    "self-blink is a trigger its own cast grants it; retires when the "
+                    "leave walk reads a trigger a cast trigger grants the permanent"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Lae'zel, Githyanki Warrior), "
+                    f"{_BLINK_KEYS_CENSUS}"
+                ),
+                pins=("Lae'zel, Githyanki Warrior",),
+                gap=_no_self_blink_link,
+                match=_oracle_match(_CAST_GRANTED_SELF_BLINK_RX),
+            ),
+            Bridge(
+                bridge_id="attack_self_blink_unread",
+                key="self_blink",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): a trigger's own object is read "
+                    "only on the events deaths._EVENTS_ON_THE_BATTLEFIELD names, and "
+                    "an attack is not among them (Meandering Towershell's 'Whenever "
+                    "this creature attacks, exile it. Return it'); retires with the "
+                    "combat-event object read the backlog holds"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Meandering Towershell), "
+                    f"{_BLINK_KEYS_CENSUS}"
+                ),
+                pins=("Meandering Towershell",),
+                gap=_no_self_blink_link,
+                match=_oracle_match(_ATTACK_SELF_BLINK_RX),
+            ),
+        )
+    }
+)
+
+
 def bridge_fires(bridge_id: str, tree: ConceptTree) -> bool:
     """Whether the registered bridge fires for this tree (gap AND match)."""
     return BRIDGES[bridge_id].fires(tree)

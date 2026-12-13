@@ -217,3 +217,65 @@ def test_the_permanents_entering_page_serves_a_self_blinker_by_its_own_serve():
     spec = spec_for(Signal("permanent_etb", "you", "", "", "cmd"))
     test_signals("Aetherling")
     assert spec.serve.matches(test_card("Aetherling"))
+
+
+# ── self_blink kept by ledger rows (the coordinator's G130 (1)) ───────────────
+
+_SELF_BLINK_PINS = (
+    # "you may exile Cosima. If you do, it gains "... return Cosima to the
+    # battlefield ..."": the return is in a trigger the exile grants
+    "Cosima, God of the Voyage // The Omenkeel",
+    # "When you cast this spell, it gains "... you may exile this creature, then
+    # return it to the battlefield under its owner's control.""
+    "Lae'zel, Githyanki Warrior",
+    # "Whenever this creature attacks, exile it. Return it to the battlefield ..."
+    "Meandering Towershell",
+)
+
+
+def test_self_blink_rows_fire_on_their_pins():
+    rows = bridges_for("self_blink")
+    assert {pin for row in rows for pin in row.pins} == set(_SELF_BLINK_PINS)
+    for row in rows:
+        for pin in row.pins:
+            card = test_card(pin)
+            assert not card_blink_key_view_links(card, "self_blink"), pin
+            assert any(
+                bridge_fires(row.bridge_id, tree) for tree in trees_for(card, bulk=card)
+            ), pin
+
+
+@pytest.mark.parametrize("name", _SELF_BLINK_PINS)
+def test_a_ledger_kept_self_blinker_is_self_blink_and_no_maker(name):
+    assert _served(name, "self_blink") == {("you", "")}
+    assert ("you", "enabler") not in _served(name, "blink_flicker")
+
+
+@pytest.mark.parametrize("key", ["creature_etb", "permanent_etb", "ltb_matters"])
+@pytest.mark.parametrize("name", _SELF_BLINK_PINS)
+def test_a_ledger_kept_self_blinker_is_back_on_the_entering_and_leaves_extras(
+    key, name
+):
+    spec = spec_for(Signal(key, "you", "", "", "cmd"))
+    card = test_card(name)
+    test_signals(name)
+    assert any(x.serve.matches(card) for x in spec.extras)
+
+
+def test_the_self_blink_key_is_its_view_or_a_ledger_row_on_every_snapshot_card():
+    for card in snapshot_records():
+        served = any(
+            s.key == "self_blink"
+            for tree in trees_for(card, bulk=card)
+            for s in (*_self_blink_lane(tree), *_self_blink_rows(tree))
+        )
+        view = bool(card_blink_key_view_links(card, "self_blink"))
+        assert served == (view or card["name"] in _SELF_BLINK_PINS), card["name"]
+
+
+def _self_blink_rows(tree):
+    return [
+        row.signal(tree)
+        for row in bridges_for("self_blink")
+        if bridge_fires(row.bridge_id, tree)
+    ]
