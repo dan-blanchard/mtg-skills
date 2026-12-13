@@ -332,8 +332,22 @@ the link gaps the census found", 2026-12-13; census
   own object); each retires when the leave walk reads that shape. The
   Best of Both Worlds: no maker and no ledger row (G127 (3)); the view as built would admit
   its link once it exists (`whose` yours, `under` owner), so that link's slice must keep it
-  out. The membership floor's LOW `blink_flicker|you|` "worth blinking" mark and its
-  cross-open stay (the owner's boundary (3): a later scored slice).
+  out. (The membership floor's LOW `blink_flicker|you|` "worth blinking" mark is deleted:
+  ADR-0070's amendment "the blink family: the floor's oracle-text mark is deleted".)
+- **What the floor mark's deletion left** (ADR-0070's amendment "the blink family: the
+  floor's oracle-text mark is deleted"; census `impact/blink-floor/`): seven
+  Commander-eligible cards that held the mark now open neither "Blink / flicker" nor "ETB
+  value to re-deliver", since `self_etb_payload` does not take their enters value
+  (Ambrosia Whiteheart, Candlekeep Sage, Garna, the Bloodflame, Lobelia, Defender of Bag
+  End, Miles O'Brien, Transporter Ops, The Sentry, Golden Guardian, Tuvok, Chief Tactical
+  Officer): whether the payload read should take any of them (Garna's return, Lobelia's
+  exile to play, Candlekeep Sage's granted enters draw) is the owner's, not decided. The
+  `blink` preset's maker filter (`lanes.blink_flicker_is_maker`,
+  `blink_flicker_maker_present`, `theme_presets._blink_maker_concept` /
+  `_blink_maker_from_signals`) now filters nothing out, every `blink_flicker` signal being
+  the HIGH maker's; reading the key directly is a simplification for a later slice.
+  `text_reads._self_etb_value` stays for the floor's `wants_cloning` arm and
+  `value_engines`' tail B, both oracle-text reads.
 - **The flicker extra is not typed by what the maker can take** (the coordinator's G130 (2)):
   `signal_specs._shared._FLICKER_EXTRA` serves every `blink_flicker|you|enabler` and
   `self_blink|you|` card on "Creatures entering — yours", so a maker whose links take only
