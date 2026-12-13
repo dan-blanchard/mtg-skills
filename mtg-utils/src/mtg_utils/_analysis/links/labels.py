@@ -862,7 +862,7 @@ def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
 _YOUR_OWN: frozenset[str] = frozenset({"self", "yours"})
 
 #: Whose permanent a blink maker can take: one of yours, or either side's.
-_CAN_BE_YOURS: frozenset[str] = frozenset({"yours", "either"})
+_BLINK_CAN_TAKE_YOURS: frozenset[str] = frozenset({"yours", "either"})
 
 
 def blinks(link: DeathLink) -> bool:
@@ -910,7 +910,7 @@ def blinks_others(link: DeathLink) -> bool:
         and link.role != "cost"
         and not link.ultimate
     )
-    return (blinks(link) or delayed) and link.whose in _CAN_BE_YOURS
+    return (blinks(link) or delayed) and link.whose in _BLINK_CAN_TAKE_YOURS
 
 
 def blinks_itself(link: DeathLink) -> bool:
