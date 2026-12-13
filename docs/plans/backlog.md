@@ -109,6 +109,29 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   - A granted activated ability on its holder is read as yours (CR 602.2): the "any" side
     (a page watching any creature leave) no longer counts an opponent's Sliver bouncing or
     damaging itself, as it never counted an opponent's granted cost.
+  - A PUT OF MILLED CARDS IS A CARD LEAVING YOUR GRAVEYARD, and the need does not see it
+    (the review of the milled-set slice, `~/mtg/tuner-work/cause-graph/drafts/review-lluwen-milled-set.md`,
+    M1): `need_reads._takes_from_your_graveyard` reads only a typed `origin`. With
+    `zone_change_origins(node, root)` it would read a put of milled cards as a card leaving
+    your graveyard (CR 701.17a: a milled card is put into the graveyard; 701.17c: "An
+    effect that refers to a milled card can find that card in the zone it moved to from
+    the library, as long as that zone is a public zone"), admitting Lluwen, Dredger's
+    Insight and the other milled-set puts with no `origin` (56 `ChangeZone`; the 8
+    `ChangeZoneAll` phase types with `origin: Graveyard` already pass) to the "cards
+    leaving your graveyard" pages (Quintorius, History Chaser and nine more
+    commander-eligible cards). Main had Lluwen there only through the wrong recursion key;
+    it is off them now, as every other milled-set put always was. A scored slice. With
+    it: pin the "Creature Land" label in `test_lluwen_asks_no_cards_reaching_your_graveyard`
+    (it fails today on any "reaching your graveyard" label, so a later land need for the
+    Worm ability would break it); and `reads.milled_set` misses three milled sets that sit
+    behind another clause (Elvish Elegy, Ripples of Undeath, Locke, Treasure Hunter; none
+    puts a card on a library, so nothing moves).
+  - The proof kit's quick mode warns UNVERIFIED only when `impact.py`, `bodies.py` or
+    `deaths.py` changed; a change in `terms`, `legacy`, `supplies`, `labels` or
+    `crosswalk/reads` gets no warning (a `draws.py` change is still seen: draw links and
+    cards gained are dumped), and need pages with no link read are never dumped (how
+    Lluwen's page above moved unseen). `docs/proof-kit.md`'s blind spot 9 is inexact: a
+    fill need whose keys include `sacrifice_outlets` is dumped.
   - Lluwen's put is done (ADR-0070's amendment "a put from among the milled cards is read as
     the card says": phase's `TrackedSetFiltered` form, read by `reads.milled_set`; no
     `creature_recursion` key, no graveyard-fill need). Left: its second ability, "Create a

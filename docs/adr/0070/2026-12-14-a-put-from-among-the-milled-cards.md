@@ -123,8 +123,12 @@ the kit's code is main's, unchanged on this branch):
   (`topdeck_stack|you|` and `|graveyard` kept; `lluwen-lanes-diff.txt`);
 - need pages: on both the Commander and the Historic Brawl boards one need on the base side
   only, Lluwen's "Creature Land cards reaching your graveyard" (`edicts_your_cards` for
-  `Creature` and `Land`), the one commander whose need list differs; no page changes in
-  order or in values;
+  `Creature` and `Land`), the one commander whose need list differs; no DUMPED page changes in
+  order or in values (the kit dumps only the link needs). Lluwen leaves every page keyed
+  on `creature_recursion` that the kit does not dump. That includes the "cards leaving
+  your graveyard" need, which ten commander-eligible cards' triggers open (Quintorius,
+  History Chaser checked: `satisfies` True on main, False here). By its text Lluwen does
+  feed that need (the backlog);
 - the table scan: 31 rows, none not ok.
 
 VERDICT: TUNER-READ VALUES MOVED (scoring run needed): lanes on 1 cards; need pages
@@ -133,5 +137,5 @@ Brawl board): 0 in order, 0 in values, 1 needs on one side only. Every move is L
 is the fix; no scoring deck holds Lluwen (the review's H).
 
 CI's checks on d11da0c3 (`ci-d11da0c3.txt`: green) and the standing checks on the branch's
-last commit, this documentation's (`standing-checks-<its short sha>.txt`), are in the outputs. `misparsed_shapes` gains no row: this
+last commit, this documentation's (`standing-checks-b80ac9ae.txt`), are in the outputs. `misparsed_shapes` gains no row: this
 slice changes one row's written form.
