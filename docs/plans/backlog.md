@@ -301,11 +301,27 @@ the link gaps the census found", 2026-12-13; census
   leaves pages.
 - **One tag set, two copies**: `lanes._shared._SELF_BLINK_RETURN_TAGS` holds the same tags
   as `reads.BLINK_RETURNS | _ONE_OBJECT_REFERENCES` (the simplify pass left the lane alone).
-- **A transformed return is not a link fact** (for G122 (1)'s maker view, which takes
-  transformed returns out): the tree's `enter_transformed` is true on the 29 front-face Sagas
-  and the creature fronts, false on the 10 back-face Sagas that return "(front face up)"
-  (The Argent Etchings; Fate Reforged), which only the link's `back_face` tells apart. The
-  view needs both, or a link fact read from them.
+- **The blink views' facts read by face only per card** (ADR-0070's amendment "the blink
+  labels: three facts and a view per key"): `DeathLink.transformed` turns over for a back
+  face put back "(front face up)" in `card_leave_links`, beside `back_face`; a tree's own
+  `leave_links` does not know its face, so `labels.blink_links(tree)` and
+  `blink_key_view_links` read The Argent Etchings and the other 9 back-face Sagas as
+  blinks. A key slice that emits per tree reads the card's form for a transforming card.
+- **`DeathLink.under` reads `owner` for a return that states no controller**: phase writes
+  no `enters_under` for "under its owner's control" nor for none, which CR 110.2a puts
+  under the ability's controller (6 cards, 2 legal: Yorion, Sky Nomad; Unyielding
+  Gatekeeper); the same player wherever the controller owns the permanent.
+- **For the blink key slices** (census `impact/blink-facts/census.txt`): bridge-ledger rows
+  keep `blink_flicker|you|enabler` on Kaya, Ghost Assassin, Frenetic Sliver, Cosmic
+  Intervention and Gossip's Talent (held link gaps above); unruled: Rescue from the
+  Underworld (a sacrificed creature returned from the graveyard at your next upkeep: a
+  maker, or a death and a reanimation), Thieves' Auction (each player puts an exiled card
+  onto the battlefield under their own control: no `blinks` by the view as built), The Best
+  of Both Worlds (once its link exists, it returns your assimilated creature to its owner:
+  `under` `owner` with `whose` `yours` would read a maker). Cosima, God of the Voyage (its
+  return is a trigger the exile grants the exiled card) and Lae'zel, Githyanki Warrior (a
+  trigger its cast grants itself) are self-blinks no link reads: in neither `self_blink`
+  nor `blinks_itself`.
 - **Lumbering Battlement's dropped "until it leaves the battlefield"** ("exile any number of
   other nontoken creatures you control until it leaves the battlefield"): phase writes
   `duration: null` where Glorious Protector's same clause has `UntilHostLeavesPlay`, so the
