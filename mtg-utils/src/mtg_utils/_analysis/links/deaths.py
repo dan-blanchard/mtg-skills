@@ -1962,6 +1962,16 @@ def _link(
     if held:
         # the holder's controller pays or acts, whoever that is
         whose = _holder_side(tree, holder, unit)
+        if role == "effect" and delivery == "granted:activated":
+            # an activated ability handed out to permanents that acts on its
+            # holder itself: only that permanent's controller can activate it
+            # (CR 602.2), so it leaves by its own controller's choice, never
+            # by another player's, and is read as the card's controller's own
+            # act on their own permanent, as a cost the holder's controller
+            # pays is (Fallen Ideal, below): 'All Slivers have "Pay 2 life:
+            # Return this permanent to its owner's hand."' (Hibernation
+            # Sliver) removes nothing of an opponent's
+            whose = "yours"
     elif tag_of(target) == "SelfRef":
         whose = "self"
     elif route == "sacrifice":

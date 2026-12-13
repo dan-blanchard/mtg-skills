@@ -335,11 +335,6 @@ _BOUNCE_LEDGER_PINS = frozenset(
         "Aetherize",
         "Curfew",
         # pinned as built: an odd offer the owner has not ruled on (backlog, "What
-        # the removal keys' part two left"): 'All Slivers have "Pay 2 life: Return
-        # this permanent to its owner's hand."', which only a Sliver's own
-        # controller can activate
-        "Hibernation Sliver",
-        # pinned as built: an odd offer the owner has not ruled on (backlog, "What
         # the removal keys' part two left"): "Return one or two target creatures
         # and/or enchantments you own to your hand", read as either side's
         "Get Out",
@@ -359,6 +354,11 @@ def test_a_return_to_hand_of_another_players_permanent_is_bounce_tempo(name):
         "Alora, Merry Thief",
         # "{6}, {T}: Return target permanent you both own and control to your hand"
         "Obelisk of Undoing",
+        # 'All Slivers have "Pay 2 life: Return this permanent to its owner's
+        # hand."': only a Sliver's own controller can activate it (CR 602.2), so
+        # an opponent's Sliver leaves only by that opponent's choice (the owner's
+        # ruling of 2026-12-14, "Out")
+        "Hibernation Sliver",
         # "At the beginning of the next end step, if you haven't cast the card,
         # return it to its owner's hand": a card in exile, no permanent (CR 110.1)
         "Psychic Theft",
