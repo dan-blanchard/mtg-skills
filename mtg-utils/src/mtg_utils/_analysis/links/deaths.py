@@ -1677,13 +1677,14 @@ def host_side(tree: ConceptTree, affected: object) -> str | None:
     "target creature you control"; another effect or a change of control can
     move it, which this read doesn't follow); an Aura's is the side its printed
     enchant restriction names ("Enchant creature you control"), else ``None``
-    (CR 303.4a: its target is defined by its enchant ability)."""
-    preds = set(filter_predicates(affected))
-    if "EquippedBy" in preds or (
-        tag_of(affected) == "AttachedTo" and "Equipment" in tree.card_subtypes
-    ):
+    (CR 303.4a: its target is defined by its enchant ability). ``affected``
+    is a filter, or :data:`_ATTACHED` for the permanent the card is or was
+    attached to."""
+    attached = tag_of(affected) == "AttachedTo" or affected is _ATTACHED
+    preds = set(filter_predicates(affected)) if affected is not _ATTACHED else set()
+    if "EquippedBy" in preds or (attached and "Equipment" in tree.card_subtypes):
         return "yours"
-    if "EnchantedBy" in preds or tag_of(affected) == "AttachedTo":
+    if "EnchantedBy" in preds or attached:
         return _SIDES.get(filter_controller(tree.card_enchant_filter) or "")
     return None
 
@@ -2040,11 +2041,13 @@ def _link(
         whose == "either"
         and unit is not None
         and tag_of(target) in _EVENT_OBJECTS
-        and tag_of(_watched(unit)) == "AttachedTo"
+        and (tag_of(_watched(unit)) == "AttachedTo" or _unattached_from(unit))
     ):
         # "Whenever equipped creature is dealt damage, destroy it" (Hot Soup):
-        # the creature the Equipment or Aura is on (``host_side``)
-        whose = host_side(tree, _watched(unit)) or whose
+        # the creature the Equipment or Aura is on (``host_side``), or was on
+        # ("Whenever this Equipment becomes unattached from a permanent,
+        # destroy that permanent" — Captain's Hook)
+        whose = host_side(tree, _ATTACHED) or whose
     if holder is not _THE_CARD and not held and role == "effect":
         # "you" in an ability the card hands out is whoever holds it (CR
         # 109.5, 603.3a): "Enchanted creature has 'At the beginning of your
@@ -3206,7 +3209,7 @@ def _event_object(
         watched is None
         and tag_of(target) in _IT
         and tag_of(getattr(trig, "valid_target", None)) == "ParentTargetController"
-    ):
+    ) or _unattached_from(unit):
         watched = _ATTACHED
     if tag_of(watched) == "AttachedTo" or watched is _ATTACHED:
         if "Equipment" in tree.card_subtypes:
@@ -3217,8 +3220,23 @@ def _event_object(
 
 
 #: Stands in for an Aura's enchanted object where phase names it only through
-#: its controller (:func:`_event_object`).
+#: its controller, or for the permanent the card was attached to
+#: (:func:`_event_object`).
 _ATTACHED: object = object()
+
+
+def _unattached_from(unit: AbilityUnit | None) -> bool:
+    """Whether a trigger watches the card itself becoming unattached ("Whenever
+    this Equipment becomes unattached from a permanent, destroy that
+    permanent" — Captain's Hook): its object is the permanent the card was
+    attached to, an Equipment's a creature it equipped (CR 702.6a: "Attach to
+    target creature you control"; CR 301.5)."""
+    return (
+        unit is not None
+        and unit.origin == "trigger"
+        and unit.trigger_event == "unattach"
+        and tag_of(_watched(unit)) == "SelfRef"
+    )
 
 
 def _owned_by_you(filt: object) -> bool:

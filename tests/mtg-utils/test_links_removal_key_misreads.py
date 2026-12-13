@@ -95,6 +95,24 @@ def test_a_recovered_target_you_control_is_yours():
     assert not removes_one(link)
 
 
+@pytest.mark.parametrize(
+    ("name", "route"),
+    [
+        # "Whenever this Equipment becomes unattached from a permanent, destroy
+        # that permanent": the creature it equipped (CR 702.6a, 301.5)
+        ("Captain's Hook", "destroy"),
+        # "Whenever ~ becomes unattached from a permanent, sacrifice that
+        # permanent"
+        ("Grafted Wargear", "sacrifice"),
+    ],
+)
+def test_an_unattach_trigger_names_the_equipped_creature(name, route):
+    (link,) = _links(name)
+    assert link.route == route
+    assert link.whose == "yours"
+    assert link.types == ("Creature",)
+
+
 # ── Land-only destruction read untyped ────────────────────────────────────────
 
 
