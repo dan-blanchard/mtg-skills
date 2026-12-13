@@ -48,13 +48,17 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
 **What the removal keys' part two left** (ADR-0070's amendment "the removal lanes become
 labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys-2/`)
 
-- **Two link misreads now served as land destruction**, both phase parses, each a
+- **Two link misreads now served as land destruction** (the owner, 2026-12-14: "Merge now,
+  fix next"), both phase parses, each a
   `misparsed_shapes` row's work: Paroxysm ("If that card is a land card, destroy that
   creature": the destroy typed on `ParentTarget` after the reveal names the revealed land
   card, not the enchanted creature; the condition and the "Otherwise" pump are lost too) and
   Lluwen, Imperfect Naturalist ("put a creature or land card from among the milled cards on
   top of your library": the `PutAtLibraryPosition`'s filter has no graveyard zone, so the
-  links read a tuck of a permanent; it is in the `removal` view as a tuck as well).
+  links read a tuck of a permanent; it is in the `removal` view as a tuck as well). The
+  review found neither misread on any other card of the bulk. Lluwen's is already a number
+  the tuner reads on main: it sits in the removal row on all three boards (0.841 expected
+  removals a game on Commander, 0.827 Brawl, 0.797 limited), so its fix is a scored slice.
 - **Ten cards keep `bounce_tempo` by five ledger rows** until the links read their return:
   a `Bounce` of a `TrackedSet` a choice made (Barrin's Spite, Run Away Together, Planar
   Overlay, Summon: Valefor; `deaths._names_a_permanent`); a trigger's own object on an
@@ -64,17 +68,43 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   `deaths.RECOVERED_ROUTES` has no route for it, though the mass-bounce lane reads Consuming
   Tide's parked return; adding the route moves links and numbers: a slice of its own).
   Planar Overlay's return is also land removal, which neither the lane nor the links read.
+  Barrin's Spite's "Their controller chooses and sacrifices one of them" is the same
+  TrackedSet gap: no edict link either.
 - **"You own" is read two ways.** `deaths._owned_by_you` reads "target creature you own" as
-  yours (Despotic Scepter, The Eagles Are Coming!: out of `bounce_tempo`), but does not look
+  yours (The Eagles Are Coming!: out of `bounce_tempo`; Despotic Scepter's "Destroy target
+  permanent you own" reads yours too, though the hand-written `removal` lane still holds
+  it), but does not look
   through an `Or` of two owned filters, so Get Out's return reads either side (into the key).
-  A permanent you own can be another player's (CR 110.2); which reading stands is the
-  owner's.
+  A permanent you own can be another player's (CR 110.2). THE OWNER'S RULING (2026-12-14):
+  "Yours, everywhere": `_owned_by_you` looks through an `Or` / `And` of owned filters, so
+  Get Out leaves `bounce_tempo` and the `bounce` preset (next slice; known wrong until
+  then).
 - **Hibernation Sliver** is in the key, the `bounce` and `removal` presets and the 60-card
   interaction role: the link reads the granted "Pay 2 life: Return this permanent" on any
   Sliver, another player's too, but only that Sliver's controller can activate it (CR
-  602.2). A view that asks who activates a held ability would take it out.
+  602.2). THE OWNER'S RULING (2026-12-14): "Out": a return only the permanent's own
+  controller can choose is no removal. A granted activated ability whose effect is its
+  holder itself is the holder's controller's own (next slice; known wrong until then).
 - **Your own permanents returned to hand** (the Aloras, Getaway Car, Obelisk of Undoing, The
-  Eagles Are Coming!, Zara) are served by no bounce or rescue key now.
+  Eagles Are Coming!, Zara) are served by no bounce or rescue key now. The page that wants
+  them, the "Self-bounce recast engines" extra (`permanent_recast|you|replay`), never held
+  them: `crosswalk.replays_own_permanent` reads only a `Typed` filter with controller You,
+  so Barbarian Guides's "Return that creature" (a `ParentTarget` after "target creature
+  you control"), the Aloras' attacking creature and Obelisk of Undoing's "you both own and
+  control" all miss it. An own-return read over the links would bring back 12 legal cards
+  (Zara, Anzrag's Rampage and Nahiri, the Harbinger already hold `cheat_into_play`). THE
+  OWNER'S RULING (2026-12-14): "Yes, in a later slice": built with the blink and replay
+  work, scored; never as removal.
+- **Erosion and Cleansing enter on a destroy a player may pay to stop** ("unless that player
+  pays {1} or 1 life"; "unless any player pays 1 life": links not `certain`), as main's lane
+  already served Dwarven Driller and Lava Blister. The owner's "not served" ruling names
+  land SACRIFICES a player may decline; whether an "unless" destroy belongs on the "Land
+  destruction" page is unruled.
+- **Two leftovers of part one's keys the review met**: Become Anonymous ("Exile target
+  nontoken creature you own ...") is in `exile_removal` and the removal row (0.770 on
+  Commander) because phase dropped "you own" from its filter; Remove Enchantments stays in
+  `bounce_tempo` though its returns are of enchantments you own (its destroy half is real
+  removal).
 
 **What the removal keys' part one left** (ADR-0070's amendment "the removal lanes become
 labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys/`)

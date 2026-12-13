@@ -334,11 +334,14 @@ _BOUNCE_LEDGER_PINS = frozenset(
         "Evacuation",
         "Aetherize",
         "Curfew",
-        # in by the label: 'All Slivers have "Pay 2 life: Return this permanent to
-        # its owner's hand."', a Sliver another player controls among them
+        # pinned as built: an odd offer the owner has not ruled on (backlog, "What
+        # the removal keys' part two left"): 'All Slivers have "Pay 2 life: Return
+        # this permanent to its owner's hand."', which only a Sliver's own
+        # controller can activate
         "Hibernation Sliver",
-        # in by the label: "Return one or two target creatures and/or enchantments
-        # you own to your hand", a permanent you own another player may control
+        # pinned as built: an odd offer the owner has not ruled on (backlog, "What
+        # the removal keys' part two left"): "Return one or two target creatures
+        # and/or enchantments you own to your hand", read as either side's
         "Get Out",
         *sorted(_BOUNCE_LEDGER_PINS),
     ],

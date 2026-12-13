@@ -72,7 +72,7 @@ Recount: both 424 / 417 / 409, lane only 30 / 24 / 23, view only 4 / 2 / 2 (the 
 
 | class | cards |
 |---|---|
-| out by the rules: a return of your own permanent only (no tempo; "keep own-target uses" reads the link, and the link says yours) | 17: the seven Aloras (Alora, Merry Thief; Alora, Rogue Companion; five legal nowhere): "up to one target attacking creature", which only you control when you attack (CR 508.1a); Scrappy Bruiser (the same); Getaway Car ("target creature that crewed it", CR 702.122a); Rambling Possum ("creatures that saddled it"); Barbarian Guides ("Target creature you control"); Obelisk of Undoing ("target permanent you both own and control"); The Eagles Are Coming! ("target creature you own", which the links read as yours: `deaths._owned_by_you`); Zara, Renegade Recruiter, Anzrag's Rampage and Nahiri, the Harbinger's [-8] (a creature put onto the battlefield under your control); Slogurk, the Overslime (itself) |
+| out by the rules: a return of your own permanent only (no tempo; "keep own-target uses" reads the link, and the link says yours) | 17: the seven Aloras (Alora, Merry Thief; Alora, Rogue Companion; five legal nowhere): "up to one target attacking creature", which only you control when you attack (CR 508.1a); Scrappy Bruiser (the same); Getaway Car ("target creature that crewed it", CR 702.122a); Rambling Possum ("creatures that saddled it"); Barbarian Guides ("Target creature you control"); Obelisk of Undoing ("target permanent you both own and control"); The Eagles Are Coming! ("target creature you own", which the links read as yours: `deaths._owned_by_you`); Zara, Renegade Recruiter, Anzrag's Rampage and Nahiri, the Harbinger's [-8] (a creature (Nahiri: an artifact or creature) put onto the battlefield under your control); Slogurk, the Overslime (itself) |
 | out by the rules: a card returned from exile or a graveyard, no permanent (CR 110.1) | 2: Psychic Theft, Together Forever |
 | out: legal nowhere, a sticker | 1: Sticky Kavu Daredevil |
 | in by the label | 4: Get Out ("Return one or two target creatures and/or enchantments you own to your hand": an `Or` of two owned filters, which `_owned_by_you` does not look through, so the link reads either side), Hibernation Sliver (every Sliver, another player's too, has "Pay 2 life: Return this permanent to its owner's hand"), Five-Finger Discount, The Grand Tour (legal nowhere) |
@@ -112,7 +112,7 @@ what reads them. No behaviour change.
   commander-eligible mover, now carries a DOER `land_destruction` subject.
 - `metrics._SPINE_AVENUE_KEYS` holds neither key.
 
-ODD OFFERS for the owner, not decided: Paroxysm and Lluwen on the "Land destruction" avenue
+ODD OFFERS for the owner (decided after the review: the last section): Paroxysm and Lluwen on the "Land destruction" avenue
 and in `land-removal` by link misreads; Hibernation Sliver as a 60-card interaction card and
 on the "Bounce / tempo" page, though only a Sliver's controller can activate its granted
 return (CR 602.2: "Only an object's controller ... can activate its activated ability"), so
@@ -136,6 +136,31 @@ No land mover is in a scoring deck. Tests: `test_links_removal_keys.py` (per key
 label, out by the rules or G118, the ledger-kept cards, the lane against its view on every
 snapshot card); the ledger's kind test lists `per_opponent_target_bounce_dropped` among the
 misparses (a wrong typed node, no residue).
+
+### The review, the scoring run and the owner's decisions
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-removal-keys-2.md`:
+merge after text fixes) recounted the 39 movers from the dump, read every mover's text,
+found each key equal to its view plus the ten ledger cards on the whole bulk and every
+reach-all bounce still in `bounce_tempo`, and had five mutations fail named tests. Its
+text fixes are in (Nahiri's [-8]; the backlog's "you own" and ledger bullets; the two
+test comments, which pin Hibernation Sliver and Get Out as built and not as a ruling).
+Erosion and Cleansing enter on a destroy a player may pay to stop (links not `certain`),
+as main's lane already served Dwarven Driller and Lava Blister: kept, unruled (the
+backlog). Scoring run N168 (quick, against N167): no swap changed in any of the 55
+precons.
+
+The owner's decisions on the odd offers (2026-12-14, by picker; word for word in the
+rulings digest): "Merge now, fix next": Paroxysm and Lluwen, Imperfect Naturalist are
+fixed at their cause in the next slice (Lluwen's fix scored: the same misread already
+puts it in the removal row on main). Hibernation Sliver: "Out": a return only the
+permanent's own controller can choose (CR 602.2) is no removal. "You own": "Yours,
+everywhere": Get Out leaves `bounce_tempo`, and no "you own" card enters a removal key.
+The cards that can only return your own permanents: "Yes, in a later slice": the
+"Self-bounce recast engines" page reads an own-return fact off the links. Until those
+slices, Hibernation Sliver and Get Out are KNOWN WRONG in `bounce_tempo` and the `bounce`
+preset (Hibernation Sliver in the `removal` preset too), and Paroxysm and Lluwen on the
+"Land destruction" page.
 
 ### What is left
 
