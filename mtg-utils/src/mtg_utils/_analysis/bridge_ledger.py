@@ -7898,6 +7898,216 @@ BRIDGES.update(
 )
 
 
+# ── The removal keys as views over the links, part two: ``bounce_tempo`` (ADR-0070,
+# "the removal lanes become labels, part two") ─────────────────────────────────
+# A permanent another player can control returned to its owner's hand: the lane
+# emits on the leave links in ``links.labels.bounces``. A card whose return the
+# lane read and the links do not keeps the key by one of these rows, gap-gated on
+# the card having no link in the view.
+
+
+def _no_bounce_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``bounce_tempo`` key's view
+    (``links.labels.bounces``)."""
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    return not key_view_links(tree, "bounce_tempo")
+
+
+# Four returns of "those" or "the other" a choice before them made, phase's
+# ``Bounce`` of a ``TrackedSet`` with no stated origin: Barrin's Spite's "Their
+# controller chooses and sacrifices one of them. Return the other to its owner's
+# hand", Run Away Together's "Choose two target creatures controlled by
+# different players. Return those creatures to their owners' hands", Planar
+# Overlay's "Each player chooses a land they control of each basic land type.
+# Return those lands to their owners' hands" and Summon: Valefor's chapter I,
+# "Each opponent chooses a creature with the greatest mana value among creatures
+# they control. Return those creatures to their owners' hands". The leave walk
+# takes a move with no stated origin off the battlefield only where its target
+# names a permanent (``deaths._moves_to`` over ``_names_a_permanent``), and a
+# ``TrackedSet`` names none, so no leave link carries the return.
+_TRACKED_SET_BOUNCE_RX = re.compile(
+    r"\b(?:their controller chooses and sacrifices one of them\. return the other "
+    r"to its owner's hand"
+    r"|choose two target creatures controlled by different players\. return those "
+    r"creatures to their owners' hands"
+    r"|each player chooses a land they control of each basic land type\. return "
+    r"those lands to their owners' hands"
+    r"|each opponent chooses a creature with the greatest mana value among "
+    r"creatures they control\. return those creatures to their owners' hands)",
+    re.IGNORECASE,
+)
+
+# Contempt: "When enchanted creature attacks, return it and this Aura to their
+# owners' hands at end of combat." Dissipation Field: "Whenever a permanent deals
+# damage to you, return it to its owner's hand." The links read a trigger's own
+# object only on the events that find it on the battlefield
+# (``deaths._EVENTS_ON_THE_BATTLEFIELD``: becoming a target, blocking, becoming
+# blocked, being tapped for mana); attacking and dealing damage to you are none
+# of them, so no leave link carries the return (Contempt's own return is a link,
+# of the card itself).
+_TRIGGER_OBJECT_BOUNCE_RX = re.compile(
+    r"\b(?:when enchanted creature attacks, return it and this aura to their "
+    r"owners' hands"
+    r"|whenever a permanent deals damage to you, return it to its owner's hand)",
+    re.IGNORECASE,
+)
+
+# Decoy Gambit: "For each opponent, choose up to one target creature that player
+# controls, then return that creature to its owner's hand unless its controller
+# has you draw a card." Phase v0.133.0 writes the ability as a ``Bounce`` of
+# ``ParentTarget`` repeated for each opponent, with no choice before it: the
+# targeted creature is lost, so the return names no permanent.
+_PER_OPPONENT_BOUNCE_RX = re.compile(
+    r"\bfor each opponent, choose up to one target creature that player controls, "
+    r"then return that creature to its owner's hand\b",
+    re.IGNORECASE,
+)
+
+# Raise the Palisade: "Choose a creature type. Return all creatures that aren't of
+# the chosen type to their owners' hands." Phase types the return's object as an
+# ``And`` of creatures and a ``Not`` of the chosen type; the leave walk reads an
+# ``And`` as naming a permanent only where every arm names one
+# (``deaths._names_a_permanent``), and the ``Not`` arm names none.
+_CHOSEN_TYPE_EXCEPTION_BOUNCE_RX = re.compile(
+    r"\breturn all creatures that aren't of the chosen type to their owners' hands\b",
+    re.IGNORECASE,
+)
+
+# Two returns phase v0.133.0 parks whole as a residue the recovery grammar reads
+# as a return to a hand (``recovered_by`` "bounce"), for which the leave walk has
+# no route (``deaths.RECOVERED_ROUTES``: destroy, sacrifice, damage, fight):
+# Consuming Tide's "Return all nonland permanents not chosen this way to their
+# owners' hands" and Psychic Pickpocket's reflexive "When it connives this way,
+# return up to one target nonland permanent to its owner's hand".
+_PARKED_BOUNCE_RX = re.compile(
+    r"\b(?:return all nonland permanents not chosen this way to their owners' hands"
+    r"|when it connives this way, return up to one target nonland permanent to its "
+    r"owner's hand)",
+    re.IGNORECASE,
+)
+
+
+def _parked_bounce(tree: ConceptTree) -> bool:
+    return _says(_PARKED_BOUNCE_RX, tree.residues())
+
+
+def _parked_bounce_unlinked(tree: ConceptTree) -> bool:
+    return _parked_bounce(tree) and _no_bounce_link(tree)
+
+
+BRIDGES.update(
+    {
+        b.bridge_id: b
+        for b in (
+            Bridge(
+                bridge_id="tracked_set_bounce_unread",
+                key="bounce_tempo",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): a Bounce of a TrackedSet a "
+                    "choice before it made names no permanent "
+                    "(deaths._names_a_permanent), so deaths._moves_to takes no "
+                    "move off the battlefield; retires card by card when the leave "
+                    "walk reads the set the choice made as the permanents it names"
+                ),
+                census=(
+                    "4 hits / every card the bulk holds, one a clause (Barrin's "
+                    "Spite, Run Away Together, Planar Overlay, Summon: Valefor), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=(
+                    "Barrin's Spite",
+                    "Run Away Together",
+                    "Planar Overlay",
+                    "Summon: Valefor",
+                ),
+                gap=_no_bounce_link,
+                match=_oracle_match(_TRACKED_SET_BOUNCE_RX),
+            ),
+            Bridge(
+                bridge_id="trigger_object_bounce_unread",
+                key="bounce_tempo",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): a trigger's own object is read "
+                    "only on the events deaths._EVENTS_ON_THE_BATTLEFIELD names; "
+                    "an enchanted creature attacking (Contempt) and a permanent "
+                    "dealing damage to you (Dissipation Field) are not among them; "
+                    "retires when the links read those events' objects"
+                ),
+                census=(
+                    "2 hits / every card the bulk holds, one a clause (Contempt, "
+                    f"Dissipation Field), {_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Contempt", "Dissipation Field"),
+                gap=_no_bounce_link,
+                match=_oracle_match(_TRIGGER_OBJECT_BOUNCE_RX),
+            ),
+            Bridge(
+                bridge_id="per_opponent_target_bounce_dropped",
+                key="bounce_tempo",
+                kind="upstream_parse_failure",
+                todo=_upstream(
+                    "Decoy Gambit's 'For each opponent, choose up to one target "
+                    "creature that player controls, then return that creature' is "
+                    "a Bounce of ParentTarget repeated for each opponent with the "
+                    "targeted creature dropped. Retires on the bump that types the "
+                    "per-opponent target (the leave link then reads it)"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Decoy Gambit), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Decoy Gambit",),
+                gap=_no_bounce_link,
+                match=_oracle_match(_PER_OPPONENT_BOUNCE_RX),
+            ),
+            Bridge(
+                bridge_id="negated_type_bounce_unread",
+                key="bounce_tempo",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): deaths._names_a_permanent "
+                    "reads an And as naming a permanent only where every arm "
+                    "names one, and Raise the Palisade's Not arm (creatures not of "
+                    "the chosen type) names none; retires when it reads a Not arm "
+                    "as no bar to the type the other arms name"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Raise the Palisade), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Raise the Palisade",),
+                gap=_no_bounce_link,
+                match=_oracle_match(_CHOSEN_TYPE_EXCEPTION_BOUNCE_RX),
+            ),
+            Bridge(
+                bridge_id="parked_bounce_unread",
+                key="bounce_tempo",
+                kind="upstream_parse_failure",
+                todo=_upstream(
+                    "two returns to a hand parked whole: Consuming Tide's 'Return "
+                    "all nonland permanents not chosen this way to their owners' "
+                    "hands' and Psychic Pickpocket's reflexive 'When it connives "
+                    "this way, return up to one target nonland permanent'. Retires "
+                    "card by card on the bump that types each return, or once the "
+                    "leave walk reads a recovered return to a hand "
+                    "(deaths.RECOVERED_ROUTES)"
+                ),
+                census=(
+                    "2 hits / every card the bulk holds, one a clause (Consuming "
+                    f"Tide, Psychic Pickpocket), {_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Consuming Tide", "Psychic Pickpocket"),
+                gap=_parked_bounce_unlinked,
+                match=_parked_bounce,
+            ),
+        )
+    }
+)
+
+
 def bridge_fires(bridge_id: str, tree: ConceptTree) -> bool:
     """Whether the registered bridge fires for this tree (gap AND match)."""
     return BRIDGES[bridge_id].fires(tree)

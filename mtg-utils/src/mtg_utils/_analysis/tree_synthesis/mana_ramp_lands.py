@@ -16,7 +16,6 @@ from mtg_utils._analysis.tree_synthesis._shared import (
     _synthetic_concept,
 )
 from mtg_utils._card_ir.crosswalk import (
-    SELF_REFERENCE_TARGETS,
     TUTOR_EFFECT_TAGS,
     YOUR_CHOSEN_CONTROLLERS,
     AbilityUnit,
@@ -24,18 +23,13 @@ from mtg_utils._card_ir.crosswalk import (
     ConceptTree,
     added_static_mode,
     change_zone_dirs,
-    effect_back_reference,
     effect_filter,
     effect_owner_is_friend,
     filter_controller,
     filter_core_types,
-    filter_inzone_zones,
-    filter_names_only_stack_objects,
-    filter_owned_controller,
     filter_subtypes,
     has_filter_property,
     iter_cost_leaves,
-    iter_nested_granted_effect_concepts,
     iter_nested_trigger_defs,
     iter_search_landings,
     iter_static_grant_sites,
@@ -1087,170 +1081,6 @@ def _arm_dig_until(tree: ConceptTree) -> ConceptNode | None:
             desc="bucket-B no-residue multi-card dig (phase DynamicQty gap)",
         )
     return None
-
-
-# ── bounce_tempo bucket-B (ADR-0036/0037 T10-finalize2 GLOBAL FINALIZE-2) ─────
-# battlefield→hand bounce as tempo (CR 402.1: Boomerang, Unsummon) vs a
-# graveyard-recall/self-return (CR 404.1). Phase emits a ZONE-LESS ``Bounce``
-# for graveyard-to-hand returns ([P21] — the InZone marker is dropped), so
-# the [P8]-precedent node-local description screen restores the boundary: a
-# targeted bounce whose unit's description says "from … graveyard" is vetoed
-# only when it's the unit's ONLY bounce (Aphetto Dredging, Greasefang's
-# reanimate-loop return) — a unit that also carries a genuine tempo bounce
-# (Aether Helix's two-sentence pair) still fires. The screen reads ONLY the
-# unit's own description field, never a cross-node typed lookup. A card
-# returning itself never fires at all (the SelfRef veto in the arm).
-_BOUNCE_GY_PHRASES: tuple[str, ...] = (
-    "from your graveyard",
-    "from a graveyard",
-    "from their graveyard",
-    "from graveyards",
-    "from target player's graveyard",
-)
-
-
-def _bounce_gy_phrase(text: str) -> bool:
-    return any(phrase in text for phrase in _BOUNCE_GY_PHRASES)
-
-
-def _arm_bounce_tempo(tree: ConceptTree) -> ConceptNode | None:
-    """Synthesize a ``bounce_tempo`` node — the deleted lane-time GY-return
-    veto (node-own description) relocated. CR 402.1 vs 404.1.
-
-    v0.23.0 port (task #84): phase migrated the GY→hand recall family from
-    the zone-less ``Bounce`` the [P21] description screen was built for to
-    a full ``ChangeZone`` carrying ``origin: Graveyard`` directly (698
-    carriers at the bump census). When a unit's own typed nodes carry the
-    recall structurally, the unit's "from … graveyard" description is
-    ACCOUNTED FOR by that node — any ``Bounce`` node still present in the
-    same unit is the genuine tempo half (Aether Helix's two-sentence pair),
-    so the description screen stands down for that unit rather than
-    vetoing the survivor."""
-    for unit in tree.units:
-        desc = (getattr(unit.node, "description", None) or "").lower()
-        gy_return = _bounce_gy_phrase(desc)
-        gy_typed = any(
-            tag_of(n) in ("ChangeZone", "ChangeZoneAll")
-            and getattr(n, "origin", None) == "Graveyard"
-            for n in iter_typed_nodes(unit.node)
-        )
-        if gy_return and gy_typed:
-            gy_return = False  # the recall is typed; the screen stands down
-        # The unit chose a card in a graveyard (Aberrant Mind Sorcerer's
-        # "choose target instant or sorcery card in your graveyard", whose d20
-        # row returns "that card" to your hand): a back-reference names that
-        # card, not a permanent.
-        gy_chosen = any(
-            "Graveyard" in filter_inzone_zones(getattr(n, "target", None))
-            for n in iter_typed_nodes(unit.node)
-        )
-        bounces = [
-            c
-            for c in unit.iter_concepts()
-            if c.role == "effect" and c.concept == "bounce"
-        ]
-        dies_unit = unit.origin == "trigger" and unit.trigger_event == "dies"
-        for c in bounces:
-            sub = effect_filter(c.node)
-            if tag_of(sub) == "SelfRef":
-                # A permanent returning itself is your own permanent (its
-                # controller activates its abilities and controls its
-                # triggers, CR 602.2, 603.3a). The lane's call: that is the
-                # self-bounce the controller-You veto below drops (Aviary
-                # Mechanic) — Blinking Spirit and Batterskull protect or
-                # re-use it and answer nothing. An instant or sorcery returns itself
-                # from the stack, not the battlefield (CR 110.1): spell
-                # recursion (Unexpected Results). Never tempo.
-                continue
-            target = tag_of(getattr(c.node, "target", None))
-            if dies_unit and target in SELF_REFERENCE_TARGETS:
-                # A dies trigger's "return it" names the dead object, already
-                # in the graveyard (CR 700.4): a recall (Rancor, The Scarab
-                # God, Liesa) — or, after a card producer, the produced card,
-                # no permanent either.
-                continue
-            # Typed-recall rider gates (task #84), BOTH scoped to a unit
-            # whose own typed nodes carry a Graveyard-origin ChangeZone —
-            # i.e. the unit IS a recall/reanimation chain, so a bounce
-            # back-referencing that chain is the recalled object's rider,
-            # never an opponent-facing tempo bounce (CR 402.1 vs 404.1):
-            # * a ``ParentTarget``/``TrackedSet`` bounce is the delayed
-            #   self-return rider on the reanimated object ("return it to
-            #   its owner's hand at the beginning of the next end step" —
-            #   Cauldron Dance, Greasefang) or the recall pair's second
-            #   half (Once and Future). OUTSIDE a recall unit the same tags
-            #   are phase's generic back-reference plumbing (Run Away
-            #   Together's two-target set, a genuine member) — except in a
-            #   dies trigger, read above.
-            if (gy_typed or gy_chosen) and target in ("ParentTarget", "TrackedSet"):
-                continue
-            if gy_return and len(bounces) == 1:
-                continue  # the unit IS the graveyard recall
-            if (ref := effect_back_reference(unit, c.node)) is not None:
-                # "Return it" names what the back-reference resolves to: the
-                # card itself (Cactuar's end-step return, Saprazzan Raider) or
-                # the cards another of its abilities exiled (Tidehollow
-                # Sculler's linked "exiled card", CR 607.2a) are no tempo; a
-                # chosen target or an event object is gated like a target
-                # (Dragon Mask's "target creature you control … return it" and
-                # Cunning Evasion's "whenever a creature you control becomes
-                # blocked, … return it" are your own, Kaijin of the Vanishing
-                # Touch's blocked creature is not).
-                kind, named = ref
-                if kind in ("self", "linked"):
-                    continue
-                if named is not None:
-                    sub = named
-            if _bounce_answers_nothing(sub):
-                continue
-            return _bounce_tempo_node()
-        # A bounce the card grants (Banishing Knack's "{T}: Return target
-        # nonland permanent to its owner's hand"; Arm with Aether's damage
-        # trigger) is the card's tempo too: a typed target, gated the same
-        # way. A granted back-reference names the creature it is granted to.
-        for c in iter_nested_granted_effect_concepts(unit.node):
-            granted_target = tag_of(getattr(c.node, "target", None))
-            if c.concept != "bounce" or granted_target not in ("Typed", "Or", "And"):
-                continue
-            if not _bounce_answers_nothing(effect_filter(c.node)):
-                return _bounce_tempo_node()
-    return None
-
-
-def _bounce_answers_nothing(sub: object) -> bool:
-    """Whether a bounce's object is no tempo answer: a card off the
-    battlefield (a graveyard recall, CR 404.1; a card in a hand or exile), a
-    spell on the stack (Reprieve's "Return target spell to its owner's hand"
-    — CR 112.1: a spell is a card on the stack, not a permanent; Remand's
-    counterspell space), or your own permanent (Aviary Mechanic). A
-    back-reference resolved to a player ("target opponent") or to a bare card
-    names the card the chain took from that player's hand (Planeswalker's
-    Mischief's "return it to its owner's hand", Struggle for Sanity), never a
-    permanent."""
-    zones = filter_inzone_zones(sub)
-    if zones and "Battlefield" not in zones:
-        return True
-    if tag_of(sub) == "Typed":
-        names_player = not getattr(sub, "type_filters", None) and not getattr(
-            sub, "properties", None
-        )
-        if names_player or set(filter_core_types(sub)) == {"Card"}:
-            return True
-    return (
-        filter_names_only_stack_objects(sub)
-        or filter_controller(sub) == "You"
-        or filter_owned_controller(sub) == "You"  # "you own" (Saving Grasp)
-    )
-
-
-def _bounce_tempo_node() -> ConceptNode:
-    return _synthetic_concept(
-        arm_id="bounce_tempo",
-        concept="synth_bounce_tempo",
-        scope="you",
-        subject=(),
-        desc="bucket-B battlefield->hand tempo bounce (CR 402.1)",
-    )
 
 
 # ── ramp: the "Add {mana-expression}" clause-grammar tail (ADR-0039 W7 →

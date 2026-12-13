@@ -134,7 +134,6 @@ from mtg_utils._card_ir.mirror.runtime import (
 )
 from mtg_utils._card_ir.recovery import (
     ANY_TARGET,
-    EACH_PERMANENT,
     MASS,
     OWN_POWER,
     OWN_POWER_RX,
@@ -142,9 +141,7 @@ from mtg_utils._card_ir.recovery import (
     POWER_SCALED,
     POWER_TO_CREATURE,
     POWER_TO_CREATURE_RX,
-    SELF,
     TARGET_OBJECT,
-    YOURS,
     is_theirs,
 )
 from mtg_utils._card_ir.text_idioms import (
@@ -1213,73 +1210,25 @@ def _counter_control(tree: ConceptTree) -> list[Signal]:
 
 
 def _bounce_tempo(tree: ConceptTree) -> list[Signal]:
-    """bounce_tempo — battlefield→hand bounce as tempo (CR 402.1: Boomerang,
-    Unsummon). Two live gates (checklist #2 — the bounced subject's controller
-    is the direction): a graveyard-zone subject (``InZone: Graveyard`` — a
-    GY→hand recall, the creature_recursion arm) and a your-own-permanent
-    subject (Aviary Mechanic — self-bounce value, controller You) never fire.
-    Phase ALSO emits a ZONE-LESS ``Bounce`` for graveyard-to-hand returns
-    ([P21] — the InZone marker is dropped), so the [P8]-precedent node-local
-    description screen restores the recursion/tempo boundary (CR 402.1 vs
-    404.1) against the multi-sentence description blob: a targeted bounce
-    with a "from ... graveyard" description is vetoed only when it is the
-    unit's ONLY bounce
-    (Aphetto Dredging, Greasefang's reanimate-loop return) — a unit that
-    also carries a genuine tempo bounce (Aether Helix's two-sentence pair)
-    still fires, matching live. A card returning itself never fires — a
-    permanent's self-bounce (Blinking Spirit, Batterskull) is your own
-    permanent, like Aviary Mechanic's, and a dies trigger returning the dead
-    object (Rancor, The Scarab God) is a graveyard recall (CR 700.4). A mass
-    bounce co-fires with the ported ``mass_bounce`` (live keeps both). Tier-1
-    (ADR-0036/0037 T10-finalize2 GLOBAL FINALIZE-2 fold): the deleted
-    lane-time GY-return veto (node-own description) is relocated to the
-    bucket-B ``synth_bounce_tempo`` node (:func:`_arm_bounce_tempo`), read
-    below.
-    Scope "you".
-    """
-    for c in tree.iter_concepts():
-        if c.concept == "synth_bounce_tempo":
-            return [Signal("bounce_tempo", "you", "", "", tree.name, "high")]
-    # phase v0.104.0 fails closed: a bounce behind an intervening-if or a
-    # reflexive "when it connives this way" parks whole as an Unimplemented
-    # residue, re-decorated by the recovery stage's "bounce" token (concept
-    # change_zone, no typed target to read), so the seam's reading of the
-    # clause stands in: a return to a hand that isn't yours, of a
-    # targeted permanent (Psychic Pickpocket — ``TARGET_OBJECT`` and a type
-    # word, so a spell bounce, Remand's shape, stays out). The card returning
-    # itself (``SELF`` — Imaginary Pet, Shatterskull Charger) is your own
-    # permanent, never tempo (the typed arm's SelfRef veto). A mass one
-    # (``EACH_PERMANENT`` — Consuming Tide) co-fires as the typed mass bounce
-    # does.
-    for unit in tree.units:
-        for c in unit.effect_concepts("change_zone"):
-            if c.recovered_by != "bounce":
-                continue
-            subject = c.subject
-            if "Hand" not in c.zones or YOURS in subject or SELF in subject:
-                continue
-            if (TARGET_OBJECT in subject or EACH_PERMANENT in subject) and any(
-                t in _BOUNCE_TYPE_WORDS for t in subject
-            ):
-                return [Signal("bounce_tempo", "you", "", c.raw, tree.name, "high")]
+    """``bounce_tempo|you|``: a permanent another player can control returned
+    to its owner's hand (CR 402.1: "Return target creature to its owner's
+    hand" — Unsummon), of one permanent or of every one its filter names
+    (Evacuation, Aetherize, Curfew: the key keeps its mass bounces, the
+    coordinator's G118 and G120). A view over the derived links (ADR-0070):
+    the ``links.labels.bounces`` label, which states each condition once. A
+    return of your own permanent only is no tempo (Alora, Merry Thief's
+    attacking creature, Obelisk of Undoing's "target permanent you both own
+    and control"), nor one of the card itself (Blinking Spirit), of a card in
+    a graveyard (Rancor's dies trigger) or in exile, of a spell (Remand), or
+    one made by a planeswalker's ultimate (the coordinator's G118). A card the
+    links cannot read yet keeps the key by a bridge-ledger row."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    if key_view_links(tree, "bounce_tempo"):
+        return [Signal("bounce_tempo", "you", "", "", tree.name, "high")]
     return []
-
-
-#: The permanent type words the seam names (a bounce's target must be one).
-_BOUNCE_TYPE_WORDS: frozenset[str] = frozenset(
-    {
-        "Creature",
-        "Artifact",
-        "Enchantment",
-        "Land",
-        "Planeswalker",
-        "Permanent",
-        "Battle",
-        "Aura",
-        "Equipment",
-        "Vehicle",
-    }
-)
 
 
 def _power_double(tree: ConceptTree) -> list[Signal]:

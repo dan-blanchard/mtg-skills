@@ -340,6 +340,10 @@ _MISPARSE_ROWS = {
     "all_but_that_many_sacrifice_misparse": (
         "the keep-N parsed as a Sacrifice of one permanent of no type"
     ),
+    "per_opponent_target_bounce_dropped": (
+        "the per-opponent target parsed as a Bounce of ParentTarget with no "
+        "choice before it"
+    ),
 }
 
 # Rows whose match reads structure, not the clause's words: text can't locate

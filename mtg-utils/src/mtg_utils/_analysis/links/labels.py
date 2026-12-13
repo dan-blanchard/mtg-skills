@@ -643,13 +643,12 @@ def edict_idents(links: Sequence[DeathLink]) -> frozenset[tuple[str, str]]:
 # condition on the link's facts. A key's lane is a thin emitter over its view
 # once its slice lands (ADR-0070, "the removal lanes become labels, part one":
 # ``exile_until_leaves``, ``exile_removal``, ``fight_makers``; "part two": the
-# ``land_destruction`` subjects); the other keys' lanes are still hand-written.
-# One link
-# is in at most one of :func:`removes_one`, :func:`exiles_one`, :func:`bounces`,
-# :func:`fights` and :func:`shrinks`; an O-Ring exile of one permanent is
-# also :func:`exiles_until_it_leaves`, and any of them that names a land is
-# also land destruction (:func:`land_removal_kind`). A card holds every view
-# one of its links is in.
+# ``land_destruction`` subjects and ``bounce_tempo``); the other keys' lanes are
+# still hand-written. One link is in at most one of :func:`removes_one`,
+# :func:`exiles_one`, :func:`bounces`, :func:`fights` and :func:`shrinks`; an
+# O-Ring exile of one permanent is also :func:`exiles_until_it_leaves`, and any
+# of them that names a land is also land destruction (:func:`land_removal_kind`).
+# A card holds every view one of its links is in.
 
 #: The routes by which the ``removal`` key takes one permanent outright:
 #: destroy (CR 701.8a), lethal damage (CR 704.5g) and damage to a battle (CR
@@ -743,8 +742,15 @@ def bounces(link: DeathLink) -> bool:
     to its owner's hand ("Return target creature to its owner's hand" —
     Unsummon), of one permanent or of every one its filter names (Evacuation:
     the key keeps its mass bounces until the board-wipe census, the
-    coordinator's G118)."""
-    return removes(link) and link.route == "move" and link.to == "hand"
+    coordinator's G118 and G120), not made by a planeswalker's ultimate
+    (``ultimate``: the coordinator's G118 takes ultimates out of the removal
+    keys; no such return on the bulk today)."""
+    return (
+        removes(link)
+        and link.route == "move"
+        and link.to == "hand"
+        and not link.ultimate
+    )
 
 
 def fights(link: DeathLink) -> bool:

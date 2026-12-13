@@ -69,7 +69,6 @@ from mtg_utils._analysis.tree_synthesis.death_life import (
     _arm_starting_life_matters,
 )
 from mtg_utils._analysis.tree_synthesis.mana_ramp_lands import (
-    _arm_bounce_tempo,
     _arm_dig_until,
     _arm_extra_land_drop,
     _arm_historic_matters,
@@ -332,7 +331,6 @@ _ARMS: tuple[tuple[str, _Arm], ...] = (
     ("damage_prevention", _arm_damage_prevention),
     ("dig_until", _arm_dig_until),
     ("bending_cross", _arm_bending_cross),
-    ("bounce_tempo", _arm_bounce_tempo),
     ("cheat_player_prefix_battlefield_put", _arm_cheat_player_prefix_battlefield_put),
     (
         "cheat_choose_from_among_graveyard_origin",

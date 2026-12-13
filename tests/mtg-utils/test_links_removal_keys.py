@@ -1,9 +1,9 @@
 """The removal lanes as views over the links (ADR-0070, "the removal lanes
 become labels", parts one and two): the ``exile_until_leaves``,
-``exile_removal`` and ``fight_makers`` keys and the ``land_destruction``
-subjects are emitted by their views in ``labels.KEY_VIEWS``, and a card whose
-clause the links do not read keeps its key by a bridge-ledger row. Real cards
-only (``mtg_utils.testkit``)."""
+``exile_removal`` and ``fight_makers`` keys, the ``land_destruction`` subjects
+and ``bounce_tempo`` are emitted by their views in ``labels.KEY_VIEWS``, and a
+card whose clause the links do not read keeps its key by a bridge-ledger row.
+Real cards only (``mtg_utils.testkit``)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from mtg_utils._analysis.lanes.graveyard_lifeloss import _fight_makers
 from mtg_utils._analysis.lanes.mana_and_wipes import _exile_removal
 from mtg_utils._analysis.lanes.removal_tutors import _land_destruction
 from mtg_utils._analysis.lanes.stax_and_tempo import _exile_until_leaves
+from mtg_utils._analysis.lanes.triggers_damage import _bounce_tempo
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import card_key_view_links, land_removal_kinds
 from mtg_utils._card_ir.trees import trees_for
@@ -302,3 +303,91 @@ def test_the_land_lane_and_its_view_agree_on_every_snapshot_card():
         }
         view = set(land_removal_kinds(card_key_view_links(card, "land_destruction")))
         assert lane == view, card["name"]
+
+
+# ── bounce_tempo ───────────────────────────────────────────────────────────────
+
+_BOUNCE_LEDGER_PINS = frozenset(
+    {
+        "Barrin's Spite",
+        "Run Away Together",
+        "Planar Overlay",
+        "Summon: Valefor",
+        "Contempt",
+        "Dissipation Field",
+        "Decoy Gambit",
+        "Raise the Palisade",
+        "Consuming Tide",
+        "Psychic Pickpocket",
+    }
+)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Unsummon",
+        # mass bounces stay in the key (the coordinator's G118 and G120): "Return
+        # all creatures to their owners' hands"; "Return all attacking creatures to
+        # their owner's hand"; "Each player returns a creature they control to its
+        # owner's hand"
+        "Evacuation",
+        "Aetherize",
+        "Curfew",
+        # in by the label: 'All Slivers have "Pay 2 life: Return this permanent to
+        # its owner's hand."', a Sliver another player controls among them
+        "Hibernation Sliver",
+        # in by the label: "Return one or two target creatures and/or enchantments
+        # you own to your hand", a permanent you own another player may control
+        "Get Out",
+        *sorted(_BOUNCE_LEDGER_PINS),
+    ],
+)
+def test_a_return_to_hand_of_another_players_permanent_is_bounce_tempo(name):
+    assert _served(name, "bounce_tempo") == {("you", "")}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Whenever you attack, up to one target attacking creature can't be
+        # blocked this turn. Return that creature to its owner's hand": an
+        # attacking creature is yours (CR 508.1a)
+        "Alora, Merry Thief",
+        # "{6}, {T}: Return target permanent you both own and control to your hand"
+        "Obelisk of Undoing",
+        # "At the beginning of the next end step, if you haven't cast the card,
+        # return it to its owner's hand": a card in exile, no permanent (CR 110.1)
+        "Psychic Theft",
+        # "When that creature dies this turn, return that card to its owner's
+        # hand": a card in a graveyard
+        "Together Forever",
+        # the card returning itself (Blinking Spirit) and a dies trigger's recall
+        # (Rancor) stay out, as before
+        "Blinking Spirit",
+        "Rancor",
+    ],
+)
+def test_a_return_of_your_own_permanent_or_of_a_card_is_not(name):
+    assert not _served(name, "bounce_tempo")
+
+
+def test_bounce_tempo_rows_fire_on_their_pins():
+    assert {
+        pin for row in bridges_for("bounce_tempo") for pin in row.pins
+    } == _BOUNCE_LEDGER_PINS
+    for row in bridges_for("bounce_tempo"):
+        for pin in row.pins:
+            card = test_card(pin)
+            assert not card_key_view_links(card, "bounce_tempo"), pin
+            assert any(
+                bridge_fires(row.bridge_id, tree) for tree in trees_for(card, bulk=card)
+            ), (row.bridge_id, pin)
+
+
+def test_the_bounce_lane_and_its_view_agree_on_every_snapshot_card():
+    """The lane emits per face exactly where the card's links hold a link in
+    the view, a mass bounce's among them."""
+    for card in snapshot_records():
+        lane = any(_bounce_tempo(tree) for tree in trees_for(card, bulk=card))
+        assert lane == bool(card_key_view_links(card, "bounce_tempo")), card["name"]
