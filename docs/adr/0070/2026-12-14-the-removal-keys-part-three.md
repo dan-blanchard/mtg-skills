@@ -126,8 +126,8 @@ the recount's (each card's text read there) or item 2's:
 | in | (c) G119 (2): a cost out of reach | 1 / 1 | Aetherflux Reservoir |
 
 No (d) card: Sarkhan the Mad, the recount's one, is settled by G125 (4). Besides the key,
-`removal|you|target` is added on 3,105 cards, and six cards move on
-`voltron_matters|you|carrier` (below).
+`removal|you|target` is added on 3,131 cards and `removal|you|damage` on 1,801 (the
+proof), and six cards move on `voltron_matters|you|carrier` (below).
 
 ### The ledger (a0942bbc, 0ddb7c0a)
 
