@@ -209,3 +209,31 @@ Sanctum). Each fact and view condition removed in a scratch copy fails at least 
 is a cost or an ultimate, so nothing can fail on them (stated, as the removal views state
 theirs). CI's checks (`ci-<sha>.txt`) and the standing checks (`standing-checks-<sha>.txt`)
 beside them.
+
+### The review and the merge proof
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-blink-facts.md`, on the
+frozen copy at c645ce73): merge after text fixes, no code to change. Its own recounts
+agree with the above: every `returns` and `under` count, the 61 transformed links on 52
+cards, the views (185 `blinks` links on 175 cards, 171 on 163 in the maker view, 26 on 25
+self-blinks; no link of a blink view in `removes`), and the census of view against key
+card by card. It read every `owner` blink link by face, every `you` card, every card with
+a rare `returns` value and fifteen transformed returns; eight mutations each fail a named
+test. Its findings, all in the text or the backlog now: Koya, Death from Above's return
+reads `now` where its text says the next end step (a phase misparse; a row later); the
+unstated-controller count (15 links, not 6 cards); Synod Sanctum, Safe Haven and Helvault
+return what they exiled only by their own sacrifice or going to a graveyard; Unyielding
+Gatekeeper's return is under your control by CR 110.2a (to settle before a key reads
+`under`); and a module constant bound twice on main (`reads._CHANCE_TAGS`), the kind of
+bug this slice's first dump found. The three cards nobody had ruled are the coordinator's
+G127 (Rescue from the Underworld a death and a reanimation; Thieves' Auction and The Best
+of Both Worlds no makers).
+
+The branch was rebased onto main 1fd7383e (the removal key's misreads) before it merged;
+the commits named above are, in order, 2b84a8df, 8211086d, 2e876416, 2c29a248, db1dad5b,
+70c5b8c6, 6ff7ee8a (c1e96b3e) and 23beb312 (c645ce73), then the review's text fixes
+720411bf. The merge proof is a full dump of 720411bf taken from main's checkout
+(`~/mtg/tuner-work/cause-graph/impact/blink-facts/dump-720411bf/`) against main's
+baseline: `VERDICT: nothing the tuner reads moved (no scoring run needed)`
+(`verdict-mine-720411bf.txt`); the 35,894 link rows equal main's in every column but
+`returns`, `under` and `transformed`.
