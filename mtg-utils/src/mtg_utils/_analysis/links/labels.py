@@ -685,29 +685,50 @@ def _hands_out_toughness(link: DeathLink) -> bool:
     return link.route == "shrink" and link.verb == "GenericEffect"
 
 
+def _sacrifices_its_target(link: DeathLink) -> bool:
+    """A sacrifice of the permanent the ability targets, which its controller
+    must make ("Target creature's controller sacrifices it" — Sarkhan the Mad's
+    [-2], Mercy Killing; CR 701.21a: a player sacrifices only a permanent they
+    control): the permanent is a target (``targeted``), not one the sacrificing
+    player picks (no ``giver``: "Target player sacrifices a creature" — Diabolic
+    Edict — and "That player sacrifices one of them of their choice" —
+    Incriminate — are the edict key's), and they cannot decline it
+    (``certain``: "Its controller may sacrifice it" — Star Athlete — is their
+    choice). The coordinator's G125 (4): such a sacrifice is removal of that
+    permanent by strict membership."""
+    return (
+        link.route == "sacrifice" and link.targeted and not link.giver and link.certain
+    )
+
+
 def removes_one(link: DeathLink) -> bool:
     """The ``removal`` key's view: removal (:func:`removes`) of one permanent
     (``reach`` one), not of lands alone (land destruction has its own key,
     :func:`land_removal_kind`), by destroying it, damage to a creature or a
-    battle (:data:`_ONE_KILL_ROUTES`), a tuck (:func:`_tucks`) or a toughness
-    change an effect hands out (:func:`_hands_out_toughness`), and not made
-    by a planeswalker's ultimate (``ultimate``: the coordinator's G118, as
-    Commander Brackets' mass land denial reads it). Damage that can only
+    battle (:data:`_ONE_KILL_ROUTES`), a tuck (:func:`_tucks`), a toughness
+    change an effect hands out (:func:`_hands_out_toughness`) or a sacrifice
+    of a target its controller must make (:func:`_sacrifices_its_target`), and
+    not made by a planeswalker's ultimate (``ultimate``: the coordinator's G118,
+    as Commander Brackets' mass land denial reads it). Damage that can only
     remove a planeswalker is out ("deals 1 damage to the player or
     planeswalker it's attacking" — Hellrider; the owner's decision of
     2026-12-12); an untargeted kill is in ("Whenever this creature deals
     combat damage to a creature, destroy that creature at end of combat" —
     Ohran Viper; the owner's decision of 2026-12-12).
 
-    Against :func:`removes`: no exile, return to hand, fight, sacrifice,
-    sweep, other shrink, land-only link or ultimate."""
+    Against :func:`removes`: no exile, return to hand, fight, sacrifice a
+    player picks or may decline, sweep, other shrink, land-only link or
+    ultimate."""
     return (
         removes(link)
         and link.reach == "one"
         and not _lands_only(link)
         and not link.ultimate
         and (
-            link.route in _ONE_KILL_ROUTES or _tucks(link) or _hands_out_toughness(link)
+            link.route in _ONE_KILL_ROUTES
+            or _tucks(link)
+            or _hands_out_toughness(link)
+            or _sacrifices_its_target(link)
         )
     )
 
