@@ -20,6 +20,7 @@ import pytest
 
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import dump as kit_dump
+from mtg_utils._proof_kit import lock as kit_lock
 
 STUB = {
     "mtg_utils/__init__.py": "",
@@ -99,6 +100,12 @@ def get_format(name):
     ),
     "mtg_utils/_analysis/links/bodies.py": "def card_body_links(c):\n    return []\n",
 }
+
+
+@pytest.fixture(autouse=True)
+def _lock_dir(tmp_path, monkeypatch):
+    """The account's lock files in a tmp dir: a test never writes the real cache."""
+    monkeypatch.setenv(kit_lock.LOCK_DIR_ENV, str(tmp_path / "locks"))
 
 
 def _card(name, vals, *, commander=False, needs=(), linked=True):

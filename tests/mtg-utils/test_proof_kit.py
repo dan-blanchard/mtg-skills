@@ -12,10 +12,13 @@ import importlib.util
 import io
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
 import textwrap
 import time
+import types
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -33,6 +36,14 @@ from mtg_utils._proof_kit.verdict import verdict
 from mtg_utils._proof_kit.workers import _kit_guard
 
 REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(autouse=True)
+def _lock_dir(tmp_path, monkeypatch):
+    """The account's lock files in a tmp dir: a test never writes the real cache."""
+    monkeypatch.setenv(kit_lock.LOCK_DIR_ENV, str(tmp_path / "locks"))
+
+
 BOARDS = ("limited", "brawl", "commander")
 CARDS = ("Zyx Test Golem", "Quorble Fixture Mage", "Plinth of the Testing Grounds")
 
@@ -325,6 +336,10 @@ def _real_home(tmp_path: Path, monkeypatch) -> Path:
     (real / "mtgjson" / "AllPricesToday.json").write_text("{}")
     (real / "phase" / "card-data").mkdir(parents=True)
     (real / "phase" / "card-data" / "card-data-v0.json").write_text("{}")
+    (real / "phase" / "known-tokens").mkdir(parents=True)
+    (real / "phase" / "known-tokens" / "known-tokens-v0.toml").write_text("")
+    (real / "card-ir").mkdir(parents=True)
+    (real / "card-ir" / "card-ir-crosswalk.json").write_text("{}")
     monkeypatch.setenv("HOME", str(home))
     return real
 
@@ -337,6 +352,8 @@ def test_cache_refusal_reasons(tmp_path, monkeypatch):
     assert "real cache" in _kit_guard.refusal(str(tmp_path / "home"))
     private = tmp_path / "private"
     private.mkdir()
+    assert _kit_guard.MARKER in _kit_guard.refusal(str(private))  # no marker
+    (private / _kit_guard.MARKER).write_text("")
     assert "missing" in _kit_guard.refusal(str(private))  # the loader would fall back
     (private / "mtgjson").mkdir()
     (private / "mtgjson" / "AllPrintings.json").write_text("{}")
@@ -346,7 +363,120 @@ def test_cache_refusal_reasons(tmp_path, monkeypatch):
     sym = tmp_path / "sym" / "mtgjson"
     sym.mkdir(parents=True)
     (sym / "AllPrintings.json").symlink_to(real / "mtgjson" / "AllPrintings.json")
+    kit_cache.mark(tmp_path / "sym")  # a link to the real file is the kit's own link
     assert _kit_guard.refusal(str(tmp_path / "sym")) is None
+
+
+@pytest.mark.parametrize("folder", ["", *_kit_guard.FOLDERS])
+def test_a_symlinked_folder_is_refused(tmp_path, monkeypatch, folder):
+    """The review's H1: a private cache whose folder is a link to the real one."""
+    real = _real_home(tmp_path, monkeypatch)
+    cache = tmp_path / "cache"
+    kit_cache.prepare(cache)
+    assert _kit_guard.refusal(str(cache)) is None
+    if folder:
+        shutil.rmtree(cache / folder)
+        (cache / folder).symlink_to(real / folder)
+    else:  # the cache directory itself a link (here to another private cache)
+        cache.rename(tmp_path / "elsewhere")
+        cache.symlink_to(tmp_path / "elsewhere")
+    assert "symbolic link" in _kit_guard.refusal(str(cache))
+    with pytest.raises(kit_cache.CacheError, match="symbolic link"):
+        kit_cache.prepare(cache)
+
+
+def test_a_cache_lying_in_the_real_cache_is_refused(tmp_path, monkeypatch):
+    """A cache reached through a linked PARENT (not itself a link) is refused by its
+    resolved path, as the guard-demo's HOME case."""
+    real = _real_home(tmp_path, monkeypatch)
+    (tmp_path / "via").symlink_to(real.parent)  # .../home/.cache
+    assert "real cache" in _kit_guard.refusal(str(tmp_path / "via" / "mtg-skills"))
+    assert "real cache" in _kit_guard.refusal(
+        str(tmp_path / "via" / "mtg-skills" / "phase")
+    )
+
+
+def test_the_real_cache_is_found_from_the_password_database(tmp_path, monkeypatch):
+    """The review's M2: with HOME changed, the account's real cache is still found."""
+    real = _real_home(tmp_path, monkeypatch)
+    monkeypatch.setenv("HOME", str(tmp_path / "another-home"))
+    account = types.SimpleNamespace(pw_dir=str(tmp_path / "home"))
+    monkeypatch.setattr(_kit_guard.pwd, "getpwuid", lambda _uid: account)
+    assert _kit_guard.account_cache_root() == real
+    assert "real cache" in _kit_guard.refusal(str(real))
+    assert "real cache" in _kit_guard.refusal(str(real / "mtgjson"))
+    with pytest.raises(kit_cache.CacheError, match="real cache"):
+        kit_cache.prepare(real)
+
+
+def test_the_real_cache_is_found_by_device_and_inode(tmp_path, monkeypatch):
+    """With the path rule switched off, the device and inode rule alone refuses each
+    folder that IS the real cache's."""
+    real = _real_home(tmp_path, monkeypatch)
+    monkeypatch.setattr(_kit_guard, "_within", lambda _a, _b: False)
+    assert "same device and inode" in _kit_guard.refusal(str(real))
+    for folder in _kit_guard.FOLDERS:  # a cache whose one folder is the real one's
+        cache = tmp_path / f"c-{folder.replace('/', '-')}"
+        (cache / folder).parent.mkdir(parents=True, exist_ok=True)
+        (real / folder).rename(cache / folder)  # the same inode, another path
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        twin = real / folder
+        twin.parent.mkdir(parents=True, exist_ok=True)
+        twin.symlink_to(cache / folder)  # the real cache's name still reaches it
+        why = _kit_guard.folder_refusal(cache)
+        assert "same device and inode" in why, folder
+        twin.unlink()
+        (cache / folder).rename(real / folder)
+    # a private cache's folders are other folders: allowed
+    kit_cache.prepare(tmp_path / "cache")
+    assert _kit_guard.refusal(str(tmp_path / "cache")) is None
+
+
+@pytest.mark.skipif(
+    not Path("/System/Volumes/Data/private").is_dir(), reason="macOS firmlinks only"
+)
+def test_a_firmlinked_path_to_the_real_cache_is_refused(tmp_path, monkeypatch):
+    """The same folder under a second path no link resolves (a macOS firmlink)."""
+    real = _real_home(tmp_path, monkeypatch)
+    other = Path("/System/Volumes/Data" + str(real.resolve()))
+    if not other.is_dir() or other.resolve() == real.resolve():
+        pytest.skip("no firmlinked second path here")
+    assert "same device and inode" in _kit_guard.refusal(str(other))
+
+
+def test_prepare_marks_only_a_cache_it_could_have_made(tmp_path, monkeypatch):
+    real = _real_home(tmp_path, monkeypatch)
+    own = tmp_path / "own-download"
+    (own / "mtgjson").mkdir(parents=True)
+    (own / "mtgjson" / "AllPrintings.json").write_text('{"mine": 1}')
+    with pytest.raises(kit_cache.CacheError, match="did not link"):
+        kit_cache.prepare(own)
+    assert not (own / _kit_guard.MARKER).exists()
+    # an older private cache, the real files hard-linked in but no marker: marked
+    older = tmp_path / "older"
+    (older / "mtgjson").mkdir(parents=True)
+    os.link(
+        real / "mtgjson" / "AllPrintings.json", older / "mtgjson" / "AllPrintings.json"
+    )
+    kit_cache.prepare(older)
+    assert (older / _kit_guard.MARKER).is_file()
+    assert _kit_guard.refusal(str(older)) is None
+
+
+def test_a_worker_refuses_a_cache_with_no_marker(tmp_path, monkeypatch):
+    real = _real_home(tmp_path, monkeypatch)
+    source = _fake_source(tmp_path)
+    cache = tmp_path / "unmarked"
+    (cache / "mtgjson").mkdir(parents=True)
+    os.link(
+        real / "mtgjson" / "AllPrintings.json", cache / "mtgjson" / "AllPrintings.json"
+    )
+    log = tmp_path / "w.log"
+    rc = kit_dump.run_worker(
+        source, "poolall.py", [str(tmp_path / "x.json")], log, cache
+    )
+    assert rc != 0
+    assert f"holds no {_kit_guard.MARKER}" in log.read_text()
 
 
 def test_prepare_links_and_reports_a_new_download(tmp_path, monkeypatch):
@@ -486,6 +616,7 @@ if os.environ.get("FAKE_FAIL") == name:
 assert os.environ["PYTHONPATH"].endswith("mtg-utils/src"), os.environ["PYTHONPATH"]
 assert os.environ["PYTHONHASHSEED"] == "0"
 assert os.environ["MTG_SKILLS_TREE_STORE"] == "none"
+assert os.environ["https_proxy"] == "http://127.0.0.1:9"  # the network closed
 if name == "tablescan.py":
     outs = [outs[0] + ".txt", outs[0] + ".json"]
 for o in outs[:1] if name == "needs_merge.py" else outs:
@@ -494,11 +625,24 @@ print("done", name)
 """
 
 
+FAKE_NEEDS_QUICK = """
+import json, sys
+target, base, out, fmt = sys.argv[1:5]
+open(target, "w").write("pages\\n")
+open(f"{out}/quick-{fmt}.json", "w").write(json.dumps({"fmt": fmt}))
+print(f"[quick] quick done {fmt} dirty 0")
+print(f"SAMPLE {fmt} cards=1 rows=1 differ=0 names=")
+"""
+
+
 def _fake_source(tmp_path: Path) -> Path:
     src = tmp_path / "tree" / "mtg-utils" / "src" / "mtg_utils"
     src.mkdir(parents=True, exist_ok=True)
     (src / "__init__.py").write_text("")
     (src / "a.py").write_text("A = 1\n")
+    (src / "_phase.py").write_text(
+        'PHASE_TAG: str = "v0"  # the private cache holds v0\n'
+    )
     return tmp_path / "tree"
 
 
@@ -519,6 +663,7 @@ def fake_kit(tmp_path, monkeypatch):
         "needs_merge.py",
     ):
         (workers / f).write_text(FAKE_WORKER)
+    (workers / "needs_quick.py").write_text(FAKE_NEEDS_QUICK)
     monkeypatch.setattr(kit_dump, "WORKERS", workers)
     cache = tmp_path / "cache"
     kit_cache.prepare(cache)
@@ -681,25 +826,66 @@ def test_prove_refuses_a_quick_or_unfinished_dump(tmp_path, monkeypatch):
 # ------------------------------------------------------------------ cleanup
 
 
-def test_cleanup_lists_stamped_dumps_and_never_the_roots_cache(tmp_path):
+def _cleanup_root(tmp_path: Path) -> Path:
     root = tmp_path / "root"
     make_dump(root / "baselines" / "keepme")
     make_dump(root / "baselines" / "oldtree")
-    work = tmp_path / "slice"
-    make_dump(work / "dump-1")
-    (work / "notes.md").write_text("mine")
+    make_dump(root / "cache-like" / "dump-1")
+    make_dump(root / "cache-like" / "dump-2")
+    (root / "cache-like" / "pool-loose.json").write_text("x" * 2_000_000)
+    make_dump(tmp_path / "outside" / "dump-x")
+    return root
+
+
+def test_cleanup_without_delete_removes_nothing(tmp_path):
+    """The review's mutation 6: the dry run is the default."""
+    root = _cleanup_root(tmp_path)
     said = []
-    out, _kept = kit_cleanup.targets(
-        root, [work, root], baselines=True, keep=["keepme"]
+    rc = kit_cleanup.cleanup(root, [root], baselines=["oldtree"], say=said.append)
+    assert rc == 0
+    assert said[0].startswith("3 dump folders that --delete would remove")
+    for d in ("cache-like/dump-1", "cache-like/dump-2", "baselines/oldtree"):
+        assert (root / d / "pool.json").exists()
+        assert any(str(root.resolve() / d) in s for s in said)
+
+
+def test_cleanup_deletes_only_named_dumps_inside_the_root(tmp_path):
+    root = _cleanup_root(tmp_path)
+    (root / "cache-like" / "dump-2" / "KEEP").write_text("")
+    half = root / "cache-like" / "half"
+    half.mkdir()
+    (half / "SRCHASH").write_text("S\n")  # SRCHASH alone: no dump
+    said = []
+    rc = kit_cleanup.cleanup(root, [root / "cache-like"], delete=True, say=said.append)
+    assert rc == 0
+    assert not (root / "cache-like" / "dump-1").exists()
+    assert (root / "cache-like" / "dump-2" / "pool.json").exists()  # KEEP
+    assert (half / "SRCHASH").exists()
+    assert (root / "cache-like" / "pool-loose.json").exists()  # no loose file goes
+    assert (root / "baselines" / "keepme").exists()  # never named
+    assert (root / "baselines" / "oldtree").exists()
+    rc = kit_cleanup.cleanup(
+        root, [], baselines=["oldtree"], delete=True, say=said.append
     )
-    assert sorted(p.name for p in out) == ["dump-1", "oldtree"]
-    kit_cleanup.cleanup(
-        root, [work], baselines=True, keep=["keepme"], delete=True, say=said.append
-    )
-    assert not (work / "dump-1").exists()
-    assert (work / "notes.md").exists()
-    assert (root / "baselines" / "keepme").exists()
+    assert rc == 0
     assert not (root / "baselines" / "oldtree").exists()
+    assert (root / "baselines" / "keepme").exists()  # an unnamed baseline survives
+    assert kit_cleanup.cleanup(root, [], baselines=["../outside"], say=said.append) == 2
+
+
+def test_cleanup_never_leaves_the_root(tmp_path):
+    root = _cleanup_root(tmp_path)
+    outside = tmp_path / "outside"
+    said = []
+    assert kit_cleanup.cleanup(root, [outside], delete=True, say=said.append) == 2
+    assert "not inside the work root" in said[-1]
+    (root / "link").symlink_to(outside)
+    assert kit_cleanup.cleanup(root, [root / "link"], delete=True, say=said.append) == 2
+    assert "symbolic link" in said[-1]
+    (root / "deep").mkdir()
+    (root / "deep" / "out").symlink_to(outside / "dump-x")  # a link below: skipped
+    assert kit_cleanup.cleanup(root, [root / "deep"], delete=True, say=said.append) == 0
+    assert (outside / "dump-x" / "pool.json").exists()
 
 
 # ------------------------------------------------------------------ the scoring runs
@@ -856,3 +1042,440 @@ def test_the_quick_dump_refusals(fake_kit, tmp_path, capsys):
     (base / "QUICK").unlink()
     assert quick(*args, tmp_path / "q3", base, cache) == kit_dump.REFUSED
     assert "no tree git knows" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ one lock a machine
+
+
+def _cli(module, argv: list[str]) -> int:
+    with pytest.raises(SystemExit) as exc:
+        module.main(argv)
+    return exc.value.code
+
+
+@pytest.mark.usefixtures("fake_kit")
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["dump", "SRC", "OUT"],
+        ["quick", "SRC", "OUT", "BASE"],
+        ["baseline", "HEAD"],
+        ["adopt", "OLD"],
+        ["cleanup"],
+    ],
+)
+def test_every_heavy_command_takes_the_one_dump_lock(tmp_path, capsys, argv):
+    """The review's mutation 5b: the CLI takes the lock, the same one whatever the
+    root (two roots, one lock). Under ``fake_kit`` (a tmp HOME, fake workers), so a
+    command that wrongly ran would touch only dummies."""
+    from mtg_utils import proof_kit
+
+    with kit_lock.held(kit_lock.lock_path(kit_lock.DUMP_LOCK), "another dump"):
+        for root in ("root-a", "root-b"):
+            argv_r = ["--root", str(tmp_path / root), "--wait", "0", *argv]
+            assert _cli(proof_kit, argv_r) == 2
+            assert "TIMED OUT" in capsys.readouterr().err
+            assert not (tmp_path / root / "dump.lock").exists()
+    assert kit_lock.lock_path(kit_lock.DUMP_LOCK).name == "proof-kit.lock"
+
+
+def test_a_scoring_run_takes_the_one_scoring_lock(tmp_path, capsys):
+    from mtg_utils import precon_score
+
+    with kit_lock.held(kit_lock.lock_path(kit_lock.SCORE_LOCK), "another run"):
+        argv = [
+            "--root",
+            str(tmp_path / "s"),
+            "--wait",
+            "0",
+            "quick",
+            "K1",
+            "HEAD",
+            "N1",
+        ]
+        assert _cli(precon_score, argv) == 2
+        assert "TIMED OUT" in capsys.readouterr().err
+    # a dump and a scoring run may overlap
+    with (
+        kit_lock.held(kit_lock.lock_path(kit_lock.DUMP_LOCK), "dump"),
+        kit_lock.held(kit_lock.lock_path(kit_lock.SCORE_LOCK), "score", wait=0),
+    ):
+        pass
+
+
+def test_the_lock_dir_is_the_accounts_real_cache_root(monkeypatch):
+    monkeypatch.delenv(kit_lock.LOCK_DIR_ENV)
+    assert kit_lock.lock_path("x").parent == _kit_guard.account_cache_root()
+
+
+def test_a_child_that_inherited_the_lock_keeps_it_after_its_parent_is_killed(tmp_path):
+    path = tmp_path / "locks" / "proof-kit.lock"
+    code = textwrap.dedent(
+        f"""
+        import subprocess, sys, time
+        from pathlib import Path
+        from mtg_utils._proof_kit import lock
+        with lock.held(Path({str(path)!r}), "parent"):
+            child = subprocess.Popen(
+                [sys.executable, "-c", "import time; time.sleep(60)"],
+                pass_fds=lock.pass_fds(),
+            )
+            print(child.pid, flush=True)
+            time.sleep(60)
+        """
+    )
+    parent = subprocess.Popen(
+        [sys.executable, "-c", code], stdout=subprocess.PIPE, text=True
+    )
+    assert parent.stdout is not None
+    child = int(parent.stdout.readline())
+    try:
+        parent.send_signal(signal.SIGKILL)
+        parent.wait()
+        with (
+            pytest.raises(kit_lock.LockTimeout),
+            kit_lock.held(path, "me", wait=0.3, poll=0.05, say=lambda _m: None),
+        ):
+            pass
+    finally:
+        os.kill(child, signal.SIGKILL)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:  # the orphan is reaped by init
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    with kit_lock.held(path, "me", wait=5, poll=0.05, say=lambda _m: None):
+        pass
+
+
+FD_WORKER = """
+import os, sys
+inodes = []
+for fd in range(3, 256):
+    try:
+        inodes.append(os.fstat(fd).st_ino)
+    except OSError:
+        pass
+open(sys.argv[1], "w").write(" ".join(map(str, inodes)))
+"""
+
+
+def test_every_worker_inherits_the_lock(fake_kit, tmp_path):
+    source, cache = fake_kit
+    (kit_dump.WORKERS / "fds.py").write_text(FD_WORKER)
+    path = kit_lock.lock_path(kit_lock.DUMP_LOCK)
+    with kit_lock.held(path, "dump"):
+        rc = kit_dump.run_worker(
+            source, "fds.py", [str(tmp_path / "fds.txt")], tmp_path / "w.log", cache
+        )
+    assert rc == 0, (tmp_path / "w.log").read_text()
+    inodes = (tmp_path / "fds.txt").read_text().split()
+    assert str(path.stat().st_ino) in inodes
+
+
+# ------------------------------------------------------------------ git trees for quick, baseline, adopt
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t",
+         "-c", "commit.gpgsign=false", *args],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()  # fmt: skip
+
+
+NEED_FILES = ("need_reads.py", "need_model.py", "need_builders.py", "commander_need.py")
+
+
+def _repo(tmp_path: Path) -> tuple[Path, str, str]:
+    """A tmp git repo holding a small mtg-utils/src: (repo, commit, its src tree)."""
+    repo = tmp_path / "repo"
+    pkg = repo / "mtg-utils" / "src" / "mtg_utils"
+    (pkg / "_analysis" / "links").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "_phase.py").write_text('PHASE_TAG = "v0"\n')
+    for f in NEED_FILES:
+        (pkg / "_analysis" / f).write_text(f"# {f}\n")
+    for f in ("impact.py", "bodies.py", "deaths.py"):
+        (pkg / "_analysis" / "links" / f).write_text(f"# {f}\n")
+    (repo / "tests" / "fixtures").mkdir(parents=True)  # what a revision source archives
+    (repo / "tests" / "fixtures" / "phase_mirror_schema.json").write_text("{}")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "c")
+    return (
+        repo,
+        _git(repo, "rev-parse", "HEAD"),
+        _git(repo, "rev-parse", "HEAD:mtg-utils/src"),
+    )
+
+
+def _head(tmp_path: Path, repo: Path, change: str) -> Path:
+    head = tmp_path / "head"
+    shutil.copytree(repo / "mtg-utils", head / "mtg-utils")
+    p = head / "mtg-utils" / "src" / "mtg_utils" / "_analysis" / change
+    p.write_text(p.read_text() + "# changed\n")
+    return head
+
+
+def _base_for(fake_kit, tmp_path: Path, tree: str) -> Path:
+    _source, cache = fake_kit
+    return make_dump(
+        tmp_path / "root" / "baselines" / tree,
+        kithash=kit_dump.kithash(),
+        data=kit_cache.data_stamp(cache),
+    )
+
+
+def test_quick_refuses_changed_need_code(fake_kit, tmp_path, capsys):
+    """The review's mutation 7, the refusal."""
+    from mtg_utils._proof_kit.quick import quick
+
+    _source, cache = fake_kit
+    repo, _sha, tree = _repo(tmp_path)
+    base = _base_for(fake_kit, tmp_path, tree)
+    head = _head(tmp_path, repo, "need_reads.py")
+    out = tmp_path / "q"
+    rc = quick(repo, tmp_path / "root", head, out, base, cache)
+    assert rc == kit_dump.REFUSED
+    assert "need code differs from the baseline's" in capsys.readouterr().err
+    assert not out.exists()  # refused before any step
+
+
+def test_quick_marks_changed_links_code_unverified(fake_kit, tmp_path):
+    """The review's mutation 7, the warning."""
+    from mtg_utils._proof_kit.quick import quick
+
+    _source, cache = fake_kit
+    repo, _sha, tree = _repo(tmp_path)
+    base = _base_for(fake_kit, tmp_path, tree)
+    head = _head(tmp_path, repo, "links/impact.py")
+    out = tmp_path / "q"
+    assert quick(repo, tmp_path / "root", head, out, base, cache) == 0
+    stamp_text = (out / "QUICK").read_text()
+    assert "UNVERIFIED: changed from the baseline: impact.py" in stamp_text
+    assert not (out / "DONE").exists()
+    same = _head(tmp_path / "same", repo, "need_reads.py")  # copied, then restored
+    for f in NEED_FILES:
+        shutil.copy(repo / "mtg-utils/src/mtg_utils/_analysis" / f,
+                    same / "mtg-utils/src/mtg_utils/_analysis" / f)  # fmt: skip
+    out2 = tmp_path / "q2"
+    assert quick(repo, tmp_path / "root", same, out2, base, cache) == 0
+    assert (
+        "links code (impact.py bodies.py deaths.py): equal"
+        in (out2 / "QUICK").read_text()
+    )
+
+
+def test_baseline_refuses_a_folder_of_another_kit(fake_kit, tmp_path, capsys):
+    """The review's mutation 8."""
+    from mtg_utils._proof_kit.sources import baseline
+
+    _source, cache = fake_kit
+    repo, sha, tree = _repo(tmp_path)
+    root = tmp_path / "root"
+    out = make_dump(root / "baselines" / tree, kithash="another kit")
+    before = (out / "MADE").read_text()
+    assert baseline(repo, sha, root, cache) == kit_dump.REFUSED
+    assert "was dumped by another kit" in capsys.readouterr().err
+    assert (out / "MADE").read_text() == before
+    assert not (out / "COMMIT").exists()
+
+
+def test_baseline_of_a_commit_dumps_it_once(fake_kit, tmp_path, capsys):
+    from mtg_utils._proof_kit.sources import baseline
+
+    _source, cache = fake_kit
+    repo, sha, tree = _repo(tmp_path)
+    root = tmp_path / "root"
+    assert baseline(repo, sha, root, cache) == 0
+    out = root / "baselines" / tree
+    assert (out / "DONE").exists()
+    assert (out / "COMMIT").read_text().strip() == sha
+    assert baseline(repo, sha, root, cache) == 0
+    assert "baseline exists" in capsys.readouterr().out
+
+
+def test_adopt_refuses_a_folder_not_named_by_its_commits_tree(tmp_path, monkeypatch):
+    monkeypatch.setattr(kit_adopt, "kithash", lambda: "NEWKIT")
+    repo, sha, tree = _repo(tmp_path)
+    root = tmp_path / "root"
+    proof_old = make_dump(tmp_path / "p-old", kithash="OLDKIT", data="OLDDATA")
+    proof_new = make_dump(tmp_path / "p-new", kithash="NEWKIT", data="NEWDATA")
+    assert kit_adopt.prove(root, proof_old, proof_new, lambda _m: None) == 0
+    wrong = make_dump(
+        tmp_path / "old" / "not-the-tree", kithash="OLDKIT", data="OLDDATA"
+    )
+    (wrong / "COMMIT").write_text(sha + "\n")
+    said = []
+    assert kit_adopt.adopt(root, wrong, said.append, repo=repo) == 2
+    assert "is not the mtg-utils/src tree of its COMMIT" in said[-1]
+    right = make_dump(tmp_path / "old" / tree, kithash="OLDKIT", data="OLDDATA")
+    (right / "COMMIT").write_text(sha + "\n")
+    assert kit_adopt.adopt(root, right, said.append, repo=repo) == 0
+    assert (root / "baselines" / tree / "COMMIT").exists()
+
+
+# ------------------------------------------------------------------ a dump never downloads
+
+
+def test_a_dump_refuses_missing_phase_data(fake_kit, tmp_path, capsys):
+    source, cache = fake_kit
+    phase = source / "mtg-utils" / "src" / "mtg_utils" / "_phase.py"
+    phase.write_text('PHASE_TAG: str = "v9.9.9"\n')
+    out = tmp_path / "out"
+    assert kit_dump.dump(source, out, cache) == kit_dump.REFUSED
+    err = capsys.readouterr().err
+    assert "card-data-v9.9.9.json is missing" in err
+    assert not (out / "SRCHASH").exists()  # refused before any stamp or worker
+    (cache / "phase" / "card-data" / "card-data-v9.9.9.json").write_text("{}")
+    assert kit_dump.dump(source, out, cache) == kit_dump.REFUSED
+    assert "known-tokens-v9.9.9.toml is missing" in capsys.readouterr().err
+    fallback = source / "mtg-utils" / "src" / kit_cache.KNOWN_TOKENS_FALLBACK
+    fallback.parent.mkdir(parents=True)
+    fallback.write_text("")
+    assert kit_dump.dump(source, out, cache, "noneeds") == 0  # the fallback, offline
+    assert "known_tokens_fallback.toml" in capsys.readouterr().out
+    phase.unlink()
+    assert kit_dump.dump(source, tmp_path / "out2", cache) == kit_dump.REFUSED
+    assert "cannot read PHASE_TAG" in capsys.readouterr().err
+
+
+def test_phase_tag_is_parsed_never_imported(tmp_path):
+    src = tmp_path / "t" / "mtg-utils" / "src" / "mtg_utils"
+    src.mkdir(parents=True)
+    (src / "_phase.py").write_text(
+        'raise SystemExit("imported")\nPHASE_TAG: str = "v1.2.3"  # pinned\n'
+    )
+    assert kit_cache.phase_tag(tmp_path / "t") == "v1.2.3"
+
+
+# ------------------------------------------------------------------ KITHASH
+
+
+def test_kithash_covers_what_can_change_a_dumps_bytes_only():
+    names = [p.name for p in kit_dump.STAMPED]
+    assert names == [
+        "poolall.py", "facts.py", "lanesall.py", "tablescan.py", "linkvals.py",
+        "poolx.py", "needs.py", "needs_merge.py", "needs_quick.py", "dump.py",
+        "quick.py",
+    ]  # fmt: skip
+    for safety in ("_kit_guard.py", "cache.py", "lock.py", "cleanup.py", "adopt.py"):
+        assert safety not in names
+
+
+# ------------------------------------------------------------------ a source of no tree (item 9)
+
+
+@pytest.mark.parametrize("shape", ["missing", "no-package", "no-py"])
+def test_a_dump_refuses_a_source_of_no_tree(fake_kit, tmp_path, capsys, shape):
+    _source, cache = fake_kit
+    src = tmp_path / "bad"
+    if shape == "no-package":
+        (src / "mtg-utils" / "src" / "other").mkdir(parents=True)
+        (src / "mtg-utils" / "src" / "other" / "x.py").write_text("")
+    elif shape == "no-py":
+        (src / "mtg-utils" / "src" / "mtg_utils").mkdir(parents=True)
+        (src / "mtg-utils" / "src" / "mtg_utils" / "data.json").write_text("{}")
+    out = tmp_path / "out"
+    assert kit_dump.dump(src, out, cache) == kit_dump.REFUSED
+    assert "REFUSED: the source" in capsys.readouterr().err
+    assert not out.exists()  # no stamp, no worker
+
+
+def test_the_cli_and_quick_refuse_a_source_of_no_tree(fake_kit, tmp_path, capsys):
+    from mtg_utils import proof_kit
+    from mtg_utils._proof_kit.quick import quick
+    from mtg_utils._proof_kit.sources import Source, SourceError
+
+    _source, cache = fake_kit
+    missing = tmp_path / "does-not-exist"
+    with pytest.raises(SourceError, match="neither a folder nor a revision"):
+        Source(str(missing), REPO, tmp_path / "tmp")
+    argv = ["--root", str(tmp_path / "root"), "--wait", "0", "dump", str(missing),
+            str(tmp_path / "out")]  # fmt: skip
+    assert _cli(proof_kit, argv) == 2
+    assert "neither a folder nor a revision" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+    base = make_dump(tmp_path / "base")
+    assert quick(REPO, tmp_path / "root", missing, tmp_path / "q", base, cache) == 2
+    assert not (tmp_path / "q").exists()
+
+
+def test_the_hash_of_no_file_is_an_empty_srchash(tmp_path):
+    empty = tmp_path / "t" / "mtg-utils" / "src"
+    empty.mkdir(parents=True)
+    shell = subprocess.run(  # the installed definition over no file at all
+        "find . -type f -name '*.py' | LC_ALL=C sort | xargs shasum | shasum "
+        "| cut -d' ' -f1",
+        shell=True, cwd=empty, capture_output=True, text=True, check=True,
+    ).stdout.strip()  # fmt: skip
+    assert kit_dump.empty_srchash(shell)
+    assert kit_dump.empty_srchash(kit_dump.srchash(tmp_path / "t"))
+    assert kit_dump.empty_srchash("")
+    assert kit_dump.empty_srchash(None)
+    assert not kit_dump.empty_srchash("S1")
+
+
+@pytest.mark.parametrize("value", ["", "EMPTY_PORT", "EMPTY_SHELL", None])
+def test_verdict_refuses_a_dump_of_no_source(tmp_path, value):
+    empties = sorted(kit_dump.EMPTY_SRCHASHES)
+    value = {"EMPTY_PORT": kit_dump.sha1(b""), "EMPTY_SHELL": None}.get(value, value)
+    if value is None:
+        value = next(e for e in empties if e != kit_dump.sha1(b""))
+    a = make_dump(tmp_path / "a")
+    b = make_dump(tmp_path / "b", srchash=value)
+    out = run_verdict(a, b)
+    assert out[-1].startswith("VERDICT: PROOF NOT VALID: ")
+    assert "b's SRCHASH is missing, empty or the hash of no file" in out[-1]
+
+
+def test_baseline_refuses_a_folder_of_no_source(fake_kit, tmp_path, capsys):
+    from mtg_utils._proof_kit.sources import baseline
+
+    _source, cache = fake_kit
+    repo, sha, tree = _repo(tmp_path)
+    root = tmp_path / "root"
+    make_dump(root / "baselines" / tree, kithash=kit_dump.kithash(), srchash="")
+    assert baseline(repo, sha, root, cache) == kit_dump.REFUSED
+    assert "SRCHASH is empty or the hash of no file" in capsys.readouterr().err
+
+
+def test_a_worker_refuses_a_shadowed_mtg_utils(fake_kit, tmp_path):
+    """The worker-side check: an ``mtg_utils`` found before the target's (here a
+    package beside the worker script, first on ``sys.path``) is refused."""
+    source, cache = fake_kit
+    workers = tmp_path / "shadow-workers"
+    real_workers = Path(kit_dump.__file__).resolve().parent / "workers"
+    workers.mkdir()
+    for f in ("poolx.py", "_kit_guard.py"):
+        shutil.copy(real_workers / f, workers / f)
+    shadow = workers / "mtg_utils"
+    for rel, text in {
+        "__init__.py": "",
+        "_analysis/__init__.py": "",
+        "_analysis/write_back.py": "",
+        "_analysis/links/__init__.py": "",
+        "_analysis/links/impact.py": "",
+        "card_pool.py": "class CardPool:\n    pass\n",
+    }.items():
+        (shadow / rel).parent.mkdir(parents=True, exist_ok=True)
+        (shadow / rel).write_text(text)
+    log = tmp_path / "w.log"
+    rc = subprocess.run(
+        [sys.executable, str(workers / "poolx.py"), str(tmp_path / "x.json")],
+        env={
+            **os.environ,
+            "PYTHONPATH": str(source / "mtg-utils" / "src"),
+            "PROOF_KIT_SOURCE": str(source / "mtg-utils" / "src"),
+            "MTG_SKILLS_CACHE_DIR": str(cache),
+        },
+        stdout=log.open("w"),
+        stderr=subprocess.STDOUT,
+        check=False,
+    ).returncode
+    assert rc != 0
+    assert "not the target tree's mtg_utils" in log.read_text()
+    assert str(workers / "mtg_utils") in log.read_text()
