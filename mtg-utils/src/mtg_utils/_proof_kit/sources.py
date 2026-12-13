@@ -23,6 +23,7 @@ from mtg_utils._proof_kit.dump import (
     source_refusal,
     stamp,
 )
+from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
 ARCHIVED = ("mtg-utils/src", "tests/fixtures/phase_mirror_schema.json")
 
@@ -97,6 +98,10 @@ def baseline(repo: Path, rev: str, root: Path, cache: Path) -> int:
     """``baseline.sh <commit>``: the full dump of a MERGED commit, kept once under
     ``<root>/baselines/<tree hash of mtg-utils/src>/``. A folder dumped by another kit
     is REFUSED (move it aside); COMMIT is always written once the folder is stamped."""
+    why = real_cache_refusal(root, name=f"the work root {root}")
+    if why:
+        _err(f"REFUSED: {why}")
+        return REFUSED
     tree = git(repo, "rev-parse", f"{rev}:mtg-utils/src")
     full = git(repo, "rev-parse", f"{rev}^{{commit}}")
     out = root / "baselines" / tree

@@ -359,6 +359,7 @@ class Run:
                         str(self.root / f"misses-{s}-{self.tag}.json"),
                     ],
                     stdout=fh,
+                    pass_fds=kit_lock.pass_fds(),
                     check=False,
                 )
             if self.kind == "full":

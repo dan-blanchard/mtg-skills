@@ -21,6 +21,7 @@ from mtg_utils._proof_kit.dump import (
     stamp,
 )
 from mtg_utils._proof_kit.sources import git
+from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
 # the clean-card sample of a quick dump: fixed seed and size, written into QUICK
 SAMPLE_SEED = 20261212
@@ -64,7 +65,7 @@ def quick(
 ) -> int:
     """``dump_quick.sh <root> <out> <baseline dir> [<tree>]``: a QUICK dump, for
     in-between comparisons only (never a merge proof; docs/proof-kit.md)."""
-    why = source_refusal(source)
+    why = source_refusal(source) or real_cache_refusal(out, name=f"the output {out}")
     if why:
         _err(f"REFUSED: {why}")
         return REFUSED

@@ -24,6 +24,14 @@ runs, not what it makes:
   4.9 GB, the need pages 6.2 GB, under the owner's 7 GB for a dump); the wait for
   another dump is the account's one dump lock (``lock.held``), which the CLI takes
   around a whole command and every worker inherits (``lock.pass_fds``).
+- AN INTERRUPT STARTS NOTHING. Ctrl-C (or ``SIGTERM``, which the CLIs turn into the same
+  interrupt: ``stop_on_signals``) sets a stop flag (``stop``) that every track and every
+  step checks before it starts a worker, and ends the running workers as a group (each
+  runs in its own process group: ``SIGTERM``, then ``SIGKILL`` after ``GRACE_SECONDS``);
+  the command exits non-zero with no ``DONE`` written, and the lock (never unlocked
+  explicitly) is free when the last worker has exited.
+- THE OUTPUT FOLDER. A dump's ``<out>`` that is, lies in or holds the real cache is
+  refused before anything is made (``_kit_guard.real_cache_refusal``).
 
 STAMPS (each a file in the dump folder): ``SRCHASH`` (the target's ``mtg-utils/src``:
 every ``*.py``, ``*.json`` and ``*.toml`` file, ``shasum`` lines over the sorted ``./``
@@ -39,19 +47,23 @@ baseline's).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import IO
 
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import lock as kit_lock
+from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
 HERE = Path(__file__).resolve().parent
 WORKERS = HERE / "workers"
@@ -163,6 +175,81 @@ def date_line() -> str:
     return time.strftime("%a %b %e %H:%M:%S %Z %Y") + "\n"
 
 
+# THE STOP FLAG: once set (an interrupt), this process starts no worker again
+_STOP = threading.Event()
+_RUNNING: set[subprocess.Popen] = set()
+_RUNNING_LOCK = threading.Lock()
+GRACE_SECONDS = 30.0  # a running worker's time to end after SIGTERM, then SIGKILL
+STOPPED = 130  # what a worker the stop flag kept from starting returns
+
+
+def stop() -> None:
+    """Start no worker again, and end the running ones as a group (each its own
+    process group: ``SIGTERM``, then ``SIGKILL`` after ``GRACE_SECONDS``)."""
+    with _RUNNING_LOCK:
+        _STOP.set()
+        procs = list(_RUNNING)
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        for p in procs:
+            if p.poll() is None:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(p.pid, sig)
+        deadline = time.monotonic() + GRACE_SECONDS
+        for p in procs:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                p.wait(timeout=max(0.0, deadline - time.monotonic()))
+        if all(p.poll() is not None for p in procs):
+            return
+
+
+def _interrupt(signum: int, _frame: object) -> None:
+    raise KeyboardInterrupt(f"signal {signum}")
+
+
+@contextlib.contextmanager
+def stop_on_signals() -> Generator[None]:
+    """While in it, ``SIGTERM`` is the same interrupt as Ctrl-C (the CLIs run in it), so
+    a terminated run also starts nothing and ends its workers. Outside the main thread
+    (where no handler can be set) it changes nothing."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    before = signal.signal(signal.SIGTERM, _interrupt)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, before)
+
+
+def _spawn(
+    cmd: Sequence[str], *, stdout: IO[str], stderr: int, cwd: Path, env: dict[str, str]
+) -> int:
+    """Run ``cmd`` in its own process group, holding the lock's descriptor; ``STOPPED``
+    without starting it once the stop flag is set. An interrupt while it runs sets the
+    flag and ends it (``stop``)."""
+    with _RUNNING_LOCK:
+        if _STOP.is_set():
+            return STOPPED
+        p = subprocess.Popen(
+            cmd,
+            stdout=stdout,
+            stderr=stderr,
+            cwd=cwd,
+            env=env,
+            start_new_session=True,
+            pass_fds=kit_lock.pass_fds(),
+        )
+        _RUNNING.add(p)
+    try:
+        return p.wait()
+    except BaseException:
+        stop()
+        raise
+    finally:
+        with _RUNNING_LOCK:
+            _RUNNING.discard(p)
+
+
 def run_worker(
     source: Path,
     script: str,
@@ -193,15 +280,13 @@ def run_worker(
     with log.open("w") as fh:
         fh.write(f"cache dir: {cache} (the proof kit's private cache)\n")
         fh.flush()
-        return subprocess.run(
+        return _spawn(
             cmd,
             stdout=fh,
             stderr=subprocess.STDOUT,
             cwd=source / "mtg-utils",
             env=run_env,
-            pass_fds=kit_lock.pass_fds(),
-            check=False,
-        ).returncode
+        )
 
 
 def _say(msg: str) -> None:
@@ -236,6 +321,9 @@ class _Run:
         )
 
     def step(self, outs: Sequence[str], script: str, *args: str) -> bool:
+        if _STOP.is_set():  # interrupted: no step starts
+            self.failed = True
+            return False
         if all(
             (self.out / f).is_file() and (self.out / f).stat().st_size for f in outs
         ):
@@ -265,22 +353,35 @@ class _Run:
 
     def track(self, steps: Sequence[tuple[Sequence[str], str, Sequence[str]]]) -> None:
         for outs, script, args in steps:  # a failed step does not stop the next
+            if _STOP.is_set():  # an interrupt does
+                self.failed = True
+                return
             self.step(outs, script, *args)
 
 
 def _side_by_side(*calls: Callable[[], object]) -> None:
+    """Run ``calls`` in threads and wait for them all. An interrupt (in the main thread)
+    sets the stop flag, ends the running workers and waits for the threads, then goes
+    on up."""
     threads = [threading.Thread(target=c) for c in calls]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+    try:
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+    except BaseException:
+        stop()
+        for t in threads:
+            if t.ident is not None:
+                t.join()
+        raise
 
 
 def dump(source: Path, out: Path, cache: Path, mode: str = "") -> int:
     """``dump.sh <root> <out> [noneeds | quick]``: 0 done, 1 failed, 2 refused."""
     if mode not in ("", "noneeds", "quick"):
         raise ValueError(mode)
-    why = source_refusal(source)
+    why = source_refusal(source) or real_cache_refusal(out, name=f"the output {out}")
     if why:
         _err(f"REFUSED: {why}")
         return REFUSED

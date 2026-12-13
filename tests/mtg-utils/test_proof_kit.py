@@ -17,6 +17,7 @@ import signal
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 import types
 from contextlib import redirect_stdout
@@ -38,10 +39,95 @@ from mtg_utils._proof_kit.workers import _kit_guard
 REPO = Path(__file__).resolve().parents[2]
 
 
+WORKER_SCRIPTS = (
+    "poolall.py", "facts.py", "lanesall.py", "tablescan.py", "linkvals.py", "poolx.py",
+    "needs.py", "needs_merge.py", "needs_quick.py",
+)  # fmt: skip
+FAIL_FAST = (
+    'import sys\nsys.exit("FAIL-FAST: a test reached a worker without asking for the '
+    'fake kit (fake_kit) or the real workers (real_workers)")\n'
+)
+
+
 @pytest.fixture(autouse=True)
-def _lock_dir(tmp_path, monkeypatch):
-    """The account's lock files in a tmp dir: a test never writes the real cache."""
+def _isolated(tmp_path, monkeypatch):
+    """Whatever HOME the developer runs under, no test reaches the real cache, a real
+    worker or the real card data: HOME, every kit root, the cache and the lock folder
+    point into ``tmp_path``, and the workers folder at fail-fast dummies (a test asks
+    for ``fake_kit`` or ``real_workers`` to get workers)."""
+    (tmp_path / "home").mkdir(exist_ok=True)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MTG_SKILLS_CACHE_DIR", str(tmp_path / "no-cache"))
+    monkeypatch.setenv(kit_roots.PROOF_KIT_ENV, str(tmp_path / "kit-root"))
+    monkeypatch.setenv(kit_roots.PRECON_SCORE_ENV, str(tmp_path / "score-root"))
     monkeypatch.setenv(kit_lock.LOCK_DIR_ENV, str(tmp_path / "locks"))
+    fail = tmp_path / "fail-fast-workers"
+    fail.mkdir()
+    for f in WORKER_SCRIPTS:
+        (fail / f).write_text(FAIL_FAST)
+    monkeypatch.setattr(kit_dump, "WORKERS", fail)
+
+
+@pytest.fixture
+def real_workers(monkeypatch):
+    """The kit's own workers, for a test of their guard (under a tmp HOME)."""
+    monkeypatch.setattr(kit_dump, "WORKERS", kit_dump.HERE / "workers")
+
+
+def test_no_test_reaches_a_real_worker_unasked(tmp_path):
+    source = _fake_source(tmp_path)
+    log = tmp_path / "w.log"
+    rc = kit_dump.run_worker(source, "poolall.py", [], log, tmp_path / "c")
+    assert rc != 0
+    assert "FAIL-FAST" in log.read_text()
+    assert Path.home() == tmp_path / "home"
+
+
+def _lock_is_held(path: Path) -> bool:
+    """Whether some process holds ``path``'s lock, asked in a subprocess under its own
+    short timeout: a lock that ignored its deadline FAILS the test, never hangs it."""
+    code = textwrap.dedent(
+        f"""
+        from pathlib import Path
+        from mtg_utils._proof_kit import lock
+        try:
+            with lock.held(Path({str(path)!r}), "probe", wait=0.2, poll=0.05,
+                           say=lambda _m: None):
+                print("FREE")
+        except lock.LockTimeout:
+            print("HELD")
+        """
+    )
+    r = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert r.stdout.strip() in ("FREE", "HELD"), r.stdout + r.stderr
+    return r.stdout.strip() == "HELD"
+
+
+def _within(seconds: float, fn):
+    """``fn()`` in a daemon thread: its result, or its exception raised here; the test
+    FAILS (never hangs) when it takes longer than ``seconds``."""
+    box: dict = {}
+
+    def go() -> None:
+        try:
+            box["value"] = fn()
+        except BaseException as exc:  # noqa: BLE001 - handed back to the test
+            box["error"] = exc
+
+    t = threading.Thread(target=go, daemon=True)
+    t.start()
+    t.join(seconds)
+    if t.is_alive():
+        pytest.fail(f"still waiting after {seconds} s (a lock deadline ignored?)")
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
 
 
 BOARDS = ("limited", "brawl", "commander")
@@ -367,9 +453,27 @@ def test_cache_refusal_reasons(tmp_path, monkeypatch):
     assert _kit_guard.refusal(str(tmp_path / "sym")) is None
 
 
-@pytest.mark.parametrize("folder", ["", *_kit_guard.FOLDERS])
+# Every folder of a cache the kit links card data into, and the cache itself: a LITERAL
+# list, so a folder dropped from the guard's list fails a test instead of dropping it
+CARD_DATA_FOLDERS = (
+    "", "mtgjson", "phase", "phase/card-data", "phase/known-tokens", "card-ir",
+)  # fmt: skip
+
+
+def test_the_guard_and_the_links_cover_every_card_data_folder():
+    literal = set(CARD_DATA_FOLDERS) - {""}
+    assert literal <= set(_kit_guard.FOLDERS)
+    linked = {folder for folder, _pattern in kit_cache.LINKED}
+    parents = {Path(f).parent.as_posix() for f in linked} - {"."}
+    assert linked | parents == literal
+    assert linked | parents <= set(_kit_guard.FOLDERS)
+    assert kit_cache.LINKED is _kit_guard.LINKED
+
+
+@pytest.mark.parametrize("folder", CARD_DATA_FOLDERS)
 def test_a_symlinked_folder_is_refused(tmp_path, monkeypatch, folder):
-    """The review's H1: a private cache whose folder is a link to the real one."""
+    """The review's H1: a private cache whose folder is a link to the real one. The
+    refusal names that folder (not a link found while listing its parent)."""
     real = _real_home(tmp_path, monkeypatch)
     cache = tmp_path / "cache"
     kit_cache.prepare(cache)
@@ -377,10 +481,12 @@ def test_a_symlinked_folder_is_refused(tmp_path, monkeypatch, folder):
     if folder:
         shutil.rmtree(cache / folder)
         (cache / folder).symlink_to(real / folder)
+        named = f"the cache's {folder}/ {cache / folder} is a symbolic link"
     else:  # the cache directory itself a link (here to another private cache)
         cache.rename(tmp_path / "elsewhere")
         cache.symlink_to(tmp_path / "elsewhere")
-    assert "symbolic link" in _kit_guard.refusal(str(cache))
+        named = f"the cache {cache} is a symbolic link"
+    assert named in _kit_guard.refusal(str(cache))
     with pytest.raises(kit_cache.CacheError, match="symbolic link"):
         kit_cache.prepare(cache)
 
@@ -411,19 +517,21 @@ def test_the_real_cache_is_found_from_the_password_database(tmp_path, monkeypatc
 
 def test_the_real_cache_is_found_by_device_and_inode(tmp_path, monkeypatch):
     """With the path rule switched off, the device and inode rule alone refuses each
-    folder that IS the real cache's."""
+    folder that IS the real cache's (moved into a cache, the real name a link to it),
+    and the refusal names that folder."""
     real = _real_home(tmp_path, monkeypatch)
     monkeypatch.setattr(_kit_guard, "_within", lambda _a, _b: False)
     assert "same device and inode" in _kit_guard.refusal(str(real))
-    for folder in _kit_guard.FOLDERS:  # a cache whose one folder is the real one's
+    for folder in CARD_DATA_FOLDERS[1:]:  # a cache whose one folder is the real one's
         cache = tmp_path / f"c-{folder.replace('/', '-')}"
         (cache / folder).parent.mkdir(parents=True, exist_ok=True)
         (real / folder).rename(cache / folder)  # the same inode, another path
-        monkeypatch.setenv("HOME", str(tmp_path / "home"))
         twin = real / folder
         twin.parent.mkdir(parents=True, exist_ok=True)
         twin.symlink_to(cache / folder)  # the real cache's name still reaches it
         why = _kit_guard.folder_refusal(cache)
+        assert why is not None, folder
+        assert f"the cache's {folder}/ {cache / folder} is (or lies in)" in why
         assert "same device and inode" in why, folder
         twin.unlink()
         (cache / folder).rename(real / folder)
@@ -463,6 +571,7 @@ def test_prepare_marks_only_a_cache_it_could_have_made(tmp_path, monkeypatch):
     assert _kit_guard.refusal(str(older)) is None
 
 
+@pytest.mark.usefixtures("real_workers")
 def test_a_worker_refuses_a_cache_with_no_marker(tmp_path, monkeypatch):
     real = _real_home(tmp_path, monkeypatch)
     source = _fake_source(tmp_path)
@@ -497,6 +606,7 @@ def test_prepare_links_and_reports_a_new_download(tmp_path, monkeypatch):
     assert kit_cache.data_stamp(cache) == stamp  # the kit keeps the data it has
 
 
+@pytest.mark.usefixtures("real_workers")
 def test_a_worker_refuses_an_unsafe_cache(tmp_path, monkeypatch):
     real = _real_home(tmp_path, monkeypatch)
     source = _fake_source(tmp_path)
@@ -509,6 +619,7 @@ def test_a_worker_refuses_an_unsafe_cache(tmp_path, monkeypatch):
     assert not (tmp_path / "x.json").exists()
 
 
+@pytest.mark.usefixtures("real_workers")
 def test_a_worker_refuses_the_kits_own_mtg_utils(tmp_path, monkeypatch):
     _real_home(tmp_path, monkeypatch)
     cache = tmp_path / "cache"
@@ -531,17 +642,63 @@ def test_a_worker_refuses_the_kits_own_mtg_utils(tmp_path, monkeypatch):
 def test_the_lock_waits_and_times_out(tmp_path):
     path = tmp_path / "dump.lock"
     said = []
+
+    def wait_for_it() -> None:
+        with kit_lock.held(path, "second", wait=0.2, poll=0.05, say=said.append):
+            pass
+
     with kit_lock.held(path, "first"):
         assert "first" in path.read_text()
-        with (
-            pytest.raises(kit_lock.LockTimeout, match="first"),
-            kit_lock.held(path, "second", wait=0.2, poll=0.05, say=said.append),
-        ):
-            pass
+        with pytest.raises(kit_lock.LockTimeout, match="first"):
+            _within(20, wait_for_it)
     assert said
     assert "first" in said[0]
     with kit_lock.held(path, "third", wait=0):
         assert "third" in path.read_text()
+
+
+def test_the_lock_gives_up_at_its_deadline(tmp_path):
+    """A waiter that ignored its deadline would wait forever: here it FAILS the test
+    (the probe's own timeout), it never hangs it."""
+    path = tmp_path / "locks" / "proof-kit.lock"
+    with kit_lock.held(path, "holder"):
+        t0 = time.monotonic()
+        assert _lock_is_held(path)
+        assert time.monotonic() - t0 < 25
+    assert not _lock_is_held(path)
+
+
+def test_an_interrupted_holder_never_unlocks(tmp_path):
+    """``held`` closes its descriptor and never unlocks: a worker that inherited the
+    lock keeps it after the holder was interrupted, until that worker exits; and a
+    normal finish frees it."""
+    path = tmp_path / "locks" / "proof-kit.lock"
+    started: list[subprocess.Popen] = []
+
+    def interrupted() -> None:
+        with kit_lock.held(path, "interrupted"):
+            started.append(
+                subprocess.Popen(
+                    [sys.executable, "-c", "import time; time.sleep(60)"],
+                    pass_fds=kit_lock.pass_fds(),
+                )
+            )
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        interrupted()
+    (child,) = started
+    try:
+        assert _lock_is_held(path)
+        assert "interrupted" in path.read_text()  # the holder's line stays
+    finally:
+        child.kill()
+        child.wait()
+    assert not _lock_is_held(path)
+    with kit_lock.held(path, "finished"):
+        pass
+    assert not _lock_is_held(path)
+    assert path.read_text() == ""
 
 
 def test_the_lock_is_held_across_processes(tmp_path):
@@ -1073,7 +1230,7 @@ def test_every_heavy_command_takes_the_one_dump_lock(tmp_path, capsys, argv):
     with kit_lock.held(kit_lock.lock_path(kit_lock.DUMP_LOCK), "another dump"):
         for root in ("root-a", "root-b"):
             argv_r = ["--root", str(tmp_path / root), "--wait", "0", *argv]
-            assert _cli(proof_kit, argv_r) == 2
+            assert _within(30, lambda a=argv_r: _cli(proof_kit, a)) == 2
             assert "TIMED OUT" in capsys.readouterr().err
             assert not (tmp_path / root / "dump.lock").exists()
     assert kit_lock.lock_path(kit_lock.DUMP_LOCK).name == "proof-kit.lock"
@@ -1093,14 +1250,11 @@ def test_a_scoring_run_takes_the_one_scoring_lock(tmp_path, capsys):
             "HEAD",
             "N1",
         ]
-        assert _cli(precon_score, argv) == 2
+        assert _within(30, lambda: _cli(precon_score, argv)) == 2
         assert "TIMED OUT" in capsys.readouterr().err
     # a dump and a scoring run may overlap
-    with (
-        kit_lock.held(kit_lock.lock_path(kit_lock.DUMP_LOCK), "dump"),
-        kit_lock.held(kit_lock.lock_path(kit_lock.SCORE_LOCK), "score", wait=0),
-    ):
-        pass
+    with kit_lock.held(kit_lock.lock_path(kit_lock.DUMP_LOCK), "dump"):
+        assert not _lock_is_held(kit_lock.lock_path(kit_lock.SCORE_LOCK))
 
 
 def test_the_lock_dir_is_the_accounts_real_cache_root(monkeypatch):
@@ -1132,11 +1286,7 @@ def test_a_child_that_inherited_the_lock_keeps_it_after_its_parent_is_killed(tmp
     try:
         parent.send_signal(signal.SIGKILL)
         parent.wait()
-        with (
-            pytest.raises(kit_lock.LockTimeout),
-            kit_lock.held(path, "me", wait=0.3, poll=0.05, say=lambda _m: None),
-        ):
-            pass
+        assert _lock_is_held(path)
     finally:
         os.kill(child, signal.SIGKILL)
     deadline = time.monotonic() + 10
@@ -1479,3 +1629,477 @@ def test_a_worker_refuses_a_shadowed_mtg_utils(fake_kit, tmp_path):
     assert rc != 0
     assert "not the target tree's mtg_utils" in log.read_text()
     assert str(workers / "mtg_utils") in log.read_text()
+
+
+# ------------------------------------------------------------------ the real cache, by what it is (fix round 2)
+
+
+def _listing(folder: Path) -> list[tuple[str, bool]]:
+    """Every path under ``folder`` (links not followed), and whether it is a link."""
+    out = []
+    for d, dirs, files in os.walk(folder):
+        for n in (*dirs, *files):
+            p = Path(d) / n
+            out.append((p.relative_to(folder).as_posix(), p.is_symlink()))
+    return sorted(out)
+
+
+def _case_insensitive(tmp_path: Path) -> bool:
+    """Whether ``tmp_path``'s file system ignores case (detected, never assumed)."""
+    probe = tmp_path / "CaseProbe"
+    probe.mkdir()
+    other = tmp_path / "caseprobe"
+    try:
+        return other.exists() and other.samefile(probe)
+    finally:
+        probe.rmdir()
+
+
+def _account_is(monkeypatch, home: Path) -> None:
+    """The password database names ``home`` as the account's home folder."""
+    account = types.SimpleNamespace(pw_dir=str(home))
+    monkeypatch.setattr(_kit_guard.pwd, "getpwuid", lambda _uid: account)
+
+
+def test_a_case_variant_spelling_of_the_real_cache_is_refused(tmp_path, monkeypatch):
+    real = _real_home(tmp_path, monkeypatch)
+    if not _case_insensitive(tmp_path):
+        pytest.skip("this file system tells case apart: no case variant exists")
+    before = _listing(real)
+    variant = tmp_path / "home" / ".Cache" / "MTG-skills"
+    assert "real cache" in _kit_guard.refusal(str(variant))
+    assert "real cache" in _kit_guard.refusal(str(variant / "Kit-Cache"))
+    sub = tmp_path / "home" / ".cache" / "mtg-skills" / "MTGJSON"  # a subfolder
+    assert "real cache" in _kit_guard.real_cache_refusal(sub)
+    with pytest.raises(kit_roots.RootError, match="real cache"):
+        kit_roots.proof_kit_root(variant / "kit")
+    with pytest.raises(kit_roots.RootError, match="real cache"):
+        kit_roots.precon_score_root(variant / "score")
+    with pytest.raises(kit_cache.CacheError, match="real cache"):
+        kit_cache.prepare(variant / "kit" / "cache")
+    with pytest.raises(kit_roots.RootError, match="holds the real cache"):
+        kit_roots.proof_kit_root(tmp_path / "HOME" / ".CACHE")
+    assert _listing(real) == before  # nothing made there
+
+
+def test_a_real_cache_not_made_yet_is_matched_from_its_nearest_folder(
+    tmp_path, monkeypatch
+):
+    """With no real cache yet, a path that would make one is refused (the names still
+    to come compared without case: the safer reading)."""
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    _account_is(monkeypatch, home)
+    assert not (home / ".cache").exists()
+    for p in (home / ".cache" / "mtg-skills" / "kit", home / ".Cache" / "MTG-Skills"):
+        assert "real cache" in _kit_guard.real_cache_refusal(p)
+    assert _kit_guard.real_cache_refusal(home / ".cache" / "other") is None
+    assert "holds the real cache" in _kit_guard.real_cache_refusal(home)
+    assert not (home / ".cache").exists()
+
+
+@pytest.mark.parametrize("which", ["/", "home", "cache parent", "cache"])
+def test_a_root_holding_or_being_the_real_cache_is_refused(
+    tmp_path, monkeypatch, which
+):
+    real = _real_home(tmp_path, monkeypatch)
+    root = {
+        "/": Path("/"),
+        "home": tmp_path / "home",
+        "cache parent": real.parent,
+        "cache": real,
+    }[which]
+    for get in (kit_roots.proof_kit_root, kit_roots.precon_score_root):
+        with pytest.raises(kit_roots.RootError, match="real cache"):
+            get(root)
+    monkeypatch.setenv(kit_roots.PROOF_KIT_ENV, str(root))
+    with pytest.raises(kit_roots.RootError, match="real cache"):
+        kit_roots.proof_kit_root()
+
+
+def test_adopt_and_cleanup_refuse_a_root_holding_the_real_cache(tmp_path, monkeypatch):
+    """The functions themselves refuse such a root, writing and removing nothing."""
+    monkeypatch.setattr(kit_adopt, "kithash", lambda: "NEWKIT")
+    real = _real_home(tmp_path, monkeypatch)
+    home = tmp_path / "home"
+    old = make_dump(tmp_path / "old" / "tree", kithash="OLDKIT", data="OLDDATA")
+    new = make_dump(tmp_path / "new", kithash="NEWKIT", data="NEWDATA")
+    stamped = make_dump(home / "some-dump")
+    said = []
+    for root in (home, real.parent, real):
+        before = _listing(home)
+        assert kit_adopt.prove(root, old, new, said.append) == 2
+        assert kit_adopt.adopt(root, old, said.append) == 2
+        assert kit_cleanup.cleanup(root, [root], delete=True, say=said.append) == 2
+        assert "real cache" in said[-1]
+        assert _listing(home) == before
+    assert (stamped / "pool.json").exists()
+
+
+def _real_elsewhere(tmp_path: Path, monkeypatch) -> Path:
+    """The account's real cache (by the password database) at ``tmp/home``, with
+    ``HOME`` changed to another folder that holds no cache."""
+    real = tmp_path / "home" / ".cache" / "mtg-skills"
+    if not real.exists():  # fake_kit made it already
+        _real_home(tmp_path, monkeypatch)
+    _account_is(monkeypatch, tmp_path / "home")
+    (tmp_path / "another-home").mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path / "another-home"))
+    return real
+
+
+@pytest.mark.usefixtures("fake_kit")
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["dump", "SRC", "OUT"],
+        ["quick", "SRC", "OUT", "BASE"],
+        ["baseline", "HEAD"],
+        ["adopt", "OLD"],
+        ["adopt", "--prove", "OLD", "NEW"],
+        ["cleanup", "ROOT", "--delete"],
+        ["duck-build", "OLD"],
+    ],
+)
+def test_home_changed_a_root_in_the_real_cache_makes_nothing(
+    tmp_path, monkeypatch, capsys, argv
+):
+    real = _real_elsewhere(tmp_path, monkeypatch)
+    from mtg_utils import proof_kit
+
+    root = real / "kit"
+    old = make_dump(tmp_path / "old" / "tree", kithash="OLDKIT")
+    names = {
+        "SRC": str(tmp_path / "tree"),
+        "OUT": str(tmp_path / "out"),
+        "BASE": str(old),
+        "OLD": str(old),
+        "NEW": str(make_dump(tmp_path / "new")),
+        "ROOT": str(root),
+    }
+    before = _listing(real)
+    argv = ["--root", str(root), "--wait", "0", *(names.get(a, a) for a in argv)]
+    assert _within(30, lambda: _cli(proof_kit, argv)) == 2
+    assert "real cache" in capsys.readouterr().err
+    assert _listing(real) == before
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("kind", ["quick", "full"])
+def test_home_changed_a_scoring_root_in_the_real_cache_makes_nothing(
+    tmp_path, monkeypatch, capsys, kind
+):
+    real = _real_elsewhere(tmp_path, monkeypatch)
+    from mtg_utils import precon_score
+
+    def fake_go(self) -> int:  # what a run would write first, were it let through
+        (self.root / "ran").write_text("x")
+        return 0
+
+    monkeypatch.setattr(kit_score.Run, "go", fake_go)
+    before = _listing(real)
+    argv = ["--root", str(real / "score"), "--wait", "0", kind, "K1", "HEAD", "N1"]
+    assert _within(30, lambda: _cli(precon_score, argv)) == 2
+    assert "real cache" in capsys.readouterr().err
+    assert _listing(real) == before
+
+
+def test_home_changed_prepare_makes_nothing_in_the_real_cache(tmp_path, monkeypatch):
+    real = _real_elsewhere(tmp_path, monkeypatch)
+    before = _listing(real)
+    for cache in (real / "kit" / "cache", real / "mtgjson" / "cache", real):
+        with pytest.raises(kit_cache.CacheError, match="real cache"):
+            kit_cache.prepare(cache)
+        with pytest.raises(kit_cache.CacheError, match="real cache"):
+            kit_cache.mark(cache)
+        assert "real cache" in _kit_guard.refusal(str(cache))
+    assert _listing(real) == before
+
+
+def test_an_output_in_the_real_cache_is_refused(fake_kit, tmp_path, capsys):
+    from mtg_utils import proof_kit
+    from mtg_utils._proof_kit.quick import quick
+
+    source, cache = fake_kit
+    real = tmp_path / "home" / ".cache" / "mtg-skills"
+    before = _listing(real)
+    assert kit_dump.dump(source, real / "out", cache) == kit_dump.REFUSED
+    assert "real cache" in capsys.readouterr().err
+    base = make_dump(tmp_path / "base")
+    assert quick(REPO, tmp_path / "root", source, real / "q", base, cache) == 2
+    assert "real cache" in capsys.readouterr().err
+    for command in (
+        ["dump", str(source), str(real / "out")],
+        ["quick", str(source), str(real / "phase" / "q"), str(base)],
+    ):
+        argv = ["--root", str(tmp_path / "root"), "--wait", "0", *command]
+        assert _within(30, lambda a=argv: _cli(proof_kit, a)) == 2
+        assert "real cache" in capsys.readouterr().err
+    assert _listing(real) == before
+    assert not (tmp_path / "root").exists()  # refused before the private cache is made
+
+
+def test_duck_build_refuses_a_database_in_the_real_cache(tmp_path, monkeypatch, capsys):
+    """``duck-build`` writes beside the dump or to ``--out``: refused in the real cache
+    before ``uv`` runs (here a dummy ``uv`` that would write there)."""
+    from mtg_utils import proof_kit
+
+    real = _real_home(tmp_path, monkeypatch)
+    uv = tmp_path / "uv"
+    uv.write_text(
+        '#!/bin/sh\nfor a in "$@"; do case $a in /*) [ -d "$a" ] && '
+        'touch "$a/dump.duckdb";; esac; done\n'
+    )
+    uv.chmod(0o755)
+    monkeypatch.setattr(proof_kit.shutil, "which", lambda _name: str(uv))
+    dump_in_real = make_dump(real / "a-dump")
+    elsewhere = make_dump(tmp_path / "elsewhere")
+    before = _listing(real)
+    for rest in (
+        [str(dump_in_real)],
+        [str(elsewhere), "--out", str(real / "x.duckdb")],
+        [str(elsewhere), f"--out={real / 'x.duckdb'}"],
+    ):
+        argv = ["--root", str(tmp_path / "root"), "duck-build", *rest]
+        assert _cli(proof_kit, argv) == 2
+        assert "real cache" in capsys.readouterr().err
+    assert _listing(real) == before
+    assert _cli(proof_kit, ["--root", str(tmp_path / "root"), "duck-build",
+                            str(elsewhere)]) == 0  # fmt: skip
+    assert (elsewhere / "dump.duckdb").exists()  # the dummy ran: outside, allowed
+
+
+def test_a_link_planted_in_a_private_cache_is_refused(tmp_path, monkeypatch):
+    """The verifier's planted ``AllPrintings.json.idx.pkl.tmp``: code opening it to
+    write would write THROUGH it into the real sidecar."""
+    real = _real_home(tmp_path, monkeypatch)
+    (real / "mtgjson" / "AllPrintings.json.idx.pkl").write_text("the real sidecar")
+    cache = tmp_path / "cache"
+    kit_cache.prepare(cache)
+    assert _kit_guard.refusal(str(cache)) is None
+    planted = cache / "mtgjson" / "AllPrintings.json.idx.pkl.tmp"
+    planted.symlink_to(real / "mtgjson" / "AllPrintings.json.idx.pkl")
+    assert f"{planted} is a symbolic link the kit did not make" in (
+        _kit_guard.refusal(str(cache))
+    )
+    with pytest.raises(kit_cache.CacheError, match="did not make"):
+        kit_cache.prepare(cache)
+    planted.unlink()
+    deep = cache / "scryfall" / "lookup"  # a folder the guard does not list
+    deep.mkdir(parents=True)
+    (deep / "x.json").symlink_to(real / "mtgjson" / "AllPrintings.json")
+    with pytest.raises(kit_cache.CacheError, match="did not make"):
+        kit_cache.prepare(cache)  # prepare walks every folder
+    (deep / "x.json").unlink()
+    (cache / "scryfall-linked").symlink_to(real)
+    with pytest.raises(kit_cache.CacheError, match="did not make"):
+        kit_cache.prepare(cache)
+    (cache / "scryfall-linked").unlink()
+    # the links prepare itself makes (where a hard link is impossible) are allowed
+    bulk = cache / "mtgjson" / "AllPrintings.json"
+    bulk.unlink()
+    bulk.symlink_to(real / "mtgjson" / "AllPrintings.json")
+    kit_cache.prepare(cache)
+    assert _kit_guard.refusal(str(cache)) is None
+    bulk.unlink()
+    bulk.symlink_to(real / "mtgjson" / "AllPricesToday.json")  # another file's name
+    assert "did not make" in _kit_guard.refusal(str(cache))
+
+
+# ------------------------------------------------------------------ an interrupt (fix round 2)
+
+INTERRUPT_PARENT = """
+import sys
+from pathlib import Path
+from mtg_utils._proof_kit import dump, lock
+tmp, workers, source = map(Path, sys.argv[1:4])
+dump.WORKERS = workers
+dump.GRACE_SECONDS = 20
+out = tmp / "out"
+(out / ".tmp").mkdir(parents=True)
+run = dump._Run(source, out, tmp / "cache")
+def steps(*names):
+    return [((n + ".out",), n + ".py", (str(out / ".tmp" / (n + ".out")),))
+            for n in names]
+with dump.stop_on_signals():
+    try:
+        with lock.held(lock.lock_path(lock.DUMP_LOCK), "interrupt test"):
+            dump._side_by_side(
+                lambda: run.track(steps("slow1", "next1")),
+                lambda: run.track(steps("slow2", "next2")),
+            )
+            if not run.failed:
+                (out / "DONE").write_text("done\\n")
+    except KeyboardInterrupt:
+        sys.exit(130)
+"""
+SLEEPER = """
+import os, signal, sys, time
+from pathlib import Path
+name = Path(sys.argv[0]).stem
+signal.signal(signal.SIGTERM, signal.SIG_IGN)  # ends on its own, a while later
+Path(sys.argv[1]).parent.parent.parent.joinpath(f"started-{name}").write_text(
+    str(os.getpid()))
+time.sleep(float(os.environ.get("SLEEP", "0")))
+Path(sys.argv[1]).write_text(name)
+"""
+
+
+def _gone(pid: int, seconds: float = 30) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM, None])
+def test_an_interrupt_keeps_the_lock_and_starts_nothing(tmp_path, monkeypatch, sig):
+    """Dummy sleeping workers (never a real one) under the kit's own ``held``,
+    ``_side_by_side`` and ``run_worker``: a signal to the parent while two workers
+    run leaves the lock held while they run, starts no further worker, writes no DONE,
+    exits non-zero, and the lock is free once the workers have exited; a normal finish
+    frees it."""
+    workers = tmp_path / "sleepers"
+    workers.mkdir()
+    for n in ("slow1", "slow2", "next1", "next2"):
+        (workers / f"{n}.py").write_text(SLEEPER)
+    source = _fake_source(tmp_path)
+    monkeypatch.setenv("SLEEP", "6" if sig else "0")
+    lock = kit_lock.lock_path(kit_lock.DUMP_LOCK)
+    parent = subprocess.Popen(
+        [sys.executable, "-c", INTERRUPT_PARENT, str(tmp_path), str(workers),
+         str(source)],
+    )  # fmt: skip
+    try:
+        if sig is None:
+            assert parent.wait(timeout=60) == 0
+            assert (tmp_path / "out" / "DONE").exists()
+            assert (tmp_path / "started-next1").exists()
+            assert not _lock_is_held(lock)
+            return
+        deadline = time.monotonic() + 30
+        while not all((tmp_path / f"started-slow{i}").exists() for i in (1, 2)):
+            assert time.monotonic() < deadline, "the workers never started"
+            assert parent.poll() is None
+            time.sleep(0.05)
+        pids = [int((tmp_path / f"started-slow{i}").read_text()) for i in (1, 2)]
+        parent.send_signal(sig)
+        time.sleep(0.5)
+        assert _lock_is_held(lock)  # the workers still run, and hold it
+        assert parent.wait(timeout=60) != 0
+        assert all(_gone(pid) for pid in pids)
+        assert not _lock_is_held(lock)  # free once the last worker exited
+        assert not (tmp_path / "started-next1").exists()  # no step started after
+        assert not (tmp_path / "started-next2").exists()
+        assert not (tmp_path / "out" / "DONE").exists()
+    finally:
+        if parent.poll() is None:
+            parent.kill()
+            parent.wait()
+
+
+def test_a_stopped_run_starts_no_worker(fake_kit, tmp_path, monkeypatch):
+    """Once the stop flag is set, no step and no worker starts, and no DONE is
+    written."""
+    source, cache = fake_kit
+    monkeypatch.setattr(kit_dump, "_STOP", threading.Event())
+    kit_dump._STOP.set()
+    out = tmp_path / "out"
+    assert kit_dump.dump(source, out, cache) == kit_dump.FAILED
+    assert not (out / "DONE").exists()
+    assert not (out / "pool.log").exists()  # no worker ran
+    log = tmp_path / "w.log"
+    assert kit_dump.run_worker(source, "poolall.py", [], log, cache) == (
+        kit_dump.STOPPED
+    )
+    assert not log.read_text().count("done")
+
+
+# ------------------------------------------------------------------ the survivors (fix round 2)
+
+
+def test_cleanup_never_walks_the_roots_cache(tmp_path):
+    root = _cleanup_root(tmp_path)
+    in_cache = make_dump(root / "cache" / "dump-c")
+    said = []
+    assert kit_cleanup.cleanup(root, [root], delete=True, say=said.append) == 0
+    assert (in_cache / "pool.json").exists()
+    assert not any("dump-c" in s for s in said)
+    assert not (root / "cache-like" / "dump-1").exists()  # the walk did run
+
+
+@pytest.mark.parametrize("change", ["keep", "no-longer-a-dump"])
+def test_cleanup_checks_each_folder_again_before_removing_it(
+    tmp_path, monkeypatch, change
+):
+    root = _cleanup_root(tmp_path)
+    listed = kit_cleanup.targets
+
+    def then_changed(*a, **kw):
+        out, keep, kept = listed(*a, **kw)
+        for d in out:  # changed after the listing
+            if change == "keep":
+                (d / kit_cleanup.KEEP).write_text("")
+            else:
+                (d / "MADE").unlink()
+        return out, keep, kept
+
+    monkeypatch.setattr(kit_cleanup, "targets", then_changed)
+    said = []
+    rc = kit_cleanup.cleanup(root, [root / "cache-like"], delete=True, say=said.append)
+    assert rc == 2
+    assert "changed since it was listed" in said[-1]
+    for d in ("dump-1", "dump-2"):
+        assert (root / "cache-like" / d / "pool.json").exists()
+
+
+def test_adopt_with_no_checkout_refuses_a_folder_with_a_commit(tmp_path, monkeypatch):
+    monkeypatch.setattr(kit_adopt, "kithash", lambda: "NEWKIT")
+    root = tmp_path / "root"
+    proof_old = make_dump(tmp_path / "p-old", kithash="OLDKIT", data="OLDDATA")
+    proof_new = make_dump(tmp_path / "p-new", kithash="NEWKIT", data="NEWDATA")
+    assert kit_adopt.prove(root, proof_old, proof_new, lambda _m: None) == 0
+    old = make_dump(tmp_path / "old" / "tree", kithash="OLDKIT", data="OLDDATA")
+    (old / "COMMIT").write_text("0" * 40 + "\n")
+    said = []
+    assert kit_adopt.adopt(root, old, said.append) == 2  # no checkout: no tree known
+    assert "unknown to the checkout" in said[-1]
+    assert not (root / "baselines" / "tree").exists()
+
+
+def test_a_scoring_run_hands_its_lock_to_every_process(tmp_path, monkeypatch):
+    """Every process a scoring run starts (but git's own) holds the scoring lock's
+    descriptor. Nothing runs: the processes are recorded, their outputs faked."""
+    _real_home(tmp_path, monkeypatch)
+    repo, sha, _tree = _repo(tmp_path)
+    audit = repo / "docs" / "plans" / "precon-audit"
+    audit.mkdir(parents=True)
+    (audit / "diffswaps.py").write_text("")
+    root = tmp_path / "score"
+    for s in kit_score.SETS:
+        (root / "roots" / s / "decks").mkdir(parents=True)
+        for f in (f"misses-{s}-N1.json", f"sb-{s}-N1.json"):
+            (root / f).write_text("{}")
+    lock = kit_lock.lock_path(kit_lock.SCORE_LOCK)
+    real_run = subprocess.run
+    seen: list[tuple[str, bool]] = []
+
+    def recorded(cmd, *a, **kw):
+        if cmd[0] == "git":
+            return real_run(cmd, *a, **kw)
+        inodes = {os.fstat(fd).st_ino for fd in kw.get("pass_fds", ())}
+        seen.append((" ".join(map(str, cmd)), lock.stat().st_ino in inodes))
+        if any(str(c).endswith("misses.py") for c in cmd):
+            Path(cmd[-1], "misses.json").write_text("{}")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(kit_score.subprocess, "run", recorded)
+    run = kit_score.Run(root, repo, "full", "K1", sha, "N1", say=lambda _m: None)
+    with kit_lock.held(lock, "scoring"):
+        assert run.go() == 0
+    assert len(seen) >= 3 + 3 + 3 + 3 + 1  # ci, index, misses, boards, diffs
+    assert [c for c, has in seen if not has] == []

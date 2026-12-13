@@ -6,7 +6,9 @@ kept a hand-listed set of baselines; those names are one session's conventions, 
 rule, so here the caller names the folders to clean. The rules:
 
 - NEVER OUTSIDE THE WORK ROOT. Every folder given must resolve inside the resolved work
-  root, and must not itself be a symbolic link; no option overrides that.
+  root, and must not itself be a symbolic link; no option overrides that. A work root
+  that is, lies in or holds the real cache (``/``, the home folder, ``~/.cache``) is
+  refused (``_kit_guard.real_cache_refusal``).
 - A DUMP is a folder holding the kit's own stamps, ``SRCHASH``, ``KITHASH`` and
   ``MADE`` (regular files); it is removed whole. A dump folder holding a file named
   ``KEEP`` is never removed (listed as kept). Nothing else is removed: no loose file,
@@ -24,6 +26,8 @@ from __future__ import annotations
 import shutil
 from collections.abc import Callable, Iterable
 from pathlib import Path
+
+from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
 STAMPS = ("SRCHASH", "KITHASH", "MADE")
 KEEP = "KEEP"
@@ -109,6 +113,10 @@ def cleanup(
     say: Callable[[str], object] = print,
 ) -> int:
     """List what ``delete`` removes (the default), or remove it. 2: refused."""
+    why = real_cache_refusal(root, name=f"the work root {root}")
+    if why:
+        say(f"REFUSED: {why}")
+        return 2
     root = root.resolve()
     try:
         out, keep, kept = targets(root, [Path(d) for d in dirs], baselines=baselines)

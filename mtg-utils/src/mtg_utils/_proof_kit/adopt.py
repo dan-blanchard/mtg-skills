@@ -41,6 +41,7 @@ import time
 from pathlib import Path
 
 from mtg_utils._proof_kit.dump import FILES, QUICK_MARK, kithash, sha256_file, stamp
+from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
 COMPARED = (
     "pool.json",
@@ -122,6 +123,10 @@ def _records(root: Path) -> list[dict]:
 def prove(root: Path, old: Path, new: Path, say=print) -> int:  # noqa: ANN001
     """Compare ``old`` (another kit's full dump) with ``new`` (this kit's, same tree)
     and record the stamp pair on success."""
+    why = real_cache_refusal(root, name=f"the work root {root}")
+    if why:
+        say(f"REFUSED: {why}")
+        return 2
     for d in (old, new):
         why = _finished(d)
         if why:
@@ -162,6 +167,10 @@ def adopt(root: Path, old: Path, say=print, repo: Path | None = None) -> int:  #
     """Copy ``old`` (another kit's baseline) into ``<root>/baselines/<its name>`` with
     this kit's stamps, where a proof recorded its stamp pair. ``repo``: the checkout
     whose history names the trees of the old folders' ``COMMIT`` stamps."""
+    why = real_cache_refusal(root, name=f"the work root {root}")
+    if why:
+        say(f"REFUSED: {why}")
+        return 2
     old = old.resolve()
     why = _finished(old)
     if why:

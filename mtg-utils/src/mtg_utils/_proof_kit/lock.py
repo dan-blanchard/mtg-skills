@@ -16,9 +16,11 @@ other: a scoring run and a dump may overlap, as they did before.
 
 THE WORKERS HOLD THE LOCK TOO. An ``flock`` belongs to the open file description, which
 a child process shares when it inherits the descriptor: every subprocess a locked run
-starts is given it (``pass_fds()``), so a holder killed with its workers still running
-does not free the lock. The lock is free when the last process holding the description
-exits (or the holder releases it after its workers finished).
+starts is given it (``pass_fds()``). ``held`` NEVER UNLOCKS: on the way out it closes
+its own descriptor (after a normal finish it first empties the file of its line), so
+the lock is free when the last process holding the description exits, whatever stopped
+the holder (a normal finish, Ctrl-C, ``SIGTERM``, ``SIGKILL``). An explicit unlock would
+free it for every holder at once, workers still running included.
 """
 
 from __future__ import annotations
@@ -91,12 +93,13 @@ def held(
         _HELD.append(fd)
         try:
             yield
-        finally:
-            _HELD.remove(fd)
-            os.ftruncate(fd, 0)
-            fcntl.flock(fd, fcntl.LOCK_UN)
+        except BaseException:
+            _HELD.remove(fd)  # its line stays: a worker may still hold the lock
+            raise
+        _HELD.remove(fd)
+        os.ftruncate(fd, 0)  # finished: every worker was waited for
     finally:
-        os.close(fd)
+        os.close(fd)  # never LOCK_UN: the last holder's exit frees the lock
 
 
 def _holder(fd: int) -> str:

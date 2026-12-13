@@ -21,6 +21,7 @@ import pytest
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils._proof_kit import lock as kit_lock
+from mtg_utils._proof_kit import roots as kit_roots
 
 STUB = {
     "mtg_utils/__init__.py": "",
@@ -103,9 +104,22 @@ def get_format(name):
 
 
 @pytest.fixture(autouse=True)
-def _lock_dir(tmp_path, monkeypatch):
-    """The account's lock files in a tmp dir: a test never writes the real cache."""
+def _isolated(tmp_path, monkeypatch):
+    """Whatever HOME the developer runs under, no test reaches the real cache, a real
+    worker or the real card data: HOME, every kit root, the cache and the lock folder
+    point into ``tmp_path``, and the workers folder at fail-fast dummies, until
+    ``stub_kit`` runs the kit's workers on its STUB ``mtg_utils``."""
+    (tmp_path / "home").mkdir(exist_ok=True)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MTG_SKILLS_CACHE_DIR", str(tmp_path / "no-cache"))
+    monkeypatch.setenv(kit_roots.PROOF_KIT_ENV, str(tmp_path / "kit-root"))
+    monkeypatch.setenv(kit_roots.PRECON_SCORE_ENV, str(tmp_path / "score-root"))
     monkeypatch.setenv(kit_lock.LOCK_DIR_ENV, str(tmp_path / "locks"))
+    fail = tmp_path / "fail-fast-workers"
+    fail.mkdir()
+    for f in ("needs.py", "needs_quick.py"):
+        (fail / f).write_text('import sys\nsys.exit("FAIL-FAST: no stub_kit")\n')
+    monkeypatch.setattr(kit_dump, "WORKERS", fail)
 
 
 def _card(name, vals, *, commander=False, needs=(), linked=True):
@@ -141,6 +155,8 @@ def stub_kit(tmp_path, monkeypatch):
     real.mkdir(parents=True)
     (real / "AllPrintings.json").write_text("{}")
     monkeypatch.setenv("HOME", str(home))
+    # the kit's own workers, on the STUB mtg_utils below
+    monkeypatch.setattr(kit_dump, "WORKERS", kit_dump.HERE / "workers")
     cache = tmp_path / "cache"
     kit_cache.prepare(cache)
     tree = tmp_path / "tree"

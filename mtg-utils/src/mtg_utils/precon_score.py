@@ -21,6 +21,7 @@ import subprocess
 import sys
 
 from mtg_utils._proof_kit import cache as kit_cache
+from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils._proof_kit.lock import SCORE_LOCK, LockTimeout, held, lock_path
 from mtg_utils._proof_kit.roots import RootError, checkout, precon_score_root
 from mtg_utils._proof_kit.score import Run
@@ -59,6 +60,11 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
+    with kit_dump.stop_on_signals():
+        _main(args)
+
+
+def _main(args: argparse.Namespace) -> None:
     try:
         repo = checkout()
         if args.command == "diff":
@@ -87,6 +93,9 @@ def main(argv: list[str] | None = None) -> None:
     except (RootError, kit_cache.CacheError, LockTimeout, ValueError) as exc:
         print(exc, file=sys.stderr)
         sys.exit(2)
+    except KeyboardInterrupt:
+        print("INTERRUPTED: the run stopped, its files incomplete", file=sys.stderr)
+        sys.exit(130)
 
 
 if __name__ == "__main__":

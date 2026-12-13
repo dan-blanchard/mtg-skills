@@ -9,13 +9,16 @@ writes its caches (the loader's index, the phase records, the signals index) bes
 LINKED files, in the private cache. ``refuse`` is the workers' own check
 (``workers/_kit_guard.py``) run before anything starts.
 
-``prepare`` refuses a cache whose directory or card-data folders are, or reach, the real
-cache (``_kit_guard.folder_refusal``: a symbolic link, a path in or over it, the same
-device and inode), and writes ``MARKER`` (``PROOF-KIT-PRIVATE-CACHE``) into the cache it
-made; a worker refuses a cache without it. It refuses to put the marker into a folder
-that already holds card data it did not link itself (a file that is not the real cache's
-file: somebody's own download). ``mark`` is the same without linking anything (an
-existing scoring cache, used as it is).
+``prepare`` refuses a cache whose directory or card-data folders are, reach or hold the
+real cache, recognised by device and inode whatever the spelling, a changed ``HOME``
+included (``_kit_guard.folder_refusal`` and ``real_cache_refusal``), or that holds ANY
+symbolic link below it but the ``LINKED`` files' own (``_kit_guard.symlink_refusal``,
+every folder walked), all BEFORE it makes a folder, a marker or a link; and writes
+``MARKER`` (``PROOF-KIT-PRIVATE-CACHE``) into the cache it made; a worker refuses a
+cache without it. It refuses to put the marker into a folder that already holds card
+data it did not link itself (a file that is not the real cache's file: somebody's own
+download). ``mark`` is the same without linking anything (an existing scoring cache,
+used as it is).
 
 ``phase_refusal`` is the no-download rule: before any worker starts, the private cache
 must hold phase's card-data for the TARGET tree's ``PHASE_TAG`` (read from the target's
@@ -45,20 +48,18 @@ import time
 from pathlib import Path
 
 from mtg_utils._proof_kit.workers._kit_guard import (
+    LINKED,
     MARKER,
     folder_refusal,
     real_cache_root,
     refusal,
+    symlink_refusal,
 )
 
-# (folder under the cache, file pattern): what the workers read from the real cache
-LINKED = (
-    ("mtgjson", "AllPrintings.json"),
-    ("mtgjson", "AllPricesToday.json"),
-    ("phase/card-data", "*.json"),
-    ("phase/known-tokens", "*.toml"),
-    ("card-ir", "*.json"),
-)
+# LINKED (the guard's table, (folder under the cache, file pattern)): what the workers
+# read from the real cache, and the only links a private cache may hold. It and
+# NO_NETWORK (below) can change a dump's bytes and are in neither KITHASH nor DATA: a
+# change to either needs a new same-bytes proof (docs/proof-kit.md).
 DATA_FILES = (
     ("mtgjson", "AllPrintings.json"),
     ("mtgjson", "AllPricesToday.json"),
@@ -95,7 +96,7 @@ def mark(cache: Path, real: Path | None = None) -> None:
     """Refuse ``cache`` if its folders reach the real cache; else, where it holds no
     marker yet, refuse it if it holds card data the kit did not link, and write the
     marker."""
-    why = folder_refusal(cache, real)
+    why = folder_refusal(cache, real) or symlink_refusal(cache, real, everywhere=True)
     if why:
         raise CacheError(f"REFUSED (proof kit cache safety): {why}")
     if (cache / MARKER).is_file():
@@ -157,6 +158,9 @@ def data_stamp(cache: Path) -> str:
 
 # The environment every worker runs with: a proxy no connection reaches (the discard
 # port of this machine), so nothing a target's code asks of the network is fetched.
+# It decides which known-tokens file a worker reads (the fallback), so it can change a
+# dump's bytes, and it is in neither KITHASH nor DATA: a change to it needs a new
+# same-bytes proof.
 NO_NETWORK = {
     **dict.fromkeys(
         ("http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY"),

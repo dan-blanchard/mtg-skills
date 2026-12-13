@@ -22,7 +22,10 @@ The work root is ``--root``, else ``$MTG_SKILLS_PROOF_KIT_DIR``, else
 ``~/mtg-skills-work/proof-kit``: its private cache and its baselines. The dump lock is
 one per user account (``proof-kit.lock`` in the real mtg-skills cache root, or in
 ``$MTG_SKILLS_PROOF_KIT_LOCK_DIR``), taken by ``dump``, ``quick``, ``baseline``,
-``adopt`` and ``cleanup``, and held by every worker they start.
+``adopt`` and ``cleanup``, and held by every worker they start. A root, a dump's output
+folder or a DuckDB database that is, lies in or holds the real cache is refused before
+anything is made. Ctrl-C (or ``SIGTERM``) starts no further worker, ends the running
+ones and exits non-zero with no ``DONE``; the lock is free when the last worker exits.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ from pathlib import Path
 from mtg_utils._proof_kit import adopt as kit_adopt
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import cleanup as kit_cleanup
+from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils._proof_kit.cmp import cmp
 from mtg_utils._proof_kit.dump import dump, kithash
 from mtg_utils._proof_kit.lock import DUMP_LOCK, LockTimeout, held, lock_path
@@ -45,6 +49,7 @@ from mtg_utils._proof_kit.quick_verdict import quick_verdict
 from mtg_utils._proof_kit.roots import RootError, checkout, proof_kit_root
 from mtg_utils._proof_kit.sources import Source, SourceError, baseline
 from mtg_utils._proof_kit.verdict import verdict
+from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
 DUCK = Path(__file__).resolve().parent / "_proof_kit" / "duck"
 DUCK_SCRIPTS = {
@@ -102,12 +107,19 @@ def _cache(root: Path) -> Path:
     return cache
 
 
+def _refuse_in_the_real_cache(path: str | Path, what: str) -> None:
+    why = real_cache_refusal(Path(path).expanduser(), name=f"{what} {path}")
+    if why:
+        raise kit_cache.CacheError(f"REFUSED: {why}")
+
+
 def _locked(args: argparse.Namespace, root: Path, what: str):  # noqa: ANN202
     """The account's one dump lock (whatever the root), for the whole command."""
     return held(lock_path(DUMP_LOCK), f"{what} (root {root})", wait=args.wait)
 
 
 def cmd_dump(args: argparse.Namespace, root: Path) -> int:
+    _refuse_in_the_real_cache(args.out, "the output")
     with _locked(args, root, f"dump {args.source} -> {args.out}"):
         cache = _cache(root)
         with Source(args.source, checkout(), root / "tmp") as src:
@@ -115,6 +127,7 @@ def cmd_dump(args: argparse.Namespace, root: Path) -> int:
 
 
 def cmd_quick(args: argparse.Namespace, root: Path) -> int:
+    _refuse_in_the_real_cache(args.out, "the output")
     with _locked(args, root, f"quick dump {args.source} -> {args.out}"):
         cache = _cache(root)
         with Source(args.source, checkout(), root / "tmp") as src:
@@ -153,6 +166,11 @@ def cmd_duck(args: argparse.Namespace, _root: Path) -> int:
     if uv is None:
         print("the DuckDB scripts run with `uv run --script`: uv is not on PATH")
         return 2
+    if args.command == "duck-build":  # it writes beside the dump, or to --out
+        for arg in args.rest:
+            path = arg.split("=", 1)[1] if arg.startswith("--out=") else arg
+            if not path.startswith("-"):
+                _refuse_in_the_real_cache(path, "duck-build's")
     script = DUCK / DUCK_SCRIPTS[args.command]
     return subprocess.run(
         [uv, "run", "--script", str(script), *args.rest], check=False
@@ -301,12 +319,24 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
+    with kit_dump.stop_on_signals():
+        _main(args)
+
+
+def _main(args: argparse.Namespace) -> None:
     try:
         root = proof_kit_root(args.root)
         sys.exit(args.func(args, root))
     except (RootError, kit_cache.CacheError, LockTimeout, SourceError) as exc:
         print(exc, file=sys.stderr)
         sys.exit(2)
+    except KeyboardInterrupt:
+        print(
+            "INTERRUPTED: no further worker started, the running ones ended; no DONE "
+            "written (the lock is free once the last worker has exited)",
+            file=sys.stderr,
+        )
+        sys.exit(130)
 
 
 if __name__ == "__main__":
