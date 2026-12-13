@@ -6,6 +6,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The proof kit, after its second verification** (`~/mtg/tuner-work/cause-graph/drafts/verify-proof-kit-in-repo-fix2.md`,
+  2026-12-14; ADR-0072): six mutations no test fails. One guards a hole from reopening
+  and is worth a test: the real-cache walk reading only the SPELLED path would allow
+  `<link>/../kit` where the link points at a case-variant spelling of the cache (the code
+  as merged refuses it). The others: `adopt` without its own root check (the CLI still
+  refuses the root); `AllPricesToday.json` dropped from `LINKED`; workers left in the
+  parent's process group; no `SIGKILL` after the grace period; the CLIs' `SIGTERM`
+  handler removed. Also: with no `~/.cache` folder at all a root of `~/.CACHE` is allowed
+  (every later command refuses it once the real cache exists); the two lock files hold
+  their last holder's line; `precon-score` under `SIGTERM` lets a foreground step run on
+  (documented). The slice root's older baselines (`b5c6922c`, `ef048468`, `cec3182a`,
+  `full-3d47b695`, `quick-407ede97`) are stamped by older kits and are not this kit's.
+
 The phase-rs parse reports below are packaged as ready-to-post issue files in
 `docs/plans/phase-upstream-issues/` (53, each re-verified card by card against
 v0.131.0 on 2026-11-24). Posting them is Dan's; its README has the posting order,
