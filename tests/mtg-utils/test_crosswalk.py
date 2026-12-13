@@ -1061,30 +1061,6 @@ def test_blink_flicker_maker_signal_is_always_high_confidence():
     assert all(blink_flicker_is_maker(s) for s in sigs)
 
 
-def test_blink_flicker_membership_floor_payoff_is_low_and_not_a_maker():
-    """:func:`apply_membership_floor`'s "own ETB value" cross-open (the
-    merge-level pass ``signals.extract_signals`` runs once per card,
-    over every face together) opens a LOW ``blink_flicker`` on Mulldrifter —
-    a strong-ETB creature with NO exile/return in its text at all (confirmed:
-    the plain ``_idents`` call, which never runs the floor, carries no
-    ``blink_flicker`` for it). ``blink_flicker_is_maker`` correctly rejects
-    the floor's LOW signal — this is the task #83 'blink' preset payoff
-    noise (prec .06 in the raw corpus scan), not a maker."""
-    from mtg_utils._analysis.lanes import (
-        apply_membership_floor,
-        blink_flicker_is_maker,
-    )
-
-    assert "blink_flicker" not in _keys("Mulldrifter")
-    record = test_card("Mulldrifter")
-    out = []
-    apply_membership_floor([_tree("Mulldrifter")], record, out, out.append)
-    floor_sigs = [s for s in out if s.key == "blink_flicker"]
-    assert floor_sigs, "expected the membership floor's cares-about cross-open"
-    assert all(s.confidence == "low" for s in floor_sigs)
-    assert not any(blink_flicker_is_maker(s) for s in floor_sigs)
-
-
 @pytest.mark.parametrize(
     ("name", "should_fire"),
     [

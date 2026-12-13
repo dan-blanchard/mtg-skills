@@ -112,18 +112,13 @@ class TestEtbLifegain:
 
 
 class TestBlinkForSelfEtbCommander:
-    """A commander whose own value is a one-shot 'When ~ enters, <value>' should open
-    the existing blink/flicker avenue (so Ephemerate/Cloudshift get surfaced)."""
-
-    def test_self_etb_value_commander_emits_blink(self):
-        # Fblthp, the Lost: a repeated self-ETB-value creature ("When Fblthp
-        # enters, draw a card...") opens the blink/flicker avenue via the real IR.
-        keys = {s.key for s in test_signals("Fblthp, the Lost")}
-        assert "blink_flicker" in keys
+    """A commander whose own value is an enters trigger opens "ETB value to
+    re-deliver" (``self_etb_payload``), whose serve takes the blink makers; the
+    "Blink / flicker" avenue is the makers' own (the floor's "worth blinking"
+    mark is deleted: tests/mtg-utils/test_blink_floor_mark.py)."""
 
     def test_vanilla_etb_does_not_emit_blink(self):
-        # Gravedigger / Elvish Visionary have VALUE ETBs → they legitimately want
-        # flicker, so they may emit. The true negative is a creature with NO ETB.
+        # The true negative is a creature with NO ETB.
         # Grizzly Bears: real card over the committed snapshot.
         assert "blink_flicker" not in {s.key for s in test_signals("Grizzly Bears")}
 

@@ -1860,17 +1860,10 @@ def _apply_membership_floor(
         )
         if clone_clause is not None:
             add("wants_cloning", "you", "", clone_clause, "low")
-    # ADR-0027 returns_to dimension (SIDECAR v34): blink_flicker migrated. Reproduce
-    # the deleted self-ETB-value membership cross-open — a commander with a strong
-    # own ETB value (Ephemerate/Cloudshift/Conjurer's Closet fodder) opens the
-    # flicker/blink support avenue to RE-USE its own ETB (CR 603.6). Reuses the SAME
-    # `_self_etb_value` helper over kept_oracle (the deleted producer's reminder-
-    # stripped `text`, byte-identical), LOW conf, scope 'you' — a flicker package is
-    # a suggestion, not a detected on-board synergy. It fired LOW and never fed
-    # has_other_plan, so it needs no voltron mirror.
-    etb_clause = _self_etb_value(kept_oracle, name)
-    if etb_clause is not None:
-        add("blink_flicker", "you", "", etb_clause, "low")
+    # No "worth blinking" mark: a card's own enters value opens the "ETB value to
+    # re-deliver" avenue through the parsed `self_etb_payload` lane, which serves
+    # the blink makers; `blink_flicker` is the maker key alone (ADR-0070's
+    # amendment "the blink family: the floor's oracle-text mark is deleted").
     # Own-subtype tribal membership (a creature's own race) + named-token
     # tribes — a clean type_line / all_parts field-lookup. Class tribes
     # (Soldier/Cleric) open only behind a go-wide signal; race tribes open

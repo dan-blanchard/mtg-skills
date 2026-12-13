@@ -31,14 +31,6 @@ def test_a_flicker_enabler_carries_the_enabler_subject(name):
     assert "blink_flicker|you|enabler" in _idents(name)
 
 
-@pytest.mark.parametrize("name", ["Dragoon's Wyvern", "Mulldrifter"])
-def test_an_etb_body_keeps_the_bare_blink_ident(name):
-    """The membership floor's "worth blinking" ETB body is not an enabler."""
-    idents = _idents(name)
-    assert "blink_flicker|you|" in idents
-    assert "blink_flicker|you|enabler" not in idents
-
-
 @pytest.mark.parametrize("name", ["Ojutai Exemplars", "Djinn of the Fountain"])
 def test_cast_trigger_self_exile_and_return_is_a_blink(name):
     """A cast trigger's mode "Exile this creature, then return it": the return

@@ -273,8 +273,8 @@ _CONCEPT_SIGNALS_CASES = [
     (name, card)
     for name, preset in PRESETS.items()
     if preset.concept_signals is not None
-    # The fixtures, plus the "worth blinking" bodies the floor's LOW
-    # blink_flicker lands on, and a flicker body that is a maker.
+    # The fixtures, plus an enters-value body that is no blink maker, and a
+    # flicker body that is a maker.
     for card in (
         *preset.should_match,
         *preset.should_not_match,

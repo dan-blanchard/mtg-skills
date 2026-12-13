@@ -2271,9 +2271,8 @@ def _cantrip(tree: ConceptTree) -> list[Signal]:
     Gated to Instant/Sorcery — the traditional MTG-community "cantrip" usage.
     A permanent's repeatable ETB/attack-trigger single draw (Mulldrifter,
     Bloodsoaked Champion) is a VALUE creature, a different archetype, not
-    this lane (and IS the ``blink_flicker`` membership-floor "worth
-    blinking" shape, ``membership_floor``'s low ``blink_flicker|you|`` — the
-    same "own-ETB-value" tell, a different key). Four structural requirements on
+    this lane (its own enters value is ``self_etb_payload``'s, a different
+    key). Four structural requirements on
     the owning ability unit:
 
     * a ``Draw`` whose ``count`` is an EXPLICIT, present ``Fixed`` node

@@ -586,7 +586,7 @@ SPECS_2: dict[tuple[str, str], SignalSpec] = {
         "Cantrips",
         "more low-opportunity-cost card selection and spellslinger payoffs",
         # A cantrip is an instant or sorcery (the type dim). Permanents that draw a card
-        # (Mulldrifter) are left to blink_flicker / self_etb_payload by design.
+        # (Mulldrifter) are left to self_etb_payload by design.
         None,
         serve_idents=frozenset({"cantrip|you|"}),
         serve_types=("Instant", "Sorcery"),

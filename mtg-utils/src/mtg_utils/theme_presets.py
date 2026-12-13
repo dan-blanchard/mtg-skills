@@ -640,12 +640,9 @@ def _etb_bulk_draw_concept(card: dict) -> bool:
 
 def _blink_maker_concept(card: dict) -> bool:
     """concept arm for the 'blink' preset (task #83): true when CARD
-    carries a MAKER-half ``blink_flicker`` signal (Flickerwisp/Ephemerate/
-    Soulherder), never :func:`~mtg_utils._analysis.lanes.
-    apply_membership_floor`'s "worth blinking" payoff cross-open (Academy
-    Journeymage/Mulldrifter). See ``lanes.
-    blink_flicker_maker_present``. Unions (OR) with this preset's
-    ``signal_keys=("self_blink",)`` arm — a genuinely different
+    carries a MAKER ``blink_flicker`` signal (Flickerwisp/Ephemerate/
+    Soulherder). See ``lanes.blink_flicker_maker_present``. Unions (OR)
+    with this preset's ``signal_keys=("self_blink",)`` arm — a genuinely different
     self-flicker engine (CR 611.2b, a card exiling and returning ITSELF,
     Aetherling) sharing no cards with the maker-of-OTHERS shape this
     predicate reads."""
@@ -656,9 +653,8 @@ def _blink_maker_concept(card: dict) -> bool:
 
 def _blink_maker_from_signals(signals: Sequence[Signal]) -> bool:
     """:func:`_blink_maker_concept` read off the card's production signals: the
-    membership floor only adds a LOW, subject-less ``blink_flicker`` beside the
-    lane's HIGH ``enabler`` and never touches the lane's, so the maker half
-    reads the same with the floor as without it."""
+    membership floor adds no ``blink_flicker``, so the maker reads the same
+    with the floor as without it."""
     from mtg_utils._analysis.lanes import blink_flicker_is_maker
 
     return any(blink_flicker_is_maker(s) for s in signals)
@@ -4213,16 +4209,11 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
     ),
     # ── Blink / ETB abuse ──────────────────────────────────────────────
     # Exile-then-return-to-battlefield cards that re-trigger enter-the-
-    # battlefield effects. task #83 structural-view conversion: the
-    # ``blink_flicker`` key is shared by TWO producers (the literal
-    # exile-and-return MAKER, always HIGH confidence, and
-    # apply_membership_floor's "worth blinking" payoff cross-open off a
-    # card's own strong ETB value — Academy Journeymage/Mulldrifter,
-    # always LOW) — a raw signal_keys union would catch both, cratering
-    # precision (the task #83 preset-scoping pass measured .06 over the
-    # raw union). ``_blink_maker_concept`` filters to the MAKER half only
-    # (lanes.blink_flicker_maker_present /
-    # blink_flicker_is_maker). ``self_blink`` (a card exiling and
+    # battlefield effects. task #83 structural-view conversion:
+    # ``_blink_maker_concept`` reads the ``blink_flicker`` MAKER
+    # (lanes.blink_flicker_maker_present / blink_flicker_is_maker; the
+    # membership floor's LOW "worth blinking" mark it once filtered out is
+    # deleted). ``self_blink`` (a card exiling and
     # returning ITSELF — Aetherling — a genuinely different self-flicker
     # engine, CR 611.2b) unions in as a separate arm; the old regex's
     # "exile ... until this creature leaves the battlefield" (Angel of

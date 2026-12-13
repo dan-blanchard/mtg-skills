@@ -272,11 +272,8 @@ def _blink_flicker(tree: ConceptTree) -> list[Signal]:
     boundary (1)); a return as another face (Kytheon, Hero of Akros), of an
     opponent's permanent only (Mystifying Maze), under your control of one that
     can be an opponent's (Housemeld) or redistributed among the players
-    (Thieves' Auction) is no maker (the coordinator's G122, G127). The subject
-    ``enabler`` keeps the maker apart from the membership floor's LOW
-    ``blink_flicker|you|`` "worth blinking" body
-    (:func:`blink_flicker_is_maker`). A card the links cannot read yet keeps the
-    key by a bridge-ledger row."""
+    (Thieves' Auction) is no maker (the coordinator's G122, G127). A card the
+    links cannot read yet keeps the key by a bridge-ledger row."""
     # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
     # import would cycle while the ``lanes`` package initializes.
     from mtg_utils._analysis.links.labels import blink_key_view_links
@@ -287,29 +284,22 @@ def _blink_flicker(tree: ConceptTree) -> list[Signal]:
 
 
 def blink_flicker_is_maker(signal: Signal) -> bool:
-    """True when a ``blink_flicker`` :class:`Signal` is the MAKER half (the
-    card performs the exile-and-return ITSELF — Flickerwisp, Ephemerate,
-    Soulherder) rather than :func:`apply_membership_floor`'s "own ETB value"
-    PAYOFF cross-open (Academy Journeymage, Mulldrifter — "worth blinking",
-    never a literal blink). :func:`_blink_flicker` (and its bridge-ledger rows)
-    always emits HIGH; the floor always emits LOW — a task #83 preset view
-    wanting MAKERS ONLY (never the "wants to be blinked" membership tell)
-    filters on this. The
-    minimal mechanism: no new tree read, just the existing confidence split
-    this pair of producers already carries."""
+    """True when a ``blink_flicker`` :class:`Signal` is the MAKER (the card
+    performs the exile-and-return ITSELF — Flickerwisp, Ephemerate,
+    Soulherder). :func:`_blink_flicker` and its bridge-ledger rows are the
+    key's only producers and always emit HIGH (the membership floor's LOW
+    "worth blinking" mark is deleted: ADR-0070's amendment "the blink family:
+    the floor's oracle-text mark is deleted"); the 'blink' preset view reads
+    the maker through this test."""
     return signal.key == "blink_flicker" and signal.confidence == "high"
 
 
 def blink_flicker_maker_present(card: dict) -> bool:
     """A CARD-level (not tree-level) concept predicate: true when CARD
-    carries a MAKER-half ``blink_flicker`` signal (:func:`blink_flicker_is_maker`),
-    excluding :func:`apply_membership_floor`'s "worth blinking" payoff
-    cross-open. Queries ``extract_signals`` with
-    ``include_membership=False`` so the floor producer never runs at all —
-    the simpler of the two filtering strategies (the other being a post-hoc
-    filter over the merged
-    list, which :func:`blink_flicker_is_maker` alone also supports for a
-    caller that already has a merged Signal list). task #83 'blink' preset
+    carries a MAKER ``blink_flicker`` signal (:func:`blink_flicker_is_maker`).
+    Queries ``extract_signals`` with ``include_membership=False`` (the floor
+    adds no ``blink_flicker``; a caller that already has a merged Signal list
+    filters it with :func:`blink_flicker_is_maker`). task #83 'blink' preset
     view (``mtg_utils.theme_presets``) — see that preset's own conversion
     note for why ``self_blink`` (a genuinely different self-flicker engine,
     CR 611.2b) unions in as a separate ``signal_keys`` arm instead of
