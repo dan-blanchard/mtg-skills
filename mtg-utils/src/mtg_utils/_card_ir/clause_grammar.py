@@ -3301,8 +3301,14 @@ _ANOTHER_CREATURE_RX = re.compile(
 
 def names_your_own_target(description: str) -> bool:
     """Whether an ability's text targets a permanent you control ("Return
-    target permanent you both own and control to your hand")."""
-    return bool(_YOUR_OWN_TARGET_RX.search(_unquoted(description)))
+    target permanent you both own and control to your hand"). A "where X is
+    …" binding is no part of the target ("destroy up to X target artifacts
+    without mana abilities, where X is the number of Vampires you control" —
+    Midnight Arsonist: the Vampires are yours, the artifacts anyone's)."""
+    return any(
+        _YOUR_OWN_TARGET_RX.search(WHERE_X_BINDING_RX.split(part, maxsplit=1)[0])
+        for part in re.split(r"[.;]", _unquoted(description))
+    )
 
 
 def each_player_keeps(description: str) -> int | None:

@@ -12,6 +12,7 @@ from mtg_utils._analysis.links.labels import (
     removes_one,
     sweeps,
 )
+from mtg_utils._card_ir.clause_grammar import names_your_own_target
 from mtg_utils.testkit import test_card
 
 
@@ -160,3 +161,29 @@ def test_a_second_target_after_a_moved_card_is_either_side():
     assert link.whose == "either"
     assert link.targeted
     assert removes_one(link)
+
+
+def test_a_where_x_binding_is_no_part_of_the_target():
+    """'destroy up to X target artifacts without mana abilities, where X is the
+    number of Vampires you control' (Midnight Arsonist): anyone's artifacts."""
+    (link,) = _links("Midnight Arsonist")
+    assert link.whose == "either"
+    (obelisk,) = _links("Obelisk of Undoing")
+    assert obelisk.whose == "yours"
+
+
+@pytest.mark.parametrize(
+    ("text", "yours"),
+    [
+        (
+            (
+                "When ~ enters, destroy up to X target artifacts without mana "
+                "abilities, where X is the number of Vampires you control."
+            ),
+            False,
+        ),
+        ("Return target permanent you both own and control to your hand.", True),
+    ],
+)
+def test_names_your_own_target(text, yours):
+    assert names_your_own_target(text) is yours
