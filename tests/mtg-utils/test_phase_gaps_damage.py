@@ -316,10 +316,6 @@ def test_fresh_tap_target_is_a_tapper(name):
 @pytest.mark.parametrize(
     ("name", "ident"),
     [
-        ("Cragganwick Cremator", "removal|you|"),
-        ("Flames of the Blood Hand", "removal|you|"),
-        ("Kaboom!", "removal|you|"),
-        ("Unstable Footing", "removal|you|"),
         ("Insult // Injury", "removal|you|"),
         ("Tetsuo, Imperial Champion", "removal|you|"),
         ("Path of Mettle // Metzali, Tower of Triumph", "mass_removal|you|"),
@@ -338,6 +334,24 @@ def test_dropped_clause_bridge_serves(name, ident):
 
 
 def test_kaboom_and_flames_still_serve_direct_damage():
-    """Their ``direct_damage`` rows still fire beside the new ``removal`` row."""
+    """Their ``direct_damage`` rows still fire (Insult // Injury beside its
+    ``removal`` row)."""
     for name in ("Kaboom!", "Flames of the Blood Hand", "Insult // Injury"):
         assert "direct_damage|you|" in _idents(name), name
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Cragganwick Cremator",
+        "Flames of the Blood Hand",
+        "Kaboom!",
+        "Unstable Footing",
+    ],
+)
+def test_burn_to_a_player_or_planeswalker_is_not_removal(name):
+    """Damage to "target player or planeswalker" can only remove a planeswalker:
+    out of the ``removal`` key (the owner's decision of 2026-12-12, stood by on
+    2026-12-14 on its exact list), so the ledger row that kept these four in it
+    (``burn_planeswalker_target_dropped``) is deleted."""
+    assert not {i for i in _idents(name) if i.startswith("removal|")}

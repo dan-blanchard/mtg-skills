@@ -4415,16 +4415,16 @@ def test_self_mill_fill_keeps_self_and_target_player_mill():
     assert self_mill_fill(_tree("Hedron Crab"))  # "target player mills"
 
 
-def test_removal_counter_tuck_choice_of_position():
+def test_a_countered_spell_tucked_is_no_removal():
     """Hinder's "put that card on your choice of the top or bottom of its
-    owner's library instead of into that player's graveyard" — phase can't
-    structure a CHOICE-of-position ``countered_spell_zone`` (only a FIXED
-    Top/Bottom), so it wrongly defaults the sibling ``ChangeZone`` to
-    Graveyard. A real graveyard-bound counter (Counterspell) and the FIXED-
-    position siblings (Memory Lapse/Spell Crumple, whose own
-    ``countered_spell_zone`` already parses correctly) must NOT gain
-    ``removal`` from this arm (task #np_gyfam)."""
-    assert ("removal", "you", "") in _idents("Hinder")
+    owner's library instead of into that player's graveyard" moves a spell, no
+    permanent (CR 701.6a: countering a spell removes it from the stack), so it
+    is no ``removal``: the key is a view over the leave links
+    (ADR-0070, "the removal lanes become labels, part three"), which read no
+    countered spell. Counterspell and the fixed-position counters (Memory
+    Lapse, Spell Crumple) are none either; all keep ``counter_control``."""
+    assert "removal" not in _keys("Hinder")
+    assert "counter_control" in _keys("Hinder")
     assert "removal" not in _keys("Counterspell")
     assert "removal" not in _keys("Memory Lapse")
     assert "removal" not in _keys("Spell Crumple")

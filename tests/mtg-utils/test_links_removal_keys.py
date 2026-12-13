@@ -1,9 +1,9 @@
 """The removal lanes as views over the links (ADR-0070, "the removal lanes
-become labels", parts one and two): the ``exile_until_leaves``,
-``exile_removal`` and ``fight_makers`` keys, the ``land_destruction`` subjects
-and ``bounce_tempo`` are emitted by their views in ``labels.KEY_VIEWS``, and a
-card whose clause the links do not read keeps its key by a bridge-ledger row.
-Real cards only (``mtg_utils.testkit``)."""
+become labels", parts one to three): the ``exile_until_leaves``,
+``exile_removal`` and ``fight_makers`` keys, the ``land_destruction`` subjects,
+``bounce_tempo`` and ``removal`` are emitted by their views in
+``labels.KEY_VIEWS``, and a card whose clause the links do not read keeps its key
+by a bridge-ledger row. Real cards only (``mtg_utils.testkit``)."""
 
 from __future__ import annotations
 
@@ -12,13 +12,19 @@ import pytest
 from mtg_utils._analysis.bridge_ledger import bridge_fires, bridges_for
 from mtg_utils._analysis.lanes.graveyard_lifeloss import _fight_makers
 from mtg_utils._analysis.lanes.mana_and_wipes import _exile_removal
-from mtg_utils._analysis.lanes.removal_tutors import _land_destruction
+from mtg_utils._analysis.lanes.removal_tutors import _land_destruction, _removal
 from mtg_utils._analysis.lanes.stax_and_tempo import _exile_until_leaves
 from mtg_utils._analysis.lanes.triggers_damage import _bounce_tempo
 from mtg_utils._analysis.links.deaths import card_leave_links
-from mtg_utils._analysis.links.labels import card_key_view_links, land_removal_kinds
+from mtg_utils._analysis.links.labels import (
+    card_key_view_links,
+    damages_one,
+    land_removal_kinds,
+)
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import snapshot_records, test_card, test_signals
+from mtg_utils.theme_presets import get_preset
+from mtg_utils.twohg_scan import classify_card
 
 
 def _served(name: str, key: str) -> set[tuple[str, str]]:
@@ -394,3 +400,173 @@ def test_the_bounce_lane_and_its_view_agree_on_every_snapshot_card():
     for card in snapshot_records():
         lane = any(_bounce_tempo(tree) for tree in trees_for(card, bulk=card))
         assert lane == bool(card_key_view_links(card, "bounce_tempo")), card["name"]
+
+
+# ── removal ────────────────────────────────────────────────────────────────────
+
+_REMOVAL_LEDGER_PINS = frozenset(
+    {
+        "Argentum Masticore",
+        "Chomping Mastasaur",
+        "Keranos, God of Storms",
+        "Magma Pummeler",
+        "Ian the Reckless",
+        "Morgue Burst",
+        "Mount Velus Manticore",
+        "Niv-Mizzet, Guildpact",
+        "Porcuparrot",
+        "Rumbling Aftershocks",
+        "Sentinel Tower",
+        "Voracious Dragon",
+        "Zenith Flare",
+        "Brightflame",
+        "Combo Attack",
+        "Shackles of Treachery",
+        "Callidus Assassin",
+        "Evil Twin",
+        "Grim Contest",
+        "Mega Flare",
+        "Sonar Strike",
+        "Insult // Injury",
+        "Tetsuo, Imperial Champion",
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("name", "subjects"),
+    [
+        # "Destroy target creature."
+        ("Murder", {"", "target"}),
+        # "Shock deals 2 damage to any target." (CR 115.4)
+        ("Shock", {"", "target"}),
+        # "Put target attacking creature on the bottom of its owner's library."
+        ("Condemn", {"", "target"}),
+        # in by the label, untargeted: "Whenever this creature deals combat damage
+        # to a creature, destroy that creature at end of combat" (the owner's
+        # decision of 2026-12-12: untargeted, combat-tied kills are in the key)
+        ("Ohran Viper", {""}),
+        # "Whenever a creature enters, this enchantment deals 2 damage to it."
+        ("Aether Flash", {""}),
+        # in by the label, a delayed kill of a target: "Target creature gains
+        # trample ... At the beginning of the next end step, destroy that creature
+        # if it attacked this turn" (the coordinator's G119 (1): targeted)
+        ("Berserk", {"", "target"}),
+        # in by the view: "[−2]: Target creature's controller sacrifices it" (a
+        # target its controller must sacrifice, the coordinator's G125 (4); CR
+        # 701.21a)
+        ("Sarkhan the Mad", {"", "target"}),
+        ("Mercy Killing", {"", "target"}),
+        *((pin, {"", "target"}) for pin in sorted(_REMOVAL_LEDGER_PINS)),
+    ],
+)
+def test_one_permanent_of_another_player_removed_is_removal(name, subjects):
+    assert _served(name, "removal") == {("you", s) for s in subjects}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # out by the owner's decision of 2026-12-12 (damage that can only hit a
+        # player or planeswalker), stood by on 2026-12-14: "Lava Axe deals 5 damage
+        # to target player or planeswalker."; "Boros Charm deals 4 damage to target
+        # player or planeswalker."
+        "Lava Axe",
+        "Boros Charm",
+        # out by the rules: "{B}: Destroy target artifact, creature, or land you
+        # control." (only your own permanent)
+        "Rats of Rath",
+        # "Counter target spell. ... put that card on your choice of the top or
+        # bottom of its owner's library": a spell, no permanent (CR 701.6a)
+        "Hinder",
+        # an edict whose player picks stays the edict key's: "Target player
+        # sacrifices a creature of their choice."
+        "Diabolic Edict",
+        # "Its controller may sacrifice it": their choice, not a sacrifice they
+        # must make
+        "Star Athlete",
+    ],
+)
+def test_planeswalker_only_damage_own_permanents_and_picked_sacrifices_are_not(name):
+    assert not _served(name, "removal")
+
+
+def test_removal_rows_fire_on_their_pins():
+    rows = bridges_for("removal")
+    assert {pin for row in rows for pin in row.pins} == _REMOVAL_LEDGER_PINS
+    assert {row.subject for row in rows} == {"", "target"}
+    for row in rows:
+        for pin in row.pins:
+            card = test_card(pin)
+            assert not card_key_view_links(card, "removal"), pin
+            assert any(
+                bridge_fires(row.bridge_id, tree) for tree in trees_for(card, bulk=card)
+            ), (row.bridge_id, pin)
+
+
+def test_the_removal_lane_and_its_view_agree_on_every_snapshot_card():
+    """The lane emits per face exactly where the card's links hold a link in the
+    view, and its ``target`` subject exactly where one of them is targeted."""
+    for card in snapshot_records():
+        idents = {
+            s.subject for tree in trees_for(card, bulk=card) for s in _removal(tree)
+        }
+        view = card_key_view_links(card, "removal")
+        assert ("" in idents) == bool(view), card["name"]
+        assert ("target" in idents) == any(link.targeted for link in view), card[
+            "name"
+        ]
+
+
+@pytest.mark.parametrize(
+    ("name", "in_count"),
+    [
+        ("Murder", True),
+        ("Lightning Bolt", True),
+        ("Condemn", True),
+        ("Chaos Warp", True),
+        ("Sarkhan the Mad", True),
+        # in the key, not in the count (the owner's decision of 2026-12-14,
+        # "targeted removal only"): "When this creature blocks a creature, destroy
+        # both creatures"; 'All creatures have "At the beginning of your upkeep,
+        # destroy this creature unless you pay {1}."'
+        ("Ohran Viper", False),
+        ("Alaborn Zealot", False),
+        ("The Tabernacle at Pendrell Vale", False),
+        ("Lava Axe", False),
+    ],
+)
+def test_the_removal_preset_counts_targeted_removal(name, in_count):
+    assert get_preset("removal").matches(test_card(name)) is in_count
+
+
+@pytest.mark.parametrize(
+    ("name", "burn"),
+    [
+        ("Lightning Bolt", True),
+        # creature-only damage, by the removal key's damage link
+        ("Shock", True),
+        # damage to a player or planeswalker, by ``direct_damage``
+        ("Lava Axe", True),
+        # a destroy is no burn (the coordinator's G125 (3))
+        ("Murder", False),
+        ("Ohran Viper", False),
+        ("Condemn", False),
+    ],
+)
+def test_the_burn_preset_is_damage(name, burn):
+    assert get_preset("burn").matches(test_card(name)) is burn
+
+
+def test_a_damage_link_is_in_the_burn_view_and_a_destroy_is_not():
+    assert any(map(damages_one, card_leave_links(test_card("Shock"))))
+    assert not any(map(damages_one, card_leave_links(test_card("Murder"))))
+
+
+@pytest.mark.parametrize("name", ["Lava Axe", "Boros Charm"])
+def test_the_2hg_scan_keeps_a_reach_that_can_take_a_planeswalker(name):
+    """Out of the ``removal`` key and the no-board count, damage to a target
+    player or planeswalker keeps its 2HG removal reach (the coordinator's G125
+    (2): the bucket's own subject)."""
+    reach = classify_card(test_card(name))["removal_reach"]
+    assert reach == {"walkers": True, "mv_floor": None}

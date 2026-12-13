@@ -348,6 +348,18 @@ _MISPARSE_ROWS = {
         "'exile [the card] or up to one target creature' parsed as an exile of "
         "the card alone"
     ),
+    "per_opponent_target_damage_dropped": (
+        "the per-opponent targets parsed as a DamageAll of a Typed naming no type"
+    ),
+    "per_opponent_target_damage_dropped_target": (
+        "the per-opponent targets parsed as a DamageAll of a Typed naming no type"
+    ),
+    "combat_state_target_damage_dropped": (
+        "the target parsed as a Typed naming no type and no property"
+    ),
+    "combat_state_target_damage_dropped_target": (
+        "the target parsed as a Typed naming no type and no property"
+    ),
 }
 
 # Rows whose match reads structure, not the clause's words: text can't locate
