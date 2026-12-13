@@ -120,8 +120,19 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
     Ruins, Haunted Crossroads; the read takes only `change_zone`); (c) a `ChangeZone` with
     no typed origin whose filter names a graveyard (56 cards, 53 Commander-legal:
     Counterbore, Extirpate, Gerrard, Weatherlight Hero), which `zone_change_origins`'
-    filter arm would admit. Each is a card leaving a graveyard by CR 603.10a; whose
-    graveyard needs reading for (c) (much of it is graveyard hate aimed at an opponent).
+    filter arm would admit; (d) a permission to cast or play cards from your graveyard
+    that is no milled set: the read counts only Ark of Hunger's and Tablet of Discovery's.
+    By structure (phase's `GraveyardCastPermission` static, or a graveyard keyword granted
+    to cards in a graveyard), 125 cards hold one, and about 61 of them supply the need
+    neither by the read nor by a key (`permanent_recast`, which reaches 29 of the 33
+    self-permissions and 33 of the 46 other-card statics): Yawgmoth's Will, Underworld
+    Breach, Past in Flames, Snapcaster Mage, Kess, Dissident Mage, Chainer, Nightmare
+    Adept, Kethis, the Hidden Hand (Six enters the page by its mill-and-take, not by its
+    retrace grant; census
+    `~/mtg/tuner-work/cause-graph/impact/review-milled-put-leaves-graveyard/perm-census.txt`).
+    Each of (a) to (c) moves a card out of a graveyard (603.10a names the triggers that
+    watch for such a move); for (c), whose graveyard it is needs reading (much of it is
+    graveyard hate aimed at an opponent).
     Census: `~/mtg/tuner-work/cause-graph/impact/milled-put-leaves-graveyard/census.txt`.
   - `precon-score` cannot use the old scoring folder as its root yet, though
     `docs/proof-kit.md` says to point `MTG_SKILLS_PRECON_SCORE_DIR` at it: the folder's

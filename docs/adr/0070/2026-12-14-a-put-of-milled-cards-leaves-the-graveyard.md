@@ -130,11 +130,15 @@ On the pages that open:
   to 554 (Tablet of Discovery at 60, Ark of Hunger at 173, Mole Module, Airlift Chaplain,
   Leyline Dowser, Tomakul Scrapsmith); Cyan (W): 408 to 411; Amzu (BG): 1,073 to 1,108,
   Six the highest at 12; Teval (BGU): 1,349 to 1,392, 43 in (Six at 12, Smuggler's
-  Surprise at 64), The Cyber-Controller out. The top 10 of every page is unchanged.
+  Surprise at 64), The Cyber-Controller out. The top 10 of every page is unchanged; Six enters
+  the top 25 at 12 on Amzu's and Teval's pages (Crucible of Worlds and everything below
+  it move down one).
 - Historic Brawl: the RW three 307 to 311 (Tablet of Discovery at 39); Teval 754 to 791,
   Six entering its top 10 at 9 (Crucible of Worlds moves to 10, Deathrite Shaman out of
   the top 10).
-  Teval's page is the only top 10 that changes: an offer the tuner may now make there.
+  Teval's page is the only top 10 that changes. Six is the only entering card in any
+  page's top 25 (Amzu and Teval at 12 on Commander, Teval at 9 on Historic Brawl): an
+  offer the tuner may now make there.
 
 The scoring decks: Quintorius, History Chaser (the held-out Lorehold Spirit) and Teval,
 the Balanced Scale (the 25's Sultai Arisen) open the need; neither deck holds an entering
