@@ -2018,6 +2018,18 @@ def test_a_stopped_run_starts_no_worker(fake_kit, tmp_path, monkeypatch):
         kit_dump.STOPPED
     )
     assert not log.read_text().count("done")
+    # each layer on its own: a track starts no step, a step starts no worker
+    run = kit_dump._Run(source, tmp_path / "out2", cache)
+    (run.out / ".tmp").mkdir(parents=True)
+    called = []
+    monkeypatch.setattr(run, "step", lambda *a: called.append(a))
+    run.track([(("pool.json",), "poolall.py", ("x",))])
+    assert called == []
+    assert run.failed
+    run = kit_dump._Run(source, tmp_path / "out3", cache)
+    (run.out / ".tmp").mkdir(parents=True)
+    assert run.step(("pool.json",), "poolall.py", str(run.tmp / "pool.json")) is False
+    assert not (run.out / "pool.log").exists()  # not even its log was opened
 
 
 # ------------------------------------------------------------------ the survivors (fix round 2)
