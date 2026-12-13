@@ -31,6 +31,13 @@ on the 2026-06-19 rules file (`rules.txt`).
   Auction, (3) The Best of Both Worlds: no makers), G129 (Unyielding Gatekeeper stays a
   maker; it does: its `under` reads `owner`), G66 ("A blink is still no removal"), and the
   owner's "keep own-target uses".
+- The coordinator's G130, on this slice's two odd offers: (1) Cosima, God of the Voyage,
+  Lae'zel, Githyanki Warrior and Meandering Towershell, which blink only themselves and have
+  no link, keep `self_blink` by bridge-ledger rows pinned by the key, so the owner's boundary
+  (1) holds for them on the entering and leaves pages; never the maker key. (2) Wormfang Newt
+  and Wormfang Turtle, whose own land is exiled until they leave, stay on "Creatures
+  entering" through the flicker extra, as land blinkers such as Ruin Ghost already were; the
+  extra not typed by what a maker's link can take is a backlog entry.
 
 ### The rules
 
@@ -72,7 +79,7 @@ closed.
 ### `self_blink` (e5109dcf)
 
 `stax_and_tempo._self_blink_lane` emits `self_blink|you|` where a tree holds a link in
-`labels.blinks_itself`. Lanes diff: 25 out, 1 in, every one in a class:
+`labels.blinks_itself`. Lanes diff: 25 out, 4 in, every one in a class:
 
 | class | cards |
 |---|---|
@@ -80,8 +87,9 @@ closed.
 | out, (c) G124: under an opponent's control | 2: Sol'Kanar the Tainted; Zuko, Conflicted |
 | out, (c) G127 (1): a sacrificed creature reanimated (an instant; no permanent of its own leaves) | 1: Rescue from the Underworld |
 | in, (a) by the label | 1: Estrid's Invocation (its granted upkeep trigger exiles the card and returns it, CR 400.7; the old lane read no granted trigger) |
+| in, (b) by ledger rows (G130 (1)) | 3: Cosima, God of the Voyage; Lae'zel, Githyanki Warrior; Meandering Towershell |
 
-No ledger row. `_SELF_BLINK_RETURN_TAGS` (`lanes._shared`), read by the old lane alone, is
+Three ledger rows (below). `_SELF_BLINK_RETURN_TAGS` (`lanes._shared`), read by the old lane alone, is
 deleted (the backlog's "one tag set, two copies" closed).
 
 ### `blink_flicker|you|enabler` (17616fac)
@@ -93,7 +101,7 @@ caller) are deleted, with five crosswalk imports only it used. Lanes diff: 65 ou
 | class | cards |
 |---|---|
 | out, (c) boundary (1): blinks only itself | 23 (+3 below): Aethergeode Miner; Aetherling; Anurid Brushhopper; Argent Sphinx; Djinn of the Fountain; Estrid's Invocation; Fleeting Spirit; Flickering Spirit; Ghost Council of Orzhova; Hikari, Twilight Guardian; Kimoyo Beads; Nezahal, Primal Tide; Noctis, Heir Apparent; Norin the Wary; Obzedat, Ghost Council; Ojutai Exemplars; Phoenix of Iteration; Saltskitter; Shorecrasher Elemental; Stenn, Paranoid Partisan; Sundering Sentinel; Teysa of the Ghost Council; MagicConsecrated Sphinx (legal nowhere). Each keeps `self_blink` |
-| out, (c) boundary (1), no link | 3: Cosima, God of the Voyage (the return is a trigger the exile grants the exiled card); Lae'zel, Githyanki Warrior (a trigger its cast grants itself); Meandering Towershell (its attack trigger's own object). No `self_blink` either: below |
+| out, (c) boundary (1), no link | 3: Cosima, God of the Voyage (the return is a trigger the exile grants the exiled card); Lae'zel, Githyanki Warrior (a trigger its cast grants itself); Meandering Towershell (its attack trigger's own object). They gain `self_blink` by ledger rows (G130 (1)) |
 | out, (c) G122 (1): returns as another face | 22 (the `self_blink` list) + 2 with no link: Conqueror's Galleon ("exile it at end of combat, then return it to the battlefield transformed"), Jecht, Reluctant Guardian |
 | out, (a) CR 603.6c: no permanent leaves the battlefield | 6: Death or Glory, Wake to Slaughter (graveyard cards), Dubious Challenge (library cards), Esper Origins (the spell itself, "If this spell was cast from a graveyard, exile it, then put it onto the battlefield transformed"), Rona, Herald of Invasion's back face (a card from a hand), In Residence (legal nowhere) |
 | out, (c) G122 (2) / (3), G124, G127 | 9: Mystifying Maze; Housemeld, Vindictive Triumph; Sol'Kanar the Tainted, Zuko, Conflicted; Rescue from the Underworld; Thieves' Auction, Gerrymandering (an Un-card); The Best of Both Worlds (no link; no row, G127 (3)) |
@@ -102,10 +110,12 @@ caller) are deleted, with five crosswalk imports only it used. Lanes diff: 65 ou
 
 No card is in no class and no (d) card remains.
 
-### The ledger rows (`bridge_ledger.py`, a block of their own, keyed `blink_flicker`, subject `enabler`)
+### The ledger rows (`bridge_ledger.py`, a block of their own)
 
-Each gap-gated on the tree having no link in the maker view (`_no_blink_maker_link`), each
-match one clause's words, one hit on the bulk:
+Each gap-gated on the tree having no link in its key's view (`_no_blink_maker_link`,
+`_no_self_blink_link`), each match one clause's words. A scan of every tree of every card the
+bulk holds (`rowscan.py` → `rowscan.txt`) finds each row's match on its own pin's face and on
+no other tree, and each fires there. Keyed `blink_flicker`, subject `enabler`:
 
 - `self_or_creature_exile_creature_arm_dropped` (upstream parse failure, a listed misparse):
   Kaya, Ghost Assassin's "[0]: Exile Kaya or up to one target creature. Return that card to the
@@ -121,6 +131,21 @@ match one clause's words, one hit on the bulk:
   control deals combat damage to a player, you may exile it, then return it ..." (the event is
   not one of `deaths._EVENTS_ON_THE_BATTLEFIELD`).
 
+Keyed `self_blink` (G130 (1)):
+
+- `granted_return_self_blink_unread` (grammar straggler): Cosima, God of the Voyage's "At the
+  beginning of your upkeep, you may exile Cosima. If you do, it gains "Whenever a land you
+  control enters, if Cosima is exiled, ... If you don't, return Cosima to the battlefield ...""
+  (the return is in a trigger the exile grants the exiled card).
+- `cast_granted_self_blink_unread` (grammar straggler): Lae'zel, Githyanki Warrior's "When you
+  cast this spell, it gains "When this creature becomes the target of a spell or ability an
+  opponent controls, you may exile this creature, then return it to the battlefield under its
+  owner's control."" (a trigger its cast grants itself; the card added to the snapshot).
+- `attack_self_blink_unread` (grammar straggler): Meandering Towershell's "Whenever this
+  creature attacks, exile it. Return it to the battlefield under your control tapped and
+  attacking ..." (an attack is not one of `deaths._EVENTS_ON_THE_BATTLEFIELD`; retires with
+  the combat-event object read the backlog holds).
+
 ### The readers, before and after (`readers-diff-11ce7a24.txt`: each serve read by the
 dumped idents under its own tree's specs, over every card holding a blink key on either side)
 
@@ -130,17 +155,20 @@ dumped idents under its own tree's specs, over every card holding a blink key on
   enabler, and `lanes.manifest.PERMANENT_ENTRY_SUBJECTS` holds `("self_blink", "")`, so the
   "Permanents entering" page's own serve takes a self-blinker too. The extra: 219 before, 190
   after, 42 out, 13 in. Every card that blinks only itself and holds `self_blink` (23) stays on
-  all three pages. Lost from them: Cosima, God of the Voyage, Lae'zel, Githyanki Warrior and
-  Meandering Towershell, which blink only themselves and have no link (they held only the maker
-  key; a `self_blink` ledger row each, or their links, is the coordinator's call), the 24
-  other-face returns, the 6 no-permanent cards and the 9 the rulings name. The 13 own
+  all three pages, and so do Cosima, God of the Voyage, Lae'zel, Githyanki Warrior and
+  Meandering Towershell, by their `self_blink` ledger rows (G130 (1); at 11ce7a24, before the
+  rows, they had dropped off). Lost from them: the 24 other-face returns, the 6 no-permanent
+  cards and the 9 the rulings name. Wormfang Newt and Wormfang Turtle, which exile a land of
+  yours, enter the creature page's extra as land blinkers such as Ruin Ghost already sat there
+  (G130 (2); the untyped extra is a backlog entry). The 13 own
   until-leaves exiles enter. The "Permanents entering" page's own serve loses 6 (Crystal
   Fragments, Jin-Gitaxias, Sol'Kanar, Zuko, Thieves' Auction, Gerrymandering), each also out of
   the extra; the other movers keep `permanent_etb|you|put`.
 - The "Blink / flicker" avenue (`blink_flicker|you|`, serve the enabler): 219 → 167, the
   lanes diff exactly. The `self_blink` spec (serve `self_blink` ∪ the enabler) and the `blink`
   preset (HIGH `blink_flicker` ∪ `self_blink`: `_blink_maker_concept`,
-  `_blink_maker_from_signals`, unchanged code): 219 → 190, 42 out, 13 in.
+  `_blink_maker_from_signals`, unchanged code): 219 → 193, 39 out, 13 in (with the G130 rows;
+  the extra likewise).
 - "ETB value to re-deliver" (`self_etb_payload`, serve the enabler with recursion and recast):
   339 → 291 among these cards, 61 out (the 26 self-only blinkers among them: no maker,
   boundary (1)) and the 13 in.
@@ -174,10 +202,19 @@ refactor, which the full dump settles). The full dump of 11ce7a24 (`dump-11ce7a2
 `7408fb98…`), its verdict run from main's checkout (`verdict-11ce7a24.txt`): numbers, card
 basics, link facts, need-read numbers and link values none; need pages none on either board
 (Commander 503, Historic Brawl 342); the table scan 31 rows ok; `VERDICT: TUNER-READ VALUES
-MOVED (scoring run needed): lanes on 78 cards`, the quick dump's lanes card for card. CI's
-checks and the standing checks on the last commit: `ci-<sha>.txt`, `standing-checks-<sha>.txt`
-in the outputs folder. Tests: `tests/mtg-utils/test_links_blink_keys.py` (38); each of
-seven changes undone in turn fails named tests (`mutations.txt`). Scoring decks holding a
+MOVED (scoring run needed): lanes on 78 cards`, the quick dump's lanes card for card.
+
+With the G130 (1) rows (e0828c12), the full dump `dump-e0828c12/` (SRCHASH `97726823…`), its
+verdict from main's checkout (`verdict-e0828c12.txt`): numbers, card basics, link facts,
+need-read numbers and link values none; need pages none on either board; the table scan 31
+rows ok; `VERDICT: TUNER-READ VALUES MOVED (scoring run needed): lanes on 78 cards`. Still 78:
+the three cards gaining `self_blink` were already among the movers (they leave the maker
+key); against 11ce7a24's dump the lanes differ on those three alone. The readers recounted on
+it (`readers-after-e0828c12.json`): the flicker extra and the `self_blink` spec 219 → 193, the
+three back on all three pages and off the maker's own pages. CI's checks and the standing
+checks on the final head: `ci-<sha>.txt`, `standing-checks-<sha>.txt` in the outputs folder.
+Tests: `tests/mtg-utils/test_links_blink_keys.py` (52); each of eight changes undone in turn
+fails named tests (`mutations.txt`). Scoring decks holding a
 mover (`decks.txt`): TimeyWimey_WHO (Idris, Soul of the TARDIS, in), CreativeEnergy_M3C
 (Aethergeode Miner, out of the maker key, keeps `self_blink`), PartyTime_CLB (Glorious
 Protector, in).

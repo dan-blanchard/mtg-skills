@@ -326,16 +326,20 @@ the link gaps the census found", 2026-12-13; census
   keep `blink_flicker|you|enabler` on Kaya, Ghost Assassin (her creature arm, a phase
   misparse), Frenetic Sliver, Cosmic Intervention and Gossip's Talent (the held link gaps
   above); each retires when its link exists. Three cards that blink only themselves have no
-  link (Cosima, God of the Voyage: its return is a trigger the exile grants the exiled
-  card; Lae'zel, Githyanki Warrior: a trigger its cast grants itself; Meandering
-  Towershell: its attack trigger's own object): they left the maker key by the owner's
-  boundary (1) and hold no `self_blink`, so the "a creature enters", "permanents entering"
-  and "leaves the battlefield" pages, which they reached through the maker key, no longer
-  offer them; a `self_blink` ledger row each or their links is the coordinator's call. The
+  link and keep `self_blink` by three more rows (the coordinator's G130 (1)): Cosima, God of
+  the Voyage (its return is a trigger the exile grants the exiled card), Lae'zel, Githyanki
+  Warrior (a trigger its cast grants itself), Meandering Towershell (its attack trigger's
+  own object); each retires when the leave walk reads that shape. The
   Best of Both Worlds: no maker and no ledger row (G127 (3)); the view as built would admit
   its link once it exists (`whose` yours, `under` owner), so that link's slice must keep it
   out. The membership floor's LOW `blink_flicker|you|` "worth blinking" mark and its
   cross-open stay (the owner's boundary (3): a later scored slice).
+- **The flicker extra is not typed by what the maker can take** (the coordinator's G130 (2)):
+  `signal_specs._shared._FLICKER_EXTRA` serves every `blink_flicker|you|enabler` and
+  `self_blink|you|` card on "Creatures entering — yours", so a maker whose links take only
+  lands (Wormfang Newt, Wormfang Turtle: "exile a land you control" until they leave; Ruin
+  Ghost, Landfill, Gandalf, Shadow's Foe before them) is offered on a creature page. A typed
+  extra (by `DeathLink.types` / `creature` of the maker's links) is a later slice.
 - **Lumbering Battlement's dropped "until it leaves the battlefield"** ("exile any number of
   other nontoken creatures you control until it leaves the battlefield"): phase writes
   `duration: null` where Glorious Protector's same clause has `UntilHostLeavesPlay`, so the
