@@ -90,6 +90,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     corrected_scope,
     cost_mana_value,
     counter_kind_any,
+    damage_target_names_a_player,
     delayed_trigger_conditions,
     edict_giver,
     effect_conditional,
@@ -1873,6 +1874,12 @@ def _link(
         if moved is None:
             return None
         to = moved
+    if route == "damage" and damage_target_names_a_player(target):
+        # "deals 1 damage to target opponent" (Lotleth Giant): a player is
+        # dealt the damage and loses that much life (CR 120.3a); no permanent
+        # is, whatever else the tree's reading of the node names (the
+        # creature cards its amount counts, the creature an "unless" asks for)
+        return None
     hit = filter_can_name_creature(target, self_is_creature=tree.is_type("Creature"))
     if tag == "ChooseAndSacrificeRest" and "Creature" in list_field(node, "categories"):
         hit = True  # "sacrifices the rest" by card type (Cataclysm)

@@ -1381,6 +1381,23 @@ def effect_reaches_permanent(node: TypedMirrorNode, root: object | None = None) 
     return _effect_reaches(node, root, "permanent")
 
 
+def damage_target_names_a_player(tgt: object) -> bool:
+    """Whether a damage TARGET filter names a player and no permanent: phase's
+    bare ``Typed`` with no type word, no property and a controller ("deals 1
+    damage to target opponent" — Lotleth Giant; "deals 5 damage to target
+    opponent unless that player sacrifices a creature" — Demanding Dragon),
+    the controller-scoped player of :func:`_damage_target_reaches`'s ``Typed``
+    arm, which reaches a player and no permanent (CR 120.1). A bare ``Typed``
+    with no controller ("any other target" — Arc Trail) reaches both, and a
+    filter with a type word names a permanent."""
+    return (
+        tag_of(tgt) == "Typed"
+        and not _filter_type_words(tgt)
+        and not list_field(tgt, "properties")
+        and not _damage_target_reaches(tgt, None, "permanent")
+    )
+
+
 def _damage_target_reaches(
     tgt: object, root: object | None, recipient: DamageRecipient
 ) -> bool:

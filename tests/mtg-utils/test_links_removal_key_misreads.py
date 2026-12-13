@@ -1,0 +1,80 @@
+"""Link misreads the `removal` key's recount found, fixed at their cause before
+the key switches (ADR-0070's amendment "before the removal key switches: the
+link misreads its recount found"). Real cards only (``mtg_utils.testkit``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.labels import (
+    card_key_view_links,
+)
+from mtg_utils.testkit import test_card
+
+
+def _links(name: str):
+    return card_leave_links(test_card(name))
+
+
+def _creature_damage(name: str):
+    return [
+        link
+        for link in _links(name)
+        if link.route == "damage" and "Creature" in link.types
+    ]
+
+
+def _no_creature_damage(name: str) -> None:
+    assert not _creature_damage(name)
+    assert not card_key_view_links(test_card(name), "removal")
+
+
+# ── Damage to a player read as damage to a creature ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "it deals 1 damage to target opponent for each creature card in your
+        # graveyard": a bare Typed of an opponent, a player (CR 120.1, 120.3a)
+        "Lotleth Giant",
+        # "deals 5 damage to target opponent unless that player sacrifices a
+        # creature of their choice"
+        "Demanding Dragon",
+    ],
+)
+def test_damage_to_target_opponent_is_no_creature_link(name):
+    _no_creature_damage(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "2 damage to target opponent and 2 damage to up to one target creature
+        # or planeswalker": the creature half stays
+        "Rakdos Firewheeler",
+        # "Whenever enchanted creature deals damage, ~ deals that much damage to
+        # that creature": its creature
+        "Guilty Conscience",
+    ],
+)
+def test_damage_to_a_creature_stays(name):
+    assert _creature_damage(name)
+
+
+# ── Your own creature read as either side ─────────────────────────────────────
+
+
+# ── Land-only destruction read untyped ────────────────────────────────────────
+
+
+def _land_only(name: str) -> None:
+    links = _links(name)
+    assert links
+    assert all(link.types == ("Land",) for link in links)
+    assert not card_key_view_links(test_card(name), "removal")
+    assert card_key_view_links(test_card(name), "land_destruction")
+
+
+# ── A target read as yours ────────────────────────────────────────────────────
