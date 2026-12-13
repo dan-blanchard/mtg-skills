@@ -30,7 +30,8 @@ Card texts are `proof-kit card` (`cards-gap.txt`, `cards-tests.txt`); rule texts
   slice after the key.
 - The coordinator's G125: (2) the 2HG scan's removal reach "keeps the cards that can hit a
   planeswalker (the bucket's own subject)"; (3) the `burn` preset "is direct damage by its
-  own description: it reads `direct_damage` and the key's damage routes only"; (4) "A
+  own description: it reads `direct_damage` and the key's damage routes only" (replaced by
+  the owner's ruling of 2026-12-14 night, "Damage that can hit a player": fix round 1); (4) "A
   TARGETED permanent its controller must sacrifice ... is removal of that permanent by
   strict membership (CR 701.21a; an effect, an opponent's permanent can leave, no choice
   of theirs): the key's view takes it".
@@ -81,7 +82,7 @@ backlog); Incriminate's link has a giver. `labels.removes`, `removes_for_the_row
 hold the bare ident alone. `SERVED_SIGNAL_KEYS` lists keys, and `removal` is in it; the
 key-agreement gate resolves a subject on a key that is not a subject key to the key's one
 spec, `("removal", "you")`, whose serve names `removal|you|` alone, so `avenue_spec_for`
-opens no avenue for `removal|you|target` or `removal|you|damage` (`Serve.counts_ident`),
+opens no avenue for `removal|you|target` (`Serve.counts_ident`),
 and the "Removal / interaction" avenue serves exactly the bare key's cards.
 
 THE AURAS (the coordinator's G132 (1), 12807280). The first build left an Aura's kill of
@@ -98,7 +99,10 @@ attached to). An Equipment's `on_host` link and a card that only makes or become
 have no enchant ability of their own. `DeathLink.targeted` does not change (the Aura
 permanent's ability targets nothing); the crimes slice reads the same test. It adds the
 subject on 26 cards, all legal (`auras.txt`: Aggression, Paroxysm, Watery Grasp, Yoke of the
-Damned, Venom), every Aura the key holds by such a kill; an Aura whose record drops its
+Damned), every Aura the key holds by such a kill; three of them are known wrong (Venom,
+Venomous Fangs, Infinite Authority destroy "the other creature", the one in combat with or
+dealt damage by the enchanted creature, which the links mark `on_host` because the trigger
+watches the enchanted creature: the backlog); an Aura whose record drops its
 enchant restriction (the backlog's 27 faces) would read none, and none of the 26 is one.
 
 ### The lanes diff, every card classed (`lanes-classes.txt`)
@@ -108,26 +112,36 @@ the recount's (each card's text read there) or item 2's:
 
 | | class | cards / legal | three cards |
 |---|---|---|---|
-| out | (c) damage only to a player or planeswalker, the owner's decision (1) | 147 / 142 | Lava Axe, Boros Charm, Balefire Liege |
+| out | (c) damage only to a player or planeswalker, the owner's decision (1) | 146 / 141 | Lava Axe, Boros Charm, Balefire Liege |
 | out | (a) your own land, artifact or the card itself made a 0/0 with counters (CR 704.5f kills nothing here) | 13 / 13 | Cyclone Sire, Crawling Barrens, Kenku Artificer |
 | out | legal nowhere | 11 / 0 | Tax Bolt, Whammy Burn, Cleaver Blow |
-| out | (a) a sweep whose only target is a player or planeswalker (`mass_removal` keeps it) | 8 / 6 | Bonfire of the Damned, Lavalanche, Chandra's Flame Wave |
+| out | (a) a sweep whose only target is a player or planeswalker (`mass_removal` keeps it) | 7 / 6 | Bonfire of the Damned, Lavalanche, Chandra's Flame Wave |
 | out | (a) your own permanent only | 6 / 6 | Rats of Rath, Whiptail Moloch, Zabaz, the Glimmerwasp |
 | out | (c) a permanent "you own" ("Yours, everywhere") | 2 / 2 | Despotic Scepter, Staff of Compleation |
 | out | (a) the countered card, no permanent (CR 701.6a) | 1 / 1 | Hinder |
-| in | (c) the owner's (1): an untargeted kill | 62 / 58 | Aether Flash, Drop of Honey, Horobi, Death's Wail |
+| out | (c) damage to a player or planeswalker the damaged player may move to a creature of their choice (their choice, as Star Athlete) | 1 / 1 | Flaming Gambit |
+| out | a damage-prevention misread | 1 / 0 | Tornellan Protector |
+| in | (c) the owner's (1): an untargeted kill | 58 / 54 | Aether Flash, Drop of Honey, Horobi, Death's Wail |
 | in | (c) the owner's (1): a combat-tied kill | 49 / 49 | Ohran Viper, Alaborn Zealot, Thicket Basilisk |
-| in | (a) a targeted destroy, damage or tuck the lane missed (CR 701.8a, 704.5g) | 25 / 20 | Consign to Dream, Toxic Stench, Wild Swing |
-| in | (c) the owner's (1) and G119 (1): a delayed kill of a target | 8 / 7 | Berserk, Blood Frenzy, Winter's Chill |
+| in | (a) a targeted destroy, damage or tuck the lane missed (CR 701.8a, 704.5g) | 28 / 23 | Consign to Dream, Toxic Stench, Wild Swing |
+| in | (c) the owner's (1) and G119 (1): a delayed kill of a target | 9 / 8 | Berserk, Blood Frenzy, Winter's Chill |
 | in | (c) the owner's (1): a granted kill | 5 / 5 | The Tabernacle at Pendrell Vale, Mirror Shield, Cruel Deceiver |
 | in | (c) G125 (4): a target its controller must sacrifice | 4 / 4 | Arcum Dagsson, Ashling, the Extinguisher, Mercy Killing |
 | in | (c) the wipe boundaries (2): a rider on one object | 4 / 4 | Strip Bare, Street Sweeper, Corrosive Ooze |
 | in | (a) a destroy of a creature a player chooses (CR 701.8a) | 4 / 4 | Imperial Edict, Wei Assassins, Sadistic Shell Game |
 | in | (c) G119 (2): a cost out of reach | 1 / 1 | Aetherflux Reservoir |
 
+The classes are the builder's labels; every card's direction was checked (the review).
+Relabelled by the review, the directions unchanged: Dead Ringers, Friendly Fire, Six-Sided
+Die and Inquisitor's Snare are targeted (from "an untargeted kill" to the targeted class),
+Arcum's Whistle a delayed kill of its target (G119 (1)), No Quarter untargeted (from the
+targeted class), Tornellan Protector a damage-prevention misread (from "a sweep") and
+Flaming Gambit out by the damaged player's choice (from the planeswalker-only class).
+`lanes-classes.txt` keeps the first labels.
+
 No (d) card: Sarkhan the Mad, the recount's one, is settled by G125 (4). Besides the key,
-`removal|you|target` is added on 3,131 cards and `removal|you|damage` on 1,827 (the
-proof), and six cards move on `voltron_matters|you|carrier` (below).
+`removal|you|target` is added on 3,131 cards (and, until fix round 1 deleted it,
+`removal|you|damage` on 1,827: the proof), and six cards move on `voltron_matters|you|carrier` (below).
 
 ### The ledger (a0942bbc, 0ddb7c0a)
 
@@ -152,9 +166,10 @@ X" parked on a tap or a life loss is none), `target_and_mass_damage_read_as_swee
 (Sonar Strike), the last two listed misparses. Every one of the 23 cards targets the
 permanent it removes ("any target", "target creature", "target nonland permanent",
 "target Equipment"), so each row has a `removal|you|target` twin (`_removal_rows`); the
-second round (G132 (2)) gives the rows whose removal is damage a `removal|you|damage` twin
-and splits Argentum Masticore's destroy (`event_opened_parked_destroy_held`) from the three
-burns (`event_opened_parked_damage_held`). On the
+second round (G132 (2)) gave the rows whose removal is damage a `removal|you|damage` twin,
+deleted with the subject by fix round 1, and split Argentum Masticore's destroy
+(`event_opened_parked_destroy_held`) from the three burns (`event_opened_parked_damage_held`),
+which stays. On the
 bulk each row fires on its pins alone (The Great Aerie apart; the readers probe's `ledger`).
 
 ### The readers, before and after (`readers-diff.txt`; out / in, legal anywhere)
@@ -211,22 +226,33 @@ bulk each row fires on its pins alone (The Great Aerie apart; the readers probe'
   - Despotic Scepter: "Destroy target permanent you own" (the owner's "Yours, everywhere");
   - Staff of Compleation: "{T}, Pay 1 life: Destroy target permanent you own" (the same
     ruling).
-- SERVE: the `burn` preset ("Burn / pingers") reads `direct_damage`, the key's
-  `removal|you|damage` subject (`labels.damages_one`, emitted by the lane and by the ledger
-  rows whose removal is damage, which get a `damage` twin: G132 (2), Argentum Masticore's
-  destroy split into a row of its own) and a concept arm over the wipe label's damage links
-  (`labels.damages_all`: a `sweeps` link by damage, no ultimate), the smallest structural
-  read of a damage sweep (`direct_damage` holds a sweep only where it also hits a player).
-  The first build read the key's damage links alone; G132 (2) keeps damage sweeps and the
-  ledger's damage. It moves 1,217 / 219 legal (`burn-classes.txt`): out, 1,205 with no
-  damage link (destroy, exile, tuck, sacrifice, shrink, bounce: Murder, Beast Within, Chaos
-  Warp), 7 fights (Plow Through, Kogla, the Titan Ape, Rhino's Rampage, Hivespine Wolverine,
-  Kogla and Yidaro, Sawblade Slinger, The Curse of Fenric) and 5 with damage to your own
-  permanents or the card itself only (Goblin Tinkerer, Rile, Spiteful Bully, Whiptail
-  Moloch, Wicked Guardian), as G132 (2) rules; in, 196 damage sweeps the key never held
-  (Pyroclasm, Anger of the Gods, Blasphemous Act: the sweep arm reads every one, not only
-  those the old preset held) and 23 damage kills newly in the key with no player damage
-  (Aether Flash, Caltrops, Circle of Flame, Guilty Conscience, Sarkhan the Masterless).
+- SERVE: the `burn` preset ("Burn / pingers") reads `direct_damage` alone (fix round 1,
+  the owner's ruling of 2026-12-14 night, "Damage that can hit a player"): damage whose
+  recipient can be a player, which is what `lanes.core_makers._direct_damage` already holds
+  (any target, a target player or opponent, each opponent, each player, "each creature and
+  each player"; not damage to "you" alone): Lightning Bolt ("deals 3 damage to any
+  target"), Purphoros, God of the Forge ("deals 2 damage to each opponent"), Earthquake ("X
+  damage to each creature without flying and each player"). Damage that can only hit
+  creatures or other permanents is removal or a board wipe, served by those pages, and a
+  destroy-only card or a fight is no burn. The first build's reading, the coordinator's
+  G125 (3) ("`direct_damage` and the key's damage routes") and G132 (2) ("keeps damage
+  sweeps" and the ledger's damage), built as a `removal|you|damage` subject and a concept
+  arm over the wipe label's damage links, is replaced: on scoring run N174 it put
+  creature-only damage and 196 new sweeps on the page and made Abrade its first card
+  (Temur Roar: Abrade in, Purphoros out). With nothing else reading it, the `damage`
+  subject, `labels.damages_one` / `damages_all` and the ledger's eight `damage` twins are
+  deleted. The preset moves, legal anywhere (`burn-movers.txt`, from the dumps' lanes and
+  links): against main 2,037 out and none in: 820 with damage to creatures or other
+  permanents only (Abrade: "3 damage to target creature"; Acceptable Losses: "5 damage to
+  target creature"; Aerial Volley: "3 damage divided as you choose among one, two, or three
+  target creatures with flying") and the reviewed build's 1,217 with no damage of the
+  burn kind (Murder: "Destroy target creature"; Plow Through, a fight; Rile: "1 damage to
+  target creature you control"); against the reviewed build 1,039 out and none in: 201
+  damage sweeps of the concept arm (Pyroclasm: "2 damage to each creature"; Anger of the
+  Gods: "3 damage to each creature"; Blasphemous Act: "13 damage to each creature") and 838
+  with the `damage` subject (Abrade, Acceptable Losses; Aether Flash: "deals 2 damage to
+  it", a creature entering). Every planeswalker-only burn the key let go (Lava Axe, Boros
+  Charm) stays, by `direct_damage`.
 - GATE: the membership floor's voltron fallback (`voltron_matters|you|carrier`, the low
   commander-damage subject a creature with no other plan takes) moves on six cards,
   each right by its own rule (texts read): Rats of Rath ("Destroy target artifact,
@@ -290,15 +316,74 @@ The first build (through 6dafe53f) put three offers to the owner; the coordinato
    brief ("do NOT add it to the subject"), which G132 calls wrong: it took the link's
    `targeted` for the spell's targeting.
 2. THE `burn` PRESET: reading B in part. Damage sweeps and the ledger's damage cards are
-   burn; fights and damage to your own permanents only are not (above).
+   burn; fights and damage to your own permanents only are not. Replaced by the owner's
+   ruling of 2026-12-14 night (fix round 1, above): damage that can hit a player.
 3. THE 2HG BUCKET'S ULTIMATE EMBLEMS: reading B. Out, by G118 (above).
 4. The crimes lists stay in the outputs (`readers-diff.txt`, `crimes` lines) for the crimes
    slice, which changes the serve.
 
-No new offer is decided here. One consequence for the record: the sweep arm puts 196
+No new offer is decided here. One consequence for the record: the sweep arm put 196
 legal damage sweeps the old preset never held into the `burn` preset (Pyroclasm, Anger of
-the Gods, Blasphemous Act), beside keeping the ones it held.
+the Gods, Blasphemous Act), beside keeping the ones it held; fix round 1 took the arm out.
 
 ### What is left
 
 The backlog's "What the removal keys' part three left".
+
+### Fix round 1
+
+Outputs: `~/mtg/tuner-work/cause-graph/impact/removal-key-fix1/` (`burn_movers.py` →
+`burn-movers.txt`; `lanes_breakdown.py` → `lanes-breakdown-92a2df46.txt`; the full dump
+`dump-92a2df46/` and `verdict-92a2df46-vs-main.txt`).
+
+THE REVIEW (`~/mtg/tuner-work/cause-graph/drafts/review-removal-key.md`) said MERGE AFTER
+TEXT FIXES: the Aura sentence named Venom, whose kill is of "the other creature" (three
+Auras known wrong, the backlog); the backlog's Paroxysm line contradicted the `target`
+subject it holds; three backlog items were missing (`on_host` read off the trigger's event,
+seven targeted removals read untargeted, Gilded Ambusher); six cards of the lanes table
+were mislabelled (their direction right); and the `burn` preset's sweep arm brought in 196
+damage sweeps beyond G132 (2)'s words.
+
+THE OWNER'S RULING (2026-12-14 night, on scoring run N174, where Temur Roar took Abrade in
+and Purphoros out): the "Burn / pingers" page is "Damage that can hit a player". It
+replaces G125 (3) and G132 (2).
+
+BUILT. (1) The `burn` preset reads `direct_damage` alone (above: `_direct_damage` already
+is damage whose recipient can be a player, and no second walk was written); its concept
+arm and the read of the `damage` subject are gone, and its description says what it holds.
+What the read does with the three shapes the brief named: a card whose only player damage
+is combat damage has no damage instruction, so it is not burn (combat damage is no
+`DealDamage` effect; a trigger that "deals N damage to that player" is one, and is); damage
+to its own controller alone is not burn (the read's bare-`Controller` exclusion:
+Aftershock's "3 damage to you"); a planeswalker's ultimate is not held back (the nested
+read takes an emblem's granted damage), so a walker whose only damage that can hit a player
+is its ultimate is in the preset, as on main: Chandra, Spark Hunter, Koth of the Hammer,
+Koth, Fire of Resistance, Lukka, Wayward Bonder, Lukka, Coppercoat Outcast, Narset of the
+Ancient Way, Ral, Izzet Viceroy, Nicol Bolas, Planeswalker, Nicol Bolas, the Deceiver,
+Kaya, Orzhov Usurper, The Royal Scions and Sorin the Mirthless (read from their texts, not
+checked against `reads.is_ultimate`). Whether an ultimate's damage is burn is an offer for
+the owner (G118 takes ultimates out of the removal keys, not out of `direct_damage`);
+nothing is decided here. (2) Nothing else read `removal|you|damage`, so the subject, its
+emitter arm, `labels.damages_one` / `damages_all` and the ledger's eight `damage` twins are
+deleted (`_removal_rows` makes a row and its `target` twin); the split of Argentum
+Masticore's destroy row from the three burns stays. (3) The review's text fixes 1 to 4 and
+6 as worded (fix 4's relabels in the table above, the counts moved with them), and its fix
+5 as this round's `burn` bullet above.
+
+PROOF. The preset's movers (legal anywhere, `burn-movers.txt`): against main 2,037 out,
+none in; against the reviewed build 1,039 out, none in (the `burn` bullet above). Tests
+(`test_links_removal_keys.py`): Lightning Bolt, Purphoros, God of the Forge, Earthquake
+and Lava Axe in the preset, Abrade, Blasphemous Act, Pyroclasm, Murder and Prey Upon out
+(Purphoros, Earthquake, Abrade and Blasphemous Act also in the preset's own fixture); Shock and Aether Flash with no `damage`
+subject, the ledger rows' subjects `""` and `target` only. Each was shown to fail with its
+change reverted: the reviewed preset fails Abrade, Blasphemous Act and Pyroclasm; main's
+(`direct_damage` and the key) Abrade and Murder; the preset without `direct_damage` the
+four that hit a player; the `damage` arm restored fails Shock and Aether Flash; a `damage`
+twin restored fails the ledger pins. The full dump of 92a2df46 against main's baseline
+`f3e21dac…` (`verdict-92a2df46-vs-main.txt`): numbers none on 850,728 cells, card basics
+none, link facts and link values 0 cards, the need-read numbers none, need pages 503 / 342
+with none changed, the table scan 31 rows ok; VERDICT: TUNER-READ VALUES MOVED (scoring
+run needed): lanes on 3,430 cards (`lanes-breakdown-92a2df46.txt`): 344 on the key (188
+out, 162 in, as reviewed), six of them also on `voltron_matters|you|carrier`, and 3,080
+gaining `removal|you|target` alone; no `damage` subject anywhere, so the reviewed build's
+four cards that moved on `damage` alone no longer move.

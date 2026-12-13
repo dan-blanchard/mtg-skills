@@ -134,8 +134,7 @@ labels, part three: the removal key", 2026-12-14; outputs
   drops its enchant restriction (the 27 faces below) reads no enchant ability: none is in
   the key today.
 - **Ledger rows the `removal` key keeps** (23 cards, eleven rows, each with a `target`
-  twin and, where the removal is damage, a `damage` twin)
-  until the links read: a parked clause opening on its own event
+  twin) until the links read: a parked clause opening on its own event
   (`deaths._recovered_held`: Argentum Masticore, Chomping Mastasaur, Keranos, Magma
   Pummeler); a parked burn of a counted amount (`deaths._recovered_amount`: nine cards); the
   targeted half of a parked "target creature and each other" damage and Combo Attack's two
@@ -149,9 +148,6 @@ labels, part three: the removal key", 2026-12-14; outputs
   enchantments; Basalt Golem's delayed one) is in no removal key: the view takes a sacrifice
   only of a target (G125 (4)). Whether an Aura's own creature sacrificed is removal is the
   same question as its destroy, which the key holds.
-- **The `burn` preset's sweep arm reads every damage sweep** (`labels.damages_all`), so
-  196 legal sweeps it never held entered with G132 (2) (Pyroclasm, Anger of the Gods);
-  fights and damage to your own permanents only left by the same ruling.
 - **The shared removal walk's granted-body read takes no ultimate out**
   (`removal_tutors._removal_answers`' second loop skips no `out_of_reach` unit): an
   ultimate's emblem damage (Koth of the Hammer's [-5], Chandra, Spark Hunter's [-7]) is an
@@ -168,6 +164,25 @@ labels, part three: the removal key", 2026-12-14; outputs
   key, so 119 legal untargeted kills are newly on it (Ohran Viper, Aether Flash, Alaborn
   Zealot, the Aura kills) and the planeswalker-only burns are off it (Lava Axe and Boros
   Charm, crimes by CR 700.13).
+- **`on_host` read off the trigger's event.** `deaths` marks a link `on_host` where the
+  trigger watches the enchanted creature (`event is tree.card_enchant_filter`), whatever
+  the instruction takes, so Venom, Venomous Fangs and Infinite Authority ("destroy the
+  other creature") read as killing the creature they enchant: the `target` subject and the
+  no-board interaction count take them (the owner was shown them in his 41), and the
+  removal number counts each once (`repeatable` false). Fixing it moves the number: a
+  scored slice.
+- **Targeted removals read untargeted.** Seven legal cards whose text targets the
+  permanent they remove have no `targeted` link and so no `removal|you|target`: Dead
+  Ringers, Friendly Fire, Impact Resonance, Inquisitor's Snare, Arcum's Whistle (a delayed
+  kill of its target, G119 (1)), Six-Sided Die, Alpha Brawl (in the key before, it leaves
+  the no-board count). Two shapes (the dump's links): a removal the recovery stage reads
+  from a parked clause carries no `targeted` (Arcum's Whistle, Dead Ringers, Friendly
+  Fire, Impact Resonance: verb `Unimplemented`), and a typed destroy or damage of an "it"
+  / "that creature" after an earlier target (Inquisitor's Snare, Six-Sided Die, Alpha
+  Brawl). Read by the subject and `labels._sacrifices_its_target` only (no number): with
+  the crimes slice, which reads the same fact.
+- (low) Gilded Ambusher's "deals damage to them" (each opponent) is read as damage to a
+  creature (in the key on main and here): one more of G125 (1)'s shape.
 - **Incriminate and Star Athlete** hold a targeted sacrifice the view does not take (the
   player picks one of two targets; the controller may decline): as G125 (4) words it.
 
@@ -207,8 +222,8 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
 - **Left by the odd offers' fixes** (that amendment; Paroxysm, Lluwen, Imperfect
   Naturalist, Hibernation Sliver, Get Out and Become Anonymous are done):
   - Paroxysm now also holds the `removal|you|` key, as Yoke of the Damned does (right by
-    its text; since the removal keys' part three, by the view, without its `target`
-    subject: an Aura's kill of its own creature is no `targeted` link). Its trigger repeats each upkeep until a land is revealed; the
+    its text; since the removal keys' part three, by the view, with the `target` subject by its Aura spell
+    (G132 (1); the link itself is not `targeted`, CR 115.1b)). Its trigger repeats each upkeep until a land is revealed; the
     number reads one take at the one condition value (an Aura on its creature counts once),
     a floor.
     The owner kept it in the removal row ("In, as built", 2026-12-14); the +3/+3 it gives
