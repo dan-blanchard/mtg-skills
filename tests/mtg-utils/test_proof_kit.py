@@ -1991,7 +1991,8 @@ def test_an_interrupt_keeps_the_lock_and_starts_nothing(tmp_path, monkeypatch, s
         time.sleep(0.5)
         assert _lock_is_held(lock)  # the workers still run, and hold it
         assert parent.wait(timeout=60) != 0
-        assert all(_gone(pid) for pid in pids)
+        # the parent ended its workers (or waited for them) before it exited
+        assert all(_gone(pid, 2) for pid in pids)
         assert not _lock_is_held(lock)  # free once the last worker exited
         assert not (tmp_path / "started-next1").exists()  # no step started after
         assert not (tmp_path / "started-next2").exists()
