@@ -3156,3 +3156,25 @@ def test_basic_type_choice_canary():
         assert head["effect"]["target"]["type_filters"] == ["Land"]
         assert head["target_choice_timing"] == "Resolution"
         assert head["sub_ability"]["effect"]["type"] == "Destroy"
+
+
+@pytest.mark.retirement_canary
+def test_card_zone_recipient_canary():
+    """Dead Reckoning's "You may put target creature card from your graveyard
+    on top of your library. If you do, ~ deals damage equal to that card's
+    power to target creature": phase types the damage on ``ParentTarget``,
+    the card in the graveyard. The stage writes Flame Slash's ``Typed``
+    creature."""
+    (rec,) = test_phase_records("Dead Reckoning")
+    damage = rec["abilities"][0]["sub_ability"]["effect"]
+    assert damage["target"] == {"type": "ParentTarget"}, (
+        "misparsed_shapes card zone recipient: RETIRE-READY — phase types Dead "
+        "Reckoning's second target. Delete _card_zone_recipients and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]["effect"]
+    assert fixed["target"] == {
+        "type": "Typed",
+        "type_filters": ["Creature"],
+        "controller": None,
+        "properties": [],
+    }

@@ -2244,7 +2244,8 @@ class PowerDamageTarget:
 
 
 _POWER_DAMAGE_TO_RX = re.compile(
-    r"\bdeals? damage equal to (?:its|his|her|their) power to ", re.IGNORECASE
+    r"\bdeals? damage equal to (?:its|his|her|their|that card's) power to ",
+    re.IGNORECASE,
 )
 _POWER_DAMAGE_TARGET = comb.seq(
     comb.opt(comb.phrase({"up"}, {"to"}, {"one"})),
@@ -2275,7 +2276,9 @@ def power_damage_target(text: str) -> PowerDamageTarget | None:
     of ``text`` names: "it deals damage equal to its power to target attacking
     or blocking creature an opponent controls" (Spirit Flare), "to target
     creature" (Crush Underfoot), "to up to one target creature" (Thorin,
-    Mountain-king). ``None`` when ``text`` holds no such clause, more than one,
+    Mountain-king); "deals damage equal to that card's power to target
+    creature" (Dead Reckoning: a card the ability moved). ``None`` when
+    ``text`` holds no such clause, more than one,
     or a recipient that is no target creature ("to the player" — Delirium; "to
     him" — Garruk Relentless; "to that creature" — Alpha Brawl)."""
     found = list(_POWER_DAMAGE_TO_RX.finditer(text))

@@ -150,3 +150,13 @@ def test_lands_of_each_basic_type_destroyed_are_land_destruction():
 
 
 # ── A target read as yours ────────────────────────────────────────────────────
+
+
+def test_a_second_target_after_a_moved_card_is_either_side():
+    """'… If you do, ~ deals damage equal to that card's power to target
+    creature' (Dead Reckoning; a misparsed_shapes row): a target creature,
+    either side's."""
+    (link,) = _creature_damage("Dead Reckoning")
+    assert link.whose == "either"
+    assert link.targeted
+    assert removes_one(link)

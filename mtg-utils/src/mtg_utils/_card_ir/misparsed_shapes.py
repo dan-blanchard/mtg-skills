@@ -917,6 +917,21 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   triggers, the one card at v0.133.0. ``test_basic_type_choice_canary``
   fails once phase types the choice.
 
+* **A second target dropped after a card is moved.** "You may put target
+  creature card from your graveyard on top of your library. If you do, ~
+  deals damage equal to that card's power to target creature." (Dead
+  Reckoning) is typed with the damage on ``ParentTarget``: the card moved,
+  in a graveyard, which is dealt no damage (CR 120.1; a card in a graveyard
+  is no permanent, CR 110.1). Where the object the chain named just before
+  is a card in a graveyard, hand, library or exile and the description
+  names a target creature as the recipient (the shared clause grammar,
+  :func:`~mtg_utils._card_ir.clause_grammar.power_damage_target`, which now
+  reads "that card's power" too), the target is written as phase writes "~
+  deals 4 damage to target creature" (Flame Slash: a ``Typed``
+  ``Creature``). The one ``DealDamage`` of ``ParentTarget`` after such a
+  card at v0.133.0. ``test_card_zone_recipient_canary`` fails once phase
+  types the target.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -2519,6 +2534,50 @@ def _bite_recipients(rec: dict) -> list[tuple[dict, PowerDamageTarget]]:
     return out
 
 
+#: The zones a card is in that is no permanent (CR 110.1, 400.1).
+_CARD_ZONES = frozenset({"Graveyard", "Hand", "Library", "Exile"})
+
+
+def _in_a_card_zone(filt: object) -> bool:
+    """Whether a filter names a card in a zone other than the battlefield (an
+    ``InZone`` property of :data:`_CARD_ZONES`)."""
+    return isinstance(filt, dict) and any(
+        isinstance(prop, dict)
+        and prop.get("type") == "InZone"
+        and prop.get("zone") in _CARD_ZONES
+        for prop in filt.get("properties") or ()
+    )
+
+
+def _card_zone_recipients(rec: dict) -> list[tuple[dict, PowerDamageTarget]]:
+    """Each ``DealDamage`` phase wrote on ``ParentTarget`` where the object
+    the chain named before it is a card in a graveyard, hand, library or exile
+    (no permanent, CR 110.1: damage is dealt to a battle, creature,
+    planeswalker or player, CR 120.1) and the description names a target
+    creature as the recipient (the shared clause grammar,
+    :func:`~mtg_utils._card_ir.clause_grammar.power_damage_target`): "You may
+    put target creature card from your graveyard on top of your library. If
+    you do, ~ deals damage equal to that card's power to target creature"
+    (Dead Reckoning, the one at v0.133.0): phase dropped the second target
+    and wrote the damage on the moved card. It is written as phase writes "~
+    deals 4 damage to target creature" (Flame Slash: a ``Typed`` creature)."""
+    out: list[tuple[dict, PowerDamageTarget]] = []
+    for body, description, _trig, earlier in _described_bodies(rec):
+        effect = body.get("effect")
+        if not (
+            isinstance(effect, dict)
+            and effect.get("type") == "DealDamage"
+            and (effect.get("target") or {}).get("type") == "ParentTarget"
+            and earlier.last is not None
+            and _in_a_card_zone(earlier.last.get("target"))
+        ):
+            continue
+        read = power_damage_target(description)
+        if read is not None:
+            out.append((effect, read))
+    return out
+
+
 def _least_or_most(chosen: ChosenCreature) -> list[dict]:
     """The ``PtComparison`` phase writes for "a creature with the least toughness
     among creatures your opponents control" (Olórin's Searing Light's "the
@@ -3726,10 +3785,12 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     spell_sources = _spell_sources_damaged(rec)
     fallback_players = _fallback_players_damaged(rec)
     rests = _rest_destroyed(rec)
+    zone_recipients = _card_zone_recipients(rec)
     basic_type_choices = _parked_basic_type_choices(rec)
     enchanted_watches = _untyped_enchanted_triggers(rec)
     attached_controllers = _attached_controllers_damaged(rec)
     found = (
+        zone_recipients,
         basic_type_choices,
         enchanted_watches,
         rests,
@@ -3789,6 +3850,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for effect, read in zone_recipients:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"] = _power_damage_filter(read)
     for body, kind in basic_type_choices:
         target = memo[id(body)]
         assert isinstance(target, dict)
