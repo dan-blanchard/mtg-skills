@@ -82,7 +82,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
 - **Captain's Hook and the Grafts** read the creature they leave as yours (`host_side`);
   equip attaches to a creature you control (CR 702.6a), but a creature another player gained
   control of can be the one they leave.
-- **The "instead" sweeps read as reach one** (fix round 1, the review's L2): the fallback
+- **Sweeps read as reach one** (fix round 1, the review's L2): the fallback
   `Any` cards whose `targeted` the slice fixed also read REACH ONE where the text sweeps:
   Witch's Vengeance ("Creatures of the creature type of your choice get -3/-3": 0.7257 on
   Commander, in the removal row, out of the wipe row; a one-type sweep is a wipe by the
@@ -94,8 +94,8 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   reads 0 and is out of every removal row since its misread damage link went, though the
   "unless" is a punisher edict by the owner's rulings of 2026-12-11; Torment of Scarabs,
   Painful Quandary and Blazing Archon make no sacrifice link either.
-- **A damage-repeat trigger on a source naming no controller** (the review's L5, an odd
-  offer, undecided): `damage_doubling|you|repeat` is "a trigger on YOUR source's damage
+- **A damage-repeat trigger on a source naming no controller** (the review's L5; the
+  coordinator's G128 (2): Reading B, to be fixed in a small lane slice of its own): `damage_doubling|you|repeat` is "a trigger on YOUR source's damage
   dealing that much again to players", and `reads.repeats_damage_to_players` admits a
   watched source whose filter names no controller. Two cards hold the key by that shape
   (of the 16 holding it; the others watch the card itself or your own creatures): Justice
@@ -113,6 +113,18 @@ switches: the link misreads its recount found", 2026-12-14; outputs
 - **`targets_player` left** (fix round 1, item M2): "Comet deals damage … to a creature or
   player" (Comet, Stellar Pup's 4 or 5) names a player with no "target" (CR 115.10a), typed
   as phase types "target creature or player": no structure tells them apart; held.
+  The fact also misses players a text targets (the fix round's verification: 7 of a seeded
+  sample of 20 cards, each false before the round too): abilities a static grants
+  (Bladeback Sliver, Sorcerer's Wand, Cautery Sliver: `targets_a_player` walks the static's
+  unit, which holds no instructions), clauses phase parks (Flame Wave, Lavalanche, Do or
+  Die: the recovered links carry no `targets_player`), and Braids's Frightful Return's
+  chapter III (phase drops "target opponent"). For the crimes slice.
+- **Divine Reckoning's `keep_n_wrath|each|` comes from a bridge row's oracle match** (fix
+  round 1's verification), not from structure, since the slice's row wrote the card in
+  Duneblast's form. A Shape-C arm (`_keep_n_tracked_rest`) that takes the `TargetOnly` of
+  `reads.chosen_by_each_player_of_their_own` would read it structurally and stand the
+  bridge row `keep_n_wrath_unimplemented_choose` down for it. The row's census ("4 fire")
+  does not count it.
 - **`targeted` left** (fix round 1, item L1): Goblin Kites ("Flip a coin at the beginning
   of the next end step. If you lose the flip, sacrifice that creature", the creature a
   target) has no sacrifice link at all; held.

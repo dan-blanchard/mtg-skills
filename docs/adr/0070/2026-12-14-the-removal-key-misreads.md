@@ -130,7 +130,10 @@ Combat (`DeathLink.keeps`, `Board.past_kept`), so fix round 1 gives its link `ke
 the structure: the shared `reads.kept_by_each_player` (a mass instruction sparing the
 tracked set whose nearest earlier clause is a `TargetOnly` of the scoped player's own
 permanent under an `All` player scope, `reads.chosen_by_each_player_of_their_own`, which
-the `keep_n_wrath` lane's Shape-B walk now reads too) and the number that choice takes
+the `keep_n_wrath` lane's Shape-B walk now calls in place of its own test, no lane moving;
+Divine Reckoning's own `keep_n_wrath|each|` comes, since the slice's row wrote it in
+Duneblast's form, from the bridge row `keep_n_wrath_unimplemented_choose`'s oracle match
+(on main it came from Shape B), not from this read: the backlog) and the number that choice takes
 (`effect_target_count`: one). Divine Reckoning theirs 0.6842 / 0.6978 / 0.7697 ->
 0.6648 / 0.5480 / 2.3375, yours 0.7478 / 0.7626 / 0.8413 -> 0.9411 / 0.6881 / 1.2336
 (limited / Brawl / Commander; Cataclysm's figures exactly); per use theirs 0.9007 /
@@ -153,7 +156,9 @@ board-wipe boundaries (2026-12-13) both are wipes: no ultimate, no rider on one 
 not one combat's creatures, not an own-token cleanup. Lanes: both gain `mass_removal|you|`
 and `mass_removal|you|creature`. No other card of the bulk has a mass instruction sparing
 a choice each player makes of their own (fix round 1's `scan-m1.txt`: Consuming Tide's
-return, Disciple of Caelus Nin's phasing and Urza's Sylex's lands are not this shape).
+return of the nonland permanents not chosen (it has no leave link at all; a bridge-ledger
+row holds its `bounce_tempo`), Disciple of Caelus Nin's phasing and Urza's Sylex's lands
+are not this shape).
 
 **4. Land-only destruction read untyped.**
 
@@ -288,7 +293,7 @@ of 503 pages change in order (499 in values), the three Grafts move on 468 pages
 Reckoning and Last One Standing 277 (best 1,604 and 1,339), the player-damage cards 71 to
 282 (deepest change at 419); on Historic Brawl 336 of 342 (340 in values): Stitcher's
 Graft 320, Divine Reckoning 166, Captain's Hook 150, Lotleth Giant and Demanding Dragon 39
-each, Sundering Titan 7, none above place 208. Against the state before fix round 1
+each, Sundering Titan 11 (its values change on 7), none above place 208. Against the state before fix round 1
 (`proof-kit duck-diff` of the coordinator's dump and 2abe87bb's,
 `duckdiff-coord-vs-2abe87bb.txt`; main's dca5ed35 changed `need_reads.py` alone and moved
 nothing the kit dumps by its own verdict, and nothing outside fix round 1's movers differs,
@@ -312,7 +317,7 @@ said NOT YET for one code change and listed more; the fix round (outputs
 - **M1, Divine Reckoning's keep** (2184e304): above, item 3. The shared
   `reads.kept_by_each_player` (with `chosen_by_each_player_of_their_own` and
   `spares_tracked_set`, which `bridge_ledger`'s keep-N walks now import rather than keep a
-  copy, no lane moving) gives the link `keeps` 1. It reaches Divine Reckoning alone on the
+  copy, no lane moving; Divine Reckoning's lane itself is the bridge row's, see item 3) gives the link `keeps` 1. It reaches Divine Reckoning alone on the
   whole bulk (`scan-m1.txt`); Duneblast and Last One Standing keep 0.
 - **L4, the wider walk's side of a recovered target you control** (a1df5505): no card of
   the bulk has a link that `deaths._recovered_side`'s `YourTarget` branch alone decides at
