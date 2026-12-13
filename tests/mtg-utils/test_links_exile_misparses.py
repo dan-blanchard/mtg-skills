@@ -53,9 +53,9 @@ def test_chandra_exiles_herself_and_returns_transformed():
     )
     keys = _keys(CHANDRA)
     assert "exile_removal|you|" not in keys
-    # her Magic Origins siblings' keys (Kytheon, Hero of Akros; Jace, Vryn's
-    # Prodigy): the maker view takes a transformed return out later (G122 (1))
-    assert {"self_blink|you|", "blink_flicker|you|enabler"} <= keys
+    # a return as another face is in no blink key, as her Magic Origins
+    # siblings' (Kytheon, Hero of Akros; Jace, Vryn's Prodigy) (G122 (1))
+    assert "self_blink|you|" not in keys
 
 
 # ── Token copies parked, their delayed exile typed on the chosen creatures ──

@@ -11,7 +11,6 @@ from mtg_utils._analysis._subtypes import CREATURE_SUBTYPES
 from mtg_utils._analysis.lanes._shared import (
     _LAND_SUBTYPE_WORDS,
     _OPP_TOP_WRAPPER_SCOPES,
-    _SELF_BLINK_RETURN_TAGS,
     _TAP_EVENTS,
     _kept,
     _names_lands,
@@ -876,53 +875,24 @@ def _legends_historic_matters(tree: ConceptTree) -> list[Signal]:
 
 
 def _self_blink_lane(tree: ConceptTree) -> list[Signal]:
-    """self_blink (§F) — the self-exile-and-return engine (CR 611.2b
-    durations; contrast 603.6c): an effect-role ``ChangeZone {target:
-    SelfRef, destination: Exile}`` whose SAME unit chains a return —
-    another ``ChangeZone`` to the Battlefield naming the exiled object
-    (ParentTarget / TrackedSet through a ``CreateDelayedTrigger`` —
-    Aetherling's probed shape; the effect-chain walk flattens the delayed
-    trigger's inner return into the unit). Live is kept-mirror-ONLY ("no
-    clean structural IR form" — STALE for the v0.9.0 mirror). Cost-exiles
-    live in cost leaves and self-exclude; exiling ANOTHER target (Banisher
-    Priest, Oblivion Ring) fails the SelfRef gate. The "~-substituted raw"
-    residue tail live's fulltext detector catches is SUPPLEMENT — logged.
-    Two corpus-measured gates (97 over-fires without them; SCOPED by
-    per-shape live measurement, not blanket — the parity-before-veto
-    lesson): a Saga LORE-CHAPTER unit never fires (the transforming-Saga
-    chapter-III "Exile this Saga, then return it … transformed" — The
-    Restoration of Eiganjo family, 29 corpus, live uniformly no-fire;
-    CR 714.2b + 712 — a one-shot flip vehicle, not a blink engine), and a
-    GRAVEYARD-origin return never counts as the return half (unearth's
-    Graveyard→Battlefield self-return — Anathemancer; CR 702.84a —
-    graveyard recursion whose exile is the delayed unearth cleanup). The
-    NON-Saga transform flips stay IN: live fires the ability/dies forms
-    (Clive / Elesh Norn / Liliana, Heretical Healer — measured), so a
-    transform veto there would regress live members. Scope "you"
-    (granularity a chain-join).
-    """
-    for unit in tree.units:
-        if unit.origin not in ("ability", "trigger"):
-            continue
-        if trigger_counter_filter(unit.node)[0] == "lore":
-            continue  # a Saga chapter (CR 714.2b) — a flip, not a blink
-        czs = [
-            c
-            for c in unit.effect_concepts("change_zone")
-            if tag_of(c.node) == "ChangeZone"
-        ]
-        if not any(
-            change_zone_dirs(c.node)[1] == "Exile"
-            and tag_of(getattr(c.node, "target", None)) == "SelfRef"
-            for c in czs
-        ):
-            continue
-        for c in czs:
-            origin, dest = change_zone_dirs(c.node)
-            if dest != "Battlefield" or origin == "Graveyard":
-                continue  # the unearth-style graveyard self-return
-            if tag_of(getattr(c.node, "target", None)) in _SELF_BLINK_RETURN_TAGS:
-                return [Signal("self_blink", "you", "", c.raw, tree.name, "high")]
+    """``self_blink|you|``: the card exiles itself and comes straight back to
+    its controller (CR 400.7: a new object, which enters and leaves, CR 603.6a,
+    603.6c — "Exile this creature. Return it to the battlefield under its
+    owner's control at the beginning of the next end step", Aetherling). A
+    view over the derived links (ADR-0070, "the blink lanes become labels"):
+    the ``links.labels.blinks_itself`` label, which states each condition once.
+    A card that returns as another face is no blink (Kytheon, Hero of Akros;
+    a back-face Saga put back "(front face up)", read as the card reads it:
+    ``labels.blink_key_view_links``; the coordinator's G122 (1)), nor one
+    returned under an opponent's control (Sol'Kanar the Tainted: G124), nor a
+    creature sacrificed and returned from the graveyard (Rescue from the
+    Underworld: G127 (1))."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import blink_key_view_links
+
+    if blink_key_view_links(tree, "self_blink"):
+        return [Signal("self_blink", "you", "", "", tree.name, "high")]
     return []
 
 

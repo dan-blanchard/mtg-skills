@@ -168,7 +168,7 @@ from mtg_utils._card_ir.recovery import (
     YOUR_TARGET,
     read_clause,
 )
-from mtg_utils._card_ir.trees import phase_face_names, trees_for
+from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
@@ -7582,11 +7582,9 @@ def _leave_links_at(card: dict, share: terms.Share | None) -> tuple[DeathLink, .
                 # reached only when the card transforms: no moment its
                 # controller picks from the hand (a Saga chapter I there is
                 # no cast)
-                link = replace(link, back_face=True, own_moment=False)
-                if link.whose == "self" and link.returns:
-                    # the card's own back face put back with no "transformed"
-                    # enters front face up (CR 712.14): another face
-                    link = replace(link, transformed=not link.transformed)
+                link = returned_front_face_up(
+                    replace(link, back_face=True, own_moment=False)
+                )
             if modal or faces:
                 link = replace(link, modal=modal, faces=faces, every_mode_sweeps=every)
             if x_cost and any(t.endswith(":paid") for t in link.narrowed):
@@ -7704,3 +7702,32 @@ def card_counter_placements(card: dict) -> tuple[CounterPlacement, ...]:
 
 #: The layouts whose second face is reached only by turning the card over.
 _TRANSFORMING_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
+
+
+def returned_front_face_up(link: DeathLink) -> DeathLink:
+    """A link of a transforming card's back face as the card reads it: the
+    card's own back face put back with no "transformed" enters front face up
+    (CR 712.14: "A double-faced card put onto the battlefield from a zone other
+    than the stack enters the battlefield with its front face up by default"),
+    so it returns as another face (``transformed`` turned over: The Argent
+    Etchings' "Exile this Saga, then return it to the battlefield (front face
+    up)")."""
+    if link.whose == "self" and link.returns:
+        return replace(link, transformed=not link.transformed)
+    return link
+
+
+def is_back_face(tree: ConceptTree) -> bool:
+    """Whether ``tree`` is the face of a transforming card (CR 712.2) reached
+    only by turning it over, read off the face's own phase record: a face past
+    the first (``face_index``) of a card whose ``layout`` is one of
+    :data:`_TRANSFORMING_LAYOUTS`. The per-tree reading of
+    :func:`card_leave_links`' back face, for a reader that holds a tree and not
+    the card (a signal lane: ``labels.blink_key_view_links``)."""
+    name = tree.name.strip().casefold()
+    return any(
+        rec.get("layout") in _TRANSFORMING_LAYOUTS
+        and rec.get("face_index") not in (None, 0)
+        and str(rec.get("name") or "").strip().casefold() == name
+        for rec in phase_records_for(tree.oracle_id)
+    )

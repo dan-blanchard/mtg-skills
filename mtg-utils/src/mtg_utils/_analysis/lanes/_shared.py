@@ -806,12 +806,6 @@ def _unknown_mode_combat_damage_to_player(trig: object) -> bool:
 # Trigger modes marking a tap/untap payoff (CR 701.26a): phase's ``Taps`` /
 # ``TapsForMana`` (both "becomes tapped" family) + ``Untaps`` (Inspired).
 _TAP_EVENTS: frozenset[str] = frozenset({"taps", "untaps", "tapsformana"})
-# Self-return target tags for the self-blink return half (CR 611.2b): the
-# delayed return names the exiled object as ParentTarget / TrackedSet
-# (Aetherling) or SelfRef / TriggeringSource (granted-quote forms).
-_SELF_BLINK_RETURN_TAGS: frozenset[str] = frozenset(
-    {"ParentTarget", "TrackedSet", "SelfRef", "TriggeringSource"}
-)
 
 # (suspect_matters was ADR-0036/0037 folded to a bucket-B ``tree_synthesis``
 # arm; see ``_arm_suspect_matters``. The suspect verb/state discriminators

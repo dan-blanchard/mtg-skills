@@ -38,8 +38,9 @@ where a count or an offer is made.
 * :func:`blinks` / :func:`card_blink_links`, :func:`blinks_others` and
   :func:`blinks_itself` (:data:`BLINK_KEY_VIEWS`) — the exiles that come
   straight back to their controller, those a maker can aim at another
-  permanent of yours, and those of the card itself (the blink family).
-  Nothing reads them yet.
+  permanent of yours, and those of the card itself (the blink family): the
+  ``blink_flicker|you|enabler`` and ``self_blink|you|`` lanes emit on them
+  (:func:`blink_key_view_links`).
 """
 
 from __future__ import annotations
@@ -54,7 +55,9 @@ from mtg_utils._analysis.links.deaths import (
     card_leave_links,
     death_waits,
     feeds,
+    is_back_face,
     leave_links,
+    returned_front_face_up,
 )
 from mtg_utils._analysis.links.draws import YOURS as CARDS_YOURS
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
@@ -854,8 +857,8 @@ def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
 # back (CR 400.7: a new object; CR 603.6a, 603.6c: it enters and leaves). No
 # blink view is removal (:func:`removes` takes no ``back`` ``blink``), and none
 # is in :data:`KEY_VIEWS`, whose per-card form reads the removal links alone
-# (:func:`card_key_view_links`): :data:`BLINK_KEY_VIEWS` indexes them. Nothing
-# reads them yet.
+# (:func:`card_key_view_links`): :data:`BLINK_KEY_VIEWS` indexes them. The two
+# blink keys' lanes emit on them (ADR-0070, "the blink lanes become labels").
 
 #: Whose permanent a blink can return under its controller's own control: the
 #: card itself or another permanent of its controller's (CR 110.2).
@@ -930,11 +933,27 @@ BLINK_KEY_VIEWS: dict[str, Callable[[DeathLink], bool]] = {
 }
 
 
+def _tree_blink_reads(tree: ConceptTree) -> tuple[DeathLink, ...]:
+    """One tree's leave links as the card reads them for the blink views: a
+    tree's own links do not know a back face's return front face up
+    (``DeathLink.transformed``, turned over in ``deaths.card_leave_links``), so
+    the back face of a transforming card (``deaths.is_back_face``, its phase
+    record) is read as :func:`deaths.returned_front_face_up` reads it there,
+    and the per-tree views give the card's answer (The Argent Etchings' "Exile
+    this Saga, then return it to the battlefield (front face up)" is no
+    blink)."""
+    links = leave_links(tree)
+    if not any(link.whose == "self" and link.returns for link in links):
+        return links
+    if not is_back_face(tree):
+        return links
+    return tuple(returned_front_face_up(link) for link in links)
+
+
 def blink_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
-    """One tree's blinks (:func:`blinks`). A tree's own links do not know a
-    back face's return front face up (``DeathLink.transformed``): read a
-    double-faced card with :func:`card_blink_links`."""
-    return tuple(link for link in leave_links(tree) if blinks(link))
+    """One tree's blinks (:func:`blinks`), a back face read as the card reads
+    it (:func:`_tree_blink_reads`)."""
+    return tuple(link for link in _tree_blink_reads(tree) if blinks(link))
 
 
 def card_blink_links(card: dict, share: Share | None = None) -> tuple[DeathLink, ...]:
@@ -945,9 +964,10 @@ def card_blink_links(card: dict, share: Share | None = None) -> tuple[DeathLink,
 
 def blink_key_view_links(tree: ConceptTree, key: str) -> tuple[DeathLink, ...]:
     """One tree's links in the blink view of ``key`` (:data:`BLINK_KEY_VIEWS`),
-    with :func:`blink_links`' limit on a back face."""
+    a back face read as the card reads it (:func:`_tree_blink_reads`) — the
+    read the key's lane emits on."""
     view = BLINK_KEY_VIEWS[key]
-    return tuple(link for link in leave_links(tree) if view(link))
+    return tuple(link for link in _tree_blink_reads(tree) if view(link))
 
 
 def card_blink_key_view_links(

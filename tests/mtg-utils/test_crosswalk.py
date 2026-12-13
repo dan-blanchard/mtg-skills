@@ -12833,18 +12833,17 @@ def test_self_blink_chain_join():
     assert "self_blink" not in _keys("Oblivion Ring")
 
 
-def test_self_blink_saga_and_unearth_vetoes_scoped_by_live_parity():
-    """Corpus-measured, SCOPED gates (parity-before-veto): the
-    transforming-Saga lore-chapter flip ("Exile this Saga, then return it
-    to the battlefield transformed" — The Restoration of Eiganjo; 29
-    corpus, live uniformly no-fire; CR 714.2b) and unearth's
-    graveyard-origin self-return (Anathemancer — CR 702.84a) never fire —
-    but the NON-Saga transform flip live DOES fire (Liliana, Heretical
-    Healer's dies-flip, measured) stays IN: a blanket enter_transformed
-    veto would have regressed live members."""
+def test_self_blink_is_no_transform_and_no_unearth():
+    """The self-blink key is the ``labels.blinks_itself`` view (ADR-0070, "the
+    blink lanes become labels"): a return as another face is no blink, the
+    transforming-Saga chapter flip ("Exile this Saga, then return it to the
+    battlefield transformed" — The Restoration of Eiganjo) and a non-Saga
+    transform flip (Liliana, Heretical Healer's) alike (the coordinator's G122
+    (1)); unearth's graveyard-origin return (Anathemancer — CR 702.84a) takes
+    no permanent off the battlefield."""
     assert "self_blink" not in _keys("The Restoration of Eiganjo")
     assert "self_blink" not in _keys("Anathemancer")
-    assert ("self_blink", "you", "") in _idents("Liliana, Heretical Healer")
+    assert "self_blink" not in _keys("Liliana, Heretical Healer")
 
 
 # ── Batch 11: batch-10 adjudicated follow-ups ────────────────────────────────
