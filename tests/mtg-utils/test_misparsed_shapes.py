@@ -2894,3 +2894,35 @@ def test_aura_revealed_destroy_canary():
     for name in ("Erosion", "Coiling Oracle"):
         (other,) = test_phase_records(name)
         assert correct_misparsed_shapes(other) is other, name
+
+
+@pytest.mark.retirement_canary
+def test_milled_card_put_canary():
+    """Lluwen, Imperfect Naturalist's "mill four cards, then you may put a
+    creature or land card from among the milled cards on top of your library":
+    phase types the put's ``Or`` of ``Creature`` and ``Land`` with no zone, so
+    every read takes it as a tuck of a permanent. The stage writes Glowspore
+    Shaman's "a land card from your graveyard" (``controller: You`` and
+    ``InZone`` ``Graveyard`` on each arm); Glowspore Shaman, which names its
+    graveyard, is left alone."""
+    (rec,) = test_phase_records("Lluwen, Imperfect Naturalist")
+
+    def put(face: dict) -> dict:
+        return face["triggers"][0]["execute"]["sub_ability"]["effect"]
+
+    arms = put(rec)["target"]["filters"]
+    assert all(
+        arm.get("controller") is None and not arm.get("properties") for arm in arms
+    ), (
+        "misparsed_shapes milled card put: RETIRE-READY — phase types the zone "
+        "of Lluwen, Imperfect Naturalist's put. Delete _milled_card_puts and "
+        "this canary."
+    )
+    fixed = put(correct_misparsed_shapes(rec))
+    assert fixed["type"] == "PutAtLibraryPosition"
+    for arm in fixed["target"]["filters"]:
+        assert arm["controller"] == "You"
+        assert arm["properties"] == [{"type": "InZone", "zone": "Graveyard"}]
+    assert all(arm.get("controller") is None for arm in put(rec)["target"]["filters"])
+    (shaman,) = test_phase_records("Glowspore Shaman")
+    assert correct_misparsed_shapes(shaman) is shaman

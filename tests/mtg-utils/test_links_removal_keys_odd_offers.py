@@ -12,6 +12,8 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._analysis.links.labels import card_key_view_links, removes_for_a_row
 from mtg_utils._analysis.roles import removals_a_game
@@ -218,3 +220,39 @@ def test_fix_3_paroxysm(board, uses):
     assert impact(card, board, "yours")[0] == pytest.approx(uses * 0.70, abs=WITHIN)
     assert removes_for_a_row(card, board)
     assert removals_a_game(card, board) == pytest.approx(theirs)
+
+
+# ── 4. Lluwen, Imperfect Naturalist: a put from among the milled cards ─────────
+
+
+def test_lluwen_puts_a_milled_card_no_permanent():
+    # "When Lluwen enters, mill four cards, then you may put a creature or land
+    # card from among the milled cards on top of your library." The card put
+    # is in a graveyard (CR 701.17a), no permanent: no leave link (it was a
+    # tuck of either player's creature or land), out of the removal row and
+    # the "Land destruction" page; the put is a card a later draw finds (a
+    # ``select``), as Glowspore Shaman's "a land card from your graveyard".
+    card = test_card("Lluwen, Imperfect Naturalist")
+    assert not card_leave_links(card)
+    assert "land_destruction" not in _keys("Lluwen, Imperfect Naturalist")
+    assert [link.route for link in draw_links(card)] == ["select"]
+    assert [link.route for link in draw_links(test_card("Glowspore Shaman"))] == [
+        "select"
+    ]
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER], ids=_id)
+def test_fix_4_lluwen(board):
+    # Was theirs 0.7972 / 0.8266 / 0.8408 (its removal events, in the removal
+    # row on every board) and yours 0.8713 / 0.9034 / 0.9189; now 0 and out.
+    # The cards it gains equal Glowspore Shaman's on every board (0.2069 /
+    # 0.2146 / 0.2182: one filtered card from the same enters trigger of a
+    # 2-mana creature).
+    card = test_card("Lluwen, Imperfect Naturalist")
+    assert impact(card, board, "theirs")[0] == 0.0
+    assert impact(card, board, "yours")[0] == 0.0
+    assert not removes_for_a_row(card, board)
+    assert removals_a_game(card, board) == 0.0
+    assert cards_gained(card, board) == pytest.approx(
+        cards_gained(test_card("Glowspore Shaman"), board)
+    )
