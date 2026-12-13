@@ -928,9 +928,9 @@ SPECS_3: dict[tuple[str, str], SignalSpec] = {
     ("removal", "you"): _spec(
         "Removal / interaction",
         "destroy and burn removal — note indestructible/regeneration blank it",
-        # The lane reads "destroy target nonblack creature" (Hand of Death), divided
-        # damage and fight-style removal; one-shot land destruction (Stone Rain) is not
-        # removal.
+        # The lane reads "destroy target nonblack creature" (Hand of Death) and
+        # divided damage; fights are `fight_makers`' since the removal lanes' part
+        # one; one-shot land destruction (Stone Rain) is not removal.
         None,
         serve_idents=frozenset({"removal|you|"}),
     ),
