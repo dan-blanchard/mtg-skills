@@ -109,16 +109,14 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   - A granted activated ability on its holder is read as yours (CR 602.2): the "any" side
     (a page watching any creature leave) no longer counts an opponent's Sliver bouncing or
     damaging itself, as it never counted an opponent's granted cost.
-  - Lluwen's put is written "from your graveyard" (Glowspore Shaman's form), wider than "from
-    among the milled cards" on your own side only: phase's `TrackedSetFiltered` form for the
-    milled set gives no zone to the card-draw read of a library put (`draws._library_put`)
-    nor to the `topdeck_stack` lane; reading that form there would let the row write it. The
-    wider form gives Lluwen `creature_recursion|you|library` and, as a commander, the need
-    "Creature Land cards reaching your graveyard" (its first need on Commander and Historic
-    Brawl), neither true of the text; both go when the row writes phase's
-    `TrackedSetFiltered` form and `draws._library_put` and the `topdeck_stack` lane read a
-    tracked set of milled cards as in the graveyard (no other card of the bulk has a library
-    put of such a set).
+  - Lluwen's put is done (ADR-0070's amendment "a put from among the milled cards is read as
+    the card says": phase's `TrackedSetFiltered` form, read by `reads.milled_set`; no
+    `creature_recursion` key, no graveyard-fill need). Left: its second ability, "Create a
+    1/1 black and green Worm creature token for each land card in your graveyard", gives it
+    no need for land cards reaching your graveyard as a commander (the need builders read a
+    graveyard `ZoneCardCount` only in a condition, `need_builders._condition_need`, never
+    in an amount such as this token count; Glowspore Shaman has the need by its put alone). Whether such a count should open the need, and for which cards, is a need
+    slice of its own.
 
 **What the removal keys' part one left** (ADR-0070's amendment "the removal lanes become
 labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys/`)
