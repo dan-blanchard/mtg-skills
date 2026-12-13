@@ -2116,3 +2116,15 @@ def test_a_scoring_run_hands_its_lock_to_every_process(tmp_path, monkeypatch):
         assert run.go() == 0
     assert len(seen) >= 3 + 3 + 3 + 3 + 1  # ci, index, misses, boards, diffs
     assert [c for c, has in seen if not has] == []
+
+
+def test_baseline_refuses_a_root_holding_the_real_cache(fake_kit, tmp_path, capsys):
+    from mtg_utils._proof_kit.sources import baseline
+
+    _source, cache = fake_kit
+    repo, sha, _tree = _repo(tmp_path)
+    home = tmp_path / "home"
+    before = _listing(home)
+    assert baseline(repo, sha, home, cache) == kit_dump.REFUSED
+    assert "holds the real cache" in capsys.readouterr().err
+    assert _listing(home) == before
