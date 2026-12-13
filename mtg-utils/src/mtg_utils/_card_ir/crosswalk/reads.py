@@ -16851,6 +16851,12 @@ def effect_targets_object(
             and tag_of(named) in _TARGET_DESCRIPTIONS
         )
     target = tag_of(getattr(effect_node, "target", None))
+    if target == "Any" and tag_of(effect_node) not in _DAMAGE_EFFECTS:
+        # "any target" is a damage recipient (CR 115.4); phase writes ``Any``
+        # for a target phrase it could not classify ("destroy the blocking
+        # creature" — No Quarter; "Creatures of the creature type of your
+        # choice get -3/-3" — Witch's Vengeance), no target
+        return False
     if target in _TRACKED_SET_TAGS:
         earlier = acts_on_earlier_result(root, effect_node)
         return (
@@ -16874,6 +16880,11 @@ def effect_targets_object(
         and not _parent_names_no_target(root, effect_node, unit)
     )
 
+
+#: The damage instructions, whose ``Any`` is "any target" (CR 115.4).
+_DAMAGE_EFFECTS: frozenset[str] = frozenset(
+    {"DealDamage", "DamageAll", "EachSourceDealsDamage"}
+)
 
 #: The back references by which an instruction acts on what an earlier clause
 #: of its chain named or made: the objects it named or chose ("You may play

@@ -209,3 +209,13 @@ def _targeted(name: str) -> list[bool]:
 )
 def test_a_shared_damage_recipient_is_a_target(name):
     assert _targeted(name) == [True]
+
+
+def test_any_target_of_no_damage_is_no_target():
+    """'Whenever a creature becomes blocked by a creature with lesser power,
+    destroy the blocking creature.' (No Quarter): phase's fallback ``Any``
+    for a phrase it could not classify; "any target" is a damage recipient
+    (CR 115.4)."""
+    assert _targeted("No Quarter") == [False, False]
+    assert _targeted("Witch's Vengeance") == [False]
+    assert _targeted("Lightning Bolt") == [True, True, True]
