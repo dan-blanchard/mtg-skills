@@ -733,6 +733,19 @@ def removes_one(link: DeathLink) -> bool:
     )
 
 
+#: The routes of the ``removal`` key's view that are damage: to a creature
+#: (CR 120.1, 704.5g) or to a battle (CR 120.3h + 704.5v).
+_DAMAGE_ROUTES: frozenset[str] = frozenset({"damage", "defense"})
+
+
+def damages_one(link: DeathLink) -> bool:
+    """The ``removal`` key's view (:func:`removes_one`) where it deals damage
+    ("deals 3 damage to any target" — Lightning Bolt), not a destroy, a tuck, a
+    toughness change or a sacrifice (Murder): the ``burn`` preset's removal half
+    (the coordinator's G125 (3): direct damage by its own description)."""
+    return removes_one(link) and link.route in _DAMAGE_ROUTES
+
+
 def exiles_one(link: DeathLink) -> bool:
     """The ``exile_removal`` key's view: removal (:func:`removes`) by exiling
     one permanent (``reach`` one) that is not a land alone ("Exile target

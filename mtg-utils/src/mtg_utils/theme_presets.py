@@ -730,6 +730,16 @@ def _removal_label_concept(card: dict) -> bool:
     return is_removal(card)
 
 
+def _damage_removal_concept(card: dict) -> bool:
+    """concept arm for the 'burn' preset: a link of the ``removal`` key's view
+    that deals damage (``links.labels.damages_one``: Lightning Bolt, Shock), so
+    a destroy-only removal (Murder) is no burn (the coordinator's G125 (3))."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+    from mtg_utils._analysis.links.labels import damages_one
+
+    return any(damages_one(link) for link in card_leave_links(card))
+
+
 def _toughness_debuff_concept(card: dict) -> bool:
     """concept arm for the 'removal' preset: a debuff that lowers a creature's
     toughness (``lanes.toughness_debuff`` — a creature at 0 toughness dies, CR
@@ -3001,34 +3011,28 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
             "Malik, Grim Manipulator",
         ),
     ),
-    # Burn: direct damage to creature or player (task #83 structural-view
-    # conversion). Union of `direct_damage` (CR 120.1 — a DealDamage /
-    # DamageEachPlayer / DamageAll effect that reaches a PLAYER — Lightning
-    # Bolt, Fanatic of Mogis) and `removal` (CR 701.8/701.8a — includes its
-    # DealDamage-to-a-permanent arm, so a creature-only bolt like Shock is
-    # covered too). See `_analysis.lanes._direct_damage` /
-    # `._removal`. 6 preset-only residue (scoping census: Arc Spitter,
-    # Lavamancer's Skill, Pathway Arrows, Showstopper, Shuriken, Tyrant's
-    # Familiar) — every one is a "deals N damage to target creature" ability
-    # GRANTED onto another permanent (an Equipment's "equipped creature has
-    # '{cost}: deals N damage...'", an Aura's "enchanted creature has...", a
-    # Lieutenant-conditional granted attack trigger) rather than the card's
-    # OWN direct effect; `_removal`'s per-unit `effect_concepts` walk (unlike
-    # `direct_damage`'s player-reaching arm, which already recovers a
-    # GRANTED damage effect via `has_nested_damage_reaching_player`) does not
-    # descend into a granted ability's body for a permanent-targeted damage
-    # effect. A genuine, narrow gap (6 of 1274, recall 0.995) — deferred, not
-    # fixed here: extending `_removal`'s granted-ability descent is a lane
-    # change with its own corpus-diff + CR-citation bar, out of scope for a
-    # view conversion.
+    # Burn: direct damage to a creature, player, planeswalker or battle. Union
+    # of `direct_damage` (CR 120.1 — a DealDamage / DamageEachPlayer /
+    # DamageAll effect that reaches a PLAYER — Lightning Bolt, Fanatic of
+    # Mogis) and the `removal` key's damage links (a creature-only bolt like
+    # Shock; the coordinator's G125 (3), ADR-0070's "the removal lanes become
+    # labels, part three"): `labels.damages_one`, the view's damage routes, so
+    # a destroy-only removal (Murder) is no burn. Granted damage (Arc Spitter,
+    # Lavamancer's Skill) is read by the links as any other.
     Preset(
         name="burn",
         description=(
             "Deals direct damage to a creature, player, planeswalker, or any target."
         ),
-        signal_keys=("direct_damage", "removal"),
-        should_match=("Lightning Bolt",),
+        # Direct damage by its own description (the coordinator's G125 (3)):
+        # damage to a player (``direct_damage``) or the ``removal`` key's damage
+        # links (a concept arm over the view's routes), never a destroy-only
+        # removal (Murder) the whole key would bring in.
+        signal_keys=("direct_damage",),
+        concept=_damage_removal_concept,
+        should_match=("Lightning Bolt", "Shock"),
         should_not_match=(
+            "Murder",
             "Counterspell",
             "Llanowar Elves",
             "Circle of Protection: Red",

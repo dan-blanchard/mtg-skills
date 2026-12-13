@@ -428,10 +428,16 @@ def _removal_reach(card: dict, *, ir: bool) -> dict | None:
         reach = _ir_removal_reach(card)
         if reach is None:
             return None
-        roles = role_of(card)
-        if "interaction" not in roles and "board_wipe" not in roles:
-            return None
         walkers, floor = reach
+        # A reach that can take a planeswalker is the bucket's own subject, kept
+        # whatever the role (the coordinator's G125 (2)): the no-board
+        # interaction count reads targeted removal of what the ``removal`` key
+        # holds, and damage that can only hit a player or planeswalker (Lava
+        # Axe) is no longer in the key (the owner's decision of 2026-12-12).
+        if not walkers:
+            roles = role_of(card)
+            if "interaction" not in roles and "board_wipe" not in roles:
+                return None
     else:
         reaches, walkers, floor = removal_reach_by_text(card)
         if not reaches:
