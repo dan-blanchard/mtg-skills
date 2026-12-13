@@ -82,6 +82,40 @@ switches: the link misreads its recount found", 2026-12-14; outputs
 - **Captain's Hook and the Grafts** read the creature they leave as yours (`host_side`);
   equip attaches to a creature you control (CR 702.6a), but a creature another player gained
   control of can be the one they leave.
+- **The "instead" sweeps read as reach one** (fix round 1, the review's L2): the fallback
+  `Any` cards whose `targeted` the slice fixed also read REACH ONE where the text sweeps:
+  Witch's Vengeance ("Creatures of the creature type of your choice get -3/-3": 0.7257 on
+  Commander, in the removal row, out of the wipe row; a one-type sweep is a wipe by the
+  board-wipe boundaries of 2026-12-13), Chaos Moon ("red creatures get -1/-1"), Golden
+  Demise's "instead" arm. A number misread, as the SwitchPT cards' are: for the board-wipe
+  link gaps' slice.
+- **Phase's `unless_pay` sacrifice is read by no link** (the review's L3): Demanding Dragon
+  ("5 damage to target opponent unless that player sacrifices a creature of their choice")
+  reads 0 and is out of every removal row since its misread damage link went, though the
+  "unless" is a punisher edict by the owner's rulings of 2026-12-11; Torment of Scarabs,
+  Painful Quandary and Blazing Archon make no sacrifice link either.
+- **A damage-repeat trigger on a source naming no controller** (the review's L5, an odd
+  offer, undecided): `damage_doubling|you|repeat` is "a trigger on YOUR source's damage
+  dealing that much again to players", and `reads.repeats_damage_to_players` admits a
+  watched source whose filter names no controller. Two cards hold the key by that shape
+  (of the 16 holding it; the others watch the card itself or your own creatures): Justice
+  (any red creature or spell; its damage goes to that source's controller) and Backfire
+  (the creature it enchants, which can be another player's; to its controller). Reading A:
+  keep the key (a red deck's own red sources trigger Justice and its damage comes back to
+  you, `self_drawback|you|harm` holds that). Reading B: not the key (the source is no more
+  yours than another player's; the damage is the source controller's, an opponent's in
+  the case the lane means).
+- **Duneblast's and Last One Standing's kept creature** (fix round 1): Duneblast's caster
+  keeps one creature of any player's ("Choose up to one creature"), which the link does not
+  read (the number reads a full sweep on both sides, so your own side over-reads by the
+  creature its caster keeps); Last One Standing keeps one creature in
+  all, at random, read as a full sweep (your side over-reads by the chance it is yours).
+- **`targets_player` left** (fix round 1, item M2): "Comet deals damage … to a creature or
+  player" (Comet, Stellar Pup's 4 or 5) names a player with no "target" (CR 115.10a), typed
+  as phase types "target creature or player": no structure tells them apart; held.
+- **`targeted` left** (fix round 1, item L1): Goblin Kites ("Flip a coin at the beginning
+  of the next end step. If you lose the flip, sacrifice that creature", the creature a
+  target) has no sacrifice link at all; held.
 
 **What the removal keys' part two left** (ADR-0070's amendment "the removal lanes become
 labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys-2/`)
