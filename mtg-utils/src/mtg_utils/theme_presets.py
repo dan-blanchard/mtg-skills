@@ -730,14 +730,15 @@ def _removal_label_concept(card: dict) -> bool:
     return is_removal(card)
 
 
-def _damage_removal_concept(card: dict) -> bool:
-    """concept arm for the 'burn' preset: a link of the ``removal`` key's view
-    that deals damage (``links.labels.damages_one``: Lightning Bolt, Shock), so
-    a destroy-only removal (Murder) is no burn (the coordinator's G125 (3))."""
+def _damage_sweep_concept(card: dict) -> bool:
+    """concept arm for the 'burn' preset: a sweep by damage
+    (``links.labels.damages_all``: Pyroclasm, Klauth's Will), damage by its text
+    (the coordinator's G132 (2)); a single-target damage is the ``removal``
+    key's ``damage`` subject."""
     from mtg_utils._analysis.links.deaths import card_leave_links
-    from mtg_utils._analysis.links.labels import damages_one
+    from mtg_utils._analysis.links.labels import damages_all
 
-    return any(damages_one(link) for link in card_leave_links(card))
+    return any(damages_all(link) for link in card_leave_links(card))
 
 
 def _toughness_debuff_concept(card: dict) -> bool:
@@ -3014,22 +3015,25 @@ _FUNCTIONAL_PRESETS: tuple[Preset, ...] = (
     # Burn: direct damage to a creature, player, planeswalker or battle. Union
     # of `direct_damage` (CR 120.1 — a DealDamage / DamageEachPlayer /
     # DamageAll effect that reaches a PLAYER — Lightning Bolt, Fanatic of
-    # Mogis) and the `removal` key's damage links (a creature-only bolt like
+    # Mogis), the `removal` key's `damage` subject (a creature-only bolt like
     # Shock; the coordinator's G125 (3), ADR-0070's "the removal lanes become
-    # labels, part three"): `labels.damages_one`, the view's damage routes, so
-    # a destroy-only removal (Murder) is no burn. Granted damage (Arc Spitter,
-    # Lavamancer's Skill) is read by the links as any other.
+    # labels, part three") and a damage sweep (`labels.damages_all`: G132 (2)),
+    # so a destroy-only removal (Murder) is no burn. Granted damage (Arc
+    # Spitter, Lavamancer's Skill) is read by the links as any other.
     Preset(
         name="burn",
         description=(
             "Deals direct damage to a creature, player, planeswalker, or any target."
         ),
-        # Direct damage by its own description (the coordinator's G125 (3)):
-        # damage to a player (``direct_damage``) or the ``removal`` key's damage
-        # links (a concept arm over the view's routes), never a destroy-only
-        # removal (Murder) the whole key would bring in.
+        # Direct damage by its own description (the coordinator's G125 (3) and
+        # G132 (2)): damage to a player (``direct_damage``), the ``removal``
+        # key's damage (its ``damage`` subject, the ledger's damage rows too) and
+        # a damage sweep (a concept arm over the wipe label's damage links),
+        # never a destroy-only removal (Murder) the whole key would bring in, a
+        # fight or damage to your own permanents only.
         signal_keys=("direct_damage",),
-        concept=_damage_removal_concept,
+        signal_idents=("removal|you|damage",),
+        concept=_damage_sweep_concept,
         should_match=("Lightning Bolt", "Shock"),
         should_not_match=(
             "Murder",

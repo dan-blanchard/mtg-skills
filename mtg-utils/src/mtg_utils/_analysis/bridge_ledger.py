@@ -8097,26 +8097,36 @@ def _no_removal_link(tree: ConceptTree) -> bool:
     return _no_view_link(tree, "removal")
 
 
-def _removal_rows(bridge: Bridge) -> tuple[Bridge, Bridge]:
+def _removal_rows(bridge: Bridge, *, damage: bool = False) -> tuple[Bridge, ...]:
     """A ``removal`` row and its twin emitting ``removal|you|target`` (the
-    card's text targets the permanent it removes): one gap, one match, one
-    retirement, two idents."""
-    return bridge, replace(
-        bridge, bridge_id=f"{bridge.bridge_id}_target", subject="target"
-    )
+    card's text targets the permanent it removes), and with ``damage`` a third
+    emitting ``removal|you|damage`` (its removal is damage, which the ``burn``
+    preset reads: the coordinator's G132 (2)): one gap, one match, one
+    retirement, two or three idents."""
+    twins = [replace(bridge, bridge_id=f"{bridge.bridge_id}_target", subject="target")]
+    if damage:
+        twins.append(
+            replace(bridge, bridge_id=f"{bridge.bridge_id}_damage", subject="damage")
+        )
+    return (bridge, *twins)
 
 
 # Four removals phase v0.133.0 parks whole in a clause that opens on an event of
 # its own, which the leave walk holds (``deaths._recovered_held``: what it does
 # happens only as that event does, a condition no record holds): Argentum
-# Masticore's and Chomping Mastasaur's reflexive "When you discard a card this
-# way, ...", Keranos, God of Storms's "Whenever you reveal a nonland card this
-# way, ~ deals 3 damage to any target" and Magma Pummeler's "When one or more
-# counters are removed from ~ this way, it deals that much damage to any target".
-_EVENT_OPENED_PARKED_REMOVAL_RX = re.compile(
-    r"\b(?:when you discard a card this way, destroy target nonland permanent an "
-    r"opponent controls"
-    r"|when you discard a card this way, ~ deals damage equal to the discarded "
+# Masticore's reflexive "When you discard a card this way, destroy target nonland
+# permanent an opponent controls ...", and three burns: Chomping Mastasaur's
+# reflexive "When you discard a card this way, ~ deals damage ... to any target",
+# Keranos, God of Storms's "Whenever you reveal a nonland card this way, ~ deals 3
+# damage to any target" and Magma Pummeler's "When one or more counters are
+# removed from ~ this way, it deals that much damage to any target".
+_EVENT_OPENED_PARKED_DESTROY_RX = re.compile(
+    r"\bwhen you discard a card this way, destroy target nonland permanent an "
+    r"opponent controls\b",
+    re.IGNORECASE,
+)
+_EVENT_OPENED_PARKED_DAMAGE_RX = re.compile(
+    r"\b(?:when you discard a card this way, ~ deals damage equal to the discarded "
     r"card's mana value to any target"
     r"|whenever you reveal a nonland card this way, ~ deals 3 damage to any target"
     r"|when one or more counters are removed from ~ this way, it deals that much "
@@ -8125,12 +8135,20 @@ _EVENT_OPENED_PARKED_REMOVAL_RX = re.compile(
 )
 
 
-def _event_opened_parked_removal(tree: ConceptTree) -> bool:
-    return _says(_EVENT_OPENED_PARKED_REMOVAL_RX, tree.residues())
+def _event_opened_parked_destroy(tree: ConceptTree) -> bool:
+    return _says(_EVENT_OPENED_PARKED_DESTROY_RX, tree.residues())
 
 
-def _event_opened_parked_removal_unlinked(tree: ConceptTree) -> bool:
-    return _event_opened_parked_removal(tree) and _no_removal_link(tree)
+def _event_opened_parked_destroy_unlinked(tree: ConceptTree) -> bool:
+    return _event_opened_parked_destroy(tree) and _no_removal_link(tree)
+
+
+def _event_opened_parked_damage(tree: ConceptTree) -> bool:
+    return _says(_EVENT_OPENED_PARKED_DAMAGE_RX, tree.residues())
+
+
+def _event_opened_parked_damage_unlinked(tree: ConceptTree) -> bool:
+    return _event_opened_parked_damage(tree) and _no_removal_link(tree)
 
 
 # Nine burns to any target phase v0.133.0 parks with an amount it cannot bind (a
@@ -8468,31 +8486,51 @@ BRIDGES.update(
             ),
             *_removal_rows(
                 Bridge(
-                    bridge_id="event_opened_parked_removal_held",
+                    bridge_id="event_opened_parked_destroy_held",
                     key="removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "four removals parked in a clause opening on an event of "
-                        "its own (a reflexive discard, a reveal, counters removed): "
-                        "Argentum Masticore, Chomping Mastasaur, Keranos, God of "
-                        "Storms, Magma Pummeler. Retires card by card on the bump "
-                        "that types each trigger, or once the leave walk reads such "
-                        "an event (``deaths._recovered_held``)"
+                        "Argentum Masticore's reflexive 'When you discard a card "
+                        "this way, destroy target nonland permanent ...', parked. "
+                        "Retires on the bump that types the trigger, or once the "
+                        "leave walk reads such an event (``deaths._recovered_held``)"
                     ),
                     census=(
-                        "4 hits / every card the bulk holds, one a clause "
-                        "(Argentum Masticore, Chomping Mastasaur, Keranos, God of "
-                        f"Storms, Magma Pummeler), {_REMOVAL_KEYS_CENSUS}"
+                        "1 hit / every card the bulk holds (Argentum Masticore), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Argentum Masticore",),
+                    gap=_event_opened_parked_destroy_unlinked,
+                    match=_event_opened_parked_destroy,
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="event_opened_parked_damage_held",
+                    key="removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "three burns parked in a clause opening on an event of its "
+                        "own (a reflexive discard, a reveal, counters removed): "
+                        "Chomping Mastasaur, Keranos, God of Storms, Magma "
+                        "Pummeler. Retires card by card on the bump that types each "
+                        "trigger, or once the leave walk reads such an event "
+                        "(``deaths._recovered_held``)"
+                    ),
+                    census=(
+                        "3 hits / every card the bulk holds, one a clause (Chomping "
+                        "Mastasaur, Keranos, God of Storms, Magma Pummeler), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
                     ),
                     pins=(
-                        "Argentum Masticore",
                         "Chomping Mastasaur",
                         "Keranos, God of Storms",
                         "Magma Pummeler",
                     ),
-                    gap=_event_opened_parked_removal_unlinked,
-                    match=_event_opened_parked_removal,
-                )
+                    gap=_event_opened_parked_damage_unlinked,
+                    match=_event_opened_parked_damage,
+                ),
+                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8526,7 +8564,8 @@ BRIDGES.update(
                     ),
                     gap=_counted_parked_damage_unlinked,
                     match=_counted_parked_damage,
-                )
+                ),
+                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8547,7 +8586,8 @@ BRIDGES.update(
                     pins=("Brightflame", "Combo Attack"),
                     gap=_target_and_mass_damage_unlinked,
                     match=_target_and_mass_damage,
-                )
+                ),
+                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8608,7 +8648,8 @@ BRIDGES.update(
                     pins=("Grim Contest",),
                     gap=_no_removal_link,
                     match=_oracle_match(_TOUGHNESS_EXCHANGE_RX),
-                )
+                ),
+                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8627,7 +8668,8 @@ BRIDGES.update(
                     pins=("Mega Flare",),
                     gap=_no_removal_link,
                     match=_oracle_match(_PER_OPPONENT_TARGET_DAMAGE_RX),
-                )
+                ),
+                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8646,7 +8688,8 @@ BRIDGES.update(
                     pins=("Sonar Strike",),
                     gap=_no_removal_link,
                     match=_oracle_match(_COMBAT_STATE_TARGET_DAMAGE_RX),
-                )
+                ),
+                damage=True,
             ),
             *_removal_rows(
                 Bridge(
@@ -8665,7 +8708,8 @@ BRIDGES.update(
                     pins=("Insult // Injury",),
                     gap=_no_removal_link,
                     match=_insult_injury_match,
-                )
+                ),
+                damage=True,
             ),
             *_removal_rows(
                 _residue_row(
@@ -8678,7 +8722,8 @@ BRIDGES.update(
                     _tetsuo_removal_gap,
                     _oracle_match(_TETSUO_RX),
                     hits=1,
-                )
+                ),
+                damage=True,
             ),
         )
     }

@@ -799,21 +799,30 @@ def _removal(tree: ConceptTree) -> list[Signal]:
     ``removal|you|target`` beside it where a link of the view is ``targeted``
     (the permanent is a target its controller chose: CR 115.1, 115.10a): the
     count of removal with no measured board reads it (the ``removal`` preset;
-    the owner's decision of 2026-12-14, "targeted removal only"). It opens no
-    avenue: the "Removal / interaction" serve counts the bare ident alone. An
-    Aura's kill of the creature it enchants is no ``targeted`` link (the Aura
-    spell targets as it is cast, CR 115.1b, the Aura permanent's ability
-    does not), so no such card holds the subject."""
+    the owner's decision of 2026-12-14, "targeted removal only"), and so where
+    a link removes the object the card's own Aura spell targets as it is cast
+    (``labels.removes_its_aura_target``: Paroxysm; CR 115.1b; the
+    coordinator's G132 (1)), though that link is not ``targeted``.
+    ``removal|you|damage`` beside it where a link of the view deals damage
+    (``labels.damages_one``): the ``burn`` preset reads it (G125 (3)). Neither
+    subject opens an avenue: the "Removal / interaction" serve counts the bare
+    ident alone."""
     # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
     # import would cycle while the ``lanes`` package initializes.
-    from mtg_utils._analysis.links.labels import key_view_links
+    from mtg_utils._analysis.links.labels import (
+        damages_one,
+        key_view_links,
+        removes_its_aura_target,
+    )
 
     links = key_view_links(tree, "removal")
     if not links:
         return []
     signals = [Signal("removal", "you", "", "", tree.name, "high")]
-    if any(link.targeted for link in links):
+    if any(link.targeted or removes_its_aura_target(tree, link) for link in links):
         signals.append(Signal("removal", "you", "target", "", tree.name, "high"))
+    if any(map(damages_one, links)):
+        signals.append(Signal("removal", "you", "damage", "", tree.name, "high"))
     return signals
 
 

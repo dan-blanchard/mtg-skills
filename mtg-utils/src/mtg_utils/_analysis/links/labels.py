@@ -741,9 +741,32 @@ _DAMAGE_ROUTES: frozenset[str] = frozenset({"damage", "defense"})
 def damages_one(link: DeathLink) -> bool:
     """The ``removal`` key's view (:func:`removes_one`) where it deals damage
     ("deals 3 damage to any target" — Lightning Bolt), not a destroy, a tuck, a
-    toughness change or a sacrifice (Murder): the ``burn`` preset's removal half
-    (the coordinator's G125 (3): direct damage by its own description)."""
+    toughness change or a sacrifice (Murder): the ``removal|you|damage``
+    subject the ``burn`` preset reads (the coordinator's G125 (3): direct damage
+    by its own description)."""
     return removes_one(link) and link.route in _DAMAGE_ROUTES
+
+
+def damages_all(link: DeathLink) -> bool:
+    """A sweep (:func:`sweeps`) by damage ("deals 2 damage to each creature" —
+    Pyroclasm), not made by a planeswalker's ultimate (``ultimate``: the
+    coordinator's G118): the ``burn`` preset's sweep half (the coordinator's
+    G132 (2): a damage sweep is damage by its text)."""
+    return sweeps(link) and link.route in _DAMAGE_ROUTES and not link.ultimate
+
+
+def removes_its_aura_target(tree: ConceptTree, link: DeathLink) -> bool:
+    """Whether ``link`` removes the object the card's own Aura spell targets as
+    it is cast: the card has a printed enchant ability
+    (``tree.card_enchant_filter``, CR 303.4a: "An Aura spell requires a target,
+    which is defined by its enchant ability") and the link takes the object the
+    card is attached to (``on_host``: Paroxysm's "destroy that creature"). CR
+    115.1b: "Aura spells are always targeted ... An Aura permanent doesn't
+    target anything; only the spell is targeted", so the link itself is not
+    ``targeted``; the ``removal`` key's ``target`` subject reads it as the
+    removal of a target (the coordinator's G132 (1)). Equipment and a card that
+    only makes or becomes an Aura have no enchant ability of their own."""
+    return tree.card_enchant_filter is not None and link.on_host
 
 
 def exiles_one(link: DeathLink) -> bool:
