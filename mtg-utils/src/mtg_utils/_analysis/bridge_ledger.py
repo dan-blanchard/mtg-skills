@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import TYPE_CHECKING
 
@@ -78,7 +78,6 @@ from mtg_utils._card_ir.crosswalk import (
     filter_predicates,
     filter_subtypes,
     graveyard_recursion,
-    has_nested_damage_reaching,
     is_power_damage,
     keyword_bodies,
     list_field,
@@ -107,7 +106,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     chosen_by_each_player_of_their_own,
     spares_tracked_set,
 )
-from mtg_utils._card_ir.recovery import ANY_TARGET, TARGET_OBJECT
 
 if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
@@ -4193,25 +4191,6 @@ BRIDGES: dict[str, Bridge] = {
 # and forage clauses below. (The residue-carried redirects, counter bonuses and
 # -X/-X shrinks recover instead — ``clause_grammar.REPLACEMENT_TOKENS`` and its
 # ``debuff`` static row.)
-def _no_permanent_reaching_damage_node(tree: ConceptTree) -> bool:
-    """No damage effect anywhere on the card — a granted or modal one included
-    (:func:`has_nested_damage_reaching`) — reaches a battle, creature or
-    planeswalker (CR 120.1) — the ``removal`` twin of
-    :func:`_no_player_reaching_damage_node`."""
-    if any(
-        has_nested_damage_reaching(unit.node, "permanent") for unit in tree.iter_units()
-    ):
-        return False
-    # a burn residue the recovery stage read (Deathforge Shaman's "deal damage to
-    # target player or planeswalker equal to …"): the removal lane's own reading
-    return not any(
-        c.recovered_by == "damage"
-        and TARGET_OBJECT in c.reading
-        and bool({ANY_TARGET, "Creature", "Planeswalker", "Battle"} & set(c.reading))
-        for c in tree.iter_concepts()
-    )
-
-
 def _no_damage_all_node(tree: ConceptTree) -> bool:
     """No ``DamageAll`` sweep anywhere on the card (the ``mass_removal`` lane's
     damage arm)."""
@@ -4262,18 +4241,6 @@ def _no_shield_counter_node(tree: ConceptTree) -> bool:
     return not any(counter_kind(n).lower() == "shield" for n in tree.iter_typed())
 
 
-# Burn to "target player or planeswalker" whose planeswalker half phase drops: the
-# headline dropped whole (Flames of the Blood Hand), the trailing clause after a
-# RevealUntil (Kaboom!'s "that player or planeswalker"), the kicked mode's fresh
-# target typed ``ParentTarget`` (Unstable Footing), the target typed ``Player``
-# alone (Cragganwick Cremator). CR 120.3c: damage to a planeswalker removes
-# loyalty — the same single-target answer a typed ``Or[Player, Planeswalker]``
-# recipient gives the ``removal`` lane.
-_BURN_PLANESWALKER_RX = re.compile(
-    r"\bdeals? (?:\d+ |X )?damage\b[^.]*?\bto (?:target|that) player or "
-    r"planeswalker\b",
-    re.IGNORECASE,
-)
 # A sweep by damage parsed as keyword grants: Path of Mettle's "it deals 1 damage
 # to each creature that doesn't have first strike, double strike, vigilance, or
 # haste". (The row's other shape, "~ deals N damage to target player and each
@@ -4438,62 +4405,6 @@ BRIDGES.update(
                 pins=("Osteomancer Adept",),
                 gap=_no_forage_cost_gap,
                 match=_oracle_match(_BY_FORAGING_RX),
-            ),
-            Bridge(
-                bridge_id="burn_planeswalker_target_dropped",
-                key="removal",
-                kind="dropped_clause",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): a burn to "
-                    "'target player or planeswalker' keeps no planeswalker "
-                    "recipient — the headline dropped (Flames of the Blood Hand), "
-                    "the trailing clause dropped (Kaboom!), the target a bare "
-                    "ParentTarget (Unstable Footing) or Player alone (Cragganwick "
-                    "Cremator). Retires on the bump that types an Or[Player, "
-                    "Planeswalker] recipient"
-                ),
-                census=(
-                    "5 hits / 32,046 commander-legal (Cragganwick Cremator, "
-                    "Flames of the Blood Hand, Kaboom!, Unstable Footing, and "
-                    "Insult // Injury, whose missing face is its own row), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0"
-                ),
-                pins=(
-                    "Cragganwick Cremator",
-                    "Flames of the Blood Hand",
-                    "Kaboom!",
-                    "Unstable Footing",
-                ),
-                gap=_no_permanent_reaching_damage_node,
-                match=_oracle_match(_BURN_PLANESWALKER_RX),
-            ),
-            Bridge(
-                bridge_id="insult_injury_aftermath_face_removal",
-                key="removal",
-                kind="missing_face",
-                todo=(
-                    "the same W2c / phase gap as insult_injury_aftermath_face_"
-                    "unparsed: Injury's 'deals 2 damage to target creature' has no "
-                    "unit. Retires when either path gives the face a unit"
-                ),
-                census=(
-                    "1 hit / 32,046 commander-legal (Insult // Injury), MTGJSON "
-                    "2026-10-17 @ phase v0.104.0"
-                ),
-                pins=("Insult // Injury",),
-                gap=_no_permanent_reaching_damage_node,
-                match=_insult_injury_match,
-            ),
-            _residue_row(
-                "tetsuo_equipped_condition_removal_parked",
-                "removal",
-                "unparsed_condition",
-                "the 'if it's equipped' gate on a modal attack trigger whose "
-                "first mode burns any target",
-                ("Tetsuo, Imperial Champion",),
-                _tetsuo_gap,
-                _oracle_match(_TETSUO_RX),
-                hits=1,
             ),
             Bridge(
                 bridge_id="one_sided_sweep_creature_half_dropped",
@@ -8168,6 +8079,181 @@ _COMBAT_DAMAGE_BLINK_RX = re.compile(
     re.IGNORECASE,
 )
 
+# ── The removal keys as views over the links, part three: the ``removal`` key
+# (ADR-0070, "the removal lanes become labels, part three") ───────────────────
+# One permanent another player controls made to leave by destroying it, damage to
+# a creature or a battle, a tuck, a toughness change an effect hands out or a
+# sacrifice of a target its controller must make: the lane emits on the leave
+# links in ``links.labels.removes_one``, and ``removal|you|target`` where one is
+# targeted. A card whose removal the lane read and the links do not keeps the key
+# by one of these rows, gap-gated on the card having no link in the view; every
+# card here targets its permanent, so each row has a ``target`` twin
+# (:func:`_removal_rows`).
+
+
+def _no_removal_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``removal`` key's view
+    (``links.labels.removes_one``)."""
+    return _no_view_link(tree, "removal")
+
+
+def _removal_rows(bridge: Bridge) -> tuple[Bridge, Bridge]:
+    """A ``removal`` row and its twin emitting ``removal|you|target`` (the
+    card's text targets the permanent it removes): one gap, one match, one
+    retirement, two idents."""
+    return bridge, replace(
+        bridge, bridge_id=f"{bridge.bridge_id}_target", subject="target"
+    )
+
+
+# Four removals phase v0.133.0 parks whole in a clause that opens on an event of
+# its own, which the leave walk holds (``deaths._recovered_held``: what it does
+# happens only as that event does, a condition no record holds): Argentum
+# Masticore's and Chomping Mastasaur's reflexive "When you discard a card this
+# way, ...", Keranos, God of Storms's "Whenever you reveal a nonland card this
+# way, ~ deals 3 damage to any target" and Magma Pummeler's "When one or more
+# counters are removed from ~ this way, it deals that much damage to any target".
+_EVENT_OPENED_PARKED_REMOVAL_RX = re.compile(
+    r"\b(?:when you discard a card this way, destroy target nonland permanent an "
+    r"opponent controls"
+    r"|when you discard a card this way, ~ deals damage equal to the discarded "
+    r"card's mana value to any target"
+    r"|whenever you reveal a nonland card this way, ~ deals 3 damage to any target"
+    r"|when one or more counters are removed from ~ this way, it deals that much "
+    r"damage to any target)",
+    re.IGNORECASE,
+)
+
+
+def _event_opened_parked_removal(tree: ConceptTree) -> bool:
+    return _says(_EVENT_OPENED_PARKED_REMOVAL_RX, tree.residues())
+
+
+def _event_opened_parked_removal_unlinked(tree: ConceptTree) -> bool:
+    return _event_opened_parked_removal(tree) and _no_removal_link(tree)
+
+
+# Nine burns to any target phase v0.133.0 parks with an amount it cannot bind (a
+# power, a count, an X "where X is ..."): the leave walk reads a parked damage
+# only where its clause states a fixed amount (``deaths._recovered_amount``, over
+# ``clause_grammar.stated_damage``) and holds the rest rather than read them as a
+# kill of any creature. Ian the Reckless ("deal damage equal to its power to you
+# and any target"), Morgue Burst, Rumbling Aftershocks, Sentinel Tower and
+# Voracious Dragon park the damage clause; Mount Velus Manticore, Niv-Mizzet,
+# Guildpact, Porcuparrot and Zenith Flare park the "where X is ..." their damage
+# deals.
+_COUNTED_PARKED_DAMAGE_RX = re.compile(
+    r"^(?:deal damage equal to its power to you and any target"
+    r"|deal damage to any target equal to the power of the card returned this way"
+    r"|deal damage to any target equal to the number of times that spell was kicked"
+    r"|deal damage to any target equal to 1 plus the number of instant and sorcery "
+    r"spells cast before that spell"
+    r"|deal damage to any target equal to twice the number of goblins it devoured"
+    r"|where X is the number of card types the discarded card has"
+    r"|where X is the number of different color pairs among permanents you control "
+    r"that are exactly two colors"
+    r"|where X is the number of times ~ has mutated"
+    r"|where X is the number of cards with a cycling ability in your graveyard)$",
+    re.IGNORECASE,
+)
+
+
+def _counted_parked_damage(tree: ConceptTree) -> bool:
+    return _says(_COUNTED_PARKED_DAMAGE_RX, tree.residues())
+
+
+def _counted_parked_damage_unlinked(tree: ConceptTree) -> bool:
+    return _counted_parked_damage(tree) and _no_removal_link(tree)
+
+
+# Two parked damages to a target creature that also reach other creatures, which
+# the leave walk reads as one sweep (reach ``all``, untargeted) and no
+# single-target link: Brightflame's "deal X damage to target creature and each
+# other creature that shares a color with it" (the target and a sweep of those
+# sharing a color) and Combo Attack's "Two target creatures your team controls
+# each deal damage equal to their power to target creature" (one target, its
+# "each" the two dealers). One structure (the recovery's ``TargetObject`` with
+# ``Mass``) does not cover both.
+_TARGET_AND_MASS_DAMAGE_RX = re.compile(
+    r"^(?:deal X damage to target creature and each other creature that shares a "
+    r"color with it"
+    r"|two target creatures your team controls each deal damage equal to their "
+    r"power to target creature)$",
+    re.IGNORECASE,
+)
+
+
+def _target_and_mass_damage(tree: ConceptTree) -> bool:
+    return _says(_TARGET_AND_MASS_DAMAGE_RX, tree.residues())
+
+
+def _target_and_mass_damage_unlinked(tree: ConceptTree) -> bool:
+    return _target_and_mass_damage(tree) and _no_removal_link(tree)
+
+
+# Shackles of Treachery: "Until end of turn, it gains haste and 'Whenever this
+# creature deals damage, destroy target Equipment attached to it.'" Phase parks
+# the granted trigger's destroy ("destroy target Equipment attached to it"); the
+# leave walk reads no parked clause inside a granted body.
+_GRANTED_PARKED_DESTROY_RX = re.compile(
+    r"^destroy target equipment attached to it$", re.IGNORECASE
+)
+
+
+def _granted_parked_destroy(tree: ConceptTree) -> bool:
+    return _says(_GRANTED_PARKED_DESTROY_RX, tree.residues())
+
+
+def _granted_parked_destroy_unlinked(tree: ConceptTree) -> bool:
+    return _granted_parked_destroy(tree) and _no_removal_link(tree)
+
+
+# Callidus Assassin's "except it has 'When this creature enters, destroy up to one
+# other target creature with the same name as this creature'" and Evil Twin's
+# "except it has '{U}{B}, {T}: Destroy target creature with the same name as this
+# creature'": phase types the destroy in the copy's added ability, which the leave
+# walk does not read (a copy's ``except`` abilities).
+_COPY_SAME_NAME_DESTROY_RX = re.compile(
+    r"\bdestroy (?:up to one other )?target creature with the same name as this "
+    r"creature\b",
+    re.IGNORECASE,
+)
+
+# Grim Contest: "Choose target creature you control and target creature an
+# opponent controls. Each of those creatures deals damage equal to its toughness
+# to the other." Phase types an ``EachSourceDealsDamage`` whose recipient is the
+# other of its two sources (``OtherBatchSource``), which the leave walk reads as
+# no permanent.
+_TOUGHNESS_EXCHANGE_RX = re.compile(
+    r"\beach of those creatures deals damage equal to its toughness to the other\b",
+    re.IGNORECASE,
+)
+
+# Mega Flare: "For each opponent, choose up to one target creature that player
+# controls. Mega Flare deals damage equal to the greatest power among creatures you
+# control to each of the chosen creatures." Phase v0.133.0 writes a ``DamageAll``
+# of a ``Typed`` with no type and no choice before it: the chosen creatures are
+# lost, so the damage names no permanent.
+_PER_OPPONENT_TARGET_DAMAGE_RX = re.compile(
+    r"\bfor each opponent, choose up to one target creature that player controls\. "
+    r"[^.]+ deals damage equal to the greatest power among creatures you control to "
+    r"each of the chosen creatures\b",
+    re.IGNORECASE,
+)
+
+# Sonar Strike: "Sonar Strike deals 4 damage to target attacking, blocking, or
+# tapped creature." Phase v0.133.0 writes the target as a ``Typed`` naming no type
+# and no property: the creature is lost, so the damage names no permanent.
+_COMBAT_STATE_TARGET_DAMAGE_RX = re.compile(
+    r"\bdeals \d+ damage to target attacking, blocking, or tapped creature\b",
+    re.IGNORECASE,
+)
+
+# Injury (Insult // Injury's Aftermath face): "Injury deals 2 damage to target
+# creature and 2 damage to target player or planeswalker." Phase gives the face no
+# unit (the W2c gap ``insult_injury_aftermath_face_unparsed`` names).
+# Tetsuo, Imperial Champion's attack trigger, gated "if it's equipped", parks its
+# first mode's "deals damage ... to any target".
 
 BRIDGES.update(
     {
@@ -8367,6 +8453,219 @@ BRIDGES.update(
                 pins=("Meandering Towershell",),
                 gap=_no_self_blink_link,
                 match=_oracle_match(_ATTACK_SELF_BLINK_RX),
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="event_opened_parked_removal_held",
+                    key="removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "four removals parked in a clause opening on an event of "
+                        "its own (a reflexive discard, a reveal, counters removed): "
+                        "Argentum Masticore, Chomping Mastasaur, Keranos, God of "
+                        "Storms, Magma Pummeler. Retires card by card on the bump "
+                        "that types each trigger, or once the leave walk reads such "
+                        "an event (``deaths._recovered_held``)"
+                    ),
+                    census=(
+                        "4 hits / every card the bulk holds, one a clause "
+                        "(Argentum Masticore, Chomping Mastasaur, Keranos, God of "
+                        f"Storms, Magma Pummeler), {_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=(
+                        "Argentum Masticore",
+                        "Chomping Mastasaur",
+                        "Keranos, God of Storms",
+                        "Magma Pummeler",
+                    ),
+                    gap=_event_opened_parked_removal_unlinked,
+                    match=_event_opened_parked_removal,
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="counted_parked_damage_held",
+                    key="removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "nine burns to any target parked with an amount phase cannot "
+                        "bind (a power, a count, an X). Retires card by card on the "
+                        "bump that types each amount, or once the leave walk reads a "
+                        "parked damage of a counted amount (``deaths."
+                        "_recovered_amount``)"
+                    ),
+                    census=(
+                        "9 hits / every card the bulk holds, one a clause (Ian the "
+                        "Reckless, Morgue Burst, Mount Velus Manticore, Niv-Mizzet, "
+                        "Guildpact, Porcuparrot, Rumbling Aftershocks, Sentinel "
+                        "Tower, Voracious Dragon, Zenith Flare), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=(
+                        "Ian the Reckless",
+                        "Morgue Burst",
+                        "Mount Velus Manticore",
+                        "Niv-Mizzet, Guildpact",
+                        "Porcuparrot",
+                        "Rumbling Aftershocks",
+                        "Sentinel Tower",
+                        "Voracious Dragon",
+                        "Zenith Flare",
+                    ),
+                    gap=_counted_parked_damage_unlinked,
+                    match=_counted_parked_damage,
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="target_and_mass_damage_read_as_sweep",
+                    key="removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "two parked damages to a target creature that also reach "
+                        "other creatures (Brightflame, Combo Attack), which the leave "
+                        "walk reads as one untargeted sweep. Retires on the bump that "
+                        "types each, or once the leave walk reads the targeted half "
+                        "of a parked 'target and each' damage"
+                    ),
+                    census=(
+                        "2 hits / every card the bulk holds (Brightflame, Combo "
+                        f"Attack), {_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Brightflame", "Combo Attack"),
+                    gap=_target_and_mass_damage_unlinked,
+                    match=_target_and_mass_damage,
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="granted_parked_destroy_unread",
+                    key="removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "Shackles of Treachery's granted 'destroy target Equipment "
+                        "attached to it', parked. Retires on the bump that types it, "
+                        "or once the leave walk reads a parked clause inside a "
+                        "granted body"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Shackles of Treachery), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Shackles of Treachery",),
+                    gap=_granted_parked_destroy_unlinked,
+                    match=_granted_parked_destroy,
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="copy_same_name_destroy_unread",
+                    key="removal",
+                    kind="grammar_straggler",
+                    todo=(
+                        "the links' frontier (ADR-0070): a destroy in the ability a "
+                        "copy adds ('except it has ...': Callidus Assassin, Evil "
+                        "Twin) has no leave link; retires when the leave walk reads a "
+                        "copy's added abilities"
+                    ),
+                    census=(
+                        "2 hits / every card the bulk holds (Callidus Assassin, Evil "
+                        f"Twin), {_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Callidus Assassin", "Evil Twin"),
+                    gap=_no_removal_link,
+                    match=_oracle_match(_COPY_SAME_NAME_DESTROY_RX),
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="toughness_exchange_damage_unread",
+                    key="removal",
+                    kind="grammar_straggler",
+                    todo=(
+                        "the links' frontier (ADR-0070): Grim Contest's "
+                        "EachSourceDealsDamage to the other of its two sources "
+                        "(OtherBatchSource) names no permanent to the leave walk; "
+                        "retires when it reads that recipient as the other target"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Grim Contest), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Grim Contest",),
+                    gap=_no_removal_link,
+                    match=_oracle_match(_TOUGHNESS_EXCHANGE_RX),
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="per_opponent_target_damage_dropped",
+                    key="removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "Mega Flare's per-opponent targets are written as a "
+                        "DamageAll of a Typed with no type and no choice before it. "
+                        "Retires on the bump that types the chosen creatures"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Mega Flare), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Mega Flare",),
+                    gap=_no_removal_link,
+                    match=_oracle_match(_PER_OPPONENT_TARGET_DAMAGE_RX),
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="combat_state_target_damage_dropped",
+                    key="removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "Sonar Strike's 'target attacking, blocking, or tapped "
+                        "creature' is written as a Typed naming no type and no "
+                        "property. Retires on the bump that types the target"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Sonar Strike), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Sonar Strike",),
+                    gap=_no_removal_link,
+                    match=_oracle_match(_COMBAT_STATE_TARGET_DAMAGE_RX),
+                )
+            ),
+            *_removal_rows(
+                Bridge(
+                    bridge_id="insult_injury_aftermath_face_removal",
+                    key="removal",
+                    kind="missing_face",
+                    todo=(
+                        "the same W2c / phase gap as insult_injury_aftermath_face_"
+                        "unparsed: Injury's 'deals 2 damage to target creature' has "
+                        "no unit. Retires when either path gives the face a unit"
+                    ),
+                    census=(
+                        "1 hit / 32,046 commander-legal (Insult // Injury), MTGJSON "
+                        "2026-10-17 @ phase v0.104.0"
+                    ),
+                    pins=("Insult // Injury",),
+                    gap=_no_removal_link,
+                    match=_insult_injury_match,
+                )
+            ),
+            *_removal_rows(
+                _residue_row(
+                    "tetsuo_equipped_condition_removal_parked",
+                    "removal",
+                    "unparsed_condition",
+                    "the 'if it's equipped' gate on a modal attack trigger whose "
+                    "first mode burns any target",
+                    ("Tetsuo, Imperial Champion",),
+                    _no_removal_link,
+                    _oracle_match(_TETSUO_RX),
+                    hits=1,
+                )
             ),
         )
     }
