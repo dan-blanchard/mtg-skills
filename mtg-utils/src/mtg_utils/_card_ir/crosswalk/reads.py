@@ -16879,11 +16879,18 @@ def effect_targets_object(
             and tag_of(named) in _TARGET_DESCRIPTIONS
         )
     target = tag_of(getattr(effect_node, "target", None))
-    if target == "Any" and tag_of(effect_node) not in _DAMAGE_EFFECTS:
+    if (
+        target == "Any"
+        and tag_of(effect_node) not in _DAMAGE_EFFECTS
+        and not _chooses_a_target(root)
+    ):
         # "any target" is a damage recipient (CR 115.4); phase writes ``Any``
         # for a target phrase it could not classify ("destroy the blocking
         # creature" — No Quarter; "Creatures of the creature type of your
-        # choice get -3/-3" — Witch's Vengeance), no target
+        # choice get -3/-3" — Witch's Vengeance), no target. After a choice of
+        # a target it is that target ("Choose target creature. (…) The
+        # creature gets -1/-1 until end of turn for each {E} paid this way" —
+        # Die Young)
         return False
     if target in _TRACKED_SET_TAGS:
         earlier = acts_on_earlier_result(root, effect_node)
@@ -16938,6 +16945,16 @@ _ONE_OF_THE_TARGETS: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSl
 TARGETED_PLAYER_CONTROLLERS: frozenset[str] = frozenset(
     {"TargetPlayer", "TargetOpponent"}
 )
+
+
+def _chooses_a_target(root: object) -> bool:
+    """Whether an ability chooses a target described by a filter of its own
+    (a ``TargetOnly`` of a filter: "Choose target creature")."""
+    return any(
+        tag_of(node) == "TargetOnly"
+        and tag_of(getattr(node, "target", None)) in OBJECT_FILTER_TAGS
+        for node in iter_typed_nodes(root)
+    )
 
 
 def _picked_by_a_targeted_player(root: object, named: object) -> bool:

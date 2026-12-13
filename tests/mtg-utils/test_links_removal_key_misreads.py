@@ -219,6 +219,9 @@ def test_any_target_of_no_damage_is_no_target():
     assert _targeted("No Quarter") == [False, False]
     assert _targeted("Witch's Vengeance") == [False]
     assert _targeted("Lightning Bolt") == [True, True, True]
+    # "Choose target creature. (…) The creature gets -1/-1 until end of turn
+    # for each {E} paid this way": phase's Any after the choice is the target
+    assert _targeted("Die Young") == [True]
 
 
 @pytest.mark.parametrize("name", ["Malamet Battle Glyph", "Longstalk Brawl"])
