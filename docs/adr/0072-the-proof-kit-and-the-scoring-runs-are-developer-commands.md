@@ -66,7 +66,11 @@ is a port: behaviour, file formats and results stay the same.
   descriptor), so the lock is free when the last worker exits, whatever stopped the
   command. An interrupt (Ctrl-C, or `SIGTERM`, turned into one) starts no further step:
   a stop flag every track and step checks, the running workers ended as a group, a
-  non-zero exit and no `DONE`. A scoring run and a dump may overlap.
+  non-zero exit and no `DONE` (`proof-kit`'s; `precon-score` runs its steps in its own
+  process group, so a `SIGTERM` to the command alone lets a foreground step's own process
+  run on to its end, holding the lock, and the three scoreboards are waited for, not
+  ended; no further step starts and the command exits 130). A scoring run and a dump may
+  overlap.
 - **`cleanup` stays in the work root.** It refuses any folder outside it (no override),
   removes only folders holding the kit's own stamps and no `KEEP` file, removes a baseline
   only when named, takes the dump lock, and lists by default.

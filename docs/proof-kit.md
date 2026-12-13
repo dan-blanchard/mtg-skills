@@ -173,7 +173,12 @@ The scoring folder is used by pointing the root at it
   a worker; the running workers (each in its own process group) are sent `SIGTERM`, and
   `SIGKILL` after 30 s, and waited for; the command exits non-zero (130) having written no
   `DONE`. A `SIGKILL` of the command leaves its running workers to finish their step
-  (holding the lock until they exit) and starts nothing more.
+  (holding the lock until they exit) and starts nothing more. This is `proof-kit`'s.
+  `precon-score` runs its steps in its own process group: on Ctrl-C the terminal's signal
+  reaches them too. On a `SIGTERM` to the command alone, a step running in the foreground
+  has its `uv` killed and the step's own process runs on to its end, holding the lock,
+  after the worktree is removed. The three scoreboards are waited for, not ended. No
+  further step starts, and the command exits 130.
 
 ## Stamps and refusals
 
@@ -265,9 +270,11 @@ Two things a NEW root needs to know. It has no `kit-equivalence.json`, and `adop
 only `<root>/kit-equivalence.json`: copy one that holds the proof (the slice root's below)
 into the new root first, or `adopt` refuses. And an adopted baseline's `DATA` is the
 proof's new dump's, which a root's private cache matches only while the card data is
-unchanged: the next `download-mtgjson` (a new bulk or price file) or a new phase
-card-data file changes the `DATA` of every later dump, and verdicts against an adopted
-baseline then refuse, as they should (re-dump it with `proof-kit baseline`).
+unchanged: a new phase card-data file changes the `DATA` of every later dump in every
+root (`prepare` links it in), and the next `download-mtgjson` (a new bulk or price file)
+changes it in every root made after it, or whose old file is removed (an existing root
+keeps the data it has); verdicts against an adopted baseline then refuse, as they should
+(re-dump it with `proof-kit baseline`).
 
 Reading a same-bytes comparison: `scan.txt`'s last line is the run's time (`done 71s`
 against `done 69s`), which is NOT a difference; compare the file past its first line and
