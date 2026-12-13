@@ -9946,10 +9946,12 @@ def return_control(returned: object) -> str:
     writes no ``enters_under`` for "under its owner's control" (Flickerwisp;
     CR 610.3c: "An object returned to the battlefield this way returns under
     its owner's control unless otherwise specified"), nor for a return that
-    states none ("Exile Elesh Norn, then return it to the battlefield
-    transformed"), which CR 110.2a puts under the control of the player told
-    to put it there, the ability's controller: the owner for a permanent its
-    controller owns. A tag the table does not name is kept as it is."""
+    states none ("exile any number of other nonland permanents you own and
+    control. Return those cards to the battlefield at the beginning of the
+    next end step." — Yorion, Sky Nomad), which CR 110.2a puts under the
+    control of the player told to put it there, the ability's controller:
+    the owner for a permanent its controller owns. A tag the table does not
+    name is kept as it is."""
     under = getattr(returned, "enters_under", None)
     if not isinstance(under, str):
         under = tag_of(under)

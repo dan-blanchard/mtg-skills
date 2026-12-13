@@ -893,10 +893,11 @@ def blinks(link: DeathLink) -> bool:
 def blinks_others(link: DeathLink) -> bool:
     """The maker view, ``blink_flicker|you|enabler``'s: a blink
     (:func:`blinks`), or an exile of your own permanents until the card leaves
-    the battlefield (``back`` ``until_leaves``, ``whose`` ``yours``: "exile up
-    to one other target creature you control until this creature leaves the
-    battlefield" — Glorious Protector; CR 610.3; the owner's blink boundary
-    (2) of 2026-12-13) by an effect and not a planeswalker's ultimate, that
+    the battlefield (``back`` ``until_leaves``, ``whose`` ``yours``: "you may
+    exile any number of non-Angel creatures you control until this creature
+    leaves the battlefield" — Glorious Protector; CR 610.3; the owner's blink
+    boundary (2) of 2026-12-13) by an effect and not a planeswalker's
+    ultimate, that
     can take a permanent other than the card (the owner's boundary (1):
     Aetherling is no maker) and one of yours (``whose`` ``yours`` or
     ``either``: "exile another target permanent" — Flickerwisp; an
