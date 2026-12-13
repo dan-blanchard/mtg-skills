@@ -234,6 +234,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-14: [four phase misparses the exile-removal key exposed](0070/2026-12-14-four-misparses-the-exile-key-exposed.md)
 - 2026-12-14: [the removal lanes become labels, part two: the land-removal subjects and the bounce key](0070/2026-12-14-the-removal-keys-part-two.md)
 - 2026-12-14: [the removal keys' part two: its odd offers fixed at their cause](0070/2026-12-14-the-removal-keys-part-two-odd-offers.md)
+- 2026-12-14: [a put from among the milled cards is read as the card says](0070/2026-12-14-a-put-from-among-the-milled-cards.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

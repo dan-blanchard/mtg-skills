@@ -126,6 +126,13 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
     Worm ability would break it); and `reads.milled_set` misses three milled sets that sit
     behind another clause (Elvish Elegy, Ripples of Undeath, Locke, Treasure Hunter; none
     puts a card on a library, so nothing moves).
+  - `precon-score` cannot use the old scoring folder as its root yet, though
+    `docs/proof-kit.md` says to point `MTG_SKILLS_PRECON_SCORE_DIR` at it: the folder's
+    `cache-X` was made by the old scripts and holds card data the kit did not link (four
+    `phase/known-tokens/*.toml` files), so the cache guard refuses it, as it should
+    (first real run, 2026-12-14; the old `go-quick.sh` ran N170 instead). Either a fresh
+    scoring root (the private `roots/` copied in, the kit making its own cache) or the old
+    `cache-X` removed with the owner's yes; then correct the docs' sentence.
   - The proof kit's quick mode warns UNVERIFIED only when `impact.py`, `bodies.py` or
     `deaths.py` changed; a change in `terms`, `legacy`, `supplies`, `labels` or
     `crosswalk/reads` gets no warning (a `draws.py` change is still seen: draw links and

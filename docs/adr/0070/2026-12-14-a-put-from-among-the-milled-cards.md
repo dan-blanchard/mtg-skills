@@ -139,3 +139,19 @@ is the fix; no scoring deck holds Lluwen (the review's H).
 CI's checks on d11da0c3 (`ci-d11da0c3.txt`: green) and the standing checks on the branch's
 last commit, this documentation's (`standing-checks-b80ac9ae.txt`), are in the outputs. `misparsed_shapes` gains no row: this
 slice changes one row's written form.
+
+### The review and the scoring run
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-lluwen-milled-set.md`)
+read Lluwen, Dredger's Insight and Glowspore Shaman from their text and raw records,
+recounted the milled sets from the raw records (67 instructions on 65 faces, every one
+naming the milled cards; none names an earlier set or is milled into exile), recomputed
+Lluwen's cards gained by hand (0.91892 x 0.95 x 1/4 = 0.2182 on Commander) and ran each
+mutation against a named test: MERGE AFTER TEXT FIXES, applied in ad6a1db6. Its one finding
+of substance: the kit dumps only the link needs, so the proof did not see Lluwen leave the
+"cards leaving your graveyard" pages, where the wrong recursion key had put it; by its
+text it belongs there, as every other milled-set put does, and none was ever on them. The
+coordinator's decision (a small per-card reading, under the owner's delegation): merge as
+built, and read a put of milled cards as a card leaving your graveyard in a scored slice
+of its own (the backlog). Scoring run N170 on ad6a1db6 against N169: 0 changed swap pairs
+on the 25, the held-out 20 and the fresh decks.
