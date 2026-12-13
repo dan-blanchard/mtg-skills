@@ -236,6 +236,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-14: [the removal keys' part two: its odd offers fixed at their cause](0070/2026-12-14-the-removal-keys-part-two-odd-offers.md)
 - 2026-12-14: [a put from among the milled cards is read as the card says](0070/2026-12-14-a-put-from-among-the-milled-cards.md)
 - 2026-12-14: [a put of milled cards is a card leaving your graveyard](0070/2026-12-14-a-put-of-milled-cards-leaves-the-graveyard.md)
+- 2026-12-14: [before the removal key switches: the link misreads its recount found](0070/2026-12-14-the-removal-key-misreads.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

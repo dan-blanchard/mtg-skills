@@ -96,8 +96,12 @@ The two lock files are NOT in a root: there is one of each per user account (bel
 lock").
 
 The installed kit's baselines are used by pointing nothing anywhere: adopt them (below).
-The scoring folder is used by pointing the root at it
-(`MTG_SKILLS_PRECON_SCORE_DIR=~/mtg/tuner-work/w-2026-11-27`): its layout is this one.
+The old scoring folder (`~/mtg/tuner-work/w-2026-11-27`) has this layout, but it is no root:
+its `cache-X` was made by the old scripts and holds card data the kit did not link, so the
+cache guard refuses it. A fresh root (the default, in use since 2026-12-14) takes copies of
+that folder's `roots/` and of the base runs' `misses-<set>-<base>.json` (and
+`sb-<set>-<run>.json` for a full run's scoreboard base); the first run makes the cache. A
+trial of main against the last run of the old scripts in the fresh root changed no swap.
 
 ## How a dump runs
 

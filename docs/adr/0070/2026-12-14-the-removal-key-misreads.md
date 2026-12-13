@@ -379,3 +379,38 @@ said NOT YET for one code change and listed more; the fix round (outputs
 
 The proof is above ("The proof"); the tests, each shown to fail with its fix reverted, are
 listed in `mutations.txt`.
+
+### The round's verification, the scoring run and the readings
+
+An independent verification of fix round 1
+(`~/mtg/tuner-work/cause-graph/drafts/verify-removal-key-misreads-fix1.md`, on the frozen
+copy at 6c290178): merge after text fixes, no code to change. Its own recounts agree with
+the above to the link: `keeps` on Divine Reckoning alone (a text scan of the 26 cards with
+"the rest" beside a choice found no sibling the read should reach), 35 cards losing
+`targets_player` and none gaining it (each loser read; none loses a player its text
+targets), 23 cards turning `targeted` (each read), every one of the 82 "target player
+sacrifices" links still untargeted, and Divine Reckoning's Commander value by hand (three
+opponents times 0.9258, the mean of the creatures past the one kept over the pooled
+spread, times 0.8416 uses = 2.3375). Ten mutations and the L4 one each fail a named test.
+Its text fixes are in: where Divine Reckoning's `keep_n_wrath|each|` now comes from,
+Consuming Tide, Sundering Titan's 11 pages, and the backlog's entries on the players
+`targets_player` still misses (7 of a seeded sample of 20, each false before the round
+too) and on the lane's bridge row.
+
+The merge proof: a full dump of the final source (59d909c4's, an annotation the module
+never evaluates, on top of 2abe87bb's) taken from main's checkout,
+`~/mtg/tuner-work/cause-graph/impact/coord-removal-key-misreads/dump-6c290178/`, against
+main dca5ed35's baseline: the verdict equal line for line to 2abe87bb's (events on 11
+cards, the removal row on 10, the wipe row on 2, lanes on 10; `verdict-6c290178.txt`).
+Scoring run N172 (the tuner on the 55 precons at 6c290178 against N171, by `precon-score`,
+its first run for a slice): no changed swap on any of the three sets.
+
+The readings (the coordinator's, under the owner's delegation; the rulings digest's G126
+and G128): Divine Reckoning keeps one per player and Last One Standing stays a full sweep;
+Captain's Hook and the Grafts are yours, counted once; Dead Reckoning keeps the one
+condition value; Demanding Dragon reads 0 until a link reads an "unless" sacrifice; a
+player targeted only by an ability's reflexive trigger counts for `targets_player`
+(Unscrupulous Contractor, by its own ruling and CR 603.12, 700.13); a later sacrifice of a
+creature the spell targeted is `targeted`, the owner's "By the rule" for the crimes page;
+Justice and Backfire are no `damage_doubling|you|repeat` (the source is any player's): the
+two lose the key in a small slice of its own.
