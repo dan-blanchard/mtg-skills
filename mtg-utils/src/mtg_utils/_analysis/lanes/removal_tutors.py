@@ -11,7 +11,6 @@ from itertools import chain
 from mtg_utils._analysis import signal_keys
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.lanes._shared import (
-    _PERMANENT_TYPES,
     _RETURN_TARGET_TAGS,
     _root_target_filter,
     _site_raw,
@@ -64,7 +63,6 @@ from mtg_utils._card_ir.crosswalk import (
     color_keyed_sites,
     controller_paid_cost_leaves,
     counter_kind,
-    damage_recipient,
     effect_filter,
     effect_player_reach,
     effect_reaches_permanent,
@@ -81,7 +79,6 @@ from mtg_utils._card_ir.crosswalk import (
     granted_keyword_names,
     graveyard_recursion,
     has_filter_property,
-    has_nested_damage_reaching,
     iter_cost_leaves,
     iter_mod_sites,
     iter_nested_granted_effect_concepts,
@@ -119,7 +116,6 @@ from mtg_utils._card_ir.crosswalk import (
     watches_own_action,
 )
 from mtg_utils._card_ir.mirror.runtime import (
-    MISSING,
     MirrorVariant,
     TypedMirrorNode,
 )
@@ -690,7 +686,7 @@ def _type_matters_lane(tree: ConceptTree) -> list[Signal]:
 # anchored on the "destroy target" phrase itself (not a bare "target") so an
 # unrelated later "target" in a multi-effect ability can't bleed in. "land"
 # is DELIBERATELY excluded from the word list — Land is land_destruction's
-# country (CR 305.6), the same veto ``_perm_subject`` applies to a
+# country (CR 305.6), the same veto a type read applies to a
 # STRUCTURALLY-resolved Land core type; corpus-caught via Rancid Earth
 # ("Destroy target land[.] Threshold — ... instead destroy THAT land ...")
 # whose Threshold-mode second ``Destroy`` targets a typeless
@@ -714,21 +710,13 @@ def _qualified_destroy_target_type(raw: str) -> str | None:
     return m.group(1).title() if m else None
 
 
-# CR 701.24a's "put on your choice of the top or bottom of its owner's
-# library" idiom, the ONE ``countered_spell_zone`` shape phase can't
-# structure (Hinder) — see ``_removal``'s fifth arm.
-_COUNTER_TUCK_CHOICE_RE = re.compile(
-    r"\btop or bottom\b[^.]*?\blibrary\b", re.IGNORECASE
-)
-
-
 # phase v0.104.0 fails closed: a destroy / burn clause it can't fully parse is
 # parked as an ``Unimplemented`` residue the recovery stage re-decorates
 # (tokens ``destroy`` / ``damage``), with no typed target to read; the seam's
-# reading of the clause stands in for it, beside ``_removal``'s typed arms.
+# reading of the clause stands in for it, beside the walk's typed reads.
 # Destroy only ever moves a permanent (CR 701.8a), so a targeted destroy is
 # removal unless the target is a land (land_destruction's country, the same
-# veto ``_perm_subject`` applies to a typed Land target).
+# veto a type read applies to a typed Land target).
 _RECOVERED_BURN_TYPES: frozenset[str] = frozenset(
     {"Creature", "Planeswalker", "Battle", "Permanent"}
 )
@@ -792,322 +780,27 @@ def recovered_sweep(
     return recovered_each_permanent(c, verbs=verbs, types=types)
 
 
-#: The single-target damage shapes (never a ``DamageAll`` / ``DamageEachPlayer``
-#: mass form, CR 115.10's untargeted "each").
-_SINGLE_TARGET_DAMAGE_TAGS = frozenset({"DealDamage", "EachSourceDealsDamage"})
-
-
-def _untyped_burn_reaches_board(
-    c: ConceptNode, recipient: object, root: object
-) -> bool:
-    """A damage effect whose recipient names no permanent type that can still
-    reach one (:func:`~mtg_utils._card_ir.crosswalk.effect_reaches_permanent`):
-    "any target" (CR 115.4 — Lightning Bolt, Shock), "any other target"
-    (Screaming Nemesis), the chosen targets of a multi-target burn (Comet Storm's
-    "Choose any target … deals X damage to each of them"). Player-only damage
-    ("each opponent", "that player" — CR 120.3a: the player loses life) never
-    does, and a typed sweep ("each creature") is ``mass_removal``'s, not this
-    single-target lane's."""
-    if filter_core_types(recipient) or filter_subtypes(recipient):
-        return False
-    return effect_reaches_permanent(c.node, root)
-
-
 def _removal(tree: ConceptTree) -> list[Signal]:
-    """removal (§2) — CR 701.8/701.8a: single-target destroy or burn of a
-    permanent. Two structural arms, scope "you", HIGH:
+    """``removal|you|``: one permanent another player controls made to leave the
+    battlefield by destroying it, damage to a creature or a battle, a tuck, a
+    toughness change an effect hands out, or a sacrifice of a target its
+    controller must make ("Destroy target creature" — Murder; "deals 3 damage to
+    any target" — Lightning Bolt; "Put target attacking or blocking creature on
+    the bottom of its owner's library" — Condemn). A view over the derived links
+    (ADR-0070): the ``links.labels.removes_one`` label, which states each
+    condition once. An untargeted, combat-tied, delayed or granted kill is in
+    ("Whenever this creature deals combat damage to a creature, destroy that
+    creature at end of combat" — Ohran Viper: the owner's decision of
+    2026-12-12); damage that can only remove a planeswalker is out (Lava Axe:
+    the owner's decision of 2026-12-12), as are a planeswalker's ultimate, an
+    exile, a return to hand, a fight, a sweep and lands alone (each its own key).
+    A card the links cannot read yet keeps the key by a bridge-ledger row."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links
 
-    (a) effect-role ``Destroy`` (the tag — NOT ``DestroyAll``; ``tag_of`` is
-    the CR 115.10 mass discriminator, the b8 mass_removal precedent) whose
-    target names a permanent core type (``_PERMANENT_TYPES``, imported live
-    — Land excluded: "destroy target Island" is land_destruction's country,
-    CR 305.6) OR a non-land permanent SUBTYPE only ("destroy target Wall /
-    Equipment" — the live ``_is_permanent_subtype_destroy`` mirror), OR (task
-    #85) a raw-text permanent-type word recovered by
-    :func:`_qualified_destroy_target_type` when the structural target names
-    NO type information AT ALL — no core type, no subtype (Smite / Assassin's
-    Blade's combat-state/color-qualified target — see that function's
-    docstring). The bridge is gated on total structural silence, not merely
-    on ``_perm_subject`` returning ``False``: a target phase DID resolve to a
-    DELIBERATELY-EXCLUDED type (Sinkhole's "destroy target land" resolves
-    ``type_filters=['Land']`` — real structural data, just routed to
-    land_destruction instead) must never fall through to the bridge, which
-    can't tell "phase found land_destruction's own type" from "phase found
-    nothing" — a land-destruction spell corpus-verified false-positive this
-    gate closes;
-    (b) effect-role ``DealDamage`` (not DamageAll / DamageEachPlayer) with
-    the same subject test, OR any damage effect whose recipient names no
-    permanent type but can still reach a battle, creature or planeswalker (CR
-    120.1) — "any target" (CR 115.4 — Lightning Bolt), "any other target", a
-    multi-target burn's chosen targets (Comet Storm's ``DamageAll`` over a
-    ``ParentTarget``) — :func:`_untyped_burn_reaches_board`. Player-only damage
-    (Guttersnipe's "each opponent", Mogis's "that player") reaches no permanent
-    and stays ``direct_damage`` alone. Cost-role Destroy never fires
-    (effects-only read, granularity a).
-
-    task #86 adds a third arm: a ``Destroy``/``DealDamage`` reachable inside
-    a static's ``GrantAbility``/``GrantStaticAbility``/``GrantTrigger`` body
-    (:func:`~mtg_utils._card_ir.crosswalk.iter_nested_granted_effect_concepts`
-    — phase v0.23.0 now emits these fully typed) — an Equip/Enchant/
-    Lieutenant/soulbond-granted "deals N damage to target creature" ability
-    (Arc Spitter, Lavamancer's Skill, Pathway Arrows, Shuriken's Equipment/
-    Aura grants; Tyrant's Familiar's Lieutenant-granted attack trigger;
-    Showstopper's until-end-of-turn dies-trigger grant) is a targeted-kill
-    ANSWER for deck-building purposes the same way a top-level DealDamage
-    is — the GRANTER (the Equipment/Aura/commander-matters card) is the
-    enabler here, CR 113.3/605/611. Every one of the named cards targets a
-    creature only (never a player), so none of them also join
-    ``direct_damage`` — that lane's own granted-ability fallback
-    (:func:`~mtg_utils._card_ir.crosswalk.has_nested_damage_reaching_player`)
-    already generically descends the same grant shapes for a PLAYER-reaching
-    recipient (Barbed Field, Acidic Sliver) and needs no change here. A
-    granted ``Destroy`` body rides the same descent for symmetry (no named
-    corpus card yet, but the shape is real — an Equipment/Aura granting
-    "{2}: Destroy target creature." is exactly as much a removal answer as
-    a top-level one).
-
-    task #88 adds a FOURTH arm: a single-target TUCK — a battlefield
-    permanent moved into a library (CR 400 zone-change / 401 library; a
-    library-destined move that also shuffles is CR 701.24/701.24a — a
-    SEPARATE action layered on top of the zone change, not what makes it a
-    removal fact). phase carries this as ``ChangeZone`` (Chaos Warp,
-    Oblation) or ``PutAtLibraryPosition``/``PutOnTopOrBottom`` (Condemn,
-    Temporal Spring, Spin into Myth, Unexpectedly Absent, Terminus's
-    single-target cousins) whose destination/position names the library,
-    regardless of WHERE in the library (top/bottom/beneath-top-N/Nth-from-
-    top all leave the battlefield the same way — CR 110.1: a permanent
-    "stops being a permanent as it's moved to ANOTHER ZONE", the position
-    WITHIN that zone is irrelevant to the "did it leave play" question).
-    A tuck is genuinely a DIFFERENT removal verb from Destroy, not a
-    disguised synonym: "dies" is defined as put into a GRAVEYARD from the
-    battlefield specifically (CR 700.4), so a permanent tucked into a
-    library never dies — no death trigger, no aristocrats payoff; and
-    Regenerate's replacement effect only intercepts a would-be DESTROY (CR
-    701.19a "the next time [it] would be DESTROYED"), so it does nothing
-    against a tuck — a tuck is thus STRICTLY BETTER removal against a
-    regenerating/recursive-from-graveyard threat, the same intuition that
-    makes Condemn/Terminus format staples.
-    The SAME ``_perm_subject`` test as the Destroy arm gates the target: no
-    zone-origin field exists on ``PutAtLibraryPosition`` at all, but none
-    is needed — "target creature"/"target permanent" with no ``InZone``
-    override is UNAMBIGUOUSLY a battlefield object (CR 109.2/110.1 — an
-    object in any OTHER zone is addressed as a "___ CARD", never the bare
-    type word). THREE vetoes:
-
-    * **card-selection precedence** (:data:`_TUCK_SELECTION_SIBLINGS` /
-      :func:`_tuck_preceded_by_selection`, corpus-verified — NOT merely
-      defensive): a reveal/mill/dig producer (``reveal_top``/
-      ``reveal_until``/``mill``/``dig``/``exile_top``) appearing BEFORE
-      the change_zone/put_library_position concept in the SAME unit's
-      ``effects`` chain means the target filter describes a card among
-      the just-revealed/milled population ("Put all Elf cards revealed
-      this way into your hand and the rest on the bottom of your
-      library" — Sylvan Messenger's whole tribal-reveal cycle; "mill four
-      cards, then... put a creature or land card from among the milled
-      cards on top" — Lluwen), never a targeted BATTLEFIELD permanent —
-      even though the filter can carry a bare permanent core type
-      (Creature/Land) or a creature-race SUBTYPE (Elf/Goblin/Merfolk/
-      Zombie/Kavu/Soldier) ``_perm_subject`` would otherwise read as a
-      permanent tell. The REVERSE order (a genuine tuck FOLLOWED BY a
-      reveal — Chaos Warp, Audacious Swap, Proteus Staff) is unaffected;
-    * **not-battlefield** (a Graveyard/Hand ``ChangeZone.origin`` or an
-      ``InZone`` Graveyard/Hand property on the target — Gaea's
-      Blessing's graveyard shuffle-back, Brainstorm's hand-to-top — is
-      card-flow, not removal, the zone-origin convention the walk's exile
-      read shares);
-    * **self-only utility** — a target restricted to "you control"
-      (``filter_controller`` == ``"You"`` — the Guildmage/Apprentice
-      cycle's "put target creature you control on top of its owner's
-      library", Rishadan Pawnshop) or "a permanent you own" (``Owned:
-      You``/``Owned:ScopedPlayer`` — Reality Scramble, Tel-Jilad Stylus,
-      and the symmetric "each player shuffles all permanents THEY own"
-      full-reset idiom: The Great Aurora, Warp World, Collision of
-      Realms) is a protective/reset UTILITY effect, never removal — it
-      can't touch an opponent's permanent at all. UNLIKE the exile-lane's
-      blink veto, an UNRESTRICTED single target that CAN (but need not)
-      hit your own permanent is NOT excluded: exile+return (CR 400.7
-      "blink") is vetoed there because the SAME object is guaranteed back
-      this turn; a tuck has no such guarantee (CR 701.24a shuffles the
-      library immediately), so Oblation's "target nonland permanent" (no
-      controller restriction) and Chaos Warp's "target permanent" (ditto)
-      stay removal regardless of whose permanent — the same generosity
-      the Destroy arm already extends to an unrestricted "destroy target
-      permanent". A ``PutAtLibraryPosition``/``PutOnTopOrBottom`` whose
-      target is a bare ``SelfRef`` (a COUNTERED SPELL tucking ITSELF while
-      still on the stack — Spell Crumple) never matches either arm:
-      ``SelfRef`` carries no type filter, so ``_perm_subject`` is false —
-      a spell on the stack is not a battlefield permanent (CR 111.1)
-      regardless, no special case needed.
-
-    task #np_gyfam adds a FIFTH arm: the countered-spell "choice of top or
-    bottom" tuck (CR 701.24a) phase can't structure via ``Counter.
-    countered_spell_zone`` (that field only carries a FIXED ``Library``
-    position — Memory Lapse/Lapse of Certainty's ``Top``, Spell Crumple's
-    ``Bottom`` — never a player CHOICE between the two). Hinder's "put that
-    card on your choice of the top or bottom of its owner's library instead
-    of into that player's graveyard" clause is WRONG-CONTENT, not dropped: it
-    parses as a bare sibling ``ChangeZone`` to ``Graveyard`` (the vanilla-
-    counterspell default) with the Counter node's own ``countered_spell_zone``
-    left unset — the exact tell that distinguishes it from a genuine
-    graveyard-bound counter (which has no such sibling ``ChangeZone`` at all;
-    Counterspell/Negate carry only the bare ``Counter`` node). Gated on BOTH
-    that structural tell AND the unit's own description naming the "top or
-    bottom ... library" choice (CR 701.24a's idiom) so a real graveyard-bound
-    counter can never misfire; corpus-swept (every commander/brawl/
-    standardbrawl-legal ``Counter`` node with no ``countered_spell_zone``,
-    joined to a same-unit ``ChangeZone(Graveyard)`` sibling and this text) —
-    Hinder is the ONLY hit, so the "class" this arm serves is exactly one
-    card today, self-retiring the moment phase's ``countered_spell_zone``
-    grows a choice-of-position variant.
-    """
-
-    def _perm_subject(target: object) -> bool:
-        ftypes = frozenset(filter_core_types(target))
-        if ftypes & _PERMANENT_TYPES:
-            return True
-        subs = filter_subtypes(target)
-        return bool(subs) and any(s.lower() not in LAND_SUBTYPES for s in subs)
-
-    def _target_type_unresolved(target: object) -> bool:
-        return not filter_core_types(target) and not filter_subtypes(target)
-
-    def _not_battlefield_origin(origin: object, target: object) -> bool:
-        return origin in ("Graveyard", "Hand") or bool(
-            set(filter_inzone_zones(target)) & {"Graveyard", "Hand"}
-        )
-
-    def _self_only_tuck(target: object) -> bool:
-        return filter_controller(target) == "You" or filter_owned_controller(
-            target
-        ) in ("You", "ScopedPlayer")
-
-    # An ability the deck can't count on (``out_of_reach``: a planeswalker's
-    # ultimate, a cost of more life than a player starts with) is no removal.
-    units = [u for u in tree.units if not out_of_reach(u, tree)]
-    for unit in units:
-        for c in unit.effect_concepts("destroy"):
-            if c.recovered_by:
-                # phase v0.104.0 fail-closed residue, token ``destroy``.
-                if _recovered_removal(c):
-                    return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-                continue
-            if tag_of(c.node) != "Destroy":
-                continue
-            target = getattr(c.node, "target", None)
-            if _perm_subject(target):
-                return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-            if _target_type_unresolved(target):
-                desc = getattr(unit.node, "description", "") or ""
-                if _qualified_destroy_target_type(desc):
-                    return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-    for unit in units:
-        for c in unit.effects:
-            # A toughness set to 0 or lowered on the target can kill outright
-            # (CR 704.5f): Multiply by Zero's 0/0 and Nameless Inversion's
-            # +3/-3 are removal, Turn to Frog's 1/1 only the 2HG scan's soft read.
-            if _toughness_kill(c, unit):
-                return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-    for unit in units:
-        for c in unit.effect_concepts("deal_damage"):
-            if c.recovered_by:
-                # phase v0.104.0 fail-closed residue, token ``damage``.
-                if _recovered_removal(c):
-                    return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-                continue
-            # v0.66.0: the per-source batch burn ("each Bird you control deals
-            # damage equal to its power to target creature an opponent
-            # controls" — Bartz and Boko) is an ``EachSourceDealsDamage`` whose
-            # shared target ``damage_recipient`` unwraps; same single-target
-            # burn (CR 701.8a territory) as the ``DealDamage`` shape.
-            tag = tag_of(c.node)
-            if tag not in ("DealDamage", "EachSourceDealsDamage", "DamageAll"):
-                continue
-            recipient = damage_recipient(c.node)
-            if tag != "DamageAll" and _perm_subject(recipient):
-                return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-            if _untyped_burn_reaches_board(c, recipient, unit.node):
-                return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-    for unit in units:
-        for c in iter_nested_granted_effect_concepts(unit.node):
-            if c.recovered_by:
-                # a granted body's fail-closed residue (Shackles of Treachery)
-                if _recovered_removal(c):
-                    return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-                continue
-            if tag_of(c.node) not in ("Destroy", "DealDamage"):
-                continue
-            target = getattr(c.node, "target", None)
-            if _perm_subject(target):
-                return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-            if tag_of(c.node) == "DealDamage" and _untyped_burn_reaches_board(
-                c, target, unit.node
-            ):
-                return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-    # Single-target burn the flat walk can't see — a coin-flip / modal branch
-    # (Goblin Bangchuckers), a replacement (Words of War), a token's ability
-    # (Dance with Devils): the shared deep damage walk, single-target tags only
-    # (a nested ``DamageAll`` sweep is ``mass_removal``'s).
-    for unit in units:
-        if has_nested_damage_reaching(
-            unit.node, "permanent", tags=_SINGLE_TARGET_DAMAGE_TAGS
-        ):
-            return [Signal("removal", "you", "", "", tree.name, "high")]
-    # task #88 — single-target TUCK (battlefield permanent -> library)
-    for unit in units:
-        effects = unit.effects
-        for idx, c in enumerate(effects):
-            if c.concept == "change_zone":
-                if tag_of(c.node) != "ChangeZone":
-                    continue
-                origin, dest = change_zone_dirs(c.node)
-                if dest != "Library":
-                    continue
-                if _tuck_preceded_by_selection(effects, idx):
-                    continue
-                target = getattr(c.node, "target", None)
-                if _not_battlefield_origin(origin, target):
-                    continue
-                if _self_only_tuck(target):
-                    continue
-                if _perm_subject(target):
-                    return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-            elif c.concept == "put_library_position":
-                if tag_of(c.node) not in ("PutAtLibraryPosition", "PutOnTopOrBottom"):
-                    continue
-                if _tuck_preceded_by_selection(effects, idx):
-                    continue
-                target = getattr(c.node, "target", None)
-                if _not_battlefield_origin(None, target):
-                    continue
-                if _self_only_tuck(target):
-                    continue
-                if _perm_subject(target):
-                    return [Signal("removal", "you", "", c.raw, tree.name, "high")]
-    # task #np_gyfam — countered-spell "choice of top or bottom" tuck (see
-    # the docstring's fifth-arm note). Gated on the Counter node's OWN
-    # ``countered_spell_zone`` being unset (a real graveyard-bound counter —
-    # Counterspell, Negate — never carries a sibling ChangeZone at all, so
-    # this can't misfire there) AND a same-unit ``ChangeZone`` sibling phase
-    # defaulted to Graveyard AND the unit's own description naming the
-    # library-choice idiom (never a whole-card scan — no SequentialSibling
-    # bleed risk since this is one ability's own text).
-    for unit in units:
-        has_bare_counter = any(
-            tag_of(c.node) == "Counter"
-            and getattr(c.node, "countered_spell_zone", None) in (None, MISSING)
-            for c in unit.effects
-        )
-        if not has_bare_counter:
-            continue
-        desc = getattr(unit.node, "description", "") or ""
-        if not _COUNTER_TUCK_CHOICE_RE.search(desc):
-            continue
-        for c in unit.effects:
-            if tag_of(c.node) != "ChangeZone":
-                continue
-            if change_zone_dirs(c.node)[1] != "Graveyard":
-                continue
-            return [Signal("removal", "you", "", c.raw, tree.name, "high")]
+    if key_view_links(tree, "removal"):
+        return [Signal("removal", "you", "", "", tree.name, "high")]
     return []
 
 
@@ -1138,12 +831,12 @@ def _perm_answer_types(filt: object) -> frozenset[str]:
     bare core-type word(s) (:func:`filter_core_types`), or the synthetic
     ``Land`` member when the filter names only a BASIC land subtype ("target
     Island" — ``filter_core_types`` carries no bare ``Land`` word for those;
-    mirrors ``_removal``'s own ``_perm_subject`` land-subtype recognition
-    above). A non-land SUBTYPE-only filter ("target Wall" / "target
-    Equipment") is UNRESOLVED (empty) — no baked subtype -> core-type map
-    exists at this seam; ``_perm_subject`` papers over the same gap with a
-    bare "is this a permanent at all" bool a type-scoped view can't reuse,
-    so this helper returns empty rather than guessing. A small, documented
+    the land-subtype recognition the hand-written ``removal`` lane had before
+    it became a view over the links, ADR-0070's "the removal lanes become
+    labels, part three"). A non-land SUBTYPE-only filter ("target Wall" /
+    "target Equipment") is UNRESOLVED (empty) — no baked subtype -> core-type
+    map exists at this seam, so this helper returns empty rather than
+    guessing. A small, documented
     recall gap (task #83 membership-diff notes), not a silent guess.
     """
     cores = set(filter_core_types(filt))
@@ -1289,10 +982,10 @@ def _walk_removal_answers(
     removal / planeswalker-removal presets) — never damage that only reaches
     players (:func:`_damage_answer_types`).
 
-    Four effect concepts, mirroring the shapes ``_removal``, ``_exile_
-    removal``, ``_mass_removal``, and ``_debuff_makers`` each read for their
-    OWN key — UNLIKE those lanes this walk does not exclude Land
-    (``_removal``/``_mass_removal`` deliberately route a Land target to the
+    Four effect concepts, the shapes the hand-written removal-family lanes
+    read for their OWN keys before they became views over the links (ADR-0070)
+    — UNLIKE those lanes this walk does not exclude Land
+    (``_mass_removal`` deliberately routes a Land target to the
     separate ``land_destruction`` floor lane; a type-scoped view needs Land
     too — Sinkhole, Armageddon) or gate on single-vs-mass (a type-scoped
     view wants every shape that can answer a permanent of a given type,
@@ -1302,9 +995,9 @@ def _walk_removal_answers(
       filter's answer types, unfiltered, falling back to
       :func:`_qualified_destroy_target_type`'s raw-text bridge (task #85)
       when the structural answer is EMPTY (Smite / Assassin's Blade's
-      combat-state/color-qualified target — the same phase-parse gap
-      ``_removal`` bridges for its own key, ported here so the 10 type-
-      scoped presets recover it too);
+      combat-state/color-qualified target — a phase-parse gap the
+      hand-written ``removal`` lane also bridged, kept here so the 10
+      type-scoped presets recover it);
     * ``deal_damage`` (``DealDamage``/``DamageAll``, CR 120) — the target
       filter's answer types, or ``Any`` when it names none but can still reach a
       permanent (:func:`_damage_answer_types` — player-only damage answers
@@ -1314,9 +1007,8 @@ def _walk_removal_answers(
       origin, a sibling battlefield-return or ``become_copy`` — none of
       those are removal);
     * ``change_zone``/``put_library_position`` reaching a ``Library`` (CR
-      401.4, task #88) — the SAME two vetoes :func:`_removal`'s own tuck
-      arm applies (self-only controller/owned check, graveyard/hand
-      origin); unfiltered on ``ChangeZone`` vs ``ChangeZoneAll`` (a
+      401.4, task #88) — two vetoes (self-only controller/owned check,
+      graveyard/hand origin); unfiltered on ``ChangeZone`` vs ``ChangeZoneAll`` (a
       type-scoped view wants a mass tuck's answer types too — Terminus ->
       {Creature}, Harmonic Convergence -> {Enchantment});
     * ``fight`` (CR 701.14a) and a P/T-shrinking ``pump`` (CR 613.4c, read
@@ -1329,12 +1021,10 @@ def _walk_removal_answers(
 
     task #86: a ``destroy``/``deal_damage`` reachable inside a static's
     granted-ability body (:func:`~mtg_utils._card_ir.crosswalk.
-    iter_nested_granted_effect_concepts` — the SAME descent
-    :func:`_removal`'s own third arm reads) joins the same two answer-type
+    iter_nested_granted_effect_concepts`) joins the same two answer-type
     reads, no raw-text bridge (no named corpus card needs one for a granted
-    body yet) — kept in lockstep with ``_removal`` so a card that gains
-    ``removal`` membership from the granted descent always answers its
-    permanent type too (Arc Spitter -> {Creature}).
+    body yet), so a granted kill answers its permanent type (Arc Spitter ->
+    {Creature}).
 
     A planeswalker's ultimate (``is_ultimate``: Sorin, Lord of Innistrad's
     [-6] destroy) answers nothing the deck can count on.

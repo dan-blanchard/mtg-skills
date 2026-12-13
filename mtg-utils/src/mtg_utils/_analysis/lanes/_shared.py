@@ -612,7 +612,7 @@ _PERMANENT_TYPES: frozenset[str] = frozenset(
 # land card from among the milled cards on top" — Lluwen), never a
 # targeted BATTLEFIELD permanent — even though the filter can carry a bare
 # permanent core type (Creature/Land) or a creature-race SUBTYPE
-# (Elf/Goblin/Merfolk/Zombie/Soldier/Kavu) that ``_perm_subject`` would
+# (Elf/Goblin/Merfolk/Zombie/Soldier/Kavu) that a type read would
 # otherwise treat as a permanent tell. The REVERSE order (a genuine tuck
 # FOLLOWED BY a reveal — Chaos Warp's "shuffle it into their library, then
 # reveals the top card…", Audacious Swap's "shuffles it into their
