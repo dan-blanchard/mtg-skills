@@ -16876,6 +16876,11 @@ def effect_targets_object(
         )
     if tag_of(named) not in _TARGET_DESCRIPTIONS:
         return False
+    if _picked_by_a_targeted_player(root, named):
+        # "Target opponent chooses a creature they control. Destroy that
+        # creature." (Imperial Edict): the opponent is the target, and the
+        # creature is their choice (CR 115.10a)
+        return False
     if target in _TARGET_DESCRIPTIONS:
         return effect_targets(root, effect_node, unit)
     if target not in ("ParentTarget", "ParentTargetSlot"):
@@ -16899,6 +16904,47 @@ _DAMAGE_EFFECTS: frozenset[str] = frozenset(
 #: The back references to one of an ability's targets: "it", the first or
 #: second target ("put a +1/+1 counter on it" between two choices).
 _ONE_OF_THE_TARGETS: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
+
+#: The ``controller`` of an object filter naming a player the ability targets
+#: ("a creature target opponent controls").
+TARGETED_PLAYER_CONTROLLERS: frozenset[str] = frozenset(
+    {"TargetPlayer", "TargetOpponent"}
+)
+
+
+def _picked_by_a_targeted_player(root: object, named: object) -> bool:
+    """Whether ``named`` is a choice phase types as a target of an object a
+    targeted player controls, where no earlier choice of the ability targets
+    that player itself: "Target opponent chooses a creature they control"
+    (Imperial Edict, Wei Assassins; phase's one ``TargetOnly`` of a creature
+    of ``TargetOpponent``), the player the target and the object that
+    player's choice, as against "Choose target opponent and target creature
+    they control" (Mouth to Mouth: the opponent's own ``TargetOnly`` first,
+    then the creature, a target too)."""
+    if filter_controller(named) not in TARGETED_PLAYER_CONTROLLERS:
+        return False
+    for node in iter_typed_nodes(root):
+        if tag_of(node) != "TargetOnly":
+            continue
+        target = getattr(node, "target", None)
+        if target is named:
+            return True
+        if names_a_targeted_player(target):
+            return False
+    return False
+
+
+def names_a_targeted_player(filt: object) -> bool:
+    """Whether a target filter can name a player alone, an arm at a time: a
+    ``Player`` ("target player or planeswalker" — Lava Axe), or phase's bare
+    ``Typed`` of a player with no type word, no property and a controller
+    ("target opponent" — Strategic Betrayal), never "any target" (``Any``, a
+    bare ``Typed`` with no controller: "any other target")."""
+    return any(
+        tag_of(arm) == "Player" or damage_target_names_a_player(arm)
+        for arm in or_arms(filt)
+    )
+
 
 #: The back references by which an instruction acts on what an earlier clause
 #: of its chain named or made: the objects it named or chose ("You may play

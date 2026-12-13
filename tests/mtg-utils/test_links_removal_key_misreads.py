@@ -227,3 +227,10 @@ def test_those_creatures_after_a_clause_on_one_target_are_the_targets(name):
     control. (…) put a +1/+1 counter on it. Then those creatures fight each
     other.'"""
     assert _targeted(name) == [True]
+
+
+@pytest.mark.parametrize("name", ["Imperial Edict", "Wei Assassins"])
+def test_a_creature_a_target_opponent_chooses_is_no_target(name):
+    """'Target opponent chooses a creature they control. Destroy that
+    creature.' (CR 115.10a: the opponent is the target)."""
+    assert _targeted(name) == [False]
