@@ -45,6 +45,37 @@ guard: the tuner's own swaps never make it worse", 2026-12-13; outputs
   after its cuts are allowed): a removal land for a removal land is refused where the cut
   alone would be.
 
+**What the removal keys' part two left** (ADR-0070's amendment "the removal lanes become
+labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys-2/`)
+
+- **Two link misreads now served as land destruction**, both phase parses, each a
+  `misparsed_shapes` row's work: Paroxysm ("If that card is a land card, destroy that
+  creature": the destroy typed on `ParentTarget` after the reveal names the revealed land
+  card, not the enchanted creature; the condition and the "Otherwise" pump are lost too) and
+  Lluwen, Imperfect Naturalist ("put a creature or land card from among the milled cards on
+  top of your library": the `PutAtLibraryPosition`'s filter has no graveyard zone, so the
+  links read a tuck of a permanent; it is in the `removal` view as a tuck as well).
+- **Ten cards keep `bounce_tempo` by five ledger rows** until the links read their return:
+  a `Bounce` of a `TrackedSet` a choice made (Barrin's Spite, Run Away Together, Planar
+  Overlay, Summon: Valefor; `deaths._names_a_permanent`); a trigger's own object on an
+  attack or a damage event (Contempt, Dissipation Field; `_EVENTS_ON_THE_BATTLEFIELD`, as
+  Hixus); Decoy Gambit's dropped per-opponent target (phase); an `And` with a `Not` arm
+  (Raise the Palisade); a recovered return to a hand (Consuming Tide, Psychic Pickpocket:
+  `deaths.RECOVERED_ROUTES` has no route for it, though the mass-bounce lane reads Consuming
+  Tide's parked return; adding the route moves links and numbers: a slice of its own).
+  Planar Overlay's return is also land removal, which neither the lane nor the links read.
+- **"You own" is read two ways.** `deaths._owned_by_you` reads "target creature you own" as
+  yours (Despotic Scepter, The Eagles Are Coming!: out of `bounce_tempo`), but does not look
+  through an `Or` of two owned filters, so Get Out's return reads either side (into the key).
+  A permanent you own can be another player's (CR 110.2); which reading stands is the
+  owner's.
+- **Hibernation Sliver** is in the key, the `bounce` and `removal` presets and the 60-card
+  interaction role: the link reads the granted "Pay 2 life: Return this permanent" on any
+  Sliver, another player's too, but only that Sliver's controller can activate it (CR
+  602.2). A view that asks who activates a held ability would take it out.
+- **Your own permanents returned to hand** (the Aloras, Getaway Car, Obelisk of Undoing, The
+  Eagles Are Coming!, Zara) are served by no bounce or rescue key now.
+
 **What the removal keys' part one left** (ADR-0070's amendment "the removal lanes become
 labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/removal-keys/`)
 
