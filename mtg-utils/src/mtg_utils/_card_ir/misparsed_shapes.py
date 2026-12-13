@@ -905,6 +905,18 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   controller loses 2 life"). ``test_untyped_enchanted_trigger_canary``
   fails once phase types the keyword.
 
+* **A choice of a land of each basic land type left unparsed.** "When ~
+  enters or leaves the battlefield, choose a land of each basic land type,
+  then destroy those lands" (Sundering Titan) parks the choice
+  (``Unimplemented``), so "destroy those lands" (a ``Destroy`` of its
+  ``TrackedSet``) names no type. Where the shared clause grammar reads the
+  parked clause as that choice (:func:`~mtg_utils._card_ir.clause_grammar.
+  basic_type_choice`) and a destroy of the set follows, it is typed as
+  phase types "Choose a Giant creature you control" (Crush Underfoot: a
+  ``TargetOnly`` chosen as the ability resolves, CR 115.10a). Its two
+  triggers, the one card at v0.133.0. ``test_basic_type_choice_canary``
+  fails once phase types the choice.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -928,6 +940,7 @@ from mtg_utils._card_ir.clause_grammar import (
     SelfTransform,
     SplitPump,
     attached_attackers_kind,
+    basic_type_choice,
     binding_sentence,
     chooses_without_target,
     chosen_creature,
@@ -2368,6 +2381,31 @@ def _untyped_enchanted_triggers(rec: dict) -> list[tuple[dict, str]]:
     ]
 
 
+def _parked_basic_type_choices(rec: dict) -> list[tuple[dict, str]]:
+    """Each parked "choose a land of each basic land type" (the shared clause
+    grammar, :func:`~mtg_utils._card_ir.clause_grammar.basic_type_choice`)
+    whose next instruction destroys the chosen set (phase's ``TrackedSet``),
+    with the chosen card type: the choice is typed as phase types "Choose a
+    Giant creature you control" (Crush Underfoot's ``TargetOnly``), chosen as
+    it resolves, not targeted (CR 115.10a: ``target_choice_timing:
+    Resolution``), so "destroy those lands" names lands (Sundering Titan's two
+    triggers, the one card at v0.133.0)."""
+    out: list[tuple[dict, str]] = []
+    for body in _ability_bodies(rec):
+        effect = body.get("effect") or {}
+        nxt = (body.get("sub_ability") or {}).get("effect") or {}
+        if not (
+            effect.get("type") == "Unimplemented"
+            and nxt.get("type") == "Destroy"
+            and (nxt.get("target") or {}).get("type") == "TrackedSet"
+        ):
+            continue
+        kind = basic_type_choice(str(effect.get("description") or ""))
+        if kind is not None:
+            out.append((body, kind))
+    return out
+
+
 def _fallback_players_damaged(rec: dict) -> list[dict]:
     """Each ``DealDamage`` of ``Any`` on a face whose ``TargetFallback`` parse
     warning (phase: "parse_target could not classify") names a player (the
@@ -3688,9 +3726,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     spell_sources = _spell_sources_damaged(rec)
     fallback_players = _fallback_players_damaged(rec)
     rests = _rest_destroyed(rec)
+    basic_type_choices = _parked_basic_type_choices(rec)
     enchanted_watches = _untyped_enchanted_triggers(rec)
     attached_controllers = _attached_controllers_damaged(rec)
     found = (
+        basic_type_choices,
         enchanted_watches,
         rests,
         spell_sources,
@@ -3749,6 +3789,19 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for body, kind in basic_type_choices:
+        target = memo[id(body)]
+        assert isinstance(target, dict)
+        target["effect"] = {
+            "type": "TargetOnly",
+            "target": {
+                "type": "Typed",
+                "type_filters": [kind],
+                "controller": None,
+                "properties": [],
+            },
+        }
+        target["target_choice_timing"] = "Resolution"
     for trig, kind in enchanted_watches:
         target = memo[id(trig)]
         assert isinstance(target, dict)

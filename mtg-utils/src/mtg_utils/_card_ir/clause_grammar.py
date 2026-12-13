@@ -2648,6 +2648,27 @@ def names_a_player(phrase: str) -> bool:
     return _PLAYER_PHRASE.run(phrase.strip()) is not None
 
 
+# ── A choice of one land of each basic land type ──────────────────────────────
+
+_BASIC_TYPE_CHOICE = comb.seq(
+    comb.keyword({"choose"}),
+    comb.keyword({"a", "an"}),
+    comb.keyword(_CHOSEN_TYPES),
+    comb.phrase({"of"}, {"each"}, {"basic"}, {"land"}, {"type"}),
+)
+
+
+def basic_type_choice(text: str) -> str | None:
+    """The card type of what a parked instruction chooses one of for each
+    basic land type (CR 205.3i), where it says that and nothing more: "choose
+    a land of each basic land type" (Sundering Titan). ``None`` for anything
+    else."""
+    read = _BASIC_TYPE_CHOICE.run(text.strip())
+    if read is None or read[1].strip(" ."):
+        return None
+    return _CHOSEN_TYPES[read[0][2]]
+
+
 # ── A trigger on the enchanted permanent ───────────────────────────────────────
 
 _ENCHANTED_EVENT = comb.seq(

@@ -143,4 +143,10 @@ def test_an_enchanted_land_destroyed_is_land_destruction():
     _land_only("Uncontrolled Infestation")
 
 
+def test_lands_of_each_basic_type_destroyed_are_land_destruction():
+    """'choose a land of each basic land type, then destroy those lands'
+    (Sundering Titan; a misparsed_shapes row)."""
+    _land_only("Sundering Titan")
+
+
 # ── A target read as yours ────────────────────────────────────────────────────

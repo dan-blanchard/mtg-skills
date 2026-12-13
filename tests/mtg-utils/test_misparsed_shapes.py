@@ -3135,3 +3135,24 @@ def test_untyped_enchanted_trigger_canary():
     assert fixed["properties"] == [{"type": "EnchantedBy"}]
     (kudzu,) = test_phase_records("Kudzu")
     assert correct_misparsed_shapes(kudzu) is kudzu
+
+
+@pytest.mark.retirement_canary
+def test_basic_type_choice_canary():
+    """Sundering Titan's "choose a land of each basic land type, then destroy
+    those lands": phase parks the choice, so the destroy of its set names no
+    type. The stage writes Crush Underfoot's ``TargetOnly`` of lands, chosen
+    as the ability resolves."""
+    (rec,) = test_phase_records("Sundering Titan")
+    assert all(
+        t["execute"]["effect"]["type"] == "Unimplemented" for t in rec["triggers"]
+    ), (
+        "misparsed_shapes basic type choice: RETIRE-READY — phase types the "
+        "choice. Delete _parked_basic_type_choices and this canary."
+    )
+    for trig in correct_misparsed_shapes(rec)["triggers"]:
+        head = trig["execute"]
+        assert head["effect"]["type"] == "TargetOnly"
+        assert head["effect"]["target"]["type_filters"] == ["Land"]
+        assert head["target_choice_timing"] == "Resolution"
+        assert head["sub_ability"]["effect"]["type"] == "Destroy"
