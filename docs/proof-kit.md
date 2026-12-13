@@ -35,8 +35,8 @@ uv run proof-kit cmp pool|facts|lanes|needs <a file> <b file>   # detail, file a
 uv run proof-kit duck-build <dump> | duck-diff <a> <b> | duck-query <db> "SQL" | duck-proof <dump>
 uv run proof-kit adopt --prove <old kit's dump> <this kit's dump of the same tree>
 uv run proof-kit adopt <old kit's baseline> ...    # copied into this root's baselines/
-uv run proof-kit cleanup <dir>... [--baselines --keep <tree>...] [--delete]
-uv run proof-kit card "<name>" "<name>" ...        # oracle text and rulings, local data only
+uv run proof-kit cleanup <dir in the root>... [--baseline <tree>]... [--delete]
+uv run proof-kit card "<name>" "<name>" ...        # oracle text and rulings (below)
 uv run proof-kit kithash
 uv run precon-score quick <run> <commit> <base run>
 uv run precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
@@ -46,8 +46,15 @@ uv run precon-score diff <a misses.json> <b misses.json> [--keys k1,k2]
 `<source>` is a folder holding `mtg-utils/src` (a worktree, or a copy taken with `git
 archive <sha> mtg-utils/src tests/fixtures/phase_mirror_schema.json`), or a git revision of
 the checkout the command runs from, which is archived into `<root>/tmp/` for the dump and
-removed after. A dump folder that exists is kept and finished, but only one stamped with
-this same source, kit and card data (below).
+removed after. A source that is neither (a folder that does not exist, a name git does not
+know), or whose `mtg-utils/src` holds no `mtg_utils` package or no `.py` file in it, is
+refused before any worker starts and before any stamp is written (its workers would import
+some other `mtg_utils`, and its `SRCHASH` would hash no file). A dump folder that exists is
+kept and finished, but only one stamped with this same source, kit and card data (below).
+
+`proof-kit card` prints oracle text and rulings, read from the local card data first; a name
+it lacks is asked of Scryfall (the normal tools, `scryfall-lookup` and `rulings-lookup`,
+under your normal cache).
 
 ## The work roots
 
@@ -60,10 +67,9 @@ cache must never be the user's); a root inside either is refused.
 
 | under the proof kit's root | what |
 |---|---|
-| `cache/` | the private cache every worker runs under (below) |
+| `cache/` | the private cache every worker runs under (below); `cache/PROOF-KIT-PRIVATE-CACHE` is its marker |
 | `baselines/<tree>/` | main's full dumps, `<tree>` = `git rev-parse <commit>:mtg-utils/src` (a docs-only commit reuses its parent's) |
 | `tmp/` | source copies a dump archived, while it runs |
-| `dump.lock` | held by a dump, a quick dump or a baseline: never two at once |
 | `kit-equivalence.json` | the proofs `adopt --prove` recorded |
 
 | under the scoring root | what |
@@ -72,7 +78,9 @@ cache must never be the user's); a root inside either is refused.
 | `cache-X/` | the scoring runs' private cache (the signals index is built here) |
 | `trees/t-<run>/` | the run's detached worktree, removed at the end |
 | `misses-<set>-<run>.json` / `.log`, `index-<run>.log`, `diff-<set>-<base>-<run>.txt`, `sb-<set>-<run>.json` / `.txt`, `sbtime-<set>-<run>.txt`, `ci-<run>.log` | a run's files |
-| `precon-score.lock` | one scoring run at a time (a scoring run and a dump may overlap) |
+
+The two lock files are NOT in a root: there is one of each per user account (below, "The
+lock").
 
 The installed kit's baselines are used by pointing nothing anywhere: adopt them (below).
 The scoring folder is used by pointing the root at it
@@ -96,32 +104,60 @@ The scoring folder is used by pointing the root at it
   `MTG_SKILLS_TREE_STORE=none`, `MTG_SKILLS_CARD_IR_SPANS=none`, `PYTHONHASHSEED=0` (set
   order is the same on every run, so two dumps compare raw). **A worker refuses to start**
   (`workers/_kit_guard.py`, also checked by the command before any step), before it
-  imports `mtg_utils`, when: `MTG_SKILLS_CACHE_DIR` is unset; the directory is the real
-  cache root (`~/.cache/mtg-skills`), lies inside it or holds it (links followed); the
-  cache has no `mtgjson/AllPrintings.json` (the bulk loader would fall back to the real
-  cache's bulk, or `/tmp`'s, and write beside it); or that bulk is a regular file with no
-  other link (a private cache holds the card data linked in, so a sole copy is somebody's
-  own download). The scoring runs' cache is refused the same way.
+  imports `mtg_utils`, when: `MTG_SKILLS_CACHE_DIR` is unset; the cache directory, or one
+  of the folders the kit links card data into (`mtgjson/`, `phase/`, `phase/card-data/`,
+  `phase/known-tokens/`, `card-ir/`), is a symbolic link, or its resolved path is, holds or
+  lies inside the user's real cache root, or it is the same folder (device and inode) as
+  the real cache's folder of that name (the real cache root, `~/.cache/mtg-skills`, is
+  found both from `$HOME` and from the password database, so a changed `HOME` does not
+  hide it); the cache holds no marker file `PROOF-KIT-PRIVATE-CACHE` (written only by
+  `cache.prepare` into a cache it made; the real cache never has one, and `prepare`
+  refuses to mark a folder holding card data it did not link itself); the cache has no
+  `mtgjson/AllPrintings.json` (the bulk loader would fall back to the real cache's bulk,
+  or `/tmp`'s, and write beside it); or that bulk is a regular file with no other link
+  (somebody's own download placed in the cache: this rule never protects the real cache,
+  whose bulk has a second link as soon as any private cache links it; the folder checks
+  do). The scoring runs' cache is refused the same way (an existing one is marked, or
+  refused, by `cache.mark`). A `sitecustomize.py` or `usercustomize.py` in a target's
+  `mtg-utils/src` runs at interpreter start, before the guard; `MTG_SKILLS_CACHE_DIR` is
+  already the private cache then, so the guard is a mistake-catcher, not a sandbox.
+- **A dump never downloads.** Before any worker starts, the command reads the target's
+  `PHASE_TAG` from its `_phase.py` (parsed, never imported) and refuses, naming the missing
+  file, when the private cache lacks phase's `card-data-<tag>.json` (the target's code would
+  download it), or lacks `known-tokens-<tag>.toml` while the target ships no committed
+  fallback (`mtg_utils/data/known_tokens_fallback.toml`). Every worker also runs with the
+  network closed (its proxy variables point at a port no connection reaches), so the
+  target's `ensure_known_tokens` fails at once and reads that fallback: the real cache has
+  never held `known-tokens-v0.131.0.toml` or `-v0.133.0.toml`, so every dump of those pins,
+  the installed kit's included, has read the fallback; the dump prints a NOTE when it does.
 - **Steps.** Two tracks side by side (threads running subprocesses): in a full dump
   lanes -> scan -> link values beside pool -> facts -> poolx; then the Commander need pages
   as two shares (`needs.py shard=I/2`, joined by `needs_merge.py`) beside the Historic
   Brawl pages. Each step writes into `<out>/.tmp/`, and only the step that made a file
   moves it into place and records it in `MADE` (name and sha256). Measured peaks (main
   fc83b18a): the first phase 4.9 GB, the need pages 6.2 GB; the owner's limit for a dump
-  is 7 GB, and the lock keeps a second dump from starting. Times (installed kit, main fc83b18a):
+  is 7 GB, and the lock keeps a second dump from starting on this account. Times (installed kit, main fc83b18a):
   first phase 394 s, need pages 718 s; `proof-kit dump` of main 3d47b695 on 2026-12-12:
   404 s and 704 s, 1,108 s in all, the first run in a new root included (it also built the
   private cache's bulk index and phase records, once).
-- **The lock.** `dump.lock` in the root, an exclusive `flock` held for the whole command;
-  a second dump waits (`--wait`, default an hour) and prints who holds it; a killed run
-  frees it. It replaces the installed kit's `pgrep` guard, which watched process names.
+- **The lock.** One lock file per user account, whatever the root: `proof-kit.lock`, taken
+  by `dump`, `quick`, `baseline`, `adopt` and `cleanup`, and `precon-score.lock`, taken by a
+  scoring run (a dump and a scoring run may still run side by side). Both live in the user's
+  real mtg-skills cache root as the password database names it (`~/.cache/mtg-skills/`;
+  `$MTG_SKILLS_PROOF_KIT_LOCK_DIR` overrides the folder, for the tests); a lock file is no
+  card data, and no worker sees that folder. An exclusive `flock` held for the whole
+  command; a second command waits (`--wait`, default an hour) and prints who holds it. EVERY
+  WORKER HOLDS IT TOO: the lock's descriptor is passed to each subprocess, and a `flock`
+  belongs to the open file description they share, so a run killed while its workers still
+  run does not free the lock: it is free when the last worker exits. It replaces the
+  installed kit's `pgrep` guard, which watched process names.
 
 ## Stamps and refusals
 
 | file | what |
 |---|---|
 | `SRCHASH` | the source: `shasum` lines over every `*.py`, `*.json`, `*.toml` under `mtg-utils/src` (sorted `./` paths), hashed. The installed definition: the same tree stamps the same |
-| `KITHASH` | the kit: sha1 over the bytes of the eight workers that write dump files, `_kit_guard.py`, `_proof_kit/dump.py` and `_proof_kit/cache.py` (`proof-kit kithash`) |
+| `KITHASH` | the kit: sha1 over the bytes of what can change a dump's bytes, in this order: the eight workers that write a full dump's files (`poolall.py`, `facts.py`, `lanesall.py`, `tablescan.py`, `linkvals.py`, `poolx.py`, `needs.py`, `needs_merge.py`), `needs_quick.py`, `_proof_kit/dump.py` and `_proof_kit/quick.py` (`proof-kit kithash`). NOT the guard, `cache.py`, `lock.py` or the CLI: a safety fix must not invalidate every baseline. `verdict.py`, `quick_verdict.py`, `cmp.py`, `sources.py` and `duck/` are outside it too, so **the merge-gate verdict is run from main's checkout, never from the slice's** |
 | `DATA` | the card data: one line `<size> <mtime ns> <path in the cache>` per file (the bulk, its price file, phase's card-data), links followed, hashed |
 | `MADE` | each dump file a step moved into place, with its sha256 |
 | `DONE` | a finished FULL dump (never written by a quick dump) |
@@ -129,15 +165,17 @@ The scoring folder is used by pointing the root at it
 | `COMMIT` | a baseline's commit (always written once the folder is stamped) |
 | `ADOPTED` | a baseline copied from an older kit, and the proof that allowed it |
 
-A dump REFUSES: a folder holding files but no `SRCHASH`; a folder stamped with another
-`SRCHASH`, `KITHASH` or `DATA` ("use a new folder"); a dump file `MADE` does not record
-with its present sha256 (placed by hand, copied in, made by a quick dump, changed after);
-an unsafe cache. `baseline` refuses a folder dumped by another kit (move it aside, or adopt
-it). `quick` refuses an output under `<root>/baselines/`, a non-empty output, a baseline
+A dump REFUSES: a source of no tree (above); a cache missing the target's phase data
+(above); a folder holding files but no `SRCHASH`; a folder stamped with another `SRCHASH`,
+`KITHASH` or `DATA` ("use a new folder"); a dump file `MADE` does not record with its
+present sha256 (placed by hand, copied in, made by a quick dump, changed after); an unsafe
+cache. `baseline` refuses a folder dumped by another kit (move it aside, or adopt it), and
+one whose `SRCHASH` is empty or the hash of no file. `quick` refuses an output under `<root>/baselines/`, a non-empty output, a baseline
 that is not a finished full dump (no `DONE`, a `QUICK` stamp, a quick `KITHASH`, a file
 missing), a baseline folder named by no tree git knows (unless `--tree`), and a head whose
 need code (`need_reads.py`, `need_model.py`, `need_builders.py`, `commander_need.py`)
-differs from the baseline's. `verdict` says PROOF NOT VALID on a side with no `DONE`, a
+differs from the baseline's. `verdict` says PROOF NOT VALID on a side with no `DONE`, a side whose
+`SRCHASH` is missing, empty or the hash of no file (this port's or the installed shell's), a
 `KITHASH` or `DATA` that differs, and the anomalies below.
 
 ## What each dump file is
@@ -188,7 +226,14 @@ path, and its `done Ns` line; the two `SRCHASH`), and on success records the pai
 (`KITHASH`, `DATA`) stamps in `kit-equivalence.json`. `adopt <old baseline>` then COPIES a
 finished old baseline whose stamps are a recorded pair, and whose `MADE` records every
 dump file with its sha256, into this root's `baselines/` with this kit's `KITHASH` and
-`DATA` and an `ADOPTED` note (its `dump.duckdb` is not copied: rebuild it). The workers'
+`DATA` and an `ADOPTED` note (its `dump.duckdb` is not copied: rebuild it). `adopt` takes
+the dump lock, and refuses an old folder holding `COMMIT` whose name is not the tree of that
+commit's `mtg-utils/src` in the checkout (`git rev-parse <commit>:mtg-utils/src`). What it
+assumes: an installed baseline's `DATA` never named the bulk (the installed runner's cache
+held phase's card-data only, so its `DATA` hashed that alone), so `adopt` takes an old
+baseline to have been dumped over the bulk the proof's new dump read, and writes that bulk
+into the new `DATA`; it cannot tell a baseline dumped over another bulk (every kept one was
+dumped after the real bulk of 2026-11-17 was downloaded). The workers'
 statements are the old kit's, so the same code over the same card data writes the same
 bytes; any later change to a worker changes `KITHASH` again, and no record names it until
 a new proof is made. Proved so far (2026-12-12, in
@@ -325,8 +370,8 @@ run catches each because it recomputes every row of every page from the head's c
    and the like) is seen by no kit dump; check it on its own.
 10. Not a blind spot, by refusal: a change to `needs.py` (the page order, the rows) changes
    KITHASH, and `needs_quick.py` refuses a baseline dumped under another KITHASH; a change to
-   its statement structure makes it refuse too. `needs_quick.py` itself is not in KITHASH:
-   an edit to it is proved again on a past pair before use.
+   its statement structure makes it refuse too. `needs_quick.py` and `quick.py` are in
+   KITHASH since the in-repo kit's fix round 1: an edit to either changes it.
 
 
 ## The DuckDB tables
@@ -708,8 +753,9 @@ stay in the scoring root.
 - `precon-score diff <a> <b> [--keys ...]` is `diffswaps.py`: per deck, the swaps only in
   A (-) and only in B (+), each add with the pages that held it.
 
-`PYTHONHASHSEED=0` throughout. ONE scoring run at a time (`precon-score.lock`); a scoring
-run and a dump may overlap. A run refuses a tag whose files exist, a base run with no
+`PYTHONHASHSEED=0` throughout. ONE scoring run at a time on this account
+(`precon-score.lock`, beside `proof-kit.lock`; every process of the run holds it); a
+scoring run and a dump may overlap. A run refuses a tag whose files exist, a base run with no
 `misses-<set>-<base>.json`, a full run whose scoreboard base has no `sb-<set>-*.json`.
 
 ## What the port changed, and what it could not keep
@@ -724,18 +770,26 @@ run and a dump may overlap. A run refuses a tag whose files exist, a base run wi
   the bulk, its price file and phase's card-data, by size, mtime and path in the cache.
   The two never compare equal: `adopt` maps one onto the other only through a recorded
   proof.
-- **`KITHASH`** covers the workers that write dump files, the guard, `dump.py` and
-  `cache.py` (the installed one covered the workers, `dump.sh` and `run.sh`). The quick
-  dump (`quick.py`, `needs_quick.py`), the verdicts and the baseline are not in it, as
-  before (`needs_quick.py` and `dump_quick.sh` were not).
-- **The wait for another dump** is the root's lock, not a `pgrep` pattern. The installed
-  kit's dumps do not take it, and its guard does not see a `proof-kit` process (which is
-  `python`, not `zsh dump.sh`): while both kits are in use, run the installed guard
-  before a `proof-kit` dump, as before.
+- **`KITHASH`** covers what can change a dump's bytes: the nine workers (`needs_quick.py`
+  included), `dump.py` and `quick.py` (the installed one covered the eight workers,
+  `dump.sh` and `run.sh`); not the guard, `cache.py`, `lock.py`, the verdicts, `cmp.py`,
+  `sources.py` or `duck/`. The merge-gate verdict is run from main's checkout, never from
+  the slice's (a slice branch could edit `verdict.py`).
+- **The wait for another dump** is the account's one lock, not a `pgrep` pattern. The
+  installed kit's dumps do not take it, and its guard does not see a `proof-kit` process
+  (which is `python`, not `zsh dump.sh`): while both kits are in use, run the installed
+  guard, with `proof-kit|precon-score` added to its pattern, before a `proof-kit` dump.
 - **The memory budget** is the steps' schedule (two tracks, then three page processes,
   measured under 7 GB), as before: nothing measures or enforces it at run time.
-- **`cleanup`** takes the folders to clean and the baselines to keep as arguments; the
-  installed one named the coordinator's slice folders and its kept baselines in its code.
+- **`cleanup`** takes the folders to clean as arguments (the installed one named the
+  coordinator's slice folders and its kept baselines in its code), and never leaves the
+  work root: a folder given must resolve inside it and not be a link, with no option to
+  override. It removes only dump folders, a folder holding the kit's own stamps `SRCHASH`,
+  `KITHASH` and `MADE`, whole; never one holding a file named `KEEP`, never a loose file
+  (the installed one also removed large files by name pattern), never through a link. A
+  baseline goes only when named one by one (`--baseline <tree>`); there is no "every
+  baseline not kept". It takes the dump lock. The dry run is the default and prints exactly
+  what `--delete` would remove, with sizes.
 - **A scoring run** removes its worktree whatever happens (the installed one left it after
   a failed step) and refuses to overwrite a run's files (the installed one overwrote
   them). Its CI step is ported from `tools/ci.sh`.

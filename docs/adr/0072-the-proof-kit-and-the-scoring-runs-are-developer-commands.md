@@ -33,18 +33,37 @@ is a port: behaviour, file formats and results stay the same.
 - **A private cache, refused when unsafe.** A worker runs a tree's code over the whole pool,
   and that code writes caches beside the card data it is given. So every worker runs under
   the root's own `cache/`, the card data LINKED in (hard links, else symbolic), and a worker
-  refuses to start, before it imports `mtg_utils`, when its cache is unset, is or holds or
-  lies in the real cache, lacks the bulk (the loader would fall back to the real one), or
-  holds the bulk as a sole regular file (somebody's own download). The rule is code
+  refuses to start, before it imports `mtg_utils`, when its cache is unset; when the cache
+  or any folder the card data is linked into (`mtgjson/`, `phase/`, `phase/card-data/`,
+  `phase/known-tokens/`, `card-ir/`) is a symbolic link, or is, holds or lies in the real
+  cache by its resolved path or by device and inode (the real cache found from `$HOME` and
+  from the password database); when it holds no `PROOF-KIT-PRIVATE-CACHE` marker (written
+  only by the kit into a cache it made, never into one holding card data it did not link);
+  when it lacks the bulk (the loader would fall back to the real one); or when it holds the
+  bulk as a sole regular file (somebody's own download). The rule is code
   (`workers/_kit_guard.py`), shared by the command's own check and the scoring runs' cache.
+- **A dump never downloads.** It refuses, before any worker starts, a private cache
+  without phase's card-data for the target's `PHASE_TAG` (read by parsing the target's
+  `_phase.py`), or without its known-tokens file where the target ships no committed
+  fallback; its workers run with the network closed.
 - **The target's code, the kit's checkout.** A worker is a plain script run by path with the
   checkout's Python and `PYTHONPATH` set to the target tree's `mtg-utils/src` only; it checks
   that the `mtg_utils` it imported is the target's. The stamps stay (`SRCHASH`, `KITHASH`,
   `DATA`, `COMMIT`, `DONE`, `QUICK`, `MADE`) with every refusal the scripts made.
-- **Orchestration in Python, a lock in the root.** The steps' tracks and the need-page
-  processes run as before (measured under the owner's 7 GB for a dump); `dump.lock` in the
-  root, an exclusive `flock`, replaces the `pgrep` guard; `precon-score.lock` keeps one
-  scoring run at a time; a scoring run and a dump may overlap.
+- **Orchestration in Python, one lock per account.** The steps' tracks and the need-page
+  processes run as before (measured under the owner's 7 GB for a dump). An exclusive
+  `flock` replaces the `pgrep` guard: `proof-kit.lock` (taken by `dump`, `quick`,
+  `baseline`, `adopt`, `cleanup`) and `precon-score.lock` (a scoring run), one file each
+  for the user account whatever the work root, in the real mtg-skills cache root; every
+  worker inherits the lock's descriptor, so a killed run's workers still hold it until the
+  last one exits. A scoring run and a dump may overlap.
+- **`cleanup` stays in the work root.** It refuses any folder outside it (no override),
+  removes only folders holding the kit's own stamps and no `KEEP` file, removes a baseline
+  only when named, takes the dump lock, and lists by default.
+- **`KITHASH` covers what can change a dump's bytes, and only that**: the nine workers,
+  `dump.py` and `quick.py`; not the guard, the cache or the lock, whose fixes must not
+  invalidate every baseline. The verdicts are outside it, so the merge-gate verdict is run
+  from main's checkout, never from the slice's.
 - **DuckDB stays out of the package.** The four DuckDB scripts are PEP 723 scripts shipped in
   `_proof_kit/duck/` and run with `uv run --script`; `duckdb`, `polars` and `pyarrow` are no
   dependency of this package (which every skill installs), and nothing imports the scripts.
@@ -75,8 +94,15 @@ is a port: behaviour, file formats and results stay the same.
   phase's card data, which CI does not have. The DuckDB round trip is skipped where `duckdb`
   is not importable.
 - While the installed kit is still in use, its guard does not see a `proof-kit` dump and
-  its dumps do not take the new lock: run its guard before a `proof-kit` dump until it is
-  retired.
+  its dumps do not take the new lock: run its guard, with `proof-kit|precon-score` in its
+  pattern, before a `proof-kit` dump until it is retired.
+- *The review's fix round 1 (2026-12-14).* The independent review found the guard checked
+  only the bulk's own path (a private cache whose `mtgjson/` or `phase/` was a link to the
+  real folder passed, and the target's sidecars landed in the real cache), found the real
+  cache from `$HOME` alone, let `cleanup` delete under any folder named, and kept the lock
+  per root; each is fixed above and pinned by a test that fails on the review's mutation.
+  A source that does not exist, or holds no `mtg_utils` package, is refused before any
+  stamp, and a dump whose `SRCHASH` names no file is no proof (`verdict`, `baseline`).
 
 **Proof (2026-12-12, `~/mtg/tuner-work/cause-graph/impact/proof-kit-in-repo/`).** A full dump
 of main 3d47b695 by `proof-kit dump` equals the installed kit's baseline of the same tree
