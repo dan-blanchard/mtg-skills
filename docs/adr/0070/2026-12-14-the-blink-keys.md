@@ -153,8 +153,8 @@ dumped idents under its own tree's specs, over every card holding a blink key on
   _FLICKER_EXTRA`, the "Blink / flicker" sub-avenue of "Creatures entering — yours",
   "Permanents entering" and "Leaves-the-battlefield") serves `self_blink|you|` beside the
   enabler, and `lanes.manifest.PERMANENT_ENTRY_SUBJECTS` holds `("self_blink", "")`, so the
-  "Permanents entering" page's own serve takes a self-blinker too. The extra: 219 before, 190
-  after, 42 out, 13 in. Every card that blinks only itself and holds `self_blink` (23) stays on
+  "Permanents entering" page's own serve takes a self-blinker too. The extra: 219 before, 193
+  after, 39 out, 13 in (at 11ce7a24, before the three `self_blink` rows: 190, 42 out). Every card that blinks only itself and holds `self_blink` (23) stays on
   all three pages, and so do Cosima, God of the Voyage, Lae'zel, Githyanki Warrior and
   Meandering Towershell, by their `self_blink` ledger rows (G130 (1); at 11ce7a24, before the
   rows, they had dropped off). Lost from them: the 24 other-face returns, the 6 no-permanent
@@ -218,3 +218,31 @@ fails named tests (`mutations.txt`). Scoring decks holding a
 mover (`decks.txt`): TimeyWimey_WHO (Idris, Soul of the TARDIS, in), CreativeEnergy_M3C
 (Aethergeode Miner, out of the maker key, keeps `self_blink`), PartyTime_CLB (Glorious
 Protector, in).
+
+### The review, the scoring run and the readings
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-blink-keys.md`, on the
+frozen copy at a21251c8; the judgement by one reviewer, the recounts and mutation runs by a
+second agent from a written checklist, spot-checked): merge after text fixes, nothing to
+change in code, a lane or a page. Every class of the lanes diff was read from card text
+(the six cards that move no permanent off the battlefield are right by CR 603.6c; all 26
+self-only blinkers hold `self_blink`); each of the seven ledger rows is a blink of its
+key's kind, fires on its pin alone and names what retires it; on five commanders with
+entering or leaves pages no self-only blinker is lost and only the own until-leaves
+exiles are new; all ten back-face Sagas hold neither key; no caller of the deleted code
+is left; the low `blink_flicker|you|` ident is on 2,068 cards before and after. Its recount
+of the lanes diff (78 cards, no other ident), of the census and of the write-up's counts
+agrees with the above; every mutation, each ledger row's removal among them, fails a
+named test. Its text fixes are in (the extra's count, a docstring, two test comments, the
+backlog's line on the back-face turn's layouts).
+
+Scoring run N173 (the tuner on the 55 precons at a21251c8 against N172): no changed swap
+on any of the three sets.
+
+The readings (the coordinator's, under the owner's delegation; the rulings digest's G129,
+G130 and G133): Unyielding Gatekeeper stays a maker; Cosima, God of the Voyage, Lae'zel,
+Githyanki Warrior and Meandering Towershell keep their place by `self_blink` ledger rows;
+Wormfang Newt and Wormfang Turtle stay offered as land blinkers already were; the 24 cards
+that return as another face are offered on no entering or leaves page through the extra,
+as built (a transform happens once; the commander leaves needs still read their leave
+links), to revisit with a typed extra.

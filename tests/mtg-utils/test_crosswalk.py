@@ -1036,8 +1036,8 @@ def test_lifegain_matters_high_life_total_payoff(name, should_fire):
         # DISCONNECTED later token combat-damage trigger that MAY return
         # the exiled card — delayed reanimation, never a blink of a live
         # permanent. The granted-body descent first surfaces the
-        # Battlefield leg; ``_battlefield_exile``'s dies-trigger guard
-        # must keep this excluded.
+        # Battlefield leg; the leave links read the dying creature in the
+        # graveyard (CR 700.4), so it stays excluded.
         ("Timothar, Baron of Bats", False),
     ],
 )
@@ -17579,8 +17579,8 @@ def test_v23_bump_graveyard_exile_blink_sheds():
     no ETB-value loop of your own permanents to re-trigger). Winter,
     Cynical Opportunist's delirium exile ("exile any number of cards from
     your graveyard ... put a permanent card from among them onto the
-    battlefield") and Boneyard Parley's five-card pile version both shed
-    off the ``_battlefield_exile`` gate; a genuine battlefield flicker
+    battlefield") and Boneyard Parley's five-card pile version both shed:
+    no permanent leaves the battlefield (CR 603.6c); a genuine battlefield flicker
     (Flickerwisp) is untouched."""
     assert "blink_flicker" not in _keys("Winter, Cynical Opportunist")
     assert "blink_flicker" not in _keys("Boneyard Parley")

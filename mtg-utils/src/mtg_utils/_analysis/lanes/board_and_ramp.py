@@ -306,8 +306,8 @@ def blink_flicker_maker_present(card: dict) -> bool:
     excluding :func:`apply_membership_floor`'s "worth blinking" payoff
     cross-open. Queries ``extract_signals`` with
     ``include_membership=False`` so the floor producer never runs at all —
-    the simpler of the two filtering strategies :func:`_blink_flicker`'s
-    own docstring names (the other being a post-hoc filter over the merged
+    the simpler of the two filtering strategies (the other being a post-hoc
+    filter over the merged
     list, which :func:`blink_flicker_is_maker` alone also supports for a
     caller that already has a merged Signal list). task #83 'blink' preset
     view (``mtg_utils.theme_presets``) — see that preset's own conversion

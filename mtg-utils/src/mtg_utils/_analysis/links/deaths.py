@@ -7718,7 +7718,9 @@ def returned_front_face_up(link: DeathLink) -> DeathLink:
 
 
 def is_back_face(tree: ConceptTree) -> bool:
-    """Whether ``tree`` is the face of a transforming card (CR 712.2) reached
+    """Whether ``tree`` is the face of a transforming card (CR 712.2; a flip
+    card's flipped half, which "retains no memory of its status" once it
+    leaves, CR 710.4) reached
     only by turning it over, read off the face's own phase record: a face past
     the first (``face_index``) of a card whose ``layout`` is one of
     :data:`_TRANSFORMING_LAYOUTS`. The per-tree reading of

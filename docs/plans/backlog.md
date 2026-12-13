@@ -340,6 +340,16 @@ the link gaps the census found", 2026-12-13; census
   lands (Wormfang Newt, Wormfang Turtle: "exile a land you control" until they leave; Ruin
   Ghost, Landfill, Gandalf, Shadow's Foe before them) is offered on a creature page. A typed
   extra (by `DeathLink.types` / `creature` of the maker's links) is a later slice.
+- **The back-face turn is keyed on transforming layouts** (the blink keys' review): CR 712.14
+  returns any double-faced card front face up, modal ones included, which the layout set
+  leaves out. No modal double-faced or flip card on the bulk has a self-return link (0,
+  2026-12-14), so nothing is misread today.
+- **Cards that return as another face are offered on no entering or leaves page through the
+  flicker extra** (the blink keys' review; the coordinator's G133: as built): 24 cards
+  (Kytheon, Hero of Akros; Crystal Fragments; Jin-Gitaxias) leave both blink keys by G122
+  (1), so 15 lose "Creatures entering", all 24 "Leaves the battlefield" and two "Permanents
+  entering" as extras; each does leave and re-enter once as a new object, and the
+  commander leaves needs still read their leave links. Revisit with the typed extra.
 - **Lumbering Battlement's dropped "until it leaves the battlefield"** ("exile any number of
   other nontoken creatures you control until it leaves the battlefield"): phase writes
   `duration: null` where Glorious Protector's same clause has `UntilHostLeavesPlay`, so the
