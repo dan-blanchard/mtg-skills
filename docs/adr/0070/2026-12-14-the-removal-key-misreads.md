@@ -271,7 +271,9 @@ creature, `targeted` already); and the backlog's (d) left.
 The coordinator's full dump of 0e7a63d9 (the review copy's last code commit, on main
 5e4e18e5; now 09cc7894) against main's baseline 033add67
 (`~/mtg/tuner-work/cause-graph/impact/coord-removal-key-misreads/verdict-0e7a63d9.txt`), and
-fix round 1's full dump of its last code commit 2abe87bb against main dca5ed35's baseline
+fix round 1's full dump of 2abe87bb (its last commit to change what the code does; 59d909c4
+after it corrects a type annotation ty flagged, `tuple` for `list`, and nothing else)
+against main dca5ed35's baseline
 `08b07452…` (`removal-key-misreads-fix1/verdict-2abe87bb.txt`, run from main's checkout):
 numbers on exactly the cards above (theirs 10, yours 12, the removal row 10, the wipe row
 2, removal events 11: Midnight Arsonist's events and row by the label alone); no mana,
@@ -362,6 +364,8 @@ said NOT YET for one code change and listed more; the fix round (outputs
   Sell-Sword's "Then sacrifice it" and 13 more: the Berserk class's reading, `targeted`
   already for a delayed kill of a target). Held: Goblin Kites has no sacrifice
   link (the backlog).
+- **ty** (59d909c4): `_that_permanent_or_player`'s `arms` annotated `tuple`, as
+  `or_arms` returns it; no behaviour.
 - **Text** (the review's M3, H, L2, L3, L5): the shas above re-derived from the rebased
   branch; Divine Reckoning's and Dead Reckoning's hand values and Your Inescapable Doom's
   yours side; Cloak and Dagger, Entwined in place of Mouth to Mouth (legal nowhere); the
