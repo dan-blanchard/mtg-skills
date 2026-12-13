@@ -3024,6 +3024,31 @@ def test_spell_source_damage_canary():
 
 
 @pytest.mark.retirement_canary
+def test_fallback_player_damage_canary():
+    """Suffocation's "~ deals 4 damage to the controller of the last red
+    instant or sorcery spell that dealt damage to you this turn": phase types
+    ``Any`` with a ``TargetFallback`` warning naming that phrase. The stage
+    writes the player (``ParentTargetController``); Lightning Bolt's any
+    target is left alone."""
+    (rec,) = test_phase_records("Suffocation")
+    damage = next(
+        a["effect"] for a in rec["abilities"] if a["effect"]["type"] == "DealDamage"
+    )
+    assert damage["target"] == {"type": "Any"}, (
+        "misparsed_shapes fallback player damage: RETIRE-READY — phase types "
+        "Suffocation's player. Delete _fallback_players_damaged and this canary."
+    )
+    fixed = next(
+        a["effect"]
+        for a in correct_misparsed_shapes(rec)["abilities"]
+        if a["effect"]["type"] == "DealDamage"
+    )
+    assert fixed["target"] == {"type": "ParentTargetController"}
+    (bolt,) = test_phase_records("Lightning Bolt")
+    assert correct_misparsed_shapes(bolt) is bolt
+
+
+@pytest.mark.retirement_canary
 def test_attached_controller_damage_canary():
     """Mind Whip's "At the beginning of the upkeep of enchanted creature's
     controller, that player may pay {3}. If they don't, ~ deals 2 damage to

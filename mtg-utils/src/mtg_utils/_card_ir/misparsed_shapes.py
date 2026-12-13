@@ -844,6 +844,20 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   description check. ``test_spell_source_damage_canary`` fails once phase
   types the controller.
 
+* **"Any target" for a player phase could not read.** "~ deals 4 damage to
+  the controller of the last red instant or sorcery spell that dealt damage
+  to you this turn" (Suffocation) is typed as a ``DealDamage`` of ``Any``
+  with a ``TargetFallback`` parse warning ("parse_target could not
+  classify") naming the phrase. Where the shared clause grammar reads that
+  phrase as a player (:func:`~mtg_utils._card_ir.clause_grammar.
+  names_a_player`), the recipient is written as phase writes "that
+  creature's controller" (Chandra's Outrage: ``ParentTargetController``), a
+  player: no permanent is dealt the damage. Census at v0.133.0: of the three
+  faces with a ``DealDamage`` of ``Any`` and such a warning, the grammar
+  reads two (Suffocation; Your Inescapable Doom, legal nowhere); Dual
+  Doomsuits's "instead" names no player. ``test_fallback_player_damage_
+  canary`` fails once phase types the player.
+
 * **"That player" typed as the enchanted object.** "At the beginning of the
   upkeep of enchanted creature's controller, that player may pay {3}. If
   they don't, ~ deals 2 damage to that player and you tap that creature"
@@ -888,6 +902,7 @@ from mtg_utils._card_ir.clause_grammar import (
     escape_trigger,
     guard_sentence,
     lead_object,
+    names_a_player,
     opens_with_choice,
     opponent_has_you_create,
     parked_perpetual_change,
@@ -2266,6 +2281,30 @@ def _attached_controllers_damaged(rec: dict) -> list[dict]:
     ]
 
 
+def _fallback_players_damaged(rec: dict) -> list[dict]:
+    """Each ``DealDamage`` of ``Any`` on a face whose ``TargetFallback`` parse
+    warning (phase: "parse_target could not classify") names a player (the
+    shared clause grammar,
+    :func:`~mtg_utils._card_ir.clause_grammar.names_a_player`): phase writes
+    "any target" for the phrase it could not read, where the text deals the
+    damage to a player ("~ deals 4 damage to the controller of the last red
+    instant or sorcery spell that dealt damage to you this turn" —
+    Suffocation, the one legal card at v0.133.0)."""
+    if not any(
+        isinstance(w, dict)
+        and w.get("type") == "TargetFallback"
+        and names_a_player(str(w.get("text") or ""))
+        for w in rec.get("parse_warnings") or ()
+    ):
+        return []
+    return [
+        effect
+        for body in _ability_bodies(rec)
+        if (effect := body.get("effect") or {}).get("type") == "DealDamage"
+        and (effect.get("target") or {}).get("type") == "Any"
+    ]
+
+
 def _chained(bodies: list[dict], tail: object) -> object:
     """``bodies`` chained one after another, then ``tail``; its head."""
     nexts = [*bodies[1:], tail]
@@ -3560,9 +3599,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
     spell_sources = _spell_sources_damaged(rec)
+    fallback_players = _fallback_players_damaged(rec)
     attached_controllers = _attached_controllers_damaged(rec)
     found = (
         spell_sources,
+        fallback_players,
         attached_controllers,
         dropped_owned,
         milled_puts,
@@ -3618,6 +3659,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
     for effect in spell_sources:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["target"] = {"type": "ParentTargetController"}
+    for effect in fallback_players:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "ParentTargetController"}

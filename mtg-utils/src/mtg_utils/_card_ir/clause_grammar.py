@@ -2597,6 +2597,22 @@ def chosen_creature(text: str) -> ChosenCreature | None:
     )
 
 
+# ── A player named by a phrase phase could not classify ────────────────────────
+
+_PLAYER_PHRASE = comb.alt(
+    comb.phrase({"the"}, {"controller", "owner"}, {"of"}),
+    comb.phrase({"the"}, {"opponent", "player"}),
+)
+
+
+def names_a_player(phrase: str) -> bool:
+    """Whether a target phrase phase could not classify (its ``TargetFallback``
+    warning's text) names a player: "the controller of the last red instant
+    or sorcery spell that dealt damage to you this turn" (Suffocation); "the
+    opponent with the highest life total among your opponents"."""
+    return _PLAYER_PHRASE.run(phrase.strip()) is not None
+
+
 # ── A draw trigger's card ──────────────────────────────────────────────────────
 
 _DRAWN_CARD = comb.seq(

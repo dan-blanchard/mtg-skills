@@ -75,6 +75,14 @@ def test_damage_to_the_upkeep_player_is_no_creature_link():
     _no_creature_damage("Mind Whip")
 
 
+def test_damage_to_a_fallback_player_is_no_creature_link():
+    """'~ deals 4 damage to the controller of the last red instant or sorcery
+    spell that dealt damage to you this turn' (Suffocation; a misparsed_shapes
+    row)."""
+    _no_creature_damage("Suffocation")
+    assert not _links("Suffocation")
+
+
 # ── Your own creature read as either side ─────────────────────────────────────
 
 
