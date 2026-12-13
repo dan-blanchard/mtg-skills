@@ -240,7 +240,9 @@ Ohran Viper no; the 23 ledger pins and their rows; the lane and its subject agai
 on every snapshot card; the `removal` preset's targeted count and its pins; the `burn`
 preset; the 2HG bucket on Lava Axe, Boros Charm and Paroxysm). `test_phase_gaps_damage.py`
 pins the deleted row's four cards out of the key; `test_crosswalk.py`'s Hinder test reads no
-removal; `test_bridge_ledger.py` lists the two misparse rows. Each was shown to fail with its
+removal; `test_theme_page_reads.py`'s Aetherflux Reservoir test reads G119 (2) (in the key
+and, targeted, in the no-board count, as the owner's 177 / 41 had it);
+`test_bridge_ledger.py` lists the two misparse rows. Each was shown to fail with its
 change reverted (`mutations.txt`: the emitter, the subject, the targeted sacrifice, the
 preset's subject, the `burn` arm, the 2HG gate's damage and key arms, a ledger row, the
 planeswalker-only row reinstated).

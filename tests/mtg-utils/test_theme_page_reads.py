@@ -571,15 +571,19 @@ def test_kinship_pays_off_the_cards_own_types():
     assert "subtype_ref|you|shared" in _idents("Coat of Arms")
 
 
-def test_a_cost_of_more_life_than_a_player_starts_with_is_not_its_job():
-    """A player pays life only up to their life total (CR 119.4), and no one
-    starts above 40 (CR 903.7): Aetherflux Reservoir's "Pay 50 life: ... 50
-    damage to any target" is no removal to count on (Living Energy,
-    2026-11-02)."""
+def test_a_cost_of_more_life_than_a_player_starts_with_is_removal_by_membership():
+    """Aetherflux Reservoir's "Pay 50 life: This artifact deals 50 damage to any
+    target" is removal by strict membership (the coordinator's G119 (2)), though
+    a player pays life only up to their life total and no one starts above 40:
+    the ``removal`` key is a view over the links (ADR-0070, "the removal lanes
+    become labels, part three"), its damage targets (``removal|you|target``),
+    and on a measured board the removal number and the row's line say how much
+    it counts. It was out of the key on 2026-11-02 (Living Energy), by the
+    hand-written lane's cost-out-of-reach read."""
     from mtg_utils._analysis.roles import role_of
 
-    assert not any(i.startswith("removal|") for i in _idents("Aetherflux Reservoir"))
-    assert "interaction" not in role_of(test_card("Aetherflux Reservoir"))
+    assert {"removal|you|", "removal|you|target"} <= _idents("Aetherflux Reservoir")
+    assert "interaction" in role_of(test_card("Aetherflux Reservoir"))
 
 
 def test_a_ping_on_every_creature_entering_hurts_its_controller_too():
