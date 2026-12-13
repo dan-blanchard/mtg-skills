@@ -6,21 +6,16 @@ review before merging anything that changes a number or a tune": a dump records 
 per-card value the tuner reads, and ``verdict`` says whether anything the tuner reads
 moved between two dumps. See ``docs/proof-kit.md``.
 
-    proof-kit dump <source> <out> [--noneeds]     # a full dump of a worktree, folder or
-    commit
-    proof-kit baseline <commit>                   # main's full dump, kept once per
-    merge
-    proof-kit verdict <base dump> <head dump>     # what moved; the VERDICT line
-    proof-kit quick <source> <out> <baseline>     # a QUICK dump (in-between checks
-    only)
-    proof-kit quick-verdict <baseline> <quick>    # the verdict over a quick dump
-    proof-kit cmp pool|facts|lanes|needs <a> <b>  # one dump file against another, in
-    detail
-    proof-kit duck-build|duck-diff|duck-query|duck-proof ...  # DuckDB tables over a
-    dump
+    proof-kit dump <source> <out> [--noneeds]   # a full dump (worktree, folder, commit)
+    proof-kit baseline <commit>                 # main's full dump, kept once per merge
+    proof-kit verdict <base dump> <head dump>   # what moved; the VERDICT line
+    proof-kit quick <source> <out> <baseline>   # a QUICK dump (in-between checks only)
+    proof-kit quick-verdict <baseline> <quick>  # the verdict over a quick dump
+    proof-kit cmp pool|facts|lanes|needs <a> <b>   # one dump file against another
+    proof-kit duck-build|duck-diff|duck-query|duck-proof ...  # DuckDB tables
     proof-kit adopt --prove <old dump> <new dump> | adopt <old baseline>...
     proof-kit cleanup <dir>... [--baselines --keep <tree>...] [--delete]
-    proof-kit card "<name>" ...                   # oracle text and rulings, local data
+    proof-kit card "<name>" ...                 # oracle text and rulings, local data
     proof-kit kithash
 
 The work root is ``--root``, else ``$MTG_SKILLS_PROOF_KIT_DIR``, else
@@ -30,6 +25,7 @@ The work root is ``--root``, else ``$MTG_SKILLS_PROOF_KIT_DIR``, else
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
@@ -54,21 +50,37 @@ DUCK_SCRIPTS = {
     "duck-query": "duck_query.py",
     "duck-proof": "duck_proof.py",
 }
-CARD_PRINT = """
-import json, sys try: d = json.load(sys.stdin) except Exception: print("LOOKUP FAILED
-(check the exact name)"); sys.exit() faces = d.get("card_faces") or [d] print("name:",
-d.get("name")); print("mana cost:", d.get("mana_cost")) print("type:",
-d.get("type_line")) for f in faces:
-    if len(faces) > 1:
-        print("-- face:", f.get("name"), "|", f.get("mana_cost"), "|",
-        f.get("type_line"))
-    print("oracle text:"); print(f.get("oracle_text") or "")
-    if f.get("power") is not None: print("P/T:", f.get("power"), "/",
-    f.get("toughness"))
-    if f.get("loyalty"): print("loyalty:", f.get("loyalty"))
-legal = [k for k, v in (d.get("legalities") or {}).items() if v == "legal"] print("legal
-in:", ", ".join(legal) or "nowhere")
-"""
+
+
+def _card_text(raw: str) -> None:
+    """What ``card.sh`` printed from ``scryfall-lookup``'s JSON."""
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        print("LOOKUP FAILED (check the exact name)")
+        return
+    faces = d.get("card_faces") or [d]
+    print("name:", d.get("name"))
+    print("mana cost:", d.get("mana_cost"))
+    print("type:", d.get("type_line"))
+    for f in faces:
+        if len(faces) > 1:
+            print(
+                "-- face:",
+                f.get("name"),
+                "|",
+                f.get("mana_cost"),
+                "|",
+                f.get("type_line"),
+            )
+        print("oracle text:")
+        print(f.get("oracle_text") or "")
+        if f.get("power") is not None:
+            print("P/T:", f.get("power"), "/", f.get("toughness"))
+        if f.get("loyalty"):
+            print("loyalty:", f.get("loyalty"))
+    legal = [k for k, v in (d.get("legalities") or {}).items() if v == "legal"]
+    print("legal in:", ", ".join(legal) or "nowhere")
 
 
 def _cache(root: Path) -> Path:
@@ -181,12 +193,7 @@ def cmd_card(args: argparse.Namespace, _root: Path) -> int:
             text=True,
             check=False,
         )
-        subprocess.run(
-            [sys.executable, "-c", CARD_PRINT],
-            input=look.stdout,
-            text=True,
-            check=False,
-        )
+        _card_text(look.stdout)
         print("--- rulings (rulings-lookup)", flush=True)
         rul = subprocess.run(
             [str(bindir / "rulings-lookup"), "--card", name],

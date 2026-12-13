@@ -55,6 +55,10 @@ SUITES = (
 TAG = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
+def _say(msg: str) -> None:
+    print(msg, flush=True)  # a run's progress, read while it goes
+
+
 def _now() -> str:
     return time.strftime("%H:%M:%S")
 
@@ -128,14 +132,15 @@ class Run:
         sbbase: str | None = None,
         *,
         ci: bool = True,
-        say: Callable[[str], object] = print,
+        say: Callable[[str], object] | None = None,
     ) -> None:
         for t in (tag, base, *([sbbase] if sbbase else [])):
             if not TAG.match(t):
                 raise ValueError(f"a run's tag is letters and digits: {t!r}")
         self.root, self.repo, self.kind, self.tag = root, repo, kind, tag
         self.commit, self.base, self.sbbase = commit, base, sbbase or base
-        self.ci, self.say = ci, say
+        self.ci = ci
+        self.say = say or _say
         self.tree = root / "trees" / f"t-{tag}"
         self.cache = root / CACHE
         self.diffswaps = repo / "docs" / "plans" / "precon-audit" / "diffswaps.py"
