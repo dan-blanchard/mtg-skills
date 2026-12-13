@@ -154,7 +154,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     x_paid_needed,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
-from mtg_utils._card_ir.recovery import TARGET_OBJECT, TARGETED, read_clause
+from mtg_utils._card_ir.recovery import (
+    TARGET_OBJECT,
+    TARGETED,
+    YOUR_TARGET,
+    read_clause,
+)
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
 
 if TYPE_CHECKING:
@@ -3835,6 +3840,11 @@ def _recovered_link(
         whose = _side(cnode.scope, "either")
     elif cnode.scope == "opponents" or chosen:
         whose = "theirs"
+    elif YOUR_TARGET in reading:
+        # "~ deals damage to target creature you control equal to the damage
+        # dealt to you this turn" (Simulacrum): the recovery's mark for a
+        # target the clause qualifies as yours
+        whose = "yours"
     else:
         whose = "either"
     # "Target opponent chooses any number of creatures they control … destroy
@@ -3918,15 +3928,16 @@ def _recovered_side(unit: AbilityUnit, cnode: ConceptNode) -> str:
     """Whose permanent a recovered clause the wider walk reads can take: an
     opponent's where its scope, an earlier choice by an opponent or its own
     words name one ("destroy target nonland permanent an opponent controls"
-    — Argentum Masticore: the recovery's ``Theirs`` mark), else either
-    side's."""
+    — Argentum Masticore: the recovery's ``Theirs`` mark), yours where its
+    target is qualified as yours (``YourTarget``), else either side's."""
     if (
         cnode.scope == "opponents"
         or "Theirs" in cnode.subject
         or opponent_chose_before(unit, cnode.node)
     ):
         return "theirs"
-    return "either"
+    # a target the clause qualifies as yours (the recovery's ``YourTarget``)
+    return "yours" if YOUR_TARGET in cnode.subject else "either"
 
 
 def _recovered_held(cnode: ConceptNode) -> bool:

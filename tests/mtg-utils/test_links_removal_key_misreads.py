@@ -9,6 +9,7 @@ import pytest
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.labels import (
     card_key_view_links,
+    removes_one,
 )
 from mtg_utils.testkit import test_card
 
@@ -84,6 +85,14 @@ def test_damage_to_a_fallback_player_is_no_creature_link():
 
 
 # ── Your own creature read as either side ─────────────────────────────────────
+
+
+def test_a_recovered_target_you_control_is_yours():
+    """'~ deals damage to target creature you control equal to the damage
+    dealt to you this turn' (Simulacrum): the recovery's ``YourTarget``."""
+    (link,) = _creature_damage("Simulacrum")
+    assert link.whose == "yours"
+    assert not removes_one(link)
 
 
 # ── Land-only destruction read untyped ────────────────────────────────────────
