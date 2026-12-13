@@ -186,3 +186,32 @@ VERDICT: nothing the tuner reads moved (no scoring run needed)
 The kit dumps only the link needs, so that line does not see the pages above, which move
 (Historic Brawl's Teval top 10 among them): this slice asks for a scoring run all the
 same. CI's checks on the branch's last commit are `ci-<its short sha>.txt` in the outputs.
+
+### The review, the scoring run and the odd offers
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-milled-put-leaves-graveyard.md`,
+on the frozen copy at 6393e7f0): merge after text fixes, no finding changing code, a page
+or a row. Its own recount of the read over the whole bulk (1,953 cards on main, 2,009
+here; 55 Commander-legal cards in and one out, 44 Historic Brawl-legal in), its own pages
+and seven mutations (the builder's three, the mill's reach forced true and false, the
+library put off, the `continue` removed) agree with the above to the card and the page
+position; every entering card was read from its text (no mill is a cost; the one "target
+player" mill, Grub's Command, already passed on main and stays by "keep own-target uses").
+Its three text fixes are in: Six's place in the top 25, CR 603.10a named for what it says,
+and the backlog's (d), the permissions to cast or play from your graveyard the read does
+not count.
+
+The two odd offers are the coordinator's, under the owner's delegation (small readings of
+one card's text): a play of a milled card moves it out of the graveyard (CR 601.2a,
+116.2a), so Ark of Hunger and Tablet of Discovery supply the need, as built; The
+Cyber-Controller's milled cards are its opponents' ("each opponent mills X cards"), so
+none leaves your graveyard and it is off the page, as built.
+
+Scoring run N171 (quick, on 3e283612 against N170): one precon's swaps change, Sultai
+Arisen (Teval, the Balanced Scale: "Whenever one or more cards leave your graveyard,
+create a 2/2 black Zombie Druid creature token"): the same eight cuts, three adds
+changed. In: Six (place 11 on the need's page), Smuggler's Surprise (63) and Eternal
+Witness (the page's first card, which the run after the ultimates slice had lost). Out:
+Codex Shredder, Currency Converter, Sheoldred // The True Scriptures. No other deck of
+the 55 moves; guide cuts and adds are unchanged (12 and 0 on that deck).
+
