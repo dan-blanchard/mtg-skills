@@ -82,6 +82,7 @@ from mtg_utils.card_classify import (
 )
 from mtg_utils.card_pool import CardPool
 from mtg_utils.deck_cli import bulk_data_option, resolve_bulk_path
+from mtg_utils.theme_presets import signal_keys_for
 
 BUCKETS = ("doubles", "hits_partner", "target_player", "step_triggers")
 _ROW_BUCKETS = (*BUCKETS, "removal_reach")
@@ -437,8 +438,10 @@ def _removal_reach(card: dict, *, ir: bool) -> dict | None:
         # whatever the role (the coordinator's G125 (2)): damage that can only
         # hit a player or planeswalker (Lava Axe) is out of the ``removal`` key
         # and so out of the no-board interaction count (the owner's decisions
-        # of 2026-12-12 and 2026-12-14).
-        if not by_damage:
+        # of 2026-12-12 and 2026-12-14). So is a card the ``removal`` key holds,
+        # which that count reads only where it targets (Paroxysm's kill of the
+        # creature it enchants: the Aura permanent targets nothing, CR 115.1b).
+        if not by_damage and "removal" not in signal_keys_for(card):
             roles = role_of(card)
             if "interaction" not in roles and "board_wipe" not in roles:
                 return None

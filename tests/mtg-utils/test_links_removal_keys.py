@@ -570,3 +570,14 @@ def test_the_2hg_scan_keeps_a_reach_that_can_take_a_planeswalker(name):
     (2): the bucket's own subject)."""
     reach = classify_card(test_card(name))["removal_reach"]
     assert reach == {"walkers": True, "mv_floor": None}
+
+
+def test_the_2hg_scan_keeps_an_aura_kill_the_key_holds():
+    """Paroxysm ("If that card is a land card, destroy that creature") is in the
+    ``removal`` key by a kill of the creature it enchants, no ``targeted`` link
+    (CR 115.1b: the Aura permanent targets nothing), so out of the no-board
+    count; the 2HG bucket keeps it by the key."""
+    card = test_card("Paroxysm")
+    assert _served("Paroxysm", "removal") == {("you", "")}
+    assert not get_preset("removal").matches(card)
+    assert classify_card(card)["removal_reach"] == {"walkers": False, "mv_floor": None}
