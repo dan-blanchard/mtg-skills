@@ -662939,6 +662939,536 @@
     "type_line": "Sorcery"
    }
   },
+  "Glimpse of Tomorrow": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Shuffle all permanents you own into your library, then reveal that many cards from the top of your library. Put all non-Aura permanent cards revealed this way onto the battlefield, then do the same for Aura cards, then put the rest on the bottom of your library in a random order.",
+       "duration": null,
+       "effect": {
+        "destination": "Library",
+        "library_shuffle": {
+         "type": "TerminalShuffle"
+        },
+        "origin": null,
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "controller": "You",
+           "type": "Owned"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Permanent"
+         ]
+        },
+        "type": "ChangeZoneAll"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "target": {
+          "type": "ScopedPlayer"
+         },
+         "type": "Shuffle"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "player_scope": {
+         "caused_by": "OwnerLibraryShuffleSubject",
+         "filter": {
+          "type": "Any"
+         },
+         "possession": "Owner",
+         "relation": {
+          "type": "All"
+         },
+         "type": "TrackedSetPossessor"
+        },
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": {
+           "qty": {
+            "type": "EventContextAmount"
+           },
+           "type": "Ref"
+          },
+          "destination": null,
+          "enter_tapped": false,
+          "enters_attacking": false,
+          "filter": {
+           "type": "Any"
+          },
+          "keep_count": 0,
+          "player": {
+           "type": "Controller"
+          },
+          "rest_destination": null,
+          "reveal": true,
+          "type": "Dig",
+          "up_to": false
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "destination": "Battlefield",
+           "origin": null,
+           "target": {
+            "filter": {
+             "controller": null,
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              "Permanent",
+              {
+               "Non": {
+                "Subtype": "Aura"
+               }
+              }
+             ]
+            },
+            "id": 0,
+            "type": "TrackedSetFiltered"
+           },
+           "type": "ChangeZoneAll"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": {
+           "condition": null,
+           "cost": null,
+           "description": null,
+           "duration": null,
+           "effect": {
+            "destination": "Battlefield",
+            "origin": null,
+            "target": {
+             "filter": {
+              "controller": null,
+              "properties": [],
+              "type": "Typed",
+              "type_filters": [
+               {
+                "Subtype": "Aura"
+               }
+              ]
+             },
+             "id": 0,
+             "type": "TrackedSetFiltered"
+            },
+            "type": "ChangeZoneAll"
+           },
+           "forward_result": false,
+           "kind": "Spell",
+           "optional": false,
+           "optional_targeting": false,
+           "sub_ability": {
+            "condition": null,
+            "cost": null,
+            "description": null,
+            "duration": null,
+            "effect": {
+             "count": {
+              "type": "Fixed",
+              "value": 1
+             },
+             "position": {
+              "type": "Bottom"
+             },
+             "target": {
+              "id": 0,
+              "type": "TrackedSet"
+             },
+             "type": "PutAtLibraryPosition"
+            },
+            "forward_result": false,
+            "kind": "Spell",
+            "optional": false,
+            "optional_targeting": false,
+            "sub_ability": null,
+            "target_prompt": null
+           },
+           "target_prompt": null
+          },
+          "sub_link": "SequentialSibling",
+          "target_prompt": null
+         },
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "target_prompt": null
+      },
+      {
+       "activation_restrictions": [
+        {
+         "type": "MatchesCardCastTiming"
+        }
+       ],
+       "activation_zone": "Hand",
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 0,
+           "shards": [
+            "Red",
+            "Red"
+           ],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "count": 1,
+          "filter": {
+           "type": "SelfRef"
+          },
+          "type": "Exile",
+          "zone": "Hand"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": null,
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 3
+        },
+        "counter_type": "time",
+        "target": {
+         "type": "SelfRef"
+        },
+        "type": "PutCounter"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": [
+      "Red"
+     ],
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      {
+       "Suspend": {
+        "cost": {
+         "generic": 0,
+         "shards": [
+          "Red",
+          "Red"
+         ],
+         "type": "Cost"
+        },
+        "count": 3
+       }
+      }
+     ],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "confirmed_misparse": "wrong_count",
+      "source_printing_ids": [
+       "39d332ab-67bf-4db8-953a-6843efbb455c",
+       "7ee1fcbc-3573-42c5-b3e3-1f44a6400cd0",
+       "988137f8-40a3-4308-b297-a9a4d171181d"
+      ]
+     },
+     "name": "Glimpse of Tomorrow",
+     "non_ability_text": null,
+     "oracle_text": "Suspend 3—{R}{R}\nShuffle all permanents you own into your library, then reveal that many cards from the top of your library. Put all non-Aura permanent cards revealed this way onto the battlefield, then do the same for Aura cards, then put the rest on the bottom of your library in a random order.",
+     "power": null,
+     "printings": [
+      "MH2",
+      "PMH2",
+      "PRM"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2021-06-18",
+       "text": "Any abilities that trigger during the resolution of Glimpse of Tomorrow will wait to be put on the stack until everything is put onto the battlefield and resolution is complete. The player whose turn it is puts their triggered abilities on the stack in any order, then each other player in turn order does the same. (The last ability put on the stack will be the first one that resolves.)"
+      },
+      {
+       "date": "2021-06-18",
+       "text": "If a permanent leaves the battlefield this way but ends up in a zone other than a library (most likely because it's a player's commander), it's still counted to determine how many cards to reveal."
+      },
+      {
+       "date": "2021-06-18",
+       "text": "If you own any token permanents, they will also be shuffled into your library. They'll count toward the number of cards you reveal. Even though the tokens will technically be in your library until Glimpse of Tomorrow is finished resolving, they won't affect the shuffle or the cards you reveal."
+      },
+      {
+       "date": "2021-06-18",
+       "text": "Taking it slowly, here's what happens as Glimpse of Tomorrow resolves:"
+      },
+      {
+       "date": "2024-02-02",
+       "text": "A card with no mana cost can't be cast normally; you'll need a way to cast it for an alternative cost or without paying its mana cost, such as by suspending it."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "Cards exiled with suspend are exiled face up."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "Due to a recent rules change to suspend, you are no longer required to cast the suspended card as the second triggered ability of suspend resolves. Instead, as the second triggered ability resolves, you may cast the card. Timing permissions based on the card's type are ignored. If you don't cast the card, it remains exiled with no time counters on it, and it's no longer suspended."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "Exiling a card with suspend isn't casting that card. This action doesn't use the stack and can't be responded to."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "If a card with no mana cost is given an alternative cost equal to its mana cost (by Snapcaster Mage, for example), that cost cannot be paid and the card cannot be cast this way."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "If an effect refers to a \"suspended card,\" that means a card that (1) has suspend, (2) is in exile, and (3) has one or more time counters on it."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "If the card has {X} in its mana cost, you must choose 0 as the value of X when casting it without paying its mana cost."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "If the first triggered ability of suspend (the one that removes time counters) is countered, no time counter is removed. The ability will trigger again at the beginning of the card's owner's next upkeep."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "If the second triggered ability is countered, the card can't be cast. It remains exiled with no time counters on it, and it's no longer suspended."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "If the spell requires any targets, those targets are chosen when the spell is finally cast, not when it's exiled."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "If you cast a card \"without paying its mana cost,\" such as with suspend, you can't choose to cast it for any alternative costs. You can, however, pay additional costs. If the card has any mandatory additional costs, you must pay those if you want to cast the card."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "Suspend is a keyword that represents three abilities. The first is a static ability that allows you to exile the card from your hand with the specified number of time counters (the number before the dash) on it by paying its suspend cost (listed after the dash). The second is a triggered ability that removes a time counter from the suspended card at the beginning of each of your upkeeps. The third is a triggered ability that gives you the option to cast the card when the last time counter is removed."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "The mana value of a spell cast without paying its mana cost is determined by its mana cost, even though that cost wasn't paid."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "When the last time counter is removed, the second triggered ability of suspend (the one that lets you cast the card) triggers. It doesn't matter why the last time counter was removed or what effect removed it."
+      },
+      {
+       "date": "2024-02-02",
+       "text": "You can exile a card in your hand using suspend any time you could cast that card. Consider its card type, any effects that modify when you could cast it (such as flash) and any other effects that stop you from casting it (such as from Meddling Mage's ability) to determine if and when you can do this. Whether you could actually complete all steps in casting the card is irrelevant. For example, you can exile a card with suspend that has no mana cost or that requires a target even if no legal targets are available at that time."
+      }
+     ],
+     "scryfall_oracle_id": "12778951-7b11-400b-98ed-06434d7ecc11",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": [
+      {
+       "batched": false,
+       "condition": {
+        "counters": {
+         "data": "time",
+         "type": "OfType"
+        },
+        "minimum": 1,
+        "type": "HasCounters"
+       },
+       "constraint": {
+        "type": "OnlyDuringYourTurn"
+       },
+       "damage_kind": "Any",
+       "description": "CR 702.62a: At the beginning of your upkeep, if this card is suspended, remove a time counter from it.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "counter_type": "time",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "RemoveCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "Phase",
+       "optional": false,
+       "origin": null,
+       "phase": "Upkeep",
+       "secondary": false,
+       "trigger_zones": [
+        "Exile"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      },
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "counter_filter": {
+        "counter_type": "time",
+        "threshold": 0
+       },
+       "damage_kind": "Any",
+       "description": "CR 702.62a: When the last time counter is removed from this card, if it's exiled, you may play it without paying its mana cost.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "driver": "DuringResolution",
+         "mode": "Cast",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "CastFromZone",
+         "without_paying_mana_cost": true
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": true,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "CounterRemoved",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Exile"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 0.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [
+     "Suspend"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Glimpse of Tomorrow",
+    "oracle_id": "12778951-7b11-400b-98ed-06434d7ecc11",
+    "oracle_text": "Suspend 3—{R}{R}\nShuffle all permanents you own into your library, then reveal that many cards from the top of your library. Put all non-Aura permanent cards revealed this way onto the battlefield, then do the same for Aura cards, then put the rest on the bottom of your library in a random order.",
+    "type_line": "Sorcery"
+   }
+  },
   "Glimpse the Core": {
    "phase_records": [
     {
@@ -1072697,6 +1073227,285 @@
     "type_line": "Enchantment"
    }
   },
+  "Northampton Farm": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {C}.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "type": "Colorless"
+        },
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 1,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{1}, {T}: Exile target creature you own.",
+       "duration": null,
+       "effect": {
+        "destination": "Exile",
+        "enter_tapped": false,
+        "enter_transformed": false,
+        "enters_attacking": false,
+        "origin": null,
+        "owner_library": false,
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "controller": "You",
+           "type": "Owned"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "ChangeZone"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 2,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         },
+         {
+          "count": 1,
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{2}, {T}, Sacrifice ~: Return a creature card exiled with ~ to the battlefield under your control. Return each other card exiled with ~ to its owner's hand.",
+       "duration": null,
+       "effect": {
+        "destination": "Battlefield",
+        "enter_tapped": false,
+        "enter_transformed": false,
+        "enters_attacking": false,
+        "enters_under": "You",
+        "origin": "Exile",
+        "owner_library": false,
+        "target": {
+         "filters": [
+          {
+           "controller": null,
+           "properties": [],
+           "type": "Typed",
+           "type_filters": [
+            "Creature"
+           ]
+          },
+          {
+           "type": "ExiledBySource"
+          }
+         ],
+         "type": "And"
+        },
+        "type": "ChangeZone"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Hand",
+         "origin": "Exile",
+         "target": {
+          "filters": [
+           {
+            "controller": null,
+            "properties": [
+             {
+              "type": "Another"
+             }
+            ],
+            "type": "Typed",
+            "type_filters": [
+             "Card"
+            ]
+           },
+           {
+            "type": "ExiledBySource"
+           }
+          ],
+          "type": "And"
+         },
+         "type": "ChangeZoneAll"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_choice_timing": "Resolution",
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "dbca168e-095f-4fbc-88f8-3048d83caf94",
+       "e8770f21-c869-400c-9031-2eb7c685910d"
+      ]
+     },
+     "name": "Northampton Farm",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Add {C}.\n{1}, {T}: Exile target creature you own.\n{2}, {T}, Sacrifice this land: Return a creature card exiled with this land to the battlefield under your control. Return each other card exiled with this land to its owner's hand.",
+     "power": null,
+     "printings": [
+      "TMT"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2026-01-27",
+       "text": "Auras attached to the exiled creature will be put into their owners' graveyards. Any Equipment will become unattached and remain on the battlefield. Any counters on the exiled creature will cease to exist. If the card returns to the battlefield, it will be a new object with no connection to the card that was exiled."
+      },
+      {
+       "date": "2026-01-27",
+       "text": "If a token is exiled this way, it will cease to exist. It won't return to the battlefield or its owner's hand."
+      }
+     ],
+     "scryfall_oracle_id": "e05f1a43-16ce-4e88-b0ad-2202efb25516",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Northampton Farm",
+    "oracle_id": "e05f1a43-16ce-4e88-b0ad-2202efb25516",
+    "oracle_text": "{T}: Add {C}.\n{1}, {T}: Exile target creature you own.\n{2}, {T}, Sacrifice this land: Return a creature card exiled with this land to the battlefield under your control. Return each other card exiled with this land to its owner's hand.",
+    "produced_mana": [
+     "C"
+    ],
+    "type_line": "Land"
+   }
+  },
   "Nosy Goblin": {
    "phase_records": [
     {
@@ -1474076,6 +1474885,150 @@
     "type_line": "Artifact Creature — Dragon"
    }
   },
+  "Tel-Jilad Stylus": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Put target permanent you own on the bottom of your library.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "position": {
+         "type": "Bottom"
+        },
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "controller": "You",
+           "type": "Owned"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Permanent"
+         ]
+        },
+        "type": "PutAtLibraryPosition"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "522570eb-e654-4f8a-828c-3e456a0ad8e6"
+      ]
+     },
+     "name": "Tel-Jilad Stylus",
+     "non_ability_text": null,
+     "oracle_text": "{T}: Put target permanent you own on the bottom of your library.",
+     "power": null,
+     "printings": [
+      "MRD"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2004-12-01",
+       "text": "Tel-Jilad Stylus's ability can put tokens on the bottom of your library (where they then cease to exist)."
+      },
+      {
+       "date": "2004-12-01",
+       "text": "Tel-Jilad Stylus's ability may target a permanent you own but do not control."
+      },
+      {
+       "date": "2004-12-01",
+       "text": "You own all cards that started the game in your deck, and all cards that you \"Wished\" into the game (with one of the Judgment Wish cards or Ring of Maruf)."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "You own a token if it entered under your control."
+      }
+     ],
+     "scryfall_oracle_id": "75a7fdd4-046a-433b-b16f-a0424a05c904",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 1.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}",
+    "name": "Tel-Jilad Stylus",
+    "oracle_id": "75a7fdd4-046a-433b-b16f-a0424a05c904",
+    "oracle_text": "{T}: Put target permanent you own on the bottom of your library.",
+    "type_line": "Artifact"
+   }
+  },
   "Telekinesis": {
    "phase_records": [
     {
@@ -1474609,6 +1475562,181 @@
     "oracle_id": "d2e647ac-717f-46e6-baa8-6a793e7bdc32",
     "oracle_text": "Your opponents play with their hands revealed.",
     "type_line": "Enchantment"
+   }
+  },
+  "Telim'Tor's Edict": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Exile target permanent you own or control.\nDraw a card at the beginning of the next turn's upkeep.",
+       "duration": null,
+       "effect": {
+        "destination": "Exile",
+        "enter_tapped": false,
+        "enter_transformed": false,
+        "enters_attacking": false,
+        "origin": null,
+        "owner_library": false,
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "controller": "You",
+           "type": "Owned"
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Permanent"
+         ]
+        },
+        "type": "ChangeZone"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "condition": {
+          "phase": "Upkeep",
+          "type": "AtNextPhase"
+         },
+         "effect": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "count": {
+            "type": "Fixed",
+            "value": 1
+           },
+           "target": {
+            "type": "Controller"
+           },
+           "type": "Draw"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "target_prompt": null
+         },
+         "type": "CreateDelayedTrigger",
+         "uses_tracked_set": false
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "confirmed_misparse": "target_wrong",
+      "source_printing_ids": [
+       "088a60f0-2224-4e00-a06a-1d376c8d82a4"
+      ]
+     },
+     "name": "Telim'Tor's Edict",
+     "non_ability_text": null,
+     "oracle_text": "Exile target permanent you own or control.\nDraw a card at the beginning of the next turn's upkeep.",
+     "power": null,
+     "printings": [
+      "MIR"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "0e768d03-b2a3-4783-9cf5-7470f0203349",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 1.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{R}",
+    "name": "Telim'Tor's Edict",
+    "oracle_id": "0e768d03-b2a3-4783-9cf5-7470f0203349",
+    "oracle_text": "Exile target permanent you own or control.\nDraw a card at the beginning of the next turn's upkeep.",
+    "type_line": "Instant"
    }
   },
   "Tell Me What You See": {

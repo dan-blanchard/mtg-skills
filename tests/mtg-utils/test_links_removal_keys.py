@@ -334,10 +334,6 @@ _BOUNCE_LEDGER_PINS = frozenset(
         "Evacuation",
         "Aetherize",
         "Curfew",
-        # pinned as built: an odd offer the owner has not ruled on (backlog, "What
-        # the removal keys' part two left"): "Return one or two target creatures
-        # and/or enchantments you own to your hand", read as either side's
-        "Get Out",
         *sorted(_BOUNCE_LEDGER_PINS),
     ],
 )
@@ -359,6 +355,10 @@ def test_a_return_to_hand_of_another_players_permanent_is_bounce_tempo(name):
         # an opponent's Sliver leaves only by that opponent's choice (the owner's
         # ruling of 2026-12-14, "Out")
         "Hibernation Sliver",
+        # "Return one or two target creatures and/or enchantments you own to your
+        # hand": a permanent you own is read as yours, a rescue (the owner's
+        # ruling of 2026-12-14, "Yours, everywhere")
+        "Get Out",
         # "At the beginning of the next end step, if you haven't cast the card,
         # return it to its owner's hand": a card in exile, no permanent (CR 110.1)
         "Psychic Theft",

@@ -13,7 +13,8 @@ import pytest
 
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
-from mtg_utils._analysis.links.labels import card_key_view_links
+from mtg_utils._analysis.links.labels import card_key_view_links, removes_for_a_row
+from mtg_utils._analysis.roles import removals_a_game
 from mtg_utils.testkit import test_card, test_signals
 
 #: The half-width of the range around a hand value, well inside every move.
@@ -95,3 +96,79 @@ def test_fix_1_movers_theirs(name, board, hand):
     assert impact(test_card(name), board, "theirs")[0] == pytest.approx(
         hand, abs=WITHIN
     )
+
+
+# ── 2. "You own" is yours, everywhere ──────────────────────────────────────────
+
+
+def test_an_or_of_permanents_you_own_is_yours():
+    # Get Out: "Return one or two target creatures and/or enchantments you own
+    # to your hand." Phase writes an ``Or`` of two owned filters; a permanent
+    # you own is read as your own, a rescue (the owner's ruling of 2026-12-14,
+    # "Yours, everywhere"; by the rules another player may control it, CR 110.2,
+    # and Get Out's ruling: "can target any creatures and/or enchantments you
+    # own, including ones controlled by other players"). It was either side's.
+    card = test_card("Get Out")
+    assert [link.whose for link in card_leave_links(card)] == ["yours"]
+    assert not card_key_view_links(card, "bounce_tempo")
+    keys = _keys("Get Out")
+    assert "bounce_tempo" not in keys
+    assert "counter_control" in keys  # "Counter target creature or enchantment spell"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Return target creature you own to your hand."
+        "Saving Grasp",
+        # Leave: "Return any number of target permanents you own to your hand."
+        "Leave // Chance",
+        # "Choose target creature you own. (...) Return each chosen creature to
+        # your hand."
+        "The Eagles Are Coming!",
+        # "Exile target permanent you own or control."
+        "Telim'Tor's Edict",
+        # "{T}: Put target permanent you own on the bottom of your library."
+        "Tel-Jilad Stylus",
+        "Reality Scramble",
+        # "{1}, {T}: Exile target creature you own."
+        "Northampton Farm",
+        # Doubt: "you may return a nonland permanent you own to your hand"
+        "Phenomenon Investigators",
+        # "Shuffle all permanents you own into your library"
+        "Glimpse of Tomorrow",
+        # "{T}: Destroy target permanent you own." (its hand-written `removal`
+        # key is that lane's own, not this read's)
+        "Despotic Scepter",
+    ],
+)
+def test_a_permanent_you_own_is_yours_everywhere(name):
+    card = test_card(name)
+    whose = {link.whose for link in card_leave_links(card)}
+    assert whose
+    assert whose <= {"yours", "self"}, whose
+
+
+@pytest.mark.parametrize(
+    ("board", "uses", "per_use"),
+    [
+        # Get Out ({U}{U} instant) on your own side: no longer a single-target
+        # creature removal spell, so it arrives as an instant or sorcery of mana
+        # value 2 (0.7823 / 0.8131 / 0.8672 of seen copies cast; was 0.7891 /
+        # 0.8034 / 0.8650), each use returning one creature or enchantment of
+        # yours (per use 1.6897 / 1.5767 / 1.6821, unchanged). Was 1.3333 /
+        # 1.2667 / 1.4550; theirs was 1.1647 / 1.1430 / 1.4830 and is 0.
+        (LIMITED, 0.7823, 1.6897),
+        (BRAWL, 0.8131, 1.5767),
+        (COMMANDER, 0.8672, 1.6821),
+    ],
+    ids=_id,
+)
+def test_fix_2_get_out(board, uses, per_use):
+    card = test_card("Get Out")
+    assert impact(card, board, "yours")[0] == pytest.approx(uses * per_use, abs=WITHIN)
+    assert impact(card, board, "theirs")[0] == 0.0
+    # out of the removal row; its counterspell still counts one removal event
+    # (``roles.removals_a_game``): 1.1647 / 1.1430 / 1.4830 -> 1.0
+    assert not removes_for_a_row(card, board)
+    assert removals_a_game(card, board) == 1.0

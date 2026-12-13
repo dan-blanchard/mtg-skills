@@ -3212,7 +3212,21 @@ _ATTACHED: object = object()
 def _owned_by_you(filt: object) -> bool:
     """Whether a filter with no controller names only permanents you own
     (phase's ``Owned`` property of ``You``): a permanent you own is, but for
-    one another player took, one you control (CR 110.2)."""
+    one another player took, one you control (CR 110.2). Read through phase's
+    combinators: an ``Or`` names only permanents you own where every arm does
+    ("Return one or two target creatures and/or enchantments you own to your
+    hand" — Get Out), an ``And`` where any arm does and no arm names another
+    player's (each permanent it names meets every arm). "You own" is read as
+    yours everywhere, though by the rules another player may control such a
+    permanent (the owner's ruling of 2026-12-14, "Yours, everywhere": a
+    rescue, not tempo removal)."""
+    arms = list_field(filt, "filters")
+    if tag_of(filt) == "Or":
+        return bool(arms) and all(_owned_by_you(arm) for arm in arms)
+    if tag_of(filt) == "And":
+        return any(_owned_by_you(arm) for arm in arms) and all(
+            filter_controller(arm) in (None, "You") for arm in arms
+        )
     return (
         tag_of(filt) == "Typed"
         and filter_controller(filt) is None
