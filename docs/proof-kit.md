@@ -278,7 +278,10 @@ then explained it; its `adopt --prove` below it PASSED. Proved so far (2026-12-1
 3e694e66…` (kit v2 as installed on 2026-12-12), so its baselines (`b5c6922c…` and later)
 can be adopted. Proved again for the fix round's `KITHASH 2db322af…` (2026-12-12,
 `proof-kit-in-repo/fix1/same-bytes-22af7594.txt`: the fixed kit's baseline of main 22af7594
-against the installed kit's `cec3182a…`, every dump file identical once decompressed); a
+against the installed kit's `cec3182a…`, every dump file identical once decompressed), and
+for fix round 2's `KITHASH 4de16ef8…` (2026-12-12, `proof-kit-in-repo/fix2/same-bytes-985080ad.txt`:
+the kit's baseline of main 985080ad against the installed kit's `ca88c48a…`, `SAME BYTES:
+YES`, `scan.txt` compared past its first line and its run-time line); a
 root's baselines adopted under an earlier `KITHASH` of this kit are adopted again from the
 installed kit's folders. The installed kit's older baselines (`KITHASH 4a649c6e…`, dumped before
 kit v2's tier b) cannot: the installed kit already refused them as baselines, and a

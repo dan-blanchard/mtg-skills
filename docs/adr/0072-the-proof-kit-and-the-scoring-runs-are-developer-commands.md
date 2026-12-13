@@ -137,4 +137,8 @@ by `go-quick.sh`: 9 min 59 s). After the review's fix round 1 (`KITHASH 2db322af
 `cache.py`), the fixed kit's `proof-kit baseline 22af7594` equals the installed kit's baseline
 of that tree (`cec3182a…`) file for file once decompressed (`fix1/same-bytes-22af7594.txt`;
 1,107 s, 2.6 GB peak for the orchestrating process), and `verdict` on the installed pair
-`ef04…` to `dd20…` prints the installed lines byte for byte (`fix1/verdict-fix1-ef04-dd20.txt`).
+`ef04…` to `dd20…` prints the installed lines byte for byte (`fix1/verdict-fix1-ef04-dd20.txt`). After fix round 2 (`KITHASH 4de16ef8…`: `dump.py` changed), `proof-kit baseline 985080ad`
+equals the installed kit's baseline of that tree (`ca88c48a…`) file for file once
+decompressed (`fix2/same-bytes-985080ad.txt`; 1,090 s, 2.6 GB peak for the orchestrating
+process), `adopt --prove` recorded the pair, and `verdict` on `ef04…` to `dd20…` again prints
+the installed lines byte for byte (`fix2/verdict-fix2-ef04-dd20.txt`).
