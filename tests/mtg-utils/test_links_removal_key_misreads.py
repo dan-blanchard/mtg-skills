@@ -234,3 +234,45 @@ def test_a_creature_a_target_opponent_chooses_is_no_target(name):
     """'Target opponent chooses a creature they control. Destroy that
     creature.' (CR 115.10a: the opponent is the target)."""
     assert _targeted(name) == [False]
+
+
+# ── The targets_player fact (read by nothing yet) ─────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Target opponent exiles a creature they control and their graveyard."
+        "Strategic Betrayal",
+        "Doomfall",
+        "Debt to the Kami",
+        "Blot Out",
+        "End of the Hunt",
+        "Azula, Cunning Usurper",
+        # "Lava Axe deals 5 damage to target player or planeswalker."
+        "Lava Axe",
+        # "Target player sacrifices a creature."
+        "Diabolic Edict",
+        # "Target opponent chooses a creature they control. Destroy that
+        # creature."
+        "Imperial Edict",
+    ],
+)
+def test_an_ability_targeting_a_player_says_so(name):
+    links = _links(name)
+    assert links
+    assert all(link.targets_player for link in links)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # any target: the permanent is the target (``targeted``)
+        "Lightning Bolt",
+        # "that creature's controller": no targeted player
+        "Chandra's Outrage",
+        "Murder",
+    ],
+)
+def test_an_ability_targeting_no_player_says_so(name):
+    assert not any(link.targets_player for link in _links(name))

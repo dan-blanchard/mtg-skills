@@ -13320,6 +13320,34 @@ def targeted_players(unit: AbilityUnit | None) -> str:
     return "opponents" if chosen == {"Opponent"} else TARGETED_PLAYERS
 
 
+def targets_a_player(unit: AbilityUnit) -> bool:
+    """Whether an ability targets a player who can be an opponent (CR 115.1;
+    CR 700.13 counts such a target toward a crime), the walk
+    :func:`targeted_players` reads for whom, over every instruction of the
+    unit: a target naming a player (:func:`names_a_targeted_player`: "Target
+    opponent exiles a creature they control" — Strategic Betrayal; "deals 5
+    damage to target player or planeswalker" — Lava Axe; a shared damage
+    recipient's, "each Dragon creature you control deals damage equal to its
+    power to target player or planeswalker" — Sarkhan the Mad), or an object
+    a targeted player controls (:data:`TARGETED_PLAYER_CONTROLLERS`: "Target
+    player sacrifices a creature" — Diabolic Edict; "Target opponent chooses
+    a creature they control" — Imperial Edict). Never "any target" (``Any``)
+    nor the controller of a targeted object ("that creature's controller")."""
+    for c in unit.effects:
+        node = c.node
+        target = (
+            damage_recipient(node)
+            if tag_of(node) == "EachSourceDealsDamage"
+            else getattr(node, "target", None)
+        )
+        if names_a_targeted_player(target) or any(
+            filter_controller(arm, unit) in TARGETED_PLAYER_CONTROLLERS
+            for arm in or_arms(target)
+        ):
+            return True
+    return False
+
+
 def sacrifice_actor(
     unit: AbilityUnit, node: TypedMirrorNode, *, rules: bool
 ) -> str | None:

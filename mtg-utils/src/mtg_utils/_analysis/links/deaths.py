@@ -147,6 +147,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     sweep_rider,
     tag_of,
     target_check,
+    targets_a_player,
     trigger_watched,
     trigger_zone_changes,
     unit_repeats,
@@ -923,6 +924,13 @@ class DeathLink:
     #: :attr:`targets`, a count the number reads, 1 wherever the wrapper
     #: states none, target or not.
     targeted: bool = False
+    #: Whether the link's ability targets a player who can be an opponent
+    #: (``reads.targets_a_player``: "target opponent", "target player",
+    #: "target player or planeswalker", or an object a targeted player
+    #: controls; CR 115.1, 700.13: a crime). Every link of the ability's unit
+    #: carries it. Read by nothing yet: the crimes page's slice reads it
+    #: beside :attr:`targeted`.
+    targets_player: bool = False
     #: Whether the link is made by a planeswalker's ultimate
     #: (``reads.is_ultimate``: a loyalty ability whose cost takes more loyalty
     #: than the card enters with, CR 306.5b, 606.4, so it needs turns of
@@ -6866,8 +6874,15 @@ def death_links(
             # enchants: that creature leaves once, by whichever of them
             key = f"{tree.name}|host"
         ultimate = is_ultimate(unit, tree)
+        aimed = targets_a_player(unit)
         links[mark:] = [
-            replace(link, ability=key, unit_index=index, ultimate=ultimate)
+            replace(
+                link,
+                ability=key,
+                unit_index=index,
+                ultimate=ultimate,
+                targets_player=aimed,
+            )
             for link in links[mark:]
         ]
     held = card_blockers(tree)
