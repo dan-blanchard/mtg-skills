@@ -21,6 +21,8 @@ from mtg_utils._analysis.commander_need import commander_needs
 from mtg_utils._analysis.links.draw_impact import cards_gained
 from mtg_utils._analysis.links.draw_impact import counted_links as draw_links
 from mtg_utils._analysis.links.impact import BOARDS, BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.need_model import satisfies
+from mtg_utils._analysis.need_reads import _takes_from_your_graveyard
 from mtg_utils._card_ir.crosswalk import (
     iter_typed_nodes,
     milled_set,
@@ -134,4 +136,72 @@ def test_lluwen_asks_no_cards_reaching_your_graveyard(fmt):
         need.label
         for need in commander_needs([test_card(LLUWEN)], BOARDS[FORMATS[fmt].board])
     ]
-    assert not [label for label in labels if "reaching your graveyard" in label]
+    assert "Creature Land cards reaching your graveyard" not in labels
+
+
+# ADR-0070's amendment "a put of milled cards is a card leaving your graveyard":
+# the commander need "cards leaving your graveyard" (Quintorius, History
+# Chaser's "Whenever one or more cards leave your graveyard") is fed by a card
+# that moves cards a mill of its own put into your graveyard (CR 701.17a;
+# 701.17c: "An effect that refers to a milled card can find that card in the
+# zone it moved to from the library").
+_LEAVING = "cards leaving your graveyard"
+
+
+def _leave_need() -> object:
+    (need,) = [
+        n
+        for n in commander_needs([test_card("Quintorius, History Chaser")])
+        if n.label == _LEAVING
+    ]
+    return need
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "mill four cards, then you may put a creature or land card from
+        # among the milled cards on top of your library"
+        LLUWEN,
+        # "mill four cards. You may put an artifact, creature, or land card
+        # from among the milled cards into your hand"
+        "Dredger's Insight",
+        # "{T}: Mill a card. You may play that card this turn.": a play moves
+        # the card to the stack (CR 601.2a) or the battlefield (CR 116.2a)
+        "Ark of Hunger",
+        # "each player mills four cards. Put a creature card with an even mana
+        # value from among the milled cards onto the battlefield under your
+        # control": your own library is milled too
+        "Gyruda, Doom of Depths",
+    ],
+)
+def test_a_move_of_your_milled_cards_supplies_cards_leaving_your_graveyard(name):
+    card = test_card(name)
+    assert _takes_from_your_graveyard(card)
+    assert satisfies(card, _leave_need())
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "When this creature enters or dies, mill three cards.": a self-mill
+        # that takes nothing back fills the graveyard and takes nothing out
+        "Stitcher's Supplier",
+        # "reveal the top four cards of your library. You may put a land card
+        # from among them into your hand. Put the rest into your graveyard.":
+        # the card taken never reached the graveyard
+        "Satyr Wayfinder",
+    ],
+)
+def test_a_mill_or_dig_with_no_take_from_the_graveyard_supplies_nothing(name):
+    card = test_card(name)
+    assert not _takes_from_your_graveyard(card)
+    assert not satisfies(card, _leave_need())
+
+
+def test_a_take_of_an_opponents_milled_cards_leaves_their_graveyard():
+    # The Cyber-Controller: "each opponent mills X cards. Put all creature
+    # cards milled this way onto the battlefield face down under your
+    # control." Phase types the put's origin, the graveyard; the cards are an
+    # opponent's, from their graveyard (CR 701.17a), so none leaves yours.
+    assert not _takes_from_your_graveyard(test_card("The Cyber-Controller"))

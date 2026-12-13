@@ -34,9 +34,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_typed_nodes,
     list_field,
+    mill_reaches_you,
+    milled_set,
     tag_of,
     trigger_def_event,
     trigger_scope,
+    zone_change_origins,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
@@ -455,16 +458,44 @@ def _sacrifices_lands(card: dict) -> bool:
     return False
 
 
+#: The effect concepts by which an instruction moves the milled cards it names
+#: out of the graveyard (:func:`_takes_from_your_graveyard`): a put into a
+#: hand or onto the battlefield, a put on a library, a permission to play one.
+_MILLED_CARD_MOVES: frozenset[str] = frozenset(
+    {"change_zone", "put_library_position", "grant_cast_permission"}
+)
+
+
 def _takes_from_your_graveyard(card: dict) -> bool:
     """Whether an effect of the card moves a card out of a graveyard that may
     be yours: Quintorius, Loremaster's "exile target noncreature, nonland
     card from your graveyard" each end step, Deathrite Shaman's "from a
     graveyard" — what Quintorius, History Chaser's "Whenever one or more
     cards leave your graveyard" is fed by (Lorehold Spirit, 2026-11-02). Not
-    one limited to an opponent's graveyard."""
+    one limited to an opponent's graveyard.
+
+    A card an earlier mill of the chain put into a graveyard leaves it when
+    the instruction moves it on or lets it be played (``reads.milled_set``,
+    its zone by ``reads.zone_change_origins`` given the root; CR 701.17a,
+    701.17c: "An effect that refers to a milled card can find that card in
+    the zone it moved to from the library"; a play moves it to the stack,
+    601.2a, or the battlefield, 116.2a): "mill four cards. You may put an
+    artifact, creature, or land card from among the milled cards into your
+    hand" (Dredger's Insight). Yours where the mill reaches your library
+    (``reads.mill_reaches_you``), whether or not phase typed the move's
+    origin; cards an opponent milled leave their graveyard."""
     for tree in trees_for(dict(card)):
         for unit in tree.units:
             for c in unit.effects:
+                mill = milled_set(unit.node, c.node)
+                if mill is not None:
+                    if (
+                        c.concept in _MILLED_CARD_MOVES
+                        and "Graveyard" in zone_change_origins(c.node, unit.node)
+                        and mill_reaches_you(unit, mill)
+                    ):
+                        return True
+                    continue
                 if c.concept != "change_zone":
                     continue
                 if getattr(c.node, "origin", None) != "Graveyard":
