@@ -132,8 +132,12 @@ untargeted, either side's; Duneblast's "destroy the rest": still a sweep; Nature
 untouched by the row); the four canaries. Each fails with its fix removed (the A, B and C
 source changes stashed in turn: 3, 2 and 4 tests fail). The kit's quick dump
 (`quick-a93788a7/`, `quick-verdict.txt`): link facts differ on 7 cards, loose or errored 0;
-the moved values are on these seven cards only; table scan 31 rows ok. A full dump and a
-scoring run are the coordinator's.
+the moved values are on these seven cards only; table scan 31 rows ok. Ruff, format and
+`ty` clean; the whole mtg-utils suite 16,126 passed, 973 skipped, and the whole deck-forge
+suite 3,023 passed, under an empty HOME and cache (`pytest-*.txt`; the first mtg-utils run
+found `test_links_removal_keys` still pinning Combo Attack to the ledger row, fixed in
+10bcd683). The standing checks (`standing-checks-10bcd683.txt`): PASS (a/b 40 PASS, c PASS).
+A full dump and a scoring run are the coordinator's.
 
 ### What stays known wrong (the re-census's other open gaps)
 
