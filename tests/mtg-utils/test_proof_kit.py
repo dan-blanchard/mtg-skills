@@ -571,6 +571,29 @@ def test_prepare_marks_only_a_cache_it_could_have_made(tmp_path, monkeypatch):
     assert _kit_guard.refusal(str(older)) is None
 
 
+@pytest.mark.parametrize(("platform", "wrapped"), [("darwin", True), ("linux", False)])
+def test_a_timed_worker_is_wrapped_in_bsd_time_on_macos_alone(
+    tmp_path, monkeypatch, platform, wrapped
+):
+    """``/usr/bin/time -l`` is BSD time's flag: GNU time, at the same path on a Linux
+    runner, refuses it, which failed every timed worker in CI."""
+    seen: list[list[str]] = []
+
+    def spawn(cmd, **_kwargs):
+        seen.append(list(cmd))
+        return 0
+
+    monkeypatch.setattr(kit_dump, "_spawn", spawn)
+    monkeypatch.setattr(kit_dump.sys, "platform", platform)
+    source = _fake_source(tmp_path)
+    rc = kit_dump.run_worker(
+        source, "poolall.py", [], tmp_path / "w.log", tmp_path / "c", timed=True
+    )
+    assert rc == 0
+    is_wrapped = seen[0][:2] == ["/usr/bin/time", "-l"]
+    assert is_wrapped == (wrapped and Path("/usr/bin/time").exists())
+
+
 @pytest.mark.usefixtures("real_workers")
 def test_a_worker_refuses_a_cache_with_no_marker(tmp_path, monkeypatch):
     real = _real_home(tmp_path, monkeypatch)

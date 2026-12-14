@@ -261,7 +261,9 @@ def run_worker(
     timed: bool = False,
 ) -> int:
     """Run ``workers/<script>`` on ``source``'s code under the private cache, output to
-    ``log``: the installed ``run.sh`` (and ``/usr/bin/time -l`` where ``timed``)."""
+    ``log``: the installed ``run.sh`` (and ``/usr/bin/time -l`` where ``timed``, on
+    macOS alone: ``-l`` is BSD time's flag, and GNU time, which a Linux runner has at
+    the same path, refuses it and fails the worker)."""
     src = source / "mtg-utils" / "src"
     run_env = {
         **os.environ,
@@ -275,7 +277,7 @@ def run_worker(
     }
     run_env.update(kit_cache.NO_NETWORK)
     cmd = [sys.executable, str(WORKERS / script), *args]
-    if timed and Path("/usr/bin/time").exists():
+    if timed and sys.platform == "darwin" and Path("/usr/bin/time").exists():
         cmd = ["/usr/bin/time", "-l", *cmd]
     with log.open("w") as fh:
         fh.write(f"cache dir: {cache} (the proof kit's private cache)\n")
