@@ -149,10 +149,10 @@ switch, the mass shrinks and flanking fail.
 
 The quick comparison on 2bb9bc01 (`quick-2bb9bc01/`, its verdict
 `quick-2bb9bc01-verdict.txt`): "nothing the tuner reads moved, as far as a quick dump can
-see". The full dump of the last code commit, 00bad42a (`dump-00bad42a/`, SRCHASH
-d7a60b32), against main's baseline (8fd34399, `c213d025`): no number, card basic, link
-fact, need-read number, link value or lane moved on any of the 35,447 cards, no need page
-on either board; "VERDICT: nothing the tuner reads moved (no scoring run needed)"
-(`dump-00bad42a-verdict.txt`). The kit dumps no preset membership, so the proof of the
+see". A full dump of the last code commit, 00bad42a (`dump-00bad42a/`, SRCHASH
+d7a60b32), read the same against main's baseline (8fd34399, `c213d025`): nothing moved on
+any of the 35,447 cards or need pages (`dump-00bad42a-verdict.txt`); it was made by the
+kit as the branch holds it, which main has since changed, so it is no merge proof: the
+merge gate's own full dump is. The kit dumps no preset membership, so the proof of the
 slice is the census above. CI's checks and the standing checks on the last commit are in
 the outputs folder (`ci-<sha>.txt`, `standing-<sha>.txt`).
