@@ -219,7 +219,8 @@ features, creatures or cost), and the slice as reviewed reads exactly as the bui
 e94e3a22 did, so the slice's census stands as written.
 
 What was built, each its own commit, every card it moves against the reviewed build by
-fix (`movers-by-fix.txt`; 239 cards in all: 68 up, 8 down, 163 out, none in):
+fix (`movers-by-fix.txt`, `movers-fix3c.txt`; 248 cards in all: 68 up, 8 down, 172 out,
+none in):
 
 1. **The link's own unit** (`removal._ability_units`). An activation's cost and timing are
    read at the unit the link was built from, `DeathLink.unit_index`, which
@@ -255,14 +256,23 @@ fix (`movers-by-fix.txt`; 239 cards in all: 68 up, 8 down, 163 out, none in):
    the shrink view, `labels.a_shrink_left_out`, which the `removal` preset's toughness arm
    now reads too (unchanged there). 26 cards out: the review's 25 and Twisted Reflection, a
    switch.
-   (c) The symmetric taxes: NOT built. No link fact says an ability is handed to a
-   population on every side. The nearest stated condition (a granted sacrifice of the
-   holder itself: `delivery` `granted:*`, route `sacrifice`, no `giver`, not `targeted`, not
-   `on_host`, `whose` either; `granted-links.tsv`) takes the five and Aura Flux, but also
-   Crystalline Nautilus, whose bestowed grant goes to one creature, and misses The
-   Tabernacle at Pendrell Vale, the same tax by "destroy"; widening it to a destroy takes
-   the combat-tied kills Cruel Deceiver, Mirror Shield and Vraska, Swarm's Eminence. Known
-   wrong, below.
+   (c) A sacrifice a granted trigger makes its holder give up (built after the
+   verifier's census, `verify-job-read-links-fix1.md`, D): no link fact marks a grant to a
+   population, but one condition on the link's facts selects exactly the taxes and
+   drawbacks handed out (`removal._hands_out_its_own_sacrifice`, beside the sweep
+   exclusion): route `sacrifice`, `delivery` `granted:triggered` (a granted ability of the
+   triggered kind, `deaths._granted_links`), no `giver` (no player picks the permanent:
+   the ability's "this" is its holder), not `targeted`, not `on_host`, at any `whose`. A
+   granted sacrifice a player picks stays an answer (Inevitable End: a `giver`), and so
+   does a granted destroy. Nine cards out, none other, each read from its text
+   (`cards-fix3c.txt`, `movers-fix3c.txt`): Kataki, War's Wage 0.41, Magus of the
+   Tabernacle 0.21, Pendrell Mists 0.21, Energy Flux 0.34, Vile Consumption 0.34, Aura Flux
+   0.34 (each a tax on every permanent of a kind), Dismiss into Dream 0.25 and Hellish
+   Rebuke 0.65 (a drawback handed to the opponents' permanents; Hellish Rebuke entered with
+   the slice above Murder), and Crystalline Nautilus 0.19 (a bestowed buff with a
+   drawback). The Tabernacle at Pendrell Vale, the same tax by "destroy", stays known wrong:
+   widening the condition to a destroy takes the combat-tied kills Cruel Deceiver, Mirror
+   Shield and Vraska, Swarm's Eminence.
 4. **Berserk's condition: NOT built.** phase puts "if it attacked this turn" on the clause
    that creates the delayed trigger (`TargetMatchesFilter{AttackedThisTurn}` on the
    `sub_ability`), not on the trigger's own body; the record holds it there (`read_as`
@@ -273,11 +283,14 @@ fix (`movers-by-fix.txt`; 239 cards in all: 68 up, 8 down, 163 out, none in):
    instruction under a conditional creator: 46 legal cards (`delayed-creators.tsv`: Armor
    of Thorns, Dragon Whelp, Animate Dead, Necromancy …), of which three have a delayed
    removal link read with no condition, all this shape (Berserk, Nettling Imp, Norritt).
-   Left for the owner with the swap it changes (VirtueAndValor takes Berserk over
-   Sheltered by Ghosts).
+   Its own next slice, by the verifier's recommended shape: carry the creating clause's
+   check of the delayed trigger's own object (`TargetMatchesFilter`, or its `Not`) into
+   that link's `narrowed`, the fact the record already names (`read_as` `narrowed`); it
+   reaches about six creators (Berserk, Nettling Imp, Norritt among them); not the wider
+   reading. Until then VirtueAndValor takes Berserk over Sheltered by Ghosts.
 
-The census against main after the round (`census-aa3bfecc.txt`): main answers 7,083 legal
-cards, the read now 5,189: 1,980 leave, 86 enter, 990 stay with a changed value or gate
+The census against main after the round (`census-5de6ee82.txt`): main answers 7,083 legal
+cards, the read now 5,180: 1,980 leave, 77 enter, 990 stay with a changed value or gate
 fact (602 up, 353 down). The ten largest movers against main, each read from its text
 (`cards-top-movers.txt`): up, Papalymo Totolymo -0.07 → 0.59, Pharika's Spawn 0.22 →
 0.61, Ravenous Rotbelly 0.37 → 0.76, Gluttonous Hellkite 0.21 → 0.56, Fatal Attraction
@@ -291,10 +304,11 @@ right; the ups that still look wrong are below.
 The proof: tests on real cards (`test_job_quality_removal.py`: Trigon of Corruption and
 Angel of Condemnation read `activated_sac`; Tear Asunder its unconditional answer; Unholy
 Heat its broadest, also its best; Lava Axe, Hellrider, Twisted Image, Boon of Emrakul and
-Guise of Fire no answer), each shown to fail with its fix removed but Unholy Heat's, which
+Guise of Fire no answer; Kataki, War's Wage and Hellish Rebuke no answer, Inevitable End
+an answer), each shown to fail with its fix removed but Unholy Heat's, which
 holds both ways by design (`mutations.txt`). Every `test_links_*`, `test_job_quality*`,
 `test_tuner*`, `test_card_quality*` and `test_theme_presets` pass under an empty HOME and
-cache (5,757 passed, 965 skipped), deck-forge's `test_roles` (111 passed); ruff, format and
+cache (5,760 passed, 965 skipped), deck-forge's `test_roles` (111 passed); ruff, format and
 `ty` clean. The kit dumps no job read; its quick comparison of the round's head against
 main's baseline (`quick-verdict.txt`) reads "nothing the tuner reads moved" (lanes, link
 facts, numbers and need pages equal), as item 4 was not built and the shared predicates
@@ -309,13 +323,13 @@ change no lane.
   Dragon, Behemoth of Vault 0, and the combat-tied kills Pit Spawn, Sword of Kaldra and
   Wooden Stake. What it costs: a refused upgrade against a cut the read scores; a plain
   add is unaffected.
-- The symmetric taxes read as single answers: Kataki, War's Wage 0.41, Magus of the
-  Tabernacle 0.21, Pendrell Mists 0.21, Energy Flux 0.34, Vile Consumption 0.34, with
-  Aura Flux 0.34 and The Tabernacle at Pendrell Vale 0.41 (item 3 (c)).
-- Berserk's dropped "if it attacked this turn" (0.57, tied with Warbriar Blessing), and
-  Nettling Imp's and Norritt's "if it didn't attack" (item 4).
+- The Tabernacle at Pendrell Vale 0.41: the taxes' shape by "destroy" (item 3 (c)).
+- Berserk's dropped "if it attacked this turn" (0.57, tied with Warbriar Blessing): its
+  own next slice (item 4). Nettling Imp and Norritt already read conditional (0.35)
+  through a narrowing.
 - Overrated (G140 (6)): Star Athlete 0.52 (a declinable punisher with no `giver`),
-  Rashida Scalebane 0.57 (the attacking-or-blocking limit dropped), Papalymo Totolymo
+  Rashida Scalebane 0.57 (the attacking-or-blocking limit dropped, and the Dragon
+  subtype read as breadth, not as a condition: `_TYPE_WORDS`), Papalymo Totolymo
   0.59 ("who lost life this turn" dropped), Grothama, All-Devouring (an attacker's
   controller's optional fight), Soul Ransom (breadth 0), Portal of Sanctuary (a rider on
   your own creature's return). Also, from the movers: Pharika's Spawn 0.61 and Ravenous

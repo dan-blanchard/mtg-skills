@@ -229,15 +229,17 @@ labels, part three: the removal key", 2026-12-14; outputs
   Zenith Flare, Malik; Chaos Defiler, a gap with no key), and Galvanic Discharge,
   Harnessed Lightning, Beastie Beatdown, Flourishing Grapple, Trial of Agony, Spark of
   Creativity, Case of the Gateway Express, Heretic's Punishment, Spiked Pit Trap, Voracious
-  Dragon, Behemoth of Vault 0, Pit Spawn, Sword of Kaldra and Wooden Stake. The symmetric
-  taxes read as single answers (Kataki, War's Wage 0.41, Magus of the Tabernacle, Pendrell
-  Mists, Energy Flux, Vile Consumption, Aura Flux, The Tabernacle at Pendrell Vale): no
-  link fact says a grant goes to a population on every side (`granted-links.tsv`).
-  Berserk's "if it attacked this turn" (and Nettling Imp's and Norritt's "if it didn't
-  attack") sits on the clause that creates the delayed trigger, which the record's
-  condition read does not cross (`reads.gating_wrappers`); carrying it reaches 46 legal
-  cards (`delayed-creators.tsv`); the owner's, with the swap it changes (VirtueAndValor
-  takes Berserk over Sheltered by Ghosts). Overrated: Star Athlete, Rashida Scalebane,
+  Dragon, Behemoth of Vault 0, Pit Spawn, Sword of Kaldra and Wooden Stake. The taxes and
+  drawbacks a granted trigger's sacrifice hands out are no answer (Kataki, War's Wage,
+  Hellish Rebuke, Dismiss into Dream and six more), but The Tabernacle at Pendrell Vale,
+  the same tax by "destroy", still reads 0.41. NEXT SLICE: Berserk's "if it attacked this
+  turn" sits on the clause that creates the delayed trigger, which the record's condition
+  read does not cross (`reads.gating_wrappers`); the verifier's shape: carry the creating
+  clause's check of the delayed trigger's own object (`TargetMatchesFilter`, or its
+  `Not`) into that link's `narrowed`, about six creators (Berserk, Nettling Imp, Norritt),
+  not the wider reading over all 46 conditional creators (`delayed-creators.tsv`); until
+  then VirtueAndValor takes Berserk over Sheltered by Ghosts. Overrated: Star Athlete,
+  Rashida Scalebane (its Dragon subtype read as breadth, not as a condition),
   Papalymo Totolymo, Grothama, All-Devouring, Soul Ransom, Portal of Sanctuary, Pharika's
   Spawn and Ravenous Rotbelly (the each-opponent edict weight for an edict an escape or
   your own Zombies set off), Friendly Fire (a random amount read as a kill), Kraul
