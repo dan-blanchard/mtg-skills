@@ -116,3 +116,57 @@ def test_flanking_is_out():
 )
 def test_a_power_only_shrink_is_out(name):
     assert not _arm(name)
+
+
+# ── Four targeted shrinks the links could not read (ADR-0070's amendment "four
+# targeted shrinks get their links") ─────────────────────────────────────────
+
+
+def _target_shrinks(name: str) -> list:
+    """The card's shrink links (``labels.shrinks``, the key view the arm
+    reads) that remove a target
+    (``labels.removes_a_target``), face by face."""
+    from mtg_utils._analysis.links.labels import key_view_links, removes_a_target
+    from mtg_utils._card_ir.trees import trees_for
+
+    card = testkit.test_card(name)
+    return [
+        link
+        for tree in trees_for(card, bulk=card)
+        for link in key_view_links(tree, "toughness_debuff")
+        if removes_a_target(tree, link)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "verb", "targeted"),
+    [
+        # "... then up to one target creature gets -1/-1 until end of turn for
+        # each Zombie that player controls." (phase typed the pump on a player)
+        ("Dark Salvation", "Pump", True),
+        # "Target creature gets -X/-X until end of turn, where X is the
+        # toughness of the card returned this way." (phase parked the pump)
+        ("Foul Renewal", "Pump", True),
+        # "Enchant creature / Enchanted creature gets -X/-X, where X is the
+        # number of creature cards in its controller's graveyard." (phase's
+        # static parser failed on the line; CR 115.1b: the Aura spell targets)
+        ("Death's Approach", "AddToughness", False),
+    ],
+)
+def test_a_targeted_shrink_the_links_could_not_read_is_in(name, verb, targeted):
+    (link,) = _target_shrinks(name)
+    assert link.route == "shrink"
+    assert link.verb == verb
+    assert link.reach == "one"
+    assert link.targeted is targeted
+    # the amount is counted or bound by an X: no fixed size (the number reads
+    # a kill of no fixed size, ``Board.unsized``)
+    assert link.amount is None
+    assert _arm(name)
+
+
+def test_a_power_only_static_by_an_x_gains_no_shrink():
+    # "Enchanted creature gets -X/-0, where X is the number of cards in its
+    # controller's graveyard.": the same parked line, no toughness lowered
+    assert not _target_shrinks("Disturbing Conversion")
+    assert not _arm("Disturbing Conversion")

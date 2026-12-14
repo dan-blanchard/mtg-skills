@@ -669,6 +669,11 @@ _RIPPER = (
         (_VELUKAN, "self", ("+X", "+0")),
         (_RIPPER, "it", ("+X", "+X")),
         ("Those creatures get +1/+1 until end of turn", "those", ("+1", "+1")),
+        (
+            "Target creature gets -X/-X until end of turn, where X is its toughness",
+            "target",
+            ("-X", "-X"),
+        ),
     ],
 )
 def test_parked_pump_grammar(line, recipient, amounts):
@@ -687,7 +692,7 @@ def test_parked_pump_grammar(line, recipient, amounts):
         # a pump that also grants: more than a pump
         "it gets +2/+0 and gains haste until end of turn",
         # a subject the grammar doesn't read
-        "Target creature gets -X/-X until end of turn, where X is its toughness",
+        "That player's creature gets -X/-X until end of turn, where X is its toughness",
         # a condition on the pump: the condition is what phase parked
         "if your team controls another Warrior, ~ gets +1/+1 until end of turn",
         # no pump at all
@@ -698,6 +703,182 @@ def test_parked_pump_grammar_reads_a_bare_pump_only(line):
     from mtg_utils._card_ir.clause_grammar import parked_pump
 
     assert parked_pump(line) is None
+
+
+# ── Four targeted shrinks: a parked targeted pump, a parked static pump by an X,
+# a pump typed on a player (ADR-0070's amendment "four targeted shrinks get their
+# links") ──────────────────────────────────────────────────────────────────────
+
+_UP_TO_ONE_TARGET = {"min": 0, "max": {"type": "Fixed", "value": 1}}
+_A_TARGET_CREATURE = {
+    "type": "Typed",
+    "type_filters": ["Creature"],
+    "controller": None,
+    "properties": [],
+}
+
+
+@pytest.mark.retirement_canary
+def test_parked_targeted_pump_canary():
+    """Foul Renewal's "Target creature gets -X/-X until end of turn, where X is
+    the toughness of the card returned this way": phase leaves only the
+    binding. The stage writes the pump on a targeted creature, the X bare."""
+    (rec,) = test_phase_records("Foul Renewal")
+    path = ("abilities", 0, "sub_ability")
+    parked = _at(rec, path)["effect"]
+    assert parked.get("name") == "where_x_binding", (
+        "misparsed_shapes parked pump (a targeted creature): RETIRE-READY — "
+        "phase types Foul Renewal's pump. Once no residue reads as a targeted "
+        "pump, delete the target arm of _pump_target, clause_grammar."
+        "target_subject's use in parked_pump and this canary."
+    )
+    body = _at(correct_misparsed_shapes(rec), path)
+    assert body["effect"] == {
+        "type": "Pump",
+        "power": {"type": "Variable", "value": "-X"},
+        "toughness": {"type": "Variable", "value": "-X"},
+        "target": _A_TARGET_CREATURE,
+    }
+    assert body["duration"] == "UntilEndOfTurn"
+    assert "multi_target" not in body
+
+
+def _x(sign: int) -> dict:
+    ref = {"type": "Ref", "qty": {"type": "Variable", "name": "X"}}
+    return ref if sign > 0 else {"type": "Multiply", "factor": -1, "inner": ref}
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "mods"),
+    [
+        # "Enchanted creature gets -X/-X, where X is the number of creature
+        # cards in its controller's graveyard."
+        (
+            "Death's Approach",
+            [
+                {"type": "AddDynamicPower", "value": _x(-1)},
+                {"type": "AddDynamicToughness", "value": _x(-1)},
+            ],
+        ),
+        # "Enchanted creature gets -X/-0, where X is the number of cards in its
+        # controller's graveyard.": no modification for the 0 (Fear of Death's)
+        ("Disturbing Conversion", [{"type": "AddDynamicPower", "value": _x(-1)}]),
+    ],
+)
+def test_parked_static_pump_canary(name, mods):
+    """A static pump by an X phase's static parser fails on: the stage writes
+    the ``Continuous`` static on the enchanted creature, the X bare."""
+    (rec,) = test_phase_records(name)
+    parked = [
+        b
+        for b in rec.get("abilities") or ()
+        if (b.get("effect") or {}).get("name") == "static_structure"
+    ]
+    assert parked, (
+        f"misparsed_shapes parked static pump: RETIRE-READY — phase types "
+        f"{name}'s static. Once no parked line reads as one, delete "
+        "_parked_static_pump, clause_grammar.static_pump_line and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)
+    static = fixed["static_abilities"][-1]
+    assert static["mode"] == "Continuous"
+    assert static["affected"] == {
+        "type": "Typed",
+        "type_filters": ["Creature"],
+        "controller": None,
+        "properties": [{"type": "EnchantedBy"}],
+    }
+    assert static["modifications"] == mods
+    assert not any(
+        (b.get("effect") or {}).get("name") == "static_structure"
+        for b in fixed.get("abilities") or ()
+    )
+    assert test_signals(name) is not None
+
+
+@pytest.mark.retirement_canary
+def test_player_target_pump_canary():
+    """Dark Salvation's "then up to one target creature gets -1/-1 until end
+    of turn for each Zombie that player controls" is typed as the pump alone
+    on a bare ``Player`` target. The stage writes the creature target."""
+    (rec,) = test_phase_records("Dark Salvation")
+    pump = rec["abilities"][0]["effect"]
+    assert pump["target"] == {"type": "Player"}, (
+        "misparsed_shapes pump typed on a player: RETIRE-READY — phase types "
+        "Dark Salvation's target. Once no Pump targets a bare Player, delete "
+        "_player_target_pumps, clause_grammar.pumped_subject and this canary."
+    )
+    body = correct_misparsed_shapes(rec)["abilities"][0]
+    assert body["effect"]["type"] == "Pump"
+    assert body["effect"]["target"] == _A_TARGET_CREATURE
+    assert body["effect"]["toughness"] == pump["toughness"]
+    assert body["multi_target"] == _UP_TO_ONE_TARGET
+
+
+@pytest.mark.parametrize(
+    ("line", "amounts"),
+    [
+        (
+            (
+                "Static pattern matched but line failed static parser: Enchanted "
+                "creature gets -X/-X, where X is the number of creature cards in "
+                "its controller's graveyard."
+            ),
+            ("-X", "-X"),
+        ),
+        ("Equipped creature gets +X/+0, where X is the number of Zzyx", ("+X", "+0")),
+    ],
+)
+def test_static_pump_line_grammar(line, amounts):
+    from mtg_utils._card_ir.clause_grammar import static_pump_line
+
+    pump = static_pump_line(line)
+    assert pump is not None
+    assert pump.subject.recipient == "attached"
+    assert (pump.power, pump.toughness) == amounts
+    assert not pump.until_end_of_turn
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # synthetic lines: a lead before the subject, a fixed amount phase
+        # types itself, a duration, a group, a grant beside it
+        "For each Zzyx you control, enchanted creature gets +1/+1.",
+        "Enchanted creature gets -2/-2.",
+        "Enchanted creature gets -X/-X until end of turn, where X is the Zzyx",
+        "Creatures you control get +X/+0, where X is the number of Zzyx",
+        "Enchanted creature gets +X/+0 and has flying, where X is the Zzyx",
+    ],
+)
+def test_static_pump_line_grammar_reads_a_bare_static_pump_only(line):
+    from mtg_utils._card_ir.clause_grammar import static_pump_line
+
+    assert static_pump_line(line) is None
+
+
+@pytest.mark.parametrize(
+    ("line", "up_to"),
+    [
+        (
+            (
+                "Target player creates X 2/2 black Zombie creature tokens, then up "
+                "to one target creature gets -1/-1 until end of turn for each "
+                "Zombie that player controls."
+            ),
+            True,
+        ),
+        ("Target creature gets -2/-2 until end of turn.", False),
+    ],
+)
+def test_pumped_subject_grammar(line, up_to):
+    from mtg_utils._card_ir.clause_grammar import pumped_subject
+
+    who = pumped_subject(line)
+    assert who is not None
+    assert who.recipient == "target"
+    assert who.up_to is up_to
 
 
 # ── A perpetual pump, or a pump as a clause's second instruction ───────────────
@@ -1572,9 +1753,11 @@ def test_flattened_boon_canary():
 
 
 def test_flattened_boon_leaves_a_player_pump_alone():
-    """Dark Salvation's player-targeted ``Pump`` carries no boon text."""
+    """Dark Salvation's player-targeted ``Pump`` carries no boon text: it stays
+    a ``Pump`` (its target the creature its sentence names: the player-target
+    row, ``test_player_target_pump_canary``)."""
     (rec,) = test_phase_records("Dark Salvation")
-    assert correct_misparsed_shapes(rec) is rec
+    assert correct_misparsed_shapes(rec)["abilities"][0]["effect"]["type"] == "Pump"
 
 
 # ── Phase v0.133.0's block: a bite's target, three Alchemy "it"s, a draw trigger ──
