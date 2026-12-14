@@ -13,7 +13,7 @@ proof-kit card`; rule texts `rules-lookup` on the 2026-06-19 rules file.
 - CR 115.1: "Some spells and abilities require their controller to choose one or more
   targets for them. The targets are object(s) and/or player(s) the spell or ability will
   affect. These targets are declared as part of the process of putting the spell or ability
-  on the stack."
+  on the stack. …"
 - CR 115.10a: "Just because an object or player is being affected by a spell or ability
   doesn't make that object or player a target of that spell or ability. Unless that object
   or player is identified by the word "target" in the text of that spell or ability, or the
@@ -103,7 +103,11 @@ and narrowing; B: reach `all` to `one`, `targeted`; C: `whose`); no shape-mate m
 | Ember Gale | 0 / 0.233 / 0 | 0.209 / 0.202 / 0.209 | into the Brawl (0.225) and limited (0.229) removal rows |
 | Vodalian War Machine | 0.222 / 0 / 0.222 | 0 / 0 / 0 | none |
 
-The riders keep their numbers (the number reads no rider; only the row does). Lanes change
+The riders keep their numbers (the number reads no rider; only the row does). Those
+numbers count every opposing creature: the recovered sweep link carries neither the typed
+form's `SameNameAsParentTarget` narrowing nor its amount (unsized), so Homing Lightning
+reads 4.141 and Izzet Staticaster 4.434 opposing creatures and removal events a game on
+Commander, where Bile Blight's typed rider reads 1.323. Known wrong, the next slice. Lanes change
 on two cards: Nahiri's Wrath gains `removal|you|`, `removal|you|target`, `crime_makers|you|`;
 Ember Gale gains `color_hoser|you|` and `crime_makers|you|` (an opponent's white and blue
 creatures). Combo Attack's lanes are unchanged (the ledger row's three idents are now the
@@ -137,14 +141,23 @@ the moved values are on these seven cards only; table scan 31 rows ok. Ruff, for
 suite 3,023 passed, under an empty HOME and cache (`pytest-*.txt`; the first mtg-utils run
 found `test_links_removal_keys` still pinning Combo Attack to the ledger row, fixed in
 10bcd683). The standing checks (`standing-checks-10bcd683.txt`): PASS (a/b 40 PASS, c PASS).
+The standing checks write beside the script by design (`impact/standing-checks-10bcd683.txt`,
+`standing-tree-10bcd683.json` and `slice-b/draw-check-10bcd683.txt`, as 88 earlier runs
+did); a copy is in the slice's folder.
 A full dump and a scoring run are the coordinator's.
 
 ### What stays known wrong (the re-census's other open gaps)
 
 - Brightflame, Coward // Killer: a shared-quality rider ("shares a color / a creature type
   with it") read as a sweep, in all three wipe rows (slice 1's QA question).
-- Nahiri's Wrath's X targets read as one target; Combo Attack's two dealers' power is no
-  amount (the recovered link is unsized).
+- Homing Lightning and Izzet Staticaster are out of the wipe rows, but their numbers still
+  count every opposing creature (4.141 and 4.434 on Commander; Bile Blight's typed rider
+  reads 1.323): the recovered link needs the same-name narrowing and the amount. THE NEXT
+  SLICE (the coordinator's G147: narrowed as the typed form is).
+- Nahiri's Wrath's X targets read as one target (Volcanic Salvo's two typed targets read
+  1.332); Combo Attack's two dealers' power is no amount (the recovered link is unsized),
+  it is not read as a bite (0.790; a bite spell's share would give 0.758) and it needs
+  two creatures of your team to be cast (its 2018-06-08 ruling).
 - Vodalian War Machine's "tapped this turn" is unread (all your Merfolk).
 - Combat-only sweeps (ruling 3's fact on the victims): slice 4.
 - Own-token cleanups (ruling 4; Saproling Burst, Tombstone Stairwell, Dual Nature): slice 5.
@@ -155,10 +168,11 @@ A full dump and a scoring run are the coordinator's.
   Palisade, Consuming Tide, Path of Mettle, Catastrophe): slice 8.
 - Witch's Vengeance's class read as reach one (in neither the label nor the keys).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled after the review by the coordinator's G147: reading one for all three)
 
 - **Ember Gale enters the Brawl and limited removal rows** (0.225 and 0.229 over the two-player
-  line, 0.20): its 1 damage to one player's white and blue creatures is now read on an
+  line, 0.16: `removal_fraction` 0.20 of a plain kill; Ember Gale is legal in no Brawl
+  format, so the Brawl row moves for no legal Brawl deck): its 1 damage to one player's white and blue creatures is now read on an
   opponent's board. Reading one: it is removal by the text, counted by the row's line as any
   card is. Reading two: a one-damage, colour-narrowed rider on a "can't block" spell is no
   removal a deck should count toward the row.

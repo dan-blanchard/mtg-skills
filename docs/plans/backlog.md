@@ -2174,7 +2174,12 @@ labels: the link gaps the census found", 2026-12-13; census
   "THE BOARD-WIPE FAMILY'S BOUNDARIES" are the key slices': of their cards only Goblin
   Swine-Rider is in a wipe row today (Brawl and limited).
   (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
-  Staticaster, Light of Judgment carry their riders). (f) For the owner, with (a): a planeswalker's top ability
+  Staticaster, Light of Judgment carry their riders); NEXT SLICE: the two same-name
+  riders' numbers still count every opposing creature (Homing Lightning 4.141, Izzet
+  Staticaster 4.434 on Commander; Bile Blight's typed rider 1.323): the recovered link
+  needs the typed form's `SameNameAsParentTarget` narrowing and its amount; and
+  `deaths._chosen_into_the_set` takes the last choice before the destroy without matching
+  the set it fills (latent: no card on the bulk hits it). (f) For the owner, with (a): a planeswalker's top ability
   that is no ultimate by `reads.is_ultimate` stays in the wipe row (The Eternal Wanderer's -4,
   Ajani, Strength of the Pride's 0, Ugin, the Spirit Dragon's -X).
 - **What the review of the removal labels' facts and views left** (2026-12-13,
