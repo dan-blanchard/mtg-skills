@@ -42,7 +42,7 @@ from mtg_utils._analysis.job_quality import (
     removal,
     tutor,
 )
-from mtg_utils._analysis.job_quality._common import JOB_READS
+from mtg_utils._analysis.job_quality._common import JOB_READS, weighed
 from mtg_utils._analysis.signal_trees import signal_trees_for
 from mtg_utils._analysis.write_back import MISSING
 
@@ -106,7 +106,7 @@ class JobRead:
         return round(base - abs(base) * (1 - f), 3)
 
     def _weighed(self, feats: Mapping[str, float]) -> float:
-        return round(sum(self.weights[k] * v for k, v in feats.items()), 3)
+        return weighed(self.weights, feats)
 
     def _card_score(self, card: dict) -> float | None:
         """The card's own score, deck-free: memoized per oracle_id, and persisted

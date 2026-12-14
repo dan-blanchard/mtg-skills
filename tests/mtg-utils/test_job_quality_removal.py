@@ -357,3 +357,24 @@ def test_an_activation_is_read_at_the_links_own_unit(name):
     its cost beyond mana and tapping makes it a priced activation
     (``activated_sac``), as main's walk read both."""
     assert removal.features(_real(name))["activated_sac"] == 1.0
+
+
+def test_a_conditional_broad_answer_does_not_hide_a_stronger_one():
+    """Tear Asunder exiles "target artifact or enchantment", or, kicked, "target
+    nonland permanent instead": its broad answer waits on the kicker, a
+    condition. The read takes the answer that scores highest (the
+    coordinator's G140 (1)), its unconditional exile of two types, not the
+    broadest one first."""
+    feats = removal.features(_real("Tear Asunder"))
+    assert feats["unconditional"] == 1.0
+    assert feats["breadth"] == 2.0
+
+
+def test_a_broadest_answer_that_scores_best_is_read_as_before():
+    """Unholy Heat deals 2 damage to target creature or planeswalker, or 6
+    "instead" with delirium: its unconditional answer of two types is both
+    its broadest and its best, so the read keeps it (small: 2 damage)."""
+    feats = removal.features(_real("Unholy Heat"))
+    assert feats["breadth"] == 2.0
+    assert feats["unconditional"] == 1.0
+    assert feats["small"] == 1.0

@@ -41,6 +41,7 @@ from mtg_utils._analysis.job_quality._common import (
     land_back,
     unit_kind,
     unpriced,
+    weighed,
 )
 from mtg_utils._analysis.links.labels import removal_links, removes_for_the_row
 from mtg_utils._analysis.signal_trees import signal_trees_for
@@ -444,23 +445,51 @@ def answers_creatures(card: dict) -> bool | None:
 def features(card: dict) -> dict[str, float] | None:
     """The removal read's features for ``card``, or ``None`` when it has no
     single-target removal and counters no spell (a sweeper is the board-wipe
-    job)."""
+    job). Where the card has several answers the read is its best one's: the
+    answer whose features score highest (``_common.weighed`` with
+    :data:`WEIGHTS`, the read's own score), so a kicked or conditional broad
+    arm does not hide a stronger unconditional one (the coordinator's G140
+    (1): Tear Asunder's unconditional artifact-or-enchantment exile over its
+    kicked exile of any nonland permanent). Answers that score the same keep
+    the order the read gave them before: the broadest, then one that removes
+    outright, then an unconditional one, then the first."""
     answers = _answers(card)
     if not answers:
         return None
+    cost = _removal_cost(card, answers)
+    kinds = {a.kind for a in answers}
+    trees_all = signal_trees_for(card, bulk=card)
+
+    def scored(best: _Answer) -> dict[str, float]:
+        return _features(card, answers, best, cost, kinds, trees_all)
+
     best = max(
         answers,
         key=lambda a: (
+            weighed(WEIGHTS, scored(a)),
             a.breadth,
             a.mode in ("exile", "destroy", "tuck", "edict", "sacrifice"),
             not a.conditional,
         ),
     )
+    return scored(best)
+
+
+def _features(
+    card: dict,
+    answers: list[_Answer],
+    best: _Answer,
+    cost: float,
+    kinds: set[str],
+    trees_all: Sequence[ConceptTree],
+) -> dict[str, float]:
+    """The read's features with ``best`` as the card's answer (:func:`features`):
+    what it answers, on what condition, how big and how fast are ``best``'s;
+    its cost, its kinds and the rest are the card's."""
     # The one instant-speed read (``crosswalk.at_instant_speed``): an activation
     # held to sorcery timing (Ulvenwald Tracker's fight) is no longer "instant",
     # as every activation was before the three reads were folded (2026-10-31).
     instant = best.instant
-    cost = _removal_cost(card, answers)
     unconditional = not best.conditional
     # The link's fixed amount (``DeathLink.amount``): an X or a count is none,
     # and reads as a kill.
@@ -469,9 +498,7 @@ def features(card: dict) -> dict[str, float] | None:
         and best.amount is not None
         and best.amount < KILL_SIZE
     )
-    kinds = {a.kind for a in answers}
-    trees = signal_trees_for(card, bulk=card) if best.until_leaves else ()
-    trees_all = signal_trees_for(card, bulk=card)
+    trees = trees_all if best.until_leaves else ()
     return {
         "breadth": float(min(best.breadth, 4)),
         "unconditional": float(unconditional),

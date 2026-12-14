@@ -15,6 +15,8 @@ from mtg_utils._card_ir.crosswalk.reads import cost_mana_asked
 from mtg_utils._card_ir.trees import phase_records_for
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
 
 #: Damage or a shrink of at least this much kills most creatures outright (a
@@ -38,6 +40,13 @@ X_ASSUMED = 3.0
 #: it haunts dies" (the haunted creature, CR 702.55b), whose enters half is an
 #: ETB too.
 ENTERS = ENTERS_EVENTS | {"entersorhauntedcreaturedies"}
+
+
+def weighed(weights: Mapping[str, float], feats: Mapping[str, float]) -> float:
+    """A read's score off its features: their weighted sum, rounded. The one
+    weighing every job read's score (``JobRead.score``) and the removal read's
+    choice among a card's answers (``removal.features``) take."""
+    return round(sum(weights[k] * v for k, v in feats.items()), 3)
 
 
 def fixed_value(node: object) -> int | None:
