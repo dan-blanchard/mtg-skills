@@ -14,7 +14,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Equipment's own object (32 of the 91, kept); an "or" whose restricted arm `narrowed`
   drops ("artifact, enchantment, or creature with flying": Airship Crash, Thraben
   Exorcism, Display of Dominance; 24 of the 91, kept: it needs a link fact per arm); a
-  subtype of a noncreature type built as a condition (Haazda Exonerator). Known wrong:
+  subtype of a noncreature type built as a condition (Haazda Exonerator). The owner ruled the fights (2026-12-15: every fight or bite is conditional; 172 of 192
+  now score below the old walk, the size of the drop stated until the read is refitted;
+  a bite under a deathtouch commander belongs with the commander's needs). Known wrong:
+  Oathkeeper's exile read as an answer though Equipment attaches only to your own
+  creature (CR 702.6a: the link's side); Weight of Conscience's tap cost and Yoke of the
+  Damned's "When a creature dies" are on no link, so both gained `unconditional`;
+  Display of Dominance is restricted on every arm and should be conditional;
   Mythos of Nethroi's condition, Floodpits Drowner's stun counter, Stalking Yeti's fight
   in words, and the Equipment rider of Eaten by Spiders and Soul Nova read as an answer
   (`~/mtg/tuner-work/cause-graph/impact/job-read-unconditional/`).

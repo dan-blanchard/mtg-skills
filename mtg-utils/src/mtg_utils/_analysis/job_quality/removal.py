@@ -139,7 +139,8 @@ def _names_a_condition(token: str) -> bool:
 
 
 def _needs_your_creature(link: DeathLink) -> bool:
-    """Whether a link removes only by a creature of its controller's: a fight
+    """Whether a link removes only by a creature's power (a fight or a bite),
+    usually but not always its controller's: a fight
     (route ``fight``, CR 701.14a) or a bite (``DeathLink.bite``: damage a
     creature deals equal to its power). Neither is an unconditional answer:
     it kills only where that creature is there and big enough (the

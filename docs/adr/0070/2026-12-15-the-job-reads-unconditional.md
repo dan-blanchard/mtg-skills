@@ -40,7 +40,17 @@ Each script was run on scratch archives of f1ebf68e, main 185ed2dc and 96a2ec75.
 1. A fight or a bite is no unconditional answer. It kills only where a creature of yours
    is there and big enough, and the removal number already reads a fight below a kill.
    Built by structure: `_needs_your_creature(link)` is the link's route `fight` or
-   `DeathLink.bite`.
+   `DeathLink.bite`. On the old walk 174 of these 192 were unconditional: 172 now score
+   below the old walk (Prey Upon 0.41 to 0.26, Bite Down 0.67 to 0.45). This is a new
+   reading of fights, not a return to the old one, and it is THE OWNER'S (by picker,
+   2026-12-15, shown the three values and the scoring run): "I do feel like every fight
+   or bite is conditional in that you need a big enough creature or one with
+   deathtouch." About 27 bring their own fighter (Affectionate Indrik 0.37 to 0.22), and
+   Blood Feud, Clash of Titans and Deadshot need no creature of yours. The size of the
+   drop (the `unconditional` weight, 0.15, and 0.07 on a cheap instant) is STATED, not
+   measured: the weights were fitted while fights carried the feature; the measurement
+   stage refits them. A bite under a deathtouch commander is close to a sure kill: the
+   read is of a card alone, so that belongs with the commander's needs.
 2. A restriction on WHAT can be taken that is not a card type is a condition. Today's test,
    `any(not t.startswith(_TYPE_WORDS) for t in link.narrowed)` with `_TYPE_WORDS = ("Non:",
    "Subtype:", "Type:")`, already reads a colour, a keyword or quality, a mana-value or power
@@ -152,7 +162,7 @@ scoring run's.
   answer of its own (`Subtype:Equipment`). It is now conditional, which is right here only
   by accident.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled after the review by the coordinator's G146: 1 (b) as built; 2 (a) as built, with Oathkeeper's side and two missing conditions known wrong; 3 a later slice; 4 as built)
 
 1. STOP: a "non-" word naming a subtype (`Non:Fox`, `Non:Zombie`, `Non:Outlaw`; 31 legal
    cards would change, `stop-non-subtype.txt`). (a) A condition, by G144 (2)'s wording: it
@@ -164,9 +174,11 @@ scoring run's.
    Amphin Mutineer's non-Salamander. Neither the old walk (`filter_predicates` never reads
    type words) nor reading 2's examples place it.
 2. STOP 1: an Aura's or Equipment's own object ("exile enchanted creature"; 32 of the 91).
-   (a) No condition, as built: the Aura targets as it is cast (CR 303.4a), and a condition
-   in its text is on the link (Weight of Conscience's tap cost, Yoke of the Damned's "When a
-   creature dies"). (b) A condition, as the old walk read `EnchantedBy` and `EquippedBy`:
+   (a) No condition, as built: the Aura targets as it is cast (CR 303.4a); a condition in
+   its text is NOT on the link for Weight of Conscience's tap cost or Yoke of the Damned's
+   "When a creature dies": both gained `unconditional` (0.05 to 0.27, 0.26 to 0.41); and
+   Equipment attaches only to your own creature (CR 702.6a), so Oathkeeper's exile is no
+   answer to an opponent's creature. (b) A condition, as the old walk read `EnchantedBy` and `EquippedBy`:
    the removal waits on the Aura staying attached (Parallax Dementia, at its fading;
    Oathkeeper, Takeno's Daisho, which exiles its own equipped creature).
 3. STOP 2, above: (a) a condition, by reading 2 on the restricted arm, as the old walk read
