@@ -274,3 +274,70 @@ def test_a_sacrifice_paid_by_choice_is_no_price_of_the_removal(name):
     castable for mana alone, so it is not "a card and a body for one answer"
     (``ConceptNode.cost_surface``)."""
     assert removal.features(test_card(name))["activated_sac"] == 0.0
+
+
+# The read on the links (ADR-0070's amendment "the interaction job read reads
+# the links"): an answer is a removal link the rows count, no sweep.
+
+
+def _modes(name: str) -> set[str]:
+    return {a.mode for a in removal._answers(_real(name))}
+
+
+def test_a_targeted_kill_an_exile_and_a_bounce_are_answers():
+    """Murder's destroy, Swords to Plowshares' exile and Unsummon's return to
+    hand each make a permanent an opponent controls leave the battlefield
+    (``labels.removes``): each is an answer that can take a creature, read by
+    where the permanent goes (``DeathLink.to``)."""
+    assert _modes("Murder") == {"destroy"}
+    assert _modes("Swords to Plowshares") == {"exile"}
+    assert _modes("Unsummon") == {"bounce"}
+    for name in ("Murder", "Swords to Plowshares", "Unsummon"):
+        assert removal.answers_creatures(_real(name)) is True
+    assert removal.features(_real("Swords to Plowshares"))["exile"] == 1.0
+    assert removal.features(_real("Murder"))["exile"] == 0.0
+
+
+def test_any_target_damage_is_one_answer_of_three_types():
+    """Lightning Bolt's "3 damage to any target" (CR 115.4) is a creature's,
+    a planeswalker's and a battle's link of one instruction: one answer of
+    three types."""
+    assert removal.features(_real("Lightning Bolt"))["breadth"] == 3.0
+
+
+def test_a_forced_edict_takes_the_edict_weight_a_punisher_does_not():
+    """Fleshbag Marauder's "each player sacrifices a creature" is an edict
+    every player must make (``giver``, ``each_player``, ``certain``); Braids,
+    Arisen Nightmare's sacrifice each opponent may decline is an edict
+    (``giver``) and an answer, without that weight."""
+    forced = removal.features(_real("Fleshbag Marauder"))
+    punisher = removal.features(_real("Braids, Arisen Nightmare"))
+    assert forced["edict_each"] == 1.0
+    assert punisher is not None
+    assert punisher["edict_each"] == 0.0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "deals 8 damage to each opponent", then exiles itself: no
+        # permanent of an opponent's leaves
+        "Blood for the Blood God!",
+        # an exile of a card from a hand, never a permanent
+        "Planeswalker's Mischief",
+        # a planeswalker's ultimate ([-6]) is no answer (the coordinator's
+        # G118, ``labels.removes_for_the_row``)
+        "Sorin, Lord of Innistrad",
+        # a sweep is the board-wipe job
+        "Wrath of God",
+    ],
+)
+def test_no_permanent_of_an_opponents_removed_is_no_answer(name):
+    assert _score(name) is None
+
+
+def test_a_static_toughness_cut_is_an_answer():
+    """Dead Weight's "Enchanted creature gets -2/-2" puts a creature with
+    toughness 2 or less into its owner's graveyard (CR 704.5f): a shrink link,
+    so an answer, which the walk never read."""
+    assert _modes("Dead Weight") == {"shrink"}
