@@ -152,10 +152,15 @@ switch route). Built in fix round 1:
   `on_host`), and a granted link whose granting static raises power is a buff's drawback
   and does not count. A granted shrink whose static raises no power still counts, and so
   does every link not from a granted ability.
-- FOR THE COORDINATOR, both readings, not decided: Unstable Mutation ("Enchanted creature
+- Decided by the coordinator's G139 (3), reading A: Unstable Mutation ("Enchanted creature
   gets +3/+3. At the beginning of the upkeep of enchanted creature's controller, put a
   -1/-1 counter on that creature.") has Consuming Fervor's shape with the trigger the
-  Aura's own, not granted. It was in on main (the hand walk) and stays in. Reading A (as
+  Aura's own, not granted. It was in on main (the hand walk) and stays in. So do four
+  more Auras main counted whose buff at a toughness cost is an activated or sacrifice
+  ability, not a static: Flowstone Blade ("{R}: Enchanted creature gets +1/-1 until end
+  of turn"), Flowstone Embrace ("{T}: … +2/-2"), Pemmin's Aura ("{1}: … +1/-1 or
+  -1/+1") and Crown of Suspicion (its sacrifice's "+2/-1"; its static "+2/-1" is out).
+  The ruling covers only the cards that would newly count, so they stay in. Reading A (as
   built, as before the slice): the Aura's own trigger shrinks the creature its spell
   targeted, so it counts. Reading B (the ruling's "Auras that buff power at a toughness
   cost"): a buff whose counters are its drawback, out; it would take a read of an
