@@ -240,10 +240,10 @@ labels, part three: the removal key", 2026-12-14; outputs
   board-wipe key and no other arm reads them). The owner ruled the odd offers out ("Leave
   them out", 2026-12-14; fix round 1): no power / toughness switch and no static that
   raises power as it lowers toughness counts (Twisted Image, Guise of Fire, Boon of
-  Emrakul). Left: Consuming Fervor (its -1/-1 counters come from a granted upkeep
-  trigger beside a +3/+3 static, which the ruling's structure does not reach) is the
-  one card in against main, an odd offer for the owner (the amendment's "Odd offers,
-  settled by the owner").
+  Emrakul), nor a shrink a power-raising static grants (Consuming Fervor). Left, for
+  the coordinator: Unstable Mutation, a +3/+3 Aura whose OWN upkeep trigger puts -1/-1
+  counters on its creature, counted on main and still counted (both readings in the
+  amendment's "Odd offers, settled by the owner").
 - **`on_host` read off the trigger's event.** `deaths` marks a link `on_host` where the
   trigger watches the enchanted creature (`event is tree.card_enchant_filter`), whatever
   the instruction takes, so Venom, Venomous Fangs and Infinite Authority ("destroy the

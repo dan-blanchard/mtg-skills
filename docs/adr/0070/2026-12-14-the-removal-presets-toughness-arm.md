@@ -49,11 +49,13 @@ of `labels.key_view_links(tree, "toughness_debuff")` removes a target:
   object the card's own Aura spell targets (`labels.removes_its_aura_target`: the card's
   printed enchant ability, `tree.card_enchant_filter`, and the link's `on_host`);
 - not a switch of power and toughness (`labels.switches_power_and_toughness`: the link's
-  `verb` is phase's `SwitchPT`), and not a static that raises the creature's power as it
-  lowers its toughness (`labels.buffs_at_a_toughness_cost`: a link of `verb`
-  `AddToughness` whose own unit, `tree.units[link.unit_index]`, has every static def that
-  lowers toughness raising power too, by `reads.pt_mod_signs`): the owner's ruling of
-  2026-12-14, "Leave them out" (fix round 1, below).
+  `verb` is phase's `SwitchPT`), and not a buff's drawback
+  (`labels.buffs_at_a_toughness_cost`, read off the link's own unit,
+  `tree.units[link.unit_index]`, and its static defs by `reads.pt_mod_signs`: a link of
+  `verb` `AddToughness` whose unit's every static def that lowers toughness raises power
+  too, or a link of a granted ability, `delivery` `granted:<kind>`, whose unit's every
+  static def that grants an ability raises power): the owner's ruling of 2026-12-14,
+  "Leave them out" (fix round 1, below).
 
 The `removal` lane's `target` subject reads the same `removes_a_target` (a refactor: its
 idents do not move). A mass or untargeted shrink is not counted here; its links are reach
@@ -64,7 +66,7 @@ idents do not move). A mass or untargeted shrink is not counted here; its links 
 ### The census (legal cards: legal or restricted in some format; 33,315 of 35,447)
 
 As built after fix round 1 (`census-98be7fc0.txt` in the fix round's outputs, below).
-The arm: 605 before, 397 after, 396 both; 209 out, 1 in.
+The arm: 605 before, 396 after, 396 both; 209 out, 0 in.
 
 | | class | legal | examples |
 |---|---|---:|---|
@@ -78,17 +80,16 @@ The arm: 605 before, 397 after, 396 both; 209 out, 1 in.
 | out | no shrink link: a flanking grant | 3 | Agility, Jabari's Banner, Sidewinder Sliver |
 | out | no shrink link: an untargeted mass shrink the links do not read | 3 | Nuclear Fallout, Wind Shear, High Perfect Morcant |
 | out | no shrink link: a parked TARGETED shrink (a gap) | 5 | Attempted Murder, Dark Salvation, Foul Renewal |
-| in | an Aura's granted -1/-1 counter on the creature it enchants (an odd offer) | 1 | Consuming Fervor |
 
 Blood Lust leaves a creature at toughness 1 or more ("+4/-X ... where X is its
 toughness minus 1"), so it is rightly out.
 
-The whole `removal` preset (legal): 5,668 before, 5,587 after; 82 out, 1 in. Out: 27
+The whole `removal` preset (legal): 5,668 before, 5,586 after; 82 out, 0 in. Out: 27
 parked or unread shrinks (all of the 29 above but Six-Sided Die and Undersimplify, which keep the
 preset by another arm), 27 flanking cards (Knight of the
 Mists and Pentarch Paladin keep it by another arm), 20 mass shrinks with no other removal arm,
 most a static -N/-N over a board (Crovax, Ascendant Hero; Engineered Plague; Plague
-Engineer; Toxrill, the Corrosive) and 8 untargeted shrinks of one. In: Consuming Fervor.
+Engineer; Toxrill, the Corrosive) and 8 untargeted shrinks of one. None comes in.
 The 60-card interaction row counts the interaction and board-wipe roles
 together (`budgets.py`, `roles=("interaction", "board_wipe")`): 19 of the 82 keep the
 row by `population_shrink` (18 of the 20 mass shrinks: Elesh Norn, Grand Cenobite; Plague
@@ -144,17 +145,21 @@ switch route). Built in fix round 1:
   (Boon of Emrakul, Sangrite Backlash) alike, as before the slice: only a typed number
   could tell them apart, which the code does not hold (the coordinator's note to the
   owner). A pure static shrink still counts (Dead Weight's "-2/-2").
-- STILL OPEN: Consuming Fervor ("Enchanted creature gets +3/+3 and has 'At the beginning
-  of your upkeep, put a -1/-1 counter on this creature.'"). Its static RAISES toughness,
-  so it makes no `AddToughness` link; its one shrink link is the granted trigger's
-  `PutCounter` on the creature it enchants (`on_host`, so `removes_a_target` through CR
-  115.1b), which the structure of the ruling (a static's power raise) does not reach. It
-  is the one card in against main. Reading A (as built): the Aura spell targets a
-  creature and its trigger kills an opposing 1/1 made 4/4 after four of its
-  controller's upkeeps, so it counts. Reading B (the ruling's named example): a buff
-  whose -1/-1 counters are its drawback, out; it would take a read of a granted
-  trigger beside a static raise on the same creature, which no shared read has. Not
-  special-cased: the owner's to rule.
+- THE GRANTED SHRINK OF A BUFF: Consuming Fervor ("Enchanted creature gets +3/+3 and has
+  'At the beginning of your upkeep, put a -1/-1 counter on this creature.'"), which the
+  ruling names: its static raises toughness, so it makes no `AddToughness` link; its
+  shrink link is the granted trigger's `PutCounter` (`delivery` `granted:triggered`,
+  `on_host`), and a granted link whose granting static raises power is a buff's drawback
+  and does not count. A granted shrink whose static raises no power still counts, and so
+  does every link not from a granted ability.
+- FOR THE COORDINATOR, both readings, not decided: Unstable Mutation ("Enchanted creature
+  gets +3/+3. At the beginning of the upkeep of enchanted creature's controller, put a
+  -1/-1 counter on that creature.") has Consuming Fervor's shape with the trigger the
+  Aura's own, not granted. It was in on main (the hand walk) and stays in. Reading A (as
+  built, as before the slice): the Aura's own trigger shrinks the creature its spell
+  targeted, so it counts. Reading B (the ruling's "Auras that buff power at a toughness
+  cost"): a buff whose counters are its drawback, out; it would take a read of an
+  Aura's own trigger on its creature beside a static raise on that creature.
 
 ### Deleted
 
@@ -206,50 +211,65 @@ offers, settled by the owner").
 What was built: two conditions on the arm, in `labels.py` beside `removes_a_target`
 (which, with `labels.shrinks`, is unchanged, so the `removal|you|target` subject does not
 move): `switches_power_and_toughness(link)`, the link's `verb` `SwitchPT`; and
-`buffs_at_a_toughness_cost(tree, link)`, a link of `verb` `AddToughness` (a static's
-toughness reduction, `deaths._static_shrink`) whose own unit
-(`tree.units[link.unit_index]`) has every static def with a negative toughness sign
-(`reads.pt_mod_signs`) also carrying a positive power sign. No number is typed: "+1/-1"
-and "+3/-3" are one shape. The first build also read an effect's pump (`Pump` /
-`PumpAll`, `reads.negative_pt_field` with `reads.pump_raises`); its census
-(`census-95de646a.txt`) took 23 cards out that the hand walk had counted, among them
-targeted kill spells ("Target creature gets +4/-4 until end of turn" — Auger Spree;
-Spatial Contortion, Lash of Malice, Tezzeret the Schemer's "+X/-X"), a fault by the
-brief's own test, so the read was narrowed to the static the ruling names, and Auger
-Spree is pinned in.
+`buffs_at_a_toughness_cost(tree, link)`, read off the link's own unit
+(`tree.units[link.unit_index]`) and its static defs (`unit.static_defs()`, signs by
+`reads.pt_mod_signs`): a link of `verb` `AddToughness` (a static's toughness reduction,
+`deaths._static_shrink`) whose unit's every static def with a negative toughness sign
+carries a positive power sign; or a link whose `delivery` is `granted:<kind>` (the mark
+`deaths._granted_links` gives every link of an ability a static grants) whose unit's
+every static def that grants an ability (`deaths._grants` over its `modifications`, the
+walk that built the link) carries a positive power sign. No number is typed: "+1/-1" and
+"+3/-3" are one shape. The first build also read an effect's pump (`Pump` / `PumpAll`,
+`reads.negative_pt_field` with `reads.pump_raises`); its census (`census-95de646a.txt`)
+took 23 cards out that the hand walk had counted, among them targeted kill spells
+("Target creature gets +4/-4 until end of turn" — Auger Spree; Spatial Contortion, Lash
+of Malice, Tezzeret the Schemer's "+X/-X"), a fault by the brief's own test, so the read
+was narrowed to the static the ruling names (98be7fc0), and Auger Spree is pinned in.
+The coordinator then asked for Consuming Fervor, which the ruling names, by the granted
+branch (07b44e6f).
 
 The figures (`~/mtg/tuner-work/cause-graph/impact/toughness-arm-fix1/`: the builder's
 `census.py` and `analyse.py` copied unchanged and run on a scratch archive of 9ca92743,
-where both arms exist, with this round's two source files applied, `census-98be7fc0.*`;
-`compare.py` sets it against the reviewed build's `census-9ca92743.json`,
-`compare-98be7fc0.txt`), legal cards:
+where both arms exist, with this round's two source files applied, `census-fix1b.*` for
+07b44e6f and `census-98be7fc0.*` before it; `compare.py` sets a run against another,
+`compare-fix1b.txt` against the reviewed build's `census-9ca92743.json` and
+`compare-fix1b-vs-98be7fc0.txt` against 98be7fc0), legal cards:
 
-| | main (the hand walk) | reviewed (46d46485) | now (98be7fc0) |
+| | main (the hand walk) | reviewed (46d46485) | now (07b44e6f) |
 |---|---:|---:|---:|
-| the arm | 605 | 423 | 397 |
-| the whole `removal` preset | 5,668 | 5,611 | 5,587 |
+| the arm | 605 | 423 | 396 |
+| the whole `removal` preset | 5,668 | 5,611 | 5,586 |
 
-Out of the reviewed build: 26 from the arm, 14 switches (About Face, Inside Out, Twisted
+Out of the reviewed build: 27 from the arm, 14 switches (About Face, Inside Out, Twisted
 Image, Inversion Behemoth, Dwarven Thaumaturgist, and the misread Mannichi, the Fevered
-Dream and Mangled Soulrager among them) and 12 static buffs at a toughness cost (Boon of
+Dream and Mangled Soulrager among them), 12 static buffs at a toughness cost (Boon of
 Emrakul, Coils of the Medusa, Grave Servitude, Guise of Fire, Immolation, Infectious
 Rage, Maggot Therapy, Mogis's Favor, Patriarch's Desire, Riot Spikes, Sangrite Backlash,
-Twisted Experiment; each card's text read, `cards-buffs.txt`); from the whole preset 24
-(Reverse the Polarity and Coils of the Medusa keep it by another arm). No other card
-moved against the reviewed build, and the cards out against main are the reviewed
-build's (209 from the arm, 82 from the preset). In against main: Consuming Fervor alone
-(the open odd offer above).
+Twisted Experiment; `cards-buffs.txt`) and Consuming Fervor's granted shrink; from the
+whole preset 25 (Reverse the Polarity and Coils of the Medusa keep it by another arm).
+The granted branch moved Consuming Fervor alone, on the whole bulk; no card of its shape
+that main counted leaves (the other Auras whose own upkeep or activated -1/-1 counters
+count, Biting Tether, Glistening Oil, Torture and Unstable Mutation, have no granted
+link: `cards-granted.txt`). No other card moved against the reviewed build, the cards
+out against main are the reviewed build's (209 from the arm, 82 from the preset), and
+none is in against main.
 
 Tests: `test_a_switch_is_out` (Twisted Image, Inversion Behemoth),
-`test_a_buff_at_a_toughness_cost_is_out` (Guise of Fire, Immolation, Boon of Emrakul),
-Dead Weight and Auger Spree in; the slice's tests that held Boon of Emrakul and Twisted
-Image in are rewritten to the ruling. Mutations (`mutations.txt`): without the switch
-test the two switches fail; without the buff test the three buffs fail; with every
-static shrink read as a buff Dead Weight fails; with every shrink link read as a buff
-the four targeted shrinks and Dead Weight fail. The `AddToughness` guard alone has no
-failing test: a spell's unit holds no toughness-lowering static, so Auger Spree stays in
-without it; it keeps an effect's link off a unit's statics by structure. The quick
-comparison of 98be7fc0 against main's baseline "QUICK READING: nothing the tuner reads moved, as far as a quick dump can see" (0 dirty
-cards in each format; 0 of 300 sampled cards differ), as expected: the arm emits no
-ident. It is no merge proof: the merge gate's full dump is.
-
+`test_a_buff_at_a_toughness_cost_is_out` (Guise of Fire, Immolation, Boon of Emrakul,
+Consuming Fervor), a granted shrink from a static that raises no power in (Sadistic
+Obsession: "Enchanted creature has '{B}, {T}: Put a -1/-1 counter on target
+creature.'"), Dead Weight and Auger Spree in; the slice's tests that held Boon of
+Emrakul and Twisted Image in are rewritten to the ruling. Mutations (`mutations-b.txt`):
+without the switch test the two switches fail; without the buff test the four buffs
+fail; with every static shrink read as a buff Dead Weight fails; without the
+`AddToughness` guard (every link read at its unit's toughness-lowering statics) or
+without the granted branch Consuming Fervor fails; with every granted shrink read as a
+buff Sadistic Obsession fails; with every shrink link read as a buff the four targeted
+shrinks, Dead Weight and Sadistic Obsession fail. Of the 605 legal cards either build
+of the arm counts, three have a counting granted shrink and none reads as a buff
+(`granted_probe.py` → `granted-probe.txt`: Foul Presence, Sadistic Obsession, Skirk
+Ridge Exhumer; texts in `cards-granted-kept.txt`). The quick comparison of dfbff540,
+whose source 07b44e6f keeps (the amend added a test only), against main's baseline
+(`quick-dfbff540-verdict.txt`): "QUICK READING: nothing the tuner reads moved, as far as
+a quick dump can see" (0 dirty cards in each format; 0 of 300 sampled cards differ), as
+expected: the arm emits no ident. It is no merge proof: the merge gate's full dump is.
