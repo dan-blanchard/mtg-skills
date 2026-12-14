@@ -3405,3 +3405,41 @@ def test_card_zone_recipient_canary():
         "controller": None,
         "properties": [],
     }
+
+
+@pytest.mark.retirement_canary
+def test_target_players_board_as_yours_canary():
+    """Ember Gale's "Creatures target player controls can't block this turn. ~
+    deals 1 damage to each white and/or blue creature that player controls.":
+    phase writes the damage's filters ``controller: You`` after a filter of
+    ``TargetPlayer``. The stage writes them ``TargetPlayer``; Nature's Will's
+    "tap all lands that player controls and untap all lands you control" keeps
+    its own "you control"."""
+    (rec,) = test_phase_records("Ember Gale")
+    arms = rec["abilities"][0]["sub_ability"]["effect"]["target"]["filters"]
+    assert {arm["controller"] for arm in arms} == {"You"}, (
+        "misparsed_shapes target player's board: RETIRE-READY — phase writes "
+        "Ember Gale's filter. Delete the row and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][0]["sub_ability"]
+    assert {a["controller"] for a in fixed["effect"]["target"]["filters"]} == {
+        "TargetPlayer"
+    }
+    (wills,) = test_phase_records("Nature's Will")
+    assert correct_misparsed_shapes(wills) == wills
+
+
+@pytest.mark.retirement_canary
+def test_paid_taps_destroyed_canary():
+    """Vodalian War Machine's "When ~ dies, destroy all Merfolk tapped this turn
+    to pay for its abilities": phase drops "tapped … to pay" and destroys every
+    Merfolk, with no controller. The stage writes the controller its own
+    "Tap an untapped Merfolk you control" cost names (``You``)."""
+    (rec,) = test_phase_records("Vodalian War Machine")
+    (trig,) = rec["triggers"]
+    assert trig["execute"]["effect"]["target"].get("controller") is None, (
+        "misparsed_shapes paid taps destroyed: RETIRE-READY — phase writes the "
+        "destroyed Merfolk's controller. Delete the row and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["triggers"][0]["execute"]["effect"]
+    assert fixed["target"]["controller"] == "You"

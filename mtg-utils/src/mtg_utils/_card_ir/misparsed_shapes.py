@@ -975,6 +975,32 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   card at v0.133.0. ``test_card_zone_recipient_canary`` fails once phase
   types the target.
 
+* **The target player's board written as yours.** "Creatures target player
+  controls can't block this turn. ~ deals 1 damage to each white and/or blue
+  creature that player controls." (Ember Gale): phase writes the first
+  filter ``controller: TargetPlayer`` and the damage's ``controller: You``.
+  Where an effect after one naming ``TargetPlayer`` writes ``You`` and the
+  ability's text names permanents "that player controls" and none "you
+  control" (the shared clause grammar, :func:`~mtg_utils._card_ir.
+  clause_grammar.names_that_players_not_yours`), the later filters are
+  written ``TargetPlayer``. The structure alone also holds Nature's Will
+  ("tap all lands that player controls and untap all lands you control"),
+  which the grammar keeps; one card at v0.133.0.
+  ``test_target_players_board_as_yours_canary`` fails once phase writes it.
+
+* **The permanents tapped to pay for the card's abilities, written as every
+  one.** "When ~ dies, destroy all Merfolk tapped this turn to pay for its
+  abilities." (Vodalian War Machine): phase drops "tapped … to pay" and
+  destroys every Merfolk, with no controller. Where the trigger's text says
+  so (:func:`~mtg_utils._card_ir.clause_grammar.
+  tapped_to_pay_for_its_abilities`) and the card's own activated abilities
+  tap permanents of the destroyed filter's types as a cost ("Tap an untapped
+  Merfolk you control"), the filter is given that cost's controller (the
+  cost's own "you control"). The "tapped this
+  turn" stays unread (the destroy still reads all of your Merfolk); one card
+  at v0.133.0. ``test_paid_taps_destroyed_canary`` fails once phase writes
+  it.
+
 Pure functions over plain dicts; nothing here reads the mirror or a tree.
 """
 
@@ -982,6 +1008,7 @@ from __future__ import annotations
 
 import copy
 import itertools
+import json
 import re
 from collections.abc import Iterable, Iterator
 from typing import NamedTuple, cast
@@ -1010,6 +1037,7 @@ from mtg_utils._card_ir.clause_grammar import (
     guard_sentence,
     lead_object,
     names_a_player,
+    names_that_players_not_yours,
     opens_with_choice,
     opponent_has_you_create,
     parked_perpetual_change,
@@ -1025,6 +1053,7 @@ from mtg_utils._card_ir.clause_grammar import (
     starting_player_tapped,
     static_pump_line,
     subtype_keyword_grant,
+    tapped_to_pay_for_its_abilities,
     targets_you_own,
     tokens_created_with_the_card,
     untargeted_object_effects,
@@ -2518,6 +2547,103 @@ def _attached_controllers_damaged(rec: dict) -> list[dict]:
     ]
 
 
+def _typed_controllers(node: object) -> Iterator[str]:
+    """The ``controller`` of each ``Typed`` filter in ``node``, its own
+    ``sub_ability`` and ``else_ability`` left out."""
+    if isinstance(node, dict):
+        if node.get("type") == "Typed" and isinstance(node.get("controller"), str):
+            yield node["controller"]
+        for key, value in node.items():
+            if key not in ("sub_ability", "else_ability"):
+                yield from _typed_controllers(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _typed_controllers(value)
+
+
+def _target_arms(effect: dict) -> list[dict]:
+    """An effect's ``target`` as its ``Typed`` arms (one, or an ``Or``'s)."""
+    target = _as_dict(effect.get("target"))
+    arms = target.get("filters") if target.get("type") == "Or" else [target]
+    return [arm for arm in arms or () if isinstance(arm, dict)]
+
+
+def _target_players_boards_as_yours(rec: dict) -> list[dict]:
+    """The ``Typed`` arms phase writes ``controller: You`` in an effect after
+    one whose filter names the target player's permanents (``controller:
+    TargetPlayer``), where the ability's text names permanents "that player
+    controls" and none "you control" (the shared clause grammar,
+    :func:`~mtg_utils._card_ir.clause_grammar.names_that_players_not_yours`):
+    "Creatures target player controls can't block this turn. ~ deals 1 damage
+    to each white and/or blue creature that player controls." (Ember Gale; the
+    one at v0.133.0)."""
+    out: list[dict] = []
+    for head, description in _described_heads(rec):
+        if not names_that_players_not_yours(description):
+            continue
+        named = False
+        for body in _chain(head):
+            effect = _as_dict(body.get("effect"))
+            if named:
+                out.extend(
+                    arm
+                    for arm in _target_arms(effect)
+                    if arm.get("type") == "Typed" and arm.get("controller") == "You"
+                )
+            named = named or "TargetPlayer" in _typed_controllers(effect)
+    return out
+
+
+def _paid_tap_controllers(rec: dict) -> dict[str, str]:
+    """The controller of the creatures each of the card's own activated
+    abilities taps as its cost (phase's ``TapCreatures``), by the filter's
+    subtypes: "Tap an untapped Merfolk you control:" (Vodalian War Machine)."""
+    out: dict[str, str] = {}
+    for body in rec.get("abilities") or ():
+        cost = _as_dict(_as_dict(body).get("cost"))
+        filt = _as_dict(cost.get("filter"))
+        if (
+            cost.get("type") == "TapCreatures"
+            and filt.get("type") == "Typed"
+            and isinstance(filt.get("controller"), str)
+        ):
+            out[json.dumps(filt.get("type_filters"), sort_keys=True)] = filt[
+                "controller"
+            ]
+    return out
+
+
+def _paid_taps_destroyed(rec: dict) -> list[tuple[dict, str]]:
+    """Each ``DestroyAll`` of a ``Typed`` filter with no controller in a
+    trigger whose text destroys the permanents tapped to pay for the card's
+    own abilities (the shared clause grammar,
+    :func:`~mtg_utils._card_ir.clause_grammar.tapped_to_pay_for_its_abilities`),
+    with the controller of the cost of the card's own activated ability that
+    taps permanents of the filter's types: "When ~ dies, destroy all Merfolk
+    tapped this turn to pay for its abilities." with "Tap an untapped Merfolk
+    you control:" (Vodalian War Machine; the one at v0.133.0). Phase drops the
+    "tapped … to pay" and writes every Merfolk."""
+    paid = _paid_tap_controllers(rec)
+    out: list[tuple[dict, str]] = []
+    for trig in rec.get("triggers") or ():
+        if not isinstance(trig, dict) or not tapped_to_pay_for_its_abilities(
+            str(trig.get("description") or "")
+        ):
+            continue
+        for body in _chain(trig.get("execute")):
+            effect = _as_dict(body.get("effect"))
+            target = _as_dict(effect.get("target"))
+            whose = paid.get(json.dumps(target.get("type_filters"), sort_keys=True))
+            if (
+                effect.get("type") == "DestroyAll"
+                and target.get("type") == "Typed"
+                and target.get("controller") is None
+                and whose is not None
+            ):
+                out.append((target, whose))
+    return out
+
+
 def _rest_destroyed(rec: dict) -> list[tuple[dict, str]]:
     """Each ``Destroy`` of a ``TrackedSet`` in an ability whose description is
     a choice and "destroy the rest" (the shared clause grammar,
@@ -3965,7 +4091,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     basic_type_choices = _parked_basic_type_choices(rec)
     enchanted_watches = _untyped_enchanted_triggers(rec)
     attached_controllers = _attached_controllers_damaged(rec)
+    target_players = _target_players_boards_as_yours(rec)
+    paid_taps = _paid_taps_destroyed(rec)
     found = (
+        target_players,
+        paid_taps,
         zone_recipients,
         basic_type_choices,
         enchanted_watches,
@@ -4028,6 +4158,14 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for arm in target_players:
+        target = memo[id(arm)]
+        assert isinstance(target, dict)
+        target["controller"] = "TargetPlayer"
+    for filt, whose in paid_taps:
+        target = memo[id(filt)]
+        assert isinstance(target, dict)
+        target["controller"] = whose
     for effect, read in zone_recipients:
         target = memo[id(effect)]
         assert isinstance(target, dict)

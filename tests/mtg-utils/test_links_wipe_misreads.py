@@ -145,3 +145,33 @@ def test_each_over_targets_is_still_parked_canary(name):
     drop the case."""
     assert "Unimplemented" in _effect_tags(name)
     assert "DealDamage" not in _effect_tags(name)
+
+
+# ── C. side misreads: whose permanents a sweep takes ────────────────────────
+
+
+def test_that_players_board_is_either_sides():
+    """Ember Gale's "deals 1 damage to each white and/or blue creature that
+    player controls" after "Creatures target player controls": the target
+    player's creatures, an opponent's or yours (phase writes ``You``)."""
+    (link,) = [link for link in _links("Ember Gale") if link.route == "damage"]
+    assert link.whose == "either"
+    assert link.one_player
+
+
+def test_a_sweep_of_one_players_board_that_reads_right_is_unchanged():
+    """Incite Rebellion's "each creature that player controls" (a recovered
+    reading) is either side's, as before."""
+    (link,) = [link for link in _links("Incite Rebellion") if link.route == "damage"]
+    assert link.whose == "either"
+
+
+def test_merfolk_tapped_to_pay_for_its_abilities_are_yours():
+    """Vodalian War Machine's "When ~ dies, destroy all Merfolk tapped this
+    turn to pay for its abilities": its abilities tap "an untapped Merfolk you
+    control", so the Merfolk are yours (phase writes every Merfolk)."""
+    (link,) = [
+        link for link in _links("Vodalian War Machine") if link.route == "destroy"
+    ]
+    assert link.whose == "yours"
+    assert "Subtype:Merfolk" in link.narrowed
