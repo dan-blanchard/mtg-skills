@@ -143,3 +143,65 @@ def test_a_sweep_of_attachments_on_the_whole_board_is_in_the_row():
     for board in BOARDS.values():
         assert sweeps_for_a_row(test_card("Pure // Simple"), board)
     assert _sweep_label_concept(test_card("Pure // Simple"))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Whenever this creature becomes blocked, it deals 1 damage to each
+        # creature blocking it." (phase's ``BlockingSource``)
+        "Battle-Scarred Goblin",
+        # "Whenever this creature becomes blocked, each creature blocking it
+        # gets -1/-1 until end of turn."
+        "Plague Wight",
+        # "When this creature dies, destroy all creatures blocking or blocked
+        # by it." (``CombatRelation`` on ``subject: Source``)
+        "Abu Ja'far",
+        # "Whenever this creature becomes blocked, it deals 2 damage to each
+        # attacking creature and each blocking creature.": the attackers and
+        # blockers of its own becoming blocked
+        "Goblin Swine-Rider",
+    ],
+)
+def test_a_sweep_of_the_cards_own_combat_is_out_of_the_wipe_row(name):
+    """The owner's rulings of 2026-12-13 and 2026-12-15: a sweep tied to the
+    card's own combat stays in the label and is served as no board wipe: on
+    no measured board's row nor in the row's search."""
+    links = _sweep_links(name)
+    assert links
+    assert all(link.own_combat for link in links)
+    assert not any(sweeps_for_the_row(link) for link in links)
+    for board in BOARDS.values():
+        assert not sweeps_for_a_row(test_card(name), board)
+    assert not _sweep_label_concept(test_card(name))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Exile all attacking creatures target player controls.": a spell
+        "Settle the Wreckage",
+        # "Return all attacking creatures to their owner's hand."
+        "Aetherize",
+        # "Whenever this creature deals combat damage to a player, it deals
+        # that much damage to each creature that player controls.": the
+        # card's own combat sets it off, its victims no combatants
+        "Balefire Dragon",
+        # "Whenever this creature deals combat damage to defending player, it
+        # deals damage equal to its power to each blocking creature.": every
+        # blocking creature, on an event of its own that is no block
+        "Electryte",
+        # "Whenever one or more creatures you control become blocked, each
+        # blocking creature gets -1/-1 until end of turn.": another object's
+        # block
+        "Hezrou // Demonic Stench",
+    ],
+)
+def test_a_sweep_of_all_attackers_or_blockers_stays_a_board_wipe(name):
+    """A sweep of every attacking or blocking creature, whoever it fights,
+    carries no ``own_combat`` and the row reads it as a sweep."""
+    links = _sweep_links(name)
+    assert links
+    assert not any(link.own_combat for link in links)
+    assert all(sweeps_for_the_row(link) for link in links)
+    assert _sweep_label_concept(test_card(name))
