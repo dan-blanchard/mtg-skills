@@ -99,7 +99,9 @@ ledger row emits a signal ident, the preset's toughness arm reads trees and no i
 the one ident the preset reads for single removal, `removal|you|target`, is the `removal`
 key's, whose view takes no shrink but the one an effect hands out; a row there would put
 the four cards in the key and its avenue. The four leave the no-board interaction count
-until their links are read (the backlog).
+until their links are read (the backlog). Foul Renewal was pinned as interaction by
+`tests/deck-forge/test_roles.py` (a graveyard recall beside a real answer); it leaves that
+test with a note naming the gap.
 
 ### Known wrong (the backlog's)
 
@@ -147,7 +149,8 @@ fail; without the target test the mass shrinks and flanking fail; on the whole
 `debuff_makers` key the power-only shrinks fail; on main's hand walk Boon of Emrakul, the
 switch, the mass shrinks and flanking fail.
 
-The quick comparison on 2bb9bc01 (`quick-2bb9bc01/`, its verdict
+The quick comparison on 2bb9bc01 (the commits after it change a docstring, tests and
+docs only) (`quick-2bb9bc01/`, its verdict
 `quick-2bb9bc01-verdict.txt`): "nothing the tuner reads moved, as far as a quick dump can
 see". A full dump of the last code commit, 00bad42a (`dump-00bad42a/`, SRCHASH
 d7a60b32), read the same against main's baseline (8fd34399, `c213d025`): nothing moved on

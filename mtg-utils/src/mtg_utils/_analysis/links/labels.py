@@ -682,10 +682,10 @@ def _tucks(link: DeathLink) -> bool:
 def _hands_out_toughness(link: DeathLink) -> bool:
     """A toughness change an effect hands out as a static of its own (phase's
     ``GenericEffect``: "Target creature gets +3/-3 and loses all creature types
-    until end of turn" — Nameless Inversion), not phase's ``Pump``, a -1/-1 counter, a switch of
-    power and toughness or a static of the card's own: the ``removal`` key's
-    share of the shrink route (CR 704.5f), the rest the ``removal`` preset's
-    ``toughness_debuff`` (:func:`shrinks`)."""
+    until end of turn" — Nameless Inversion), not phase's ``Pump``, a -1/-1
+    counter, a switch of power and toughness or a static of the card's own: the
+    ``removal`` key's share of the shrink route (CR 704.5f), the rest the
+    ``removal`` preset's ``toughness_debuff`` (:func:`shrinks`)."""
     return link.route == "shrink" and link.verb == "GenericEffect"
 
 

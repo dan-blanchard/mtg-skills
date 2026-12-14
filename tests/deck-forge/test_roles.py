@@ -559,7 +559,9 @@ def test_a_neutralize_aura_is_interaction(name):
     [
         "Tidecaller Mentor",  # threshold ETB: return target nonland permanent
         "Council of Echoes",  # descend ETB: return target nonland permanent
-        "Foul Renewal",  # a recall beside "target creature gets -X/-X"
+        # Foul Renewal (a recall beside "target creature gets -X/-X") has no
+        # shrink link, so the removal preset's toughness arm misses it: the
+        # backlog's "What the removal preset's toughness arm left"
         "Wail of War",  # a recall mode beside a one-sided -1/-1
         "Find // Finality",  # Finality's "all creatures get -4/-4"
     ],
