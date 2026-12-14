@@ -240,7 +240,11 @@ labels, part three: the removal key", 2026-12-14; outputs
   `{X}{X}{B}` is costed as one X of 3 (`X_COST_VALUE` added once, older code), so it reads
   as a 4-mana kill (0.7697) where a kill of a 3-toughness creature costs 7 mana; and
   Death's Approach reads 0.8148, above Murder's 0.7897, though its X is often 0 early
-  (Quag Sickness on main reads the same way): the review's notes for the owner. The SwitchPT misread above ((d), LEFT) put Mannichi, the Fevered Dream and Mangled
+  (Quag Sickness on main reads the same way): the review's notes for the owner. The
+  recovery stage's `debuff` read of a pump's "where X is …" binding sentence now serves no
+  card in the bulk (Foul Renewal, its one card, is rewritten first by the parked pump
+  row): the shared read stays for its other verbs; retire the debuff arm when its
+  canaries allow (`test_phase_gaps_damage.py`, `test_phase_gaps_resources.py`). The SwitchPT misread above ((d), LEFT) put Mannichi, the Fevered Dream and Mangled
   Soulrager in the preset until fix round 1, which counts no switch; Retribution's "the
   other" takes it out. Retribution, Nuclear
   Fallout and Witch's Vengeance leave the 60-card interaction row altogether (no
