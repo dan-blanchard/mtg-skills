@@ -249,6 +249,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [an exile returned under your control is removal](0070/2026-12-15-an-exile-returned-under-your-control-is-removal.md)
 - 2026-12-15: [the job read's "unconditional": a fight is none](0070/2026-12-15-the-job-reads-unconditional.md)
 - 2026-12-15: [before the board-wipe lanes become labels: seven link misreads fixed at their cause](0070/2026-12-15-before-the-board-wipe-lanes-become-labels.md)
+- 2026-12-15: [a parked same-name rider is narrowed and sized as the typed one is](0070/2026-12-15-a-parked-same-name-rider-is-narrowed-and-sized.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

@@ -159,3 +159,33 @@ coordinator's.
   Reading two: a same-name rider adds nothing over the target until its share is measured, so
   the number is the targeted half: Homing Lightning 0.745, Bile Blight 0.727 (a change to the
   typed cards too, not this slice's).
+
+### The independent review, the scoring run and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-same-name-numbers.md`, a fresh
+  agent): MERGE AFTER TEXT FIXES (applied above; its readings are the coordinator's G148).
+  The new condition is the one that already gave the rider, so exactly the two cards
+  with a recovered rider reach it; no other recovered link's amount moves; each link
+  re-run on the frozen code (Commander, opposing creatures): Homing Lightning target
+  0.745 and rider 1.656, Izzet Staticaster target 0.522 and rider 0.510, Bile Blight
+  target 0.727 and rider 1.323, each card taking the better link and never the sum; the
+  mutation (no narrowing) fails 6 of 9 tests.
+- Its hand recomputation of Homing Lightning: 0.8416 (the cast share, E29, measured on
+  limited and carried) x 4.92 (three opponents x 1.64 creatures, E16) x 0.5 (STATED) x
+  0.80 (the measured share of opposing creatures with toughness 4 or less) = 1.65627
+  (the code: 1.6562688).
+- For the owner: the stated half means 2.46 opposing creatures share the target's name
+  on every cast; on a singleton board only tokens and copies do (the measured token
+  share is 0.29 on Commander), so Homing Lightning (1.656) and Bile Blight (1.323) read
+  above Murder (0.790). Replacing that share for every same-name rider is a question
+  for the owner and its own slice; Izzet Staticaster's {T} ability still counts once.
+- Scoring run N188 against N186 (the 55 precons): 0 changed pairs; no precon holds a mover.
+- The coordinator's run on the frozen head 270aaf71: lint, format and types clean; the
+  whole mtg-utils suite 16,144 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: ONE full dump of the head from main's checkout against main's baseline
+  `fd8caed5…` (`~/mtg/tuner-work/cause-graph/impact/same-name-numbers/dump-d15b7031/`,
+  `verdict-mine-d15b7031.txt`): numbers, link facts and link values on the two cards and
+  no others, none loose or errored; lanes and card basics none; need pages by the two
+  cards' values.
+
