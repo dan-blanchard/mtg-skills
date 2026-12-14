@@ -66,6 +66,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_controller,
     iter_static_defs,
     list_field,
+    memo_on,
     static_affected,
     tag_of,
 )
@@ -4739,11 +4740,44 @@ def card_link_impact(
     condition or an unread limit never raises the number. A use with two
     routes, one of which skips its summoning-sickness wait, reads each
     route's value at its weight (:func:`wait_routes`). ``yours_to_pick``:
-    :func:`per_use`'s."""
-    return sum(
-        weight * _ceilinged(card, read, board, side, yours_to_pick=yours_to_pick)
-        for weight, read in wait_routes(link, board, link.skip_wait)
+    :func:`per_use`'s. Kept per card (:func:`card_value`)."""
+    return card_value(
+        card,
+        ("card_link_impact", link, board, side, yours_to_pick),
+        lambda: sum(
+            weight * _ceilinged(card, read, board, side, yours_to_pick=yours_to_pick)
+            for weight, read in wait_routes(link, board, link.skip_wait)
+        ),
     )
+
+
+#: The per-tree memo attribute :func:`card_value` keeps its values under
+#: (``reads.memo_on``: an ``_xw_`` attribute, which no store persists).
+_VALUES_MEMO = "_xw_impact_values"
+
+
+def card_value(card: dict, key: tuple, read: Callable[[], float]) -> float:
+    """``read()``, kept per card under ``key`` in an in-memory memo on the
+    card's first concept tree (``reads.memo_on``, the per-tree cache the
+    terms record uses), so a need page that asks the same card's number under
+    many waits computes each piece once. For a pure function of ``key`` and
+    the card only: the card's trees and its bulk record, both one per
+    ``oracle_id`` (as ``card_read`` assumes), and nothing set per deck. The
+    memo lives as long as the tree: a card re-seeded with new trees reads
+    afresh, and nothing is written to disk. A card with no ``oracle_id`` or no
+    trees is read live every time. :func:`bodies` is not kept: its own tests
+    replace its pieces and read the same card on the same board again."""
+    if not card.get("oracle_id"):
+        return read()
+    trees = trees_for(dict(card))
+    if not trees:
+        return read()
+    memo: dict[tuple, float] = memo_on(trees[0], _VALUES_MEMO, lambda _tree: {})
+    try:
+        return memo[key]
+    except KeyError:
+        value = memo[key] = read()
+        return value
 
 
 def _ceilinged(
@@ -5722,7 +5756,14 @@ def _at_its_rate(link: DeathLink, board: Board) -> DeathLink | None:
 def _ever(card: dict, board: Board, side: Side) -> float:
     """The creatures on ``side`` that are ever there over the turns the card
     is out: there at the start and arriving since (:func:`link_impact`'s cap,
-    for a card's links added up), the card itself among yours."""
+    for a card's links added up), the card itself among yours. Kept per card
+    (:func:`card_value`)."""
+    return card_value(
+        card, ("_ever", board, side), lambda: _ever_read(card, board, side)
+    )
+
+
+def _ever_read(card: dict, board: Board, side: Side) -> float:
     sides = ("theirs", "yours") if side == "any" else (side,)
     left = turns_out(printed_value(card), board, stays_as(card))
     arriving = sum(board.players(one) for one in sides) * board.arrivals * left
