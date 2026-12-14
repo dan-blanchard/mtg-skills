@@ -30,7 +30,7 @@ Each script was run on scratch archives of main b94fd5cb and of 91118d26.
   abilities, as the result of a replacement effect being applied, or as a result of a
   static ability that allows a player to take an action. A delayed triggered ability won't
   trigger until it has actually been created, even if its trigger event occurred just
-  beforehand."
+  beforehand. [...]"
 - CR 603.4: an "if" is an intervening "if" only when it "immediately follows a trigger
   condition" ("The word 'if' has only its normal English meaning anywhere else in the text
   of a card"). Berserk's "if it attacked this turn" comes after the effect, so it is not an
@@ -168,8 +168,11 @@ full dump is the coordinator's.
   Pit's kicked sacrifice is one of them, and still reads as unconditional.
 - **Nettling Imp and Norritt** have a turned-over check ("if it didn't attack this turn").
   No narrowing the board carries reads it (below).
+- **Berserk's pump** (+X/+0 and trample on the creature it destroys) is weighed by no
+  number: on an opposing attacker it is a cost, on your own creature the card's reason
+  to be cast; the removal number reads only the destroy (odd offer 2).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled after the review by the coordinator's G143: 1 as built, `Attacking`; 2 known wrong; 3 not carried, known wrong)
 
 1. **Which board value "attacked this turn" takes.** Berserk's numbers under each candidate
    (commander theirs / commander yours / brawl theirs, from `numbers.py --as`):
@@ -196,8 +199,10 @@ full dump is the coordinator's.
      repeats because `Board.reads` fails): 0.645 / 0.514 / 0.276.
 
    Norritt moves alike. The job read is 0.35 in every case. The card forces the creature to
-   attack, so what is left is only the creatures that cannot attack (the rulings: "The
-   creature is destroyed if it does not attack because it simply can't do so legally"). No
+   attack, so what is left is a creature that cannot attack, and its controller picks one
+   (the rulings: "The creature is destroyed if it does not attack because it simply
+   can't do so legally"; "You can use this effect on a creature you know won't be able
+   to attack. For example, you can use it on a tapped creature."). No
    input measures that share.
 4. **Angrath's own side falls (0.603 → 0.549 on Commander).** The fall comes from a link
    that reads the creature you gained control of as yours (`whose` `yours`). The other
