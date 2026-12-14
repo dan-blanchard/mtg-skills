@@ -2184,14 +2184,17 @@ labels: the link gaps the census found", 2026-12-13; census
   `stax_and_tempo._attached_to_one_object` (any `AttachedTo`, `Host{Typed}` included):
   after the link-gap slice merges, both can read the shared one. (d) Ruling (3) of "THE
   BOARD-WIPE FAMILY'S BOUNDARIES" is built for the row and its search by ADR-0070's
-  amendment "a sweep of the card's own combat is no board wipe" (`DeathLink.own_combat`;
-  Goblin Swine-Rider out of the Brawl and limited rows); its keys and avenue are the key
-  slices', which read the fact (Abu Ja'far, Cathedral Membrane, Defiant Vanguard,
-  Kjeldoran Frostbeast, Wall of Nets hold `mass_removal` today), and that amendment's
-  odd offers (another named creature's combat: Glyph of Doom, Trial // Error; an
-  Equipment's creature; an activated ability on its own blockers: Knight of Valor) and
-  its recovered "a combat relation" clauses with no typed subject (Ib Halfheart,
-  Trailblazer's Torch, Giant Albatross, Glyph of Reincarnation) wait for a reading.
+  amendment "a sweep of the card's own combat is no board wipe" (`DeathLink.own_combat`,
+  a filter naming creatures by their combat with the ability's source; no card in a row
+  today, so no row moved; Goblin Swine-Rider's every attacker and blocker stays a wipe,
+  its fix round 1); its keys and avenue are the key slices', which read the fact (Abu
+  Ja'far, Cathedral Membrane, Defiant Vanguard, Kjeldoran Frostbeast, Wall of Nets hold
+  `mass_removal` until then). NEXT SLICE (the coordinator's G149): another named
+  creature's combat (Glyph of Doom, Trial // Error, Venomous Breath, Gaze of the Gorgon:
+  `CombatRelation` on a target or reference) and an Equipment's creature's (Trailblazer's
+  Torch, a recovered "a combat relation" with no typed subject, as are Ib Halfheart, Giant
+  Albatross and Glyph of Reincarnation) are one combat's creatures too: out of the wipe
+  row and keys.
   Ruling (4) is the key slices' too; none of its cards is in a wipe row today.
   (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
   Staticaster, Light of Judgment carry their riders, and since "a parked same-name rider is
