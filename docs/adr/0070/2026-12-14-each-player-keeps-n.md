@@ -203,3 +203,35 @@ mean_on(theirs, turn)): 7.152851 and 6.187861, both as before.
 - Balancing Act and Slaughter the Strong: (a) as today; (b) the counts above.
 - The Day of the Doctor: (a) as built, nothing kept (a full sweep on your side); (b) three of
   any creature kept on your side (yours 0.6846).
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-keep-n.md`):
+  merge after text fixes, applied. Its hand recomputation of Duneblast's own side on
+  Commander, 0.75335 x 1.4658 = 1.1043, equals the code's; both of its mutations
+  (`rest_sacrificed_by_opponents` always false; `_kept_on` ignoring `kept_in_all`) fail
+  named tests; `lanes._shared.sacrificing_side` has one caller, `deaths.py`, so no lane
+  reads the change.
+- The coordinator's G151: the creature a "choose up to N, destroy the rest" sweep spares
+  comes off its caster's own side (the existing `Not:chosen` reading, Divine Reckoning's
+  too): as built. The stopped cards stay as they read (the backlog, with The Nipton
+  Lottery and Deadly Vanity, which the review found); reading Slaughter the Strong's and
+  Destined Confrontation's power bound as a kept count is a later slice.
+- For the owner: Duneblast's own side drops by 0.95 creatures a game for one creature
+  spared, since `past_kept` reads the spread's mean of creatures (2.19 on Commander)
+  where a plain sweep reads the stated 2.73: older than the slice, Divine Reckoning and
+  Cataclysm alike (the backlog); Duneblast, a seven-mana spell, reads more opposing
+  creatures (7.153) than Wrath of God (6.188).
+- Scoring run N191 against N186 (the 55 precons): 0 changed pairs (no precon holds a
+  mover).
+- The coordinator's run on the frozen head 89e14b32: lint, format and types clean; the
+  whole mtg-utils suite 16,190 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: the branch on main a5cfaf86; ONE full dump of the head 02ead2dd (its
+  source tree equal to 89e14b32's) from main's checkout against main's baseline
+  `74d467c7…` (`~/mtg/tuner-work/cause-graph/impact/wipe-keep-n/dump-02ead2dd/`,
+  `verdict-mine-02ead2dd.txt`): numbers on 4 cards' own side and no other value; link
+  values on 6 cards, none loose or errored; link facts on 9,888 cards by the new field
+  `kept_in_all`; lanes and card basics none; need pages 284 on the Commander board and
+  168 on Historic Brawl's, by these cards' values and places.
+
