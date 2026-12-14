@@ -236,7 +236,11 @@ labels, part three: the removal key", 2026-12-14; outputs
   static and Foul Renewal's pump. Retribution, known wrong: its counter's link reads
   untargeted (phase's `TrackedSet`) though "the other" is one of the spell's two
   targets, and its sacrifice half ("That player chooses and sacrifices one of those
-  creatures", a parked `unparsed_verb_arguments`) has no link. The SwitchPT misread above ((d), LEFT) put Mannichi, the Fevered Dream and Mangled
+  creatures", a parked `unparsed_verb_arguments`) has no link. Dark Salvation's
+  `{X}{X}{B}` is costed as one X of 3 (`X_COST_VALUE` added once, older code), so it reads
+  as a 4-mana kill (0.7697) where a kill of a 3-toughness creature costs 7 mana; and
+  Death's Approach reads 0.8148, above Murder's 0.7897, though its X is often 0 early
+  (Quag Sickness on main reads the same way): the review's notes for the owner. The SwitchPT misread above ((d), LEFT) put Mannichi, the Fevered Dream and Mangled
   Soulrager in the preset until fix round 1, which counts no switch; Retribution's "the
   other" takes it out. Retribution, Nuclear
   Fallout and Witch's Vengeance leave the 60-card interaction row altogether (no

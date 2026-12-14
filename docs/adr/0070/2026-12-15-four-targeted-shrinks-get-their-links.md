@@ -244,9 +244,13 @@ readings put (`odd_offers.py` → `odd-offers.txt`, theirs side):
   (`mutations.txt`): without the row, its canary and link test fail. Pytest as below
   (5,187 passed, 965 skipped; `deck-forge` 552 passed). The quick comparison of 23798e84
   against the same baseline (`quick-23798e84-verdict.txt`): the movers are the six cards
-  (the five below and Attempted Murder) and no others, lanes on those and Hapato's Might,
+  (the five of the 63bd69ff comparison below and Attempted Murder) and no others, lanes on those and Hapato's Might,
   0 of 300 sampled clean cards differ; need pages change only by the four legal cards
-  entering (`quick-23798e84-need-pages.txt`: Attempted Murder 311 Commander pages, not
+  entering; some of the entries (Attempted Murder's 28 "creatures that sacrificed", 2
+  "exploited" and 3 "token maker consumers" pages, Dark Salvation's 7 "token maker
+  consumers" pages, all at impact 0) are the kit's population: it dumps only cards with
+  links, and these cards already met those pages by their idents on main
+  (`quick-23798e84-need-pages.txt`: Attempted Murder 311 Commander pages, not
   Brawl-legal). The standing checks on 23798e84: PASS (40 PASS, 0 known fail, 0 fail; c
   PASS).
 - The quick comparison of 63bd69ff against main's baseline (2fed03d2, f1ebf68e;
@@ -261,3 +265,30 @@ readings put (`odd_offers.py` → `odd-offers.txt`, theirs side):
   dump is no merge proof: the coordinator's full dump is.
 - The standing checks on 63bd69ff (`standing-checks-63bd69ff.txt`): PASS (a/b: 40 PASS,
   0 known fail, 0 fail; c: PASS).
+
+### The independent review, the scoring run and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-four-shrinks.md`, a fresh agent):
+  MERGE AFTER TWO TEXT FIXES (applied above). Each of the four is a targeted shrink of a
+  creature anyone may control (an Aura spell targets, CR 115.1b); each row keys on
+  phase's structure and reads text only through the shared grammar; each canary asserts
+  the misparse first; widening `parked_pump` changes trees on Foul Renewal and three
+  cards legal nowhere; exactly six cards move and the four gain `crime_makers|you|` (CR
+  700.13); both mutations fail named tests.
+- Its hand recomputation, Attempted Murder on Commander: the share cast from the arrival
+  row `removal|5`, 0.83676, times the kill level 0.915 = 0.7656, the code's number. Death
+  Wind (0.7697) and Quag Sickness (0.7952), which this slice does not touch, already read
+  an X or counted shrink as a kill of no fixed size.
+- For the owner, told at the merge: Death's Approach reads 0.8148, above Murder's 0.7897
+  (limited 0.8057 against 0.7247), though its X is often 0 early, as Quag Sickness does
+  on main; Dark Salvation reads as a 4-mana Murder because the cost read counts `{X}{X}`
+  as one X of 3 (code this slice does not touch; the backlog); Attempted Murder reads
+  0.7656 by G141, not the 0.6860 of its dice read out.
+- Scoring run N182 against N176 (the 55 precons): 0 changed pairs.
+- The merge gate: ONE full dump of the head from main's checkout against main's baseline
+  `2fed03d2…` (`~/mtg/tuner-work/cause-graph/impact/four-shrinks/dump-9321be83/`,
+  `verdict-mine-9321be83.txt`): numbers, link facts and link values on the six cards and
+  no others; lanes on seven (the six and Hapato's Might); card basics none; need pages
+  318 on the Commander board and 173 on Historic Brawl's, changed only by these cards
+  entering (the kit's population, above).
+
