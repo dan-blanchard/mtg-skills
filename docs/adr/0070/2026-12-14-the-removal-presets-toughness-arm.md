@@ -47,7 +47,13 @@ of `labels.key_view_links(tree, "toughness_debuff")` removes a target:
   `GenericEffect`, the `removal` key's: `labels._hands_out_toughness`);
 - `labels.removes_a_target` (new, shared): the link is `targeted`, or it removes the
   object the card's own Aura spell targets (`labels.removes_its_aura_target`: the card's
-  printed enchant ability, `tree.card_enchant_filter`, and the link's `on_host`).
+  printed enchant ability, `tree.card_enchant_filter`, and the link's `on_host`);
+- not a switch of power and toughness (`labels.switches_power_and_toughness`: the link's
+  `verb` is phase's `SwitchPT`), and not a static that raises the creature's power as it
+  lowers its toughness (`labels.buffs_at_a_toughness_cost`: a link of `verb`
+  `AddToughness` whose own unit, `tree.units[link.unit_index]`, has every static def that
+  lowers toughness raising power too, by `reads.pt_mod_signs`): the owner's ruling of
+  2026-12-14, "Leave them out" (fix round 1, below).
 
 The `removal` lane's `target` subject reads the same `removes_a_target` (a refactor: its
 idents do not move). A mass or untargeted shrink is not counted here; its links are reach
@@ -57,7 +63,8 @@ idents do not move). A mass or untargeted shrink is not counted here; its links 
 
 ### The census (legal cards: legal or restricted in some format; 33,315 of 35,447)
 
-The arm: 605 before, 423 after, 396 both; 209 out, 27 in.
+As built after fix round 1 (`census-98be7fc0.txt` in the fix round's outputs, below).
+The arm: 605 before, 397 after, 396 both; 209 out, 1 in.
 
 | | class | legal | examples |
 |---|---|---:|---|
@@ -71,20 +78,18 @@ The arm: 605 before, 423 after, 396 both; 209 out, 27 in.
 | out | no shrink link: a flanking grant | 3 | Agility, Jabari's Banner, Sidewinder Sliver |
 | out | no shrink link: an untargeted mass shrink the links do not read | 3 | Nuclear Fallout, Wind Shear, High Perfect Morcant |
 | out | no shrink link: a parked TARGETED shrink (a gap) | 5 | Attempted Murder, Dark Salvation, Foul Renewal |
-| in | a switch of a target's power and toughness (CR 613.4d with 704.5f) | 11 | About Face, Inversion Behemoth, Twisted Image |
-| in | a switch of EACH creature read as one targeted creature (backlog) | 3 | Mannichi, the Fevered Dream; Mangled Soulrager; Reverse the Polarity |
-| in | an Aura's static shrink of the creature it enchants (CR 115.1b) | 13 | Boon of Emrakul, Immolation, Sangrite Backlash |
+| in | an Aura's granted -1/-1 counter on the creature it enchants (an odd offer) | 1 | Consuming Fervor |
 
 Blood Lust leaves a creature at toughness 1 or more ("+4/-X ... where X is its
 toughness minus 1"), so it is rightly out.
 
-The whole `removal` preset (legal): 5,668 before, 5,611 after; 82 out, 25 in. Out: 27
+The whole `removal` preset (legal): 5,668 before, 5,587 after; 82 out, 1 in. Out: 27
 parked or unread shrinks (all of the 29 above but Six-Sided Die and Undersimplify, which keep the
 preset by another arm), 27 flanking cards (Knight of the
 Mists and Pentarch Paladin keep it by another arm), 20 mass shrinks with no other removal arm,
 most a static -N/-N over a board (Crovax, Ascendant Hero; Engineered Plague; Plague
-Engineer; Toxrill, the Corrosive) and 8 untargeted shrinks of one. In: 13 switches and 12 Auras (Reverse the Polarity and Coils of the Medusa were in by
-another arm). The 60-card interaction row counts the interaction and board-wipe roles
+Engineer; Toxrill, the Corrosive) and 8 untargeted shrinks of one. In: Consuming Fervor.
+The 60-card interaction row counts the interaction and board-wipe roles
 together (`budgets.py`, `roles=("interaction", "board_wipe")`): 19 of the 82 keep the
 row by `population_shrink` (18 of the 20 mass shrinks: Elesh Norn, Grand Cenobite; Plague
 Engineer; Engineered Plague; Toxrill, the Corrosive; and Wind Shear), so 63 leave it: 27
@@ -111,8 +116,8 @@ test with a note naming the gap.
 ### Known wrong (the backlog's)
 
 - "Switch each creature's power and toughness" is typed as one targeted creature (the
-  backlog's "MISREADS OF `targeted`" (d), LEFT): Mannichi, the Fevered Dream and Mangled
-  Soulrager enter the preset by it (Reverse the Polarity was in).
+  backlog's "MISREADS OF `targeted`" (d), LEFT): since fix round 1 no switch counts, so
+  Mannichi, the Fevered Dream and Mangled Soulrager no longer enter the preset by it.
 - Retribution's "the other" of two targets is read untargeted and leaves the preset. Its
   sacrifice half reaches no other arm (no `removal|you|target`, `creature-edict` false), so
   the card leaves the 60-card interaction row altogether. Nuclear Fallout ("Each creature
@@ -120,21 +125,36 @@ test with a note naming the gap.
   key reads them (the backlog's "Sweeps read as reach one" holds Witch's Vengeance and
   Chaos Moon; Nuclear Fallout is in the toughness arm's own backlog entry).
 
-### Odd offers (for the owner; both readings)
+### Odd offers, settled by the owner
 
-- THE +N/-1 BUFF AURAS: Guise of Fire (+1/-1), Riot Spikes, Infectious Rage, Mogis's
-  Favor (+2/-1), Twisted Experiment, Grave Servitude (+3/-1), Coils of the Medusa (+1/-1),
-  and Consuming Fervor (+3/+3 and a -1/-1 counter each upkeep). Reading A (as built, the
-  design's census "label replaces"): each can be cast on an opposing X/1 and kills it
-  (CR 704.5f), so it is targeted removal. Reading B: each is a buff played on your own
-  creature whose toughness loss is a drawback (the hand walk's own reading, "a buff whose
-  toughness downside is a tradeoff"), so not interaction; only a static shrink with no
-  power raise, or one of -2 toughness or more, would count.
-- THE SWITCHES: Twisted Image and Inside Out ("Switch target creature's power and
-  toughness until end of turn. Draw a card."), About Face, Transmutation. Reading A (as
-  built): they kill a creature with 0 power (CR 613.4d with 704.5f). Reading B: they are
-  played on your own walls and kill an opposing creature only with 0 power: not
-  interaction.
+The owner's ruling of 2026-12-14 on the review ("TWO DECISIONS ON THE 60-CARD INTERACTION
+COUNT'S TOUGHNESS ARM" (2), in the rulings digest): "Leave them out (Recommended)": about 21
+marginal cards that would newly count stay out, as before the slice: Auras that buff
+power at a toughness cost (Guise of Fire, Consuming Fervor) and power / toughness switches
+(Twisted Image); built by structure (a static that also raises its creature's power; the
+switch route). Built in fix round 1:
+
+- THE SWITCHES (CR 613.4d: "Such effects take the value of power and apply it to the
+  creature's toughness"): no `SwitchPT` link counts, one-shot or repeatable (Twisted
+  Image, Inside Out, About Face, Transmutation, Inversion Behemoth, Dwarven
+  Thaumaturgist).
+- THE BUFF AURAS: a static that raises power as it lowers toughness does not count,
+  whatever the sizes: "+1/-1" (Guise of Fire, Coils of the Medusa), "+2/-1", "+3/-1",
+  and the larger "+2/-2" (Immolation, Maggot Therapy, Patriarch's Desire) and "+3/-3"
+  (Boon of Emrakul, Sangrite Backlash) alike, as before the slice: only a typed number
+  could tell them apart, which the code does not hold (the coordinator's note to the
+  owner). A pure static shrink still counts (Dead Weight's "-2/-2").
+- STILL OPEN: Consuming Fervor ("Enchanted creature gets +3/+3 and has 'At the beginning
+  of your upkeep, put a -1/-1 counter on this creature.'"). Its static RAISES toughness,
+  so it makes no `AddToughness` link; its one shrink link is the granted trigger's
+  `PutCounter` on the creature it enchants (`on_host`, so `removes_a_target` through CR
+  115.1b), which the structure of the ruling (a static's power raise) does not reach. It
+  is the one card in against main. Reading A (as built): the Aura spell targets a
+  creature and its trigger kills an opposing 1/1 made 4/4 after four of its
+  controller's upkeeps, so it counts. Reading B (the ruling's named example): a buff
+  whose -1/-1 counters are its drawback, out; it would take a read of a granted
+  trigger beside a static raise on the same creature, which no shared read has. Not
+  special-cased: the owner's to rule.
 
 ### Deleted
 
@@ -149,15 +169,18 @@ backlog's item (f) under the removal key's misreads, closed.
 
 ### The proof
 
-Tests (`test_removal_preset_toughness_arm.py`, real cards): a targeted shrink in
-(Disfigure, Last Gasp, Bile Blight), an Aura's static shrink in (Dead Weight, Boon of
-Emrakul), a switch of a target in (Twisted Image), a mass shrink out (Black Sun's Zenith;
+Tests (`test_removal_preset_toughness_arm.py`, real cards), as fix round 1 left them: a
+targeted shrink in (Disfigure, Last Gasp, Bile Blight, and Auger Spree's effect "+4/-4"),
+an Aura's static shrink in (Dead Weight), a switch out (Twisted Image, Inversion
+Behemoth), a static buff at a toughness cost out (Guise of Fire, Immolation, Boon of
+Emrakul), a mass shrink out (Black Sun's Zenith;
 Elesh Norn, Grand Cenobite), flanking out (Benalish Cavalry), a power-only shrink out
-(Animate Dead, Chant of the Skifsang). Each fails with its condition removed: without
-`targeted` the targeted shrinks and the switch fail; without the Aura test the Auras
-fail; without the target test the mass shrinks and flanking fail; on the whole
-`debuff_makers` key the power-only shrinks fail; on main's hand walk Boon of Emrakul, the
-switch, the mass shrinks and flanking fail.
+(Animate Dead, Chant of the Skifsang). As the slice built them, each failed with its
+condition removed: without `targeted` the targeted shrinks and the switch (then in)
+failed; without the Aura test the Auras (Dead Weight, and Boon of Emrakul, then in);
+without the target test the mass shrinks and flanking; on the whole `debuff_makers` key
+the power-only shrinks; on main's hand walk Boon of Emrakul, the switch, the mass
+shrinks and flanking. Fix round 1's own mutations are below.
 
 The quick comparison on 2bb9bc01 (the commits after it change a docstring, tests and
 docs only) (`quick-2bb9bc01/`, its verdict
@@ -169,3 +192,64 @@ kit as the branch holds it, which main has since changed, so it is no merge proo
 merge gate's own full dump is. The kit dumps no preset membership, so the proof of the
 slice is the census above. CI's checks and the standing checks on the last commit are in
 the outputs folder (`ci-<sha>.txt`, `standing-<sha>.txt`).
+
+### Fix round 1
+
+What the review found (`~/mtg/tuner-work/cause-graph/drafts/review-toughness-arm.md`,
+section E and its list for the owner): the arm newly counted about 21 marginal cards, the
+buff Auras with a toughness cost and the power / toughness switches, which the hand walk
+had left out.
+
+The ruling: the owner's of 2026-12-14, "Leave them out (Recommended)" (quoted under "Odd
+offers, settled by the owner").
+
+What was built: two conditions on the arm, in `labels.py` beside `removes_a_target`
+(which, with `labels.shrinks`, is unchanged, so the `removal|you|target` subject does not
+move): `switches_power_and_toughness(link)`, the link's `verb` `SwitchPT`; and
+`buffs_at_a_toughness_cost(tree, link)`, a link of `verb` `AddToughness` (a static's
+toughness reduction, `deaths._static_shrink`) whose own unit
+(`tree.units[link.unit_index]`) has every static def with a negative toughness sign
+(`reads.pt_mod_signs`) also carrying a positive power sign. No number is typed: "+1/-1"
+and "+3/-3" are one shape. The first build also read an effect's pump (`Pump` /
+`PumpAll`, `reads.negative_pt_field` with `reads.pump_raises`); its census
+(`census-95de646a.txt`) took 23 cards out that the hand walk had counted, among them
+targeted kill spells ("Target creature gets +4/-4 until end of turn" — Auger Spree;
+Spatial Contortion, Lash of Malice, Tezzeret the Schemer's "+X/-X"), a fault by the
+brief's own test, so the read was narrowed to the static the ruling names, and Auger
+Spree is pinned in.
+
+The figures (`~/mtg/tuner-work/cause-graph/impact/toughness-arm-fix1/`: the builder's
+`census.py` and `analyse.py` copied unchanged and run on a scratch archive of 9ca92743,
+where both arms exist, with this round's two source files applied, `census-98be7fc0.*`;
+`compare.py` sets it against the reviewed build's `census-9ca92743.json`,
+`compare-98be7fc0.txt`), legal cards:
+
+| | main (the hand walk) | reviewed (46d46485) | now (98be7fc0) |
+|---|---:|---:|---:|
+| the arm | 605 | 423 | 397 |
+| the whole `removal` preset | 5,668 | 5,611 | 5,587 |
+
+Out of the reviewed build: 26 from the arm, 14 switches (About Face, Inside Out, Twisted
+Image, Inversion Behemoth, Dwarven Thaumaturgist, and the misread Mannichi, the Fevered
+Dream and Mangled Soulrager among them) and 12 static buffs at a toughness cost (Boon of
+Emrakul, Coils of the Medusa, Grave Servitude, Guise of Fire, Immolation, Infectious
+Rage, Maggot Therapy, Mogis's Favor, Patriarch's Desire, Riot Spikes, Sangrite Backlash,
+Twisted Experiment; each card's text read, `cards-buffs.txt`); from the whole preset 24
+(Reverse the Polarity and Coils of the Medusa keep it by another arm). No other card
+moved against the reviewed build, and the cards out against main are the reviewed
+build's (209 from the arm, 82 from the preset). In against main: Consuming Fervor alone
+(the open odd offer above).
+
+Tests: `test_a_switch_is_out` (Twisted Image, Inversion Behemoth),
+`test_a_buff_at_a_toughness_cost_is_out` (Guise of Fire, Immolation, Boon of Emrakul),
+Dead Weight and Auger Spree in; the slice's tests that held Boon of Emrakul and Twisted
+Image in are rewritten to the ruling. Mutations (`mutations.txt`): without the switch
+test the two switches fail; without the buff test the three buffs fail; with every
+static shrink read as a buff Dead Weight fails; with every shrink link read as a buff
+the four targeted shrinks and Dead Weight fail. The `AddToughness` guard alone has no
+failing test: a spell's unit holds no toughness-lowering static, so Auger Spree stays in
+without it; it keeps an effect's link off a unit's statics by structure. The quick
+comparison of 98be7fc0 against main's baseline "QUICK READING: nothing the tuner reads moved, as far as a quick dump can see" (0 dirty
+cards in each format; 0 of 300 sampled cards differ), as expected: the arm emits no
+ident. It is no merge proof: the merge gate's full dump is.
+

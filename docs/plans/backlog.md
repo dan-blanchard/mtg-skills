@@ -226,19 +226,24 @@ labels, part three: the removal key", 2026-12-14; outputs
   is not true of it. Not fixed: run every pytest as CI does until it is.
 - **What the removal preset's toughness arm left** (ADR-0070's amendment "the removal
   preset's toughness arm reads its view", 2026-12-14; outputs
-  `~/mtg/tuner-work/cause-graph/impact/toughness-arm/`). Four TARGETED shrinks have no
+  `~/mtg/tuner-work/cause-graph/impact/toughness-arm/` and `toughness-arm-fix1/`). Four
+  TARGETED shrinks have no
   shrink link and leave the no-board interaction count: Attempted Murder (its dice's
   -1/-1 counters), Dark Salvation ("up to one target creature gets -1/-1 ... for each
   Zombie"), Foul Renewal ("Target creature gets -X/-X") and Death's Approach (an Aura's
   "-X/-X"); a ledger row cannot serve them (the arm reads trees, no ident, and
   `removal|you|target` is the key's, which takes no such shrink), so their links are the
-  fix. The SwitchPT misread above ((d), LEFT) puts Mannichi, the Fevered Dream and Mangled
-  Soulrager in the preset; Retribution's "the other" takes it out. Retribution, Nuclear
+  fix. The SwitchPT misread above ((d), LEFT) put Mannichi, the Fevered Dream and Mangled
+  Soulrager in the preset until fix round 1, which counts no switch; Retribution's "the
+  other" takes it out. Retribution, Nuclear
   Fallout and Witch's Vengeance leave the 60-card interaction row altogether (no
-  board-wipe key and no other arm reads them). The owner has two odd
-  offers to rule on (the amendment's "Odd offers"): the +N/-1 buff Auras (Guise of Fire,
-  Riot Spikes, Consuming Fervor) and the switch cantrips (Twisted Image, Inside Out) now
-  count as targeted removal.
+  board-wipe key and no other arm reads them). The owner ruled the odd offers out ("Leave
+  them out", 2026-12-14; fix round 1): no power / toughness switch and no static that
+  raises power as it lowers toughness counts (Twisted Image, Guise of Fire, Boon of
+  Emrakul). Left: Consuming Fervor (its -1/-1 counters come from a granted upkeep
+  trigger beside a +3/+3 static, which the ruling's structure does not reach) is the
+  one card in against main, an odd offer for the owner (the amendment's "Odd offers,
+  settled by the owner").
 - **`on_host` read off the trigger's event.** `deaths` marks a link `on_host` where the
   trigger watches the enchanted creature (`event is tree.card_enchant_filter`), whatever
   the instruction takes, so Venom, Venomous Fangs and Infinite Authority ("destroy the
