@@ -242,6 +242,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-14: [the blink family: the floor's oracle-text mark is deleted](0070/2026-12-14-the-blink-floor-mark-is-deleted.md)
 - 2026-12-14: [the removal lanes become labels, part three: the removal key](0070/2026-12-14-the-removal-keys-part-three.md)
 - 2026-12-14: [the crimes page reads targeting, by the rule](0070/2026-12-14-the-crimes-page-reads-targeting.md)
+- 2026-12-14: [the removal preset's toughness arm reads its view](0070/2026-12-14-the-removal-presets-toughness-arm.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

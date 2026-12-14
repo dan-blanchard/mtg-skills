@@ -278,3 +278,26 @@ whose source 07b44e6f keeps (the amend added a test only), against main's baseli
 (`quick-dfbff540-verdict.txt`): "QUICK READING: nothing the tuner reads moved, as far as
 a quick dump can see" (0 dirty cards in each format; 0 of 300 sampled cards differ), as
 expected: the arm emits no ident. It is no merge proof: the merge gate's full dump is.
+
+### The verification, the scoring runs and the merge
+
+- The slice's review (`~/mtg/tuner-work/cause-graph/drafts/review-toughness-arm.md`):
+  MERGE AFTER TEXT FIXES, with two things for the owner, who ruled both by picker
+  (2026-12-14): "Merge now, fix next" for the four targeted shrinks with no link, and
+  "Leave them out" for the buffs at a toughness cost and the switches (fix round 1).
+- Fix round 1's independent verification
+  (`~/mtg/tuner-work/cause-graph/drafts/verify-toughness-arm-fix1.md`): VERIFIED AFTER TEXT
+  FIXES. All 27 cards the round takes out read from their text (14 switches, 12 static
+  "+N/-N" Auras, Consuming Fervor), none a real shrink of an opposing creature and none
+  counted on main; five one-shot "+N/-N" spells read and still in; the two mutations
+  each fail a named test; the recount agrees (arm 605 / 423 / 396, preset 5,668 / 5,611
+  / 5,586; no card in against main). Its text fixes are applied above (G139 (3)).
+- Scoring: N178 (the slice as first built) and N180 (the rebased head with fix round 1),
+  each against N176 on the 55 precons: 0 changed pairs.
+- The merge gate: the branch rebased onto main 6f005a3c (the crimes page; three conflicts
+  where both slices added code side by side, both sides kept); ONE full dump of the
+  rebased head from main's checkout against main's baseline `d8f6e05d…`
+  (`~/mtg/tuner-work/cause-graph/impact/toughness-arm-fix1/dump-204b8c8d/`,
+  `verdict-mine-204b8c8d.txt`): "VERDICT: nothing the tuner reads moved": numbers, card
+  basics, link facts, link values, lanes and need pages: none.
+
