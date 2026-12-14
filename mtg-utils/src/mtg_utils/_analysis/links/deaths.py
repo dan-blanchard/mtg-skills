@@ -79,6 +79,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     RETURNS_LEAVES,
     UNDER_OPPONENT,
     UNDER_OWNER,
+    UNDER_YOU,
     LoggedObject,
     ObjectFacts,
     acts_on_a_group,
@@ -816,7 +817,8 @@ class DeathLink:
     #: names no controller, which CR 110.2a puts under the ability's
     #: controller), ``you`` (Cloudshift), ``redistributed`` (Thieves'
     #: Auction), ``opponent`` (Sol'Kanar the Tainted: ``back`` ``""``, CR
-    #: 110.2a); ``""`` where it does not come back. Read by nothing yet.
+    #: 110.2a); ``""`` where it does not come back. Read by the blink views
+    #: and by :func:`kept_by_you`.
     under: str = ""
     #: Whether what comes back is not the face that left (CR 712.14: a
     #: double-faced card put onto the battlefield enters front face up; CR
@@ -4723,6 +4725,28 @@ class _Return(NamedTuple):
     returns: str = ""
     under: str = ""
     transformed: bool = False
+
+
+#: Whose permanent a link can take that can be an opponent's.
+_CAN_BE_THEIRS: frozenset[str] = frozenset({"theirs", "either"})
+
+
+def kept_by_you(link: DeathLink) -> bool:
+    """Whether a leave link exiles a permanent that can be an opponent's
+    (``whose`` ``theirs`` or ``either``) and the same ability returns it under
+    its own controller's control (``back`` ``blink``, ``under`` ``you``):
+    "Exile target creature ... put it onto the battlefield under your control"
+    (Housemeld). An opponent's permanent does not come back to its controller
+    (CR 400.7: a new object; CR 110.2, 110.2a: it enters under the control of
+    the player the effect names), so for it the link is no blink but removal
+    (the coordinator's G122 (3), G66's test); a permanent of your own it takes
+    comes back under your control, a blink as before. Read by the removal
+    label (``labels.removes``) and the removal number (``impact``)."""
+    return (
+        link.back == "blink"
+        and link.under == UNDER_YOU
+        and link.whose in _CAN_BE_THEIRS
+    )
 
 
 def _comes_back(

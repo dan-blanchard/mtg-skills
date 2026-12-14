@@ -61,6 +61,7 @@ from mtg_utils._analysis.links.deaths import (
     death_waits,
     feeds,
     is_back_face,
+    kept_by_you,
     leave_links,
     returned_front_face_up,
 )
@@ -107,9 +108,14 @@ def removes(link: DeathLink) -> bool:
     leave the battlefield (``whose``), by an effect and not as a cost you pay
     (``role``), and the permanent does not come straight back (``back``: a
     blink returns it within the same ability). An exile that lasts until the
-    card leaves (Oblivion Ring) is removal while it lasts."""
+    card leaves (Oblivion Ring) is removal while it lasts. An exile the same
+    ability returns under YOUR control (``deaths.kept_by_you``: Housemeld,
+    Vindictive Triumph) does not bring an opponent's permanent back to its
+    controller: removal (the coordinator's G122 (3))."""
     return (
-        link.whose in _NOT_ONLY_YOURS and link.role != "cost" and link.back != "blink"
+        link.whose in _NOT_ONLY_YOURS
+        and link.role != "cost"
+        and (link.back != "blink" or kept_by_you(link))
     )
 
 
@@ -1021,7 +1027,9 @@ def land_removal_kinds(links: Sequence[DeathLink]) -> frozenset[str]:
 # The blink labels (ADR-0070, "the blink labels: three facts and a view per
 # key"): a blink is a permanent that leaves the battlefield and comes straight
 # back (CR 400.7: a new object; CR 603.6a, 603.6c: it enters and leaves). No
-# blink view is removal (:func:`removes` takes no ``back`` ``blink``), and none
+# blink view is removal (:func:`removes` takes no ``back`` ``blink`` but an
+# opponent's permanent returned under your control, ``deaths.kept_by_you``,
+# which :func:`blinks` refuses), and none
 # is in :data:`KEY_VIEWS`, whose per-card form reads the removal links alone
 # (:func:`card_key_view_links`): :data:`BLINK_KEY_VIEWS` indexes them. The two
 # blink keys' lanes emit on them (ADR-0070, "the blink lanes become labels").
