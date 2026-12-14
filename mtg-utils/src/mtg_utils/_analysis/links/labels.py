@@ -199,8 +199,20 @@ def sweeps_for_the_row(link: DeathLink) -> bool:
     and "all Curses attached to you" (Witchbane Orb) take what rides on one
     permanent or player. A sweep of a population with a rider beside it ("all
     creatures and all permanents attached to creatures" — End Hostilities)
-    is no rider."""
-    return sweeps(link) and removes_for_the_row(link) and not link.rider
+    is no rider. Nor a sweep of the card's own combat (``own_combat``: the
+    owner's rulings of 2026-12-13, "a sweep of one combat's creatures is in
+    the label and not served as a board wipe", and 2026-12-15, "sweeps of all
+    attackers stay board wipes"): "Whenever this creature becomes blocked, it
+    deals 1 damage to each creature blocking it" (Battle-Scarred Goblin),
+    "destroy all creatures blocking or blocked by it" (Abu Ja'far); "Exile
+    all attacking creatures target player controls" (Settle the Wreckage)
+    stays a board wipe."""
+    return (
+        sweeps(link)
+        and removes_for_the_row(link)
+        and not link.rider
+        and not link.own_combat
+    )
 
 
 def sweeps_for_a_row(card: dict, board: Board) -> bool:
