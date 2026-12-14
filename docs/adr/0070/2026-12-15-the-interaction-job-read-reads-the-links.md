@@ -173,7 +173,7 @@ and Talismans, which the walk read as damage answers, leave); five hold a card t
   (Angel of Condemnation 0.13 → 0.50, Trigon of Corruption 0.02 → 0.39: `activated_sac`
   1 → 0). Fixed in fix round 1 (below).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled after the review by the coordinator's G140: see "Fix round 1")
 
 1. **The 33 cards a removal-family key holds by a bridge-ledger row or a link gap**
    (`out-with-key.txt`: Grim Contest, Keranos, God of Storms, Porcuparrot, Gimli, Mournful
@@ -338,3 +338,42 @@ change no lane.
   kill; Kraul Whipcracker 0.64 reads a token-only destroy at breadth 4.
 - A restated arm has no planeswalker or battle link (Unholy Heat's six damage reads one
   type).
+
+### The verification, the rescore, the owner's decision and the merge
+
+- Fix round 1's independent verification
+  (`~/mtg/tuner-work/cause-graph/drafts/verify-job-read-links-fix1.md`, with its addendum
+  on item 3 (c)): VERIFIED. `unit_index` is set on every link a unit's walk builds; the
+  choice sorts on score and ties keep the old order; no weight changed (the numeric grep
+  of the diff finds nothing); `weighed` is the same expression moved, so the other six
+  jobs' reads are unchanged; `labels.kills_one_by_its_route` is exactly the old route
+  test and the preset arm's boolean is unchanged; the narrow granted-sacrifice condition
+  takes exactly nine non-answers; the census against main recounts exactly (7,083
+  answered to 5,180; 1,980 out, 77 in, 990 changed).
+- The coordinator's runs on the round's head f0109b79
+  (`~/mtg/tuner-work/cause-graph/impact/verify-job-read-links-fix1/`): lint, format and
+  types clean; the whole mtg-utils suite 16,071 passed and the whole deck-forge suite
+  3,023 passed, under an empty HOME and cache; three mutations each fail named tests
+  (`coordinator-mutations-f0109b79.txt`: the verb match put back; breadth first put back;
+  the granted-sacrifice exclusion removed).
+- The rescore, N183 against N176 on the 55 precons, on the branch rebased onto main
+  e077c21a: 85 changed pairs on 20 decks (the 25: 60 pairs, 21 adds, 2 cuts; held-out:
+  18, 8, 0; fresh: 7, 2, 0), most pairs the same add re-paired, 31 real card changes.
+  Guide adds 6 lost and 3 won, one guide cut lost (reported, never a gate). The review's
+  section S traced N181's changes; three of N183's are logged as WORSE: Virtue and Valor
+  takes Berserk over Sheltered by Ghosts (Berserk's link drops "if it attacked this
+  turn"); Sultai Arisen upgrades Putrefy and Tear Asunder into two counterspells (Negate;
+  An Offer You Can't Refuse) where one was Pongify; Blood Rites takes Braids, Arisen
+  Nightmare over Tragic Slip (accepted by the owner in N154). N183's changes that N181 did
+  not have were read by the coordinator alone, not traced: Tinker Time takes Prismari
+  Command and Parallel Lives where it took Chainsaw and Primal Vigor; Eldrazi Incursion
+  takes Ulamog, the Defiler and Banner of Kinship where it took It That Betrays and Bane
+  of Bala Ged; World Shaper takes Assassin's Trophy where it took Lightning Bolt.
+- The owner, by picker (2026-12-14): "Merge now, Berserk next": Berserk's delayed-trigger
+  condition is the next small scored slice, in the verifier's narrow shape.
+- The merge gate: ONE full dump of the rebased head from main's checkout against main's
+  baseline `82dbf401…` (`impact/job-read-links-fix1/dump-ebc666ae/`,
+  `verdict-mine-ebc666ae.txt`): "VERDICT: nothing the tuner reads moved": the kit dumps
+  no job read, and the two shared views the round refactored (`labels.removes_one`, the
+  preset's toughness arm) move no lane, number, link fact or need page.
+
