@@ -20,7 +20,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Oathkeeper's exile read as an answer though Equipment attaches only to your own
   creature (CR 702.6a: the link's side); Weight of Conscience's tap cost and Yoke of the
   Damned's "When a creature dies" are on no link, so both gained `unconditional`;
-  Display of Dominance is restricted on every arm and should be conditional;
+  Display of Dominance is restricted on every arm and should be conditional; `Type:`
+  and `Non:` tokens hold real restrictions that do not count (older than the slice: Go for
+  the Throat's "nonartifact" reads unconditional, 0.57, where Doom Blade's "nonblack" and
+  Terror's read conditional, 0.35);
   Mythos of Nethroi's condition, Floodpits Drowner's stun counter, Stalking Yeti's fight
   in words, and the Equipment rider of Eaten by Spiders and Soul Nova read as an answer
   (`~/mtg/tuner-work/cause-graph/impact/job-read-unconditional/`).

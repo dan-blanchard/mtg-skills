@@ -188,3 +188,32 @@ scoring run's.
    `Mountain`, `Attraction`; Haazda Exonerator, Turn to Dust, Active Volcano). Built as a
    condition by reading 2's wording ("not a card type"); the alternative is a breadth fact
    of one type.
+
+### The independent review, the scoring run, the owner's decision and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-job-read-unconditional.md`, a
+  fresh agent): MERGE AFTER TEXT FIXES (applied above), with one thing for the owner
+  first: reading 1 is a new reading of every fight and bite, not an undo (above). Both
+  conditions are on link facts; the number grep finds only a CR number; all 54 subtype
+  restrictions are real; the recount agrees (246 changed, all down: 192 by reading 1, 54
+  by reading 2); both mutations fail named tests. A gap older than the slice, logged:
+  `Type:` and `Non:` hold real restrictions that do not count (Go for the Throat 0.57 is
+  unconditional where Doom Blade and Terror, 0.35, are not).
+- Scoring run N186 against N183 (the 55 precons), on the head rebased onto main 68d83bf4:
+  14 changed pairs on 4 decks. Virtue and Valor takes Sheltered by Ghosts again where it
+  took Berserk (the cut Warbriar Blessing reads 0.42 again); Death Toll takes Go for the
+  Throat where it took Accursed Marauder; Call for Backup takes Abrade where it took
+  Lightning Bolt; Quandrix Unlimited changes 9 pairs (Counterspell, Negate and Scourge of
+  Fleets in; Pongify, Wan Shi Tong, Librarian and Wave Goodbye out, two of them guide
+  adds; Rapid Hybridization newly cut).
+- The owner, by picker (2026-12-15), shown the three values and N186: every fight or bite
+  is conditional (quoted under reading 1). The stops and the noncreature-subtype offer:
+  the coordinator's G146.
+- The coordinator's run on the frozen head 2c615ab1: lint, format and types clean; the
+  whole mtg-utils suite 16,124 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: ONE full dump of the head from main's checkout against main's baseline
+  `e67085f9…` (`~/mtg/tuner-work/cause-graph/impact/job-read-unconditional/dump-42d4beb5/`,
+  `verdict-mine-42d4beb5.txt`): "VERDICT: nothing the tuner reads moved": the kit dumps no
+  job read; the census is the proof.
+
