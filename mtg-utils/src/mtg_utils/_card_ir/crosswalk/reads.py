@@ -12055,6 +12055,34 @@ def target_check(condition: object) -> object | None:
     return check if tag_of(check) == "Typed" else None
 
 
+def delayed_object_check(root: object, effect_node: object) -> object | None:
+    """The filter a delayed triggered ability's first instruction checks its
+    own object against, where phase puts the check on the clause that
+    creates the ability (CR 603.7a) and not on the ability's body ("At the
+    beginning of the next end step, destroy that creature if it attacked
+    this turn." — Berserk: ``TargetMatchesFilter`` on the
+    ``CreateDelayedTrigger``'s clause, the ``Destroy`` on ``ParentTarget``):
+    :func:`target_check` of the creating clause's condition, for an
+    instruction that is the body's own clause (:func:`_delayed_creator`)
+    and acts on the object that check names, the parent target. ``None``
+    for any other instruction, a turned-over check ("if it didn't attack
+    this turn") or any other condition of the creating clause. The one read
+    of that text: the removal links carry it as what the object has to be
+    (``DeathLink.narrowed``); the terms record marks the creating clause's
+    condition as that fact's (``terms.Condition.read_as``), since it is
+    that clause's own target check."""
+    if tag_of(getattr(effect_node, "target", None)) != "ParentTarget":
+        return None
+    index = _owner_index(root)
+    found = index.owners.get(id(effect_node))
+    if found is None:
+        return None
+    creator = _delayed_creator(index, found[0])
+    if creator is None:
+        return None
+    return target_check(getattr(creator, "condition", None))
+
+
 def recipient_check(condition: object) -> tuple[object, bool] | None:
     """The check a static ability's own condition makes of the creature it
     applies to, as (the filter, whether the check is turned over): phase's

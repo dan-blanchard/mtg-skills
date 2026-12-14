@@ -1424,6 +1424,9 @@ class Board:
             # for whichever attack suits it, so every opponent's creatures
             # count at these shares (stated for Commander)
             "Attacking": self.attacking_in_an_attack,
+            # one that attacked this turn, read as an attacking one
+            # (:data:`_ATTACKED`)
+            "AttackedThisTurn": self.attacking_in_an_attack,
             "Blocking": self.blocking_in_an_attack,
             # the creatures in combat with the card: how often it fights is
             # read by ``per_use``, not as a share of the board
@@ -2514,7 +2517,7 @@ def per_use(
     # one player controls (Angrath, Minotaur Pirate's -11)
     named = board.names(link.narrowed)
     there = sum(board.creatures_on(one) for one in sides) * named
-    attackers = link.reach == "all" and "Attacking" in link.narrowed
+    attackers = link.reach == "all" and bool(_ATTACKED & set(link.narrowed))
     one_players = link.one_player or attackers or link.active_player
     if one_players:
         # one player's: a sweep of what one player controls, the attacking
@@ -2527,7 +2530,9 @@ def per_use(
     # rate (``combat_rate``, ``attacking_in_an_attack``); so is an opposing
     # creature when the card's own combat is with one (it blocks, is
     # blocked, deals combat damage to a creature)
-    combatant = "CombatRelation" in link.narrowed or "Attacking" in link.narrowed
+    combatant = "CombatRelation" in link.narrowed or bool(
+        _ATTACKED & set(link.narrowed)
+    )
     combatant = combatant or bool(link.combat and _COMBAT_STATES & set(link.narrowed))
     met = link.combat in _MEETS_A_CREATURE
     # an ability of a creature card of yours counts your creatures on the
@@ -2834,9 +2839,19 @@ _MEETS_A_CREATURE: frozenset[str] = frozenset(
     {"blocks", "becomes_blocked", "blocksorbecomesblocked", "damage_creature"}
 )
 
+#: The narrowing tokens of an attacking creature: one attacking, and one that
+#: attacked this turn (phase's ``AttackedThisTurn``: "destroy that creature
+#: if it attacked this turn" at the next end step — Berserk), which the board
+#: reads alike: a card that names it is held until an attack as one naming
+#: an attacking creature is, and the creatures that attacked in a turn are
+#: those that were attacking (CR 508.4 leaves out only a creature put onto
+#: the battlefield attacking, which "never 'attacked'"; the board has no
+#: share for it).
+_ATTACKED: frozenset[str] = frozenset({"Attacking", "AttackedThisTurn"})
+
 #: The narrowing tokens of a combat state.
 _COMBAT_STATES: frozenset[str] = frozenset(
-    {"Attacking", "Blocking", "Either:Attacking|Blocking"}
+    {*_ATTACKED, "Blocking", "Either:Attacking|Blocking"}
 )
 
 #: Narrowings that name a creature by what it did in combat, whose kills the
@@ -4063,7 +4078,7 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
         and "Creature" in link.types
         and link.whose in ("theirs", "either")
         and not link.combat
-        and not ({"Attacking", "Blocking", "CombatRelation"} & set(link.narrowed))
+        and not ({*_ATTACKED, "Blocking", "CombatRelation"} & set(link.narrowed))
         and board.reads(link.narrowed)
         and sized
         and not link.faces

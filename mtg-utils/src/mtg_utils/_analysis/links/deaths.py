@@ -95,6 +95,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cost_mana_value,
     counter_kind_any,
     damage_target_names_a_player,
+    delayed_object_check,
     delayed_trigger_conditions,
     edict_giver,
     effect_conditional,
@@ -2581,10 +2582,15 @@ def _target_check(root: object, node: object) -> object | None:
     its own wrapper's condition (``reads.target_check``), which the terms
     record marks that condition by, so the link carries it as its narrowing
     and not also as a condition (``terms.carried``); ``None`` for any other
-    instruction."""
+    instruction. A delayed triggered ability's first instruction takes the
+    check the clause creating it makes of its object ("At the beginning of
+    the next end step, destroy that creature if it attacked this turn." —
+    Berserk: ``reads.delayed_object_check``), the same text read the same
+    way."""
     if root is None:
         return None
-    return target_check(effect_wrapper_field(root, node, "condition"))
+    own = target_check(effect_wrapper_field(root, node, "condition"))
+    return own if own is not None else delayed_object_check(root, node)
 
 
 #: The counts an amount can be that the board reads: the X its player picks.
