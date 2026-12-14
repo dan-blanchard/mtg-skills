@@ -341,7 +341,13 @@ the link gaps the census found", 2026-12-13; census
   (Ambrosia Whiteheart, Candlekeep Sage, Garna, the Bloodflame, Lobelia, Defender of Bag
   End, Miles O'Brien, Transporter Ops, The Sentry, Golden Guardian, Tuvok, Chief Tactical
   Officer): whether the payload read should take any of them (Garna's return, Lobelia's
-  exile to play, Candlekeep Sage's granted enters draw) is the owner's, not decided. The
+  exile to play, Candlekeep Sage's granted enters draw) was read by the review: Candlekeep
+  Sage (a draw its grant gives commander creatures on entering or leaving, which a blink
+  re-delivers twice: the parsed read misses granted triggers) and Lobelia (each entry
+  exiles new cards it can play) deserve the avenue; Garna (and Twilight Shepherd in the
+  99) only return what died that turn: arguable; the two self-bounces, The Sentry's token
+  for an opponent and Tuvok are rightly out. The coordinator's G135: merged as built; the
+  payload read's two gaps are a small slice of their own. The
   `blink` preset's maker filter (`lanes.blink_flicker_is_maker`,
   `blink_flicker_maker_present`, `theme_presets._blink_maker_concept` /
   `_blink_maker_from_signals`) now filters nothing out, every `blink_flicker` signal being

@@ -96,6 +96,7 @@ no payload the parsed read takes (a bounce of your own permanent, a token for an
 combat-step condition), and no blink is offered them. Reading two: some carry a value a
 blink would re-deliver (Garna's return, Lobelia's exile to play, Candlekeep Sage's granted
 draw), which a wider `self_etb_payload` would take; the backlog holds the question.
+Twilight Shepherd, in the 99, has Garna's shape.
 
 ### Proof
 
@@ -111,7 +112,30 @@ Lost hold no `blink_flicker` and keep `self_etb_payload`; Fblthp as a commander 
 value to re-deliver" and not "Blink / flicker"; Cloudshift keeps the HIGH maker key): with
 the floor's arm restored the first four fail, with the maker lane emptied the last
 (`mutations.txt`). CI's checks and the standing checks on the final head:
-`ci-<sha>.txt`, `standing-checks-<sha>.txt` in the outputs folder. Scoring decks whose
+`ci-643a896c.txt`, `standing-checks-643a896c.txt` (standing checks: PASS) in the outputs folder. Scoring decks whose
 commander loses the avenue (`decks.txt`): VirtueAndValor_WOC (Ellivere of the Wild Court),
 AhoyMateys_LCC (Admiral Brass, Unsinkable), TrickyTerrain_M3C (Omo, Queen of Vesuva), each
 keeping "ETB value to re-deliver".
+
+### The review, the scoring run and the reading
+
+An independent review (`~/mtg/tuner-work/cause-graph/drafts/review-blink-floor.md`, on the
+frozen copy at 643a896c): merge after text fixes, the code right. Its own queries over the
+two dumps: 2,068 cards differ, by the low `blink_flicker|you|` ident alone, none still
+holds it, and every other table differs by no row. Of a seeded 20 legal cards that lost
+the mark none blinks another permanent and none lost `self_etb_payload`; the commander
+counts (388 / 384 / 377 / 7) recount; a seeded 15 of the 377 each still open "ETB value to
+re-deliver" for a reason their text gives; `metrics.focus` can no longer pick "Blink /
+flicker" as a commander's own axis, which is the ruling, and `discovery._novelty` only
+reorders deck-forge's commander discovery. The floor arm restored fails the same four
+tests. Of the seven commanders that open neither avenue it read Candlekeep Sage and
+Lobelia, Defender of Bag End as deserving one (the parsed read misses a granted enters
+trigger and an exile to play), Garna, the Bloodflame as arguable, and the two
+self-bounces, The Sentry's token for an opponent and Tuvok as rightly out.
+
+Scoring run N175 (the tuner on the 55 precons at 643a896c against N173): no changed swap
+on any of the three sets, the three decks whose commander loses the avenue included.
+
+The reading (the coordinator's G135, under the owner's delegation): merged as built; the
+two commanders the parsed read should take are a gap of `self_etb_payload`, a small slice
+of its own (the backlog); a self-bounce on entering is no enters value to re-deliver.
