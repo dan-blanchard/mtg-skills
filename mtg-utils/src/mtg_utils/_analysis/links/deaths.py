@@ -139,6 +139,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     moved_by_each_scoped_player,
     names_attached_object,
     names_no_watched_object,
+    names_tokens_it_made,
     negative_pt_field,
     once_with_its_removal,
     opponent_chose_before,
@@ -2259,6 +2260,10 @@ def _link(
         delivery=delivery,
         repeatable=repeatable,
         verb=tag,
+        # "destroy all tokens created with this enchantment" (Tombstone
+        # Stairwell): only the tokens the card's own ability made (CR 607.2c),
+        # whoever controls them
+        tokens_only=names_tokens_it_made(node, unit),
         types=types,
         to=to,
         **(_comes_back(tree, unit, node, root)._asdict() if to == "exile" else {}),

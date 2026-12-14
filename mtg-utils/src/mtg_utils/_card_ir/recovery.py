@@ -62,6 +62,7 @@ from mtg_utils._card_ir.clause_grammar import (
     sentence_limits,
     states_exile_instead,
     static_token,
+    tokens_created_with_the_card,
     trigger_condition_end,
     unless_by_its_controller,
     with_elided_library,
@@ -2053,6 +2054,49 @@ def mark_populations(
     return tuple(out) if changed else effects
 
 
+#: The filter properties a "tokens created with this card" filter carries:
+#: ``Token``, with ``Another`` at most ("all other tokens created with this
+#: creature" — Faerie Artisans).
+_CREATED_WITH_PROPERTIES = frozenset({"Token", "Another"})
+
+
+def _names_only_tokens(target: object) -> bool:
+    """A ``Typed`` filter of tokens and no card type: ``Token``, with
+    ``Another`` at most."""
+    properties = {tag_of(p) for p in list_field(target, "properties")}
+    return (
+        tag_of(target) == "Typed"
+        and not list_field(target, "type_filters")
+        and "Token" in properties
+        and properties <= _CREATED_WITH_PROPERTIES
+    )
+
+
+def mark_created_with(
+    effects: tuple[ConceptNode, ...], description: str
+) -> tuple[ConceptNode, ...]:
+    """``effects`` with each effect on a filter of tokens alone marked
+    (``ConceptNode.created_with_it``) where the ability's own text names the
+    tokens created with the card itself
+    (``clause_grammar.tokens_created_with_the_card``: "destroy all tokens
+    created with this enchantment" — Tombstone Stairwell; "exile all tokens
+    created with it" — Arcane Artisan). CR 607.2c: such an ability is linked
+    to the card's ability that made them and refers only to the objects that
+    ability put onto the battlefield, whoever controls them; phase has no form
+    for the link and types every token. The node is left as phase wrote it
+    (or as ``misparsed_shapes`` wrote its controller); the mark is the
+    overlay's (``reads.names_tokens_it_made`` reads it)."""
+    if not tokens_created_with_the_card(description):
+        return effects
+    marked = tuple(
+        replace(c, created_with_it=True)
+        if _names_only_tokens(getattr(c.node, "target", None))
+        else c
+        for c in effects
+    )
+    return marked if any(c.created_with_it for c in marked) else effects
+
+
 def mark_sacrificed_its(
     effects: tuple[ConceptNode, ...], description: str
 ) -> tuple[ConceptNode, ...]:
@@ -2456,15 +2500,18 @@ def apply_unimplemented_recovery(
             if recovered is not granted:
                 object.__setattr__(body, GRANTED_RECOVERY_ATTR, recovered)
         new_effects = mark_unread(
-            mark_sacrificed_its(
-                mark_populations(
-                    mark_perpetual_cards(
-                        _with_body_keywords(
-                            recover_concepts(unit.effects, unit, table, tree.name),
-                            tree.name,
+            mark_created_with(
+                mark_sacrificed_its(
+                    mark_populations(
+                        mark_perpetual_cards(
+                            _with_body_keywords(
+                                recover_concepts(unit.effects, unit, table, tree.name),
+                                tree.name,
+                                unit,
+                            ),
                             unit,
                         ),
-                        unit,
+                        descriptions[id(unit)],
                     ),
                     descriptions[id(unit)],
                 ),

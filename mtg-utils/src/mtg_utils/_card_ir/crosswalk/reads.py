@@ -11671,6 +11671,18 @@ def acts_on_a_group(eff: object, unit: AbilityUnit | None = None) -> bool:
     )
 
 
+def names_tokens_it_made(eff: object, unit: AbilityUnit | None) -> bool:
+    """Whether an effect of ``unit`` acts only on tokens created with the card
+    itself, as the recovery stage marked it (``ConceptNode.created_with_it``:
+    "destroy all tokens created with this enchantment" — Tombstone
+    Stairwell). CR 607.2c: such an ability is linked to the card's ability
+    that made them and refers only to the objects that ability put onto the
+    battlefield."""
+    return unit is not None and any(
+        c.created_with_it and c.node is eff for c in unit.effects
+    )
+
+
 def group_grant_statics(
     ability_like: object, unit: AbilityUnit | None = None
 ) -> dict[int, object]:

@@ -104,32 +104,37 @@ def test_hate_mirage_keys_are_twinflames():
 
 
 @pytest.mark.parametrize(
-    ("name", "reach", "yours"),
+    ("name", "reach"),
     [
         # "At the beginning of your upkeep, you may exile any number of tokens
         # created with this creature. If you do, put that many +1/+1 counters
         # on this creature." Its Tetravites only (CR 607.2c), which it creates
         # for its controller (CR 111.2): main read any token, either side,
         # 0.2072 / 0.4576 / 1.2137 of the opponents' permanents, in every
-        # removal row. Your own side is read as before.
-        ("Tetravus", "one", (0.2713, 0.6964, 0.8982)),
+        # removal row. Your own side read 0.2713 / 0.6964 / 0.8982 of your
+        # creatures until the own-token cleanups (ADR-0070's amendment of that
+        # name): the link takes only its own tokens (``tokens_only``), which
+        # the removal number does not count.
+        ("Tetravus", "one"),
         # "Whenever a nontoken creature an opponent controls enters, create a
         # token that's a copy of that creature except it's an artifact in
         # addition to its other types. Then exile all other tokens created
-        # with this creature." Main 0.2285 / 0.2982 / 1.2600.
-        ("Faerie Artisans", "all", (0.2981, 0.4210, 0.6992)),
+        # with this creature." Main 0.2285 / 0.2982 / 1.2600; your own side
+        # 0.2981 / 0.4210 / 0.6992 until the own-token cleanups.
+        ("Faerie Artisans", "all"),
     ],
 )
-def test_tokens_created_with_the_card_are_yours(name, reach, yours):
+def test_tokens_created_with_the_card_are_yours(name, reach):
     card = test_card(name)
     (exile,) = card_leave_links(card)
     assert (exile.whose, exile.reach, exile.narrowed) == ("yours", reach, ("Token",))
+    assert exile.tokens_only
     assert not removes(exile)
     assert "exile_removal|you|" not in _keys(name)
-    for board, hand in zip(BOARDS, yours, strict=True):
+    for board in BOARDS:
         assert impact(card, board, "theirs")[0] == 0.0
         assert not removes_for_a_row(card, board)
-        assert hand - WITHIN < impact(card, board, "yours")[0] < hand + WITHIN
+        assert impact(card, board, "yours")[0] == 0.0
 
 
 # ── A dug card's exile typed on an earlier target ───────────────────────────

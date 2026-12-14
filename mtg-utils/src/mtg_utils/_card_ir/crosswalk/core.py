@@ -423,6 +423,13 @@ class ConceptNode:
     # written only by the recovery stage (``recovery.mark_populations``) and
     # read by ``reads.acts_on_a_group``.
     population: bool = False
+    # Whether the effect's token filter names only the tokens created with
+    # the card itself ("destroy all tokens created with this enchantment" —
+    # Tombstone Stairwell; CR 607.2c: linked to the card's own ability that
+    # made them, whoever controls them), which phase types as every token,
+    # written only by the recovery stage (``recovery.mark_created_with``) and
+    # read by ``reads.names_tokens_it_made``.
+    created_with_it: bool = False
     # What the ability's text says of a sacrifice phase types on an "it"
     # (``Sacrifice{target: ParentTarget}``, written for "sacrifice it", "its
     # controller sacrifices it" and a misbound "sacrifice this creature"
