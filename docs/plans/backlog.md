@@ -433,13 +433,9 @@ labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
 - **From its review (2026-12-14), the next slices.** (i) The four phase misparses served as
   exile removal are fixed (ADR-0070's amendment "four phase misparses the exile-removal key
   exposed", 2026-12-14: Chandra, Fire of Kaladesh; Hate Mirage; Tetravus and Faerie Artisans;
-  Nahiri's Warcrafting). HELD from it, no phase form or no read: Arcane Artisan, Dual Nature
-  and Tombstone Stairwell ("tokens created with it", made for other players too: read as
-  every player's tokens, in every removal row on main and now, Commander theirs 1.2859 /
-  1.1208 / 1.1900) and Saproling Burst (its token instruction parked: 1.1895):
-  "created with" needs a link fact for the tokens a card's own ability made (CR 607.2c), which
-  phase does not type; Tetravus's and Faerie Artisans's filter is "your tokens", wider than
-  the text on your own side. Hate Mirage targets creatures you don't control, a crime as cast
+  Nahiri's Warcrafting). Its HELD "created with" cards are done by ADR-0070's amendment
+  "own-token cleanups" (2026-12-14: the link carries `tokens_only`; what it left is the
+  next entry). Hate Mirage targets creatures you don't control, a crime as cast
   (CR 700.13), but leaves the crimes page with its exile key, and the crimes page that reads
   targeting (2026-12-14) takes it back only if the owner rules a crime by a spell that
   removes nothing of an opponent's a crime of the page's (its odd offer). (ii) DONE by that
@@ -453,12 +449,24 @@ labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   do not read: it is in `exile_removal` and missing from `exile_until_leaves` (main missed
   it too).
 
+- **From the own-token cleanups (2026-12-14), for the coordinator.** (a) A `tokens_only` link
+  whose tokens can be another player's (Tombstone Stairwell: "each player creates"; Arcane
+  Artisan; Dual Nature) still feeds death and leave waits on every side
+  (`deaths.feeds`, `need_reads._death_rung`: a repeatable one is a supplier) but counts 0
+  there (`impact.counted_links`), and `impact.bodies` counts only the controller's tokens:
+  Tombstone Stairwell sits on the 24 Commander "opponents' creatures dying" pages at 0 (main
+  1.1900) and on any-creature pages at its own bodies, 3.4075 (main 5.2578). Candidates: as
+  built; the link counted on need pages only (main's numbers, every token at the board's
+  token share); the tokens made for other players counted (no reader). (b) Saproling Burst,
+  whose tokens are only yours (its token instruction is parked), is `either` and so a
+  supplier on opponents' death pages too.
+
 - **From the four misparses' review (2026-12-14); both already true on main.** (a)
-  `deaths.feeds` checks `tokens_only` but not a `Token` narrowing: Tetravus's and Faerie
-  Artisans's exile links (`narrowed ('Token',)`) feed waits that watch a NONTOKEN permanent
-  (Tokka & Rahzar, Unsupervised: "Whenever another nontoken creature you control leaves the
-  battlefield"; Genku, Future Shaper: "another nontoken permanent"): both sit on those
-  Commander pages at 0.8982 / 0.6992; fixing it changes a number. (b) The same
+  `deaths.feeds` checks `tokens_only` but not a `Token` narrowing: a link narrowed to tokens
+  that is not `tokens_only` can feed a wait that watches a NONTOKEN permanent. Tetravus and
+  Faerie Artisans, the cards that showed it, now carry `tokens_only` and left Tokka &
+  Rahzar, Unsupervised's and Genku, Future Shaper's pages (own-token cleanups, 2026-12-14);
+  no other card is known to hit it. (b) The same
   exile-and-return-transformed sentence written with "it" makes no link at all: Jecht,
   Reluctant Guardian and Conqueror's Galleon type the exile on `ParentTarget` with no
   earlier object, so they lack the self-blink fact Kytheon, Jace and now Chandra hold; the
