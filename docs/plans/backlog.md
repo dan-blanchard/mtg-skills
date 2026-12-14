@@ -669,8 +669,8 @@ labels: the link gaps the census found", 2026-12-13; census
   measured same-name share (the creatures that share a name with the one aimed at) on every
   board; one reading of "other" for both kinds of rider (Maelstrom Pulse, Echoing Ruin,
   Detention Sphere carry a `DistinctFrom` read at a second stated 0.5; Bile Blight, Echoing
-  Decay, Echoing Truth do not); the share on your own side (the opponents' token share is
-  read); Izzet Staticaster's {T} still counts once ("a recovered reading").
+  Decay, Echoing Truth do not); the share on your own side (the token share pooled over every board is read on both
+  sides); Izzet Staticaster's {T} still counts once ("a recovered reading").
 - **A typed trigger's event qualifier reads no condition** (seen with Rumbling
   Aftershocks): a filter on the event ("Whenever you cast a spell from your graveyard" —
   Burning Vengeance; "a black spell" — Deathbringer Liege) is read as no condition by the

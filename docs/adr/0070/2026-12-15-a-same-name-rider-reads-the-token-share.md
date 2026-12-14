@@ -25,7 +25,7 @@ above Murder (0.790).
   creature's name). The cards' rulings say the same ("a 1/1 Soldier creature token … is named
   "Soldier Token"").
 
-So on a singleton board two creatures share a name only where they are tokens or copies.
+So on a singleton board two creatures share a name only where they are tokens, copies, or cards whose own text lets a deck run any number of them (CR 101.1: Relentless Rats, Persistent Petitioners).
 
 ### The owner's ruling (rulings digest, 2026-12-15)
 
@@ -34,7 +34,7 @@ reads the board's measured token share, marked as carried (an upper bound); limi
 half until measured; the real share (creatures sharing the name of the one aimed at) is the
 measurement stage's.
 
-### The reading (commit 4efc5d4c)
+### The reading (commit c9fbaede; 4efc5d4c before the rebase)
 
 `Board.names` gives a token it has no reading for `Board._unread_share(token)`: the board's
 own `Board.token` share where the token is `SAME_NAME_PREDICATE` and the board is singleton
@@ -48,7 +48,8 @@ board's field (0.29 on Commander, 0.26 on Brawl, measured in phase's engine game
 read it as before (main's share). `Board.reads` stays False for the token, so the count-once
 whitelist (`_repeats`) and the timed sweep (`_timed_sweep`: "not 'with the same name'") are
 unchanged; the rider stays linear in the mean of opposing creatures. On the controller's own
-side (`yours`) the same share applies, as the half did.
+side (`yours`) the same share applies, as the half did. No output reports the mark; the
+census counts it (13 cards on Commander, three own-side values on Brawl).
 
 `DistinctFrom`: Maelstrom Pulse, Echoing Ruin, Echoing Calm, Wake of Destruction, Detention
 Sphere and Banishment carry `DistinctFrom` beside the same name, still read at the stated
@@ -94,6 +95,10 @@ Commander pages change in order (282 in values) and 34 Historic Brawl pages, by 
 values; no need on one side only. Scored precons holding a mover (`decks.txt`, 55 decks):
 GraveyardOverdrive_M3C and SquirreledAway_BLC, each Maelstrom Pulse.
 
+The events count, which the removal floor's guard reads, moves on 12 of the 13 cards with
+their numbers, and 279 Commander and 34 Historic Brawl need pages change order: "no row
+moves" does not mean nothing the tuner reads moves.
+
 ### The hand recomputation (`hand-recomputation.txt`, `hand_inputs.py`, `hand-inputs.txt`)
 
 Commander, opposing creatures, the rider link: cast_by(mv) (E29's arrival row for an instant
@@ -108,7 +113,7 @@ both under the targeted halves (0.651, 0.658), which stay the numbers.
 
 ### Proof
 
-Tests (`tests/mtg-utils/test_links_same_name_share.py`, commit 046420da; the earlier
+Tests (`tests/mtg-utils/test_links_same_name_share.py`, commit bf5ab42a, 046420da before the rebase; the earlier
 `test_links_same_name_numbers.py`'s Commander ranges moved to the new hand values), through
 `impact` and `card_link_impact` on testkit cards and the real boards: the share on Commander
 and Brawl is the board's `token`, carried, unread, `narrowing_basis` `(None, "carried")`;
@@ -127,14 +132,15 @@ HOME and cache (`pytest-mtg-utils.txt`, `pytest-deck-forge.txt`). A full dump an
 ### What stays known wrong
 
 - The real share is unmeasured: the creatures that share a name with the one aimed at. The
-  token share is an upper bound (tokens of different kinds have different names; a copy
-  that is no token is left out).
+  token share stands in for it and is likely above it (tokens of different kinds have
+  different names), though not strictly a bound: a copy that is no token and an any-number
+  card are left out. (The owner's ruling calls it an upper bound.)
 - Limited keeps the stated catch-all half (a 40-card deck may hold several copies of a card).
 - `DistinctFrom` still reads the stated half beside the same name (Maelstrom Pulse's kind), as
   before: one reading of "other" for both kinds of rider is still open.
 - Izzet Staticaster's {T} ability still counts once (its "a recovered reading" word).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled after the review by the coordinator's G150: the own side as built; `DistinctFrom` as built for now, its reading 1 beside the share a question for the owner in a later slice)
 
 - **`DistinctFrom` beside the token share.** Reading one (as built): it keeps its stated half,
   the typed "other" riders reading half of Bile Blight's kind, as before (Maelstrom Pulse's
@@ -143,5 +149,6 @@ HOME and cache (`pytest-mtg-utils.txt`, `pytest-deck-forge.txt`). A full dump an
   it: Maelstrom Pulse's rider 1.222 by the same arithmetic, over its targeted half, its number
   1.222 (Detention Sphere, Banishment and Echoing Ruin's kind alike).
 - **The controller's own side.** Reading one (as built): `yours` reads the same token share
-  (Deputy of Detention 0.357 on Commander). Reading two: the share of your own creatures that
-  are tokens, for which the board has no figure of its own.
+  (Deputy of Detention 0.357 on Commander). Reading two: a share of your own creatures alone;
+  the board's figure pools every board (E16, E17: "each creature on any board"), so it
+  already covers yours.
