@@ -3988,23 +3988,20 @@ def test_debuff_makers_anchors(name, ident):
 
 
 @pytest.mark.parametrize(
-    ("name", "lowers_toughness"),
+    "name",
     [
-        ("Bile Blight", True),  # -3/-3 until end of turn
-        ("Dead Weight", True),  # a static -2/-2 Aura
-        ("Black Sun's Zenith", True),  # -1/-1 counters
-        ("Animate Dead", False),  # -1/-0 on the creature it returns
-        ("Chant of the Skifsang", False),  # -13/-0
+        "Bile Blight",  # -3/-3 until end of turn
+        "Dead Weight",  # a static -2/-2 Aura
+        "Black Sun's Zenith",  # -1/-1 counters
+        "Animate Dead",  # -1/-0 on the creature it returns
+        "Chant of the Skifsang",  # -13/-0
     ],
 )
-def test_toughness_debuff_is_the_debuff_that_can_kill(name, lowers_toughness):
-    """Every card here fires ``debuff_makers``; only a shrink that lowers
-    toughness can kill (a creature at 0 toughness dies, CR 704.5f), which is
-    what the ``removal`` preset reads (``toughness_debuff``)."""
-    from mtg_utils._analysis.lanes import toughness_debuff
-
+def test_debuff_makers_holds_power_only_shrinks(name):
+    """Every card here fires ``debuff_makers``, a power-only shrink included;
+    the ``removal`` preset reads a targeted shrink to toughness 0 off the links
+    instead (``links.labels.shrinks``: ``test_removal_preset_toughness_arm``)."""
     assert "debuff_makers" in _keys(name)
-    assert toughness_debuff(_tree(name)) is lowers_toughness
 
 
 @pytest.mark.parametrize("name", ["Darksteel Mutation", "Glorious Anthem"])
