@@ -18,6 +18,9 @@ from mtg_utils._analysis.links.labels import (
 from mtg_utils._card_ir.crosswalk.reads import (
     RIDER_ATTACHED,
     RIDER_SAME_NAME,
+    combat_with_its_source,
+    effect_filter,
+    names_combatants,
     or_arms,
     sweep_rider,
     tag_of,
@@ -205,3 +208,43 @@ def test_a_sweep_of_all_attackers_or_blockers_stays_a_board_wipe(name):
     assert not any(link.own_combat for link in links)
     assert all(sweeps_for_the_row(link) for link in links)
     assert _sweep_label_concept(test_card(name))
+
+
+def _mass_filter(name: str):
+    """The filter of the card's one mass instruction (a ``*All`` effect)."""
+    (filt,) = [
+        effect_filter(cnode.node)
+        for tree in trees_for(test_card(name))
+        for unit in tree.iter_units()
+        for cnode in unit.effects
+        if (tag_of(cnode.node) or "").endswith("All")
+    ]
+    return filt
+
+
+@pytest.mark.parametrize(
+    ("name", "with_its_source", "combatants"),
+    [
+        # "each creature blocking it": ``BlockingSource``
+        ("Battle-Scarred Goblin", True, False),
+        # "all creatures blocking or blocked by it": ``CombatRelation`` on
+        # ``subject: Source``
+        ("Abu Ja'far", True, False),
+        # "all creatures blocking or blocked by target creature": another
+        # creature's combat (``subject: ParentTarget``)
+        ("Trial // Error", False, False),
+        # "all creatures that were blocked by that creature this turn", the
+        # target creature with defender (``subject: AnaphoricTarget``)
+        ("Glyph of Doom", False, False),
+        # "each attacking creature and each blocking creature"
+        ("Goblin Swine-Rider", False, True),
+        ("Settle the Wreckage", False, True),
+        # "each creature that player controls": no combatant
+        ("Balefire Dragon", False, False),
+    ],
+)
+def test_the_two_combat_filters(name, with_its_source, combatants):
+    """The shared reads ``own_combat`` is built on, on the real filters."""
+    filt = _mass_filter(name)
+    assert combat_with_its_source(filt) is with_its_source
+    assert names_combatants(filt) is combatants
