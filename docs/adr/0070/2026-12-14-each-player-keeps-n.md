@@ -162,7 +162,7 @@ mean_on(theirs, turn)): 7.152851 and 6.187861, both as before.
   and Wrath of God as before; The Day of the Doctor, Slaughter the Strong, Stick Together and
   Balancing Act keep nothing; Archfiend, Liliana and Ajani theirs, Cataclysm either; Ajani's
   numbers. `test_links_removal_key_misreads.py` keeps Last One Standing at no keep, and
-  `test_links_deaths.py`'s Archfiend row now reads theirs (commit 48083a1d). Each fails with
+  `test_links_deaths.py`'s Archfiend row now reads theirs (commit 78012273). Each fails with
   its fix removed (`mutations.txt`: four mutations, each failing its tests, restored after).
   No misparse row, so no canary.
 - The census above (`census.txt`): 6 cards' link facts, no others.
@@ -172,7 +172,7 @@ mean_on(theirs, turn)): 7.152851 and 6.187861, both as before.
   errored links; link facts differ on every card with a leave link (9,888), the new
   `kept_in_all` field written on every link, of which the census shows the 6 above change;
   need pages (Commander 284 of 503, Historic Brawl 168 of 342) change in value only for the
-  census's cards (Ajani, Archfiend, Duneblast, Liliana, Mount Doom: `need-pages.txt`), the
+  census's cards (Ajani, Archfiend, Duneblast, Liliana, Mount Doom: `need-pages.txt`) (Archfiend of Depravity leaves 239 Commander pages for your creatures dying or leaving, where it sat at 0; Ajani leaves 3 Commander and 2 Historic Brawl "creatures that sacrificed" pages; Liliana and Ajani move down a rung, reach one from all, on 239 and 236 Commander pages), the
   rest of each change those cards' places; the clean-card samples equal. No precon of the 55
   scored holds a mover (`decks.txt`).
 - The standing checks (`standing-checks-0a35ceba.txt`): PASS (a/b 40 PASS, c PASS), equal to
@@ -189,9 +189,10 @@ mean_on(theirs, turn)): 7.152851 and 6.187861, both as before.
   is below the stated mean the plain sweep reads (2.73), so a keep of one lowers your side by
   1.26 creatures a use; Divine Reckoning and Cataclysm read it so today.
 - Duneblast's kept creature is read as the controller's own (the stated reading of
-  `Not:chosen`); a controller with no creature of their own keeps none of theirs.
+  `Not:chosen`); a controller with no creature of their own could spare an
+  opponent's; the number reads that free option as not taken.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; the kept creature on the caster's own side settled as built by the coordinator's G151; the stopped cards left as they read, Slaughter the Strong's kind a question for the owner)
 
 - Last One Standing's random keep: (a) as today, a full sweep on both sides; (b) Duneblast's
   reading, one kept on your side (Commander yours 2.1111 to 1.1335); (c) one kept a player

@@ -144,7 +144,14 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   4 a player (full sweeps); Balancing Act keeps the fewest player's count of permanents (one
   permanent a player); Stick Together keeps a party (CR 700.8d), its choice parked and its
   link untyped (0); The Day of the Doctor keeps up to three Doctors (a full sweep on your
-  side). Duneblast's and Mount Doom's controller-chosen keep is built (`kept_in_all`).
+  side). Duneblast's and Mount Doom's controller-chosen keep is built (`kept_in_all`). The Nipton
+  Lottery keeps one creature at random, as Last One Standing (a full sweep); Deadly Vanity
+  (Selfless Glyphweaver) is Duneblast's shape ("Choose a creature or planeswalker, then
+  destroy all other creatures and planeswalkers") but its link carries no `Not:chosen` and
+  no keep: a full sweep on both sides, Commander 4.4342 / 2.4604; its phase record not
+  inspected. Older than the slice: `past_kept` reads the spread's mean of creatures (2.19
+  on Commander) where a plain sweep reads the stated 2.73, so Duneblast's own side drops
+  by 0.95 a game for one creature spared (Divine Reckoning and Cataclysm alike).
 - **`targets_player` left** (fix round 1, item M2): "Comet deals damage … to a creature or
   player" (Comet, Stellar Pup's 4 or 5) names a player with no "target" (CR 115.10a), typed
   as phase types "target creature or player": no structure tells them apart; held.
