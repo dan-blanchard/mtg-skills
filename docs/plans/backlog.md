@@ -365,6 +365,9 @@ labels, part two", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   destruction" page is unruled.
 - **Remove Enchantments stays in `bounce_tempo`** (a leftover of part one's keys the review
   met) though its returns are of enchantments you own (its destroy half is real removal).
+  Since the board-wipe keys' part one it holds `mass_bounce|any|` too, by the same link
+  (the coordinator's G154: known wrong until the link's `whose` reads "you both own and
+  control" and "Auras you own" as yours).
   Become Anonymous, the other, is done (ADR-0070's amendment "the removal keys' part two:
   its odd offers fixed at their cause").
 - **Left by the odd offers' fixes** (that amendment; Paroxysm, Lluwen, Imperfect

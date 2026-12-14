@@ -143,7 +143,15 @@ The census's counts on today's main: `mass_bounce` both 51, lane only 3, label o
 - Raise the Palisade and Consuming Tide keep the key by ledger rows until the links read a
   `Not` arm and a recovered return to a hand.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G154: each as built, (a))
+
+G154: the key says what the card's text does, and how much it counts is a row's or a
+number's question. A mass bounce of artifacts or enchantments is a board wipe for the
+60-card role as a mass destroy of them already is (the `board-wipe` preset reads the
+whole `mass_removal` key); Cut the Tethers is a one-type sweep by ruling (4);
+Gloomdrifter's condition is its number's; Remove Enchantments is in, known wrong in its
+bounce half (the cards it returns are its controller's own: a link's `whose`, the
+backlog).
 
 - Remove Enchantments, newly served on "Mass bounce" and counted as a board wipe on a
   60-card deck: it returns enchantments "you both own and control" and Auras you own, and
