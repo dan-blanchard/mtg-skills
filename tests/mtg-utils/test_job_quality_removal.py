@@ -378,3 +378,17 @@ def test_a_broadest_answer_that_scores_best_is_read_as_before():
     assert feats["breadth"] == 2.0
     assert feats["unconditional"] == 1.0
     assert feats["small"] == 1.0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "5 damage to target player or planeswalker": damage that can only
+        # remove a planeswalker is out of the removal key (the owner's
+        # decision of 2026-12-12) and no answer (the coordinator's G140 (2))
+        "Lava Axe",
+        "Hellrider",
+    ],
+)
+def test_what_the_removal_key_and_preset_leave_out_is_no_answer(name):
+    assert _score(name) is None

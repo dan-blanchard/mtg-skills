@@ -43,7 +43,11 @@ from mtg_utils._analysis.job_quality._common import (
     unpriced,
     weighed,
 )
-from mtg_utils._analysis.links.labels import removal_links, removes_for_the_row
+from mtg_utils._analysis.links.labels import (
+    kills_one_by_its_route,
+    removal_links,
+    removes_for_the_row,
+)
 from mtg_utils._analysis.signal_trees import signal_trees_for
 from mtg_utils._card_ir.crosswalk import (
     PERMANENT_CARD_TYPES,
@@ -147,7 +151,11 @@ def _answer_links(card: dict) -> list[list[DeathLink]]:
     coordinator's G118) that is no sweep (:func:`_sweeps`: the board-wipe
     job's). The
     damage links of one instruction (:data:`_DAMAGE_ROUTES`: "any target" is a
-    creature's, a planeswalker's and a battle's) are one answer."""
+    creature's, a planeswalker's and a battle's) are one answer, and none
+    where no link of them takes a permanent outright by its route
+    (``labels.kills_one_by_its_route``, the ``removal`` key's own test): damage
+    that can only remove a planeswalker, which the owner took out of the key
+    (2026-12-12; the coordinator's G140 (2): Lava Axe)."""
     answers: list[list[DeathLink]] = []
     damage: dict[tuple, list[DeathLink]] = {}
     for link in removal_links(card):
@@ -172,7 +180,12 @@ def _answer_links(card: dict) -> list[list[DeathLink]]:
             damage[key] = []
             answers.append(damage[key])
         damage[key].append(link)
-    return answers
+    return [
+        links
+        for links in answers
+        if links[0].route not in _DAMAGE_ROUTES
+        or any(kills_one_by_its_route(link) for link in links)
+    ]
 
 
 def _ability_units(tree: ConceptTree, link: DeathLink) -> list[AbilityUnit]:

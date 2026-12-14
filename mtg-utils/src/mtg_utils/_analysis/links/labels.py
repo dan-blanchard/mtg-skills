@@ -732,12 +732,24 @@ def removes_one(link: DeathLink) -> bool:
         and not _lands_only(link)
         and not link.ultimate
         and (
-            link.route in _ONE_KILL_ROUTES
+            kills_one_by_its_route(link)
             or _tucks(link)
             or _hands_out_toughness(link)
             or _sacrifices_its_target(link)
         )
     )
+
+
+def kills_one_by_its_route(link: DeathLink) -> bool:
+    """Whether a link's route takes one permanent outright as the ``removal``
+    key counts it (:data:`_ONE_KILL_ROUTES`: destroying it, lethal damage,
+    damage to a battle). Damage to a planeswalker (``loyalty``) is not such a
+    route: damage that can only remove a planeswalker is out of the key (the
+    owner's decision of 2026-12-12, :func:`removes_one`) and is no answer of
+    the interaction job read (the coordinator's G140 (2),
+    ``job_quality.removal``), while damage that can also remove a creature has
+    a ``damage`` link of its own instruction."""
+    return link.route in _ONE_KILL_ROUTES
 
 
 def removes_its_aura_target(tree: ConceptTree, link: DeathLink) -> bool:
