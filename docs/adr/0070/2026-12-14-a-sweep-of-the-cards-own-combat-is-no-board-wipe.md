@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: a sweep of the card's own combat is no board wipe
+## Amendment, 2026-12-14: a sweep of the card's own combat is no board wipe
 
 The board-wipe row and the `sweep-label` search read `labels.sweeps_for_the_row`. Until
 now it took a sweep tied to the card's own combat ("Whenever this creature becomes
@@ -40,7 +40,7 @@ Card texts are `uv run proof-kit card` (`cards.txt`); rule texts `rules-lookup` 
   CREATURES IS IN THE LABEL AND NOT SERVED AS A BOARD WIPE (Battle-Scarred Goblin, Plague
   Wight; 9 cards): out of the wipe keys, search, avenue and rows by a `combat` fact. His
   words: 'In the label, not served as wipes (Recommended)'."
-- "SWEEPS OF ALL ATTACKERS STAY BOARD WIPES", 2026-12-15: "His ruling 3 of 2026-12-13 …
+- "SWEEPS OF ALL ATTACKERS STAY BOARD WIPES", 2026-12-14: "His ruling 3 of 2026-12-13 …
   reaches only sweeps tied to the card's OWN combat: the creatures blocking or blocked by
   that one creature (Battle-Scarred Goblin, Plague Wight, Abu Ja'far). A sweep of ALL
   attacking or blocking creatures, whoever they fight (Settle the Wreckage, Aetherize,
@@ -158,7 +158,7 @@ or blocking creature on the card's own block trigger as the card's own combat, s
 Swine-Rider ("each attacking creature and each blocking creature") carried it and left the
 Brawl and limited wipe rows. By 508.1k and 509.1g those are every attacker (its
 controller's other attackers and itself included) and every blocker (those blocking other
-attackers included): the owner's ruling of 2026-12-15 keeps such a sweep a board wipe ("A
+attackers included): the owner's ruling of 2026-12-14 keeps such a sweep a board wipe ("A
 sweep of ALL attacking or blocking creatures, whoever they fight (...), stays in the
 board-wipe keys, search and rows"), and names as the card's own combat "the creatures
 blocking or blocked by that one creature (Battle-Scarred Goblin, Plague Wight, Abu
@@ -179,7 +179,7 @@ checks and both suites were run again (above).
   agent, with its addendum on fix round 1): the first build's second test rested on a
   false premise (Goblin Swine-Rider's "each attacking creature and each blocking
   creature" is every attacker and blocker, CR 508.1k and 509.1g), so by the owner's
-  ruling of 2026-12-15 that card stays a board wipe: the coordinator's mistake in the
+  ruling of 2026-12-14 that card stays a board wipe: the coordinator's mistake in the
   brief (G149), fixed in round 1. The first test is sound; the carriers match their
   text; the mutations fail named tests.
 - No scoring run: nothing the tuner reads moves (a run on the first build, N189, changed

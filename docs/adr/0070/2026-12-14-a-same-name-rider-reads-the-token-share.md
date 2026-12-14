@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: a same-name rider reads the token share on singleton boards
+## Amendment, 2026-12-14: a same-name rider reads the token share on singleton boards
 
 A card that hits a creature "and each other creature with the same name as that creature"
 (Bile Blight, Homing Lightning, Maelstrom Pulse and the Echoing cycle) carries a rider link
@@ -27,7 +27,7 @@ above Murder (0.790).
 
 So on a singleton board two creatures share a name only where they are tokens, copies, or cards whose own text lets a deck run any number of them (CR 101.1: Relentless Rats, Persistent Petitioners).
 
-### The owner's ruling (rulings digest, 2026-12-15)
+### The owner's ruling (rulings digest, 2026-12-14)
 
 "Token share on singleton boards (Recommended)": on the Commander and Brawl boards the rider
 reads the board's measured token share, marked as carried (an upper bound); limited keeps the

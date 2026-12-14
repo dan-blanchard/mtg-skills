@@ -1340,7 +1340,7 @@ class Board:
         where no two cards of a deck share a name and creatures that share one
         are tokens (CR 111.4) or copies: there the board's own :attr:`token`
         share, CARRIED (an upper bound, :meth:`names_carried`; the owner's
-        ruling of 2026-12-15). Still no reading (:meth:`reads` is False): the
+        ruling of 2026-12-14). Still no reading (:meth:`reads` is False): the
         whitelist and the timed sweep keep it out."""
         if token == SAME_NAME_PREDICATE and self.singleton:
             return self.token

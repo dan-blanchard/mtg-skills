@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: an exile returned under your control is removal
+## Amendment, 2026-12-14: an exile returned under your control is removal
 
 An exile of an opponent's permanent that the same ability returns under YOUR control read
 as a blink (`back` `blink`), so as no removal and as 0 opposing creatures removed:

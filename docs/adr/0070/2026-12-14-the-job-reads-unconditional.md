@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: the job read's "unconditional": a fight is none
+## Amendment, 2026-12-14: the job read's "unconditional": a fight is none
 
 The interaction job read (`job_quality/removal.py`, the read that gates removal upgrades)
 has a feature `unconditional` (weight 0.15) and with it `cheap_instant_unconditional`
@@ -43,7 +43,7 @@ Each script was run on scratch archives of f1ebf68e, main 185ed2dc and 96a2ec75.
    `DeathLink.bite`. On the old walk 174 of these 192 were unconditional: 172 now score
    below the old walk (Prey Upon 0.41 to 0.26, Bite Down 0.67 to 0.45). This is a new
    reading of fights, not a return to the old one, and it is THE OWNER'S (by picker,
-   2026-12-15, shown the three values and the scoring run): "I do feel like every fight
+   2026-12-14, shown the three values and the scoring run): "I do feel like every fight
    or bite is conditional in that you need a big enough creature or one with
    deathtouch." About 27 bring their own fighter (Affectionate Indrik 0.37 to 0.22), and
    Blood Feud, Clash of Titans and Deadshot need no creature of yours. The size of the
@@ -206,7 +206,7 @@ scoring run's.
   Lightning Bolt; Quandrix Unlimited changes 9 pairs (Counterspell, Negate and Scourge of
   Fleets in; Pongify, Wan Shi Tong, Librarian and Wave Goodbye out, two of them guide
   adds; Rapid Hybridization newly cut).
-- The owner, by picker (2026-12-15), shown the three values and N186: every fight or bite
+- The owner, by picker (2026-12-14), shown the three values and N186: every fight or bite
   is conditional (quoted under reading 1). The stops and the noncreature-subtype offer:
   the coordinator's G146.
 - The coordinator's run on the frozen head 2c615ab1: lint, format and types clean; the

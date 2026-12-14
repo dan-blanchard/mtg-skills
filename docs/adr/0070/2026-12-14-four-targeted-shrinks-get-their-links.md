@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: four targeted shrinks get their links
+## Amendment, 2026-12-14: four targeted shrinks get their links
 
 Four real targeted shrinks had no toughness-reduction link, so they fell out of the
 `removal` preset's toughness arm (the 60-card interaction count, the amendment "the

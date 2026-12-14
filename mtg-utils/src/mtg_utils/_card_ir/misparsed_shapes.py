@@ -1635,7 +1635,7 @@ def _player_target_pumps(rec: dict) -> list[tuple[dict, PumpSubject]]:
     gets -X/+X until end of turn" on a ``Typed`` creature (Belbe's Armor),
     which the row writes, "up to one" as the body's ``multi_target``
     (:func:`_sub_body`'s). The only
-    such pump in phase v0.133.0's card-data (census 2026-12-15)."""
+    such pump in phase v0.133.0's card-data (census 2026-12-14)."""
     out: list[tuple[dict, PumpSubject]] = []
     for body, description, _trig, _earlier in _described_bodies(rec):
         effect = body.get("effect") or {}
@@ -1664,7 +1664,7 @@ def _die_result_counters(rec: dict) -> list[tuple[dict, dict]]:
     counters a result puts unread: phase has no quantity for a count of
     results over several dice (no ``RollDie`` in its v0.133.0 card-data has
     results with a count other than one). The only such residue there
-    (census 2026-12-15)."""
+    (census 2026-12-14)."""
     out: list[tuple[dict, dict]] = []
     for body, _description, _trig, earlier in _described_bodies(rec):
         effect = body.get("effect") or {}

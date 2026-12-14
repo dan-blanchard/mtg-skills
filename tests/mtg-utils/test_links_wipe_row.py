@@ -162,7 +162,7 @@ def test_a_sweep_of_attachments_on_the_whole_board_is_in_the_row():
     ],
 )
 def test_a_sweep_of_the_cards_own_combat_is_out_of_the_wipe_row(name):
-    """The owner's rulings of 2026-12-13 and 2026-12-15: a sweep tied to the
+    """The owner's rulings of 2026-12-13 and 2026-12-14: a sweep tied to the
     card's own combat stays in the label and is served as no board wipe: on
     no measured board's row nor in the row's search."""
     links = _sweep_links(name)

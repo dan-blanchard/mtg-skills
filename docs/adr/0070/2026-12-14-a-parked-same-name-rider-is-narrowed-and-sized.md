@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: a parked same-name rider is narrowed and sized as the typed one is
+## Amendment, 2026-12-14: a parked same-name rider is narrowed and sized as the typed one is
 
 Two cards say "… and each other creature with the same name as that creature": Homing
 Lightning ("deals 4 damage to target creature and each other creature with the same name as

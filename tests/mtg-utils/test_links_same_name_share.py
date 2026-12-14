@@ -1,5 +1,5 @@
 """A same-name rider reads the token share on singleton boards (ADR-0070's
-amendment of that name; the owner's ruling of 2026-12-15), on real cards
+amendment of that name; the owner's ruling of 2026-12-14), on real cards
 (ADR-0056).
 
 "and each other creature with the same name as that creature" (CR 201.2a):

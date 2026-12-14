@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: a delayed trigger's check of its own object reaches its link
+## Amendment, 2026-12-14: a delayed trigger's check of its own object reaches its link
 
 Berserk says "At the beginning of the next end step, destroy that creature if it attacked
 this turn." Phase puts the check on the clause that creates the delayed triggered ability,

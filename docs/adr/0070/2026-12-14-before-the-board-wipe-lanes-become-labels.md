@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: before the board-wipe lanes become labels: seven link misreads fixed at their cause
+## Amendment, 2026-12-14: before the board-wipe lanes become labels: seven link misreads fixed at their cause
 
 The board-wipe signal lanes are next to become views over the links. A re-census of that
 design against main 68d83bf4 (`~/mtg/tuner-work/cause-graph/drafts/recensus-wipe-label.md`,

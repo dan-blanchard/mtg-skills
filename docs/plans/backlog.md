@@ -14,7 +14,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Equipment's own object (32 of the 91, kept); an "or" whose restricted arm `narrowed`
   drops ("artifact, enchantment, or creature with flying": Airship Crash, Thraben
   Exorcism, Display of Dominance; 24 of the 91, kept: it needs a link fact per arm); a
-  subtype of a noncreature type built as a condition (Haazda Exonerator). The owner ruled the fights (2026-12-15: every fight or bite is conditional; 172 of 192
+  subtype of a noncreature type built as a condition (Haazda Exonerator). The owner ruled the fights (2026-12-14: every fight or bite is conditional; 172 of 192
   now score below the old walk, the size of the drop stated until the read is refitted;
   a bite under a deathtouch commander belongs with the commander's needs). Known wrong:
   Oathkeeper's exile read as an answer though Equipment attaches only to your own
@@ -270,7 +270,7 @@ labels, part three: the removal key", 2026-12-14; outputs
   preset's toughness arm reads its view", 2026-12-14; outputs
   `~/mtg/tuner-work/cause-graph/impact/toughness-arm/` and `toughness-arm-fix1/`). The
   four targeted shrinks with no shrink link got theirs (ADR-0070's amendment "four
-  targeted shrinks get their links", 2026-12-15; Attempted Murder by the coordinator's
+  targeted shrinks get their links", 2026-12-14; Attempted Murder by the coordinator's
   G141, a kill of no fixed size). That slice left: Dark Salvation's dropped token clause
   ("Target player creates X 2/2 black Zombie creature tokens": no token link, no body
   count); Attempted Murder's Storm Crows, parked, and its count read as the dice's X (the

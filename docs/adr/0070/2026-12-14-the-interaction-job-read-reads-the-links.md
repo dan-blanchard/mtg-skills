@@ -1,4 +1,4 @@
-## Amendment, 2026-12-15: the interaction job read reads the links
+## Amendment, 2026-12-14: the interaction job read reads the links
 
 The owner's ruling of 2026-12-12 (THE REMOVAL FAMILY'S BOUNDARIES, (3)): "the interaction
 job read moves onto the links, as its own scored slice". The interaction job read
