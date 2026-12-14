@@ -174,3 +174,24 @@ backlog).
 - Gloomdrifter, newly on "Shrink sweeps": (a) a mass shrink of nonblack creatures, as
   built; (b) it sweeps only with seven cards in your graveyard as it enters, a
   conditional body more than a shrink sweep.
+
+### The independent check, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent check (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-keys-1.md`, a
+  checklist: lanes on ten cards, no number): merge. The eleven cards read from their
+  text land where their words put them (Remove Enchantments returns only its
+  controller's own cards: the known wrong above); the lanes diff holds no other ident;
+  each emitter is a thin read of its view; the deleted code had no other caller; both
+  ledger rows are pinned, and Psychic Pickpocket takes no `mass_bounce` twin; no reader
+  of either key is missing from the list, and the board-wipe job read reads neither.
+- Scoring run N192 against N186 (the 55 precons): 0 changed pairs (no precon holds a
+  card whose idents change).
+- The merge gate: the branch on main 0b74dc48; ONE full dump of the head f33125c0 (its
+  source tree equal to the scored 8edc4bd4's) from main's checkout against main's
+  baseline `4f6ddac5…` (`~/mtg/tuner-work/cause-graph/impact/wipe-keys-1/dump-f33125c0/`,
+  `verdict-mine-f33125c0.txt`): lanes on 10 cards (Bile Blight, Consuming Tide, Cut the
+  Tethers, Echoing Decay, Echoing Truth, Gloomdrifter, Hurkyl's Recall, Rebuild, Reduce
+  to Dreams, Remove Enchantments); numbers, card basics, link facts, link values and
+  need pages on both boards none. CI's checks on that head pass (the whole mtg-utils
+  suite 16,264 passed, deck-forge 3,023).
+

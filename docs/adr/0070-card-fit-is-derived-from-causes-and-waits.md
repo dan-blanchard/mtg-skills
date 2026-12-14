@@ -254,6 +254,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-14: [a same-name rider reads the token share on singleton boards](0070/2026-12-14-a-same-name-rider-reads-the-token-share.md)
 - 2026-12-14: ["each player keeps N, the rest go": the kept count and the chooser's side](0070/2026-12-14-each-player-keeps-n.md)
 - 2026-12-14: [the board-wipe labels: a view per key](0070/2026-12-14-the-board-wipe-labels-a-view-per-key.md)
+- 2026-12-14: [the board-wipe lanes become labels, part one: the mass-bounce and population-shrink keys](0070/2026-12-14-the-board-wipe-keys-part-one.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
