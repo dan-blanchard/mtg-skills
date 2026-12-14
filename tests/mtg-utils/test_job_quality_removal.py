@@ -413,3 +413,50 @@ def test_a_granted_trigger_whose_sacrifice_a_player_picks_stays_an_answer():
     upkeep, sacrifice a creature": its controller picks the creature (a
     ``giver``), an edict on the player whose creature it enchants."""
     assert _score("Inevitable End") is not None
+
+
+@pytest.mark.parametrize("name", ["Prey Upon", "Warbriar Blessing", "Bite Down"])
+def test_a_fight_or_a_bite_is_no_unconditional_answer(name):
+    """A fight (CR 701.14a: each creature deals damage equal to its power to
+    the other) and a bite (a creature of yours deals damage equal to its
+    power) kill only where a creature of yours is there and big enough: no
+    unconditional answer (the coordinator's G144 (1)). Warbriar Blessing's
+    enchanted creature fights "up to one target creature you don't control"."""
+    feats = removal.features(_real(name))
+    assert feats["unconditional"] == 0.0
+    assert feats["cheap_instant_unconditional"] == 0.0
+
+
+@pytest.mark.parametrize("name", ["Rashida Scalebane", "Aim for the Head"])
+def test_a_subtype_restriction_on_the_target_is_a_condition(name):
+    """Rashida Scalebane destroys "target attacking or blocking Dragon"; Aim
+    for the Head exiles "target Zombie": a restriction on what can be taken
+    that is no card type, so a condition (the coordinator's G144 (2)); the
+    subtype still counts its creature as breadth."""
+    feats = removal.features(_real(name))
+    assert feats["unconditional"] == 0.0
+    assert feats["breadth"] == 1.0
+
+
+def test_a_non_word_naming_a_subtype_stays_no_condition():
+    """Werefox Bodyguard exiles "up to one other target non-Fox creature": a
+    "non-" word naming a subtype, which neither G144 (2) nor (3) places, is
+    read as before, no condition (the slice's stop class)."""
+    assert removal.features(_real("Werefox Bodyguard"))["unconditional"] == 1.0
+
+
+@pytest.mark.parametrize("name", ["Murder", "Ravenous Chupacabra"])
+def test_whose_the_target_is_is_no_condition(name):
+    """Murder destroys "target creature"; Ravenous Chupacabra "target creature
+    an opponent controls": whose the permanent is restricts no condition (the
+    coordinator's G144 (3)), so both are unconditional answers."""
+    assert removal.features(_real(name))["unconditional"] == 1.0
+
+
+def test_a_card_type_word_is_breadth_and_no_condition():
+    """Sheltered by Ghosts exiles "target nonland permanent an opponent
+    controls": "nonland" says which card types it takes (breadth), and is no
+    condition."""
+    feats = removal.features(_real("Sheltered by Ghosts"))
+    assert feats["unconditional"] == 1.0
+    assert feats["breadth"] == 4.0
