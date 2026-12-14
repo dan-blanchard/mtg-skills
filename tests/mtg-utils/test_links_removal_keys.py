@@ -421,7 +421,6 @@ _REMOVAL_LEDGER_PINS = frozenset(
         "Voracious Dragon",
         "Zenith Flare",
         "Brightflame",
-        "Combo Attack",
         "Shackles of Treachery",
         "Callidus Assassin",
         "Evil Twin",
@@ -462,6 +461,11 @@ _REMOVAL_LEDGER_PINS = frozenset(
         # 701.21a)
         ("Sarkhan the Mad", {"", "target"}),
         ("Mercy Killing", {"", "target"}),
+        # in by the view since its "each" names no mass object (ADR-0070's
+        # amendment "before the board-wipe lanes become labels"): "Two target
+        # creatures your team controls each deal damage equal to their power to
+        # target creature" (CR 115.1)
+        ("Combo Attack", {"", "target"}),
         *((pin, {"", "target"}) for pin in sorted(_REMOVAL_LEDGER_PINS)),
     ],
 )
