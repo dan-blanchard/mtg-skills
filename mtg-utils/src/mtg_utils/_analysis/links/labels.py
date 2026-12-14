@@ -1001,8 +1001,74 @@ def shrinks(link: DeathLink) -> bool:
     return removes(link) and link.route == "shrink" and not _hands_out_toughness(link)
 
 
+# The board-wipe labels (ADR-0070, "the board-wipe labels: a view per key"):
+# one view per board-wipe key, each a sweep the board-wipe row reads
+# (:func:`sweeps_for_the_row`) and one condition more. Nothing reads them yet;
+# the key slices switch each lane onto its view. ``keep_n_wrath`` has none:
+# the links do not yet say how many creatures a "choose N, the rest go" keeps
+# in every case, nor whose choice it is.
+
+
+def sweeps_away(link: DeathLink) -> bool:
+    """The ``mass_removal|you|`` key's view: a sweep the board-wipe row reads
+    (:func:`sweeps_for_the_row`: removal that reaches every permanent its
+    filter names or every player it names, no planeswalker's ultimate, no
+    rider on one object, not the card's own combat), and of the key's own
+    sense, the design's (no ruling): not a return to hand (``mass_bounce``'s,
+    :func:`bounces_en_masse`), not lands alone (land destruction's: Armageddon,
+    :func:`_lands_only`), not damage to a battle alone (the ``defense`` route,
+    CR 120.3h + 704.5v: no sure removal of one, as in the removal key) and
+    not a continuous toughness change (``delivery`` ``static``:
+    ``population_shrink``'s, :func:`shrinks_en_masse`). "Destroy all
+    creatures" (Wrath of God), "Exile all nonland permanents" and "deals 2
+    damage to each creature" are in."""
+    return (
+        sweeps_for_the_row(link)
+        and link.to != "hand"
+        and not _lands_only(link)
+        and link.route != "defense"
+        and link.delivery != "static"
+    )
+
+
+def kills_en_masse(link: DeathLink) -> bool:
+    """The ``mass_removal|you|creature`` subject's view: a sweep of the key
+    (:func:`sweeps_away`) that can name a creature (``creature``) and puts
+    what it takes into a graveyard (``to``): creatures die (CR 700.4, "dies"
+    means put into a graveyard from the battlefield), so a death payoff is
+    fed. "Destroy all creatures" is in; "Exile all creatures" is not."""
+    return sweeps_away(link) and link.creature and link.to == "graveyard"
+
+
+def bounces_en_masse(link: DeathLink) -> bool:
+    """The ``mass_bounce|any|`` key's view: a return to hand (:func:`bounces`)
+    that is a sweep the board-wipe row reads (:func:`sweeps_for_the_row`) and
+    reaches every permanent its filter names (``reach`` ``all``: "Return all
+    nonland permanents to their owners' hands" — Evacuation's creatures), not
+    lands alone (:func:`_lands_only`: land destruction's)."""
+    return (
+        bounces(link)
+        and sweeps_for_the_row(link)
+        and link.reach == "all"
+        and not _lands_only(link)
+    )
+
+
+def shrinks_en_masse(link: DeathLink) -> bool:
+    """The ``population_shrink|any|`` key's view: a sweep the board-wipe row
+    reads (:func:`sweeps_for_the_row`) that reaches every creature its filter
+    names (``reach`` ``all``; no shrink on the bulk today reaches each player
+    alone) by lowering toughness (the ``shrink`` route, CR
+    704.5f: a creature with toughness 0 or less is put into its owner's
+    graveyard), one-shot or continuous ("Creatures your opponents control get
+    -1/-1" — a static's)."""
+    return sweeps_for_the_row(link) and link.reach == "all" and link.route == "shrink"
+
+
 #: Each view by the key it stands for (the census's and the key slices'
-#: index): ``land_destruction`` by any of its four subjects.
+#: index): ``land_destruction`` by any of its four subjects, ``mass_removal``
+#: by its plain subject (its ``creature`` subject is :func:`kills_en_masse`,
+#: one link at a time, as a land subject is :func:`land_removal_kind`).
 KEY_VIEWS: dict[str, Callable[[DeathLink], bool]] = {
     "removal": removes_one,
     "exile_removal": exiles_one,
@@ -1011,6 +1077,9 @@ KEY_VIEWS: dict[str, Callable[[DeathLink], bool]] = {
     "fight_makers": fights,
     "land_destruction": removes_lands,
     "toughness_debuff": shrinks,
+    "mass_removal": sweeps_away,
+    "mass_bounce": bounces_en_masse,
+    "population_shrink": shrinks_en_masse,
 }
 
 
