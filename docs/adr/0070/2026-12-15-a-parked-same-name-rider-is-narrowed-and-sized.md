@@ -105,7 +105,7 @@ Commander, stated) × 3 opponents × 1.64 creatures each (measured, E16) × 0.5 
 0.80 with toughness 4 or less (measured, `toughness_tail.py`; CR 704.5g) = 1.65627; the code
 1.6562688, inside the range [1.60, 1.71]. Bile Blight by the same arithmetic: 0.86717 × 4.92 ×
 0.5 × 0.62 (toughness 3 or less; CR 704.5f) = 1.32261; the code 1.3226077. The range rules out
-the narrowing dropped (3.31; 4.14 with no amount, the state before), the amount dropped (2.07),
+the narrowing dropped (3.31 by this arithmetic; the code reads 4.95, the rider then being a timed sweep; 4.14 with no amount either, the state before), the amount dropped (2.07),
 a second 0.5 for a `DistinctFrom` token (0.83) and the kill level on the sweep (1.52).
 
 ### Proof
@@ -144,11 +144,13 @@ coordinator's.
   reads at another stated 0.5; Bile Blight, Echoing Decay and Echoing Truth carry none. These
   two read as Bile Blight's (the odd offer below).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled after the review by the coordinator's G148: both as built; the stated share is the next question)
 
 - **Homing Lightning's rider reads as Bile Blight's, without a `DistinctFrom` token.** Reading
   one (as built): the typed form of a damage or -N/-N same-name rider, Bile Blight's and
-  Echoing Decay's, carries the same name alone: 1.656 on Commander. Reading two: "each other
+  Echoing Decay's, carries the same name alone, though their words say "all other creatures"
+  as Maelstrom Pulse's say "all other permanents" (the `DistinctFrom` split is phase's
+  typing, not the text's): 1.656 on Commander. Reading two: "each other
   creature" is read as Maelstrom Pulse's "all other permanents", with `DistinctFrom` too: the
   rider 0.828, still over the targeted half (0.745), so 0.828 on Commander; Izzet Staticaster
   0.522 either way.
