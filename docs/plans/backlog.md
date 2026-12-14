@@ -215,9 +215,21 @@ labels, part three: the removal key", 2026-12-14; outputs
 - **The shared removal walk's granted-body read takes no ultimate out**
   (`removal_tutors._removal_answers`' second loop skips no `out_of_reach` unit): an
   ultimate's emblem damage (Koth of the Hammer's [-5], Chandra, Spark Hunter's [-7]) is an
-  answer of the walk the interaction job read and the `*-removal` presets read. The 2HG
-  scan holds it back on its own side (G132 (3)); fixing the walk moves the job read: its
-  own slice.
+  answer of the walk the `*-removal` presets read. The 2HG scan holds it back on its own
+  side (G132 (3)); the interaction job read reads the links since ADR-0070's amendment
+  "the interaction job read reads the links" and gives neither an answer.
+- **What "the interaction job read reads the links" left** (ADR-0070's amendment of that
+  title; `~/mtg/tuner-work/cause-graph/impact/job-read-links/`). Its odd offers, open: the
+  33 cards a removal-family key holds by a bridge-ledger row or a link gap and the read
+  no longer answers (`out-with-key.txt`: Grim Contest, Gimli, Mournful Avenger, Prepare //
+  Fight, Choice of Damnations; Chaos Defiler, a gap with no key); planeswalker-only
+  damage still an answer (Lava Axe); Aetherflux Reservoir and Portal of Sanctuary in;
+  `opp_only` read off `whose`. Known wrong: an untyped link answers no type (Alaborn
+  Zealot 0.35); a recovered damage clause has no planeswalker or battle link (Burn at the
+  Stake); Brightflame's and Combo Attack's targeted damage reads only as a sweep; an
+  activation's cost and sorcery timing are read off the units of the link's ability key
+  (no link fact holds them), the plainer of two removal abilities under one key winning
+  (Angel of Condemnation).
 - **A tuner test under a real HOME rebuilds the real signals index.**
   `_tuner/swaps.need_avenues` seeds the index from `bulk_loader.default_bulk_path()`, which
   `tests/conftest.py` does not redirect, so a tuner test run outside CI's empty HOME loads,
