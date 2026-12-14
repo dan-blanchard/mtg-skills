@@ -2189,11 +2189,15 @@ labels: the link gaps the census found", 2026-12-13; census
   ultimate (the removal facts review's (a)).
   (b) `DeathLink.rider` and `own_combat` are read by the row's test and, through it, by
   the four key views ADR-0070's amendment "the board-wipe labels: a view per key" built
-  (`sweeps_away`, `kills_en_masse`, `bounces_en_masse`, `shrinks_en_masse`), which no
-  lane reads yet. THE KEY SLICES, one key each (`mass_bounce`, `population_shrink`,
-  `mass_removal|you|creature`, `mass_removal|you|`; that amendment's table): ledger rows
-  for 2, 0, 1 and 4 legal cards the links cannot read; 1, 2, 7 and 16 lane-only cards the
-  owner's rulings (2) and (3) take out. Before the `mass_removal` keys switch: A
+  (`sweeps_away`, `kills_en_masse`, `bounces_en_masse`, `shrinks_en_masse`).
+  `mass_bounce` and `population_shrink` are DONE (ADR-0070's amendment "the board-wipe
+  lanes become labels, part one": two ledger rows, Raise the Palisade and Consuming Tide;
+  its odd offers, Remove Enchantments, Hurkyl's Recall, Cut the Tethers, Rebuild, Reduce to
+  Dreams and Gloomdrifter, wait on the owner). THE KEY SLICES LEFT, one key each
+  (`mass_removal|you|creature`, `mass_removal|you|`; the views' amendment's table): ledger
+  rows for 1 and 4 legal cards the links cannot read; 7 and 16 lane-only cards the owner's
+  rulings (2) and (3) take out (Bile Blight and Echoing Decay hold `mass_removal` and so the
+  `board-wipe` preset until then). Before the `mass_removal` keys switch: A
   DECISION ON THE EACH-PLAYER CLASS (155 legal cards, "each opponent sacrifices a
   creature", a sweep by `sweeps_for_the_row` and no key today: served as a wipe, or an
   edict only); the own-token fact (ruling (4): Saproling Burst, Tombstone Stairwell,
