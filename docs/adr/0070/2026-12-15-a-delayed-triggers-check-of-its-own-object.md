@@ -207,3 +207,36 @@ full dump is the coordinator's.
 4. **Angrath's own side falls (0.603 → 0.549 on Commander).** The fall comes from a link
    that reads the creature you gained control of as yours (`whose` `yours`). The other
    reading is that the creature is an opponent's, which no link reads yet.
+
+### The independent review, the scoring run and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-delayed-condition.md`, a fresh
+  agent): MERGE AFTER TEXT FIXES (applied above; its readings are the coordinator's G143).
+  The read is structural and fires only on the delayed body's own first clause acting on
+  the parent target under a plain `TargetMatchesFilter`; of the 46 creators it reaches
+  two, Berserk (`AttackedThisTurn`) and Angrath, the Flame-Chained (`Cmc:LE:3`), each as
+  its text says; nothing is read twice; `_ATTACKED` holds tokens and no number; both
+  mutations fail named tests.
+- Its hand recomputation of Berserk: Commander, theirs 0.8558 x 1 x 0.915 = 0.7830 (the
+  code: 0.7830; a use takes the smaller of 1 and the attackers there, 3 x 1.64 x 0.69 =
+  3.39, so the number does not move); Brawl, theirs 0.7929 x 0.938 x 0.915 = 0.6808 (the
+  code's). The job read falls 0.57 to 0.35 because the answer is now conditional
+  (`unconditional` 0.15 and `cheap_instant_unconditional` 0.07).
+- Scoring run N185 against N183 (the 55 precons): 0 changed pairs. So this slice does NOT
+  put Sheltered by Ghosts back in Virtue and Valor, as the coordinator had told the owner
+  it should. The coordinator's trace: the cut is Warbriar Blessing, whose job read rose
+  0.42 to 0.57 when the read moved onto the links (the old walk read "a creature you
+  don't control" as a filter predicate, so as conditional; the links do not), 0.01 above
+  Sheltered by Ghosts' 0.56, which the gate therefore refuses at the same mana value;
+  Berserk passes at any read because it is cheaper than the cut
+  (`upgrade_gates._reads_worse_at_the_job`). Of the legal cards 91 gained the
+  `unconditional` feature on the links, 11 of them fights: the next slice (the backlog).
+- The coordinator's run on the frozen head 18b00b5a: lint, format and types clean; the
+  whole mtg-utils suite 16,102 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: ONE full dump of the head from main's checkout against main's baseline
+  `1182157a…` (`~/mtg/tuner-work/cause-graph/impact/delayed-condition/dump-0d2a341d/`,
+  `verdict-mine-0d2a341d.txt`): numbers, link facts and link values on the two cards and
+  no others; lanes and card basics none; need pages 284 on the Commander board and 184
+  on Historic Brawl's, by the two cards' values.
+

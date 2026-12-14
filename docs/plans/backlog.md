@@ -6,6 +6,20 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The job read: 91 legal cards gained `unconditional` on the links, 11 of them fights
+  (NEXT SLICE).** The old walk read a filter predicate such as "a creature you don't
+  control" as a condition; the links read only `conditional`, `cast_elsewhere` and a
+  non-type `narrowed`. So Warbriar Blessing ("enchanted creature fights up to one target
+  creature you don't control") went 0.42 to 0.57, 0.01 above Sheltered by Ghosts (0.56),
+  which the upgrade gate now refuses as a same-cost upgrade for it, while Berserk (0.35)
+  passes by being cheaper: Virtue and Valor's interaction upgrade is Berserk where it was
+  Sheltered by Ghosts (N183, unchanged by N185). To decide and build: a fight is no
+  unconditional answer (it kills only if your creature is big enough; the removal number
+  already reads a fight below a kill); and read the other 80 by class (27 destroys, 23
+  exiles, 9 damage, 5 bounces, 5 tucks, 3 shrinks: Display of Dominance 0.53 to 0.75,
+  Thraben Exorcism 0.48 to 0.70, Tyrant's Scorn 0.35 to 0.57), each either wrongly held
+  down before or wrongly raised now (`impact/job-read-links-fix1/jobread-f1ebf68e.json.gz`
+  against `impact/delayed-condition/jobread-head.json.gz`).
 - **The full dump's speed: stopped by the owner (2026-12-14, by picker: "Stop speed work
   here").** After the impact memo (`impact.card_value`) a full dump takes about 580 s
   where it took about 1,110 s: first phase about 366 s, need pages about 212 s as three
