@@ -2182,9 +2182,17 @@ labels: the link gaps the census found", 2026-12-13; census
   attachment read: the link-gap slice's `deaths._attached_to_an_earlier_object` (a `Host`
   whose filter is a back-reference, for the link's reach) and the lane-local
   `stax_and_tempo._attached_to_one_object` (any `AttachedTo`, `Host{Typed}` included):
-  after the link-gap slice merges, both can read the shared one. (d) Rulings (3) and (4) of
-  "THE BOARD-WIPE FAMILY'S BOUNDARIES" are the key slices': of their cards only Goblin
-  Swine-Rider is in a wipe row today (Brawl and limited).
+  after the link-gap slice merges, both can read the shared one. (d) Ruling (3) of "THE
+  BOARD-WIPE FAMILY'S BOUNDARIES" is built for the row and its search by ADR-0070's
+  amendment "a sweep of the card's own combat is no board wipe" (`DeathLink.own_combat`;
+  Goblin Swine-Rider out of the Brawl and limited rows); its keys and avenue are the key
+  slices', which read the fact (Abu Ja'far, Cathedral Membrane, Defiant Vanguard,
+  Kjeldoran Frostbeast, Wall of Nets hold `mass_removal` today), and that amendment's
+  odd offers (another named creature's combat: Glyph of Doom, Trial // Error; an
+  Equipment's creature; an activated ability on its own blockers: Knight of Valor) and
+  its recovered "a combat relation" clauses with no typed subject (Ib Halfheart,
+  Trailblazer's Torch, Giant Albatross, Glyph of Reincarnation) wait for a reading.
+  Ruling (4) is the key slices' too; none of its cards is in a wipe row today.
   (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
   Staticaster, Light of Judgment carry their riders, and since "a parked same-name rider is
   narrowed and sized as the typed one is" the two same-name riders' numbers are the typed
