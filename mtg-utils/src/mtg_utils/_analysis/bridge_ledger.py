@@ -2021,6 +2021,25 @@ def _oracle_match(rx: re.Pattern[str]) -> Callable[[ConceptTree], bool]:
     return match
 
 
+def _with_crime_twin(bridge: Bridge) -> tuple[Bridge, Bridge]:
+    """A removal-family row and its twin emitting ``crime_makers|you|``, for a
+    row each of whose cards' text targets the permanent it removes or a player
+    who can be an opponent (CR 700.13: a crime; ``links.labels.commits_a_crime``
+    reads the same from the links): one gap, one match, one retirement. Where
+    the links also read a crime of the card, the twin's signal folds into the
+    lane's (``bridge_signals``)."""
+    return (
+        bridge,
+        replace(
+            bridge,
+            bridge_id=f"{bridge.bridge_id}_crime",
+            key=signal_keys.CRIME_MAKERS,
+            scope="you",
+            subject="",
+        ),
+    )
+
+
 def _residue_row(
     bridge_id: str,
     key: str,
@@ -5520,26 +5539,28 @@ BRIDGES.update(
                 match=_tapped_land_edict_parked,
                 scope="each",
             ),
-            Bridge(
-                bridge_id="all_but_that_many_sacrifice_misparse",
-                key="edict_makers",
-                kind="upstream_parse_failure",
-                todo=(
-                    "upstream phase-rs report candidate (Dan posts): Choice of "
-                    "Damnations' 'sacrifices all but that many permanents of their "
-                    "choice' parses as a Sacrifice of one permanent of no type; "
-                    "retires on the bump that types the keep-N "
-                    "(ChooseAndSacrificeRest), which the edict key leaves to "
-                    "keep_n_wrath (task B-3's adjudication)"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="all_but_that_many_sacrifice_misparse",
+                    key="edict_makers",
+                    kind="upstream_parse_failure",
+                    todo=(
+                        "upstream phase-rs report candidate (Dan posts): Choice of "
+                        "Damnations' 'sacrifices all but that many permanents of their "
+                        "choice' parses as a Sacrifice of one permanent of no type; "
+                        "retires on the bump that types the keep-N "
+                        "(ChooseAndSacrificeRest), which the edict key leaves to "
+                        "keep_n_wrath (task B-3's adjudication)"
+                    ),
+                    census=(
+                        "1 hit / the legal corpus (Choice of Damnations), MTGJSON @ "
+                        "phase v0.133.0, 2026-12-11"
+                    ),
+                    pins=("Choice of Damnations",),
+                    gap=_untyped_sacrifice_of_another,
+                    match=_oracle_match(_ALL_BUT_THAT_MANY_RX),
+                    scope="opponents",
                 ),
-                census=(
-                    "1 hit / the legal corpus (Choice of Damnations), MTGJSON @ "
-                    "phase v0.133.0, 2026-12-11"
-                ),
-                pins=("Choice of Damnations",),
-                gap=_untyped_sacrifice_of_another,
-                match=_oracle_match(_ALL_BUT_THAT_MANY_RX),
-                scope="opponents",
             ),
             Bridge(
                 bridge_id="mass_reanimation_parse_failure",
@@ -7664,142 +7685,157 @@ BRIDGES.update(
                 gap=_no_until_leaves_link,
                 match=_oracle_match(_COMBAT_DAMAGE_EXILE_UNTIL_RX),
             ),
-            Bridge(
-                bridge_id="hand_or_creature_exile_unread",
-                key="exile_until_leaves",
-                kind="grammar_straggler",
-                todo=(
-                    "the links' frontier (ADR-0070): Cloak and Dagger, Entwined's "
-                    "exile of 'a nonland card from their hand or the chosen "
-                    "creature' is an Or whose creature arm is the ability's second "
-                    "target (ParentTargetSlot 1); retires when the leave walk reads "
-                    "a target slot inside an Or as the permanent it names"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="hand_or_creature_exile_unread",
+                    key="exile_until_leaves",
+                    kind="grammar_straggler",
+                    todo=(
+                        "the links' frontier (ADR-0070): Cloak and Dagger, Entwined's "
+                        "exile of 'a nonland card from their hand or the chosen "
+                        "creature' is an Or whose creature arm is the ability's "
+                        "second target (ParentTargetSlot 1); retires when the leave "
+                        "walk reads a target slot inside an Or as the permanent it "
+                        "names"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Cloak and Dagger, "
+                        f"Entwined), {_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Cloak and Dagger, Entwined",),
+                    gap=_no_until_leaves_link,
+                    match=_oracle_match(_HAND_OR_CREATURE_EXILE_RX),
                 ),
-                census=(
-                    "1 hit / every card the bulk holds (Cloak and Dagger, "
-                    f"Entwined), {_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=("Cloak and Dagger, Entwined",),
-                gap=_no_until_leaves_link,
-                match=_oracle_match(_HAND_OR_CREATURE_EXILE_RX),
             ),
-            Bridge(
-                bridge_id="parked_target_exile_unread",
-                key="exile_removal",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "five single-target exiles parked whole (unparsed conditions, a "
-                    "secret choice, a per-player target): Krond the Dawn-Clad, "
-                    "O-Kagachi, Vengeful Kami, Stalking Leonin, Time to Reflect, "
-                    "Kaya, Spirits' Justice. Retires card by card on the bump that "
-                    "types each exile, or once the leave walk reads a recovered "
-                    "exile of a target permanent (the link then carries it)"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="parked_target_exile_unread",
+                    key="exile_removal",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "five single-target exiles parked whole (unparsed conditions, "
+                        "a secret choice, a per-player target): Krond the Dawn-Clad, "
+                        "O-Kagachi, Vengeful Kami, Stalking Leonin, Time to Reflect, "
+                        "Kaya, Spirits' Justice. Retires card by card on the bump that "
+                        "types each exile, or once the leave walk reads a recovered "
+                        "exile of a target permanent (the link then carries it)"
+                    ),
+                    census=(
+                        "5 hits / every card the bulk holds, one a clause (Krond the "
+                        "Dawn-Clad, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
+                        f"Reflect, Kaya, Spirits' Justice), {_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=(
+                        "Krond the Dawn-Clad",
+                        "O-Kagachi, Vengeful Kami",
+                        "Stalking Leonin",
+                        "Time to Reflect",
+                        "Kaya, Spirits' Justice",
+                    ),
+                    gap=_parked_target_exile_unlinked,
+                    match=_parked_target_exile,
                 ),
-                census=(
-                    "5 hits / every card the bulk holds, one a clause (Krond the "
-                    "Dawn-Clad, O-Kagachi, Vengeful Kami, Stalking Leonin, Time to "
-                    f"Reflect, Kaya, Spirits' Justice), {_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=(
-                    "Krond the Dawn-Clad",
-                    "O-Kagachi, Vengeful Kami",
-                    "Stalking Leonin",
-                    "Time to Reflect",
-                    "Kaya, Spirits' Justice",
-                ),
-                gap=_parked_target_exile_unlinked,
-                match=_parked_target_exile,
             ),
-            Bridge(
-                bridge_id="metalcraft_exile_back_reference_unread",
-                key="exile_removal",
-                kind="grammar_straggler",
-                todo=(
-                    "the links' frontier (ADR-0070): Dispatch's 'exile that "
-                    "creature' is an ability of its own whose ParentTarget is the "
-                    "first ability's target; retires when the leave walk follows a "
-                    "back-reference to an earlier ability's target"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="metalcraft_exile_back_reference_unread",
+                    key="exile_removal",
+                    kind="grammar_straggler",
+                    todo=(
+                        "the links' frontier (ADR-0070): Dispatch's 'exile that "
+                        "creature' is an ability of its own whose ParentTarget is the "
+                        "first ability's target; retires when the leave walk follows a "
+                        "back-reference to an earlier ability's target"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Dispatch), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Dispatch",),
+                    gap=_no_exile_removal_link,
+                    match=_oracle_match(_METALCRAFT_EXILE_RX),
                 ),
-                census=(
-                    "1 hit / every card the bulk holds (Dispatch), "
-                    f"{_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=("Dispatch",),
-                gap=_no_exile_removal_link,
-                match=_oracle_match(_METALCRAFT_EXILE_RX),
             ),
-            Bridge(
-                bridge_id="die_row_exile_back_reference_unread",
-                key="exile_removal",
-                kind="grammar_straggler",
-                todo=(
-                    "the links' frontier (ADR-0070): Six-Sided Die's '6 — Exile it' "
-                    "is an ability of its own whose ParentTarget is the chosen "
-                    "creature, which the leave walk reads for the destroy row and "
-                    "not the exile; retires when it reads the exile row's 'it'"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="die_row_exile_back_reference_unread",
+                    key="exile_removal",
+                    kind="grammar_straggler",
+                    todo=(
+                        "the links' frontier (ADR-0070): Six-Sided Die's '6 — Exile "
+                        "it' is an ability of its own whose ParentTarget is the chosen "
+                        "creature, which the leave walk reads for the destroy row and "
+                        "not the exile; retires when it reads the exile row's 'it'"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Six-Sided Die), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Six-Sided Die",),
+                    gap=_no_exile_removal_link,
+                    match=_oracle_match(_DIE_ROW_EXILE_RX),
                 ),
-                census=(
-                    "1 hit / every card the bulk holds (Six-Sided Die), "
-                    f"{_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=("Six-Sided Die",),
-                gap=_no_exile_removal_link,
-                match=_oracle_match(_DIE_ROW_EXILE_RX),
             ),
-            Bridge(
-                bridge_id="third_resolution_fight_parked",
-                key="fight_makers",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Gimli, Mournful Avenger's reflexive 'When this ability "
-                    "resolves for the third time this turn, Gimli fights up to one "
-                    "target creature you don't control', an Unimplemented residue. "
-                    "Retires on the bump that types the reflexive trigger and its "
-                    "count, or once the leave walk reads the recovered clause"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="third_resolution_fight_parked",
+                    key="fight_makers",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "Gimli, Mournful Avenger's reflexive 'When this ability "
+                        "resolves for the third time this turn, Gimli fights up to one "
+                        "target creature you don't control', an Unimplemented residue. "
+                        "Retires on the bump that types the reflexive trigger and its "
+                        "count, or once the leave walk reads the recovered clause"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Gimli, Mournful Avenger), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Gimli, Mournful Avenger",),
+                    gap=_third_resolution_fight_unlinked,
+                    match=_third_resolution_fight,
                 ),
-                census=(
-                    "1 hit / every card the bulk holds (Gimli, Mournful Avenger), "
-                    f"{_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=("Gimli, Mournful Avenger",),
-                gap=_third_resolution_fight_unlinked,
-                match=_third_resolution_fight,
             ),
-            Bridge(
-                bridge_id="copy_token_fight_instead_unread",
-                key="fight_makers",
-                kind="grammar_straggler",
-                todo=(
-                    "the links' frontier (ADR-0070): the fight Mythos of Illuna's "
-                    "'instead' token copy is given ('When this token enters, if "
-                    "it's a creature, it fights up to one target creature you "
-                    "don't control') has no leave link; retires when the leave "
-                    "walk reads the trigger an 'instead' copy adds"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="copy_token_fight_instead_unread",
+                    key="fight_makers",
+                    kind="grammar_straggler",
+                    todo=(
+                        "the links' frontier (ADR-0070): the fight Mythos of Illuna's "
+                        "'instead' token copy is given ('When this token enters, if "
+                        "it's a creature, it fights up to one target creature you "
+                        "don't control') has no leave link; retires when the leave "
+                        "walk reads the trigger an 'instead' copy adds"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Mythos of Illuna), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Mythos of Illuna",),
+                    gap=_no_fight_link,
+                    match=_oracle_match(_COPY_TOKEN_FIGHT_RX),
                 ),
-                census=(
-                    "1 hit / every card the bulk holds (Mythos of Illuna), "
-                    f"{_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=("Mythos of Illuna",),
-                gap=_no_fight_link,
-                match=_oracle_match(_COPY_TOKEN_FIGHT_RX),
             ),
-            Bridge(
-                bridge_id="fight_aftermath_face_missing",
-                key="fight_makers",
-                kind="missing_face",
-                todo=_upstream(
-                    "phase has no record of Prepare // Fight's Fight half, so its "
-                    "fight reaches no tree but the text-only one. Retires when "
-                    "phase emits the face (the leave link then reads it)"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="fight_aftermath_face_missing",
+                    key="fight_makers",
+                    kind="missing_face",
+                    todo=_upstream(
+                        "phase has no record of Prepare // Fight's Fight half, so its "
+                        "fight reaches no tree but the text-only one. Retires when "
+                        "phase emits the face (the leave link then reads it)"
+                    ),
+                    census=(
+                        "1 hit / the text-only faces of every card the bulk holds "
+                        f"(Prepare // Fight), {_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Prepare // Fight",),
+                    gap=_missing_face_gap,
+                    match=_oracle_match(_YOURS_FIGHTS_THEIRS_RX),
                 ),
-                census=(
-                    "1 hit / the text-only faces of every card the bulk holds "
-                    f"(Prepare // Fight), {_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=("Prepare // Fight",),
-                gap=_missing_face_gap,
-                match=_oracle_match(_YOURS_FIGHTS_THEIRS_RX),
             ),
         )
     }
@@ -7950,24 +7986,26 @@ BRIDGES.update(
                 gap=_no_bounce_link,
                 match=_oracle_match(_TRIGGER_OBJECT_BOUNCE_RX),
             ),
-            Bridge(
-                bridge_id="per_opponent_target_bounce_dropped",
-                key="bounce_tempo",
-                kind="upstream_parse_failure",
-                todo=_upstream(
-                    "Decoy Gambit's 'For each opponent, choose up to one target "
-                    "creature that player controls, then return that creature' is "
-                    "a Bounce of ParentTarget repeated for each opponent with the "
-                    "targeted creature dropped. Retires on the bump that types the "
-                    "per-opponent target (the leave link then reads it)"
+            *_with_crime_twin(
+                Bridge(
+                    bridge_id="per_opponent_target_bounce_dropped",
+                    key="bounce_tempo",
+                    kind="upstream_parse_failure",
+                    todo=_upstream(
+                        "Decoy Gambit's 'For each opponent, choose up to one target "
+                        "creature that player controls, then return that creature' is "
+                        "a Bounce of ParentTarget repeated for each opponent with the "
+                        "targeted creature dropped. Retires on the bump that types the "
+                        "per-opponent target (the leave link then reads it)"
+                    ),
+                    census=(
+                        "1 hit / every card the bulk holds (Decoy Gambit), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
+                    ),
+                    pins=("Decoy Gambit",),
+                    gap=_no_bounce_link,
+                    match=_oracle_match(_PER_OPPONENT_BOUNCE_RX),
                 ),
-                census=(
-                    "1 hit / every card the bulk holds (Decoy Gambit), "
-                    f"{_REMOVAL_KEYS_CENSUS}"
-                ),
-                pins=("Decoy Gambit",),
-                gap=_no_bounce_link,
-                match=_oracle_match(_PER_OPPONENT_BOUNCE_RX),
             ),
             Bridge(
                 bridge_id="negated_type_bounce_unread",
@@ -8097,12 +8135,13 @@ def _no_removal_link(tree: ConceptTree) -> bool:
     return _no_view_link(tree, "removal")
 
 
-def _removal_rows(bridge: Bridge) -> tuple[Bridge, Bridge]:
-    """A ``removal`` row and its twin emitting ``removal|you|target`` (the
-    card's text targets the permanent it removes): one gap, one match, one
-    retirement, two idents."""
+def _removal_rows(bridge: Bridge) -> tuple[Bridge, Bridge, Bridge]:
+    """A ``removal`` row, its twin emitting ``removal|you|target`` (the card's
+    text targets the permanent it removes) and its ``crime_makers`` twin
+    (:func:`_with_crime_twin`): one gap, one match, one retirement, three
+    idents."""
     return (
-        bridge,
+        *_with_crime_twin(bridge),
         replace(bridge, bridge_id=f"{bridge.bridge_id}_target", subject="target"),
     )
 
@@ -8712,6 +8751,157 @@ BRIDGES.update(
                     _oracle_match(_TETSUO_RX),
                     hits=1,
                 ),
+            ),
+        )
+    }
+)
+
+
+# ── The crimes page reads targeting (ADR-0070, "the crimes page reads targeting,
+# by the rule") ────────────────────────────────────────────────────────────────
+# A card commits a crime by its removal where a removal link's permanent is a
+# target or its ability targets a player who can be an opponent (CR 700.13;
+# ``links.labels.commits_a_crime``): the ``crime_makers`` lane emits on those
+# links. The removal-family rows above carry a ``crime_makers`` twin where each of
+# their cards' text targets (:func:`_with_crime_twin`); a card whose text targets
+# and whose links carry neither fact (the coordinator's G134 (2), and the players
+# ``targets_player`` misses) keeps the key by one of these rows, gap-gated on the
+# card having no crime link.
+_CRIMES_CENSUS = "MTGJSON + phase v0.133.0 card-data, 2026-12-14"
+
+
+def _no_crime_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in ``links.labels.commits_a_crime``."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, which the lanes
+    # package (and so this module's import chain) is still initializing.
+    from mtg_utils._analysis.links.labels import crime_links
+
+    return not crime_links(tree)
+
+
+# Six removals aimed by a target whose leave link carries no target fact: a
+# clause phase v0.133.0 parks and the recovery stage reads with none (verb
+# ``Unimplemented``), or a player target the link does not carry
+# (``targets_player``): Dead Ringers ("Destroy two target nonblack
+# creatures unless either one is a color the other isn't"), Friendly Fire
+# ("Target creature's controller reveals a card at random from their hand. ...
+# deals damage to that creature and that player"), Impact Resonance ("X damage
+# divided as you choose among any number of target creatures"), Arcum's Whistle
+# ("Choose target non-Wall creature the active player has controlled ... destroy
+# it if it didn't attack this turn"), Lavalanche ("X damage to target player or
+# planeswalker and each creature that player ... controls") and Do or Die
+# ("Separate all creatures target player controls into two piles. Destroy all
+# creatures in the pile of that player's choice").
+_PARKED_TARGET_REMOVAL_RX = re.compile(
+    r"\b(?:destroy two target nonblack creatures unless either one is a color the "
+    r"other isn't"
+    r"|target creature's controller reveals a card at random from their hand\. "
+    r"[^.]+ deals damage to that creature and that player"
+    r"|deals x damage divided as you choose among any number of target creatures, "
+    r"where x is the greatest amount of damage dealt by a source"
+    r"|choose target non-wall creature the active player has controlled "
+    r"continuously since the beginning of the turn\b[^\n]*\bdestroy it if it "
+    r"didn't attack this turn"
+    r"|deals x damage to target player or planeswalker and each creature that "
+    r"player or that planeswalker's controller controls"
+    r"|separate all creatures target player controls into two piles\. destroy all "
+    r"creatures in the pile of that player's choice)\b",
+    re.IGNORECASE,
+)
+
+# Two removals of an earlier target that the leave walk reads as an untargeted
+# "it" or "that creature": Inquisitor's Snare ("Prevent all damage target
+# attacking or blocking creature would deal this turn. If that creature is black
+# or red, destroy it") and Alpha Brawl ("Target creature an opponent controls
+# deals damage equal to its power to each other creature that player controls,
+# then each of those creatures deals damage equal to its power to that
+# creature").
+_TARGET_BACK_REFERENCE_REMOVAL_RX = re.compile(
+    r"\b(?:prevent all damage target attacking or blocking creature would deal "
+    r"this turn\. if that creature is black or red, destroy it"
+    r"|target creature an opponent controls deals damage equal to its power to "
+    r"each other creature that player controls, then each of those creatures "
+    r"deals damage equal to its power to that creature)\b",
+    re.IGNORECASE,
+)
+
+# Braids's Frightful Return's chapter III: "Target opponent may sacrifice a
+# nonland, nontoken permanent of their choice." Phase v0.133.0 drops "target
+# opponent", so the punisher's link carries no ``targets_player``.
+_TARGET_OPPONENT_PUNISHER_RX = re.compile(
+    r"\biii — target opponent may sacrifice a nonland, nontoken permanent of their "
+    r"choice\b",
+    re.IGNORECASE,
+)
+
+
+BRIDGES.update(
+    {
+        b.bridge_id: b
+        for b in (
+            Bridge(
+                bridge_id="crime_parked_target_removal_unread",
+                key=signal_keys.CRIME_MAKERS,
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): six removals aimed by a target "
+                    "whose recovered or typed link carries neither ``targeted`` nor "
+                    "``targets_player`` (Dead Ringers, Friendly Fire, Impact "
+                    "Resonance, Arcum's Whistle, Lavalanche, Do or Die); retires "
+                    "card by card once the leave walk carries the target fact of "
+                    "such a clause"
+                ),
+                census=(
+                    "6 hits / every card the bulk holds (Dead Ringers, Friendly "
+                    "Fire, Impact Resonance, Arcum's Whistle, Lavalanche, Do or "
+                    f"Die), {_CRIMES_CENSUS}"
+                ),
+                pins=(
+                    "Dead Ringers",
+                    "Friendly Fire",
+                    "Impact Resonance",
+                    "Arcum's Whistle",
+                    "Lavalanche",
+                    "Do or Die",
+                ),
+                gap=_no_crime_link,
+                match=_oracle_match(_PARKED_TARGET_REMOVAL_RX),
+            ),
+            Bridge(
+                bridge_id="crime_target_back_reference_unread",
+                key=signal_keys.CRIME_MAKERS,
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): a typed destroy or damage of an "
+                    "'it' or 'that creature' after an earlier target carries no "
+                    "``targeted`` (Inquisitor's Snare, Alpha Brawl); retires when "
+                    "the leave walk reads such a back reference as the target"
+                ),
+                census=(
+                    "2 hits / every card the bulk holds (Inquisitor's Snare, Alpha "
+                    f"Brawl), {_CRIMES_CENSUS}"
+                ),
+                pins=("Inquisitor's Snare", "Alpha Brawl"),
+                gap=_no_crime_link,
+                match=_oracle_match(_TARGET_BACK_REFERENCE_REMOVAL_RX),
+            ),
+            Bridge(
+                bridge_id="crime_target_opponent_dropped",
+                key=signal_keys.CRIME_MAKERS,
+                kind="upstream_parse_failure",
+                todo=_upstream(
+                    "Braids's Frightful Return's chapter III 'Target opponent may "
+                    "sacrifice a nonland, nontoken permanent of their choice' with "
+                    "'target opponent' dropped. Retires on the bump that types the "
+                    "targeted opponent (the link then carries ``targets_player``)"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Braids's Frightful Return), "
+                    f"{_CRIMES_CENSUS}"
+                ),
+                pins=("Braids's Frightful Return",),
+                gap=_no_crime_link,
+                match=_oracle_match(_TARGET_OPPONENT_PUNISHER_RX),
             ),
         )
     }

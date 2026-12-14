@@ -360,6 +360,23 @@ _MISPARSE_ROWS = {
     "combat_state_target_damage_dropped_target": (
         "the target parsed as a Typed naming no type and no property"
     ),
+    # the ``crime_makers`` twins of the rows above (``_with_crime_twin``)
+    "all_but_that_many_sacrifice_misparse_crime": (
+        "the keep-N parsed as a Sacrifice of one permanent of no type"
+    ),
+    "per_opponent_target_bounce_dropped_crime": (
+        "the per-opponent target parsed as a Bounce of ParentTarget with no "
+        "choice before it"
+    ),
+    "per_opponent_target_damage_dropped_crime": (
+        "the per-opponent targets parsed as a DamageAll of a Typed naming no type"
+    ),
+    "combat_state_target_damage_dropped_crime": (
+        "the target parsed as a Typed naming no type and no property"
+    ),
+    "crime_target_opponent_dropped": (
+        "chapter III's sacrifice parsed with no targeted opponent"
+    ),
 }
 
 # Rows whose match reads structure, not the clause's words: text can't locate
