@@ -62,6 +62,7 @@ from mtg_utils._analysis.links.outcomes import (
 from mtg_utils._analysis.links.supplies import Refill, Uses
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
+    SAME_NAME_PREDICATE,
     ends_on_another_decline,
     filter_can_name_creature,
     filter_controller,
@@ -825,7 +826,9 @@ class Board:
     #: flying, and that meet a narrowing the number has no share for (a
     #: counted comparison, "dealt damage this turn", a shared quality, a name:
     #: E25 measured none of them fit to use; the blocked-creature proxy for
-    #: damage, 0.036, is a proxy only).
+    #: damage, 0.036, is a proxy only). A singleton board reads the same name
+    #: as the target at its :attr:`token` share instead, carried
+    #: (:meth:`Board._unread_share`).
     one_subtype: float = 0.05
     other_narrowing: float = 0.5
     #: The board a one-shot its player times finds (``timed``;
@@ -1322,12 +1325,32 @@ class Board:
     def names(self, narrowed: tuple[str, ...]) -> float:
         """The share of creatures on the battlefield a link's narrowing names
         (``DeathLink.narrowed``): each token's share, multiplied; a token the
-        number has no reading for takes :attr:`other_narrowing`."""
+        number has no reading for takes :meth:`_unread_share`."""
         share = 1.0
         for token in narrowed:
             one = self._names_one(token)
-            share *= self.other_narrowing if one is None else one
+            share *= self._unread_share(token) if one is None else one
         return share
+
+    def _unread_share(self, token: str) -> float:
+        """The share a token the number has no reading for takes:
+        :attr:`other_narrowing` (stated), save the same name as the target
+        (:data:`~mtg_utils._card_ir.crosswalk.reads.SAME_NAME_PREDICATE`, CR
+        201.2a) on a singleton board (:attr:`singleton`, CR 903.5b, 903.12a),
+        where no two cards of a deck share a name and creatures that share one
+        are tokens (CR 111.4) or copies: there the board's own :attr:`token`
+        share, CARRIED (an upper bound, :meth:`names_carried`; the owner's
+        ruling of 2026-12-15). Still no reading (:meth:`reads` is False): the
+        whitelist and the timed sweep keep it out."""
+        if token == SAME_NAME_PREDICATE and self.singleton:
+            return self.token
+        return self.other_narrowing
+
+    def names_carried(self, narrowed: tuple[str, ...]) -> bool:
+        """Whether a narrowing's share is carried from another figure as a
+        bound (:meth:`_unread_share`: the same name as the target on a
+        singleton board, at the board's :attr:`token` share)."""
+        return self.singleton and SAME_NAME_PREDICATE in narrowed
 
     def timed_names(self, narrowed: tuple[str, ...]) -> tuple[float | None, float]:
         """A timed kill's narrowing: the chance a creature it names is there
@@ -1378,6 +1401,10 @@ class Board:
                 # INTERIM (the sixth review): a share on a stated default
                 # presence does not cover lifts no kill over a line
                 return None, "stated"
+            elif self.names_carried((token,)):
+                # a carried bound in place of the stated default: no more
+                # than the stated default it stands for
+                return None, "carried"
             else:
                 got = 1 - (1 - share) ** (self.timed_named_k * self.opponents)
                 why = "curve"
@@ -1395,7 +1422,7 @@ class Board:
 
     def reads(self, narrowed: tuple[str, ...]) -> bool:
         """Whether the number has a reading for every token of a narrowing
-        (none falls to :attr:`other_narrowing`): the narrowing test of the
+        (none falls to :meth:`_unread_share`): the narrowing test of the
         conservative rule's whitelist."""
         return all(self._names_one(token) is not None for token in narrowed)
 
