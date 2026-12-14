@@ -1,4 +1,4 @@
-## Amendment, 2026-12-16: the board-wipe labels: a view per key
+## Amendment, 2026-12-14: the board-wipe labels: a view per key
 
 The board-wipe lanes become named views over the leave links, a key at a time, as the
 removal keys did ("the removal labels: two facts and a view per key"). This slice is the
@@ -20,13 +20,13 @@ texts are `uv run proof-kit card` (`cards.txt`, `cards-tests*.txt`); rule texts
   wipe ... out of the wipe row's noncreature arm and the wipe searches"; (3) "a sweep of
   one combat's creatures is in the label and not served as a board wipe ... out of the
   wipe keys"; (4) "own-token cleanups out; one-type sweeps in".
-- The owner's "SWEEPS OF ALL ATTACKERS STAY BOARD WIPES" (2026-12-15) and the
+- The owner's "SWEEPS OF ALL ATTACKERS STAY BOARD WIPES" (2026-12-14) and the
   coordinator's G149: ruling (3) reaches only the card's own combat (`own_combat`);
   Goblin Swine-Rider's "each attacking creature and each blocking creature" stays a wipe;
   another named creature's combat and an Equipment's creature's are one combat's
   creatures too, out in a later slice. G145: "each other creature that shares X with it"
   is a narrowed sweep. G147: the first board-wipe slice's odd offers.
-- The coordinator's answers to this slice (2026-12-16): the views are built on
+- The coordinator's answers to this slice (2026-12-14): the views are built on
   `labels.sweeps_for_the_row`, the source of truth for "a sweep" (reach all OR each
   player's), so the each-player-only cards are an extra label-only class, not narrowed
   away; the `creature` subject is a per-link function beside `KEY_VIEWS`, as
@@ -86,7 +86,11 @@ Label only, `mass_removal` (192 / 179):
   `sweeps_for_the_row`; the lane does not hold it. NO RULING DECIDES THE KEY; both
   readings: (a) the row's sense, served as a board wipe (the row's own test already drops
   one creature per opponent on a one-opponent board); (b) an edict, `edict_makers`'s,
-  not served as a wipe (the key slice would add `reach == "all"`). Not decided here.
+  not served as a wipe (the key slice would add `reach == "all"`). Not decided by the
+  builder; settled at merge by the coordinator's G152: (b), as the design the owner's
+  boundaries were ruled on has it (only "each player sacrifices all" is both an edict
+  and `mass_removal`); the `mass_removal` key slice adds the clause, and the board-wipe
+  row keeps counting these cards by its own line.
 - one creature type or tokens, 12 / 5: the owner's ruling (4), "one-type sweeps in":
   label right, a lane gap (Tivadar's Crusade, Goblin Pyromancer, Aether Snap).
 - each player sacrifices ALL of a kind, 7 / 5: label right (CR 701.21a), a lane gap (All
@@ -106,7 +110,7 @@ Label only, `mass_removal` (192 / 179):
   right (Brightflame; Coward // Killer).
 - a mass tuck, 2 / 0: label right, a lane gap (Aetherspouts, The Great Aurora).
 - S, 1 / 1: Goblin Swine-Rider, every attacker and blocker: a wipe by the owner's ruling
-  of 2026-12-15; label right, a lane gap.
+  of 2026-12-14; label right, a lane gap.
 - -1/-1 counters or a one-sided or granted shrink, 1 / 14: label right (CR 704.5f), the
   lane's creature read misses it (Wind Shear; Black Sun's Zenith, Archfiend of Ifnir).
 - legal nowhere: 1 / 1 legal of 4 (Welcome to . . . // Jurassic Park).
@@ -137,7 +141,7 @@ right (Hurkyl's Recall, Rebuild, Cut the Tethers); lane only 2 with no leave lin
 lane only 2 R2 (Bile Blight, Echoing Decay).
 
 No class is new but E, S and G149 (the re-census's "one combat" class split by the
-owner's ruling of 2026-12-15 and G149); every card of every class falls in a class the
+owner's ruling of 2026-12-14 and G149); every card of every class falls in a class the
 re-census or a ruling named.
 
 ### What the key slices will need

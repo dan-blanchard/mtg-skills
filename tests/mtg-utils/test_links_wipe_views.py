@@ -29,7 +29,7 @@ _IN: dict[str, list[str]] = {
         # each player it names (``sweeps_for_the_row``)
         "Barter in Blood",
         # "… deals 2 damage to each attacking creature and each blocking
-        # creature": every attacker and blocker (the owner, 2026-12-15)
+        # creature": every attacker and blocker (the owner, 2026-12-14)
         "Goblin Swine-Rider",
     ],
     "kills_en_masse": [
