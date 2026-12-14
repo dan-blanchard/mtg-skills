@@ -152,3 +152,34 @@ HOME and cache (`pytest-mtg-utils.txt`, `pytest-deck-forge.txt`). A full dump an
   (Deputy of Detention 0.357 on Commander). Reading two: a share of your own creatures alone;
   the board's figure pools every board (E16, E17: "each creature on any board"), so it
   already covers yours.
+
+### The independent review, the scoring run and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-same-name-share.md`, a fresh
+  agent): MERGE AFTER TEXT FIXES (applied above; its readings are the coordinator's G150).
+  Only the same-name token changes, and only where `singleton` is set (Commander and
+  Brawl; limited False); every other token on every board still reads `other_narrowing`;
+  the token shares are the boards' own measured fields; `reads` staying False is right
+  for a carried figure; the mutation (the share on every board) fails the three limited
+  tests.
+- Its hand recomputations match the code: Homing Lightning 0.8416 x 3 x 1.64 x 0.29 x 0.80
+  = 0.96064 (0.960636); Bile Blight 0.86717 x 4.92 x 0.29 x 0.62 = 0.76711 (0.767112);
+  Maelstrom Pulse's rider, with its second half for `DistinctFrom`, 0.61124 (0.611241),
+  so the card reads its targeted half, 0.7897.
+- For the owner: Homing Lightning (0.961) and Echoing Truth (1.237) still read above
+  Murder (0.790); Maelstrom Pulse reads as Murder does, and would read 1.222 with
+  `DistinctFrom` read as 1 beside the share (a later question); no output reports the
+  "carried" mark yet.
+- Scoring run N190 against N186 (the 55 precons): 0 changed pairs (two precons hold
+  Maelstrom Pulse).
+- The coordinator's run on the frozen head c8f5e517: lint, format and types clean; the
+  whole mtg-utils suite 16,177 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: the branch rebased onto main a0fddfd5; ONE full dump of the rebased
+  head from main's checkout against main's baseline `7f7d4e8e…`
+  (`~/mtg/tuner-work/cause-graph/impact/same-name-share/dump-c8f5e517/`,
+  `verdict-mine-c8f5e517.txt`): numbers on 12 cards' opposing side and 6 cards' own
+  side, the events count on 12; link values on 15 cards, none loose or errored; link
+  facts, lanes and card basics none; need pages 279 on the Commander board and 34 on
+  Historic Brawl's, by these cards' values.
+

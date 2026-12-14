@@ -251,6 +251,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [before the board-wipe lanes become labels: seven link misreads fixed at their cause](0070/2026-12-15-before-the-board-wipe-lanes-become-labels.md)
 - 2026-12-15: [a parked same-name rider is narrowed and sized as the typed one is](0070/2026-12-15-a-parked-same-name-rider-is-narrowed-and-sized.md)
 - 2026-12-15: [a sweep of the card's own combat is no board wipe](0070/2026-12-15-a-sweep-of-the-cards-own-combat-is-no-board-wipe.md)
+- 2026-12-15: [a same-name rider reads the token share on singleton boards](0070/2026-12-15-a-same-name-rider-reads-the-token-share.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
