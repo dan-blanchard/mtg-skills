@@ -41,6 +41,10 @@ where a count or an offer is made.
   permanent of yours, and those of the card itself (the blink family): the
   ``blink_flicker|you|enabler`` and ``self_blink|you|`` lanes emit on them
   (:func:`blink_key_view_links`).
+* :func:`commits_a_crime` / :func:`crime_links` — the removal by which a card
+  commits a crime (CR 700.13): the permanent that leaves is a target, or a
+  player the ability targets can be an opponent; the ``crime_makers|you|`` lane
+  emits on them.
 """
 
 from __future__ import annotations
@@ -745,6 +749,51 @@ def removes_its_aura_target(tree: ConceptTree, link: DeathLink) -> bool:
     removal of a target (the coordinator's G132 (1)). Equipment and a card that
     only makes or becomes an Aura have no enchant ability of their own."""
     return tree.card_enchant_filter is not None and link.on_host
+
+
+def commits_a_crime(tree: ConceptTree, link: DeathLink) -> bool:
+    """Whether the card commits a crime by ``link`` (CR 700.13: "A player
+    commits a crime as that player casts a spell, activates an ability, or
+    puts a triggered ability on the stack and that spell or ability targets at
+    least one opponent; at least one permanent, spell, or ability an opponent
+    controls; and/or at least one card in an opponent's graveyard"): the
+    ``crimes_matter`` page's read of a card's removal (the owner's decision of
+    2026-12-14, "By the rule"). The link is removal (:func:`removes`: it can
+    make a permanent an opponent controls leave, by an effect and not a cost,
+    and the permanent does not come straight back) by any route the leave walk
+    reads, and it is aimed by a target:
+
+    * (i) the permanent that leaves is a target (``targeted``, CR 115.1,
+      115.10a: "Destroy target creature" — Murder; a delayed kill of a creature
+      the spell targeted — Berserk, the coordinator's G119 (1); "deals 5 damage
+      to target player or planeswalker" — Lava Axe, damage that can only remove
+      a planeswalker, CR 120.3c, out of the removal key by the owner's decision
+      of 2026-12-12), or the object the card's own Aura spell targets as it is
+      cast (:func:`removes_its_aura_target`, CR 115.1b: "Aura spells are always
+      targeted"; the coordinator's G132 (1));
+    * (ii) or the link's ability targets a player who can be an opponent
+      (``targets_player``, ``reads.targets_a_player``: "Target opponent exiles
+      a creature they control" — Strategic Betrayal; "Target player sacrifices
+      a creature" — Diabolic Edict; a player targeted by the ability's
+      reflexive trigger, the coordinator's G128 (1)).
+
+    A link that can only take your own permanents is no removal, and a player
+    target that can only be you is no ``targets_player``: neither is a crime
+    (CR 700.13 names opponents). An untargeted kill is none ("Whenever this
+    creature deals combat damage to a creature, destroy that creature at end of
+    combat" — Ohran Viper; "Destroy all creatures" — Wrath of God). A
+    planeswalker's ultimate is read as any other ability (``ultimate`` is not
+    read): the rule makes a targeted one a crime, where the removal keys leave
+    it out (the coordinator's G118)."""
+    return removes(link) and (
+        link.targeted or link.targets_player or removes_its_aura_target(tree, link)
+    )
+
+
+def crime_links(tree: ConceptTree) -> tuple[DeathLink, ...]:
+    """One tree's leave links by which the card commits a crime
+    (:func:`commits_a_crime`) — the read the ``crime_makers`` lane emits on."""
+    return tuple(link for link in leave_links(tree) if commits_a_crime(tree, link))
 
 
 def exiles_one(link: DeathLink) -> bool:
