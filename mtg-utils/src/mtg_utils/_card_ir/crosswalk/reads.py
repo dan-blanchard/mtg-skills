@@ -2944,11 +2944,6 @@ def graveyard_recursion(node: object) -> RecursionHit | None:
 OBJECT_FILTER_TAGS: frozenset[str] = frozenset({"Typed", "Or", "And"})
 
 
-@cache
-def _field_names(cls: type) -> tuple[str, ...]:
-    return tuple(f.name for f in fields(cast("Any", cls)))
-
-
 def iter_node_filters(node: object) -> Iterator[tuple[str, object]]:
     """Each object filter ONE node holds directly, as ``(field, filter)``: a
     count's ``filter``, a static's ``affected``, a trigger's ``valid_card``, an
@@ -4295,12 +4290,6 @@ def is_parked_otherwise(wrapper: object) -> bool:
         and getattr(effect, "name", None) == PARKED_OTHERWISE
     )
 
-
-#: The instructions that settle an outcome by chance or by vote (a die, a
-#: vote; a coin flip, :func:`is_flip_coin`): before a parked "Otherwise" the
-#: "if" it is the rest of may ask what they gave, an outcome with a chance
-#: of its own (:func:`parked_otherwise_weighed`).
-_CHANCE_TAGS: frozenset[str] = frozenset({"RollDie", "Vote"})
 
 #: The instructions that look at or set aside cards a later instruction names
 #: ("those cards", "them"): in the "if" sentence before a parked "Otherwise"
@@ -16146,6 +16135,8 @@ _ONE_CREATURE_AFFECTED: frozenset[str] = frozenset(
 #: be blocked" (Bilbo's Ring) is unconditional evasion.
 _ATTACK_TURN_CONDITIONS: frozenset[str] = frozenset({"DuringYourTurn"})
 #: Random-outcome nodes: evasion granted in one branch is chance, not a plan.
+#: (Also read by :func:`parked_otherwise_weighed`, at this value: a die and a coin
+#: flip, no vote.)
 _CHANCE_TAGS: frozenset[str] = FLIP_COIN_TAGS | {"RollDie"}
 
 

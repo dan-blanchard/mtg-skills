@@ -316,11 +316,13 @@ the link gaps the census found", 2026-12-13; census
   they exiled by the card's own sacrificing ability, Helvault on its going to a graveyard,
   so an exile or bounce of the card leaves the cards exiled; a value of its own before a
   protection read uses `returns`.
-- **A module constant bound twice**: `reads._CHANCE_TAGS` (4286 `{RollDie, Vote}`; 15998
-  `FLIP_COIN_TAGS | {RollDie}`), so `parked_otherwise_weighed` refuses no vote (Vault 11:
-  Voter's Dilemma; effect unmeasured); neither ruff nor ty flags it; an AST test failing
-  on a duplicate top-level binding in `_analysis/links/` and `crosswalk/` would catch it
-  and the `_CAN_BE_YOURS` shadow the blink facts' first dump found.
+- **A module constant bound twice** (fixed at its cause, no behaviour changed):
+  `reads._CHANCE_TAGS` was bound twice (`{RollDie, Vote}`, then `FLIP_COIN_TAGS |
+  {RollDie}`); the second won at import, so every reader read it. The first binding is
+  deleted, and `_field_names` (two equal definitions) is down to one;
+  `test_no_duplicate_bindings.py` guards the links, lanes and crosswalk modules. Open,
+  scored question: `parked_otherwise_weighed` refuses no vote (Vault 11: Voter's Dilemma
+  is the one candidate card); whether it should is a separate slice.
 - **What the blink keys left** (ADR-0070's amendment "the blink lanes become labels: the
   maker key and the self-blink key"; census `impact/blink-keys/`): four bridge-ledger rows
   keep `blink_flicker|you|enabler` on Kaya, Ghost Assassin (her creature arm, a phase
