@@ -744,10 +744,10 @@ def _toughness_debuff_concept(card: dict) -> bool:
     shrink (Animate Dead's -1/-0), which removes nothing. Nor, by the owner's
     ruling of 2026-12-14 ("Leave them out"), a switch of power and toughness
     (``labels.switches_power_and_toughness``, CR 613.4d: Twisted Image) or a
-    static that raises power at a toughness cost
-    (``labels.buffs_at_a_toughness_cost``: "Enchanted creature gets +1/-1" —
-    Guise of Fire), as before the arm read its view; an effect's "+4/-4"
-    (Auger Spree) still counts, as it did."""
+    static that raises power at a toughness cost, or grants a shrink while it
+    raises power (``labels.buffs_at_a_toughness_cost``: "Enchanted creature
+    gets +1/-1" — Guise of Fire; Consuming Fervor's +3/+3 and granted -1/-1
+    counters); an effect's "+4/-4" (Auger Spree) still counts, as it did."""
     from mtg_utils._analysis.links.labels import (
         buffs_at_a_toughness_cost,
         key_view_links,

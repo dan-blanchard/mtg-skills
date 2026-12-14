@@ -38,6 +38,12 @@ def test_a_targeted_shrink_is_in(name):
     assert _arm(name)
 
 
+def test_a_shrink_granted_by_a_static_that_raises_no_power_is_in():
+    # "Enchant creature / Enchanted creature has '{B}, {T}: Put a -1/-1 counter
+    # on target creature.'": a granted shrink, but no buff
+    assert _arm("Sadistic Obsession")
+
+
 def test_an_auras_static_shrink_is_in():
     # "Enchant creature / Enchanted creature gets -2/-2." (CR 115.1b: the Aura
     # spell targets the creature it enchants)
@@ -68,6 +74,10 @@ def test_a_switch_is_out(name):
         "Immolation",
         # "Enchanted creature gets +3/-3."
         "Boon of Emrakul",
+        # "Enchanted creature gets +3/+3 and has 'At the beginning of your
+        # upkeep, put a -1/-1 counter on this creature.'": the shrink is an
+        # ability the power-raising static grants
+        "Consuming Fervor",
     ],
 )
 def test_a_buff_at_a_toughness_cost_is_out(name):

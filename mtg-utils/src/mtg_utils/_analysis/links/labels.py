@@ -56,6 +56,7 @@ from mtg_utils._analysis.links.deaths import (
     SACRIFICE_EVENTS,
     DeathLink,
     DeathWait,
+    _grants,
     card_leave_links,
     death_waits,
     feeds,
@@ -87,6 +88,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     GIVER_TARGET,
     UNDER_OWNER,
     UNDER_YOU,
+    list_field,
     pt_mod_signs,
 )
 
@@ -773,26 +775,38 @@ def switches_power_and_toughness(link: DeathLink) -> bool:
 
 
 def buffs_at_a_toughness_cost(tree: ConceptTree, link: DeathLink) -> bool:
-    """Whether a static's shrink link (``AddToughness``) comes from a static
-    that RAISES the creature's power as it lowers its toughness: a buff with a
-    drawback ("Enchanted creature gets +3/-3" — Boon of Emrakul; "+1/-1" —
-    Guise of Fire), not a shrink. Read off the link's own unit
-    (``unit_index``): every static def of the unit that lowers toughness
-    (``reads.pt_mod_signs``) raises power too. A "-2/-2" or a "-0/-2" is no
-    buff. An effect's "+4/-4" (``Pump``: "Target creature gets +4/-4 until end
-    of turn" — Auger Spree) is no static and is not read here: the hand walk
-    counted it, and the ruling names a static only. The ``removal`` preset's
-    toughness arm does not count such a static (the owner's ruling of
-    2026-12-14, "Leave them out": "a static that also raises its creature's
-    power")."""
-    if link.verb != "AddToughness" or not 0 <= link.unit_index < len(tree.units):
+    """Whether a shrink link is a buff's drawback, read off the link's own unit
+    (``unit_index``) and its static defs (``reads.pt_mod_signs``), not a
+    shrink. The owner's ruling of 2026-12-14, "Leave them out": the
+    ``removal`` preset's toughness arm counts neither.
+
+    * A static's toughness reduction (``verb`` ``AddToughness``) where every
+      static def of the unit that lowers toughness raises power too: "Enchanted
+      creature gets +3/-3" (Boon of Emrakul), "+1/-1" (Guise of Fire). A "-2/-2"
+      or a "-0/-2" is no buff. An effect's "+4/-4" (``Pump``: "Target creature
+      gets +4/-4 until end of turn" — Auger Spree) is no static and is not
+      read: the hand walk counted it, and the ruling names a static.
+    * A link of an ability a static grants (``delivery`` ``granted:<kind>``,
+      ``deaths._granted_links``) where every static def of the unit that grants
+      an ability (``deaths._grants`` over its modifications, the walk the link
+      was built by) raises power: "Enchanted creature gets +3/+3 and has 'At
+      the beginning of your upkeep, put a -1/-1 counter on this creature.'"
+      (Consuming Fervor). A granted shrink whose static raises no power stays
+      a shrink."""
+    if not 0 <= link.unit_index < len(tree.units):
         return False
-    signs = [
-        s
-        for s in map(pt_mod_signs, tree.units[link.unit_index].static_defs())
-        if s[1] < 0
-    ]
-    return bool(signs) and all(power > 0 for power, _ in signs)
+    defs = list(tree.units[link.unit_index].static_defs())
+    if link.verb == "AddToughness":
+        signs = [s for s in map(pt_mod_signs, defs) if s[1] < 0]
+        return bool(signs) and all(power > 0 for power, _ in signs)
+    if link.delivery.startswith("granted:"):
+        powers = [
+            pt_mod_signs(sdef)[0]
+            for sdef in defs
+            if any(_grants(list_field(sdef, "modifications")))
+        ]
+        return bool(powers) and all(power > 0 for power in powers)
+    return False
 
 
 def commits_a_crime(tree: ConceptTree, link: DeathLink) -> bool:
