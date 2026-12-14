@@ -219,17 +219,32 @@ labels, part three: the removal key", 2026-12-14; outputs
   side (G132 (3)); the interaction job read reads the links since ADR-0070's amendment
   "the interaction job read reads the links" and gives neither an answer.
 - **What "the interaction job read reads the links" left** (ADR-0070's amendment of that
-  title; `~/mtg/tuner-work/cause-graph/impact/job-read-links/`). Its odd offers, open: the
-  33 cards a removal-family key holds by a bridge-ledger row or a link gap and the read
-  no longer answers (`out-with-key.txt`: Grim Contest, Gimli, Mournful Avenger, Prepare //
-  Fight, Choice of Damnations; Chaos Defiler, a gap with no key); planeswalker-only
-  damage still an answer (Lava Axe); Aetherflux Reservoir and Portal of Sanctuary in;
-  `opp_only` read off `whose`. Known wrong: an untyped link answers no type (Alaborn
-  Zealot 0.35); a recovered damage clause has no planeswalker or battle link (Burn at the
-  Stake); Brightflame's and Combo Attack's targeted damage reads only as a sweep; an
-  activation's cost and sorcery timing are read off the units of the link's ability key
-  (no link fact holds them), the plainer of two removal abilities under one key winning
-  (Angel of Condemnation).
+  title, with its fix round 1; `~/mtg/tuner-work/cause-graph/impact/job-read-links/` and
+  `job-read-links-fix1/`). The odd offers are settled by the coordinator's G140. Real
+  removal with no link has no answer, so a cut the read scores refuses it as an upgrade
+  (a plain add is unaffected) until its link exists: the 33 cards a removal-family key
+  holds by a bridge-ledger row or a link gap (`out-with-key.txt`: Grim Contest, Keranos,
+  God of Storms, Porcuparrot, Gimli, Mournful Avenger, Prepare // Fight, Dispatch, Hixus,
+  Prison Warden, Choice of Damnations, Barrin's Spite, Argentum Masticore, Sonar Strike,
+  Zenith Flare, Malik; Chaos Defiler, a gap with no key), and Galvanic Discharge,
+  Harnessed Lightning, Beastie Beatdown, Flourishing Grapple, Trial of Agony, Spark of
+  Creativity, Case of the Gateway Express, Heretic's Punishment, Spiked Pit Trap, Voracious
+  Dragon, Behemoth of Vault 0, Pit Spawn, Sword of Kaldra and Wooden Stake. The symmetric
+  taxes read as single answers (Kataki, War's Wage 0.41, Magus of the Tabernacle, Pendrell
+  Mists, Energy Flux, Vile Consumption, Aura Flux, The Tabernacle at Pendrell Vale): no
+  link fact says a grant goes to a population on every side (`granted-links.tsv`).
+  Berserk's "if it attacked this turn" (and Nettling Imp's and Norritt's "if it didn't
+  attack") sits on the clause that creates the delayed trigger, which the record's
+  condition read does not cross (`reads.gating_wrappers`); carrying it reaches 46 legal
+  cards (`delayed-creators.tsv`); the owner's, with the swap it changes (VirtueAndValor
+  takes Berserk over Sheltered by Ghosts). Overrated: Star Athlete, Rashida Scalebane,
+  Papalymo Totolymo, Grothama, All-Devouring, Soul Ransom, Portal of Sanctuary, Pharika's
+  Spawn and Ravenous Rotbelly (the each-opponent edict weight for an edict an escape or
+  your own Zombies set off), Friendly Fire (a random amount read as a kill), Kraul
+  Whipcracker (a token-only destroy at breadth 4). Known wrong: an untyped link answers
+  no type (Alaborn Zealot 0.35); a recovered damage clause or a restated arm has no
+  planeswalker or battle link (Burn at the Stake; Unholy Heat's six damage);
+  Brightflame's and Combo Attack's targeted damage reads only as a sweep.
 - **A tuner test under a real HOME rebuilds the real signals index.**
   `_tuner/swaps.need_avenues` seeds the index from `bulk_loader.default_bulk_path()`, which
   `tests/conftest.py` does not redirect, so a tuner test run outside CI's empty HOME loads,
