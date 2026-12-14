@@ -816,9 +816,10 @@ def test_a_sacrifice_of_every_match_reaches_all(name, reach):
 def test_a_keep_some_sacrifice_names_its_filter_and_every_player():
     """Archfiend of Depravity's "chooses up to two creatures they control, then
     sacrifices the rest" names creatures by its filter, Cataclysm by its
-    categories; each is every player's."""
+    categories; Cataclysm's is every player's, Archfiend's the opponent's whose
+    end step it is (ADR-0070's amendment "each player keeps N, the rest go")."""
     fiend = _one("Archfiend of Depravity", "sacrifice")
-    assert (fiend.whose, fiend.reach, fiend.repeatable) == ("either", "all", True)
+    assert (fiend.whose, fiend.reach, fiend.repeatable) == ("theirs", "all", True)
     assert _one("Cataclysm", "sacrifice").whose == "either"
 
 
