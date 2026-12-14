@@ -29,6 +29,9 @@ def _arm(name: str) -> bool:
         # "Target creature and all other creatures with the same name as that
         # creature get -3/-3 until end of turn."
         "Bile Blight",
+        # "Target creature gets +4/-4 until end of turn.": an effect, not a
+        # static, so no buff at a toughness cost (the hand walk counted it)
+        "Auger Spree",
     ],
 )
 def test_a_targeted_shrink_is_in(name):
