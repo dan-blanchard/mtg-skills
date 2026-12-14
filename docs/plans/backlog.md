@@ -224,6 +224,19 @@ labels, part three: the removal key", 2026-12-14; outputs
   finds stale and rebuilds `~/.cache/mtg-skills/mtgjson/AllPrintings.json.signals.pkl` (it
   happened on 2026-12-13 from the removal key's slice): "Tests never touch the real caches"
   is not true of it. Not fixed: run every pytest as CI does until it is.
+- **What the removal preset's toughness arm left** (ADR-0070's amendment "the removal
+  preset's toughness arm reads its view", 2026-12-14; outputs
+  `~/mtg/tuner-work/cause-graph/impact/toughness-arm/`). Four TARGETED shrinks have no
+  shrink link and leave the no-board interaction count: Attempted Murder (its dice's
+  -1/-1 counters), Dark Salvation ("up to one target creature gets -1/-1 ... for each
+  Zombie"), Foul Renewal ("Target creature gets -X/-X") and Death's Approach (an Aura's
+  "-X/-X"); a ledger row cannot serve them (the arm reads trees, no ident, and
+  `removal|you|target` is the key's, which takes no such shrink), so their links are the
+  fix. The SwitchPT misread above ((d), LEFT) puts Mannichi, the Fevered Dream and Mangled
+  Soulrager in the preset; Retribution's "the other" takes it out. The owner has two odd
+  offers to rule on (the amendment's "Odd offers"): the +N/-1 buff Auras (Guise of Fire,
+  Riot Spikes, Consuming Fervor) and the switch cantrips (Twisted Image, Inside Out) now
+  count as targeted removal.
 - **`on_host` read off the trigger's event.** `deaths` marks a link `on_host` where the
   trigger watches the enchanted creature (`event is tree.card_enchant_filter`), whatever
   the instruction takes, so Venom, Venomous Fangs and Infinite Authority ("destroy the
@@ -2135,8 +2148,6 @@ labels: the link gaps the census found", 2026-12-13; census
   (Dakkon, Shadow Slayer; Jeska, Thrice Reborn); a walker printed above 0 that enters with
   additional counters keeps its ultimate (Ral, Leyline Prodigy), as `deaths`' loyalty wait
   reads it. Left: one shared starting-loyalty read would serve both.
-  (f) `labels._hands_out_toughness`'s docstring quotes Bedeck's text as Nameless
-  Inversion's: correct it in the next slice that touches `labels.py`.
 - **What the review of the token table's blocked rows left** (2026-12-12,
   `~/mtg/tuner-work/cause-graph/drafts/review-body-rows.md`; none blocked the merge).
   (a) Facts known wrong, read by no number: Dimension X Pizzasaur's mandatory single target
