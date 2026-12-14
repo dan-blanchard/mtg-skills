@@ -52,7 +52,7 @@ The links' `combat` use fact is the trigger's event, not the victims (Balefire D
 "Whenever this creature deals combat damage to a player, it deals that much damage to
 each creature that player controls" carries it and is a real wipe), so it is not the test.
 
-### The fact (commit 9d5f5ad6; case 2 deleted by fix round 1, commit 38ac0e5b)
+### The fact (commit 94faed2f; case 2 deleted by fix round 1, commit 43cb22b7)
 
 `DeathLink.own_combat` (set by the instruction builder `_link` beside `rider`, on the
 filter the link's narrowing is read from) is true where the filter names creatures by
@@ -69,13 +69,13 @@ Aetherize), an activated ability (Brigid, Hero of Kinsbaile), another object's t
 creature and each blocking creature", every attacker and every blocker, CR 508.1k,
 509.1g) or on another event (Electryte).
 
-### The reader (commit fffef7c9)
+### The reader (commit bce08e57)
 
 `labels.sweeps_for_the_row` adds `and not link.own_combat`. `labels.sweeps` (the label)
 keeps the link. Nothing else reads the fact: not the removal number, not the removal
 row's view, not a lane.
 
-### The census (`census.py`, `census.json`, `census.txt`; whole bulk, 35,447 cards, 0 errors; at 38ac0e5b)
+### The census (`census.py`, `census.json`, `census.txt`; whole bulk, 35,447 cards, 0 errors; at the fix round's commit, 38ac0e5b before the rebase)
 
 19 links on 18 cards carry the fact, every card legal somewhere:
 
@@ -166,9 +166,31 @@ Ja'far)". Swine-Rider had entered the other list through the re-census and the b
 the owner's words; the coordinator agreed. Elite Javelineer's "target attacking creature"
 on its own block carried the fact by the same case, wrongly.
 
-What changed (commit 38ac0e5b): the second case is deleted with `deaths._own_combat`,
+What changed (commit 43cb22b7; 38ac0e5b before the rebase): the second case is deleted with `deaths._own_combat`,
 `deaths._OWN_BLOCK_EVENTS` and `reads.names_combatants` (nothing else read them); the fact
 is `reads.combat_with_its_source` alone. Goblin Swine-Rider and Elite Javelineer carry
 nothing, Swine-Rider stays in the Brawl and limited rows, and no row, number, lane or need
 page moves against main. The tests say so; the census, the quick comparison, the standing
 checks and both suites were run again (above).
+
+### The independent review and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-own-combat.md`, a fresh
+  agent, with its addendum on fix round 1): the first build's second test rested on a
+  false premise (Goblin Swine-Rider's "each attacking creature and each blocking
+  creature" is every attacker and blocker, CR 508.1k and 509.1g), so by the owner's
+  ruling of 2026-12-15 that card stays a board wipe: the coordinator's mistake in the
+  brief (G149), fixed in round 1. The first test is sound; the carriers match their
+  text; the mutations fail named tests.
+- No scoring run: nothing the tuner reads moves (a run on the first build, N189, changed
+  no pair and is moot).
+- The coordinator's run on the frozen head c40a2575: lint, format and types clean; the
+  whole mtg-utils suite 16,161 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: the branch rebased onto main 61268443; ONE full dump of the rebased
+  head from main's checkout against main's baseline `6f08c133…`
+  (`~/mtg/tuner-work/cause-graph/impact/wipe-own-combat/dump-c40a2575/`,
+  `verdict-mine-c40a2575.txt`): "VERDICT: nothing the tuner reads moved": link facts
+  differ by the new key alone (on every card with a leave link, 9,888), none loose or
+  errored; numbers, link values, lanes, card basics and need pages: none.
+
