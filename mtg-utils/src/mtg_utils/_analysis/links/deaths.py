@@ -137,7 +137,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     moved_by_each_scoped_player,
     names_attached_object,
-    names_combatants,
     names_no_watched_object,
     negative_pt_field,
     once_with_its_removal,
@@ -992,16 +991,14 @@ class DeathLink:
     #: Hostilities) is attached to every creature.
     rider: str = ""
     #: Whether the creatures it takes are named by their combat with the
-    #: card's own creature (:func:`_own_combat`): its filter names them by
-    #: their combat with the ability's source ("each creature blocking it" —
-    #: Battle-Scarred Goblin; "all creatures blocking or blocked by it" — Abu
-    #: Ja'far: ``reads.combat_with_its_source``), or it names attacking or
-    #: blocking creatures on the card's own trigger on its becoming blocked or
-    #: blocking ("Whenever this creature becomes blocked, it deals 2 damage to
-    #: each attacking creature and each blocking creature" — Goblin
-    #: Swine-Rider). A sweep of all attacking creatures from a spell ("Exile
-    #: all attacking creatures target player controls" — Settle the Wreckage),
-    #: an activated ability or another object's trigger is not.
+    #: card's own creature: its filter names them by their combat with the
+    #: ability's source (``reads.combat_with_its_source``: "each creature
+    #: blocking it" — Battle-Scarred Goblin; "all creatures blocking or blocked
+    #: by it" — Abu Ja'far). Every attacking or blocking creature, whoever it
+    #: fights (CR 508.1k, 509.1g), is not, on whatever ability: "Exile all
+    #: attacking creatures target player controls" (Settle the Wreckage);
+    #: "Whenever this creature becomes blocked, it deals 2 damage to each
+    #: attacking creature and each blocking creature" (Goblin Swine-Rider).
     own_combat: bool = False
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (the record's payments the whitelist does not
@@ -2278,7 +2275,7 @@ def _link(
         # this creature" — Heart Wolf), is no narrowing of what that target is
         narrowed=narrowed,
         rider=sweep_rider(target),
-        own_combat=_own_combat(tree, unit, event or target),
+        own_combat=combat_with_its_source(event or target),
         spares=spares,
         amount_x=_amount_is_x(node),
         targets=effect_target_count(root, node)
@@ -5146,34 +5143,6 @@ def _combat_event(tree: ConceptTree, unit: AbilityUnit) -> str:
         hit = combat_damage_to(unit)
         return f"damage_{hit}" if hit else ""
     return unit.trigger_event if unit.trigger_event in COMBAT_EVENTS else ""
-
-
-#: The events of the card's own combat on which the attacking and blocking
-#: creatures are those of its own block (:data:`COMBAT_EVENTS`): it blocks, it
-#: becomes blocked, either (CR 509.3a, 509.3c).
-_OWN_BLOCK_EVENTS: frozenset[str] = frozenset(
-    {"blocks", "becomes_blocked", "blocksorbecomesblocked"}
-)
-
-
-def _own_combat(tree: ConceptTree, unit: AbilityUnit | None, filt: object) -> bool:
-    """:attr:`DeathLink.own_combat`: the filter names creatures by their
-    combat with the ability's source (``reads.combat_with_its_source``), or
-    names only attacking or blocking creatures (``reads.names_combatants``) on
-    a trigger of the card itself, not its Equipment's or Aura's creature, on
-    its blocking or becoming blocked (:data:`_OWN_BLOCK_EVENTS`). A spell, an
-    activated ability, a trigger on another event of the card's ("Whenever
-    this creature deals combat damage to defending player" — Electryte) or a
-    trigger on another object's block ("Whenever one or more creatures you
-    control become blocked" — Hezrou) names all of them."""
-    if combat_with_its_source(filt):
-        return True
-    return (
-        unit is not None
-        and _combat_event(tree, unit) in _OWN_BLOCK_EVENTS
-        and tag_of(_watched(unit)) != "AttachedTo"
-        and names_combatants(filt)
-    )
 
 
 def _carries_a_creature(tree: ConceptTree) -> bool:

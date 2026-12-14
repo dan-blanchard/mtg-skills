@@ -20,7 +20,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     RIDER_SAME_NAME,
     combat_with_its_source,
     effect_filter,
-    names_combatants,
     or_arms,
     sweep_rider,
     tag_of,
@@ -160,10 +159,6 @@ def test_a_sweep_of_attachments_on_the_whole_board_is_in_the_row():
         # "When this creature dies, destroy all creatures blocking or blocked
         # by it." (``CombatRelation`` on ``subject: Source``)
         "Abu Ja'far",
-        # "Whenever this creature becomes blocked, it deals 2 damage to each
-        # attacking creature and each blocking creature.": the attackers and
-        # blockers of its own becoming blocked
-        "Goblin Swine-Rider",
     ],
 )
 def test_a_sweep_of_the_cards_own_combat_is_out_of_the_wipe_row(name):
@@ -198,6 +193,10 @@ def test_a_sweep_of_the_cards_own_combat_is_out_of_the_wipe_row(name):
         # blocking creature gets -1/-1 until end of turn.": another object's
         # block
         "Hezrou // Demonic Stench",
+        # "Whenever this creature becomes blocked, it deals 2 damage to each
+        # attacking creature and each blocking creature.": every attacker and
+        # every blocker (CR 508.1k, 509.1g), on its own block trigger
+        "Goblin Swine-Rider",
     ],
 )
 def test_a_sweep_of_all_attackers_or_blockers_stays_a_board_wipe(name):
@@ -208,6 +207,15 @@ def test_a_sweep_of_all_attackers_or_blockers_stays_a_board_wipe(name):
     assert not any(link.own_combat for link in links)
     assert all(sweeps_for_the_row(link) for link in links)
     assert _sweep_label_concept(test_card(name))
+
+
+def test_a_target_among_every_attacker_is_no_own_combat():
+    """Elite Javelineer's "Whenever this creature blocks, it deals 1 damage to
+    target attacking creature": any attacking creature, not only the one it
+    blocks."""
+    links = card_leave_links(test_card("Elite Javelineer"), side_share("theirs"))
+    assert links
+    assert not any(link.own_combat for link in links)
 
 
 def _mass_filter(name: str):
@@ -223,28 +231,26 @@ def _mass_filter(name: str):
 
 
 @pytest.mark.parametrize(
-    ("name", "with_its_source", "combatants"),
+    ("name", "with_its_source"),
     [
         # "each creature blocking it": ``BlockingSource``
-        ("Battle-Scarred Goblin", True, False),
+        ("Battle-Scarred Goblin", True),
         # "all creatures blocking or blocked by it": ``CombatRelation`` on
         # ``subject: Source``
-        ("Abu Ja'far", True, False),
+        ("Abu Ja'far", True),
         # "all creatures blocking or blocked by target creature": another
         # creature's combat (``subject: ParentTarget``)
-        ("Trial // Error", False, False),
+        ("Trial // Error", False),
         # "all creatures that were blocked by that creature this turn", the
         # target creature with defender (``subject: AnaphoricTarget``)
-        ("Glyph of Doom", False, False),
-        # "each attacking creature and each blocking creature"
-        ("Goblin Swine-Rider", False, True),
-        ("Settle the Wreckage", False, True),
-        # "each creature that player controls": no combatant
-        ("Balefire Dragon", False, False),
+        ("Glyph of Doom", False),
+        # "each attacking creature and each blocking creature": every one
+        ("Goblin Swine-Rider", False),
+        ("Settle the Wreckage", False),
+        # "each creature that player controls"
+        ("Balefire Dragon", False),
     ],
 )
-def test_the_two_combat_filters(name, with_its_source, combatants):
-    """The shared reads ``own_combat`` is built on, on the real filters."""
-    filt = _mass_filter(name)
-    assert combat_with_its_source(filt) is with_its_source
-    assert names_combatants(filt) is combatants
+def test_the_combat_filter(name, with_its_source):
+    """The shared read ``own_combat`` is, on the real filters."""
+    assert combat_with_its_source(_mass_filter(name)) is with_its_source

@@ -2186,25 +2186,6 @@ def combat_with_its_source(filt: object) -> bool:
     return _by_its_arms(filt, _in_combat_with_its_source)
 
 
-#: The predicates that name a creature by its being in combat: an attacking
-#: creature (CR 508.1k) and a blocking one (CR 509.1g).
-_COMBAT_STATES: frozenset[str] = frozenset({"Attacking", "Blocking"})
-
-
-def _in_a_combat_state(filt: object) -> bool:
-    return any(
-        tag_of(prop) in _COMBAT_STATES for prop in list_field(filt, "properties")
-    )
-
-
-def names_combatants(filt: object) -> bool:
-    """Whether a filter names only attacking or blocking creatures: every arm
-    asks one of :data:`_COMBAT_STATES` ("each attacking creature and each
-    blocking creature" — Goblin Swine-Rider; "all attacking creatures" —
-    Settle the Wreckage), whatever creature they fight."""
-    return _by_its_arms(filt, _in_a_combat_state)
-
-
 def sweep_rider(filt: object) -> str:
     """The rider a filter is, the permanents it names being only those that
     ride on one object: :data:`RIDER_SAME_NAME` for the other permanents with
