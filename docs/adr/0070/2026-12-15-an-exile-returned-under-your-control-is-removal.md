@@ -166,3 +166,26 @@ range [0.7847, 0.7947]; the code reads 0.789709. Housemeld at mana value 4: 0.91
   A quick dump is no merge proof: the full dump is the coordinator's.
 - The standing checks (9b2f02ed, `standing-checks-9b2f02ed.txt`): PASS (a/b 40 PASS,
   c PASS).
+
+### Fix round 1 (dcc6400c)
+
+The merge gate's full dump found the proof not valid for one reason the quick comparison
+cannot see: the kit's link-values worker raised `LOOSE LookupError: a counted link not in
+the built list` on both cards, because the number counted
+`dataclasses.replace(link, whose="theirs")`, a copy no builder made (the kit matches every
+counted link to a built one, as itself, as an equal or as equal but for `branch`). Now
+`impact.counted_links` returns the built link itself (`whose` `either`, `under` `you`,
+`back` `blink` as the text gives them), and the side is decided where it is read:
+`impact.read_side(link, side, blinks=)` reads a `kept_by_you` link without `blinks` on
+`theirs` for the `theirs` and `any` sides and on none for `yours` (a blink of your own:
+0), and with `blinks` on the side asked; `impact` and `_each_share` read every counted
+link through it. No number moved: the census re-run on a scratch archive of dcc6400c is
+equal in every field to `census-after-f1f6984c` (`census-dcc6400c-vs-f1f6984c.txt`: both
+cards' 18 numbers, rows, keys and job read, and the 229 other cards with a blink link),
+and the quick comparison against the same baseline (`quick-dcc6400c`,
+`quick-verdict-dcc6400c.txt`) moves the same two cards, with `pool.json`, `lanes.json`,
+the facts and both need-page files equal to `quick-467e0080`'s; loose or errored links
+0. New tests: every link `counted_links` returns, on each side's share with and without
+`blinks`, is a built one, for the two cards and for every card of the snapshot (about 8
+s); all three fail on f1f6984c's `impact.py` (`mutations.txt`). The whole suites
+(dcc6400c): mtg-utils 16,109 passed, 973 skipped; deck-forge 3,023 passed.
