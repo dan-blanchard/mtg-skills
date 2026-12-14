@@ -184,3 +184,29 @@ A full dump and a scoring run are the coordinator's.
 - **Ember Gale's new `color_hoser|you|` lane**: reading one, a sweep of white and blue
   creatures on an opponent's board is a colour hoser; reading two, one damage after a
   "can't block" is a combat trick, not a hoser.
+
+### The independent review, the scoring run and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-misreads.md`, a fresh
+  agent): MERGE AFTER TEXT FIXES (applied above; its readings are the coordinator's G147).
+  Each of the seven fixes matches the card's text and rulings; with the slice's code on
+  and off over 923 candidate cards, recovered trees differ on 4 cards, corrected records
+  on 2 and links on the 7, and nothing else; the "each over targets" rewrite touches 187
+  sentences in the bulk, every one naming its objects as targets; each canary asserts the
+  misparse first; both mutations fail named tests. A latent gap, logged:
+  `deaths._chosen_into_the_set` takes the last choice before the destroy without
+  matching the set it fills (no card on the bulk hits it).
+- Its hand recomputation, Ember Gale on Commander, opposing creatures: 0.20874 from the
+  text and the board's inputs (the code: 0.208737).
+- Scoring run N187 against N183 (the 55 precons): 0 changed pairs; no precon holds a mover.
+- The coordinator's run on the frozen head 6431024c: lint, format and types clean; the
+  whole mtg-utils suite 16,126 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: the branch rebased onto main 6ea05595 (the job read's "unconditional");
+  ONE full dump of the rebased head from main's checkout against main's baseline
+  `f8a64367…` (`~/mtg/tuner-work/cause-graph/impact/wipe-misreads/dump-7b16039a/`,
+  `verdict-mine-7b16039a.txt`): link facts on the seven cards, none loose or errored; the
+  wipe row on four cards and the removal row on one; lanes on two (Ember Gale, Nahiri's
+  Wrath); card basics none; need pages 278 on the Commander board and 166 on Historic
+  Brawl's, by these cards' values.
+
