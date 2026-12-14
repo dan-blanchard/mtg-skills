@@ -1538,16 +1538,44 @@ def _pump_subject(subject: str) -> PumpSubject | None:
     )
 
 
+def _instruction_start(words: list[str], verb: int) -> int:
+    """Where the subject of the verb at ``verb`` starts: back to the start of
+    its instruction, a clause break or "then"."""
+    start = verb
+    while start > 0 and not (
+        words[start - 1][-1] in ",.:;" or comb.norm_word(words[start - 1]) == "then"
+    ):
+        start -= 1
+    return start
+
+
+def pumped_subject(text: str) -> PumpSubject | None:
+    """Who the one pump a sentence states outside any quoted ability lands
+    on, whatever follows it: "Target player creates X 2/2 black Zombie
+    creature tokens, then up to one target creature gets -1/-1 until end of
+    turn for each Zombie that player controls" (Dark Salvation: up to one
+    target creature). ``None`` for a sentence with no pump or more than one,
+    or a subject :func:`split_pump` does not read."""
+    words = instruction_words(text)
+    verbs = list(_pump_verbs(words))
+    if len(verbs) != 1:
+        return None
+    return _split_subject(
+        " ".join(words[_instruction_start(words, verbs[0]) : verbs[0]])
+    )
+
+
 def parked_pump(text: str) -> ParkedPump | None:
     """The pump a sentence's last instruction states, and nothing more: "Whenever
     ~ attacks or blocks, it gets +X/+X until end of turn, where X is …" (Freelance
     Muscle), "{2}: Until end of turn, equipped creature gets +X/+0, where X is …"
     (Bronze Cudgels), "Attacking creatures get +X/+0 until end of turn, where X
     is …" (Pack Attack), "Those creatures get +1/+1 until end of turn" (Gideon,
-    Martial Paragon). ``None`` for a sentence with no pump, a pump that also
-    grants ("… and gains haste") or is conditioned ("if …, ~ gets +1/+1"), or a
-    subject this grammar doesn't read (CR 613.4c: an effect that modifies power
-    and/or toughness)."""
+    Martial Paragon), "Target creature gets -X/-X until end of turn, where X is
+    …" (Foul Renewal: :func:`target_subject`). ``None`` for a sentence with
+    no pump, a pump that also grants ("… and gains haste") or is conditioned
+    ("if …, ~ gets +1/+1"), or a subject this grammar doesn't read (CR 613.4c:
+    an effect that modifies power and/or toughness)."""
     words = instruction_words(text)
     verbs = list(_pump_verbs(words))
     if not verbs:
@@ -1555,14 +1583,11 @@ def parked_pump(text: str) -> ParkedPump | None:
     verb = verbs[-1]
     amounts = _PT_WORD_RX.fullmatch(words[verb + 1])
     assert amounts is not None
-    # The subject runs back to the start of its instruction: a clause break, or
-    # "then".
-    start = verb
-    while start > 0 and not (
-        words[start - 1][-1] in ",.:;" or comb.norm_word(words[start - 1]) == "then"
-    ):
-        start -= 1
-    subject = _pump_subject(" ".join(words[start:verb]))
+    start = _instruction_start(words, verb)
+    said = " ".join(words[start:verb])
+    # a targeted creature too ("Target creature gets -X/-X until end of turn,
+    # where X is …" — Foul Renewal), read as :func:`split_pump` reads one
+    subject = _pump_subject(said) or target_subject(said)
     if subject is None:
         return None
     # A condition on the pump ("if your team controls another Warrior, ~ gets
@@ -1584,6 +1609,35 @@ def parked_pump(text: str) -> ParkedPump | None:
         power=amounts.group(1),
         toughness=amounts.group(2),
         until_end_of_turn=after is not None or before is not None,
+    )
+
+
+def static_pump_line(text: str) -> ParkedPump | None:
+    """The pump a static line states of the creature an Aura or Equipment is
+    attached to by an X it binds, and nothing more: "Enchanted creature gets
+    -X/-X, where X is …" (Death's Approach), a line phase's static parser
+    failed on (its diagnostic prefix dropped). The line opens on its subject
+    (no "For each …" before it), states no duration, no condition, no grant,
+    and at least one of its amounts is the X; ``None`` for any other line (CR
+    613.4c: an effect that modifies power and/or toughness)."""
+    line = _FAILED_PREFIX.sub("", text).strip()
+    words = instruction_words(line)
+    verbs = list(_pump_verbs(words))
+    if len(verbs) != 1:
+        return None
+    verb = verbs[0]
+    subject = _pump_subject(" ".join(words[:verb]))
+    if subject is None or subject.recipient != "attached":
+        return None
+    if words[verb + 2 :] or _conditioned(words):
+        return None
+    amounts = _PT_WORD_RX.fullmatch(words[verb + 1])
+    assert amounts is not None
+    power, toughness = amounts.group(1), amounts.group(2)
+    if "X" not in (power[1:].upper(), toughness[1:].upper()):
+        return None
+    return ParkedPump(
+        subject, power=power, toughness=toughness, until_end_of_turn=False
     )
 
 
@@ -1610,6 +1664,25 @@ _TARGET_OBJECT = comb.seq(
     ),
 )
 _CHOSEN_OBJECTS = comb.phrase({"the"}, {"chosen"}, {"creatures"})
+
+
+def target_subject(subject: str) -> PumpSubject | None:
+    """The targeted creature a pump's subject words name, and nothing more
+    ("target creature", "target creature an opponent controls", "up to one
+    target Soldier": recipient ``"target"``), or ``None``."""
+    target = _TARGET_OBJECT.run(subject)
+    if target is None or target[1].strip():
+        return None
+    up_to, _target, subtype, whose = target[0]
+    return PumpSubject(
+        "target",
+        subtype=subtype,
+        yours=whose == "you",
+        opponents=whose == "opponent",
+        up_to=up_to is not None,
+    )
+
+
 #: The words a conjunct naming cards starts with: a card is not a creature on the
 #: battlefield ("that Dragon card", "a random Elf creature card in your hand").
 _CARD_DETERMINERS = frozenset({"a", "an", "the", "that", "those", "each", "all"})
@@ -1623,16 +1696,8 @@ def _split_subject(subject: str) -> PumpSubject | None:
     that = _THAT_OBJECT.run(subject)
     if that is not None and not that[1].strip():
         return PumpSubject("that", subtype=that[0])
-    target = _TARGET_OBJECT.run(subject)
-    if target is not None and not target[1].strip():
-        up_to, _target, subtype, whose = target[0]
-        return PumpSubject(
-            "target",
-            subtype=subtype,
-            yours=whose == "you",
-            opponents=whose == "opponent",
-            up_to=up_to is not None,
-        )
+    if (target := target_subject(subject)) is not None:
+        return target
     chosen = _CHOSEN_OBJECTS.run(subject)
     if chosen is not None and not chosen[1].strip():
         return PumpSubject("chosen")

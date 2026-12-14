@@ -185,7 +185,38 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   a mass effect (Savage Offensive). A pump with a condition or a grant beside
   it is not ("if your team controls another Warrior, ~ gets +1/+1": the
   parked condition is the gap, and a ledger row serves it).
-  ``test_parked_pump_canary`` fails once phase types the pump.
+  ``test_parked_pump_canary`` fails once phase types the pump. A targeted
+  creature is one such subject ("Target creature gets -X/-X until end of
+  turn, where X is the toughness of the card returned this way" — Foul
+  Renewal), written as a ``Pump`` on a ``Typed`` creature, phase's form for
+  "Target creature gets -X/+X until end of turn" (Belbe's Armor);
+  ``test_parked_targeted_pump_canary`` fails once phase types it.
+
+* **A static pump by an X phase's static parser fails on.** "Enchanted
+  creature gets -X/-X, where X is the number of creature cards in its
+  controller's graveyard" (Death's Approach) is an ``Unimplemented``
+  ``static_structure`` ability. Phase types "Enchanted creature gets -X/-0,
+  where X is the number of cards in your graveyard" (Fear of Death) as a
+  ``Continuous`` static on the ``EnchantedBy`` creature with an
+  ``AddDynamicPower`` of the count, negative as a ``Multiply`` by -1, and no
+  modification for the 0. A line the shared clause grammar reads as a pump of
+  the attached creature by an X and nothing more
+  (``clause_grammar.static_pump_line``) is written as that static, the X the
+  bare ``Variable`` X phase leaves unresolved ("Roll X six-sided dice"), its
+  binding unread as the parked pump row leaves one: phase has no quantity for
+  a count in the enchanted creature's controller's graveyard. Two cards at
+  v0.133.0 (Disturbing Conversion's "-X/-0" the other).
+  ``test_parked_static_pump_canary`` fails once phase types the static.
+
+* **A pump typed on a player.** "Target player creates X 2/2 black Zombie
+  creature tokens, then up to one target creature gets -1/-1 until end of
+  turn for each Zombie that player controls" (Dark Salvation) is typed as the
+  ``Pump`` alone, its ``target`` a bare ``Player``: the token clause and the
+  creature target are dropped. A player has no toughness (CR 302.4); the
+  pump's own subject, read off its sentence by the shared clause grammar
+  (``clause_grammar.pumped_subject``), is written as its target, "up to one"
+  as the body's ``multi_target``. The token clause stays dropped.
+  ``test_player_target_pump_canary`` fails once phase types the target.
 
 * **A perpetual pump phase parks.** "Those creatures perpetually get +2/+0"
   (Chaos Balor, after "deals 2 damage to each creature target player
@@ -972,12 +1003,14 @@ from mtg_utils._card_ir.clause_grammar import (
     parked_pump,
     per_opponent_head,
     power_damage_target,
+    pumped_subject,
     rest_destroyed,
     returns_to_an_opponent,
     sacrificed_guard,
     self_exile_transformed,
     split_pump,
     starting_player_tapped,
+    static_pump_line,
     subtype_keyword_grant,
     targets_you_own,
     tokens_created_with_the_card,
@@ -1466,6 +1499,8 @@ def _pump_target(pump: ParkedPump, trig: dict | None, earlier: _Earlier) -> dict
         return {"type": "SelfRef" if watches_itself else "TriggeringSource"}
     if who.recipient == "those":
         return {"type": "TrackedSet", "id": 0} if earlier.any else None
+    if who.recipient == "target":
+        return _target_filter(who)
     if who.recipient not in ("attached", "group"):
         return None
     return _group_filter(who)
@@ -1497,6 +1532,82 @@ def _group_filter(who: PumpSubject) -> dict:
 #: The targets phase writes on a ``Pump`` (one object); any other is a
 #: ``PumpAll``'s (a group: a filter, or the set an earlier effect acted on).
 _ONE_OBJECT = frozenset({"SelfRef", "TriggeringSource"})
+
+
+def _x_amount(written: str) -> dict:
+    """Phase's quantity for a signed X as written ("+X", "-X"): the bare X it
+    leaves unresolved (``Variable`` ``X``, as its ``RollDie`` count types
+    "Roll X six-sided dice"), negative as a ``Multiply`` by -1 (Quag
+    Sickness's "-1/-1 for each Swamp")."""
+    ref = {"type": "Ref", "qty": {"type": "Variable", "name": "X"}}
+    return (
+        {"type": "Multiply", "factor": -1, "inner": ref} if written[0] == "-" else ref
+    )
+
+
+def _parked_static_pump(body: dict) -> dict | None:
+    """The ``Continuous`` static phase types for "Enchanted creature gets
+    -X/-0, where X is …" (Fear of Death's: ``EnchantedBy``, an
+    ``AddDynamicPower`` for the X, no modification for a 0), for an
+    ``Unimplemented`` ``static_structure`` ability whose line the clause
+    grammar reads as a pump of the attached creature by an X it binds and
+    nothing more (:func:`~mtg_utils._card_ir.clause_grammar.static_pump_line`:
+    "Enchanted creature gets -X/-X, where X is the number of creature cards
+    in its controller's graveyard" — Death's Approach). The X stays the bare
+    X (:func:`_x_amount`), its binding unread, as the parked pump row leaves
+    an X it can't bind; a fixed amount is written as phase writes one. Else
+    ``None``."""
+    effect = body.get("effect") or {}
+    if effect.get("type") != "Unimplemented" or effect.get("name") != (
+        "static_structure"
+    ):
+        return None
+    line = str(effect.get("description") or "")
+    pump = static_pump_line(line)
+    if pump is None:
+        return None
+    mods = []
+    for stat, written in (("Power", pump.power), ("Toughness", pump.toughness)):
+        if written[1:].upper() == "X":
+            mods.append({"type": f"AddDynamic{stat}", "value": _x_amount(written)})
+        elif int(written):
+            mods.append({"type": f"Add{stat}", "value": int(written)})
+    affected = {
+        "type": "Typed",
+        "type_filters": ["Creature"],
+        "controller": None,
+        "properties": [{"type": pump.subject.attachment}],
+    }
+    return static_def(affected, mods, line)
+
+
+def _player_target_pumps(rec: dict) -> list[tuple[dict, PumpSubject]]:
+    """Each ``Pump`` phase writes on a bare ``Player`` target, with the
+    targeted creature its sentence names
+    (:func:`~mtg_utils._card_ir.clause_grammar.pumped_subject`): "Target
+    player creates X 2/2 black Zombie creature tokens, then up to one target
+    creature gets -1/-1 until end of turn for each Zombie that player
+    controls" (Dark Salvation) is typed as the pump alone, on the player. A
+    player has no toughness to lower (CR 302.4: "Power and toughness are
+    characteristics only creatures have"); phase types "Target creature
+    gets -X/+X until end of turn" on a ``Typed`` creature (Belbe's Armor),
+    which the row writes, "up to one" as the body's ``multi_target``
+    (:func:`_sub_body`'s). The only
+    such pump in phase v0.133.0's card-data (census 2026-12-15)."""
+    out: list[tuple[dict, PumpSubject]] = []
+    for body, description, _trig, _earlier in _described_bodies(rec):
+        effect = body.get("effect") or {}
+        if (
+            effect.get("type") != "Pump"
+            or (effect.get("target") or {}).get("type") != "Player"
+        ):
+            continue
+        who = pumped_subject(str(body.get("description") or description or ""))
+        if who is not None and who.recipient == "target":
+            out.append((body, who))
+    return out
+
+
 #: The residues a pump is parked as: the binding of its X, and the "those
 #: creatures get" rider after a mass untap. Any other residue holds a clause
 #: this row has no business reading (a whole parked trigger among them).
@@ -1505,12 +1616,14 @@ _WHOLE_PUMP_RESIDUE = "plural_rider_after_mass_tap_population"
 
 def _parked_pump(
     body: dict, description: str, trig: dict | None, earlier: _Earlier
-) -> dict | None:
+) -> tuple[dict, bool] | None:
     """The typed pump for a body whose effect is a residue the clause grammar
     reads as a pump until end of turn and nothing more: a
     ``where_x_binding`` cut from a pump's sentence, or a parked clause that is
     the pump itself ("Those creatures get +1/+1 until end of turn" — Gideon,
-    Martial Paragon, after "Untap all creatures you control"). Else ``None``."""
+    Martial Paragon, after "Untap all creatures you control"); with whether
+    it targets "up to one" creature (the body's ``multi_target``, as
+    :func:`_sub_body` writes it). Else ``None``."""
     effect = body.get("effect") or {}
     if effect.get("type") != "Unimplemented":
         return None
@@ -1530,12 +1643,15 @@ def _parked_pump(
     target = _pump_target(pump, trig, earlier)
     if target is None:
         return None
+    # a targeted creature is one object, as phase types "Target creature
+    # gets -X/+X until end of turn" (Belbe's Armor)
+    one = target["type"] in _ONE_OBJECT or pump.subject.recipient == "target"
     return {
-        "type": "Pump" if target["type"] in _ONE_OBJECT else "PumpAll",
+        "type": "Pump" if one else "PumpAll",
         "power": _pump_amount(pump.power),
         "toughness": _pump_amount(pump.toughness),
         "target": target,
-    }
+    }, pump.subject.up_to
 
 
 #: The residue a pump is parked in as a clause's second instruction ("draw X
@@ -3710,7 +3826,8 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     grants = [
         (body, static)
         for body in rec.get("abilities") or ()
-        if isinstance(body, dict) and (static := _parked_subtype_grant(body))
+        if isinstance(body, dict)
+        and (static := _parked_subtype_grant(body) or _parked_static_pump(body))
     ]
     power_returns = [
         filt
@@ -3725,7 +3842,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         if (effect := _cast_trigger_graveyard_exile(trig)) is not None
     ]
     pumps = [
-        (body, pump)
+        (body, *pump)
         for body, description, trig, earlier in _described_bodies(rec)
         if (pump := _parked_pump(body, description, trig, earlier)) is not None
     ]
@@ -3758,6 +3875,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     two_zone_choices = _hand_or_battlefield_choices(rec)
     draw_triggers = _parked_draw_triggers(rec)
     untargeted = _untargeted_choices(rec) + _untargeted_objects(rec)
+    player_pumps = _player_target_pumps(rec)
     per_opponent = _parked_per_opponent_heads(rec)
     each_opponents = _each_opponents_choice_as_yours(rec)
     starting_taps = _starting_player_taps(rec)
@@ -3845,6 +3963,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         starting_taps,
         double_teams,
         opponent_options,
+        player_pumps,
     )
     if not any(found):
         return rec
@@ -4044,11 +4163,19 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(sub)]
         assert isinstance(target, dict)
         target["origin"] = None
-    for body, typed in pumps:
+    for body, who in player_pumps:
+        target = memo[id(body)]
+        assert isinstance(target, dict)
+        target["effect"]["target"] = _target_filter(who)
+        if who.up_to:
+            target["multi_target"] = {"min": 0, "max": {"type": "Fixed", "value": 1}}
+    for body, typed, up_to in pumps:
         target = memo[id(body)]
         assert isinstance(target, dict)
         target["effect"] = typed
         target["duration"] = "UntilEndOfTurn"
+        if up_to:
+            target["multi_target"] = {"min": 0, "max": {"type": "Fixed", "value": 1}}
     for body in keyword_pumps:
         target = memo[id(body)]
         assert isinstance(target, dict)
