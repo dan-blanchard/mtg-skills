@@ -816,6 +816,50 @@ def test_player_target_pump_canary():
     assert body["multi_target"] == _UP_TO_ONE_TARGET
 
 
+@pytest.mark.retirement_canary
+def test_die_result_counters_canary():
+    """Attempted Murder's "For each even result, put two -1/-1 counters on that
+    creature", after a roll phase types with no results: the stage writes the
+    counters on the targeted creature, counted by the dice's own count (the
+    coordinator's G141: a count of no fixed size); the token half stays
+    parked."""
+    (rec,) = test_phase_records("Attempted Murder")
+    chain = _chain_effects(rec["abilities"][0])
+    roll, parked = chain[1], chain[2]
+    assert roll["type"] == "RollDie"
+    assert not roll["results"]
+    assert parked.get("name") == "unparsed_quantity", (
+        "misparsed_shapes die-result counters: RETIRE-READY — phase types "
+        "Attempted Murder's counters. Once no residue reads as one, delete "
+        "_die_result_counters, clause_grammar.die_result_counters and this canary."
+    )
+    fixed = _chain_effects(correct_misparsed_shapes(rec)["abilities"][0])
+    assert fixed[2] == {
+        "type": "PutCounter",
+        "count": roll["count"],
+        "counter_type": "M1M1",
+        "target": {"type": "ParentTarget"},
+    }
+    assert fixed[3]["type"] == "Unimplemented"
+
+
+@pytest.mark.parametrize(
+    ("line", "kind"),
+    [
+        ("For each even result, put two -1/-1 counters on that creature", "M1M1"),
+        ("For each odd result, put a +1/+1 counter on that creature.", "P1P1"),
+        # synthetic lines: another object, another instruction
+        ("For each even result, put a +1/+1 counter on ~", None),
+        ("For each odd result, put a +1/+1 counter on a creature of your choice", None),
+        ("For each odd result, create a 1/2 blue Bird creature token", None),
+    ],
+)
+def test_die_result_counters_grammar(line, kind):
+    from mtg_utils._card_ir.clause_grammar import die_result_counters
+
+    assert die_result_counters(line) == kind
+
+
 @pytest.mark.parametrize(
     ("line", "amounts"),
     [

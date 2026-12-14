@@ -151,6 +151,10 @@ def _target_shrinks(name: str) -> list:
         # number of creature cards in its controller's graveyard." (phase's
         # static parser failed on the line; CR 115.1b: the Aura spell targets)
         ("Death's Approach", "AddToughness", False),
+        # "Choose target creature. Roll X six-sided dice. For each even result,
+        # put two -1/-1 counters on that creature. ..." (phase parked the
+        # counters; the coordinator's G141: a count of no fixed size)
+        ("Attempted Murder", "PutCounter", True),
     ],
 )
 def test_a_targeted_shrink_the_links_could_not_read_is_in(name, verb, targeted):

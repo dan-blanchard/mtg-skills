@@ -218,6 +218,18 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   as the body's ``multi_target``. The token clause stays dropped.
   ``test_player_target_pump_canary`` fails once phase types the target.
 
+* **Counters a die's results put, parked.** "Choose target creature. Roll X
+  six-sided dice. For each even result, put two -1/-1 counters on that
+  creature." (Attempted Murder) is typed as the ``TargetOnly``, a ``RollDie``
+  with no results and an ``Unimplemented`` ``unparsed_quantity`` residue for
+  the counters: phase has no quantity for a count of results over several
+  dice. A residue right after such a roll that the shared clause grammar reads
+  as counters on "that creature" for each even or odd result
+  (``clause_grammar.die_result_counters``) is written as a ``PutCounter`` of
+  that kind on the ``ParentTarget``, its count the dice's own count (a count
+  of no fixed size: the coordinator's G141). The token half stays parked.
+  ``test_die_result_counters_canary`` fails once phase types the counters.
+
 * **A perpetual pump phase parks.** "Those creatures perpetually get +2/+0"
   (Chaos Balor, after "deals 2 damage to each creature target player
   controls"), "~ and that creature perpetually get +1/+1" (Leaf-Leap Guide) are
@@ -991,6 +1003,7 @@ from mtg_utils._card_ir.clause_grammar import (
     chooses_without_target,
     chosen_creature,
     copies_each_chosen,
+    die_result_counters,
     drawn_card_subtype,
     enchanted_trigger_type,
     escape_trigger,
@@ -1605,6 +1618,50 @@ def _player_target_pumps(rec: dict) -> list[tuple[dict, PumpSubject]]:
         who = pumped_subject(str(body.get("description") or description or ""))
         if who is not None and who.recipient == "target":
             out.append((body, who))
+    return out
+
+
+def _die_result_counters(rec: dict) -> list[tuple[dict, dict]]:
+    """Each ``unparsed_quantity`` residue right after a ``RollDie`` phase
+    typed with no results, in a chain that names a creature before it, whose
+    clause the shared clause grammar reads as counters put on that creature
+    for each even or odd result
+    (:func:`~mtg_utils._card_ir.clause_grammar.die_result_counters`: "Choose
+    target creature. Roll X six-sided dice. For each even result, put two
+    -1/-1 counters on that creature." — Attempted Murder), with the
+    ``PutCounter`` written in its place: phase's form for counters on the
+    creature an earlier ``TargetOnly`` names (``ParentTarget``), the count
+    the dice's own count, as rolled (CR 706.1), its share of results and the
+    counters a result puts unread: phase has no quantity for a count of
+    results over several dice (no ``RollDie`` in its v0.133.0 card-data has
+    results with a count other than one). The only such residue there
+    (census 2026-12-15)."""
+    out: list[tuple[dict, dict]] = []
+    for body, _description, _trig, earlier in _described_bodies(rec):
+        effect = body.get("effect") or {}
+        roll = earlier.last or {}
+        if (
+            effect.get("type") != "Unimplemented"
+            or effect.get("name") != "unparsed_quantity"
+            or roll.get("type") != "RollDie"
+            or roll.get("results")
+            or not earlier.object
+        ):
+            continue
+        kind = die_result_counters(str(effect.get("description") or ""))
+        if kind is None:
+            continue
+        out.append(
+            (
+                body,
+                {
+                    "type": "PutCounter",
+                    "count": copy.deepcopy(roll.get("count")),
+                    "counter_type": kind,
+                    "target": {"type": "ParentTarget"},
+                },
+            )
+        )
     return out
 
 
@@ -3876,6 +3933,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     draw_triggers = _parked_draw_triggers(rec)
     untargeted = _untargeted_choices(rec) + _untargeted_objects(rec)
     player_pumps = _player_target_pumps(rec)
+    die_counters = _die_result_counters(rec)
     per_opponent = _parked_per_opponent_heads(rec)
     each_opponents = _each_opponents_choice_as_yours(rec)
     starting_taps = _starting_player_taps(rec)
@@ -3964,6 +4022,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         double_teams,
         opponent_options,
         player_pumps,
+        die_counters,
     )
     if not any(found):
         return rec
@@ -4163,6 +4222,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(sub)]
         assert isinstance(target, dict)
         target["origin"] = None
+    for body, typed in die_counters:
+        target = memo[id(body)]
+        assert isinstance(target, dict)
+        target["effect"] = typed
     for body, who in player_pumps:
         target = memo[id(body)]
         assert isinstance(target, dict)
