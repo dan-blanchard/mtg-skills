@@ -387,3 +387,37 @@ run needed): lanes on 3,430 cards (`lanes-breakdown-92a2df46.txt`): 350 on the k
 out, 162 in, as reviewed), six of them also on `voltron_matters|you|carrier`, and 3,080
 gaining `removal|you|target` alone; no `damage` subject anywhere, so the reviewed build's
 four cards that moved on `damage` alone no longer move.
+
+### The verification, the scoring runs and what the owner was told
+
+An independent verification of fix round 1
+(`~/mtg/tuner-work/cause-graph/drafts/verify-removal-key-fix1.md`, on the frozen copy at
+81fc68d8): merge after text fixes, the code right. `direct_damage` is, by structure, "the
+damage's recipient can be a player": of a seeded 25 legal cards holding it and 25 legal
+damage cards without it none is wrong either way; the preset's movers recount (2,037
+legal cards out against main, none in; twenty read, each rightly out); no card, code,
+test, spec or ledger row names `removal|you|damage`; `removal|you|target` and the bare key
+are the same sets as in the reviewed build; against main every table but the lanes
+differs by no row; the preset reading the bare key again fails four tests. Its text fixes
+are in (350 cards move on the key, six of them also on the voltron fallback; a face
+name; Gilded Ambusher off the burn page, in the backlog).
+
+The scoring runs (the tuner on the 55 precons, by `precon-score`): N174, on the build as
+first reviewed, changed one deck by three adds (Temur Roar took Abrade off the top of a
+"Burn / pingers" page that held every card dealing damage, and lost Purphoros, God of the
+Forge); the owner then ruled the page is "Damage that can hit a player"; N176, on fix
+round 1, changes one pair in the same deck and nothing else: the same cut brings Inferno
+Titan ("3 damage divided as you choose among one, two, or three targets") where it
+brought Kogla, the Titan Ape, which had been offered by its fight.
+
+Told to the owner at the merge: the interaction count where no board is measured ends at
+154 legal cards out and 38 in, where he was shown 177 and 41 (every difference read by
+the review: ledger cards whose text targets; links the misreads slice made targeted; the
+deleted row's four; Imperial Edict and Wei Assassins, whose destroyed creature a player
+chooses); the 2HG removal bucket moved 20 cards out and 3 in where none was expected,
+each right by its text; the crimes page is interim until its own slice, which is next.
+
+The merge proof is a full dump of the final source, rebased onto main 1f454ad4, taken
+from main's checkout (`~/mtg/tuner-work/cause-graph/impact/coord-removal-key/dump-final/`)
+against main's baseline: lanes on 3,430 cards and nothing else
+(`verdict-final.txt` beside it).
