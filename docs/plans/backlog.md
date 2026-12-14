@@ -495,7 +495,16 @@ the link gaps the census found", 2026-12-13; census
   Argent Etchings …); the same player wherever the controller owns the permanent.
   Unyielding Gatekeeper's "If you controlled it, return it" is under your control by CR
   110.2a; read `you` with `whose` either, `blinks` would drop it though only your own
-  permanent returns: settle before a key reads `under`.
+  permanent returns, and `deaths.kept_by_you` (ADR-0070's amendment "an exile returned
+  under your control is removal") would make it removal: settle before reading it `you`.
+- **An exile returned under your control: what you gain, and the end-step exile**
+  (ADR-0070's amendment "an exile returned under your control is removal"): the creature
+  Housemeld or Vindictive Triumph puts under your control is no body the numbers count,
+  and Vindictive Triumph's "Exile it at the beginning of the next end step" reads as a
+  creature of your own removed (`whose` `yours`), though an opponent owns it. Open
+  offer: whether a blink of your own permanent by such a link makes it a blink maker
+  ("keep own-target uses"; today the blink views refuse `under` `you` with `whose`
+  `either`).
 - **Koya, Death from Above's return reads `now`**: phase writes "If you don't, return that
   card" as the `sub_ability` after its `CreateDelayedTrigger` ("At the beginning of the
   next end step, you may pay {3}{B}"), outside it; the text returns it at the next end

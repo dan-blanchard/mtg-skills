@@ -1,0 +1,163 @@
+## Amendment, 2026-12-15: an exile returned under your control is removal
+
+An exile of an opponent's permanent that the same ability returns under YOUR control read
+as a blink (`back` `blink`), so as no removal and as 0 opposing creatures removed:
+Housemeld ("Exile target creature. The exiled card perpetually becomes an enchantment. At
+the beginning of your next end step, put it onto the battlefield under your control.") and
+Vindictive Triumph ("Exile target creature or planeswalker. If that permanent's mana value
+was 3 or less, return it to the battlefield tapped under your control. Exile it at the
+beginning of the next end step."). The coordinator's G122 (3), which this slice builds: "An
+exile returned under YOUR control is removal by the label, not a blink: the permanent does
+not come back to its controller." The amendment "the blink labels: three facts and a view
+per key" left `removes` unchanged for this slice. Outputs:
+`~/mtg/tuner-work/cause-graph/impact/removes-under-you/` (card texts from `proof-kit card`,
+rule texts from `rules-lookup` on the 2026-06-19 rules file; `run.sh`, the runner on scratch
+`git archive`s; `probe.py` → `probe-before-b94fd5cb.txt`, `probe-after-f1f6984c.txt`;
+`order.py`; the census `census.py` → `census-before-b94fd5cb.json.gz`,
+`census-after-f1f6984c.json.gz`, `compare.py` → `census.txt`; `hand.py` → `hand.txt`;
+`mutations.txt`; the pytest outputs; the quick comparison and the standing checks).
+
+### The rules
+
+- CR 400.7: "An object that moves from one zone to another becomes a new object with no
+  memory of, or relation to, its previous existence."
+- CR 108.3: "The owner of a card in the game is the player who started the game with it in
+  their deck."
+- CR 108.4: "A card doesn't have a controller unless that card represents a permanent or
+  spell; in those cases, its controller is determined by the rules for permanents or
+  spells."
+- CR 110.2: "A permanent's owner is the same as the owner of the card that represents it
+  (unless it's a token; see rule 111.2). A permanent's controller is, by default, the
+  player under whose control it entered the battlefield."
+- CR 110.2a: "If an effect instructs a player to put an object onto the battlefield, that
+  object enters the battlefield under that player's control unless the effect states
+  otherwise."
+
+So the permanent an opponent controlled leaves, and what comes back is a new object
+(400.7) whose controller is the player the effect puts it under (110.2, 110.2a): you, not
+the player who controlled it. The opponent's permanent does not come back to them, G66's
+own test for a blink. A permanent of yours the same ability takes comes back under your
+control, as a blink does.
+
+### The fact (181c3c6d)
+
+`deaths.kept_by_you(link)`: `back` is `blink` (the same ability returns what it exiled,
+`reads.blink_return`), `under` is `you` (`reads.return_control`, the return's
+`enters_under`), and `whose` is `theirs` or `either` (the link can take an opponent's
+permanent). Stated once, read by two places:
+
+- `labels.removes` takes a link `back` `blink` only where `kept_by_you` holds; every view
+  built on it follows (`removes_one`, `exiles_one`, `removes_for_the_row`,
+  `commits_a_crime`, `removal_links`, `key_view_links`). `labels.blinks` already refused
+  such a link (`under` `you` only with `whose` `self` or `yours`), so no link is in a blink
+  view and a removal view (`test_no_blink_view_is_removal` holds).
+- Your own side: a link that can take either side's permanent (both cards' links are
+  `whose` `either`) is a blink of your own permanent, returned under your control. The
+  number reads it so (below); the blink views are unchanged, so neither card becomes a
+  blink maker (an odd offer below).
+
+The edict label (`labels.gives_up`) keeps its `back != "blink"`: no link with a `giver` is
+`kept_by_you` on the bulk.
+
+### The number (f1f6984c)
+
+`impact.counted_links`: without `blinks`, a `kept_by_you` link is counted, read as the
+exile of an opponent's creature it is (`dataclasses.replace(link, whose="theirs")`). On
+the `theirs` side it takes the existing reading of a plain targeted exile: a one-shot
+spell its player times (`timed`), a single-target removal of an opposing creature at
+`Board.kill_level` (`_levelled`), cast by the arrival row of a removal spell
+(`spell_class` → `removal_spell`, which reads `labels.removes`); on the `yours` side
+`_sides` gives no side, so a creature of yours it takes counts as no removal (a blink);
+on the `any` side the opponents' part alone. With `blinks` (a leave wait) the link is read
+as before, on either side. No new reading.
+
+The condition on Vindictive Triumph's return ("If that permanent's mana value was 3 or
+less") gates no part of the exile: the links carry it on the return alone (the exile
+link's `conditional` is `False` before and after; `reads.blink_return` finds the return
+whether or not it is conditioned, and the exiled permanent leaves its controller in
+either arm). Nothing changed there.
+
+Because `spell_class` reads `labels.removes`, both cards' blink readings (`blinks=True`)
+move a little too: the spell now arrives as a removal spell (E29's removal row) where it
+arrived as an instant or sorcery.
+
+### The census (every card the bulk holds once, 35,447; main b94fd5cb against f1f6984c)
+
+Leave links with `under` `you` and `back` set that can take an opponent's permanent: 2
+links on 2 cards (each on both shares): Housemeld and Vindictive Triumph, `whose`
+`either`. Every other `under` link is the same before and after (788 on both shares).
+For the 231 cards with a `back` `blink` link (the only links the change reads), the
+watched key idents, the removal number on every board, side and `blinks`, the removal and
+wipe rows and the interaction job read; `removes` over the whole bulk (6,185 → 6,187
+cards). Only the two move:
+
+| card | removes | keys in | removal rows | job read | Commander theirs | yours | theirs, blinks |
+|---|---|---|---|---|---|---|---|
+| Housemeld | no → yes | `exile_removal\|you\|`, `crime_makers\|you\|` | none → all three | none → 0.28 | 0 → 0.7697 | 0 → 0 | 0.7701 → 0.7697 |
+| Vindictive Triumph | no → yes | `exile_removal\|you\|`, `crime_makers\|you\|` | none → all three | none → 0.56 | 0 → 0.7897 | 0.8568 → 0.8568 | 0.7840 → 0.7897 |
+
+Limited and Brawl theirs: Housemeld 0 → 0.6842 / 0.6978, Vindictive Triumph 0 → 0.7247 /
+0.7291. Neither gains `removal|you|` (a plain exile is none of `removes_one`'s routes; its
+key is `exile_removal`), `blink_flicker` or `self_blink`; neither enters a wipe row. Mystifying
+Maze and Flickerwisp (returned under the OWNER's control) and Cloudshift (your own creature
+returned under your control) do not move. Housemeld is legal in Alchemy, Historic,
+Timeless, Historic Brawl and Competitive Brawl, not Commander; Vindictive Triumph is legal
+in Commander.
+
+### The hand recomputation (`hand.py` → `hand.txt`, Commander, theirs)
+
+Vindictive Triumph: one use (a one-shot instant, timed, one target, no condition on the
+exile) of one opposing creature at `KILL_LEVEL` 0.915 (E31, measured on limited's kill
+spells and carried to every board, Dan's rulings of 2026-12-01), in the share of seen
+copies cast: the Commander board's arrival row `removal|3` summed over own turns 1 to 20,
+0.86307 (E29 v1.1, modelled with limited's hold, stated). 0.915 × 0.86307 = 0.78971,
+range [0.7847, 0.7947]; the code reads 0.789709. Housemeld at mana value 4: 0.915 ×
+0.84125 = 0.76974; the code reads 0.769744.
+
+### What stays known wrong
+
+- What you GAIN is not counted: the creature (or Housemeld's enchantment) that enters
+  under your control is no body, mana or card the numbers read.
+- Vindictive Triumph's "Exile it at the beginning of the next end step" is a link of
+  `whose` `yours` (0.8568 on Commander's `yours` side before and after): it exiles the
+  permanent you took, which an opponent owns, read as a creature of your own removed.
+- A return that states no controller reads `under` `owner` (the backlog's entry; Unyielding
+  Gatekeeper): were it read `you` with `whose` `either`, `kept_by_you` would make it
+  removal though only your own permanent returns.
+
+### Odd offers (both readings; nothing decided)
+
+- Housemeld and Vindictive Triumph can be aimed at your own creature, which returns under
+  your control: a blink. Reading A (as built): they stay out of the blink views and the
+  `blink_flicker` key, as today (the blink views refuse `under` `you` with `whose`
+  `either`); the number reads your side as a blink. Reading B ("keep own-target uses"):
+  a blink of your own permanent is a blink maker however else the link reads, so both
+  gain `blink_flicker|you|enabler` and the "Blink / flicker" pages; no number moves.
+
+### The proof
+
+- Tests on real cards (`tests/mtg-utils/test_links_removes_under_you.py`, 10; Vindictive
+  Triumph added to the card snapshot by `build-card-snapshot`, no other card changed):
+  Housemeld and Vindictive Triumph are removal and exile removal and no blink maker, with
+  `exile_removal|you|` and `crime_makers|you|` and no blink key; their Commander `theirs`
+  number lies inside the hand value's range and their best link is the `kept_by_you`
+  one; Housemeld's `yours` number is 0 and with `blinks` above 0; Flickerwisp and
+  Mystifying Maze (under the owner's control) and Cloudshift (your own creature, under
+  your control) are unchanged. Each was shown to fail (`mutations.txt`): with the fix
+  removed (`removes` and `counted_links` as on main) 6 fail; with `removes` taking every
+  blink that can take an opponent's permanent, Flickerwisp and Mystifying Maze fail; with
+  the number counting the link on both sides, Housemeld's own side fails; with
+  `kept_by_you` dropping its `whose` guard, Cloudshift fails.
+- Lint, format and `uvx ty check src/` clean. The whole suites under an empty HOME and
+  cache (9b2f02ed): mtg-utils 16,106 passed, 973 skipped; deck-forge 3,023 passed.
+- The quick comparison against main b94fd5cb's baseline (`quick-467e0080`,
+  `quick-verdict.txt`): the movers are the census's two cards and no others (events,
+  removal row, `theirs`, label booleans, lanes: Housemeld and Vindictive Triumph only;
+  clean-card samples 300 a format, no difference). Need pages: 36 Commander and 20
+  Historic Brawl pages ("creatures that leaves", "the commander leaving the
+  battlefield") change only by the two cards' values with `blinks` (the removal-spell
+  arrival above: Vindictive Triumph 0.8568 → 0.86307 on Commander), every other card
+  keeping its relative order (`needs_diff.py`, `needs_values.py` → `needs-values.txt`).
+  A quick dump is no merge proof: the full dump is the coordinator's.
+- The standing checks (9b2f02ed, `standing-checks-9b2f02ed.txt`): PASS (a/b 40 PASS,
+  c PASS).
