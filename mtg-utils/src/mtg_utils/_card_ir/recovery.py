@@ -967,6 +967,12 @@ TEAM_OBJECT = "TeamObject"
 #: creature cards from …") or one combat's creatures ("each creature blocking
 #: it").
 EACH_PERMANENT = "EachPermanent"
+#: The clause's other objects are those with the same name as the object it
+#: named before ("deal 4 damage to target creature and each other creature with
+#: the same name as that creature" — Homing Lightning): a rider on that one
+#: object, as phase's typed ``SameNameAsParentTarget`` is (``reads.sweep_rider``),
+#: never a name the card itself gives ("with the same name as ~").
+SAME_NAME_AS_TARGET = "SameNameAsTarget"
 
 #: Every mark :func:`read_clause` can put in ``subject`` (beside the type words and
 #: the free-form "<kind> counter" marks).
@@ -996,6 +1002,7 @@ CLAUSE_MARKS: tuple[str, ...] = (
     YOUR_CREATURE_COUNT,
     TEAM_OBJECT,
     EACH_PERMANENT,
+    SAME_NAME_AS_TARGET,
 )
 
 
@@ -1290,6 +1297,9 @@ _EACH_PERMANENT_OBJECT = (
     rf"{_PERMANENT_TYPE}(?:(?:\s*,\s*|\s+)(?:(?:and|or)\s+)?{_PERMANENT_TYPE})*+\b"
     r"(?!\s+(?:cards?|blocking|blocked|attacking)\b)"
 )
+# "with the same name as that creature": the object an earlier part of the
+# clause named (``SAME_NAME_AS_TARGET``).
+_SAME_NAME_AS_TARGET_RX = re.compile(r"\bwith the same name as that\b", re.IGNORECASE)
 # A player and their board as one object: "deal 2 damage to target player and
 # each creature that player controls" (Chandra's Flame Wave, Mob Verdict; Flame
 # Wave's "that player or that planeswalker's controller controls") — the second
@@ -1456,6 +1466,8 @@ def read_clause(
         subject.append(TARGETED)
     if re.search(r"\b(?:each|all)\b", text, re.IGNORECASE):
         subject.append(MASS)
+    if _SAME_NAME_AS_TARGET_RX.search(text):
+        subject.append(SAME_NAME_AS_TARGET)
     if object_verb:
         head = rf"\b(?:{object_verb})\s+"
         target = (
@@ -2467,6 +2479,7 @@ __all__ = [
     "PARKED_PREVENTION",
     "PLAYER",
     "POWER_SCALED",
+    "SAME_NAME_AS_TARGET",
     "SELF",
     "TARGETED",
     "TARGET_OBJECT",

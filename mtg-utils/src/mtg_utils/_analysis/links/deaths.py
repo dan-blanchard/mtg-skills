@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     GIVER_OPPONENTS,
     MISSING,
     RETURNS_LEAVES,
+    RIDER_SAME_NAME,
     UNDER_OPPONENT,
     UNDER_OWNER,
     UNDER_YOU,
@@ -165,6 +166,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.recovery import (
+    SAME_NAME_AS_TARGET,
     TARGET_OBJECT,
     TARGETED,
     YOUR_TARGET,
@@ -1875,6 +1877,12 @@ def _link(
         and effect_owner_reads_chosen_group(root, node)
         else None
     )
+    if group is None and unit is not None and tag_of(target) == "TrackedSet":
+        # "Destroy up to one Equipment attached to that creature" (Light of
+        # Judgment): phase types the choice as a ``ChooseObjectsIntoTrackedSet``
+        # and the destroy as a mass verb over the set it fills: the objects
+        # its player chose, of the choice's filter, no sweep
+        group = _chosen_into_the_set(unit, node)
     if group is not None:
         # "Choose target creature you own … Return each chosen creature to
         # your hand" (The Eagles Are Coming!): phase types the return as a
@@ -3425,6 +3433,21 @@ def _chosen_before(
     return None
 
 
+def _chosen_into_the_set(unit: AbilityUnit, node: TypedMirrorNode) -> object | None:
+    """The filter of the last choice into a tracked set (phase's
+    ``ChooseObjectsIntoTrackedSet``) before ``node`` in the ability, whose set
+    a ``TrackedSet`` target of ``node`` names ("Destroy up to one Equipment
+    attached to that creature" — Light of Judgment), or ``None``."""
+    chosen = None
+    for cnode in unit.effects:
+        if cnode.node is node:
+            return chosen
+        if tag_of(cnode.node) == "ChooseObjectsIntoTrackedSet":
+            filt = getattr(cnode.node, "filter", None)
+            chosen = filt if tag_of(filt) in _FILTERS else None
+    return None
+
+
 def _trigger_object_is_creature(
     tree: ConceptTree,
     unit: AbilityUnit | None,
@@ -3945,11 +3968,12 @@ def _recovered_link(
     # opponent picks which of theirs it reaches, no sweep, and may pick none
     # (their decision: the record's, ``terms``)
     picked = picked_by_an_opponent(unit, cnode)
+    swept = mass and not edict and not picked
     return _death_link(
         tree,
         route,
         whose=whose,
-        reach="all" if mass and not edict and not picked else "one",
+        reach="all" if swept else "one",
         role=role,
         delivery=delivery,
         repeatable=repeatable,
@@ -3960,6 +3984,10 @@ def _recovered_link(
         # not "each creature that player controls" beside it (Bonfire of the
         # Damned: the player or planeswalker is the target)
         targeted=TARGET_OBJECT in reading and not mass,
+        # "and each other creature with the same name as that creature"
+        # (Homing Lightning): a rider on the one creature it targets, as
+        # phase's typed ``SameNameAsParentTarget`` is (``reads.sweep_rider``)
+        rider=RIDER_SAME_NAME if swept and SAME_NAME_AS_TARGET in reading else "",
         **_record_facts(found, read, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
@@ -4212,6 +4240,8 @@ def _recovered_target_half(
         one_player=False,
         targeted=TARGET_OBJECT in words,
         amount=amount,
+        # the targeted creature itself is no rider
+        rider="",
     )
 
 
