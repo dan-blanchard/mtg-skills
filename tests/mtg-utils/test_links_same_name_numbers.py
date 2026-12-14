@@ -100,12 +100,13 @@ def test_a_parked_damage_sweep_with_no_same_name_is_unchanged():
 @pytest.mark.parametrize(
     ("name", "reach", "low", "high"),
     [
-        # the same-name sweep: 0.8416 cast x 3 x 1.64 creatures x 0.5 named
-        # x 0.80 with toughness 4 or less = 1.6563 (hand-recomputation.txt)
-        ("Homing Lightning", "all", 1.60, 1.71),
-        # Bile Blight by the same arithmetic: 0.86717 x 4.92 x 0.5 x 0.62
-        ("Bile Blight", "all", 1.29, 1.36),
-        # Izzet Staticaster: its 1-damage rider (0.510) is under its targeted
+        # the same-name sweep: 0.8416 cast x 3 x 1.64 creatures x 0.29 named
+        # (the token share, carried: test_links_same_name_share.py) x 0.80
+        # with toughness 4 or less = 0.9606
+        ("Homing Lightning", "all", 0.93, 0.99),
+        # Bile Blight by the same arithmetic: 0.86717 x 4.92 x 0.29 x 0.62
+        ("Bile Blight", "all", 0.74, 0.79),
+        # Izzet Staticaster: its 1-damage rider (0.296) is under its targeted
         # half (0.522), which the number takes
         ("Izzet Staticaster", "one", 0.50, 0.55),
     ],
