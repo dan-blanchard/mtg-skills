@@ -44,7 +44,7 @@ checks).
 - G128 (1): a player targeted by the ability's reflexive trigger is `targets_player`.
 - G132 (1): an Aura spell that removes the creature it enchants is targeted removal (CR
   115.1b), `labels.removes_its_aura_target`.
-- G134 (1) and (2): Venom, Venomous Fangs and Infinite Authority read wrongly as removing
+- G134 (1) and (2): Venom; Venomous Fangs; and Infinite Authority read wrongly as removing
   their own creature; seven targeted removals read untargeted.
 
 ### The view (`labels.commits_a_crime`, `labels.crime_links`)
@@ -176,7 +176,7 @@ slice's page is 37 out / 1,076 in (`vs_owner.py`). Every difference:
 
 ### What stays known wrong
 
-- On the page wrongly, 4: Venom, Venomous Fangs and Infinite Authority (G134 (1): `on_host`
+- On the page wrongly, 4: Venom; Venomous Fangs; and Infinite Authority (G134 (1): `on_host`
   read off the trigger's event, so the Aura test takes "destroy the other creature"), and
   Comet, Stellar Pup ("to a creature or player", no target, read as `targets_player`).
 - Off the page wrongly, 7: Flames of the Blood Hand, Kaboom!, Unstable Footing and
@@ -189,30 +189,38 @@ slice's page is 37 out / 1,076 in (`vs_owner.py`). Every difference:
   and `targeted` on the G134 (2) seven (kept by rows; the `removal|you|target` subject
   still lacks them).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled after the review by the coordinator's G136 and G138)
 
 - A planeswalker's ultimate, 8 legal cards on the page by an ultimate only (Gideon
   Blackblade, Karn, Living Legacy, Liliana, the Necromancer, Lord Windgrace, Rowan, Scholar
   of Sparks // Will, Scholar of Frost, Sorin the Mirthless, Sorin, Lord of Innistrad, The
-  Royal Scions). Built: ON, by the rule (a targeted ultimate is a crime, CR 700.13). The
-  other reading: off, as the removal keys leave ultimates out (G118). Recommend on: the
-  page counts crimes, not removal worth.
+  Royal Scions). ON, by the rule: decided by the coordinator's G136 (a targeted ultimate
+  is a crime, CR 700.13; G118 is about counting removal, not targeting).
 - A targeted sweep of another kind: Villainous Wrath targets an opponent for its life loss
-  and destroys all creatures. Built: on (the spell is a crime). Other reading: off (its
-  removal is aimed by no target).
+  and destroys all creatures (so do Singularity Rupture, whose target players mill after
+  it destroys all creatures, and Void, whose target player discards after it destroys).
+  Built: on (the spell is a crime). Other reading: off (its removal is aimed by no
+  target). G138: ON, as built.
 - A target that sets up a later untargeted kill: Bomb Squad ("Put a fuse counter on target
   creature"), Termination Facilitator ("Put a bounty counter on target creature or
-  planeswalker"). Built: off. Other reading: on, as Berserk's class.
+  planeswalker"). Built: off. Other reading: on, as Berserk's class. G138: a crime by the
+  rule; OFF the page until a row or a link reads the target (known wrong, the backlog).
 - Removal of what is attached to a target: Street Sweeper ("destroy all Auras attached to
   target land"), Strip Bare. Built: off. Other reading: on (the target can be an
-  opponent's).
+  opponent's). G138: a crime by the rule; OFF until read (known wrong, the backlog).
 - A targeted ability an opponent controls: Ouphe Vandals ("Counter target activated
   ability from an artifact source and destroy that artifact"). Built: off. Other reading:
-  on (CR 700.13 names abilities).
+  on (CR 700.13 names abilities). G138: a crime by the rule; OFF until read (known wrong,
+  the backlog).
 - A grant to a target of an untargeted kill: Acidic Dagger, Simic Basilisk. Built: off.
-  Other reading: on.
+  Other reading: on. G138: OFF (the target is your own carrier creature).
 - A spell that targets an opponent's creature and removes nothing of theirs: Hate Mirage.
-  Built: off. Other reading: on (a crime as cast).
+  Built: off. Other reading: on (a crime as cast). G138: OFF this page, which is targeted
+  removal; ON in the later "any targeting" slice.
+- An Aura spell that targets what carries the creature it destroys: Artificer's Hex
+  ("Enchant Equipment … destroy that creature"). Built: off (the Aura test reads only
+  `on_host`). Other reading: on (the spell targets an Equipment an opponent can control,
+  CR 115.1b). G138: a crime by the rule; OFF until read (known wrong, the backlog).
 
 ### The proof
 

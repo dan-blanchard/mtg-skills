@@ -155,7 +155,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
 **What the crimes page slice left** (ADR-0070's amendment "the crimes page reads targeting,
 by the rule", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/crimes-serve/`)
 
-- **On the page wrongly, 4:** Venom, Venomous Fangs and Infinite Authority (the `on_host`
+- **On the page wrongly, 4:** Venom; Venomous Fangs; and Infinite Authority (the `on_host`
   entry below) and Comet, Stellar Pup (the `targets_player` entry above).
 - **Off the page wrongly, 7:** Flames of the Blood Hand, Kaboom!, Unstable Footing and
   Cragganwick Cremator deal damage to "target player or planeswalker" and have no
@@ -163,14 +163,28 @@ by the rule", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/crimes-se
   would keep them; the link gap itself is the better fix); Barrin's Spite, Run Away Together
   and Psychic Pickpocket target what they return, but their `bounce_tempo` rows also hold
   cards that target nothing, so the rows carry no `crime_makers` twin.
-- **Odd offers put to the owner, not decided:** the eight cards on the page by a
-  planeswalker's ultimate only (built on, by the rule); Villainous Wrath's shape (a sweep
-  whose spell targets an opponent for another effect: built on); Bomb Squad and
-  Termination Facilitator (a target that sets up a later untargeted kill: off); Street
-  Sweeper and Strip Bare (removal of what is attached to a target: off); Ouphe Vandals (a
-  targeted ability an opponent controls: off); Acidic Dagger and Simic Basilisk (an
-  untargeted kill granted to a target: off); Hate Mirage (targets, removes nothing of an
-  opponent's: off).
+- **The odd offers, settled (the coordinator's G136 and G138, after the review read each
+  card):** the eight cards on the page by a planeswalker's ultimate only are ON (G136);
+  Villainous Wrath's shape (a sweep whose spell targets an opponent for another effect;
+  Singularity Rupture and Void too) is ON as built; Acidic Dagger and Simic Basilisk (the
+  target is your own carrier) are OFF; Hate Mirage is OFF this page and ON in the "any
+  targeting" slice. OFF THE PAGE WRONGLY, six more (crimes by the rule, built off, to be
+  read by a row or a link): Bomb Squad and Termination Facilitator (a target that sets up
+  a later kill of it, Berserk's class), Street Sweeper and Strip Bare (removal of what is
+  attached to a target), Ouphe Vandals (counters a target ability an opponent controls
+  and destroys its artifact), Artificer's Hex (its Aura spell targets an Equipment and
+  destroys the creature carrying it).
+- **A `crime_makers` twin row retires with its parent** (the review's note): the twin keeps
+  its parent row's gap, so if the links later read a card's removal and not its target,
+  the twin retires and the card leaves the crimes page silently: gate each twin on the
+  crime view's own gap when a parent row next changes.
+- **The rule's third arm is unread:** a target that is a card in an opponent's graveyard
+  is a crime (CR 700.13); about 295 legal cards target into a graveyard (a text
+  estimate), about 265 of them off the page: the "any targeting" slice.
+- **Pump-first Auras on the page:** 58 of the toughness class's 404 cards are Auras, some
+  of them pumps with a toughness drawback that players put on their own creatures
+  (Tahngarth's Rage, Infectious Rage, Phyrexian Boon, Serra's Boon): on the page by "any
+  targeted toughness reduction", the owner's "toughness shrinks".
 
 **What the removal keys' part three left** (ADR-0070's amendment "the removal lanes become
 labels, part three: the removal key", 2026-12-14; outputs
