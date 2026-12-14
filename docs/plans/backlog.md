@@ -661,17 +661,16 @@ labels: the link gaps the census found", 2026-12-13; census
   Left as they read (fix round 1 changes only the slice's links). The two same-name riders
   among the 21 (Homing Lightning 4, Izzet Staticaster 1) read their amount since "a parked
   same-name rider is narrowed and sized as the typed one is", so 19 remain.
-- **A same-name rider's share is the stated catch-all** (seen with Homing Lightning, Izzet
-  Staticaster, Bile Blight): `Board.names` reads `SameNameAsParentTarget` at
-  `other_narrowing` 0.5 on every board, so a rider outweighs a single kill (Homing Lightning
-  1.656 against its targeted half's 0.745 on Commander); the typed "other" riders split on a
-  `DistinctFrom` token (Maelstrom Pulse, Echoing Ruin, Detention Sphere carry one and read a
-  second 0.5; Bile Blight, Echoing Decay, Echoing Truth do not); and Izzet Staticaster's {T}
-  counts once ("a recovered reading"). Needs: a measured same-name share (tokens of one kind)
-  (the board's measured `token` share, 0.29 on Commander, bounds it from above on the
-  singleton boards and is the better stated stand-in; not on limited), then one reading
-  of "other" for both kinds of rider. With the half share Homing Lightning (1.656) and
-  Bile Blight (1.323) read above Murder (0.790) on Commander.
+- **A same-name rider's share is the token share, carried; limited's the stated half**
+  (seen with Homing Lightning, Bile Blight, Maelstrom Pulse; ADR-0070's amendment "a same-name
+  rider reads the token share on singleton boards"): on the Commander and Brawl boards
+  `Board.names` reads `SameNameAsParentTarget` at the board's `token` share, an upper bound
+  marked carried (`Board.names_carried`); limited keeps `other_narrowing` 0.5. Left: a
+  measured same-name share (the creatures that share a name with the one aimed at) on every
+  board; one reading of "other" for both kinds of rider (Maelstrom Pulse, Echoing Ruin,
+  Detention Sphere carry a `DistinctFrom` read at a second stated 0.5; Bile Blight, Echoing
+  Decay, Echoing Truth do not); the share on your own side (the opponents' token share is
+  read); Izzet Staticaster's {T} still counts once ("a recovered reading").
 - **A typed trigger's event qualifier reads no condition** (seen with Rumbling
   Aftershocks): a filter on the event ("Whenever you cast a spell from your graveyard" —
   Burning Vengeance; "a black spell" — Deathbringer Liege) is read as no condition by the
