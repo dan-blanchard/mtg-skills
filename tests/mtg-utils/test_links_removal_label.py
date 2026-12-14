@@ -137,8 +137,9 @@ def _views(name: str) -> set[str]:
         ("Swords to Plowshares", {"exile_removal"}),
         ("Oblivion Ring", {"exile_removal", "exile_until_leaves"}),
         ("Unsummon", {"bounce_tempo"}),
-        # mass bounces stay in the key (G118, Q6)
-        ("Evacuation", {"bounce_tempo"}),
+        # mass bounces stay in the key (G118, Q6), and are the board-wipe
+        # family's mass bounce too
+        ("Evacuation", {"bounce_tempo", "mass_bounce"}),
         ("Prey Upon", {"fight_makers"}),
         ("Stone Rain", {"land_destruction"}),
         ("Kudzu", {"land_destruction"}),
