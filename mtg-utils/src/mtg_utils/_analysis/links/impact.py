@@ -4686,14 +4686,15 @@ def counted_links(
     """The card's links the number counts: those that name a creature and
     leave it off the battlefield (no blink unless ``blinks``: a blink is no
     removal and is a leave; no token of the card's own). An exile the same
-    ability returns under your control (``deaths.kept_by_you``) is, without
-    ``blinks``, read as the exile of an opponent's creature it is (``whose``
-    ``theirs``): removal of theirs, and of yours a blink, counted on no side
-    (the coordinator's G122 (3)). With ``dies``, only links that put the
-    creature into a graveyard (CR 700.4); with ``accepts``, only links it
-    admits. Built for ``share`` (``deaths.card_leave_links``)."""
+    ability returns under your control (``deaths.kept_by_you``) is counted
+    without ``blinks`` too: removal of an opponent's creature, and of yours a
+    blink, which :func:`read_side` reads on no side (the coordinator's G122
+    (3)). With ``dies``, only links that put the creature into a graveyard
+    (CR 700.4); with ``accepts``, only links it admits. Built for ``share``
+    (``deaths.card_leave_links``): every link returned is one the builder
+    built (``impact.arms_held`` may take ``branch`` entries off)."""
     counted = [
-        link if blinks or link.back != "blink" else replace(link, whose="theirs")
+        link
         for link in card_leave_links(card, share)
         if link.creature
         and (blinks or link.back != "blink" or kept_by_you(link))
@@ -4704,6 +4705,19 @@ def counted_links(
         for link in arms_held(counted, leave_arms_read(card))
         if not (dies and link.to != "graveyard") and (accepts is None or accepts(link))
     ]
+
+
+def read_side(link: DeathLink, side: Side, *, blinks: bool = False) -> Side | None:
+    """The side a counted link of the removal number is read on for
+    ``side``, or ``None`` where it takes nothing the number counts there:
+    ``side`` itself, but without ``blinks`` an exile the same ability returns
+    under your control (``deaths.kept_by_you``) is removal of an opponent's
+    creature and a blink of yours (CR 400.7, 110.2a; the coordinator's G122
+    (3)): read on ``"theirs"`` for the ``"theirs"`` and ``"any"`` sides, on
+    none for ``"yours"``. With ``blinks`` it is a leave on either side."""
+    if blinks or not kept_by_you(link):
+        return side
+    return None if side == "yours" else "theirs"
 
 
 def _spell_face(card: dict, link: DeathLink) -> float | None:
@@ -5098,15 +5112,10 @@ def impact(
         mine = counted_links(
             card, dies=dies, blinks=blinks, accepts=accepts, share="you"
         )
-        scored = _each_share(card, board, links, mine)
+        scored = _each_share(card, board, links, mine, blinks=blinks)
     else:
         scored = [
-            (
-                card_link_impact(
-                    card, link, board, side, yours_to_pick=_your_pick(card, link, side)
-                ),
-                link,
-            )
+            (_side_value(card, link, board, side, blinks=blinks), link)
             for link in links
         ]
     if not scored:
@@ -5467,8 +5476,26 @@ def _reads_its_share(_link: _Outcomes) -> bool:
     return True
 
 
+def _side_value(
+    card: dict, link: DeathLink, board: Board, side: Side, *, blinks: bool
+) -> float:
+    """:func:`card_link_impact` of a counted link on the side it is read on
+    for ``side`` (:func:`read_side`; 0 where it takes nothing counted)."""
+    read = read_side(link, side, blinks=blinks)
+    if read is None:
+        return 0.0
+    return card_link_impact(
+        card, link, board, read, yours_to_pick=_your_pick(card, link, read)
+    )
+
+
 def _each_share(
-    card: dict, board: Board, links: list[DeathLink], mine: list[DeathLink]
+    card: dict,
+    board: Board,
+    links: list[DeathLink],
+    mine: list[DeathLink],
+    *,
+    blinks: bool = False,
 ) -> list[tuple[float, DeathLink]]:
     """The ``"any"`` side's value of each of ``card``'s ``links`` (built on
     another player's share), beside the same links built on the
@@ -5488,12 +5515,11 @@ def _each_share(
     out: list[tuple[float, DeathLink]] = []
     for link, own in zip(links, mine, strict=True):
         if not _read_by_share(link, own):
-            out.append((card_link_impact(card, link, board, "any"), link))
+            read = read_side(link, "any", blinks=blinks)
+            out.append((card_link_impact(card, link, board, read or "any"), link))
             continue
-        yours = card_link_impact(
-            card, own, board, "yours", yours_to_pick=_your_pick(card, own, "yours")
-        )
-        theirs = card_link_impact(card, link, board, "theirs")
+        yours = _side_value(card, own, board, "yours", blinks=blinks)
+        theirs = _side_value(card, link, board, "theirs", blinks=blinks)
         got = min(yours, _ever(card, board, "yours")) + min(
             theirs, _ever(card, board, "theirs")
         )

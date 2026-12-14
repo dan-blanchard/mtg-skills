@@ -8,11 +8,13 @@ blink as before."""
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from mtg_utils._analysis.links import impact, labels
 from mtg_utils._analysis.links.deaths import card_leave_links, kept_by_you
-from mtg_utils.testkit import test_card, test_signals
+from mtg_utils.testkit import snapshot_records, test_card, test_signals
 
 # "Exile target creature. ... At the beginning of your next end step, put it
 # onto the battlefield under your control." / "Exile target creature or
@@ -94,3 +96,37 @@ def test_a_blink_of_your_own_returned_under_your_control_is_unchanged():
     assert impact.impact(card, impact.COMMANDER, "theirs")[0] == 0
     assert impact.impact(card, impact.COMMANDER, "yours")[0] == 0
     assert impact.impact(card, impact.COMMANDER, "yours", blinks=True)[0] > 0
+
+
+def _counted_are_built(card: dict) -> list[str]:
+    """Each link the removal number counts (``impact.counted_links``, on each
+    side's share, with and without ``blinks``) that is no link the card's
+    builder built (``deaths.card_leave_links``) as itself, as an equal, or as
+    equal but for ``branch`` (``impact.arms_held`` takes ``branch`` entries
+    off): the number counts links that exist."""
+    loose = []
+    for side in ("theirs", "yours", "any"):
+        share = impact.side_share(side)
+        built = card_leave_links(card, share)
+        for blinks in (False, True):
+            for link in impact.counted_links(card, blinks=blinks, share=share):
+                if not any(
+                    one is link
+                    or one == link
+                    or dataclasses.replace(one, branch=link.branch) == link
+                    for one in built
+                ):
+                    loose.append(
+                        f"{card['name']} {side} blinks={blinks}: {link.ability}"
+                    )
+    return loose
+
+
+@pytest.mark.parametrize("name", _UNDER_YOU)
+def test_the_number_counts_the_links_the_builder_built(name):
+    assert _counted_are_built(test_card(name)) == []
+
+
+def test_every_snapshot_card_counts_only_built_links():
+    loose = [one for card in snapshot_records() for one in _counted_are_built(card)]
+    assert loose == []
