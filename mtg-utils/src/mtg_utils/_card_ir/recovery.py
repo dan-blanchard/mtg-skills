@@ -920,7 +920,8 @@ TARGET_OBJECT = "TargetObject"
 #: The recovered verb's target object is qualified as yours ("deal damage to target
 #: creature you control").
 YOUR_TARGET = "YourTarget"
-#: "each" / "all" — a mass object, no single choice.
+#: "each" / "all" — a mass object, no single choice; never an "each" that spreads
+#: one verb over the clause's targets ("to each of up to X target creatures").
 MASS = "Mass"
 #: The recovered verb's own object is "each …" ("a +1/+1 counter on each creature
 #: you control"), not a count elsewhere in the clause ("for each vote").
@@ -1300,6 +1301,27 @@ _EACH_PERMANENT_OBJECT = (
 # "with the same name as that creature": the object an earlier part of the
 # clause named (``SAME_NAME_AS_TARGET``).
 _SAME_NAME_AS_TARGET_RX = re.compile(r"\bwith the same name as that\b", re.IGNORECASE)
+# An "each" that spreads one verb over the clause's targets, not a mass object
+# (CR 115.1: the targets are chosen objects): "to each of up to X target
+# creatures" (Nahiri's Wrath), "Two target creatures your team controls each deal
+# damage" (Combo Attack). The first drops "each of", the second the subject's
+# "each" before its verb.
+_EACH_OF_TARGETS_RX = re.compile(
+    r"\beach of (?=(?:up to \w+ )?(?:[\w/]+ )?targets?\b)", re.IGNORECASE
+)
+_TARGETS_EACH_RX = re.compile(
+    r"(\btargets?\b[^.;]*?\s)each\s+(?=(?:deals?|gets?|gains?|fights?)\b)",
+    re.IGNORECASE,
+)
+
+
+def _each_over_targets_dropped(text: str) -> str:
+    """``text`` with every "each" that spreads a verb over the clause's targets
+    taken out (:data:`_EACH_OF_TARGETS_RX`, :data:`_TARGETS_EACH_RX`), so the
+    marks of a mass object read only an "each" that names one."""
+    return _TARGETS_EACH_RX.sub(r"\1", _EACH_OF_TARGETS_RX.sub("", text))
+
+
 # A player and their board as one object: "deal 2 damage to target player and
 # each creature that player controls" (Chandra's Flame Wave, Mob Verdict; Flame
 # Wave's "that player or that planeswalker's controller controls") — the second
@@ -1464,7 +1486,10 @@ def read_clause(
         subject.append(ANY_TARGET)
     if re.search(r"\btarget\b", text, re.IGNORECASE):
         subject.append(TARGETED)
-    if re.search(r"\b(?:each|all)\b", text, re.IGNORECASE):
+    # an "each" that spreads one verb over the clause's targets names no mass
+    # object: the targets are the objects (:func:`_each_over_targets_dropped`)
+    spread = _each_over_targets_dropped(text)
+    if re.search(r"\b(?:each|all)\b", spread, re.IGNORECASE):
         subject.append(MASS)
     if _SAME_NAME_AS_TARGET_RX.search(text):
         subject.append(SAME_NAME_AS_TARGET)
@@ -1473,19 +1498,19 @@ def read_clause(
         target = (
             head + r"(?:up to \w+ )?(?:another |other )?(?:any (?:other )?)?target\b"
         )
-        if re.search(target, text, re.IGNORECASE):
+        if re.search(target, spread, re.IGNORECASE):
             subject.append(TARGET_OBJECT)
-        if re.search(target + r" (?:\w+ ){1,2}you control\b", text, re.IGNORECASE):
+        if re.search(target + r" (?:\w+ ){1,2}you control\b", spread, re.IGNORECASE):
             subject.append(YOUR_TARGET)
-        if re.search(head + r"(?:each|all)\b", text, re.IGNORECASE):
+        if re.search(head + r"(?:each|all)\b", spread, re.IGNORECASE):
             subject.append(EACH_OBJECT)
-        if re.search(head + _EACH_PERMANENT_OBJECT, text, re.IGNORECASE) or (
-            _PLAYERS_BOARD_TOO_RX.search(text)
+        if re.search(head + _EACH_PERMANENT_OBJECT, spread, re.IGNORECASE) or (
+            _PLAYERS_BOARD_TOO_RX.search(spread)
         ):
             subject.append(EACH_PERMANENT)
         if re.search(
             head + r"each (?:other )?creature you control\s*(?:$|[.,;])",
-            text,
+            spread,
             re.IGNORECASE,
         ):
             subject.append(TEAM_OBJECT)

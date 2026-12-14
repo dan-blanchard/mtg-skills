@@ -1048744,6 +1048744,171 @@
     "type_line": "Sorcery"
    }
   },
+  "Nahiri's Wrath": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "~ deals damage equal to the total mana value of the discarded cards to each of up to X target creatures and/or planeswalkers.",
+       "duration": null,
+       "effect": {
+        "description": "deal damage equal to the total mana value of the discarded cards to each of up to X target creatures and/or planeswalkers",
+        "name": "unparsed_quantity",
+        "type": "Unimplemented"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "additional_cost": {
+      "data": {
+       "count": {
+        "qty": {
+         "name": "X",
+         "type": "Variable"
+        },
+        "type": "Ref"
+       },
+       "filter": null,
+       "random": false,
+       "self_ref": false,
+       "type": "Discard"
+      },
+      "type": "Required"
+     },
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "1e6cb8b0-e3a5-4a94-845d-3b286aa392ac",
+       "8ea4abfd-210e-45ec-acf2-bd270806b12f",
+       "e91bb5ae-e870-466b-adfd-3ae5bf9b7806"
+      ]
+     },
+     "name": "Nahiri's Wrath",
+     "non_ability_text": null,
+     "oracle_text": "As an additional cost to cast this spell, discard X cards.\nNahiri's Wrath deals damage equal to the total mana value of the discarded cards to each of up to X target creatures and/or planeswalkers.",
+     "power": null,
+     "printings": [
+      "EMN",
+      "PEMN",
+      "SIR"
+     ],
+     "rarities": [
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2016-07-13",
+       "text": "If you cast Nahiri's Wrath without paying its mana cost, you'll still choose a value for X and discard X cards."
+      },
+      {
+       "date": "2016-07-13",
+       "text": "If you copy Nahiri's Wrath, it has the same number of targets and deals the same amount of damage as the original spell."
+      },
+      {
+       "date": "2016-07-13",
+       "text": "If you discard a card with {X} in its mana cost, X is considered to be 0."
+      },
+      {
+       "date": "2016-07-13",
+       "text": "Nahiri's Wrath adds the mana values of the discarded cards in whatever zone they were put into as a result of being discarded, even if they weren't put into a graveyard (due to madness, for example) or are no longer in that zone."
+      },
+      {
+       "date": "2016-07-13",
+       "text": "The damage is not divided. Nahiri's Wrath will deal that much damage to each target."
+      },
+      {
+       "date": "2016-07-13",
+       "text": "You can't target the same creature or planeswalker multiple times to deal more damage to it."
+      }
+     ],
+     "scryfall_oracle_id": "420091b5-b966-4233-877d-e9143481e97e",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Nahiri's Wrath",
+    "oracle_id": "420091b5-b966-4233-877d-e9143481e97e",
+    "oracle_text": "As an additional cost to cast this spell, discard X cards.\nNahiri's Wrath deals damage equal to the total mana value of the discarded cards to each of up to X target creatures and/or planeswalkers.",
+    "type_line": "Sorcery"
+   }
+  },
   "Nahiri, Forged in Fury": {
    "phase_records": [
     {

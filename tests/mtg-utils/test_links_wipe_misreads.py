@@ -105,3 +105,43 @@ def test_destroy_the_rest_after_a_choice_is_still_a_sweep():
     (destroy,) = [link for link in _links("Duneblast") if link.route == "destroy"]
     assert destroy.reach == "all"
     assert not destroy.rider
+
+
+# ── B. targets read as "each": an "each" spread over targets is no sweep ────
+
+
+@pytest.mark.parametrize("name", ["Combo Attack", "Nahiri's Wrath"])
+def test_each_spread_over_targets_is_targeted_removal(name):
+    """ "Two target creatures your team controls each deal damage equal to
+    their power to target creature" (a bite at one target); "deals damage … to
+    each of up to X target creatures and/or planeswalkers" (the targets its
+    controller chose, CR 115.1): the "each" spreads the verb over targets and
+    names no mass object, so the link is targeted, reach one, and no sweep."""
+    links = [link for link in _links(name) if link.route == "damage"]
+    assert links
+    assert all(link.reach == "one" for link in links)
+    assert all(link.targeted for link in links)
+    assert not any(sweeps(link) for link in links)
+    assert _in_no_wipe_row(name)
+
+
+def test_a_parked_each_creature_damage_sweep_still_sweeps():
+    """Incite Rebellion's "deal damage to that player and each creature that
+    player controls": its "each" names every creature that player controls, a
+    sweep as before."""
+    swept = [link for link in _links("Incite Rebellion") if link.route == "damage"]
+    assert swept
+    assert all(link.reach == "all" for link in swept)
+    assert not any(link.targeted for link in swept)
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize("name", ["Combo Attack", "Nahiri's Wrath"])
+def test_each_over_targets_is_still_parked_canary(name):
+    """Retirement canary for ``recovery._each_over_targets_dropped``: phase
+    parks these clauses as ``Unimplemented`` residues. Fails once phase types
+    them (a ``DealDamage`` with a ``multi_target``, as Volcanic Salvo's "each
+    of up to two target creatures and/or planeswalkers" is): then read that and
+    drop the case."""
+    assert "Unimplemented" in _effect_tags(name)
+    assert "DealDamage" not in _effect_tags(name)

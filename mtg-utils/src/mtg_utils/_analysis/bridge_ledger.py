@@ -8224,19 +8224,18 @@ def _counted_parked_damage_unlinked(tree: ConceptTree) -> bool:
     return _counted_parked_damage(tree) and _no_removal_link(tree)
 
 
-# Two parked damages to a target creature that also reach other creatures, which
+# A parked damage to a target creature that also reaches other creatures, which
 # the leave walk reads as one sweep (reach ``all``, untargeted) and no
 # single-target link: Brightflame's "deal X damage to target creature and each
 # other creature that shares a color with it" (the target and a sweep of those
-# sharing a color) and Combo Attack's "Two target creatures your team controls
-# each deal damage equal to their power to target creature" (one target, its
-# "each" the two dealers). One structure (the recovery's ``TargetObject`` with
-# ``Mass``) does not cover both.
+# sharing a color; an X amount, so no targeted half). Combo Attack's "Two target
+# creatures your team controls each deal damage equal to their power to target
+# creature" left the row: its "each" spreads the damage over its two targets and
+# names no mass object (``recovery._each_over_targets_dropped``), so its link is
+# the targeted one.
 _TARGET_AND_MASS_DAMAGE_RX = re.compile(
-    r"^(?:deal X damage to target creature and each other creature that shares a "
-    r"color with it"
-    r"|two target creatures your team controls each deal damage equal to their "
-    r"power to target creature)$",
+    r"^deal X damage to target creature and each other creature that shares a "
+    r"color with it$",
     re.IGNORECASE,
 )
 
@@ -8606,17 +8605,17 @@ BRIDGES.update(
                     key="removal",
                     kind="upstream_parse_failure",
                     todo=_upstream(
-                        "two parked damages to a target creature that also reach "
-                        "other creatures (Brightflame, Combo Attack), which the leave "
-                        "walk reads as one untargeted sweep. Retires on the bump that "
-                        "types each, or once the leave walk reads the targeted half "
-                        "of a parked 'target and each' damage"
+                        "a parked damage to a target creature that also reaches "
+                        "other creatures (Brightflame), which the leave walk reads "
+                        "as one untargeted sweep. Retires on the bump that types "
+                        "it, or once the leave walk reads the targeted half of a "
+                        "parked 'target and each' damage of an X amount"
                     ),
                     census=(
-                        "2 hits / every card the bulk holds (Brightflame, Combo "
-                        f"Attack), {_REMOVAL_KEYS_CENSUS}"
+                        "1 hit / every card the bulk holds (Brightflame), "
+                        f"{_REMOVAL_KEYS_CENSUS}"
                     ),
-                    pins=("Brightflame", "Combo Attack"),
+                    pins=("Brightflame",),
                     gap=_target_and_mass_damage_unlinked,
                     match=_target_and_mass_damage,
                 ),
