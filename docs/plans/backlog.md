@@ -656,10 +656,19 @@ labels: the link gaps the census found", 2026-12-13; census
   amount is read.
 - **Main's older recovered damage links read no amount** (`deaths._recovered_link`'s, not
   this slice's): 70 cards hold one, 21 of them (19 legal somewhere) state a fixed amount the
-  grammar reads (`clause_grammar.stated_damage`: Chandra Nalaar 10, Homing Lightning 4,
-  Izzet Staticaster 1, Razor Boomerang 1, Shuriken 2, Trailblazer's Torch 2, …), each read
-  as a full kill; 49 state an X or a count. Left as they read (fix round 1 changes only the
-  slice's links).
+  grammar reads (`clause_grammar.stated_damage`: Chandra Nalaar 10, Razor Boomerang 1,
+  Shuriken 2, Trailblazer's Torch 2, …), each read as a full kill; 49 state an X or a count.
+  Left as they read (fix round 1 changes only the slice's links). The two same-name riders
+  among the 21 (Homing Lightning 4, Izzet Staticaster 1) read their amount since "a parked
+  same-name rider is narrowed and sized as the typed one is", so 19 remain.
+- **A same-name rider's share is the stated catch-all** (seen with Homing Lightning, Izzet
+  Staticaster, Bile Blight): `Board.names` reads `SameNameAsParentTarget` at
+  `other_narrowing` 0.5 on every board, so a rider outweighs a single kill (Homing Lightning
+  1.656 against its targeted half's 0.745 on Commander); the typed "other" riders split on a
+  `DistinctFrom` token (Maelstrom Pulse, Echoing Ruin, Detention Sphere carry one and read a
+  second 0.5; Bile Blight, Echoing Decay, Echoing Truth do not); and Izzet Staticaster's {T}
+  counts once ("a recovered reading"). Needs: a measured same-name share (tokens of one kind),
+  then one reading of "other" for both kinds of rider.
 - **A typed trigger's event qualifier reads no condition** (seen with Rumbling
   Aftershocks): a filter on the event ("Whenever you cast a spell from your graveyard" —
   Burning Vengeance; "a black spell" — Deathbringer Liege) is read as no condition by the
@@ -2174,11 +2183,9 @@ labels: the link gaps the census found", 2026-12-13; census
   "THE BOARD-WIPE FAMILY'S BOUNDARIES" are the key slices': of their cards only Goblin
   Swine-Rider is in a wipe row today (Brawl and limited).
   (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
-  Staticaster, Light of Judgment carry their riders); NEXT SLICE: the two same-name
-  riders' numbers still count every opposing creature (Homing Lightning 4.141, Izzet
-  Staticaster 4.434 on Commander; Bile Blight's typed rider 1.323): the recovered link
-  needs the typed form's `SameNameAsParentTarget` narrowing and its amount; and
-  `deaths._chosen_into_the_set` takes the last choice before the destroy without matching
+  Staticaster, Light of Judgment carry their riders, and since "a parked same-name rider is
+  narrowed and sized as the typed one is" the two same-name riders' numbers are the typed
+  form's); `deaths._chosen_into_the_set` takes the last choice before the destroy without matching
   the set it fills (latent: no card on the bulk hits it). (f) For the owner, with (a): a planeswalker's top ability
   that is no ultimate by `reads.is_ultimate` stays in the wipe row (The Eternal Wanderer's -4,
   Ajani, Strength of the Pride's 0, Ugin, the Spirit Dragon's -X).
