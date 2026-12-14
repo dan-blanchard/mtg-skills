@@ -131,6 +131,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_static_defs,
     kept_by_each_player,
+    kept_by_its_controller,
     linked_return,
     list_field,
     looped_population,
@@ -924,6 +925,13 @@ class DeathLink:
     #: creature filter ("chooses up to two creatures they control, then
     #: sacrifices the rest" — Archfiend of Depravity: 2), else 0.
     keeps: int = 0
+    #: Whether ``keeps`` is one count for the whole board, chosen by the
+    #: ability's controller alone of any player's, not one a player: "Choose
+    #: up to one creature. Destroy the rest." (Duneblast: one), "Choose up to
+    #: two creatures, then destroy the rest." (Mount Doom: two). The number
+    #: reads the kept ones on the controller's own side, the stated reading
+    #: of ``Not:chosen`` (``impact.Board.names``).
+    kept_in_all: bool = False
     #: For an ability whose activation cost removes a counter from its own
     #: card ("Remove a +1/+1 counter from this creature: It deals 1 damage to
     #: any target" — Walking Ballista), or that gives one up as it resolves
@@ -1284,6 +1292,7 @@ def _death_link(
     narrowed: tuple[str, ...] = (),
     spares: tuple[str, ...] = (),
     keeps: int = 0,
+    kept_in_all: bool = False,
     targets: int = 1,
     any_number: bool = False,
     targeted: bool = False,
@@ -1340,6 +1349,7 @@ def _death_link(
         narrowed=narrowed,
         spares=spares,
         keeps=keeps,
+        kept_in_all=kept_in_all,
         targets=targets,
         any_number=any_number,
         targeted=targeted,
@@ -2228,6 +2238,18 @@ def _link(
         # all permanents other than Worldslayer": the creature that sets it
         # off goes too
         repeatable = False
+    # what each player keeps of their own (Divine Reckoning, Cataclysm), or
+    # what the controller alone keeps of the whole board (Duneblast)
+    kept_each = (
+        _creatures_kept(node)
+        if tag == "ChooseAndSacrificeRest"
+        else _creatures_each_keeps(root, node)
+    )
+    kept_in_all = (
+        0
+        if kept_each or tag == "ChooseAndSacrificeRest"
+        else _creatures_kept_in_all(root, node)
+    )
     return _death_link(
         tree,
         route,
@@ -2292,9 +2314,8 @@ def _link(
         and whose != "self"
         and root is not None
         and effect_targets_object(root, node, unit, target),
-        keeps=_creatures_kept(node)
-        if tag == "ChooseAndSacrificeRest"
-        else _creatures_each_keeps(root, node),
+        keeps=kept_each or kept_in_all,
+        kept_in_all=bool(kept_in_all),
         # "that player" under "each player …" (Living Death) is every player
         one_player=reach == "all"
         and filter_controller(target) in _ONE_PLAYER
@@ -2570,6 +2591,27 @@ def _creatures_each_keeps(root: object, node: TypedMirrorNode) -> int:
     ):
         return 0
     return effect_target_count(root, choice)
+
+
+def _creatures_kept_in_all(root: object, node: TypedMirrorNode) -> int:
+    """How many creatures a mass instruction spares in all, where its
+    controller alone chose them of any player's
+    (``reads.kept_by_its_controller``: "Choose up to one creature. Destroy
+    the rest." — Duneblast: one; Mount Doom: two): the most the choice takes,
+    where it can name a creature and names no narrower kind; else none. A
+    kept kind the board has no count of is not read ("Choose up to three
+    Doctors. You may exile all other creatures." — The Day of the Doctor:
+    only as many as there are Doctors are kept)."""
+    choice = kept_by_its_controller(root, node)
+    kept = getattr(choice, "filter", None)
+    if (
+        choice is None
+        or not filter_can_name_creature(kept, self_is_creature=False)
+        or _narrowing(kept)
+    ):
+        return 0
+    most = getattr(choice, "max", None)
+    return most if isinstance(most, int) and not isinstance(most, bool) else 0
 
 
 def _noncreature_arms(
@@ -6069,6 +6111,8 @@ def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
     return replace(
         _with_unpriced(link, words),
         keeps=keeps,
+        # a stated "each player keeps N" is one a player
+        kept_in_all=link.kept_in_all and keeps == link.keeps,
         narrowed=tuple(sorted({*link.narrowed, *tokens})),
         one_player=link.one_player or ("one player" in unread and link.reach == "all"),
     )

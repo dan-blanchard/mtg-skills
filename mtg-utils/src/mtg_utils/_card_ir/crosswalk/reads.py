@@ -13921,6 +13921,30 @@ def kept_by_each_player(root: object, node: object) -> object | None:
     return choice if chosen_by_each_player_of_their_own(root, choice) else None
 
 
+def kept_by_its_controller(root: object, node: object) -> object | None:
+    """The choice whose permanents a mass instruction spares, where the
+    ability's controller alone made it, of any player's (CR 608.2d: a choice
+    an effect offers is made as it resolves; CR 115.10a: no target): the
+    instruction's filter leaves out the tracked set
+    (:func:`spares_tracked_set`) and its nearest earlier clause
+    (:func:`earlier_clause`) is phase's ``ChooseObjectsIntoTrackedSet`` with
+    the ``Controller`` as its chooser, whose ``max`` is the most it keeps:
+    "Choose up to one creature. Destroy the rest." (Duneblast: one); "Choose
+    up to two creatures, then destroy the rest." (Mount Doom: two). One choice
+    for the whole board, not one a player. ``None`` for any other instruction
+    (Divine Reckoning's, which each player makes: :func:`kept_by_each_player`;
+    Last One Standing's choice at random, which phase parks)."""
+    if root is None or not spares_tracked_set(getattr(node, "target", None)):
+        return None
+    choice = earlier_clause(root, node)
+    if (
+        tag_of(choice) != "ChooseObjectsIntoTrackedSet"
+        or tag_of(getattr(choice, "chooser", None)) != "Controller"
+    ):
+        return None
+    return choice
+
+
 def rest_sacrificed_by_opponents(unit: AbilityUnit | None, node: object) -> bool:
     """Whether the players who keep some and sacrifice the rest (phase's
     ``ChooseAndSacrificeRest``) are the opponents alone (CR 701.21a: a player

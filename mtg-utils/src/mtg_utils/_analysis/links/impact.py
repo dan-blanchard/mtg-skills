@@ -2438,6 +2438,17 @@ def _victim_picks_another(link: DeathLink) -> bool:
     )
 
 
+def _kept_on(link: DeathLink, sides: tuple[str, ...]) -> int:
+    """How many creatures each player on ``sides`` keeps of a link that
+    takes the rest: ``keeps`` a player, or, where one count is kept in all
+    by the ability's controller (``DeathLink.kept_in_all``), ``keeps`` on
+    their own side alone and none on another player's, the stated reading
+    of ``Not:chosen`` (:meth:`Board.names`: the ones kept are theirs)."""
+    if link.kept_in_all and sides != ("yours",):
+        return 0
+    return link.keeps
+
+
 def _each_side(link: DeathLink) -> bool:
     """Whether one use takes from each side on its own: a link that reaches
     all, or a sacrifice every player it names makes. Any other link takes
@@ -2661,12 +2672,13 @@ def per_use(
     # keeps its size share (1 for a bite of a creature's power)
     measured_fight = is_timed and link.route == "fight" and own_share < 1.0
     takes = 1.0 if measured_fight else _big_enough(link, board)
-    if link.reach == "all" and link.keeps:
-        # "then sacrifices the rest": each player keeps ``keeps`` of theirs
+    kept = _kept_on(link, sides)
+    if link.reach == "all" and kept:
+        # "then sacrifices the rest": each player keeps ``keeps`` of theirs;
+        # "Choose up to one creature. Destroy the rest." (Duneblast): its
+        # controller keeps ``keeps`` of their own (:func:`_kept_on`)
         players = 1 if one_players else board.players(sides[0])
-        count = (
-            players * board.past_kept(sides[0], link.keeps, named, spread_turn) * takes
-        )
+        count = players * board.past_kept(sides[0], kept, named, spread_turn) * takes
     elif link.reach == "all":
         count = there * takes
         if sides == ("theirs",) and _timed_sweep(link, board):
@@ -4086,7 +4098,8 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
     """Whether a link is a sweep of creatures its player times, inside the
     population ``cast_board.py`` measured the board of: it reaches all, names
     creatures among its types ("destroy all artifacts and creatures"; no
-    "destroy all permanents": Eye of Singularity), keeps none, is no combat's
+    "destroy all permanents": Eye of Singularity), keeps none of an
+    opponent's (:func:`_kept_on`), is no combat's
     (all attacking creatures, the creatures blocking it), every narrowing it
     names is one the board reads (not "with the same name": Bile Blight;
     not "blocking or blocked": Fight to the Death), its amount is fixed, an
@@ -4102,7 +4115,7 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
     )
     return (
         link.reach == "all"
-        and not link.keeps
+        and not _kept_on(link, ("theirs",))
         and "Creature" in link.types
         and link.whose in ("theirs", "either")
         and not link.combat

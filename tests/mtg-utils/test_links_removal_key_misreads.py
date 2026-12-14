@@ -168,20 +168,14 @@ def test_each_players_own_choice_spared_keeps_one_per_player():
     assert sweeps_for_a_row(reckoning, BOARDS["commander"])
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        # "Choose up to one creature. Destroy the rest.": its controller alone
-        # keeps one, of any player's (its ruling: "You decide which creature to
-        # spare")
-        "Duneblast",
-        # "Choose a creature at random, then destroy the rest.": one in all
-        "Last One Standing",
-    ],
-)
-def test_a_choice_not_each_players_keeps_none_per_player(name):
-    (link,) = _links(name)
+def test_a_choice_not_each_players_keeps_none_per_player():
+    """'Choose a creature at random, then destroy the rest.' (Last One
+    Standing): one in all, at random, which no reading of the board places
+    (ADR-0070's amendment "each player keeps N, the rest go": stopped on).
+    Duneblast's controller-chosen keep is ``test_links_keep_n``'s."""
+    (link,) = _links("Last One Standing")
     assert link.keeps == 0
+    assert not link.kept_in_all
 
 
 # ── Land-only destruction read untyped ────────────────────────────────────────
