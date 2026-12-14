@@ -23,9 +23,10 @@ def _arm(name: str) -> bool:
     [
         # "Target creature gets -2/-2 until end of turn." (CR 704.5f)
         "Disfigure",
-        # "Target creature gets -2/-2 until end of turn. ..."
+        # "Target creature gets -3/-3 until end of turn."
         "Last Gasp",
-        # "Target creature gets -3/-3 until end of turn. ..."
+        # "Target creature and all other creatures with the same name as that
+        # creature get -3/-3 until end of turn."
         "Bile Blight",
     ],
 )
@@ -56,11 +57,10 @@ def test_a_switch_of_a_target_is_in():
 @pytest.mark.parametrize(
     "name",
     [
-        # "Put a -1/-1 counter on each creature for each charge counter on
-        # Black Sun's Zenith." — untargeted (CR 115.10a); the preset holds it
-        # by ``mass_removal``
+        # "Put X -1/-1 counters on each creature." — untargeted (CR 115.10a);
+        # the preset holds it by ``mass_removal``
         "Black Sun's Zenith",
-        # "Creatures your opponents control get -1/-1." — a static of the card's
+        # "Creatures your opponents control get -2/-2." — a static of the card's
         # own over a whole board
         "Elesh Norn, Grand Cenobite",
     ],
@@ -78,7 +78,7 @@ def test_flanking_is_out():
 @pytest.mark.parametrize(
     "name",
     [
-        # "... It gets -1/-0 as long as Animate Dead remains on the battlefield."
+        # "Enchanted creature gets -1/-0."
         "Animate Dead",
         # "Enchanted creature gets -13/-0."
         "Chant of the Skifsang",
