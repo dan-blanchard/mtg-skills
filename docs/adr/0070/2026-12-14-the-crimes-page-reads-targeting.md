@@ -242,3 +242,21 @@ slice's page is 37 out / 1,076 in (`vs_owner.py`). Every difference:
   `targets_player`, Strategic Betrayal, Doomfall, Diabolic Edict; without the Aura test,
   Paroxysm; without `removes`, Golden Guardian; without the ledger rows, their seven cards.
   Lava Axe is on by both `targeted` and `targets_player`).
+
+### The independent review, the scoring run and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-crimes-serve.md`, a fresh agent
+  with a mechanical helper): MERGE AFTER TEXT FIXES. Every figure above reproduced; about
+  110 cards read from their text (every "in" card read targets something an opponent can
+  hold; no "out" card targets save Artificer's Hex); all 42 ledger pins target; six
+  mutations each fail a test. Its text fixes are applied above, and its odd offers are
+  settled by the coordinator's G136 and G138.
+- Its notes, in the backlog: a `crime_makers` twin row retires with its parent row; the
+  rule's graveyard arm is unread (about 265 legal cards off the page: the "any targeting"
+  slice); 58 of the toughness class's 404 cards are Auras, some of them pumps with a
+  toughness drawback.
+- Scoring run N177 against N176 (the 55 precons, `precon-score quick`): 0 changed pairs.
+- The merge gate: the branch rebased onto main 297647e4 (the impact memo); ONE full dump of
+  the rebased head from main's checkout against main's baseline `65d7f6c8…`
+  (`dump-319b8836/`, `verdict-mine-319b8836.txt`): lanes on 4,902 cards, the new ident
+  only; numbers, card basics, link facts, link values and need pages: none.
