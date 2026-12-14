@@ -226,14 +226,19 @@ labels, part three: the removal key", 2026-12-14; outputs
   is not true of it. Not fixed: run every pytest as CI does until it is.
 - **What the removal preset's toughness arm left** (ADR-0070's amendment "the removal
   preset's toughness arm reads its view", 2026-12-14; outputs
-  `~/mtg/tuner-work/cause-graph/impact/toughness-arm/` and `toughness-arm-fix1/`). Four
-  TARGETED shrinks have no
-  shrink link and leave the no-board interaction count: Attempted Murder (its dice's
-  -1/-1 counters), Dark Salvation ("up to one target creature gets -1/-1 ... for each
-  Zombie"), Foul Renewal ("Target creature gets -X/-X") and Death's Approach (an Aura's
-  "-X/-X"); a ledger row cannot serve them (the arm reads trees, no ident, and
-  `removal|you|target` is the key's, which takes no such shrink), so their links are the
-  fix. The SwitchPT misread above ((d), LEFT) put Mannichi, the Fevered Dream and Mangled
+  `~/mtg/tuner-work/cause-graph/impact/toughness-arm/` and `toughness-arm-fix1/`). One
+  TARGETED shrink has no shrink link and leaves the no-board interaction count:
+  Attempted Murder (its dice's -1/-1 counters, parked by phase, which has no form for a
+  count of results over X dice). Dark Salvation, Foul Renewal and Death's Approach got
+  their links (ADR-0070's amendment "four targeted shrinks get their links", 2026-12-15),
+  which STOPPED on Attempted Murder: its amount needs a reading the code does not have,
+  put to the owner with both readings and their numbers (a kill of no fixed size, 0.7656
+  opposing creatures on Commander; the dice read out at the cast turn's X, 0.6860;
+  `~/mtg/tuner-work/cause-graph/impact/four-shrinks/attempted-murder.txt`). That slice
+  also left: Dark Salvation's dropped token clause ("Target player creates X 2/2 black
+  Zombie creature tokens": no token link, no body count), and the unbound X of Death's
+  Approach's static and Foul Renewal's pump (read as a kill of no fixed size; its odd
+  offers list the other readings). The SwitchPT misread above ((d), LEFT) put Mannichi, the Fevered Dream and Mangled
   Soulrager in the preset until fix round 1, which counts no switch; Retribution's "the
   other" takes it out. Retribution, Nuclear
   Fallout and Witch's Vengeance leave the 60-card interaction row altogether (no
