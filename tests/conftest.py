@@ -18,6 +18,10 @@ os.environ["MTG_SKILLS_TREE_STORE"] = "none"
 # sidecar: a test reads that sidecar, never writes beside it. The index's own
 # tests delete the variable.
 os.environ["MTG_SKILLS_CARD_IR_SPANS"] = "none"
+# Nor the whole-pool signals index (``_analysis.signals_index``) beside the user's
+# bulk: a tuner test would rebuild and rewrite it with the worktree's code. The
+# index's own tests delete the variable.
+os.environ["MTG_SKILLS_SIGNALS_INDEX"] = "none"
 
 
 def pytest_configure(config):

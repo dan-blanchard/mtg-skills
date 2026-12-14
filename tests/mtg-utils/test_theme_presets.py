@@ -423,6 +423,13 @@ class TestPresetsAgainstRealData:
         )
 
 
+@pytest.fixture
+def _index_on(monkeypatch):
+    """The suite turns the signals index off (``tests/conftest.py``)."""
+    monkeypatch.delenv("MTG_SKILLS_SIGNALS_INDEX", raising=False)
+
+
+@pytest.mark.usefixtures("_index_on")
 class TestSeedSignalKeyIndex:
     """Sidecar-seeded ``_SIGNAL_KEY_INDEX`` membership must equal a live
     ``signal_keys_for`` compute (task #90) — the persisted signals-index

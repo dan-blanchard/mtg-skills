@@ -112,12 +112,19 @@ Signal-free ident sets, so a caller needing ``Signal`` objects without the floor
 concept arm) still extracts live;
 any other configuration (another ``vocab``, ``text_only_fallback``) is never
 served from here.
+
+Switch: ``MTG_SKILLS_SIGNALS_INDEX=none`` turns the index off (the tests' setting,
+``tests/conftest.py``): :func:`load_signals_sidecar`, the one door every reader and
+the build goes through, then reads nothing, builds nothing, writes nothing and
+answers ``None``, the no-index answer every caller already handles (a live
+per-card extraction). A test of the index itself deletes the variable.
 """
 
 from __future__ import annotations
 
 import contextlib
 import hashlib
+import os
 import pickle
 import sys
 from collections.abc import Callable, Iterable, Sized
@@ -420,6 +427,8 @@ def load_signals_sidecar(
     re-parse). The build runs under the cross-process lock the module docstring
     describes: a caller that finds another process building waits, then reads
     that process's sidecar."""
+    if os.environ.get("MTG_SKILLS_SIGNALS_INDEX") == "none":
+        return None
     if bulk_path is None:
         return None
     bulk_path = Path(bulk_path)

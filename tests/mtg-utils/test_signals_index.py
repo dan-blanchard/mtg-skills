@@ -44,6 +44,12 @@ def _fake_extractor(monkeypatch, fake):
 
 
 @pytest.fixture(autouse=True)
+def _index_on(monkeypatch):
+    """The suite turns the index off (``tests/conftest.py``); these tests are its own."""
+    monkeypatch.delenv("MTG_SKILLS_SIGNALS_INDEX", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _restore_preset_memos():
     """A sidecar build memoizes each card's idents in ``theme_presets`` and a seed
     fills its concept index: put the process-wide memos back after each test, so
@@ -303,6 +309,28 @@ class TestContentHash:
         monkeypatch.setattr(signals_index, "SIGNALS_SIDECAR_VERSION", 999)
         after = signals_index._content_hash()
         assert before != after
+
+
+class TestSignalsIndexSwitch:
+    def test_none_reads_builds_and_writes_nothing(self, tmp_path, monkeypatch):
+        bulk = tmp_path / "AllPrintings.json"
+        bulk.write_text("{}", encoding="utf-8")
+        before = sorted(p.name for p in tmp_path.iterdir())
+        monkeypatch.setenv("MTG_SKILLS_SIGNALS_INDEX", "none")
+        records = [{"oracle_id": "oid-1", "name": "Card"}]
+        assert signals_index.load_signals_sidecar(bulk, records=records) is None
+        assert signals_index.load_signals_index(bulk, records=records) is None
+        assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+    def test_unset_still_builds_and_writes(self, tmp_path, monkeypatch):
+        bulk = tmp_path / "AllPrintings.json"
+        bulk.write_text("{}", encoding="utf-8")
+        monkeypatch.delenv("MTG_SKILLS_SIGNALS_INDEX", raising=False)
+        _fake_extractor(monkeypatch, lambda _rec, *_a, **_k: [_sig("ramp")])
+        records = [{"oracle_id": "oid-1", "name": "Card"}]
+        index = signals_index.load_signals_index(bulk, records=records)
+        assert index == {"oid-1": ("ramp|you|",)}
+        assert bulk.with_name(bulk.name + ".signals.pkl").exists()
 
 
 class TestLoadSignalsIndex:
@@ -612,7 +640,14 @@ def snapshot_sidecar(tmp_path_factory):
         records.append(testkit.test_card(name))
     bulk = tmp_path_factory.mktemp("snapshot-sidecar") / "AllPrintings.json"
     bulk.write_text("{}", encoding="utf-8")
-    assert signals_index.load_signals_index(bulk, records=records) is not None
+    # Module-scoped, so it cannot take the function-scoped ``monkeypatch``: the
+    # suite's "off" (``tests/conftest.py``) is lifted by hand for the build.
+    switch = os.environ.pop("MTG_SKILLS_SIGNALS_INDEX", None)
+    try:
+        assert signals_index.load_signals_index(bulk, records=records) is not None
+    finally:
+        if switch is not None:
+            os.environ["MTG_SKILLS_SIGNALS_INDEX"] = switch
     return names, records, bulk
 
 
