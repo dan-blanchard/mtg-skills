@@ -13921,6 +13921,25 @@ def kept_by_each_player(root: object, node: object) -> object | None:
     return choice if chosen_by_each_player_of_their_own(root, choice) else None
 
 
+def rest_sacrificed_by_opponents(unit: AbilityUnit | None, node: object) -> bool:
+    """Whether the players who keep some and sacrifice the rest (phase's
+    ``ChooseAndSacrificeRest``) are the opponents alone (CR 701.21a: a player
+    sacrifices only a permanent they control): the wrapper that owns it
+    scopes the opponents ("Each opponent chooses a permanent they control of
+    each permanent type and sacrifices the rest" — Liliana, Dreadhorde
+    General's -9), or a trigger's "that player" (phase's ``TriggeringPlayer``)
+    whose trigger watches an opponent ("At the beginning of each opponent's
+    end step, that player chooses up to two creatures they control, then
+    sacrifices the rest" — Archfiend of Depravity: :func:`triggering_actor_side`).
+    Not "Each player chooses …" (Cataclysm: you among them)."""
+    if unit is None:
+        return False
+    owner = effect_owner_player_scope(getattr(unit, "node", None), node)
+    if owner in OPPONENT_ACTOR_TAGS:
+        return True
+    return owner == "TriggeringPlayer" and triggering_actor_side(unit) == "opponents"
+
+
 def moved_by_each_scoped_player(
     root: object, node: object, target: object, unit: AbilityUnit | None
 ) -> bool:

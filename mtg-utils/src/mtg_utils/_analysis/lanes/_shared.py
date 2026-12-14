@@ -38,6 +38,7 @@ from mtg_utils._card_ir.crosswalk.reads import (  # noqa: F401 — re-exported
     _sacrifice_actor,
     chooses,
     punisher_choice,
+    rest_sacrificed_by_opponents,
     sacrifice_actor,
 )
 from mtg_utils._card_ir.mirror.runtime import (
@@ -425,9 +426,11 @@ def sacrificing_side(unit: AbilityUnit | None, node: TypedMirrorNode) -> str:
     sacrifices one of them", any player's). With no ``unit`` (an ability a
     static grants), the sacrificed filter's controller alone. A "keep some,
     sacrifice the rest" is every player's, you among them, whoever chooses
-    (Cataclysm; Tragic Arrogance)."""
+    (Cataclysm; Tragic Arrogance), save where only the opponents keep and
+    sacrifice (``reads.rest_sacrificed_by_opponents``: Archfiend of
+    Depravity; Liliana, Dreadhorde General's -9)."""
     if tag_of(node) == "ChooseAndSacrificeRest":
-        return "either"
+        return "theirs" if rest_sacrificed_by_opponents(unit, node) else "either"
     actor = (
         _sac_actor_scope(node, None, rules=True)
         if unit is None
