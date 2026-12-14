@@ -120,12 +120,15 @@ range [0.7847, 0.7947]; the code reads 0.789709. Housemeld at mana value 4: 0.91
   under your control is no body, mana or card the numbers read.
 - Vindictive Triumph's "Exile it at the beginning of the next end step" is a link of
   `whose` `yours` (0.8568 on Commander's `yours` side before and after): it exiles the
-  permanent you took, which an opponent owns, read as a creature of your own removed.
+  permanent you took, which an opponent owns, read as a creature of your own removed:
+  right where it was aimed at your own creature; and the end-step link carries no
+  condition though it follows the conditional return (mana value 3 or less), so its
+  `yours` 0.8568 is read in full.
 - A return that states no controller reads `under` `owner` (the backlog's entry; Unyielding
   Gatekeeper): were it read `you` with `whose` `either`, `kept_by_you` would make it
   removal though only your own permanent returns.
 
-### Odd offers (both readings; nothing decided)
+### The odd offer, decided (G142, the coordinator's under the owner's delegation): reading A
 
 - Housemeld and Vindictive Triumph can be aimed at your own creature, which returns under
   your control: a blink. Reading A (as built): they stay out of the blink views and the
@@ -133,6 +136,8 @@ range [0.7847, 0.7947]; the code reads 0.789709. Housemeld at mana value 4: 0.91
   `either`); the number reads your side as a blink. Reading B ("keep own-target uses"):
   a blink of your own permanent is a blink maker however else the link reads, so both
   gain `blink_flicker|you|enabler` and the "Blink / flicker" pages; no number moves.
+  Decided: no maker. Housemeld's creature comes back an enchantment and no creature
+  (G124), and Vindictive Triumph's is exiled again at the next end step.
 
 ### The proof
 

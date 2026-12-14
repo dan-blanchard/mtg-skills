@@ -501,10 +501,11 @@ the link gaps the census found", 2026-12-13; census
   (ADR-0070's amendment "an exile returned under your control is removal"): the creature
   Housemeld or Vindictive Triumph puts under your control is no body the numbers count,
   and Vindictive Triumph's "Exile it at the beginning of the next end step" reads as a
-  creature of your own removed (`whose` `yours`), though an opponent owns it. Open
-  offer: whether a blink of your own permanent by such a link makes it a blink maker
-  ("keep own-target uses"; today the blink views refuse `under` `you` with `whose`
-  `either`).
+  creature of your own removed (`whose` `yours`), though an opponent owns it (right where
+  it was aimed at your own creature), with no condition though it follows the
+  conditional return. Settled by G142: no blink maker (reading A); a creature of your
+  own taken this way returns as no creature (Housemeld) or is exiled at the next end
+  step (Vindictive Triumph).
 - **Koya, Death from Above's return reads `now`**: phase writes "If you don't, return that
   card" as the `sub_ability` after its `CreateDelayedTrigger` ("At the beginning of the
   next end step, you may pay {3}{B}"), outside it; the text returns it at the next end
