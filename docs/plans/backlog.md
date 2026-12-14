@@ -224,13 +224,13 @@ labels, part three: the removal key", 2026-12-14; outputs
   Dragon, Behemoth of Vault 0, Pit Spawn, Sword of Kaldra and Wooden Stake. The taxes and
   drawbacks a granted trigger's sacrifice hands out are no answer (Kataki, War's Wage,
   Hellish Rebuke, Dismiss into Dream and six more), but The Tabernacle at Pendrell Vale,
-  the same tax by "destroy", still reads 0.41. NEXT SLICE: Berserk's "if it attacked this
-  turn" sits on the clause that creates the delayed trigger, which the record's condition
-  read does not cross (`reads.gating_wrappers`); the verifier's shape: carry the creating
-  clause's check of the delayed trigger's own object (`TargetMatchesFilter`, or its
-  `Not`) into that link's `narrowed`, about six creators (Berserk, Nettling Imp, Norritt),
-  not the wider reading over all 46 conditional creators (`delayed-creators.tsv`); until
-  then VirtueAndValor takes Berserk over Sheltered by Ghosts. Overrated: Star Athlete,
+  the same tax by "destroy", still reads 0.41. Berserk's "if it attacked this turn" is its
+  link's narrowing (ADR-0070's amendment "a delayed trigger's check of its own object
+  reaches its link": job read 0.57 to 0.35); left: the turned-over check ("if it didn't
+  attack this turn": Nettling Imp, Norritt), which no board value reads, and the wider
+  reading, every other creating clause's condition carried to its delayed body (40
+  creators in `delayed-creators.tsv`: In Thrall to the Pit's kicked sacrifice reads
+  unconditional). Overrated: Star Athlete,
   Rashida Scalebane (its Dragon subtype read as breadth, not as a condition),
   Papalymo Totolymo, Grothama, All-Devouring, Soul Ransom, Portal of Sanctuary, Pharika's
   Spawn and Ravenous Rotbelly (the each-opponent edict weight for an edict an escape or
