@@ -807,16 +807,13 @@ def _removal(tree: ConceptTree) -> list[Signal]:
     ident alone."""
     # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
     # import would cycle while the ``lanes`` package initializes.
-    from mtg_utils._analysis.links.labels import (
-        key_view_links,
-        removes_its_aura_target,
-    )
+    from mtg_utils._analysis.links.labels import key_view_links, removes_a_target
 
     links = key_view_links(tree, "removal")
     if not links:
         return []
     signals = [Signal("removal", "you", "", "", tree.name, "high")]
-    if any(link.targeted or removes_its_aura_target(tree, link) for link in links):
+    if any(removes_a_target(tree, link) for link in links):
         signals.append(Signal("removal", "you", "target", "", tree.name, "high"))
     return signals
 

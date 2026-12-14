@@ -751,6 +751,16 @@ def removes_its_aura_target(tree: ConceptTree, link: DeathLink) -> bool:
     return tree.card_enchant_filter is not None and link.on_host
 
 
+def removes_a_target(tree: ConceptTree, link: DeathLink) -> bool:
+    """Whether ``link`` removes a target: the permanent is a target its
+    controller chose (``targeted``: CR 115.1, 115.10a) or the object the card's
+    own Aura spell targets (:func:`removes_its_aura_target`, CR 115.1b). The
+    count of removal with no measured board reads removal that targets (the
+    owner's decision of 2026-12-14, "targeted removal only"): the ``removal``
+    key's ``target`` subject and the ``removal`` preset's toughness arm."""
+    return link.targeted or removes_its_aura_target(tree, link)
+
+
 def commits_a_crime(tree: ConceptTree, link: DeathLink) -> bool:
     """Whether the card commits a crime by ``link`` (CR 700.13: "A player
     commits a crime as that player casts a spell, activates an ability, or
