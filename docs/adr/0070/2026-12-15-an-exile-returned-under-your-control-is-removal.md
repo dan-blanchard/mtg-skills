@@ -189,3 +189,37 @@ the facts and both need-page files equal to `quick-467e0080`'s; loose or errored
 `blinks`, is a built one, for the two cards and for every card of the snapshot (about 8
 s); all three fail on f1f6984c's `impact.py` (`mutations.txt`). The whole suites
 (dcc6400c): mtg-utils 16,109 passed, 973 skipped; deck-forge 3,023 passed.
+
+### The independent review, the scoring run and the merge
+
+- The review (`~/mtg/tuner-work/cause-graph/drafts/review-removes-under-you.md`, a fresh
+  agent): MERGE AFTER TEXT FIXES (applied above). The five rules quoted match
+  `rules-lookup`; neither card returns the permanent to the opponent, and Vindictive
+  Triumph's "if" gates only the return; `kept_by_you` is one condition on link facts; the
+  removal row, the exile-removal and crime views take both cards and the targeted key
+  neither, as for any plain exile; no link sits in a blink view and a removal view at
+  once. Of the 50 cards with a "returned under your control" link only these two can
+  take an opponent's permanent (30 return only themselves, 18 only your own); exactly
+  two cards move. Its hand recomputation, Vindictive Triumph on Commander: the kill
+  level 0.915 times the arrival row `removal|3`, 0.86307, = 0.78971 (the code:
+  0.789709), Murder's own number on that board.
+- Scoring run N184 against N183 (the 55 precons): 0 changed pairs.
+- The FIRST merge-gate dump (`dump-9edd85ab/`, `verdict-mine-9edd85ab.txt`) said PROOF
+  NOT VALID: the number counted `replace(link, whose="theirs")`, an altered copy no
+  builder built, and the kit's link-values worker raised "a counted link not in the
+  built list" for both cards; a quick comparison cannot see that. Fix round 1 (above)
+  counts the built link and reads its side in `impact.read_side`, with no number moving
+  and a test of the invariant over the whole snapshot. The reviewer's addendum: MERGE
+  (for a link that is not `kept_by_you`, `read_side` returns the side asked; the census
+  after the fix equals the one before in all 4,158 cells of 231 cards; with the pre-fix
+  `impact.py` three of the new tests fail). Its two latent notes are in the backlog.
+- The coordinator's run on the frozen head 6cdb3359: lint, format and types clean; the
+  whole mtg-utils suite 16,106 passed and the whole deck-forge suite 3,023 passed, under
+  an empty HOME and cache.
+- The merge gate: the branch rebased onto main 185ed2dc (a delayed trigger's check); ONE
+  full dump of the rebased head from main's checkout against main's baseline `6edc21f7…`
+  (`~/mtg/tuner-work/cause-graph/impact/removes-under-you/dump-562af3ff/`,
+  `verdict-mine-562af3ff.txt`): numbers, link facts, link values and lanes on the two
+  cards and no others, none loose or errored; card basics none; need pages 36 on the
+  Commander board and 20 on Historic Brawl's, by the two cards' values.
+

@@ -505,7 +505,10 @@ the link gaps the census found", 2026-12-13; census
   it was aimed at your own creature), with no condition though it follows the
   conditional return. Settled by G142: no blink maker (reading A); a creature of your
   own taken this way returns as no creature (Housemeld) or is exiled at the next end
-  step (Vindictive Triumph).
+  step (Vindictive Triumph). Two latent notes of the fix round's verification:
+  `impact._upgrades_read`'s `full()` does not go through `impact.read_side` (no
+  `kept_by_you` link has an "instead" upgrade today); and the proof kit's link-values
+  worker records a `yours` value (about 0.84) for the kept links that no number reads.
 - **Koya, Death from Above's return reads `now`**: phase writes "If you don't, return that
   card" as the `sub_ability` after its `CreateDelayedTrigger` ("At the beginning of the
   next end step, you may pay {3}{B}"), outside it; the text returns it at the next end

@@ -246,6 +246,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [four targeted shrinks get their links](0070/2026-12-15-four-targeted-shrinks-get-their-links.md)
 - 2026-12-15: [the interaction job read reads the links](0070/2026-12-15-the-interaction-job-read-reads-the-links.md)
 - 2026-12-15: [a delayed trigger's check of its own object reaches its link](0070/2026-12-15-a-delayed-triggers-check-of-its-own-object.md)
+- 2026-12-15: [an exile returned under your control is removal](0070/2026-12-15-an-exile-returned-under-your-control-is-removal.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
