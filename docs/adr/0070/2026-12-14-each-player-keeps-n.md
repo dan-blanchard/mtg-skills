@@ -156,7 +156,29 @@ mean_on(theirs, turn)): 7.152851 and 6.187861, both as before.
 
 ### Proof
 
-PROOF_PLACEHOLDER
+- Tests on real cards (`tests/mtg-utils/test_links_keep_n.py`, through `mtg_utils.testkit`,
+  numbers through `impact` on the Commander board inside two-sided ranges): Duneblast and
+  Mount Doom keep 1 and 2 in all; Duneblast's yours 1.104 and theirs 7.153; Divine Reckoning
+  and Wrath of God as before; The Day of the Doctor, Slaughter the Strong, Stick Together and
+  Balancing Act keep nothing; Archfiend, Liliana and Ajani theirs, Cataclysm either; Ajani's
+  numbers. `test_links_removal_key_misreads.py` keeps Last One Standing at no keep, and
+  `test_links_deaths.py`'s Archfiend row now reads theirs (commit 48083a1d). Each fails with
+  its fix removed (`mutations.txt`: four mutations, each failing its tests, restored after).
+  No misparse row, so no canary.
+- The census above (`census.txt`): 6 cards' link facts, no others.
+- The quick comparison against the baseline of main a5cfaf86
+  (`quick-40a21d35/`, `quick-verdict.txt`): numbers moved on 4 cards, `yours` only (Ajani,
+  Duneblast, Mount Doom, No One Will Hear Your Cries); lanes changed on 0 cards; 0 loose or
+  errored links; link facts differ on every card with a leave link (9,888), the new
+  `kept_in_all` field written on every link, of which the census shows the 6 above change;
+  need pages (Commander 284 of 503, Historic Brawl 168 of 342) change in value only for the
+  census's cards (Ajani, Archfiend, Duneblast, Liliana, Mount Doom: `need-pages.txt`), the
+  rest of each change those cards' places; the clean-card samples equal. No precon of the 55
+  scored holds a mover (`decks.txt`).
+- The standing checks (`standing-checks-0a35ceba.txt`): PASS (a/b 40 PASS, c PASS), equal to
+  the last run's on main's ancestor 046420da but for the run time.
+- The whole mtg-utils suite 16,190 passed, 973 skipped; the whole deck-forge suite 3,023
+  passed (under an empty HOME and cache); ruff, ruff format and `ty` clean.
 
 ### What stays known wrong
 
