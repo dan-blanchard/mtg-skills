@@ -6,6 +6,30 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The full dump's need pages and first phase: three kit changes after the impact
+  memo** (the profile `~/mtg/tuner-work/cause-graph/drafts/profile-full-dump.md`,
+  2026-12-14, its scripts and outputs in `impact/profile-full-dump/`; main 6f9d1edd). A
+  memo of `card_link_impact`, `_ever` and the death need's bodies took the sample's 40
+  need groups x 1,370 cards from 21.2 s to 7.2 s with the same pages (`out/time.json`,
+  `out/memo2.json`); the tuner keeps the first two (`impact.card_value`), and the bodies
+  (about 8% of `death_impact` in the profile) stay live: keeping them needs a change to
+  `need_reads.py`, which the quick mode refuses, or to `impact.bodies`, whose own tests
+  replace its pieces and read it again. Estimated from that sample (no full run measured):
+  a Commander shard was about 650 s, 80% of it impact numbers, and each of the three
+  need-pages processes holds its own copy of the pool, phase records, trees, links and
+  signals (about 2.2 GB of a shard's about 2.6 GB). What is left, all in `_proof_kit/`:
+  (P2) one need-pages process in place of three (Commander unsharded, then Historic
+  Brawl, sharing the pool and the per-card reads): about 6 min in place of about 11 and a
+  peak of about 2.6 to 3 GB in place of 6.2 GB, estimated; it changes the kit's own code,
+  so the kit's fingerprint (`KITHASH`), and the baselines must be re-dumped by the new
+  kit. (P3) each page streamed to a temporary file keyed by the need's ident and written
+  out in `sort_keys` order: no time saved, 0.4 to 0.8 GB less in P2's one process
+  (the pages measured 290 B an entry; about 2.8 million entries in all). (P4) pool, facts
+  and poolx as one process on the same cards: each worker rebuilds the trees and links
+  (about 1.5 ms a card, about 53 s a worker; `out/first-time.json`), and poolx's
+  `card_link_impact` calls are 68% repeats (`out/first-memo.json`), which the memo now
+  keeps. Each must be proven by a full dump compared byte for byte (every `MADE` sha, the
+  need pages decompressed) against a baseline of the same data.
 - **The proof kit, after its second verification** (`~/mtg/tuner-work/cause-graph/drafts/verify-proof-kit-in-repo-fix2.md`,
   2026-12-14; ADR-0072): six mutations no test fails. One guards a hole from reopening
   and is worth a test: the real-cache walk reading only the SPELLED path would allow
