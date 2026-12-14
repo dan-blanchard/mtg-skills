@@ -2116,6 +2116,12 @@ def names_attached_object(filt: object) -> bool:
 RIDER_SAME_NAME = "same_name"
 RIDER_ATTACHED = "attached"
 
+#: phase's predicate for "with the same name as that [object]", the object the
+#: ability targeted (CR 201.2a): the filter tag a :data:`RIDER_SAME_NAME` rider
+#: is read off, and the narrowing token a typed one writes on its link
+#: (``deaths._narrowing``: a predicate's token is its tag).
+SAME_NAME_PREDICATE = "SameNameAsParentTarget"
+
 #: What an ``AttachedTo`` predicate's ``to`` names where it is ONE object or
 #: player: a target the ability chose ("Destroy all Equipment attached to that
 #: creature" — Turn to Slag: ``DeclaredTarget``), the card itself ("Destroy
@@ -2164,7 +2170,7 @@ def sweep_rider(filt: object) -> str:
     if tag != "Typed":
         return ""
     props = getattr(filt, "properties", None) or ()
-    if any(tag_of(prop) == "SameNameAsParentTarget" for prop in props):
+    if any(tag_of(prop) == SAME_NAME_PREDICATE for prop in props):
         return RIDER_SAME_NAME
     if any(tag_of(prop) == "AttachedTo" and _attached_to_one(prop) for prop in props):
         return RIDER_ATTACHED

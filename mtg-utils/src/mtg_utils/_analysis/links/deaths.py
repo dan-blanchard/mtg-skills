@@ -78,6 +78,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     MISSING,
     RETURNS_LEAVES,
     RIDER_SAME_NAME,
+    SAME_NAME_PREDICATE,
     UNDER_OPPONENT,
     UNDER_OWNER,
     UNDER_YOU,
@@ -3969,6 +3970,13 @@ def _recovered_link(
     # (their decision: the record's, ``terms``)
     picked = picked_by_an_opponent(unit, cnode)
     swept = mass and not edict and not picked
+    # "and each other creature with the same name as that creature" (Homing
+    # Lightning): a rider on the one creature it targets, as phase's typed
+    # ``SameNameAsParentTarget`` is (``reads.sweep_rider``), and read as the
+    # typed form's link is: narrowed to the creatures with that name (CR
+    # 201.2a), and of the amount its clause states (``_recovered_amount``:
+    # Homing Lightning's 4), so its number is the typed form's (Bile Blight)
+    same_name = swept and SAME_NAME_AS_TARGET in reading
     return _death_link(
         tree,
         route,
@@ -3984,10 +3992,9 @@ def _recovered_link(
         # not "each creature that player controls" beside it (Bonfire of the
         # Damned: the player or planeswalker is the target)
         targeted=TARGET_OBJECT in reading and not mass,
-        # "and each other creature with the same name as that creature"
-        # (Homing Lightning): a rider on the one creature it targets, as
-        # phase's typed ``SameNameAsParentTarget`` is (``reads.sweep_rider``)
-        rider=RIDER_SAME_NAME if swept and SAME_NAME_AS_TARGET in reading else "",
+        rider=RIDER_SAME_NAME if same_name else "",
+        narrowed=(SAME_NAME_PREDICATE,) if same_name else (),
+        amount=_recovered_amount(cnode) if same_name and route == "damage" else None,
         **_record_facts(found, read, share=share),
         # "each creature that player … controls" after a target player
         # (Angrath, Minotaur Pirate's +2): one player's
@@ -4086,7 +4093,8 @@ def _recovered_amount(cnode: ConceptNode) -> int | None:
     place ("where X is the number of times ~ has mutated" — Porcuparrot, 0
     unless it has mutated), which the wider walk holds (no link) rather than
     read as a kill of any creature. Main's older recovered damage links
-    (:func:`_recovered_link`'s) read no amount: the backlog."""
+    (:func:`_recovered_link`'s) read no amount but a same-name rider's (Homing
+    Lightning's 4, as the typed form's link carries one): the backlog."""
     return stated_damage(cnode.raw or "")
 
 
@@ -4240,8 +4248,10 @@ def _recovered_target_half(
         one_player=False,
         targeted=TARGET_OBJECT in words,
         amount=amount,
-        # the targeted creature itself is no rider
+        # the targeted creature itself is no rider, nor narrowed to its own
+        # name
         rider="",
+        narrowed=(),
     )
 
 
