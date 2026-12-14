@@ -213,8 +213,8 @@ labels, part three: the removal key", 2026-12-14; outputs
   twin) until the links read: a parked clause opening on its own event
   (`deaths._recovered_held`: Argentum Masticore, Chomping Mastasaur, Keranos, Magma
   Pummeler); a parked burn of a counted amount (`deaths._recovered_amount`: nine cards); the
-  targeted half of a parked "target creature and each other" damage and Combo Attack's two
-  dealers (one structure, the recovery's `TargetObject` with `Mass`, does not cover both); a
+  targeted half of a parked "target creature and each other" damage of an X amount
+  (Brightflame; Combo Attack left the row with "before the board-wipe lanes become labels"); a
   parked destroy inside a granted body (Shackles of Treachery); a copy's added abilities
   (Callidus Assassin, Evil Twin); `OtherBatchSource` (Grim Contest, and The Great Aerie, a
   plane legal nowhere); Mega Flare's and Sonar Strike's dropped targets (phase); Injury's
@@ -259,7 +259,7 @@ labels, part three: the removal key", 2026-12-14; outputs
   Whipcracker (a token-only destroy at breadth 4). Known wrong: an untyped link answers
   no type (Alaborn Zealot 0.35); a recovered damage clause or a restated arm has no
   planeswalker or battle link (Burn at the Stake; Unholy Heat's six damage);
-  Brightflame's and Combo Attack's targeted damage reads only as a sweep.
+  Brightflame's targeted damage reads only as a sweep.
 - **A tuner test under a real HOME rebuilds the real signals index.**
   `_tuner/swaps.need_avenues` seeds the index from `bulk_loader.default_bulk_path()`, which
   `tests/conftest.py` does not redirect, so a tuner test run outside CI's empty HOME loads,
@@ -628,8 +628,9 @@ labels: the link gaps the census found", 2026-12-13; census
 - **`targeted` on the recovered links** (the rebase onto the removal labels' facts): Chandra,
   Bold Pyromancer's [-7] planeswalker link reads targeted (her ruling: it "targets only the
   player"; the recovery marks do not say which arm of a mass clause the target is). Light Up
-  the Night's "that target" and Nahiri's Wrath's "each of up to X target creatures and/or
-  planeswalkers" carried no `TARGET_OBJECT` mark (their links are held since fix round 1:
+  the Night's "that target" carried no `TARGET_OBJECT` mark (Nahiri's Wrath's "each of up to X
+  target creatures and/or planeswalkers" does since "before the board-wipe lanes become
+  labels") (their links are held since fix round 1:
   an X amount). Needs: a mark on the target arm's own types.
 - **A recovered clause that opens on its own event is held** (fix round 1): "When …,",
   "Whenever …," or "At …," at the head of a parked clause is a condition neither the terms
@@ -2172,15 +2173,8 @@ labels: the link gaps the census found", 2026-12-13; census
   after the link-gap slice merges, both can read the shared one. (d) Rulings (3) and (4) of
   "THE BOARD-WIPE FAMILY'S BOUNDARIES" are the key slices': of their cards only Goblin
   Swine-Rider is in a wipe row today (Brawl and limited).
-  (e) TWO SAME-NAME RIDERS THE RULING NAMES BY SHAPE STAY IN EVERY WIPE ROW: Homing Lightning
-  and Izzet Staticaster ("target creature and each other creature with the same name as that
-  creature"). Phase leaves the clause `Unimplemented`, and the recovered link
-  (`deaths._recovered_link`, which `reads.sweep_rider` never sees a filter for) reads it as
-  damage to every creature (reach `all`, no `rider`): Commander 4.141 / 4.434 opposing
-  creatures, in the Commander, Brawl and limited rows. Ruling (2) reaches them once the
-  recovered read keeps the same-name filter. Light of Judgment's "Destroy up to one Equipment
-  attached to that creature" is read as a reach-`all` destroy with no types: in the
-  `sweep-label` preset, in no row. (f) For the owner, with (a): a planeswalker's top ability
+  (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
+  Staticaster, Light of Judgment carry their riders). (f) For the owner, with (a): a planeswalker's top ability
   that is no ultimate by `reads.is_ultimate` stays in the wipe row (The Eternal Wanderer's -4,
   Ajani, Strength of the Pride's 0, Ugin, the Spirit Dragon's -X).
 - **What the review of the removal labels' facts and views left** (2026-12-13,
@@ -2763,11 +2757,8 @@ labels: the link gaps the census found", 2026-12-13; census
   this turn", a condition by the ruling on a trigger's state condition, which carries no link
   today. P3 fixed the recovered damage clause naming each player and counting creatures
   (Olórin's Searing Light, Mjölnir, Storm Hammer, Searing Rays: out of every wipe row, the
-  last two out of every removal row too) and deleted DEATH L16g. Left: Combo Attack ("Two
-  target creatures your team controls each deal damage equal to their power to target
-  creature.") is a parked clause read as a sweep (reach "all": `Mass` marks the two dealers),
-  theirs 1.228 / 1.076 / 4.216, in every removal and wipe row, where the text damages one
-  target creature; Olórin's Searing Light's exile ("Each opponent exiles a creature (...)")
+  last two out of every removal row too) and deleted DEATH L16g. Left: Combo Attack's sweep reading (closed by "before the board-wipe lanes become
+  labels": a targeted link, reach one); Olórin's Searing Light's exile ("Each opponent exiles a creature (...)")
   reads 0.556 / 0.540 / 0.639 yours, the exile read as either side's. P2 gave an activation
   restriction one owner (the record holds a state as a condition, never a timing or a priced
   attack; the count-once whitelist adds no second word) and deleted DEATH L3, MANA L42 and L21
