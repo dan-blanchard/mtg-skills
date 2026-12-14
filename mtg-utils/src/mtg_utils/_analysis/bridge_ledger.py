@@ -7922,12 +7922,17 @@ _CHOSEN_TYPE_EXCEPTION_BOUNCE_RX = re.compile(
 # Consuming Tide's "Return all nonland permanents not chosen this way to their
 # owners' hands" and Psychic Pickpocket's reflexive "When it connives this way,
 # return up to one target nonland permanent to its owner's hand".
+_PARKED_MASS_BOUNCE = (
+    r"return all nonland permanents not chosen this way to their owners' hands"
+)
 _PARKED_BOUNCE_RX = re.compile(
-    r"\b(?:return all nonland permanents not chosen this way to their owners' hands"
+    rf"\b(?:{_PARKED_MASS_BOUNCE}"
     r"|when it connives this way, return up to one target nonland permanent to its "
     r"owner's hand)",
     re.IGNORECASE,
 )
+#: Consuming Tide's clause alone: the ``mass_bounce`` twin's read.
+_PARKED_MASS_BOUNCE_RX = re.compile(rf"\b{_PARKED_MASS_BOUNCE}", re.IGNORECASE)
 
 
 def _parked_bounce(tree: ConceptTree) -> bool:
@@ -8046,6 +8051,79 @@ BRIDGES.update(
                 pins=("Consuming Tide", "Psychic Pickpocket"),
                 gap=_parked_bounce_unlinked,
                 match=_parked_bounce,
+            ),
+        )
+    }
+)
+
+
+# ── The board-wipe keys as views over the links, part one: ``mass_bounce`` (ADR-0070,
+# "the board-wipe lanes become labels, part one") ──────────────────────────────
+# Every permanent a filter names returned to its owner's hand: the lane emits on
+# the leave links in ``links.labels.bounces_en_masse``. The two mass returns the
+# ``bounce_tempo`` rows above keep for the links' frontier keep this key too, each
+# by a twin gap-gated on the card having no link in this key's view: Raise the
+# Palisade's return of the creatures not of the chosen type (the ``Not`` arm
+# ``deaths._names_a_permanent`` reads as naming none) and Consuming Tide's parked
+# "Return all nonland permanents not chosen this way" (Psychic Pickpocket's
+# parked return, of one permanent, is no sweep and takes no twin).
+
+
+def _no_mass_bounce_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``mass_bounce`` key's view
+    (``links.labels.bounces_en_masse``)."""
+    return _no_view_link(tree, "mass_bounce")
+
+
+def _parked_mass_bounce(tree: ConceptTree) -> bool:
+    return _says(_PARKED_MASS_BOUNCE_RX, tree.residues())
+
+
+def _parked_mass_bounce_unlinked(tree: ConceptTree) -> bool:
+    return _parked_mass_bounce(tree) and _no_mass_bounce_link(tree)
+
+
+BRIDGES.update(
+    {
+        b.bridge_id: b
+        for b in (
+            Bridge(
+                bridge_id="negated_type_mass_bounce_unread",
+                key="mass_bounce",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): the mass_bounce twin of "
+                    "negated_type_bounce_unread (Raise the Palisade's Not arm names "
+                    "no permanent to deaths._names_a_permanent); retires with it"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Raise the Palisade), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Raise the Palisade",),
+                gap=_no_mass_bounce_link,
+                match=_oracle_match(_CHOSEN_TYPE_EXCEPTION_BOUNCE_RX),
+                scope="any",
+            ),
+            Bridge(
+                bridge_id="parked_mass_bounce_unread",
+                key="mass_bounce",
+                kind="upstream_parse_failure",
+                todo=_upstream(
+                    "the mass_bounce twin of parked_bounce_unread: Consuming Tide's "
+                    "'Return all nonland permanents not chosen this way to their "
+                    "owners' hands' parked whole. Retires on the bump that types "
+                    "the return, or once the leave walk reads a recovered return "
+                    "to a hand (deaths.RECOVERED_ROUTES)"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Consuming Tide), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Consuming Tide",),
+                gap=_parked_mass_bounce_unlinked,
+                match=_parked_mass_bounce,
+                scope="any",
             ),
         )
     }

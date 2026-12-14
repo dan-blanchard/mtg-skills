@@ -1413,28 +1413,32 @@ def _is_mass_removal(tree: ConceptTree, unit: AbilityUnit, c: ConceptNode) -> bo
 
 
 def _mass_bounce(tree: ConceptTree) -> list[Signal]:
-    """mass_bounce — a BOARD-WIDE bounce (CR 115.10): ``BounceAll`` over a
-    generic Creature/Permanent subject (Evacuation, Devastation Tide). The
-    single-target ``Bounce`` (Boomerang; Cyclonic Rift's base mode) is
-    bounce_tempo, not this lane; a graveyard-recursion subject (``InZone`` /
-    ``Owned`` predicate — "return all creature cards from graveyards") is
-    recursion (CR 404), excluded (checklist #2). KNOWN RESIDUE: Cyclonic
-    Rift's Overload each-mode is a phase modal-alt-cost parse drop
-    (phase_parse_bug) — the crosswalk correctly reads only the targeted base
-    mode; the lane reads the overloaded sweep off it
-    (``crosswalk.overload_sweep``, CR 702.96a). Scope "any" (the sweep
-    convention).
-    """
-    sweeps = mass_bounce_effects(tree)
-    if not sweeps:
-        return []
-    return [Signal("mass_bounce", "any", "", sweeps[0][1].raw, tree.name, "high")]
+    """``mass_bounce|any|``: every permanent a filter names, not only yours and
+    not lands alone, returned to its owner's hand ("Return all creatures to
+    their owners' hands" — Evacuation; an overloaded Cyclonic Rift, CR
+    702.96a; "Return all artifacts to their owners' hands" — Rebuild). A view
+    over the derived links (ADR-0070): the ``links.labels.bounces_en_masse``
+    label, which states each condition once. A return of one permanent is
+    ``bounce_tempo``'s alone (Boomerang), and so is a sweep riding on one
+    object (Echoing Truth's "and all other permanents with the same name as
+    that permanent": the owner's ruling (2) of 2026-12-13); a return from a
+    graveyard is recursion, and one of your own creatures alone (Part the
+    Veil) sweeps nothing of an opponent's. A card the links cannot read yet
+    keeps the key by a bridge-ledger row. Scope "any" (the sweep
+    convention)."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    if key_view_links(tree, "mass_bounce"):
+        return [Signal("mass_bounce", "any", "", "", tree.name, "high")]
+    return []
 
 
 def mass_bounce_effects(tree: ConceptTree) -> SweepEffects:
-    """Every ``(unit, effect)`` :func:`_mass_bounce` reads as a board-wide
-    bounce (memoized on the tree) — :func:`mass_removal_effects`' bounce
-    twin."""
+    """Every ``(unit, effect)`` read as a board-wide bounce (memoized on the
+    tree) — :func:`mass_removal_effects`' bounce twin: the board-wipe job
+    read's walk (the ``mass_bounce`` key reads the links instead)."""
     return memo_on(
         tree, "_xw_mass_bounce_effects", lambda t: tuple(_walk_mass_bounce(t))
     )
