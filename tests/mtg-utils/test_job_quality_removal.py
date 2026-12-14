@@ -397,3 +397,19 @@ def test_a_broadest_answer_that_scores_best_is_read_as_before():
 )
 def test_what_the_removal_key_and_preset_leave_out_is_no_answer(name):
     assert _score(name) is None
+
+
+@pytest.mark.parametrize("name", ["Kataki, War's Wage", "Hellish Rebuke"])
+def test_a_sacrifice_a_granted_trigger_makes_its_holder_give_up_is_no_answer(name):
+    """A static that hands the permanents it names a trigger sacrificing
+    "this" permanent (all artifacts, on every side; or only an opponent's
+    permanents) is a tax or a drawback handed to a population, no single
+    answer (the coordinator's G140 (4))."""
+    assert _score(name) is None
+
+
+def test_a_granted_trigger_whose_sacrifice_a_player_picks_stays_an_answer():
+    """Inevitable End's enchanted creature has "At the beginning of your
+    upkeep, sacrifice a creature": its controller picks the creature (a
+    ``giver``), an edict on the player whose creature it enchants."""
+    assert _score("Inevitable End") is not None

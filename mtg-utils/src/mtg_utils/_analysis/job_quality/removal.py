@@ -145,12 +145,36 @@ def _sweeps(link: DeathLink) -> bool:
     return link.reach == "all" or (link.each_player and not link.giver)
 
 
+def _hands_out_its_own_sacrifice(link: DeathLink) -> bool:
+    """Whether a removal link is a sacrifice a triggered ability the card hands
+    out makes its holder give up itself, as no single answer: a tax or a
+    drawback a static hands to the permanents it names ("All artifacts have
+    'At the beginning of your upkeep, sacrifice this artifact unless you pay
+    ...'"), on any side (the coordinator's G140 (4)). Read off the link's
+    facts alone: the route ``sacrifice``; ``delivery`` ``granted:triggered``
+    (a granted ability, ``deaths._granted_links``, of the triggered kind);
+    no ``giver`` (no player picks the permanent: the ability's "this" is its
+    holder); not ``targeted``; not ``on_host`` (an Aura's grant to the one
+    creature it enchants stays an answer); at any ``whose``. A granted
+    sacrifice a player picks (an edict, with a ``giver``) stays an answer,
+    and so does a granted destroy."""
+    return (
+        link.route == "sacrifice"
+        and link.delivery == "granted:triggered"
+        and not link.giver
+        and not link.targeted
+        and not link.on_host
+    )
+
+
 def _answer_links(card: dict, trees: Sequence[ConceptTree]) -> list[list[DeathLink]]:
     """The card's removal answers on the links, each a list of the links of one
     instruction: a removal link the template's rows count
     (``labels.removes_for_the_row``: no planeswalker's ultimate, the
     coordinator's G118) that is no sweep (:func:`_sweeps`: the board-wipe
-    job's) and no shrink the owner left out (``labels.a_shrink_left_out``: a
+    job's), no sacrifice a granted trigger makes its holder give up itself
+    (:func:`_hands_out_its_own_sacrifice`: a tax or drawback handed to a
+    population) and no shrink the owner left out (``labels.a_shrink_left_out``: a
     switch of power and toughness or a buff's drawback, as the ``removal``
     preset's toughness arm reads it; the coordinator's G140 (3)). The
     damage links of one instruction (:data:`_DAMAGE_ROUTES`: "any target" is a
@@ -167,6 +191,7 @@ def _answer_links(card: dict, trees: Sequence[ConceptTree]) -> list[list[DeathLi
         if (
             not removes_for_the_row(link)
             or _sweeps(link)
+            or _hands_out_its_own_sacrifice(link)
             or (tree is not None and a_shrink_left_out(tree, link))
         ):
             continue
