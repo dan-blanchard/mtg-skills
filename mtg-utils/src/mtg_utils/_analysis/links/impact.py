@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.deaths import (
     card_counter_placements,
     card_leave_links,
     card_meets_narrowing,
+    kept_by_you,
     leave_arms_read,
     names_its_own_tokens,
     sacrificer_unread,
@@ -4684,14 +4685,19 @@ def counted_links(
 ) -> list[DeathLink]:
     """The card's links the number counts: those that name a creature and
     leave it off the battlefield (no blink unless ``blinks``: a blink is no
-    removal and is a leave; no token of the card's own). With ``dies``, only
-    links that put the creature into a graveyard (CR 700.4);
-    with ``accepts``, only links it admits. Built for ``share``
-    (``deaths.card_leave_links``)."""
+    removal and is a leave; no token of the card's own). An exile the same
+    ability returns under your control (``deaths.kept_by_you``) is, without
+    ``blinks``, read as the exile of an opponent's creature it is (``whose``
+    ``theirs``): removal of theirs, and of yours a blink, counted on no side
+    (the coordinator's G122 (3)). With ``dies``, only links that put the
+    creature into a graveyard (CR 700.4); with ``accepts``, only links it
+    admits. Built for ``share`` (``deaths.card_leave_links``)."""
     counted = [
-        link
+        link if blinks or link.back != "blink" else replace(link, whose="theirs")
         for link in card_leave_links(card, share)
-        if link.creature and (blinks or link.back != "blink") and not link.tokens_only
+        if link.creature
+        and (blinks or link.back != "blink" or kept_by_you(link))
+        and not link.tokens_only
     ]
     return [
         link
