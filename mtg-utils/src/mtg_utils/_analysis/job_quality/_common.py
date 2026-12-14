@@ -22,19 +22,6 @@ if TYPE_CHECKING:
 #: destroys, 704.5g); less is conditional. The reads' own call: Commander
 #: boards run large.
 KILL_SIZE = 4
-#: The phase tags of a mass effect. ``ChooseAndSacrificeRest`` is "each player
-#: sacrifices the rest" (Tragic Arrogance). A sweep is the board-wipe job, never
-#: single-target removal.
-MASS_TAGS = frozenset(
-    {
-        "DestroyAll",
-        "DamageAll",
-        "ChangeZoneAll",
-        "PumpAll",
-        "BounceAll",
-        "ChooseAndSacrificeRest",
-    }
-)
 #: What a card with no mana cost costs (suspend, an alternative cost phase does
 #: not parse): not free. Having no mana cost is an unpayable cost (CR 202.1b),
 #: though its mana value is 0 (CR 202.3a). The constant is the read's own call.

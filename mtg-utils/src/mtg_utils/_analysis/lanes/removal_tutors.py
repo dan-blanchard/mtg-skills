@@ -1192,10 +1192,10 @@ def _edict_walk(
     player loses 2 life" — Braids, Arisen Nightmare; "any player may
     sacrifice a land of their choice" — Argothian Wurm; "sacrifices a
     permanent of their choice unless they pay {1}" — Spelltithe Enforcer, CR
-    118.12a), while "each player sacrifices" is (Wildfire). The interaction
-    job read gives only these the weight of a forced edict, and only these
-    are land destruction (the owner's ruling of 2026-12-12). Cached on the
-    tree."""
+    118.12a), while "each player sacrifices" is (Wildfire). Only these are
+    land destruction (the owner's ruling of 2026-12-12; the interaction job
+    read, which gives only these the weight of a forced edict, reads the
+    link's ``certain`` itself). Cached on the tree."""
     cached = tree.__dict__.get(_EDICT_CACHE_ATTR)
     if cached is not None:
         return cached
@@ -1275,23 +1275,22 @@ def removal_edict_answers(
     *,
     soft: bool = False,
     trees: Sequence[ConceptTree] | None = None,
-    must: bool = False,
 ) -> list[tuple[ConceptNode, frozenset[str]]]:
     """CARD's removal (FAMILY="removal" -> :func:`_removal_answers`, with its
     ``soft`` opt-in) or forced-sacrifice (FAMILY="edict" ->
     :func:`_edict_walk`) effects across every face, each with its answer
-    types; with ``must``, only the edicts a player must make (the walk's last
-    part: a sacrifice another player may decline is none).
+    types: the type presets' and ``twohg_scan``'s removal reach's read (the
+    interaction job read reads the links: ADR-0070's amendment "the
+    interaction job read reads the links").
 
     An edict card with no forced sacrifice phase can read, only sacrifices naming
     no player, whose served signals still say an opponent is forced (the ledger
     reads "each opponent … sacrifices" off the oracle — Papalymo Totolymo,
-    Variable Solutions), answers with those sacrifices, ``must`` or not (the
-    ledger reads them as forced). The served ident is read lazily, only for
-    such a card.
+    Variable Solutions), answers with those sacrifices. The served ident is
+    read lazily, only for such a card.
 
     ``trees`` are the card's trees to walk: its corrected trees by default; a
-    signal-path reader (the job reads) passes its signal trees.
+    signal-path reader (``twohg_scan``) passes its signal trees.
     """
     if trees is None:
         from mtg_utils._card_ir.trees import trees_for
@@ -1303,7 +1302,7 @@ def removal_edict_answers(
     forced = [a for f, _, _ in split for a in f]
     actorless = [a for _, n, _ in split for a in n]
     if forced or not actorless:
-        return [a for _, _, m in split for a in m] if must else forced
+        return forced
     from mtg_utils.theme_presets import _signal_idents_for
 
     return actorless if _OPPONENT_EDICT_IDENT in _signal_idents_for(card) else []

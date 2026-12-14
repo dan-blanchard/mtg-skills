@@ -130,7 +130,7 @@ def _mode(link: DeathLink) -> str:
 
 def _sweeps(link: DeathLink) -> bool:
     """Whether a removal link is a sweep the read leaves to the board-wipe job,
-    as ``_common.MASS_TAGS`` left phase's mass tags (``DestroyAll``, ``ChangeZoneAll``,
+    as the walk left out phase's mass tags (``DestroyAll``, ``ChangeZoneAll``,
     ``ChooseAndSacrificeRest`` …): it reaches every
     permanent its filter names (``reach`` all), or every player it names gives
     up what the text leaves them no pick of ("Each player chooses ... then
