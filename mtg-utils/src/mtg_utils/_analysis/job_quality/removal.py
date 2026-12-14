@@ -87,7 +87,9 @@ class _Answer:
     # bounce | counter
     mode: str
     breadth: int  # how many permanent types it can answer (0-6)
-    conditional: bool  # a filter predicate, a mana-value bound, or a condition
+    # a condition, a restriction on the target other than its card type, or a
+    # fight or bite (:func:`_names_a_condition`, :func:`_needs_your_creature`)
+    conditional: bool
     amount: int | None  # damage dealt / toughness taken away; None = not a sized effect
     kind: str  # spell | etb | activated | activated_sac | trigger | granted | static
     instant: bool  # usable in response (``crosswalk.at_instant_speed``)
@@ -114,10 +116,35 @@ def _breadth(types: frozenset[str]) -> int:
 #: to "any target" (CR 115.4) is one link of each, so they are one answer.
 _DAMAGE_ROUTES = frozenset({"damage", "loyalty", "defense"})
 
-#: A link's narrowing tokens that name what the permanent IS ("non-" and
-#: subtype words, two types of one object: ``deaths._type_word_token``), not a
-#: predicate of it: a breadth fact, never a condition.
-_TYPE_WORDS = ("Non:", "Subtype:", "Type:")
+#: A link's narrowing tokens that are no condition (``deaths._type_word_token``):
+#: a "non-" word ("nonland permanent": ``Non:Land``; "non-Fox creature":
+#: ``Non:Fox``) and a second card type of one object ("target artifact
+#: creature": ``Type:Artifact``). A "non-" word naming a subtype mostly leaves
+#: out the card itself or its own kind (Werefox Bodyguard's "other target
+#: non-Fox creature"): neither the coordinator's G144 (2) nor (3) places it,
+#: so it stays as the read took it before.
+_NO_CONDITION_WORDS = ("Non:", "Type:")
+
+
+def _names_a_condition(token: str) -> bool:
+    """Whether a narrowing token (:attr:`DeathLink.narrowed`) restricts WHAT
+    can be taken by something other than its card type, a condition (the
+    coordinator's G144 (2)): a subtype ("target Wall", "target attacking or
+    blocking Dragon": ``Subtype:…``), a colour, a keyword or quality, a
+    mana-value or power bound, a supertype. A card type is breadth
+    (:data:`_NO_CONDITION_WORDS`). Whose the permanent is ("you don't
+    control", "another") is no narrowing token (``deaths._NOT_NARROWING``,
+    the filter's controller) and no condition (G144 (3))."""
+    return not token.startswith(_NO_CONDITION_WORDS)
+
+
+def _needs_your_creature(link: DeathLink) -> bool:
+    """Whether a link removes only by a creature of its controller's: a fight
+    (route ``fight``, CR 701.14a) or a bite (``DeathLink.bite``: damage a
+    creature deals equal to its power). Neither is an unconditional answer:
+    it kills only where that creature is there and big enough (the
+    coordinator's G144 (1); the removal number reads both below a kill)."""
+    return link.route == "fight" or link.bite
 
 
 def _mode(link: DeathLink) -> str:
@@ -291,7 +318,8 @@ def _answer(
         breadth=_breadth(types),
         conditional=link.conditional
         or link.cast_elsewhere
-        or any(not t.startswith(_TYPE_WORDS) for t in link.narrowed)
+        or _needs_your_creature(link)
+        or any(_names_a_condition(t) for t in link.narrowed)
         or card.get("name") in _CONDITION_DROPPED,
         amount=link.amount,
         kind=kind,
