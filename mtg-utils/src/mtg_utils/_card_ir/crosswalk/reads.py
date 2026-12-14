@@ -2150,6 +2150,61 @@ def _attached_to_one(prop: object) -> bool:
     return kind in _ONE_ATTACHMENT_HOLDERS
 
 
+def _by_its_arms(filt: object, test: Callable[[object], bool]) -> bool:
+    """Whether ``test`` holds of a filter by its arms: of every arm of an
+    ``Or`` (each names only such creatures), of any arm of an ``And`` (the
+    intersection does), of a ``Typed`` filter itself; of no other filter."""
+    tag = tag_of(filt)
+    if tag in ("Or", "And"):
+        arms = [_by_its_arms(arm, test) for arm in list_field(filt, "filters")]
+        return bool(arms) and (all(arms) if tag == "Or" else any(arms))
+    return tag == "Typed" and test(filt)
+
+
+def _in_combat_with_its_source(filt: object) -> bool:
+    return any(
+        tag_of(prop) == "BlockingSource"
+        or (
+            tag_of(prop) == "CombatRelation"
+            and getattr(prop, "subject", None) == "Source"
+        )
+        for prop in list_field(filt, "properties")
+    )
+
+
+def combat_with_its_source(filt: object) -> bool:
+    """Whether a filter names only creatures by their combat with the
+    ability's own source: phase's ``BlockingSource`` ("each creature blocking
+    it" — Battle-Scarred Goblin) or ``CombatRelation`` on ``subject: Source``
+    ("all creatures blocking or blocked by it" — Abu Ja'far; "all creatures
+    blocked by this creature" — Wall of Nets). A blocking creature blocks the
+    attacking creatures chosen for it, and an attacking creature with blockers
+    declared for it is a blocked creature (CR 509.1g, 509.1h). A
+    ``CombatRelation`` on a target or an earlier reference ("all creatures
+    blocking or blocked by target creature" — Trial // Error) is another
+    creature's combat, and no such filter."""
+    return _by_its_arms(filt, _in_combat_with_its_source)
+
+
+#: The predicates that name a creature by its being in combat: an attacking
+#: creature (CR 508.1k) and a blocking one (CR 509.1g).
+_COMBAT_STATES: frozenset[str] = frozenset({"Attacking", "Blocking"})
+
+
+def _in_a_combat_state(filt: object) -> bool:
+    return any(
+        tag_of(prop) in _COMBAT_STATES for prop in list_field(filt, "properties")
+    )
+
+
+def names_combatants(filt: object) -> bool:
+    """Whether a filter names only attacking or blocking creatures: every arm
+    asks one of :data:`_COMBAT_STATES` ("each attacking creature and each
+    blocking creature" — Goblin Swine-Rider; "all attacking creatures" —
+    Settle the Wreckage), whatever creature they fight."""
+    return _by_its_arms(filt, _in_a_combat_state)
+
+
 def sweep_rider(filt: object) -> str:
     """The rider a filter is, the permanents it names being only those that
     ride on one object: :data:`RIDER_SAME_NAME` for the other permanents with
