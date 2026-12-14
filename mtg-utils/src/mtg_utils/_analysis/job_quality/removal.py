@@ -238,7 +238,9 @@ def _answer(
     units = _ability_units(tree, link) if tree is not None else []
     kind = _delivery_kind(link, units)
     if kind.startswith("activated"):
-        instant = any(at_instant_speed(tree, u) for u in units) if units else True
+        instant = (
+            tree is None or not units or any(at_instant_speed(tree, u) for u in units)
+        )
     else:
         instant = tree is not None and at_instant_speed(tree, None)
     types = frozenset(t for lk in links for t in lk.types)
