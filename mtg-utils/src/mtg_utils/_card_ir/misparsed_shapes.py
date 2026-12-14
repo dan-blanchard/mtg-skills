@@ -760,6 +760,9 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ("its controller creates") make tokens for another player too, and
   Tombstone Stairwell for each player, so their tokens can be anyone's;
   Saproling Burst's token instruction is parked, so its maker is not read.
+  All six carry ``tokens_only`` by the recovery stage's mark
+  (``recovery.mark_created_with``, ADR-0070's amendment "own-token cleanups");
+  this row now decides only ``whose``.
   ``test_tokens_created_with_it_canary`` fails once phase types the link.
 
 * **A dug card's exile typed on an earlier target.** "Nahiri's Warcrafting

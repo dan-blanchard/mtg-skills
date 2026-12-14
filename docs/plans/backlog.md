@@ -466,7 +466,9 @@ labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   that is not `tokens_only` can feed a wait that watches a NONTOKEN permanent. Tetravus and
   Faerie Artisans, the cards that showed it, now carry `tokens_only` and left Tokka &
   Rahzar, Unsupervised's and Genku, Future Shaper's pages (own-token cleanups, 2026-12-14);
-  no other card is known to hit it. (b) The same
+  Dual Nature's same-name exile (narrowed `SameNameAsParentTarget`, `Token`; not
+  `tokens_only`) still sits on Genku, Future Shaper's and Tokka & Rahzar, Unsupervised's
+  nontoken pages at 0.1803 (main 0.6219). (b) The same
   exile-and-return-transformed sentence written with "it" makes no link at all: Jecht,
   Reluctant Guardian and Conqueror's Galleon type the exile on `ParentTarget` with no
   earlier object, so they lack the self-blink fact Kytheon, Jace and now Chandra hold; the

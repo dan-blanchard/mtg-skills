@@ -794,7 +794,8 @@ class DeathLink:
     repeatable: bool
     verb: str  # phase's effect tag, the keyword, or the modification
     #: ``True`` when the only creatures it can kill are tokens it made itself
-    #: (mobilize's Warriors, encore's copies): no nontoken creature dies.
+    #: (mobilize's Warriors, encore's copies, a "created with [this]" cleanup,
+    #: CR 607.2c: Tombstone Stairwell): no nontoken creature dies.
     tokens_only: bool = False
     #: The core types its instruction names ("destroy target artifact":
     #: ``("Artifact",)``; ``("Permanent",)`` any). A link that names a creature

@@ -44,6 +44,9 @@ no number. The node is left as phase wrote it; the mark is the overlay's. Its
 `retirement_canary` (`test_created_with_mark_canary`, six cards) asserts the misparse first
 (phase's raw records hold the filter of tokens alone with no property linking it to the
 card) and fails once phase writes such a link.
+The older `misparsed_shapes` row for Tetravus and Faerie Artisans ("tokens created with
+this creature" written as tokens you control) stays: all six cards carry `tokens_only`
+by the mark, and that row now decides only `whose`.
 
 The mark reaches six cards in the whole bulk, the four of the ruling and Tetravus and
 Faerie Artisans, whose rewrite to "your tokens" is wider than their text on their own
@@ -151,9 +154,18 @@ supplier on the opponents' pages at 0 (its `whose` is `either`), under (A) and (
 - Saproling Burst is a supplier on opponents' death pages though its tokens are only yours
   (its token instruction is parked, so whose stays `either`).
 - `deaths.feeds` still checks no `Token` narrowing on a link that is not `tokens_only` (the
-  backlog's (a), now true only of other cards).
+  backlog's (a), now true of Dual Nature's same-name exile, 0.1803 on Genku's and
+  Tokka & Rahzar's pages, and of any other token-narrowed link).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G155)
+
+G155: Tombstone Stairwell reads (A), as built: a `tokens_only` link is counted through
+the tokens its card makes, never through the board's other tokens ((B) was that
+reading, and a double count beside `bodies` on pages that watch any creature); the
+tokens a card makes for OTHER players have no reader yet ((C): a later slice, the
+backlog), so Tombstone Stairwell is a supplier at 0 on 24 "opponents' creatures dying"
+pages until then. Dual Nature's same-name exile stays removal: its text takes any
+token with that name, wider than its own tokens.
 
 - Tombstone Stairwell on "opponents' creatures dying" pages: a supplier at 0 under the
   existing reading, or no supplier until (C) exists. Both stand as candidates above.

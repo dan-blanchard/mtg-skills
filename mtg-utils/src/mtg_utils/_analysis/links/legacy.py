@@ -588,7 +588,8 @@ ability, which no derived fact reads, as for the removal links; exert kept
 as a cost (``deaths.ability_use_kind(exert_is_cost=True)``, 3 links: the
 coordinator's G88, "which rate", keeps the token count's reading); the
 token's own stay (a leave link of the same unit that takes only the tokens
-it made, ``DeathLink.tokens_only``: 117 links on 116 cards), the removal
+it made, ``DeathLink.tokens_only``: 117 links on 116 cards when the token table was
+built, before the "created with" cleanups carried it), the removal
 links'; the route that skips summoning sickness (``impact.wait_routes`` on
 ``sick`` with ``skip_wait``, ``deaths.wait_skipped_by``: 3 links), a
 condition the number makes for itself at the one condition value that
