@@ -136,11 +136,15 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   you, `self_drawback|you|harm` holds that). Reading B: not the key (the source is no more
   yours than another player's; the damage is the source controller's, an opponent's in
   the case the lane means).
-- **Duneblast's and Last One Standing's kept creature** (fix round 1): Duneblast's caster
-  keeps one creature of any player's ("Choose up to one creature"), which the link does not
-  read (the number reads a full sweep on both sides, so your own side over-reads by the
-  creature its caster keeps); Last One Standing keeps one creature in
-  all, at random, read as a full sweep (your side over-reads by the chance it is yours).
+- **Kept counts no reading places** (ADR-0070's amendment "each player keeps N, the rest
+  go": stopped on, read as before; the candidates' numbers in its "Odd offers" and
+  `~/mtg/tuner-work/cause-graph/impact/wipe-keep-n/candidates.txt`): Last One Standing keeps
+  one creature in all, at random (a full sweep on both sides: your side over-reads by the
+  chance it is yours); Slaughter the Strong and Destined Confrontation keep a power total of
+  4 a player (full sweeps); Balancing Act keeps the fewest player's count of permanents (one
+  permanent a player); Stick Together keeps a party (CR 700.8d), its choice parked and its
+  link untyped (0); The Day of the Doctor keeps up to three Doctors (a full sweep on your
+  side). Duneblast's and Mount Doom's controller-chosen keep is built (`kept_in_all`).
 - **`targets_player` left** (fix round 1, item M2): "Comet deals damage … to a creature or
   player" (Comet, Stellar Pup's 4 or 5) names a player with no "target" (CR 115.10a), typed
   as phase types "target creature or player": no structure tells them apart; held.
