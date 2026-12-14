@@ -8825,12 +8825,17 @@ _TARGET_BACK_REFERENCE_REMOVAL_RX = re.compile(
     re.IGNORECASE,
 )
 
-# Braids's Frightful Return's chapter III: "Target opponent may sacrifice a
-# nonland, nontoken permanent of their choice." Phase v0.133.0 drops "target
-# opponent", so the punisher's link carries no ``targets_player``.
+# Two punishers whose opponent is a target: Braids's Frightful Return's chapter
+# III ("Target opponent may sacrifice a nonland, nontoken permanent of their
+# choice") and Rakdos, Patron of Chaos ("target opponent may sacrifice two
+# nonland, nontoken permanents of their choice"). Phase v0.133.0 writes each with
+# the wrapper's ``player_scope: Opponent`` and no ``TargetOnly``, so the
+# punisher's link carries no ``targets_player``.
 _TARGET_OPPONENT_PUNISHER_RX = re.compile(
-    r"\biii — target opponent may sacrifice a nonland, nontoken permanent of their "
-    r"choice\b",
+    r"\b(?:iii — target opponent may sacrifice a nonland, nontoken permanent of "
+    r"their choice"
+    r"|target opponent may sacrifice two nonland, nontoken permanents of their "
+    r"choice)\b",
     re.IGNORECASE,
 )
 
@@ -8890,16 +8895,17 @@ BRIDGES.update(
                 key=signal_keys.CRIME_MAKERS,
                 kind="upstream_parse_failure",
                 todo=_upstream(
-                    "Braids's Frightful Return's chapter III 'Target opponent may "
-                    "sacrifice a nonland, nontoken permanent of their choice' with "
-                    "'target opponent' dropped. Retires on the bump that types the "
-                    "targeted opponent (the link then carries ``targets_player``)"
+                    "two punishers whose 'target opponent may sacrifice' is written "
+                    "with the wrapper's player_scope Opponent and no TargetOnly "
+                    "(Braids's Frightful Return's chapter III; Rakdos, Patron of "
+                    "Chaos). Retires on the bump that types the targeted opponent "
+                    "(the link then carries ``targets_player``)"
                 ),
                 census=(
-                    "1 hit / every card the bulk holds (Braids's Frightful Return), "
-                    f"{_CRIMES_CENSUS}"
+                    "2 hits / every card the bulk holds (Braids's Frightful Return, "
+                    f"Rakdos, Patron of Chaos), {_CRIMES_CENSUS}"
                 ),
-                pins=("Braids's Frightful Return",),
+                pins=("Braids's Frightful Return", "Rakdos, Patron of Chaos"),
                 gap=_no_crime_link,
                 match=_oracle_match(_TARGET_OPPONENT_PUNISHER_RX),
             ),

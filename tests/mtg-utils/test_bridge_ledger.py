@@ -375,7 +375,7 @@ _MISPARSE_ROWS = {
         "the target parsed as a Typed naming no type and no property"
     ),
     "crime_target_opponent_dropped": (
-        "chapter III's sacrifice parsed with no targeted opponent"
+        "the punisher's opponent written as the wrapper's player_scope, no target"
     ),
 }
 

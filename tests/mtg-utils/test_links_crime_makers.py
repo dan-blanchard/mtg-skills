@@ -129,6 +129,9 @@ def test_the_crimes_page_reads_the_key(name, on_the_page):
         "Dead Ringers",
         "Inquisitor's Snare",
         "Braids's Frightful Return",
+        # "target opponent may sacrifice two nonland, nontoken permanents of their
+        # choice", the target dropped
+        "Rakdos, Patron of Chaos",
     ],
 )
 def test_a_targeted_removal_the_links_cannot_read_keeps_the_key_by_a_row(name):
