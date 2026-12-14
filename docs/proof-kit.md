@@ -158,7 +158,11 @@ trial of main against the last run of the old scripts in the fresh root changed 
   is 7 GB, and the lock keeps a second dump from starting on this account. Times (installed kit, main fc83b18a):
   first phase 394 s, need pages 718 s; `proof-kit dump` of main 3d47b695 on 2026-12-12:
   404 s and 704 s, 1,108 s in all, the first run in a new root included (it also built the
-  private cache's bulk index and phase records, once).
+  private cache's bulk index and phase records, once). Since the impact memo
+  (`impact.card_value`, 2026-12-14: a link's removal number and a card's cap kept per card
+  in memory, so a need page asking one card's number under many waits computes each piece
+  once) a full dump of that commit took 585 s in all, every dumped file equal to main's
+  once decompressed (the `.gz` wrappers differ by their timestamps).
 - **The lock.** One lock file per user account, whatever the root: `proof-kit.lock`, taken
   by `dump`, `quick`, `baseline`, `adopt` and `cleanup`, and `precon-score.lock`, taken by a
   scoring run (a dump and a scoring run may still run side by side). Both live in the user's
