@@ -2187,8 +2187,20 @@ labels: the link gaps the census found", 2026-12-13; census
   and Dakkon, Shadow Slayer's [-3] is no ultimate (he stays). The `removal-label` preset
   keeps them (it is the label); `land_removal_kind` and `exiles_one` still admit an
   ultimate (the removal facts review's (a)).
-  (b) `DeathLink.rider` is read only by the row's test; the design's key view
-  (`sweeps_away`) reads it in the key slices. (c) TWO TWINS OF `reads.sweep_rider`'s
+  (b) `DeathLink.rider` and `own_combat` are read by the row's test and, through it, by
+  the four key views ADR-0070's amendment "the board-wipe labels: a view per key" built
+  (`sweeps_away`, `kills_en_masse`, `bounces_en_masse`, `shrinks_en_masse`), which no
+  lane reads yet. THE KEY SLICES, one key each (`mass_bounce`, `population_shrink`,
+  `mass_removal|you|creature`, `mass_removal|you|`; that amendment's table): ledger rows
+  for 2, 0, 1 and 4 legal cards the links cannot read; 1, 2, 7 and 16 lane-only cards the
+  owner's rulings (2) and (3) take out. Before the `mass_removal` keys switch: A
+  DECISION ON THE EACH-PLAYER CLASS (155 legal cards, "each opponent sacrifices a
+  creature", a sweep by `sweeps_for_the_row` and no key today: served as a wipe, or an
+  edict only); the own-token fact (ruling (4): Saproling Burst, Tombstone Stairwell,
+  Arcane Artisan, Dual Nature would enter); G149 (2)'s fact (Giant Albatross, Ib
+  Halfheart, Trailblazer's Torch would enter, Glyph of Doom and Venomous Breath stay).
+  `keep_n_wrath` has no view until the kept count and the chooser's scope are on the
+  links. (c) TWO TWINS OF `reads.sweep_rider`'s
   attachment read: the link-gap slice's `deaths._attached_to_an_earlier_object` (a `Host`
   whose filter is a back-reference, for the link's reach) and the lane-local
   `stax_and_tempo._attached_to_one_object` (any `AttachedTo`, `Host{Typed}` included):
