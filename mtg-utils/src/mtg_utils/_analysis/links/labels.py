@@ -111,10 +111,15 @@ def removes(link: DeathLink) -> bool:
     card leaves (Oblivion Ring) is removal while it lasts. An exile the same
     ability returns under YOUR control (``deaths.kept_by_you``: Housemeld,
     Vindictive Triumph) does not bring an opponent's permanent back to its
-    controller: removal (the coordinator's G122 (3))."""
+    controller: removal (the coordinator's G122 (3)). A link that takes only
+    tokens the card itself made (``tokens_only``) is no removal, whoever
+    controls them: "destroy all tokens created with this enchantment"
+    (Tombstone Stairwell; CR 607.2c) removes nothing the card did not put
+    there (the owner's ruling of 2026-12-13, "own-token cleanups out")."""
     return (
         link.whose in _NOT_ONLY_YOURS
         and link.role != "cost"
+        and not link.tokens_only
         and (link.back != "blink" or kept_by_you(link))
     )
 
