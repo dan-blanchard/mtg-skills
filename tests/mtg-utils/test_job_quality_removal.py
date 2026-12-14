@@ -341,3 +341,19 @@ def test_a_static_toughness_cut_is_an_answer():
     toughness 2 or less into its owner's graveyard (CR 704.5f): a shrink link,
     so an answer, which the walk never read."""
     assert _modes("Dead Weight") == {"shrink"}
+
+
+# ── fix round 1 (the review of "the interaction job read reads the links") ──
+
+
+@pytest.mark.parametrize("name", ["Trigon of Corruption", "Angel of Condemnation"])
+def test_an_activation_is_read_at_the_links_own_unit(name):
+    """Two activated abilities can share a key and an instruction: Trigon of
+    Corruption's two {T} abilities both put a counter, and only the one whose
+    cost also removes a charge counter puts the -1/-1 counter; Angel of
+    Condemnation's two "{2}{W}, {T}" abilities both exile, and only the exert
+    one's exile lasts (the other returns the card at the next end step). The
+    answer is read at the unit the link was built from (``unit_index``), so
+    its cost beyond mana and tapping makes it a priced activation
+    (``activated_sac``), as main's walk read both."""
+    assert removal.features(_real(name))["activated_sac"] == 1.0

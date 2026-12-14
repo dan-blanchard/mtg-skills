@@ -42,7 +42,6 @@ from mtg_utils._analysis.job_quality._common import (
     unit_kind,
     unpriced,
 )
-from mtg_utils._analysis.links.deaths import ability_key
 from mtg_utils._analysis.links.labels import removal_links, removes_for_the_row
 from mtg_utils._analysis.signal_trees import signal_trees_for
 from mtg_utils._card_ir.crosswalk import (
@@ -176,22 +175,17 @@ def _answer_links(card: dict) -> list[list[DeathLink]]:
 
 
 def _ability_units(tree: ConceptTree, link: DeathLink) -> list[AbilityUnit]:
-    """The units of ``tree`` the link's ability is (``DeathLink.ability``, the
-    key ``deaths.ability_key`` gives each unit); where no unit holds that key
-    (an Aura's abilities on its creature, keyed together: ``host``), the
-    activated units of the face for a link an activation delivers; of those,
-    the ones whose effects hold the link's instruction (``DeathLink.verb``)."""
-    units = [
-        unit
-        for index, unit in enumerate(tree.units)
-        if ability_key(tree, index, unit) == link.ability
-    ]
-    if not units and (link.via or link.delivery) == "activated":
-        units = [unit for unit in tree.units if unit.kind == "Activated"]
-    # a key several abilities share (``tap``: Flamewright's two {T}
-    # abilities): the units holding the link's instruction (``verb``)
-    held = [u for u in units if any(tag_of(c.node) == link.verb for c in u.effects)]
-    return held or units
+    """The unit of ``tree`` the link is read from: ``DeathLink.unit_index``,
+    the index of the unit whose walk built it (``deaths.death_links`` sets it
+    on every link that walk makes, a delayed or granted one it sets up
+    included, over the same ``trees_for`` tree). It is exact where two
+    abilities share a key and an instruction, where the ability key and the
+    instruction's verb are not: Trigon of Corruption's two {T} abilities both
+    put a counter, and only one removes a charge counter to do it. A link no
+    unit's walk built (a keyword's or a rule's own: index -1) has none."""
+    if 0 <= link.unit_index < len(tree.units):
+        return [tree.units[link.unit_index]]
+    return []
 
 
 def _unit_kind(unit: AbilityUnit) -> str:
