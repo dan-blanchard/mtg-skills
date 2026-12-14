@@ -4,6 +4,7 @@ original ``signal_specs.py``), verbatim, in original order.
 
 from __future__ import annotations
 
+from mtg_utils._analysis import signal_keys
 from mtg_utils._analysis._sweep_detectors import (
     SWEEP_LABELS,
 )
@@ -859,16 +860,17 @@ SPECS_3: dict[tuple[str, str], SignalSpec] = {
     ("crimes_matter", "you"): _spec(
         "Crimes",
         "targeted removal and abilities that count as committing a crime",
-        # The crime payoffs, and the crimes a deck commits most: targeted removal
-        # (Swords to Plowshares, Path to Exile, Beast Within) and a targeted
-        # player's edict (Diabolic Edict, Cruel Edict).
+        # The crime payoffs, and the crimes a deck commits most: removal that
+        # targets (``crime_makers``, ``links.labels.commits_a_crime``; the owner's
+        # "By the rule"): a target permanent (Swords to Plowshares, Berserk, Lava
+        # Axe, the target of an Aura spell) or a target player who can be an
+        # opponent (Diabolic Edict, Strategic Betrayal). An untargeted kill is no
+        # crime (Ohran Viper).
         None,
         serve_idents=frozenset(
             {
                 "crimes_matter|you|",
-                "removal|you|",
-                "exile_removal|you|",
-                "edict_makers|opponents|target",
+                f"{signal_keys.CRIME_MAKERS}|you|",
             }
         ),
     ),

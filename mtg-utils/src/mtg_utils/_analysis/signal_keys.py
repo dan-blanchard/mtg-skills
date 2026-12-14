@@ -205,6 +205,10 @@ BOOST_ATTACHED: Final = "attached"
 #: or as an activated or triggered ability (equip included, CR 702.6a).
 BOOST_TARGET_SPELL: Final = "target_spell"
 BOOST_TARGET_ABILITY: Final = "target_ability"
+#: The removal by which a card commits a crime (CR 700.13; ``links.labels.
+#: commits_a_crime``): the doer side of ``crimes_matter``, whose page reads it. A
+#: page-only key: it opens no avenue of its own.
+CRIME_MAKERS: Final = "crime_makers"
 #: ``targeting_matters``' subject for a payoff that only a spell fires ("Whenever
 #: you cast a spell that targets ~" — heroic's cards; "becomes the target of a
 #: spell") or only an ability does ("of an activated ability" — Professor Hojo).
@@ -221,8 +225,10 @@ TARGETED_BY_ABILITY: Final = "ability"
 # (``signal_specs.core.avenue_spec_for`` returns none), and the key-agreement gate
 # leaves them out. ``boosts_others`` (ADR-0065) is offered by the pages that want a
 # creature boosted, as the "Boosts your other creatures" sub-avenue.
+# ``crime_makers`` (the removal by which a card commits a crime) is read by the
+# ``crimes_matter`` page.
 PAGE_ONLY_KEYS: Final = frozenset(
-    {"subtype_ref", "keyword_bodies", "land_return_untap", BOOSTS_OTHERS}
+    {"subtype_ref", "keyword_bodies", "land_return_untap", BOOSTS_OTHERS, CRIME_MAKERS}
 )
 
 

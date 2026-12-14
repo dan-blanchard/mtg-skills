@@ -2412,6 +2412,30 @@ def _crimes_matter(tree: ConceptTree) -> list[Signal]:
     return []
 
 
+def _crime_makers(tree: ConceptTree) -> list[Signal]:
+    """``crime_makers|you|``: the card commits a crime by its removal (CR
+    700.13: a spell or ability that targets an opponent or a permanent an
+    opponent controls). A view over the derived links (ADR-0070): the
+    ``links.labels.commits_a_crime`` label, which states each condition once
+    (the owner's decision of 2026-12-14, "By the rule"): a removal link whose
+    permanent is a target ("Exile target creature" — Swords to Plowshares; a
+    delayed kill of a targeted creature — Berserk; damage to target player or
+    planeswalker — Lava Axe; the target of the card's own Aura spell, CR
+    115.1b), or whose ability targets a player who can be an opponent ("Target
+    opponent exiles a creature they control" — Strategic Betrayal). An
+    untargeted kill is none (Ohran Viper, Foreboding Steamboat). The
+    ``crimes_matter`` page reads the key; it opens no avenue of its own
+    (``signal_keys.PAGE_ONLY_KEYS``). A card the links cannot read yet keeps
+    the key by a bridge-ledger row."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import crime_links
+
+    if not crime_links(tree):
+        return []
+    return [Signal(signal_keys.CRIME_MAKERS, "you", "", "", tree.name, "high")]
+
+
 def _outlaw_matters_lane(tree: ConceptTree) -> list[Signal]:
     """outlaw_matters (§22) — CR 700.12/700.12a: Tier-1 (ADR-0036 fold).
     Direct/bucket-A: phase's typed filter naming the outlaw group — the
@@ -2680,5 +2704,6 @@ LANES = (
     _targeting_side,
     _coven_matters_lane,
     _crimes_matter,
+    _crime_makers,
     _outlaw_matters_lane,
 )

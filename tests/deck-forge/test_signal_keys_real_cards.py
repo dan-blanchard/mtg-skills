@@ -111,6 +111,7 @@ _REAL_CASES: dict[str, str] = {
     "creature_recursion": "Reanimate",
     "creatures_matter": "Crusader of Odric",
     "crimes_matter": "Oko, the Ringleader",
+    "crime_makers": "Murder",
     "curse_matters": "Lynde, Cheerful Tormentor",
     "cycling_matters": "Faith of the Devoted",
     "damage_doubling": "Fiery Emancipation",

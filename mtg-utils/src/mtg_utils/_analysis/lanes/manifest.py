@@ -433,6 +433,7 @@ SERVED_SIGNAL_KEYS: frozenset[str] = frozenset(
         "color_hoser",
         "coven_matters",
         "crimes_matter",
+        signal_keys.CRIME_MAKERS,
         "outlaw_matters",
         # Batch 15 (ADR-0035 Stage 2): the second structural-remainder batch —
         # the 7-key TLA bending cluster (per-bend lanes, never conflated — the
