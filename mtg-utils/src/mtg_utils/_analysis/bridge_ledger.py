@@ -8779,7 +8779,7 @@ def _no_crime_link(tree: ConceptTree) -> bool:
     return not crime_links(tree)
 
 
-# Six removals aimed by a target whose leave link carries no target fact: a
+# Eight removals aimed by a target whose leave link carries no target fact: a
 # clause phase v0.133.0 parks and the recovery stage reads with none (verb
 # ``Unimplemented``), or a player target the link does not carry
 # (``targets_player``): Dead Ringers ("Destroy two target nonblack
@@ -8789,7 +8789,8 @@ def _no_crime_link(tree: ConceptTree) -> bool:
 # divided as you choose among any number of target creatures"), Arcum's Whistle
 # ("Choose target non-Wall creature the active player has controlled ... destroy
 # it if it didn't attack this turn"), Lavalanche ("X damage to target player or
-# planeswalker and each creature that player ... controls") and Do or Die
+# planeswalker and each creature that player ... controls", as Bonfire of the
+# Damned and Heart of Bogardan say too) and Do or Die
 # ("Separate all creatures target player controls into two piles. Destroy all
 # creatures in the pile of that player's choice").
 _PARKED_TARGET_REMOVAL_RX = re.compile(
@@ -8849,17 +8850,19 @@ BRIDGES.update(
                 key=signal_keys.CRIME_MAKERS,
                 kind="grammar_straggler",
                 todo=(
-                    "the links' frontier (ADR-0070): six removals aimed by a target "
-                    "whose recovered or typed link carries neither ``targeted`` nor "
-                    "``targets_player`` (Dead Ringers, Friendly Fire, Impact "
-                    "Resonance, Arcum's Whistle, Lavalanche, Do or Die); retires "
+                    "the links' frontier (ADR-0070): eight removals aimed by a "
+                    "target whose recovered or typed link carries neither "
+                    "``targeted`` nor ``targets_player`` (Dead Ringers, Friendly "
+                    "Fire, Impact Resonance, Arcum's Whistle, Lavalanche, Bonfire of "
+                    "the Damned, Heart of Bogardan, Do or Die); retires "
                     "card by card once the leave walk carries the target fact of "
                     "such a clause"
                 ),
                 census=(
-                    "6 hits / every card the bulk holds (Dead Ringers, Friendly "
-                    "Fire, Impact Resonance, Arcum's Whistle, Lavalanche, Do or "
-                    f"Die), {_CRIMES_CENSUS}"
+                    "8 hits / every card the bulk holds (Dead Ringers, Friendly "
+                    "Fire, Impact Resonance, Arcum's Whistle, Lavalanche, Bonfire "
+                    "of the Damned, Heart of Bogardan, Do or Die; the last four "
+                    f"by their player target), {_CRIMES_CENSUS}"
                 ),
                 pins=(
                     "Dead Ringers",

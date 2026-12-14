@@ -136,7 +136,12 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   (Bladeback Sliver, Sorcerer's Wand, Cautery Sliver: `targets_a_player` walks the static's
   unit, which holds no instructions), clauses phase parks (Flame Wave, Lavalanche, Do or
   Die: the recovered links carry no `targets_player`), and Braids's Frightful Return's
-  chapter III (phase drops "target opponent"). For the crimes slice.
+  chapter III (phase drops "target opponent"). The crimes page (ADR-0070's amendment "the
+  crimes page reads targeting, by the rule") holds the Slivers, Sorcerer's Wand and Flame
+  Wave by their `targeted` planeswalker-damage link, and Lavalanche, Do or Die, Braids's
+  Frightful Return and Rakdos, Patron of Chaos by ledger rows (`crime_target_opponent_dropped`,
+  `crime_parked_target_removal_unread`); the fact itself is still missing on them, and
+  Comet stays on the page by its misread `targets_player`.
 - **Divine Reckoning's `keep_n_wrath|each|` comes from a bridge row's oracle match** (fix
   round 1's verification), not from structure, since the slice's row wrote the card in
   Duneblast's form. A Shape-C arm (`_keep_n_tracked_rest`) that takes the `TargetOnly` of
@@ -147,6 +152,26 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   of the next end step. If you lose the flip, sacrifice that creature", the creature a
   target) has no sacrifice link at all; held.
 
+**What the crimes page slice left** (ADR-0070's amendment "the crimes page reads targeting,
+by the rule", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/crimes-serve/`)
+
+- **On the page wrongly, 4:** Venom, Venomous Fangs and Infinite Authority (the `on_host`
+  entry below) and Comet, Stellar Pup (the `targets_player` entry above).
+- **Off the page wrongly, 7:** Flames of the Blood Hand, Kaboom!, Unstable Footing and
+  Cragganwick Cremator deal damage to "target player or planeswalker" and have no
+  planeswalker link since the misreads slice (a `crime_target_…` row of the same shape
+  would keep them; the link gap itself is the better fix); Barrin's Spite, Run Away Together
+  and Psychic Pickpocket target what they return, but their `bounce_tempo` rows also hold
+  cards that target nothing, so the rows carry no `crime_makers` twin.
+- **Odd offers put to the owner, not decided:** the eight cards on the page by a
+  planeswalker's ultimate only (built on, by the rule); Villainous Wrath's shape (a sweep
+  whose spell targets an opponent for another effect: built on); Bomb Squad and
+  Termination Facilitator (a target that sets up a later untargeted kill: off); Street
+  Sweeper and Strip Bare (removal of what is attached to a target: off); Ouphe Vandals (a
+  targeted ability an opponent controls: off); Acidic Dagger and Simic Basilisk (an
+  untargeted kill granted to a target: off); Hate Mirage (targets, removes nothing of an
+  opponent's: off).
+
 **What the removal keys' part three left** (ADR-0070's amendment "the removal lanes become
 labels, part three: the removal key", 2026-12-14; outputs
 `~/mtg/tuner-work/cause-graph/impact/removal-key/`)
@@ -154,9 +179,9 @@ labels, part three: the removal key", 2026-12-14; outputs
 - **Aura kills and the crimes page.** The `removal|you|target` subject takes an Aura whose
   removal is of the object it enchants (`labels.removes_its_aura_target`, the coordinator's
   G132 (1)); `DeathLink.targeted` stays false for those links (the Aura permanent targets
-  nothing, CR 115.1b), so the crimes slice reads the same Aura test. An Aura whose record
-  drops its enchant restriction (the 27 faces below) reads no enchant ability: none is in
-  the key today.
+  nothing, CR 115.1b); the crimes page reads the same Aura test (`labels.commits_a_crime`).
+  An Aura whose record drops its enchant restriction (the 27 faces below) reads no enchant
+  ability: none is in the key today.
 - **Ledger rows the `removal` key keeps** (23 cards, eleven rows, each with a `target`
   twin) until the links read: a parked clause opening on its own event
   (`deaths._recovered_held`: Argentum Masticore, Chomping Mastasaur, Keranos, Magma
@@ -166,7 +191,8 @@ labels, part three: the removal key", 2026-12-14; outputs
   parked destroy inside a granted body (Shackles of Treachery); a copy's added abilities
   (Callidus Assassin, Evil Twin); `OtherBatchSource` (Grim Contest, and The Great Aerie, a
   plane legal nowhere); Mega Flare's and Sonar Strike's dropped targets (phase); Injury's
-  missing face; Tetsuo's parked condition.
+  missing face; Tetsuo's parked condition. Each row also emits `crime_makers|you|`
+  (`bridge_ledger._removal_rows`), so the crimes page keeps its cards by the same row.
 - **A sacrifice of a permanent named with no "target" and no giver** (an Aura's "that
   player sacrifices that creature": Lingering Death, Slow Motion; the granted Flux
   enchantments; Basalt Golem's delayed one) is in no removal key: the view takes a sacrifice
@@ -184,10 +210,6 @@ labels, part three: the removal key", 2026-12-14; outputs
   finds stale and rebuilds `~/.cache/mtg-skills/mtgjson/AllPrintings.json.signals.pkl` (it
   happened on 2026-12-13 from the removal key's slice): "Tests never touch the real caches"
   is not true of it. Not fixed: run every pytest as CI does until it is.
-- **The crimes page** (its own slice next, the owner's "By the rule"): it still reads the
-  key, so 119 legal untargeted kills are newly on it (Ohran Viper, Aether Flash, Alaborn
-  Zealot, the Aura kills) and the planeswalker-only burns are off it (Lava Axe and Boros
-  Charm, crimes by CR 700.13).
 - **`on_host` read off the trigger's event.** `deaths` marks a link `on_host` where the
   trigger watches the enchanted creature (`event is tree.card_enchant_filter`), whatever
   the instruction takes, so Venom, Venomous Fangs and Infinite Authority ("destroy the
@@ -203,8 +225,9 @@ labels, part three: the removal key", 2026-12-14; outputs
   from a parked clause carries no `targeted` (Arcum's Whistle, Dead Ringers, Friendly
   Fire, Impact Resonance: verb `Unimplemented`), and a typed destroy or damage of an "it"
   / "that creature" after an earlier target (Inquisitor's Snare, Six-Sided Die, Alpha
-  Brawl). Read by the subject and `labels._sacrifices_its_target` only (no number): with
-  the crimes slice, which reads the same fact.
+  Brawl). Read by the subject and `labels._sacrifices_its_target` only (no number). The
+  crimes page keeps all seven by ledger rows (Six-Sided Die by its exile row's twin);
+  the `target` subject and the no-board count still lack them.
 - (low) Gilded Ambusher's "deals damage to them" (each opponent) is read as damage to a
   creature (in the key on main and here; since fix round 1 it is also out of the `burn`
   preset, where it was on main by the key: its "deals damage to them" (each opponent)
@@ -315,8 +338,10 @@ labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   "created with" needs a link fact for the tokens a card's own ability made (CR 607.2c), which
   phase does not type; Tetravus's and Faerie Artisans's filter is "your tokens", wider than
   the text on your own side. Hate Mirage targets creatures you don't control, a crime as cast
-  (CR 700.13), but leaves the crimes page with its exile key: the crimes serve's slice should
-  read the target, not only the links. (ii) THE CRIMES PAGE reads the keys: three untargeted exiles are
+  (CR 700.13), but leaves the crimes page with its exile key, and the crimes page that reads
+  targeting (2026-12-14) takes it back only if the owner rules a crime by a spell that
+  removes nothing of an opponent's a crime of the page's (its odd offer). (ii) DONE by that
+  slice: THE CRIMES PAGE read the keys: three untargeted exiles were
   on it (Foreboding Steamboat, Grasping Giant, Sothera, the Supervoid; Tetravus left with
   (i)); a serve
   reads idents only, so reading `targeted` needs a new ident, and Aura spells
@@ -337,7 +362,8 @@ labels, part one", 2026-12-14; outputs `~/mtg/tuner-work/cause-graph/impact/remo
   earlier object, so they lack the self-blink fact Kytheon, Jace and now Chandra hold; the
   row's grammar rightly takes "her" / "him" / the card's name and never "it". (c) Hate
   Mirage targets creatures you don't control (a crime as cast, CR 700.13) and is off the
-  crimes page with its exile key: the crimes serve's slice reads the target.
+  crimes page with its exile key; the crimes page that reads targeting keeps it off (it
+  removes nothing of an opponent's): an odd offer of that slice.
 
 - **Twelve cards keep a key by a ledger row** until the links read their clause:
   `exile_until_leaves` Hixus, Prison Warden (a combat-damage event's object) and Cloak and
@@ -1967,8 +1993,8 @@ labels: the link gaps the census found", 2026-12-13; census
 - **What the slice "the removal labels: two facts and a view per key" left** (2026-12-13;
   ADR-0070's amendment of that title; `~/mtg/tuner-work/cause-graph/impact/removal-facts/`).
   (a) Nothing reads `DeathLink.targeted`, `DeathLink.ultimate` or the views
-  (`labels.KEY_VIEWS`) yet: the key slices switch the lanes one key at a time, the crimes
-  serve moves onto `targeted` in the readers' slice. (b) `targeted` misreads where the link
+  (`labels.KEY_VIEWS`) yet: the key slices switch the lanes one key at a time; the crimes
+  serve reads `targeted` and `targets_player` since 2026-12-14 (`crime_makers`). (b) `targeted` misreads where the link
   itself is misread: 13 legal cards read targeted with no target in their text (phase types
   the object as one: Suffocation, No Quarter, Mannichi, the Fevered Dream; mass pumps typed
   as one creature: Golden Demise), and about a dozen read untargeted though targeted (an "it"
@@ -2063,10 +2089,10 @@ labels: the link gaps the census found", 2026-12-13; census
   views take no ultimate since the removal keys' part one, by G118: Gideon Blackblade and
   Will, Scholar of Frost left `exile_removal`.)
   (b) Done: the owner stood by his decision (2) on its exact list (2026-12-14), and the
-  removal keys' part three built it. (c) THE CRIMES SERVE needs a second fact for a targeted
-  PLAYER (Diabolic Edict, Lava Axe) and an Aura spell's target (CR 115.1b); and Berserk's
-  class (18 delayed kills of a targeted creature) is `targeted`, so on the crimes page,
-  where the owner's sentence named Berserk as staying off: tell him in that slice.
+  removal keys' part three built it. (c) DONE (ADR-0070's amendment "the crimes page reads
+  targeting, by the rule"): the crimes serve reads `crime_makers`, on `targeted`,
+  `targets_player` and an Aura spell's target (CR 115.1b), Berserk's class on it (the
+  owner's decision (3) of 2026-12-14).
   (d) MISREADS OF `targeted`: DONE in part (ADR-0070's amendment "before the removal key
   switches: the link misreads its recount found"): a damage recipient every source shares
   is a target where phase writes a description (Bartz and Boko, Signature Slam, Master of
