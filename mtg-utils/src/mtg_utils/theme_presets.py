@@ -734,21 +734,31 @@ def _toughness_debuff_concept(card: dict) -> bool:
     """concept arm for the 'removal' preset: removal of a TARGET by lowering its
     toughness to 0 (a creature at 0 toughness dies, CR 704.5f): a link of the
     view ``links.labels.shrinks`` (``KEY_VIEWS["toughness_debuff"]``: a -N/-N,
-    -1/-1 counters, a static -N toughness, a switch of power and toughness, CR
-    613.4d) that removes a target (``labels.removes_a_target``: the link is
-    ``targeted``, or it removes what the card's own Aura spell enchants, CR
-    115.1b) — Disfigure, Dead Weight. The count with no measured board reads
-    targeted removal only (the owner's decision of 2026-12-14), so a mass or
-    untargeted shrink is not counted here (Black Sun's Zenith reaches the
-    preset by ``mass_removal``), nor flanking (CR 702.25a: the blocker, chosen
-    by no one, gets -1/-1), nor a power-only shrink (Animate Dead's -1/-0),
-    which removes nothing."""
-    from mtg_utils._analysis.links.labels import key_view_links, removes_a_target
+    -1/-1 counters, a static -N toughness) that removes a target
+    (``labels.removes_a_target``: the link is ``targeted``, or it removes what
+    the card's own Aura spell enchants, CR 115.1b) — Disfigure, Dead Weight.
+    The count with no measured board reads targeted removal only (the owner's
+    decision of 2026-12-14), so a mass or untargeted shrink is not counted here
+    (Black Sun's Zenith reaches the preset by ``mass_removal``), nor flanking
+    (CR 702.25a: the blocker, chosen by no one, gets -1/-1), nor a power-only
+    shrink (Animate Dead's -1/-0), which removes nothing. Nor, by the owner's
+    ruling of 2026-12-14 ("Leave them out"), a switch of power and toughness
+    (``labels.switches_power_and_toughness``, CR 613.4d: Twisted Image) or a
+    buff at a toughness cost (``labels.buffs_at_a_toughness_cost``: "Enchanted
+    creature gets +1/-1" — Guise of Fire), as before the arm read its view."""
+    from mtg_utils._analysis.links.labels import (
+        buffs_at_a_toughness_cost,
+        key_view_links,
+        removes_a_target,
+        switches_power_and_toughness,
+    )
 
     return _concept_any_face(
         card,
         lambda tree: any(
             removes_a_target(tree, link)
+            and not switches_power_and_toughness(link)
+            and not buffs_at_a_toughness_cost(tree, link)
             for link in key_view_links(tree, "toughness_debuff")
         ),
     )

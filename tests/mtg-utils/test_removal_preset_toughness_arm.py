@@ -3,7 +3,8 @@ arm reads its view"): a link of ``links.labels.shrinks`` that removes a target
 (``labels.removes_a_target``), on real cards (``mtg_utils.testkit``). The count
 with no measured board reads targeted removal only (the owner's decision of
 2026-12-14), so a mass shrink, flanking and a power-only shrink are not counted
-by the arm."""
+by the arm; nor, by the owner's ruling of 2026-12-14 ("Leave them out"), a switch
+of power and toughness or a buff at a toughness cost."""
 
 from __future__ import annotations
 
@@ -34,24 +35,40 @@ def test_a_targeted_shrink_is_in(name):
     assert _arm(name)
 
 
+def test_an_auras_static_shrink_is_in():
+    # "Enchant creature / Enchanted creature gets -2/-2." (CR 115.1b: the Aura
+    # spell targets the creature it enchants)
+    assert _arm("Dead Weight")
+
+
 @pytest.mark.parametrize(
     "name",
     [
-        # "Enchant creature / Enchanted creature gets -2/-2." (CR 115.1b: the
-        # Aura spell targets the creature it enchants)
-        "Dead Weight",
-        # "Enchant creature / Enchanted creature gets +3/-3."
+        # "Switch target creature's power and toughness until end of turn." (CR
+        # 613.4d): it kills only a creature with no power
+        "Twisted Image",
+        # "At the beginning of combat on your turn, switch the power and
+        # toughness of each of any number of target creatures until end of turn."
+        "Inversion Behemoth",
+    ],
+)
+def test_a_switch_is_out(name):
+    assert not _arm(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Enchanted creature gets +1/-1 and attacks each combat if able."
+        "Guise of Fire",
+        # "Enchanted creature gets +2/-2."
+        "Immolation",
+        # "Enchanted creature gets +3/-3."
         "Boon of Emrakul",
     ],
 )
-def test_an_auras_static_shrink_is_in(name):
-    assert _arm(name)
-
-
-def test_a_switch_of_a_target_is_in():
-    # "Switch target creature's power and toughness until end of turn." (CR
-    # 613.4d): a creature with 0 power is left at toughness 0
-    assert _arm("Twisted Image")
+def test_a_buff_at_a_toughness_cost_is_out(name):
+    assert not _arm(name)
 
 
 @pytest.mark.parametrize(

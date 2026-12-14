@@ -87,6 +87,10 @@ from mtg_utils._card_ir.crosswalk.reads import (
     GIVER_TARGET,
     UNDER_OWNER,
     UNDER_YOU,
+    negative_pt_field,
+    pt_mod_signs,
+    pump_raises,
+    tag_of,
 )
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -759,6 +763,44 @@ def removes_a_target(tree: ConceptTree, link: DeathLink) -> bool:
     owner's decision of 2026-12-14, "targeted removal only"): the ``removal``
     key's ``target`` subject and the ``removal`` preset's toughness arm."""
     return link.targeted or removes_its_aura_target(tree, link)
+
+
+def switches_power_and_toughness(link: DeathLink) -> bool:
+    """Whether a shrink link is a switch of power and toughness (phase's
+    ``SwitchPT``; CR 613.4d: "Such effects take the value of power and apply
+    it to the creature's toughness"): it kills only a creature with no power
+    ("Switch target creature's power and toughness until end of turn" —
+    Twisted Image). The ``removal`` preset's toughness arm does not count it
+    (the owner's ruling of 2026-12-14, "Leave them out")."""
+    return link.verb == "SwitchPT"
+
+
+def buffs_at_a_toughness_cost(tree: ConceptTree, link: DeathLink) -> bool:
+    """Whether a shrink link comes from an instruction that RAISES the
+    creature's power as it lowers its toughness: a buff with a drawback
+    ("Enchanted creature gets +3/-3" — Boon of Emrakul; "+1/-1" — Guise of
+    Fire), not a shrink. Read off the link's own unit (``unit_index``): a
+    static's link (``AddToughness``) where every static def of the unit that
+    lowers toughness (``reads.pt_mod_signs``) raises power too; a pump's
+    (``Pump`` / ``PumpAll``) where every such node of the unit with a negative
+    toughness (``reads.negative_pt_field``) raises a stat
+    (``reads.pump_raises``: with toughness negative, its power). A "-2/-2" or a
+    "-0/-2" is no buff. The ``removal`` preset's toughness arm does not count
+    it (the owner's ruling of 2026-12-14, "Leave them out")."""
+    if not 0 <= link.unit_index < len(tree.units):
+        return False
+    unit = tree.units[link.unit_index]
+    if link.verb == "AddToughness":
+        signs = [s for s in map(pt_mod_signs, unit.static_defs()) if s[1] < 0]
+        return bool(signs) and all(power > 0 for power, _ in signs)
+    if link.verb in ("Pump", "PumpAll"):
+        pumps = [
+            node
+            for node in unit.iter_typed()
+            if tag_of(node) == link.verb and negative_pt_field(node, "toughness")
+        ]
+        return bool(pumps) and all(map(pump_raises, pumps))
+    return False
 
 
 def commits_a_crime(tree: ConceptTree, link: DeathLink) -> bool:
