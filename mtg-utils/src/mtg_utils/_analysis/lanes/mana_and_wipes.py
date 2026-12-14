@@ -1242,25 +1242,24 @@ def _walk_static_shrinks(
 
 
 def _population_shrink(tree: ConceptTree) -> list[Signal]:
-    """population_shrink — a toughness shrink on a population of creatures not
-    limited to yours (a creature at 0 toughness dies, CR 704.5f), one-shot
-    (:func:`mass_shrink_effects`) or continuous (:func:`static_population_shrinks`,
-    CR 613.4c), symmetric or one-sided:
-    Languish, Massacre Wurm, Cower in Fear, Elesh Norn, Grand Cenobite, Night of
-    Souls' Betrayal. The ``board-wipe`` preset's third key, beside
-    ``mass_removal`` and ``mass_bounce``, so the preset and the board-wipe role
-    read the persisted signals index alone. ``mass_removal`` takes the one-shot
-    shrinks too, not the continuous ones; ``roles.is_board_wipe`` says why a
-    static shrink is a wipe.
-    Scope "any" (the sweep convention)."""
-    shrinks = mass_shrink_effects(tree)
-    if shrinks:
-        raw = shrinks[0][1].raw
-    elif static_population_shrinks(tree):
-        raw = ""
-    else:
-        return []
-    return [Signal("population_shrink", "any", "", raw, tree.name, "high")]
+    """``population_shrink|any|``: a toughness shrink on every creature a filter
+    names, not only yours (a creature with toughness 0 or less is put into its
+    owner's graveyard, CR 704.5f), one-shot or continuous (CR 613.4c),
+    symmetric or one-sided: Languish, Massacre Wurm, Elesh Norn, Grand
+    Cenobite. A view over the derived links (ADR-0070): the
+    ``links.labels.shrinks_en_masse`` label, which states each condition once.
+    A shrink riding on one target is no sweep (Bile Blight's "and all other
+    creatures with the same name as that creature": the owner's ruling (2) of
+    2026-12-13). The ``board-wipe`` preset's third key, beside ``mass_removal``
+    and ``mass_bounce``; ``roles.is_board_wipe`` says why a one-sided or static
+    shrink is a wipe. Scope "any" (the sweep convention)."""
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links
+
+    if key_view_links(tree, "population_shrink"):
+        return [Signal("population_shrink", "any", "", "", tree.name, "high")]
+    return []
 
 
 def _walk_mass_removal(tree: ConceptTree) -> SweepEffects:
