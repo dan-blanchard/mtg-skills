@@ -233,7 +233,9 @@ labels, part three: the removal key", 2026-12-14; outputs
   "-X/-X"); a ledger row cannot serve them (the arm reads trees, no ident, and
   `removal|you|target` is the key's, which takes no such shrink), so their links are the
   fix. The SwitchPT misread above ((d), LEFT) puts Mannichi, the Fevered Dream and Mangled
-  Soulrager in the preset; Retribution's "the other" takes it out. The owner has two odd
+  Soulrager in the preset; Retribution's "the other" takes it out. Retribution, Nuclear
+  Fallout and Witch's Vengeance leave the 60-card interaction row altogether (no
+  board-wipe key and no other arm reads them). The owner has two odd
   offers to rule on (the amendment's "Odd offers"): the +N/-1 buff Auras (Guise of Fire,
   Riot Spikes, Consuming Fervor) and the switch cantrips (Twisted Image, Inside Out) now
   count as targeted removal.

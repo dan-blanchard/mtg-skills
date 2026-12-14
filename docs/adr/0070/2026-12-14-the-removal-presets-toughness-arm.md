@@ -84,7 +84,12 @@ preset by another arm), 27 flanking cards (Knight of the
 Mists and Pentarch Paladin keep it by another arm), 20 mass shrinks with no other removal arm,
 most a static -N/-N over a board (Crovax, Ascendant Hero; Engineered Plague; Plague
 Engineer; Toxrill, the Corrosive) and 8 untargeted shrinks of one. In: 13 switches and 12 Auras (Reverse the Polarity and Coils of the Medusa were in by
-another arm).
+another arm). The 60-card interaction row counts the interaction and board-wipe roles
+together (`budgets.py`, `roles=("interaction", "board_wipe")`): 19 of the 82 keep the
+row by `population_shrink` (18 of the 20 mass shrinks: Elesh Norn, Grand Cenobite; Plague
+Engineer; Engineered Plague; Toxrill, the Corrosive; and Wind Shear), so 63 leave it: 27
+flanking, 26 with no shrink link, 8 untargeted shrinks of one and 2 combat-tied mass
+shrinks (Plague Wight; Baneblade Scoundrel).
 
 FLANKING: no removal for this count. CR 702.25a gives the BLOCKER -1/-1: it is tied to
 combat and nobody targets the blocker, so by the owner's (2) it is out (29 cards, 27 of
@@ -98,8 +103,8 @@ Dark Salvation ("up to one target creature gets -1/-1 ... for each Zombie"), Fou
 ledger row emits a signal ident, the preset's toughness arm reads trees and no ident, and
 the one ident the preset reads for single removal, `removal|you|target`, is the `removal`
 key's, whose view takes no shrink but the one an effect hands out; a row there would put
-the four cards in the key and its avenue. The four leave the no-board interaction count
-until their links are read (the backlog). Foul Renewal was pinned as interaction by
+the four cards in the key and its avenue. The four leave the `removal` preset and the 60-card interaction
+row (none is a board wipe) until their links are read (the backlog). Foul Renewal was pinned as interaction by
 `tests/deck-forge/test_roles.py` (a graveyard recall beside a real answer); it leaves that
 test with a note naming the gap.
 
@@ -108,7 +113,12 @@ test with a note naming the gap.
 - "Switch each creature's power and toughness" is typed as one targeted creature (the
   backlog's "MISREADS OF `targeted`" (d), LEFT): Mannichi, the Fevered Dream and Mangled
   Soulrager enter the preset by it (Reverse the Polarity was in).
-- Retribution's "the other" of two targets is read untargeted and leaves the preset.
+- Retribution's "the other" of two targets is read untargeted and leaves the preset. Its
+  sacrifice half reaches no other arm (no `removal|you|target`, `creature-edict` false), so
+  the card leaves the 60-card interaction row altogether. Nuclear Fallout ("Each creature
+  gets twice -X/-X") and Witch's Vengeance, one-shot sweeps, leave it too: no board-wipe
+  key reads them (the backlog's "Sweeps read as reach one" holds Witch's Vengeance and
+  Chaos Moon; Nuclear Fallout is in the toughness arm's own backlog entry).
 
 ### Odd offers (for the owner; both readings)
 
