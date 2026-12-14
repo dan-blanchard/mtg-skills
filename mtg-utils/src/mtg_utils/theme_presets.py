@@ -747,20 +747,19 @@ def _toughness_debuff_concept(card: dict) -> bool:
     static that raises power at a toughness cost, or grants a shrink while it
     raises power (``labels.buffs_at_a_toughness_cost``: "Enchanted creature
     gets +1/-1" — Guise of Fire; Consuming Fervor's +3/+3 and granted -1/-1
-    counters); an effect's "+4/-4" (Auger Spree) still counts, as it did."""
+    counters); the two together are ``labels.a_shrink_left_out``, which the
+    interaction job read reads too. An effect's "+4/-4" (Auger Spree) still
+    counts, as it did."""
     from mtg_utils._analysis.links.labels import (
-        buffs_at_a_toughness_cost,
+        a_shrink_left_out,
         key_view_links,
         removes_a_target,
-        switches_power_and_toughness,
     )
 
     return _concept_any_face(
         card,
         lambda tree: any(
-            removes_a_target(tree, link)
-            and not switches_power_and_toughness(link)
-            and not buffs_at_a_toughness_cost(tree, link)
+            removes_a_target(tree, link) and not a_shrink_left_out(tree, link)
             for link in key_view_links(tree, "toughness_debuff")
         ),
     )

@@ -821,6 +821,18 @@ def buffs_at_a_toughness_cost(tree: ConceptTree, link: DeathLink) -> bool:
     return False
 
 
+def a_shrink_left_out(tree: ConceptTree, link: DeathLink) -> bool:
+    """Whether a link is a shrink (:func:`shrinks`) the owner's ruling of
+    2026-12-14, "Leave them out", takes out: a switch of power and toughness
+    (:func:`switches_power_and_toughness`) or a buff's drawback
+    (:func:`buffs_at_a_toughness_cost`). The ``removal`` preset's toughness arm
+    and the interaction job read (the coordinator's G140 (3),
+    ``job_quality.removal``) count neither."""
+    return shrinks(link) and (
+        switches_power_and_toughness(link) or buffs_at_a_toughness_cost(tree, link)
+    )
+
+
 def commits_a_crime(tree: ConceptTree, link: DeathLink) -> bool:
     """Whether the card commits a crime by ``link`` (CR 700.13: "A player
     commits a crime as that player casts a spell, activates an ability, or

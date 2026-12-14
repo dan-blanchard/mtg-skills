@@ -44,6 +44,7 @@ from mtg_utils._analysis.job_quality._common import (
     weighed,
 )
 from mtg_utils._analysis.links.labels import (
+    a_shrink_left_out,
     kills_one_by_its_route,
     removal_links,
     removes_for_the_row,
@@ -144,22 +145,30 @@ def _sweeps(link: DeathLink) -> bool:
     return link.reach == "all" or (link.each_player and not link.giver)
 
 
-def _answer_links(card: dict) -> list[list[DeathLink]]:
+def _answer_links(card: dict, trees: Sequence[ConceptTree]) -> list[list[DeathLink]]:
     """The card's removal answers on the links, each a list of the links of one
     instruction: a removal link the template's rows count
     (``labels.removes_for_the_row``: no planeswalker's ultimate, the
     coordinator's G118) that is no sweep (:func:`_sweeps`: the board-wipe
-    job's). The
+    job's) and no shrink the owner left out (``labels.a_shrink_left_out``: a
+    switch of power and toughness or a buff's drawback, as the ``removal``
+    preset's toughness arm reads it; the coordinator's G140 (3)). The
     damage links of one instruction (:data:`_DAMAGE_ROUTES`: "any target" is a
     creature's, a planeswalker's and a battle's) are one answer, and none
     where no link of them takes a permanent outright by its route
     (``labels.kills_one_by_its_route``, the ``removal`` key's own test): damage
     that can only remove a planeswalker, which the owner took out of the key
     (2026-12-12; the coordinator's G140 (2): Lava Axe)."""
+    face = {tree.name: tree for tree in trees}
     answers: list[list[DeathLink]] = []
     damage: dict[tuple, list[DeathLink]] = {}
     for link in removal_links(card):
-        if not removes_for_the_row(link) or _sweeps(link):
+        tree = face.get(link.card)
+        if (
+            not removes_for_the_row(link)
+            or _sweeps(link)
+            or (tree is not None and a_shrink_left_out(tree, link))
+        ):
             continue
         if link.route not in _DAMAGE_ROUTES:
             answers.append([link])
@@ -277,7 +286,7 @@ def _answers(card: dict) -> list[_Answer]:
     """The card's answers: its removal on the links (:func:`_answer_links`),
     and, hand-written, the spells it counters (:func:`_counter_answers`)."""
     trees = trees_for(card, bulk=card)
-    out = [_answer(card, trees, links) for links in _answer_links(card)]
+    out = [_answer(card, trees, links) for links in _answer_links(card, trees)]
     out.extend(_counter_answers(signal_trees_for(card, bulk=card)))
     return out
 

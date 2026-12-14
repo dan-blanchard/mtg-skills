@@ -388,6 +388,11 @@ def test_a_broadest_answer_that_scores_best_is_read_as_before():
         # decision of 2026-12-12) and no answer (the coordinator's G140 (2))
         "Lava Axe",
         "Hellrider",
+        # a switch of power and toughness (CR 613.4d) and a static buff at a
+        # toughness cost: the owner's "Leave them out" of 2026-12-14
+        "Twisted Image",
+        "Boon of Emrakul",
+        "Guise of Fire",
     ],
 )
 def test_what_the_removal_key_and_preset_leave_out_is_no_answer(name):
