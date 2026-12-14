@@ -16,6 +16,15 @@ the top fifteen of five held-out decks' interaction pages and failed the job gat
 (2026-10-31). Its features are the shared ones (cost, instant, unconditional
 when it counters any spell); none were fitted on counterspells, so it is a
 membership read there, as the interaction job's read is anyway.
+
+Since ADR-0070's amendment "the interaction job read reads the links" (the
+owner's ruling of 2026-12-12) a removal answer is a link of the derived links'
+removal view the template's rows count (``labels.removes_for_the_row``: a
+permanent an opponent controls leaves, by an effect, not straight back, by no
+planeswalker's ultimate), no sweep; what it takes, where it goes, whether a
+player must give it up and on what condition are the link's facts. A
+counterspell stays a hand-written read of the card's trees
+(:func:`_counter_answers`): no permanent leaves.
 """
 
 from __future__ import annotations
@@ -24,45 +33,37 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.job_quality._common import (
+    ENTERS,
     KILL_SIZE,
-    MASS_TAGS,
     activation_mana,
     cast_cost,
-    fixed_value,
     free_cast,
     land_back,
     unit_kind,
     unpriced,
 )
-from mtg_utils._analysis.lanes.removal_tutors import removal_edict_answers
+from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.labels import removal_links, removes_for_the_row
 from mtg_utils._analysis.signal_trees import signal_trees_for
 from mtg_utils._card_ir.crosswalk import (
     PERMANENT_CARD_TYPES,
     at_instant_speed,
-    change_zone_dirs,
-    effect_filter,
-    effect_player_reach,
-    exiles_until_host_leaves,
-    filter_controller,
-    filter_mana_value_floor,
-    filter_predicates,
     is_self_sacrifice,
     iter_cost_leaves,
     tag_of,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
-    counter_kind_any,
     filter_inzone_zones,
     iter_typed_nodes,
 )
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptNode, ConceptTree
+    from mtg_utils._analysis.links.deaths import DeathLink
+    from mtg_utils._card_ir.crosswalk import AbilityUnit, ConceptTree
 
-#: A variable amount (X, a count) reads as a kill.
-_SCALING = 99
 #: Removal whose condition phase drops whole, leaving no condition node and no
 #: filter predicate (v0.104.0): Winnow destroys its target only "if another
 #: permanent with the same name is on the battlefield", so it reads as the
@@ -77,76 +78,127 @@ _CONDITION_DROPPED = frozenset({"Winnow"})
 class _Answer:
     """One removal effect: how it removes, what it reaches, under what terms."""
 
-    # exile | destroy | tuck | edict | damage | shrink | fight | bounce | counters
+    # exile | destroy | tuck | edict | sacrifice | damage | shrink | fight |
+    # bounce | counter
     mode: str
     breadth: int  # how many permanent types it can answer (0-6)
-    conditional: bool  # a filter predicate, a mana-value bound, or a unit condition
+    conditional: bool  # a filter predicate, a mana-value bound, or a condition
     amount: int | None  # damage dealt / toughness taken away; None = not a sized effect
-    kind: str  # spell | etb | activated | activated_sac | trigger | granted
+    kind: str  # spell | etb | activated | activated_sac | trigger | granted | static
     instant: bool  # usable in response (``crosswalk.at_instant_speed``)
     act_mana: int | None  # an activated ability's mana cost
     # a sacrifice each opponent must make (not one target player): one another
     # player may decline reads none (the owner's ruling of 2026-12-12)
     edict_each: bool
-    opp_only: bool  # the filter is an opponent's permanents
+    opp_only: bool  # it can take only an opponent's permanent
     until_leaves: bool  # an exile that lasts until the card leaves (CR 610.3)
     creatures: bool = False  # it can answer a creature
 
 
 def _breadth(types: frozenset[str]) -> int:
+    """How many permanent card types (CR 110.4) ``types`` names, a
+    ``Permanent`` naming all of them."""
     reach = set(types)
-    if "Any" in reach:  # "any target" damage: a creature, planeswalker or battle
-        reach |= {"Creature", "Planeswalker", "Battle"}
     if "Permanent" in reach:
         reach |= PERMANENT_CARD_TYPES
     return len(reach & PERMANENT_CARD_TYPES)
 
 
-def _mode(c: ConceptNode, *, edict: bool) -> str:
-    if edict:
-        return "edict"
-    if c.concept == "change_zone":
-        dest = change_zone_dirs(c.node)[1]
-        return {"Exile": "exile", "Library": "tuck"}.get(dest, "bounce")
-    return {
-        "put_library_position": "tuck",
-        "destroy": "destroy",
-        "deal_damage": "damage",
-        "fight": "fight",
-        "bounce": "bounce",
-        "place_counter": "counters",
-    }.get(c.concept, "shrink")
+#: The routes of one damage instruction: a creature dealt lethal damage, a
+#: planeswalker's loyalty and a battle's defense (CR 120.3c, 120.3h). Damage
+#: to "any target" (CR 115.4) is one link of each, so they are one answer.
+_DAMAGE_ROUTES = frozenset({"damage", "loyalty", "defense"})
+
+#: A link's narrowing tokens that name what the permanent IS ("non-" and
+#: subtype words, two types of one object: ``deaths._type_word_token``), not a
+#: predicate of it: a breadth fact, never a condition.
+_TYPE_WORDS = ("Non:", "Subtype:", "Type:")
 
 
-def _amount(c: ConceptNode) -> int | None:
-    """Damage dealt, or toughness a shrink takes away; ``_SCALING`` for X."""
-    if c.concept == "deal_damage":
-        a = getattr(c.node, "amount", None)
-        v = fixed_value(a)
-        return v if v is not None else (_SCALING if a is not None else None)
-    if c.concept == "place_counter" and counter_kind_any(c.node) == "M1M1":
-        # Each -1/-1 counter takes a point of toughness (CR 122.1a): Contagion
-        # Clasp's one counter kills an X/1, no more — it read as unconditional
-        # removal and replaced Spine of Ish Sah (Tinker Time, 2026-11-02).
-        n = getattr(c.node, "count", None)
-        v = fixed_value(n)
-        return v if v is not None else (_SCALING if n is not None else None)
-    if c.concept == "pump":
-        t = getattr(c.node, "toughness", None)
-        v = fixed_value(t)
-        if v is not None:
-            return -v if v < 0 else None
-        return _SCALING if t is not None else None
-    return None
+def _mode(link: DeathLink) -> str:
+    """How the link removes, by its route and where the permanent goes."""
+    if link.route in _DAMAGE_ROUTES:
+        return "damage"
+    if link.route == "sacrifice":
+        return "edict" if link.giver else "sacrifice"
+    if link.route == "move":
+        return {"exile": "exile", "library": "tuck", "hand": "bounce"}.get(
+            link.to, "destroy"
+        )
+    return link.route  # destroy | fight | shrink
 
 
-def _unit_kind(unit: AbilityUnit | None) -> str:
-    """The base kind (``_common.unit_kind``), with ``granted`` for an effect no
-    unit of the card's own carries, and ``activated_sac`` for an activation that
-    asks a non-mana cost beyond tapping (a sacrifice, a life payment, a discard):
-    the one-shot or conditional shape (Goblin Firebomb, Aetherflux)."""
-    if unit is None:
-        return "granted"
+def _sweeps(link: DeathLink) -> bool:
+    """Whether a removal link is a sweep the read leaves to the board-wipe job,
+    as ``_common.MASS_TAGS`` left phase's mass tags (``DestroyAll``, ``ChangeZoneAll``,
+    ``ChooseAndSacrificeRest`` …): it reaches every
+    permanent its filter names (``reach`` all), or every player it names gives
+    up what the text leaves them no pick of ("Each player chooses ... then
+    sacrifices the rest" — Global Ruin, phase's ``ChooseAndSacrificeRest``:
+    ``each_player`` with no ``giver``). An edict on each player, who picks the
+    permanent, is an answer (Grave Pact: ``edict_each``)."""
+    return link.reach == "all" or (link.each_player and not link.giver)
+
+
+def _answer_links(card: dict) -> list[list[DeathLink]]:
+    """The card's removal answers on the links, each a list of the links of one
+    instruction: a removal link the template's rows count
+    (``labels.removes_for_the_row``: no planeswalker's ultimate, the
+    coordinator's G118) that is no sweep (:func:`_sweeps`: the board-wipe
+    job's). The
+    damage links of one instruction (:data:`_DAMAGE_ROUTES`: "any target" is a
+    creature's, a planeswalker's and a battle's) are one answer."""
+    answers: list[list[DeathLink]] = []
+    damage: dict[tuple, list[DeathLink]] = {}
+    for link in removal_links(card):
+        if not removes_for_the_row(link) or _sweeps(link):
+            continue
+        if link.route not in _DAMAGE_ROUTES:
+            answers.append([link])
+            continue
+        key = (
+            link.card,
+            link.ability,
+            link.delivery,
+            link.verb,
+            link.amount,
+            link.targeted,
+            link.whose,
+            link.narrowed,
+            link.conditional,
+            link.branch,
+        )
+        if key not in damage:
+            damage[key] = []
+            answers.append(damage[key])
+        damage[key].append(link)
+    return answers
+
+
+def _ability_units(tree: ConceptTree, link: DeathLink) -> list[AbilityUnit]:
+    """The units of ``tree`` the link's ability is (``DeathLink.ability``, the
+    key ``deaths.ability_key`` gives each unit); where no unit holds that key
+    (an Aura's abilities on its creature, keyed together: ``host``), the
+    activated units of the face for a link an activation delivers; of those,
+    the ones whose effects hold the link's instruction (``DeathLink.verb``)."""
+    units = [
+        unit
+        for index, unit in enumerate(tree.units)
+        if ability_key(tree, index, unit) == link.ability
+    ]
+    if not units and (link.via or link.delivery) == "activated":
+        units = [unit for unit in tree.units if unit.kind == "Activated"]
+    # a key several abilities share (``tap``: Flamewright's two {T}
+    # abilities): the units holding the link's instruction (``verb``)
+    held = [u for u in units if any(tag_of(c.node) == link.verb for c in u.effects)]
+    return held or units
+
+
+def _unit_kind(unit: AbilityUnit) -> str:
+    """The base kind (``_common.unit_kind``), with ``activated_sac`` for an
+    activation that asks a non-mana cost beyond tapping (a sacrifice, a life
+    payment, a discard): the one-shot or conditional shape (Goblin Firebomb,
+    Aetherflux)."""
     kind = unit_kind(unit)
     if kind == "activated":
         leaves = {tag_of(n) for n in iter_cost_leaves(getattr(unit.node, "cost", None))}
@@ -154,62 +206,69 @@ def _unit_kind(unit: AbilityUnit | None) -> str:
     return kind
 
 
+def _activation_kind(units: Sequence[AbilityUnit]) -> str:
+    """An activated ability's kind (:func:`_unit_kind`): ``activated`` where
+    one of its units asks only mana and tapping, ``activated_sac`` where each
+    asks more."""
+    kinds = {_unit_kind(unit) for unit in units if unit.kind == "Activated"}
+    return "activated_sac" if kinds and "activated" not in kinds else "activated"
+
+
+def _delivery_kind(link: DeathLink, units: Sequence[AbilityUnit]) -> str:
+    """The answer's kind off the link's delivery (``via`` for a delayed
+    trigger: the ability that creates it)."""
+    delivery = link.via or link.delivery
+    if delivery in ("spell", "on_resolution"):
+        return "spell"
+    if delivery == "activated":
+        return _activation_kind(units)
+    if delivery.startswith("triggered:"):
+        return "etb" if delivery.removeprefix("triggered:") in ENTERS else "trigger"
+    if delivery.startswith("granted:"):
+        return "granted"
+    return "static"
+
+
+def _answer(
+    card: dict, trees: Sequence[ConceptTree], links: list[DeathLink]
+) -> _Answer:
+    """One answer off the links of one instruction (:func:`_answer_links`)."""
+    link = links[0]
+    tree = next((t for t in trees if t.name == link.card), None)
+    units = _ability_units(tree, link) if tree is not None else []
+    kind = _delivery_kind(link, units)
+    if kind.startswith("activated"):
+        instant = any(at_instant_speed(tree, u) for u in units) if units else True
+    else:
+        instant = tree is not None and at_instant_speed(tree, None)
+    types = frozenset(t for lk in links for t in lk.types)
+    return _Answer(
+        mode=_mode(link),
+        breadth=_breadth(types),
+        conditional=link.conditional
+        or link.cast_elsewhere
+        or any(not t.startswith(_TYPE_WORDS) for t in link.narrowed)
+        or card.get("name") in _CONDITION_DROPPED,
+        amount=link.amount,
+        kind=kind,
+        instant=instant,
+        act_mana=link.mana if kind.startswith("activated") else None,
+        edict_each=link.route == "sacrifice"
+        and bool(link.giver)
+        and link.each_player
+        and link.certain,
+        opp_only=link.whose == "theirs",
+        until_leaves=link.back == "until_leaves",
+        creatures=any(lk.creature for lk in links),
+    )
+
+
 def _answers(card: dict) -> list[_Answer]:
-    out: list[_Answer] = []
-    # The public seam ``twohg_scan`` reads too: it keeps the edicts phase parses
-    # with no player named (Papalymo Totolymo), served by the ledger's ident.
-    trees = signal_trees_for(card, bulk=card)
-    unit_of = {id(c): u for tree in trees for u in tree.units for c in u.effects}
-    tree_of = {id(c): t for t in trees for u in t.units for c in u.effects}
-    found = [
-        (c, t, False)
-        for c, t in removal_edict_answers(card, "removal", soft=True, trees=trees)
-    ]
-    found += [
-        (c, t, True) for c, t in removal_edict_answers(card, "edict", trees=trees)
-    ]
-    # The edicts a player must make: a sacrifice another player may decline
-    # (its link not ``certain``) is an answer, but takes no ``edict_each``
-    # weight, fitted on forced edicts (the owner's ruling of 2026-12-12).
-    must = {
-        id(c) for c, _ in removal_edict_answers(card, "edict", trees=trees, must=True)
-    }
-    for c, types, edict in found:
-        if (tag_of(c.node) or "") in MASS_TAGS:
-            continue
-        unit = unit_of.get(id(c))
-        tree = tree_of.get(id(c)) or (trees[0] if trees else None)
-        filt = effect_filter(c.node)
-        preds = [p for p in filter_predicates(filt) if p != "Another"]
-        reach = (
-            effect_player_reach(unit.node, c.node)
-            if edict and unit is not None
-            else None
-        )
-        out.append(
-            _Answer(
-                mode=_mode(c, edict=edict),
-                breadth=_breadth(types),
-                conditional=bool(preds)
-                or filter_mana_value_floor(filt) is not None
-                or (
-                    unit is not None
-                    and getattr(unit.node, "condition", None) is not None
-                )
-                or card.get("name") in _CONDITION_DROPPED,
-                amount=_amount(c),
-                kind=_unit_kind(unit),
-                instant=tree is not None and at_instant_speed(tree, unit),
-                act_mana=activation_mana(unit),
-                edict_each=reach in ("opponents", "per_opponent", "each")
-                and id(c) in must,
-                opp_only=filter_controller(filt) == "Opponent",
-                until_leaves=unit is not None
-                and exiles_until_host_leaves(tree, unit, c.node),
-                creatures=bool({"Creature", "Any", "Permanent"} & set(types)),
-            )
-        )
-    out.extend(_counter_answers(trees))
+    """The card's answers: its removal on the links (:func:`_answer_links`),
+    and, hand-written, the spells it counters (:func:`_counter_answers`)."""
+    trees = trees_for(card, bulk=card)
+    out = [_answer(card, trees, links) for links in _answer_links(card)]
+    out.extend(_counter_answers(signal_trees_for(card, bulk=card)))
     return out
 
 
@@ -397,7 +456,7 @@ def features(card: dict) -> dict[str, float] | None:
         answers,
         key=lambda a: (
             a.breadth,
-            a.mode in ("exile", "destroy", "tuck", "edict"),
+            a.mode in ("exile", "destroy", "tuck", "edict", "sacrifice"),
             not a.conditional,
         ),
     )
@@ -407,11 +466,13 @@ def features(card: dict) -> dict[str, float] | None:
     instant = best.instant
     cost = _removal_cost(card, answers)
     unconditional = not best.conditional
+    # The link's fixed amount (``DeathLink.amount``): an X or a count is none,
+    # and reads as a kill.
     small = (
-        best.mode in ("damage", "shrink", "counters")
+        best.mode in ("damage", "shrink")
         and best.amount is not None
         and best.amount < KILL_SIZE
-    ) or (best.mode in ("damage", "shrink") and best.amount is None)
+    )
     kinds = {a.kind for a in answers}
     trees = signal_trees_for(card, bulk=card) if best.until_leaves else ()
     trees_all = signal_trees_for(card, bulk=card)
