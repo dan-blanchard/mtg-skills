@@ -184,3 +184,23 @@ the kept count and the chooser's scope.
   dump is the coordinator's.
 - The probe ran on the views' code before the last docstring edit (`8edac378`, the tree
   of 41ac9a11 but one docstring line of `shrinks_en_masse`).
+
+### The independent check and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent check (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-views.md`, a
+  checklist: the slice moves nothing): merge. Nothing reads the four views (`KEY_VIEWS`
+  is indexed by name with existing keys; one test iterates it and passes); each view is
+  a condition on link facts only and matches the table above; its own recount of
+  `mass_bounce` from the saved probe gives 51 / 3 / 5; the class counts sum to every
+  header, so no one-sided card is unclassed; ten cards read from their text fit their
+  classes.
+- The coordinator's G152: the 155 each-player edicts stay out of the board-wipe keys
+  (reading (b) above); the `mass_removal` key slice adds the clause.
+- No scoring run: the proof shows nothing the tuner reads moved.
+- The merge gate: the branch rebased onto main d4a3d038; ONE full dump of the rebased
+  head 401fc780 from main's checkout against main's baseline `1699dcf3…`
+  (`~/mtg/tuner-work/cause-graph/impact/wipe-views/dump-401fc780/`,
+  `verdict-mine-401fc780.txt`): numbers, card basics, link facts, link values, lanes
+  and need pages on both boards none; "nothing the tuner reads moved". CI's checks on
+  that head pass (the whole mtg-utils suite 16,234 passed, deck-forge 3,023).
+
