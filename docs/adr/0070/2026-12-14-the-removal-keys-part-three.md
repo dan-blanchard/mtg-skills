@@ -358,7 +358,7 @@ to its own controller alone is not burn (the read's bare-`Controller` exclusion:
 Aftershock's "3 damage to you"); a planeswalker's ultimate is not held back (the nested
 read takes an emblem's granted damage), so a walker whose only damage that can hit a player
 is its ultimate is in the preset, as on main: Chandra, Spark Hunter, Koth of the Hammer,
-Koth, Fire of Resistance, Lukka, Wayward Bonder, Lukka, Coppercoat Outcast, Narset of the
+Koth, Fire of Resistance, Mila, Crafty Companion // Lukka, Wayward Bonder, Lukka, Coppercoat Outcast, Narset of the
 Ancient Way, Ral, Izzet Viceroy, Nicol Bolas, Planeswalker, Nicol Bolas, the Deceiver,
 Kaya, Orzhov Usurper, The Royal Scions and Sorin the Mirthless (read from their texts, not
 checked against `reads.is_ultimate`). Whether an ultimate's damage is burn is an offer for
@@ -383,7 +383,7 @@ twin restored fails the ledger pins. The full dump of 92a2df46 against main's ba
 `f3e21dac…` (`verdict-92a2df46-vs-main.txt`): numbers none on 850,728 cells, card basics
 none, link facts and link values 0 cards, the need-read numbers none, need pages 503 / 342
 with none changed, the table scan 31 rows ok; VERDICT: TUNER-READ VALUES MOVED (scoring
-run needed): lanes on 3,430 cards (`lanes-breakdown-92a2df46.txt`): 344 on the key (188
+run needed): lanes on 3,430 cards (`lanes-breakdown-92a2df46.txt`): 350 on the key (188
 out, 162 in, as reviewed), six of them also on `voltron_matters|you|carrier`, and 3,080
 gaining `removal|you|target` alone; no `damage` subject anywhere, so the reviewed build's
 four cards that moved on `damage` alone no longer move.

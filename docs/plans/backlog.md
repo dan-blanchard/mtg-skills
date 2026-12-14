@@ -182,7 +182,9 @@ labels, part three: the removal key", 2026-12-14; outputs
   Brawl). Read by the subject and `labels._sacrifices_its_target` only (no number): with
   the crimes slice, which reads the same fact.
 - (low) Gilded Ambusher's "deals damage to them" (each opponent) is read as damage to a
-  creature (in the key on main and here): one more of G125 (1)'s shape.
+  creature (in the key on main and here; since fix round 1 it is also out of the `burn`
+  preset, where it was on main by the key: its "deals damage to them" (each opponent)
+  holds no `direct_damage`): one more of G125 (1)'s shape.
 - **Incriminate and Star Athlete** hold a targeted sacrifice the view does not take (the
   player picks one of two targets; the controller may decline): as G125 (4) words it.
 
