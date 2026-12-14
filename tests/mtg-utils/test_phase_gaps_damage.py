@@ -206,16 +206,33 @@ def test_shrink_is_still_a_residue_canary(name):
     )
 
 
-@pytest.mark.parametrize("name", _DEBUFF_STATICS)
+#: The residues the recovery stage still reads; Death's Approach's and Disturbing
+#: Conversion's parked line is rewritten first by ``misparsed_shapes``' parked
+#: static pump row (``_parked_static_pump``), so no ``debuff`` concept is left.
+_RECOVERED_DEBUFFS = ["Nuclear Fallout", "Sewer Plague"]
+_REWRITTEN_DEBUFFS = ["Death's Approach", "Disturbing Conversion"]
+
+
+@pytest.mark.parametrize("name", _RECOVERED_DEBUFFS)
 def test_recovered_shrink_serves_debuff_makers(name):
     assert _recovered(name, "debuff")
     assert "debuff_makers|any|" in _idents(name)
 
 
-def test_foul_renewal_shrink_recovers_from_its_binding_sentence():
-    """Foul Renewal's -X/-X survives only as its "where X is …" binding; the
-    ``debuff`` row reads the binding's sentence, for the verb its X sizes."""
-    assert _recovered("Foul Renewal", "debuff")
+@pytest.mark.parametrize("name", _REWRITTEN_DEBUFFS)
+def test_rewritten_static_shrink_serves_debuff_makers(name):
+    """The typed static the parked static pump row writes (its negative
+    ``AddDynamicPower``) serves the static-shrink read, not the residue."""
+    assert not _recovered(name, "debuff")
+    assert "debuff_makers|any|" in _idents(name)
+
+
+def test_foul_renewal_shrink_is_served_by_its_rewritten_pump():
+    """Foul Renewal's -X/-X survived only as its "where X is …" binding; the
+    parked pump row (``misparsed_shapes._parked_pump``, a targeted subject) now
+    writes the typed ``Pump``, whose ``Variable`` "-X" the negative-pump read
+    serves, so no ``debuff`` concept is left."""
+    assert not _recovered("Foul Renewal", "debuff")
     assert "debuff_makers|any|" in _idents("Foul Renewal")
 
 

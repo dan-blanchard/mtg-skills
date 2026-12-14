@@ -212,10 +212,12 @@ def test_a_binding_parked_twice_recovers_each_verb_once():
     assert sum(tag_of(c.node) == "Unimplemented" for c in granted) == 2
 
 
-def test_foul_renewal_binding_recovers_as_a_debuff():
+def test_foul_renewal_binding_is_rewritten_before_recovery():
     """Foul Renewal's "Target creature gets -X/-X until end of turn, where X is …"
-    — the ``debuff`` row reads its binding's sentence too (CR 613.4c)."""
-    assert "debuff" in _recovered("Foul Renewal")
+    was read by the ``debuff`` row off its binding's sentence (CR 613.4c); the
+    parked pump row (``misparsed_shapes._parked_pump``, a targeted subject) now
+    types the pump first, so no binding is left to recover."""
+    assert "debuff" not in _recovered("Foul Renewal")
 
 
 def test_a_parked_class_cost_reduction_recovers_nothing():
