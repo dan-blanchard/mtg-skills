@@ -3,11 +3,11 @@
 Four real targeted shrinks had no toughness-reduction link, so they fell out of the
 `removal` preset's toughness arm (the 60-card interaction count, the amendment "the
 removal preset's toughness arm reads its view"; the owner's "Merge now, fix next"): Dark
-Salvation, Foul Renewal, Death's Approach and Attempted Murder. Three now have their
-link, each fixed once for its shape in the correction layer (`misparsed_shapes`, through
-the shared clause grammar), and each amount read by the existing reading; the fourth,
-Attempted Murder, needs a reading of its amount the code does not have and is left for
-the owner (below). Outputs: `~/mtg/tuner-work/cause-graph/impact/four-shrinks/` (card
+Salvation, Foul Renewal, Death's Approach and Attempted Murder. Each now has its link,
+fixed once for its shape in the correction layer (`misparsed_shapes`, through the shared
+clause grammar), and each amount read by the existing reading, a kill of no fixed size.
+The first build stopped on Attempted Murder, whose amount no reading of the code covered;
+the coordinator's G141 settled it (below), and its row followed (23798e84). Outputs: `~/mtg/tuner-work/cause-graph/impact/four-shrinks/` (card
 texts from `proof-kit card`, rule texts from `rules-lookup` on the 2026-06-19 rules file;
 `scan_shapes.py` → `scan_shapes.txt`, the raw card-data census of each shape;
 `probe_trees.py`, `probe_raw.py`; the census `census.py` → `census-<sha>.json`, run on
@@ -81,7 +81,17 @@ outputs; the quick comparison and the standing checks).
    "For each … result" clauses as `unparsed_quantity` residues; the recovery stage reads
    the first as `place_counter`, which has no route. Phase has no form for a count of
    results over X dice (no `RollDie` in the card-data has results with a count other than
-   one), so a typed rewrite would have to invent the amount. STOPPED (below); no change.
+   one). Fix (G141, 23798e84): a new row, `_die_result_counters`, for an
+   `unparsed_quantity` residue right after a `RollDie` typed with no results, in a chain
+   that names an object before it, whose clause the grammar reads as counters on "that
+   creature" for each even or odd result and nothing more
+   (`clause_grammar.die_result_counters`), written as a `PutCounter` of that kind on the
+   `ParentTarget` (phase's "that creature" after its `TargetOnly`), its count the dice's
+   own count copied from the roll (the bare `Variable` X; the parity and the counters a
+   result puts unread). The only such residue in the card-data (Clown Car's "on ~" and
+   Icing Manipulator's "on a creature of your choice", Un-cards, are not read). The Storm
+   Crow half stays parked. Layer: `misparsed_shapes` through the shared clause grammar;
+   canary `test_die_result_counters_canary`.
 
 **Retribution**, beside them: its links today are one, the -1/-1 counter on "the other"
 (`PutCounter` on phase's `TrackedSet`, `route` shrink, `reach` one, `whose` either,
@@ -105,6 +115,9 @@ read the same number, and none is a board count:
   is read so on main); static links carry neither `counts` nor `counted_amount`. No board
   carries a count of an opponent's graveyard (`mana._counts`: creatures, lands, a tribe,
   their cards in hand, power, devotion, colours). Unsized.
+- Attempted Murder: the count is the dice's `Variable` X (`amount_x`; a `PutCounter`'s
+  count is no `amount` / `toughness` / `power` field the count reads look at), so no
+  fixed amount: a kill of no fixed size (G141, reading A).
 - Dark Salvation: the toughness is a `Quantity` counting Zombies the target player
   controls; `deaths._resource_count` reads an `ObjectCount` as counted only where its
   controller is you (or it counts attackers), so this is no such count (as a count of
@@ -155,33 +168,46 @@ single target is held until a creature is there (`Board.timed_takes` 1.0); no co
   0.8148, inside. (The first run read the removal class's row by mistake, 0.7830, outside;
   the code's class is `other`, an enchantment.)
 
-### Stopped: Attempted Murder's amount (both readings; nothing decided)
+### Attempted Murder's amount: stopped, then settled by G141
 
-`attempted_murder.py` → `attempted-murder.txt`: the link a typed targeted shrink sorcery
-of its class would have (Dark Salvation's, its amount replaced), on each board, theirs:
+The first build stopped on it. `attempted_murder.py` → `attempted-murder.txt`: the link
+a typed targeted shrink sorcery of its class would have (Dark Salvation's, its amount
+replaced), on each board, theirs:
 
 | | limited | Brawl | Commander |
 |---|---:|---:|---:|
 | A: a kill of no fixed size (`unsized`, as a picked X or a counted amount reads one target) | 0.6830 | 0.6846 | 0.7656 |
 | B: the dice read out (X the cast turn's mana less 2, `with_x`'s reading floored; 2m counters with chance C(X, m)/2^X, each at the toughness table) | 0.5315 | 0.5914 | 0.6860 |
 
-Today it reads 0 and is in no removal row. Reading A needs a typed node the card-data
-does not have; reading B needs a die-results amount the number does not read.
+It read 0 and was in no removal row. The coordinator's G141: reading A, the existing
+reading the other three take (its counters are counted off an X paid in mana through
+dice; no new reading for one card).
+
+The census of the row (`census.py` → `census-23798e84.json`, against the build before it,
+`census-55fa5686.json`; `analyse.py` → `census-23798e84.txt`; `numbers.py` →
+`numbers-g141-<sha>.json`): records, leave links, the toughness arm and idents move on
+Attempted Murder alone (one targeted `PutCounter` shrink link, `crime_makers|you|`
+gained, `removal|you|` unmoved), no error either side. Its number, theirs, 0 → 0.6830
+limited, 0.6846 Brawl, 0.7656 Commander (reading A's figures to the digit); it enters the
+removal row on every board, no wipe row, and the toughness arm.
 
 ### What stays known wrong
 
 - Dark Salvation's token clause ("Target player creates X 2/2 black Zombie creature
   tokens") stays dropped: no token link and no body count, and its count's "that player"
   names a target player the tree no longer has.
-- Attempted Murder: no link (stopped above); its Storm Crows are parked too.
+- Attempted Murder: its count is the dice's X, its parity and two counters a result
+  unread (a kill of no fixed size, G141); its Storm Crows stay parked (no token link).
 - Death's Approach's X and Foul Renewal's X are unbound: a lane that read a static's or a
   pump's count would see the bare X.
 - Retribution's sacrifice half has no link; its counter is untargeted (the toughness arm's
   backlog entry).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (settled by G141)
 
-`odd_offers.py` → `odd-offers.txt`, theirs side:
+Settled by the coordinator's G141: Attempted Murder takes reading A; Foul Renewal and
+Dark Salvation stay at the kill of no fixed size, the existing reading, as built. The
+readings put (`odd_offers.py` → `odd-offers.txt`, theirs side):
 
 - Foul Renewal's X is the toughness of a creature card its player picks from their own
   graveyard. As built, a picked X (a kill of any creature): 0.7697 Commander, 0.6978
@@ -212,6 +238,17 @@ does not have; reading B needs a die-results amount the number does not read.
   `test_links_*.py`, `test_misparsed_shapes.py`, `test_theme_presets.py`,
   `test_removal_preset_toughness_arm.py` (5,180 passed, 965 skipped), and
   `test_roles.py`, `test_signal_keys_real_cards.py` from `deck-forge` (552 passed).
+- G141's row (23798e84): Attempted Murder's case in the link test, its canary and the
+  grammar test (`die_result_counters`: Attempted Murder's clause and a +1/+1 one read;
+  "on ~", "on a creature of your choice" and a token clause not). Mutation 6
+  (`mutations.txt`): without the row, its canary and link test fail. Pytest as below
+  (5,187 passed, 965 skipped; `deck-forge` 552 passed). The quick comparison of 23798e84
+  against the same baseline (`quick-23798e84-verdict.txt`): the movers are the six cards
+  (the five below and Attempted Murder) and no others, lanes on those and Hapato's Might,
+  0 of 300 sampled clean cards differ; need pages change only by the four legal cards
+  entering (`quick-23798e84-need-pages.txt`: Attempted Murder 311 Commander pages, not
+  Brawl-legal). The standing checks on 23798e84: PASS (40 PASS, 0 known fail, 0 fail; c
+  PASS).
 - The quick comparison of 63bd69ff against main's baseline (2fed03d2, f1ebf68e;
   `quick-63bd69ff-verdict.txt`): the movers are the census's and no others: `theirs`,
   `yours`, `events`, `removal_row` and label booleans on the five cards that gained a
