@@ -38,7 +38,7 @@ hand recomputation `hand-recomputation.txt` by `hand_inputs.py`, `hand-inputs-ba
   targets, it checks whether the targets are still legal. … If all its targets, for every instance
   of the word 'target,' are now illegal, the spell or ability doesn't resolve." So the target is
   "a creature an opponent controls" when the spell resolves, and "that player" (its controller) is
-  an opponent (CR 102.3: "a player's opponents are all players not on their team").
+  an opponent (CR 102.3: "the player’s opponents are all players not on their team").
 - CR 109.5 ("The words 'you' and 'your' on an object refer to the object's controller …") names the
   spell's controller, not the target's; phase names the target's controller
   `ParentTargetController`.
@@ -94,7 +94,7 @@ precons holds one of the seven.
 
 ### The hand recomputation
 
-Alpha Brawl's own side on Commander before the fix (`hand-recomputation.txt`): cast_by(8) 0.78804
+Alpha Brawl's own side on Commander before the fix (`hand-recomputation.txt`): cast_by(8) of the instant-or-sorcery arrival class 0.78804 (a plain on-curve cast_by(8) is 0.835)
 (arrival modelled with limited's hold, stated, over the measured reaches) x 1 player x 2.73 of your
 creatures (the board's) x 1.00 (unsized, E15) x 0.5 (`other_narrowing`, stated, for `DistinctFrom`)
 = 1.07567; built 1.075675: your creatures counted, which the text never takes. After: 0. Its
@@ -127,6 +127,9 @@ side before: 0.86717 x 2.73 x 0.29 (token share, carried) x 0.5 = 0.68654, built
 
 ### What stays known wrong
 
+- The side is read with no unit (`filter_controller_side`), so a target's controller that
+  the overlay corrections re-read would not reach it; no card in the census has one.
+
 - Alpha Brawl's damage-back link reads as a sure kill at `kill_level` with `counts`
   `power:yours`, though the target dies only if that player's other creatures have enough power;
   its second link reads no target (the backlog, "Targeted removals read untargeted"); its "each
@@ -134,7 +137,10 @@ side before: 0.86717 x 2.73 x 0.29 (token share, carried) x 0.5 = 0.68654, built
 - The other object-controller tags (`ParentTargetOwner`, `TriggeringSourceController`, …) are not
   read by the side of their object; no card of the census needs it.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G165: as built)
+
+G165: a second target "that player controls" after a first target an opponent controls is
+that opponent's, the same decision as the sweeps (Mutiny, Breaking of the Fellowship).
 
 1. Mutiny and Breaking of the Fellowship, outside the five the brief named. (a) As built: the same
    read gives their second target ("another target creature that player controls") `theirs`, so

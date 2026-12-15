@@ -64,7 +64,7 @@ def test_a_sweep_of_an_opponents_targets_controller_is_theirs(name):
 def test_it_reads_nothing_on_your_own_side(name):
     """Every counted link of the card on your own side reads 0 on Commander,
     the sweep's included, and so does the card (Alpha Brawl read 1.076 of
-    your creatures a game, Legion's End's rider 0.343, before)."""
+    your creatures a game, Legion's End's rider 0.687, before)."""
     card = test_card(name)
     for link in counted_links(card, share=side_share("yours")):
         assert card_link_impact(card, link, COMMANDER, "yours") == 0
@@ -77,3 +77,13 @@ def test_a_sweep_after_any_creature_stays_either(name):
     for link in _sweeps(name):
         assert link.whose == "either"
     assert impact(card, COMMANDER, "yours")[0] > 0
+
+
+def test_a_second_target_of_that_player_is_theirs_too():
+    """ "Target creature an opponent controls deals damage equal to its power
+    to another target creature that player controls" (Mutiny): the second
+    target is that opponent's, so the card reads nothing of yours on
+    Commander (0.637 before) and its opposing number stands."""
+    card = test_card("Mutiny")
+    assert impact(card, COMMANDER, "yours")[0] == 0
+    assert 0.70 <= impact(card, COMMANDER, "theirs")[0] <= 0.73
