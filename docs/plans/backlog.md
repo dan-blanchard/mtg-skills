@@ -181,13 +181,11 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   its chapter I made of up to one artifact an opponent), and may now hold no removal
   ident for that delayed artifact removal: check, and serve it by the `removal` key if
   so.
-- **The side of a "that player" sweep after a target an opponent controls** (the rider's
-  one-player slice, the coordinator's G162, 2026-12-14): Deputy of Detention, Legion's End,
-  Legions to Ashes, Flames of the Raze-Boar and Alpha Brawl read `whose` `either`, so their
-  own-side numbers (Alpha Brawl 1.076, Legion's End's rider 0.343 on Commander) count
-  creatures of yours their text never takes: read the side of `ParentTargetController`
-  from the parent target's controller, in a slice of its own. Alpha Brawl's damage-back
-  link is read as a sure kill, and its "each other creature" keeps the stated half.
+- **Alpha Brawl's damage back** (left by ADR-0070's amendment "a 'that player' sweep after
+  a target an opponent controls takes nothing of yours", 2026-12-15): its damage-back link is
+  read as a sure kill at `kill_level` with `counts` `power:yours`, though the target dies only
+  if that player's other creatures have enough power; its "each other creature" keeps the
+  stated `DistinctFrom` half.
 - **A stale comment in `links/labels.py`** (the one-combat removal key's check, 2026-12-14):
   "one link is in at most one of `removes_one`, …" is no longer strictly true: a
   `one_combat` link of reach `all` is in `removes_one` and is a sweep by the label. Fix
@@ -764,16 +762,6 @@ labels: the link gaps the census found", 2026-12-13; census
   review, 2026-12-14): its `Not` ("not named Detention Sphere") reads the targeted exile at
   0.408 (per use 0.506, where a plain kill reads 0.915), so on limited the card's number is
   its rider at a stated half.
-- **A "that player" sweep after an opponent's target reads your side too** (seen with
-  Deputy of Detention, Legion's End; ADR-0070's amendment "a same-name rider that takes one
-  player's permanents counts one player", which gave these sweeps `one_player`): phase's
-  `ParentTargetController` sweeps (Deputy of Detention, Legion's End, Legions to Ashes,
-  Flames of the Raze-Boar, Alpha Brawl) read `whose` `either`, though their target is an
-  opponent's, so "that player" is an opponent and the sweep takes nothing of yours (Legion's
-  End's rider 0.687 of your creatures on Commander once the `DistinctFrom` half is gone,
-  Alpha Brawl's 1.076). Needs: the side of `ParentTargetController` read from the parent
-  target's filter, an odd offer in that amendment. Alpha Brawl now leaves Commander's
-  board-wipe row (one player's creatures, the amendment's second odd offer).
 - **A typed trigger's event qualifier reads no condition** (seen with Rumbling
   Aftershocks): a filter on the event ("Whenever you cast a spell from your graveyard" —
   Burning Vengeance; "a black spell" — Deathbringer Liege) is read as no condition by the
