@@ -191,7 +191,12 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   deck-read `one_sided` reads no colour (All Is Dust in an Eldrazi deck whose own board is
   colorless); a colour count in an `Or` / `And` arm is read by neither new shared read (no card
   today); Ugin, the Spirit Dragon's −X surely kills a coloured commander though its X is the
-  caster's, as every caster-set bound reads. Its odd offers wait on the coordinator.
+  caster's, as a caster-set mana-value bound reads (Pernicious Deed a sure kill; a
+  caster-picked power bound none: Expel the Interlopers). Its odd offers wait on the coordinator.
+- **`trees.object_facts` reads no colours for a `transform` / `modal_dfc` record** (the adapter
+  omits its top-level `colors`), so every `HasColor` / `ColorCount` read of such an object sees it
+  colorless (the independent review of "a sweep of 'one or more colors' is not narrow"; its
+  fix round 1 reads the front face, CR 712.8d, in the board-wipe commander checks only).
 - **Left by the board-wipe keys' part two** (ADR-0070's amendment "the board-wipe lanes
   become labels, part two", its review of 2026-12-14): (b) Call to the Void (each player picks one creature they control and one they don't)
   reads as reach `all` and now holds the creature subject too: two picks a player, the

@@ -49,7 +49,10 @@ Atrocity), survives All Is Dust, and a coloured one does not. All Is Dust's ruli
   answers True only where the colour count admits it. Both ask a second new shared read,
   `crosswalk.reads.color_count_admits(filt, colors)`, of the commander's colours as
   `trees.object_facts` already reads them, the record's `colors` (the rules' colours: a devoid
-  card's record has none). The commander's mana cost is not parsed.
+  card's record has none) (a double-faced commander's record carries none at its top level: its
+  front face's colours, CR 712.8d: "While a double-faced permanent has its front face up, it has
+  only the characteristics of its front face"; `board_wipe._colours` over `_front_field`, the
+  face read `_size` already did, fix round 1). The commander's mana cost is not parsed.
 - Ravnica at War ("Exile all multicolored permanents", `ColorCount` GE 2) keeps its reading:
   narrow, no spares, −0.05.
 
@@ -102,8 +105,12 @@ figures.
   the deck-read `one_sided` reads no colour, so All Is Dust in an Eldrazi deck whose own board is
   colorless reads symmetric.
 - A colour count inside an `Or` / `And` arm is read by neither shared read (no card today).
-- Ugin's −X surely kills a coloured commander though its X is the caster's, as the read takes
-  every caster-set bound (`_tree_sweeps` drops a sized predicate the caster sets).
+- Ugin's −X surely kills a coloured commander though its X is the caster's, as the read takes a
+  caster-set mana-value bound (Pernicious Deed reads a sure kill); a caster-picked power bound
+  reads none (Expel the Interlopers, `power_bound_hits`).
+- `trees.object_facts` reads no colours for a `transform` / `modal_dfc` record (the adapter
+  omits its top-level `colors`), so every `HasColor` / `ColorCount` read of such an object sees it
+  colorless; only the two commander checks here read the front face (the backlog).
 - From the sacrifice-all slice, still: Killing Wave's `kills_commander`; Living End's `NO_COST`;
   the mass returns; Wave of Vitriol's lands.
 
