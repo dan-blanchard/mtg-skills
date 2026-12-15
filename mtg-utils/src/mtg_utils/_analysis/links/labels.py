@@ -38,10 +38,11 @@ where a count or an offer is made.
 * :func:`drains` and :func:`gains_life` — the ways a card's own text makes
   another player lose life or be dealt damage, and makes its controller gain
   life (the life family). Nothing reads them yet.
-* :func:`counters_a_spell`, :func:`counters_hard` and
-  :func:`counters_an_ability` — the ways a card's own text counters another
-  player's spell, does so with no "unless" and no narrowing, and counters an
-  activated or triggered ability (the counter family). Nothing reads them yet.
+* :func:`counters_a_spell`, :func:`counters_hard`,
+  :func:`counters_an_ability` and :func:`counters_what_targets` — the ways a
+  card's own text counters another player's spell, does so outright and for
+  good, counters an activated or triggered ability, and counters what targets
+  a permanent or player of yours (the counter family). Nothing reads them yet.
 * :func:`blinks` / :func:`card_blink_links`, :func:`blinks_others` and
   :func:`blinks_itself` (:data:`BLINK_KEY_VIEWS`) — the exiles that come
   straight back to their controller, those a maker can aim at another
@@ -577,41 +578,73 @@ def gains_life(link: LifeLink) -> bool:
 
 
 #: Whose spell or ability a counter can take that another player controls:
-#: only another player's, or anyone's (a target spell can be an opponent's).
+#: only another player's, or anyone's (a target spell can be an opponent's: the
+#: coordinator's G176, "its controller aims it").
 _COUNTERED_THEIRS: frozenset[str] = frozenset({"theirs", "any"})
+
+#: Where a countered spell goes and comes back from: its owner's hand or
+#: library, or suspended (CR 614.1a: "instead" replaces 701.6a's graveyard).
+_COMES_BACK: frozenset[str] = frozenset(
+    {"hand", "library_top", "library_bottom", "suspended"}
+)
+
+#: The keyword deliveries of ward's own counter (CR 702.21a).
+_KEYWORD_DELIVERIES: frozenset[str] = frozenset({"keyword", "granted:keyword"})
 
 
 def counters_a_spell(link: CounteringLink) -> bool:
     """Whether a counter link is in the counter family's spell label: by an
     effect (CR 701.6a: every counter is one), it can counter a spell another
-    player controls (``what`` names a spell; ``whose`` theirs or any). A
-    counter of the card's own spell (a drawback: "If a player does, counter
-    this spell") or only of your own is out, as is a counter the tree names
-    nothing on the stack for."""
-    return "spell" in link.what and link.whose in _COUNTERED_THEIRS
+    player controls (``what`` names a spell; ``whose`` theirs or any), as
+    interaction: not a trigger on something becoming a target, nor ward
+    (``targeting``: protection by countering, :func:`counters_what_targets`;
+    the coordinator's G176). A counter of the card's own spell (a drawback:
+    "If a player does, counter this spell") or only of your own is out, as is a
+    counter the tree names nothing on the stack for."""
+    return (
+        "spell" in link.what and link.whose in _COUNTERED_THEIRS and not link.targeting
+    )
 
 
 def counters_hard(link: CounteringLink) -> bool:
-    """Whether a counter link counters another player's spell outright: in
-    :func:`counters_a_spell`, with no "unless" (CR 118.12a: its controller's
-    payment stops it), no card type or other narrowing the spell must meet,
-    and no condition of its own (the terms record's ``conditional``)."""
+    """Whether a counter link counters another player's spell outright and
+    for good: in :func:`counters_a_spell`, with no "unless" (CR 118.12a: its
+    controller's payment stops it), no card type or other narrowing the
+    spell must meet, on the whole target or on any arm of it that names a
+    spell (``arms``: Tale's End's legendary spell), no condition of its own
+    (the terms record's ``conditional``), and a destination the spell does
+    not come back from (no hand, library or suspension: Remand, Memory Lapse,
+    Delay; the coordinator's G176)."""
     return (
         counters_a_spell(link)
         and not link.unless_cost
         and not link.types
         and not link.narrowed
+        and all(not a.types and not a.narrowed for a in link.arms if "spell" in a.what)
         and not link.conditional
+        and link.destination not in _COMES_BACK
     )
 
 
 def counters_an_ability(link: CounteringLink) -> bool:
     """Whether a counter link can counter an activated or triggered ability
     another player controls (CR 113.9: only an effect that "specifically
-    counter[s] abilities" can)."""
-    return bool({"activated", "triggered"} & set(link.what)) and (
-        link.whose in _COUNTERED_THEIRS
+    counter[s] abilities" can), as interaction: not a trigger on something
+    becoming a target, nor ward (:func:`counters_what_targets`)."""
+    return (
+        bool({"activated", "triggered"} & set(link.what))
+        and link.whose in _COUNTERED_THEIRS
+        and not link.targeting
     )
+
+
+def counters_what_targets(link: CounteringLink) -> bool:
+    """Whether a counter link protects by countering: a printed trigger on a
+    permanent or player of yours becoming the target of a spell or ability
+    (``targeting``: Frost Titan, Kira, Great Glass-Spinner, Amulet of
+    Safekeeping), countering it. Ward's own counter (``keyword``,
+    ``granted:keyword``) is in no view (the coordinator's G176)."""
+    return bool(link.targeting) and link.delivery not in _KEYWORD_DELIVERIES
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:
