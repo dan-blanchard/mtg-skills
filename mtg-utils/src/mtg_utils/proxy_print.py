@@ -30,6 +30,7 @@ import click
 
 from mtg_utils._http import cache_root
 from mtg_utils.bulk_loader import default_bulk_path
+from mtg_utils.card_colours import card_colours
 from mtg_utils.card_symbols import NO_SYMBOLS, SymbolSet, find_symbols
 from mtg_utils.deck import (
     CARD_TYPE_WORDS,
@@ -277,7 +278,7 @@ def _slot_xy(slot: int, page_w: float, page_h: float) -> tuple[float, float]:
 
 
 def _color_tag(card: dict) -> str:
-    cs = card.get("colors") or card.get("color_indicator") or []
+    cs = sorted(card_colours(card) or ())
     if not cs:
         return "C"
     return "".join(f"{{{c}}}" for c in cs)

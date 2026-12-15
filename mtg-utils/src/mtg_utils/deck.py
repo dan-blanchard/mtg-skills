@@ -32,6 +32,7 @@ from mtg_utils.card_classify import (
     is_land,
     land_fetch_profile,
 )
+from mtg_utils.card_colours import card_colours
 from mtg_utils.card_pool import CardPool
 from mtg_utils.names import normalize_card_name
 from mtg_utils.names import slug as slug  # noqa: PLC0414 (re-export; home is names.py)
@@ -161,7 +162,7 @@ def discover_tokens(
     def sort_key(rec: dict) -> tuple:
         t = rec["token"]
         is_artifact = "Artifact" in (t.get("type_line") or "")
-        cs = t.get("colors") or t.get("color_indicator") or []
+        cs = sorted(card_colours(t) or ())
         col = cs[0] if cs else "C"
         return (not is_artifact, color_order.get(col, 9), t.get("name") or "")
 

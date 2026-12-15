@@ -47,6 +47,7 @@ from mtg_utils._tuner.metrics import (
 from mtg_utils.card_classify import (
     land_search_fixes,
 )
+from mtg_utils.card_colours import card_colours
 from mtg_utils.deck import split_type_line
 from mtg_utils.theme_presets import _signal_idents_for
 
@@ -180,7 +181,7 @@ def deck_profile(classes: Sequence[CardClass]) -> tuple[Counter, Counter, Counte
             types[_CREATURE_TOKENS_GATE] += 1
         for kind in token_kinds:
             types[f"{kind} tokens"] += 1
-        for color in c.record.get("colors") or ():
+        for color in card_colours(c.record) or ():
             types[f"color:{str(color).lower()}"] += 1
     # A commander that makes permanents every creature type (Omo, Queen of
     # Vesuva's everything counters) fields every tribe: a lord, a tribal

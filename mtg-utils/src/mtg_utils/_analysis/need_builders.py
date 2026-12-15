@@ -40,6 +40,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_turn_constraint,
 )
 from mtg_utils._card_ir.mirror.runtime import MirrorVariant, TypedMirrorNode
+from mtg_utils.card_colours import card_colours
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.deaths import DeathWait
@@ -315,7 +316,7 @@ def _spell_floor_need(
             return False
         if arms and not any(a <= tw and not (non & tw) for a, non in arms):
             return False
-        if colorless and c.get("colors"):
+        if colorless and card_colours(c):
             return False
         if on_battlefield:
             return float(c.get("cmc") or 0) >= floor
@@ -1534,7 +1535,7 @@ def _payoff_needs(
                 "colorless spells",
                 desc,
                 predicate=lambda c: (
-                    not c.get("colors") and "land" not in _type_words(c)
+                    not card_colours(c) and "land" not in _type_words(c)
                 ),
             )
         elif key == "toughness_combat":

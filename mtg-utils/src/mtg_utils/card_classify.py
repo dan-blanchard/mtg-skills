@@ -39,6 +39,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils._name_index import NameIndex, build_name_index
+from mtg_utils.card_colours import card_colours
 
 SKIP_LAYOUTS = frozenset(
     # token / art_series / reversible_card are non-gameplay or cosmetic-reprint
@@ -1484,7 +1485,7 @@ def restricted_mana_pays(mana: RestrictedMana, spell: dict) -> bool:
     activate abilities) pays for no spell."""
     kinds = set(mana.kinds) - {"SpellType", "SpellTypeOrAbilityActivation"}
     line = classifying_type_line(spell).split(" // ")[0].lower()
-    colours = set(spell.get("colors") or ())
+    colours = card_colours(spell) or frozenset()
     if kinds - {"ChosenCreatureType", "SpellOnly", "XCostOnly"}:
         return False
     if "ChosenCreatureType" in kinds and not type_line_has(line, "creature"):

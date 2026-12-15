@@ -34,6 +34,7 @@ from mtg_utils.card_classify import (
     card_pt_int,
     type_line_has,
 )
+from mtg_utils.card_colours import card_colours
 from mtg_utils.theme_presets import CardView, _signal_idents_for
 
 _IC = re.IGNORECASE
@@ -415,12 +416,10 @@ def _compile(pat: str | None) -> re.Pattern[str] | None:
 
 
 def _is_colorless(card: dict) -> bool:
-    """Whether the card has no colour (CR 105.2c), read off its front face for a
-    double-faced card whose record carries the colours per face."""
-    colors = card.get("colors")
-    if colors is None:
-        faces = card.get("card_faces") or ()
-        colors = faces[0].get("colors") if faces else None
+    """Whether the card has no colour (CR 105.2c), by ``card_colours`` (a
+    double-faced card's front face's); a record stating no colour is not
+    colorless."""
+    colors = card_colours(card)
     return colors is not None and not colors
 
 

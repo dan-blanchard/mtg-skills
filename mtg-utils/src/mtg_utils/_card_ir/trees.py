@@ -1255,12 +1255,13 @@ def object_facts(card: dict, *, zone: FactsZone = "any") -> ObjectFacts:
     (``"battlefield"``), a card or spell (``"elsewhere"`` — Grist is a creature
     there), or ``"any"`` (``filter_admits`` decides per filter)."""
     from mtg_utils._card_ir.crosswalk.reads import object_facts_of
+    from mtg_utils.card_colours import card_colours
 
     cmc = card.get("cmc")
     return object_facts_of(
         trees_for(dict(card)),
         zone=zone,
-        colors=frozenset(card.get("colors") or ()),
+        colors=card_colours(card) or frozenset(),
         mana_value=int(cmc) if isinstance(cmc, (int, float)) else None,
         x_cost="{X}" in (card.get("mana_cost") or ""),
     )
