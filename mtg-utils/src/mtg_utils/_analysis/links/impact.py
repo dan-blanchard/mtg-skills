@@ -335,6 +335,25 @@ def _figure(*path: str) -> Any:  # noqa: ANN401 — a JSON leaf: a number, a tab
 
 _CONDITION: float = float(_figure("condition", "value"))
 
+
+@functools.cache
+def power_kept_input() -> Mapping[str, Any]:
+    """The measured loss to a sweep that spares "total power N or less"
+    (``data/power_bound_keep.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/power-bound-keep/power_bound_inputs.py``
+    from ``baseline.json``: the owner's decision of 2026-12-15, "what real
+    players lost, less a matched baseline"): by side, the creatures one player
+    lost to a real cast of Destined Confrontation beyond the mean of matched
+    quiet turns, by how many creatures that player had; its ``bound``, its
+    ``population`` and a ``boards`` flag (measured on limited, carried to
+    Brawl and Commander)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/power_bound_keep.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 #: The narrowing kinds about what a creature IS (presence reads them): colour,
 #: colour count, creature type, keyword, supertype, card type, historic,
 #: nontoken, and an "or" of them. Size bounds (power, toughness, mana value)

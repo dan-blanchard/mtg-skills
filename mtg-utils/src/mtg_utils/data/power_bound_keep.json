@@ -1,0 +1,321 @@
+{
+ "source": "impact/power-bound-keep/power_bound_inputs.py over impact/power-bound-keep/baseline.json (baseline.py, the table; three published kill-spell figures reproduced first; its three-creature row re-derived independently, impact/rederive-power-bound-baseline/answer.txt: 1.594 measured, 1.595 re-derived) and real_kept.json (real_kept.py, the open row's mean count); every path under ~/mtg/tuner-work/cause-graph/",
+ "statuses": {
+  "measured": "measured on limited and re-derived by a second agent",
+  "carried": "applied outside the population it was measured on",
+  "stated": "a rule or the owner's value, not a measurement"
+ },
+ "status": "measured",
+ "boards": {
+  "limited": "measured",
+  "brawl": "carried",
+  "commander": "carried"
+ },
+ "per": "creatures one player loses to one cast, beyond the mean of matched quiet turns (the same player, turn and board, no cast), by how many creatures that player had at the end of the turn before",
+ "population": "two-player limited (17Lands replays, strict games), set TLA: real single casts of Destined Confrontation on the caster's own turn with no attack, not busy (not_busy|levels01); the bound 4, printed power",
+ "measured_card": "Destined Confrontation",
+ "bound": 4,
+ "past_the_table": {
+  "status": "stated",
+  "rule": "a count at or past the open last row's floor keeps the creatures the last row kept, its mean count less its value, and loses every other: value + (count - mean_creatures), at least 0 and at most the count; no creature, nothing lost"
+ },
+ "other_bound": {
+  "status": "carried",
+  "rule": "a bound other than the measured one reads this table, carried"
+ },
+ "sides": {
+  "noncaster": {
+   "read_for": "the opponents side",
+   "rows": [
+    {
+     "creatures": "1",
+     "casts": 25,
+     "real": 0.72,
+     "control": 0.0038,
+     "value": 0.7162,
+     "sd": 0.4583,
+     "interval": [
+      0.5365,
+      0.8958
+     ],
+     "control_levels": {
+      "L0": 25,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": true
+    },
+    {
+     "creatures": "2",
+     "casts": 166,
+     "real": 0.9337,
+     "control": 0.0141,
+     "value": 0.9197,
+     "sd": 0.3504,
+     "interval": [
+      0.8664,
+      0.973
+     ],
+     "control_levels": {
+      "L0": 166,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "3",
+     "casts": 382,
+     "real": 1.6204,
+     "control": 0.0268,
+     "value": 1.5936,
+     "sd": 0.542,
+     "interval": [
+      1.5393,
+      1.648
+     ],
+     "control_levels": {
+      "L0": 382,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "4",
+     "casts": 465,
+     "real": 2.2774,
+     "control": 0.0354,
+     "value": 2.242,
+     "sd": 0.6418,
+     "interval": [
+      2.1837,
+      2.3004
+     ],
+     "control_levels": {
+      "L0": 465,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "5",
+     "casts": 285,
+     "real": 3.0175,
+     "control": 0.0371,
+     "value": 2.9805,
+     "sd": 0.7094,
+     "interval": [
+      2.8981,
+      3.0628
+     ],
+     "control_levels": {
+      "L0": 285,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "6+",
+     "casts": 198,
+     "real": 4.7273,
+     "control": 0.0465,
+     "value": 4.6808,
+     "sd": 2.0062,
+     "interval": [
+      4.4013,
+      4.9602
+     ],
+     "control_levels": {
+      "L0": 190,
+      "L1": 8,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false,
+     "floor": 6,
+     "mean_creatures": 6.9124,
+     "mean_creatures_source": "real_kept.json's '6+' N_before: the same casts' readable boards (the baseline's own rows carry no mean count); read only by the rule past the table",
+     "info_split": {
+      "6": {
+       "casts": 102,
+       "value": 3.8222
+      },
+      "7+": {
+       "casts": 96,
+       "value": 5.593
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "casts": 1521,
+    "real": 2.3978,
+    "value": 2.3656
+   }
+  },
+  "caster": {
+   "read_for": "the caster's own side",
+   "rows": [
+    {
+     "creatures": "0",
+     "casts": 382,
+     "real": 0.0,
+     "control": 0.0,
+     "value": 0.0,
+     "sd": 0.0,
+     "interval": [
+      0.0,
+      0.0
+     ],
+     "control_levels": {
+      "L0": 382,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "1",
+     "casts": 531,
+     "real": 0.0734,
+     "control": 0.0102,
+     "value": 0.0632,
+     "sd": 0.261,
+     "interval": [
+      0.041,
+      0.0854
+     ],
+     "control_levels": {
+      "L0": 531,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "2",
+     "casts": 348,
+     "real": 0.3333,
+     "control": 0.0167,
+     "value": 0.3166,
+     "sd": 0.4899,
+     "interval": [
+      0.2651,
+      0.3681
+     ],
+     "control_levels": {
+      "L0": 348,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "3",
+     "casts": 156,
+     "real": 0.8654,
+     "control": 0.0226,
+     "value": 0.8428,
+     "sd": 0.6729,
+     "interval": [
+      0.7372,
+      0.9484
+     ],
+     "control_levels": {
+      "L0": 156,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "4",
+     "casts": 59,
+     "real": 1.8305,
+     "control": 0.0248,
+     "value": 1.8057,
+     "sd": 0.8742,
+     "interval": [
+      1.5827,
+      2.0288
+     ],
+     "control_levels": {
+      "L0": 59,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": false
+    },
+    {
+     "creatures": "5",
+     "casts": 27,
+     "real": 2.7407,
+     "control": 0.0247,
+     "value": 2.716,
+     "sd": 0.7633,
+     "interval": [
+      2.4281,
+      3.004
+     ],
+     "control_levels": {
+      "L0": 27,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": true
+    },
+    {
+     "creatures": "6+",
+     "casts": 18,
+     "real": 3.9444,
+     "control": 0.0295,
+     "value": 3.9149,
+     "sd": 1.7617,
+     "interval": [
+      3.1011,
+      4.7288
+     ],
+     "control_levels": {
+      "L0": 18,
+      "L1": 0,
+      "L2": 0,
+      "none": 0
+     },
+     "thin": true,
+     "floor": 6,
+     "mean_creatures": 6.6667,
+     "mean_creatures_source": "real_kept.json's '6+' N_before: the same casts' readable boards (the baseline's own rows carry no mean count); read only by the rule past the table",
+     "info_split": {
+      "6": {
+       "casts": 14,
+       "value": 3.3287
+      },
+      "7+": {
+       "casts": 4,
+       "value": 5.9668
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "casts": 1521,
+    "real": 0.357,
+    "value": 0.3456
+   }
+  }
+ }
+}

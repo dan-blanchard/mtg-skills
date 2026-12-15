@@ -9,8 +9,12 @@ each inside a two-sided range around a value computed by hand
 
 from __future__ import annotations
 
+import hashlib
+from importlib.resources import files
+
 import pytest
 
+from mtg_utils._analysis.links import impact as impact_module
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._card_ir.crosswalk.reads import total_power_kept
 from mtg_utils._card_ir.trees import trees_for
@@ -66,3 +70,35 @@ def test_the_power_bound_is_read_from_the_tree(name):
 )
 def test_no_other_sweep_carries_a_power_bound(name):
     assert all(link.keeps_power is None for link in card_leave_links(test_card(name)))
+
+
+# ── The input: the measurement's own output, byte for byte ─────────────────────
+
+
+def test_the_data_file_is_the_scripts_byte_for_byte():
+    """``data/power_bound_keep.json`` is the output of
+    ``impact/power-bound-keep/power_bound_inputs.py`` over that folder's
+    ``baseline.json`` and ``real_kept.json``, copied unchanged: its digest is
+    pinned."""
+    raw = files("mtg_utils").joinpath("data/power_bound_keep.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "703c88a51920a981aaa5044d29c82c5263fef1352e7c545d132fe63460cb221f"
+    )
+
+
+def test_the_input_says_what_it_is():
+    data = impact_module.power_kept_input()
+    for field in ("per", "population", "source", "status", "boards", "bound"):
+        assert data[field] or data[field] == 0, field
+    assert data["boards"] == {
+        "limited": "measured",
+        "brawl": "carried",
+        "commander": "carried",
+    }
+    for side in ("noncaster", "caster"):
+        rows = data["sides"][side]["rows"]
+        assert rows[-1]["creatures"].endswith("+")
+        for row in rows:
+            low, high = row["interval"]
+            assert low <= row["value"] <= high
+            assert row["thin"] == (row["casts"] < 30)
