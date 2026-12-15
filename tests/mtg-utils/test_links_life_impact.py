@@ -350,3 +350,20 @@ def test_target_player_or_planeswalker_damage_is_theirs():
     assert bomb.theirs > 0
     bolt = _moved("Lightning Bolt")
     assert (bolt.theirs, bolt.aimed > 0) == (0, True)
+
+
+def test_each_players_upkeep_damage_is_once_a_round_per_player():
+    """Sulfuric Vortex: "At the beginning of each player's upkeep, this
+    enchantment deals 2 damage to that player": each player takes 2 once a
+    round, so EVERYONE'S per player is 2 a round over the turns the
+    enchantment is out, not 2 times the players."""
+    moved = _moved("Sulfuric Vortex")
+    assert -5.7 < moved.everyone < -5.4
+
+
+def test_an_alternative_cost_of_life_is_paid_on_every_cast():
+    """Snuff Out: "If you control a Swamp, you may pay 4 life rather than pay
+    this spell's mana cost." A cost is paid as the spell is cast (CR 601.2h):
+    4 life at the share of seen copies cast, no delivered share."""
+    moved = _moved("Snuff Out")
+    assert moved.yours == pytest.approx(-4 * _cast("Snuff Out"), rel=1e-9)
