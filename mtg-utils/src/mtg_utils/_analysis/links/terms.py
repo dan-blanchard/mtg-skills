@@ -1132,7 +1132,17 @@ KEYWORD_TERMS: Mapping[str, tuple[str, str, What | Literal[""], When, Surface]] 
     # controller, or its owner if it has no controller, to gain that much
     # life" (the life links, ``links.life.KEYWORD_ROUTES``).
     "Lifelink": ("CR 702.15b", "", "", "resolution", "mandatory"),
+    # 702.21a: "Whenever this permanent becomes the target of a spell or ability
+    # an opponent controls, counter that spell or ability unless that player
+    # pays [cost]" (the counter links, ``links.countering``): the targeting
+    # player decides (:data:`KEYWORD_DECIDERS`).
+    "Ward": ("CR 702.21a", "unless", "", "resolution", "mandatory"),
 }
+
+#: Who decides a keyword's option where it is not the card's controller (the
+#: default ``you``): ward's "unless that player pays" is the player whose spell
+#: or ability targets the permanent, an opponent (CR 702.21a, 118.12a).
+KEYWORD_DECIDERS: Mapping[str, Who] = {"Ward": "another"}
 
 #: The instructions phase types for a keyword's second ability that happens
 #: only if the keyword's optional additional cost was paid, by the keyword
@@ -4819,7 +4829,8 @@ class _Builder:
         decides: tuple[Decider, ...] = ()
         if how:
             arm: DecidedArm = "declined" if how == "unless" else "taken"
-            decides = (_dec("you", cast("How", how), arm, "keyword"),)
+            who = KEYWORD_DECIDERS.get(keyword, "you")
+            decides = (_dec(who, cast("How", how), arm, "keyword"),)
         return decides, gives_up
 
     def _keywords(self) -> None:

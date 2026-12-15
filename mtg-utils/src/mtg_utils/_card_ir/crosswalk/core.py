@@ -766,6 +766,10 @@ class ConceptTree:
     # N)`` in ``root.keywords`` order: "Firebending 2" → ``("Firebending",
     # 2)`` (CR 702.189a: "add N {R}"). ``card_keywords`` keeps only the name.
     card_keyword_amounts: tuple[tuple[str, int], ...] = ()
+    # Each printed ward's cost, as phase writes the keyword's parameter, in
+    # ``root.keywords`` order ("Ward {2}": a ``Mana`` node over its cost; "Ward—
+    # Pay 3 life": ``PayLife``; CR 702.21a). ``card_keywords`` keeps only the name.
+    card_ward_costs: tuple[object, ...] = ()
     # A planeswalker's printed starting loyalty (CR 306.5b), ``None`` for
     # every other card and for a variable one: a loyalty ability costing more
     # than it is an ultimate (``reads.is_ultimate``).
@@ -1936,6 +1940,7 @@ def build_concept_tree(
     card_keywords: list[str] = []
     card_keyword_types: list[tuple[str, tuple[str, ...]]] = []
     card_keyword_amounts: list[tuple[str, int]] = []
+    card_ward_costs: list[object] = []
     kw_list = kws_root if isinstance(kws_root, list) else []
     kw_keys = [kw.key for kw in kw_list if isinstance(kw, MirrorVariant)]
     for kw in kw_list:
@@ -1946,6 +1951,8 @@ def build_concept_tree(
         card_alt_costs.extend(keyword_alt_costs(kw))
         name = kw.key if isinstance(kw, MirrorVariant) else str(kw)
         present_keywords.add(name)
+        if isinstance(kw, MirrorVariant) and kw.key == "Ward":
+            card_ward_costs.append(kw.inner)
         card_keywords.append(name)
         if (
             isinstance(kw, MirrorVariant)
@@ -2252,6 +2259,7 @@ def build_concept_tree(
         card_keywords=tuple(card_keywords),
         card_keyword_types=tuple(card_keyword_types),
         card_keyword_amounts=tuple(card_keyword_amounts),
+        card_ward_costs=tuple(card_ward_costs),
         card_loyalty=card_loyalty,
     )
     # ADR-0038 — substrate-wide Unimplemented recovery runs INSIDE the tree
