@@ -89,7 +89,7 @@ folder; `quick.log`, `quick-verdict.txt`):
   Conqueror; Jadzi, Oracle of Arcavios; Ultra Magnus, Tactician); on Historic Brawl the
   same commanders less Omarthis and Zhulodok, plus Ugin, Eye of the Storms and Ugin, the
   Ineffable, each lose 376. No supplier enters and no commander's own colours change.
-  Each leaver is a coloured front face cast as a coloured spell (CR 712.11, 712.8c): right.
+  Each leaver is a coloured front face cast as a coloured spell (CR 712.11, 712.8c): right. A modal double-faced card's back face may be cast instead (CR 712.11b); no card of the bulk has a coloured front and a colorless nonland back face, so none is a colorless spell missed.
   The quick dump cannot see these pages: a need's predicate is no dumped input of the
   card, so no supplier is dirty and the pages are carried.
 - The quick comparison (`quick-verdict.txt`): the kit REFUSES a quick dump whose need code
@@ -124,16 +124,24 @@ cards); no precon holds a number, link or lane mover.
 **What stays known wrong.**
 
 - A double-faced card whose BACK face is a land is no "colorless spells" supplier however
-  colorless its front (Treasure Map): the need's land test reads both faces' type words.
+  colorless its front (Treasure Map): the need's land test reads both faces' type words;
+  nine Commander-family colorless spells are so excluded (Azor's Gateway, Conqueror's Galleon,
+  Dowsing Dagger, Drowner of Truth, Golden Guardian, Matzalantli, the Great Door, Primal
+  Amulet, Thaumatic Compass, Treasure Map), older than this amendment.
 - An MDFC played with its back face up (a land, CR 712.12) or a transformed permanent has
   its back face's colours (CR 712.8e); every record read here answers the front face's.
 - An adventurer card reads both halves' colours (below).
 
-**Odd offers (both readings; nothing decided).**
+**Odd offers (both readings; settled at merge by the coordinator's G172).** G172: an
+adventure card's colours are its creature half's alone (CR 715.4), built in the NEXT slice (the
+backlog), this one merging with the record's union as built, known wrong on 42 records
+(Glamdring, My Precious and The Arkenstone read coloured and miss the "colorless spells"
+pages); `_among_permanents` keeps `get_colors` until the back-face backlog line is taken.
 
 1. An adventurer card's colours (42 records with halves of different colours, Mosswood
    Dreadknight green and black): (a) the record's union, as built and as Scryfall carries
-   it, which is the colours of the spells the card can be cast as; (b) the creature half's
+   it, which is no zone's colours of the card (on the stack as an Adventure it has the
+   Adventure's alone, CR 715.3b; elsewhere the creature half's alone, CR 715.4); (b) the creature half's
    alone, CR 715.4 ("an adventurer card has only its normal characteristics" in every zone
    but the stack as an Adventure). The backlog line stays.
 2. `card_classify._among_permanents` (a "colors among permanents you control" mana source:

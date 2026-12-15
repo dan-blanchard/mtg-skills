@@ -193,14 +193,20 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   today); Ugin, the Spirit Dragon's −X surely kills a coloured commander though its X is the
   caster's, as a caster-set mana-value bound reads (Pernicious Deed a sure kill; a
   caster-picked power bound none: Expel the Interlopers). Its odd offers wait on the coordinator.
-- **An adventure record's colours are the union of both halves** (Kellan, Daring Traveler reads G and W), though on the battlefield the permanent has only its creature half's characteristics (CR 715.4): harmless for the board-wipe read's "one or more colors" commander check, wrong for any later colour read of a commander; - **A double-faced card whose back face is a land is no "colorless spells" supplier** (Treasure Map):
+- **NEXT SLICE: an adventure record's colours are the union of both halves** (Kellan, Daring Traveler reads G and W; Glamdring, My Precious and The Arkenstone, colorless artifacts, read coloured and miss the "colorless spells" pages; Mosswood Dreadknight reads multicolored), though the card has only its creature half's characteristics in every zone but the stack (CR 715.4) and the Adventure's alone on the stack as an Adventure (CR 715.3b): `card_colours` should answer the creature half's alone (42 records; `get_colors` keeps the union for a deck's casting colours); the independent review of "a double-faced card's colours are its front face's, in every read" recommends it, in its own slice.
+- **A double-faced card whose back face is a land is no "colorless spells" supplier** (Treasure Map):
   the need's land test (`need_builders._type_words`) reads both faces' type words (ADR-0070's amendment
-  "a double-faced card's colours are its front face's, in every read").
+  "a double-faced card's colours are its front face's, in every read"): nine Commander-family
+  colorless spells are wrongly off those pages (Azor's Gateway, Conqueror's Galleon, Dowsing Dagger,
+  Drowner of Truth, Golden Guardian, Matzalantli, the Great Door, Primal Amulet, Thaumatic Compass,
+  Treasure Map); older than that amendment.
 - **A permanent with its back face up has its back face's colours** (CR 712.8e; an MDFC played as
   its land face, CR 712.12): every record read answers the front face's (`card_colours`); and
-  `card_classify._among_permanents` reads `get_colors`, both faces of an MDFC (the same amendment's odd offer).
-pendent review of "a sweep of 'one or more colors' is not narrow"; its
-  fix round 1 reads the front face, CR 712.8d, in the board-wipe commander checks only).
+  `card_classify._among_permanents` reads `get_colors`, both faces of an MDFC, where the review
+  recommends `card_colours` (the same amendment's odd offer; neither is right for an MDFC with two
+  spell faces of different colours).
+- **The two colorless needs treat a record that states no colour as colorless** where
+  `signal_specs/_shared._is_colorless` does not (only a hand-built record can reach it).
 - **Left by the board-wipe keys' part two** (ADR-0070's amendment "the board-wipe lanes
   become labels, part two", its review of 2026-12-14): (b) Call to the Void (each player picks one creature they control and one they don't)
   reads as reach `all` and now holds the creature subject too: two picks a player, the
