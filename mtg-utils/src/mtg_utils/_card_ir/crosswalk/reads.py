@@ -9771,13 +9771,17 @@ def triggers_once_an_object(unit: AbilityUnit) -> bool:
 SELF_LEAVE_EVENTS: frozenset[str] = frozenset({"dies", "leaves", "sacrificed"})
 
 
-def drawing_players(unit: AbilityUnit) -> str:
+def drawing_players(unit: AbilityUnit, *, controller_is_you: bool = False) -> str:
     """Whose drawing a card a trigger waits for, where the trigger names a
     player and nothing narrower: ``"opponents"`` ("Whenever an opponent draws
     a card" — Smothering Tithe), ``"you"``, ``"each"`` (a player); ``""`` for
     any other unit. Phase's ``Drawn`` mode keeps the drawing player as its
     ``valid_target``. CR 504.1: in each draw step "the active player draws a
-    card", so each such player draws at least once on each of their turns."""
+    card", so each such player draws at least once on each of their turns.
+    ``controller_is_you``: phase's ``Controller`` player ("Whenever you draw
+    a card" — Sheoldred, the Apocalypse) read as ``"you"``, the life links'
+    reading (the card-draw and mana links keep ``""`` for it until a slice of
+    their own moves their numbers)."""
     if unit.origin != "trigger" or unit.trigger_event != "drawn":
         return ""
     if getattr(unit.node, "constraint", None) is not None:
@@ -9787,6 +9791,8 @@ def drawing_players(unit: AbilityUnit) -> str:
     player = getattr(unit.node, "valid_target", None)
     if player is None:
         return "each"
+    if controller_is_you and tag_of(player) == "Controller":
+        return "you"
     if (
         tag_of(player) != "Typed"
         or list_field(player, "properties")
@@ -13269,6 +13275,27 @@ def _every_players_step(unit: AbilityUnit) -> bool:
         unit.trigger_event == "phase"
         and tag_of(getattr(unit.node, "valid_target", None)) == "Player"
     )
+
+
+def attacking_player_side(unit: AbilityUnit) -> str | None:
+    """The side of the player who controls the attacking creature a trigger
+    is about, ``None`` where none says: on an attack, the attacking player
+    (:func:`triggering_actor_side`); on a creature becoming blocked, which
+    only an attacking creature does (CR 509.1h: "An attacking creature with
+    one or more creatures declared as blockers for it becomes a blocked
+    creature"), the controller of the creature the trigger watches
+    (``valid_card``: the card itself is yours — Rakdos Roustabout). The
+    player or planeswalker that creature attacks is then the defending
+    player's (CR 506.2, 508.1b). Read by the life links alone."""
+    if unit.origin == "trigger" and unit.trigger_event == "becomes_blocked":
+        card = getattr(unit.node, "valid_card", MISSING)
+        if tag_of(card) == "SelfRef":
+            return "you"
+        if _present(card):
+            side = filter_controller_side(card)
+            return side if side in ("you", "opponents") else None
+        return None
+    return triggering_actor_side(unit)
 
 
 def triggering_actor_side(unit: AbilityUnit) -> str | None:

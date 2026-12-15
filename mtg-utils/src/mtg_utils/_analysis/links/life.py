@@ -64,11 +64,14 @@ from mtg_utils._analysis.links.outcomes import Branch, other_arm
 from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
+    attacking_player_side,
     damage_recipient,
+    drawing_players,
     effect_child_items,
     effect_player_reach,
     effect_reaches_permanent,
     effect_reaches_player,
+    effect_wrapper_field,
     instruction_player,
     is_self_cast_trigger,
     iter_nested_granted_bodies,
@@ -80,7 +83,6 @@ from mtg_utils._card_ir.crosswalk.reads import (
     replacement_event_tag,
     tag_of,
     token_creator_side,
-    triggering_actor_side,
     unit_repeats,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
@@ -535,6 +537,37 @@ class LifeLink:
     #: exclusive outcome apart: ``outcomes.other_arm``) share this key;
     #: ``""`` for a link that is no half of one.
     pair: str = ""
+    #: For an instruction the wrapper repeats a number of times no fixed
+    #: count gives (an X, a count: :attr:`amount_kind`, :attr:`counts`), the
+    #: life one repetition moves ("Repeat the following process X times.
+    #: Each opponent loses 3 life …" — Torment of Hailfire: 3); ``None``
+    #: otherwise.
+    each: int | None = None
+    #: For a counted amount, what it counts where a board carries it (the
+    #: mana family's read, ``mana.board_counts``: ``creatures``, ``lands``,
+    #: ``devotion``, ``theirs:<types>`` …), ``""`` otherwise; the number reads
+    #: it at the board's count (``mana_impact.count_on``).
+    board_count: str = ""
+    #: A trigger's rate where the rules give it (``mana._rated_by``'s
+    #: reading): a player drawing a card (``reads.drawing_players``,
+    #: ``draws:<players>``: CR 504.1, each player draws once on each of their
+    #: turns); ``""`` otherwise.
+    rated_by: str = ""
+    #: Whether the use waits on combat damage: a trigger on damage the
+    #: unit types as combat damage ("Whenever equipped creature deals combat
+    #: damage to a player" — phase's ``damage_kind`` ``Combat``) or on the
+    #: card's own combat damage (:attr:`combat` ``damage_player`` /
+    #: ``damage_creature``). The number does not size it (a later design).
+    combat_damage: bool = False
+    #: For a predefined token's own ability (:data:`LIFE_TOKENS`), the tokens
+    #: one use of the making instruction makes (its ``count``); ``None`` for
+    #: a count no fixed number gives; 0 for any other link.
+    made: int | None = 0
+    #: A payment that is one arm of a choice its payer makes, the other arm
+    #: moving no life ("pay 4 life or put the card on top of your library" —
+    #: Sylvan Library, for each of up to two cards): the payer may decline
+    #: each payment (:attr:`optional`).
+    choice_arm: bool = False
     #: For ``pay``, where the life is paid: ``activation``, ``additional``
     #: (a spell's additional cost), ``alternative`` (CR 118.9), ``keyword``
     #: (flashback, warp …), ``upkeep`` (cumulative upkeep), ``resolution``
@@ -767,12 +800,14 @@ def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | Non
     recipient = damage_recipient(node)
     permanent = effect_reaches_permanent(node, read.root)
     tag = tag_of(recipient)
-    if tag == "AttackedPlayerOrPlaneswalker" and triggering_actor_side(read.unit) == (
+    if tag == "AttackedPlayerOrPlaneswalker" and attacking_player_side(read.unit) == (
         "you"
     ):
         # "the player or planeswalker it's attacking", where the attacker is
-        # yours (the shared read of the attacking player): a defending player,
-        # an opponent (CR 506.2, 508.1b), or that player's planeswalker
+        # yours (the shared read of the attacking player, on an attack or on
+        # its becoming blocked, CR 509.1h: Rakdos Roustabout): a defending
+        # player, an opponent (CR 506.2, 508.1b), or that player's
+        # planeswalker
         return "theirs", True
     if tag in _ANY_TARGET_TAGS or tag == "Or" or (tag == "Typed" and permanent):
         # a target the controller picks among players and permanents
@@ -788,6 +823,14 @@ def _pays_life(cost: object) -> TypedMirrorNode | None:
     )
 
 
+def _board_count(count: object) -> str:
+    """What a counted amount counts where a board carries it, the read the
+    mana and removal links take (``mana._counts``)."""
+    from mtg_utils._analysis.links.mana import _counts
+
+    return _counts(count)
+
+
 def _link(
     read: _Read,
     step: _Step,
@@ -800,8 +843,13 @@ def _link(
     """A link of one instruction, its record facts read at the instruction
     on the share of the player whose life changes."""
     # an instruction the wrapper repeats ("Repeat the following process X
-    # times"), the card family's read
-    amount, kind, counts = repeated_amount(read.root, step.node, *count_amount(count))
+    # times"), the card family's read; where the repeat's count is no fixed
+    # number, the life one repetition moves is kept beside it (:attr:`each`)
+    base = count_amount(count)
+    amount, kind, counts = repeated_amount(read.root, step.node, *base)
+    each = base[0] if base[1] == "fixed" and amount is None else None
+    repeat = effect_wrapper_field(read.root, step.node, "repeat_for")
+    counted = repeat if each is not None else count
     node = step.node
     unit = read.unit
     repeatable = (
@@ -822,6 +870,8 @@ def _link(
         delivery="delayed" if step.delayed else read.way.delivery,
         repeatable=repeatable,
         mode=step.mode if step.mode is not None else read.mode,
+        each=each,
+        board_count=_board_count(counted) if amount is None else "",
         **_record_facts(read.tree, node, verb, share=counted_share(whose)),
         **more,
     )
@@ -854,11 +904,19 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
                 per_player=not any_target and _per_player(read, node),
             )  # fmt: skip
     elif route == "pay" and tag == "ChooseDrawnThisTurnPayOrTopdeck":
+        # "For each of those cards, pay 4 life or put the card on top of your
+        # library": for each card counted (``count``), a choice between a
+        # payment and a put-back, so up to ``count`` payments, each its
+        # payer's to make or decline (:attr:`LifeLink.choice_arm`)
         whose = _whose(read, node, getattr(node, "player", None))
-        yield _link(
+        link = _link(
             read, step, "pay", "PayLife", whose, getattr(node, "life_payment", None),
             surface="resolution",
         )  # fmt: skip
+        times, times_kind, _ = count_amount(getattr(node, "count", None))
+        if times_kind == "fixed" and times is not None and link.amount is not None:
+            link = replace(link, amount=link.amount * times, amount_kind="up_to")
+        yield replace(link, optional=True, choice_arm=True)
     elif route == "pay":
         paid = _pays_life(getattr(node, "cost", None))
         if paid is not None:
@@ -896,8 +954,10 @@ def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
     maker = _whose(read, node, getattr(node, "owner", None))
     whose = maker if row.whose == "yours" else "theirs"
     link = _link(read, step, row.route, name, whose, row.amount)
+    made, made_kind, _ = count_amount(getattr(node, "count", None))
     yield replace(
         link,
+        made=made if made_kind == "fixed" else None,
         rule=f"{row.rule} + 111.2",
         delivery=f"granted:token:{row.delivery}",
         repeatable=False,
@@ -1194,6 +1254,13 @@ def _unit_links(
 
 _USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
 
+#: phase's ``damage_kind`` of a trigger on combat damage (CR 510.2).
+_COMBAT_DAMAGE_KIND = "Combat"
+
+#: The card's own combat events that are combat damage it deals
+#: (``deaths.COMBAT_EVENTS``; ``Board.combat_rate``).
+_COMBAT_DAMAGE: frozenset[str] = frozenset({"damage_player", "damage_creature"})
+
 
 def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
     """Every unit's links and the keywords'; each own-unit link with its
@@ -1204,7 +1271,18 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
     for index, unit in enumerate(tree.units):
         key = ability_key(tree, index, unit)
         own = _unit_way(tree, unit).delivery
-        blockers = ability_blockers(tree, unit)
+        rated = drawing_players(unit, controller_is_you=True)
+        blockers = [
+            word
+            for word in ability_blockers(tree, unit)
+            # an event the rules give a rate for (:attr:`LifeLink.rated_by`),
+            # as the mana links read it
+            if not (rated and word.startswith("the event "))
+        ]
+        combat_damage = (
+            unit.origin == "trigger"
+            and getattr(unit.node, "damage_kind", None) == _COMBAT_DAMAGE_KIND
+        )
         facts = {
             k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
         }
@@ -1234,6 +1312,11 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                         ),
                     }
                 link = replace(link, **used)  # type: ignore[arg-type]  # noqa: PLW2901
+                link = replace(  # noqa: PLW2901
+                    link,
+                    rated_by=f"draws:{rated}" if rated else "",
+                    combat_damage=combat_damage or link.combat in _COMBAT_DAMAGE,
+                )
             if link.conditional:
                 words.append(legacy.A_CONDITION)
             repeatable = link.repeatable and not link.spends_itself

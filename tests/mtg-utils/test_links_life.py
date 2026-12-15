@@ -308,10 +308,13 @@ def test_a_handed_out_cost_of_life():
 
 
 def test_sylvan_library_pays_life_for_a_card_kept():
-    """ "For each of those cards, pay 4 life or put the card on top of your
-    library": phase's ``life_payment``, a payment on resolution."""
+    """ "choose two cards in your hand drawn this turn. For each of those
+    cards, pay 4 life or put the card on top of your library": phase's
+    ``life_payment`` for each of the ``count`` cards, up to two payments of 4,
+    each its payer's choice against a put-back (a payment on resolution)."""
     link = _one("Sylvan Library", "pay")
-    assert (link.whose, link.amount, link.surface) == ("yours", 4, "resolution")
+    assert (link.whose, link.amount, link.surface) == ("yours", 8, "resolution")
+    assert (link.amount_kind, link.optional, link.choice_arm) == ("up_to", True, True)
     assert link.delivery == "triggered:phase"
 
 
@@ -329,6 +332,8 @@ def test_a_repeated_loss_counts_its_repeats():
     card family's read of phase's ``repeat_for``."""
     link = _one("Torment of Hailfire", "lose")
     assert (link.amount, link.amount_kind, link.counts) == (None, "x", "Variable")
+    # each repetition's 3 is kept beside the X repeats
+    assert link.each == 3
     assert (link.whose, link.per_player, link.opponent_decides) == (
         "theirs",
         True,
@@ -341,6 +346,16 @@ def test_the_player_your_attacker_attacks_is_an_opponent():
     deals 1 damage to the player or planeswalker it's attacking": a defending
     player, an opponent (CR 506.2, 508.1b), or their planeswalker."""
     link = _one("Hellrider", "damage")
+    assert (link.whose, link.any_target, link.amount) == ("theirs", True, 1)
+    assert drains(link)
+
+
+def test_the_player_your_blocked_creature_attacks_is_an_opponent():
+    """Rakdos Roustabout: "Whenever this creature becomes blocked, it deals 1
+    damage to the player or planeswalker it's attacking": only an attacking
+    creature becomes blocked (CR 509.1h), the card is yours, so the player it
+    attacks is a defending player, an opponent (CR 506.2, 508.1b)."""
+    link = _one("Rakdos Roustabout", "damage")
     assert (link.whose, link.any_target, link.amount) == ("theirs", True, 1)
     assert drains(link)
 
