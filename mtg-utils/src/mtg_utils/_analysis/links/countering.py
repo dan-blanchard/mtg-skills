@@ -417,8 +417,9 @@ class CounteringLink:
     unless_mana: int | None = None
     #: Where a countered spell goes (``reads.countered_spell_destination``):
     #: ``graveyard`` by the rule (CR 701.6a), ``exile``, ``hand``,
-    #: ``library_top``, ``library_bottom``. An ability goes nowhere.
-    destination: str = "graveyard"
+    #: ``library_top``, ``library_bottom``; ``""`` where it counters no
+    #: spell (an ability countered goes nowhere: it is no card).
+    destination: str = ""
     #: phase's ``source_rider`` on the counter: what the same instruction does
     #: to the countered ability's source (``Destroy`` — "If a permanent's
     #: ability is countered this way, destroy that permanent"), ``""`` for none.
@@ -648,6 +649,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
     node = step.node
     obj = _named_object(read, steps, at, node)
     whose = _whose(obj)
+    what = _what(obj)
     filt = obj.filt
     unless_cost, unless_mana = _unless(read.root, node)
     facts = _record_facts(read.tree, node, share=counted_share(whose))
@@ -667,7 +669,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
         rule=RULE,
         verb=tag_of(node) or "",
         reach=EFFECT_READS[tag_of(node) or ""],
-        what=_what(obj),
+        what=what,
         types=tuple(
             dict.fromkeys(t for t in filter_core_types(filt) if t not in _NO_TYPE)
         ),
@@ -679,7 +681,9 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
         unless_mana=unless_mana,
         destination=countered_spell_destination(
             node, [s.node for s in steps[at + 1 :] if s.body == step.body]
-        ),
+        )
+        if "spell" in what
+        else "",
         source_rider=tag_of(rider) or "" if rider not in (None, MISSING) else "",
         with_effects=tuple(
             tag_of(s.node) or ""

@@ -126,6 +126,7 @@ def test_a_counter_of_an_ability():
     """ "Counter target activated or triggered ability." (CR 113.9)."""
     link = _one("Stifle")
     assert link.what == ("activated", "triggered")
+    assert link.destination == ""
     assert counters_an_ability(link)
     assert not counters_a_spell(link)
 
