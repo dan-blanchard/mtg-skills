@@ -7255,7 +7255,9 @@ def test_discard_outlet_recovered_symmetric_wheel_included():
         ("Merciless Eviction", True),  # mass exile (ChangeZoneAll → Exile)
         ("Languish", True),  # negative PumpAll — typed -4/-4 (structural)
         ("Armageddon", False),  # destroy all LANDS → land_destruction
-        ("Living Death", False),  # graveyard-zone mass exile → GY recursion
+        # each player sacrifices all creatures they control (the coordinator's
+        # G152); its graveyard-zone mass exile is GY recursion, no wipe
+        ("Living Death", True),
         ("Knight of Valor", False),  # flanking template — one combat's blocker
         ("Baneblade Scoundrel", False),  # becomes-blocked -1/-1 — not a board
         ("Toxic Deluge", True),  # dynamic PumpAll -X/-X (Variable, not Fixed)
@@ -7265,8 +7267,8 @@ def test_discard_outlet_recovered_symmetric_wheel_included():
     ],
 )
 def test_mass_removal_arms_and_gates(name, should_fire):
-    """mass_removal fires the five typed wipe arms and excludes the land-only
-    sweep and the graveyard mass-exile (CR 115.10 / 406, checklist #2)."""
+    """mass_removal fires on the typed wipes and excludes the land-only sweep
+    and a combat-only shrink (CR 115.10 / 406, checklist #2)."""
     assert (("mass_removal", "you", "") in _idents(name)) is should_fire
 
 
@@ -17437,10 +17439,9 @@ def test_damage_redirect_skips_a_life_floor():
         ("Jessie Zane, Fangbringer", "conjure_makers"),
         ("Sandcloud Harbinger", "conjure_makers"),
         # mass_removal: the Radiance shared-color sweep now parses as a
-        # DamageAll (CR 115.10; Cleansing Beam); the same-name sweep case is
-        # pinned at the consumer seam (Bile Blight).
+        # DamageAll (CR 115.10; Cleansing Beam). The same-name sweep (Bile
+        # Blight) is no board wipe by the owner's ruling (2) of 2026-12-13.
         ("Cleansing Beam", "mass_removal"),
-        ("Bile Blight", "mass_removal"),
         # legends_matter: "Legendary Humans you control have indestructible"
         # — a legendary-scoped board grant (CR 205.4).
         ("General's Enforcer", "legends_matter"),

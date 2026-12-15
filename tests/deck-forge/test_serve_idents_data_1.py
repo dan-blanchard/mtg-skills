@@ -230,8 +230,11 @@ def test_creature_ping_serve_reads_tap_and_granted_bites():
 
 def test_mass_removal_serve_drops_combat_tricks():
     serve = _ident_serve("mass_removal", "you", "mass_removal|you|")
-    assert serve.matches(_card("Bile Blight"))
     assert serve.matches(_card("Blast Zone"))
+    # "Target creature and all other creatures with the same name as that creature
+    # get -3/-3": a same-name rider is no board wipe (the owner's ruling (2) of
+    # 2026-12-13)
+    assert not serve.matches(_card("Bile Blight"))
     # "All creatures get -2/-0 until end of turn" kills nothing.
     assert not serve.matches(_card("Ivory Charm"))
 
