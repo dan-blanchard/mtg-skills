@@ -665069,6 +665069,296 @@
     "type_line": "Artifact Creature — Phyrexian Horror"
    }
   },
+  "Glacial Chasm": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "bracket_signals": {
+      "efficient_tutor": false,
+      "extra_turn": false,
+      "game_changer": true,
+      "mass_land_denial": false
+     },
+     "card_type": {
+      "core_types": [
+       "Land"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      {
+       "CumulativeUpkeep": {
+        "amount": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "type": "PayLife"
+       }
+      }
+     ],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0c008129-daba-46bc-829c-d2c0c13ecdd3",
+       "3d23f800-7a6f-40e3-b242-9f5955e47a75"
+      ]
+     },
+     "name": "Glacial Chasm",
+     "non_ability_text": null,
+     "oracle_text": "Cumulative upkeep—Pay 2 life. (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nWhen this land enters, sacrifice a land.\nCreatures you control can't attack.\nPrevent all damage that would be dealt to you.",
+     "power": null,
+     "printings": [
+      "ICE",
+      "ME2",
+      "V12"
+     ],
+     "rarities": [
+      "uncommon",
+      "rare"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "damage_target_filter": {
+        "Player": {
+         "player": {
+          "type": "Controller"
+         }
+        }
+       },
+       "description": "Prevent all damage that would be dealt to you.",
+       "event": "DamageDone",
+       "execute": null,
+       "mode": {
+        "type": "Mandatory"
+       },
+       "shield_kind": {
+        "Prevention": {
+         "amount": "All"
+        }
+       },
+       "valid_card": null
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2008-08-01",
+       "text": "When Glacial Chasm's \"enters\" ability resolves, if you don't control any other lands, you must sacrifice Glacial Chasm itself."
+      }
+     ],
+     "scryfall_oracle_id": "73e7a2ad-d11c-4867-b97d-f971809da778",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": "You",
+        "properties": [],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Creatures you control can't attack.",
+       "effect_zone": null,
+       "mode": "CantAttack",
+       "modifications": []
+      }
+     ],
+     "toughness": null,
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "When ~ enters, sacrifice a land.",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "target": {
+          "controller": null,
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Land"
+          ]
+         },
+         "type": "Sacrifice"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      },
+      {
+       "batched": false,
+       "condition": {
+        "type": "SourceInZone",
+        "zone": "Battlefield"
+       },
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "CR 702.24a: At the beginning of your upkeep, if this permanent is on the battlefield, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "counter_type": "age",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "PutCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "count": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "target": {
+           "type": "SelfRef"
+          },
+          "type": "Sacrifice"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "target_prompt": null,
+         "unless_pay": {
+          "cost": {
+           "base": {
+            "amount": {
+             "type": "Fixed",
+             "value": 2
+            },
+            "type": "PayLife"
+           },
+           "counter": "age",
+           "target": {
+            "type": "SelfRef"
+           },
+           "type": "PerCounter"
+          },
+          "payer": {
+           "type": "Controller"
+          }
+         }
+        },
+        "target_prompt": null
+       },
+       "mode": "PayCumulativeUpkeep",
+       "optional": false,
+       "origin": null,
+       "phase": "Upkeep",
+       "secondary": false,
+       "trigger_zones": [],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": {
+        "type": "Controller"
+       }
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 0.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [
+     "Cumulative upkeep"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "",
+    "name": "Glacial Chasm",
+    "oracle_id": "73e7a2ad-d11c-4867-b97d-f971809da778",
+    "oracle_text": "Cumulative upkeep—Pay 2 life. (At the beginning of your upkeep, put an age counter on this permanent, then sacrifice it unless you pay its upkeep cost for each age counter on it.)\nWhen this land enters, sacrifice a land.\nCreatures you control can't attack.\nPrevent all damage that would be dealt to you.",
+    "type_line": "Land"
+   }
+  },
   "Glacial Fortress": {
    "phase_records": [
     {
@@ -1394983,6 +1395273,302 @@
     "type_line": "Enchantment — Class"
    }
   },
+  "Sorin Markov": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "activation_restrictions": [
+        {
+         "type": "AsSorcery"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "amount": 2,
+        "type": "Loyalty"
+       },
+       "description": "[+2]: ~ deals 2 damage to any target and you gain 2 life.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "target": {
+         "type": "Any"
+        },
+        "type": "DealDamage"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "amount": {
+          "type": "Fixed",
+          "value": 2
+         },
+         "type": "GainLife"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      },
+      {
+       "activation_restrictions": [
+        {
+         "type": "AsSorcery"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "amount": -3,
+        "type": "Loyalty"
+       },
+       "declares_chosen_group": 2147483648,
+       "description": "[−3]: Target opponent's life total becomes 10.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "type": "Fixed",
+         "value": 10
+        },
+        "target": {
+         "controller": "Opponent",
+         "properties": [],
+         "type": "Typed",
+         "type_filters": []
+        },
+        "type": "SetLifeTotal"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "activation_restrictions": [
+        {
+         "type": "AsSorcery"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "amount": -7,
+        "type": "Loyalty"
+       },
+       "declares_chosen_group": 2147483649,
+       "description": "[−7]: You control target player during that player's next turn.",
+       "duration": null,
+       "effect": {
+        "grant_extra_turn_after": false,
+        "target": {
+         "type": "Player"
+        },
+        "type": "ControlNextTurn",
+        "window": "NextTurn"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Planeswalker"
+      ],
+      "subtypes": [
+       "Sorin"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "is_oathbreaker": true,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": "4",
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Black",
+       "Black",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "104383f8-2d6c-4524-a9a9-c568af6adaae",
+       "29606aca-f23f-4dfe-b685-2065193109c8",
+       "ab6ccbe1-937e-405b-afd5-333abfd5c6a5",
+       "e25b3a89-3a99-4e02-bf0c-a3cf450da1a1",
+       "f24b8afc-020f-4d20-a749-cc87d55d674c",
+       "f5f502f4-0295-40de-8ffe-48f23d72006c"
+      ]
+     },
+     "name": "Sorin Markov",
+     "non_ability_text": null,
+     "oracle_text": "[+2]: Sorin Markov deals 2 damage to any target and you gain 2 life.\n[−3]: Target opponent's life total becomes 10.\n[−7]: You control target player during that player's next turn.",
+     "power": null,
+     "printings": [
+      "M12",
+      "MED",
+      "PLST",
+      "SLD",
+      "ZEN"
+     ],
+     "rarities": [
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2009-10-01",
+       "text": "For a player’s life total to become 10, what actually happens is that the player gains or loses the appropriate amount of life. For example, if the targeted opponent’s life total is 4 when this ability resolves, it will cause that player to gain 6 life; alternately, if the targeted player’s life total is 17 when this ability resolves, it will cause that player to lose 7 life. Other cards that interact with life gain or life loss will interact with this effect accordingly."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "If the player affected by Sorin’s third ability skips their next turn, the ability will wait. You’ll control the next turn the affected player actually takes."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "If the targeted permanent or player is an illegal target by the time Sorin’s first ability resolves, the entire ability doesn’t resolve. You won’t gain life."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "Multiple player-controlling effects that affect the same player overwrite each other. The last one to be created is the one that works."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "Sorin’s third ability allows you to control another player. This effect applies to the next turn that the affected player actually takes."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "The player who is being controlled is still the active player."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "While controlling another player, you also continue to make your own choices and decisions."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "While controlling another player, you make all choices and decisions that player is allowed to make or is told to make during that turn. For example: -- You choose which lands the other player plays. -- You choose which spells the other player casts, and make all decisions as those spells are cast and as they resolve. For example, you choose the value of X for that player's Earthquake, the target for that player's Lightning Bolt, what mana that player spends to cast Day of Judgment, and what card that player gets with Diabolic Tutor. -- You choose which activated abilities the other player activates, and make all decisions as those abilities are activated and as they resolve. For example, you can have your opponent sacrifice their creatures to their Vampire Aristocrat or have your opponent's Caller of Gales give one of your creatures flying. -- You make all decisions for the other player's triggered abilities, including what they target and any decisions made when they resolve. -- You choose which creatures controlled by the other player attack, who or what they attack, and how they assign their combat damage. -- You make any choices and decisions that player would make for any other reason. For example, you could cast Fact or Fiction, choose that player to divide the revealed cards into piles, and thus divide those cards into piles yourself."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "You can use only the affected player’s resources (cards, mana, and so on) to pay costs for that player; you can’t use your own. Similarly, you can use the affected player’s resources only to pay that player’s costs; you can’t spend them on your costs."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "You can’t make any illegal decisions or illegal choices — you can’t do anything that player couldn’t do. You can’t make choices or decisions for that player that aren’t called for by the game rules or by any cards, permanents, spells, abilities, and so on. If an effect causes another player to make decisions that the affected player would normally make (such as Master Warcraft does), that effect takes precedence. (In other words, if the affected player wouldn’t make a decision, you wouldn’t make that decision on their behalf.) You also can’t make any choices or decisions for the player that would be called for by the tournament rules (such as whether to take an intentional draw or whether to call a judge)."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "You can’t make the affected player concede. That player may choose to concede at any time, even while you’re controlling their turn."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "You could gain control of yourself using Sorin’s third ability, but unless you do so to overwrite someone else’s player-controlling effect, this doesn’t do anything."
+      },
+      {
+       "date": "2009-10-01",
+       "text": "You only control the player. You don’t control any of the other player’s permanents, spells, or abilities."
+      },
+      {
+       "date": "2010-06-15",
+       "text": "In a Two-Headed Giant game, Sorin’s second ability causes the targeted opponent’s team’s life total to become 10. Only the targeted player is actually considered to have actually gained or lost life."
+      },
+      {
+       "date": "2016-07-13",
+       "text": "Controlling a player doesn’t allow you to look at that player’s sideboard. If an effect instructs that player to choose a card from outside the game, you can’t have that player choose any card."
+      },
+      {
+       "date": "2016-07-13",
+       "text": "While controlling another player, you can see all cards in the game that player can see. This includes cards in that player’s hand, face-down cards that player controls, and any cards in that player’s library the player may look at."
+      }
+     ],
+     "scryfall_oracle_id": "c151e8b7-4b28-4f03-8a81-9bf623f893d7",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 6.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "loyalty": "4",
+    "mana_cost": "{3}{B}{B}{B}",
+    "name": "Sorin Markov",
+    "oracle_id": "c151e8b7-4b28-4f03-8a81-9bf623f893d7",
+    "oracle_text": "[+2]: Sorin Markov deals 2 damage to any target and you gain 2 life.\n[−3]: Target opponent's life total becomes 10.\n[−7]: You control target player during that player's next turn.",
+    "type_line": "Legendary Planeswalker — Sorin"
+   }
+  },
   "Sorin, Lord of Innistrad": {
    "phase_records": [
     {
@@ -1396406,6 +1396992,156 @@
     "oracle_id": "063b0f5d-af27-4681-87b9-b553f6887061",
     "oracle_text": "Spend only black and/or red mana on X.\nSoul Burn deals X damage to any target. You gain life equal to the damage dealt, but not more than the amount of {B} spent on X, the player's life total before the damage was dealt, the planeswalker's loyalty before the damage was dealt, or the creature's toughness.",
     "type_line": "Sorcery"
+   }
+  },
+  "Soul Conduit": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "costs": [
+         {
+          "cost": {
+           "generic": 6,
+           "shards": [],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         {
+          "type": "Tap"
+         }
+        ],
+        "type": "Composite"
+       },
+       "description": "{6}, {T}: Two target players exchange life totals.",
+       "duration": null,
+       "effect": {
+        "player_a": {
+         "type": "Player"
+        },
+        "player_b": {
+         "type": "Player"
+        },
+        "type": "ExchangeLifeTotals"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "multi_target": {
+        "max": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "min": 2
+       },
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 6,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "aa7e4989-cba7-4e0c-bb9d-140af6c006c3"
+      ]
+     },
+     "name": "Soul Conduit",
+     "non_ability_text": null,
+     "oracle_text": "{6}, {T}: Two target players exchange life totals.",
+     "power": null,
+     "printings": [
+      "NPH"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2011-06-01",
+       "text": "If a player can’t gain life, that player can’t exchange life totals with a player with a higher life total. If a player can’t lose life, that player can’t exchange life totals with a player with a lower life total. In either of these cases, neither player’s life total will change."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "If one of the targeted players is an illegal target when the activated ability tries to resolve, the exchange won’t happen. Neither player’s life total will change."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "In a Two-Headed Giant game, each player is considered to have the same life total as their team. If the two targeted players are on different teams, the teams will end up exchanging life totals. If the two targeted players are teammates, nothing will happen."
+      },
+      {
+       "date": "2011-06-01",
+       "text": "When the life totals are exchanged, each player gains or loses the amount of life necessary to equal the other player’s previous life total. For example, if Player A has 5 life and Player B has 3 life before the exchange, Player A will lose 2 life and Player B will gain 2 life. Replacement effects may modify these gains and losses, and triggered abilities may trigger on them."
+      }
+     ],
+     "scryfall_oracle_id": "b48befc5-a9f2-4a64-a16d-c883b034ea9c",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 6.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{6}",
+    "name": "Soul Conduit",
+    "oracle_id": "b48befc5-a9f2-4a64-a16d-c883b034ea9c",
+    "oracle_text": "{6}, {T}: Two target players exchange life totals.",
+    "type_line": "Artifact"
    }
   },
   "Soul Diviner": {
@@ -1466863,6 +1467599,235 @@
     "type_line": "Instant"
    }
   },
+  "Syndic of Tithes": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Human",
+       "Cleric"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Extort"
+     ],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "2bafaa3b-eeaa-427f-9a73-6a1c98d257ca",
+       "6888f69d-3424-414a-96c2-13851e2e85a4",
+       "dd27ebbf-6ca4-4435-b386-595ac95075cb"
+      ]
+     },
+     "name": "Syndic of Tithes",
+     "non_ability_text": null,
+     "oracle_text": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "CLU",
+      "GTC",
+      "PLST"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-01-12",
+       "text": "The amount of life you gain from extort is based on the total amount of life lost, not necessarily the number of opponents you have. For example, if your opponent's life total can't change (perhaps because that player controls Platinum Emperion), you won't gain any life."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "The extort ability doesn't target any player."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "The extort ability resolves before the spell that caused it to trigger. The ability resolves even if that spell is countered."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "You may pay {W/B} a maximum of one time for each extort triggered ability. You decide whether to pay when the ability resolves."
+      }
+     ],
+     "scryfall_oracle_id": "8f5c52d2-0583-4c94-a043-15b2118877fa",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "CR 702.101a: Extort — whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": "CR 702.101a: Extort — pay {W/B}, each opponent loses 1 life, you gain that much life",
+        "duration": null,
+        "effect": {
+         "cost": {
+          "cost": {
+           "generic": 0,
+           "shards": [
+            "WhiteBlack"
+           ],
+           "type": "Cost"
+          },
+          "type": "Mana"
+         },
+         "payer": {
+          "type": "Controller"
+         },
+         "type": "PayCost"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": true,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": {
+          "signal": "OptionalEffectPerformed",
+          "type": "EffectOutcome"
+         },
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "amount": {
+           "type": "Fixed",
+           "value": 1
+          },
+          "type": "LoseLife"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "player_scope": {
+          "type": "Opponent"
+         },
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": null,
+          "effect": {
+           "amount": {
+            "qty": {
+             "type": "PreviousEffectAmount"
+            },
+            "type": "Ref"
+           },
+           "type": "GainLife"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "target_prompt": null
+         },
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "SpellCast",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [],
+       "valid_card": null,
+       "valid_source": null,
+       "valid_target": {
+        "type": "Controller"
+       }
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 2.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [
+     "Extort"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}",
+    "name": "Syndic of Tithes",
+    "oracle_id": "8f5c52d2-0583-4c94-a043-15b2118877fa",
+    "oracle_text": "Extort (Whenever you cast a spell, you may pay {W/B}. If you do, each opponent loses 1 life and you gain that much life.)",
+    "power": "2",
+    "toughness": "2",
+    "type_line": "Creature — Human Cleric"
+   }
+  },
   "Synod Sanctum": {
    "phase_records": [
     {
@@ -1473595,6 +1474560,153 @@
     "oracle_id": "1a85ba2b-ae10-4917-954a-7709b75a9740",
     "oracle_text": "Exile the top card of your library. You may put that card into your hand unless it has the same name as another card exiled this way. Repeat this process until you put a card into your hand or you exile two cards with the same name, whichever comes first.",
     "type_line": "Instant"
+   }
+  },
+  "Tainted Remedy": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Enchantment"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "cbb8edd0-4573-4b52-a3ea-83ed19dbf58d"
+      ]
+     },
+     "name": "Tainted Remedy",
+     "non_ability_text": null,
+     "oracle_text": "If an opponent would gain life, that player loses that much life instead.",
+     "power": null,
+     "printings": [
+      "EA1",
+      "ORI"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "If an opponent would gain life, that player loses that much life instead.",
+       "event": "GainLife",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "amount": {
+          "qty": {
+           "type": "EventContextAmount"
+          },
+          "type": "Ref"
+         },
+         "target": {
+          "type": "PostReplacementDamageTarget"
+         },
+         "type": "LoseLife"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": null,
+       "valid_player": "Opponent"
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2015-06-22",
+       "text": "Having more than one Tainted Remedy on the battlefield doesn’t have any noticeable effect on life gain. Once the effect of one Tainted Remedy applies, there is no life gain for the others to apply to."
+      },
+      {
+       "date": "2015-06-22",
+       "text": "If more than one replacement effect tries to apply to a life gain event, the player who would gain life chooses the order in which they apply. For example, if a player who controls Alhammarret’s Archive would gain 3 life while Tainted Remedy is on the battlefield, that player may choose to have the 3 life become doubled to 6 life and then lose 6 life. The player may also choose to apply Tainted Remedy first, turning “gain 3 life” into “lose 3 life.” Alhammarret’s Archive would then not apply."
+      }
+     ],
+     "scryfall_oracle_id": "51b114cd-c174-4d74-a854-07c68b41fc9d",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "B"
+    ],
+    "colors": [
+     "B"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{B}",
+    "name": "Tainted Remedy",
+    "oracle_id": "51b114cd-c174-4d74-a854-07c68b41fc9d",
+    "oracle_text": "If an opponent would gain life, that player loses that much life instead.",
+    "type_line": "Enchantment"
    }
   },
   "Tainted Specter": {
