@@ -1601,23 +1601,37 @@ def _body_links(read: _Read) -> Iterator[tuple[int, DrawLink]]:
                 yield at, _compensated(read, at, _repeated(read, step.node, one))
 
 
-def _repeated(read: _Read, node: object, link: DrawLink) -> DrawLink:
-    """A link whose instruction the wrapper repeats ("That player investigates
-    for each nontoken creature exiled this way" — Declaration in Stone;
-    "investigate X times"): a fixed number of times multiplies the amount,
-    any other count makes it counted."""
-    repeat = effect_wrapper_field(read.root, node, "repeat_for")
+def repeated_amount(
+    root: object, node: object, amount: int | None, amount_kind: str, counts: str
+) -> tuple[int | None, str, str]:
+    """``(amount, amount_kind, counts)`` of an instruction the wrapper repeats
+    ("That player investigates for each nontoken creature exiled this way" —
+    Declaration in Stone; "investigate X times"; "Repeat the following
+    process X times" — Torment of Hailfire): a fixed number of times
+    multiplies a fixed amount, any other count makes it counted, its own
+    count's (an X: ``x``). Unchanged where nothing repeats it. Shared by the
+    card and life links."""
+    repeat = effect_wrapper_field(root, node, "repeat_for")
     if repeat is None:
-        return link
-    times, kind, counts = count_amount(repeat)
-    if kind == "fixed" and times is not None and link.amount is not None:
-        return replace(link, amount=link.amount * times)
-    return replace(
-        link,
-        amount=None,
-        amount_kind="x" if kind == "x" else "counted",
-        counts=counts or tag_of(repeat) or "",
+        return amount, amount_kind, counts
+    times, kind, repeat_counts = count_amount(repeat)
+    if kind == "fixed" and times is not None and amount is not None:
+        return amount * times, amount_kind, counts
+    return (
+        None,
+        "x" if kind == "x" else "counted",
+        repeat_counts or tag_of(repeat) or "",
     )
+
+
+def _repeated(read: _Read, node: object, link: DrawLink) -> DrawLink:
+    """A link whose instruction the wrapper repeats (:func:`repeated_amount`)."""
+    amount, kind, counts = repeated_amount(
+        read.root, node, link.amount, link.amount_kind, link.counts
+    )
+    if (amount, kind, counts) == (link.amount, link.amount_kind, link.counts):
+        return link
+    return replace(link, amount=amount, amount_kind=kind, counts=counts)
 
 
 #: The instructions that remove, damage or counter the object an ability

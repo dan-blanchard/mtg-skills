@@ -321,3 +321,16 @@ def test_an_alternative_cost_of_life_asks_no_mana(name, life):
     cost": the payment asks none of the spell's mana value."""
     link = _one(name, "pay")
     assert (link.surface, link.amount, link.mana_in) == ("alternative", life, 0)
+
+
+def test_a_repeated_loss_counts_its_repeats():
+    """Torment of Hailfire: "Repeat the following process X times. Each
+    opponent loses 3 life unless …": the loss is X times one repetition's, the
+    card family's read of phase's ``repeat_for``."""
+    link = _one("Torment of Hailfire", "lose")
+    assert (link.amount, link.amount_kind, link.counts) == (None, "x", "Variable")
+    assert (link.whose, link.per_player, link.opponent_decides) == (
+        "theirs",
+        True,
+        True,
+    )

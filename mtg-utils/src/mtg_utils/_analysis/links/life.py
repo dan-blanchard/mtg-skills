@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.draws import (
     WHOSE_OF_SIDE,
     count_amount,
     holder_whose,
+    repeated_amount,
     spell_modes,
     token_names,
 )
@@ -783,7 +784,9 @@ def _link(
 ) -> LifeLink:
     """A link of one instruction, its record facts read at the instruction
     on the share of the player whose life changes."""
-    amount, kind, counts = count_amount(count)
+    # an instruction the wrapper repeats ("Repeat the following process X
+    # times"), the card family's read
+    amount, kind, counts = repeated_amount(read.root, step.node, *count_amount(count))
     node = step.node
     unit = read.unit
     repeatable = (
