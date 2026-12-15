@@ -7,6 +7,10 @@ The links may hold no site; every other module still on the pattern is pinned in
 Parsed with ``ast``, never imported. A site is an import from the clause grammar, an import
 of a recovery reader that parses text when called (:data:`RECOVERY_TEXT_READERS`), or a
 read of a node's parked text (``.raw``, ``.description``, ``getattr(x, "description")``).
+Under ``_analysis/links/`` a rule besides (:func:`link_rule_breaks`): no module binds the
+``clause_grammar`` or ``recovery`` modules themselves, and what one imports from
+``recovery`` is one of :data:`LINKS_RECOVERY_NAMES`, each a constant or a reader of a
+node's field.
 """
 
 from __future__ import annotations
@@ -25,6 +29,21 @@ _RECOVERY = "mtg_utils._card_ir.recovery"
 #: regexes, ``*_RX``, too).
 RECOVERY_TEXT_READERS = frozenset({"read_clause", "residue_body_keywords"})
 _TEXT_ATTRS = frozenset({"raw", "description"})
+
+#: What a link module may import from ``recovery``: constants and readers of a mark
+#: the stage left on the node, never a reader of text. A new name fails the guard.
+LINKS_RECOVERY_NAMES: dict[str, str] = {
+    "SAME_NAME_AS_TARGET": "a constant: a mark in a recovered node's ``subject``",
+    "TARGET_OBJECT": "a constant: a mark in a recovered node's ``subject``",
+    "TARGETED": "a constant: a mark in a recovered node's ``subject``",
+    "YOUR_TARGET": "a constant: a mark in a recovered node's ``subject``",
+    "UNLESS_BY_ITS_CONTROLLER": "a constant: a word of the node's ``unread`` mark",
+    "EscapeRead": "a type: the answers ``escaped_discard`` gives",
+    "parked_discard": "reads the recovered node's ``discard_count``",
+    "escaped_discard": "reads the recovered node's ``unless_discard``",
+}
+_MODULES = ("_card_ir.clause_grammar", "_card_ir.recovery")
+_MARK_IT = "put the reading into the tree as a mark and read the mark"
 
 #: (file under ``mtg_utils``, site kind) -> sites. May only shrink.
 ALLOWED: dict[tuple[str, str], int] = {
@@ -111,6 +130,44 @@ def sites(source: str) -> Counter[str]:
     return found
 
 
+def link_rule_breaks(source: str) -> list[str]:
+    """Each break of the links' rule in ``source``: a binding of the
+    ``clause_grammar`` or ``recovery`` module itself (an ``import``, an ``import
+    ... as``, a ``from mtg_utils._card_ir import``, the module's name as a string),
+    an import from the clause grammar, or a name imported from ``recovery`` that is
+    not in :data:`LINKS_RECOVERY_NAMES`."""
+    out: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            out.extend(
+                f"binds {a.name}"
+                for a in node.names
+                if any(a.name.endswith(m) for m in _MODULES)
+            )
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            names = [a.name for a in node.names]
+            if module.endswith("_card_ir") or (not module and node.level):
+                out.extend(
+                    f"binds {n}" for n in names if n in ("clause_grammar", "recovery")
+                )
+            elif module.endswith(_MODULES[0]):
+                out.append(f"imports {names} from the clause grammar")
+            elif module.endswith(_MODULES[1]):
+                out.extend(
+                    f"imports {n} from recovery"
+                    for n in names
+                    if n not in LINKS_RECOVERY_NAMES
+                )
+        elif (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value.endswith(_MODULES)
+        ):
+            out.append(f"names the module {node.value}")
+    return out
+
+
 def _found() -> dict[tuple[str, str], int]:
     out: dict[tuple[str, str], int] = {}
     for d in _DIRS:
@@ -132,6 +189,40 @@ def test_the_links_read_no_clause_text():
         "link code reads a clause's text; read a mark the recovery stage sets "
         f"on the node instead: {found}"
     )
+
+
+def test_the_links_keep_the_rule():
+    breaks = {
+        path.name: found
+        for path in sorted(_LINKS.rglob("*.py"))
+        if (found := link_rule_breaks(path.read_text()))
+    }
+    assert not breaks, f"{_MARK_IT}: {breaks}"
+
+
+def test_the_rule_closes_the_side_doors():
+    cases = {
+        # the reviewer's case: the module bound, a reader called off it
+        "from mtg_utils._card_ir import recovery\nrecovery.read_clause(x)\n": [
+            "binds recovery"
+        ],
+        "import mtg_utils._card_ir.clause_grammar as cg\n": [
+            "binds mtg_utils._card_ir.clause_grammar"
+        ],
+        "import mtg_utils._card_ir.recovery\n": ["binds mtg_utils._card_ir.recovery"],
+        "from mtg_utils._card_ir.recovery import read_clause, TARGETED\n": [
+            "imports read_clause from recovery"
+        ],
+        "from mtg_utils._card_ir.clause_grammar import stated_damage\n": [
+            "imports ['stated_damage'] from the clause grammar"
+        ],
+        "importlib.import_module('mtg_utils._card_ir.clause_grammar')\n": [
+            "names the module mtg_utils._card_ir.clause_grammar"
+        ],
+        "from mtg_utils._card_ir.recovery import parked_discard\n": [],
+    }
+    for source, expected in cases.items():
+        assert link_rule_breaks(source) == expected, source
 
 
 def test_the_rest_only_shrinks():
