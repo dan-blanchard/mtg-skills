@@ -267,3 +267,24 @@ wipe. The answer is built in the next slice.
   `mass_removal` no longer counts as its plan: (a) as built, a 2/4 creature with no other
   plan reads as a body to suit up; (b) its end-of-combat kill is its plan and it is no
   voltron carrier.
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-keys-2.md`):
+  merge after text fixes, applied. Every class read from its cards' text matches the
+  ruling it cites but Call to the Void (the backlog); the deleted helpers have no caller
+  left; the job read's `mass_removal_effects` code is unchanged; both ledger rows fire
+  only on their pins; its mutation (the reach-`all` clause removed) fails eight named
+  tests.
+- The coordinator's G158 (the odd offers) and the known wrong the review found: seven
+  combat-population kills hold no removal ident until the next slice.
+- Scoring run N195 against N186 (the 55 precons): 0 changed pairs, though ten precons
+  hold a card whose lanes change.
+- The merge gate: the branch on main 5c782eaf; ONE full dump of the head 86da45b3 (the
+  source and test trees of the merged head are equal to it) from main's checkout against
+  main's baseline `392fd204…` (`~/mtg/tuner-work/cause-graph/impact/wipe-keys-2/dump-86da45b3/`,
+  `verdict-mine-86da45b3.txt`): lanes on 107 cards (the 83 of the diff and the 24 whose
+  quoted text alone changes); numbers, card basics, link facts, link values and need
+  pages on both boards none. CI's checks on that head pass (the whole mtg-utils suite
+  16,345 passed, deck-forge 3,023).
+
