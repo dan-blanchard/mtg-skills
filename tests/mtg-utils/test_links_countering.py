@@ -52,7 +52,7 @@ def test_every_phase_effect_is_classified():
 
 
 def test_a_hard_counter():
-    """"Counter target spell." (CR 701.6a): a target spell anyone controls,
+    """ "Counter target spell." (CR 701.6a): a target spell anyone controls,
     put into its owner's graveyard; no "unless", no narrowing."""
     link = _one("Counterspell")
     assert link.what == ("spell",)
@@ -72,7 +72,7 @@ def test_a_hard_counter():
 
 
 def test_unless_its_controller_pays():
-    """"Counter target spell unless its controller pays {3}." (CR 118.12a: the
+    """ "Counter target spell unless its controller pays {3}." (CR 118.12a: the
     controller of the target spell decides): the terms record's decider, its
     cost, and another player's decision; no hard counter."""
     link = _one("Mana Leak")
@@ -123,7 +123,7 @@ def test_where_a_countered_spell_goes(name, destination):
 
 
 def test_a_counter_of_an_ability():
-    """"Counter target activated or triggered ability." (CR 113.9)."""
+    """ "Counter target activated or triggered ability." (CR 113.9)."""
     link = _one("Stifle")
     assert link.what == ("activated", "triggered")
     assert counters_an_ability(link)
@@ -131,7 +131,7 @@ def test_a_counter_of_an_ability():
 
 
 def test_a_permanents_repeatable_counter_of_an_activated_ability():
-    """"{2}{U}: Counter target activated ability." on a creature: activated,
+    """ "{2}{U}: Counter target activated ability." on a creature: activated,
     each use paid, repeatable."""
     link = _one("Azorius Guildmage")
     assert link.what == ("activated",)
@@ -141,7 +141,7 @@ def test_a_permanents_repeatable_counter_of_an_activated_ability():
 
 
 def test_a_counter_that_sacrifices_its_card_does_not_repeat():
-    """"{U}, Sacrifice this creature: Counter target noncreature spell."."""
+    """ "{U}, Sacrifice this creature: Counter target noncreature spell."."""
     link = _one("Glen Elendra Archmage")
     assert link.spends_itself
     assert not link.repeatable
@@ -157,13 +157,13 @@ def test_a_modal_spells_counter_mode(name):
 
 @pytest.mark.parametrize("name", ["Carnage Tyrant", "Abrupt Decay"])
 def test_cant_be_countered_is_no_link(name):
-    """"This spell can't be countered." (CR 113.6g, 101.2) stops a counter and
+    """ "This spell can't be countered." (CR 113.6g, 101.2) stops a counter and
     makes none."""
     assert _links(name) == ()
 
 
 def test_a_trigger_on_an_opponents_cast_counters_their_spell():
-    """"Whenever an opponent casts a spell, you may reveal … If you do,
+    """ "Whenever an opponent casts a spell, you may reveal … If you do,
     counter that spell if …": the watched spell, an opponent's, no target, a
     condition."""
     link = _one("Counterbalance")
@@ -177,7 +177,7 @@ def test_a_trigger_on_an_opponents_cast_counters_their_spell():
 
 
 def test_a_becomes_target_trigger_counters_the_targeting_spell_or_ability():
-    """"Whenever this creature becomes the target of a spell or ability an
+    """ "Whenever this creature becomes the target of a spell or ability an
     opponent controls, counter that spell or ability unless its controller
     pays {2}.\""""
     link = _one("Frost Titan")
@@ -188,7 +188,7 @@ def test_a_becomes_target_trigger_counters_the_targeting_spell_or_ability():
 
 
 def test_a_counter_of_the_cards_own_spell():
-    """"When you cast this spell, any player may sacrifice a creature … If a
+    """ "When you cast this spell, any player may sacrifice a creature … If a
     player does, counter this spell": the card's own spell, a drawback."""
     link = _one("Brain Gorgers")
     assert link.whose == "self"
@@ -197,7 +197,7 @@ def test_a_counter_of_the_cards_own_spell():
 
 
 def test_a_handed_out_trigger_counters():
-    """"Creatures you control have 'Whenever this creature becomes the target
+    """ "Creatures you control have 'Whenever this creature becomes the target
     of a spell or ability …, counter that spell or ability.'\""""
     link = _one("Kira, Great Glass-Spinner")
     assert link.delivery == "granted:triggered"
@@ -205,7 +205,7 @@ def test_a_handed_out_trigger_counters():
 
 
 def test_the_same_abilitys_other_instructions_are_named_not_read():
-    """"Counter target spell. You gain 3 life.": the gain is the life
+    """ "Counter target spell. You gain 3 life.": the gain is the life
     family's link; here it is only named."""
     link = _one("Absorb")
     assert link.with_effects == ("GainLife",)
