@@ -51,8 +51,10 @@ from mtg_utils._card_ir.clause_grammar import (
     opens_on_an_event,
     parked_discard_count,
     parked_limit,
+    parked_mana,
     parked_move_zone,
     parked_perpetual_change,
+    parked_token_count,
     parse_clause,
     population_effects,
     replacement_sentences,
@@ -2103,6 +2105,42 @@ def _names_only_tokens(target: object) -> bool:
     )
 
 
+def mark_parked_adds(effects: tuple[ConceptNode, ...]) -> tuple[ConceptNode, ...]:
+    """``effects`` with each parked add of mana and each parked creation of
+    tokens decorated with the shared clause grammar's reading of it, where
+    phase has no typed form for it (``misparsed_shapes`` types the ones it
+    has): an ``Unimplemented`` node whose description adds mana
+    (``ConceptNode.parked_mana``, ``clause_grammar.parked_mana``: "For each
+    artifact or creature card in target opponent's graveyard, add {C}" —
+    Spoils of Evil), and a node the ``make_token`` token recovered with its
+    count (``ConceptNode.parked_tokens``, ``clause_grammar.parked_token_count``:
+    "create a tapped Powerstone token" — Visions of Phyrexia). A clause that
+    opens on an event of its own ("Whenever ~ attacks, create a Treasure
+    token …" — Luxurious Locomotive) is left unmarked: it happens as that
+    event does, which the unit's delivery does not give
+    (``deaths._recovered_held`` holds such a clause the same way). The node is
+    left as phase wrote it; the mana links read the marks."""
+    out: list[ConceptNode] = []
+    changed = False
+    for c in effects:
+        if tag_of(c.node) == "Unimplemented":
+            text = str(getattr(c.node, "description", "") or "")
+            raw = c.raw or ""
+            if opens_on_an_event(text) or opens_on_an_event(raw):
+                pass
+            elif (read := parked_mana(text)) is not None:
+                c = replace(c, parked_mana=read)  # noqa: PLW2901
+                changed = True
+            elif (
+                c.recovered_by == "make_token"
+                and (tokens := parked_token_count(raw)) is not None
+            ):
+                c = replace(c, parked_tokens=tokens)  # noqa: PLW2901
+                changed = True
+        out.append(c)
+    return tuple(out) if changed else effects
+
+
 def mark_created_with(
     effects: tuple[ConceptNode, ...], description: str
 ) -> tuple[ConceptNode, ...]:
@@ -2576,31 +2614,35 @@ def apply_unimplemented_recovery(
         # granted walk (``crosswalk.iter_nested_granted_effect_concepts``).
         for _kind, body in iter_nested_granted_bodies(unit.node):
             granted = tuple(walk_effect_chain(body))
-            recovered = recover_concepts(
-                granted, None, table, tree.name, described_by=unit
+            recovered = mark_parked_adds(
+                recover_concepts(granted, None, table, tree.name, described_by=unit)
             )
             if recovered is not granted:
                 object.__setattr__(body, GRANTED_RECOVERY_ATTR, recovered)
-        new_effects = mark_unread(
-            mark_created_with(
-                mark_sacrificed_its(
-                    mark_populations(
-                        mark_perpetual_cards(
-                            _with_body_keywords(
-                                recover_concepts(unit.effects, unit, table, tree.name),
-                                tree.name,
+        new_effects = mark_parked_adds(
+            mark_unread(
+                mark_created_with(
+                    mark_sacrificed_its(
+                        mark_populations(
+                            mark_perpetual_cards(
+                                _with_body_keywords(
+                                    recover_concepts(
+                                        unit.effects, unit, table, tree.name
+                                    ),
+                                    tree.name,
+                                    unit,
+                                ),
                                 unit,
                             ),
-                            unit,
+                            descriptions[id(unit)],
                         ),
                         descriptions[id(unit)],
                     ),
                     descriptions[id(unit)],
                 ),
                 descriptions[id(unit)],
-            ),
-            descriptions[id(unit)],
-            unit,
+                unit,
+            )
         )
         if new_effects is not unit.effects:
             changed = True

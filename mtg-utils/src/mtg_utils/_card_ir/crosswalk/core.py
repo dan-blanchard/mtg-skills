@@ -42,7 +42,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Literal
 
-from mtg_utils._card_ir.clause_grammar import UnlessDiscard
+from mtg_utils._card_ir.clause_grammar import ParkedMana, ParkedTokens, UnlessDiscard
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.cost_text import (
     ALT_COST_KEYWORDS,
@@ -473,6 +473,16 @@ class ConceptNode:
     # A read that prices what casting the card always costs skips the marked
     # ones (``job_quality.removal._spell_sacrifices``).
     cost_surface: CostSurface = ""
+    # What a parked add of mana adds and who adds it, where phase has no typed
+    # form for it ("Add one mana of any type that land could produce" — Benthic
+    # Explorers), and how many mana tokens a parked creation makes ("create a
+    # number of Treasure tokens equal to the other result" — Reckless
+    # Endeavor): the shared clause grammar's readings
+    # (``clause_grammar.parked_mana`` / ``parked_token_count``), written only by
+    # the recovery stage (``recovery.mark_parked_adds``) and read by the mana
+    # links (``links.mana``).
+    parked_mana: ParkedMana | None = None
+    parked_tokens: ParkedTokens | None = None
 
     @property
     def reading(self) -> tuple[str, ...]:

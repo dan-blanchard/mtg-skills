@@ -110,10 +110,18 @@ def test_a_parked_counted_add_counts_once_as_the_card_arrives(board):
 
 
 def test_a_parked_add_by_a_player_of_your_choice_is_chosen():
-    """Victory Chimes: "{T}: A player of your choice adds {C}." The controller
-    picks who adds it: ``either``, ``chosen``."""
+    """Victory Chimes: "{T}: A player of your choice adds {C}." The parked add
+    is written as phase's own ``Mana`` (``misparsed_shapes``: ``Colorless``,
+    recipient ``Player``), so the typed read takes it: the controller picks
+    who adds it, ``either``, ``chosen``."""
     (link,) = card_mana_links(test_card("Victory Chimes"))
-    assert (link.whose, link.chosen, link.amount, link.tap) == ("either", True, 1, True)
+    assert (link.verb, link.whose, link.chosen, link.amount, link.tap) == (
+        "Mana",
+        "either",
+        True,
+        1,
+        True,
+    )
 
 
 def test_an_instead_upgrade_of_another_add_gains_no_link():

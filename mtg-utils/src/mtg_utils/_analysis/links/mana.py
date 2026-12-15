@@ -31,7 +31,6 @@ Nothing here rules a card in or out (ADR-0070): the label over these links is
 
 from __future__ import annotations
 
-import functools
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
@@ -65,13 +64,9 @@ from mtg_utils._analysis.links.supplies import (
     cost_spends,
     fewer_uses,
 )
-from mtg_utils._card_ir.clause_grammar import (
-    ParkedMana,
-    opens_on_an_event,
-    parked_mana,
-    parked_token_count,
-)
+from mtg_utils._card_ir.clause_grammar import ParkedMana
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
+from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
     SEARCH_COUNT_CAP,
@@ -270,9 +265,9 @@ _COPY = "a copy of an object, with whatever mana ability that object has"
 #: :data:`EFFECT_KINDS` once a read for it lands.
 UNREAD_MANA_EFFECTS: dict[str, str] = {
     "Unimplemented": (
-        "an unparsed clause: an add of mana (clause_grammar.parked_mana) and a "
-        "mana token the recovery stage's make_token names are read; any other, "
-        "a land put or search among them, is not"
+        "an unparsed clause: an add of mana or a mana token's creation the "
+        "recovery stage marks (ConceptNode.parked_mana / parked_tokens) is read; "
+        "any other, a land put or search among them, is not"
     ),
     # Token copies and copies keep the copied object's mana abilities (CR
     # 707.2: a copy "acquires the copiable values of the original object's
@@ -1045,11 +1040,11 @@ def _mana_link(
     *,
     whose: str,
 ) -> ManaLink:
-    """The link of one ``Mana`` effect, delivered ``way``; of a parked add
-    (:func:`_parked_add`), the amount its clause states (counted where it
-    states none), with no restriction and no colours read (its "Spend this
-    mana only …" rider is a clause of its own)."""
-    parked = _parked_add(node)
+    """The link of one ``Mana`` effect, delivered ``way``; of a parked add the
+    recovery stage marked (:func:`_parked_add`), the amount its clause states
+    (counted where it states none), with no restriction and no colours read
+    (its "Spend this mana only …" rider is a clause of its own)."""
+    parked = _parked_add(tree, node)
     got = (
         produced_amount(node)
         if parked is None
@@ -1247,11 +1242,12 @@ def _recipient(
     object's (Wild Growth). ``chosen`` (:attr:`ManaLink.chosen`) where the
     card's controller picks it: a target player, or the controller of the
     land an Aura with no side in its enchant restriction enchants. A parked
-    add's player is its clause's subject (``clause_grammar.parked_mana``'s
-    ``who``: "A player of your choice adds {C}" — Victory Chimes, chosen),
+    add the recovery stage marked is its clause's subject's
+    (``ConceptNode.parked_mana``'s ``who``: "each player adds" every
+    player's, "an opponent adds" theirs),
     "its controller" read as a typed ``ParentTargetController`` is
     (``reads.object_controller_side``)."""
-    parked = _parked_add(node)
+    parked = _parked_add(tree, node)
     aura = "Aura" in tree.card_subtypes
     enchant = tree.card_enchant_filter if aura else None
     if parked is not None:
@@ -1286,31 +1282,33 @@ def _under(nodes: list[TypedMirrorNode]) -> dict[int, TypedMirrorNode]:
     return out
 
 
-def _produces(node: object) -> bool:
+def _produces(tree: ConceptTree, node: object) -> bool:
     """A ``Mana`` effect that adds mana (the tag also spells mana costs), or a
-    clause phase parks that adds mana (:func:`_parked_add`)."""
+    parked add the recovery stage marked (:func:`_parked_add`)."""
     produced = getattr(node, "produced", MISSING)
     if tag_of(node) == "Mana":
         return produced is not MISSING and produced is not None
-    return _parked_add(node) is not None
+    return _parked_add(tree, node) is not None
 
 
-@functools.cache
-def _parked_mana(description: str) -> ParkedMana | None:
-    return parked_mana(description)
-
-
-def _parked_add(node: object) -> ParkedMana | None:
-    """What an ``Unimplemented`` node adds, where its parked clause adds mana
-    (``clause_grammar.parked_mana``: "Add one mana of any type that land could
-    produce" — Benthic Explorers; "A player of your choice adds {C}" — Victory
-    Chimes; CR 106.3), else ``None``."""
+def _parked_add(tree: ConceptTree, node: object) -> ParkedMana | None:
+    """What a parked add of mana phase has no typed form for adds and who adds
+    it: the recovery stage's mark on the node's concept
+    (``ConceptNode.parked_mana``, ``recovery.mark_parked_adds``: "Add one mana
+    of any type that land could produce" — Benthic Explorers; CR 106.3), in
+    the unit's own chain or a granted body's; ``None`` for any other node."""
     if tag_of(node) != "Unimplemented":
         return None
-    text = str(getattr(node, "description", "") or "")
-    # a clause opening on an event of its own happens as that event does, at
-    # a moment the unit's delivery does not give (``deaths._recovered_held``)
-    return None if opens_on_an_event(text) else _parked_mana(text)
+    return memo_on(tree, "_xw_mana_parked_adds", _parked_adds).get(id(node))
+
+
+def _parked_adds(tree: ConceptTree) -> dict[int, ParkedMana]:
+    return {
+        id(c.node): c.parked_mana
+        for unit in tree.units
+        for c in (*unit.effects, *iter_nested_granted_effect_concepts(unit.node))
+        if c.parked_mana is not None
+    }
 
 
 def _granted(
@@ -1420,7 +1418,7 @@ def _token_links(
             for node in iter_typed_nodes(body):
                 if id(node) in below:
                     continue
-                if own_mana is None and _produces(node):
+                if own_mana is None and _produces(tree, node):
                     own_mana = (node, body_way)
                 elif tag_of(node) == "Token":
                     nested.append(
@@ -1572,14 +1570,12 @@ def _parked_token_link(
     makes: the recovery stage's ``make_token`` reading names the token's type
     ("create a tapped Powerstone token" — Visions of Phyrexia; "create a
     Treasure token for each creature that crewed it this turn" — Luxurious
-    Locomotive), and the clause grammar how many
-    (``clause_grammar.parked_token_count``). Another player's where the
-    recovered clause is another player's to perform (``recovery.is_theirs``:
-    "each opponent who voted for a choice you voted for creates a Treasure
-    token" — Erestor of the Council; CR 111.2)."""
-    if cnode.recovered_by != "make_token" or opens_on_an_event(cnode.raw or ""):
-        return None
-    read = parked_token_count(cnode.raw or "")
+    Locomotive), and how many the recovery stage's mark says
+    (``ConceptNode.parked_tokens``, ``recovery.mark_parked_adds``). Another
+    player's where the recovered clause is another player's to perform
+    (``recovery.is_theirs``: "each opponent who voted for a choice you voted
+    for creates a Treasure token" — Erestor of the Council; CR 111.2)."""
+    read = cnode.parked_tokens
     name = next((t for t in cnode.reading if t in MANA_TOKENS), None)
     if read is None or name is None:
         return None
@@ -2259,7 +2255,7 @@ def _unit_links(
 
     # The card's own mana: its effect chain, and an ability it grants itself.
     for node, ability in unit_own_mana(unit):
-        if id(node) in claimed or not _produces(node):
+        if id(node) in claimed or not _produces(tree, node):
             continue
         claimed.add(id(node))
         if ability is not root:
@@ -2350,10 +2346,10 @@ def _unit_links(
     holders: dict[int, _Way] = {}
     for body, body_way, _trigger in _granted(root, way, lasting=True):
         for node in iter_typed_nodes(body):
-            if _produces(node):
+            if _produces(tree, node):
                 holders.setdefault(id(node), body_way)
     for node in every:
-        if not _produces(node) or id(node) in claimed:
+        if not _produces(tree, node) or id(node) in claimed:
             continue
         claimed.add(id(node))
         if id(node) in emblems:
@@ -2549,7 +2545,7 @@ def _grant_links(
                     )
                 yield built
         for node in iter_typed_nodes(body):
-            if not _produces(node) or id(node) in claimed:
+            if not _produces(tree, node) or id(node) in claimed:
                 continue
             claimed.add(id(node))
             recipient, recipient_chosen = _recipient(tree, unit, node, watch=trigger)
@@ -3028,7 +3024,7 @@ def tree_land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
 def _land_costs(tree: ConceptTree) -> tuple[LandCost, ...]:
     out: list[LandCost] = []
     for unit in tree.units:
-        if any(_produces(n) for n in iter_typed_nodes(unit.node)):
+        if any(_produces(tree, n) for n in iter_typed_nodes(unit.node)):
             continue
         if unit.origin == "replacement" and replacement_event_tag(unit.node) == "Moved":
             mode = getattr(unit.node, "mode", None)
@@ -3159,7 +3155,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
     place = {id(unit): index for index, unit in enumerate(tree.units)}
     answers = _answers_enchanted(tree)
     for unit in units:
-        produced = [n for n in iter_typed_nodes(unit.node) if _produces(n)]
+        produced = [n for n in iter_typed_nodes(unit.node) if _produces(tree, n)]
         if unit.origin == "keyword":
             claimed.update(id(n) for n in produced if repr(n) in read)
         read.update(repr(n) for n in produced)
