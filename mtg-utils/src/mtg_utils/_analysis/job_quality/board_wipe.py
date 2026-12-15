@@ -14,8 +14,10 @@ name" trailing a targeted kill (Maelstrom Pulse), nor an exile the same ability
 returns to the battlefield (Planar Guide, Sudden Disappearance). Hand-written,
 the read's own: its swept types (a sweep of lands alone is none, nor one whose
 filter names no permanent type the read reads: a creature type, a set chosen or
-tracked); an edict of each player's and a sacrifice each player makes, which it
-has no mode for (:func:`_view_effects`); a transform back face; and a card the
+tracked); an edict of each player's, which it has no mode for (a sacrifice
+each player makes of ALL of a kind is a sweep in the mode ``sacrifice``,
+symmetric: :func:`_view_effects`, :func:`_swept_controller`); a transform
+back face; and a card the
 links read no sweep of at all (Raise the Palisade) keeps the hand-written walk
 (``mass_removal_effects`` / ``mass_bounce_effects`` / ``mass_shrink_effects``,
 :func:`_read_by_the_links`). An overload spell counts too: phase keeps only
@@ -150,6 +152,7 @@ from mtg_utils._card_ir.crosswalk import (
     static_mode_tag,
     tag_of,
 )
+from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, looped_population
 from mtg_utils._card_ir.trees import fixed_stat, object_facts, phase_records_for
 from mtg_utils.card_classify import classifying_keywords
 from mtg_utils.type_line import split_type_line
@@ -293,13 +296,6 @@ _CARD_MANA = 1.0
 #: ``test_*_dropped_canary`` once phase types the clause. Census 2026-10-24: the
 #: commander-legal sweeps whose text limits them and whose tree carries no
 #: limit.
-#: The tag of a sacrifice each player makes of what they control ("Each player
-#: sacrifices all permanents they control that are one or more colors" — All
-#: Is Dust; Living Death): the row's view takes it as a sweep, the read has no
-#: mode for it (:func:`_mode`) nor a reading of whose permanents it takes, so
-#: it is no sweep of the read's (:func:`_view_effects`).
-_EACH_PLAYER_SACRIFICE = "Sacrifice"
-
 _CLAUSE_DROPPED: dict[str, str] = {
     "Extinction": "narrow",
     "Do or Die": "pile",
@@ -534,6 +530,9 @@ def _mode(c: ConceptNode) -> str:
         "BounceAll": "bounce",
         "Bounce": "bounce",
         "ChooseAndSacrificeRest": "sacrifice",
+        # A sacrifice the row's view takes as a sweep: each player sacrifices
+        # every permanent of a kind they control (:func:`_view_effects`).
+        "Sacrifice": "sacrifice",
     }.get(tag or "", "other")
 
 
@@ -790,13 +789,18 @@ def _view_effects(
     the sweep, and the continuous population shrinks its shrink links name
     (``static_population_shrinks`` of the link's unit: Elesh Norn, Grand
     Cenobite's static, Wind Shear's one-shot "get -1/-1 until end of turn").
-    Two of the view's sweeps are none of the read's: an edict of each player's
-    (``each_player`` reaching one permanent of each: "Each player sacrifices a
-    creature" — Barter in Blood; "Each player returns a creature they control
-    to its owner's hand" — Curfew), which the edict key serves and the row
-    counts by its own line (the coordinator's G152); and a sacrifice of all
-    of each player's permanents of a kind (:data:`_EACH_PLAYER_SACRIFICE`:
-    Living Death), which the read has no mode for."""
+    An edict of each player's is none of the read's sweeps (``each_player``
+    reaching one permanent of each: "Each player sacrifices a creature" —
+    Barter in Blood; "Each player returns a creature they control to its
+    owner's hand" — Curfew), which the edict key serves and the row counts by
+    its own line (the coordinator's G152). A sacrifice whose link reaches
+    ``all`` is (the coordinator's G168): the links read a ``Sacrifice`` as
+    taking every permanent its filter names where its count is the number of
+    objects its own filter matches (``reads.sacrifices_every_match``: "Each
+    player sacrifices all permanents they control that are one or more
+    colors" — All Is Dust; Living Death) or where it sacrifices each object of
+    a population an ability repeats over (``reads.looped_population``: Killing
+    Wave), and as one where its count is a number (Barter in Blood's two)."""
     effects: dict[int, bool] = {}
     statics: list[tuple[AbilityUnit, object]] = []
     for link in links:
@@ -812,18 +816,22 @@ def _view_effects(
                 if pair[0] is unit and pair not in statics
             )
         for c in found:
-            if tag_of(c.node) != _EACH_PLAYER_SACRIFICE:
-                effects[id(c.node)] = overload_sweep(tree, unit, c) is not None
+            effects[id(c.node)] = overload_sweep(tree, unit, c) is not None
     return effects, statics
 
 
-def _swept_filter(c: ConceptNode) -> tuple[object, set[str]]:
-    """A sweep effect's filter, and the permanent types it names."""
-    filt = (
-        getattr(c.node, "sacrifice_filter", None)
-        if tag_of(c.node) == "ChooseAndSacrificeRest"
-        else effect_filter(c.node)
-    )
+def _swept_filter(c: ConceptNode, u: AbilityUnit) -> tuple[object, set[str]]:
+    """A sweep effect's filter, and the permanent types it names. A sacrifice
+    of "it" an ability repeats over each object of a population ("For each
+    creature, its controller sacrifices it" — Killing Wave) sweeps that
+    population (``reads.looped_population``, the links' read)."""
+    tag = tag_of(c.node)
+    if tag == "ChooseAndSacrificeRest":
+        filt = getattr(c.node, "sacrifice_filter", None)
+    elif tag == "Sacrifice" and (looped := looped_population(u, c.node)) is not None:
+        filt = looped
+    else:
+        filt = effect_filter(c.node)
     if c.recovered_by:
         # A sweep phase parks whole ("Destroy all creatures that aren't of a
         # type chosen this way" — Harsh Mercy, phase v0.131.0) has no filter:
@@ -831,6 +839,18 @@ def _swept_filter(c: ConceptNode) -> tuple[object, set[str]]:
         # marks it gated.
         return filt, set(c.subject) & _SWEEP_TYPES
     return filt, set(filter_core_types(filt))
+
+
+def _swept_controller(c: ConceptNode, u: AbilityUnit, filt: object) -> str | None:
+    """Whose permanents a sweep effect takes: its filter's controller
+    (``Opponent`` / ``TargetPlayer`` / ``None``, every player's). A player
+    sacrifices only what they control (CR 701.21a), so a ``Sacrifice`` takes
+    the permanents of whoever it makes sacrifice (``sacrifice_actor_scope``):
+    each player's (All Is Dust, Living Death, Killing Wave: symmetric, the
+    caster's included), or only the opponents'."""
+    if tag_of(c.node) == "Sacrifice":
+        return "Opponent" if sacrifice_actor_scope(u, c.node) == "opponents" else None
+    return filter_controller(filt, u)
 
 
 def _tree_sweeps(
@@ -845,7 +865,7 @@ def _tree_sweeps(
         id(c.node): sweeps[id(c.node)]
         for u in tree.units
         for c in u.effects
-        if id(c.node) in sweeps and _swept_filter(c)[1] & _SWEEP_TYPES
+        if id(c.node) in sweeps and _swept_filter(c, u)[1] & _SWEEP_TYPES
     }
     units = [u for u in tree.units if any(id(c.node) in sweeps for c in u.effects)]
     discount = _discount(tree)
@@ -887,8 +907,8 @@ def _tree_sweeps(
             if ov is None:
                 continue
             tag = tag_of(c.node)
-            filt, cores = _swept_filter(c)
-            ctrl = filter_controller(filt, u)
+            filt, cores = _swept_filter(c, u)
+            ctrl = _swept_controller(c, u, filt)
             preds = set(filter_predicates(filt)) - {"Another", "InZone", "Owned"}
             x_bound = _x_bounded(filt)
             if x_bound:
@@ -931,7 +951,12 @@ def _tree_sweeps(
                     or choice in ("spares", "pile"),
                     mag=mag,
                     kind=_unit_kind(u, walker=walker),
-                    gated=id(c.node) in gated or tag_of(cond) is not None or unparsed,
+                    gated=id(c.node) in gated
+                    or tag_of(cond) is not None
+                    or unparsed
+                    # "… sacrifices it unless they pay X life" (Killing Wave):
+                    # it dies only where its player declines (CR 118.12a)
+                    or effect_wrapper_field(u.node, c.node, "unless_pay") is not None,
                     kicked=tag_of(cond) == "AdditionalCostPaid"
                     and getattr(cond, "source", None) == "Kicker",
                     delayed=id(c.node) in delayed,
