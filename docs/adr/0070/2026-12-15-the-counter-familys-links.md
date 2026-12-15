@@ -159,7 +159,8 @@ census's own text test) hold no link, by class (`census/classes.txt`): ward 71 (
 keyword's own counter, 702.21a, not read: below; 219 cards carry the keyword, 218 with no
 link), ward a static or an animation grants 19 (Chains of Custody, Plate Armor, Hall of
 Storm Giants), a parked clause 10 (phase's `Unimplemented`: Cephalid Shrine, Grip of
-Amnesia, Repulsive Mutation, Thassa's Intervention, Whirlwind Denial, Dragon's Disciple),
+Amnesia, Repulsive Mutation, Thassa's Intervention, Whirlwind Denial; the review: Dragon's
+Disciple, listed here by the census, is a ward grant and belongs with the 19 before it),
 no counter at all 9 (a payoff on countering, a "would counter" replacement or cost
 change, a marker counter: Baral, Chief of Compliance; Guile; Tawnos's Coffin), no trees 2
 (not legal), the shared walk's own-drawback flip outcome 1 (Goblin Artisans, whose lost
@@ -206,7 +207,8 @@ main's baseline: nothing the tuner reads moved (`counter-links/quick-verdict.txt
   Verdant Command's "Counter target loyalty ability of a planeswalker" with an untyped
   `Typed`: both links read `what` `()`, `named_by` `unread`; so do Nullstone Gargoyle
   (its trigger mode is phase's `Unknown`), Strict Proctor (a `ChangesZone` trigger whose
-  "that ability" names nothing) and two cards not legal.
+  "that ability" names nothing), Mages' Contest (its bidding parked; legal) and Common
+  Courtesy (not legal).
 - Reality Smasher's "a spell an opponent controls": phase's `valid_source` drops the
   controller, so `whose` reads `any`.
 - A counter's narrowing phase leaves out: Equinox's "if it would destroy a land you
@@ -251,3 +253,56 @@ and trigger rates (the use-rate table is yours). The board has none of (1) to (4
 measured; the replay tables' trap "a flash permanent cast on the opponent's turn looks
 never cast" (`TRAPS.md`) bears on (1), and limited's replays record instants cast but not
 the mana a player held open.
+
+The review added eight inputs the number will also need: alternative and pitch costs (Force
+of Will, Daze, Force of Negation, Pact of Negation: `mana_in` reads the printed cost); the
+once-each-turn and first-spell limits (Jin-Gitaxias, Kira, Erayo's Essence, the Jace emblem,
+Nullstone Gargoyle); the opponents' rate of targeting your permanents, for becomes-target
+triggers; the share of opponents' spells that can't be countered; the board counts behind a
+counted narrowing (Chalice of the Void, Spellstutter Sprite, Kozilek); copies and repeated
+modes (replicate on Lose Focus, Mystic Confluence's repeated mode); what a counter that lets
+you cast the spell gains (Spelljack, Kheru Spellsnatcher); the share of opponents' spells cast
+with no mana spent, for the hosers.
+
+## The review, the merge gate and the merge (the coordinator, 2026-12-15)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-counter-links.md`) read
+thirty cards in full, about 300 facts: 12 wrong, one a card, four already listed above and
+eight new. Its verdict: MERGE AFTER TEXT FIXES, since nothing reads the links, with this bar:
+THE COUNTERSPELL NUMBER MUST NOT READ `narrowed`, `repeatable` OR `counters_hard` UNTIL THESE
+ARE FIXED (the next slice, before the number):
+
+- A narrowing inside one arm of an `Or` target is dropped (`deaths._narrowing` of an `Or`
+  reads `()`): Tale's End, Consign to Memory and Louisoix's Sacrifice read as unnarrowed hard
+  counters; Nullify and Icy Reception read creature-only.
+- Phase drops an ability counter's source ("from an artifact source"): Brown Ouphe, Ouphe
+  Vandals, Ayesha Tanaka, Green Slime, Interdict; and Denied!'s "if a card with the chosen
+  name is revealed" (no condition, in `counters_hard`).
+- A trigger that happens once per object (cycling, turning face up) reads `repeatable`: 8
+  links (Kadena's Silencer, Nimble Obstructionist, Decree of Silence's cycling;
+  `reads.triggers_once_an_object` is not read here).
+- A becomes-target trigger carries no `Targets` narrowing and no "first time each turn"
+  limit: Kira, Glyph Keeper and the two Glasskites sit in `counters_hard`.
+- Thrull Wizard's "{B} or {3}" reads {B} alone.
+- Counterflux's overload (702.96a) and Chancellor of the Annex's opening-hand counter have
+  no link. Goblin Artisans' lost-flip counter is dropped by `reads.effect_child_items`.
+- `UNREAD_COUNTER_EFFECTS["GenericEffect"]`'s reason is wrong as written: a grant for a while
+  is walked as a handed-out ability (Psychic Trance); only a GenericEffect whose grant phase
+  does not type is unread.
+- `unless_payer` holds the record's raw decider: `target_controller`, `either_player`,
+  `each_player` and `another` all name the countered object's controller in today's cards.
+
+The coordinator's readings of the six odd offers (G176, the reviewer's recommendations): ward
+is a later keyword link, out of every view (702.21a; Frost Titan's printed copy of it is a
+link already), and becomes-target triggers leave `counters_a_spell` (protection, not
+interaction); `whose` `any` stays in `counters_a_spell` (its controller aims it); `counters_hard`
+is to exclude a hand or library destination (the spell returns: Remand, Memory Lapse, Lapse of
+Certainty, Spell Crumple, Delay) and becomes-target triggers; no-mana-spent counters are
+counters, their condition carrying the value; a counter of the card's own spell and of your own
+spells keeps its link, out of the views. The view changes are code and go with the next slice.
+
+The review's own two mutations each failed a named test; the shared reads and the life links'
+factored walk were read as safe (the life links byte-identical on the whole bulk). The merge
+gate on `9834a7ae`: the whole pool compared with main's baseline: no number, link fact, link
+value, lane or need page moved on any of 35,447 cards (no scoring run); the source stamp
+equal; CI's checks passed (16,643 tests in the main suite).

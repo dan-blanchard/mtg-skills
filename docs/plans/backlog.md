@@ -75,7 +75,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   you hold mana open, an "unless" paid, are unmeasured). Parse gaps (the census,
   `~/mtg/tuner-work/cause-graph/impact/counter-links/census/classes.txt`): a counter in a
   parked clause (10 cards: Cephalid Shrine, Grip of Amnesia, Repulsive Mutation, Thassa's
-  Intervention, Whirlwind Denial, Dragon's Disciple); an object the tree names nothing on
+  Intervention, Whirlwind Denial; Dragon's Disciple is a ward grant, not a parked clause; Goblin Artisans' lost-flip counter, dropped by `reads.effect_child_items`); BEFORE THE NUMBER READS `narrowed`, `repeatable` OR `counters_hard` (the review's eight faults, the amendment's last section): a narrowing inside an `Or` target dropped (Tale's End, Consign to Memory, Louisoix's Sacrifice), an ability counter's source dropped by phase (Brown Ouphe), once-an-object triggers read repeatable (Kadena's Silencer), becomes-target triggers with no narrowing or limit (Kira), Thrull Wizard's second payment option, Counterflux's overload and Chancellor of the Annex with no link, Mages' Contest unread, the `GenericEffect` reason, and the view changes of the coordinator's G176 (`counters_hard` without hand or library destinations; becomes-target triggers out of `counters_a_spell`; ward a later keyword link); an object the tree names nothing on
   the stack for (Swallowed by Leviathan's `Any`, Verdant Command's untyped target,
   Nullstone Gargoyle's `Unknown` trigger mode, Strict Proctor); Hinder's "top or bottom
   of its owner's library" typed as a move to the graveyard (a `misparsed_shapes` row);
