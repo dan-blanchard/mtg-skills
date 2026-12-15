@@ -148,3 +148,25 @@ pages); `_among_permanents` keeps `get_colors` until the back-face backlog line 
    Bloom Tender) reads `get_colors`, which unions an MDFC's two faces: (a) as built, either
    face may be the one on the battlefield; (b) the front face's, as `card_colours`, the face
    it enters with unless played as a land.
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-double-faced-colours.md`):
+  merge after text fixes, applied; no code changed. Its own grep of the readers equals the
+  table; the shared read returning the record's own `colors` only fails 10 named tests; the
+  leavers of the "colorless spells" pages are cast as coloured spells by their front faces'
+  costs and Cryptolith Fragment, colorless on its front, stays; the census of the need pages
+  is a real recount of both boards; `card_colours.py` imports nothing of the package, so the
+  tree store's key changes once and its import closure gains one file.
+- The coordinator's G172: the adventure colours are the next slice; `_among_permanents` as
+  built.
+- Scoring run N207 against N206 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch on main 0db3795e; ONE full dump of the head 500091f5 (the merged
+  head's source and tests trees are equal to it; text followed) from main's checkout against
+  main's baseline `3cd8df35…`
+  (`~/mtg/tuner-work/cause-graph/impact/double-faced-colours/dump-500091f5/`,
+  `verdict-mine-500091f5.txt`): nothing the kit dumps moved (numbers, link facts, link values,
+  lanes, the impact-ordered need pages, card basics: none); the kit dumps neither
+  `object_facts` nor the "colorless spells" need pages, so the builder's census above is the
+  proof of what moved. CI's checks pass (16,469 passed in the mtg-utils suite).
+
