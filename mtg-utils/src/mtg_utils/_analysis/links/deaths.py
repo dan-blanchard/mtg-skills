@@ -135,6 +135,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     linked_return,
     list_field,
     looped_population,
+    made_creature_types,
     memo_on,
     moved_by_each_scoped_player,
     names_attached_object,
@@ -1019,6 +1020,19 @@ class DeathLink:
     #: blocked, it deals 2 damage to each attacking creature and each blocking
     #: creature" (Goblin Swine-Rider).
     one_combat: bool = False
+    #: Whether it sweeps (reach ``all``) creatures of a creature type the
+    #: card's own text makes: every creature type its filter names is one a
+    #: token the card creates has, or one the card hands an object
+    #: (``reads.made_creature_types``): "When this creature leaves the
+    #: battlefield, exile all Serf tokens" beside "create three 0/1 black Serf
+    #: creature tokens" (Sengir Autocrat); "exile all Nightmares" beside "That
+    #: creature is black and is a Nightmare in addition to its other creature
+    #: types" (Chainer, Dementia Master); "destroy all Reflections. Then that
+    #: player creates an X/X white Reflection creature token" (Pure
+    #: Reflection). A cleanup of the card's own kind, though by its text it
+    #: takes every such permanent from every source. A sweep of a type the
+    #: card does not make is not: "Destroy all Goblins" (Tivadar's Crusade).
+    own_kind: bool = False
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (the record's payments the whitelist does not
     #: measure, :func:`use_record_facts`), its activation
@@ -7199,7 +7213,42 @@ def death_links(
             )
         )
         links[-1] = replace(links[-1], ability=f"{tree.name}|saga")
-    return _chained_to_placements(tree, links)
+    return _of_its_own_kind(tree, _chained_to_placements(tree, links))
+
+
+def _of_its_own_kind(tree: ConceptTree, links: list[DeathLink]) -> list[DeathLink]:
+    """``links`` with ``own_kind`` set on each sweep of creatures whose filter
+    names creature types, every one of which the card's own text makes
+    (``reads.made_creature_types``)."""
+    made = made_creature_types(tree)
+    if not made:
+        return links
+    return [
+        replace(link, own_kind=True) if _sweeps_its_own_kind(link, made) else link
+        for link in links
+    ]
+
+
+def _sweeps_its_own_kind(link: DeathLink, made: frozenset[str]) -> bool:
+    # a list any one of which will do ("Subtype:Assassin|Mercenary") is the
+    # card's own kind only where it makes every one of them
+    kinds = [
+        kind
+        for token in link.narrowed
+        if token.startswith(_SUBTYPE_NARROWING)
+        for kind in token.removeprefix(_SUBTYPE_NARROWING).split("|")
+    ]
+    return (
+        link.reach == "all"
+        and link.creature
+        and bool(kinds)
+        and all(kind in made for kind in kinds)
+    )
+
+
+#: The narrowing token a creature type of a link's filter takes
+#: (``DeathLink.narrowed``: ``Subtype:Goblin``).
+_SUBTYPE_NARROWING = "Subtype:"
 
 
 def _chained_to_placements(

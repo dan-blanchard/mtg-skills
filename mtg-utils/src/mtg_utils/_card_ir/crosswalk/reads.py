@@ -19640,6 +19640,10 @@ class SubtypeRefs(NamedTuple):
     any_side: frozenset[str]  # named by any filter ("Destroy target Goblin")
     yours: frozenset[str]  # named by a filter that isn't an opponent's
     shares_type: bool  # "shares a creature type" (Coat of Arms)
+    # a creature type the card hands an object ("That creature is black and is
+    # a Nightmare in addition to its other creature types" — Chainer, Dementia
+    # Master), also in ``any_side``
+    granted: frozenset[str] = frozenset()
 
 
 def _subtype_refs(tree: ConceptTree) -> SubtypeRefs:
@@ -19761,7 +19765,12 @@ def _subtype_refs(tree: ConceptTree) -> SubtypeRefs:
         and id(n) not in swept
         for n in tree.iter_typed()
     )
-    return SubtypeRefs(frozenset(named | theirs | granted), frozenset(named), shares)
+    return SubtypeRefs(
+        frozenset(named | theirs | granted),
+        frozenset(named),
+        shares,
+        frozenset(granted),
+    )
 
 
 #: The most life a player starts a game with: Commander's 40 (CR 903.7).
@@ -20364,6 +20373,38 @@ def made_token_subtypes(tree: ConceptTree) -> tuple[tuple[str, str], ...]:
     ):
         out.extend((word, "chosen") for word in labeled)
     return tuple(out)
+
+
+def made_creature_types(tree: ConceptTree) -> frozenset[str]:
+    """The creature types the card's own text makes: those of a creature
+    token it creates, whoever creates it (a ``Token``'s types: "create three
+    0/1 black Serf creature tokens" — Sengir Autocrat; "Then that player
+    creates an X/X white Reflection creature token" — Pure Reflection), those
+    :func:`made_token_subtypes` reads beside a ``Token``'s own (a token copy's
+    added type, amass's Army, a type chosen from a printed list), and those it
+    hands an object (:func:`subtype_refs`' ``granted``: "That creature is
+    black and is a Nightmare in addition to its other creature types" —
+    Chainer, Dementia Master). Phase's spelling, read once per tree."""
+    return memo_on(tree, "_xw_made_creature_types", _made_creature_types)
+
+
+def _made_creature_types(tree: ConceptTree) -> frozenset[str]:
+    tokens = {
+        word
+        for n in tree.iter_typed()
+        if tag_of(n) == "Token" and "Creature" in (types := list_field(n, "types"))
+        for word in types
+        if isinstance(word, str) and word.lower() in CREATURE_TYPES
+    }
+    beside = {
+        kind
+        for kind, _how in made_token_subtypes(tree)
+        if kind.lower() in CREATURE_TYPES
+    }
+    granted = {
+        kind for kind in subtype_refs(tree).granted if kind.lower() in CREATURE_TYPES
+    }
+    return frozenset(tokens | beside | granted)
 
 
 def makes_equipment(tree: ConceptTree, sides: frozenset[str]) -> bool:
