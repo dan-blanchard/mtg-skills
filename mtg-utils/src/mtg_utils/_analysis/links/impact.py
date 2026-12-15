@@ -5742,6 +5742,7 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
         event_rate,
         zero=0.0,
         plus=_plus,
+        total=sum,
         times=_times,
         worth=_itself,
         floor=True,
@@ -5784,12 +5785,15 @@ def best_by_ability[V](
     *,
     zero: V,
     plus: Callable[[V, V], V],
+    total: Callable[[Iterable[V]], V],
     times: Callable[[V, float], V],
     worth: Callable[[V], float],
     floor: bool,
 ) -> V:
-    """:func:`sum_by_ability`'s rule over values of any kind: added with
-    ``plus``, scaled with ``times``, compared by ``worth`` (the scalar a
+    """:func:`sum_by_ability`'s rule over values of any kind: two added
+    with ``plus``, many with ``total`` (for floats Python's ``sum``, whose
+    compensated rounding the scalar numbers have always read), scaled with
+    ``times``, compared by ``worth`` (the scalar a
     choice among alternatives is made by). ``floor``: an ability, a use from
     the hand, a trigger with no rate and an ability that ends the card are
     each worth no less than ``zero`` (the scalar numbers' reading); without
@@ -5804,12 +5808,6 @@ def best_by_ability[V](
             mine[ability] = _better(mine[ability], got, worth)
         else:
             mine[ability] = _better(zero, got, worth) if floor else got
-
-    def total(values: Iterable[V]) -> V:
-        out = zero
-        for value in values:
-            out = plus(out, value)
-        return out
 
     def best(values: Iterable[V]) -> V | None:
         found = _first_best(values, worth)

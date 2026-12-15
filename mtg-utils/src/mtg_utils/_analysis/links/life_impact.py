@@ -67,7 +67,7 @@ Nothing reads this number yet: the tuner's swap loop is unchanged.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, NamedTuple
 
@@ -733,6 +733,7 @@ def life_moved(card: dict, board: Board, deck: object = None) -> LifeMoved:
         board.event_rate,
         zero=Life(),
         plus=Life.__add__,
+        total=_total,
         times=Life.times,
         worth=_worth,
         floor=False,
@@ -743,6 +744,14 @@ def life_moved(card: dict, board: Board, deck: object = None) -> LifeMoved:
         reach=max((reach(link, board) for link in counted), default=0),
         left=tuple(left),
     )
+
+
+def _total(values: Iterable[Life]) -> Life:
+    """``values`` added one after another from nothing."""
+    out = Life()
+    for value in values:
+        out += value
+    return out
 
 
 def _worth(life: Life) -> float:
