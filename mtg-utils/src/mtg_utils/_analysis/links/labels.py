@@ -1022,8 +1022,14 @@ def sweeps_away(link: DeathLink) -> bool:
     """The ``mass_removal|you|`` key's view: a sweep the board-wipe row reads
     (:func:`sweeps_for_the_row`: removal that reaches every permanent its
     filter names or every player it names, no planeswalker's ultimate, no
-    rider on one object, not one creature's combat), and of the key's own
-    sense, the design's (no ruling): not a return to hand (``mass_bounce``'s,
+    rider on one object, not one creature's combat) that reaches every
+    permanent its filter names (``reach`` ``all``: the coordinator's G152,
+    the each-player edicts stay out of the board-wipe keys: "Each player
+    sacrifices two creatures of their choice" — Barter in Blood — is
+    ``edict_makers``' and the row counts it by its own line, while "Each
+    player sacrifices all permanents they control that are one or more
+    colors" — All Is Dust — stays), and of the key's own sense, the
+    design's (no ruling): not a return to hand (``mass_bounce``'s,
     :func:`bounces_en_masse`), not lands alone (land destruction's: Armageddon,
     :func:`_lands_only`), not damage to a battle alone (the ``defense`` route,
     CR 120.3h + 704.5v: no sure removal of one, as in the removal key) and
@@ -1033,6 +1039,7 @@ def sweeps_away(link: DeathLink) -> bool:
     damage to each creature" are in."""
     return (
         sweeps_for_the_row(link)
+        and link.reach == "all"
         and link.to != "hand"
         and not _lands_only(link)
         and link.route != "defense"

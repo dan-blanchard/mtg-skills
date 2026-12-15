@@ -25,9 +25,9 @@ _IN: dict[str, list[str]] = {
         "Wrath of God",  # "Destroy all creatures. They can't be regenerated."
         "Farewell",  # "• Exile all artifacts. • Exile all creatures. …"
         "Pyroclasm",  # "Pyroclasm deals 2 damage to each creature."
-        # "Each player sacrifices two creatures of their choice." — a sweep by
-        # each player it names (``sweeps_for_the_row``)
-        "Barter in Blood",
+        # "Each player sacrifices all permanents they control that are one or
+        # more colors." — every one each player controls (reach all, G152)
+        "All Is Dust",
         # "… deals 2 damage to each attacking creature and each blocking
         # creature": every attacker and blocker (the owner, 2026-12-14)
         "Goblin Swine-Rider",
@@ -36,6 +36,9 @@ _IN: dict[str, list[str]] = {
         "Wrath of God",
         "Pyroclasm",
         "Goblin Swine-Rider",
+        "All Is Dust",
+        # "… then sacrifices all creatures they control, …"
+        "Living Death",
     ],
     "bounces_en_masse": [
         "Evacuation",  # "Return all creatures to their owners' hands."
@@ -59,6 +62,11 @@ _OUT: dict[str, list[str]] = {
         # by it." — the card's own combat
         "Abu Ja'far",
         "Murder",  # "Destroy target creature." — a targeted kill
+        # "Each player sacrifices two creatures of their choice." — an edict
+        # each player makes, not reach all: edict_makers' (G152)
+        "Barter in Blood",
+        # "… each opponent sacrifices a creature of their choice."
+        "Butcher of Malakir",
         "Evacuation",  # a return to hand: mass_bounce's
         "Armageddon",  # "Destroy all lands." — lands alone
         # "… deals 1 damage to each opponent and each battle they protect." —
@@ -71,6 +79,8 @@ _OUT: dict[str, list[str]] = {
         "Echoing Ruin",
         "Abu Ja'far",
         "Murder",
+        "Barter in Blood",
+        "Butcher of Malakir",
         "Farewell",  # exiles: no creature dies (CR 700.4)
         # "… deals 3 damage to each creature. If a creature dealt damage this
         # way would die this turn, exile it instead."
@@ -121,6 +131,15 @@ def test_lands_alone_are_land_destruction():
         labels.land_removal_kind(link) == "bounce"
         for link in card_leave_links(test_card("Sunder"))
     )
+
+
+@pytest.mark.parametrize("name", ["Barter in Blood", "Butcher of Malakir"])
+def test_an_each_player_edict_stays_a_sweep_for_the_row(name):
+    # G152: out of the keys' views, while the board-wipe row keeps reading it
+    # as a sweep by its own line (``sweeps_for_the_row``)
+    links = card_leave_links(test_card(name))
+    assert any(labels.sweeps_for_the_row(link) for link in links)
+    assert not any(labels.sweeps_away(link) for link in links)
 
 
 def test_the_creature_subject_is_the_plain_subject_where_creatures_die():
