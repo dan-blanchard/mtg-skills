@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
@@ -71,16 +71,18 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_targets,
     filter_controller_side,
     filter_core_types,
-    is_self_cast_trigger,
+    iter_static_defs,
+    list_field,
     memo_on,
     once_with_its_removal,
     stack_object_kinds,
     stack_object_side,
     tag_of,
     triggering_actor_side,
+    triggers_once_an_object,
     unless_pay_of,
 )
-from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
+from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -88,6 +90,29 @@ if TYPE_CHECKING:
 
 #: The rule a link rests on (looked up with ``rules-lookup``).
 RULE = "CR 701.6a"
+
+#: Ward's own rule (702.21a: "Ward [cost] means 'Whenever this permanent
+#: becomes the target of a spell or ability an opponent controls, counter that
+#: spell or ability unless that player pays [cost].'"), the rule a ward link
+#: rests on.
+WARD_RULE = "CR 702.21a"
+#: The keyword's name as phase writes it.
+WARD = "Ward"
+
+
+class CounterArm(NamedTuple):
+    """One arm of an ``Or`` target (or the whole of any other): what it can
+    counter, the card types it asks (any one of them) and its narrowing, by
+    the same reads as the link's (``reads.stack_object_kinds``,
+    ``reads.filter_core_types``, ``deaths._narrowing``). "Counter target
+    activated ability, triggered ability, or legendary spell" (Tale's End)
+    has two arms: any ability, and a spell narrowed ``HasSupertype:Legendary``;
+    the whole target's narrowing is what every arm asks (``()``)."""
+
+    what: tuple[str, ...]
+    types: tuple[str, ...]
+    narrowed: tuple[str, ...]
+
 
 #: phase effect tag -> its reach: one object, or every object its filter names
 #: ("Counter all abilities", "Counter all spells with those names").
@@ -105,8 +130,10 @@ _CAST = "a cast of a card that may counter"
 UNREAD_COUNTER_EFFECTS: dict[str, str] = {
     "Unimplemented": "an unparsed clause (counted in the census, not read)",
     "GenericEffect": (
-        "a grant for a while (an ability handed out until end of turn): a "
-        "granted ability of an instruction is not read"
+        "a grant for a while is walked as a handed-out ability "
+        '(``life.granted_roots``: "Until end of turn, Wizards you control gain '
+        "'{T}: Counter target spell.'\"); only a GenericEffect whose grant phase "
+        "does not type is unread"
     ),
     "CopyTokenOf": _COPY,
     "CopyTokenBlockingAttacker": _COPY,
@@ -381,12 +408,15 @@ class CounteringLink:
     #: (:attr:`named_by` ``unread``).
     what: tuple[str, ...]
     #: The card types the spell must have, any one of them ("target creature
-    #: spell": ``Creature``; Swan Song's three), by ``reads.filter_core_types``;
-    #: ``()`` for any.
+    #: spell": ``Creature``; Swan Song's three), by ``reads.filter_core_types``
+    #: over :attr:`arms`; ``()`` for any, and where an arm names no card type
+    #: ("creature or Aura spell" — Nullify: its Aura arm is a subtype, in that
+    #: arm's narrowing).
     types: tuple[str, ...]
     #: What else the object must be, in the removal links' tokens
     #: (``DeathLink.narrowed``, the same shared read): ``Non:Creature``
-    #: ("noncreature"), ``Cmc:LE:3``, ``HasColor:Red``, ``Targets``.
+    #: ("noncreature"), ``Cmc:LE:3``, ``HasColor:Red``, ``Targets``. Of an
+    #: ``Or`` target, what every arm asks; each arm's own is in :attr:`arms`.
     narrowed: tuple[str, ...]
     #: Whose spell or ability: ``theirs`` (only another player's: "a spell an
     #: opponent controls", "Whenever an opponent casts a spell"), ``any`` (a
@@ -407,9 +437,16 @@ class CounteringLink:
     #: ``unread`` (the tree names nothing on the stack).
     named_by: str
     #: For an "unless [a player] pays" (CR 118.12a), who pays: the terms
-    #: record's decider (``terms.Decider.who``: ``target_controller`` — "its
-    #: controller"; ``another``; ``you``; ``any_player``), ``unread`` where
-    #: the record names none; ``""`` for no "unless".
+    #: record's RAW decider (``terms.Decider.who``), ``unread`` where the
+    #: record names none, ``""`` for no "unless". Four names all mean the
+    #: countered object's controller on today's cards, by how phase writes the
+    #: payer: ``target_controller`` (its ``ParentTargetController``: "unless
+    #: its controller pays" — Mana Leak), ``either_player`` (a trigger's
+    #: ``TriggeringSpellController``: Frost Titan), ``each_player`` (a
+    #: ``TriggeringPlayer``: Hope-Ender Coatl), ``another`` (ward's keyword
+    #: decider, :data:`terms.KEYWORD_DECIDERS`; Chancellor of the Annex);
+    #: ``you`` is the card's controller ("unless you sacrifice a creature" —
+    #: Blood Funnel).
     unless_payer: str = ""
     #: The "unless" cost's tag (``Mana``, ``ManaDynamic``, ``Discard``,
     #: ``PayLife`` …) and the generic mana it asks (``None`` where it asks
@@ -418,9 +455,25 @@ class CounteringLink:
     unless_mana: int | None = None
     #: Where a countered spell goes (``reads.countered_spell_destination``):
     #: ``graveyard`` by the rule (CR 701.6a), ``exile``, ``hand``,
-    #: ``library_top``, ``library_bottom``; ``""`` where it counters no
-    #: spell (an ability countered goes nowhere: it is no card).
+    #: ``library_top``, ``library_bottom``, ``suspended`` (exiled with time
+    #: counters: Delay, CR 702.62b); ``""`` where it counters no spell (an
+    #: ability countered goes nowhere: it is no card).
     destination: str = ""
+    #: Each arm of the target (:class:`CounterArm`); one arm for a target
+    #: that is no ``Or``; ``()`` where the tree names no filter.
+    arms: tuple[CounterArm, ...] = ()
+    #: For a trigger on something becoming a target (phase's
+    #: ``BecomesTarget``, ward's own rule), what the countered spell or ability
+    #: must target: ``self`` (this permanent: Frost Titan, Glyph Keeper, a
+    #: ward), ``holder`` (each permanent a static hands the trigger or the
+    #: keyword to: Kira, Great Glass-Spinner's creatures, Dragon's Disciple's
+    #: Dragons), ``yours`` (a permanent of yours its filter names: Diffusion
+    #: Sliver), ``you`` (you, the player: Amulet of Safekeeping), ``any``;
+    #: ``""`` for any other counter.
+    targeting: str = ""
+    #: Whether the trigger goes off only the first time each turn (phase's
+    #: trigger ``constraint`` ``OncePerTurn``: "for the first time each turn").
+    once_each_turn: bool = False
     #: phase's ``source_rider`` on the counter: what the same instruction does
     #: to the countered ability's source (``Destroy`` — "If a permanent's
     #: ability is countered this way, destroy that permanent"), ``""`` for none.
@@ -506,6 +559,11 @@ def _record_facts(
     if found is None:
         msg = f"{tree.name}: a counter link with no terms record"
         raise LookupError(msg)
+    return _site_facts(found, share)
+
+
+def _site_facts(found: terms.Site, share: terms.Share) -> dict[str, Any]:
+    """A record's facts (:func:`_record_facts`) at a found site."""
     rec = terms.resolved(found.record, share)
     site = found if rec is found.record else dataclasses.replace(found, record=rec)
     payer = next((d.who for d in found.record.decides if d.how == "unless"), "")
@@ -596,6 +654,55 @@ def _named_object(
 _NO_TYPE: frozenset[str] = frozenset({"Card", "Permanent"})
 
 
+def _arm(filt: object) -> CounterArm:
+    return CounterArm(
+        tuple(sorted(stack_object_kinds(filt))),
+        tuple(dict.fromkeys(t for t in filter_core_types(filt) if t not in _NO_TYPE)),
+        _narrowing(filt),
+    )
+
+
+def _arms(filt: object) -> tuple[CounterArm, ...]:
+    """Each arm of a target filter (an ``Or``'s, nested ``Or`` flattened),
+    or the whole of any other filter; ``()`` for none."""
+    if filt is None or filt is MISSING:
+        return ()
+    if tag_of(filt) == "Or":
+        return tuple(a for f in list_field(filt, "filters") for a in _arms(f))
+    return (_arm(filt),)
+
+
+def _types(arms: tuple[CounterArm, ...]) -> tuple[str, ...]:
+    """The card types the spell must have, any one of them: every arm's,
+    where every arm that can name a spell names one."""
+    spells = [a for a in arms if "spell" in a.what or not a.what]
+    if not spells or any(not a.types for a in spells):
+        return ()
+    return tuple(dict.fromkeys(t for a in spells for t in a.types))
+
+
+#: The trigger constraint of "for the first time each turn".
+_ONCE_PER_TURN = "OncePerTurn"
+#: A ``BecomesTarget`` trigger's player-slot tags naming you.
+_YOU_SLOTS: frozenset[str] = frozenset({"Controller", "You"})
+
+
+def _targeting(trigger: object, *, granted: bool) -> str:
+    """What a becomes-target trigger's countered object must target
+    (:attr:`CounteringLink.targeting`), ``""`` for any other trigger."""
+    if getattr(trigger, "mode", None) != "BecomesTarget":
+        return ""
+    card = getattr(trigger, "valid_card", None)
+    if tag_of(card) == "SelfRef":
+        return "holder" if granted else "self"
+    if card not in (None, MISSING):
+        side = filter_controller_side(card)
+        return {"you": "yours", "opponents": "theirs"}.get(side or "", "any")
+    if tag_of(getattr(trigger, "valid_target", None)) in _YOU_SLOTS:
+        return "you"
+    return "any"
+
+
 def _whose(obj: _Object, read: _Read) -> str:
     """Whose the countered object is (``reads.stack_object_side`` of its
     filter; for a watched spell, also the player the trigger watches: the
@@ -662,6 +769,9 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
     whose = _whose(obj, read)
     what = _what(obj)
     filt = obj.filt
+    arms = _arms(filt)
+    trigger = obj.trigger
+    granted = trigger is not None and trigger is not read.unit.node
     unless_cost, unless_mana = _unless(read.root, node)
     facts = _record_facts(read.tree, node, share=counted_share(whose))
     if unless_cost and not facts["unless_payer"]:
@@ -681,10 +791,11 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
         verb=tag_of(node) or "",
         reach=EFFECT_READS[tag_of(node) or ""],
         what=what,
-        types=tuple(
-            dict.fromkeys(t for t in filter_core_types(filt) if t not in _NO_TYPE)
-        ),
+        types=_types(arms),
         narrowed=_narrowing(filt),
+        arms=arms,
+        targeting=_targeting(trigger, granted=granted),
+        once_each_turn=tag_of(getattr(trigger, "constraint", None)) == _ONCE_PER_TURN,
         whose=whose,
         targeted=obj.targeted,
         named_by=obj.named_by,
@@ -709,7 +820,10 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
 
 
 def _root_links(read: _Read) -> list[CounteringLink]:
-    steps = _steps(read.root)
+    # a flip's own-drawback outcome is a counter too ("If you lose the flip,
+    # counter target artifact spell you control" — Goblin Artisans): kept by
+    # the shared walk's ``drawbacks`` (``reads.effect_child_items``)
+    steps = _steps(read.root, drawbacks=True)
     return [
         _link(read, steps, at)
         for at, step in enumerate(steps)
@@ -781,7 +895,10 @@ def _tree_links(tree: ConceptTree) -> tuple[CounteringLink, ...]:
         facts = {
             k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
         }
-        once = is_self_cast_trigger(unit)
+        # a trigger on an event of the card's own that happens to one object
+        # once (its cast, its turning face up, its cycling: the token links'
+        # read, ``reads.triggers_once_an_object``)
+        once = triggers_once_an_object(unit)
         for link in _unit_links(tree, unit, modes.get(id(unit))):
             delivery = "activated" if link.delivery == "loyalty" else link.delivery
             words = list(delivery_blockers(delivery, repeatable=link.repeatable))
@@ -823,7 +940,110 @@ def _tree_links(tree: ConceptTree) -> tuple[CounteringLink, ...]:
                     unpriced=tuple(dict.fromkeys(words)),
                 )
             )
+    if OVERLOAD in tree.card_keywords:
+        # 702.96a: cast for its overload cost, "target" reads "each"; 702.96b:
+        # no target. Each counter of the spell that reaches one object has a
+        # second form that reaches all, as the leave links read it
+        out.extend(
+            replace(link, reach="all", verb=OVERLOAD, targeted=False, named_by="all")
+            for link in list(out)
+            if link.delivery == "spell" and link.reach == "one" and link.targeted
+        )
+    out.extend(_ward_links(tree))
     return tuple(out)
+
+
+#: The overload keyword as phase names it (CR 702.96a).
+OVERLOAD = "Overload"
+
+
+def _ward_cost(cost: object) -> tuple[str, int | None]:
+    """A ward cost's tag and the generic mana it asks: phase writes the
+    keyword's parameter ``{Mana: {data: <cost>}}`` (or ``PayLife`` …)."""
+    tag = tag_of(cost) or ""
+    if tag != "Mana":
+        return tag, None
+    mana = getattr(cost, "data", None)
+    generic = getattr(mana, "generic", 0)
+    shards = getattr(mana, "shards", None)
+    return tag, (generic if isinstance(generic, int) else 0) + (
+        len(shards) if isinstance(shards, (list, tuple)) else 0
+    )
+
+
+def _ward_link(
+    tree: ConceptTree,
+    cost: object,
+    facts: dict[str, Any],
+    *,
+    delivery: str,
+    targeting: str,
+) -> CounteringLink:
+    unless_cost, unless_mana = _ward_cost(cost)
+    every = ("activated", "spell", "triggered")
+    return CounteringLink(
+        card=tree.name,
+        rule=WARD_RULE,
+        verb=WARD,
+        reach="one",
+        what=every,
+        types=(),
+        narrowed=(),
+        arms=(CounterArm(every, (), ()),),
+        whose="theirs",
+        targeted=False,
+        named_by="trigger",
+        targeting=targeting,
+        unless_cost=unless_cost,
+        unless_mana=unless_mana,
+        destination="graveyard",
+        delivery=delivery,
+        repeatable=True,
+        ability=f"{tree.name}|kw:{WARD}",
+        unit=f"{tree.name}|kw:{WARD}",
+        **facts,
+    )
+
+
+def _ward_links(tree: ConceptTree) -> list[CounteringLink]:
+    """Ward's own counter (CR 702.21a), the card's (delivery ``keyword``,
+    its record the keyword's, :data:`terms.KEYWORD_TERMS`) and one a static
+    hands the permanents it names (``granted:keyword``: "Dragons you control
+    have ward {1}"; its record the static's, with the keyword rule's decider,
+    an opponent, CR 118.12a)."""
+    out: list[CounteringLink] = []
+    if WARD in tree.card_keywords:
+        found = terms.keyword_site(tree, WARD)
+        if found is None:
+            msg = f"{tree.name}: a ward link with no terms record"
+            raise LookupError(msg)
+        facts = _site_facts(found, "another")
+        for cost in tree.card_ward_costs or (None,):
+            out.append(
+                _ward_link(tree, cost, facts, delivery="keyword", targeting="self")
+            )
+    for unit in tree.iter_units("static"):
+        for sdef in iter_static_defs(unit.node):
+            for mod in list_field(sdef, "modifications"):
+                keyword = getattr(mod, "keyword", None)
+                if tag_of(mod) != "AddKeyword" or not (
+                    isinstance(keyword, MirrorVariant) and keyword.key == WARD
+                ):
+                    continue
+                facts = _record_facts(tree, sdef, share="another")
+                # the keyword rule's decider (702.21a: "that player"), which
+                # the granting static's record does not hold
+                facts.update(unless_payer="another", opponent_decides=True)
+                out.append(
+                    _ward_link(
+                        tree,
+                        keyword.inner,
+                        facts,
+                        delivery="granted:keyword",
+                        targeting="holder",
+                    )
+                )
+    return out
 
 
 def countering_links(tree: ConceptTree) -> tuple[CounteringLink, ...]:
