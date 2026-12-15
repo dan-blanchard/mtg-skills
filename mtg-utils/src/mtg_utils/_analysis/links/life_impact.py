@@ -723,8 +723,31 @@ def _reads_its_own_doing(link: LifeLink) -> bool:
 
 
 def counted_links(card: dict) -> list[LifeLink]:
-    """The card's life links."""
-    return list(card_life_links(card))
+    """The card's life links, each read at its own ability's uses: a link of
+    an ability whose every token link the token count holds at once a round
+    (``BodyLink.once_a_round``: a maker whose amount or condition counts
+    this turn's events, read on your own turn only) is held there too, so a
+    payment that buys those tokens is paid as often as they are made (Elenda
+    and Azor's "you may pay 4 life. If you do, create … equal to the number
+    of cards you've drawn this turn")."""
+    links = list(card_life_links(card))
+    held = {
+        key
+        for key, bodies in body_links_by_ability(card).items()
+        if bodies and all(body.once_a_round for body in bodies)
+    }
+    if not held:
+        return links
+    return [
+        replace(link, turns="")
+        if link.ability in held and link.turns in _ROUND_TURNS
+        else link
+        for link in links
+    ]
+
+
+#: A step trigger's turns that come round more than once a round.
+_ROUND_TURNS: frozenset[str] = frozenset({"each", "opponents"})
 
 
 def life_moved(card: dict, board: Board, deck: object = None) -> LifeMoved:

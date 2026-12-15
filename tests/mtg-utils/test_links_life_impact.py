@@ -325,3 +325,16 @@ def test_a_leave_loss_is_counted_beside_the_gain():
     moved = life_moved(card, COMMANDER)
     gain = 20 * _cast("Illusions of Grandeur") * SHARE
     assert 0 < moved.yours < gain - 1
+
+
+def test_a_payment_is_paid_as_often_as_the_tokens_it_buys():
+    """Elenda and Azor: "At the beginning of each end step, you may pay 4
+    life. If you do, create a number of 1/1 … tokens … equal to the number
+    of cards you've drawn this turn." The token count reads the maker on
+    your own turns only (``BodyLink.once_a_round``); the payment is read at
+    the same uses, so it is paid once a round, not at every end step."""
+    card = test_card("Elenda and Azor")
+    (pay,) = [link for link in counted_links(card) if link.route == "pay"]
+    assert pay.turns == ""
+    moved = life_moved(card, COMMANDER)
+    assert -12 < moved.yours < -4
