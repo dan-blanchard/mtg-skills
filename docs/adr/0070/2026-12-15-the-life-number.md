@@ -87,7 +87,10 @@ drawback is taken as it is. The record (`LifeMoved`) keeps four parts apart:
 - **EVERYONE'S**: a symmetric change to every player ("each player loses 1 life",
   "each player's upkeep … that player"), PER PLAYER, you among them: Sulfuric Vortex
   reads −5.570 on Commander, each player's 2 a round over its turns out.
-- **AIMED**: "any target" and "target player or planeswalker" damage (CR 115.4). The
+- **AIMED**: "any target" damage (CR 115.4: "These targets may be creatures, players,
+  planeswalkers, or battles"), the target its controller picks able to be a creature
+  (`LifeLink.creature_target`, since fix round 1; "target player or planeswalker" is an
+  ordinary target, CR 115.1, and no creature can be it, so it reads THEIRS). The
   removal number reads the same instruction as a creature it can kill (it counts
   creatures); the two are alternatives of ONE use. The rule built: the life number keeps
   this life out of THEIRS, so neither number's own reading changes and no sum of the two
@@ -148,7 +151,9 @@ stays (measured, as the Board marks them); `Board.use_rate` and `Board.combat_ra
 
 **The census** (`~/mtg/tuner-work/cause-graph/impact/life-number/census-out/`, the whole
 bulk, 35,447 oracle cards; `census.txt`, `b1why.txt`, `precons.txt`): 5,277 cards hold a
-life link (5,020 legal somewhere), no errors; 4,587 have every life link sized. Left, by
+life link (5,020 legal somewhere), no errors; 4,587 have every life link sized ("sized":
+a link the number reads, status `""`, whatever its value: Discreet Retreat is sized and
+read 0 before fix round 1). Left, by
 reason (cards): combat 563 (581 links); a player the parse names with no side 90;
 another player's life total or an exchange 39; the payer's choice 1 (Sylvan Library). Of
 5,488 sized links 1,570 read once (a count-once word on their counted reading). The parse
@@ -204,8 +209,9 @@ a combat card reads 0 with its status. The first quick comparison (`quick-verdic
   each end step (YOURS −33.8) reads paid every end step; Captive Audience and Witch Hunt
   enter or pass under an opponent's control and read as yours; Enduring Angel //
   Angelic Enforcer doubles your mean life, though it transforms only at 3 life (YOURS
-  30.6); Illusions of Grandeur's "lose 20 life" when it leaves counts only in the games
-  it leaves (YOURS 15.8 where cumulative upkeep makes it about 0); Force of Nature's
+  30.6); Illusions of Grandeur's leave loss was dropped before fix round 1 (an unrated
+  trigger is an `alt:` key; now added: YOURS 15.8 to 13.0, where cumulative upkeep makes
+  the card's whole life about 0); Force of Nature's
   "unless you pay {G}{G}{G}{G}" holds the 8 damage at the condition value (YOURS −10.6).
 - The One Ring's burden loss counts once at the stated UNCOUNTED (−0.593): its counters
   climb each turn; a count of the card's own counters is not read.
@@ -218,6 +224,9 @@ a combat card reads 0 with its status. The first quick comparison (`quick-verdic
   while, Mogis's payer, Dash Hopes' payer, an alternative cost's own mana.
 
 **Odd offers (both readings; nothing decided):**
+
+Settled in fix round 1 by the coordinator's G175: reading (a) on every offer, save offer 3's
+"target player or planeswalker" damage, read THEIRS (no creature can be its target).
 
 1. *Sylvan Library's payment.* (a) As built: 0, the arm that loses no life, consistent
    with the card-draw number reading the put-back (no card kept). (b) The payment counted
@@ -237,3 +246,89 @@ a combat card reads 0 with its status. The first quick comparison (`quick-verdic
 7. *Sheoldred's "you draw"*: `drawing_players` reads phase's `Controller` as you for the
    life links only. (a) As built. (b) For every family, which would move card-draw and
    mana numbers (a slice of its own).
+
+## Fix round 1 (2026-12-15)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-life-number.md`,
+outputs `impact/review-life-number/`): NOT YET, for two reading rules the code did not
+keep. The arithmetic (seven hand recomputations within 1%) and the summing refactor
+(bit-identical for floats) stood. Each fix below is its own commit with a real-card test
+shown to fail under its mutation (`mutate2.py`, `mutations-fix1.txt`: 8 mutations, 8
+failing).
+
+1. **The floor sees the token family** (the review's fault 1; commit 8ffa0821). `BodyLink`
+   carries no ability key, so `_others_on` never saw a token link and a chosen payment
+   that buys tokens was floored to 0. The life number now reads the token links by the
+   ability key of the unit that makes them (`life_impact.body_links_by_ability`: each
+   face's units walked as `bodies.body_links` walks them, `deaths.makes_creature_tokens`,
+   `deaths.ability_key`); no `BodyLink` field is added, so no token link fact or token
+   number moves. A link the number leaves unsized is now counted in no ability or face, so
+   it never stands in for a sized one (Westvale Abbey's payment had lost to its back
+   face's unsized lifelink). Test: G'raha Tia, Scion Reborn reads below 0; Westvale Abbey
+   by hand.
+2. **A mandatory drawback is never dropped** (fault 2; commit 5901db60). `impact.sum_key`
+   files a trigger on an event the board has no rate for under `alt:`, an alternative the
+   card's main effect; with no floor a value below zero never won and vanished.
+   `best_by_ability` with no floor now adds such a drawback to its face (at the board's
+   stated event share where the face has a main effect of its own); the scalar numbers'
+   path (floor on) is untouched. Only a use the controller CHOOSES, whose life is all it
+   moves, is floored (rule 3). Tests: City of Brass by hand; Illusions of Grandeur's leave
+   loss below the gain (an unrated trigger, which Phyrexian Arena, a rated step, cannot
+   show).
+3. **Elenda and Azor** (the review's list E; commit 21d6c512): its payment was read at
+   every end step while the token count holds the same ability at once a round
+   (`BodyLink.once_a_round`). A life link of an ability whose every token link is held once
+   a round is now read there too (`life_impact.counted_links`): YOURS −33.84 to −8.46 on
+   Commander. **Blood Clock: STOPPED.** Phase types the "unless they pay 2 life" payer as
+   `Controller` while the bounce it guards is the scoped player's; the fix is a
+   `misparsed_shapes` row, which changes the tree every family reads (the bounce link's
+   record, so the removal number) and needs a census of its shape: a slice of its own.
+   It stays YOURS −24.3 (below).
+4. **"Target player or planeswalker" is THEIRS** (the coordinator's G175; commit
+   064b4731). `LifeLink.creature_target` (`life._can_be_a_creature`: "any target",
+   an alternation with an arm that can be a creature, a typed target naming creatures or
+   no type and no player): only such a use is AIMED. Goblin Bomb AIMED 16.67 to THEIRS
+   16.67; 163 cards move from AIMED to THEIRS, the value unchanged. The review's
+   recommendation (a) stands on the other odd offers.
+5. **The two mutations that survived** (M2, M4; commit c446e471): Sulfuric Vortex's
+   every-player upkeep, once a round per player, in a two-sided range (−5.7, −5.4); Snuff
+   Out's alternative cost paid on every cast with no delivered share, by hand (−4 × 0.8416
+   = −3.366).
+
+**The movers** (`census-fix1-diff.txt`, before `census-before/`, after `census-fix1/`;
+the whole bulk): 253 cards' life number changes (241 Commander-legal): 163 AIMED to THEIRS
+(step 4), 87 YOURS or THEIRS lower (81 Commander-legal: the unrated drawbacks and the
+token payments: City of Brass 0 to −0.846, Call of the Ring 0 to −1.667, Illusions of
+Grandeur 15.85 to 13.03, Westvale Abbey 0 to −0.834, G'raha Tia 0 to −0.856, Tivash 0 to
+−0.572, Cursed Recording 0 to −11.09, Grollub THEIRS 0 to −2.57), and Elenda and Azor
+up. Glass-Cast Heart's pay-1-life maker stays an alternative of its drain (the two share
+its tap: `impact.sum_key`'s `use`).
+
+**The new hand values** (Commander board): City of Brass, "Whenever this land becomes
+tapped, it deals 1 damage to you": a trigger with no rate, once, in the share of seen
+copies cast (the board's arrival of a land, 0.8905) times the delivered share 0.95 =
+−0.846. Westvale Abbey, "{5}, {T}, Pay 1 life: Create a 1/1 … token": its activation read
+once, on the turn its five mana are there (the arrival at mana value 5, 0.8337), a cost
+with no delivered share = −0.834.
+
+## BEFORE ANYTHING READS THIS NUMBER
+
+What stays known wrong and blocks a reader (each in the backlog):
+
+- Costs never really paid, counted once at full value (the shared "an unmeasured cost:
+  one use at full value"): Fire Nation Turret (fifty counters: AIMED 41.3), Goblin Bomb
+  (five fuse counters by coin flips: THEIRS 16.7), Glass-Cast Heart (thirteen Blood
+  tokens: THEIRS 32.2), Bolas's Citadel (ten nonland permanents: THEIRS 22.4), Bubbling
+  Cauldron (a creature named Festering Newt: 10 each side).
+- Desolation (EVERYONE −28.9: only a player who sacrificed a Plains) and Aether Rift
+  (EVERYONE −13.9: one player's optional payment after a creature discard): conditions the
+  link facts drop.
+- Blood Clock (YOURS −24.3: "that player … unless they pay" read as you at every
+  player's upkeep), stopped in fix round 1.
+- Snuff Out's alternative cost paid on every cast, at mana value 4's arrival; Bolas's
+  Citadel's pay-life casting read once at the stated UNCOUNTED (−0.79).
+- From the review's sample of sized cards: Baneclaw Marauder's blocker's controller read
+  as each player; Worms of the Earth's optional 5 damage read as certain; Pandemonium's
+  opponents' creatures not read. Cursed Recording's twenty damage at seven counters read
+  once at the condition value (−11.1).
+

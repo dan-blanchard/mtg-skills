@@ -17,8 +17,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `clause_grammar.unread_limits` over the `unread` mark; each could read a mark the
   recovery stage sets, as `recovery.escaped_discard` now does.
 
-- **The life number: what its slice left (ADR-0070's amendment "the life number").**
-  `links/life_impact.py`, `life_moved`, read by nothing in the tuner. Left: combat
+- **The life number: what its slice left (ADR-0070's amendment "the life number", with
+  its fix round 1).** `links/life_impact.py`, `life_moved`, read by nothing in the tuner.
+  BEFORE ANYTHING READS IT: costs never really paid, counted once at full value (Fire
+  Nation Turret, Goblin Bomb, Glass-Cast Heart, Bolas's Citadel, Bubbling Cauldron);
+  Desolation's and Aether Rift's dropped conditions; Blood Clock's payer (phase types
+  "unless they pay" as `Controller`: a `misparsed_shapes` row and its census, stopped in
+  fix round 1); Snuff Out's alternative cost paid on every cast; Bolas's Citadel's
+  pay-life casting read once; Baneclaw Marauder's, Worms of the Earth's and
+  Pandemonium's sides or options; Cursed Recording's twenty damage read once. Left: combat
   life (lifelink, combat-damage triggers: 563 cards counted 0, `COMBAT`) for the combat
   design; another player's life total set or doubled, a total set to a starting life,
   and every exchange (39 cards, `UNSIZED`); a player the parse names with no side (90
@@ -29,12 +36,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   "that player … unless they pay" or "each player who …" read as every player every
   turn (Blood Clock, Aether Rift, Desolation); a card that enters or passes under an
   opponent's control read as yours (Captive Audience, Witch Hunt); Enduring Angel's back
-  face doubling your mean life; Illusions of Grandeur's leave loss in the games it leaves
-  only; an "unless you pay" mana read at the condition value (Force of Nature); a modal
+  face doubling your mean life; an "unless you pay" mana read at the condition value
+  (Force of Nature); a modal
   trigger's mode chosen for life alone (Glorious Sunrise). `reads.drawing_players`'
   `controller_is_you` (phase's `Controller` read as you) is on for the life links only:
-  the card-draw and mana links still miss "Whenever you draw a card". Seven odd offers
-  open in the amendment.
+  the card-draw and mana links still miss "Whenever you draw a card". The odd offers are
+  settled (G175).
 
 - **The life family's links: what the first slice left (ADR-0070's amendment "the life
   family's links").** Built and read by nothing: `links/life.py`, the views `drains` and
