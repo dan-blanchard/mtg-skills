@@ -175,3 +175,30 @@ token with that name, wider than its own tokens.
   that just left, any player's, from any source; read as built (removal of every such
   token, in the rows), or as a cleanup of the copies its first ability makes, which its
   text does not limit it to.
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-own-token-cleanups.md`):
+  merge after text fixes, applied. Its hand recomputation of Dual Nature's remaining
+  number on Commander, 3 x 1.64 x 0.29 x 0.29 x 0.7855 = 0.325018, equals the code's;
+  both of its mutations (the mark never written; `removes` not refusing `tokens_only`)
+  fail named tests, 17 and 7; a search of every card's text finds the six and no other
+  "created with this card" cleanup.
+- The coordinator's G153 (Drudge Spell is no own-token cleanup: its ruling, "all
+  Skeleton tokens from all sources") and G155 (Tombstone Stairwell reads 0 on 24
+  "opponents' creatures dying" pages, place 119 to 1,237 of 3,999, until the tokens a
+  card makes for other players have a reader; Dual Nature's same-name exile stays
+  removal, 0.325).
+- Scoring run N193 against N186 (the 55 precons), on the head before the rebase: 0
+  changed pairs (no precon holds a mover). The rebase put the slice on the board-wipe
+  keys' part one, itself 0 changed pairs (N192) on other cards.
+- The merge gate: the branch rebased onto main 440f8d7a; ONE full dump of the rebased
+  head 74a2748f from main's checkout against main's baseline `648beba1…`
+  (`~/mtg/tuner-work/cause-graph/impact/own-token-cleanups/dump-74a2748f/`,
+  `verdict-mine-74a2748f.txt`): numbers on six cards (the opposing side on 4, the own
+  side on 6, the events count on 4, the removal row on 3); link facts and link values
+  on those six, none loose or errored; lanes and card basics none; need pages 277 on
+  the Commander board by these cards' values and places, none on Historic Brawl's.
+  CI's checks on that head pass (the whole mtg-utils suite 16,290 passed, deck-forge
+  3,023).
+
