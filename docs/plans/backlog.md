@@ -175,17 +175,23 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   Enchantments scored as everyone's enchantments; Hurkyl's Recall's "target player owns"
   read symmetric; Brightflame and Coward // Killer read as mode `other`. Its odd offers
   (Joyful Stormsculptor, Brightflame, Coward // Killer, Hezrou) wait on the coordinator.
-- **NEXT SLICE: "one or more colors" is not narrow and spares colorless** (All Is Dust −0.11 → 0.29; Ugin, the Spirit Dragon's −X 0.07 → 0.47 by arithmetic; `_NARROW` names a slice, `_SPARES` a class the caster can arrange to be theirs), with `keeps_commander` / `kills_commander` reading the sweep's colour filter against the commander (Eldrazi Unbound and Eldrazi Incursion have colorless commanders and hold All Is Dust). Living End: `NO_COST` 4 gives it `cheap_clean`; no suspend read exists.
 - **What "the board-wipe job read scores 'each player sacrifices all'" left** (ADR-0070's
   amendment of that title, 2026-12-15; `~/mtg/tuner-work/cause-graph/impact/wipe-sacrifice-all/`):
-  All Is Dust's "one or more colors" (`ColorCount`) reads `narrow` (−0.11), and
-  `keeps_commander` / `kills_commander` read no colour predicate (a colorless commander not
-  kept, a colored one not surely killed); Killing Wave's `kills_commander` ignores its "unless
-  they pay" gate, and phase types its X life as `PayLife` `Fixed` 0; Living End reads a
-  four-mana reference wipe (0.76) by `NO_COST` though only suspend or a cascade casts it; the
-  mass returns (Living Death, Living End, Scrap Mastery, Bringer of the Last Gift) and Wave of
-  Vitriol's basic lands are no feature. Its odd offers (Killing Wave's gate, All Is Dust's
-  colour, Living End's cost, a symmetric reanimation as a rider) wait on the coordinator.
+  Killing Wave's `kills_commander` ignores its "unless they pay" gate, and phase types its X
+  life as `PayLife` `Fixed` 0; Living End reads a four-mana reference wipe (0.76) by `NO_COST`
+  (which equals `_REFERENCE_COST`, so `cheap_clean`) though only suspend or a cascade casts it,
+  and no suspend read exists; the mass returns (Living Death, Living End, Scrap Mastery,
+  Bringer of the Last Gift) and Wave of Vitriol's basic lands are no feature. Its odd offers
+  were settled by the coordinator's G169. (All Is Dust's colour and the commander checks'
+  colour: done, ADR-0070's amendment "a sweep of 'one or more colors' is not narrow, and the
+  commander checks read colour".)
+- **What "a sweep of 'one or more colors' is not narrow" left** (ADR-0070's amendment of that
+  title, 2026-12-15; `~/mtg/tuner-work/cause-graph/impact/wipe-colored-spares/`): in a deck
+  read `spares` stays 1 whatever colours the deck holds (as `NotColor` does), and the
+  deck-read `one_sided` reads no colour (All Is Dust in an Eldrazi deck whose own board is
+  colorless); a colour count in an `Or` / `And` arm is read by neither new shared read (no card
+  today); Ugin, the Spirit Dragon's −X surely kills a coloured commander though its X is the
+  caster's, as every caster-set bound reads. Its odd offers wait on the coordinator.
 - **Left by the board-wipe keys' part two** (ADR-0070's amendment "the board-wipe lanes
   become labels, part two", its review of 2026-12-14): (b) Call to the Void (each player picks one creature they control and one they don't)
   reads as reach `all` and now holds the creature subject too: two picks a player, the
