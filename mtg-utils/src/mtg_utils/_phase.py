@@ -6,6 +6,7 @@ a per-user cache, and shell out for every duel/commander run.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
@@ -564,6 +565,9 @@ def ensure_known_tokens() -> Path | None:
     dest = _known_tokens_path()
     if dest.exists():
         return dest
+    absent = dest.with_name(dest.name + ".absent")
+    if absent.exists():
+        return None  # a 404 at this tag, remembered: never asked again
 
     url = (
         "https://raw.githubusercontent.com/phase-rs/phase/"
@@ -572,6 +576,11 @@ def ensure_known_tokens() -> Path | None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
         payload = urllib_get(url, user_agent=_USER_AGENT, timeout=30)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:  # the tag ships no file: remember it, per tag
+            with contextlib.suppress(OSError):
+                absent.write_text("404\n")
+        return None
     except (urllib.error.URLError, OSError, ValueError):
         return None
 

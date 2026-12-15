@@ -926,6 +926,51 @@ class TestEnsureKnownTokens:
         assert _phase.ensure_known_tokens() is None
         assert not _phase._known_tokens_path().exists()
 
+    def test_a_404_is_remembered_for_the_tag(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("MTG_SKILLS_CACHE_DIR", str(tmp_path))
+        calls = []
+
+        def _missing(request, *_a, **_kw):
+            calls.append(request.full_url)
+            raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+
+        monkeypatch.setattr("urllib.request.urlopen", _missing)
+        assert _phase.ensure_known_tokens() is None
+        assert _phase.ensure_known_tokens() is None
+        assert len(calls) == 1, "the second call must not ask again"
+
+        # a later tag is asked afresh
+        monkeypatch.setattr(_phase, "PHASE_TAG", "v9.9.9")
+        assert _phase.ensure_known_tokens() is None
+        assert len(calls) == 2
+        assert "v9.9.9" in calls[1]
+
+    def test_a_connection_error_is_not_remembered(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("MTG_SKILLS_CACHE_DIR", str(tmp_path))
+        calls = []
+
+        def _boom(request, *_a, **_kw):
+            calls.append(request.full_url)
+            raise urllib.error.URLError("offline")
+
+        monkeypatch.setattr("urllib.request.urlopen", _boom)
+        assert _phase.ensure_known_tokens() is None
+        assert _phase.ensure_known_tokens() is None
+        assert len(calls) == 2
+
+    def test_a_server_error_is_not_remembered(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("MTG_SKILLS_CACHE_DIR", str(tmp_path))
+        calls = []
+
+        def _down(request, *_a, **_kw):
+            calls.append(1)
+            raise urllib.error.HTTPError(request.full_url, 503, "Down", {}, None)
+
+        monkeypatch.setattr("urllib.request.urlopen", _down)
+        _phase.ensure_known_tokens()
+        _phase.ensure_known_tokens()
+        assert len(calls) == 2
+
 
 class TestBuildAndCoverageUseEnsure:
     def test_build_sidecar_calls_ensure_card_data(self, monkeypatch, tmp_path):
