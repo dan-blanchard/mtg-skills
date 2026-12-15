@@ -171,3 +171,35 @@ mana spent, for the hosers; and, for a spell that comes back, the tempo of its r
 **No new odd offer was decided.** One reading is the builder's and is listed for the
 coordinator: a static's grant of ward is a link (item 5). The other reading is no link,
 as a ward an animation grants has none.
+
+## The verification, the merge gate and the merge (the coordinator, 2026-12-15)
+
+The reviewer of the links slice, not the fixer, verified this one
+(`~/mtg/tuner-work/cause-graph/drafts/review-counter-links.md`, "Fix slice verification"):
+MERGE AFTER TEXT FIXES. Every `Or` arm right on the seven cards read; the 8 once-an-object
+links all cycling or face-up triggers (CR 702.29a; and CR 400.7: "An object that moves from
+one zone to another becomes a new object with no memory of, or relation to, its previous
+existence", so a cycled or turned card's trigger is one object's, once); all 11 becomes-target
+links right (`once_each_turn` on 5, Jin-Gitaxias the fifth); Counterflux, Goblin Artisans and
+Delay right; the shared walk's `drawbacks=True` has one caller and defaults to False; ward
+right on ten cards; the views' departures all right (`counters_an_ability` lost the
+becomes-target triggers, Reality Smasher staying out as a counter of spells only); a new
+mutation of the reviewer's (the overload gate removed) fails 19 tests.
+
+Added to what stays known wrong (and to the backlog):
+- A printed ward whose cost phase parks has no link: Auntie Ool, Cursewretch; Axebane Ferox;
+  Titania, Rugged Rumbler; That Which Was Compleated (not legal).
+- Denied!, Equinox and Grimoire Thief stay in `counters_hard` until their condition or
+  narrowing is in the tree.
+- Diffusion Sliver's becomes-target link drops its Sliver subtype.
+- A granted ward's link sits on the GRANTER (the coordinator's reading, G177, on the
+  reviewer's recommendation: as Kira's granted trigger and the other families' granted links,
+  nothing counted twice); its `whose` `theirs` assumes the holder is yours.
+
+For the number ("What the number will need" of the links' amendment): a link's `arms` are a
+UNION: a spell is admitted when ANY arm admits it; the arms are never summed.
+
+The merge gate on `883d7606`: the whole pool compared with main's baseline: no number, link
+fact, link value, lane or need page moved on any of 35,447 cards (so ward's new terms row and
+tree field changed no other family; no scoring run); the source stamp equal; CI's checks
+passed (16,659 tests in the main suite).

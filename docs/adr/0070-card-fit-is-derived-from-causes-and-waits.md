@@ -275,6 +275,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [before the ramp lanes become labels: the parked mana and land clauses](0070/2026-12-15-before-the-ramp-lanes-become-labels-the-parked-clauses.md)
 - 2026-12-15: [the life number](0070/2026-12-15-the-life-number.md)
 - 2026-12-15: [the counter family's links](0070/2026-12-15-the-counter-familys-links.md)
+- 2026-12-15: [the counter links: the review's faults fixed at their cause](0070/2026-12-15-the-counter-links-the-reviews-faults.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

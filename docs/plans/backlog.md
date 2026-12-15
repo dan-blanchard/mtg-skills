@@ -69,7 +69,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
 - **The counter family's links: what is left (ADR-0070's amendments "the counter
-  family's links" and "the counter links: the review's faults fixed at their cause").**
+  family's links" and "the counter links: the review's faults fixed at their cause").** From the fix slice's verification: a printed ward whose cost phase parks has no link (Auntie Ool, Cursewretch; Axebane Ferox; Titania, Rugged Rumbler); Denied!, Equinox and Grimoire Thief stay in `counters_hard`; Diffusion Sliver's lost subtype; a link's `arms` are a union for the number. A shared fix of `deaths._narrowing` for `Or` targets would move 92 cards' leave links (`~/mtg/tuner-work/cause-graph/impact/counter-link-fixes/or-shared-fix.txt`: Airship Crash, Boseiju, Atraxa's Fall): a scored removal slice of its own.
   Built and read by nothing: `links/countering.py`, the views `counters_a_spell`,
   `counters_hard`, `counters_an_ability`, `counters_what_targets`. Next: the counterspell
   number (the amendments' "What the number will need"). The review's faults are fixed
