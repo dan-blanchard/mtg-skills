@@ -23,6 +23,9 @@ card is ruled in or out here, relevance is left to whatever scores the link.
 * :mod:`~mtg_utils._analysis.links.countering` — "a spell or ability is
   countered" (CR 701.6a, 113.9; :func:`card_countering_links`). Nothing reads
   it yet.
+* :mod:`~mtg_utils._analysis.links.enters` — "a permanent enters without being
+  cast" (CR 601.2, 110.2a, 603.6a; :func:`card_enter_links`). Nothing reads it
+  yet.
 * :mod:`~mtg_utils._analysis.links.labels` — named views over the links
   (removal, a sweep, a sacrifice outlet, making mana, gaining and selecting
   cards): membership by the rules alone.
@@ -48,6 +51,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_death_waits,
 )
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links, draw_links
+from mtg_utils._analysis.links.enters import EnterLink, card_enter_links, enter_links
 from mtg_utils._analysis.links.life import LifeLink, card_life_links, life_links
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links, mana_links
 
@@ -56,12 +60,14 @@ __all__ = [
     "DeathLink",
     "DeathWait",
     "DrawLink",
+    "EnterLink",
     "LifeLink",
     "ManaLink",
     "card_countering_links",
     "card_death_links",
     "card_death_waits",
     "card_draw_links",
+    "card_enter_links",
     "card_leave_links",
     "card_life_links",
     "card_mana_links",
@@ -69,6 +75,7 @@ __all__ = [
     "death_links",
     "death_waits",
     "draw_links",
+    "enter_links",
     "feeds",
     "leave_links",
     "life_links",
