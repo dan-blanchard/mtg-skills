@@ -192,7 +192,9 @@ cast trigger), a trigger on your own cast (Blood Funnel), a handed-out trigger (
 Great Glass-Spinner), the same ability's other instruction named (Absorb): twenty-five.
 Twenty-five scripted mutations, one fact each
 (`counter-links/mutate.py`, `mutations.txt`): every one fails its test.
-`test_links_terms`' reader gate names `links.countering`. The quick comparison against
+`test_links_terms`' reader gate names `links.countering`. The life links are unchanged by
+the shared walk (every card's, byte for byte against main 2213a1c8:
+`counter-links/lifecmp.py`, `life-links-unchanged.txt`). The quick comparison against
 main's baseline: nothing the tuner reads moved (`counter-links/quick-verdict.txt`).
 
 **What stays known wrong** (the backlog):
