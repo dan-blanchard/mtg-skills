@@ -629,6 +629,8 @@ labels: the link gaps the census found", 2026-12-13; census
   clean card. Read in a trial build with every exile (not kept): Sculpted Sunburst and Selective
   Obliteration read as full sweeps (6.496 and 4.021 on Commander) where each keeps
   creatures. Needs: the mark keyed on the recovery's token, a side mark, a keep count.
+  Until then the bridge-ledger row `parked_mass_exile_unread` keeps their `mass_removal`
+  key (the board-wipe keys, part two).
 - **A recovered mass destroy of what a row reads** (Gauntlets of Chaos' "destroy all Auras
   attached to them"): held; what it spares is not in the reading.
 - **Phase binds a damage instruction's target to the wrong object** (each a
@@ -2205,20 +2207,14 @@ labels: the link gaps the census found", 2026-12-13; census
   (`sweeps_away`, `kills_en_masse`, `bounces_en_masse`, `shrinks_en_masse`).
   `mass_bounce` and `population_shrink` are DONE (ADR-0070's amendment "the board-wipe
   lanes become labels, part one": two ledger rows, Raise the Palisade and Consuming Tide;
-  its odd offers, Remove Enchantments, Hurkyl's Recall, Cut the Tethers, Rebuild, Reduce to
-  Dreams and Gloomdrifter, wait on the owner). THE KEY SLICES LEFT, one key each
-  (`mass_removal|you|creature`, `mass_removal|you|`; the views' amendment's table): ledger
-  rows for 1 and 4 legal cards the links cannot read; 7 and 16 lane-only cards the owner's
-  rulings (2) and (3) take out (Bile Blight and Echoing Decay hold `mass_removal` and so the
-  `board-wipe` preset until then). Before the `mass_removal` keys switch: A
-  DECISION ON THE EACH-PLAYER CLASS (155 legal cards, "each opponent sacrifices a
-  creature", a sweep by `sweeps_for_the_row` and no key today: served as a wipe, or an
-  edict only); the own-token fact (ruling (4): Saproling Burst, Tombstone Stairwell,
-  Arcane Artisan, Dual Nature would enter). G149 (2)'s fact is built (`one_combat`, ADR-0070's
-  amendment "a sweep of one other creature's combat is no board wipe"): the `mass_removal`
-  views refuse Giant Albatross, Ib Halfheart and Trailblazer's Torch (they no longer enter)
-  and Glyph of Doom, Venomous Breath, Gaze of the Gorgon and Glyph of Reincarnation, which
-  the lane holds and which leave the keys at the switch.
+  its odd offers settled by G154), and so are `mass_removal|you|creature` and
+  `mass_removal|you|` (part two: the views take reach `all` only, the coordinator's G152,
+  so the 155 each-player edicts stay `edict_makers`' and the row keeps counting them; two
+  ledger rows, Avatar's Wrath's negated-arm exile and the parked mass exiles of Sculpted
+  Sunburst and Selective Obliteration, beside the older Path of Mettle and Catastrophe
+  rows; its odd offers wait on the coordinator). Left: Kjeldoran Frostbeast, out of the
+  key by ruling (3), now fires the membership floor's voltron carrier fallback (it had no
+  other plan key).
   `keep_n_wrath` has no view until the kept count and the chooser's scope are on the
   links. (c) TWO TWINS OF `reads.sweep_rider`'s
   attachment read: the link-gap slice's `deaths._attached_to_an_earlier_object` (a `Host`
@@ -2231,15 +2227,17 @@ labels: the link gaps the census found", 2026-12-13; census
   creatures that damaged the card: the coordinator's G149 and G156) by the amendment "a
   sweep of one other creature's combat is no board wipe" (`DeathLink.one_combat`, which
   replaced `own_combat`; no card in a row today, so no row moved; Trial // Error leaves
-  `mass_bounce|any|`); the `mass_removal` keys and the avenue are the key slices', which
-  read the fact (Abu Ja'far, Cathedral Membrane, Defiant Vanguard, Kjeldoran Frostbeast,
-  Wall of Nets, Glyph of Doom, Venomous Breath, Gaze of the Gorgon and Glyph of
-  Reincarnation hold `mass_removal` until then). Left: Gomazoa's "Put this creature and
+  `mass_bounce|any|`); the `mass_removal` keys read the fact since "the board-wipe lanes
+  become labels, part two" (Abu Ja'far, Cathedral Membrane, Defiant Vanguard, Kjeldoran
+  Frostbeast, Wall of Nets, Glyph of Doom, Venomous Breath, Gaze of the Gorgon and Glyph
+  of Reincarnation left them). Left: Gomazoa's "Put this creature and
   each creature it's blocking on top of their owners' libraries" (and Vortex Elemental's
   "blocking or blocked by it") has a link for the card itself only (reach one, your own
   side, carrying `one_combat` by the recovery mark): the creatures in its combat have no
   link, their side 0 on every board.
-  Ruling (4) is the key slices' too; none of its cards is in a wipe row today.
+  Ruling (4) is built in the keys (part two: one-type and token sweeps entered
+  `mass_removal`; the own-token cleanups stay out by `tokens_only`); none of its cards is
+  in a wipe row today.
   (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
   Staticaster, Light of Judgment carry their riders, and since "a parked same-name rider is
   narrowed and sized as the typed one is" the two same-name riders' numbers are the typed

@@ -941,8 +941,9 @@ _DEATH_DRAIN_EXTRA = SubAvenue(
 )
 # Board wipes are an aristocrats payoff: a mass-death event fires every dies-trigger and
 # drain at once (Wrath of God + Blood Artist) — mass_removal's ``creature`` subject, a
-# sweep whose creatures die. An exile sweep, a land or Aura sweep, and a one-type sweep
-# (Tivadar's Crusade) are no board's mass death.
+# sweep whose creatures die (``links.labels.kills_en_masse``). An exile sweep and a land
+# or Aura sweep are no board's mass death; a one-type sweep (Tivadar's Crusade) is in by
+# the owner's ruling (4) of 2026-12-13 ("one-type sweeps in").
 _BOARD_WIPE_EXTRA = SubAvenue(
     "Board wipes (mass death)",
     "sweepers that turn a board into a mass-death trigger for your aristocrats payoffs",
