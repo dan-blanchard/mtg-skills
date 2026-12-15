@@ -193,6 +193,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   today); Ugin, the Spirit Dragon's −X surely kills a coloured commander though its X is the
   caster's, as a caster-set mana-value bound reads (Pernicious Deed a sure kill; a
   caster-picked power bound none: Expel the Interlopers). Its odd offers wait on the coordinator.
+- **An adventure record's colours are the union of both halves** (Kellan, Daring Traveler reads G and W), though on the battlefield the permanent has only its creature half's characteristics (CR 715.4): harmless for the board-wipe read's "one or more colors" commander check, wrong for any later colour read of a commander.
 - **`trees.object_facts` reads no colours for a `transform` / `modal_dfc` record** (the adapter
   omits its top-level `colors`), so every `HasColor` / `ColorCount` read of such an object sees it
   colorless (the independent review of "a sweep of 'one or more colors' is not narrow"; its

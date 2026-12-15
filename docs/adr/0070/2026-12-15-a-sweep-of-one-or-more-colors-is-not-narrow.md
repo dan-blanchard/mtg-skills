@@ -125,7 +125,11 @@ figures.
 - From the sacrifice-all slice, still: Killing Wave's `kills_commander`; Living End's `NO_COST`;
   the mass returns; Wave of Vitriol's lands.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G171: each as built)
+
+G171: `spares` reads 1 in every deck, as `NotColor` does today (a deck that is mostly colorless
+reading the sweep as one-sided is a deck feature for a later slice); Ugin's −X kills a colored
+commander, as Pernicious Deed's caster-set mana-value bound already reads a sure kill.
 
 - **`spares` in a deck read.** (a) As built: 1 in every deck, the deck-free reading (as
   `NotColor`). (b) Read against the deck: 1 only where the deck's own creatures are mostly
