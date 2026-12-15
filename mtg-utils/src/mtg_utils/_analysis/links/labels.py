@@ -215,12 +215,18 @@ def sweeps_for_the_row(link: DeathLink) -> bool:
     Error), "Whenever equipped creature becomes blocked, it deals 2 damage to
     each creature blocking it" (Trailblazer's Torch); "Exile all attacking
     creatures target player controls" (Settle the Wreckage) stays a board
-    wipe."""
+    wipe. Nor a sweep of a creature type the card's own text makes
+    (``own_kind``, ``reads.made_creature_types``: the owner's decision of
+    2026-12-14, "Cleanup, not a board wipe"): "When this creature leaves the
+    battlefield, exile all Serf tokens" beside its own Serf tokens (Sengir
+    Autocrat), "exile all Nightmares" beside the Nightmare it makes (Chainer,
+    Dementia Master); "Destroy all Goblins" (Tivadar's Crusade) stays one."""
     return (
         sweeps(link)
         and removes_for_the_row(link)
         and not link.rider
         and not link.one_combat
+        and not link.own_kind
     )
 
 
