@@ -247,8 +247,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   go": stopped on, read as before; the candidates' numbers in its "Odd offers" and
   `~/mtg/tuner-work/cause-graph/impact/wipe-keep-n/candidates.txt`): Last One Standing keeps
   one creature in all, at random (a full sweep on both sides: your side over-reads by the
-  chance it is yours); Slaughter the Strong and Destined Confrontation keep a power total of
-  4 a player (full sweeps); Balancing Act keeps the fewest player's count of permanents (one
+  chance it is yours); Balancing Act keeps the fewest player's count of permanents (one
   permanent a player); Stick Together keeps a party (CR 700.8d), its choice parked and its
   link untyped (0); The Day of the Doctor keeps up to three Doctors (a full sweep on your
   side). Duneblast's and Mount Doom's controller-chosen keep is built (`kept_in_all`). The Nipton
@@ -258,7 +257,18 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   no keep: a full sweep on both sides, Commander 4.4342 / 2.4604; its phase record not
   inspected. Older than the slice: `past_kept` reads the spread's mean of creatures (2.19
   on Commander) where a plain sweep reads the stated 2.73, so Duneblast's own side drops
-  by 0.95 a game for one creature spared (Divine Reckoning and Cataclysm alike).
+  by 0.95 a game for one creature spared (Divine Reckoning and Cataclysm alike). Slaughter
+  the Strong's and Destined Confrontation's power bound is built (ADR-0070's amendment "a
+  sweep that spares 'total power 4 or less' reads what real players lost").
+- **The power bound's reading** (ADR-0070's amendment "a sweep that spares 'total power 4 or
+  less' reads what real players lost": its "What stays known wrong" and "Odd offers"): the
+  table is conditional on a player's creature count and is read over the board's spread
+  every own turn pooled, the path a kept count takes, while real casters cast it into
+  bigger boards (3.67 creatures on average against limited's pooled 1.60): on limited one
+  use reads 0.92 of the opponent's creatures where a real cast took 2.37; no reading of
+  the moment its player picks is built for a power-bounded or kept-count sweep (Divine
+  Reckoning, Duneblast alike). The thin one-creature row (0.716 on 25 casts) is read as
+  measured. A count past the table's floor keeps the last row's kept creatures (stated).
 - **`targets_player` left** (fix round 1, item M2): "Comet deals damage … to a creature or
   player" (Comet, Stellar Pup's 4 or 5) names a player with no "target" (CR 115.10a), typed
   as phase types "target creature or player": no structure tells them apart; held.
