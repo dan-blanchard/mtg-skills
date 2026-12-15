@@ -276,9 +276,9 @@ uses, as first built):
 - The first reading, the table over the spread every own turn pooled (the kept count's
   path): 2.3326 / 0.7757 and 2.2913 / 0.7620. Rejected: it did not reproduce the
   measurement on its own population (limited 0.92 a use against 2.366 a cast).
-- The spread at rule C's cast turns: 2.8286 / 0.8568 and 3.0059 / 0.9283. Rejected: the timed-sweep path reads a mean at the cast turn; the turn's spread (`Board.spread`) is
-  the plain board, without the fuller board a timed sweep is cast into (`timed_sweep`), and the turn's spread is
-  the plain board, without the fuller board a timed sweep is cast into (`timed_sweep`).
+- The spread at rule C's cast turns: 2.8286 / 0.8568 and 3.0059 / 0.9283. Rejected: the timed-sweep path reads a mean at the cast turn; the turn's spread
+  (`Board.spread`) is the plain board, without the fuller board a timed sweep is cast into
+  (`timed_sweep`).
 - The measured pooled loss a cast on every board (at the timed-sweep uses now read):
   5.4879 / 0.2672 and 5.1888 / 0.2527. Rejected off limited: it carries limited's casts'
   boards (4.05 creatures a player) to boards whose own counts differ, scaling by nothing
