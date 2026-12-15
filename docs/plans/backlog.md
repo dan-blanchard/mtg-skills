@@ -1591,6 +1591,28 @@ labels: the link gaps the census found", 2026-12-13; census
   No test pins Shakedown Heavy ("defending player may have you draw a card") staying yours.
   (f) In a multiplayer game "the defending player" an attacking creature's ability names is
   the player that creature attacks (CR 802.2a, 508.5), the exact rules beside 506.2a.
+- **What the ramp lanes' three small link gaps left** (2026-12-15; ADR-0070's amendment
+  "before the ramp lanes become labels: three small link gaps"; the census and scripts in
+  `~/mtg/tuner-work/cause-graph/impact/ramp-link-gaps/`). Nothing reads the mana links yet.
+  STOPPED on two shapes the brief's small fix could not take: (a) Smoke Spirits' Aid, whose
+  Smoke Blessing Aura token phase parks (`Unimplemented`) and whose "you create a Treasure"
+  trigger phase types as granted to the target creature: its Treasure reads `either`; the
+  candidate is a `misparsed_shapes` row writing phase's `Token` with `attach_to` and the
+  trigger in its `static_abilities` (a token creation every lane would read, so a scored
+  slice); (b) die results phase parks (Reckless Endeavor, Mr. House, President and CEO, Mr.
+  Monopoly, On the Go, Elvish Impersonation Contest, Luck Bobblehead's Treasure arm): the
+  parked mana clauses, the design's next slice (typing Reckless Endeavor's chain also types
+  its damage to each creature). Known wrong as built: a granted link nets no granting cost
+  (Sozin's Comet's own five, Fire Nation Palace's {1}{R}, as Furnace Reins's Treasure); a
+  grant to a group counts one holder (Sozin's Comet, Iroh, Dragon of the West); Fire Nation
+  Turret's "up to one target creature" reads `each` (the effect's target handed to the holder
+  read as a filter); Bilbo, Fellow Conspirator's "that many" reads one Treasure a replaced
+  creation, Academy Manufactor's Treasure counts where it replaces a Treasure's creation; a
+  Vehicle's attack trigger counts once (crew: Tundra Tank). Four odd offers wait on the owner,
+  each with both readings in the amendment: Jolene, the Plunder Queen drops (0.8831 to 0.6182
+  on Commander: its unrated attack trigger is capped by its replacement as the face's main
+  effect); a replacement's watched kind read as a condition (0.70); Fire Nation Palace's flat
+  3.0 on every board; Fire Nation Turret's `each` against `chosen`.
 - **What the mana links' read of who receives left** (2026-12-04; ADR-0070's amendment "who
   receives the land, the token or the mana"; `impact/mana-who-receives/out/who-final.txt`).
   The mana links ask the shared read for a search, a reveal, a put and a token or mana under
@@ -1607,11 +1629,11 @@ labels: the link gaps the census found", 2026-12-13; census
   wrapper actor the shared read reads as you. No number would move on any of them: `each`
   and a chosen player count as yours, and Master of Ceremonies' two Treasures are one
   ability's, whose best link the number takes once. A mana ability on a permanent the card makes
-  yours (Glimpse the Impossible's Eldrazi Spawn, Vraska, the Silencer's Treasure) and a
-  granted trigger on a creature you gain control of (Grilka, Widowed Warrior; Furnace Reins;
-  CR 113.8: a triggered ability's controller is "the player who controlled the ability's
-  source when it triggered") read the holder by its target filter (`either` / `theirs`), so
-  count nothing. A gift of a land or Treasure for each opponent (Rootweaver Druid, Tempting
+  yours (Glimpse the Impossible's Eldrazi Spawn, Vraska, the Silencer's Treasure) reads the
+  holder by its target filter (`either` / `theirs`), so counts nothing. (A granted trigger on
+  a creature you gain control of, Grilka, Widowed Warrior and Furnace Reins, is DONE: ADR-0070's
+  amendment "before the ramp lanes become labels: three small link gaps", by
+  `reads.control_of_its_target`.) A gift of a land or Treasure for each opponent (Rootweaver Druid, Tempting
   Contract) counts one (its own entry below). Phase writes Rootweaver Druid's "the rest onto
   the battlefield tapped under their control" with `enters_under: You` on a tracked set no read
   takes as a land.
@@ -4022,8 +4044,9 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   floor, Commander's and Brawl's life reserve (half the starting life: no winners' life is
   measured there). The read: Din of the Fireherd's land edict, March of the Machines' static,
   Mjölnir (a recovery misread), Moment of Reckoning's four modes, Mageta's dropped "except",
-  Release's list typed as a choice, granted firebending (Tundra Tank), Grilka's stolen
-  creature, Chandra, Fire of Kaladesh's ping (a card that transforms counts once).
+  Release's list typed as a choice, Chandra, Fire of Kaladesh's ping (a card that transforms
+  counts once). (Granted firebending, Tundra Tank's, and Grilka's stolen creature are read
+  since ADR-0070's amendment "before the ramp lanes become labels: three small link gaps".)
 - **The card family's links: what they do not read yet** (2026-12-01; ADR-0070's amendment
   "the card family's links"; the census and the differences against the `card_draw` role
   are `~/mtg/tuner-work/cause-graph/families/draw-differences.md`). No number, row or
