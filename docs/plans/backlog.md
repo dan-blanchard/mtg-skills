@@ -68,6 +68,23 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
+- **The counter family's links: what the first slice left (ADR-0070's amendment "the
+  counter family's links").** Built and read by nothing: `links/countering.py`, the views
+  `counters_a_spell`, `counters_hard`, `counters_an_ability`. Next: the counterspell
+  number (the amendment's "What the number will need": an opponent's casts by kind while
+  you hold mana open, an "unless" paid, are unmeasured). Parse gaps (the census,
+  `~/mtg/tuner-work/cause-graph/impact/counter-links/census/classes.txt`): a counter in a
+  parked clause (10 cards: Cephalid Shrine, Grip of Amnesia, Repulsive Mutation, Thassa's
+  Intervention, Whirlwind Denial, Dragon's Disciple); an object the tree names nothing on
+  the stack for (Swallowed by Leviathan's `Any`, Verdant Command's untyped target,
+  Nullstone Gargoyle's `Unknown` trigger mode, Strict Proctor); Hinder's "top or bottom
+  of its owner's library" typed as a move to the graveyard (a `misparsed_shapes` row);
+  Reality Smasher's dropped "an opponent controls"; Equinox's and Grimoire Thief's
+  dropped narrowing; Mage's Attendant's token ability, absent from the concept tree's
+  `Token` node (the signal trees synthesise it). Known wrong: a grant until end of turn
+  read as lasting (Psychic Trance); a spree mode's own cost unread (Three Steps Ahead).
+  Left: ward (702.21a; 219 cards, and ward granted to others) and the six odd offers,
+  each with both readings in the amendment, for the coordinator.
 - **The job read's `unconditional`: what the fight slice left (ADR-0070's amendment "the job
   read's 'unconditional': a fight is none").** A fight, a bite and a subtype are
   conditions now (G144; Warbriar Blessing 0.57 to 0.42, under Sheltered by Ghosts). Left,
