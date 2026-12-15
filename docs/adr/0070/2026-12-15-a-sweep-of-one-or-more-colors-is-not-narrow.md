@@ -70,7 +70,18 @@ after. Exactly two cards move, the two with the shape (the bulk holds three swee
 - Ugin, the Spirit Dragon: 0.07 → 0.47 (the same features and fields), and the same commander
   answers.
 
-Every other card is equal in score, features, sweep fields and commander answers. The precons
+Every other card is equal in score, features, sweep fields and commander answers. Re-run on the
+fix round's head (aac36c15, `_front_field` now serving `_size` too), with Valki, God of Lies (a
+double-faced commander, front face {1}{B}) beside the three: the same two movers, the same
+scores, every other legal card equal. The commander checks, [keeps, kills], main → branch, the
+same for All Is Dust and Ugin's −X:
+
+| Commander | Colours | Main | Branch |
+|---|---|---|---|
+| Zhulodok, Void Gorger | colorless ({5}{C}) | [False, False] | [True, False] |
+| Ulalek, Fused Atrocity | colorless (devoid) | [False, False] | [True, False] |
+| Atraxa, Praetors' Voice | {G}{W}{U}{B} | [False, False] | [False, True] |
+| Valki, God of Lies | front face {1}{B} (CR 712.8d) | [False, False] | [False, True] | The precons
 (the 55) holding a mover: Eldrazi Unbound and Eldrazi Incursion (All Is Dust); none holds Ugin.
 
 ### The hand recomputation (`hand-recomputation.txt`)
