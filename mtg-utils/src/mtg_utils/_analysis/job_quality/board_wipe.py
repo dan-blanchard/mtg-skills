@@ -1206,7 +1206,7 @@ def keeps_commander(card: dict, record: Mapping) -> bool:
     for s in _sweeps(card):
         if (
             s.colour_spared is not None
-            and color_count_admits(s.colour_spared, facts.colors) is False
+            and color_count_admits(s.colour_spared, _colours(record)) is False
         ):
             return True
         if s.keeps_chosen is not None and filter_admits(s.keeps_chosen, facts):
@@ -1242,13 +1242,19 @@ def kills_commander(card: dict, record: Mapping) -> bool:
         and best.spared_power is None
         and (
             best.colour_spared is None
-            or color_count_admits(
-                best.colour_spared,
-                object_facts(dict(record), zone="battlefield").colors,
-            )
-            is True
+            or color_count_admits(best.colour_spared, _colours(record)) is True
         )
     )
+
+
+def _colours(record: Mapping) -> frozenset[str]:
+    """A commander's colours as the rules give them on the battlefield: the
+    record's own (CR 105.2; devoid's none, CR 702.114a), or, where the record
+    carries none at its top level (a double-faced card's), its front face's:
+    "While a double-faced permanent has its front face up, it has only the
+    characteristics of its front face" (CR 712.8d; Esika, God of the Tree)."""
+    colours = _front_field(record, "colors")
+    return frozenset(colours) if isinstance(colours, (list, tuple)) else frozenset()
 
 
 def _spares_a_type(filt: object) -> bool:
@@ -1666,8 +1672,14 @@ def _size(rec: dict, facts: ObjectFacts, size: str) -> int | None:
     or its front face's fixed power or toughness (``trees.fixed_stat``)."""
     if size == "cmc":
         return facts.mana_value
-    face = rec if size in rec else (rec.get("card_faces") or [{}])[0]
-    return fixed_stat(face.get(size))
+    return fixed_stat(_front_field(rec, size))
+
+
+def _front_field(rec: Mapping, key: str) -> object:
+    """A record's own ``key``, or its front face's where the record carries
+    none at its top level (a double-faced card carries some per face)."""
+    face = rec if key in rec else (rec.get("card_faces") or [{}])[0]
+    return face.get(key)
 
 
 #: The share of a deck's nonland cards making what a sweep spares (+1/+1
