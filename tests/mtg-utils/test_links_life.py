@@ -334,3 +334,12 @@ def test_a_repeated_loss_counts_its_repeats():
         True,
         True,
     )
+
+
+def test_the_player_your_attacker_attacks_is_an_opponent():
+    """Hellrider: "Whenever a creature you control attacks, this creature
+    deals 1 damage to the player or planeswalker it's attacking": a defending
+    player, an opponent (CR 506.2, 508.1b), or their planeswalker."""
+    link = _one("Hellrider", "damage")
+    assert (link.whose, link.any_target, link.amount) == ("theirs", True, 1)
+    assert drains(link)

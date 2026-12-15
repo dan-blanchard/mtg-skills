@@ -79,6 +79,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     replacement_event_tag,
     tag_of,
     token_creator_side,
+    triggering_actor_side,
     unit_repeats,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
@@ -759,6 +760,13 @@ def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | Non
     recipient = damage_recipient(node)
     permanent = effect_reaches_permanent(node, read.root)
     tag = tag_of(recipient)
+    if tag == "AttackedPlayerOrPlaneswalker" and triggering_actor_side(read.unit) == (
+        "you"
+    ):
+        # "the player or planeswalker it's attacking", where the attacker is
+        # yours (the shared read of the attacking player): a defending player,
+        # an opponent (CR 506.2, 508.1b), or that player's planeswalker
+        return "theirs", True
     if tag in _ANY_TARGET_TAGS or tag == "Or" or (tag == "Typed" and permanent):
         # a target the controller picks among players and permanents
         return _as_holder("chosen", read.holder), permanent
