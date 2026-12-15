@@ -173,7 +173,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   reads (a creature type: Goblin Pyromancer, Tivadar's Crusade; a tracked or chosen set:
   Day of Black Sun, Call to the Void): the link's `types`, and `narrow` for a creature
   type; (c) the three sweeps an ability hands out (Noxious Field, Terminal Velocity,
-  Gloomdrifter); (d) the 145 each-player edicts stay unscored by G152. Known wrong: Remove
+  Gloomdrifter); (d) the 159 each-player edicts (153, and 6 with a land edict beside them) stay unscored by G152; (e) a row link whose verb matches no effect of its unit is dropped silently (today the three handed-out sweeps): a snapshot test that every row link lands on a node, those excepted; (f) the bounce weight ranks a noncreature mass bounce above a destroy (Rebuild 0.19, Shatterstorm -0.03); (g) Final Act's "destroy all battles" mode reads as a typeless sweep, and Joyful Stormsculptor's damage to battles alone holds a score; (h) `_walk_effects`' docstring says "kept as it was" though the walk's path lost the blink, own-side and same-name vetoes with the view's (no card moves: restore the checks or reword it in the next slice that touches the file); (i) Brightflame's X damage is unread by the recovered arm. Known wrong: Remove
   Enchantments scored as everyone's enchantments; Hurkyl's Recall's "target player owns"
   read symmetric; Brightflame and Coward // Killer read as mode `other`. Its odd offers
   (Joyful Stormsculptor, Brightflame, Coward // Killer, Hezrou) wait on the coordinator.

@@ -96,9 +96,15 @@ score):
   Wrath, Consuming Tide, Raise the Palisade, Sculpted Sunburst, Selective Obliteration, each
   scored as before.
 
+The three vetoes are gone from the walk's path too (the review's finding): a card the links
+read no sweep of is no longer refused for a blink return, a sweep of your own side or a
+same-name tail (Planar Guide would score if it took the walk); none of the five walk cards
+has one, and their scores are equal. `_walk_effects`' docstring still says "kept as it was":
+the backlog.
+
 ### Stopped: the view's sweeps the feature reads cannot take (no score, as before)
 
-- **An each-player edict** (139 legal cards, 135 Commander-legal; 6 more with a land edict beside
+- **An each-player edict** (153 legal cards, 147 Commander-legal; 6 more with a land edict beside
   it): "Each player sacrifices a creature" (Barter in Blood), "Each player returns a creature they
   control to its owner's hand" (Curfew), Abyssal Gatekeeper. Readings: (a) no score, as built and
   as before (G152: the edict key serves them, the row counts them by its own line); (b) a sweep of
@@ -209,6 +215,12 @@ no board-wipe upgrade job); `upgrade_gates._sweeps_fewer_kinds`, `_bounces_for_a
 `kills_commander` GATE a wipe swap. Nothing COUNTS by it: the rows count by the links
 (`labels.sweeps_for_a_row`).
 
+Five IN cards sweep no creature (Rebuild, Reduce to Dreams, Hurkyl's Recall, Remove
+Enchantments, Joyful Stormsculptor): `swaps`' `_sweeps_no_creatures` now bars them from
+unnamed board-wipe fills; four sweep creatures (Brightflame, Coward // Killer, Goblin
+Swine-Rider, The Great Aurora) and become board-wipe upgrade jobs by
+`issues._sweeps_creatures` (Coward // Killer in Timey-Wimey, 0.11).
+
 ### What stays known wrong
 
 - The stopped classes above: 7 "each player sacrifices all" sweeps of Commander's row (All Is
@@ -226,7 +238,13 @@ no board-wipe upgrade job); `upgrade_gates._sweeps_fewer_kinds`, `_bounces_for_a
   should; its tuck takes the caster's permanents too, which the read cannot weigh against the
   lands each player puts back.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G167: each as built)
+
+G167: Joyful Stormsculptor keeps its score until a slice refuses a sweep of battles alone (the
+gates keep it out of every creature-wipe slot today); "each other creature that shares a color
+[or a creature type] with it" (Brightflame, Coward // Killer) is a population, not the
+same-name or attached rider of the owner's boundary (2), and stays a sweep for the row and the
+read; Hezrou sweeps every blocking creature (G149) and stays.
 
 - **Joyful Stormsculptor** (damage to each battle an opponent protects, −0.39): (a) as built, a
   sweep of the view's (`sweeps_for_the_row` takes a `defense` link), scored with no swept type
