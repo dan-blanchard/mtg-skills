@@ -212,3 +212,26 @@ built, for the other five.**
    `lose/yours`). Settled (a): a `lose` link (CR 119.3: an effect); CR 119.8 lets "can't
    lose life" stop the loss but forbids paying a cost of life, so the rules tell a
    payment from an effect.
+
+**The independent review, the fix round and the merge gate (the coordinator's, 2026-12-15).**
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-life-links.md`): NOT
+  YET, for two code faults: three effects that change life filed as "no life" (Sylvan
+  Library had no link), and an alternative cost's life payment carrying the spell's mana
+  value. Of thirty cards of its own choosing read from their text, 24 read right. Its
+  mutation (damage to a player no longer read) fails seven named tests.
+- Fix round 1 (the builder; seven items) and its verification by the same reviewer
+  (`drafts/verify-life-links-fix1.md`): merge after text fixes, applied: the three
+  facts still wrong (Sylvan Library's optional, twice-over payment; Torment of
+  Hailfire's amount; Rakdos Roustabout's side) are written above as known wrong.
+- The coordinator's G163 settles the six odd offers (the first as reading (b), built in
+  the fix round; the others as built).
+- No scoring run: the proof shows nothing the tuner reads moved.
+- The merge gate: the branch on main e20b32bf; ONE full dump of the head 51108327 (the
+  merged head's source and test trees are equal to it) from main's checkout against
+  main's baseline `c2cf95ba…` (`~/mtg/tuner-work/cause-graph/impact/life-links/dump-51108327/`,
+  `verdict-mine-51108327.txt`): numbers, card basics, link facts and link values of the
+  other families, lanes and need pages on both boards none; "nothing the tuner reads
+  moved". The kit dumps no life link yet: the family's own census is its proof. CI's
+  checks on that head pass (the whole mtg-utils suite 16,421 passed, deck-forge 3,023).
+

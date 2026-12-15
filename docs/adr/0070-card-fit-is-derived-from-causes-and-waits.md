@@ -262,6 +262,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-14: [a kill of one combat's creatures is served as removal](0070/2026-12-14-one-combats-kills-are-removal.md)
 - 2026-12-14: [a same-name rider that takes one player's permanents counts one player](0070/2026-12-14-a-riders-one-player.md)
 - 2026-12-14: [a same-name rider typed with "other than the target" reads like the others](0070/2026-12-14-distinct-from-beside-the-same-name.md)
+- 2026-12-15: [the life family's links](0070/2026-12-15-the-life-familys-links.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
