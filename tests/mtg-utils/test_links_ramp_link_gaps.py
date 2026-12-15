@@ -16,7 +16,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
 )
 from mtg_utils._analysis.links.mana import _holder_whose, card_mana_links
-from mtg_utils._analysis.links.mana_impact import counted_links, mana_made
+from mtg_utils._analysis.links.mana_impact import counted_links, link_mana, mana_made
 from mtg_utils._card_ir.crosswalk.reads import (
     control_of_its_target,
     iter_static_defs,
@@ -195,6 +195,30 @@ def test_a_replacement_that_adds_a_treasure_to_another_kind_is_a_link():
     assert [(link.kind, link.verb, link.whose, link.delivery) for link in links] == [
         ("token", "Treasure", "yours", "replacement")
     ]
+
+
+def test_a_replacement_beside_the_cards_own_treasure_never_lowers_it():
+    """Jolene, the Plunder Queen: "Whenever a player attacks one or more of
+    your opponents, that attacking player creates a Treasure token." and
+    Xorn's replacement, "If you would create one or more Treasure tokens,
+    instead create those tokens plus an additional Treasure token." The
+    replacement works with her trigger's Treasures, never in their place
+    (the coordinator's G174): a replacement with no rate for its event is
+    the card's alternative, as a trigger on an unrated event is
+    (``mana._alternative_key``, read by ``impact.sum_key``), so the card reads the better of its two links,
+    her trigger's 0.8831 on Commander, not the replacement's 0.6182 (what it
+    read when the replacement stood as the face's main effect). Both added,
+    about two Treasures an attack, is not built (the amendment's known
+    wrong)."""
+    card = test_card("Jolene, the Plunder Queen")
+    links = counted_links(card)
+    assert sorted(link.delivery for link in links) == [
+        "replacement",
+        "triggered:attacks",
+    ]
+    best = max(link_mana(link, card, COMMANDER) for link in links)
+    assert best == pytest.approx(0.8831, rel=WITHIN)
+    assert mana_made(card, COMMANDER) == pytest.approx(best, rel=WITHIN)
 
 
 @pytest.mark.parametrize("name", ["Chatterfang, Squirrel General", "Doubling Season"])

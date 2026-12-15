@@ -3077,9 +3077,32 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
             replace(
                 link,
                 unpriced=tuple(dict.fromkeys((*link.unpriced, *_link_words(link)))),
+                ability=_alternative_key(link),
             )
         )
     return tuple(out)
+
+
+def _alternative_key(link: ManaLink) -> str:
+    """The ability key of ``link`` (``deaths.ability_key``), filed as the
+    card's alternative (``alt:``, ``impact.sum_key``) where it is a
+    replacement effect whose delivery the board has no rate for
+    (``deaths.delivery_blockers``; CR 614.1: it watches "for a particular
+    event that would happen"), as a trigger on an unrated event is, where it
+    makes a mana token: a replacement that adds a mana token to tokens the
+    card's other abilities make works with them, never in their place, so it
+    is never the card's main effect (the coordinator's G174: Jolene, the
+    Plunder Queen's extra Treasure beside her attack trigger's; the card
+    reads the better of the two). A card whose only link it is keeps its
+    value."""
+    if (
+        link.kind != "token"
+        or link.delivery != "replacement"
+        or not delivery_blockers(link.delivery, repeatable=link.repeatable)
+    ):
+        return link.ability
+    face, _, ability = link.ability.partition("|")
+    return link.ability if ability.startswith("alt:") else f"{face}|alt:{ability}"
 
 
 #: Who gets the mana for it to count toward the card's controller's own:
