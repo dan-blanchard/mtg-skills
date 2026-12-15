@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import json
 from importlib.resources import files
 
 import pytest
@@ -124,6 +125,11 @@ def test_the_table_reads_as_measured_and_past_it_by_the_stated_rule():
             assert impact_module.power_kept_at(side, count) == pytest.approx(
                 count - kept
             )
+        # a mean count between two rows reads the line between them
+        low, high = (impact_module.power_kept_at(side, n) for n in (2, 3))
+        assert impact_module.power_kept_at(side, 2.25) == pytest.approx(
+            0.75 * low + 0.25 * high
+        )
 
 
 def test_the_reading_is_carried_off_limited():
@@ -140,24 +146,56 @@ def test_the_reading_is_carried_off_limited():
 # ── The number, through the public entry ───────────────────────────────────────
 
 
+def _pooled(side: str) -> float:
+    """The data file's pooled loss a cast, read from the file itself."""
+    raw = files("mtg_utils").joinpath("data/power_bound_keep.json").read_text()
+    return float(json.loads(raw)["sides"][side]["pooled"]["value"])
+
+
+@pytest.mark.parametrize("name", _BOUNDED)
+def test_on_limited_a_use_is_the_measured_loss_a_cast(name):
+    """The binding check (the coordinator's G164): on the board the card was
+    measured on, one use takes the measured loss a cast, the non-casting
+    player's for each opponent and the caster's for your own side, and a
+    game reads it at the timed sweep's uses (Wrath of God's own cast
+    turns)."""
+    card = test_card(name)
+    for side, table in (("theirs", "noncaster"), ("yours", "caster")):
+        (link,) = impact_module.counted_links(
+            card, share=impact_module.side_share(side)
+        )
+        assert impact_module.card_per_use(card, link, LIMITED, side) == pytest.approx(
+            _pooled(table)
+        )
+        stays = impact_module.spell_class(link, LIMITED, impact_module.stays_as(card))
+        assert stays == "sweep_spell"
+        uses, _ = impact_module.uses_by_turn(
+            link, impact_module.cast_value(card, link), LIMITED, side, stays
+        )
+        assert impact(card, LIMITED, side)[0] == pytest.approx(uses * _pooled(table))
+
+
 @pytest.mark.parametrize(
     ("name", "board", "theirs", "yours"),
     [
-        # uses (the plain spell row: MV 3 0.8568, MV 4 0.8416) x 3 opponents x
-        # 0.90750 (the table over their pooled spread); yours uses x 0.90538
-        ("Slaughter the Strong", COMMANDER, 2.3326, 0.7757),
-        ("Destined Confrontation", COMMANDER, 2.2913, 0.7620),
-        # uses (0.76276, 0.73805) x 0.92030 theirs, x 0.70845 yours
-        ("Slaughter the Strong", LIMITED, 0.7020, 0.5404),
-        ("Destined Confrontation", LIMITED, 0.6792, 0.5229),
+        # carried: the timed sweep's cast turns (uses 0.77329 and 0.73114), 3
+        # opponents, the table read between its rows at timed_sweep x each
+        # turn's mean; your side uses x the table at 2.73 (0.70073)
+        ("Slaughter the Strong", COMMANDER, 3.1566, 0.5419),
+        ("Destined Confrontation", COMMANDER, 3.3343, 0.5123),
+        # carried: uses 0.69846 and 0.64393; your side the table at 1.92
+        ("Slaughter the Strong", BRAWL, 0.6941, 0.2070),
+        ("Destined Confrontation", BRAWL, 0.6841, 0.1908),
     ],
 )
-def test_a_power_bound_reads_the_measured_loss(name, board, theirs, yours):
+def test_off_limited_the_table_reads_the_board_a_timed_sweep_is_cast_into(
+    name, board, theirs, yours
+):
     """Before (a full sweep), on Commander 5.8173 / 2.1111 and 6.1879 / 1.9960;
-    on limited 1.7594 / 1.4004 and 1.9251 / 1.4113."""
+    on Brawl 1.3754 / 1.3410 and 1.3831 / 1.2363."""
     card = test_card(name)
-    assert impact(card, board, "theirs")[0] == pytest.approx(theirs, abs=0.02)
-    assert impact(card, board, "yours")[0] == pytest.approx(yours, abs=0.02)
+    assert impact(card, board, "theirs")[0] == pytest.approx(theirs, rel=0.01)
+    assert impact(card, board, "yours")[0] == pytest.approx(yours, rel=0.01)
 
 
 @pytest.mark.parametrize(

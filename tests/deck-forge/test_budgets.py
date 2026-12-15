@@ -642,9 +642,10 @@ def test_a_printed_precon_against_the_stopgap_and_five():
     100-card deck a game sees, by hand at 6449f81b), past the stopgap with one
     to spare. Since Slaughter the Strong reads what real players lost to it
     (ADR-0070's amendment "a sweep that spares 'total power 4 or less' reads
-    what real players lost": 2.33 opposing creatures a game where a full
-    sweep read 5.82), the ten read 18.93, about 3.56 removals a game: under
-    the stopgap, two cards short; eight short of the old five."""
+    what real players lost", carried to Commander: 3.16 opposing creatures a
+    game where a full sweep read 5.82), the ten read 19.75, about 3.71
+    removals a game: just under the stopgap, one card short; seven short of
+    the old five."""
     from dataclasses import replace
 
     from mtg_utils._analysis.links.impact import COMMANDER
@@ -685,16 +686,15 @@ def test_a_printed_precon_against_the_stopgap_and_five():
         / 100
     )
     assert now["events"] == int(events * 10) / 10
-    assert 3.4 < events < 3.7
-    assert events < COMMANDER.removal_floor
+    assert 3.65 < events < COMMANDER.removal_floor
     assert now["current"] == len(suite)
-    # Under the stopgap: two cards short.
-    assert now["deviation"] == -2
-    assert now["min"] == now["current"] + 2
+    # Just under the stopgap: one card short.
+    assert now["deviation"] == -1
+    assert now["min"] == now["current"] + 1
     # Under the old floor of five the same deck is shorter still.
     before = row(replace(COMMANDER, removal_floor=5.0))
-    assert before["deviation"] == -8
-    assert before["min"] == now["current"] + 8
+    assert before["deviation"] == -7
+    assert before["min"] == now["current"] + 7
 
 
 def test_off_commander_a_card_added_counts_as_the_decks_own_removal_does():

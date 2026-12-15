@@ -943,8 +943,9 @@ class DeathLink:
     #: chooses any number of creatures they control with total power 4 or
     #: less, then sacrifices all other creatures they control" (Slaughter the
     #: Strong, Destined Confrontation: 4; ``reads.total_power_kept``). ``None``
-    #: for every other link. The number reads the measured loss by creature
-    #: count (``impact.Board.power_kept_loss``), not a kept count.
+    #: for every other link. The number reads the measured loss
+    #: (``impact.power_kept_pooled``, ``impact.power_kept_at``), not a kept
+    #: count.
     keeps_power: int | None = None
     #: For an ability whose activation cost removes a counter from its own
     #: card ("Remove a +1/+1 counter from this creature: It deals 1 damage to

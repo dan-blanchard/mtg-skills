@@ -359,13 +359,28 @@ def power_kept_input() -> Mapping[str, Any]:
 _POWER_KEPT_SIDE: dict[str, str] = {"yours": "caster", "theirs": "noncaster"}
 
 
-def power_kept_at(side: str, count: int) -> float:
+def power_kept_pooled(side: str) -> float:
+    """The creatures one player on ``side`` lost to one real cast of the
+    measured card, every cast pooled (:func:`power_kept_input`'s ``pooled``):
+    the measurement itself, read on the board it was measured on."""
+    return float(power_kept_input()["sides"][_POWER_KEPT_SIDE[side]]["pooled"]["value"])
+
+
+def power_kept_at(side: str, count: float) -> float:
     """The creatures one player on ``side`` with ``count`` creatures loses to
     one use of a sweep that spares "total power N or less"
     (:func:`power_kept_input`): the measured row for a count below the open
     last row's ``floor``; at or past it the stated rule the file names
     (``past_the_table``): the last row's kept creatures, its mean count less
-    its value, are kept and every other is lost. No creature, nothing lost."""
+    its value, are kept and every other is lost. No creature, nothing lost. A
+    count between two whole counts (a board's mean) reads the line between
+    their two values (stated)."""
+    whole = math.floor(count)
+    if count > whole:
+        part = count - whole
+        return (1 - part) * power_kept_at(side, whole) + part * power_kept_at(
+            side, whole + 1
+        )
     if count <= 0:
         return 0.0
     rows = power_kept_input()["sides"][_POWER_KEPT_SIDE[side]]["rows"]
@@ -1847,17 +1862,6 @@ class Board:
             total += share * (mean - kept + short)
         return max(0.0, total)
 
-    def power_kept_loss(self, side: str, turn: int | None = None) -> float:
-        """The creatures one player on ``side`` loses to one use of a sweep
-        that spares "total power N or less" (``DeathLink.keeps_power``): the
-        measured loss for each creature count (:func:`power_kept_at`) over
-        the measured spread on own turn ``turn``, as :meth:`past_kept` reads
-        a kept count."""
-        return sum(
-            share * power_kept_at(side, count)
-            for count, share in self.spread(side, turn)
-        )
-
     def power_kept_status(self, bound: int, count: int | None = None) -> str:
         """How the reading of a power bound stands on this board, as an input
         of ``data/general_inputs.json`` does: ``measured`` on the board the
@@ -2766,11 +2770,26 @@ def per_use(
         # "Each player chooses any number of creatures they control with
         # total power 4 or less, then sacrifices all other creatures they
         # control" (Slaughter the Strong): what real players lost to such a
-        # cast, less a matched baseline, by how many creatures they had (the
-        # owner's decision of 2026-12-15; :meth:`Board.power_kept_loss`), over
-        # the spread a kept count is read on
+        # cast, less a matched baseline (the owner's decision of 2026-12-15;
+        # the coordinator's G164). On the board it was measured on, each
+        # player loses the measured loss a cast; on another (carried), the
+        # measured loss for the count a player holds on the board a timed
+        # sweep is cast into, the one Wrath of God reads (opponents
+        # ``timed_sweep`` times the cast turn's mean, your own creatures as
+        # they stand)
         players = 1 if one_players else board.players(sides[0])
-        count = players * board.power_kept_loss(sides[0], spread_turn) * takes
+        if board.power_kept_status(link.keeps_power) == "measured":
+            each = power_kept_pooled(sides[0])
+        elif sides == ("theirs",):
+            mean = (
+                board.pooled_mean("theirs")
+                if cast_turn is None
+                else board.mean_on("theirs", cast_turn)
+            )
+            each = power_kept_at("theirs", board.timed_sweep * mean * named)
+        else:
+            each = power_kept_at(sides[0], there / players)
+        count = players * each * takes
     elif link.reach == "all" and kept:
         # "then sacrifices the rest": each player keeps ``keeps`` of theirs;
         # "Choose up to one creature. Destroy the rest." (Duneblast): its
@@ -4197,8 +4216,9 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
     population ``cast_board.py`` measured the board of: it reaches all, names
     creatures among its types ("destroy all artifacts and creatures"; no
     "destroy all permanents": Eye of Singularity), keeps none of an
-    opponent's (:func:`_kept_on`; no power bound, ``DeathLink.keeps_power``:
-    its measured loss is read by count), is no combat's
+    opponent's (:func:`_kept_on`; a power bound, ``DeathLink.keeps_power``,
+    is timed as one and read by its measured loss in :func:`per_use`), is no
+    combat's
     (all attacking creatures, the creatures blocking it), every narrowing it
     names is one the board reads (not "with the same name": Bile Blight;
     not "blocking or blocked": Fight to the Death), its amount is fixed, an
@@ -4215,7 +4235,6 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
     return (
         link.reach == "all"
         and not _kept_on(link, ("theirs",))
-        and link.keeps_power is None
         and "Creature" in link.types
         and link.whose in ("theirs", "either")
         and not link.combat
