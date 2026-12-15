@@ -98,3 +98,54 @@ def test_a_treasure_an_opponents_permanent_keeps_stays_theirs():
     assert {link.whose for link in card_mana_links(card)} == {"either"}
     assert counted_links(card) == []
     assert mana_made(card, COMMANDER) == 0.0
+
+
+# ── (iii) a replacement that makes Treasures ───────────────────────────────────
+# CR 614.1a: "Effects that use the word 'instead' are replacement effects."
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_replacement_that_adds_a_treasure_is_a_link(board):
+    """Xorn ({2}{R}, a creature): "If you would create one or more Treasure
+    tokens, instead create those tokens plus an additional Treasure token."
+    One Treasure a replaced creation, yours (``token_owner_scope`` You). A
+    replacement's delivery has no rate the board reads, so it counts once
+    (``unpriced``: "the delivery replacement"), and the record holds the
+    replacement's watched kind as a condition: the one condition value 0.70
+    times one mana in the share of games each seen copy is cast: 0.6309 on
+    Commander. It had no link."""
+    card = test_card("Xorn")
+    (link,) = card_mana_links(card)
+    assert (link.kind, link.whose, link.verb, link.delivery, link.amount) == (
+        "token",
+        "yours",
+        "Treasure",
+        "replacement",
+        1,
+    )
+    assert link.unpriced == ("a condition", "the delivery replacement")
+    hand = board.conditional * 1 * _cast_once(3, board, "creature")
+    if board is COMMANDER:
+        assert hand == pytest.approx(0.6309, rel=WITHIN)
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+def test_a_replacement_that_adds_a_treasure_to_another_kind_is_a_link():
+    """Bilbo, Fellow Conspirator: "If you would create a Food token, instead
+    create a Food token and a Treasure token." The Treasure is the link; the
+    Food is no mana."""
+    links = card_mana_links(test_card("Bilbo, Fellow Conspirator"))
+    assert [(link.kind, link.verb, link.whose, link.delivery) for link in links] == [
+        ("token", "Treasure", "yours", "replacement")
+    ]
+
+
+@pytest.mark.parametrize("name", ["Chatterfang, Squirrel General", "Doubling Season"])
+def test_a_replacement_that_makes_no_mana_token_has_no_link(name):
+    """Chatterfang, Squirrel General ("If one or more tokens would be created
+    under your control, those tokens plus that many 1/1 green Squirrel
+    creature tokens are created instead") adds Squirrels, Doubling Season
+    ("If an effect would create one or more tokens under your control, it
+    creates twice that many of those tokens instead") multiplies: neither
+    makes a mana token of its own, so neither has a link."""
+    assert card_mana_links(test_card(name)) == ()

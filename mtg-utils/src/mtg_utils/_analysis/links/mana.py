@@ -103,6 +103,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     puts_searched_card,
     reflexive_holds,
     replacement_event_tag,
+    replacement_token_owner_scope,
+    replacement_token_specs,
     root_target_filter,
     search_count,
     search_count_is_counted,
@@ -2167,6 +2169,8 @@ def _unit_links(
             root,
             root,
         )
+    if unit.origin == "replacement":
+        yield from _replacement_token_links(tree, unit)
 
     # Anything left: a mana ability or trigger in an emblem the unit makes (CR
     # 114.4: "Abilities of emblems function in the command zone" — Wrenn and
@@ -2194,6 +2198,71 @@ def _unit_links(
             node,
             root,
             left.ability,
+        )
+
+
+#: Whose the tokens a token-creation replacement adds are, by the
+#: replacement's ``token_owner_scope`` (``reads.replacement_token_owner_scope``;
+#: CR 111.2: the player who creates a token owns it): the controller's,
+#: another player's, or, with no scope named, every player's.
+_REPLACEMENT_TOKEN_WHOSE: dict[str, str] = {
+    "You": "yours",
+    "Opponent": "theirs",
+    "": "each",
+}
+
+
+def _replacement_token_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[_Built]:
+    """The links of the mana tokens a token-creation replacement creates
+    beside or in place of the tokens it replaces (``reads.
+    replacement_token_specs``; CR 614.1a: "Effects that use the word
+    'instead' are replacement effects"): "If you would create a Food token,
+    instead create a Food token and a Treasure token" (Bilbo, Fellow
+    Conspirator), "instead create those tokens plus an additional Treasure
+    token" (Xorn), "instead create one of each" (Academy Manufactor's Clue,
+    Food and Treasure). One use is one replaced creation, which happens as
+    often as the card's controller would create the token it watches: a
+    replacement's own rate, as the mana doublers' (``delivery``
+    ``replacement``). A replacement that only multiplies or copies the
+    tokens (Doubling Season) carries no spec and makes no link here."""
+    root = unit.node
+    if replacement_event_tag(root) != "CreateToken":
+        return
+    whose = _REPLACEMENT_TOKEN_WHOSE.get(replacement_token_owner_scope(root), "each")
+    for chars in replacement_token_specs(root):
+        named = [
+            getattr(chars, "display_name", None),
+            *(getattr(chars, "subtypes", None) or ()),
+        ]
+        name = next((n for n in named if isinstance(n, str) and n in MANA_TOKENS), None)
+        if name is None:
+            continue
+        known = MANA_TOKENS[name]
+        lander = known.makes == "land"
+        yield _Built(
+            ManaLink(
+                card=tree.name,
+                kind="token",
+                rule=f"{known.rule} + 111.2 + 614.1a",
+                whose=whose,
+                amount=known.amount,
+                counted=False,
+                mana_in=known.mana_in,
+                net=None if lander else _net(known.amount, known.mana_in),
+                delivery="replacement",
+                repeatable=True,
+                tap=known.tap,
+                spends_itself=known.spends_itself,
+                restricted=known.restricted,
+                lasts="" if lander else "step",
+                colors=known.colors,
+                verb=name,
+                from_zone="Library" if lander else "",
+                basic=lander,
+                land_source=tree.is_type("Land"),
+            ),
+            root,
+            root,
         )
 
 
