@@ -142,7 +142,7 @@ it True, the census's 11 (`facts_diff.py`, `facts-diff.txt`).
 - A list of types the card makes only in part, and a type it makes only on another face's
   tree (the fact is per tree), carry nothing.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G159: each as built)
 
 - THE WAR GAMES: each player creates the Warrior tokens and IV exiles all Warriors. By
   the fact's test it is a cleanup (the card makes the type); by the board it sweeps every
@@ -158,3 +158,27 @@ it True, the census's 11 (`facts_diff.py`, `facts-diff.txt`).
 - ABYSSAL HARVESTER, DAY OF THE DRAGONS, SHAUN, FATHER OF SYNTHS, THE APPRENTICE'S FOLLY:
   sweeps of your own permanents only, no removal by the label; the fact moves nothing for
   them.
+
+### The independent check, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent check (`~/mtg/tuner-work/cause-graph/drafts/review-self-type-cleanups.md`,
+  a checklist: six cards' idents, no number): merge. All eleven carriers make or grant
+  the type they sweep and sweep all of it; Tivadar's Crusade, Goblin Pyromancer, Angel
+  of Glory's Rise and Aether Snap carry nothing; a sweep naming two types needs both
+  made; the new `SubtypeRefs.granted` field is read by attribute only elsewhere.
+- The coordinator's G159: the odd offers as built. The War Games makes the Warriors it
+  later exiles, whoever controls them: a cleanup by the owner's decision. Welcome to
+  . . . // Jurassic Park makes Walls of up to one artifact an opponent and later
+  destroys all Walls: delayed removal of a few artifacts, no board wipe (whether it now
+  holds a removal ident is the backlog's). Genesis of the Daleks keeps its rows by its
+  other arm. Hazezon Tamar stays known wrong until its token clause is read.
+- Scoring run N196 against N186 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch on main 4836f371; ONE full dump of the head 5b7b7a79 from
+  main's checkout against main's baseline `8365c20e…`
+  (`~/mtg/tuner-work/cause-graph/impact/self-type-cleanups/dump-5b7b7a79/`,
+  `verdict-mine-5b7b7a79.txt`): lanes on 6 cards (Chainer, Dementia Master; Drudge
+  Spell; Pure Reflection; Sengir Autocrat; The War Games; Welcome to . . . // Jurassic
+  Park); link facts on 9,888 cards by the new field; numbers, card basics, link values
+  and need pages on both boards none. CI's checks on that head pass (the whole
+  mtg-utils suite 16,351 passed, deck-forge 3,023).
+

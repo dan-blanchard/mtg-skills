@@ -155,6 +155,11 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   phase leaves its token clause unparsed, so `DeathLink.own_kind` cannot read the Sand
   Warrior it makes; it needs a clause-grammar read of the parked clause's token types and
   a recovery mark with its `retirement_canary`.
+- **Welcome to . . . // Jurassic Park after self-type cleanups** (the coordinator's G159,
+  2026-12-14): it left `mass_removal` rightly (its "Destroy all Walls" takes the Walls
+  its chapter I made of up to one artifact an opponent), and may now hold no removal
+  ident for that delayed artifact removal: check, and serve it by the `removal` key if
+  so.
 - **Kept counts no reading places** (ADR-0070's amendment "each player keeps N, the rest
   go": stopped on, read as before; the candidates' numbers in its "Odd offers" and
   `~/mtg/tuner-work/cause-graph/impact/wipe-keep-n/candidates.txt`): Last One Standing keeps
