@@ -17,6 +17,9 @@ card is ruled in or out here, relevance is left to whatever scores the link.
 * :mod:`~mtg_utils._analysis.links.draws` — "a card puts cards at a player's
   disposal, or lets them choose among cards" (CR 121.1, 121.5, 601.3, 111.10f
   / g / s, 701.20e; :func:`card_draw_links`). Nothing reads it yet.
+* :mod:`~mtg_utils._analysis.links.life` — "a player gains or loses life, is
+  dealt damage, or pays life" (CR 119.3, 120.3a, 119.4; :func:`card_life_links`).
+  Nothing reads it yet.
 * :mod:`~mtg_utils._analysis.links.labels` — named views over the links
   (removal, a sweep, a sacrifice outlet, making mana, gaining and selecting
   cards): membership by the rules alone.
@@ -37,23 +40,27 @@ from mtg_utils._analysis.links.deaths import (
     unit_death_waits,
 )
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links, draw_links
+from mtg_utils._analysis.links.life import LifeLink, card_life_links, life_links
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links, mana_links
 
 __all__ = [
     "DeathLink",
     "DeathWait",
     "DrawLink",
+    "LifeLink",
     "ManaLink",
     "card_death_links",
     "card_death_waits",
     "card_draw_links",
     "card_leave_links",
+    "card_life_links",
     "card_mana_links",
     "death_links",
     "death_waits",
     "draw_links",
     "feeds",
     "leave_links",
+    "life_links",
     "mana_links",
     "unit_death_waits",
 ]

@@ -1128,6 +1128,10 @@ KEYWORD_TERMS: Mapping[str, tuple[str, str, What | Literal[""], When, Surface]] 
     "Gift": ("CR 702.174a", "may", "other", "cast", "optional"),
     # 702.189a: "Whenever this creature attacks, add N {R}."
     "Firebending": ("CR 702.189a", "", "", "resolution", "mandatory"),
+    # 702.15b: "Damage dealt by a source with lifelink causes that source's
+    # controller, or its owner if it has no controller, to gain that much
+    # life" (the life links, ``links.life.KEYWORD_ROUTES``).
+    "Lifelink": ("CR 702.15b", "", "", "resolution", "mandatory"),
 }
 
 #: The instructions phase types for a keyword's second ability that happens

@@ -1,0 +1,1207 @@
+"""The life family: every way a card's own text changes a player's life total.
+
+CR 119.3: "If an effect causes a player to gain life or lose life, that
+player's life total is adjusted accordingly." CR 120.3a: "Damage dealt to a
+player by a source without infect causes that player to lose that much life."
+CR 119.4: "If a player pays life, the payment is subtracted from their life
+total; in other words, the player loses that much life." CR 119.5: an effect
+that sets a life total makes the player gain or lose "the necessary amount of
+life"; CR 701.12c: when life totals are exchanged "each player gains or loses
+the amount of life necessary"; CR 701.10d: to double a life total the player
+"gains or loses an amount of life such that their new life total is twice its
+current value".
+
+Not life: damage from a source with infect gives poison counters (CR 120.3b,
+702.90b), damage to a planeswalker or a battle removes counters (CR 120.3c,
+120.3h); a player loses the game at ten poison counters (CR 104.3d) and to 21
+combat damage from one commander (CR 903.10a), later families. A creature's
+attack is no link here: only text that says a life change or damage to a
+player is.
+
+* :func:`life_links` — one :class:`LifeLink` per way one tree's text makes a
+  player gain or lose life, deals damage to a player, pays life, or sets,
+  exchanges or doubles a life total, with the facts a number would ask: who,
+  how much and what it counts, how it is delivered, whether it repeats, what
+  its use asks, and whether a loss and a gain of one body belong together (a
+  drain, :attr:`LifeLink.pair`).
+* :func:`card_life_links` — the same over every face of a card.
+
+Nothing here rules a card in or out (ADR-0070), and nothing reads these links
+yet: the views over them are ``links.labels.drains`` and
+``links.labels.gains_life``. :data:`EFFECT_READS`, :data:`UNREAD_LIFE_EFFECTS`
+and :data:`NO_LIFE_EFFECTS` partition phase's closed ``Effect`` enum (the
+roster gate in ``test_links_life``); no row names a card.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, cast
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.deaths import (
+    USE_FACTS,
+    ability_blockers,
+    ability_key,
+    card_blockers,
+    delivery_blockers,
+    unit_delivery,
+    unit_use_facts,
+)
+from mtg_utils._analysis.links.draws import (
+    WHOSE_OF_SIDE,
+    count_amount,
+    holder_whose,
+    spell_modes,
+    token_names,
+)
+from mtg_utils._analysis.links.outcomes import Branch, other_arm
+from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
+from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
+    damage_recipient,
+    effect_child_items,
+    effect_player_reach,
+    effect_reaches_permanent,
+    effect_reaches_player,
+    instruction_player,
+    is_self_cast_trigger,
+    iter_nested_granted_bodies,
+    iter_static_defs,
+    iter_typed_nodes,
+    list_field,
+    memo_on,
+    once_with_its_removal,
+    replacement_event_tag,
+    tag_of,
+    token_creator_side,
+    unit_repeats,
+)
+from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
+from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+#: route -> the rule it rests on (each looked up with ``rules-lookup``).
+ROUTES: dict[str, str] = {
+    # 119.3 above.
+    "gain": "CR 119.3",
+    "lose": "CR 119.3",
+    # 120.3a above; "any target" can name a player (CR 115.4).
+    "damage": "CR 120.3a",
+    # 119.4 above: a cost of life, or one paid as an ability resolves (118.12).
+    "pay": "CR 119.4",
+    "set": "CR 119.5",
+    # 701.12c above; a redistribution (119.7) is read as an exchange.
+    "exchange": "CR 701.12c",
+    "double": "CR 701.10d",
+}
+
+
+@dataclass(frozen=True)
+class TokenRow:
+    """What a predefined token's own ability does to life, from its rule
+    (phase's ``Token`` node names the token and carries no ability for it)."""
+
+    rule: str
+    route: str
+    #: The life its ability gains or makes a player lose.
+    amount: int
+    #: Who: the token's controller (``yours``) or each opponent (``theirs``).
+    whose: str
+    #: How its ability is delivered: ``activated`` or ``triggered:<event>``.
+    delivery: str
+    mana_in: int = 0
+    tap: bool = False
+
+
+#: The predefined tokens whose own ability changes life (CR 111.10), each
+#: with its defining subrule, by the name phase gives the token.
+LIFE_TOKENS: dict[str, TokenRow] = {
+    # 111.10b: "a colorless Food artifact token with '{2}, {T}, Sacrifice this
+    # token: You gain 3 life.'"
+    "Food": TokenRow(
+        rule="CR 111.10b",
+        route="gain",
+        amount=3,
+        whose="yours",
+        delivery="activated",
+        mana_in=2,
+        tap=True,
+    ),
+    # 111.10q: a Wicked Role token has "When this token is put into a
+    # graveyard from the battlefield, each opponent loses 1 life."
+    "Wicked": TokenRow(
+        rule="CR 111.10q",
+        route="lose",
+        amount=1,
+        whose="theirs",
+        delivery="triggered:dies",
+    ),
+}
+
+#: Keyword abilities whose own rule changes life and for which phase types no
+#: node (it leaves them to its engine): keyword -> (defining subrule, route).
+#: 702.15b: "Damage dealt by a source with lifelink causes that source's
+#: controller, or its owner if it has no controller, to gain that much life".
+#: Extort (702.101a) and afflict (702.130a) phase types as triggers of the
+#: card's own, read as any trigger is. Infect, toxic and poisonous give poison
+#: counters (CR 120.3b, 702.164c), no life; ward's "pay N life" is another
+#: player's cost (702.21a), cumulative upkeep's life is read where phase types
+#: its ``unless_pay``.
+KEYWORD_ROUTES: dict[str, tuple[str, str]] = {
+    "Lifelink": ("CR 702.15b", "gain"),
+}
+
+#: phase effect tag -> what it is read as: a route (:data:`ROUTES`), or
+#: ``token`` (a predefined token's own ability, :data:`LIFE_TOKENS`).
+EFFECT_READS: dict[str, str] = {
+    "GainLife": "gain",
+    "LoseLife": "lose",
+    # read only where the damage can reach a player (``reads.effect_reaches_
+    # player``, CR 120.1)
+    "DealDamage": "damage",
+    "DamageAll": "damage",
+    "DamageEachPlayer": "damage",
+    "EachSourceDealsDamage": "damage",
+    # read only where its cost holds a payment of life (CR 118.12: a cost
+    # paid as the ability resolves)
+    "PayCost": "pay",
+    "SetLifeTotal": "set",
+    "ExchangeLifeTotals": "exchange",
+    "ExchangeLifeWithStat": "exchange",
+    "RedistributeLifeTotals": "exchange",
+    # read only where its target is a life total (``target_kind: LifeTotal``)
+    "Double": "double",
+    "Token": "token",
+}
+
+_COPY = "a copy of an object, with whatever life-changing ability that object has"
+
+#: phase effect tags that can change a life total by a way no read above
+#: follows, each with why. Gaps, not verdicts: a row moves to
+#: :data:`EFFECT_READS` once a read for it lands.
+UNREAD_LIFE_EFFECTS: dict[str, str] = {
+    "Unimplemented": "an unparsed clause (counted in the census, not read)",
+    "EachDealsDamageEqualToPower": (
+        "each creature deals damage equal to its power to a recipient: the "
+        "shared reach read (reads.effect_reaches_player) does not read it"
+    ),
+    "CreateDamageReplacement": (
+        "a change to the damage another source deals (doubled, redirected): "
+        "no amount of its own"
+    ),
+    "ApplyPostReplacementDamage": "a replaced damage event dealt again",
+    "ResumeDamageBatch": "a replaced damage batch dealt again",
+    "GenericEffect": (
+        "a grant for a while (lifelink until end of turn) or a rule for the "
+        "turn: a granted keyword is not read"
+    ),
+    "CopyTokenOf": _COPY,
+    "CopyTokenBlockingAttacker": _COPY,
+    "Encore": _COPY,
+    "Myriad": _COPY,
+    "Populate": _COPY,
+    "CreateTokenCopyFromPool": _COPY,
+    "BecomeCopy": _COPY,
+    "CopySpell": "a copy of a spell that changes life",
+    "CastCopyOfCard": "a cast copy of a card that changes life",
+    "EpicCopy": "a copy of a spell each upkeep (epic)",
+    "EachPlayerCopyChosen": "each player's copy of a chosen spell",
+    "GainControl": "control of a permanent that changes life",
+    "GainControlAll": "control of permanents that change life",
+    "ExchangeControl": "an exchange of a permanent that changes life",
+    "GiveControl": "control of a permanent that changes life given away",
+    "GainActivatedAbilitiesOfTarget": "the abilities of another permanent",
+    "Cascade": "a cast from exile, free",
+    "Ripple": "a cast of revealed cards with the same name, free",
+    "Seek": "a card sought (digital-only)",
+    "Conjure": "a conjured card (digital-only)",
+    "DraftFromSpellbook": "a card drafted (digital-only)",
+    "CreateCardCopyByName": "a card made by name (digital-only)",
+    "Heist": "a card stolen to cast (digital-only)",
+    "HeistExile": "a card stolen to cast (digital-only)",
+    "ApplyPerpetual": "a perpetual grant of an ability (digital-only)",
+    "CreateBoon": "a boon's one-time trigger",
+    "RuntimeHandled": "an instruction phase's engine runs by name",
+    # CR 309.4: a dungeon room's own text, not the card's: rooms gain and
+    # drain life.
+    "VentureInto": "a dungeon room that gains or drains life",
+    "VentureIntoDungeon": "a dungeon room that gains or drains life",
+    "TakeTheInitiative": "an Undercity room that drains life",
+    # 701.54c: the Ring has "Whenever your Ring-bearer deals combat damage to
+    # a player, each opponent loses 3 life" once it has tempted you four times.
+    "RingTemptsYou": "the Ring emblem's drain once it has tempted you four times",
+    # 728.1: the rad counters' inherent trigger makes "that player" lose 1
+    # life for each nonland card milled.
+    "GivePlayerCounter": (
+        "a rad counter given (CR 728.1: its trigger loses its player life); "
+        "poison is no life (CR 104.3d)"
+    ),
+    "ProcessRadCounters": "the rad counters' own trigger (CR 728.1)",
+}
+
+#: phase effect tags that change no life total by themselves. A container's
+#: contents (a modal choice, a delayed trigger's body, a vote's outcomes, a
+#: coin flip's or die roll's results, an emblem's abilities) are instructions
+#: of their own and are read as such. A fight is between creatures (CR
+#: 701.14a), a prevention prevents a change and makes none.
+NO_LIFE_EFFECTS: frozenset[str] = frozenset(
+    {
+        "AbandonScheme",
+        "Adapt",
+        "AddPendingETBCounters",
+        "AddPendingEntersModifications",
+        "AddRestriction",
+        "AddTargetReplacement",
+        "AdditionalPhase",
+        "Amass",
+        "Animate",
+        "ApplySticker",
+        "ArrangePlanarDeckTop",
+        "AssembleContraptionOnSprocket",
+        "AssembleContraptions",
+        "AssembleContraptionsFromRollDifference",
+        "Attach",
+        "BecomeBlocked",
+        "BecomeMonarch",
+        "BecomePrepared",
+        "BecomeSaddled",
+        "BecomeUnprepared",
+        "Behold",
+        "BlightEffect",
+        "Bolster",
+        "Bounce",
+        "BounceAll",
+        "CastFromZone",
+        "ChangeSpeed",
+        "ChangeTargets",
+        "ChangeZone",
+        "ChangeZoneAll",
+        "ChaosEnsues",
+        "Choose",
+        "ChooseAndSacrificeRest",
+        "ChooseAugmentAndCombineWithHost",
+        "ChooseCard",
+        "ChooseCounterAdjustment",
+        "ChooseCounterKind",
+        "ChooseDamageSource",
+        "ChooseDrawnThisTurnPayOrTopdeck",
+        "ChooseFromZone",
+        "ChooseObjectsIntoTrackedSet",
+        "ChooseOneOf",  # a container
+        "ChoosePermanent",
+        "Clash",
+        "Cleanup",
+        "Cloak",
+        "CollectEvidence",
+        "CombineHost",
+        "CompletePlayerAction",
+        "Connive",
+        "ControlNextTurn",
+        "Counter",
+        "CounterAll",
+        "CrankContraptions",
+        "CreateDelayedTrigger",  # a container: its body is read
+        "CreateDrawReplacement",
+        "CreateEmblem",  # a container: its abilities are read
+        "CreatePlaneswalkReplacement",
+        "Destroy",
+        "DestroyAll",
+        "Detain",
+        "Dig",
+        "Discard",
+        "DiscardCard",
+        "Discover",
+        "DoublePT",
+        "DoublePTAll",
+        "Draw",
+        "EmpowerJace",
+        "EndCombatPhase",
+        "EndTheTurn",
+        "Endure",
+        "ExileFaceDownPile",
+        "ExileFromTopUntil",
+        "ExileHaunting",
+        "ExileResolvingSpellInsteadOfGraveyard",
+        "ExileTop",
+        "ExileTopCardContest",
+        "Exploit",
+        "Explore",
+        "ExploreAll",
+        "ExtraTurn",
+        "Fight",
+        "FlipCoins",  # a container
+        "FlipPermanent",
+        "ForEachCategory",  # a container
+        "Forage",
+        "ForceAttack",
+        "ForceBlock",
+        "FreeCastFromZones",
+        "GainEnergy",
+        "GiftDelivery",
+        "Goad",
+        "GoadAll",
+        "GrantCastingPermission",
+        "GrantExtraLoyaltyActivations",
+        "GrantNextSpellAbility",
+        "Harness",
+        "HideawayConceal",
+        "HordePlayCard",
+        "Incubate",
+        "Intensify",
+        "Investigate",
+        "Learn",
+        "LoseAllPlayerCounters",
+        "LoseTheGame",
+        "MadnessCast",
+        "Mana",
+        "Manifest",
+        "ManifestDread",
+        "Meld",
+        "Mill",
+        "MiracleCast",
+        "ModifyAnnouncedX",
+        "Monstrosity",
+        "MoveCounters",
+        "MultiplyCounter",
+        "NoOp",
+        "NoteManaSpent",
+        "NoteNumber",
+        "OpenAttractions",
+        "OpenBoosterPack",
+        "OpponentGuess",
+        "PairWith",
+        "PhaseIn",
+        "PhaseOut",
+        "PhysicalContest",
+        "Planeswalk",
+        "PreventDamage",
+        "Proliferate",
+        "ProliferateTarget",
+        "Pump",
+        "PumpAll",
+        "PutAtLibraryPosition",
+        "PutChosenCounter",
+        "PutCounter",
+        "PutCounterAll",
+        "PutOnTopOrBottom",
+        "PutSticker",
+        "ReassembleContraption",
+        "ReassembleContraptionOnSprocket",
+        "ReduceNextSpellCost",
+        "Regenerate",
+        "RegisterBending",
+        "RememberCard",
+        "RemoveAllDamage",
+        "RemoveCounter",
+        "RemoveFromCombat",
+        "Renown",
+        "ReproduceEventCounters",
+        "ReturnAsAura",
+        "Reveal",
+        "RevealChosenNumbers",
+        "RevealFromHand",
+        "RevealHand",
+        "RevealTop",
+        "RevealUntil",
+        "ReverseTurnOrder",
+        "RollDie",  # a container
+        "RollToVisitAttractions",
+        "Sacrifice",
+        "Scry",
+        "SearchLibrary",
+        "SearchOutsideGame",
+        "SeparateIntoPiles",
+        "SetClassLevel",
+        "SetDayNight",
+        "SetRoomDoorLock",
+        "SetTapState",
+        "Shuffle",
+        "SkipNextStep",
+        "SkipNextTurn",
+        "SolveCase",
+        "Specialize",
+        "StartYourEngines",
+        "Surveil",
+        "Suspect",
+        "SwapChosenLabels",
+        "SwitchPT",
+        "TargetOnly",
+        "TimeTravel",
+        "Transform",
+        "Tribute",
+        "TurnFaceDown",
+        "TurnFaceUp",
+        "UnattachAll",
+        "Unsuspect",
+        "Vote",  # a container
+        "WinTheGame",
+    }
+)
+
+_EFFECT_TAGS: frozenset[str] = frozenset(EFFECT_VARIANTS)
+
+#: Fields of the shared effect walk (``reads.effect_child_items``) whose child
+#: starts a body of its own (an alternative, not the next instruction).
+_ALTERNATIVE_FIELDS: frozenset[str] = frozenset(
+    {"else_ability", "win_effect", "lose_effect", "mode_abilities"}
+)
+
+#: The cost tags that pay life (CR 119.4).
+_PAY_LIFE: frozenset[str] = frozenset({"PayLife"})
+
+#: ``reads.effect_player_reach`` answers naming every player of a side.
+_EVERY: frozenset[str] = frozenset({"each", "opponents", "per_opponent"})
+
+#: A damage recipient naming "any target" (CR 115.4).
+_ANY_TARGET_TAGS: frozenset[str] = frozenset({"Any", "Target"})
+
+
+@dataclass(frozen=True)
+class LifeLink:
+    """One way a card's text changes a player's life total. Facts, never a
+    verdict."""
+
+    card: str
+    #: A :data:`ROUTES` key: gain | lose | damage | pay | set | exchange |
+    #: double.
+    route: str
+    rule: str
+    #: phase's effect tag, the keyword, the cost tag, or the token's name.
+    verb: str
+    #: Whose life: ``yours``; ``each`` (every player, you among them —
+    #: Pestilence); ``theirs`` (only other players — "each opponent loses 1
+    #: life", "target opponent"); ``chosen`` (a player the card's controller
+    #: picks, who can be you — "target player", "any target");
+    #: ``controller_of`` (the controller of an object the ability names);
+    #: ``either`` (a player the parse names with no side). The shared read is
+    #: ``reads.instruction_player`` (an instruction's player slot with its
+    #: wrapper's ``player_scope``, a trigger's "that player").
+    whose: str
+    #: The life one use moves: gained, lost, dealt, paid, or the total set.
+    #: ``None`` where it is counted, X, or unknown.
+    amount: int | None
+    #: ``fixed``, ``up_to``, ``x``, ``counted`` (:attr:`counts`), ``open``,
+    #: ``unknown`` (``draws.count_amount``).
+    amount_kind: str
+    #: phase's quantity tag for a counted amount ("PreviousEffectAmount" —
+    #: the life lost this way; "EventContextAmount" — that much; "Devotion"
+    #: …), ``""`` otherwise.
+    counts: str
+    #: spell | activated | loyalty | triggered:<event> | delayed | static |
+    #: replacement | granted:<kind> | granted:token | emblem | keyword, as a
+    #: card-draw link's.
+    delivery: str
+    repeatable: bool
+    #: Whether it reaches every player ``whose`` names ("each opponent",
+    #: "each player": ``reads.effect_player_reach``), not one.
+    per_player: bool = False
+    #: Whether the one target may be a permanent instead of a player: "any
+    #: target" (CR 115.4), "target player or planeswalker".
+    any_target: bool = False
+    #: For an exchange, the other player's side (``chosen``, ``yours`` …).
+    also: str = ""
+    #: The drain this link is half of: a loss or damage to another player and
+    #: a gain of yours that resolve together (one body of one ability, no
+    #: exclusive outcome apart: ``outcomes.other_arm``) share this key;
+    #: ``""`` for a link that is no half of one.
+    pair: str = ""
+    #: For ``pay``, where the life is paid: ``activation``, ``additional``
+    #: (a spell's additional cost), ``alternative`` (CR 118.9), ``keyword``
+    #: (flashback, warp …), ``upkeep`` (cumulative upkeep), ``resolution``
+    #: (CR 118.12: "you may pay N life. If you do"), ``unless`` ("unless …
+    #: pays N life"), ``static`` (a play permission's cost — Bolas's
+    #: Citadel). ``""`` for any other route.
+    surface: str = ""
+    #: The record facts (``links.terms``' views, read on the share of the
+    #: player whose life changes): a stated condition gates it; every
+    #: condition is its controller's to meet; a condition asks for a cast from
+    #: another zone than the hand; its controller may decline it; another
+    #: player decides it (pays or chooses to stop it); the creatures it gives
+    #: up as it resolves (with an activation cost's).
+    conditional: bool = False
+    own_condition: bool = False
+    cast_elsewhere: bool = False
+    optional: bool = False
+    opponent_decides: bool = False
+    #: The exclusive outcomes it sits in, outermost first (``outcomes.Branch``,
+    #: the record's, ``legacy.branches``).
+    branch: tuple[Branch, ...] = ()
+    #: The mana one use asks (an activation's, the spell's mana value), a
+    #: {T} of its object, whether a use spends the card itself.
+    mana_in: int = 0
+    tap: bool = False
+    spends_itself: bool = False
+    #: Whether it is used from the hand (phase's ``activation_zone: Hand``).
+    from_hand: bool = False
+    #: For a replacement, the event it replaces (``GainLife`` — Tainted
+    #: Remedy).
+    replaces: str = ""
+    #: The mode of a modal spell or ability it sits in, ``None`` for none.
+    mode: int | None = None
+    #: ``deaths.ability_key`` and the ability unit (``<face>|<index>``).
+    ability: str = ""
+    unit: str = ""
+    back_face: bool = False
+    #: Whether casting the card delivers it (a spell's own instruction).
+    cast: bool = False
+    #: The conservative rule's words (``deaths.ability_blockers``,
+    #: ``delivery_blockers``, ``card_blockers``; "a condition").
+    unpriced: tuple[str, ...] = ()
+    #: The use facts of the link's own unit (``deaths.unit_use_facts``, as
+    #: ``DrawLink``'s).
+    step: str = ""
+    turns: str = ""
+    combat: str = ""
+    watched: tuple[str, ...] = ()
+    hosted: int | None = None
+    landfall: bool = False
+    rate_event: str = ""
+    use_kind: str = ""
+    sick: bool = False
+    animation: tuple[int, str] | None = None
+    own_death: bool = False
+    own_moment: bool = False
+    graveyard: bool = False
+    loyalty: int | None = None
+    loyalty_wait: int | None = 0
+    x: int = 0
+    attacked: bool = False
+    sacrifices: int = 0
+    spends: tuple[tuple[str, int], ...] = ()
+    counter_uses: Uses | None = None
+    untapped_by: str = ""
+    needs_copy: bool = False
+    random_modes: int = 0
+    chapter: int = 0
+
+
+# ── the record facts ───────────────────────────────────────────────────────────
+
+#: Who a life link is counted for: the controller's share where the life can
+#: be the controller's own (``draws.counted_share``'s reading).
+_CAN_BE_YOURS: frozenset[str] = frozenset({"yours", "each", "chosen", "either"})
+
+
+def counted_share(whose: str) -> terms.Share:
+    """The share a life link's record is read on (``terms.resolved``)."""
+    return "you" if whose in _CAN_BE_YOURS else "another"
+
+
+def _record_facts(
+    tree: ConceptTree, node: object, verb: str, *, share: terms.Share, keyword: str = ""
+) -> dict[str, Any]:
+    """An instruction's record facts (``links.terms``' views, the design's
+    §4.3, as they are: the life family has no departures), read on
+    ``share``. A link with no record raises, as every family's does."""
+    found = terms.keyword_site(tree, keyword) if keyword else terms.site(tree, node)
+    if found is None:
+        msg = f"{tree.name}: a life link ({verb}) with no terms record"
+        raise LookupError(msg)
+    rec = terms.resolved(found.record, share)
+    site = found if rec is found.record else dataclasses.replace(found, record=rec)
+    return {
+        "conditional": terms.conditional(site),
+        "own_condition": terms.own_condition(site),
+        "cast_elsewhere": terms.cast_elsewhere(site),
+        "optional": terms.optional(site),
+        "opponent_decides": terms.decided(site),
+        "sacrifices": terms.creatures_given(site),
+        "spends": terms.supplies_given(site),
+        "counter_uses": terms.counters_given(site),
+        "branch": legacy.branches(site),
+    }
+
+
+# ── the walk ───────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class _Step:
+    """One instruction of an ability and the body it resolves in (a mode, a
+    delayed trigger's body and an alternative are bodies of their own)."""
+
+    node: TypedMirrorNode
+    body: int
+    mode: int | None
+    delayed: bool
+
+
+def _steps(root: object) -> list[_Step]:
+    """Every instruction under ``root`` in the order it resolves, over the
+    shared effect walk (``reads.effect_child_items``)."""
+    out: list[_Step] = []
+    count = [0]
+
+    def walk(
+        node: object, body: int, mode: int | None, *, delayed: bool, depth: int
+    ) -> None:
+        if depth > 40:
+            return
+        for field, index, child in effect_child_items(node):
+            if not isinstance(child, TypedMirrorNode):
+                continue
+            b, m, d = body, mode, delayed
+            if field in _ALTERNATIVE_FIELDS or index is not None:
+                count[0] += 1
+                b = count[0]
+                if field == "mode_abilities":
+                    m = index
+            elif tag_of(node) == "CreateDelayedTrigger" and field == "effect":
+                count[0] += 1
+                b, d = count[0], True
+            if field == "effect" and tag_of(child) in _EFFECT_TAGS:
+                out.append(_Step(child, b, m, d))
+            walk(child, b, m, delayed=d, depth=depth + 1)
+
+    walk(root, 0, None, delayed=False, depth=0)
+    return out
+
+
+@dataclass(frozen=True)
+class _Way:
+    """How the instructions being read are delivered."""
+
+    delivery: str
+    repeatable: bool
+    #: The ability whose cost is paid each use, else ``None``.
+    ability: object = None
+
+
+def _unit_way(tree: ConceptTree, unit: AbilityUnit) -> _Way:
+    """A unit's delivery (a loyalty ability its own) and whether it repeats
+    (``reads.unit_repeats``), as a card-draw link's."""
+    if unit.origin == "replacement":
+        return _Way("replacement", repeatable=True)
+    delivery = unit_delivery(unit, tree)
+    ability = unit.node if delivery == "activated" else None
+    if ability is not None and ability_cost(getattr(ability, "cost", None)).loyalty:
+        delivery = "loyalty"
+    return _Way(delivery, unit_repeats(unit, tree, attacks_again=True), ability)
+
+
+@dataclass
+class _Read:
+    """The context one root's instructions are read in."""
+
+    tree: ConceptTree
+    unit: AbilityUnit
+    root: object
+    way: _Way
+    mode: int | None
+    #: Whose a granted body's "you" is: the holder's controller.
+    holder: str = "yours"
+
+
+def _as_holder(whose: str, holder: str) -> str:
+    """A granted ability's player: its "you" is the holder's controller."""
+    return holder if whose == "yours" else whose
+
+
+def _whose(read: _Read, node: object, slot: object) -> str:
+    """The player ``node`` acts on, by the shared read of an instruction's
+    player (``reads.instruction_player``)."""
+    side = instruction_player(read.unit, read.root, node, slot, read.tree).side
+    return _as_holder(WHOSE_OF_SIDE[side], read.holder)
+
+
+def _per_player(read: _Read, node: TypedMirrorNode) -> bool:
+    return effect_player_reach(read.root, node) in _EVERY
+
+
+def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | None:
+    """``(whose, any_target)`` of damage that can reach a player (CR 120.1,
+    ``reads.effect_reaches_player``), ``None`` for damage that cannot, or
+    that a source with infect deals (CR 120.3b: poison, no life)."""
+    if not effect_reaches_player(node, read.root):
+        return None
+    source = tag_of(getattr(node, "damage_source", None))
+    if "Infect" in read.tree.card_keywords and source in (None, "SelfRef"):
+        return None
+    if tag_of(node) in ("DamageEachPlayer", "DamageAll") and getattr(
+        node, "player_filter", MISSING
+    ) not in (MISSING, None):
+        return _whose(read, node, getattr(node, "player_filter", None)), False
+    recipient = damage_recipient(node)
+    permanent = effect_reaches_permanent(node, read.root)
+    tag = tag_of(recipient)
+    if tag in _ANY_TARGET_TAGS or tag == "Or" or (tag == "Typed" and permanent):
+        # a target the controller picks among players and permanents
+        return _as_holder("chosen", read.holder), permanent
+    return _whose(read, node, recipient), False
+
+
+def _pays_life(cost: object) -> TypedMirrorNode | None:
+    """The life payment a cost holds (CR 119.4), else ``None``."""
+    return next(
+        (n for n in iter_typed_nodes(cost) if tag_of(n) in _PAY_LIFE),
+        None,
+    )
+
+
+def _link(
+    read: _Read,
+    step: _Step,
+    route: str,
+    verb: str,
+    whose: str,
+    count: object,
+    **more: object,
+) -> LifeLink:
+    """A link of one instruction, its record facts read at the instruction
+    on the share of the player whose life changes."""
+    amount, kind, counts = count_amount(count)
+    node = step.node
+    unit = read.unit
+    repeatable = (
+        read.way.repeatable
+        and not step.delayed
+        and not terms.ends_its_card_at(read.tree, step.node)
+        and id(step.node) not in once_with_its_removal(unit)
+    )
+    return LifeLink(
+        card=read.tree.name,
+        route=route,
+        rule=ROUTES[route],
+        verb=verb,
+        whose=whose,
+        amount=amount,
+        amount_kind=kind,
+        counts=counts,
+        delivery="delayed" if step.delayed else read.way.delivery,
+        repeatable=repeatable,
+        mode=step.mode if step.mode is not None else read.mode,
+        **_record_facts(read.tree, node, verb, share=counted_share(whose)),
+        **more,
+    )
+
+
+def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
+    """The links of one instruction."""
+    node = step.node
+    tag = tag_of(node) or ""
+    route = EFFECT_READS.get(tag)
+    if route == "gain":
+        whose = _whose(read, node, getattr(node, "player", None))
+        yield _link(
+            read, step, "gain", tag, whose, getattr(node, "amount", None),
+            per_player=_per_player(read, node),
+        )  # fmt: skip
+    elif route == "lose":
+        whose = _whose(read, node, getattr(node, "target", None))
+        yield _link(
+            read, step, "lose", tag, whose, getattr(node, "amount", None),
+            per_player=_per_player(read, node),
+        )  # fmt: skip
+    elif route == "damage":
+        found = _damage_player(read, node)
+        if found is not None:
+            whose, any_target = found
+            yield _link(
+                read, step, "damage", tag, whose, getattr(node, "amount", None),
+                any_target=any_target,
+                per_player=not any_target and _per_player(read, node),
+            )  # fmt: skip
+    elif route == "pay":
+        paid = _pays_life(getattr(node, "cost", None))
+        if paid is not None:
+            whose = _whose(read, node, getattr(node, "payer", None))
+            yield _link(
+                read, step, "pay", "PayLife", whose, getattr(paid, "amount", None),
+                surface="resolution",
+            )  # fmt: skip
+    elif route == "set":
+        whose = _whose(read, node, getattr(node, "target", None))
+        yield _link(read, step, "set", tag, whose, getattr(node, "amount", None))
+    elif route == "exchange":
+        first = getattr(node, "player_a", getattr(node, "player", None))
+        whose = _whose(read, node, first)
+        second = getattr(node, "player_b", MISSING)
+        also = _whose(read, node, second) if second is not MISSING else ""
+        yield _link(read, step, "exchange", tag, whose, None, also=also)
+    elif route == "double":
+        if tag_of(getattr(node, "target_kind", None)) == "LifeTotal":
+            whose = _whose(read, node, getattr(node, "target", None))
+            yield _link(read, step, "double", tag, whose, None)
+    elif route == "token":
+        yield from _token_links(read, step)
+
+
+def _token_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
+    """A predefined token whose own ability changes life (:data:`LIFE_TOKENS`,
+    by its rule), one link a token row: who makes it is the shared read of
+    the instruction's player (its ``owner``)."""
+    node = step.node
+    name = next((n for n in token_names(node) if n in LIFE_TOKENS), "")
+    if not name:
+        return
+    row = LIFE_TOKENS[name]
+    maker = _whose(read, node, getattr(node, "owner", None))
+    whose = maker if row.whose == "yours" else "theirs"
+    link = _link(read, step, row.route, name, whose, row.amount)
+    yield replace(
+        link,
+        rule=f"{row.rule} + 111.2",
+        delivery=f"granted:token:{row.delivery}",
+        repeatable=False,
+        per_player=row.whose == "theirs",
+        mana_in=row.mana_in,
+        tap=row.tap,
+        spends_itself=True,
+    )
+
+
+def _pairs(links: list[tuple[_Step, LifeLink]], key: str) -> list[LifeLink]:
+    """``links`` with each drain's halves given one :attr:`LifeLink.pair`: a
+    loss or damage to another player and a gain of yours in one body that no
+    exclusive outcome sets apart."""
+    out = [link for _step, link in links]
+    for body in {step.body for step, _link in links}:
+        here = [(i, link) for i, (s, link) in enumerate(links) if s.body == body]
+        losses = [
+            (i, link)
+            for i, link in here
+            if link.route in ("lose", "damage") and link.whose != "yours"
+        ]
+        gains = [
+            (i, link)
+            for i, link in here
+            if link.route == "gain" and link.whose == "yours"
+        ]
+        for i, loss in losses:
+            for j, gain in gains:
+                if other_arm(loss.branch, gain.branch):
+                    continue
+                tag = f"{key}|{body}"
+                out[i] = replace(out[i], pair=tag)
+                out[j] = replace(out[j], pair=tag)
+    return out
+
+
+def _unless_links(read: _Read) -> Iterator[LifeLink]:
+    """The life an "unless [a player] pays N life" asks (phase's ``unless_pay``
+    on an ability or an instruction: cumulative upkeep's, CR 702.24a), a
+    payment its payer may decline; who pays is the shared read of the payer
+    slot."""
+    for node in iter_typed_nodes(read.root):
+        unless = getattr(node, "unless_pay", MISSING)
+        if unless is MISSING or unless is None:
+            continue
+        paid = _pays_life(getattr(unless, "cost", None))
+        if paid is None:
+            continue
+        whose = _whose(read, node, getattr(unless, "payer", None))
+        step = _Step(paid, 0, None, delayed=False)
+        cost = unless.cost
+        # "for each age counter on it" (a ``PerCounter`` cost): counted
+        count = cost if tag_of(cost) == "PerCounter" else getattr(paid, "amount", None)
+        yield _link(read, step, "pay", "PayLife", whose, count, surface="unless")
+
+
+def _root_links(read: _Read, key: str) -> list[LifeLink]:
+    found = [
+        (step, link) for step in _steps(read.root) for link in _step_links(read, step)
+    ]
+    return [*_pairs(found, key), *_unless_links(read)]
+
+
+#: Where a cost concept merged onto a spell's unit comes from
+#: (``ConceptNode.cost_surface``) -> :attr:`LifeLink.surface`.
+_SURFACES: dict[str, str] = {
+    "": "additional",
+    "alternative": "alternative",
+    "keyword": "keyword",
+}
+
+
+def _cost_links(tree: ConceptTree, unit: AbilityUnit, way: _Way) -> Iterator[LifeLink]:
+    """The life a unit's own costs pay (CR 119.4): an activation cost's, a
+    spell's additional, alternative or keyword cost's (``unit.costs``)."""
+    leaves: list[tuple[object, str]] = []
+    if way.ability is not None:
+        paid = _pays_life(getattr(way.ability, "cost", None))
+        if paid is not None:
+            leaves.append((paid, "activation"))
+    for concept in unit.costs:
+        paid = _pays_life(concept.node)
+        surface = _SURFACES.get(concept.cost_surface)
+        # an upkeep or echo payment is its trigger's "unless", read there
+        # (:func:`_unless_links`)
+        if paid is not None and surface and all(paid is not p for p, _s in leaves):
+            leaves.append((paid, surface))
+    for leaf, surface in leaves:
+        amount, kind, counts = count_amount(getattr(leaf, "amount", None))
+        yield LifeLink(
+            card=tree.name,
+            route="pay",
+            rule=ROUTES["pay"],
+            verb="PayLife",
+            whose="yours",
+            amount=amount,
+            amount_kind=kind,
+            counts=counts,
+            delivery=way.delivery,
+            repeatable=way.repeatable,
+            surface=surface,
+            **_record_facts(tree, leaf, "PayLife", share="you"),
+        )
+
+
+def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[LifeLink]:
+    """A static's play permission paid in life ("If you cast a spell this way,
+    pay life equal to its mana value rather than pay its mana cost" — Bolas's
+    Citadel: the mode's ``alt_cost``), and a keyword of :data:`KEYWORD_ROUTES`
+    a static grants the permanents it names ("Equipped creature has deathtouch
+    and lifelink" — Basilisk Collar), whose the holder's controller is."""
+    for sdef in iter_static_defs(unit.node):
+        for mod in list_field(sdef, "modifications"):
+            keyword = getattr(mod, "keyword", None)
+            if tag_of(mod) != "AddKeyword" or keyword not in KEYWORD_ROUTES:
+                continue
+            rule, route = KEYWORD_ROUTES[keyword]
+            yield LifeLink(
+                card=tree.name,
+                route=route,
+                rule=rule,
+                verb=keyword,
+                whose=holder_whose(tree, getattr(sdef, "affected", None)),
+                amount=None,
+                amount_kind="counted",
+                counts="DamageDealt",
+                delivery="granted:keyword",
+                repeatable=True,
+                **_record_facts(tree, sdef, keyword, share="you"),
+            )
+        variant = getattr(sdef, "mode", None)
+        inner = variant.inner if isinstance(variant, MirrorVariant) else None
+        paid = _pays_life(getattr(inner, "alt_cost", None))
+        if paid is None:
+            continue
+        amount, kind, counts = count_amount(getattr(paid, "amount", None))
+        yield LifeLink(
+            card=tree.name,
+            route="pay",
+            rule=ROUTES["pay"],
+            verb="PayLife",
+            whose="yours",
+            amount=amount,
+            amount_kind=kind,
+            counts=counts,
+            delivery="static",
+            repeatable=True,
+            surface="static",
+            **_record_facts(tree, sdef, "PayLife", share="you"),
+        )
+
+
+def _granted_links(
+    tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
+) -> Iterator[LifeLink]:
+    """The links of abilities ``unit`` hands out: a static's grant to the
+    permanents it names, an emblem's, and a made token's own ability, as the
+    card-draw links read them (``draws._granted_links``)."""
+    seen: set[int] = set()
+    holders: list[tuple[object, str, str]] = []
+    for node in unit.iter_typed():
+        if tag_of(node) == "Token":
+            side = token_creator_side(unit, node)
+            whose = {"you": "yours", "opponents": "theirs"}.get(side or "", "either")
+            holders += [
+                (s, whose, "token") for s in list_field(node, "static_abilities")
+            ]
+        elif tag_of(node) == "CreateEmblem":
+            holders.append((node, "yours", "emblem"))
+    holders += [
+        (sdef, holder_whose(tree, getattr(sdef, "affected", None)), "granted")
+        for sdef in iter_static_defs(unit.node)
+    ]
+    for container, holder, kind in holders:
+        for body_kind, body in iter_nested_granted_bodies(container):
+            if id(body) in seen:
+                continue
+            seen.add(id(body))
+            ability = None
+            if body_kind == "trigger":
+                root = getattr(body, "execute", None)
+                delivery = "emblem" if kind == "emblem" else f"granted:{kind}"
+                if kind == "granted":
+                    delivery = "granted:triggered"
+            else:
+                root = body
+                activated = getattr(body, "kind", None) in (None, MISSING, "Activated")
+                ability = body if activated else None
+                own = "activated" if activated else "other"
+                delivery = f"granted:{'token' if kind == 'token' else own}"
+            if not isinstance(root, TypedMirrorNode):
+                continue
+            read = _Read(
+                tree,
+                unit,
+                root,
+                _Way(delivery, repeatable=True, ability=ability),
+                mode,
+                holder,
+            )
+            cost = ability_cost(getattr(ability, "cost", None)) if ability else None
+            for link in _root_links(read, f"{key}|granted:{len(seen)}"):
+                yield replace(
+                    link,
+                    mana_in=cost.mana if cost is not None else 0,
+                    tap=cost.tap if cost is not None else False,
+                    spends_itself=cost.spends_itself if cost is not None else False,
+                )
+
+
+def _keyword_links(tree: ConceptTree) -> Iterator[LifeLink]:
+    """The links a keyword's own rule makes (:data:`KEYWORD_ROUTES`): lifelink,
+    a gain of the damage the card deals, whenever it deals it."""
+    for keyword in tree.card_keywords:
+        row = KEYWORD_ROUTES.get(keyword)
+        if row is None:
+            continue
+        rule, route = row
+        yield LifeLink(
+            card=tree.name,
+            route=route,
+            rule=rule,
+            verb=keyword,
+            whose="yours",
+            amount=None,
+            amount_kind="counted",
+            counts="DamageDealt",
+            delivery="keyword",
+            repeatable=True,
+            ability=f"{tree.name}|kw:{keyword}",
+            **_record_facts(tree, None, keyword, share="you", keyword=keyword),
+        )
+
+
+def _unit_links(
+    tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
+) -> list[LifeLink]:
+    """The links of one unit: its instructions, its costs, its statics' play
+    permissions, then the abilities it hands out."""
+    way = _unit_way(tree, unit)
+    read = _Read(tree, unit, unit.node, way, mode)
+    paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
+    replaces = replacement_event_tag(unit.node) if unit.origin == "replacement" else ""
+    mana_in = paid.mana if paid else (tree.cmc if way.delivery == "spell" else 0)
+    own = [
+        *_root_links(read, key),
+        *_cost_links(tree, unit, way),
+        *(_static_links(tree, unit) if unit.origin == "static" else ()),
+    ]
+    return [
+        # a predefined token's own ability asks its own cost (its row's)
+        link
+        if link.verb in LIFE_TOKENS
+        else replace(
+            link,
+            mana_in=mana_in,
+            tap=paid.tap if paid else False,
+            spends_itself=paid.spends_itself if paid else False,
+            from_hand=getattr(unit.node, "activation_zone", None) == "Hand",
+            replaces=replaces,
+        )
+        for link in own
+    ] + list(_granted_links(tree, unit, mode, key))
+
+
+_USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
+
+
+def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
+    """Every unit's links and the keywords'; each own-unit link with its
+    unit's use facts, its ability key and the conservative rule's words."""
+    modes = spell_modes(tree)
+    held = set(card_blockers(tree))
+    out: list[LifeLink] = []
+    for index, unit in enumerate(tree.units):
+        key = ability_key(tree, index, unit)
+        own = _unit_way(tree, unit).delivery
+        blockers = ability_blockers(tree, unit)
+        facts = {
+            k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
+        }
+        once = is_self_cast_trigger(unit)
+        for link in _unit_links(
+            tree, unit, modes.get(id(unit)), f"{tree.name}|{index}"
+        ):
+            delivery = "activated" if link.delivery == "loyalty" else link.delivery
+            words = list(delivery_blockers(delivery, repeatable=link.repeatable))
+            if link.delivery == own:
+                words = [*blockers, *words]
+                used = facts
+                if "sacrifices" in facts:
+                    # an activation cost's creatures and supplies beside those
+                    # given up as it resolves, as the card-draw links add them
+                    used = {
+                        **facts,
+                        "sacrifices": cast("int", facts["sacrifices"])
+                        + link.sacrifices,
+                        "spends": add_spends(
+                            cast("tuple[tuple[str, int], ...]", facts["spends"]),
+                            link.spends,
+                        ),
+                        "counter_uses": fewer_uses(
+                            cast("Uses | None", facts["counter_uses"]),
+                            link.counter_uses,
+                        ),
+                    }
+                link = replace(link, **used)  # type: ignore[arg-type]  # noqa: PLW2901
+            if link.conditional:
+                words.append(legacy.A_CONDITION)
+            repeatable = link.repeatable and not link.spends_itself
+            if (once and link.delivery == own) or (
+                repeatable and held - {"it asks an upkeep cost", "it needs crew"}
+            ):
+                repeatable = False
+            out.append(
+                replace(
+                    link,
+                    repeatable=repeatable,
+                    ability=key,
+                    unit=f"{tree.name}|{index}",
+                    cast=unit.origin == "ability" and unit.kind == "Spell",
+                    from_hand=link.from_hand or "|hand:" in key,
+                    unpriced=tuple(dict.fromkeys(words)),
+                )
+            )
+    out.extend(_keyword_links(tree))
+    return tuple(out)
+
+
+def life_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
+    """Every way one tree's text changes a player's life total. Walked once a
+    tree (``reads.memo_on``)."""
+    return memo_on(tree, "_xw_life_links", _tree_links)
+
+
+#: The layouts whose second face the card reaches only by transforming or
+#: flipping it (``draws``' reading: CR 712.2, 710.2).
+_TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
+
+
+@card_read("life_links")
+def card_life_links(card: dict) -> tuple[LifeLink, ...]:
+    """:func:`life_links` over every face's tree of ``card``; a link on a face
+    the card reaches only by transforming says so (``back_face``)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    return tuple(
+        replace(
+            link,
+            back_face=True,
+            unpriced=tuple(dict.fromkeys((*link.unpriced, "it transforms first"))),
+        )
+        if turned and tree.name != front
+        else link
+        for tree in trees_for(dict(card))
+        for link in life_links(tree)
+    )
