@@ -691,8 +691,8 @@ def test_a_card_the_links_read_no_sweep_of_keeps_the_walk():
     ("name", "clean", "score"),
     [
         # "Each player sacrifices all permanents they control that are one or
-        # more colors": every permanent type, the colour predicate narrow
-        ("All Is Dust", 0.0, -0.11),
+        # more colors": every permanent type, the colorless spared (below)
+        ("All Is Dust", 0.0, 0.29),
         # "... then sacrifices all creatures they control ..."
         ("Living Death", 1.0, 0.3),
         # "For each creature, its controller sacrifices it unless they pay X
@@ -732,3 +732,67 @@ def test_an_each_player_edict_of_one_stays_unscored():
     assert links
     assert all(link.each_player and link.reach == "one" for link in links)
     assert board_wipe.features(card) is None
+
+
+# A sweep of "one or more colors" is no narrow slice: it spares the colorless,
+# and the commander checks read its colour (ADR-0070's amendment "a sweep of
+# 'one or more colors' is not narrow, and the commander checks read colour";
+# the coordinator's G170).
+
+
+@pytest.mark.parametrize(
+    ("name", "score"),
+    [
+        # "Each player sacrifices all permanents they control that are one or
+        # more colors"
+        ("All Is Dust", 0.29),
+        # [-X]: "Exile each permanent with mana value X or less that's one or
+        # more colors"
+        ("Ugin, the Spirit Dragon", 0.47),
+    ],
+)
+def test_one_or_more_colors_spares_the_colorless(name, score):
+    """An object is one or more colours or none (CR 105.2, 105.2c): "one or
+    more colors" is no slice of the colours, so the sweep is not ``narrow``; it
+    leaves the colorless standing (``spares``), so it is no clean sweep."""
+    (sweep,) = board_wipe._sweeps(_real(name))
+    assert sweep.colour_spared is not None
+    assert "ColorCount" not in sweep.preds
+    features = board_wipe.features(_real(name))
+    assert features["narrow"] == 0.0
+    assert features["spares"] == 1.0
+    assert features["clean"] == 0.0
+    assert _score(name) == score
+
+
+def test_a_multicolored_sweep_stays_narrow():
+    """Ravnica at War exiles "all multicolored permanents": a slice of the
+    colours (two or more), which stays ``narrow`` and spares nothing."""
+    (sweep,) = board_wipe._sweeps(_real("Ravnica at War"))
+    assert sweep.colour_spared is None
+    assert "ColorCount" in sweep.preds
+    features = board_wipe.features(_real("Ravnica at War"))
+    assert features["narrow"] == 1.0
+    assert features["spares"] == 0.0
+    assert _score("Ravnica at War") == -0.05
+
+
+@pytest.mark.parametrize("sweep", ["All Is Dust", "Ugin, the Spirit Dragon"])
+@pytest.mark.parametrize(
+    ("commander", "kept"),
+    [
+        # {5}{C}: colorless by its cost
+        ("Zhulodok, Void Gorger", True),
+        # devoid: "This object is colorless" (CR 702.114a)
+        ("Ulalek, Fused Atrocity", True),
+        # {G}{W}{U}{B}
+        ("Atraxa, Praetors' Voice", False),
+    ],
+)
+def test_the_commander_checks_read_the_sweep_s_colour(sweep, commander, kept):
+    """A sweep of "one or more colors" keeps a colorless commander and kills a
+    coloured one: the checks ask the sweep's colour count of the commander's
+    colours (``crosswalk.color_count_admits``)."""
+    card, record = _real(sweep), _real(commander)
+    assert board_wipe.keeps_commander(card, record) is kept
+    assert board_wipe.kills_commander(card, record) is not kept
