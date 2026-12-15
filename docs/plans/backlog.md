@@ -6,6 +6,22 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The life family's links: what the first slice left (ADR-0070's amendment "the life
+  family's links").** Built and read by nothing: `links/life.py`, the views `drains` and
+  `gains_life`. Next: the number (`life_moved`, the design's slice 1) and the payoff
+  worth (slice 2). Left unread, each counted in the census
+  (`~/mtg/tuner-work/cause-graph/impact/life-links/census/`): life in a parked clause
+  (224 cards under phase's `Unimplemented`: Grave Endeavor, Druidic Satchel, Timeline
+  Culler's warp); enters tapped unless you pay life (Multiversal Passage, The Black
+  Gate); a cast permission paid in life from an instruction (Inside Information); a
+  static's optional additional cost of life (Defiler of Vigor); a lifelink granted for a
+  while (`GenericEffect`: Bloombrute); `EachDealsDamageEqualToPower` to a player;
+  damage replacements (Charging Tuskodon); Phyrexian mana's and ward's life; poison and
+  commander damage (later families); the damage race (an attack's damage). Known wrong:
+  Mogis, God of Slaughter's "unless they sacrifice" is typed with the controller paying,
+  so its link reads `opponent_decides` False. Six odd offers wait for a ruling (the
+  amendment's list: `controller_of` and `each` in `drains`, "any target" in it, a pair
+  across a choice of target, a gain by a player you pick, a self-loss as `pay`).
 - **The job read's `unconditional`: what the fight slice left (ADR-0070's amendment "the job
   read's 'unconditional': a fight is none").** A fight, a bite and a subtype are
   conditions now (G144; Warbriar Blessing 0.57 to 0.42, under Sheltered by Ghosts). Left,
