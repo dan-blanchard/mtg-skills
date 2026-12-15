@@ -798,11 +798,12 @@ def test_records_are_keyed_by_position_not_identity():
 def test_the_link_families_read_the_record():
     """In slices 2 to 5 the card-draw, mana, leave and body links read the
     record (``links.draws``, ``links.mana``, ``links.deaths`` and
-    ``links.bodies``, each through ``links.legacy``) and no other module
-    imports it. By the import graph (module-level and lazy imports,
+    ``links.bodies``, each through ``links.legacy``), and the life links
+    (``links.life``) read it as it is, with no departure table; no other
+    module imports it. By the import graph (module-level and lazy imports,
     type-checking ones too), the numbers (``impact``, ``mana_impact``,
     ``draw_impact``) and ``labels`` reach ``terms`` and ``legacy`` only
-    through those four, and so does everything that reads a leave or body
+    through those five, and so does everything that reads a leave or body
     link (``need_reads``, the lanes over ``labels``, the card reads). The
     tree store's key (``_card_ir.trees``' import closure) holds none of
     it."""
@@ -825,13 +826,14 @@ def test_the_link_families_read_the_record():
         "_analysis/links/deaths.py",
         "_analysis/links/draws.py",
         "_analysis/links/legacy.py",
+        "_analysis/links/life.py",
         "_analysis/links/mana.py",
     }
 
     links = "mtg_utils._analysis.links"
     stops = {
         _module_file(f"{links}.{family}")
-        for family in ("deaths", "draws", "mana", "bodies")
+        for family in ("deaths", "draws", "mana", "bodies", "life")
     }
 
     def reached_past_readers(root: str) -> set[str]:
@@ -876,6 +878,7 @@ def test_the_record_imports_no_link_module():
         "draws",
         "mana",
         "bodies",
+        "life",
         "impact",
         "draw_impact",
         "mana_impact",
