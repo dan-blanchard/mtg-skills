@@ -70,7 +70,10 @@ What each shape needs: A and C an add the link can size (106.3) and the player w
 **The fix, at the clause-grammar layer, no tree change.** `clause_grammar.parked_mana(clause)`
 reads a parked clause that adds mana: the ability's own instruction to add (`parse_clause`'s
 existing `ramp` reading, the `_ADD_MANA` arm), or an add by a player the clause names ("a player
-of your choice adds": `chosen`; "you add" after another instruction). Its `amount` is the mana
+of your choice adds": `chosen`; "you add" after another instruction). The anchored path peels a
+player subject first ("that player", "each opponent", "target player", "they"), so such an add
+reads as the card's own, its player taken from the tree; no card on the bulk has one (the
+review's probe). Fix round 1 moves the reading into the tree (below). Its `amount` is the mana
 the words after "add" state: a run of symbols (`{C}{C}` 2; "{U} or {C}{U}" the smaller), or
 "<number> mana" ("one mana of …" 1); `None` (counted) where the clause counts ("for each", "equal
 to", an X, "this way"). `None` for a clause with "instead" (another add's outcome, CR 614.1a) or
@@ -107,7 +110,10 @@ constructor is shared with `_token_links` (`mana._token_link`). A parked creatio
 condition ("if you didn't play a card from exile this turn") takes the recovery stage's existing
 `a condition` mark: `recovery._VERB_FAMILIES["create"]` now names `make_token` beside `Token`, so
 the record holds the condition (`terms.UNREAD_CONDITION`), read by no lane (no lane reads
-`ConceptNode.unread`).
+`ConceptNode.unread`), and by no other family's link: `bodies` and card draw read no recovered
+creation, and `deaths` builds none from one; a later instruction acting on the made token
+(`terms._carry_result_waits`) or a limit word could carry the mark, and the census shows
+neither (fix round 1 makes it structural, below).
 
 Shape-mates (legal): Visions of Phyrexia, Reckless Endeavor, Luck Bobblehead (its Treasure arm),
 Erestor of the Council (theirs). Held: Luxurious Locomotive (opens on "Whenever ~ attacks"), Mr.
@@ -165,9 +171,9 @@ equal on all 46 cards (`landcosts-*.txt`). No card of the 55 precons (`deck.txt`
   = 0.7880; `mana_made` 0.78804.
 - **C, Victory Chimes** ({3}, an artifact: "{T}: A player of your choice adds {C}"): a {T}
   ability with no other cost, one use on each turn a copy is out: uses(t) = Σ_{s≤t} arrival(s) ×
-  reaches(t) × stay(t−s) (turn 2: 0.0684 × 1.0 = 0.0684; turn 3: 0.0684 × 0.944 + 0.1718 =
-  0.2364, where 0.944 is the share of a copy that arrived on turn 2 still out on turn 3, the
-  one input not printed beside the arrival row), summed over turns 2 to
+  reaches(t) × stay(t−s) (turn 2: 0.0684 × 1.0 = 0.0684; turn 3: (0.0684 × 0.948 + 0.1718) × 0.999 = 0.2364, where 0.948 is the rock
+  curve's stay one turn on (`Board.survives_rock`, limited's, stated for Commander) and 0.999
+  the share of games reaching turn 3), summed over turns 2 to
   20 = 4.5609, times 1 mana; `mana_made` 4.560905. The untap in each other player's untap step is
   not read as more uses (known wrong).
 
@@ -207,8 +213,9 @@ equal on all 46 cards (`landcosts-*.txt`). No card of the 55 precons (`deck.txt`
 - **A whole parked ability** (1): Chancellor of the Tangle's opening-hand reveal.
 - **Not reached by the recovery's reading** (2): Drowner of Truth's Eldrazi Spawn (a creature
   token's name), Ingenious Mastery's opponent's Treasures (a second instruction).
-- **Not parked at all** (6, stop rule (d)): Kamahl's Druidic Vow, Nissa, Genesis Mage, Planar
-  Genesis, Boreas Charger, Omenpath Journey, Starfleet Communicator.
+- **Not parked at all** (stop rule (d)): six land puts typed without their land filter
+  (Kamahl's Druidic Vow, Nissa, Genesis Mage, Planar Genesis, Boreas Charger, Omenpath Journey)
+  and Starfleet Communicator's parked X binding.
 
 **The bridges these fixes make redundant** (not deleted: each goes in the key slice that switches
 its key): `tree_synthesis/mana_ramp_lands._arm_ramp_dropped_add_mana_clause` and
@@ -227,8 +234,15 @@ recovered Powerstone) for Visions of Phyrexia, Reckless Endeavor and Luck Bobble
 - **Counted amounts read 1** (`UNCOUNTED`) and count once: Kyren Toy's X plus one, Spoils of
   Evil's, Charmed Pendant's, Elemental Resonance's, Pygmy Hippo's and Drain Power's lost mana,
   Ice Cauldron's noted mana, the intensity adds; a spell's counted add nets 0 against its cost.
-- **Conduit of Storms's mana comes at the next main phase**, read as at once.
-- **Victory Chimes's untap in each other player's untap step** gives no more uses.
+- **Conduit of Storms's delayed add is read at once while Plasm Capture's**, the same delay
+  written with its timing first, is held: word order decides.
+- **Runaway Growth's "its controller" reads `yours`** where Wild Growth's reads `either`,
+  `chosen` (the same number): phase's parked clause for Runaway Growth begins at "add", its
+  subject cut off, while Wild Growth's add is typed with `ParentTargetController`; their texts
+  agree (pinned by a test).
+- **Elemental Resonance and Runaway Growth repeat** each turn or tap and count once.
+- **Victory Chimes's untaps in other players' untap steps** give uses on their turns, mana for
+  instant-speed spending only; the number counts one use on each of your own turns.
 - **Luck Bobblehead's Treasure arm** is the alternative to its typed add within one ability (its
   number unchanged), its count (the even results of X dice) uncounted.
 - **Visions of Phyrexia counts once** under the count-once ceiling on "a condition" (1.801), as
@@ -249,3 +263,115 @@ recovered Powerstone) for Visions of Phyrexia, Reckless Endeavor and Luck Bobble
    among the rolls of 4 or higher on a six-sided die, one in three).
 5. **Snowfall's "If that Island is snow, … {U}{U} instead"**: held (the typed {U} only); or
    weighed as an "instead" upgrade at the one condition value.
+
+### Fix round 1 (the independent review's B, G and H; the owner's steer: the facts go into the tree)
+
+The review found two latent faults in the reader no legal card hits: the anchored path read
+"that player adds {R}" as the card's own add, and a half-match ("Add three to the result")
+as an add. A first fix put a subject guard into the reader the link code called (commits
+`e079101c`, `c23c0282`, kept). On the owner's steer (links are built on the tree; a gap is
+closed by adding to the parse so the tree carries the fact) the link code now reads no clause
+text: the facts are written into the tree where the parse is corrected, and the links read
+them by structure.
+
+**The reader** (`clause_grammar.parked_mana`, now called only by `misparsed_shapes` and the
+recovery stage): it finds the first "add"/"adds" in the clause's first sentence (reminder text
+and quoted abilities aside) and reads the words back to the instruction's start (a comma, a
+colon, "then", "and"; a "may" dropped) as its subject, whole (`_ADDER`): none or "you" `you`; "a
+player of your choice", "target player" `chosen`; "each player" `each`; "each opponent", "an
+opponent", "target opponent" `opponents`; "its controller" `its controller`; any other subject
+("that player adds {R}", "they add {B}") is no add. The add's object must name mana (a symbol,
+or "mana" that is no "mana value" or "mana cost"), so a half-match is none. Symbols are sized by
+the cost code's existing piece (`cost_text.mana_value_of_cost`, "{2}" 2) and recognised by the
+grammar's existing `_MANA_ONLY_RX` (its own two patterns deleted). It returns `form` where the
+clause's whole object is one phase types: `colorless` (symbols all {C}), `chosen color`.
+
+**(a) Rows** (`misparsed_shapes._parked_typed_adds`, commit `b839c3a4`,
+`test_parked_typed_add_canary`): a parked add the reader reads whole with a `form`, a stated
+amount and a subject of `you` or `chosen` is written as phase's own `Mana`: `Colorless` (Mind
+Stone's form) or `ChosenColor` (Coldsteel Heart's), the `Player` recipient for a player the
+controller picks (Jetfire's "Target player adds"). Two legal cards: **Victory Chimes**
+(`Colorless` 1, `Player`), **Desert Cenote** (`ChosenColor` 1). The links read them as every
+typed add; their mana facts differ from the first hand-back only in `verb` (`Mana`).
+
+**(b) Recovery marks** (`recovery.mark_parked_adds`, commit `e38a2754`): every other parked add
+and every parked mana-token creation is marked on its concept (`ConceptNode.parked_mana`, the
+reader's amount and subject; `ConceptNode.parked_tokens`, `parked_token_count`'s count and
+`tapped`), in a unit's chain and in a granted body (Katilda, Tazri); a clause opening on its own
+event is left unmarked (Luxurious Locomotive, Plasm Capture). `mana._parked_add` and
+`_parked_token_link` read the marks; "its controller" is read as a typed
+`ParentTargetController` is (`reads.object_controller_side`, split out of
+`mana_recipient_side`). Why phase has no typed form for each: Benthic Explorers (the land is
+the one its cost untapped: `AnyTypeProduceableBy` names a filter, not a paid object), Cryptic
+Spires ("either of the circled colors": two deck-building choices, `ChosenColor` names one),
+Plaza of Harmony (a Gate filter the reader does not build), Katilda and Tazri ("any of this
+creature's colors": no form names the holder's colours), Adarkar Unicorn ("{U} or {C}{U}" and
+a cumulative-upkeep restriction phase has no kind for), Conduit of Storms (a delayed add written
+after its timing), Ice Cauldron (a noted amount), and every counted add (Kyren Toy, Spoils of
+Evil, Charmed Pendant, Elemental Resonance, Pygmy Hippo, Drain Power, Summitfest Closing
+Ceremony, Runaway Growth: no quantity form for the count); the four mana-token creations
+(Reckless Endeavor, Visions of Phyrexia, Luck Bobblehead, Erestor of the Council) ride the
+recovery's own `make_token` reading, now with their count marked by the same stage. **(c)**: no
+card; no link code calls the clause grammar for this family.
+
+**Why no other family can read the recovery changes, by structure.** `ConceptNode.parked_mana`
+and `parked_tokens` are read only by `links/mana.py` (grep). The condition mark the `create`
+family writes (`ConceptNode.unread`) is read by `links.terms` (by the node's own id: on that
+node's record only; `_carry_result_waits` carries a record's `after`, never its conditions) and
+by `deaths` (on a link it builds at that node, and it builds none at a recovered `make_token`:
+`recovered_route` is `None` for it; and its whole-ability word "the text states a limit"), the
+one path to another family, which the guard of `c23c0282` closes: a recovered `make_token` takes
+only the condition mark. No lane, `bodies`, card-draw or job read consults either.
+
+**Tests.** Real cards where the bulk holds the form: the instruction's own add (Benthic
+Explorers, Kyren Toy, Charmed Pendant), "a player of your choice" (Victory Chimes, typed), a
+player named before the comma that is not the subject (Spoils of Evil, `yours`), Runaway Growth
+against Wild Growth. No card on the bulk parks a "target player", "each player", "an opponent",
+"each opponent", "its controller", "that player" or "they" add, so those, the half-matches,
+reminder text and a quoted ability are tested on clause text at the reader's level, each
+subject's side through the family's own words (`test_a_parked_adds_side_follows_its_subject`).
+Each fails with its condition removed (`mutations-fix1.txt`): the reviewer's mutation, ported
+(the reader accepting any subject: `test_parked_mana_reads_the_add` fails on "that player adds
+{R}" and "they add {B}"), no object check (three half-matches fail), reminder and quoted spans
+read (two rows), an opponent's add read as yours (`test_a_parked_adds_side_follows_its_subject`),
+"its controller" unread (one row); the canary asserts the misparse first.
+
+**Runaway Growth against Wild Growth.** Both read "Whenever enchanted land is tapped for mana,
+its controller adds an additional …". Wild Growth's add is typed with `ParentTargetController`
+(`either`, `chosen`); phase's parked clause for Runaway Growth begins at "add an additional
+amount of {G}" (the subject cut off), so it reads `yours`. Their texts agree; they differ by
+phase's description, with the same number (`counts_as_yours`); pinned by a test.
+
+**The census of effects, again** (`effects-tree.jsonl.gz`; `diff-fix1-tree.txt`,
+`diff-final-fix1.txt`): against the first hand-back, Victory Chimes and Desert Cenote change
+`verb` to `Mana` and Unglued Pea-Brained Dinosaur (an Un-card, "Add {2}") 0.891 to 1.781 on
+Commander; nothing else; against main the same 46 cards.
+
+**What every lane sees now, and the proof (a scored slice).** The quick comparison against
+main's baseline (`quick-verdict-fix1.txt`): link facts differ on 46 cards, all mana, 0 loose or
+errored; `mana` moved on 30 cards; no removal, card-draw or token number; need pages 0 changed;
+LANES changed on the two typed cards, each judged by its text:
+
+- **Victory Chimes** ("Untap this artifact during each other player's untap step. {T}: A player
+  of your choice adds {C}."): `ramp|you|` stays, the SAME ident, now from the typed `Mana` where
+  the text bridge `_arm_ramp_dropped_add_mana_clause` gave it before; `activated_ability|you|`
+  leaves (right: its one ability is a mana ability, CR 605.1a, which that key does not count,
+  as for every typed mana rock); `group_mana|each|` arrives (right: the mana can go to any
+  player the controller picks, the `Player` recipient phase types for "target player adds");
+  its colour sources gain {C} (right).
+- **Desert Cenote** ("As this land enters, choose up to two colors from among cards in your
+  hand. … {T}: Add one mana of a chosen color."): `ramp|you|` arrives by the lane's existing land
+  rule for a land whose mana fixes (as a typed `ChosenColor` land's does; the owner's boundary
+  (6) deletes the ramp key on lands in its own scored slice); its colour sources read "any"
+  where they read {C} (right that it is no {C}-only land; the chosen colours are up to two
+  colours from the hand, which no source read narrows).
+
+No card of the 55 precons holds either. **The bridge arms**: none is dead.
+`_arm_ramp_dropped_add_mana_clause` still serves every parked add phase has no typed form for
+(Adarkar Unicorn, Benthic Explorers, Charmed Pendant, Conduit of Storms, Elemental Resonance,
+Ice Cauldron, Kyren Toy, Plasm Capture, Pygmy Hippo, Runaway Growth, Spoils of Evil, Summitfest
+Closing Ceremony, Drain Power, Chancellor of the Tangle), `_arm_ramp_grant_unimplemented_body`
+Katilda and Tazri, `_EXTRA_LAND_DROP_PUT_RE` Averna; each goes when its key switches to the
+label, the marked links standing for it. Lint, format, `ty` clean; the slice's tests and the
+canary pass; whole suites under an empty HOME and cache: mtg-utils 16,569 passed, 973 skipped;
+deck-forge 3,023 passed.

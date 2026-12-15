@@ -1619,27 +1619,47 @@ labels: the link gaps the census found", 2026-12-13; census
 - **What the ramp lanes' parked mana and land clauses left** (2026-12-15; ADR-0070's
   amendment "before the ramp lanes become labels: the parked mana and land clauses"; the
   census, scripts and outputs in `~/mtg/tuner-work/cause-graph/impact/ramp-parked-clauses/`).
-  Nothing reads the mana links yet. Built: a parked add of mana (`clause_grammar.parked_mana`)
-  and a mana token a parked clause makes (`parked_token_count` over the recovery's
-  `make_token`), 22 legal cards. LEFT, each with both readings or the stop in the amendment:
+  Nothing reads the mana links yet. Built (fix round 1: in the tree): a parked add phase types
+  elsewhere written as phase's `Mana` (`misparsed_shapes._parked_typed_adds`: Victory Chimes,
+  Desert Cenote), every other parked add and parked mana token marked by the recovery stage
+  (`ConceptNode.parked_mana` / `parked_tokens`, `recovery.mark_parked_adds`), 22 legal cards. LEFT, each with both readings or the stop in the amendment:
   the parked land puts (Averna, the Chaos Bloom; Gate to the Aether; Travel Through
   Caradhras: each a typed put or search every lane would read, a scored slice); Smoke Spirits'
   Aid's Aura token; the perpetual grants (Vigorous Farming, Racketeer Boss); a parked "instead"
   (Snowfall's {U}{U}, Mr. House's Treasure); a clause opening on its own event, held
   (Luxurious Locomotive, Plasm Capture); Chancellor of the Tangle's whole parked ability;
   Drowner of Truth's Eldrazi Spawn (a creature token's name the recovery does not read) and
-  Ingenious Mastery's opponent's Treasures (a second instruction); six land puts that are not
-  parked at all but typed without their land filter (Kamahl's Druidic Vow, Nissa, Genesis
-  Mage, Planar Genesis, Boreas Charger, Omenpath Journey, Starfleet Communicator's X). Known
+  Ingenious Mastery's opponent's Treasures (a second instruction); six land puts typed
+  without their land filter (Kamahl's Druidic Vow, Nissa, Genesis Mage, Planar Genesis, Boreas
+  Charger, Omenpath Journey) and Starfleet Communicator's parked X binding. Known
   wrong as built: parked spend restrictions unread (Adarkar Unicorn 2.983 on Commander for
-  mana that pays only cumulative upkeep; Tazri, Ice Cauldron); counted amounts read 1 and count
+  mana that pays only cumulative upkeep; Tazri, Ice Cauldron) (the number counts restricted
+  mana in full either way; what is lost is the `restricted` fact the ramp view's boundary (8)
+  needs); Elemental Resonance and Runaway Growth repeat each turn or tap and count once;
+  Runaway Growth's "its controller" reads `yours` (phase's parked clause starts at "add"); counted amounts read 1 and count
   once (Kyren Toy, Spoils of Evil, Drain Power, Pygmy Hippo); Conduit of Storms's next-main-
   phase mana read at once; Victory Chimes's extra untaps not read. Five odd offers wait on the
   owner (the amendment): Adarkar Unicorn's smaller combination, Victory Chimes's `either`,
   Reckless Endeavor's uncounted "other result", Mr. House held, Snowfall held. The bridges
   `_arm_ramp_dropped_add_mana_clause` / `_arm_ramp_grant_unimplemented_body` are redundant for
   shapes A and C when `ramp|you|` switches (not for Chancellor, Plasm Capture, Snowfall,
-  Vigorous Farming); `_EXTRA_LAND_DROP_PUT_RE` is not.
+  Vigorous Farming); `_EXTRA_LAND_DROP_PUT_RE` is not. The review's order for what is left
+  (`drafts/review-ramp-parked-clauses.md` F; its first item, the subject guard, done in fix
+  round 1): (1) the parked spend restrictions as the `restricted` fact, or three ledger rows
+  (Adarkar Unicorn, Tazri, Ice Cauldron); (2) the cards that hold `ramp|you|` or
+  `treasure_makers|you|` today only by bridges the key switch removes, each a ledger row or a
+  fix before its key slice: Plasm Capture (with Conduit's reading), Luxurious Locomotive,
+  Chancellor of the Tangle, Vigorous Farming, Racketeer Boss, Mr. House (`treasure_makers`),
+  Travel Through Caradhras (`ramp`), Averna, the Chaos Bloom (`extra_land_drop`); (3) the
+  land puts and Smoke Spirits' Aid, as scored slices.
+  Also (the owner's steer, 2026-12-15: links are built on the tree, a gap closed by adding to
+  the parse): LINK code still calls the clause grammar on clause text in four places, the
+  same pattern the parked mana clauses left, each to move into the tree (a `misparsed_shapes`
+  row or a recovery mark) shape by shape: `links/deaths.py` `_recovered_held`
+  (`opens_on_an_event(cnode.raw)`) and `_recovered_amount` (`stated_damage(cnode.raw)`);
+  `links/supplies.py` (`parse_clause(text) != "remove_counter"`, a cost leaf's text);
+  `links/draws.py` and `links/legacy.py` through `recovery.parked_discard` /
+  `escaped_discard` (`parked_discard_count(found.raw)` at link time).
 - **What the ramp lanes' three small link gaps left** (2026-12-15; ADR-0070's amendment
   "before the ramp lanes become labels: three small link gaps"; the census and scripts in
   `~/mtg/tuner-work/cause-graph/impact/ramp-link-gaps/`). Nothing reads the mana links yet.
