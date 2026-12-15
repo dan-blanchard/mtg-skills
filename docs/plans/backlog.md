@@ -17,10 +17,29 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `clause_grammar.unread_limits` over the `unread` mark; each could read a mark the
   recovery stage sets, as `recovery.escaped_discard` now does.
 
+- **The life number: what its slice left (ADR-0070's amendment "the life number").**
+  `links/life_impact.py`, `life_moved`, read by nothing in the tuner. Left: combat
+  life (lifelink, combat-damage triggers: 563 cards counted 0, `COMBAT`) for the combat
+  design; another player's life total set or doubled, a total set to a starting life,
+  and every exchange (39 cards, `UNSIZED`); a player the parse names with no side (90
+  cards: Brimstone Volley's "instead" arm); a count of the card's own counters (The One
+  Ring, counted once at the stated UNCOUNTED); a Food a repeating maker makes (read once);
+  a cost of many counters or permanents counted once with no supply capping it (Fire
+  Nation Turret, Goblin Bomb, Glass-Cast Heart, Bolas's Citadel); a per-player
+  "that player … unless they pay" or "each player who …" read as every player every
+  turn (Blood Clock, Aether Rift, Desolation); a card that enters or passes under an
+  opponent's control read as yours (Captive Audience, Witch Hunt); Enduring Angel's back
+  face doubling your mean life; Illusions of Grandeur's leave loss in the games it leaves
+  only; an "unless you pay" mana read at the condition value (Force of Nature); a modal
+  trigger's mode chosen for life alone (Glorious Sunrise). `reads.drawing_players`'
+  `controller_is_you` (phase's `Controller` read as you) is on for the life links only:
+  the card-draw and mana links still miss "Whenever you draw a card". Seven odd offers
+  open in the amendment.
+
 - **The life family's links: what the first slice left (ADR-0070's amendment "the life
   family's links").** Built and read by nothing: `links/life.py`, the views `drains` and
-  `gains_life`. Next: the number (`life_moved`, the design's slice 1) and the payoff
-  worth (slice 2). Left unread, each counted in the census
+  `gains_life`; the number `life_moved` is built (below). Next: the payoff worth (the
+  design's slice 2). Left unread, each counted in the census
   (`~/mtg/tuner-work/cause-graph/impact/life-links/census/`): life in a parked clause
   (224 cards under phase's `Unimplemented`: Grave Endeavor, Druidic Satchel, Timeline
   Culler's warp); enters tapped unless you pay life (Multiversal Passage, The Black
@@ -36,11 +55,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Mogis, God of Slaughter's "unless they sacrifice" is typed with the controller paying,
   so its link reads `opponent_decides` False; Dash Hopes' "any player may pay 5 life"
   reads `yours` (phase types the payer as the controller); an alternative or keyword
-  cost's own mana reads 0 (Deep Analysis's flashback {1}{U}); Sylvan Library's payment
-  reads as mandatory and as one payment (a choice for each of up to two cards, gated by
-  "you may draw two additional cards. If you do"); Torment of Hailfire's loss reads X and
-  drops the 3 of each repetition; Rakdos Roustabout's "the player or planeswalker it's
-  attacking" on its own becoming blocked reads `either`. The six odd offers are
+  cost's own mana reads 0 (Deep Analysis's flashback {1}{U}). (Sylvan Library's payment,
+  Torment of Hailfire's amount and Rakdos Roustabout's side are fixed: the amendment
+  "the life number".) The six odd offers are
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
