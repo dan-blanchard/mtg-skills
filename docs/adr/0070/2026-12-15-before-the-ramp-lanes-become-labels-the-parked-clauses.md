@@ -375,3 +375,32 @@ Katilda and Tazri, `_EXTRA_LAND_DROP_PUT_RE` Averna; each goes when its key swit
 label, the marked links standing for it. Lint, format, `ty` clean; the slice's tests and the
 canary pass; whole suites under an empty HOME and cache: mtg-utils 16,569 passed, 973 skipped;
 deck-forge 3,023 passed.
+
+### The owner's steer, the reviews, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The first build read the parked clauses' text inside the mana LINK code (the coordinator's
+  brief had told the builder to stop on any change to a lane, which pushed it off the tree).
+  The owner's steer, 2026-12-15: links are built on the IR, and a gap is closed by adding to the
+  parse so the IR carries it. Fix round 1 was redone on that: the facts are in the tree (a typed
+  `misparsed_shapes` row where phase has a form, a recovery mark where it has none), and the
+  slice became a scored one.
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-ramp-parked-clauses.md`):
+  merge after text fixes on the first build (its hand numbers equal the code's: Victory Chimes
+  4.5609, Reckless Endeavor 0.7880, Visions of Phyrexia 1.8014), with a finding that the reader
+  dropped a clause's subject; then, on the redone round: MERGE: no text in link code; the typed
+  rows match phase's forms for parsed look-alikes (Jetfire's "target player adds", Coldsteel
+  Heart's chosen colour); the lane changes are right; its mutation (the reader accepting any
+  subject) now fails named tests.
+- Fix round 2, after the rebase onto "link code reads the tree": that slice's guard failed on
+  two imports in `links/mana.py`; the mark types moved to `_card_ir/parked_marks.py` (a module
+  importing nothing of the package), and `recovery.is_theirs`, a reader of the node's `scope`
+  and `reading`, joined the guard's pinned list (checked by the coordinator from its body).
+- Scoring run N210 against N209 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch rebased on main cfcd92ca; ONE full dump of the head 3058c1eb (the
+  merged head's source and tests trees are equal to it) from main's checkout against main's
+  baseline `94bfa8cb…` (`~/mtg/tuner-work/cause-graph/impact/ramp-parked-clauses/dump-3058c1eb/`,
+  `verdict-mine-3058c1eb.txt`): the mana number on 30 cards, mana link facts on 46 and link
+  values on 44, none loose or errored; lanes on Desert Cenote and Victory Chimes; no removal,
+  card-draw or token number, no need page, no card basic. CI's checks pass (16,584 passed in
+  the mtg-utils suite, the guard among them).
+
