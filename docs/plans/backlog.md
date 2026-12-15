@@ -21,7 +21,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   its fix round 1).** `links/life_impact.py`, `life_moved`, read by nothing in the tuner.
   BEFORE ANYTHING READS IT: costs never really paid, counted once at full value (Fire
   Nation Turret, Goblin Bomb, Glass-Cast Heart, Bolas's Citadel, Bubbling Cauldron);
-  Desolation's and Aether Rift's dropped conditions; Blood Clock's payer (phase types
+  Desolation's and Aether Rift's dropped conditions; drawbacks whose side the link facts misread (Emberwilde Captain, Bomb Squad, Dash Hopes); Westvale Abbey's payment read once while the token count repeats its ability; an unrated drawback's two readings (in full alone, at the stated half beside a main effect: Illusions of Grandeur); Blood Clock's payer (phase types
   "unless they pay" as `Controller`: a `misparsed_shapes` row and its census, stopped in
   fix round 1); Snuff Out's alternative cost paid on every cast; Bolas's Citadel's
   pay-life casting read once; Baneclaw Marauder's, Worms of the Earth's and

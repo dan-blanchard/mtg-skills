@@ -273,6 +273,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [a sweep that spares "total power 4 or less" reads what real players lost](0070/2026-12-15-a-power-bound-keep.md)
 - 2026-12-15: [link code reads the tree, never a clause's text](0070/2026-12-15-link-code-reads-the-tree.md)
 - 2026-12-15: [before the ramp lanes become labels: the parked mana and land clauses](0070/2026-12-15-before-the-ramp-lanes-become-labels-the-parked-clauses.md)
+- 2026-12-15: [the life number](0070/2026-12-15-the-life-number.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

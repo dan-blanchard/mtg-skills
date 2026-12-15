@@ -331,4 +331,32 @@ What stays known wrong and blocks a reader (each in the backlog):
   as each player; Worms of the Earth's optional 5 damage read as certain; Pandemonium's
   opponents' creatures not read. Cursed Recording's twenty damage at seven counters read
   once at the condition value (−11.1).
+- Shown by fix round 1's verification (2026-12-15): drawbacks whose SIDE the link facts
+  misread, which the drawback fix now exposes: Emberwilde Captain (damage to the attacking
+  opponent read as yours, −3.96), Bomb Squad (the fused creature's controller read as you,
+  −3.36), Dash Hopes (any player's optional payment, −2.88). Westvale Abbey's payment is
+  read once (−0.834) while the token count repeats the ability it pays for (0.743 uses: the
+  verifier's hand value −0.743). An unrated drawback counts in full on a face with no other
+  life (City of Brass −0.846, the verifier's hand value equal) and at the stated event
+  share (0.5) beside a main effect, on top of a leave trigger's own leave share (Illusions
+  of Grandeur's −5.633 × 0.5): one reading to settle before a reader.
+
+## The reviews, the merge gate and the merge (the coordinator, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-life-number.md`) said NOT
+  YET on two code faults (the floor blind to tokens; a mandatory drawback on an unrated trigger
+  dropped), with seven hand recomputations within 1% of the code (Blood Tithe, Celestial Force,
+  Erebos, God of the Dead, Snuff Out, Toxic Deluge, Lightning Bolt, Flame Rift) and the shared
+  summing refactor read as bit-identical. Fix round 1 answered both; the same reviewer, not
+  the fixer, verified it (MERGE AFTER TEXT FIXES: the bullet above), with hand values for City
+  of Brass (equal) and Westvale Abbey (−0.743 against −0.834, recorded above).
+- The coordinator's reading G175: "target player or planeswalker" damage with no creature
+  alternative is THEIRS, not AIMED.
+- The merge gate on `be11181a` (the fix round's head, rebased onto main `a45ef99f`): the whole
+  pool compared with main's baseline: no number, link fact, link value, lane or need page of
+  any other family moved on any of 35,447 cards ("nothing the tuner reads moved": no scoring
+  run); the source stamp equal; CI's checks passed (16,617 tests in the main suite). The life
+  links and the life number are not in the kit's dump: their proof is the builder's census and
+  the reviews.
+- Nothing reads `life_moved`. The section above is the list a reader's slice must clear first.
 
