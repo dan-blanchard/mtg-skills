@@ -1584,6 +1584,11 @@ def _type_word_token(word: MirrorVariant) -> str:
 
 #: The filter controllers that name one player: a sweep of what that player
 #: controls takes one player's permanents (:attr:`DeathLink.one_player`).
+#: ``ParentTargetController`` is the controller of the object the ability
+#: names ("all other creatures its controller controls with the same name as
+#: that creature" — Declaration in Stone; "all other nonland permanents that
+#: player controls with the same name as that permanent" — Deputy of
+#: Detention): a permanent has one controller (CR 110.2).
 _ONE_PLAYER: frozenset[str] = frozenset(
     {
         "TargetOpponent",
@@ -1591,6 +1596,7 @@ _ONE_PLAYER: frozenset[str] = frozenset(
         "ScopedPlayer",
         "DefendingPlayer",
         "TriggeringPlayer",
+        "ParentTargetController",
     }
 )
 
