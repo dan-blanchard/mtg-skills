@@ -1,8 +1,9 @@
 """The board-wipe row's boundaries (ADR-0070's amendment "the board-wipe row: a
 planeswalker's ultimate and a rider are no board wipe", and the amendments "a sweep
 of the card's own combat is no board wipe" and "a sweep of one other creature's
-combat is no board wipe", and "a sweep of a creature type the card itself makes is
-a cleanup, not a board wipe"), on real cards (ADR-0056): the owner's rulings of
+combat is no board wipe", "a sweep of a creature type the card itself makes is a
+cleanup, not a board wipe" and "a kill of one combat's creatures is served as
+removal"), on real cards (ADR-0056): the owner's rulings of
 2026-12-13 and 2026-12-14."""
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS, side_share
 from mtg_utils._analysis.links.labels import (
     bounces_en_masse,
+    removes_one,
     sweeps,
     sweeps_for_a_row,
     sweeps_for_the_row,
@@ -210,6 +212,50 @@ def test_one_creatures_combat_is_no_mass_bounce():
     assert not any(bounces_en_masse(link) for link in _sweep_links("Trial // Error"))
     assert "mass_bounce" not in {s.key for s in test_signals("Trial // Error")}
     assert "mass_bounce" in {s.key for s in test_signals("Evacuation")}
+
+
+def _removal_idents(name: str) -> set[str]:
+    return {
+        f"{s.key}|{s.scope}|{s.subject}"
+        for s in test_signals(name)
+        if s.key in {"removal", "mass_removal"}
+    }
+
+
+@pytest.mark.parametrize("name", ["Venomous Breath", "Glyph of Doom", "Abu Ja'far"])
+def test_a_kill_of_one_combats_creatures_is_removal(name):
+    """ADR-0070's amendment "a kill of one combat's creatures is served as
+    removal": the owner's boundary (3) of 2026-12-13 (in the label, no board
+    wipe) and his decision of 2026-12-12 (combat-tied kills are in the
+    ``removal`` key). The ``removal`` key's view (``labels.removes_one``)
+    takes such a sweep whatever its reach; the creatures it removes are no
+    targets (CR 115.10a), so no ``target`` subject; no ``mass_removal``."""
+    links = _sweep_links(name)
+    assert links
+    assert any(link.one_combat and removes_one(link) for link in links)
+    assert _removal_idents(name) == {"removal|you|"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Exile all attacking creatures target player controls."
+        "Settle the Wreckage",
+        # "Whenever this creature becomes blocked, it deals 2 damage to each
+        # attacking creature and each blocking creature.": a damage sweep, the
+        # removal key's route, of every attacker and blocker
+        "Goblin Swine-Rider",
+    ],
+)
+def test_a_sweep_of_every_attacker_takes_nothing_from_the_one_combat_arm(name):
+    """A sweep of every attacking or blocking creature carries no
+    ``one_combat``, so the arm gives it no ``removal|you|``, and it keeps
+    ``mass_removal``."""
+    links = card_leave_links(test_card(name), side_share("theirs"))
+    assert not any(link.one_combat or removes_one(link) for link in links)
+    idents = _removal_idents(name)
+    assert "removal|you|" not in idents
+    assert any(i.startswith("mass_removal|") for i in idents)
 
 
 @pytest.mark.retirement_canary
