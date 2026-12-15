@@ -789,7 +789,10 @@ def _removal(tree: ConceptTree) -> list[Signal]:
     creature at end of combat" — Ohran Viper: the owner's decision of
     2026-12-12); damage that can only remove a planeswalker is out (Lava Axe:
     the owner's decision of 2026-12-12), as are a planeswalker's ultimate, an
-    exile, a return to hand, a fight, a sweep and lands alone (each its own key).
+    exile, a return to hand, a fight, a sweep and lands alone (each its own key);
+    a kill of the creatures in one creature's combat is in ("Destroy all
+    creatures blocking or blocked by it" — Abu Ja'far: the owner's boundary (3)
+    of 2026-12-13, no board wipe) and gives no ``target`` subject.
     A card the links cannot read yet keeps the key by a bridge-ledger row.
 
     ``removal|you|target`` beside it where a link of the view is ``targeted``

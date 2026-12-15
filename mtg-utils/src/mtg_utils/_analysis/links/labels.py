@@ -754,14 +754,22 @@ def removes_one(link: DeathLink) -> bool:
     planeswalker it's attacking" — Hellrider; the owner's decision of
     2026-12-12); an untargeted kill is in ("Whenever this creature deals
     combat damage to a creature, destroy that creature at end of combat" —
-    Ohran Viper; the owner's decision of 2026-12-12).
+    Ohran Viper; the owner's decision of 2026-12-12). A kill of the creatures
+    in ONE creature's combat (``one_combat``) is in whatever its reach: such a
+    sweep is removal by the label and no board wipe (the owner's boundary (3)
+    of 2026-12-13, :func:`sweeps_for_the_row`), and combat-tied kills are in
+    the key (the owner's decision of 2026-12-12): "Destroy all creatures
+    blocking or blocked by it" (Abu Ja'far), "Destroy all creatures that were
+    blocked by that creature this turn" (Glyph of Doom). The creatures it
+    removes are not its targets (CR 115.10a), so it gives no ``target``
+    subject (:func:`removes_a_target`).
 
     Against :func:`removes`: no exile, return to hand, fight, sacrifice a
-    player picks or may decline, sweep, other shrink, land-only link or
+    player picks or may decline, other sweep, other shrink, land-only link or
     ultimate."""
     return (
         removes(link)
-        and link.reach == "one"
+        and (link.reach == "one" or link.one_combat)
         and not _lands_only(link)
         and not link.ultimate
         and (
