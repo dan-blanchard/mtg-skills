@@ -1,20 +1,28 @@
 """Board wipe — how well a card sweeps the board (the ``board_wipe`` role).
 
-A sweep is an effect the shared lanes call one — ``mass_removal_effects`` /
-``mass_bounce_effects`` / ``mass_shrink_effects`` (``lanes.mana_and_wipes``:
-the ``mass_removal`` and ``mass_bounce`` keys' own walks, and the one-shot mass
-shrink, one-sided or not, the board-wipe role counts beside them) — or a static
-population shrink (Elesh Norn, ``static_population_shrinks``). The read takes
-those effects as the lanes hand them, vetoes included (a your-side or combat-only
-shrink, an Aura's own creature). An overload spell counts too: phase keeps only
+A sweep is what the board-wipe row's view of the links calls one
+(``labels.sweeps_for_the_row``: removal that reaches every permanent its filter
+names, no planeswalker's ultimate, no rider on one object, not one creature's
+combat, no cleanup of a creature type the card makes; ADR-0070's amendment "the
+board-wipe job read's population reads the views"): the read scores the
+instruction each such link was read from, its unit by ``DeathLink.unit_index``
+and in it the effect of the link's verb (:func:`_link_nodes`), or the
+population shrink a shrink link's unit holds (Elesh Norn,
+``static_population_shrinks``). So the view, not the read, says that a sweep of
+only your own permanents is none, nor "and all other permanents with the same
+name" trailing a targeted kill (Maelstrom Pulse), nor an exile the same ability
+returns to the battlefield (Planar Guide, Sudden Disappearance). Hand-written,
+the read's own: its swept types (a sweep of lands alone is none, nor one whose
+filter names no permanent type the read reads: a creature type, a set chosen or
+tracked); an edict of each player's and a sacrifice each player makes, which it
+has no mode for (:func:`_view_effects`); a transform back face; and a card the
+links read no sweep of at all (Raise the Palisade) keeps the hand-written walk
+(``mass_removal_effects`` / ``mass_bounce_effects`` / ``mass_shrink_effects``,
+:func:`_read_by_the_links`). An overload spell counts too: phase keeps only
 its targeted mode, and overload swaps every "target" for "each" (CR 702.96a), so
 Cyclonic Rift and Damn read as the sweeps they are cast for, their base mode's
 effect at the overload cost (``crosswalk.overload_sweep``, the lanes' own read).
-A sweep of only your own permanents, or of your own cards (Glimpse of
-Tomorrow), is not one; nor is "and all other permanents with the same name"
-trailing a targeted kill (Maelstrom Pulse); nor an exile the same ability
-returns to the battlefield (Planar Guide, Sudden Disappearance: the shared
-tree's blink return); nor one on a transform back face (Jin-Gitaxias's
+A sweep on a transform back face is none (Jin-Gitaxias's
 Great Synthesis). A spree mode costs its own additional cost (Final Showdown), and an
 enters trigger the X paid to cast its permanent (The Meathook Massacre). A clean
 sweep is one the card is cast or activated for, never one an event fires
@@ -106,6 +114,8 @@ from mtg_utils._analysis.lanes.mana_and_wipes import (
     mass_shrink_effects,
     static_population_shrinks,
 )
+from mtg_utils._analysis.links.deaths import card_leave_links, instruction_link
+from mtg_utils._analysis.links.labels import removal_links, sweeps_for_the_row
 from mtg_utils._analysis.signal_trees import derived_memo, signal_trees_for
 from mtg_utils._analysis.write_back import MISSING
 from mtg_utils._card_ir.crosswalk import (
@@ -147,6 +157,7 @@ from mtg_utils.type_line import split_type_line
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._card_ir.crosswalk import (
         AbilityUnit,
         ConceptNode,
@@ -282,6 +293,13 @@ _CARD_MANA = 1.0
 #: ``test_*_dropped_canary`` once phase types the clause. Census 2026-10-24: the
 #: commander-legal sweeps whose text limits them and whose tree carries no
 #: limit.
+#: The tag of a sacrifice each player makes of what they control ("Each player
+#: sacrifices all permanents they control that are one or more colors" — All
+#: Is Dust; Living Death): the row's view takes it as a sweep, the read has no
+#: mode for it (:func:`_mode`) nor a reading of whose permanents it takes, so
+#: it is no sweep of the read's (:func:`_view_effects`).
+_EACH_PLAYER_SACRIFICE = "Sacrifice"
+
 _CLAUSE_DROPPED: dict[str, str] = {
     "Extinction": "narrow",
     "Do or Die": "pile",
@@ -713,16 +731,121 @@ def _dropped_choice(u: AbilityUnit, filt: object) -> str | None:
     return "spares" if scope == "All" else "narrow"
 
 
-def _tree_sweeps(tree: ConceptTree, *, walker: bool) -> list[_Sweep]:
-    # Each sweep effect, by node id, with whether it sweeps only because
-    # overload made its "target" "each" (CR 702.96a-b).
-    sweeps = {
+def _walk_effects(tree: ConceptTree) -> dict[int, bool]:
+    """The sweep effects the hand-written walk finds (``mass_removal_effects``,
+    ``mass_bounce_effects``, ``mass_shrink_effects``), by node id: the path of
+    a card the links cannot read (:func:`_read_by_the_links`), kept as it was."""
+    return {
         id(c.node): overload_sweep(tree, u, c) is not None
         for u, c in (
             *mass_removal_effects(tree),
             *mass_bounce_effects(tree),
             *mass_shrink_effects(tree),
         )
+    }
+
+
+def _same_instruction(link: DeathLink, built: DeathLink | None) -> bool:
+    """Whether the link the shared builder makes of one instruction alone
+    (``deaths.instruction_link``) is ``link``'s: the same route, destination,
+    side and types."""
+    return built is not None and (
+        built.route,
+        built.to,
+        built.whose,
+        built.types,
+    ) == (link.route, link.to, link.whose, link.types)
+
+
+def _link_nodes(
+    tree: ConceptTree, link: DeathLink
+) -> tuple[AbilityUnit | None, list[ConceptNode]]:
+    """The unit a row link was read from (``DeathLink.unit_index``, as the
+    interaction job read finds it) and the instruction of that unit it reads:
+    the effect phase types with the link's verb, or for an overload link (verb
+    ``Overload``, CR 702.96a) the effect overload makes a sweep
+    (``crosswalk.overload_sweep``). Where the unit holds more than one such
+    effect, the one whose own link (``deaths.instruction_link``) is the link's
+    (:func:`_same_instruction`); none where no effect of the unit is (a sweep
+    an ability hands out, or one no unit's walk built: a keyword's)."""
+    if not 0 <= link.unit_index < len(tree.units):
+        return None, []
+    unit = tree.units[link.unit_index]
+    if link.verb == "Overload":
+        found = [c for c in unit.effects if overload_sweep(tree, unit, c) is not None]
+    else:
+        found = [c for c in unit.effects if tag_of(c.node) == link.verb]
+    if len(found) > 1:
+        found = [
+            c for c in found if _same_instruction(link, instruction_link(tree, unit, c))
+        ]
+    return unit, found
+
+
+def _view_effects(
+    tree: ConceptTree, links: Sequence[DeathLink]
+) -> tuple[dict[int, bool], list[tuple[AbilityUnit, object]]]:
+    """The sweep effects of ``tree`` the board-wipe row's view names
+    (``labels.sweeps_for_the_row``), by node id with whether overload makes
+    the sweep, and the continuous population shrinks its shrink links name
+    (``static_population_shrinks`` of the link's unit: Elesh Norn, Grand
+    Cenobite's static, Wind Shear's one-shot "get -1/-1 until end of turn").
+    Two of the view's sweeps are none of the read's: an edict of each player's
+    (``each_player`` reaching one permanent of each: "Each player sacrifices a
+    creature" — Barter in Blood; "Each player returns a creature they control
+    to its owner's hand" — Curfew), which the edict key serves and the row
+    counts by its own line (the coordinator's G152); and a sacrifice of all
+    of each player's permanents of a kind (:data:`_EACH_PLAYER_SACRIFICE`:
+    Living Death), which the read has no mode for."""
+    effects: dict[int, bool] = {}
+    statics: list[tuple[AbilityUnit, object]] = []
+    for link in links:
+        if link.card != tree.name or (link.each_player and link.reach != "all"):
+            continue
+        unit, found = _link_nodes(tree, link)
+        if unit is None:
+            continue
+        if link.route == "shrink":
+            statics.extend(
+                pair
+                for pair in static_population_shrinks(tree)
+                if pair[0] is unit and pair not in statics
+            )
+        for c in found:
+            if tag_of(c.node) != _EACH_PLAYER_SACRIFICE:
+                effects[id(c.node)] = overload_sweep(tree, unit, c) is not None
+    return effects, statics
+
+
+def _swept_filter(c: ConceptNode) -> tuple[object, set[str]]:
+    """A sweep effect's filter, and the permanent types it names."""
+    filt = (
+        getattr(c.node, "sacrifice_filter", None)
+        if tag_of(c.node) == "ChooseAndSacrificeRest"
+        else effect_filter(c.node)
+    )
+    if c.recovered_by:
+        # A sweep phase parks whole ("Destroy all creatures that aren't of a
+        # type chosen this way" — Harsh Mercy, phase v0.131.0) has no filter:
+        # the seam's reading names what it sweeps, and the unit's residue
+        # marks it gated.
+        return filt, set(c.subject) & _SWEEP_TYPES
+    return filt, set(filter_core_types(filt))
+
+
+def _tree_sweeps(
+    tree: ConceptTree, *, walker: bool, sweeps: Mapping[int, bool]
+) -> list[_Sweep]:
+    # ``sweeps``: each sweep effect, by node id, with whether it sweeps only
+    # because overload made its "target" "each" (CR 702.96a-b). The read's own
+    # swept types (hand-written): an effect naming none of them (lands alone,
+    # which no row counts; a creature type, a set chosen or tracked, which its
+    # filter's core types do not name) is none of its sweeps.
+    sweeps = {
+        id(c.node): sweeps[id(c.node)]
+        for u in tree.units
+        for c in u.effects
+        if id(c.node) in sweeps and _swept_filter(c)[1] & _SWEEP_TYPES
     }
     units = [u for u in tree.units if any(id(c.node) in sweeps for c in u.effects)]
     discount = _discount(tree)
@@ -763,34 +886,10 @@ def _tree_sweeps(tree: ConceptTree, *, walker: bool) -> list[_Sweep]:
             ov = sweeps.get(id(c.node))
             if ov is None:
                 continue
-            # An exile the unit returns to the battlefield is a flicker, never a
-            # wipe: the shared tree's blink return (``ConceptNode.returns_to``)
-            # marks it (Planar Guide).
-            if c.returns_to == "battlefield":
-                continue
             tag = tag_of(c.node)
-            filt = (
-                getattr(c.node, "sacrifice_filter", None)
-                if tag == "ChooseAndSacrificeRest"
-                else effect_filter(c.node)
-            )
-            cores = set(filter_core_types(filt))
-            if c.recovered_by:
-                # A sweep phase parks whole ("Destroy all creatures that aren't
-                # of a type chosen this way" — Harsh Mercy, phase v0.131.0) has
-                # no filter: the seam's reading names what it sweeps, and the
-                # unit's residue marks it gated.
-                cores = set(c.subject) & _SWEEP_TYPES
+            filt, cores = _swept_filter(c)
             ctrl = filter_controller(filt, u)
-            if (
-                not cores & _SWEEP_TYPES
-                or ctrl == "You"
-                or "You" in filter_owners(filt)
-            ):
-                continue
             preds = set(filter_predicates(filt)) - {"Another", "InZone", "Owned"}
-            if "SameNameAsParentTarget" in preds:
-                continue  # a targeted kill's tail (Maelstrom Pulse), not a sweep
             x_bound = _x_bounded(filt)
             if x_bound:
                 preds -= _SIZED
@@ -1219,17 +1318,37 @@ def _card_sweeps(card: dict) -> list[_Sweep]:
     # later face is intended; a modal or split face prints its own cost and
     # stays. A back face cast transformed for an alternative cost (CR 712.11a;
     # disturb, 702.146a) is dropped too; no such face sweeps.
+    if _read_by_the_links(card):
+        # The board-wipe row's view says which instructions sweep; the read
+        # scores each of them (:func:`_view_effects`).
+        links = [link for link in removal_links(card) if sweeps_for_the_row(link)]
+        read = [_view_effects(tree, links) for tree in trees]
+        effects = [found for found, _ in read]
+        shrinks = [pair for _, statics in read for pair in statics]
+    else:
+        effects = [_walk_effects(tree) for tree in trees]
+        shrinks = [pair for tree in trees for pair in static_population_shrinks(tree)]
     out = [
         s
         for i, tree in enumerate(trees)
         if i == 0 or tree.has_printed_cost
-        for s in _tree_sweeps(tree, walker=walker)
+        for s in _tree_sweeps(tree, walker=walker, sweeps=effects[i])
     ]
-    if not out:
-        shrinks = [s for tree in trees for s in static_population_shrinks(tree)]
-        if shrinks:
-            out.append(_static_sweep(shrinks))
+    if not out and shrinks:
+        out.append(_static_sweep(shrinks))
     return out
+
+
+def _read_by_the_links(card: dict) -> bool:
+    """Whether the links read a sweep of the card at all: a leave link that
+    reaches every permanent its filter names or every player it names
+    (``DeathLink.reach``, ``each_player``), whether or not the row's view
+    takes it. A card with none (Raise the Palisade, Consuming Tide, Avatar's
+    Wrath: the bridge ledger keeps their board-wipe keys) is read by the
+    hand-written walk (:func:`_walk_effects`), as before."""
+    return any(
+        link.reach == "all" or link.each_player for link in card_leave_links(card)
+    )
 
 
 def _lethal(s: _Sweep) -> bool:

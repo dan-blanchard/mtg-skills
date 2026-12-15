@@ -6,6 +6,7 @@ from dataclasses import replace
 import pytest
 
 from mtg_utils._analysis.job_quality import board_wipe, job_score
+from mtg_utils._analysis.links.labels import removal_links, sweeps_for_the_row
 from mtg_utils._analysis.signal_trees import signal_trees_for
 from mtg_utils.testkit import test_card, test_phase_records, test_signals
 
@@ -382,8 +383,12 @@ def test_the_sources_own_power_is_its_printed_power():
     (sweep,) = board_wipe._sweeps(card)
     assert sweep.mag == 2
     (tree,) = signal_trees_for(card, bulk=card)
+    links = [link for link in removal_links(card) if sweeps_for_the_row(link)]
+    effects, _ = board_wipe._view_effects(tree, links)
     for printed, mag in ((5, 5), (-1, 0)):
-        (sweep,) = board_wipe._tree_sweeps(replace(tree, power=printed), walker=False)
+        (sweep,) = board_wipe._tree_sweeps(
+            replace(tree, power=printed), walker=False, sweeps=effects
+        )
         assert sweep.mag == mag
 
 
@@ -606,3 +611,4 @@ def test_a_kicked_sweep_costs_its_kicker_and_spares_only_the_deck_s_types():
     assert board_wipe.features(slinn)["cost"] == 9.0
     assert board_wipe.features(slinn)["spares"] == 1.0
     assert board_wipe.features(slinn, bears)["spares"] == 0.0
+
