@@ -216,7 +216,7 @@ def sweeps_for_the_row(link: DeathLink) -> bool:
         sweeps(link)
         and removes_for_the_row(link)
         and not link.rider
-        and not link.own_combat
+        and not link.one_combat
     )
 
 

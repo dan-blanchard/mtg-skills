@@ -2161,29 +2161,44 @@ def _by_its_arms(filt: object, test: Callable[[object], bool]) -> bool:
     return tag == "Typed" and test(filt)
 
 
-def _in_combat_with_its_source(filt: object) -> bool:
+#: The objects a ``CombatRelation`` names, each ONE object the ability names:
+#: its source ("all creatures blocking or blocked by it" — Abu Ja'far), its
+#: target ("all creatures blocking or blocked by target creature" — Trial //
+#: Error) and the target an earlier instruction chose ("all creatures that
+#: were blocked by that creature this turn" — Glyph of Doom).
+_ONE_COMBAT_SUBJECTS: frozenset[str] = frozenset(
+    {"Source", "ParentTarget", "AnaphoricTarget"}
+)
+
+
+def _in_combat_with_one_object(filt: object) -> bool:
     return any(
         tag_of(prop) == "BlockingSource"
         or (
             tag_of(prop) == "CombatRelation"
-            and getattr(prop, "subject", None) == "Source"
+            and getattr(prop, "subject", None) in _ONE_COMBAT_SUBJECTS
         )
         for prop in list_field(filt, "properties")
     )
 
 
-def combat_with_its_source(filt: object) -> bool:
-    """Whether a filter names only creatures by their combat with the
-    ability's own source: phase's ``BlockingSource`` ("each creature blocking
-    it" — Battle-Scarred Goblin) or ``CombatRelation`` on ``subject: Source``
-    ("all creatures blocking or blocked by it" — Abu Ja'far; "all creatures
-    blocked by this creature" — Wall of Nets). A blocking creature blocks the
-    attacking creatures chosen for it, and an attacking creature with blockers
-    declared for it is a blocked creature (CR 509.1g, 509.1h). A
-    ``CombatRelation`` on a target or an earlier reference ("all creatures
-    blocking or blocked by target creature" — Trial // Error) is another
-    creature's combat, and no such filter."""
-    return _by_its_arms(filt, _in_combat_with_its_source)
+def combat_with_one_object(filt: object) -> bool:
+    """Whether a filter names only creatures by their combat with ONE object
+    the ability names: phase's ``BlockingSource`` ("each creature blocking
+    it" — Battle-Scarred Goblin) or ``CombatRelation`` on one object
+    (:data:`_ONE_COMBAT_SUBJECTS`): the ability's source ("all creatures
+    blocked by this creature" — Wall of Nets), its target ("Return all
+    creatures blocking or blocked by target creature to their owner's hand" —
+    Trial // Error) or an earlier instruction's target ("Choose target
+    creature. At this turn's next end of combat, destroy all creatures that
+    blocked or were blocked by it this turn" — Venomous Breath). A blocking
+    creature blocks the attacking creatures chosen for it, and an attacking
+    creature with blockers declared for it is a blocked creature, and remains
+    one even if all the creatures blocking it are removed from combat (CR
+    509.1g, 509.1h). Every attacking or blocking creature (phase's
+    ``Attacking`` / ``Blocking``: "Exile all attacking creatures target player
+    controls" — Settle the Wreckage) is no such filter."""
+    return _by_its_arms(filt, _in_combat_with_one_object)
 
 
 def sweep_rider(filt: object) -> str:

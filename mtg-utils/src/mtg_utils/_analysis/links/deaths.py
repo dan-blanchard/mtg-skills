@@ -94,7 +94,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_breadth,
     cast_with_keyword_name,
     chosen_by_a_scoped_player,
-    combat_with_its_source,
+    combat_with_one_object,
     corrected_scope,
     cost_mana_value,
     counter_kind_any,
@@ -1000,16 +1000,25 @@ class DeathLink:
     #: ``""`` otherwise: "all permanents attached to creatures" (End
     #: Hostilities) is attached to every creature.
     rider: str = ""
-    #: Whether the creatures it takes are named by their combat with the
-    #: card's own creature: its filter names them by their combat with the
-    #: ability's source (``reads.combat_with_its_source``: "each creature
+    #: Whether the creatures it takes are named by their combat with ONE
+    #: object the ability names, whichever it is: its filter names them by
+    #: their combat with the ability's source, its target or an earlier
+    #: instruction's target (``reads.combat_with_one_object``: "each creature
     #: blocking it" — Battle-Scarred Goblin; "all creatures blocking or blocked
-    #: by it" — Abu Ja'far). Every attacking or blocking creature, whoever it
-    #: fights (CR 508.1k, 509.1g), is not, on whatever ability: "Exile all
-    #: attacking creatures target player controls" (Settle the Wreckage);
-    #: "Whenever this creature becomes blocked, it deals 2 damage to each
-    #: attacking creature and each blocking creature" (Goblin Swine-Rider).
-    own_combat: bool = False
+    #: by target creature" — Trial // Error; "destroy all creatures that were
+    #: blocked by that creature this turn" — Glyph of Doom), or a clause phase
+    #: left unparsed states such a relation (the recovery stage's mark "a
+    #: combat relation", ``clause_grammar.stated_limits``: "it deals 2 damage
+    #: to each creature blocking it" on an Equipment's creature —
+    #: Trailblazer's Torch; on the trigger's own object — Ib Halfheart, Goblin
+    #: Tactician; "for each creature that dealt damage to this creature this
+    #: turn, destroy that creature" — Giant Albatross). Every attacking or
+    #: blocking creature, whoever it fights (CR 508.1k, 509.1g), is not, on
+    #: whatever ability: "Exile all attacking creatures target player
+    #: controls" (Settle the Wreckage); "Whenever this creature becomes
+    #: blocked, it deals 2 damage to each attacking creature and each blocking
+    #: creature" (Goblin Swine-Rider).
+    one_combat: bool = False
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (the record's payments the whitelist does not
     #: measure, :func:`use_record_facts`), its activation
@@ -1316,7 +1325,7 @@ def _death_link(
     counter_uses: Uses | None = None,
     branch: tuple[Branch, ...] = (),
     rider: str = "",
-    own_combat: bool = False,
+    one_combat: bool = False,
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -1373,7 +1382,7 @@ def _death_link(
         counter_uses=counter_uses,
         branch=branch,
         rider=rider,
-        own_combat=own_combat,
+        one_combat=one_combat,
     )
 
 
@@ -2303,7 +2312,7 @@ def _link(
         # this creature" — Heart Wolf), is no narrowing of what that target is
         narrowed=narrowed,
         rider=sweep_rider(target),
-        own_combat=combat_with_its_source(event or target),
+        one_combat=combat_with_one_object(event or target),
         spares=spares,
         amount_x=_amount_is_x(node),
         targets=effect_target_count(root, node)
@@ -6088,8 +6097,13 @@ def _link_blockers(link: DeathLink) -> tuple[str, ...]:
 #: untyped (``ConceptNode.unread``) puts on a link: the creatures in combat
 #: with the card (``impact.per_use`` reads it), a combat state, a quality the
 #: number has no share for (``impact.Board.other_narrowing``).
+#: The recovery stage's mark of a stated combat relation with ONE object
+#: (``clause_grammar.stated_limits``' "combat relation": "blocking it",
+#: "blocked by target", "that dealt damage to this creature"), which also
+#: sets ``DeathLink.one_combat`` (:func:`_with_unread`).
+_ONE_COMBAT_MARK = "a combat relation"
 _UNREAD_NARROWINGS: dict[str, str] = {
-    "a combat relation": "CombatRelation",
+    _ONE_COMBAT_MARK: "CombatRelation",
     "a combat state": "Blocking",
     "a chosen quality": "Unread",
     "a narrowing": "Unread",
@@ -6099,7 +6113,9 @@ _UNREAD_NARROWINGS: dict[str, str] = {
 def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
     """``link`` with the limits its ability's text states and no node carries
     (``ConceptNode.unread``): a narrowing (:data:`_UNREAD_NARROWINGS`), the
-    creatures kept, whose, one player. A stated condition is the record's
+    creatures kept, whose, one player, the creatures in combat with one
+    object (:data:`_ONE_COMBAT_MARK`: ``one_combat``, as the typed filter's
+    ``reads.combat_with_one_object``). A stated condition is the record's
     (``terms.open_conditions`` reads the "a condition" mark, so
     ``conditional`` already holds it); its word is added here. The ability's
     words for them are its ``unpriced`` (:func:`ability_blockers`)."""
@@ -6121,6 +6137,7 @@ def _with_unread(link: DeathLink, unread: tuple[str, ...]) -> DeathLink:
         kept_in_all=link.kept_in_all and keeps == link.keeps,
         narrowed=tuple(sorted({*link.narrowed, *tokens})),
         one_player=link.one_player or ("one player" in unread and link.reach == "all"),
+        one_combat=link.one_combat or _ONE_COMBAT_MARK in unread,
     )
 
 
