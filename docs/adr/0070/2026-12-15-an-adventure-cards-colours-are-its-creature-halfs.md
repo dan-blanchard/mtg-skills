@@ -36,7 +36,7 @@ characteristics are an Adventure or an Omen spell (CR 715.2a, 720.2a, 205.3k), s
 normal half is the other. No face index is assumed (on every record of the bulk it is the
 first face, `layouts.json`). Where the faces name no single such face, the record's own
 `colors` stand. The module now imports `type_line`, which the trees import already and
-which imports nothing of the package, so the tree store's closure is unchanged.
+which imports nothing of the package, so the tree store's closure gains no module (its key changes with `card_colours.py`'s bytes).
 
 **The census of layouts** (`layouts.py`, `layouts.json`, in
 `~/mtg/tuner-work/cause-graph/impact/adventure-colours/`): of the layouts whose records
@@ -56,7 +56,7 @@ their outputs):
 - 42 records change colours, all `adventure` (36 legal in Commander, 40 in Historic
   Brawl). The normal half colorless (9): Glamdring, Foe-hammer (a blue Adventure), The
   Arkenstone (white), My Precious (black), five Town lands with a coloured Adventure
-  (Ishgard, the Holy See; Midgar, City of Mako) and one card legal nowhere. The normal half one colour,
+  (Ishgard, the Holy See; Midgar, City of Mako) and Value Town, a Town land legal nowhere. The normal half one colour,
   the inset half another (33): Mosswood Dreadknight green (Dread Whispers black); Kellan,
   Daring Traveler white (Journey On green); Disruptive Stormbrood green (its Omen, Petty
   Revenge, black). Each read from its text (`cards.txt`, `proof-kit card`): the colours of
@@ -97,7 +97,9 @@ normal face's colours misread; `get_colors` made the shared read; the need and
 `object_facts` put back to the record's `colors`). The whole mtg-utils suite: 16,474
 passed, 973 skipped, 1 failed (`test_proof_kit.py::test_an_interrupt_keeps_the_lock_and_starts_nothing[2]`,
 a signal-timing test of the kit this slice does not touch; it passes on its own, 3 of
-3); the whole deck-forge suite: 3,023 passed (each under an empty HOME and cache). The
+3; the same test failed in the wipe-job-read slice's run
+(`impact/wipe-job-read/pytest-mtg-utils.txt`) and passes in CI: a timing flake under load, in
+the backlog); the whole deck-forge suite: 3,023 passed (each under an empty HOME and cache). The
 standing checks: PASS (a/b 40 PASS, c PASS; `standing-checks-c37a7bfa.txt`).
 
 **What stays known wrong.**
@@ -107,7 +109,11 @@ standing checks: PASS (a/b 40 PASS, c PASS; `standing-checks-c37a7bfa.txt`).
   casting colours).
 - Hela, Mistress of Darkness // Dark Tutor reads its record's union (both halves black).
 
-**Odd offers (both readings; nothing decided).**
+No test tells the subtype test from taking the first face: every adventure record lists its
+normal half first (`layouts.json`), so the subtype test guards a record order the bulk does
+not show (the independent review's mutation).
+
+**Odd offers (both readings; settled at merge by the coordinator's G173: each as built).**
 
 1. Restricted mana (`restricted_mana_pays`, "the spell cast") on an adventure card: (a) as
    built, the normal half's colours (the card cast as itself: mana only for colorless
