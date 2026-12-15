@@ -72,7 +72,7 @@ The caster's pooled figure the coordinator's record gives, 0.357, is that popula
 loss BEFORE the baseline is subtracted (0.357 real, 0.011 baseline); the file carries
 both, and the number reads the corrected 0.346, the owner's reading on both sides.
 
-### The fact (commit d0c150e2)
+### The fact (commit aa1b445c)
 
 `reads.total_power_kept` (crosswalk, shared): a `ChooseAndSacrificeRest`'s fixed
 `total_power_cap`, read from the tree; the leave link carries it as `DeathLink.keeps_power`
@@ -81,7 +81,7 @@ board-wipe job read's spared power (`job_quality/board_wipe._spared_power`) read
 helper, its values unchanged. No card name and no oracle text; phase writes the bound on
 both cards, so no correction row and no canary.
 
-### The input (commit 65b67833)
+### The input (commit 39f72a2f)
 
 `mtg-utils/src/mtg_utils/data/power_bound_keep.json` (the data folder is the package's,
 `mtg_utils/data/`, beside `general_inputs.json`), written by
@@ -96,9 +96,10 @@ range, the control levels and a thin mark (under 30 casts), and each side's pool
 cast over every cast (read on limited by the fix round's reading); the rule past the table
 (stated) and for another bound (carried).
 
-### The reading (commit 55eccec5, fix round 1; first built in 25577394)
+### The reading (commit 42dd38b2, fix round 1; first built in 1d8eb50d)
 
-Such a sweep is timed as one (`impact._timed_sweep` no longer refuses a power bound), so its
+Such a sweep is timed as one, as on main (both cards read Wrath of God's cast turns before
+the slice; the first build refused the bound and the fix round restored it), so its
 uses are the timed-sweep class's ("sweep_spell": E29's sweep row with rule C's delay, the
 cast turns Wrath of God reads: `uses_by_turn`, `spell_class`, `_readings`). In
 `impact.per_use`:
@@ -131,7 +132,7 @@ cast turns Wrath of God reads: `uses_by_turn`, `spell_class`, `_readings`). In
 ### The census
 
 `~/mtg/tuner-work/cause-graph/impact/power-bound-keep-build/` (`census.py`,
-`census_report.py`, `census.json`, `census.txt`, rerun on 55eccec5): every card of the kit
+`census_report.py`, `census.json`, `census.txt`, rerun on 42dd38b2): every card of the kit
 baseline's pool (35,447, main e20b32bf), every leave link on the controller's share and
 another player's, built on main and on the branch, 0 errors on either.
 
@@ -139,7 +140,7 @@ another player's, built on main and on the branch, 0 errors on either.
   Confrontation, `keeps_power` None to 4 on the `ChooseAndSacrificeRest` link; no other
   card carries the fact.
 - Removal numbers, opposing / own creatures a game (and a use), before the slice, as first
-  built (25577394), and now; Wrath of God beside them:
+  built (1d8eb50d), and now; Wrath of God beside them:
 
 | board | card | before | first built | now, a game | now, a use |
 |---|---|---|---|---|---|
@@ -192,7 +193,7 @@ Your side: uses 0.77329 x the caster's table at 2.73 (rows 2 to 3: 0.3166 + 0.73
 arithmetic, no keep: the sum of uses x 3 x 1.233 x the mean, 6.18786 (code 6.1878611), and
 0.73114 x 2.73 = 1.99601 (code 1.9960122), unchanged.
 
-### Proof (fix round 1, on 55eccec5)
+### Proof (fix round 1, on 42dd38b2)
 
 - Tests on real cards (`tests/mtg-utils/test_links_power_bound_keep.py`, through
   `mtg_utils.testkit`, numbers through `impact` and `card_per_use`): the bound read from
@@ -216,7 +217,7 @@ arithmetic, no keep: the sum of uses x 3 x 1.233 x the mean, 6.18786 (code 6.187
   read 3.71 removals a game, just under the stopgap floor, one card short (seven under the
   old five); the test is `test_a_printed_precon_against_the_stopgap_and_five`.
 - The census above: two cards' link facts, no others; 0 errors.
-- The quick comparison against main e20b32bf's baseline (`quick-55eccec5/`,
+- The quick comparison against main e20b32bf's baseline (`quick-42dd38b2/`,
   `quick-verdict-r1.txt`): numbers moved on exactly the census's two cards (theirs, yours,
   events; no row moves, wipe_row moved in the first build only); lanes changed on 0 cards;
   card basics on 0; 0 loose or errored links; link facts differ on every card with a leave
@@ -224,8 +225,8 @@ arithmetic, no keep: the sum of uses x 3 x 1.233 x the mean, 6.18786 (code 6.187
   above change; need pages (Commander 313 of 503, Historic Brawl 186 of 342) change only by
   the two cards' values and places (`need-pages-r1.txt`, `need_pages.py`); the clean-card
   samples equal.
-- The standing checks (`standing-checks-55eccec5.txt`): PASS (a/b 40 PASS, c PASS), equal
-  to the first build's (25577394) but for the commit and run time. Against the last run on
+- The standing checks (`standing-checks-42dd38b2.txt`): PASS (a/b 40 PASS, c PASS), equal
+  to the first build's (1d8eb50d) but for the commit and run time. Against the last run on
   main's ancestor 5b7b7a79 one informational row of check b differs (the "enters" group
   0.997 to 0.998, the twenty new sets' rank 0.515 to 0.517), by Detention Sphere (OTJ,
   0.4076 to 0.6485 per seen copy), which main's distinct-from slice moved in e20b32bf; no
@@ -236,6 +237,14 @@ arithmetic, no keep: the sum of uses x 3 x 1.233 x the mean, 6.18786 (code 6.187
   `pytest-mtg-utils-r1.txt`, `pytest-deck-forge-r1.txt`); ruff, ruff format and `ty` clean.
 
 ### What stays known wrong
+
+- The table is by creature count on limited's creatures; a Commander or Brawl board's
+  creatures, a commander among them, may be bigger, so each player keeps fewer: unmeasured,
+  and a further reason both sides may read low.
+- The row the tuner reads (single casts, no other removal ability: 382 casts at three
+  creatures, 1.594) is bracketed, not itself re-derived: the independent re-derivation
+  took every single cast (394 casts, 1.595) and the casts with no ability at all (321,
+  1.587).
 
 - THE CARRIED READING RUNS LOW. On limited the same reading (the table at the board a timed
   sweep is cast into) gives 1.512 opposing creatures a use where the card measured 2.366, 36%
@@ -267,8 +276,8 @@ uses, as first built):
 - The first reading, the table over the spread every own turn pooled (the kept count's
   path): 2.3326 / 0.7757 and 2.2913 / 0.7620. Rejected: it did not reproduce the
   measurement on its own population (limited 0.92 a use against 2.366 a cast).
-- The spread at rule C's cast turns: 2.8286 / 0.8568 and 3.0059 / 0.9283. Rejected: no
-  piece of the timed-sweep path carries a spread at the cast turn, and the turn's spread is
+- The spread at rule C's cast turns: 2.8286 / 0.8568 and 3.0059 / 0.9283. Rejected: the timed-sweep path reads a mean at the cast turn; the turn's spread (`Board.spread`) is
+  the plain board, without the fuller board a timed sweep is cast into (`timed_sweep`), and the turn's spread is
   the plain board, without the fuller board a timed sweep is cast into (`timed_sweep`).
 - The measured pooled loss a cast on every board (at the timed-sweep uses now read):
   5.4879 / 0.2672 and 5.1888 / 0.2527. Rejected off limited: it carries limited's casts'

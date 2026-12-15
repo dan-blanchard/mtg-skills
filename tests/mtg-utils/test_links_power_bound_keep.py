@@ -1,11 +1,12 @@
 """A sweep that spares "total power 4 or less" reads what real players lost
 (ADR-0070's amendment of that name; the owner's decision of 2026-12-15): the
 link carries the power bound read from phase's tree (``DeathLink.keeps_power``),
-and the removal number reads the measured loss by creature count
-(``data/power_bound_keep.json``) over the board's spread. Real cards only
+and the removal number reads the measured loss (``data/power_bound_keep.json``):
+on limited the measured loss a cast, on Brawl and Commander the table at the
+board a timed sweep is cast into (carried). Real cards only
 (``mtg_utils.testkit``); numbers through the public entry on the real boards,
 each inside a two-sided range around a value computed by hand
-(``~/mtg/tuner-work/cause-graph/impact/power-bound-keep-build/hand-recomputation.txt``)."""
+(``~/mtg/tuner-work/cause-graph/impact/power-bound-keep-build/hand-recomputation-r1.txt``)."""
 
 from __future__ import annotations
 
