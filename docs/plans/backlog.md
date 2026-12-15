@@ -68,23 +68,31 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
-- **The counter family's links: what the first slice left (ADR-0070's amendment "the
-  counter family's links").** Built and read by nothing: `links/countering.py`, the views
-  `counters_a_spell`, `counters_hard`, `counters_an_ability`. Next: the counterspell
-  number (the amendment's "What the number will need": an opponent's casts by kind while
-  you hold mana open, an "unless" paid, are unmeasured). Parse gaps (the census,
-  `~/mtg/tuner-work/cause-graph/impact/counter-links/census/classes.txt`): a counter in a
-  parked clause (10 cards: Cephalid Shrine, Grip of Amnesia, Repulsive Mutation, Thassa's
-  Intervention, Whirlwind Denial; Dragon's Disciple is a ward grant, not a parked clause; Goblin Artisans' lost-flip counter, dropped by `reads.effect_child_items`); BEFORE THE NUMBER READS `narrowed`, `repeatable` OR `counters_hard` (the review's eight faults, the amendment's last section): a narrowing inside an `Or` target dropped (Tale's End, Consign to Memory, Louisoix's Sacrifice), an ability counter's source dropped by phase (Brown Ouphe), once-an-object triggers read repeatable (Kadena's Silencer), becomes-target triggers with no narrowing or limit (Kira), Thrull Wizard's second payment option, Counterflux's overload and Chancellor of the Annex with no link, Mages' Contest unread, the `GenericEffect` reason, and the view changes of the coordinator's G176 (`counters_hard` without hand or library destinations; becomes-target triggers out of `counters_a_spell`; ward a later keyword link); an object the tree names nothing on
-  the stack for (Swallowed by Leviathan's `Any`, Verdant Command's untyped target,
-  Nullstone Gargoyle's `Unknown` trigger mode, Strict Proctor); Hinder's "top or bottom
-  of its owner's library" typed as a move to the graveyard (a `misparsed_shapes` row);
-  Reality Smasher's dropped "an opponent controls"; Equinox's and Grimoire Thief's
-  dropped narrowing; Mage's Attendant's token ability, absent from the concept tree's
-  `Token` node (the signal trees synthesise it). Known wrong: a grant until end of turn
-  read as lasting (Psychic Trance); a spree mode's own cost unread (Three Steps Ahead).
-  Left: ward (702.21a; 219 cards, and ward granted to others) and the six odd offers,
-  each with both readings in the amendment, for the coordinator.
+- **The counter family's links: what is left (ADR-0070's amendments "the counter
+  family's links" and "the counter links: the review's faults fixed at their cause").**
+  Built and read by nothing: `links/countering.py`, the views `counters_a_spell`,
+  `counters_hard`, `counters_an_ability`, `counters_what_targets`. Next: the counterspell
+  number (the amendments' "What the number will need"). The review's faults are fixed
+  but these, each stopped on with its reason in the second amendment: Thrull Wizard's
+  "{B} or {3}" reads {B} alone (a `misparsed_shapes` row writing phase's `OneOf` cost);
+  Denied!'s "if a card with the chosen name is revealed" (no typed condition in phase);
+  Chancellor of the Annex's opening-hand counter (parked whole); an ability counter's
+  source phase drops (Brown Ouphe, Ouphe Vandals, Ayesha Tanaka, Green Slime, Interdict:
+  `StackAbility` has no source field); Mages' Contest (its bidding parked). A shared fix
+  of `deaths._narrowing` for an `Or` with one unnarrowed arm would move 87 legal cards'
+  leave links (`~/mtg/tuner-work/cause-graph/impact/counter-link-fixes/or-shared-fix.txt`:
+  Airship Crash, Boseiju, Who Endures, Atraxa's Fall …): a scored slice of the removal
+  family. Parse gaps: a counter in a parked clause (Cephalid Shrine, Grip of Amnesia,
+  Repulsive Mutation, Thassa's Intervention, Whirlwind Denial); an object the tree names
+  nothing on the stack for (Swallowed by Leviathan's `Any`, Verdant Command's untyped
+  target, Nullstone Gargoyle's `Unknown` trigger mode, Strict Proctor); Hinder's "top or
+  bottom of its owner's library" typed as a move to the graveyard; Reality Smasher's
+  dropped "an opponent controls"; Equinox's and Grimoire Thief's dropped narrowing; Mage's
+  Attendant's token ability. Known wrong: a grant until end of turn read as lasting
+  (Psychic Trance); a spree mode's own cost unread (Three Steps Ahead); Goblin Artisans'
+  link carries no coin-flip branch; "you or a permanent you control" reads `targeting`
+  `yours` (Parnesse, Unsettled Mariner); a ward an animation or an instruction grants
+  (Hall of Storm Giants) has no link.
 - **The job read's `unconditional`: what the fight slice left (ADR-0070's amendment "the job
   read's 'unconditional': a fight is none").** A fight, a bite and a subtype are
   conditions now (G144; Warbriar Blessing 0.57 to 0.42, under Sheltered by Ghosts). Left,
