@@ -155,7 +155,8 @@ X times, through the card family's repeat read, `draws.repeated_amount`, now sha
 damage to the player or planeswalker an attacking creature of yours attacks is an
 opponent's with `any_target` (Hellrider; CR 506.2: the defending player "may be
 attacked"; 508.1b), by the shared read of the attacking player
-(`reads.triggering_actor_side`), an attacker of any side keeping `either`; and odd offer
+(`reads.triggering_actor_side`), an attacker the read cannot place keeping `either` (Mage Slayer's equipped creature; Rakdos
+Roustabout, a miss); and odd offer
 1 (below). No card-draw fact moved with the two shared reads.
 
 **What it leaves out.** The number (`life_moved` of the design's slice 1 is not built:
@@ -164,7 +165,14 @@ poison (104.3d) and commander damage (903.10a), later families; Phyrexian mana's
 ward's; lifelink on a token the card makes (48 cards: Sorin, Lord of Innistrad; Legion's
 Landing); lifelink granted for a while (Vito, Thorn of the Dusk Rose).
 
-**What stays known wrong** (the backlog): parked clauses read nothing (224 cards' phase
+**What stays known wrong** (the backlog): Sylvan Library's payment reads as mandatory and as one
+payment: "pay 4 life or put the card on top" is a choice for each of up to two cards (8
+life at most), and the whole is gated by "you may draw two additional cards. If you do"
+(`optional` and `conditional` read False, amount 4); Torment of Hailfire's loss reads X
+(`amount_kind` `x`) and drops the 3 of each repetition (the shared repeat read keeps a
+counted repeat's count alone); Rakdos Roustabout's "the player or planeswalker it's
+attacking", set off by its own becoming blocked, reads `either` (the attacking player is
+read only for an attack trigger); parked clauses read nothing (224 cards' phase
 text says life under an `Unimplemented`: Grave Endeavor, Druidic Satchel, Timeline
 Culler's warp); enters-tapped-unless-you-pay-life (Multiversal Passage, The Black Gate)
 and a cast permission paid in life from an instruction (Inside Information) have no

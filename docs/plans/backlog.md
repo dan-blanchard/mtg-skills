@@ -25,7 +25,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Mogis, God of Slaughter's "unless they sacrifice" is typed with the controller paying,
   so its link reads `opponent_decides` False; Dash Hopes' "any player may pay 5 life"
   reads `yours` (phase types the payer as the controller); an alternative or keyword
-  cost's own mana reads 0 (Deep Analysis's flashback {1}{U}). The six odd offers are
+  cost's own mana reads 0 (Deep Analysis's flashback {1}{U}); Sylvan Library's payment
+  reads as mandatory and as one payment (a choice for each of up to two cards, gated by
+  "you may draw two additional cards. If you do"); Torment of Hailfire's loss reads X and
+  drops the 3 of each repetition; Rakdos Roustabout's "the player or planeswalker it's
+  attacking" on its own becoming blocked reads `either`. The six odd offers are
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
