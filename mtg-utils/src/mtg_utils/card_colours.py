@@ -20,13 +20,18 @@ def card_colours(record: Mapping) -> frozenset[str] | None:
     indicator (CR 105.2, 202.2, 202.2e). The record's own ``colors`` where it
     carries them: a single-faced card's, a split or aftermath card's two halves
     combined (CR 709.4), a flip card's and an adventurer card's as the record
-    unions them. A ``transform``, ``modal_dfc`` or meld record carries none at its
-    top level, only per face, and is read by its FRONT face (``card_faces[0]``):
+    unions them (an adventurer card's both halves', though CR 715.4 gives the card
+    its creature half's alone: a reading not settled here). A ``transform`` or
+    ``modal_dfc`` record carries none at its top level, only per face, and is read
+    by its FRONT face (``card_faces[0]``), as a ``prepare`` record is (its normal
+    characteristics are its first face's, CR 722.2):
     "While a double-faced card is outside the game or in a zone other than the
     battlefield or stack, it has only the characteristics of its front face" (CR
     712.8a), and "While a double-faced permanent has its front face up, it has only
-    the characteristics of its front face" (CR 712.8d). A colour indicator the
-    record carries at its top level (its front face's) is added (CR 202.2e).
+    the characteristics of its front face" (CR 712.8d). A colour indicator's
+    colours (CR 202.2e) are among the ``colors`` the record or its face carries
+    (MTGJSON's and Scryfall's ``colors`` both hold them), so the top-level
+    ``color_indicator`` is not read again.
 
     A reader of ONE named face (a back face on purpose) reads that face's own
     ``colors`` instead."""
@@ -34,7 +39,4 @@ def card_colours(record: Mapping) -> frozenset[str] | None:
     if colours is None:
         faces = record.get("card_faces") or ()
         colours = faces[0].get("colors") if faces else None
-    indicator = record.get("color_indicator")
-    if colours is None and indicator is None:
-        return None
-    return frozenset(colours or ()) | frozenset(indicator or ())
+    return None if colours is None else frozenset(colours)

@@ -178,3 +178,26 @@ def test_sort_order_artifact_first_then_color() -> None:
     groups = discover_tokens(deck, by_name, by_id, log_warn=lambda _m: None)
     names = [g["token"]["name"] for g in groups]
     assert names == ["Treasure", "Soldier", "Zombie", "Beast"]
+
+
+def test_a_double_faced_token_sorts_by_its_front_faces_colour() -> None:
+    """A double-faced token's record carries its colours per face, none at its
+    top level: it sorts by its front face's (CR 712.8a), not as colorless."""
+    front_blue = {
+        **_token("Fictional Dawn", oid="dawn", type_line="Token Creature — Spirit"),
+        "card_faces": [
+            {"name": "Fictional Dawn", "colors": ["U"]},
+            {"name": "Fictional Dusk", "colors": ["B"]},
+        ],
+    }
+    del front_blue["colors"]
+    green = _token("Fictional Grove", oid="grove", type_line="Token Creature — Elf")
+    green["colors"] = ["G"]
+    src1 = _src("X", parts=[_all_part(green)])
+    src2 = _src("Y", parts=[_all_part(front_blue)])
+    by_name = {"x": src1, "y": src2}
+    by_id = {t["id"]: t for t in (green, front_blue)}
+    deck = {"cards": [{"name": n, "quantity": 1} for n in ("X", "Y")]}
+
+    groups = discover_tokens(deck, by_name, by_id, log_warn=lambda _m: None)
+    assert [g["token"]["name"] for g in groups] == ["Fictional Dawn", "Fictional Grove"]

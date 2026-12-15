@@ -444,3 +444,19 @@ def test_layout_returns_lookup_art_tier_and_key(monkeypatch) -> None:
     )
     assert layout.art_tier == "subtype"
     assert layout.art_key == "wolf"
+
+
+def test_a_double_faced_cards_colour_tag_is_its_front_faces() -> None:
+    """Etali, Primal Conqueror is red (its back face red and green); the record
+    carries the colours per face only (CR 712.8a)."""
+    from mtg_utils.testkit import test_card
+
+    layout = compute_layout(
+        test_card("Etali, Primal Conqueror // Etali, Primal Sickness"),
+        slot=0,
+        page_w=LETTER_W,
+        page_h=LETTER_H,
+        is_token=False,
+        measure_width=fixed_width,
+    )
+    assert layout.color_tag == "{R}"
