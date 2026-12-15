@@ -35,6 +35,9 @@ where a count or an offer is made.
   puts cards at its controller's disposal, does so only when aimed at a
   permanent of its own, and lets them choose among cards with none gained
   (the card family). Nothing reads them yet.
+* :func:`drains` and :func:`gains_life` — the ways a card's own text makes
+  another player lose life or be dealt damage, and makes its controller gain
+  life (the life family). Nothing reads them yet.
 * :func:`blinks` / :func:`card_blink_links`, :func:`blinks_others` and
   :func:`blinks_itself` (:data:`BLINK_KEY_VIEWS`) — the exiles that come
   straight back to their controller, those a maker can aim at another
@@ -79,6 +82,7 @@ from mtg_utils._analysis.links.impact import (
     use_value,
     weighed_outcomes,
 )
+from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
 from mtg_utils._analysis.links.outcomes import never
@@ -525,6 +529,41 @@ def selects_cards(link: DrawLink) -> bool:
 def select_links(card: dict) -> tuple[DrawLink, ...]:
     """The card's links in the selecting label (:func:`selects_cards`)."""
     return tuple(link for link in card_draw_links(card) if selects_cards(link))
+
+
+#: Whose life a drain can take: only other players' ("each opponent", "target
+#: opponent"), a player the card's controller picks ("target player", "any
+#: target"), every player (Pestilence).
+_DRAINED: frozenset[str] = frozenset({"theirs", "chosen", "each"})
+#: Whose life gain is the card's controller's, or one they can make theirs:
+#: the card family's sense of "yours" (``draws.YOURS``).
+_GAINED: frozenset[str] = frozenset({"yours", "each", "chosen"})
+
+
+def drains(link: LifeLink) -> bool:
+    """Whether a life link is in the life family's draining label: by an
+    effect, not a cost, an opponent, or any player the card's controller
+    picks, loses life (CR 119.3) or is dealt damage (CR 120.3a). "Any target"
+    is in (CR 115.4: it can name a player); a loss of the controller of an
+    object the ability names, and of a player the parse gives no side, are
+    kept as facts, out of it. An amount the parse says is none is out."""
+    return (
+        link.route in ("lose", "damage")
+        and link.whose in _DRAINED
+        and (link.amount is None or link.amount > 0)
+    )
+
+
+def gains_life(link: LifeLink) -> bool:
+    """Whether a life link is in the life family's gaining label: the card's
+    controller gains life (CR 119.3), or freely picks the player who does,
+    by an effect or a keyword (lifelink, CR 702.15b). An amount the parse
+    says is none is out."""
+    return (
+        link.route == "gain"
+        and link.whose in _GAINED
+        and (link.amount is None or link.amount > 0)
+    )
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:
