@@ -55,6 +55,7 @@ from mtg_utils._analysis.links.draws import (
     WHOSE_OF_SIDE,
     count_amount,
     holder_whose,
+    object_side,
     repeated_amount,
     spell_modes,
     token_names,
@@ -523,6 +524,11 @@ class LifeLink:
     any_target: bool = False
     #: For an exchange, the other player's side (``chosen``, ``yours`` …).
     also: str = ""
+    #: For a change to the controller or owner of an object the ability names
+    #: (``whose: controller_of``), whose that object can be: ``opponents``,
+    #: ``yours`` or ``any``, by the card family's read
+    #: (``draws.object_side``, as ``DrawLink.target_side``); ``""`` otherwise.
+    target_side: str = ""
     #: The drain this link is half of: a loss or damage to another player and
     #: a gain of yours that resolve together (one body of one ability, no
     #: exclusive outcome apart: ``outcomes.other_arm``) share this key;
@@ -949,10 +955,22 @@ def _unless_links(read: _Read) -> Iterator[LifeLink]:
 
 
 def _root_links(read: _Read, key: str) -> list[LifeLink]:
+    steps = _steps(read.root)
     found = [
-        (step, link) for step in _steps(read.root) for link in _step_links(read, step)
+        (step, _object_sided(read, steps, at, link))
+        for at, step in enumerate(steps)
+        for link in _step_links(read, step)
     ]
     return [*_pairs(found, key), *_unless_links(read)]
+
+
+def _object_sided(read: _Read, steps: list[_Step], at: int, link: LifeLink) -> LifeLink:
+    """``link``, where its player is the controller of an object the ability
+    names, with whose that object can be (:attr:`LifeLink.target_side`)."""
+    if link.whose != "controller_of":
+        return link
+    side = object_side(read.root, [step.node for step in steps[:at]])
+    return replace(link, target_side=side)
 
 
 #: Where a cost concept merged onto a spell's unit comes from

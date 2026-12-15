@@ -545,11 +545,16 @@ def drains(link: LifeLink) -> bool:
     effect, not a cost, an opponent, or any player the card's controller
     picks, loses life (CR 119.3) or is dealt damage (CR 120.3a). "Any target"
     is in (CR 115.4: it can name a player); a loss of the controller of an
-    object the ability names, and of a player the parse gives no side, are
-    kept as facts, out of it. An amount the parse says is none is out."""
+    object the ability names is in only where that object can only be an
+    opponent's (``LifeLink.target_side``: the coordinator's G163 on the
+    amendment's odd offer 1), and of a player the parse gives no side is kept
+    as a fact, out of it. An amount the parse says is none is out."""
     return (
         link.route in ("lose", "damage")
-        and link.whose in _DRAINED
+        and (
+            link.whose in _DRAINED
+            or (link.whose == "controller_of" and link.target_side == "opponents")
+        )
         and (link.amount is None or link.amount > 0)
     )
 

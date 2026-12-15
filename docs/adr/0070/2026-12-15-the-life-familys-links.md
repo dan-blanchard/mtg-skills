@@ -143,24 +143,28 @@ as payer, so its damage reads `opponent_decides` False (the record's reading of 
 typing); Glacial Chasm's cumulative upkeep is counted per age counter (`PerCounter`) with
 no amount; an exchange's amount is unknown by its nature.
 
-**Odd offers (both readings; nothing decided).**
+**Odd offers, settled by the coordinator's G163 (the independent review's
+recommendations): reading (b) for the first, built in fix round 1; reading (a), as
+built, for the other five.**
 
-1. *A loss of the controller of an object the ability names* (`controller_of`, 139
-   links: "its controller loses 2 life" where the object can be either side's). (a) Out of `drains`,
-   as built: the object can be yours. (b) In it where the object's filter names only an
-   opponent's (the card family's `target_side`).
+1. *A loss of the controller of an object the ability names* (`controller_of`: 139
+   links of every route). Settled (b): in `drains` only where the object can only be an
+   opponent's, by the card family's read of whose the nearest named object is
+   (`draws.object_side`, now shared: `LifeLink.target_side`). Dong Zhou, the Tyrant ("target
+   creature an opponent controls deals damage … to that player") is in; Chandra's
+   Outrage ("2 damage to that creature's controller", any creature) is out; Swords to
+   Plowshares' gain stays out of `gains_life` either way. On the whole bulk: 5 such
+   links in (lose 4, damage 1), 106 out (`any`), 2 out (`yours`).
 2. *"Each player" in `drains`* (Pestilence, Heartless Hidetsugu: 361 `each` links take
-   your life too). (a) In, as built: an opponent loses life. (b) Out, or kept with a fact
-   saying you lose as much.
-3. *Damage to any target in `drains`* (1,067 `any_target` links: Lightning Bolt is
-   removal too). (a) In, as built (CR 115.4: it can name a player). (b) Out unless the
-   target can only be a player.
-4. *A drain pair across a choice of target* (Sorin Markov's +2: damage to any target and
-   a gain; Corrupt). (a) A pair, as built (one body, both resolve). (b) A pair only where
-   the loss can only be another player's.
-5. *`gains_life` and a player you pick* (75 `gain/chosen` links: "target player gains 3
-   life"). (a) In, as built (you can pick yourself; the card family's "yours"). (b) Out
-   unless the gain is yours alone.
+   your life too). Settled (a): in; `whose` `each` says you lose as much, so a number
+   can split it.
+3. *Damage to any target in `drains`* (1,067 `any_target` links). Settled (a): in (CR
+   115.4: it can name a player); `any_target` carries the difference.
+4. *A drain pair across a choice of target* (Sorin Markov's +2; Corrupt). Settled (a):
+   a pair; `whose` `chosen` says the loss may be pointed elsewhere.
+5. *`gains_life` and a player you pick* (75 `gain/chosen` links). Settled (a): in, as
+   the card family's "yours".
 6. *A self-loss as a cost-like drawback* (Phyrexian Arena's "lose 1 life", 372
-   `lose/yours`). (a) A `lose` link of yours, as built (CR 119.3: an effect). (b) Read as
-   `pay` (a price the controller always pays).
+   `lose/yours`). Settled (a): a `lose` link (CR 119.3: an effect); CR 119.8 lets "can't
+   lose life" stop the loss but forbids paying a cost of life, so the rules tell a
+   payment from an effect.

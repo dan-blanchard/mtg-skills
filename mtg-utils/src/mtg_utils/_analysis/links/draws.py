@@ -36,7 +36,7 @@ number that will read these links; each fact below is one a ruling asks for.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
@@ -1676,6 +1676,11 @@ def _compensated(read: _Read, at: int, link: DrawLink) -> DrawLink:
 
 
 def _object_side(read: _Read, at: int) -> str:
+    """:func:`object_side` of the instruction at ``at``."""
+    return object_side(read.root, [step.node for step in read.steps[:at]])
+
+
+def object_side(root: object, earlier: Sequence[object]) -> str:
     """Whose the object an instruction's "its controller" or "its owner" refers
     to can be: the nearest earlier instruction of the ability that names an
     object by a filter (its ``target``), its owner or controller side read by
@@ -1687,9 +1692,12 @@ def _object_side(read: _Read, at: int) -> str:
     Where no earlier instruction names one (Swans of Bryn Argoll's "The
     source's controller": a damage source, anyone's, yours included) it is
     ``any``. The nearest object, not every leave link of the ability: Deadly
-    Cover-Up destroys all creatures before the exile whose owner draws."""
-    for step in reversed(read.steps[:at]):
-        target = getattr(step.node, "target", None)
+    Cover-Up destroys all creatures before the exile whose owner draws.
+    ``earlier`` is the ability's instructions before this one, in order.
+    Shared by the card links (``DrawLink.target_side``) and the life links
+    (``LifeLink.target_side``)."""
+    for node in reversed(earlier):
+        target = getattr(node, "target", None)
         if tag_of(target) not in ("Typed", "Or", "And"):
             continue
         for f in [target, *list_field(target, "filters")]:
@@ -1701,9 +1709,7 @@ def _object_side(read: _Read, at: int) -> str:
                     if owner == "Opponent":
                         return "opponents"
         side = filter_controller_side(target)
-        if side not in ("you", "opponents") and effect_player_reach(
-            read.root, step.node
-        ) in (
+        if side not in ("you", "opponents") and effect_player_reach(root, node) in (
             "per_opponent",
             "opponents",
         ):

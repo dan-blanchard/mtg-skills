@@ -343,3 +343,20 @@ def test_the_player_your_attacker_attacks_is_an_opponent():
     link = _one("Hellrider", "damage")
     assert (link.whose, link.any_target, link.amount) == ("theirs", True, 1)
     assert drains(link)
+
+
+def test_a_loss_of_an_opponents_objects_controller_drains():
+    """Dong Zhou, the Tyrant: "target creature an opponent controls deals
+    damage equal to its power to that player": the object can only be an
+    opponent's, so the loss is in ``drains`` (the coordinator's G163)."""
+    link = _one("Dong Zhou, the Tyrant", "damage")
+    assert (link.whose, link.target_side) == ("controller_of", "opponents")
+    assert drains(link)
+
+
+def test_a_loss_of_any_objects_controller_does_not_drain():
+    """Chandra's Outrage: "4 damage to target creature and 2 damage to that
+    creature's controller": the creature can be yours, so out of ``drains``."""
+    link = _one("Chandra's Outrage", "damage")
+    assert (link.whose, link.target_side, link.amount) == ("controller_of", "any", 2)
+    assert not drains(link)
