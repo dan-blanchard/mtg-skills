@@ -125,3 +125,23 @@ not show (the independent review's mutation).
    adventurer card has only its normal characteristics (CR 715.4): Mosswood Dreadknight on
    the battlefield is green alone. It joins the earlier amendment's odd offer 2, held until
    the back-face backlog line is taken.
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-adventure-colours.md`), by
+  the reviewer of the slice before, who had recommended the reading and was told to judge the
+  code: merge after text fixes, applied; no code changed. A face's subtypes come from its type
+  line through the shared `split_type_line`; where both faces or neither carry the subtype the
+  record's union stands; the six colorless-half cards that reach no colorless page are Town
+  lands the land test excludes.
+- The coordinator's G173: the odd offers as built.
+- Scoring run N208 against N206 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch on main f23c0df8; ONE full dump of the head 82fc795b (the merged
+  head's source and tests trees are equal to it; text followed) from main's checkout against
+  main's baseline `8a7d83d6…`
+  (`~/mtg/tuner-work/cause-graph/impact/adventure-colours/dump-82fc795b/`,
+  `verdict-mine-82fc795b.txt`): nothing the kit dumps moved; the kit dumps neither
+  `object_facts` nor the "colorless spells" need pages, so the builder's census above is the
+  proof of what moved. CI's checks pass (16,475 passed in the mtg-utils suite, the interrupt
+  test among them).
+
