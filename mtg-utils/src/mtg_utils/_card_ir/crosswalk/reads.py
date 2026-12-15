@@ -2583,6 +2583,19 @@ def spares_only_colorless(filt: object) -> bool:
     )
 
 
+def color_count_admits(filt: object, colors: Iterable[str]) -> bool | None:
+    """Whether an object of ``colors`` (a record's ``colors``: its cost, colour
+    indicator or a characteristic-defining ability, CR 105.2, devoid's "This
+    object is colorless" among them, CR 702.114a) meets every ``ColorCount`` on
+    a filter's own object; ``None`` where the filter has none this reads
+    (:func:`_own_color_counts`)."""
+    pairs = _own_color_counts(filt)
+    if not pairs:
+        return None
+    count_of = len(frozenset(colors))
+    return all(_COMPARE[op](count_of, count) for op, count in pairs)
+
+
 def power_threshold_preds(filt: object) -> tuple[tuple[str, str, int], ...]:
     """The ``(stat, comparator, value)`` triples of a filter's FIXED ``PtComparison``
     predicates (CR 208.1).

@@ -85,8 +85,9 @@ which the read takes at the card's own, its own call), a negative power reading
 
 Read since 2026-12-15: a sweep of permanents "that are one or more colors" (All
 Is Dust; Ugin, the Spirit Dragon's -X) is no narrow slice but spares the
-colorless (CR 105.2, 105.2c: ``crosswalk.spares_only_colorless``), and is no
-clean sweep; "multicolored" stays narrow (Ravnica at War).
+colorless (CR 105.2, 105.2c: ``crosswalk.spares_only_colorless``), no clean
+sweep, and keeps a colorless commander, by its cost or by devoid (CR
+702.114a); "multicolored" stays narrow (Ravnica at War).
 
 Left unread (none a guide add or a pick of the 25-precon tune): an exile of
 each permanent sharing a name (Eye of Singularity); a blocked-by slice phase
@@ -158,6 +159,7 @@ from mtg_utils._card_ir.crosswalk import (
     tag_of,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
+    color_count_admits,
     effect_wrapper_field,
     looped_population,
     spares_only_colorless,
@@ -218,7 +220,7 @@ _CHOSEN_SLICE = "ChosenSlice"
 #: Filter predicates that hit only a combat / state / colour / keyword slice. A
 #: colour count is one where it names a slice (multicolored, monocolored); one
 #: that leaves out only the colorless ("one or more colors") is dropped from the
-#: predicates and spares (:func:`_tree_sweeps`, ``_Sweep.spares``).
+#: predicates and spares (:func:`_tree_sweeps`, ``_Sweep.colour_spared``).
 _NARROW = frozenset(
     {
         "Attacking",
@@ -374,6 +376,11 @@ class _Sweep:
     # creatures" (a ``ChooseObjectsIntoTrackedSet`` the sweep's ``Not
     # InTrackedSet`` spares).
     keeps_chosen: object = field(default=None, compare=False, repr=False)
+    # The swept filter, when its colour count leaves out only the colorless
+    # ("permanents … that are one or more colors" — All Is Dust; Ugin, the
+    # Spirit Dragon's -X: ``crosswalk.spares_only_colorless``): it spares, is
+    # no narrow slice, and keeps a colorless commander (:func:`keeps_commander`).
+    colour_spared: object = field(default=None, compare=False, repr=False)
 
 
 #: The field a sweep effect's size sits on: a damage amount, a shrink's
@@ -997,6 +1004,7 @@ def _tree_sweeps(
                     or _spared_toughness(_mode(c), mag),
                     type_spared=filt if _spares_a_type(filt) else None,
                     keeps_chosen=_kept_choice(u, filt),
+                    colour_spared=filt if colourless else None,
                     replaces_yours=_replaces_yours(u),
                     spares_kept=bool(non - _CORE_TYPES)
                     or any(tag_of(n) == "Not" for n in iter_typed_nodes(filt))
@@ -1190,9 +1198,17 @@ def keeps_commander(card: dict, record: Mapping) -> bool:
     enchantment commander), or a creature of the caster's own choosing
     (Promise of Loyalty's vow counter: it went to Damn under Killian,
     Decisive Mentor, Silverquill Influence, 2026-11-02) unless a power line
-    decides which it may keep (Slaughter the Strong)."""
+    decides which it may keep (Slaughter the Strong), or a colour count it is
+    not ("one or more colors" — All Is Dust — and a colorless commander, by its
+    cost or by devoid: Zhulodok, Void Gorger; Ulalek, Fused Atrocity; CR
+    105.2c, 702.114a)."""
     facts = object_facts(dict(record), zone="battlefield")
     for s in _sweeps(card):
+        if (
+            s.colour_spared is not None
+            and color_count_admits(s.colour_spared, facts.colors) is False
+        ):
+            return True
         if s.keeps_chosen is not None and filter_admits(s.keeps_chosen, facts):
             return True
         if s.keeps_own_pick and s.spared_power is None:
@@ -1206,7 +1222,8 @@ def kills_commander(card: dict, record: Mapping) -> bool:
     """Whether ``card``'s sweep destroys ``record`` for sure: a power line or
     a type line it crosses (:func:`power_bound_hits`, :func:`type_bound_hits`),
     or a lethal sweep of every creature on its caster's side too (The Battle
-    of Bywater kills the Tenth Doctor; Wrath of God anyone)."""
+    of Bywater kills the Tenth Doctor; Wrath of God anyone), "one or more
+    colors" only of a commander of a colour (All Is Dust)."""
     if power_bound_hits(card, record) or type_bound_hits(card, record):
         return True
     sweeps = _sweeps(card)
@@ -1223,6 +1240,14 @@ def kills_commander(card: dict, record: Mapping) -> bool:
         and not best.spares_kept
         and not best.preds
         and best.spared_power is None
+        and (
+            best.colour_spared is None
+            or color_count_admits(
+                best.colour_spared,
+                object_facts(dict(record), zone="battlefield").colors,
+            )
+            is True
+        )
     )
 
 
