@@ -146,3 +146,27 @@ that opponent's, the same decision as the sweeps (Mutiny, Breaking of the Fellow
    read gives their second target ("another target creature that player controls") `theirs`, so
    their own side goes to 0 and their interaction job read rises 0.26 to 0.30 (`opp_only`). (b)
    Keep the fix to sweeps (reach all) only, leaving these two `either` for now.
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-that-player-side.md`):
+  merge after text fixes, applied. Each mover's first target must be an opponent's; one
+  shared read is reused; eight of the thirty-three `ParentTargetController` cards that do
+  not move were sampled, each with its reason; its hand recomputation of Alpha Brawl's
+  own side before the fix equals the code's (1.07567); the removal job read of Mutiny and
+  Breaking of the Fellowship rises 0.26 to 0.30 by the module's own `opp_only` weight and
+  no other card's moves; its mutation (the new branch always `either`) fails 10 of 12
+  tests. A test pinning Mutiny was added after it.
+- The coordinator's G165: the second target "that player controls" is that opponent's,
+  as built.
+- Scoring run N202 against N186 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch on main b1c0b86a; ONE full dump of the head fac44e3f (the
+  merged head's source tree is equal to it; a test and text followed) from main's
+  checkout against main's baseline `0c565fa5…`
+  (`~/mtg/tuner-work/cause-graph/impact/that-player-side/dump-fac44e3f/`,
+  `verdict-mine-fac44e3f.txt`): numbers on the own side of 7 cards and no other value;
+  link facts and link values on those seven, none loose or errored; lanes and card
+  basics none; need pages 251 on the Commander board and 150 on Historic Brawl's, by
+  these cards leaving the pages about your own creatures. CI's checks pass on the merged
+  head.
+
