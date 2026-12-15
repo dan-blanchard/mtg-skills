@@ -15,8 +15,14 @@ from mtg_utils._analysis.links.impact import (
     LIMITED,
     arrival_class,
 )
-from mtg_utils._analysis.links.mana import card_mana_links
+from mtg_utils._analysis.links.mana import _holder_whose, card_mana_links
 from mtg_utils._analysis.links.mana_impact import counted_links, mana_made
+from mtg_utils._card_ir.crosswalk.reads import (
+    control_of_its_target,
+    iter_static_defs,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 ALL = [LIMITED, BRAWL, COMMANDER]
@@ -98,6 +104,57 @@ def test_a_treasure_an_opponents_permanent_keeps_stays_theirs():
     assert {link.whose for link in card_mana_links(card)} == {"either"}
     assert counted_links(card) == []
     assert mana_made(card, COMMANDER) == 0.0
+
+
+def _steal(name: str):
+    """The card's tree, its one unit that gains control of its first target
+    (``reads.control_of_its_target``), and that control's duration."""
+    (found,) = [
+        (tree, unit, control)
+        for tree in trees_for(test_card(name))
+        for unit in tree.units
+        if (control := control_of_its_target(unit)) is not None
+    ]
+    return found
+
+
+def test_the_control_read_says_how_long_the_control_lasts():
+    """``reads.control_of_its_target`` gives the duration the steal's text
+    states (CR 611.2a: none stated lasts the game, ``""``). Furnace Reins:
+    "Gain control of target creature until end of turn." Slave of Bolas:
+    "Gain control of target creature." (for good). Orcish Squatters: "you
+    may gain control of target land defending player controls for as long
+    as you control this creature." Kitesail Larcenist gains no control."""
+    assert _steal("Furnace Reins")[2] == "UntilEndOfTurn"
+    assert _steal("Slave of Bolas")[2] == ""
+    assert _steal("Orcish Squatters")[2] == "WhileControllingHost"
+    assert not any(
+        control_of_its_target(unit) is not None
+        for tree in trees_for(test_card("Kitesail Larcenist"))
+        for unit in tree.units
+    )
+
+
+def test_a_grant_outlasting_the_steal_keeps_the_targets_side():
+    """The holder is yours only while you control it (CR 603.3a). No card of
+    the bulk steals until end of turn and grants for longer, so the comparison
+    is pinned on the two durations the bulk holds, on real cards' holders:
+    Furnace Reins' until-end-of-turn steal is yours with a grant ending this
+    turn and the target's side (a creature of no side, ``either``) with a
+    lasting one; Slave of Bolas's steal for good ("Gain control of target
+    creature. ... It gains haste until end of turn.") is yours either way."""
+    for name, short, lasting in (
+        ("Furnace Reins", "yours", "either"),
+        ("Slave of Bolas", "yours", "yours"),
+    ):
+        tree, unit, _control = _steal(name)
+        (holder,) = [
+            sdef.affected
+            for sdef in iter_static_defs(unit.node)
+            if tag_of(sdef.affected) == "ParentTarget"
+        ]
+        assert _holder_whose(tree, unit, holder, lasting=False) == short, name
+        assert _holder_whose(tree, unit, holder, lasting=True) == lasting, name
 
 
 # ── (iii) a replacement that makes Treasures ───────────────────────────────────
