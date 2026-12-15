@@ -136,6 +136,22 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   you, `self_drawback|you|harm` holds that). Reading B: not the key (the source is no more
   yours than another player's; the damage is the source controller's, an opponent's in
   the case the lane means).
+- **Left by the board-wipe keys' part two** (ADR-0070's amendment "the board-wipe lanes
+  become labels, part two", its review of 2026-12-14): (a) COMBAT-POPULATION KILLS WITH NO
+  REMOVAL IDENT: Venomous Breath, Gaze of the Gorgon, Glyph of Doom, Glyph of
+  Reincarnation (one other creature's combat) and Abu Ja'far, Cathedral Membrane, Defiant
+  Vanguard (the card's own combat) left `mass_removal` and hold no removal key, though
+  they are removal by the label and the owner's boundary of 2026-12-12 puts combat-tied
+  kills in the `removal` key: `labels.removes_one` takes reach one only; the next slice.
+  (b) Call to the Void (each player picks one creature they control and one they don't)
+  reads as reach `all` and now holds the creature subject too: two picks a player, the
+  shape G152 calls an edict. (c) Sudden Disappearance and Planar Guide are served only as
+  blink makers, Thieves' Auction by no ident. (d) The stale comment in
+  `signal_specs/data_1.py` ("missed typed/named wipes (Bile Blight)"): a same-name rider
+  is no wipe by the owner's ruling (2); left untouched so the merge proof's source stamp
+  held. (e) A sweep of a creature type the card itself makes (Sengir Autocrat, Hazezon
+  Tamar, Chainer, Dementia Master, Pure Reflection, Drudge Spell): one-type sweeps as
+  built, put to the owner (the coordinator's G158).
 - **Kept counts no reading places** (ADR-0070's amendment "each player keeps N, the rest
   go": stopped on, read as before; the candidates' numbers in its "Odd offers" and
   `~/mtg/tuner-work/cause-graph/impact/wipe-keep-n/candidates.txt`): Last One Standing keeps

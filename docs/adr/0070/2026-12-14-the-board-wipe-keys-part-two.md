@@ -165,7 +165,10 @@ more and no other high-confidence plan (`has_other_plan`): its only plan key was
   no board is measured (60-card formats, `set_scan`) counts the same cards and the
   `board_wipe` role search sources them there.
 - The `removal` preset by its keys (`mass_removal` among six; `is_interaction` reads it):
-  30 on, 18 off (the rest of the OUTs hold another of its keys); its toughness arm, a
+  30 on, 18 off (the rest of the OUTs hold another of its keys; Bile Blight and Echoing
+  Decay stay in the preset by its toughness arm; Venomous Breath, Gaze of the Gorgon,
+  Glyph of Doom, Glyph of Reincarnation, Abu Ja'far, Cathedral Membrane and Defiant
+  Vanguard now hold no removal ident: the backlog, and the next slice); its toughness arm, a
   link view, is unchanged.
 - `_tuner/metrics._SPINE_AVENUE_KEYS`: a spine key held by 27 more cards and 17 fewer.
 - The membership floor: `has_other_plan` silences the voltron fallback on Kjeldoran
@@ -227,7 +230,15 @@ more and no other high-confidence plan (`has_other_plan`): its only plan key was
   their older rows.
 - Kjeldoran Frostbeast is a voltron carrier by the floor's fallback (above).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G158, the first one put to the owner)
+
+G158: Wind Shear, the one-type and -1/-1 sweeps on the mass-death serve and Kjeldoran
+Frostbeast's fallback ident stand as built (each is what the text says; the floor works
+as designed). The first offer, a sweep of a creature type the card itself makes (Sengir
+Autocrat, Hazezon Tamar, Chainer, Pure Reflection, and Drudge Spell by G153), merges as
+built and is put to the owner by picker: by the text every such permanent from every
+source, a one-type sweep; by the example in his own ruling (4), a cleanup and no board
+wipe. The answer is built in the next slice.
 
 - Cleanups of one creature type that is the card's own kind, newly on "Board wipes", in
   the `board-wipe` preset and so a 60-card board wipe: Chainer, Dementia Master ("exile
@@ -235,15 +246,18 @@ more and no other high-confidence plan (`has_other_plan`): its only plan key was
   Serf tokens"), Pure Reflection ("destroy all Reflections"), The War Games ("exile all
   Warriors"), Angel of Glory's Rise ("exile all Zombies"), Aether Snap ("exile all
   tokens"). (a) As built: each takes every such permanent from all sources, a one-type
-  sweep by ruling (4), as G153 read Drudge Spell. (b) The type is the one the card itself
-  makes or turns creatures into, a drawback or cleanup no player would sweep for: no board
+  sweep by ruling (4), as G153 read Drudge Spell. (b) For Chainer, Hazezon Tamar, Sengir Autocrat and Pure
+  Reflection the type is the one the card itself makes or turns creatures into (Aether
+  Snap makes no tokens, Angel of Glory's Rise is no Zombie, The War Games gives Warriors
+  to every player), a drawback or cleanup no player would sweep for: no board
   wipe for a count or an offer.
 - One-type and -1/-1 sweeps newly on "Mass-death payoff" and its "Board wipes (mass death)"
   extra: Tivadar's Crusade, Goblin Pyromancer, Drudge Spell, Pure Reflection, Suleiman's
   Legacy, Welcome to . . . // Jurassic Park; Black Sun's Zenith, Archfiend of Ifnir,
   Carnifex Demon, Midnight Banshee, Soul Snuffers. (a) As built: creatures die en masse
   (CR 700.4), what an aristocrats payoff wants. (b) The serve's own comment before this
-  slice: a one-type sweep is no board's mass death.
+  slice: a one-type sweep is no board's mass death. The serve's meaning changes, not only
+  its comment: before this slice one-type sweeps held no `mass_removal` key.
 - Wind Shear ("Attacking creatures with flying get -2/-2 and lose flying until end of
   turn"), newly on "Board wipes" and in the `removal` preset's keys (it held
   `population_shrink` and so the `board-wipe` preset before): (a) every attacker it names,
