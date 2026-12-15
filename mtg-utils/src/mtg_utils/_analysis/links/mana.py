@@ -42,6 +42,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
     arms_read,
+    attacks_as_printed,
     card_blockers,
     counter_uses,
     creatures_sacrificed,
@@ -97,6 +98,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_replacement_multiplier,
     mana_restriction_kinds,
     memo_on,
+    mod_keyword_name,
     own_counter_delay,
     produced_amount,
     produced_colors,
@@ -2065,12 +2067,21 @@ def _unit_links(
         if id(sdef) in in_token:
             continue
         affected = getattr(sdef, "affected", None)
-        if tag_of(affected) == "SelfRef" and sdef is root:
-            continue  # the card's own ability: ``unit_own_mana`` below
         effect = handed.get(id(sdef))
         lasting = getattr(effect, "duration", None) != "UntilEndOfTurn"
         if effect is not None and tag_of(affected) not in ("Typed", "Or", "And"):
             affected = getattr(effect, "target", None) or affected
+        yield from _granted_keyword_links(
+            tree,
+            unit,
+            sdef,
+            affected,
+            way,
+            lasting=lasting,
+            condition=getattr(sdef, "condition", None) is not None,
+        )
+        if tag_of(affected) == "SelfRef" and sdef is root:
+            continue  # the card's own ability: ``unit_own_mana`` below
         yield from _grant_links(
             tree,
             unit,
@@ -2198,6 +2209,74 @@ def _unit_links(
             node,
             root,
             left.ability,
+        )
+
+
+def _granted_keyword_links(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    granting: TypedMirrorNode,
+    holder: object,
+    way: _Way,
+    *,
+    lasting: bool,
+    condition: bool,
+) -> Iterator[_Built]:
+    """The mana a keyword's own rule makes (:data:`KEYWORD_MANA`) on an object
+    a static hands that keyword (CR 113.10: an effect that adds an ability
+    states that the object "gains" or "has" it): "Each creature you control
+    gains firebending 5 until end of turn" (Sozin's Comet), "Target creature
+    you control gains firebending 4 until end of turn" (Fire Nation Palace),
+    "This creature has firebending 2 as long as there's a Lesson card in your
+    graveyard" (Fire Nation Cadets). Firebending's trigger is its holder's
+    (CR 702.189a: "Whenever this creature attacks, add N {R}"), its mana its
+    holder's controller's (:func:`_holder_whose`); it goes off as a granted
+    trigger does (:func:`_granted`: each time while a lasting grant stands,
+    as often as a one-shot grant ending this turn is made), and on the card
+    itself as the card's own attack trigger, waiting as a printed keyword's
+    does (``deaths.keyword_trigger_sick``). Like every granted link it asks
+    only what the granted ability asks (nothing), not the granting spell's or
+    activation's own cost; on a land, the land's own mana goes with the land
+    drop (``mana_impact._land_drop``)."""
+    for mod in list_field(granting, "modifications"):
+        if tag_of(mod) != "AddKeyword":
+            continue
+        keyword = mod_keyword_name(mod)
+        row = KEYWORD_MANA.get(keyword or "")
+        if keyword is None or row is None:
+            continue
+        rule, delivery, lasts, colors = row
+        word = getattr(mod, "keyword", None)
+        inner = word.inner if isinstance(word, MirrorVariant) else None
+        value = getattr(inner, "value", None) if tag_of(inner) == "Fixed" else None
+        amount = value if isinstance(value, int) else None
+        own = tag_of(holder) == "SelfRef"
+        whose = "yours" if own else _holder_whose(tree, unit, holder, lasting=lasting)
+        yield _Built(
+            ManaLink(
+                card=tree.name,
+                kind="mana",
+                rule=f"{rule} + 113.10",
+                whose=whose,
+                amount=amount,
+                counted=amount is None,
+                mana_in=0,
+                net=amount,
+                delivery=delivery if own else "granted:triggered",
+                repeatable=True if own or lasting else way.repeatable,
+                tap=False,
+                spends_itself=False,
+                restricted="",
+                lasts=lasts,
+                colors=colors,
+                verb=keyword,
+                land_source=tree.is_type("Land"),
+                creature=own and tree.is_type("Creature"),
+                sick=own and keyword_trigger_sick(tree, delivery),
+            ),
+            granting,
+            unit.node,
+            granting=condition,
         )
 
 
@@ -2371,11 +2450,12 @@ def _as_token(
 def _keyword_links(tree: ConceptTree) -> Iterator[ManaLink]:
     """The mana a keyword's own rule makes (:data:`KEYWORD_MANA`): a creature
     with firebending adds red mana as it attacks, which lasts until end of
-    combat (CR 702.189a)."""
+    combat (CR 702.189a), and so does a Vehicle with it, which attacks once
+    crewed (``deaths.attacks_as_printed``: Tundra Tank)."""
     amounts = dict(tree.card_keyword_amounts)
     for keyword in tree.card_keywords:
         row = KEYWORD_MANA.get(keyword)
-        if row is None or not tree.is_type("Creature"):
+        if row is None or not attacks_as_printed(tree):
             continue
         rule, delivery, lasts, colors = row
         # "Firebending N": the N phase keeps on the keyword (an X is none)
@@ -2397,7 +2477,7 @@ def _keyword_links(tree: ConceptTree) -> Iterator[ManaLink]:
             lasts=lasts,
             colors=colors,
             verb=keyword,
-            creature=True,
+            creature=tree.is_type("Creature"),
             # "Whenever this creature attacks"
             sick=keyword_trigger_sick(tree, delivery),
         )
@@ -2971,7 +3051,9 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     link,
                     **derived,
                     ability=ability_key(tree, place[id(unit)], unit),
-                    sick=sick,
+                    # a keyword a static hands the card itself waits as its
+                    # own attack trigger does (:func:`_granted_keyword_links`)
+                    sick=sick or link.sick,
                     skip_wait=skip,
                 )
             )

@@ -149,3 +149,55 @@ def test_a_replacement_that_makes_no_mana_token_has_no_link(name):
     creates twice that many of those tokens instead") multiplies: neither
     makes a mana token of its own, so neither has a link."""
     assert card_mana_links(test_card(name)) == ()
+
+
+# ── (iv) firebending on a Vehicle, and firebending handed out ─────────────────
+# CR 702.189a: "Firebending N" means "Whenever this creature attacks, add N
+# {R}. Until end of combat, you don't lose this mana as steps and phases end."
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_firebending_handed_out_is_a_link(board):
+    """Sozin's Comet ({3}{R}{R}, a sorcery): "Each creature you control gains
+    firebending 5 until end of turn." The granted keyword's mana is yours
+    (CR 113.10: an effect that adds an ability says the object "gains" it),
+    five red that lasts until end of combat. A granted trigger counts once,
+    as the spell is cast: five mana in the share of games each seen copy is
+    cast: 4.0864 on Commander. It had no link."""
+    card = test_card("Sozin's Comet")
+    (link,) = card_mana_links(card)
+    assert (link.kind, link.whose, link.verb, link.amount, link.lasts) == (
+        "mana",
+        "yours",
+        "Firebending",
+        5,
+        "combat",
+    )
+    assert (link.delivery, link.repeatable) == ("granted:triggered", False)
+    hand = 5 * _cast_once(5, board, "spell")
+    if board is COMMANDER:
+        assert hand == pytest.approx(4.0864, rel=WITHIN)
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+def test_firebending_on_a_vehicle_is_a_link():
+    """Tundra Tank, an artifact Vehicle with "Firebending 1" and "Crew 1": a
+    Vehicle crewed becomes an artifact creature (CR 702.122a), and attacks.
+    Its firebending is a link as a creature's is, waiting out summoning
+    sickness, counted once because it needs crew (``deaths.card_blockers``:
+    "it needs crew"), the Vehicle no creature card. Its other grant
+    (indestructible) is no mana."""
+    (link,) = card_mana_links(test_card("Tundra Tank"))
+    assert (link.verb, link.amount, link.whose, link.delivery) == (
+        "Firebending",
+        1,
+        "yours",
+        "triggered:attacks",
+    )
+    assert (link.sick, link.repeatable, link.creature) == (True, False, False)
+
+
+def test_a_keyword_handed_out_that_makes_no_mana_has_no_link():
+    """Fervor: "Creatures you control have haste." A granted keyword whose
+    rule adds no mana is no link."""
+    assert card_mana_links(test_card("Fervor")) == ()

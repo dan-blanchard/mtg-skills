@@ -6584,11 +6584,16 @@ def _can_be_sick(tree: ConceptTree) -> bool:
     702.10b, 702.10c)."""
     if has_haste(tree):
         return False
-    return (
-        tree.is_type("Creature")
-        or "Vehicle" in tree.card_subtypes
-        or bool(_self_animations(tree))
-    )
+    return attacks_as_printed(tree) or bool(_self_animations(tree))
+
+
+def attacks_as_printed(tree: ConceptTree) -> bool:
+    """Whether the card can attack by its printed types alone: a creature, or
+    a Vehicle (CR 301.7: "Most Vehicles have a crew ability which allows them
+    to become artifact creatures"; CR 702.122a: crewed, "This permanent
+    becomes an artifact creature until end of turn"). A card its own ability
+    makes a creature is not one (:func:`animated_by` reads those)."""
+    return tree.is_type("Creature") or "Vehicle" in tree.card_subtypes
 
 
 def _self_animations(tree: ConceptTree) -> tuple[AbilityUnit, ...]:
@@ -6602,7 +6607,7 @@ def _self_animations(tree: ConceptTree) -> tuple[AbilityUnit, ...]:
 
 
 def _self_animations_walk(tree: ConceptTree) -> tuple[AbilityUnit, ...]:
-    if tree.is_type("Creature") or "Vehicle" in tree.card_subtypes:
+    if attacks_as_printed(tree):
         return ()
     return tuple(
         unit
