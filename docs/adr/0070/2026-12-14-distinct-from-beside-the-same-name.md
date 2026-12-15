@@ -111,8 +111,8 @@ run (86da45b3): the "enters" group's number per seen copy 0.997 → 0.998 (measu
 the twenty new sets' mean rank 0.515 → 0.517, by one row, OTJ Detention Sphere on limited,
 0.408 → 0.649 against its measured 0.771 (the limited reading below); the builder STOPPED on
 this point and reports it. Ruff, format and `ty` clean; the
-whole mtg-utils and deck-forge suites under an empty HOME and cache (`pytest-mtg-utils.txt`,
-`pytest-deck-forge.txt`). A full dump and a scoring run are the coordinator's.
+whole mtg-utils suite 16,358 passed, 973 skipped, and the whole deck-forge suite 3,023 passed,
+under an empty HOME and cache (`pytest-mtg-utils.txt`, `pytest-deck-forge.txt`). A full dump and a scoring run are the coordinator's.
 
 ### What stays known wrong
 
