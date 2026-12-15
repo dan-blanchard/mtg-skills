@@ -135,6 +135,55 @@ def test_only_the_newest_keys_are_kept(store, monkeypatch):
     assert len(keys) == 1
 
 
+def test_a_tag_with_no_known_tokens_file_stores_by_the_fallback(store, monkeypatch):
+    """Phase ships no known-tokens.toml at the pinned tag: the trees are built
+    from the committed fallback, and the store is on, keyed by its bytes."""
+    cards, _path, new_process = store
+    monkeypatch.setattr(_phase, "ensure_known_tokens", lambda: None)
+    new_process()
+    assert trees._tree_store() is not None
+    built = trees.trees_for(cards["Sol Ring"])
+    assert built
+    new_process()
+
+    monkeypatch.setattr(trees, "build_trees", _no_build)
+    monkeypatch.setattr(trees, "_phase_record_index", _no_build)
+    served = trees.trees_for(cards["Sol Ring"])
+    assert served == built
+    assert served is not built
+
+
+def test_editing_the_fallback_changes_the_key(store, monkeypatch, tmp_path):
+    """The fallback's bytes are the identity of what the trees were built from
+    where the tag ships no file: an edit builds again."""
+    cards, _path, new_process = store
+    fallback = tmp_path / "fallback.toml"
+    fallback.write_text("[[token]]\nid = 'a'\n")
+    monkeypatch.setattr(_phase, "ensure_known_tokens", lambda: None)
+    monkeypatch.setattr(trees, "_known_tokens_fallback_path", lambda: fallback)
+    new_process()
+    trees.trees_for(cards["Sol Ring"])
+    new_process()
+    assert trees._tree_store().get(cards["Sol Ring"]["oracle_id"]) is not None
+    new_process()
+
+    fallback.write_text("[[token]]\nid = 'b'\n")
+    assert trees._tree_store().get(cards["Sol Ring"]["oracle_id"]) is None
+
+
+def test_a_per_tag_file_keeps_the_key_it_had(store):
+    """With a per-tag file the key is the stat form it always was, and the
+    fallback does not enter it."""
+    _cards, _path, _new_process = store
+    card_data = _phase._card_data_path()
+    schema = card_data  # any readable file: only the equality is asked
+    tokens = _phase.ensure_known_tokens()
+    one = tree_store.store_key(card_data, schema, tokens, card_data)
+    other = tree_store.store_key(card_data, schema, tokens, tokens)
+    assert one == other
+    assert one != tree_store.store_key(card_data, schema, None, card_data)
+
+
 def test_the_store_key_reads_the_card_ir_alone():
     """The key hashes the trees' import closure: it must not reach the signal
     path (``deck`` once took it there, ``type_line`` is its own module), or every

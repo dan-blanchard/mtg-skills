@@ -10,7 +10,8 @@ schema or the phase records index to build them.
 A row is keyed by the oracle_id and the store key (:func:`store_key`), which covers
 everything a tree depends on: the code that builds it (every module the import
 closure of ``_card_ir.trees`` reaches, ``_import_closure``), ``PHASE_TAG``, the
-card-data file, the committed mirror schema, the known-tokens file, the Python
+card-data file, the committed mirror schema, the known-tokens file the trees are
+built from (the per-tag one, else the committed fallback's bytes), the Python
 version and :data:`STORE_VERSION`. A process running other code never reads a row
 this one wrote. Worktrees share one phase cache, so the rows of the
 :data:`KEEP_KEYS` most recently written keys are kept and older ones dropped.
@@ -103,8 +104,19 @@ class StoredTrees(NamedTuple):
     trees: tuple[ConceptTree, ...]
 
 
-def store_key(card_data: Path, schema: Path, known_tokens: Path) -> str:
-    """What every tree in the store was built from (the module docstring)."""
+def store_key(
+    card_data: Path,
+    schema: Path,
+    known_tokens: Path | None,
+    fallback: Path | None = None,
+) -> str:
+    """What every tree in the store was built from (the module docstring).
+
+    ``known_tokens`` is the per-tag file the trees are built from where the tag
+    ships one (its stat, as the card-data's), else ``None`` and ``fallback``, the
+    committed file ``trees._known_tokens_index`` reads instead, is hashed by its
+    bytes (a checked-in file: its stat is no identity). A tag with a per-tag file
+    keeps the key it had, so stores written before stay readable."""
     from mtg_utils import _phase
     from mtg_utils._import_closure import hash_files, source_files
 
@@ -116,8 +128,16 @@ def store_key(card_data: Path, schema: Path, known_tokens: Path) -> str:
     # card-data and known-tokens are per-tag downloads, replaced whole: their
     # identity is their stat; the schema fixture is a checked-in file.
     for label, path in (("card_data", card_data), ("known_tokens", known_tokens)):
+        if path is None:
+            continue
         st = path.stat()
         hasher.update(f"|{label}:{path.name}:{st.st_mtime_ns}:{st.st_size}".encode())
+    if known_tokens is None:
+        if fallback is None:
+            msg = "a store key needs a known-tokens file or its fallback"
+            raise ValueError(msg)
+        hasher.update(b"|known_tokens_fallback:")
+        hasher.update(fallback.read_bytes())
     hasher.update(b"|schema:")
     hasher.update(schema.read_bytes())
     return hasher.hexdigest()

@@ -721,6 +721,13 @@ def _known_token_display_name_candidates(token_name: str) -> tuple[str, ...]:
 _KNOWN_TOKENS_FALLBACK_ASSET = "known_tokens_fallback.toml"
 
 
+def _known_tokens_fallback_path() -> Path:
+    """The committed fallback the trees read where the tag ships no file."""
+    return (
+        Path(__file__).resolve().parent.parent / "data" / _KNOWN_TOKENS_FALLBACK_ASSET
+    )
+
+
 def _parse_known_tokens_toml(text: str) -> dict[str, dict] | None:
     """toml text -> ``{id: {display_name, rules_text, core_types, subtypes,
     supertypes}}``, or ``None`` on any parse failure. Shared by the live
@@ -795,11 +802,8 @@ def _known_tokens_index() -> dict[str, dict] | None:
         if parsed is not None:
             return parsed
 
-    fallback = (
-        Path(__file__).resolve().parent.parent / "data" / _KNOWN_TOKENS_FALLBACK_ASSET
-    )
     try:
-        text = fallback.read_text()
+        text = _known_tokens_fallback_path().read_text()
     except OSError:
         return None
     return _parse_known_tokens_toml(text)
@@ -1107,7 +1111,7 @@ def has_phase_records(oid: str) -> bool:
 @functools.cache
 def _tree_store() -> TreeStore | None:
     """The trees store beside phase's card-data (``_card_ir.tree_store``), opened
-    once per process; ``None`` with no card-data or known-tokens file, or with
+    once per process; ``None`` with no card-data, or with
     ``MTG_SKILLS_TREE_STORE=none`` (every test but the store's own:
     ``tests/conftest.py``)."""
     import os
@@ -1121,11 +1125,14 @@ def _tree_store() -> TreeStore | None:
     card_data = _phase._card_data_path()  # noqa: SLF001 — ensure_card_data's own path
     if not card_data.is_file():
         return None
-    known_tokens = _phase.ensure_known_tokens()
-    if known_tokens is None:
-        return None
+    known_tokens = _phase.ensure_known_tokens()  # None: the fallback's bytes key it
     try:
-        key = store_key(card_data, fixtures_dir() / SCHEMA_FIXTURE, known_tokens)
+        key = store_key(
+            card_data,
+            fixtures_dir() / SCHEMA_FIXTURE,
+            known_tokens,
+            _known_tokens_fallback_path(),
+        )
     except OSError:
         return None
     return TreeStore(card_data.with_name(card_data.name + ".trees.sqlite"), key)
