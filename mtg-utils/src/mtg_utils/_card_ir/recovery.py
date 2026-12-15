@@ -2235,11 +2235,15 @@ def _carries_a_quality(unit: AbilityUnit) -> bool:
 #: decider who may be the controller, not a condition.
 UNLESS_BY_ITS_CONTROLLER = "an unless its object's controller decides"
 
+#: The mark of a condition the text states and no node carries
+#: (``links.terms.UNREAD_CONDITION`` reads it).
+_CONDITION_MARK = "a condition"
+
 #: Each kind of limit :func:`clause_grammar.stated_limits` finds, the test
 #: that the typed ability carries it, and the word the mark writes.
 _UNREAD_LIMITS: dict[str, tuple[Callable[[AbilityUnit], bool], str]] = {
     "untap": (_carries_an_untap_limit, "a limit"),
-    "condition": (_carries_a_condition, "a condition"),
+    "condition": (_carries_a_condition, _CONDITION_MARK),
     "combat relation": (_carries_combat, "a combat relation"),
     "combat state": (_carries_combat, "a combat state"),
     "chosen quality": (_carries_a_quality, "a chosen quality"),
@@ -2326,6 +2330,12 @@ def mark_unread(
                 or (unparsed and kind in ("combat relation", "combat state"))
             )
         )
+        if c.recovered_by == "make_token":
+            # a creation phase left unparsed takes its stated condition and no
+            # other mark: the mana family's token link is the only link built
+            # at it, and a limit mark would reach the whole ability's other
+            # links (``deaths``' "the text states a limit")
+            words = tuple(w for w in words if w == _CONDITION_MARK)
         if "a condition" in words and _unless_by_its_controller(c):
             # "destroy target permanent unless its controller has ~ deal
             # damage to them equal to his power" (Combustion Man): the
