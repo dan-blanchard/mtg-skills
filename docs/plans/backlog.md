@@ -163,6 +163,20 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   you, `self_drawback|you|harm` holds that). Reading B: not the key (the source is no more
   yours than another player's; the damage is the source controller's, an opponent's in
   the case the lane means).
+- **What "the board-wipe job read's population reads the views" left** (ADR-0070's
+  amendment of that title, 2026-12-15; `~/mtg/tuner-work/cause-graph/impact/wipe-job-read/`).
+  The read scores the instruction each row link was read from; the view's sweeps it cannot
+  take keep no score, as before: (a) "each player sacrifices all" (All Is Dust, Living
+  Death, Killing Wave and four more, in Commander's row: the fill sorts them last and
+  `issues._sweeps_creatures` keeps them from the wipe job): a `_mode` for `Sacrifice` and
+  whose permanents it takes; (b) 17 sweeps whose filter names no permanent type the read
+  reads (a creature type: Goblin Pyromancer, Tivadar's Crusade; a tracked or chosen set:
+  Day of Black Sun, Call to the Void): the link's `types`, and `narrow` for a creature
+  type; (c) the three sweeps an ability hands out (Noxious Field, Terminal Velocity,
+  Gloomdrifter); (d) the 145 each-player edicts stay unscored by G152. Known wrong: Remove
+  Enchantments scored as everyone's enchantments; Hurkyl's Recall's "target player owns"
+  read symmetric; Brightflame and Coward // Killer read as mode `other`. Its odd offers
+  (Joyful Stormsculptor, Brightflame, Coward // Killer, Hezrou) wait on the coordinator.
 - **Left by the board-wipe keys' part two** (ADR-0070's amendment "the board-wipe lanes
   become labels, part two", its review of 2026-12-14): (b) Call to the Void (each player picks one creature they control and one they don't)
   reads as reach `all` and now holds the creature subject too: two picks a player, the
