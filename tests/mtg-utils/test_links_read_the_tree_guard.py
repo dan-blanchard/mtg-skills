@@ -41,6 +41,7 @@ LINKS_RECOVERY_NAMES: dict[str, str] = {
     "EscapeRead": "a type: the answers ``escaped_discard`` gives",
     "parked_discard": "reads the recovered node's ``discard_count``",
     "escaped_discard": "reads the recovered node's ``unless_discard``",
+    "is_theirs": "reads the recovered node's ``scope`` and ``reading`` (its marks)",
 }
 _MODULES = ("_card_ir.clause_grammar", "_card_ir.recovery")
 _MARK_IT = "put the reading into the tree as a mark and read the mark"
