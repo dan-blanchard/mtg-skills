@@ -21,6 +21,8 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, mana_made
 from mtg_utils._card_ir.clause_grammar import parked_mana, parked_token_count
+from mtg_utils._card_ir.parked_marks import ParkedTokens
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
 ALL = [LIMITED, BRAWL, COMMANDER]
@@ -329,3 +331,29 @@ def test_runaway_growth_and_wild_growth_differ_by_phases_parked_text():
     assert (runaway.whose, runaway.chosen) == ("yours", False)
     assert mana.counts_as_yours(wild)
     assert mana.counts_as_yours(runaway)
+
+
+@pytest.mark.parametrize(
+    ("name", "opens", "tokens"),
+    [
+        # "if you didn't play a card from exile this turn, create a tapped
+        # Powerstone token"
+        ("Visions of Phyrexia", False, ParkedTokens(1, tapped=True)),
+        # "Whenever ~ attacks, create a Treasure token for each creature that
+        # crewed it this turn": opens on its own event, so no token mark
+        ("Luxurious Locomotive", True, None),
+    ],
+)
+def test_a_parked_creation_carries_both_recovery_passes_marks(name, opens, tokens):
+    """The recovery stage's two passes over a parked creation keep each
+    other's marks: ``_with_parked_facts`` writes ``opens_on_event`` (and its
+    other fields), ``mark_parked_adds`` writes ``parked_tokens`` after it with
+    ``replace``, no field of the other's touched."""
+    (node,) = [
+        c
+        for tree in trees_for(test_card(name))
+        for unit in tree.units
+        for c in unit.effects
+        if c.recovered_by == "make_token"
+    ]
+    assert (node.opens_on_event, node.parked_tokens) == (opens, tokens)
