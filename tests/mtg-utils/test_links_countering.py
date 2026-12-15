@@ -11,6 +11,8 @@ from mtg_utils._analysis.links.countering import (
     NO_COUNTER_EFFECTS,
     RULE,
     UNREAD_COUNTER_EFFECTS,
+    WARD_RULE,
+    CounterArm,
     CounteringLink,
     card_countering_links,
 )
@@ -18,6 +20,7 @@ from mtg_utils._analysis.links.labels import (
     counters_a_spell,
     counters_an_ability,
     counters_hard,
+    counters_what_targets,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils.testkit import test_card
@@ -228,3 +231,121 @@ def test_a_cast_trigger_of_the_card_itself_counters_its_own_spell():
     link = _one("Mana Vortex")
     assert link.whose == "self"
     assert link.named_by == "self"
+
+
+# ── the review's faults (ADR-0070's amendment "the counter links: the review's
+# faults fixed at their cause") ──────────────────────────────────────────────
+
+
+_VIEWS = (counters_a_spell, counters_hard, counters_an_ability, counters_what_targets)
+
+
+def _views(link: CounteringLink) -> set[str]:
+    return {f.__name__ for f in _VIEWS if f(link)}
+
+
+def test_an_or_target_keeps_each_arms_narrowing():
+    """ "Counter target activated ability, triggered ability, or legendary
+    spell.": two arms; the spell arm is narrowed, so no hard counter."""
+    link = _one("Tale's End")
+    assert link.arms == (
+        CounterArm(("activated", "triggered"), (), ()),
+        CounterArm(("spell",), (), ("HasSupertype:Legendary",)),
+    )
+    assert counters_a_spell(link)
+    assert not counters_hard(link)
+
+
+def test_an_or_arm_with_no_card_type_leaves_the_types_open():
+    """ "Counter target creature or Aura spell.": an Aura is no creature, so
+    the link's card types are not ``Creature`` alone; the Aura arm's subtype
+    is its narrowing."""
+    link = _one("Nullify")
+    assert link.types == ()
+    assert link.arms[1].narrowed == ("Subtype:Aura",)
+    assert not counters_hard(link)
+
+
+@pytest.mark.parametrize("name", ["Kadena's Silencer", "Complicate"])
+def test_a_trigger_that_happens_once_to_an_object_does_not_repeat(name):
+    """ "When this creature is turned face up" (CR 702.37e), "When you cycle
+    this card" (CR 702.29a): once a copy (``reads.triggers_once_an_object``)."""
+    assert not any(link.repeatable for link in _links(name))
+
+
+@pytest.mark.parametrize(
+    ("name", "targeting", "once"),
+    [
+        # "Whenever this creature becomes the target of a spell or ability
+        # for the first time each turn, counter that spell or ability."
+        ("Glyph Keeper", "self", True),
+        # "Creatures you control have 'Whenever this creature becomes the
+        # target … for the first time each turn, counter …'"
+        ("Kira, Great Glass-Spinner", "holder", True),
+        # "Whenever a Sliver creature you control becomes the target …"
+        ("Diffusion Sliver", "yours", False),
+        # "Whenever you become the target …"
+        ("Amulet of Safekeeping", "you", False),
+        ("Frost Titan", "self", False),
+    ],
+)
+def test_a_becomes_target_trigger_protects_by_countering(name, targeting, once):
+    link = _one(name)
+    assert link.targeting == targeting
+    assert link.once_each_turn == once
+    assert _views(link) == {"counters_what_targets"}
+
+
+def test_overload_counters_each_spell():
+    """Overload (CR 702.96a-b): "target" reads "each", no target: a second
+    link that reaches every spell you don't control."""
+    one, every = _links("Counterflux")
+    assert (one.reach, one.targeted) == ("one", True)
+    assert (every.verb, every.reach, every.targeted) == ("Overload", "all", False)
+    assert every.whose == "theirs"
+
+
+def test_a_lost_flips_counter_is_a_link():
+    """ "If you lose the flip, counter target artifact spell you control": the
+    shared walk keeps the drawback for this family; your own spell, in no
+    view."""
+    link = _one("Goblin Artisans")
+    assert link.whose == "yours"
+    assert link.types == ("Artifact",)
+    assert not _views(link)
+
+
+@pytest.mark.parametrize(
+    ("name", "destination"),
+    [("Remand", "hand"), ("Memory Lapse", "library_top"), ("Delay", "suspended")],
+)
+def test_a_spell_that_comes_back_is_no_hard_counter(name, destination):
+    """The spell returns (CR 614.1a replaces 701.6a's graveyard; Delay's
+    suspended card, CR 702.62b): in ``counters_a_spell``, not hard."""
+    link = _one(name)
+    assert link.destination == destination
+    assert counters_a_spell(link)
+    assert not counters_hard(link)
+
+
+def test_ward_is_a_keyword_link_in_no_view():
+    """Ward {2} (CR 702.21a): an opponent's spell or ability that targets this
+    permanent is countered unless that player pays {2}."""
+    link = _one("Tolarian Terror")
+    assert link.rule == WARD_RULE
+    assert link.delivery == "keyword"
+    assert link.targeting == "self"
+    assert link.whose == "theirs"
+    assert (link.unless_cost, link.unless_mana) == ("Mana", 2)
+    assert link.unless_payer == "another"
+    assert link.opponent_decides
+    assert not _views(link)
+
+
+def test_a_static_grant_of_ward_is_a_link():
+    """ "Dragons you control have ward {1}.\""""
+    link = _one("Dragon's Disciple")
+    assert link.delivery == "granted:keyword"
+    assert link.targeting == "holder"
+    assert link.unless_mana == 1
+    assert not _views(link)
