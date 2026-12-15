@@ -461,6 +461,9 @@ _ALTERNATIVE_FIELDS: frozenset[str] = frozenset(
     {"else_ability", "win_effect", "lose_effect", "mode_abilities"}
 )
 
+#: The pay surfaces paid instead of the mana cost (CR 118.9).
+_INSTEAD_OF_MANA: frozenset[str] = frozenset({"alternative", "keyword"})
+
 #: The cost tags that pay life (CR 119.4).
 _PAY_LIFE: frozenset[str] = frozenset({"PayLife"})
 
@@ -544,8 +547,14 @@ class LifeLink:
     #: The exclusive outcomes it sits in, outermost first (``outcomes.Branch``,
     #: the record's, ``legacy.branches``).
     branch: tuple[Branch, ...] = ()
-    #: The mana one use asks (an activation's, the spell's mana value), a
-    #: {T} of its object, whether a use spends the card itself.
+    #: The mana one use asks, a {T} of its object, whether a use spends the
+    #: card itself. For ``pay``: an activation's mana beside the life
+    #: (``activation``); the spell's mana value, paid with an additional cost
+    #: (``additional``, CR 601.2f); the delivering use's mana for a payment on
+    #: resolution (``resolution``, ``unless``); 0 for a play permission's
+    #: (``static``); 0 for an alternative or keyword cost, paid "rather than
+    #: paying its mana cost" (CR 118.9: Snuff Out, Force of Will), the cost's
+    #: own mana unread (Deep Analysis's flashback {1}{U} reads 0).
     mana_in: int = 0
     tap: bool = False
     spends_itself: bool = False
@@ -1138,7 +1147,10 @@ def _unit_links(
         if link.verb in LIFE_TOKENS
         else replace(
             link,
-            mana_in=mana_in,
+            # an alternative cost is paid "rather than paying its mana cost"
+            # (CR 118.9; flashback 702.34a, warp 702.185a: alternative costs
+            # too), so a life payment of one asks none of the spell's mana
+            mana_in=0 if link.surface in _INSTEAD_OF_MANA else mana_in,
             tap=paid.tap if paid else False,
             spends_itself=paid.spends_itself if paid else False,
             from_hand=getattr(unit.node, "activation_zone", None) == "Hand",

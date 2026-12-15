@@ -313,3 +313,11 @@ def test_sylvan_library_pays_life_for_a_card_kept():
     link = _one("Sylvan Library", "pay")
     assert (link.whose, link.amount, link.surface) == ("yours", 4, "resolution")
     assert link.delivery == "triggered:phase"
+
+
+@pytest.mark.parametrize(("name", "life"), [("Snuff Out", 4), ("Force of Will", 1)])
+def test_an_alternative_cost_of_life_asks_no_mana(name, life):
+    """CR 118.9: an alternative cost is paid "rather than paying its mana
+    cost": the payment asks none of the spell's mana value."""
+    link = _one(name, "pay")
+    assert (link.surface, link.amount, link.mana_in) == ("alternative", life, 0)
