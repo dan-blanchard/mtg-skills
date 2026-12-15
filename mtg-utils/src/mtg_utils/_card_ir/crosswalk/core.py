@@ -42,6 +42,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Literal
 
+from mtg_utils._card_ir.clause_grammar import UnlessDiscard
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.cost_text import (
     ALT_COST_KEYWORDS,
@@ -444,6 +445,24 @@ class ConceptNode:
     # color" — Pentarch Paladin, typed as any permanent). The links count such
     # an ability once.
     unread: tuple[str, ...] = ()
+    # What the links read of a clause phase left unparsed, read ONCE from the
+    # node's own ``raw`` by the recovery stage (``recovery.recover_concepts``,
+    # on every node it recovers), so no link reads the clause's text (ADR-0070,
+    # "link code reads the tree, never a clause's text"): whether the clause
+    # opens on a trigger event of its own ("Whenever you reveal a nonland card
+    # this way, …", ``clause_grammar.opens_on_an_event``); the fixed damage it
+    # states ("~ deals 1 damage to any target", ``clause_grammar.
+    # stated_damage``); on a ``discard`` node, the cards it takes where the
+    # clause states a count alone (``clause_grammar.parked_discard_count``)
+    # and its "unless" (``reads.parked_unless_discard``); and on a row whose
+    # node keeps the overlay's own decoration (``TokenRule.bare_reading``: a
+    # fight), the clause's reading with no row's own reads
+    # (``recovery.read_clause``).
+    opens_on_event: bool = False
+    stated_damage: int | None = None
+    discard_count: int | None = None
+    unless_discard: UnlessDiscard | None = None
+    bare_reading: tuple[str, ...] = ()
     # Where a cost concept merged onto the spell's unit comes from when it is
     # no cost every cast pays: ``"alternative"`` (a ``casting_options``
     # alternative cost, CR 118.9: paid "rather than" the mana cost, by choice),
@@ -1025,6 +1044,21 @@ def iter_nested_granted_effect_concepts(node: object) -> Iterator[ConceptNode]:
 #: node's fields, never a field of the mirror; data the build leaves, not a read's
 #: memo, so it is outside ``reads.MEMO_ATTR_PREFIX`` and a stored tree keeps it.
 GRANTED_RECOVERY_ATTR = "_ir_granted_recovered"
+
+#: Where the recovery stage leaves its reading of a cost phase could not parse
+#: (an ``Unimplemented`` node): ``(what, tag)``, what it gives up and the tag of
+#: the cost leaf phase types for it elsewhere ("Remove a +1/+1 counter or a
+#: charge counter from a permanent you control" — Ion Storm: ``("other_counters",
+#: "RemoveCounter")``), read by :func:`unparsed_cost_reading`. An attribute
+#: beside the node's fields, as :data:`GRANTED_RECOVERY_ATTR` is.
+UNPARSED_COST_ATTR = "_ir_unparsed_cost"
+
+
+def unparsed_cost_reading(leaf: object) -> tuple[str, str] | None:
+    """The recovery stage's reading of ``leaf``, a cost phase could not parse
+    (:data:`UNPARSED_COST_ATTR`), or ``None``."""
+    found = getattr(leaf, "__dict__", {}).get(UNPARSED_COST_ATTR)
+    return found if isinstance(found, tuple) else None
 
 
 # ── Batch-9 typed accessors (death / library-top / grant cluster) ────────────

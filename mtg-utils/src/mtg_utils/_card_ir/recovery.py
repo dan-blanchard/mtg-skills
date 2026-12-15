@@ -48,6 +48,7 @@ from mtg_utils._card_ir.clause_grammar import (
     names_one_players,
     names_the_population,
     names_your_own_target,
+    opens_on_an_event,
     parked_discard_count,
     parked_limit,
     parked_move_zone,
@@ -60,6 +61,7 @@ from mtg_utils._card_ir.clause_grammar import (
     saga_chapter_text,
     scan_clause,
     sentence_limits,
+    stated_damage,
     states_exile_instead,
     static_token,
     tokens_created_with_the_card,
@@ -88,7 +90,7 @@ from mtg_utils._card_ir.crosswalk import (
     unit_zones,
     walk_effect_chain,
 )
-from mtg_utils._card_ir.crosswalk.core import GRANTED_RECOVERY_ATTR
+from mtg_utils._card_ir.crosswalk.core import GRANTED_RECOVERY_ATTR, UNPARSED_COST_ATTR
 from mtg_utils._card_ir.crosswalk.protection import TO_SELF
 from mtg_utils._card_ir.crosswalk.reads import (
     PARKED_UNLESS,
@@ -138,6 +140,11 @@ class TokenRule:
     # created token's own types ("create a tapped Powerstone token") — the
     # artifact-token subtypes (Treasure, Map, Junk …) among them.
     token_types: bool = False
+    # Keep the clause's reading with no row's own reads (:func:`read_clause`)
+    # on the node's ``bare_reading``, beside the overlay's decoration this row
+    # keeps (``reads_clause`` False): whose objects a fight names, which the
+    # links read (CR 701.14a).
+    bare_reading: bool = False
 
 
 # ADR-0038 token allowlist — grows per-key with corpus measurement + pinned
@@ -205,7 +212,7 @@ ALLOWLIST: dict[str, TokenRule] = {
     # own concept ("fight") so the fight_makers lane's ordinary
     # effect_concepts("fight") read covers the recovered node with no
     # special-case.
-    "fight": TokenRule(concept="fight", category="fight"),
+    "fight": TokenRule(concept="fight", category="fight", bare_reading=True),
     # The conjure ACTION idiom (Alchemy; the digital supplement's DD2.1: a
     # conjured card is a real card, "not a token and not a copy"): the native
     # Conjure tag's own concept, which conjure_makers reads — never make_token.
@@ -1054,8 +1061,9 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
     """The cards a discard phase left unparsed (``node``, a residue of
     ``unit``) takes from its own player's hand: the recovery stage's
     ``discard`` token (:func:`recovered_on`) with a count the clause states
-    alone (``clause_grammar.parked_discard_count``: "Draw three cards, then
-    discard one of them" — Soldevi Sage, 1), where the cards are not another
+    alone (``clause_grammar.parked_discard_count``, read when the tree was
+    built: the node's ``discard_count``; "Draw three cards, then discard one
+    of them" — Soldevi Sage, 1), where the cards are not another
     player's (:func:`is_theirs`: "discards each nonland card revealed this way"
     — Fall). ``None`` where it is no such discard or its count is no number
     the clause states alone: a discard under a condition ("discard a card
@@ -1064,7 +1072,7 @@ def parked_discard(unit: AbilityUnit, node: object) -> int | None:
     found = recovered_on(unit, node)
     if found is None or found.recovered_by != "discard" or is_theirs(found):
         return None
-    return parked_discard_count(found.raw)
+    return found.discard_count
 
 
 #: How card draw reads a parked discard under an "unless" (:func:`escaped_
@@ -1093,15 +1101,13 @@ def escaped_discard(unit: AbilityUnit, node: object) -> tuple[int, EscapeRead] |
     land type." — Wonderscape Sage), is met: the controller's own pick of
     what the cost gives up (the coordinator's G110, as ``reads.met_by_own_
     pick`` reads a free choice: at its best). ``None`` for any other node and
-    any other escape."""
-    read = parked_unless_discard(node)
+    any other escape. The "unless" is the one the recovery stage read on the
+    node when the tree was built (its ``unless_discard``)."""
     found = recovered_on(unit, node)
-    if (
-        read is None
-        or found is None
-        or found.recovered_by != "discard"
-        or is_theirs(found)
-    ):
+    if found is None or found.recovered_by != "discard" or is_theirs(found):
+        return None
+    read = found.unless_discard
+    if read is None:
         return None
     if read.escape in UNLESS_DECLINED:
         return read.count, "declined"
@@ -1803,6 +1809,31 @@ def _later_clauses(raw: str, table: dict[str, TokenRule]) -> list[tuple[int, str
     return [(a, text[a:b].rstrip(' .,"')) for a, b in zip(starts, ends, strict=False)]
 
 
+def _with_parked_facts(
+    c: ConceptNode, unit: AbilityUnit | None, table: dict[str, TokenRule]
+) -> ConceptNode:
+    """``c``, a node the stage recovered, with what the links read of its
+    clause, read here once from its own ``raw`` so that no link reads the
+    clause's text (ADR-0070, "link code reads the tree, never a clause's
+    text"; the ``ConceptNode`` fields ``opens_on_event`` to ``bare_reading``):
+    whether it opens on a trigger event of its own, the fixed damage it
+    states, a ``discard`` node's stated count and its "unless", and the bare
+    reading a :attr:`TokenRule.bare_reading` row keeps, read in ``unit``."""
+    raw = c.raw or ""
+    discard = c.recovered_by == "discard"
+    rule = table.get(c.recovered_by)
+    return replace(
+        c,
+        opens_on_event=opens_on_an_event(raw),
+        stated_damage=stated_damage(raw),
+        discard_count=parked_discard_count(raw) if discard else None,
+        unless_discard=parked_unless_discard(c.node) if discard else None,
+        bare_reading=read_clause(raw, unit)[1]
+        if rule is not None and rule.bare_reading
+        else (),
+    )
+
+
 def recover_concepts(
     concepts: tuple[ConceptNode, ...],
     unit: AbilityUnit | None = None,
@@ -1838,7 +1869,7 @@ def recover_concepts(
         first = _recover(c, table, unit, text) or _recover_binding_sentence(
             c, table, unit, described_by or unit, concepts
         )
-        out.append(first or c)
+        out.append(_with_parked_facts(first, unit, table) if first else c)
         changed |= first is not None
         if not text or (first is None and not _is_candidate(c)):
             continue
@@ -1859,7 +1890,7 @@ def recover_concepts(
                 later is not None
                 and (id(c.node), later.recovered_by, part) not in present
             ):
-                out.append(later)
+                out.append(_with_parked_facts(later, unit, table))
                 changed = True
     return tuple(out) if changed else concepts
 
@@ -2462,6 +2493,43 @@ def _unit_descriptions(tree: ConceptTree) -> dict[int, str]:
     return out
 
 
+def _unparsed_cost(leaf: object) -> tuple[str, str] | None:
+    """What a cost phase could not parse gives up, where the shared clause
+    grammar reads its clause, as ``(what, tag)``: ``terms.What`` and the tag
+    of the cost leaf phase types for it elsewhere. A counter removed from a
+    permanent of yours that is not the card itself ("Remove a +1/+1 counter or
+    a charge counter from a permanent you control" — Ion Storm:
+    :func:`~mtg_utils._card_ir.clause_grammar.parse_clause`'s
+    ``remove_counter``, :func:`read_clause`'s ``Permanent`` and :data:`YOURS`
+    marks, no :data:`SELF`) is a typed ``RemoveCounter``'s
+    ``other_counters``. ``None`` for any other leaf."""
+    if tag_of(leaf) != "Unimplemented":
+        return None
+    text = getattr(leaf, "description", None)
+    if not isinstance(text, str) or parse_clause(text) != "remove_counter":
+        return None
+    _scope, subject, _zones = read_clause(text)
+    # "Permanent": the clause's type word (:data:`_TYPE_WORDS`)
+    if "Permanent" in subject and YOURS in subject and SELF not in subject:
+        return "other_counters", "RemoveCounter"
+    return None
+
+
+def mark_unparsed_costs(tree: ConceptTree) -> None:
+    """Leave on each node of ``tree`` phase could not parse (every typed node
+    under its units, and every leaf of their costs) the reading of the cost
+    it is (:func:`_unparsed_cost`), as :data:`~mtg_utils._card_ir.crosswalk.
+    core.UNPARSED_COST_ATTR`, so the links read the tree
+    (``crosswalk.core.unparsed_cost_reading``), never the clause's text. An
+    attribute beside the node's fields: the mirror is not written."""
+    for unit in tree.units:
+        leaves = (leaf for c in unit.costs for leaf in iter_cost_leaves(c.node))
+        for node in (*unit.iter_typed(), *leaves):
+            read = _unparsed_cost(node)
+            if read is not None:
+                object.__setattr__(node, UNPARSED_COST_ATTR, read)
+
+
 def apply_unimplemented_recovery(
     tree: ConceptTree, allowlist: dict[str, TokenRule] | None = None
 ) -> ConceptTree:
@@ -2485,6 +2553,7 @@ def apply_unimplemented_recovery(
     if not table:
         return tree
 
+    mark_unparsed_costs(tree)
     before = l1_identity(tree)
     changed = False
     new_units = []

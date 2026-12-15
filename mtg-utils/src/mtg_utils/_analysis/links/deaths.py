@@ -61,7 +61,6 @@ from mtg_utils._analysis.links.supplies import (
     counted_counter_uses as _counted_counter_uses,
 )
 from mtg_utils._analysis.links.supplies import loyalty_cost as _loyalty_cost
-from mtg_utils._card_ir.clause_grammar import opens_on_an_event, stated_damage
 from mtg_utils._card_ir.crosswalk.boosts import named_object, object_recipient
 from mtg_utils._card_ir.crosswalk.core import (
     iter_typed_nodes,
@@ -178,7 +177,6 @@ from mtg_utils._card_ir.recovery import (
     TARGET_OBJECT,
     TARGETED,
     YOUR_TARGET,
-    read_clause,
 )
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
@@ -4206,7 +4204,8 @@ def _recovered_side(unit: AbilityUnit, cnode: ConceptNode) -> str:
 def _recovered_held(cnode: ConceptNode) -> bool:
     """Whether the wider walk holds a clause phase left unparsed (no link, as
     before it read the clause): one that opens on a trigger event of its own
-    (``clause_grammar.opens_on_an_event``), so what it does happens only as
+    (the recovery stage's ``opens_on_event`` mark, read once from the clause
+    when the tree was built), so what it does happens only as
     that event does, a condition neither the terms record nor the recovery
     stage marks, at a moment the unit's delivery does not give ("When this
     ability resolves for the third time this turn, ~ fights up to one target
@@ -4216,12 +4215,13 @@ def _recovered_held(cnode: ConceptNode) -> bool:
     removed from ~ this way, it deals that much damage to any target" — Magma
     Pummeler, read at cast where its damage comes as it is dealt damage).
     The backlog: a reading of such an event."""
-    return opens_on_an_event(cnode.raw or "")
+    return cnode.opens_on_event
 
 
 def _recovered_amount(cnode: ConceptNode) -> int | None:
     """The damage a clause phase left unparsed deals, where it states a fixed
-    amount (``clause_grammar.stated_damage``: "~ deals 1 damage to any target"
+    amount (the recovery stage's ``stated_damage`` mark, read once from the
+    clause when the tree was built: "~ deals 1 damage to any target"
     — Karn, Living Legacy's emblem), so the number reads the board's share of
     creatures with that toughness or less, as a typed ``DealDamage`` of that
     amount; ``None`` where its amount is an X or a count the grammar cannot
@@ -4230,7 +4230,7 @@ def _recovered_amount(cnode: ConceptNode) -> int | None:
     read as a kill of any creature. Main's older recovered damage links
     (:func:`_recovered_link`'s) read no amount but a same-name rider's (Homing
     Lightning's 4, as the typed form's link carries one): the backlog."""
-    return stated_damage(cnode.raw or "")
+    return cnode.stated_damage
 
 
 def _recovered_wider_link(
@@ -4316,8 +4316,9 @@ def _recovered_fight(
 ) -> DeathLink | None:
     """The link of a fight phase left unparsed whose recovered reading names
     no type: only creatures fight (CR 701.14a), so it names a creature
-    whatever its words. Whose, off the clause read through the shared clause
-    grammar (``recovery.read_clause``): a fight of "target creature you don't
+    whatever its words. Whose, off the clause's bare reading the recovery
+    stage keeps on the node (``bare_reading``, ``recovery.read_clause`` read
+    when the tree was built): a fight of "target creature you don't
     control" ("~ fights up to one target creature you don't control" — Gimli,
     Mournful Avenger) or of any other target is either side's, as a typed
     fight's is (both creatures are dealt damage); one that targets nothing and
@@ -4328,7 +4329,7 @@ def _recovered_fight(
     none."""
     if _recovered_held(cnode):
         return None
-    _scope, marks, _zones = read_clause(cnode.raw, unit)
+    marks = cnode.bare_reading
     yours = not {"Theirs", "Targeted", "AnyTarget"} & set(marks)
     return _death_link(
         tree,
