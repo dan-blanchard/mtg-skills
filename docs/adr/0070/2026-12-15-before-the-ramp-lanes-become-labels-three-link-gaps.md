@@ -176,7 +176,7 @@ replacement cards, (iv) exactly the six firebending cards; 12 cards in all, 0 er
 | Bilbo, Fellow Conspirator | 0 / 0 / 0 | 0.5861 / 0.6132 / 0.6309 |
 | Xorn | 0 / 0 / 0 | 0.5861 / 0.6132 / 0.6309 |
 | Academy Manufactor | 0 / 0 / 0 | 0.5861 / 0.6132 / 0.6309 |
-| Jolene, the Plunder Queen | 0.7885 / 0.8433 / 0.8831 | 0.5520 / 0.5903 / 0.6182 |
+| Jolene, the Plunder Queen | 0.7885 / 0.8433 / 0.8831 | 0.7885 / 0.8433 / 0.8831 (fix round 1; 0.5520 / 0.5903 / 0.6182 before it) |
 | Tundra Tank | 0 / 0 / 0 | 0.6689 / 0.7098 / 0.7582 |
 | Sozin's Comet | 0 / 0 / 0 | 3.3721 / 3.6392 / 4.0864 |
 | Fire Nation Cadets | 0 / 0 / 0 | 0.9675 / 1.0015 / 1.0228 |
@@ -229,8 +229,24 @@ Treasure is one mana (CR 111.10a), firebending N is N mana (CR 702.189a). The in
   every `ParentTarget` holder yours (Kitesail Larcenist fails); no replacement links (Xorn and
   Bilbo fail); every spec a Treasure (Chatterfang fails); no granted keyword links (Sozin's
   Comet fails); every granted keyword firebending (Fervor fails); the creature gate back (Tundra
-  Tank fails).
-- The census above: 12 cards move, only their mana links and `mana_made`.
+  Tank fails). The duration comparison (control until end of turn against a lasting grant)
+  moves no card of the bulk and was pinned by no test until the review: no card steals until
+  end of turn and grants for longer (`ramp-link-gaps/steals.txt`: every steal's duration and
+  its grants'), so fix round 1's `test_the_control_read_says_how_long_the_control_lasts` pins
+  the read on Furnace Reins (`UntilEndOfTurn`), Slave of Bolas (`""`, for good), Orcish
+  Squatters (`WhileControllingHost`) and Kitesail Larcenist (none), and
+  `test_a_grant_outlasting_the_steal_keeps_the_targets_side` pins the comparison on Furnace
+  Reins' and Slave of Bolas's real holders with a grant ending this turn and a lasting one; both
+  fail with the read answering `""` for every steal (`mutations.txt`, M8).
+- The census above: 12 cards move, only their mana links and `mana_made`. After fix round 1
+  (`census-fix1.txt`) the same 12 move against main; Jolene's `mana_made` equals main's, her link
+  facts move; against `3d61a2a8` the four replacement cards' `ability` key alone changes
+  (`alt:`), and only Jolene's number. A first build that filed every rateless replacement of
+  every family as an alternative in `impact.sum_key` moved five card-draw numbers (Golgari Thug,
+  Life from the Loam, Quantum Riddler, Leader, Super-Genius, Topography Tracker), so the rule is
+  the mana family's key; the 246 cards with a removal, leave, card-draw or token link delivered
+  as a replacement read the same removal (both sides), card-draw and token numbers on the three
+  boards before and after (`repl-others.txt`, `repl_others.py`).
 - The quick comparison against the baseline `acc1ba40…` (`ramp-link-gaps/quick-verdict.txt`):
   values moved, mana 12 (the census's cards); link facts differ on 12 cards, mana only; 0 loose
   or errored links; lanes changed 0; need pages (Commander, Historic Brawl) unchanged; the
@@ -244,6 +260,8 @@ Treasure is one mana (CR 111.10a), firebending N is N mana (CR 702.189a). The in
   test_an_interrupt_keeps_the_lock_and_starts_nothing[2]`, a timing test of the kit's lock (an
   interrupt the worker finished before), which passes alone (3 passed) and which no file of this
   slice touches; deck-forge 3,023 passed. Ruff, the format check and `uvx ty check src/` pass.
+  After fix round 1: mtg-utils 16,493 passed, 973 skipped, the same kit timing test failing
+  under load; deck-forge 3,023 passed; ruff, format and ty clean.
 
 ### What stays known wrong
 
@@ -268,15 +286,28 @@ Treasure is one mana (CR 111.10a), firebending N is N mana (CR 702.189a). The in
   every attack trigger of a Vehicle does; no crew rate is measured.
 - **Furnace Reins and Grilka count their Treasure whatever the stolen creature's combat
   brings**: a granted trigger counts once, with no rate for the combat damage it waits on.
+- **Jolene, the Plunder Queen reads the better of her two links, not their sum**: by the card,
+  her trigger's Treasure meets her replacement's condition, about two Treasures an attack; the
+  number takes one (fix round 1, G174).
+- **A `ParentTarget` steal is matched without checking which target**: `control_of_its_target`
+  takes any `GainControl` of a `ParentTarget` as a steal of the chain's first target; in a chain
+  with two targets it could be the other one. No card of the bulk has that shape.
+- **Fire Nation Palace's flat 3.0** (odd offer 3): its {1}{R} and its tap are not netted, and its
+  combat-only use is unread; by the card one use is about +1.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; the first decided in fix round 1)
 
-1. **Jolene, the Plunder Queen drops** (0.8831 → 0.6182 on Commander). As built: the card's face
-   now has a main effect (the replacement), so its attack trigger, on an event the board has no
-   rate for, is the face's alternative, capped at that main effect (`impact.sum_by_ability`,
-   the coordinator's call of 2026-12-01 on Kozilek's Return). The other reading: a replacement
-   whose delivery has no rate is itself such an alternative (`alt:`), and Jolene keeps the
-   better of the two, 0.8831.
+1. **Jolene, the Plunder Queen dropped** (0.8831 → 0.6182 on Commander): the replacement stood
+   as the face's main effect and capped her attack trigger, an alternative on an unrated event
+   (`impact.sum_by_ability`, the coordinator's call of 2026-12-01 on Kozilek's Return). DECIDED
+   by the coordinator's G174 on the review's recommendation, built in fix round 1: a replacement
+   adding a mana token to tokens the card's other abilities make works with them, never in
+   their place, so a replacement making a mana token whose delivery has no rate is filed as
+   the card's alternative, as a trigger on an unrated event is (`mana._alternative_key`: its
+   ability key `alt:`, which `impact.sum_key` and `sum_by_ability` already read): Jolene
+   reads the better of her two links, 0.8831 again; a card with only the replacement (Xorn,
+   Academy Manufactor, Bilbo) keeps 0.6309. Adding the two (about two Treasures an attack, the
+   truer reading) is not built: "What stays known wrong".
 2. **A replacement's watched kind is read as a condition** (Bilbo, Xorn, Academy Manufactor,
    Jolene's replacement: `conditional`, the one value 0.70). As built: the record holds the
    replacement's `TokenSubtypeMatches` as a condition, so one use reads 0.70. The other

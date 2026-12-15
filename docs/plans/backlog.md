@@ -1608,11 +1608,29 @@ labels: the link gaps the census found", 2026-12-13; census
   Turret's "up to one target creature" reads `each` (the effect's target handed to the holder
   read as a filter); Bilbo, Fellow Conspirator's "that many" reads one Treasure a replaced
   creation, Academy Manufactor's Treasure counts where it replaces a Treasure's creation; a
-  Vehicle's attack trigger counts once (crew: Tundra Tank). Four odd offers wait on the owner,
-  each with both readings in the amendment: Jolene, the Plunder Queen drops (0.8831 to 0.6182
-  on Commander: its unrated attack trigger is capped by its replacement as the face's main
-  effect); a replacement's watched kind read as a condition (0.70); Fire Nation Palace's flat
-  3.0 on every board; Fire Nation Turret's `each` against `chosen`.
+  Vehicle's attack trigger counts once (crew: Tundra Tank). Jolene, the Plunder Queen reads
+  the better of her attack trigger and her replacement (fix round 1, the coordinator's G174:
+  0.8831 on Commander, main's), not their sum, about two Treasures an attack. Three odd offers
+  wait on the owner, each with both readings in the amendment: a replacement's watched kind
+  read as a condition (0.70); Fire Nation Palace's flat 3.0; Fire Nation Turret's `each`
+  against `chosen`. Also left (the review's findings, `drafts/review-ramp-link-gaps.md`):
+  - `reads.control_of_its_target` matches a `GainControl` of any `ParentTarget` without
+    checking which target it names; in a chain with two targets it could be the other one (no
+    card of the bulk today).
+  - Fire Nation Palace's flat 3.0 on every board: its activation's {1}{R} and its tap are not
+    netted and its combat-only use is unread (a granted trigger counts once in full); by the
+    card one use is about +1.
+  - Fire Nation Turret's "up to one target creature" reads `each`: `_unit_links` hands the
+    holder read the `GenericEffect`'s target filter, read as a population; the right word is
+    `chosen` (both count as yours, no number moves). No existing read gives `chosen` for an
+    object target in one line: fix it when the shared holder read is next touched.
+  - Luxurious Locomotive ("Whenever this Vehicle attacks, create a Treasure token for each
+    creature that crewed it this turn") has no mana link at all; the cause is unread.
+  - FOR THE NEXT SLICE'S BRIEF (the review's E): the design's views `makes_mana_yours` /
+    `adds_mana` and the `ramp|you|` key must drop mana with `lasts == "combat"` (every
+    firebending link, printed or granted), or firebending cards become ramp against the owner's
+    verdict "firebending isn't ramp"; only `ramps_for_the_row` drops them today, and
+    `mana_made` counts combat mana (a readout must pass the row's `accepts`).
 - **What the mana links' read of who receives left** (2026-12-04; ADR-0070's amendment "who
   receives the land, the token or the mana"; `impact/mana-who-receives/out/who-final.txt`).
   The mana links ask the shared read for a search, a reveal, a put and a token or mana under

@@ -2236,8 +2236,9 @@ def _granted_keyword_links(
     itself as the card's own attack trigger, waiting as a printed keyword's
     does (``deaths.keyword_trigger_sick``). Like every granted link it asks
     only what the granted ability asks (nothing), not the granting spell's or
-    activation's own cost; on a land, the land's own mana goes with the land
-    drop (``mana_impact._land_drop``)."""
+    activation's own cost (Fire Nation Palace's {1}{R} is not netted); on a
+    land, only the land's own mana goes, with the land drop
+    (``mana_impact._land_drop``)."""
     for mod in list_field(granting, "modifications"):
         if tag_of(mod) != "AddKeyword":
             continue
