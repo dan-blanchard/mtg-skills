@@ -148,3 +148,36 @@ support for the stated half.
   0.640; `yours` on seven cards). Reading two: limited keeps 0.25 for the pair (the owner's
   words name the token share, a singleton-board reading), and the six read like the others
   only on Commander and Brawl.
+
+### The independent review, the order of merging, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-distinct-from-share.md`):
+  merge after text fixes, applied. Its hand recomputation of Maelstrom Pulse on Commander,
+  0.8568 x 3 x 1.64 x 0.29 x 1.0 = 1.22248, equals the code's; its mutation fails 8 of 13
+  tests. It found that three of the eight movers above (Declaration in Stone, Deputy of
+  Detention, Legion's End) moved only by an older misread: their riders take ONE player's
+  permanents by their text and the links counted every opponent's.
+- So this slice was HELD and merged AFTER "a same-name rider that takes one player's
+  permanents counts one player". On that base the census above changes: on the opposing
+  side FIVE cards move, not eight (Commander: Maelstrom Pulse 0.7897 to 1.2225, Detention
+  Sphere 0.7273 to 1.2400, Banishment 0.7631 to 1.1900, Sever the Bloodline 0.7697 to
+  1.2008, and Isle of Vesuva, legal nowhere); Declaration in Stone, Deputy of Detention
+  and Legion's End keep their targeted halves (0.7915, 0.8247, 0.7915: their riders now
+  read 0.41 to 0.43, under them). The own side moves on seven cards, among them Deputy of
+  Detention (0.3568 to 0.7135) and Legion's End (0.3433 to 0.6865), which their text never
+  takes: the backlog ("A 'that player' sweep after an opponent's target reads your side
+  too"). Two test expectations followed main (Alpha Brawl 0.6696; Declaration in Stone's
+  rider 0.4124).
+- The coordinator's G160 (the five cards the brief did not name read alike; limited as
+  built).
+- Scoring run N200 against N186 (the 55 precons), on the rebased head: 0 changed pairs
+  (two precons hold Maelstrom Pulse).
+- The merge gate: the branch rebased onto main 1a5a4828; ONE full dump of the rebased head
+  d15f9506 (the merged head's source tree is equal to it; tests and text followed) from
+  main's checkout against main's baseline `283c5ab4…`
+  (`~/mtg/tuner-work/cause-graph/impact/distinct-from-share/dump-d15f9506/`,
+  `verdict-mine-d15f9506.txt`): numbers on the opposing side and the events count of 5
+  cards and the own side of 7; link values on 8 cards, none loose or errored; link
+  facts, lanes and card basics none; need pages 98 on the Commander board and 20 on
+  Historic Brawl's, by these cards' values. CI's checks pass on the merged head.
+
