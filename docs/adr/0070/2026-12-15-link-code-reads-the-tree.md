@@ -105,3 +105,22 @@ held; Tolsimir, Friend to Wolves's fight, either side's and targeted; Ion Storm'
 counter removal; Soldevi Sage's count; Timeline Inquiry's "unless"), each failing with
 the marks removed (`tests-with-marks-removed.txt`, with record fixes part six's Ion Storm
 test). The quick comparison against baseline `0d884746` (`quick-verdict.txt`): on 35,447 cards no number, card basic, link fact or lane moved, 0 loose or errored links, no need page changed on the Commander and Historic Brawl boards, the 300-card clean samples equal; the standing checks pass (`standing-checks-*.txt`). No precon holds a card whose score appears, disappears or moves.
+
+### The review and the merge gate (the coordinator's, 2026-12-15)
+
+- The owner asked for this slice (2026-12-15: fix the other places "so that future agents
+  don't see and follow bad patterns") after the mana links' parked reads were found reading a
+  clause's text in link code.
+- The checklist review (`~/mtg/tuner-work/cause-graph/drafts/review-links-read-the-tree.md`): all
+  six steps pass (each mark set once with the same reader and argument the link code used;
+  the guard fails on an added grammar import, a `.raw` read, a deleted and an invented
+  allowlist entry; 47 entries, 358 sites). It found one gap, a `recovery` module binding in a
+  link module, closed in fix round 1 by rule (no link module binds `clause_grammar` or
+  `recovery`; names imported from `recovery` are pinned).
+- No scoring run: the merge gate's verdict is that nothing the tuner reads moved. The gate:
+  the branch on main 6a902718; ONE full dump of 63fb542e (the merged head's source tree is
+  equal to it; tests and text followed) from main's checkout against main's baseline
+  `0d884746…` (`~/mtg/tuner-work/cause-graph/impact/links-read-the-tree/dump-63fb542e/`,
+  `verdict-mine-63fb542e.txt`): no number, link fact, link value, lane, need page or card
+  basic moved. CI's checks pass on the final head (16,529 passed in the mtg-utils suite).
+
