@@ -31,6 +31,7 @@ Nothing here rules a card in or out (ADR-0070): the label over these links is
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
@@ -64,6 +65,11 @@ from mtg_utils._analysis.links.supplies import (
     cost_spends,
     fewer_uses,
 )
+from mtg_utils._card_ir.clause_grammar import (
+    ParkedMana,
+    opens_on_an_event,
+    parked_mana,
+)
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
@@ -71,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     SELF_LEAVE_EVENTS,
     YOUR_ACTORS,
     AbilityCost,
+    ProducedAmount,
     ability_cost,
     activation_restriction_conditions,
     control_of_its_target,
@@ -260,8 +267,8 @@ _COPY = "a copy of an object, with whatever mana ability that object has"
 #: :data:`EFFECT_KINDS` once a read for it lands.
 UNREAD_MANA_EFFECTS: dict[str, str] = {
     "Unimplemented": (
-        "an unparsed clause; the recovery stage's 'ramp' and 'extra_land_drop' "
-        "readings are text reads and are not followed"
+        "an unparsed clause: an add of mana is read (clause_grammar.parked_mana); "
+        "any other, a land put or search among them, is not"
     ),
     # Token copies and copies keep the copied object's mana abilities (CR
     # 707.2: a copy "acquires the copiable values of the original object's
@@ -1034,8 +1041,16 @@ def _mana_link(
     *,
     whose: str,
 ) -> ManaLink:
-    """The link of one ``Mana`` effect, delivered ``way``."""
-    got = produced_amount(node)
+    """The link of one ``Mana`` effect, delivered ``way``; of a parked add
+    (:func:`_parked_add`), the amount its clause states (counted where it
+    states none), with no restriction and no colours read (its "Spend this
+    mana only …" rider is a clause of its own)."""
+    parked = _parked_add(node)
+    got = (
+        produced_amount(node)
+        if parked is None
+        else ProducedAmount(amount=parked.amount, counted=parked.amount is None)
+    )
     paid = way.cost
     mana_in = _asked(tree, way)
     return ManaLink(
@@ -1054,13 +1069,13 @@ def _mana_link(
         repeatable=way.repeatable and not paid.spends_itself,
         tap=paid.tap,
         spends_itself=paid.spends_itself,
-        restricted=_restricted(node),
-        lasts=_lasts(node),
-        colors=_colors(node),
-        verb="Mana",
+        restricted="" if parked else _restricted(node),
+        lasts="step" if parked else _lasts(node),
+        colors=None if parked else _colors(node),
+        verb="Unimplemented" if parked else "Mana",
         land_source=tree.is_type("Land"),
         creature=tree.is_type("Creature"),
-        counts=_produced_counts(getattr(node, "produced", None)),
+        counts="" if parked else _produced_counts(getattr(node, "produced", None)),
     )
 
 
@@ -1216,7 +1231,12 @@ def _recipient(
     ``reads.mana_recipient_side``, an Aura's "its controller" the enchanted
     object's (Wild Growth). ``chosen`` (:attr:`ManaLink.chosen`) where the
     card's controller picks it: a target player, or the controller of the
-    land an Aura with no side in its enchant restriction enchants."""
+    land an Aura with no side in its enchant restriction enchants, and a
+    parked add's player of the controller's choice ("A player of your choice
+    adds {C}" — Victory Chimes)."""
+    parked = _parked_add(node)
+    if parked is not None and parked.chosen:
+        return _WHOSE["chosen"], True
     if effect_owner_player_scope(unit.node, node) in _NAMED_ACTORS:
         slot = getattr(getattr(node, "target", None), "recipient", None)
         return _player_whose(tree, unit, unit.node, node, slot)
@@ -1246,9 +1266,30 @@ def _under(nodes: list[TypedMirrorNode]) -> dict[int, TypedMirrorNode]:
 
 
 def _produces(node: object) -> bool:
-    """A ``Mana`` effect that adds mana (the tag also spells mana costs)."""
+    """A ``Mana`` effect that adds mana (the tag also spells mana costs), or a
+    clause phase parks that adds mana (:func:`_parked_add`)."""
     produced = getattr(node, "produced", MISSING)
-    return tag_of(node) == "Mana" and produced is not MISSING and produced is not None
+    if tag_of(node) == "Mana":
+        return produced is not MISSING and produced is not None
+    return _parked_add(node) is not None
+
+
+@functools.cache
+def _parked_mana(description: str) -> ParkedMana | None:
+    return parked_mana(description)
+
+
+def _parked_add(node: object) -> ParkedMana | None:
+    """What an ``Unimplemented`` node adds, where its parked clause adds mana
+    (``clause_grammar.parked_mana``: "Add one mana of any type that land could
+    produce" — Benthic Explorers; "A player of your choice adds {C}" — Victory
+    Chimes; CR 106.3), else ``None``."""
+    if tag_of(node) != "Unimplemented":
+        return None
+    text = str(getattr(node, "description", "") or "")
+    # a clause opening on an event of its own happens as that event does, at
+    # a moment the unit's delivery does not give (``deaths._recovered_held``)
+    return None if opens_on_an_event(text) else _parked_mana(text)
 
 
 def _granted(

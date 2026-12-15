@@ -3503,6 +3503,96 @@ def parked_discard_count(clause: str) -> int | None:
     return _NUMBER_WORDS[read[0][1]]
 
 
+# ── A parked add of mana ──────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class ParkedMana:
+    """What a parked "add" clause adds (CR 106.3: "A spell or ability that
+    produces mana instructs a player to add that mana"): ``amount`` the mana one
+    use adds where the clause states it (``None``: a count the clause names, an
+    X, "the mana lost this way"), ``chosen`` where the card's controller picks
+    the player who adds it ("A player of your choice adds {C}")."""
+
+    amount: int | None
+    chosen: bool
+
+
+#: One word of mana symbols ("{C}", "{C}{U}").
+_SYMBOL_WORD_RX = re.compile(r"(?:\{[^{}\s]+\})+[.,]?")
+#: The player a parked add names when it is no instruction to you: the
+#: controller's pick ("A player of your choice adds {C}" — Victory Chimes), or
+#: you after another instruction ("Then that player loses all unspent mana and
+#: you add the mana lost this way" — Drain Power).
+_ADDING_PLAYER = comb.alt(
+    comb.value(
+        "chosen",
+        comb.seq(
+            comb.phrase({"a"}, {"player"}, {"of"}, {"your"}, {"choice"}),
+            comb.keyword({"adds"}),
+        ),
+    ),
+    comb.value("you", comb.seq(comb.keyword({"you"}), comb.keyword({"add"}))),
+)
+#: A count in the clause: "for each …", "equal to …", an X, or the mana an
+#: earlier instruction made another player lose ("this way").
+_COUNTED_ADD = comb.scan(
+    comb.alt(
+        comb.phrase({"for"}, {"each"}),
+        comb.phrase({"equal"}, {"to"}),
+        comb.keyword({"x"}),
+        comb.phrase({"this"}, {"way"}),
+    )
+)
+
+
+def _stated_mana(after: str) -> int | None:
+    """The mana the words after "add" state: a run of symbols, one size of
+    each alternative ("{U} or {C}{U}": the smaller, as a choice among
+    combinations of two sizes), or "<number> mana"; ``None`` for any other."""
+    sizes: list[int] = []
+    rest = after
+    while (w := comb.word().run(rest)) is not None and _SYMBOL_WORD_RX.fullmatch(w[0]):
+        sizes.append(w[0].count("{"))
+        rest = w[1]
+        joined = comb.keyword({"or"}).run(rest)
+        if joined is None:
+            break
+        rest = joined[1]
+    if sizes:
+        return min(sizes)
+    stated = comb.seq(_STATED_NUMBER, comb.keyword({"mana"})).run(after)
+    return None if stated is None else stated[0][0]
+
+
+def parked_mana(clause: str) -> ParkedMana | None:
+    """A parked clause that adds mana, as :class:`ParkedMana`: the ability's
+    own instruction to add (:func:`parse_clause` reads ``ramp``: "Add one mana
+    of any type that land could produce" — Benthic Explorers; "add {R} at the
+    beginning of your next main phase this turn" — Conduit of Storms; "For each
+    artifact or creature card in target opponent's graveyard, add {C}" — Spoils
+    of Evil), or an add by the player :data:`_ADDING_PLAYER` names. ``None``
+    for any other clause, and for an add that replaces another ("its
+    controller may add an additional {U}{U} instead" — Snowfall: an outcome of
+    another add, CR 614.1a) or recolours one ("would add …")."""
+    text = _FAILED_PREFIX.sub("", clause).strip()
+    if comb.scan(comb.keyword({"instead", "would"})).run(text) is not None:
+        return None
+    after: str | None
+    chosen = False
+    if parse_clause(text) == "ramp":
+        found = comb.scan(comb.keyword({"add", "adds"})).run(text)
+        after = None if found is None else found[1]
+    else:
+        hit = comb.scan(_ADDING_PLAYER).run(text)
+        after = None if hit is None else hit[1]
+        chosen = hit is not None and hit[0] == "chosen"
+    if after is None:
+        return None
+    counted = _COUNTED_ADD.run(text) is not None
+    return ParkedMana(None if counted else _stated_mana(after), chosen)
+
+
 # ── A parked discard under an "unless" ────────────────────────────────────────
 
 #: phase's own note, at the end of a clause it parks, of an "unless" it could

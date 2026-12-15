@@ -1,0 +1,156 @@
+"""Before the ramp lanes become labels: the mana and land clauses phase parks
+(ADR-0070's amendment "before the ramp lanes become labels: the parked mana and
+land clauses"). Real cards (ADR-0056) through the public entries
+(``card_mana_links``, ``mana_made``), each worked by hand from its oracle text
+and the board's inputs within a two-sided range, and beside each shape a card
+that must not gain a link. The literal hand values are Commander's."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links.impact import (
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+    arrival_class,
+)
+from mtg_utils._analysis.links.mana import card_mana_links
+from mtg_utils._analysis.links.mana_impact import UNCOUNTED, mana_made
+from mtg_utils._card_ir.clause_grammar import parked_mana
+from mtg_utils.testkit import test_card
+
+ALL = [LIMITED, BRAWL, COMMANDER]
+
+#: A two-sided range around a value worked by hand.
+WITHIN = 0.005
+
+
+def _cast_once(mana_value: float, board, stays: str) -> float:
+    """One use as each seen copy of a card of ``mana_value`` arrives, in the
+    games that reach that turn (``Board.arrival`` by the card's class, times
+    ``Board.reaches``)."""
+    return sum(
+        share * board.reaches[turn]
+        for turn, share in board.arrival.turns(
+            mana_value, board.reaches, arrival_class(stays)
+        )
+    )
+
+
+# ── A. "Add <mana>" as the ability's own instruction (CR 106.3) ───────────────
+
+
+def test_a_parked_add_of_one_mana_is_a_link():
+    """Benthic Explorers: "{T}, Untap a tapped land an opponent controls: Add
+    one mana of any type that land could produce." Phase parks the add
+    (``unparsed_verb_arguments``); the clause grammar reads one mana, so the
+    card has one mana link, its tap ability's, which it lacked."""
+    (link,) = card_mana_links(test_card("Benthic Explorers"))
+    assert (link.kind, link.verb, link.whose, link.amount, link.counted) == (
+        "mana",
+        "Unimplemented",
+        "yours",
+        1,
+        False,
+    )
+    assert (link.tap, link.repeatable, link.colors, link.restricted) == (
+        True,
+        True,
+        None,
+        "",
+    )
+
+
+def test_a_parked_add_of_a_counted_amount_is_counted():
+    """Kyren Toy: "{T}, Remove X charge counters from this artifact: Add an
+    amount of {C} equal to X plus one." An X: counted, no amount."""
+    links = [
+        link
+        for link in card_mana_links(test_card("Kyren Toy"))
+        if link.verb == "Unimplemented"
+    ]
+    assert [(link.amount, link.counted) for link in links] == [(None, True)]
+
+
+def test_a_parked_granted_add_is_the_holders():
+    """Katilda, Dawnhart Prime: "Human creatures you control have '{T}: Add one
+    mana of any of this creature's colors.'" The granted add is one mana a
+    use, your Humans' (a granted ability counts once: ``unpriced`` "an ability
+    on another permanent or a token"). It had no link."""
+    (link,) = card_mana_links(test_card("Katilda, Dawnhart Prime"))
+    assert (link.delivery, link.amount, link.whose) == (
+        "granted:activated",
+        1,
+        "yours",
+    )
+    assert link.unpriced == ("an ability on another permanent or a token",)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_parked_counted_add_counts_once_as_the_card_arrives(board):
+    """Charmed Pendant ({4}, an artifact): "{T}, Mill a card: For each colored
+    mana symbol in the milled card's mana cost, add one mana of that color."
+    A count the board does not carry (:data:`UNCOUNTED`), so the link counts
+    once (``unpriced``: "an amount counted off the board"), as each seen copy
+    arrives: 0.8340 on Commander. It read 0."""
+    card = test_card("Charmed Pendant")
+    (link,) = card_mana_links(card)
+    assert (link.amount, link.counted, link.tap) == (None, True, True)
+    hand = UNCOUNTED * _cast_once(4, board, "rock")
+    if board is COMMANDER:
+        assert hand == pytest.approx(0.8340, rel=WITHIN)
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+# ── C. Another subject adds ───────────────────────────────────────────────────
+
+
+def test_a_parked_add_by_a_player_of_your_choice_is_chosen():
+    """Victory Chimes: "{T}: A player of your choice adds {C}." The controller
+    picks who adds it: ``either``, ``chosen``."""
+    (link,) = card_mana_links(test_card("Victory Chimes"))
+    assert (link.whose, link.chosen, link.amount, link.tap) == ("either", True, 1, True)
+
+
+def test_an_instead_upgrade_of_another_add_gains_no_link():
+    """Snowfall: "Whenever an Island is tapped for mana, its controller may add
+    an additional {U}. If that Island is snow, its controller may add an
+    additional {U}{U} instead." The parked "instead" is an outcome of the
+    typed add (CR 614.1a), not a second add: the card keeps its one link."""
+    links = card_mana_links(test_card("Snowfall"))
+    assert [(link.verb, link.amount) for link in links] == [("Mana", 1)]
+
+
+def test_a_mana_recolouring_replacement_gains_no_link():
+    """False Dawn: "Until end of turn, spells and abilities you control that
+    would add colored mana instead add that much white mana" — it adds no mana
+    of its own."""
+    assert card_mana_links(test_card("False Dawn")) == ()
+
+
+# ── The clause grammar's reader ──────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("clause", "read"),
+    [
+        ("Add {U} or {C}{U}", (1, False)),
+        ("add {C}{C} at the beginning of your next main phase", (2, False)),
+        ("Add one mana of a chosen color", (1, False)),
+        (
+            "For each artifact or creature card in target opponent's graveyard, add {C}",
+            (None, False),
+        ),
+        ("A player of your choice adds {C}", (1, True)),
+        ("lose all unspent mana and you add the mana lost this way", (None, False)),
+        ("its controller may add an additional {U}{U} instead", None),
+        # an add that replaces another is that add's outcome (CR 614.1a)
+        ("If that land is snow, add {C}{C} instead", None),
+        ("Spend this mana only to pay cumulative upkeep costs", None),
+        ("Roll a d20 and add the total mana value of those cards", None),
+    ],
+)
+def test_parked_mana_reads_the_add(clause, read):
+    got = parked_mana(clause)
+    assert (None if got is None else (got.amount, got.chosen)) == read
