@@ -17,7 +17,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.mana import card_mana_links
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, mana_made
-from mtg_utils._card_ir.clause_grammar import parked_mana
+from mtg_utils._card_ir.clause_grammar import parked_mana, parked_token_count
 from mtg_utils.testkit import test_card
 
 ALL = [LIMITED, BRAWL, COMMANDER]
@@ -129,7 +129,79 @@ def test_a_mana_recolouring_replacement_gains_no_link():
     assert card_mana_links(test_card("False Dawn")) == ()
 
 
-# ── The clause grammar's reader ──────────────────────────────────────────
+# ── B. A mana token a parked clause makes (CR 111.2) ──────────────────────────
+
+
+def test_a_parked_powerstone_under_a_stated_condition():
+    """Visions of Phyrexia: "At the beginning of your end step, if you didn't
+    play a card from exile this turn, create a tapped Powerstone token." The
+    recovery stage's ``make_token`` reading names the Powerstone (CR
+    111.10h); its condition is the recovery stage's mark ("a condition")."""
+    (link,) = card_mana_links(test_card("Visions of Phyrexia"))
+    assert (link.kind, link.verb, link.amount, link.tapped, link.conditional) == (
+        "token",
+        "Powerstone",
+        1,
+        True,
+        True,
+    )
+    assert link.whose == "yours"
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_a_parked_treasure_count_is_counted(board):
+    """Reckless Endeavor ({5}{R}{R}, a sorcery): "Roll two d12 and choose one
+    result. Reckless Endeavor deals damage equal to that result to each
+    creature. Then create a number of Treasure tokens equal to the other
+    result." A count the board does not carry: one Treasure a cast
+    (:data:`UNCOUNTED`), in the share of games each seen copy is cast: 0.7880
+    on Commander. It read 0."""
+    card = test_card("Reckless Endeavor")
+    (link,) = card_mana_links(card)
+    assert (link.verb, link.amount, link.counted, link.whose) == (
+        "Treasure",
+        None,
+        True,
+        "yours",
+    )
+    hand = UNCOUNTED * _cast_once(7, board, "spell")
+    if board is COMMANDER:
+        assert hand == pytest.approx(0.7880, rel=WITHIN)
+    assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
+
+
+def test_a_parked_treasure_another_player_creates_is_theirs():
+    """Erestor of the Council: "each opponent who voted for a choice you voted
+    for creates a Treasure token" — theirs (CR 111.2)."""
+    links = [
+        link
+        for link in card_mana_links(test_card("Erestor of the Council"))
+        if link.verb == "Treasure"
+    ]
+    assert [link.whose for link in links] == ["theirs"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "If you rolled 6 or higher, instead create that token and a Treasure
+        # token": an outcome of the typed Robot creation, not read here
+        "Mr. House, President and CEO",
+        # "They perpetually gain 'When you cast this spell, create a Treasure
+        # token …'": the creation is the granted ability's
+        "Racketeer Boss",
+        # "Whenever ~ attacks, create a Treasure token for each creature that
+        # crewed it this turn": a clause opening on an event of its own
+        "Luxurious Locomotive",
+    ],
+)
+def test_parked_treasure_shapes_left_gain_no_token_link(name):
+    assert not [
+        link for link in card_mana_links(test_card(name)) if link.verb == "Treasure"
+    ]
+
+
+# ── The clause grammar's two readers ──────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -154,3 +226,25 @@ def test_a_mana_recolouring_replacement_gains_no_link():
 def test_parked_mana_reads_the_add(clause, read):
     got = parked_mana(clause)
     assert (None if got is None else (got.amount, got.chosen)) == read
+
+
+@pytest.mark.parametrize(
+    ("clause", "read"),
+    [
+        ("create two Treasure tokens", (2, False)),
+        ("create a tapped Powerstone token", (1, True)),
+        ("create a number of Treasure tokens equal to the other result", (None, False)),
+        ("Create a tapped Treasure token for each even result", (None, True)),
+        (
+            "If you rolled 6 or higher, instead create that token and a Treasure token",
+            None,
+        ),
+        (
+            'They perpetually gain "When you cast this spell, create a Treasure token."',
+            None,
+        ),
+    ],
+)
+def test_parked_token_count_reads_the_creation(clause, read):
+    got = parked_token_count(clause)
+    assert (None if got is None else (got.count, got.tapped)) == read

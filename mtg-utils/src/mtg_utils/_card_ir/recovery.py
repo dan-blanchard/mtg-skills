@@ -2269,9 +2269,12 @@ _VERB_FAMILIES: dict[str, frozenset[str]] = {
     "shrink": frozenset({"Pump", "PumpAll", "PutCounter", "PutCounterAll"}),
     "fight": frozenset({"Fight"}),
     "library": frozenset({"PutAtLibraryPosition", "ChangeZone", "ChangeZoneAll"}),
-    # the mana family's instructions (``links.mana``)
+    # the mana family's instructions (``links.mana``); a creation phase left
+    # unparsed is the recovery's ``make_token`` ("At the beginning of your end
+    # step, if you didn't play a card from exile this turn, create a tapped
+    # Powerstone token" — Visions of Phyrexia: the link a condition)
     "add": frozenset({"Mana"}),
-    "create": frozenset({"Token"}),
+    "create": frozenset({"Token", "make_token"}),
 }
 
 

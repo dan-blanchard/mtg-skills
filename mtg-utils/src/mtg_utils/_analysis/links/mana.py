@@ -69,6 +69,7 @@ from mtg_utils._card_ir.clause_grammar import (
     ParkedMana,
     opens_on_an_event,
     parked_mana,
+    parked_token_count,
 )
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -127,10 +128,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     unit_repeats,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.recovery import is_theirs
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
-    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
 
 #: kind -> the rules it rests on.
 KINDS: dict[str, str] = {
@@ -267,8 +269,9 @@ _COPY = "a copy of an object, with whatever mana ability that object has"
 #: :data:`EFFECT_KINDS` once a read for it lands.
 UNREAD_MANA_EFFECTS: dict[str, str] = {
     "Unimplemented": (
-        "an unparsed clause: an add of mana is read (clause_grammar.parked_mana); "
-        "any other, a land put or search among them, is not"
+        "an unparsed clause: an add of mana (clause_grammar.parked_mana) and a "
+        "mana token the recovery stage's make_token names are read; any other, "
+        "a land put or search among them, is not"
     ),
     # Token copies and copies keep the copied object's mana abilities (CR
     # 707.2: a copy "acquires the copiable values of the original object's
@@ -1457,45 +1460,132 @@ def _token_links(
             colors, restricted = _colors(node), _restricted(node)
             rule = "CR 111.2 + 106.3"
             counted = made is None or got.counted
-        many = isinstance(made, int)
-        amount = per * made if per is not None and many else None
-        # a token that asks nothing asks nothing however many are made
-        tokens_in = per_in * made if many else (0 if per_in == 0 else None)
-        mana_in = None if tokens_in is None else _asked(tree, way) + tokens_in
-        lander = known is not None and known.makes == "land"
-        link = ManaLink(
-            card=tree.name,
-            kind="token",
-            rule=rule,
-            whose=whose,
-            amount=amount,
-            counted=counted,
-            mana_in=mana_in,
-            net=None if lander else _net(amount, mana_in),
-            delivery=way.delivery,
-            repeatable=way.repeatable and not way.cost.spends_itself,
+        link = _token_link(
+            tree,
+            way,
+            per=per,
+            per_in=per_in,
+            made=made,
             tap=tap,
-            spends_itself=spends,
-            restricted=restricted,
-            lasts="" if lander else "step",
+            spends=spends,
             colors=colors,
-            verb=name or "Token",
-            from_zone="Library" if lander else "",
-            tapped=getattr(token, "tapped", False) is True,
-            basic=lander,
-            land_source=tree.is_type("Land"),
-            creature="Creature" in types,
-            counts="" if made is not None else _counts(count),
+            restricted=restricted,
+            rule=rule,
+            counted=counted,
+            lander=known is not None and known.makes == "land",
+            whose=whose,
             chosen=chosen,
-            own_death=way.own_death,
-            leaves_with_maker=not way.delivery.startswith("granted:")
-            and _leaves_with_maker(tree, types),
+            verb=name or "Token",
+            types=types,
+            tapped=getattr(token, "tapped", False) is True,
+            counts="" if made is not None else _counts(count),
         )
         yield _Built(link, token, root)
     for inner_token, inner_way in nested:
         yield from _token_links(
             tree, unit, inner_token, inner_way, root=root, outer=whose
         )
+
+
+def _token_link(
+    tree: ConceptTree,
+    way: _Way,
+    *,
+    per: int | None,
+    per_in: int | None,
+    made: object,
+    tap: bool,
+    spends: bool,
+    colors: int | None,
+    restricted: str,
+    rule: str,
+    counted: bool,
+    lander: bool,
+    whose: str,
+    chosen: bool,
+    verb: str,
+    types: list[str],
+    tapped: bool,
+    counts: str,
+) -> ManaLink:
+    """The link of ``made`` tokens (an ``int``, else a count) that each make
+    ``per`` mana and ask ``per_in`` mana of their own, delivered ``way``."""
+    many = isinstance(made, int)
+    amount = per * made if per is not None and many else None
+    # a token that asks nothing asks nothing however many are made
+    tokens_in = (
+        per_in * made if per_in is not None and many else (0 if per_in == 0 else None)
+    )
+    mana_in = None if tokens_in is None else _asked(tree, way) + tokens_in
+    return ManaLink(
+        card=tree.name,
+        kind="token",
+        rule=rule,
+        whose=whose,
+        amount=amount,
+        counted=counted,
+        mana_in=mana_in,
+        net=None if lander else _net(amount, mana_in),
+        delivery=way.delivery,
+        repeatable=way.repeatable and not way.cost.spends_itself,
+        tap=tap,
+        spends_itself=spends,
+        restricted=restricted,
+        lasts="" if lander else "step",
+        colors=colors,
+        verb=verb,
+        from_zone="Library" if lander else "",
+        tapped=tapped,
+        basic=lander,
+        land_source=tree.is_type("Land"),
+        creature="Creature" in types,
+        counts=counts,
+        chosen=chosen,
+        own_death=way.own_death,
+        leaves_with_maker=not way.delivery.startswith("granted:")
+        and _leaves_with_maker(tree, types),
+    )
+
+
+def _parked_token_link(
+    tree: ConceptTree, cnode: ConceptNode, way: _Way
+) -> ManaLink | None:
+    """The link of a mana token (:data:`MANA_TOKENS`) a clause phase parks
+    makes: the recovery stage's ``make_token`` reading names the token's type
+    ("create a tapped Powerstone token" — Visions of Phyrexia; "create a
+    Treasure token for each creature that crewed it this turn" — Luxurious
+    Locomotive), and the clause grammar how many
+    (``clause_grammar.parked_token_count``). Another player's where the
+    recovered clause is another player's to perform (``recovery.is_theirs``:
+    "each opponent who voted for a choice you voted for creates a Treasure
+    token" — Erestor of the Council; CR 111.2)."""
+    if cnode.recovered_by != "make_token" or opens_on_an_event(cnode.raw or ""):
+        return None
+    read = parked_token_count(cnode.raw or "")
+    name = next((t for t in cnode.reading if t in MANA_TOKENS), None)
+    if read is None or name is None:
+        return None
+    known = MANA_TOKENS[name]
+    return _token_link(
+        tree,
+        way,
+        per=known.amount,
+        per_in=known.mana_in,
+        made=read.count,
+        tap=known.tap,
+        spends=known.spends_itself,
+        colors=known.colors,
+        restricted=known.restricted,
+        rule=f"{known.rule} + 111.2",
+        counted=read.count is None,
+        lander=known.makes == "land",
+        whose="theirs" if is_theirs(cnode) else "yours",
+        chosen=False,
+        verb=name,
+        types=[name],
+        tapped=read.tapped,
+        counts="",
+    )
 
 
 def _leaves_with_maker(tree: ConceptTree, types: list[str]) -> bool:
@@ -2172,6 +2262,14 @@ def _unit_links(
     for token in tokens:
         if id(token) not in in_token and id(token) not in claimed:
             yield from _token_links(tree, unit, token, way, root=root)
+    # A mana token a clause phase parks makes.
+    for cnode in unit.effects:
+        if id(cnode.node) in claimed:
+            continue
+        parked = _parked_token_link(tree, cnode, way)
+        if parked is not None:
+            claimed.add(id(cnode.node))
+            yield _Built(parked, cnode.node, root)
 
     searches = _search_links(tree, unit, way)
     yield from searches

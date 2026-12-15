@@ -3593,6 +3593,51 @@ def parked_mana(clause: str) -> ParkedMana | None:
     return ParkedMana(None if counted else _stated_mana(after), chosen)
 
 
+@dataclass(frozen=True)
+class ParkedTokens:
+    """How many tokens a parked "create" clause makes: ``count`` where the
+    clause states a number ("create a tapped Powerstone token": 1), ``None``
+    where it names a count ("create a Treasure token for each creature that
+    crewed it this turn"; "a number of Treasure tokens equal to the other
+    result"), ``tapped`` where they enter tapped."""
+
+    count: int | None
+    tapped: bool = False
+
+
+#: A count of tokens: "a number of …", "for each …", "equal to …", an X.
+_COUNTED_TOKENS = comb.scan(
+    comb.alt(
+        comb.phrase({"number"}, {"of"}),
+        comb.phrase({"for"}, {"each"}),
+        comb.phrase({"equal"}, {"to"}),
+        comb.keyword({"x"}),
+    )
+)
+
+
+def parked_token_count(clause: str) -> ParkedTokens | None:
+    """A parked clause that creates tokens itself, as :class:`ParkedTokens`
+    (CR 111.2: "The player who creates a token is its owner"). ``None`` where
+    no "create" stands outside a quoted ability (a perpetual grant of a
+    trigger that creates one: "They perpetually gain 'When you cast this
+    spell, create a Treasure token …'" — Racketeer Boss), and where the
+    creation replaces another ("instead create that token and a Treasure
+    token" — Mr. House, President and CEO: an outcome of another instruction,
+    CR 614.1a)."""
+    text = _unquoted(_FAILED_PREFIX.sub("", clause)).strip()
+    if comb.scan(comb.keyword({"instead"})).run(text) is not None:
+        return None
+    found = comb.scan(comb.keyword({"create", "creates"})).run(text)
+    if found is None:
+        return None
+    tapped = comb.scan(comb.keyword({"tapped"})).run(found[1]) is not None
+    if _COUNTED_TOKENS.run(text) is not None:
+        return ParkedTokens(None, tapped)
+    stated = _STATED_NUMBER.run(found[1])
+    return ParkedTokens(None if stated is None else stated[0], tapped)
+
+
 # ── A parked discard under an "unless" ────────────────────────────────────────
 
 #: phase's own note, at the end of a clause it parks, of an "unless" it could
