@@ -1,7 +1,8 @@
 """The board-wipe row's boundaries (ADR-0070's amendment "the board-wipe row: a
 planeswalker's ultimate and a rider are no board wipe", and the amendments "a sweep
 of the card's own combat is no board wipe" and "a sweep of one other creature's
-combat is no board wipe"), on real cards (ADR-0056): the owner's rulings of
+combat is no board wipe", and "a sweep of a creature type the card itself makes is
+a cleanup, not a board wipe"), on real cards (ADR-0056): the owner's rulings of
 2026-12-13 and 2026-12-14."""
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     RIDER_SAME_NAME,
     combat_with_one_object,
     effect_filter,
+    made_creature_types,
     or_arms,
     sweep_rider,
     tag_of,
@@ -319,3 +321,62 @@ def _mass_filter(name: str):
 def test_the_combat_filter(name, with_one_object):
     """The shared read ``one_combat`` is, on the real filters."""
     assert combat_with_one_object(_mass_filter(name)) is with_one_object
+
+
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        # "create three 0/1 black Serf creature tokens" / "exile all Serf
+        # tokens"
+        ("Sengir Autocrat", "Serf"),
+        # "That creature is black and is a Nightmare in addition to its other
+        # creature types" / "exile all Nightmares": a type it hands an object
+        ("Chainer, Dementia Master", "Nightmare"),
+        # "destroy all Reflections. Then that player creates an X/X white
+        # Reflection creature token": a token another player may create
+        ("Pure Reflection", "Reflection"),
+        # "Create a 1/1 black Skeleton creature token" / "destroy all Skeleton
+        # tokens"
+        ("Drudge Spell", "Skeleton"),
+    ],
+)
+def test_a_sweep_of_the_cards_own_kind_is_a_cleanup(name, kind):
+    """A sweep of a creature type the card's own text makes carries
+    ``own_kind`` (the owner's decision of 2026-12-14, "Cleanup, not a board
+    wipe"): the label keeps it, the board-wipe row, its search and the
+    ``mass_removal`` keys do not."""
+    assert kind in {
+        made
+        for tree in trees_for(test_card(name))
+        for made in made_creature_types(tree)
+    }
+    links = _sweep_links(name)
+    assert links
+    assert all(link.own_kind for link in links)
+    assert not any(sweeps_for_the_row(link) for link in links)
+    for board in BOARDS.values():
+        assert not sweeps_for_a_row(test_card(name), board)
+    assert not _sweep_label_concept(test_card(name))
+    assert "mass_removal" not in {s.key for s in test_signals(name)}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Destroy all Goblins.": makes no Goblin
+        "Tivadar's Crusade",
+        # "When this creature enters, Goblin creatures get +3/+0 until end of
+        # turn. At the beginning of the end step, destroy all Goblins.": makes
+        # none
+        "Goblin Pyromancer",
+    ],
+)
+def test_a_sweep_of_a_kind_the_card_does_not_make_stays_a_board_wipe(name):
+    """A one-type sweep of a type the card does not make carries no
+    ``own_kind`` and keeps its ``mass_removal`` key (the owner's ruling of
+    2026-12-13, "one-type sweeps in")."""
+    links = _sweep_links(name)
+    assert links
+    assert not any(link.own_kind for link in links)
+    assert all(sweeps_for_the_row(link) for link in links)
+    assert "mass_removal" in {s.key for s in test_signals(name)}
