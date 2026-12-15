@@ -103,3 +103,9 @@ def test_a_parked_discards_unless_is_the_nodes():
     ((unit, node),) = _recovered("Timeline Inquiry", "discard")
     assert node.unless_discard is not None
     assert recovery.escaped_discard(unit, node.node) == (1, "condition")
+
+
+def test_the_build_never_takes_the_empty_table_return():
+    # ``apply_unimplemented_recovery`` returns before ``mark_unparsed_costs``
+    # only for an empty table; the tree build passes none, so reads ALLOWLIST
+    assert recovery.ALLOWLIST
