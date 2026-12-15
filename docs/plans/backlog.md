@@ -68,6 +68,22 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
+- **The enters family's links: what the first slice left (ADR-0070's amendment "the
+  enters family's links").** Built and read by nothing: `links/enters.py`, the views
+  `reanimates`, `returns_itself`, `cheats_in`, `begins_in_play`. Next: the supply
+  measurement and the arrivals number (the design
+  `~/mtg/tuner-work/cause-graph/drafts/design-zone-moves.md`, slices 3 and 4). The mana
+  family misses the seek-a-land puts (Spirited Simulacrum, Worldweave, Song of Seasons:
+  `Seek` unread in `mana.py`, and the put after it names its card by an untyped
+  `ParentTarget`); 40 land-only puts have no mana link by the census's loose test
+  (`~/mtg/tuner-work/cause-graph/impact/enter-links/census/census.txt`). Known wrong: an
+  untyped "under its owner's control" read `you` (Abduction, Gift of Immortality); Animal
+  Magnetism's put typed from the graveyard; "the rest onto the battlefield" after a split
+  (Elemental Teachings); Chaos Warp's owner's put read `under` `you`; 119 links with
+  `from_zone` `unread`; ninjutsu and other keyword puts with no link; parked recursions
+  (All Hallow's Eve, Grusilda, Monster Masher, Revivify, Venerable Warsinger). The five odd
+  offers, each with both readings in the amendment, for the coordinator; no lane key
+  switched (the amendment's lane-against-view table).
 - **The counter family's links: what is left (ADR-0070's amendments "the counter
   family's links" and "the counter links: the review's faults fixed at their cause").** From the fix slice's verification: a printed ward whose cost phase parks has no link (Auntie Ool, Cursewretch; Axebane Ferox; Titania, Rugged Rumbler); Denied!, Equinox and Grimoire Thief stay in `counters_hard`; Diffusion Sliver's lost subtype; a link's `arms` are a union for the number. A shared fix of `deaths._narrowing` for `Or` targets would move 92 cards' leave links (`~/mtg/tuner-work/cause-graph/impact/counter-link-fixes/or-shared-fix.txt`: Airship Crash, Boseiju, Atraxa's Fall): a scored removal slice of its own.
   Built and read by nothing: `links/countering.py`, the views `counters_a_spell`,
