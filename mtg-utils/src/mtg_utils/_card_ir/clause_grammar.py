@@ -3506,34 +3506,46 @@ def parked_discard_count(clause: str) -> int | None:
 # ── A parked add of mana ──────────────────────────────────────────────────────
 
 
+#: Who adds the mana a parked add names, as the clause's subject says (CR 106.3:
+#: a spell or ability "instructs a player to add that mana"): ``you`` (the
+#: instruction's own, or "you add"), ``chosen`` (a player the controller picks:
+#: "a player of your choice", "target player"), ``each`` ("each player"),
+#: ``opponents`` ("each opponent", "an opponent", "target opponent"), ``its
+#: controller`` (the controller of the object the ability names).
+ManaAdder = Literal["you", "chosen", "each", "opponents", "its controller"]
+
+
 @dataclass(frozen=True)
 class ParkedMana:
-    """What a parked "add" clause adds (CR 106.3: "A spell or ability that
-    produces mana instructs a player to add that mana"): ``amount`` the mana one
-    use adds where the clause states it (``None``: a count the clause names, an
-    X, "the mana lost this way"), ``chosen`` where the card's controller picks
-    the player who adds it ("A player of your choice adds {C}")."""
+    """What a parked "add" clause adds: ``amount`` the mana one use adds where
+    the clause states it (``None``: a count the clause names, an X, "the mana
+    lost this way"), and ``who`` adds it (:data:`ManaAdder`)."""
 
     amount: int | None
-    chosen: bool
+    who: ManaAdder
 
 
 #: One word of mana symbols ("{C}", "{C}{U}").
 _SYMBOL_WORD_RX = re.compile(r"(?:\{[^{}\s]+\})+[.,]?")
-#: The player a parked add names when it is no instruction to you: the
-#: controller's pick ("A player of your choice adds {C}" — Victory Chimes), or
-#: you after another instruction ("Then that player loses all unspent mana and
-#: you add the mana lost this way" — Drain Power).
-_ADDING_PLAYER = comb.alt(
-    comb.value(
-        "chosen",
-        comb.seq(
-            comb.phrase({"a"}, {"player"}, {"of"}, {"your"}, {"choice"}),
-            comb.keyword({"adds"}),
-        ),
-    ),
-    comb.value("you", comb.seq(comb.keyword({"you"}), comb.keyword({"add"}))),
+#: One mana symbol's inside ("C" of "{C}", "2" of "{2}": two generic mana).
+_SYMBOL_RX = re.compile(r"\{([^{}\s]+)\}")
+#: A parenthesized span: reminder text, never the instruction ("(… you add
+#: {U}{U}{B}.)").
+_REMINDER_SPAN_RX = re.compile(r"\([^()]*\)")
+#: The subjects a parked add can name, each read whole (:func:`_adder`). Any
+#: other ("that player adds {R}", "they add {B}": a player the clause alone
+#: cannot place) is no add this reader reads.
+_ADDER = comb.alt(
+    comb.value("chosen", comb.phrase({"a"}, {"player"}, {"of"}, {"your"}, {"choice"})),
+    comb.value("chosen", comb.phrase({"target"}, {"player"})),
+    comb.value("each", comb.phrase({"each"}, {"player"})),
+    comb.value("opponents", comb.phrase({"each", "an", "target"}, {"opponent"})),
+    comb.value("its controller", comb.phrase({"its"}, {"controller"})),
+    comb.value("you", comb.keyword({"you"})),
 )
+#: The words that end the subject's search backwards: a new instruction starts
+#: after them ("Then that player loses all unspent mana and you add …").
+_SUBJECT_BREAKS = frozenset({"then", "and"})
 #: A count in the clause: "for each …", "equal to …", an X, or the mana an
 #: earlier instruction made another player lose ("this way").
 _COUNTED_ADD = comb.scan(
@@ -3544,16 +3556,54 @@ _COUNTED_ADD = comb.scan(
         comb.phrase({"this"}, {"way"}),
     )
 )
+#: Where the object of the add ends: a count, a binding, a timing.
+_OBJECT_END = comb.alt(
+    comb.phrase({"for"}, {"each"}),
+    comb.phrase({"equal"}, {"to"}),
+    comb.keyword({"where"}),
+    comb.phrase({"at"}, {"the"}, {"beginning"}),
+)
+
+
+def _adder(subject: list[str]) -> ManaAdder | None:
+    """Who a subject (the words between the add and the instruction's start)
+    names: none is the instruction's own (``you``); a "may" before the verb
+    is no part of it; ``None`` for a subject :data:`_ADDER` does not read
+    whole."""
+    words = (
+        subject[:-1] if subject and comb.norm_word(subject[-1]) == "may" else subject
+    )
+    if not words:
+        return "you"
+    read = _ADDER.run(" ".join(words))
+    return None if read is None or read[1].strip() else read[0]
+
+
+def _names_mana(object_words: list[str]) -> bool:
+    """Whether the object of an add names mana: a mana symbol, or the word
+    "mana" that is no "mana value" or "mana cost". "Add three to the result"
+    and "add a +1/+1 counter for each {G} spent" (its symbol after the count)
+    name none."""
+    for i, raw in enumerate(object_words):
+        if "{" in raw:
+            return True
+        after = comb.norm_word(object_words[i + 1]) if i + 1 < len(object_words) else ""
+        if comb.norm_word(raw) == "mana" and after not in ("value", "cost"):
+            return True
+    return False
 
 
 def _stated_mana(after: str) -> int | None:
     """The mana the words after "add" state: a run of symbols, one size of
     each alternative ("{U} or {C}{U}": the smaller, as a choice among
-    combinations of two sizes), or "<number> mana"; ``None`` for any other."""
+    combinations of two sizes; a generic symbol its number), or "<number>
+    mana"; ``None`` for any other."""
     sizes: list[int] = []
     rest = after
     while (w := comb.word().run(rest)) is not None and _SYMBOL_WORD_RX.fullmatch(w[0]):
-        sizes.append(w[0].count("{"))
+        sizes.append(
+            sum(int(m) if m.isdigit() else 1 for m in _SYMBOL_RX.findall(w[0]))
+        )
         rest = w[1]
         joined = comb.keyword({"or"}).run(rest)
         if joined is None:
@@ -3565,32 +3615,63 @@ def _stated_mana(after: str) -> int | None:
     return None if stated is None else stated[0][0]
 
 
+def _split_at_add(sentence: str) -> tuple[list[str], str] | None:
+    """The words before the sentence's first "add"/"adds" back to the
+    instruction's start (a comma, a colon or :data:`_SUBJECT_BREAKS`), and the
+    text after the verb; ``None`` where the sentence has no add."""
+    lead: list[str] = []
+    rest = sentence
+    while (w := comb.word().run(rest)) is not None:
+        raw, rest = w
+        if comb.norm_word(raw) in ("add", "adds"):
+            return lead, rest
+        if raw.endswith((",", ":")) or comb.norm_word(raw) in _SUBJECT_BREAKS:
+            lead = []
+        else:
+            lead.append(raw)
+    return None
+
+
+def _object_words(after: str) -> list[str]:
+    """The add's object: the words after the verb up to a clause delimiter or
+    :data:`_OBJECT_END`."""
+    out: list[str] = []
+    rest = after
+    while _OBJECT_END.run(rest) is None and (w := comb.word().run(rest)) is not None:
+        raw, rest = w
+        out.append(raw)
+        if raw.endswith((",", ".", ";")):
+            break
+    return out
+
+
 def parked_mana(clause: str) -> ParkedMana | None:
-    """A parked clause that adds mana, as :class:`ParkedMana`: the ability's
-    own instruction to add (:func:`parse_clause` reads ``ramp``: "Add one mana
-    of any type that land could produce" — Benthic Explorers; "add {R} at the
-    beginning of your next main phase this turn" — Conduit of Storms; "For each
-    artifact or creature card in target opponent's graveyard, add {C}" — Spoils
-    of Evil), or an add by the player :data:`_ADDING_PLAYER` names. ``None``
-    for any other clause, and for an add that replaces another ("its
-    controller may add an additional {U}{U} instead" — Snowfall: an outcome of
-    another add, CR 614.1a) or recolours one ("would add …")."""
-    text = _FAILED_PREFIX.sub("", clause).strip()
+    """A parked clause that adds mana, as :class:`ParkedMana`: an add in the
+    clause's first sentence (reminder text aside) whose subject
+    :func:`_adder` reads ("Add one mana of any type that land could produce"
+    — Benthic Explorers; "For each artifact or creature card in target
+    opponent's graveyard, add {C}" — Spoils of Evil; "A player of your choice
+    adds {C}" — Victory Chimes; "you add the mana lost this way" — Drain Power)
+    and whose object names mana (:func:`_names_mana`). ``None`` for any other
+    clause: a subject the clause cannot place ("that player adds {R}"), a
+    half-match ("Add three to the result"), an add that replaces another
+    ("its controller may add an additional {U}{U} instead" — Snowfall: an
+    outcome of another add, CR 614.1a) or recolours one ("would add …")."""
+    # a quoted ability's add is that ability's, not the clause's ("… perpetually
+    # gains "Whenever ~ is tapped for mana, add an additional {G}."")
+    text = _unquoted(_REMINDER_SPAN_RX.sub(" ", _FAILED_PREFIX.sub("", clause))).strip()
     if comb.scan(comb.keyword({"instead", "would"})).run(text) is not None:
         return None
-    after: str | None
-    chosen = False
-    if parse_clause(text) == "ramp":
-        found = comb.scan(comb.keyword({"add", "adds"})).run(text)
-        after = None if found is None else found[1]
-    else:
-        hit = comb.scan(_ADDING_PLAYER).run(text)
-        after = None if hit is None else hit[1]
-        chosen = hit is not None and hit[0] == "chosen"
-    if after is None:
+    sentence = re.split(r"\.(?:\s|$)", text, maxsplit=1)[0]
+    split = _split_at_add(sentence)
+    if split is None:
         return None
-    counted = _COUNTED_ADD.run(text) is not None
-    return ParkedMana(None if counted else _stated_mana(after), chosen)
+    lead, after = split
+    who = _adder(lead)
+    if who is None or not _names_mana(_object_words(after)):
+        return None
+    counted = _COUNTED_ADD.run(sentence) is not None
+    return ParkedMana(None if counted else _stated_mana(after), who)
 
 
 @dataclass(frozen=True)

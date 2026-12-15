@@ -15092,6 +15092,26 @@ def token_creator_side(unit: AbilityUnit, node: object) -> TokenCreatorSide | No
     return None
 
 
+def object_controller_side(
+    unit: AbilityUnit, *, enchant: object = None
+) -> TokenCreatorSide:
+    """The side of "its controller" in a mana effect (:func:`mana_recipient_side`'s
+    ``ParentTargetController``; a parked add's "its controller adds"): an
+    Aura's enchanted object by its enchant filter (``enchant``: "Enchant land"
+    is ``"any"``; Wild Growth), else the chain's first target
+    (:func:`root_target_filter`), else in a trigger the controller of what the
+    trigger watches ("Whenever a Mountain is tapped for mana, its controller
+    adds an additional {R}" — Gauntlet of Might: every player's where it names
+    no side)."""
+    named = enchant if enchant is not None else root_target_filter(unit)
+    if named is None and unit.origin == "trigger":
+        watched = getattr(unit.node, "valid_card", None)
+        side = filter_controller_side(watched)
+        return side if side in ("you", "opponents") else "each"
+    side = filter_controller_side(named) if named is not None else None
+    return side if side in ("you", "opponents") else "any"
+
+
 def mana_recipient_side(
     unit: AbilityUnit,
     node: object,
@@ -15141,16 +15161,7 @@ def mana_recipient_side(
     if tag in ("Player", "TargetPlayer"):
         return "chosen"
     if tag == "ParentTargetController":
-        named = enchant if enchant is not None else root_target_filter(unit)
-        if named is None and unit.origin == "trigger":
-            # "Whenever a Mountain is tapped for mana, its controller adds an
-            # additional {R}" (Gauntlet of Might): the controller of what the
-            # trigger watches, every player's where it names no side
-            watched = getattr(unit.node, "valid_card", None)
-            side = filter_controller_side(watched)
-            return side if side in ("you", "opponents") else "each"
-        side = filter_controller_side(named) if named is not None else None
-        return side if side in ("you", "opponents") else "any"
+        return object_controller_side(unit, enchant=enchant)
     if tag == "Typed":
         side = filter_controller_side(rec)
         return side if side in ("you", "opponents") else "chosen"

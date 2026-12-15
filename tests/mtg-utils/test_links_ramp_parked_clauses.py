@@ -7,8 +7,11 @@ that must not gain a link. The literal hand values are Commander's."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
+from mtg_utils._analysis.links import mana
 from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
@@ -207,25 +210,78 @@ def test_parked_treasure_shapes_left_gain_no_token_link(name):
 @pytest.mark.parametrize(
     ("clause", "read"),
     [
-        ("Add {U} or {C}{U}", (1, False)),
-        ("add {C}{C} at the beginning of your next main phase", (2, False)),
-        ("Add one mana of a chosen color", (1, False)),
+        ("Add {U} or {C}{U}", (1, "you")),
+        ("add {C}{C} at the beginning of your next main phase", (2, "you")),
+        ("Add one mana of a chosen color", (1, "you")),
+        ("Add {2}", (2, "you")),
+        # a player named before the instruction's comma is not its subject
         (
             "For each artifact or creature card in target opponent's graveyard, add {C}",
-            (None, False),
+            (None, "you"),
         ),
-        ("A player of your choice adds {C}", (1, True)),
-        ("lose all unspent mana and you add the mana lost this way", (None, False)),
+        ("A player of your choice adds {C}", (1, "chosen")),
+        ("lose all unspent mana and you add the mana lost this way", (None, "you")),
+        # the subject forms no card on the bulk parks: read at this level
+        ("target player adds {C}{C}", (2, "chosen")),
+        ("each player adds {R}{R}{R}", (3, "each")),
+        ("each opponent adds {G}", (1, "opponents")),
+        ("an opponent adds {C}", (1, "opponents")),
+        ("its controller adds {G}", (1, "its controller")),
+        # a player the clause alone cannot place: no add, never the card's own
+        ("that player adds {R}", None),
+        ("they add {B}", None),
+        # half-matches: the object names no mana
+        ("Add three to the result, then pay {2}", None),
+        ("add a +1/+1 counter for each {G} spent", None),
+        ("Roll a d20 and add the total mana value of those cards", None),
+        # reminder text and a quoted ability are not the clause's add
+        ("Draw a card (then you add {U}{U}{B}.)", None),
+        (
+            'it perpetually gains "Whenever ~ is tapped for mana, add an additional {G}."',
+            None,
+        ),
         ("its controller may add an additional {U}{U} instead", None),
         # an add that replaces another is that add's outcome (CR 614.1a)
         ("If that land is snow, add {C}{C} instead", None),
         ("Spend this mana only to pay cumulative upkeep costs", None),
-        ("Roll a d20 and add the total mana value of those cards", None),
     ],
 )
 def test_parked_mana_reads_the_add(clause, read):
     got = parked_mana(clause)
-    assert (None if got is None else (got.amount, got.chosen)) == read
+    assert (None if got is None else (got.amount, got.who)) == read
+
+
+@pytest.mark.parametrize(
+    ("who", "whose", "chosen", "yours"),
+    [
+        ("you", "yours", False, True),
+        ("chosen", "either", True, True),
+        # every player's, yours at your own share (the owner's boundary (4))
+        ("each", "each", False, True),
+        # another player's mana is not yours
+        ("opponents", "theirs", False, False),
+    ],
+)
+def test_a_parked_adds_side_follows_its_subject(who, whose, chosen, yours):
+    """The side of each subject the reader names, by the family's own words
+    (``_WHOSE``) and its reading of whose mana counts (``counts_as_yours``):
+    no card on the bulk parks an "each player" or "an opponent" add."""
+    side = mana._PARKED_ADDERS[who]
+    assert (mana._WHOSE[side], side == "chosen") == (whose, chosen)
+    link = replace(
+        card_mana_links(test_card("Victory Chimes"))[0],
+        whose=mana._WHOSE[side],
+        chosen=side == "chosen",
+    )
+    assert mana.counts_as_yours(link) is yours
+
+
+def test_a_named_opponents_graveyard_keeps_the_add_yours():
+    """Spoils of Evil: "For each artifact or creature card in target
+    opponent's graveyard, add {C}." The opponent names what is counted; the
+    add is the instruction's own: yours."""
+    (link,) = card_mana_links(test_card("Spoils of Evil"))
+    assert (link.whose, link.chosen, link.counted) == ("yours", False, True)
 
 
 @pytest.mark.parametrize(
@@ -248,3 +304,20 @@ def test_parked_mana_reads_the_add(clause, read):
 def test_parked_token_count_reads_the_creation(clause, read):
     got = parked_token_count(clause)
     assert (None if got is None else (got.count, got.tapped)) == read
+
+
+def test_runaway_growth_and_wild_growth_differ_by_phases_parked_text():
+    """Both say "Whenever enchanted land is tapped for mana, its controller
+    adds an additional …". Wild Growth's add is typed with phase's
+    ``ParentTargetController``: the enchanted land's controller, ``either`` and
+    ``chosen`` (``reads.object_controller_side``). Runaway Growth's is parked,
+    and phase's parked clause begins at "add an additional amount of {G}" (its
+    subject cut off), so the reader sees the instruction's own add: ``yours``.
+    The same number either way (``counts_as_yours``); a reader that saw "its
+    controller" would read it as Wild Growth's."""
+    (wild,) = card_mana_links(test_card("Wild Growth"))
+    (runaway,) = card_mana_links(test_card("Runaway Growth"))
+    assert (wild.whose, wild.chosen) == ("either", True)
+    assert (runaway.whose, runaway.chosen) == ("yours", False)
+    assert mana.counts_as_yours(wild)
+    assert mana.counts_as_yours(runaway)

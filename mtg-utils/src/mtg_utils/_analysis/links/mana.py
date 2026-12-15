@@ -107,6 +107,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_restriction_kinds,
     memo_on,
     mod_keyword_name,
+    object_controller_side,
     own_counter_delay,
     produced_amount,
     produced_colors,
@@ -1224,6 +1225,17 @@ def _your_lands(filt: object) -> str:
     return ""
 
 
+#: The side of each player a parked add's subject names
+#: (``clause_grammar.ManaAdder``), in ``reads.token_creator_side``'s words;
+#: "its controller" is read apart (:func:`_recipient`).
+_PARKED_ADDERS: dict[str, str] = {
+    "you": "you",
+    "chosen": "chosen",
+    "each": "each",
+    "opponents": "opponents",
+}
+
+
 def _recipient(
     tree: ConceptTree, unit: AbilityUnit, node: object, watch: object = None
 ) -> tuple[str, bool]:
@@ -1234,17 +1246,23 @@ def _recipient(
     ``reads.mana_recipient_side``, an Aura's "its controller" the enchanted
     object's (Wild Growth). ``chosen`` (:attr:`ManaLink.chosen`) where the
     card's controller picks it: a target player, or the controller of the
-    land an Aura with no side in its enchant restriction enchants, and a
-    parked add's player of the controller's choice ("A player of your choice
-    adds {C}" — Victory Chimes)."""
+    land an Aura with no side in its enchant restriction enchants. A parked
+    add's player is its clause's subject (``clause_grammar.parked_mana``'s
+    ``who``: "A player of your choice adds {C}" — Victory Chimes, chosen),
+    "its controller" read as a typed ``ParentTargetController`` is
+    (``reads.object_controller_side``)."""
     parked = _parked_add(node)
-    if parked is not None and parked.chosen:
-        return _WHOSE["chosen"], True
+    aura = "Aura" in tree.card_subtypes
+    enchant = tree.card_enchant_filter if aura else None
+    if parked is not None:
+        if parked.who == "its controller":
+            side = object_controller_side(unit, enchant=enchant)
+            return _WHOSE[side], side == "chosen" or (aura and side == "any")
+        side = _PARKED_ADDERS[parked.who]
+        return _WHOSE[side], side == "chosen"
     if effect_owner_player_scope(unit.node, node) in _NAMED_ACTORS:
         slot = getattr(getattr(node, "target", None), "recipient", None)
         return _player_whose(tree, unit, unit.node, node, slot)
-    aura = "Aura" in tree.card_subtypes
-    enchant = tree.card_enchant_filter if aura else None
     side = mana_recipient_side(unit, node, watch=watch, enchant=enchant)
     return _WHOSE[side], side == "chosen" or (aura and side == "any")
 
