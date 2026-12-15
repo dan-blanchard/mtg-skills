@@ -704,9 +704,10 @@ class _Step:
     delayed: bool
 
 
-def _steps(root: object) -> list[_Step]:
+def _steps(root: object, *, drawbacks: bool = False) -> list[_Step]:
     """Every instruction under ``root`` in the order it resolves, over the
-    shared effect walk (``reads.effect_child_items``)."""
+    shared effect walk (``reads.effect_child_items``; ``drawbacks`` keeps a
+    flip's own-drawback outcome, as the counter links read it)."""
     out: list[_Step] = []
     count = [0]
 
@@ -715,7 +716,7 @@ def _steps(root: object) -> list[_Step]:
     ) -> None:
         if depth > 40:
             return
-        for field, index, child in effect_child_items(node):
+        for field, index, child in effect_child_items(node, drawbacks=drawbacks):
             if not isinstance(child, TypedMirrorNode):
                 continue
             b, m, d = body, mode, delayed

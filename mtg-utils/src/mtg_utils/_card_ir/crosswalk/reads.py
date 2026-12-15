@@ -4028,7 +4028,7 @@ _EFFECT_WALK_FIELDS = EFFECT_WALK_FIELDS
 
 
 def effect_child_items(
-    node: object, *, cast_by_you: bool = False
+    node: object, *, cast_by_you: bool = False, drawbacks: bool = False
 ) -> Iterator[tuple[str, int | None, object]]:
     """``(field, list index or None, child)`` for each child a walk over the card's
     OWN effects descends from ``node``: every "otherwise" branch, choice branch,
@@ -4040,14 +4040,21 @@ def effect_child_items(
     "otherwise, sacrifice it" branch: champion's "sacrifice it unless you exile
     another [object] you control" (CR 702.72a — Changeling Hero, Mistbind
     Clique) is a drawback the controller pays to keep the card, so neither
-    alternative is something the card does for them."""
+    alternative is something the card does for them.
+
+    ``drawbacks`` keeps a coin flip's outcome that is the card's own drawback
+    (``is_own_drawback``: "If you lose the flip, counter target artifact spell
+    you control" — Goblin Artisans) for a walk that reads drawbacks as facts
+    (the counter links); every other walk leaves it."""
     tag = tag_of(node)
     for fname in _EFFECT_WALK_FIELDS:
         child = getattr(node, fname, MISSING)
         if fname == "else_ability" and is_self_sacrifice(child):
             continue
-        if fname in FLIP_OUTCOME_FIELDS and is_own_drawback(
-            child, node, cast_by_you=cast_by_you
+        if (
+            not drawbacks
+            and fname in FLIP_OUTCOME_FIELDS
+            and is_own_drawback(child, node, cast_by_you=cast_by_you)
         ):
             continue
         if (
@@ -16192,6 +16199,10 @@ _COUNTERED_ZONES: dict[str, str] = {
 }
 
 
+#: phase's counter kind of a time counter (CR 702.62a: suspend's counters).
+_TIME_COUNTER = "time"
+
+
 def countered_spell_destination(node: object, later: Iterable[object]) -> str:
     """Where a spell a ``Counter`` instruction counters goes (CR 701.6a: "A
     countered spell is put into its owner's graveyard"): ``graveyard`` by the
@@ -16199,7 +16210,8 @@ def countered_spell_destination(node: object, later: Iterable[object]) -> str:
     ``countered_spell_zone`` (``hand`` — Remand; ``library_top`` — Memory
     Lapse; ``library_bottom`` — Spell Crumple; ``exile``), or ``exile`` where
     a later instruction of the same ability exiles the countered spell
-    (:func:`exiles_its_spell`: Dissipate, Force of Negation). ``later`` is the
+    (:func:`exiles_its_spell`: Dissipate, Force of Negation), ``suspended``
+    where that exile puts time counters on it (Delay). ``later`` is the
     ability's instructions after ``node``, in order."""
     zone = getattr(node, "countered_spell_zone", None)
     tag = tag_of(zone)
@@ -16208,9 +16220,18 @@ def countered_spell_destination(node: object, later: Iterable[object]) -> str:
         return "library_bottom" if position == "Bottom" else "library_top"
     if tag in _COUNTERED_ZONES:
         return _COUNTERED_ZONES[tag]
-    if any(exiles_its_spell(n) for n in later):
-        return "exile"
-    return "graveyard"
+    exile = next((n for n in later if exiles_its_spell(n)), None)
+    if exile is None:
+        return "graveyard"
+    counters = list_field(exile, "enter_with_counters")
+    if any(
+        isinstance(c, (list, tuple)) and c and c[0] == _TIME_COUNTER for c in counters
+    ):
+        # "exile it with three time counters on it … it gains suspend" (Delay):
+        # a suspended card is cast again as its last time counter is removed
+        # (CR 702.62a, 702.62b)
+        return "suspended"
+    return "exile"
 
 
 def stack_object_kinds(filt: object) -> frozenset[str]:
