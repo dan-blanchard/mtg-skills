@@ -338,3 +338,15 @@ def test_a_payment_is_paid_as_often_as_the_tokens_it_buys():
     assert pay.turns == ""
     moved = life_moved(card, COMMANDER)
     assert -12 < moved.yours < -4
+
+
+def test_target_player_or_planeswalker_damage_is_theirs():
+    """Goblin Bomb: "… It deals 20 damage to target player or
+    planeswalker." No creature can be its target, so the removal number reads
+    no alternative of the use: THEIRS, one opponent (the coordinator's G175),
+    where "any target" damage stays AIMED (Lightning Bolt)."""
+    bomb = _moved("Goblin Bomb")
+    assert (bomb.aimed, bomb.reach) == (0, 1)
+    assert bomb.theirs > 0
+    bolt = _moved("Lightning Bolt")
+    assert (bolt.theirs, bolt.aimed > 0) == (0, True)

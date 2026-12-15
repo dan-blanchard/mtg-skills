@@ -66,12 +66,16 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     attacking_player_side,
     damage_recipient,
+    damage_target_names_a_player,
     drawing_players,
     effect_child_items,
     effect_player_reach,
     effect_reaches_permanent,
     effect_reaches_player,
     effect_wrapper_field,
+    filter_core_types,
+    filter_names_creatures,
+    filter_subtypes,
     instruction_player,
     is_self_cast_trigger,
     iter_nested_granted_bodies,
@@ -525,6 +529,11 @@ class LifeLink:
     #: Whether the one target may be a permanent instead of a player: "any
     #: target" (CR 115.4), "target player or planeswalker".
     any_target: bool = False
+    #: For ``any_target``, whether the target can be a creature, the use the
+    #: removal number reads instead ("any target"); ``False`` for "target
+    #: player or planeswalker" (Goblin Bomb) and the player or planeswalker
+    #: an attacker attacks.
+    creature_target: bool = False
     #: For an exchange, the other player's side (``chosen``, ``yours`` …).
     also: str = ""
     #: For a change to the controller or owner of an object the ability names
@@ -815,6 +824,28 @@ def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | Non
     return _whose(read, node, recipient), False
 
 
+def _can_be_a_creature(recipient: object) -> bool:
+    """Whether a damage target its controller picks can be a creature: "any
+    target" (CR 115.4: "These targets may be creatures, players,
+    planeswalkers, or battles"), an alternation with an arm that can, or a
+    typed target that names creatures (``reads.filter_names_creatures``) or
+    names no type and no player ("any other target"); never "target player
+    or planeswalker" (Goblin Bomb) nor "the player or planeswalker it's
+    attacking"."""
+    tag = tag_of(recipient)
+    if tag in _ANY_TARGET_TAGS:
+        return True
+    if tag == "Or":
+        return any(_can_be_a_creature(arm) for arm in list_field(recipient, "filters"))
+    if tag != "Typed":
+        return False
+    return filter_names_creatures(recipient) or (
+        not filter_core_types(recipient)
+        and not filter_subtypes(recipient)
+        and not damage_target_names_a_player(recipient)
+    )
+
+
 def _pays_life(cost: object) -> TypedMirrorNode | None:
     """The life payment a cost holds (CR 119.4), else ``None``."""
     return next(
@@ -901,6 +932,8 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
             yield _link(
                 read, step, "damage", tag, whose, getattr(node, "amount", None),
                 any_target=any_target,
+                creature_target=any_target
+                and _can_be_a_creature(damage_recipient(node)),
                 per_player=not any_target and _per_player(read, node),
             )  # fmt: skip
     elif route == "pay" and tag == "ChooseDrawnThisTurnPayOrTopdeck":

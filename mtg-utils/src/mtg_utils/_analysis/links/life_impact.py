@@ -270,7 +270,7 @@ def _side(link: LifeLink) -> str:
     whose = link.whose
     loss = link.route in ("lose", "damage", "pay")
     if whose == "chosen":
-        if link.any_target:
+        if link.any_target and link.creature_target:
             return "aimed"
         return "theirs" if loss else "yours"
     if whose == "controller_of":
