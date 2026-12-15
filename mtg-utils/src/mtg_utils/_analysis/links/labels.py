@@ -38,6 +38,10 @@ where a count or an offer is made.
 * :func:`drains` and :func:`gains_life` — the ways a card's own text makes
   another player lose life or be dealt damage, and makes its controller gain
   life (the life family). Nothing reads them yet.
+* :func:`counters_a_spell`, :func:`counters_hard` and
+  :func:`counters_an_ability` — the ways a card's own text counters another
+  player's spell, does so with no "unless" and no narrowing, and counters an
+  activated or triggered ability (the counter family). Nothing reads them yet.
 * :func:`blinks` / :func:`card_blink_links`, :func:`blinks_others` and
   :func:`blinks_itself` (:data:`BLINK_KEY_VIEWS`) — the exiles that come
   straight back to their controller, those a maker can aim at another
@@ -55,6 +59,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING
 
+from mtg_utils._analysis.links.countering import CounteringLink
 from mtg_utils._analysis.links.deaths import (
     SACRIFICE_EVENTS,
     DeathLink,
@@ -568,6 +573,44 @@ def gains_life(link: LifeLink) -> bool:
         link.route == "gain"
         and link.whose in _GAINED
         and (link.amount is None or link.amount > 0)
+    )
+
+
+#: Whose spell or ability a counter can take that another player controls:
+#: only another player's, or anyone's (a target spell can be an opponent's).
+_COUNTERED_THEIRS: frozenset[str] = frozenset({"theirs", "any"})
+
+
+def counters_a_spell(link: CounteringLink) -> bool:
+    """Whether a counter link is in the counter family's spell label: by an
+    effect (CR 701.6a: every counter is one), it can counter a spell another
+    player controls (``what`` names a spell; ``whose`` theirs or any). A
+    counter of the card's own spell (a drawback: "If a player does, counter
+    this spell") or only of your own is out, as is a counter the tree names
+    nothing on the stack for."""
+    return "spell" in link.what and link.whose in _COUNTERED_THEIRS
+
+
+def counters_hard(link: CounteringLink) -> bool:
+    """Whether a counter link counters another player's spell outright: in
+    :func:`counters_a_spell`, with no "unless" (CR 118.12a: its controller's
+    payment stops it), no card type or other narrowing the spell must meet,
+    and no condition of its own (the terms record's ``conditional``)."""
+    return (
+        counters_a_spell(link)
+        and not link.unless_cost
+        and not link.types
+        and not link.narrowed
+        and not link.conditional
+    )
+
+
+def counters_an_ability(link: CounteringLink) -> bool:
+    """Whether a counter link can counter an activated or triggered ability
+    another player controls (CR 113.9: only an effect that "specifically
+    counter[s] abilities" can)."""
+    return bool({"activated", "triggered"} & set(link.what)) and (
+        link.whose in _COUNTERED_THEIRS
     )
 
 
