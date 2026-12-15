@@ -43,6 +43,12 @@ where a count or an offer is made.
   card's own text counters another player's spell, does so outright and for
   good, counters an activated or triggered ability, and counters what targets
   a permanent or player of yours (the counter family). Nothing reads them yet.
+* :func:`reanimates`, :func:`returns_itself`, :func:`cheats_in` and
+  :func:`begins_in_play` — the ways a card's own text puts a card from a
+  graveyard onto the battlefield under your control, puts itself back from a
+  graveyard or exile, puts a card from your hand or library onto the
+  battlefield, and starts the game on it (the enters family). Nothing reads
+  them yet.
 * :func:`blinks` / :func:`card_blink_links`, :func:`blinks_others` and
   :func:`blinks_itself` (:data:`BLINK_KEY_VIEWS`) — the exiles that come
   straight back to their controller, those a maker can aim at another
@@ -76,6 +82,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.draws import YOURS as CARDS_YOURS
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
+from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.impact import (
     Board,
     _unrated_trigger,
@@ -645,6 +652,42 @@ def counters_what_targets(link: CounteringLink) -> bool:
     Safekeeping), countering it. Ward's own counter (``keyword``,
     ``granted:keyword``) is in no view (the coordinator's G176)."""
     return bool(link.targeting) and link.delivery not in _KEYWORD_DELIVERIES
+
+
+def reanimates(link: EnterLink) -> bool:
+    """Whether an enter link is in the enters family's reanimation label: a card
+    other than this one, from a graveyard (yours or another player's), onto the
+    battlefield under your control (CR 110.2a)."""
+    return (
+        "graveyard" in link.from_zone.split("+")
+        and link.under == "you"
+        and not link.itself
+    )
+
+
+def returns_itself(link: EnterLink) -> bool:
+    """Whether an enter link puts the card itself back onto the battlefield from
+    a graveyard or exile (a new object, CR 400.7: Bloodghast, Reassembling
+    Skeleton)."""
+    return link.itself and bool({"graveyard", "exile"} & set(link.from_zone.split("+")))
+
+
+def cheats_in(link: EnterLink) -> bool:
+    """Whether an enter link puts a card other than this one from your hand or
+    library onto the battlefield under your control without casting it (CR 601.2:
+    Ghalta, Stampede Tyrant; Natural Order)."""
+    return (
+        bool({"hand", "library"} & set(link.from_zone.split("+")))
+        and link.zone_whose == "yours"
+        and link.under == "you"
+        and not link.itself
+    )
+
+
+def begins_in_play(link: EnterLink) -> bool:
+    """Whether the card may begin the game on the battlefield (CR 103.6a: a
+    leyline)."""
+    return link.delivery == "begin_game"
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:
