@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import functools
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
@@ -78,6 +78,7 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:  # pragma: no cover
     from mtg_utils._analysis.links.deaths import Share
     from mtg_utils._analysis.links.draws import DrawLink
+    from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
 
 #: Whose permanent an event is about, as a wait asks: an opponent's, yours,
@@ -3947,7 +3948,7 @@ def transformed_once(mana_value: float, board: Board) -> tuple[tuple[int, float]
 
 
 def on_its_leaving(
-    link: DeathLink | DrawLink | ManaLink | BodyLink, stays: Stays
+    link: DeathLink | DrawLink | ManaLink | BodyLink | LifeLink, stays: Stays
 ) -> bool:
     """Whether a link goes off once the card leaves play (each number reads
     :func:`leave_turns` for it): a trigger on the card's own leaving
@@ -5736,15 +5737,87 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
     stated ``event_rate``) and never more than that main effect (Kozilek's
     Return's graveyard trigger, Ugin's Binding's: the coordinator's call,
     2026-12-01); a face that has only the trigger keeps its value."""
-    faces: dict[str, dict[str, float]] = {}
+    return best_by_ability(
+        scored,
+        event_rate,
+        zero=0.0,
+        plus=_plus,
+        times=_times,
+        worth=_itself,
+        floor=True,
+    )
+
+
+def _plus(a: float, b: float) -> float:
+    return a + b
+
+
+def _times(a: float, by: float) -> float:
+    return a * by
+
+
+def _itself(a: float) -> float:
+    return a
+
+
+def _first_best[V](values: Iterable[V], worth: Callable[[V], float]) -> V | None:
+    """The first of ``values`` with the greatest ``worth`` (``max``'s own
+    rule on ties), ``None`` for none."""
+    found: list[V] = []
+    for value in values:
+        if not found:
+            found.append(value)
+        elif worth(value) > worth(found[0]):
+            found[0] = value
+    return found[0] if found else None
+
+
+def _better[V](first: V, second: V, worth: Callable[[V], float]) -> V:
+    """``max(first, second)`` by ``worth``: ``second`` only where it is
+    worth more."""
+    return second if worth(second) > worth(first) else first
+
+
+def best_by_ability[V](
+    scored: Sequence[tuple[V, Any]],
+    event_rate: float,
+    *,
+    zero: V,
+    plus: Callable[[V, V], V],
+    times: Callable[[V, float], V],
+    worth: Callable[[V], float],
+    floor: bool,
+) -> V:
+    """:func:`sum_by_ability`'s rule over values of any kind: added with
+    ``plus``, scaled with ``times``, compared by ``worth`` (the scalar a
+    choice among alternatives is made by). ``floor``: an ability, a use from
+    the hand, a trigger with no rate and an ability that ends the card are
+    each worth no less than ``zero`` (the scalar numbers' reading); without
+    it a value is taken as it is, below zero too, and an alternative the card
+    does not have is no alternative (the life number's: a drawback is
+    worth less than nothing)."""
+    faces: dict[str, dict[str, V]] = {}
     for got, link in scored:
         face, ability = sum_key(link)
         mine = faces.setdefault(face, {})
-        mine[ability] = max(mine.get(ability, 0.0), got)
+        if ability in mine:
+            mine[ability] = _better(mine[ability], got, worth)
+        else:
+            mine[ability] = _better(zero, got, worth) if floor else got
 
-    def face_value(values: dict[str, float]) -> float:
+    def total(values: Iterable[V]) -> V:
+        out = zero
+        for value in values:
+            out = plus(out, value)
+        return out
+
+    def best(values: Iterable[V]) -> V | None:
+        found = _first_best(values, worth)
+        return zero if found is None and floor else found
+
+    def face_value(values: dict[str, V]) -> V:
         alone = ("hand:", "alt:", "graveyard:")
-        cast = sum(
+        cast = total(
             v
             for key, v in values.items()
             if not key.startswith(alone) and key != "ends"
@@ -5754,20 +5827,23 @@ def sum_by_ability(scored: list[tuple[float, Any]], event_rate: float = 1.0) -> 
         # (Festering Evil's sacrifice and its upkeep trigger); an ability that
         # works only from the graveyard comes after the stay, however it
         # ended: added (Soul of Innistrad)
-        cast = max(cast, values.get("ends", 0.0)) + sum(
-            v for key, v in values.items() if key.startswith("graveyard:")
+        if "ends" in values or floor:
+            cast = _better(cast, values.get("ends", zero), worth)
+        cast = plus(
+            cast, total(v for key, v in values.items() if key.startswith("graveyard:"))
         )
-        hand = max(
-            (v for key, v in values.items() if key.startswith("hand:")), default=0.0
-        )
-        alt = max(
-            (v for key, v in values.items() if key.startswith("alt:")), default=0.0
-        )
-        if cast > 0:
-            alt = min(alt * event_rate, cast)
-        return max(cast, hand, alt)
+        hand = best(v for key, v in values.items() if key.startswith("hand:"))
+        alt = best(v for key, v in values.items() if key.startswith("alt:"))
+        if alt is not None and worth(cast) > 0:
+            scaled = times(alt, event_rate)
+            alt = cast if worth(cast) < worth(scaled) else scaled
+        for other in (hand, alt):
+            if other is not None:
+                cast = _better(cast, other, worth)
+        return cast
 
-    return max((face_value(values) for values in faces.values()), default=0.0)
+    found = best(face_value(values) for values in faces.values())
+    return zero if found is None else found
 
 
 def sum_key(link: object) -> tuple[str, str]:
@@ -5888,7 +5964,7 @@ def _held_at_its_rate(unpriced: tuple[str, ...], *, conditional: bool) -> bool:
     return conditional or bool(_CONDITION_WORDS & set(unpriced))
 
 
-def repeat_reading[L: (DeathLink, ManaLink, DrawLink, BodyLink)](
+def repeat_reading[L: (DeathLink, ManaLink, DrawLink, BodyLink, LifeLink)](
     link: L,
     held: tuple[str, ...],
     *,

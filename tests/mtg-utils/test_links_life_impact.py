@@ -1,0 +1,271 @@
+"""The life number (ADR-0070's amendment "the life number"): the life a card
+moves over a game, per seen copy, in three parts kept apart (yours, your
+opponents', everyone's) and the "any target" life apart from them, read on
+real cards from the testkit through the public entry ``life_moved``. Nothing
+in the tuner reads it yet."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+
+import pytest
+
+from mtg_utils._analysis.links import draw_impact, life_impact
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.impact import (
+    BOARDS,
+    _figure,
+    arrival_class,
+    printed_value,
+    stays_as,
+)
+from mtg_utils._analysis.links.life_impact import (
+    CHOICE,
+    COMBAT,
+    UNSIZED,
+    counted_links,
+    life_moved,
+)
+from mtg_utils._analysis.links.mana_impact import UNCOUNTED, count_on
+from mtg_utils.testkit import test_card
+
+COMMANDER = BOARDS["commander"]
+LIMITED = BOARDS["limited"]
+SHARE = float(_figure("delivered_share", "value"))
+CONDITION = float(_figure("condition", "value"))
+
+
+def _moved(name: str, board=COMMANDER) -> life_impact.LifeMoved:
+    return life_moved(test_card(name), board)
+
+
+def _cast(name: str, board=COMMANDER) -> float:
+    """The share of seen copies cast (``impact.cast_by``'s rule, assembled
+    here from the board's measured arrival and reach)."""
+    card = test_card(name)
+    mv = printed_value(card)
+    cls = arrival_class(stays_as(card))
+    return sum(
+        share * board.reaches[turn]
+        for turn, share in board.arrival.turns(mv, board.reaches, cls)
+        if turn < len(board.reaches)
+    )
+
+
+# ── the reading rules ─────────────────────────────────────────────────────────
+
+
+def test_a_drain_is_one_use_counted_on_each_side():
+    """Kokusho, the Evening Star: "When Kokusho dies, each opponent loses 5
+    life. You gain life equal to the life lost this way." One use: the gain
+    is the loss over every opponent it reached, at the loss's own uses."""
+    moved = _moved("Kokusho, the Evening Star")
+    assert moved.theirs > 0
+    assert moved.yours == pytest.approx(moved.theirs)
+    assert moved.reach == COMMANDER.opponents
+
+
+def test_each_opponent_is_added_over_the_opponents():
+    """ "each opponent loses 5 life": THEIRS is added over the opponents a
+    use reaches, three on the Commander board, one on limited; the same uses
+    per opponent on both (Kokusho's dies trigger, once)."""
+    commander = _moved("Kokusho, the Evening Star")
+    limited = _moved("Kokusho, the Evening Star", LIMITED)
+    assert (commander.reach, limited.reach) == (3, 1)
+    per_use = {
+        name: moved.theirs / (5 * moved.reach)
+        for name, moved in (("commander", commander), ("limited", limited))
+    }
+    assert 0 < per_use["commander"] < 1
+    assert 0 < per_use["limited"] < 1
+
+
+def test_target_player_loss_is_one_opponent():
+    """Sovereign's Bite: "Target player loses 3 life and you gain 3 life": a
+    player its controller picks, read as one opponent for the loss (the
+    owner's ruling G12), on the Commander board too; the drain's halves equal.
+    Hand recomputation: 3 life x the share of seen copies cast (the board's
+    measured arrival and reach) x the stated delivered share."""
+    moved = _moved("Sovereign's Bite")
+    assert moved.reach == 1
+    assert moved.theirs == pytest.approx(moved.yours)
+    hand = 3 * _cast("Sovereign's Bite") * SHARE
+    assert hand == pytest.approx(moved.yours, rel=1e-9)
+    assert 2.40 < moved.yours < 2.55
+
+
+def test_any_target_damage_is_aimed_not_theirs():
+    """Lightning Helix: "deals 3 damage to any target and you gain 3 life":
+    the damage is the alternative of the removal number's reading of the same
+    use (a creature it kills), so it is AIMED, never THEIRS."""
+    moved = _moved("Lightning Helix")
+    assert moved.theirs == 0
+    assert moved.aimed == pytest.approx(moved.yours)
+    assert moved.aimed > 0
+
+
+def test_each_player_is_everyones():
+    """Sulfuric Vortex: "At the beginning of each player's upkeep, this
+    enchantment deals 2 damage to that player": every player, you among
+    them, so EVERYONE'S (per player), neither yours nor theirs."""
+    moved = _moved("Sulfuric Vortex")
+    assert moved.everyone < 0
+    assert (moved.yours, moved.theirs, moved.aimed) == (0, 0, 0)
+
+
+def test_a_payment_is_yours_at_the_abilitys_own_uses():
+    """Greed: "{B}, Pay 2 life: Draw a card." The life is the life number's,
+    negative, paid in full at each use (a cost, no delivered share), and its
+    uses are the card-draw number's own for the same ability: the cap the life
+    the board can spare puts on them is read once, by the shared
+    ``impact.paced``, never again here."""
+    card = test_card("Greed")
+    moved = life_moved(card, COMMANDER)
+    (draw,) = card_draw_links(card)
+    profile = draw_impact.uses(draw, printed_value(card), COMMANDER, stays_as(card))
+    draws_uses = sum(count for _turn, count in profile)
+    assert moved.yours == pytest.approx(-2 * draws_uses, rel=1e-9)
+    assert -2.6 < moved.yours < -2.2
+
+
+def test_a_chosen_use_whose_life_is_all_it_moves_is_worth_no_less_than_declining():
+    """Sewer Rats: "{B}, Pay 1 life: This creature gets +1/+0 until end of
+    turn": its controller's choice, and no other family's link sits on the
+    ability, so the use is worth no less than declining it
+    (``mana_impact.chooses``' rule): 0, where Greed's payment, which buys a
+    card the card-draw number counts, stays negative."""
+    assert _moved("Sewer Rats").yours == 0
+    assert _moved("Greed").yours < 0
+
+
+def test_a_payment_one_arm_of_a_choice_reads_no_loss():
+    """Sylvan Library: "For each of those cards, pay 4 life or put the card
+    on top of your library": the payer's choice, read at the arm that loses
+    no life, as the card-draw number reads the put-back."""
+    moved = _moved("Sylvan Library")
+    assert moved.yours == 0
+    assert (CHOICE, "PayLife") in moved.left
+
+
+def test_a_counted_amount_is_read_at_the_boards_count():
+    """Corrupt: "deals damage to any target equal to the number of Swamps you
+    control. You gain life equal to the damage dealt this way": the Swamps
+    are the board's count on the turn of each cast (``mana_impact.count_on``),
+    and the gain the damage's. Hand recomputation: for each turn a copy is
+    cast (the board's arrival and reach), that turn's Swamps, times the
+    stated delivered share."""
+    card = test_card("Corrupt")
+    moved = life_moved(card, COMMANDER)
+    (damage,) = [link for link in counted_links(card) if link.route == "damage"]
+    assert damage.board_count.startswith("basic:")
+    mv = printed_value(card)
+    cls = arrival_class(stays_as(card))
+    hand = SHARE * sum(
+        share
+        * COMMANDER.reaches[turn]
+        * count_on(damage.board_count, COMMANDER, turn, card)
+        for turn, share in COMMANDER.arrival.turns(mv, COMMANDER.reaches, cls)
+        if turn < len(COMMANDER.reaches)
+    )
+    assert moved.aimed == pytest.approx(hand, rel=1e-9)
+    assert moved.yours == pytest.approx(moved.aimed)
+
+
+def test_an_amount_counted_off_the_board_counts_once():
+    """The One Ring: "you lose 1 life for each burden counter on The One
+    Ring": a count no board carries, at the stated UNCOUNTED, once (the
+    conservative rule's word, as the mana and card-draw numbers)."""
+    card = test_card("The One Ring")
+    moved = life_moved(card, COMMANDER)
+    (link,) = counted_links(card)
+    assert life_impact.held_back(link, COMMANDER) == (
+        "an amount counted off the board",
+    )
+    assert -UNCOUNTED * SHARE < moved.yours < 0
+
+
+@pytest.mark.parametrize("name", ["Vampire Nighthawk", "Sword of Light and Shadow"])
+def test_life_that_waits_on_combat_damage_is_not_sized(name):
+    """Lifelink (CR 702.15b) and "Whenever equipped creature deals combat
+    damage to a player, you gain 3 life": combat-dependent life reads 0 with
+    its status (the combat model is a design of its own)."""
+    moved = _moved(name)
+    assert (moved.yours, moved.theirs, moved.everyone, moved.aimed) == (0, 0, 0, 0)
+    assert any(status == COMBAT for status, _verb in moved.left)
+
+
+def test_doubling_your_life_reads_your_life_and_setting_theirs_is_left():
+    """Beacon of Immortality: "Double target player's life total": aimed at
+    you, you gain your life total on that turn (``Board.your_life``). Sorin
+    Markov's "[-3]: Target opponent's life total becomes 10": the board
+    carries no opponent's life, so it is left, marked."""
+    beacon = _moved("Beacon of Immortality")
+    assert beacon.yours > 0
+    assert beacon.yours < max(COMMANDER.your_life)
+    sorin = _moved("Sorin Markov")
+    assert (UNSIZED, "SetLifeTotal") in sorin.left
+
+
+def test_an_upkeep_gain_repeats_on_your_turns_out():
+    """Fountain of Renewal: "At the beginning of your upkeep, you gain 1
+    life": each of your upkeeps the artifact is out, from the turn after it
+    is cast (the cast turn's upkeep has passed, CR 603.2b). Hand
+    recomputation from the board's arrival, reach and stay."""
+    card = test_card("Fountain of Renewal")
+    moved = life_moved(card, COMMANDER)
+    hand = _upkeeps_out(card, COMMANDER) * SHARE
+    assert moved.yours == pytest.approx(hand, rel=1e-9)
+    assert 3.0 < moved.yours < 3.4
+
+
+def _upkeeps_out(card: dict, board) -> float:
+    """Your upkeeps a permanent is out after the turn it is cast: for each
+    turn a copy arrives (``Board.arrival``), each later turn the game reaches
+    (``Board.reaches``) times the share of such permanents still out
+    (``impact._still_out``, the board's measured stay)."""
+    from mtg_utils._analysis.links.impact import _still_out
+
+    mv = printed_value(card)
+    stays = stays_as(card)
+    total = 0.0
+    for cast, share in board.arrival.turns(mv, board.reaches, arrival_class(stays)):
+        for turn in range(cast + 1, len(board.reaches)):
+            total += (
+                share
+                * board.reaches[turn]
+                * _still_out(board, stays, turn - cast, cast, mv)
+            )
+    return total
+
+
+def test_an_either_or_weighs_its_arms():
+    """Feed the Clan: "You gain 5 life. Ferocious — You gain 10 life instead
+    if you control a creature with power 4 or greater." The arm the
+    condition gives at the one condition value, the other at the rest
+    (``outcomes.combine``)."""
+    moved = _moved("Feed the Clan")
+    hand = _cast("Feed the Clan") * SHARE * (10 * CONDITION + 5 * (1 - CONDITION))
+    assert moved.yours == pytest.approx(hand, rel=1e-9)
+    assert 6.8 < moved.yours < 7.2
+
+
+def test_a_drawback_is_taken_as_it_is():
+    """Phyrexian Arena: "At the beginning of your upkeep, you draw a card and
+    lose 1 life": a mandatory loss keeps its sign over the card's abilities
+    (the summing rule with no floor)."""
+    assert _moved("Phyrexian Arena").yours < 0
+
+
+def test_the_code_holds_no_input_number_of_its_own():
+    """Every number the life number reads comes from the data file or the
+    ``Board``: the module's only numeric literals are 0 and 1."""
+    tree = ast.parse(inspect.getsource(life_impact))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}

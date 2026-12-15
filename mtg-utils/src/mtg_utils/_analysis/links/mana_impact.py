@@ -91,6 +91,7 @@ from mtg_utils._analysis.links.mana import (
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
+    from mtg_utils._analysis.links.life import LifeLink
 
 #: Stated, not measured: the amount taken for a count the board does not
 #: carry (another player's permanents — Dockside Extortionist; a creature type
@@ -241,7 +242,7 @@ def _taps_its_land(link: ManaLink) -> bool:
     return _of_the_tap(link) if link.kind == "token" else link.tap
 
 
-def rules_rate(link: ManaLink | DrawLink, board: Board) -> float | None:
+def rules_rate(link: ManaLink | DrawLink | LifeLink, board: Board) -> float | None:
     """A trigger's uses on each of your turns where the rules give its rate
     (``ManaLink.rated_by``, ``DrawLink.rated_by``): a player drawing a card
     goes off once on each of their turns, which is the board's opponents a
