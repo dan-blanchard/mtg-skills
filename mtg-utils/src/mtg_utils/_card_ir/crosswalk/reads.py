@@ -13980,6 +13980,22 @@ def spares_tracked_set(target: object) -> bool:
     )
 
 
+def total_power_kept(node: object) -> int | None:
+    """The total power each player may keep under a "choose …, then sacrifice
+    the rest" that bounds what is kept by power and not by a count: phase's
+    ``ChooseAndSacrificeRest`` with a fixed ``total_power_cap`` ("Each player
+    chooses any number of creatures they control with total power 4 or less,
+    then sacrifices all other creatures they control" — Slaughter the Strong,
+    Destined Confrontation: 4). Each player chooses as the instruction
+    resolves (CR 608.2d), in turn order (CR 101.4), and sacrifices only what
+    they control (CR 701.21a). ``None`` for any other node."""
+    if tag_of(node) != "ChooseAndSacrificeRest":
+        return None
+    cap = getattr(node, "total_power_cap", None)
+    value = getattr(cap, "value", None) if tag_of(cap) == "Fixed" else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
 def kept_by_each_player(root: object, node: object) -> object | None:
     """The choice whose permanents a mass instruction spares, where each player
     made it of their own (:func:`chosen_by_each_player_of_their_own`): the

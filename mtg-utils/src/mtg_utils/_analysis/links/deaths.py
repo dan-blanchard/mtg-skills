@@ -165,6 +165,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     tag_of,
     target_check,
     targets_a_player,
+    total_power_kept,
     trigger_watched,
     trigger_zone_changes,
     unit_repeats,
@@ -937,6 +938,14 @@ class DeathLink:
     #: reads the kept ones on the controller's own side, the stated reading
     #: of ``Not:chosen`` (``impact.Board.names``).
     kept_in_all: bool = False
+    #: For a "keep some, sacrifice the rest" that bounds what each player
+    #: keeps by total power and not by a count, the bound: "Each player
+    #: chooses any number of creatures they control with total power 4 or
+    #: less, then sacrifices all other creatures they control" (Slaughter the
+    #: Strong, Destined Confrontation: 4; ``reads.total_power_kept``). ``None``
+    #: for every other link. The number reads the measured loss by creature
+    #: count (``impact.Board.power_kept_loss``), not a kept count.
+    keeps_power: int | None = None
     #: For an ability whose activation cost removes a counter from its own
     #: card ("Remove a +1/+1 counter from this creature: It deals 1 damage to
     #: any target" — Walking Ballista), or that gives one up as it resolves
@@ -1320,6 +1329,7 @@ def _death_link(
     spares: tuple[str, ...] = (),
     keeps: int = 0,
     kept_in_all: bool = False,
+    keeps_power: int | None = None,
     targets: int = 1,
     any_number: bool = False,
     targeted: bool = False,
@@ -1377,6 +1387,7 @@ def _death_link(
         spares=spares,
         keeps=keeps,
         kept_in_all=kept_in_all,
+        keeps_power=keeps_power,
         targets=targets,
         any_number=any_number,
         targeted=targeted,
@@ -2353,6 +2364,7 @@ def _link(
         and effect_targets_object(root, node, unit, target),
         keeps=kept_each or kept_in_all,
         kept_in_all=bool(kept_in_all),
+        keeps_power=_creature_power_kept(node),
         # "that player" under "each player …" (Living Death) is every player
         one_player=reach == "all"
         and filter_controller(target) in _ONE_PLAYER
@@ -2614,6 +2626,19 @@ def _creatures_kept(node: TypedMirrorNode) -> int:
     fixed = getattr(count, "max", count)
     value = getattr(fixed, "value", None)
     return value if isinstance(value, int) else 0
+
+
+def _creature_power_kept(node: TypedMirrorNode) -> int | None:
+    """The total power of creatures each player keeps under a "choose …, then
+    sacrifice the rest" bounded by power (:attr:`DeathLink.keeps_power`,
+    ``reads.total_power_kept``), where its choice can name a creature; else
+    ``None``."""
+    bound = total_power_kept(node)
+    if bound is None or not filter_can_name_creature(
+        getattr(node, "choose_filter", None), self_is_creature=False
+    ):
+        return None
+    return bound
 
 
 def _creatures_each_keeps(root: object, node: TypedMirrorNode) -> int:

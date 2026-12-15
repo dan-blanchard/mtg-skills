@@ -83,7 +83,8 @@ def test_the_other_sweeps_read_as_before(name, yours, theirs):
     [
         # "Each player chooses any number of creatures they control with total
         # power 4 or less, then sacrifices all other creatures they control":
-        # a power bound the board has no figure for (stopped on)
+        # no kept count; its power bound is ``DeathLink.keeps_power``
+        # (``test_links_power_bound_keep``)
         "Slaughter the Strong",
         # "Each player chooses a party from among creatures they control, then
         # sacrifices the rest": a party, parked (stopped on)

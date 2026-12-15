@@ -163,6 +163,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     looped_population,
     spares_only_colorless,
+    total_power_kept,
 )
 from mtg_utils._card_ir.trees import fixed_stat, object_facts, phase_records_for
 from mtg_utils.card_classify import classifying_keywords
@@ -1059,9 +1060,8 @@ def _spared_power(node: object, filt: object) -> tuple[str, int] | None:
         # Armor (2026-11-02). Read at the chosen line's 3.
         return ("tough_chosen", _CHOSEN_POWER_BOUND)
     if tag_of(node) == "ChooseAndSacrificeRest":
-        cap = getattr(node, "total_power_cap", None)
-        value = getattr(cap, "value", None)
-        return ("total", value) if isinstance(value, int) else None
+        value = total_power_kept(node)
+        return ("total", value) if value is not None else None
     for n in iter_typed_nodes(filt):
         if (
             tag_of(n) == "PtComparison"
