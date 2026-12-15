@@ -102,8 +102,11 @@ def test_the_rider_reads_the_token_share_on_brawl():
     ("name", "low", "high"),
     [
         # a DistinctFrom with no same name beside it ("each other creature"
-        # of a damage sweep): unchanged, 1.9386 and 0.7161 before and after
-        ("Alpha Brawl", 1.92, 1.96),
+        # of a damage sweep): unchanged by this reading, 0.6696 and 0.7161
+        # before and after (Alpha Brawl read 1.9386 until its sweep counted
+        # one player's creatures: "a same-name rider that takes one player's
+        # permanents counts one player")
+        ("Alpha Brawl", 0.62, 0.72),
         ("Mutiny", 0.70, 0.73),
     ],
 )

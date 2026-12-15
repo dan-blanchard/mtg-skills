@@ -60,15 +60,16 @@ def test_a_rider_of_every_players_or_every_opponents_does_not(name):
 def test_declaration_in_stones_rider_reads_one_opponent_on_commander():
     """The rider link's own number on Commander, inside a range around the
     hand value (hand-recomputation.txt): cast_by(2) 0.86717 x 1 opponent x
-    1.64 creatures x 0.29 token share (carried) x 0.5 for the second token
-    (stated) = 0.2062; every opponent's would read three times that."""
+    1.64 creatures x 0.29 token share (carried) = 0.4124 (0.2062 while the
+    second token, ``DistinctFrom``, still read a stated half); every
+    opponent's would read three times that."""
     card = test_card("Declaration in Stone")
     (rider,) = [
         link
         for link in counted_links(card, share=side_share("theirs"))
         if SAME_NAME_PREDICATE in link.narrowed
     ]
-    assert 0.195 <= card_link_impact(card, rider, COMMANDER, "theirs") <= 0.215
+    assert 0.39 <= card_link_impact(card, rider, COMMANDER, "theirs") <= 0.43
 
 
 def test_declaration_in_stones_number_is_its_targeted_half():

@@ -733,6 +733,10 @@ labels: the link gaps the census found", 2026-12-13; census
   sides); Izzet Staticaster's {T} still counts once ("a recovered reading"). A `DistinctFrom`
   beside the same name reads no second share (ADR-0070's amendment "a same-name rider typed
   with 'other than the target' reads like the others").
+- **Detention Sphere's targeted half is under-read on limited** (the `DistinctFrom` slice's
+  review, 2026-12-14): its `Not` ("not named Detention Sphere") reads the targeted exile at
+  0.408 (per use 0.506, where a plain kill reads 0.915), so on limited the card's number is
+  its rider at a stated half.
 - **A "that player" sweep after an opponent's target reads your side too** (seen with
   Deputy of Detention, Legion's End; ADR-0070's amendment "a same-name rider that takes one
   player's permanents counts one player", which gave these sweeps `one_player`): phase's

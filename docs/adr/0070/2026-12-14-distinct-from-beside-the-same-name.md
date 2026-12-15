@@ -125,7 +125,15 @@ under an empty HOME and cache (`pytest-mtg-utils.txt`, `pytest-deck-forge.txt`).
 - Declaration in Stone's investigate and Legion's End's exile from hand and graveyard are
   weighed by no number.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G160: each as built)
+
+G160: the five cards the brief did not name (Declaration in Stone, Deputy of Detention,
+Legion's End, Sever the Bloodline, Isle of Vesuva) say "all other ... with the same name"
+as the six do and read alike, by the owner's words; limited reads the pair at the
+same-name token's stated half alone, which is what "read like the others" means on a
+board with no token share. The standing check's move there (OTJ Detention Sphere 0.408 to
+0.649, measured 0.771) is the rider standing in for an under-read targeted half, not
+support for the stated half.
 
 - **The five cards the decision did not name** (Declaration in Stone, Deputy of Detention,
   Legion's End, Sever the Bloodline, Isle of Vesuva). Reading one (as built): every card
