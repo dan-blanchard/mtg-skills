@@ -6,6 +6,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **Family code still reading a clause's text (ADR-0070's amendment "link code reads
+  the tree, never a clause's text").** The links read none (the guard,
+  `test_links_read_the_tree_guard.py`); every other module is pinned in its `ALLOWED`
+  (47 entries, 358 sites: `lanes/` 291, `tree_synthesis/` 46, `bridge_ledger` 12,
+  `ranking` 6, `commander_need`, `ident_provenance`, `_tuner/ability_quality` one
+  each), to shrink as the lanes become views over the links; a site that goes lowers
+  its count. Inside `_card_ir`, shared reads the links call still parse text at call
+  time: `reads.parked_unless_discard` under `reads.exclusive_arms`, and
+  `clause_grammar.unread_limits` over the `unread` mark; each could read a mark the
+  recovery stage sets, as `recovery.escaped_discard` now does.
+
 - **The life family's links: what the first slice left (ADR-0070's amendment "the life
   family's links").** Built and read by nothing: `links/life.py`, the views `drains` and
   `gains_life`. Next: the number (`life_moved`, the design's slice 1) and the payoff

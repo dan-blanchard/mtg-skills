@@ -57,6 +57,15 @@ already there — the bodies with defender a defender page counts.
 _Avoid_: "supplement" (the old-IR path's envelope around the same grammar),
 "synthesis" (adds nodes; recovery rewrites decoration in place).
 
+**Parked facts**:
+What the links read of a clause phase left unparsed, read once by the recovery stage
+from the node's own `raw` and kept on the node it recovers (`opens_on_event`,
+`stated_damage`, `discard_count`, `unless_discard`, `bare_reading`), or beside a cost
+phase could not parse (`crosswalk.core.UNPARSED_COST_ATTR`, read by
+`unparsed_cost_reading`), so no link reads a clause's text
+(`test_links_read_the_tree_guard.py`).
+_Avoid_: calling a clause-grammar reader from link code.
+
 **Dropped keyword** (`_card_ir.dropped_keywords`):
 A keyword a phase node's own clause grants but its typed parse leaves out — a
 static def's "has flying" with no `AddKeyword`, a copy's "except it has haste", a
