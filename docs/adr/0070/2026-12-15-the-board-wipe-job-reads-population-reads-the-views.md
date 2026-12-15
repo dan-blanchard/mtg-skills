@@ -256,3 +256,28 @@ read; Hezrou sweeps every blocking creature (G149) and stays.
 - **Hezrou** ("each blocking creature gets -1/-1" whenever creatures you control become blocked):
   (a) as built, a row sweep (every blocking creature, G149), its trigger read as `repeat`; (b) one
   combat's creatures, refused as Venomous Breath is.
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-job-read.md`):
+  merge after text fixes, applied; no code changed. All 834 cards scored on both sides
+  have features equal bit for bit; its hand recomputation of Rebuild (0.19) and Reduce to
+  Dreams (0.22) equals the code's; the walk everywhere fails 5 tests and the verb match
+  dropped fails 20; the builder's one failing test in its whole run (a proof-kit lock
+  timing test) cannot be reached by this diff, and CI's run passes it.
+- The coordinator's G167: the three odd offers as built.
+- Scoring run N203 against N186 (the 55 precons): 3 changed pairs, on one deck
+  (Timey-Wimey: Coward // Killer, now a board-wipe job card at 0.11, is upgraded to Martial
+  Coup on the board-wipe page where it was upgraded to Swords to Plowshares as removal;
+  Grasp of Fate takes Swords to Plowshares where it took Path to Exile; The Moment is
+  upgraded to Riftmarked Knight; guide adds 11 and cuts 16 unchanged), read as the slice's
+  intended effect and told to the owner with G167.
+- The merge gate: the branch on main e69bfb2f; ONE full dump of the head 970cbe4b (the
+  merged head's source and tests trees are equal to it; text followed) from main's
+  checkout against main's baseline `a4d0d854…`
+  (`~/mtg/tuner-work/cause-graph/impact/wipe-job-read/dump-970cbe4b/`,
+  `verdict-mine-970cbe4b.txt`): nothing the kit dumps moved (numbers, link facts, link
+  values, lanes, need pages, card basics: none); the kit dumps no job read, so the census
+  above is the proof of what moved. CI's checks pass (16,442 passed in the mtg-utils
+  suite).
+
