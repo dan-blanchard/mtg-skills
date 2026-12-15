@@ -459,6 +459,9 @@ _PAY_LIFE: frozenset[str] = frozenset({"PayLife"})
 #: ``reads.effect_player_reach`` answers naming every player of a side.
 _EVERY: frozenset[str] = frozenset({"each", "opponents", "per_opponent"})
 
+#: A damage recipient naming the source's own controller.
+_YOU_TAGS: frozenset[str] = frozenset({"Controller", "You"})
+
 #: A damage recipient naming "any target" (CR 115.4).
 _ANY_TARGET_TAGS: frozenset[str] = frozenset({"Any", "Target"})
 
@@ -718,11 +721,18 @@ def _per_player(read: _Read, node: TypedMirrorNode) -> bool:
 def _damage_player(read: _Read, node: TypedMirrorNode) -> tuple[str, bool] | None:
     """``(whose, any_target)`` of damage that can reach a player (CR 120.1,
     ``reads.effect_reaches_player``), ``None`` for damage that cannot, or
-    that a source with infect deals (CR 120.3b: poison, no life)."""
-    if not effect_reaches_player(node, read.root):
-        return None
+    that a source with infect deals (CR 120.3b: poison, no life). Damage to
+    the source's own controller ("deals 1 damage to you" — a Talisman, Lord of
+    the Pit), which the shared reach read leaves out as incidental, is a loss
+    of yours (CR 120.3a)."""
     source = tag_of(getattr(node, "damage_source", None))
     if "Infect" in read.tree.card_keywords and source in (None, "SelfRef"):
+        return None
+    if tag_of(node) == "DealDamage" and tag_of(getattr(node, "target", None)) in (
+        _YOU_TAGS
+    ):
+        return _as_holder("yours", read.holder), False
+    if not effect_reaches_player(node, read.root):
         return None
     if tag_of(node) in ("DamageEachPlayer", "DamageAll") and getattr(
         node, "player_filter", MISSING
@@ -962,7 +972,9 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[LifeLink]:
     for sdef in iter_static_defs(unit.node):
         for mod in list_field(sdef, "modifications"):
             keyword = getattr(mod, "keyword", None)
-            if tag_of(mod) != "AddKeyword" or keyword not in KEYWORD_ROUTES:
+            if tag_of(mod) != "AddKeyword" or not isinstance(keyword, str):
+                continue
+            if keyword not in KEYWORD_ROUTES:
                 continue
             rule, route = KEYWORD_ROUTES[keyword]
             yield LifeLink(
@@ -1049,6 +1061,15 @@ def _granted_links(
                 holder,
             )
             cost = ability_cost(getattr(ability, "cost", None)) if ability else None
+            paid = _pays_life(getattr(ability, "cost", None)) if ability else None
+            if paid is not None:
+                # a handed-out ability's own cost of life ("All Slivers have
+                # 'Pay 2 life: …'"), paid by the holder's controller
+                step = _Step(paid, 0, None, delayed=False)
+                yield _link(
+                    read, step, "pay", "PayLife", _as_holder("yours", holder),
+                    getattr(paid, "amount", None), surface="activation",
+                )  # fmt: skip
             for link in _root_links(read, f"{key}|granted:{len(seen)}"):
                 yield replace(
                     link,

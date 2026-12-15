@@ -286,3 +286,22 @@ def test_bolas_citadel_drains_each_opponent():
 
 def test_a_card_with_no_life_text_has_no_link():
     assert _links("Llanowar Elves") == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "amount"),
+    [("Talisman of Hierarchy", 1), ("Mana Vault", 1), ("Lord of the Pit", 7)],
+)
+def test_damage_to_you_is_a_loss_of_yours(name, amount):
+    """ "This artifact deals 1 damage to you" (CR 120.3a): the shared reach
+    read leaves self-damage out as incidental; the life family reads it."""
+    link = _one(name, "damage")
+    assert (link.whose, link.amount) == ("yours", amount)
+    assert not drains(link)
+
+
+def test_a_handed_out_cost_of_life():
+    """Hibernation Sliver: "All Slivers have 'Pay 2 life: Return this
+    permanent to its owner's hand.'": every Sliver's controller pays."""
+    link = _one("Hibernation Sliver", "pay")
+    assert (link.whose, link.amount, link.delivery) == ("each", 2, "granted:activated")
