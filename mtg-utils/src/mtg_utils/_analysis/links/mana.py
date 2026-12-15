@@ -64,7 +64,6 @@ from mtg_utils._analysis.links.supplies import (
     cost_spends,
     fewer_uses,
 )
-from mtg_utils._card_ir.clause_grammar import ParkedMana
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -124,6 +123,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     unit_repeats,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
+from mtg_utils._card_ir.parked_marks import ParkedMana
 from mtg_utils._card_ir.recovery import is_theirs
 from mtg_utils._card_ir.trees import trees_for
 
@@ -1221,7 +1221,7 @@ def _your_lands(filt: object) -> str:
 
 
 #: The side of each player a parked add's subject names
-#: (``clause_grammar.ManaAdder``), in ``reads.token_creator_side``'s words;
+#: (``parked_marks.ManaAdder``), in ``reads.token_creator_side``'s words;
 #: "its controller" is read apart (:func:`_recipient`).
 _PARKED_ADDERS: dict[str, str] = {
     "you": "you",

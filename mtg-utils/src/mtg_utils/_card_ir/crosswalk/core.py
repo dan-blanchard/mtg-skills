@@ -42,7 +42,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from typing import Literal
 
-from mtg_utils._card_ir.clause_grammar import ParkedMana, ParkedTokens, UnlessDiscard
+from mtg_utils._card_ir.clause_grammar import UnlessDiscard
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.cost_text import (
     ALT_COST_KEYWORDS,
@@ -88,6 +88,7 @@ from mtg_utils._card_ir.mirror.runtime import (
     MirrorVariant,
     TypedMirrorNode,
 )
+from mtg_utils._card_ir.parked_marks import ParkedMana, ParkedTokens
 
 # ── Effect tag → concept map (the stable Layer-2 vocabulary) ──────────────────
 # Phase ``Effect`` discriminator tag (the node's ``_tag``) → recognized concept

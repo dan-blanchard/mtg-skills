@@ -1713,10 +1713,10 @@ def _die_result_counters(rec: dict) -> list[tuple[dict, dict]]:
 
 
 #: The ``produced`` phase writes for each typed form of a parked add
-#: (``clause_grammar.ManaForm``), given its amount.
+#: (``parked_marks.ManaForm``), given its amount.
 _PRODUCED: dict[str, str] = {"colorless": "Colorless", "chosen color": "ChosenColor"}
 #: The recipient phase writes for each player a parked add's subject names
-#: (``clause_grammar.ManaAdder``): none for the controller, ``Player`` for a
+#: (``parked_marks.ManaAdder``): none for the controller, ``Player`` for a
 #: player the card's controller picks.
 _RECIPIENTS: dict[str, dict | None] = {"you": None, "chosen": {"type": "Player"}}
 
