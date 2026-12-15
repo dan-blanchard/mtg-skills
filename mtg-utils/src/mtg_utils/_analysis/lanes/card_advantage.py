@@ -1537,7 +1537,7 @@ def _creature_recursion(tree: ConceptTree) -> list[Signal]:
             hit = graveyard_recursion(c.node)
             if hit is None:
                 continue
-            dest, sub = hit
+            dest, sub = hit.dest, hit.filter
             if "Creature" in recursion_card_types(tree, c.node, sub, unit):
                 dests.setdefault(dest, c.raw)
     return [

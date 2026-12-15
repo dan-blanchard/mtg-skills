@@ -2988,13 +2988,18 @@ def manifests_for_you(node: object) -> bool:
 
 class RecursionHit(NamedTuple):
     """A :func:`graveyard_recursion`: where the card goes (``"battlefield"``,
-    ``"hand"``, ``"library"``) and the moved filter."""
+    ``"hand"``, ``"library"``) and the moved filter; asked ``whoever``, also
+    whose graveyard it comes from (``yours``, ``theirs``, ``any``) and whether
+    a card put onto the battlefield enters under your control (``under_you``;
+    always ``True`` for a hit read without ``whoever``)."""
 
     dest: str
     filter: object
+    whose: str = ""
+    under_you: bool = True
 
 
-def graveyard_recursion(node: object) -> RecursionHit | None:
+def graveyard_recursion(node: object, *, whoever: bool = False) -> RecursionHit | None:
     """The :class:`RecursionHit` of an effect that returns a card from a
     graveyard, or ``None``. The shared walk the recursion lanes type-gate
     (``creature_recursion``'s creature cards, ``permanent_recast``'s permanent
@@ -3012,11 +3017,19 @@ def graveyard_recursion(node: object) -> RecursionHit | None:
     A pull of an opponent's card is graveyard hate, not a recursion of yours:
     an ``Opponent``-controlled filter, or opponent owners for a return to a
     hand or library (it goes to its owner's). One put onto the battlefield is
-    yours unless the effect says otherwise (:func:`puts_under_your_control`)."""
+    yours unless the effect says otherwise (:func:`puts_under_your_control`).
+
+    ``whoever`` (the enters links, ``links.enters``) keeps those two as
+    facts: a pull from any graveyard, an opponent's included ("Put target
+    creature card from a graveyard onto the battlefield under your control" —
+    Reanimate), and a put under another player's control, each hit saying
+    whose graveyard (``whose``) and whose control (``under_you``). Every other
+    caller reads it without, as before."""
     if not isinstance(node, TypedMirrorNode):
         return None
     sub = effect_filter(node)
-    if filter_controller(sub) == "Opponent":
+    theirs = filter_controller(sub) == "Opponent"
+    if theirs and not whoever:
         return None
     tag = tag_of(node)
     if tag in ("Bounce", "PutAtLibraryPosition"):
@@ -3033,14 +3046,26 @@ def graveyard_recursion(node: object) -> RecursionHit | None:
             return None
     else:
         return None
+    owners = filter_owners(sub)
     if dest == "Battlefield":
-        if not puts_under_your_control(node):
+        under_you = puts_under_your_control(node)
+        if not under_you and not whoever:
             return None
     else:
-        owners = filter_owners(sub)
+        under_you = True
         if owners and all(o == "Opponent" for o in owners):
-            return None
-    return RecursionHit(str(dest).lower(), sub)
+            if not whoever:
+                return None
+            theirs = True
+    if not whoever:
+        return RecursionHit(str(dest).lower(), sub)
+    if owners and all(o == "Opponent" for o in owners):
+        theirs = True
+    yours = filter_controller(sub) == "You" or (
+        bool(owners) and all(o == "You" for o in owners)
+    )
+    whose = "theirs" if theirs else "yours" if yours else "any"
+    return RecursionHit(str(dest).lower(), sub, whose, under_you)
 
 
 #: The node tags an object filter takes: one population (``Typed``) or a list
