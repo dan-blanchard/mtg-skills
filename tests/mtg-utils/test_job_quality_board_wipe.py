@@ -787,6 +787,9 @@ def test_a_multicolored_sweep_stays_narrow():
         ("Ulalek, Fused Atrocity", True),
         # {G}{W}{U}{B}
         ("Atraxa, Praetors' Voice", False),
+        # a double-faced card whose record carries its colours per face: its
+        # front face, {1}{B}, is up on the battlefield (CR 712.8d)
+        ("Valki, God of Lies", False),
     ],
 )
 def test_the_commander_checks_read_the_sweep_s_colour(sweep, commander, kept):
