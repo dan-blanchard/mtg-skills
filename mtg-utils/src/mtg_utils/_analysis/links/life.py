@@ -179,6 +179,10 @@ EFFECT_READS: dict[str, str] = {
     # read only where its target is a life total (``target_kind: LifeTotal``)
     "Double": "double",
     "Token": "token",
+    # "For each of those cards, pay 4 life or put the card on top of your
+    # library" (Sylvan Library): its ``life_payment``, as the card family's
+    # ``draws._takes`` reads it, a payment of life on resolution
+    "ChooseDrawnThisTurnPayOrTopdeck": "pay",
 }
 
 _COPY = "a copy of an object, with whatever life-changing ability that object has"
@@ -220,6 +224,17 @@ UNREAD_LIFE_EFFECTS: dict[str, str] = {
     "GainActivatedAbilitiesOfTarget": "the abilities of another permanent",
     "Cascade": "a cast from exile, free",
     "Ripple": "a cast of revealed cards with the same name, free",
+    "Discover": "a cast from exile, free, of a card that may change life",
+    "FreeCastFromZones": "a free cast of cards that may change life",
+    "MadnessCast": "the discarded card itself, cast (CR 702.35a)",
+    "MiracleCast": "the drawn card itself, cast",
+    "CastFromZone": (
+        "a cast permission whose cost can be life (an additional or "
+        "alternative cost of the later cast), not read"
+    ),
+    # 702.174a: the gift goes to an opponent; a Food's own ability gains its
+    # controller life (111.10b)
+    "GiftDelivery": "a gift of a Food to an opponent: their gain, not read",
     "Seek": "a card sought (digital-only)",
     "Conjure": "a conjured card (digital-only)",
     "DraftFromSpellbook": "a card drafted (digital-only)",
@@ -278,7 +293,6 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "Bolster",
         "Bounce",
         "BounceAll",
-        "CastFromZone",
         "ChangeSpeed",
         "ChangeTargets",
         "ChangeZone",
@@ -291,7 +305,6 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "ChooseCounterAdjustment",
         "ChooseCounterKind",
         "ChooseDamageSource",
-        "ChooseDrawnThisTurnPayOrTopdeck",
         "ChooseFromZone",
         "ChooseObjectsIntoTrackedSet",
         "ChooseOneOf",  # a container
@@ -317,7 +330,6 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "Dig",
         "Discard",
         "DiscardCard",
-        "Discover",
         "DoublePT",
         "DoublePTAll",
         "Draw",
@@ -342,9 +354,7 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "Forage",
         "ForceAttack",
         "ForceBlock",
-        "FreeCastFromZones",
         "GainEnergy",
-        "GiftDelivery",
         "Goad",
         "GoadAll",
         "GrantCastingPermission",
@@ -359,13 +369,11 @@ NO_LIFE_EFFECTS: frozenset[str] = frozenset(
         "Learn",
         "LoseAllPlayerCounters",
         "LoseTheGame",
-        "MadnessCast",
         "Mana",
         "Manifest",
         "ManifestDread",
         "Meld",
         "Mill",
-        "MiracleCast",
         "ModifyAnnouncedX",
         "Monstrosity",
         "MoveCounters",
@@ -818,6 +826,12 @@ def _step_links(read: _Read, step: _Step) -> Iterator[LifeLink]:
                 any_target=any_target,
                 per_player=not any_target and _per_player(read, node),
             )  # fmt: skip
+    elif route == "pay" and tag == "ChooseDrawnThisTurnPayOrTopdeck":
+        whose = _whose(read, node, getattr(node, "player", None))
+        yield _link(
+            read, step, "pay", "PayLife", whose, getattr(node, "life_payment", None),
+            surface="resolution",
+        )  # fmt: skip
     elif route == "pay":
         paid = _pays_life(getattr(node, "cost", None))
         if paid is not None:

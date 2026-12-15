@@ -305,3 +305,11 @@ def test_a_handed_out_cost_of_life():
     permanent to its owner's hand.'": every Sliver's controller pays."""
     link = _one("Hibernation Sliver", "pay")
     assert (link.whose, link.amount, link.delivery) == ("each", 2, "granted:activated")
+
+
+def test_sylvan_library_pays_life_for_a_card_kept():
+    """ "For each of those cards, pay 4 life or put the card on top of your
+    library": phase's ``life_payment``, a payment on resolution."""
+    link = _one("Sylvan Library", "pay")
+    assert (link.whose, link.amount, link.surface) == ("yours", 4, "resolution")
+    assert link.delivery == "triggered:phase"
