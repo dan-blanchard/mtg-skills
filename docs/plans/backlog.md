@@ -729,20 +729,20 @@ labels: the link gaps the census found", 2026-12-13; census
   `Board.names` reads `SameNameAsParentTarget` at the board's `token` share, an upper bound
   marked carried (`Board.names_carried`); limited keeps `other_narrowing` 0.5. Left: a
   measured same-name share (the creatures that share a name with the one aimed at) on every
-  board; one reading of "other" for both kinds of rider (Maelstrom Pulse, Echoing Ruin,
-  Detention Sphere carry a `DistinctFrom` read at a second stated 0.5; Bile Blight, Echoing
-  Decay, Echoing Truth do not); the share on your own side (the token share pooled over every board is read on both
-  sides); Izzet Staticaster's {T} still counts once ("a recovered reading").
+  board; the share on your own side (the token share pooled over every board is read on both
+  sides); Izzet Staticaster's {T} still counts once ("a recovered reading"). A `DistinctFrom`
+  beside the same name reads no second share (ADR-0070's amendment "a same-name rider typed
+  with 'other than the target' reads like the others").
 - **A "that player" sweep after an opponent's target reads your side too** (seen with
   Deputy of Detention, Legion's End; ADR-0070's amendment "a same-name rider that takes one
   player's permanents counts one player", which gave these sweeps `one_player`): phase's
   `ParentTargetController` sweeps (Deputy of Detention, Legion's End, Legions to Ashes,
   Flames of the Raze-Boar, Alpha Brawl) read `whose` `either`, though their target is an
   opponent's, so "that player" is an opponent and the sweep takes nothing of yours (Legion's
-  End's rider 0.343 of your creatures on Commander, Alpha Brawl's 1.076). Needs: the side
-  of `ParentTargetController` read from the parent target's filter, an odd offer in that
-  amendment. Alpha Brawl now leaves Commander's board-wipe row (one player's creatures, the
-  amendment's second odd offer).
+  End's rider 0.687 of your creatures on Commander once the `DistinctFrom` half is gone,
+  Alpha Brawl's 1.076). Needs: the side of `ParentTargetController` read from the parent
+  target's filter, an odd offer in that amendment. Alpha Brawl now leaves Commander's
+  board-wipe row (one player's creatures, the amendment's second odd offer).
 - **A typed trigger's event qualifier reads no condition** (seen with Rumbling
   Aftershocks): a filter on the event ("Whenever you cast a spell from your graveyard" —
   Burning Vengeance; "a black spell" — Deathbringer Liege) is read as no condition by the
