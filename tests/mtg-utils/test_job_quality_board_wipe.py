@@ -680,3 +680,55 @@ def test_a_card_the_links_read_no_sweep_of_keeps_the_walk():
     card = _real("Raise the Palisade")
     assert not board_wipe._read_by_the_links(card)
     assert _score("Raise the Palisade") == 0.68
+
+
+# "Each player sacrifices all" is a sweep in the read's mode ``sacrifice``
+# (ADR-0070's amendment "the board-wipe job read scores 'each player sacrifices
+# all'"; the coordinator's G168).
+
+
+@pytest.mark.parametrize(
+    ("name", "clean", "score"),
+    [
+        # "Each player sacrifices all permanents they control that are one or
+        # more colors": every permanent type, the colour predicate narrow
+        ("All Is Dust", 0.0, -0.11),
+        # "... then sacrifices all creatures they control ..."
+        ("Living Death", 1.0, 0.3),
+        # "For each creature, its controller sacrifices it unless they pay X
+        # life": a sweep each player may pay out of, gated
+        ("Killing Wave", 0.0, 0.3),
+    ],
+)
+def test_each_player_sacrificing_all_is_a_symmetric_sacrifice_sweep(name, clean, score):
+    """A ``Sacrifice`` whose link reaches every permanent its filter names
+    (``reads.sacrifices_every_match``, or each object of a population the
+    ability repeats over, ``reads.looped_population``) is a sweep of every
+    player's permanents (CR 701.21a: each sacrifices what they control), in
+    the mode ``sacrifice``, a kill. Killing Wave's "unless they pay X life"
+    (CR 118.12a) gates it: no clean sweep."""
+    card = _real(name)
+    assert any(
+        link.verb == "Sacrifice" and link.reach == "all" and sweeps_for_the_row(link)
+        for link in removal_links(card)
+    )
+    (sweep,) = board_wipe._sweeps(card)
+    assert sweep.mode == "sacrifice"
+    assert sweep.ctrl is None
+    features = board_wipe.features(card)
+    assert features["lethal"] == 1.0
+    assert features["creatures"] == 1.0
+    assert features["one_sided"] == 0.0
+    assert features["clean"] == clean
+    assert _score(name) == score
+
+
+def test_an_each_player_edict_of_one_stays_unscored():
+    """Barter in Blood's "Each player sacrifices two creatures" is an edict
+    (G152): its sacrifice's count is a number, so its link reaches one
+    permanent of each player's, and the read takes no sweep of it."""
+    card = _real("Barter in Blood")
+    links = [link for link in removal_links(card) if sweeps_for_the_row(link)]
+    assert links
+    assert all(link.each_player and link.reach == "one" for link in links)
+    assert board_wipe.features(card) is None
