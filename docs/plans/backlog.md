@@ -2214,8 +2214,11 @@ labels: the link gaps the census found", 2026-12-13; census
   DECISION ON THE EACH-PLAYER CLASS (155 legal cards, "each opponent sacrifices a
   creature", a sweep by `sweeps_for_the_row` and no key today: served as a wipe, or an
   edict only); the own-token fact (ruling (4): Saproling Burst, Tombstone Stairwell,
-  Arcane Artisan, Dual Nature would enter); G149 (2)'s fact (Giant Albatross, Ib
-  Halfheart, Trailblazer's Torch would enter, Glyph of Doom and Venomous Breath stay).
+  Arcane Artisan, Dual Nature would enter). G149 (2)'s fact is built (`one_combat`, ADR-0070's
+  amendment "a sweep of one other creature's combat is no board wipe"): the `mass_removal`
+  views refuse Giant Albatross, Ib Halfheart and Trailblazer's Torch (they no longer enter)
+  and Glyph of Doom, Venomous Breath, Gaze of the Gorgon and Glyph of Reincarnation, which
+  the lane holds and which leave the keys at the switch.
   `keep_n_wrath` has no view until the kept count and the chooser's scope are on the
   links. (c) TWO TWINS OF `reads.sweep_rider`'s
   attachment read: the link-gap slice's `deaths._attached_to_an_earlier_object` (a `Host`
@@ -2223,17 +2226,19 @@ labels: the link gaps the census found", 2026-12-13; census
   `stax_and_tempo._attached_to_one_object` (any `AttachedTo`, `Host{Typed}` included):
   after the link-gap slice merges, both can read the shared one. (d) Ruling (3) of "THE
   BOARD-WIPE FAMILY'S BOUNDARIES" is built for the row and its search by ADR-0070's
-  amendment "a sweep of the card's own combat is no board wipe" (`DeathLink.own_combat`,
-  a filter naming creatures by their combat with the ability's source; no card in a row
-  today, so no row moved; Goblin Swine-Rider's every attacker and blocker stays a wipe,
-  its fix round 1); its keys and avenue are the key slices', which read the fact (Abu
-  Ja'far, Cathedral Membrane, Defiant Vanguard, Kjeldoran Frostbeast, Wall of Nets hold
-  `mass_removal` until then). NEXT SLICE (the coordinator's G149): another named
-  creature's combat (Glyph of Doom, Trial // Error, Venomous Breath, Gaze of the Gorgon:
-  `CombatRelation` on a target or reference) and an Equipment's creature's (Trailblazer's
-  Torch, a recovered "a combat relation" with no typed subject, as are Ib Halfheart, Giant
-  Albatross and Glyph of Reincarnation) are one combat's creatures too: out of the wipe
-  row and keys.
+  amendment "a sweep of the card's own combat is no board wipe", and for another object
+  the ability names (a target, the trigger's object, an Equipment's creature, the
+  creatures that damaged the card: the coordinator's G149 and G156) by the amendment "a
+  sweep of one other creature's combat is no board wipe" (`DeathLink.one_combat`, which
+  replaced `own_combat`; no card in a row today, so no row moved; Trial // Error leaves
+  `mass_bounce|any|`); the `mass_removal` keys and the avenue are the key slices', which
+  read the fact (Abu Ja'far, Cathedral Membrane, Defiant Vanguard, Kjeldoran Frostbeast,
+  Wall of Nets, Glyph of Doom, Venomous Breath, Gaze of the Gorgon and Glyph of
+  Reincarnation hold `mass_removal` until then). Left: Gomazoa's "Put this creature and
+  each creature it's blocking on top of their owners' libraries" (and Vortex Elemental's
+  "blocking or blocked by it") has a link for the card itself only (reach one, your own
+  side, carrying `one_combat` by the recovery mark): the creatures in its combat have no
+  link, their side 0 on every board.
   Ruling (4) is the key slices' too; none of its cards is in a wipe row today.
   (e) Closed by "before the board-wipe lanes become labels" (Homing Lightning, Izzet
   Staticaster, Light of Judgment carry their riders, and since "a parked same-name rider is
