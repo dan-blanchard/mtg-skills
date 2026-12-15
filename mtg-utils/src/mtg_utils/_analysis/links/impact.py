@@ -62,6 +62,7 @@ from mtg_utils._analysis.links.outcomes import (
 from mtg_utils._analysis.links.supplies import Refill, Uses
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
+    DISTINCT_FROM_PREDICATE,
     SAME_NAME_PREDICATE,
     ends_on_another_decline,
     filter_can_name_creature,
@@ -643,6 +644,20 @@ def _stays_by_copy() -> StayTable:
 
 
 ON_CURVE = Arrival()
+
+
+def as_read(narrowed: tuple[str, ...]) -> tuple[str, ...]:
+    """A link's narrowing as the number reads it: a ``DistinctFrom`` beside
+    the same name as the target (:data:`DISTINCT_FROM_PREDICATE` beside
+    :data:`SAME_NAME_PREDICATE`) left out, since every same-name rider says
+    "other" ("and all other permanents with the same name as that permanent",
+    CR 201.2a) and the same-name share already stands for the others; phase
+    types the "other" on some riders and not on others (the owner's decision
+    of 2026-12-14: they read alike). A ``DistinctFrom`` with no same name
+    beside it is kept."""
+    if SAME_NAME_PREDICATE in narrowed and DISTINCT_FROM_PREDICATE in narrowed:
+        return tuple(t for t in narrowed if t != DISTINCT_FROM_PREDICATE)
+    return narrowed
 
 
 @dataclass(frozen=True)
@@ -1325,9 +1340,10 @@ class Board:
     def names(self, narrowed: tuple[str, ...]) -> float:
         """The share of creatures on the battlefield a link's narrowing names
         (``DeathLink.narrowed``): each token's share, multiplied; a token the
-        number has no reading for takes :meth:`_unread_share`."""
+        number has no reading for takes :meth:`_unread_share`; a
+        ``DistinctFrom`` beside the same name none (:func:`as_read`)."""
         share = 1.0
-        for token in narrowed:
+        for token in as_read(narrowed):
             one = self._names_one(token)
             share *= self._unread_share(token) if one is None else one
         return share
@@ -1381,12 +1397,13 @@ class Board:
         boards together: ``1 - (1 - x)^opponents``, the curve
         ``1 - (1 - s)^(k x opponents)`` (stated). Several narrowings take
         the smaller. ``(None, "none")`` names no narrowing; a token naming
-        every creature is none."""
+        every creature is none (a ``DistinctFrom`` beside the same name,
+        :func:`as_read`)."""
         figures = dict(self.timed_named)
         presence = dict(self.presence)
         found: float | None = None
         basis = "none"
-        for token in narrowed:
+        for token in as_read(narrowed):
             share = self.names((token,))
             if share >= 1.0:
                 continue
@@ -1418,13 +1435,15 @@ class Board:
         has no share for, :attr:`other_narrowing`): the share moves when
         they do."""
         moved = replace(self, one_subtype=0.37, other_narrowing=0.73)
-        return any(abs(self.names((t,)) - moved.names((t,))) > 1e-12 for t in narrowed)
+        return any(
+            abs(self.names((t,)) - moved.names((t,))) > 1e-12 for t in as_read(narrowed)
+        )
 
     def reads(self, narrowed: tuple[str, ...]) -> bool:
         """Whether the number has a reading for every token of a narrowing
         (none falls to :meth:`_unread_share`): the narrowing test of the
         conservative rule's whitelist."""
-        return all(self._names_one(token) is not None for token in narrowed)
+        return all(self._names_one(token) is not None for token in as_read(narrowed))
 
     def _names_one(self, token: str) -> float | None:
         """One narrowing token's share, or ``None`` where the number has no

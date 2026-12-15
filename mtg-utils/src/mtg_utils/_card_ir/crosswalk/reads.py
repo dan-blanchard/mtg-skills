@@ -2122,6 +2122,12 @@ RIDER_ATTACHED = "attached"
 #: (``deaths._narrowing``: a predicate's token is its tag).
 SAME_NAME_PREDICATE = "SameNameAsParentTarget"
 
+#: phase's predicate for "other than" an object the ability names
+#: (``DistinctFrom``): beside :data:`SAME_NAME_PREDICATE` it is the "other" of
+#: "and all other permanents with the same name as that permanent", which
+#: every same-name rider says (CR 201.2a), typed on some cards and not others.
+DISTINCT_FROM_PREDICATE = "DistinctFrom"
+
 #: What an ``AttachedTo`` predicate's ``to`` names where it is ONE object or
 #: player: a target the ability chose ("Destroy all Equipment attached to that
 #: creature" — Turn to Slag: ``DeclaredTarget``), the card itself ("Destroy
