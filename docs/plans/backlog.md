@@ -154,6 +154,10 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   its chapter I made of up to one artifact an opponent), and may now hold no removal
   ident for that delayed artifact removal: check, and serve it by the `removal` key if
   so.
+- **A stale comment in `links/labels.py`** (the one-combat removal key's check, 2026-12-14):
+  "one link is in at most one of `removes_one`, …" is no longer strictly true: a
+  `one_combat` link of reach `all` is in `removes_one` and is a sweep by the label. Fix
+  the comment with the next slice that touches the file.
 - **Left by the one-combat removal key** (ADR-0070's amendment "a kill of one combat's
   creatures is served as removal"): (a) the 13 cards that gained `removal|you|` (Venomous
   Breath, Glyph of Doom, Abu Ja'far, …) have no answer in the interaction job read, which

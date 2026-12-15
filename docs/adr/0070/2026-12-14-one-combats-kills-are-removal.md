@@ -101,7 +101,7 @@ The crimes page reads `crime_makers|you|`: unchanged. No scored precon holds any
   Scoundrel) hold no removal key: the key takes a `GenericEffect` shrink only (the
   backlog).
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G161: each as built)
 
 1. Kjeldoran Frostbeast loses `voltron_matters|you|carrier|low`: (a) as built, the floor's
    fallback no longer fires once its end-of-combat kill is a plan (the reading (b) of the
@@ -115,3 +115,24 @@ The crimes page reads `crime_makers|you|`: unchanged. No scored precon holds any
    your opponents' attackers, and Ib Halfheart and Trailblazer's Torch the blockers of your
    own creature: (a) as built, removal of opposing creatures; (b) a combat deterrent and no
    removal to serve on the "Removal / interaction" avenue.
+
+### The independent check, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent check (`~/mtg/tuner-work/cause-graph/drafts/review-one-combat-removal-key.md`,
+  a checklist: thirteen cards' ident, no number): merge. All thirteen cards' text kills
+  or damages the creatures in one creature's combat (Giant Albatross: those that damaged
+  it); one condition is added to `removes_one` and nothing else reads the view; no card
+  gains the `target` subject; the coordinator's rebase onto main 1ea69b1d (two text
+  conflicts: a test docstring and the backlog) dropped and doubled nothing.
+- The coordinator's G161: the odd offers as built. Combat-tied kills are in the
+  `removal` key by the owner's boundary of 2026-12-12, conditional (Giant Albatross,
+  Fire Juggler) or a deterrent on a blocker (Cathedral Membrane, Defiant Vanguard) or
+  not; Kjeldoran Frostbeast's voltron fallback ident stops once it has a plan.
+- Scoring run N198 against N186 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch rebased onto main 1ea69b1d; ONE full dump of the rebased
+  head 02e6c37b from main's checkout against main's baseline `39cd607c…`
+  (`~/mtg/tuner-work/cause-graph/impact/one-combat-removal-key/dump-02e6c37b/`,
+  `verdict-mine-02e6c37b.txt`): lanes on 13 cards; numbers, card basics, link facts,
+  link values and need pages on both boards none. CI's checks on that head pass (the
+  whole mtg-utils suite 16,356 passed, deck-forge 3,023).
+
