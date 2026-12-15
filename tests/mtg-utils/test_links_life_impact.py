@@ -275,6 +275,35 @@ def test_the_code_holds_no_input_number_of_its_own():
 # ── fix round 1 ───────────────────────────────────────────────────────────────
 
 
+def test_a_payment_that_buys_tokens_is_not_floored():
+    """Westvale Abbey: "{5}, {T}, Pay 1 life: Create a 1/1 white and black
+    Human Cleric creature token." The use is its controller's choice, but it
+    buys a token the token count reads on the same ability (the floor reads
+    the token links by their unit's ability key), so the payment keeps its
+    sign; the back face's lifelink, left unsized, stands in for nothing.
+    Hand recomputation: 1 life at the one use the ability is read at (its
+    activation held once), on the turn its five mana are there: the share of
+    seen copies cast by the board's arrival at mana value 5 (a one-shot that
+    asks more mana than its card keeps the dearer card's arrival)."""
+    card = test_card("Westvale Abbey // Ormendahl, Profane Prince")
+    assert "Westvale Abbey|tap" in life_impact.body_links_by_ability(card)
+    moved = life_moved(card, COMMANDER)
+    assert moved.yours == pytest.approx(-_cast(card["name"], mana=5), rel=1e-9)
+    assert -0.9 < moved.yours < -0.75
+
+
+def test_a_chosen_payment_that_buys_only_tokens_is_not_floored():
+    """G'raha Tia, Scion Reborn: "Whenever you cast a noncreature spell, you
+    may pay X life, where X is that spell's mana value. If you do, create a
+    1/1 colorless Hero creature token …". A use its controller may decline,
+    whose only other link is the token count's: the floor reads that token
+    link by its unit's ability key, so the payment keeps its sign."""
+    card = test_card("G'raha Tia, Scion Reborn")
+    (pay,) = [link for link in counted_links(card) if link.route == "pay"]
+    assert pay.ability in life_impact.body_links_by_ability(card)
+    assert life_moved(card, COMMANDER).yours < 0
+
+
 def test_a_mandatory_drawback_on_an_unrated_trigger_keeps_its_sign():
     """City of Brass: "Whenever this land becomes tapped, it deals 1 damage
     to you." A trigger on an event the board has no rate for is summed apart
