@@ -20,6 +20,9 @@ card is ruled in or out here, relevance is left to whatever scores the link.
 * :mod:`~mtg_utils._analysis.links.life` — "a player gains or loses life, is
   dealt damage, or pays life" (CR 119.3, 120.3a, 119.4; :func:`card_life_links`).
   Nothing reads it yet.
+* :mod:`~mtg_utils._analysis.links.countering` — "a spell or ability is
+  countered" (CR 701.6a, 113.9; :func:`card_countering_links`). Nothing reads
+  it yet.
 * :mod:`~mtg_utils._analysis.links.labels` — named views over the links
   (removal, a sweep, a sacrifice outlet, making mana, gaining and selecting
   cards): membership by the rules alone.
@@ -27,6 +30,11 @@ card is ruled in or out here, relevance is left to whatever scores the link.
 
 from __future__ import annotations
 
+from mtg_utils._analysis.links.countering import (
+    CounteringLink,
+    card_countering_links,
+    countering_links,
+)
 from mtg_utils._analysis.links.deaths import (
     DeathLink,
     DeathWait,
@@ -44,17 +52,20 @@ from mtg_utils._analysis.links.life import LifeLink, card_life_links, life_links
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links, mana_links
 
 __all__ = [
+    "CounteringLink",
     "DeathLink",
     "DeathWait",
     "DrawLink",
     "LifeLink",
     "ManaLink",
+    "card_countering_links",
     "card_death_links",
     "card_death_waits",
     "card_draw_links",
     "card_leave_links",
     "card_life_links",
     "card_mana_links",
+    "countering_links",
     "death_links",
     "death_waits",
     "draw_links",

@@ -1160,12 +1160,26 @@ def _static_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[LifeLink]:
         )
 
 
-def _granted_links(
-    tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
-) -> Iterator[LifeLink]:
-    """The links of abilities ``unit`` hands out: a static's grant to the
-    permanents it names, an emblem's, and a made token's own ability, as the
-    card-draw links read them (``draws._granted_links``)."""
+@dataclass(frozen=True)
+class Granted:
+    """One ability ``unit`` hands out (:func:`granted_roots`): the root its
+    instructions are read from, how it is delivered, whose its "you" is, the
+    ability whose cost is paid each use, and its ordinal among them."""
+
+    root: TypedMirrorNode
+    way: _Way
+    holder: str
+    ability: object
+    ordinal: int
+    #: The handed-out trigger itself (its event and filters), else ``None``.
+    trigger: object = None
+
+
+def granted_roots(tree: ConceptTree, unit: AbilityUnit) -> Iterator[Granted]:
+    """The abilities ``unit`` hands out: a static's grant to the permanents it
+    names, an emblem's, and a made token's own ability, as the card-draw links
+    read them (``draws._granted_links``); shared by the life and counter
+    families."""
     seen: set[int] = set()
     holders: list[tuple[object, str, str]] = []
     for node in unit.iter_typed():
@@ -1200,31 +1214,41 @@ def _granted_links(
                 delivery = f"granted:{'token' if kind == 'token' else own}"
             if not isinstance(root, TypedMirrorNode):
                 continue
-            read = _Read(
-                tree,
-                unit,
+            yield Granted(
                 root,
                 _Way(delivery, repeatable=True, ability=ability),
-                mode,
                 holder,
+                ability,
+                len(seen),
+                body if body_kind == "trigger" else None,
             )
-            cost = ability_cost(getattr(ability, "cost", None)) if ability else None
-            paid = _pays_life(getattr(ability, "cost", None)) if ability else None
-            if paid is not None:
-                # a handed-out ability's own cost of life ("All Slivers have
-                # 'Pay 2 life: …'"), paid by the holder's controller
-                step = _Step(paid, 0, None, delayed=False)
-                yield _link(
-                    read, step, "pay", "PayLife", _as_holder("yours", holder),
-                    getattr(paid, "amount", None), surface="activation",
-                )  # fmt: skip
-            for link in _root_links(read, f"{key}|granted:{len(seen)}"):
-                yield replace(
-                    link,
-                    mana_in=cost.mana if cost is not None else 0,
-                    tap=cost.tap if cost is not None else False,
-                    spends_itself=cost.spends_itself if cost is not None else False,
-                )
+
+
+def _granted_links(
+    tree: ConceptTree, unit: AbilityUnit, mode: int | None, key: str
+) -> Iterator[LifeLink]:
+    """The links of abilities ``unit`` hands out (:func:`granted_roots`)."""
+    for granted in granted_roots(tree, unit):
+        ability = granted.ability
+        holder = granted.holder
+        read = _Read(tree, unit, granted.root, granted.way, mode, holder)
+        cost = ability_cost(getattr(ability, "cost", None)) if ability else None
+        paid = _pays_life(getattr(ability, "cost", None)) if ability else None
+        if paid is not None:
+            # a handed-out ability's own cost of life ("All Slivers have
+            # 'Pay 2 life: …'"), paid by the holder's controller
+            step = _Step(paid, 0, None, delayed=False)
+            yield _link(
+                read, step, "pay", "PayLife", _as_holder("yours", holder),
+                getattr(paid, "amount", None), surface="activation",
+            )  # fmt: skip
+        for link in _root_links(read, f"{key}|granted:{granted.ordinal}"):
+            yield replace(
+                link,
+                mana_in=cost.mana if cost is not None else 0,
+                tap=cost.tap if cost is not None else False,
+                spends_itself=cost.spends_itself if cost is not None else False,
+            )
 
 
 def _keyword_links(tree: ConceptTree) -> Iterator[LifeLink]:

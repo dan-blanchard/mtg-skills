@@ -16166,17 +16166,119 @@ def _exiles_its_spell(effects: Iterable[ConceptNode]) -> bool:
     """A ``ChangeZone`` that exiles its ``ParentTarget`` (a countered or cast
     spell) from no named zone: the form ``misparsed_shapes`` writes an "exile it
     instead" in."""
-    for c in effects:
-        if tag_of(c.node) != "ChangeZone":
-            continue
-        origin, dest = change_zone_dirs(c.node)
-        if (
-            dest == "Exile"
-            and origin is None
-            and tag_of(getattr(c.node, "target", None)) == "ParentTarget"
-        ):
-            return True
-    return False
+    return any(exiles_its_spell(c.node) for c in effects)
+
+
+def exiles_its_spell(node: object) -> bool:
+    """Whether one instruction is a ``ChangeZone`` that exiles its
+    ``ParentTarget`` from no named zone: the form ``misparsed_shapes`` writes
+    an "exile it instead" in (Dissipate's countered spell)."""
+    if tag_of(node) != "ChangeZone":
+        return False
+    origin, dest = change_zone_dirs(cast("TypedMirrorNode", node))
+    return (
+        dest == "Exile"
+        and origin is None
+        and tag_of(getattr(node, "target", None)) == "ParentTarget"
+    )
+
+
+#: phase's ``countered_spell_zone`` -> where a countered spell goes instead of
+#: its owner's graveyard (CR 701.6a, 614.1a: "instead").
+_COUNTERED_ZONES: dict[str, str] = {
+    "Hand": "hand",
+    "Exile": "exile",
+    "Graveyard": "graveyard",
+}
+
+
+def countered_spell_destination(node: object, later: Iterable[object]) -> str:
+    """Where a spell a ``Counter`` instruction counters goes (CR 701.6a: "A
+    countered spell is put into its owner's graveyard"): ``graveyard`` by the
+    rule, or where the text puts it "instead" (CR 614.1a): phase's
+    ``countered_spell_zone`` (``hand`` — Remand; ``library_top`` — Memory
+    Lapse; ``library_bottom`` — Spell Crumple; ``exile``), or ``exile`` where
+    a later instruction of the same ability exiles the countered spell
+    (:func:`exiles_its_spell`: Dissipate, Force of Negation). ``later`` is the
+    ability's instructions after ``node``, in order."""
+    zone = getattr(node, "countered_spell_zone", None)
+    tag = tag_of(zone)
+    if tag == "Library":
+        position = tag_of(getattr(zone, "position", None))
+        return "library_bottom" if position == "Bottom" else "library_top"
+    if tag in _COUNTERED_ZONES:
+        return _COUNTERED_ZONES[tag]
+    if any(exiles_its_spell(n) for n in later):
+        return "exile"
+    return "graveyard"
+
+
+def stack_object_kinds(filt: object) -> frozenset[str]:
+    """What a filter can name on the stack: ``spell`` (phase's ``StackSpell``,
+    or a card in the Stack zone — Disallow's "target spell, activated ability,
+    or triggered ability"; CR 112.1: "A spell is a card on the stack"),
+    ``activated`` and ``triggered`` (phase's ``StackAbility`` by its ``kind``;
+    one with no kind names both, CR 113.9: "Activated and triggered abilities
+    on the stack can be countered by effects that specifically counter
+    abilities"). An ``Or`` or ``And`` names what its arms name; a filter that
+    names nothing on the stack names nothing here."""
+    tag = tag_of(filt)
+    if tag in ("Or", "And"):
+        return frozenset().union(
+            *(stack_object_kinds(f) for f in list_field(filt, "filters"))
+        )
+    if tag == "StackSpell":
+        return frozenset({"spell"})
+    if tag == "StackAbility":
+        kind = getattr(filt, "kind", None)
+        if kind == "Activated":
+            return frozenset({"activated"})
+        if kind == "Triggered":
+            return frozenset({"triggered"})
+        return frozenset({"activated", "triggered"})
+    if tag == "Typed" and "Stack" in filter_inzone_zones(filt):
+        return frozenset({"spell"})
+    return frozenset()
+
+
+def stack_object_side(filt: object) -> TargetingSide:
+    """Whose spell or ability a stack filter names: ``opponents`` or ``you``
+    where its controller says (a typed filter's, :func:`filter_controller_side`;
+    a ``StackAbility``'s own ``controller``: "activated ability an opponent
+    controls"), else ``any``. An ``Or`` is one side only where every arm is;
+    an ``And`` takes the side a part names."""
+    tag = tag_of(filt)
+    if tag in ("Or", "And"):
+        sides = {stack_object_side(f) for f in list_field(filt, "filters")}
+        if tag == "And":
+            sides -= {"any"}
+        return sides.pop() if len(sides) == 1 else "any"
+    if tag == "StackAbility":
+        side = controller_side(getattr(filt, "controller", None))
+    elif tag == "Typed":
+        side = filter_controller_side(filt)
+    else:
+        side = None
+    return side if side in ("you", "opponents") else "any"
+
+
+def unless_pay_of(root: object, node: object) -> object | None:
+    """The "unless [a player] pays" an instruction is held by (CR 118.12a):
+    the ``unless_pay`` of the wrapper that owns it (Mana Leak's "Counter target
+    spell unless its controller pays {3}"), else of the ability itself or its
+    trigger's ``execute`` (Frost Titan's "counter that spell or ability unless
+    its controller pays {2}"); ``None`` for none."""
+    own = effect_wrapper_field(root, node, "unless_pay")
+    if own is not None:
+        return own
+    return next(
+        (
+            getattr(h, "unless_pay", None)
+            for h in _ability_heads(root)
+            if _present(getattr(h, "unless_pay", None))
+        ),
+        None,
+    )
 
 
 def diverts_from_graveyard(unit: AbilityUnit) -> bool:
