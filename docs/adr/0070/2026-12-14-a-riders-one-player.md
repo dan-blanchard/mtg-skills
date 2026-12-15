@@ -85,7 +85,8 @@ Legions to Ashes 0.355 to 0.118, Fear, Fire, Foes! 0.476 to 0.159, Flames of the
 player there either way).
 
 Rows: Alpha Brawl leaves Commander's board-wipe row (one use now takes one opponent's
-creatures, under the row's line of 2 opposing creatures a use, `Board.wipe_line`; it stays in
+creatures, under the row's line of 2 opposing creatures a use, `Board.wipe_line` (0.82 a use, 2.46
+before); it stays in
 the removal row); no other row moves. Lanes: no ident moves
 on the seven. The interaction job read (`jobread_dump.py`, copied unchanged, over the 32,566
 legal cards): no card changes. None of the 55 scored precons holds one of the seven.
@@ -97,7 +98,11 @@ limited's hold, stated, over the measured reaches) x 1 player x 1.64 creatures (
 x 0.29 (the board's token share, carried for the same name) x 0.5 (`other_narrowing`,
 stated, for `DistinctFrom`) = 0.20621; built 0.206213. Every opponent's (before): x 3 =
 0.61864, built 0.618639. Maelstrom Pulse by the same arithmetic: cast_by(3) 0.85680 x 3 x
-1.64 x 0.29 x 0.5 = 0.61124, built 0.611241 before and after.
+1.64 x 0.29 x 0.5 = 0.61124, built 0.611241 before and after. After the waiting
+`DistinctFrom` slice Declaration in Stone's rider reads 0.412 (the review of that slice,
+section C). Alpha Brawl's sweep on Commander: cast_by(8) 0.78804 x 1 player x 1.64 x 1.00
+(unsized, E15) x 0.5 (`DistinctFrom`, stated) = 0.6462, built 0.646193; before x 3 =
+1.9386, built 1.938578; the card now reads its damage back, 0.669573.
 
 ### The proof
 
@@ -129,11 +134,16 @@ stated, for `DistinctFrom`) = 0.20621; built 0.206213. Every opponent's (before)
   takes nothing of yours: their own-side values (Legion's End's rider 0.343 on Commander,
   Alpha Brawl's 1.076) are not given by their text. The side of `ParentTargetController` is a
   read of its own (the parent target's controller), not this scope read: the odd offer below.
-- The `DistinctFrom` token's second stated half (the waiting slice).
+- The `DistinctFrom` token's second stated half (the waiting slice). Alpha Brawl's, Flames
+  of the Raze-Boar's and Fear, Fire, Foes!'s "each other creature" read that stated half
+  too, and the waiting slice keeps it there (it drops the half only beside a same-name
+  token). Alpha Brawl's number now rests on its damage-back link, read as a sure kill at
+  `kill_level` with `counts` `power:yours`, though the target dies only if that player's
+  other creatures have enough power.
 - Alpha Brawl's second link reads no target (the backlog, "Targeted removals read
   untargeted").
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G162: (1) reading (b), in a slice of its own; (2) as built)
 
 1. The own side of a "that player" sweep after a target an opponent controls. (a) As built:
    `whose` `either`, the sweep read on your side too (Deputy of Detention, Legion's End,

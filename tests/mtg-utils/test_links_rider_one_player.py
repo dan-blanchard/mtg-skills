@@ -76,3 +76,16 @@ def test_declaration_in_stones_number_is_its_targeted_half():
     total, best = impact(test_card("Declaration in Stone"), COMMANDER, "theirs")
     assert best.reach == "one"
     assert 0.78 <= total <= 0.80
+
+
+def test_alpha_brawl_sweeps_one_opponents_creatures_on_commander():
+    """ "Target creature an opponent controls deals damage ... to each other
+    creature that player controls": one player's creatures, so the card's
+    number on Commander is under one creature a game (every opponent's read
+    1.94) and its sweep link carries ``one_player``."""
+    card = test_card("Alpha Brawl")
+    assert any(
+        link.reach == "all" and link.one_player for link in card_leave_links(card)
+    )
+    total, _best = impact(card, COMMANDER, "theirs")
+    assert 0.62 <= total <= 0.72

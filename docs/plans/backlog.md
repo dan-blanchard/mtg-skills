@@ -154,6 +154,13 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   its chapter I made of up to one artifact an opponent), and may now hold no removal
   ident for that delayed artifact removal: check, and serve it by the `removal` key if
   so.
+- **The side of a "that player" sweep after a target an opponent controls** (the rider's
+  one-player slice, the coordinator's G162, 2026-12-14): Deputy of Detention, Legion's End,
+  Legions to Ashes, Flames of the Raze-Boar and Alpha Brawl read `whose` `either`, so their
+  own-side numbers (Alpha Brawl 1.076, Legion's End's rider 0.343 on Commander) count
+  creatures of yours their text never takes: read the side of `ParentTargetController`
+  from the parent target's controller, in a slice of its own. Alpha Brawl's damage-back
+  link is read as a sure kill, and its "each other creature" keeps the stated half.
 - **A stale comment in `links/labels.py`** (the one-combat removal key's check, 2026-12-14):
   "one link is in at most one of `removes_one`, …" is no longer strictly true: a
   `one_combat` link of reach `all` is in `removes_one` and is a sweep by the label. Fix
