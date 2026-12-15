@@ -136,3 +136,28 @@ commander, as Pernicious Deed's caster-set mana-value bound already reads a sure
   colorless (`_deck_fills_spared`), and then `one_sided` too.
 - **Ugin's −X and a coloured commander.** (a) As built: `kills_commander` True, as every
   caster-set bound. (b) False: the caster picks X below the commander's mana value.
+
+### The independent review, the scoring runs and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-colored-spares.md`),
+  by the reviewer of the slice before, who had recommended the reading and was told to judge
+  the code: NOT YET, for one fault: a double-faced commander read as colorless, the adapter
+  leaving top-level `colors` off `transform` and `modal_dfc` records (CR 712.8d). Fix round 1
+  (the commander checks take the front face's colours where the record has none) was verified
+  by the same reviewer: `_front_field` is `_size`'s former lookup line for line; Esika, Kytheon
+  and Valki answer killed and not kept; with the fix removed the two Valki tests fail. Only
+  three scored sweeps carry a colour count; two move and Ravnica at War is a true slice.
+- The coordinator's G171: the two odd offers as built.
+- Scoring: N205 (the head before the fix round) and N206 (the final source tree) against N204
+  give the same answer: 2 changed pairs, on one deck (Timey-Wimey's two board-wipe upgrades
+  return to Martial Coup and Winds of Abandon, as they were before the amendment "the
+  board-wipe job read scores 'each player sacrifices all'": near-ties that move with All Is
+  Dust's place among the ranked candidates); the two precons that hold All Is Dust (Eldrazi
+  Unbound, Eldrazi Incursion) do not change.
+- The merge gate: the branch on main 1fbbab93; ONE full dump of the head e0b3b61f (the merged
+  head's source and tests trees are equal to it) from main's checkout against main's baseline
+  `386c72ef…` (`~/mtg/tuner-work/cause-graph/impact/wipe-colored-spares/dump-e0b3b61f/`,
+  `verdict-mine-e0b3b61f.txt`): nothing the kit dumps moved; the kit dumps no job read, so the
+  census above is the proof of what moved. CI's checks pass (16,457 passed in the mtg-utils
+  suite).
+

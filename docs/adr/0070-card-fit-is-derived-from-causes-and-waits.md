@@ -266,6 +266,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [a "that player" sweep after a target an opponent controls takes nothing of yours](0070/2026-12-15-that-players-side.md)
 - 2026-12-15: [the board-wipe job read's population reads the views](0070/2026-12-15-the-board-wipe-job-reads-population-reads-the-views.md)
 - 2026-12-15: [the board-wipe job read scores "each player sacrifices all"](0070/2026-12-15-the-board-wipe-job-read-scores-each-player-sacrifices-all.md)
+- 2026-12-15: [a sweep of "one or more colors" is not narrow, and the commander checks read colour](0070/2026-12-15-a-sweep-of-one-or-more-colors-is-not-narrow.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences
