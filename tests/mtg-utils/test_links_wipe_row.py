@@ -1,6 +1,8 @@
 """The board-wipe row's boundaries (ADR-0070's amendment "the board-wipe row: a
-planeswalker's ultimate and a rider are no board wipe"), on real cards
-(ADR-0056): the owner's rulings of 2026-12-13."""
+planeswalker's ultimate and a rider are no board wipe", and the amendments "a sweep
+of the card's own combat is no board wipe" and "a sweep of one other creature's
+combat is no board wipe"), on real cards (ADR-0056): the owner's rulings of
+2026-12-13 and 2026-12-14."""
 
 from __future__ import annotations
 
@@ -11,6 +13,7 @@ import pytest
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BOARDS, side_share
 from mtg_utils._analysis.links.labels import (
+    bounces_en_masse,
     sweeps,
     sweeps_for_a_row,
     sweeps_for_the_row,
@@ -18,14 +21,14 @@ from mtg_utils._analysis.links.labels import (
 from mtg_utils._card_ir.crosswalk.reads import (
     RIDER_ATTACHED,
     RIDER_SAME_NAME,
-    combat_with_its_source,
+    combat_with_one_object,
     effect_filter,
     or_arms,
     sweep_rider,
     tag_of,
 )
 from mtg_utils._card_ir.trees import trees_for
-from mtg_utils.testkit import test_card
+from mtg_utils.testkit import test_card, test_signals
 from mtg_utils.theme_presets import _sweep_label_concept
 
 
@@ -159,19 +162,78 @@ def test_a_sweep_of_attachments_on_the_whole_board_is_in_the_row():
         # "When this creature dies, destroy all creatures blocking or blocked
         # by it." (``CombatRelation`` on ``subject: Source``)
         "Abu Ja'far",
+        # "Choose target Wall creature. At this turn's next end of combat,
+        # destroy all creatures that were blocked by that creature this turn."
+        # (``CombatRelation`` on ``subject: AnaphoricTarget``)
+        "Glyph of Doom",
+        # "Choose target creature. At this turn's next end of combat, destroy
+        # all creatures that blocked or were blocked by it this turn."
+        "Venomous Breath",
+        # "Return all creatures blocking or blocked by target creature to their
+        # owner's hand." (``CombatRelation`` on ``subject: ParentTarget``)
+        "Trial // Error",
+        # "Whenever equipped creature becomes blocked, it deals 2 damage to
+        # each creature blocking it." (a clause phase leaves unparsed, the
+        # recovery stage's mark "a combat relation")
+        "Trailblazer's Torch",
+        # "Whenever another Goblin you control becomes blocked, sacrifice it.
+        # If you do, it deals 4 damage to each creature blocking it." (the
+        # trigger's own object; the same mark)
+        "Ib Halfheart, Goblin Tactician",
+        # "When this creature dies, you may pay {1}{U}. If you do, for each
+        # creature that dealt damage to this creature this turn, destroy that
+        # creature unless its controller pays 2 life." (the same mark)
+        "Giant Albatross",
     ],
 )
-def test_a_sweep_of_the_cards_own_combat_is_out_of_the_wipe_row(name):
-    """The owner's rulings of 2026-12-13 and 2026-12-14: a sweep tied to the
-    card's own combat stays in the label and is served as no board wipe: on
-    no measured board's row nor in the row's search."""
+def test_a_sweep_of_one_creatures_combat_is_out_of_the_wipe_row(name):
+    """The owner's rulings of 2026-12-13 and 2026-12-14 and the coordinator's
+    G149 and G156: a sweep of the creatures in combat with one creature (the
+    card, a target, the trigger's object, an Equipment's creature) or that
+    damaged it stays in the label and is served as no board wipe: on no
+    measured board's row nor in the row's search."""
     links = _sweep_links(name)
     assert links
-    assert all(link.own_combat for link in links)
+    assert all(link.one_combat for link in links)
     assert not any(sweeps_for_the_row(link) for link in links)
     for board in BOARDS.values():
         assert not sweeps_for_a_row(test_card(name), board)
     assert not _sweep_label_concept(test_card(name))
+
+
+def test_one_creatures_combat_is_no_mass_bounce():
+    """The ``mass_bounce|any|`` key's view (``labels.bounces_en_masse``) reads
+    the row's: Trial // Error's return of the creatures in one creature's
+    combat is no mass bounce, Evacuation's is."""
+    assert not any(bounces_en_masse(link) for link in _sweep_links("Trial // Error"))
+    assert "mass_bounce" not in {s.key for s in test_signals("Trial // Error")}
+    assert "mass_bounce" in {s.key for s in test_signals("Evacuation")}
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    "name",
+    ["Trailblazer's Torch", "Ib Halfheart, Goblin Tactician", "Giant Albatross"],
+)
+def test_a_recovered_combat_relation_canary(name):
+    """Phase leaves these sweeps' clauses unparsed (``Unimplemented``) and
+    the recovery stage marks them "a combat relation"
+    (``clause_grammar.stated_limits``), which ``DeathLink.one_combat`` reads.
+    Fails once phase types the clause: then the typed filter must carry the
+    fact (``reads.combat_with_one_object``) and this case goes."""
+    marked = [
+        cnode
+        for tree in trees_for(test_card(name))
+        for unit in tree.iter_units()
+        for cnode in unit.effects
+        if "a combat relation" in cnode.unread
+    ]
+    retire = (
+        f"recovered combat relation: RETIRE-READY — phase types {name}'s clause; "
+        "check reads.combat_with_one_object reads its filter and drop the case"
+    )
+    assert marked, retire
+    assert all(tag_of(c.node) == "Unimplemented" for c in marked), retire
 
 
 @pytest.mark.parametrize(
@@ -201,21 +263,21 @@ def test_a_sweep_of_the_cards_own_combat_is_out_of_the_wipe_row(name):
 )
 def test_a_sweep_of_all_attackers_or_blockers_stays_a_board_wipe(name):
     """A sweep of every attacking or blocking creature, whoever it fights,
-    carries no ``own_combat`` and the row reads it as a sweep."""
+    carries no ``one_combat`` and the row reads it as a sweep."""
     links = _sweep_links(name)
     assert links
-    assert not any(link.own_combat for link in links)
+    assert not any(link.one_combat for link in links)
     assert all(sweeps_for_the_row(link) for link in links)
     assert _sweep_label_concept(test_card(name))
 
 
-def test_a_target_among_every_attacker_is_no_own_combat():
+def test_a_target_among_every_attacker_is_no_one_combat():
     """Elite Javelineer's "Whenever this creature blocks, it deals 1 damage to
     target attacking creature": any attacking creature, not only the one it
     blocks."""
     links = card_leave_links(test_card("Elite Javelineer"), side_share("theirs"))
     assert links
-    assert not any(link.own_combat for link in links)
+    assert not any(link.one_combat for link in links)
 
 
 def _mass_filter(name: str):
@@ -231,19 +293,22 @@ def _mass_filter(name: str):
 
 
 @pytest.mark.parametrize(
-    ("name", "with_its_source"),
+    ("name", "with_one_object"),
     [
         # "each creature blocking it": ``BlockingSource``
         ("Battle-Scarred Goblin", True),
         # "all creatures blocking or blocked by it": ``CombatRelation`` on
         # ``subject: Source``
         ("Abu Ja'far", True),
-        # "all creatures blocking or blocked by target creature": another
-        # creature's combat (``subject: ParentTarget``)
-        ("Trial // Error", False),
+        # "all creatures blocking or blocked by target creature": the target's
+        # combat (``subject: ParentTarget``)
+        ("Trial // Error", True),
         # "all creatures that were blocked by that creature this turn", the
         # target creature with defender (``subject: AnaphoricTarget``)
-        ("Glyph of Doom", False),
+        ("Glyph of Doom", True),
+        # "all creatures that blocked or were blocked by it this turn", the
+        # earlier instruction's target (``subject: AnaphoricTarget``)
+        ("Venomous Breath", True),
         # "each attacking creature and each blocking creature": every one
         ("Goblin Swine-Rider", False),
         ("Settle the Wreckage", False),
@@ -251,6 +316,6 @@ def _mass_filter(name: str):
         ("Balefire Dragon", False),
     ],
 )
-def test_the_combat_filter(name, with_its_source):
-    """The shared read ``own_combat`` is, on the real filters."""
-    assert combat_with_its_source(_mass_filter(name)) is with_its_source
+def test_the_combat_filter(name, with_one_object):
+    """The shared read ``one_combat`` is, on the real filters."""
+    assert combat_with_one_object(_mass_filter(name)) is with_one_object
