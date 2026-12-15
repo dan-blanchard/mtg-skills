@@ -1680,7 +1680,7 @@ def _object_side(read: _Read, at: int) -> str:
     return object_side(read.root, [step.node for step in read.steps[:at]])
 
 
-def object_side(root: object, earlier: Sequence[object]) -> str:
+def object_side(root: object, earlier: Sequence[TypedMirrorNode]) -> str:
     """Whose the object an instruction's "its controller" or "its owner" refers
     to can be: the nearest earlier instruction of the ability that names an
     object by a filter (its ``target``), its owner or controller side read by
