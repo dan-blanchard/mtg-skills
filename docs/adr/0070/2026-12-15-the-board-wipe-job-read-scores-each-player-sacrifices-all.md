@@ -158,7 +158,28 @@ the commander, but `kills_commander` reads no gate and answers True.
 - Wave of Vitriol's basic land for each nonbasic land sacrificed (each player's, its controller's
   option) is read as nothing.
 
-### Odd offers (both readings; nothing decided)
+From the independent review, by the module's own definitions:
+
+- All Is Dust's "one or more colors" is the `ColorCount` predicate at GE 1, which the read takes
+  as `narrow`, though `_NARROW` names a slice (one colour, multicolored) and GE 1 is every
+  colored permanent; by `_SPARES` ("a class the caster can arrange to be theirs", as `NotColor`)
+  it spares colorless permanents (0.29 so read). Ugin, the Spirit Dragon's −X has the same
+  predicate and reads narrow on main (0.07; 0.47 so read, by arithmetic): a slice of its own.
+- Living End: `NO_COST` 4 equals `_REFERENCE_COST` 4, so it takes `cheap_clean` (0.44);
+  `NO_COST`'s docstring names suspend, and no suspend read exists (`costs.py` keeps suspend at
+  printed value).
+- `keeps_commander` and `kills_commander` read no colour: the two precons that hold All Is Dust
+  (Eldrazi Unbound, Eldrazi Incursion) have colorless commanders, so the gate in
+  `upgrade_gates._spares_less_of_the_deck` will not stop it being cut for a wipe that kills the
+  commander (no such swap in scoring run N204).
+
+### Odd offers (both readings; settled at merge by the coordinator's G169)
+
+G169: Killing Wave stays gated (another player's "unless they pay" is their decision, CR
+118.12a); All Is Dust is merged as built (narrow, −0.11), KNOWN WRONG, and is corrected with
+Ugin, the Spirit Dragon in the next slice (not narrow, sparing colorless: a third reading, (c),
+0.29; reading (b)'s 0.20 is against `clean`'s definition, colorless creatures surviving);
+Living End as built until a suspend cost is read; a symmetric mass return is no rider.
 
 - **Killing Wave's "unless they pay X life".** (a) As built: a gate (no clean sweep), 0.30.
   (b) No gate: the caster pays for none of their own and every opponent's choice is theirs; a

@@ -175,6 +175,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   Enchantments scored as everyone's enchantments; Hurkyl's Recall's "target player owns"
   read symmetric; Brightflame and Coward // Killer read as mode `other`. Its odd offers
   (Joyful Stormsculptor, Brightflame, Coward // Killer, Hezrou) wait on the coordinator.
+- **NEXT SLICE: "one or more colors" is not narrow and spares colorless** (All Is Dust −0.11 → 0.29; Ugin, the Spirit Dragon's −X 0.07 → 0.47 by arithmetic; `_NARROW` names a slice, `_SPARES` a class the caster can arrange to be theirs), with `keeps_commander` / `kills_commander` reading the sweep's colour filter against the commander (Eldrazi Unbound and Eldrazi Incursion have colorless commanders and hold All Is Dust). Living End: `NO_COST` 4 gives it `cheap_clean`; no suspend read exists.
 - **What "the board-wipe job read scores 'each player sacrifices all'" left** (ADR-0070's
   amendment of that title, 2026-12-15; `~/mtg/tuner-work/cause-graph/impact/wipe-sacrifice-all/`):
   All Is Dust's "one or more colors" (`ColorCount`) reads `narrow` (−0.11), and
