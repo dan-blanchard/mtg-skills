@@ -267,7 +267,7 @@ arithmetic, no keep: the sum of uses x 3 x 1.233 x the mean, 6.18786 (code 6.187
 - Commander and Brawl read limited's two-player table, carried; a four-player board's
   choices (each player chooses knowing the earlier choices, CR 101.4) are not measured.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled: the coordinator's G164, and the owner's decision of 2026-12-15)
 
 Rejected alternatives (the coordinator's G164), each with its Commander number, opposing /
 own a game (`alt-readings.txt`, `alt_readings.py`; the first two at the plain spell row's
@@ -297,4 +297,29 @@ Remaining offers on the carried reading (`alt-readings-r1.txt`, `alt_r1.py`):
 - The caster's figure: (a) as built, corrected (pooled 0.346); (b) the record's 0.357, the
   same casts before the baseline is subtracted (0.011 a cast); limited's own side a game
   0.2305 against 0.2381 for Slaughter the Strong.
+
+### The owner's decision, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The coordinator's G164: limited reads the measured loss a cast; Brawl and Commander read the
+  table on the timed-sweep board, CARRIED and known to run low, not scaled up.
+- The owner, by picker, 2026-12-15, on the one precon that changes: "Merge as built": the
+  measured reading and Abzan Armor's changed swaps are accepted; the Commander figure stays
+  marked carried, and the measurement of the board an asymmetric sweep is cast into is owed.
+- The branch was held for that decision while seven slices merged; it is rebased onto main
+  4b8a9ada (one conflict, an import list in `job_quality/board_wipe.py`, both sides' names
+  kept), and everything below is of the rebased head ecfd3e55.
+- Scoring run N209 against N206 (the 55 precons): 6 changed pairs, on one deck (Abzan Armor,
+  which holds Slaughter the Strong: its expected removals a game fall just under the floor,
+  3.71 against 3.76, so the tuner adds Loran of the Third Path for removal and Farseek as a
+  ramp upgrade and no longer adds Perimeter Captain, a guide add (5 to 4), or Sunscape
+  Familiar; its other four upgrades keep their adds with other cuts; guide cuts 11
+  unchanged). The same change as scoring run N201 before the rebase.
+- The merge gate: ONE full dump of ecfd3e55 (the merged head's source and tests trees are
+  equal to it) from main's checkout against main's baseline `5a03cd8f…`
+  (`~/mtg/tuner-work/cause-graph/impact/power-bound-keep-build/dump-ecfd3e55/`,
+  `verdict-mine-ecfd3e55.txt`): numbers on 2 cards (Slaughter the Strong, Destined
+  Confrontation: events, theirs, yours); link values on those 2; link facts on 9,888 cards by
+  the new field alone, none loose or errored; lanes and card basics none; need pages 313 on
+  the Commander board and 185 on Historic Brawl's (186 in values), by the two cards' new
+  numbers. CI's checks pass (16,516 passed in the mtg-utils suite).
 
