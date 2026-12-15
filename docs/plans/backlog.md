@@ -149,9 +149,12 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   blink makers, Thieves' Auction by no ident. (d) The stale comment in
   `signal_specs/data_1.py` ("missed typed/named wipes (Bile Blight)"): a same-name rider
   is no wipe by the owner's ruling (2); left untouched so the merge proof's source stamp
-  held. (e) A sweep of a creature type the card itself makes (Sengir Autocrat, Hazezon
-  Tamar, Chainer, Dementia Master, Pure Reflection, Drudge Spell): one-type sweeps as
-  built, put to the owner (the coordinator's G158).
+  held. (e) Hazezon Tamar's "exile all Sand Warriors" is still a board wipe: the owner
+  ruled a sweep of a creature type the card itself makes a cleanup (ADR-0070's amendment
+  "a sweep of a creature type the card itself makes is a cleanup, not a board wipe"), but
+  phase leaves its token clause unparsed, so `DeathLink.own_kind` cannot read the Sand
+  Warrior it makes; it needs a clause-grammar read of the parked clause's token types and
+  a recovery mark with its `retirement_canary`.
 - **Kept counts no reading places** (ADR-0070's amendment "each player keeps N, the rest
   go": stopped on, read as before; the candidates' numbers in its "Odd offers" and
   `~/mtg/tuner-work/cause-graph/impact/wipe-keep-n/candidates.txt`): Last One Standing keeps
