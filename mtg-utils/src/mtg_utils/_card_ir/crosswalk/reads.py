@@ -2555,6 +2555,34 @@ def color_count_preds(filt: object) -> tuple[tuple[str, int], ...]:
     return tuple(out)
 
 
+def _own_color_counts(filt: object) -> tuple[tuple[str, int], ...] | None:
+    """The ``ColorCount`` pairs on a filter's own object (a ``Typed`` filter's
+    properties), or ``None`` where the filter is an ``Or`` / ``And`` or a
+    comparator is one :data:`_COMPARE` lacks."""
+    if tag_of(filt) != "Typed":
+        return None
+    pairs = color_count_preds(filt)
+    return pairs if all(op in _COMPARE for op, _ in pairs) else None
+
+
+def spares_only_colorless(filt: object) -> bool:
+    """Whether a filter's colour count admits every coloured object and no
+    colorless one: "permanents … that are one or more colors" (All Is Dust;
+    Ugin, the Spirit Dragon's -X). An object is one or more of the five colors
+    or no color at all (CR 105.2), a colorless object having none (CR 105.2c),
+    so such a count is no slice of the colours: it leaves out the colorless
+    alone. Read by structure: each ``ColorCount`` on the filter's own object
+    refuses an object of no colour and takes one of any number of them, one
+    to all five (``_COLOR_LETTERS``); "multicolored" (two or more) and
+    "monocolored" (exactly one) refuse a coloured object and are slices."""
+    pairs = _own_color_counts(filt)
+    every = range(1, len(_COLOR_LETTERS) + 1)
+    return bool(pairs) and all(
+        not _COMPARE[op](0, count) and all(_COMPARE[op](n, count) for n in every)
+        for op, count in pairs or ()
+    )
+
+
 def power_threshold_preds(filt: object) -> tuple[tuple[str, str, int], ...]:
     """The ``(stat, comparator, value)`` triples of a filter's FIXED ``PtComparison``
     predicates (CR 208.1).

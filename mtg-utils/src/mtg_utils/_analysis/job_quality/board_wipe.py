@@ -83,6 +83,11 @@ Volatile Hero's dying power; the effect uses his last known power, CR 608.2h,
 which the read takes at the card's own, its own call), a negative power reading
 0 (CR 107.1b).
 
+Read since 2026-12-15: a sweep of permanents "that are one or more colors" (All
+Is Dust; Ugin, the Spirit Dragon's -X) is no narrow slice but spares the
+colorless (CR 105.2, 105.2c: ``crosswalk.spares_only_colorless``), and is no
+clean sweep; "multicolored" stays narrow (Ravnica at War).
+
 Left unread (none a guide add or a pick of the 25-precon tune): an exile of
 each permanent sharing a name (Eye of Singularity); a blocked-by slice phase
 drops (Glyph of Reincarnation); a pitch or a discarded X counts a card as
@@ -152,7 +157,11 @@ from mtg_utils._card_ir.crosswalk import (
     static_mode_tag,
     tag_of,
 )
-from mtg_utils._card_ir.crosswalk.reads import effect_wrapper_field, looped_population
+from mtg_utils._card_ir.crosswalk.reads import (
+    effect_wrapper_field,
+    looped_population,
+    spares_only_colorless,
+)
 from mtg_utils._card_ir.trees import fixed_stat, object_facts, phase_records_for
 from mtg_utils.card_classify import classifying_keywords
 from mtg_utils.type_line import split_type_line
@@ -206,7 +215,10 @@ _PRIMARY = frozenset({"spell", "etb", "chapter", "activated", "loyalty", "static
 #: A slice of the board a choice the filter never reads limits the sweep to
 #: (Sudden Demise's chosen colour, Void's number, Extinction's type): narrow.
 _CHOSEN_SLICE = "ChosenSlice"
-#: Filter predicates that hit only a combat / state / colour / keyword slice.
+#: Filter predicates that hit only a combat / state / colour / keyword slice. A
+#: colour count is one where it names a slice (multicolored, monocolored); one
+#: that leaves out only the colorless ("one or more colors") is dropped from the
+#: predicates and spares (:func:`_tree_sweeps`, ``_Sweep.spares``).
 _NARROW = frozenset(
     {
         "Attacking",
@@ -913,6 +925,9 @@ def _tree_sweeps(
             x_bound = _x_bounded(filt)
             if x_bound:
                 preds -= _SIZED
+            colourless = spares_only_colorless(filt)
+            if colourless:
+                preds.discard("ColorCount")
             choice = _dropped_choice(u, filt) or dropped
             if choice == "narrow":
                 preds.add(_CHOSEN_SLICE)
@@ -948,7 +963,9 @@ def _tree_sweeps(
                     or any(tag_of(n) == "Not" for n in iter_typed_nodes(filt))
                     # each player keeps what was chosen and sacrifices the rest
                     or tag == "ChooseAndSacrificeRest"
-                    or choice in ("spares", "pile"),
+                    or choice in ("spares", "pile")
+                    # "one or more colors" leaves the colorless standing
+                    or colourless,
                     mag=mag,
                     kind=_unit_kind(u, walker=walker),
                     gated=id(c.node) in gated
