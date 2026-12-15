@@ -193,7 +193,6 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   today); Ugin, the Spirit Dragon's −X surely kills a coloured commander though its X is the
   caster's, as a caster-set mana-value bound reads (Pernicious Deed a sure kill; a
   caster-picked power bound none: Expel the Interlopers). Its odd offers wait on the coordinator.
-- **NEXT SLICE: an adventure record's colours are the union of both halves** (Kellan, Daring Traveler reads G and W; Glamdring, My Precious and The Arkenstone, colorless artifacts, read coloured and miss the "colorless spells" pages; Mosswood Dreadknight reads multicolored), though the card has only its creature half's characteristics in every zone but the stack (CR 715.4) and the Adventure's alone on the stack as an Adventure (CR 715.3b): `card_colours` should answer the creature half's alone (42 records; `get_colors` keeps the union for a deck's casting colours); the independent review of "a double-faced card's colours are its front face's, in every read" recommends it, in its own slice.
 - **A double-faced card whose back face is a land is no "colorless spells" supplier** (Treasure Map):
   the need's land test (`need_builders._type_words`) reads both faces' type words (ADR-0070's amendment
   "a double-faced card's colours are its front face's, in every read"): nine Commander-family
