@@ -1616,6 +1616,30 @@ labels: the link gaps the census found", 2026-12-13; census
   No test pins Shakedown Heavy ("defending player may have you draw a card") staying yours.
   (f) In a multiplayer game "the defending player" an attacking creature's ability names is
   the player that creature attacks (CR 802.2a, 508.5), the exact rules beside 506.2a.
+- **What the ramp lanes' parked mana and land clauses left** (2026-12-15; ADR-0070's
+  amendment "before the ramp lanes become labels: the parked mana and land clauses"; the
+  census, scripts and outputs in `~/mtg/tuner-work/cause-graph/impact/ramp-parked-clauses/`).
+  Nothing reads the mana links yet. Built: a parked add of mana (`clause_grammar.parked_mana`)
+  and a mana token a parked clause makes (`parked_token_count` over the recovery's
+  `make_token`), 22 legal cards. LEFT, each with both readings or the stop in the amendment:
+  the parked land puts (Averna, the Chaos Bloom; Gate to the Aether; Travel Through
+  Caradhras: each a typed put or search every lane would read, a scored slice); Smoke Spirits'
+  Aid's Aura token; the perpetual grants (Vigorous Farming, Racketeer Boss); a parked "instead"
+  (Snowfall's {U}{U}, Mr. House's Treasure); a clause opening on its own event, held
+  (Luxurious Locomotive, Plasm Capture); Chancellor of the Tangle's whole parked ability;
+  Drowner of Truth's Eldrazi Spawn (a creature token's name the recovery does not read) and
+  Ingenious Mastery's opponent's Treasures (a second instruction); six land puts that are not
+  parked at all but typed without their land filter (Kamahl's Druidic Vow, Nissa, Genesis
+  Mage, Planar Genesis, Boreas Charger, Omenpath Journey, Starfleet Communicator's X). Known
+  wrong as built: parked spend restrictions unread (Adarkar Unicorn 2.983 on Commander for
+  mana that pays only cumulative upkeep; Tazri, Ice Cauldron); counted amounts read 1 and count
+  once (Kyren Toy, Spoils of Evil, Drain Power, Pygmy Hippo); Conduit of Storms's next-main-
+  phase mana read at once; Victory Chimes's extra untaps not read. Five odd offers wait on the
+  owner (the amendment): Adarkar Unicorn's smaller combination, Victory Chimes's `either`,
+  Reckless Endeavor's uncounted "other result", Mr. House held, Snowfall held. The bridges
+  `_arm_ramp_dropped_add_mana_clause` / `_arm_ramp_grant_unimplemented_body` are redundant for
+  shapes A and C when `ramp|you|` switches (not for Chancellor, Plasm Capture, Snowfall,
+  Vigorous Farming); `_EXTRA_LAND_DROP_PUT_RE` is not.
 - **What the ramp lanes' three small link gaps left** (2026-12-15; ADR-0070's amendment
   "before the ramp lanes become labels: three small link gaps"; the census and scripts in
   `~/mtg/tuner-work/cause-graph/impact/ramp-link-gaps/`). Nothing reads the mana links yet.
@@ -1624,10 +1648,8 @@ labels: the link gaps the census found", 2026-12-13; census
   trigger phase types as granted to the target creature: its Treasure reads `either`; the
   candidate is a `misparsed_shapes` row writing phase's `Token` with `attach_to` and the
   trigger in its `static_abilities` (a token creation every lane would read, so a scored
-  slice); (b) die results phase parks (Reckless Endeavor, Mr. House, President and CEO, Mr.
-  Monopoly, On the Go, Elvish Impersonation Contest, Luck Bobblehead's Treasure arm): the
-  parked mana clauses, the design's next slice (typing Reckless Endeavor's chain also types
-  its damage to each creature). Known wrong as built: a granted link nets no granting cost
+  slice); (b) die results phase parks: Reckless Endeavor's and Luck Bobblehead's Treasures
+  are links since the parked-clauses slice (below); Mr. House's "instead" is left there. Known wrong as built: a granted link nets no granting cost
   (Sozin's Comet's own five, Fire Nation Palace's {1}{R}, as Furnace Reins's Treasure); a
   grant to a group counts one holder (Sozin's Comet, Iroh, Dragon of the West); Fire Nation
   Turret's "up to one target creature" reads `each` (the effect's target handed to the holder
