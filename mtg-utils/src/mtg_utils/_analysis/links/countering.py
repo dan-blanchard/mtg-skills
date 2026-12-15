@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     stack_object_kinds,
     stack_object_side,
     tag_of,
+    triggering_actor_side,
     unless_pay_of,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
@@ -546,8 +547,12 @@ def _trigger_object(trigger: object) -> _Object:
     that targets ("becomes the target of a spell or ability": its
     ``valid_source``, none naming either, CR 115.1)."""
     mode = getattr(trigger, "mode", None)
+    watched = getattr(trigger, "valid_card", None)
+    if mode in _CAST_MODES and tag_of(watched) == "SelfRef":
+        # "When you cast this spell, counter it unless …": the card's own spell
+        return _Object("self")
     if mode in _CAST_MODES:
-        return _Object("trigger", getattr(trigger, "valid_card", None), trigger=trigger)
+        return _Object("trigger", watched, trigger=trigger)
     if mode == "BecomesTarget":
         return _Object(
             "trigger", getattr(trigger, "valid_source", None), trigger=trigger
@@ -591,15 +596,21 @@ def _named_object(
 _NO_TYPE: frozenset[str] = frozenset({"Card", "Permanent"})
 
 
-def _whose(obj: _Object) -> str:
+def _whose(obj: _Object, read: _Read) -> str:
     """Whose the countered object is (``reads.stack_object_side`` of its
-    filter; for a watched spell, also the side the trigger's ``valid_target``
-    names: "Whenever an opponent casts a spell")."""
+    filter; for a watched spell, also the player the trigger watches: the
+    shared ``reads.triggering_actor_side`` for the unit's own trigger
+    ("Whenever an opponent casts a spell"; "Whenever you cast a noncreature
+    spell, counter that spell unless you sacrifice a creature"), the side a
+    handed-out trigger's ``valid_target`` names)."""
     if obj.named_by == "self":
         return "self"
     side = stack_object_side(obj.filt)
     if side == "any" and obj.trigger is not None:
-        actor = filter_controller_side(getattr(obj.trigger, "valid_target", None))
+        if obj.trigger is read.unit.node:
+            actor = triggering_actor_side(read.unit)
+        else:
+            actor = filter_controller_side(getattr(obj.trigger, "valid_target", None))
         side = actor if actor in ("you", "opponents") else "any"
     return {"you": "yours", "opponents": "theirs"}.get(side, "any")
 
@@ -648,7 +659,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
     step = steps[at]
     node = step.node
     obj = _named_object(read, steps, at, node)
-    whose = _whose(obj)
+    whose = _whose(obj, read)
     what = _what(obj)
     filt = obj.filt
     unless_cost, unless_mana = _unless(read.root, node)

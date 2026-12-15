@@ -210,3 +210,21 @@ def test_the_same_abilitys_other_instructions_are_named_not_read():
     family's link; here it is only named."""
     link = _one("Absorb")
     assert link.with_effects == ("GainLife",)
+
+
+def test_a_trigger_on_your_own_cast_counters_your_spell():
+    """ "Whenever you cast a noncreature spell, counter that spell unless you
+    sacrifice a creature.": the watched spell is yours (the shared
+    ``reads.triggering_actor_side``), a drawback, in no view."""
+    link = _one("Blood Funnel")
+    assert link.whose == "yours"
+    assert link.unless_payer == "you"
+    assert not counters_a_spell(link)
+
+
+def test_a_cast_trigger_of_the_card_itself_counters_its_own_spell():
+    """The card's own spell: "When you cast this spell, counter it unless you
+    sacrifice a land."""
+    link = _one("Mana Vortex")
+    assert link.whose == "self"
+    assert link.named_by == "self"
