@@ -625153,6 +625153,293 @@
     "type_line": "Creature — Spirit Warrior"
    }
   },
+  "Furnace Reins": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains haste and \"Whenever ~ deals combat damage to a player or battle, create a Treasure token.\"",
+       "duration": "UntilEndOfTurn",
+       "effect": {
+        "target": {
+         "controller": null,
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "GainControl"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "scope": {
+          "type": "Single"
+         },
+         "state": {
+          "type": "Untap"
+         },
+         "target": {
+          "type": "ParentTarget"
+         },
+         "type": "SetTapState"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": "UntilEndOfTurn",
+         "effect": {
+          "duration": "UntilEndOfTurn",
+          "static_abilities": [
+           {
+            "active_zones": [],
+            "affected": {
+             "type": "ParentTarget"
+            },
+            "affected_zone": null,
+            "characteristic_defining": false,
+            "condition": null,
+            "description": "gain haste and \"Whenever ~ deals combat damage to a player or battle, create a Treasure token.\"",
+            "effect_zone": null,
+            "mode": "Continuous",
+            "modifications": [
+             {
+              "trigger": {
+               "batched": false,
+               "condition": null,
+               "constraint": null,
+               "damage_kind": "CombatOnly",
+               "description": "Whenever ~ deals combat damage to a player or battle, create a Treasure token.",
+               "destination": null,
+               "execute": {
+                "condition": null,
+                "cost": null,
+                "description": null,
+                "duration": null,
+                "effect": {
+                 "colors": [],
+                 "count": {
+                  "type": "Fixed",
+                  "value": 1
+                 },
+                 "enters_attacking": false,
+                 "keywords": [],
+                 "name": "Treasure",
+                 "owner": {
+                  "type": "Controller"
+                 },
+                 "power": {
+                  "type": "Fixed",
+                  "value": 0
+                 },
+                 "tapped": false,
+                 "toughness": {
+                  "type": "Fixed",
+                  "value": 0
+                 },
+                 "type": "Token",
+                 "types": [
+                  "Artifact",
+                  "Treasure"
+                 ]
+                },
+                "forward_result": false,
+                "kind": "Spell",
+                "optional": false,
+                "optional_targeting": false,
+                "sub_ability": null,
+                "target_prompt": null
+               },
+               "mode": "DamageDone",
+               "optional": false,
+               "origin": null,
+               "phase": null,
+               "secondary": false,
+               "trigger_zones": [
+                "Battlefield"
+               ],
+               "valid_card": null,
+               "valid_source": {
+                "type": "SelfRef"
+               },
+               "valid_target": {
+                "filters": [
+                 {
+                  "type": "Player"
+                 },
+                 {
+                  "controller": null,
+                  "properties": [],
+                  "type": "Typed",
+                  "type_filters": [
+                   "Battle"
+                  ]
+                 }
+                ],
+                "type": "Or"
+               }
+              },
+              "type": "GrantTrigger"
+             },
+             {
+              "keyword": "Haste",
+              "type": "AddKeyword"
+             }
+            ]
+           }
+          ],
+          "target": {
+           "type": "ParentTarget"
+          },
+          "type": "GenericEffect"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": null,
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "4873fe20-675e-5db5-b9ba-8d996c2806ba"
+      ],
+      "source_printing_ids": [
+       "e91bfea6-0e80-4239-bede-7cb971e64c1a"
+      ]
+     },
+     "name": "Furnace Reins",
+     "non_ability_text": null,
+     "oracle_text": "Gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains haste and \"Whenever this creature deals combat damage to a player or battle, create a Treasure token.\" (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+     "power": null,
+     "printings": [
+      "MOM"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "b623e61a-cdb9-46b0-a443-547be05db877",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "649d42c1-a465-435e-8b67-e901ab9ad8ab",
+      "name": "Treasure",
+      "oracle_id": "3c549374-6c37-42e0-8d88-a8555d46732d",
+      "type_line": "Token Artifact — Treasure"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [
+     "Treasure"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Furnace Reins",
+    "oracle_id": "b623e61a-cdb9-46b0-a443-547be05db877",
+    "oracle_text": "Gain control of target creature until end of turn. Untap that creature. Until end of turn, it gains haste and \"Whenever this creature deals combat damage to a player or battle, create a Treasure token.\" (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+    "produced_mana": [
+     "B",
+     "G",
+     "R",
+     "U",
+     "W"
+    ],
+    "type_line": "Sorcery"
+   }
+  },
   "Furnace of Rath": {
    "phase_records": [
     {
@@ -707734,6 +708021,314 @@
     "power": "2",
     "toughness": "3",
     "type_line": "Creature — Griffin"
+   }
+  },
+  "Grilka, Widowed Warrior": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Klingon",
+       "Warrior"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 5,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "5f1b35ce-e8e2-5182-b449-e45716826816"
+      ],
+      "source_printing_ids": [
+       "63d3add3-be3f-4ced-85c5-a7d4891b11f5",
+       "e307a7c9-335a-4b9c-9662-41c5e9ec536f"
+      ]
+     },
+     "name": "Grilka, Widowed Warrior",
+     "non_ability_text": null,
+     "oracle_text": "When Grilka enters, gain control of target creature an opponent controls until end of turn. Untap it. Until end of turn, it gains trample, haste, and \"Whenever this creature deals combat damage to a player, create that many tapped Treasure tokens.\"",
+     "power": {
+      "type": "Fixed",
+      "value": 5
+     },
+     "printings": [
+      "TRC"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "d8366080-dd0c-40cf-84e9-f628dfe8f45c",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 5
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "When ~ enters, gain control of target creature an opponent controls until end of turn. Untap it. Until end of turn, it gains trample, haste, and \"Whenever ~ deals combat damage to a player, create that many tapped Treasure tokens.\"",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": "UntilEndOfTurn",
+        "effect": {
+         "target": {
+          "controller": "Opponent",
+          "properties": [],
+          "type": "Typed",
+          "type_filters": [
+           "Creature"
+          ]
+         },
+         "type": "GainControl"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": {
+         "condition": null,
+         "cost": null,
+         "description": null,
+         "duration": null,
+         "effect": {
+          "scope": {
+           "type": "Single"
+          },
+          "state": {
+           "type": "Untap"
+          },
+          "target": {
+           "type": "ParentTarget"
+          },
+          "type": "SetTapState"
+         },
+         "forward_result": false,
+         "kind": "Spell",
+         "optional": false,
+         "optional_targeting": false,
+         "sub_ability": {
+          "condition": null,
+          "cost": null,
+          "description": null,
+          "duration": "UntilEndOfTurn",
+          "effect": {
+           "duration": "UntilEndOfTurn",
+           "static_abilities": [
+            {
+             "active_zones": [],
+             "affected": {
+              "type": "ParentTarget"
+             },
+             "affected_zone": null,
+             "characteristic_defining": false,
+             "condition": null,
+             "description": "gain trample, haste, and \"Whenever ~ deals combat damage to a player, create that many tapped Treasure tokens.\"",
+             "effect_zone": null,
+             "mode": "Continuous",
+             "modifications": [
+              {
+               "trigger": {
+                "batched": false,
+                "condition": null,
+                "constraint": null,
+                "damage_kind": "CombatOnly",
+                "description": "Whenever ~ deals combat damage to a player, create that many tapped Treasure tokens.",
+                "destination": null,
+                "execute": {
+                 "condition": null,
+                 "cost": null,
+                 "description": null,
+                 "duration": null,
+                 "effect": {
+                  "colors": [],
+                  "count": {
+                   "qty": {
+                    "type": "EventContextAmount"
+                   },
+                   "type": "Ref"
+                  },
+                  "enters_attacking": false,
+                  "keywords": [],
+                  "name": "Treasure",
+                  "owner": {
+                   "type": "Controller"
+                  },
+                  "power": {
+                   "type": "Fixed",
+                   "value": 0
+                  },
+                  "tapped": true,
+                  "toughness": {
+                   "type": "Fixed",
+                   "value": 0
+                  },
+                  "type": "Token",
+                  "types": [
+                   "Artifact",
+                   "Treasure"
+                  ]
+                 },
+                 "forward_result": false,
+                 "kind": "Spell",
+                 "optional": false,
+                 "optional_targeting": false,
+                 "sub_ability": null,
+                 "target_prompt": null
+                },
+                "mode": "DamageDone",
+                "optional": false,
+                "origin": null,
+                "phase": null,
+                "secondary": false,
+                "trigger_zones": [
+                 "Battlefield"
+                ],
+                "valid_card": null,
+                "valid_source": {
+                 "type": "SelfRef"
+                },
+                "valid_target": {
+                 "type": "Player"
+                }
+               },
+               "type": "GrantTrigger"
+              },
+              {
+               "keyword": "Trample",
+               "type": "AddKeyword"
+              },
+              {
+               "keyword": "Haste",
+               "type": "AddKeyword"
+              }
+             ]
+            }
+           ],
+           "target": {
+            "type": "ParentTarget"
+           },
+           "type": "GenericEffect"
+          },
+          "forward_result": false,
+          "kind": "Spell",
+          "optional": false,
+          "optional_targeting": false,
+          "sub_ability": null,
+          "sub_link": "SequentialSibling",
+          "target_prompt": null
+         },
+         "sub_link": "SequentialSibling",
+         "target_prompt": null
+        },
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "649d42c1-a465-435e-8b67-e901ab9ad8ab",
+      "name": "Treasure",
+      "oracle_id": "3c549374-6c37-42e0-8d88-a8555d46732d",
+      "type_line": "Token Artifact — Treasure"
+     }
+    ],
+    "arena_available": true,
+    "cmc": 6.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [
+     "Treasure"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{5}{R}",
+    "name": "Grilka, Widowed Warrior",
+    "oracle_id": "d8366080-dd0c-40cf-84e9-f628dfe8f45c",
+    "oracle_text": "When Grilka enters, gain control of target creature an opponent controls until end of turn. Untap it. Until end of turn, it gains trample, haste, and \"Whenever this creature deals combat damage to a player, create that many tapped Treasure tokens.\"",
+    "power": "5",
+    "toughness": "5",
+    "type_line": "Legendary Creature — Klingon Warrior"
    }
   },
   "Grim Contest": {

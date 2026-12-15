@@ -14927,6 +14927,31 @@ def root_target_filter(unit: AbilityUnit) -> object | None:
     return None
 
 
+def control_of_its_target(unit: AbilityUnit) -> str | None:
+    """How long ``unit`` gives its controller control of the object its
+    chain's first target names (:func:`root_target_filter`): a
+    ``GainControl`` of that target or of a back-reference to it ("Gain control
+    of target creature until end of turn. Untap that creature." — Furnace
+    Reins; Grilka, Widowed Warrior's "gain control of target creature an
+    opponent controls until end of turn. Untap it."). The duration of the
+    wrapper that owns it (:func:`effect_owner_duration`; ``""`` for none
+    stated, which lasts the game, CR 611.2a), ``None`` where the chain gains
+    no control of it. CR 110.2: control is the player's under whose control
+    the permanent entered "by default"; a gain of control is the effect that
+    changes it."""
+    first = root_target_filter(unit)
+    if first is None:
+        return None
+    for c in unit.effects:
+        node = c.node
+        if tag_of(node) != "GainControl":
+            continue
+        target = getattr(node, "target", None)
+        if target is first or tag_of(target) == "ParentTarget":
+            return effect_owner_duration(unit.node, node) or ""
+    return None
+
+
 #: Who creates a token (:func:`token_creator_side`).
 TokenCreatorSide = Literal["you", "opponents", "each", "chosen", "any"]
 #: The token creators (:func:`token_creator_side`) whose token is yours to make:

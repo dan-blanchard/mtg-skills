@@ -72,6 +72,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     AbilityCost,
     ability_cost,
     activation_restriction_conditions,
+    control_of_its_target,
     counted_read,
     counter_threshold,
     drawing_players,
@@ -1288,11 +1289,19 @@ def _granted(
         )
 
 
-def _holder_whose(tree: ConceptTree, unit: AbilityUnit, holder: object) -> str:
+def _holder_whose(
+    tree: ConceptTree, unit: AbilityUnit, holder: object, *, lasting: bool = True
+) -> str:
     """Whose the object a granted ability sits on is: the card itself is
     yours; an Equipment's creature is yours and an Aura's is its enchant
     filter's side (``deaths.host_side``); a filter names its side; an "it"
-    the chain's first target's (a target with no side can be anyone's)."""
+    the chain's first target's (a target with no side can be anyone's),
+    except where the same chain gains you control of that target for as long
+    as the grant lasts (``reads.control_of_its_target``; ``lasting`` is a
+    grant past this turn): then it is yours, and so is what its granted
+    trigger makes (CR 603.3a: a triggered ability is controlled by the
+    player who controlled its source when it triggered; CR 111.2: who
+    creates a token owns it) — Furnace Reins, Grilka, Widowed Warrior."""
     tag = tag_of(holder)
     if tag == "SelfRef" or holder is None:
         return "yours"
@@ -1309,6 +1318,9 @@ def _holder_whose(tree: ConceptTree, unit: AbilityUnit, holder: object) -> str:
         # '{T}: Add one mana of any color'" — Toxicrene)
         side = filter_controller_side(holder)
         return "each" if side is None else _WHOSE.get(side, "either")
+    control = control_of_its_target(unit) if tag == "ParentTarget" else None
+    if control == "" or (control == "UntilEndOfTurn" and not lasting):
+        return "yours"
     return _named_target_whose(unit)
 
 
@@ -2205,7 +2217,7 @@ def _grant_links(
     the holder is and what its own cost asks. A holder that is the token the
     unit just made (``LastCreated``: Grave Birthing's Eldrazi Scion "has
     'Sacrifice this token: Add {C}'") makes the link that token's (``made``)."""
-    holder_whose = _holder_whose(tree, unit, holder)
+    holder_whose = _holder_whose(tree, unit, holder, lasting=lasting)
     last = tag_of(holder) == "LastCreated" and made is not None
     if last:
         holder_whose = _WHOSE[token_creator_side(unit, made)]
