@@ -612,3 +612,71 @@ def test_a_kicked_sweep_costs_its_kicker_and_spares_only_the_deck_s_types():
     assert board_wipe.features(slinn)["spares"] == 1.0
     assert board_wipe.features(slinn, bears)["spares"] == 0.0
 
+
+# The read's population is the board-wipe row's view (ADR-0070's amendment "the
+# board-wipe job read's population reads the views").
+
+
+@pytest.mark.parametrize(
+    ("name", "breadth", "cost", "score"),
+    [("Rebuild", 1.0, 3.0, 0.19), ("Reduce to Dreams", 2.0, 5.0, 0.22)],
+)
+def test_a_mass_bounce_of_noncreature_permanents_is_a_sweep(name, breadth, cost, score):
+    """ "Return all artifacts to their owners' hands" (Rebuild) and "Return all
+    artifacts and enchantments to their owners' hands" (Reduce to Dreams) are
+    sweeps of the row's view (``labels.bounces_en_masse``) that the hand-written
+    walk read none of (it bounced only creatures or permanents). The read scores
+    them as its features give: a bounce of no creature, one or two types."""
+    card = _real(name)
+    assert any(sweeps_for_the_row(link) for link in removal_links(card))
+    features = board_wipe.features(card)
+    assert features["bounce"] == 1.0
+    assert features["creatures"] == 0.0
+    assert features["breadth"] == breadth
+    assert features["cost"] == cost
+    assert _score(name) == score
+
+
+@pytest.mark.parametrize(
+    ("name", "score"), [("Wrath of God", 0.76), ("Cyclonic Rift", 0.8)]
+)
+def test_the_reference_sweeps_read_as_before(name, score):
+    """Wrath of God's "Destroy all creatures" and Cyclonic Rift's overloaded
+    bounce of the nonland permanents you don't control read as the walk read
+    them: the view's link lands on the same instruction (an overload link on
+    the targeted effect overload makes a sweep, CR 702.96a)."""
+    assert _score(name) == score
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # a rider on one object: "and all other permanents with the same name"
+        "Maelstrom Pulse",
+        # a planeswalker's ultimate: [-7] "Destroy all non-Zombie creatures"
+        "Liliana, Death's Majesty",
+        # one creature's combat: "destroy all creatures that blocked or were
+        # blocked by it this turn"
+        "Venomous Breath",
+    ],
+)
+def test_a_sweep_the_rows_view_refuses_has_no_score(name):
+    """The row's view refuses a rider, an ultimate and one creature's combat
+    (``labels.sweeps_for_the_row``), so the read finds no sweep of the card's:
+    Venomous Breath, which the walk scored, now has none."""
+    card = _real(name)
+    assert any(
+        link.reach == "all" and not sweeps_for_the_row(link)
+        for link in board_wipe.card_leave_links(card)
+    )
+    assert board_wipe.features(card) is None
+
+
+def test_a_card_the_links_read_no_sweep_of_keeps_the_walk():
+    """Raise the Palisade's "Return all creatures that aren't of the chosen
+    type to their owners' hands" has no link that reaches all (the bridge
+    ledger keeps its ``mass_bounce`` key): the read keeps the hand-written walk
+    and its score."""
+    card = _real("Raise the Palisade")
+    assert not board_wipe._read_by_the_links(card)
+    assert _score("Raise the Palisade") == 0.68
