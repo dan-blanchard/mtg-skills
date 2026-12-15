@@ -117,6 +117,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_admits,
     filter_can_name_creature,
     filter_controller,
+    filter_controller_side,
     filter_core_types,
     filter_names_creatures,
     filter_predicates,
@@ -154,6 +155,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     removes_its_card,
     return_control,
     return_timing,
+    root_target_filter,
     sacrifices_every_match,
     set_off_by_its_cast,
     static_affected,
@@ -3598,8 +3600,24 @@ def _it_side(unit: AbilityUnit | None, node: TypedMirrorNode, target: object) ->
     Basilisk, CR 509.1a), a trigger watching the card names the card, and one
     watching your permanents names yours ("Whenever a creature you control
     enters, … destroy that creature" — The Sibsig Ceremony). ``""`` where it
-    doesn't: that read's "yours" takes in a filter with no controller."""
-    if unit is None or tag_of(target) not in _BACK_REFERENCES:
+    doesn't: that read's "yours" takes in a filter with no controller.
+
+    A filter of what the controller of the object the ability names controls
+    ("each other creature that player controls": phase's
+    ``ParentTargetController``) is that object's side: the ability's object
+    target (``reads.root_target_filter``, which ``ParentTargetController``
+    resolves through, read by its side as the terms record's object controller
+    and the lanes read it): an opponent's where the target must be one an
+    opponent controls ("Target creature an opponent controls deals damage
+    equal to its power to each other creature that player controls" — Alpha
+    Brawl), yours where it must be yours, ``""`` where it can be either's
+    (Declaration in Stone's "target creature and all other creatures its
+    controller controls"; CR 110.2: a permanent has one controller)."""
+    if unit is None:
+        return ""
+    if filter_controller(target, unit) == "ParentTargetController":
+        return _side(filter_controller_side(root_target_filter(unit)), "")
+    if tag_of(target) not in _BACK_REFERENCES:
         return ""
     named = object_recipient(unit, target, node)
     if named == "opponents":
