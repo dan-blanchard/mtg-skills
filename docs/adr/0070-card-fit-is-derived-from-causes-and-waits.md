@@ -265,6 +265,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [the life family's links](0070/2026-12-15-the-life-familys-links.md)
 - 2026-12-15: [a "that player" sweep after a target an opponent controls takes nothing of yours](0070/2026-12-15-that-players-side.md)
 - 2026-12-15: [the board-wipe job read's population reads the views](0070/2026-12-15-the-board-wipe-job-reads-population-reads-the-views.md)
+- 2026-12-15: [the board-wipe job read scores "each player sacrifices all"](0070/2026-12-15-the-board-wipe-job-read-scores-each-player-sacrifices-all.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

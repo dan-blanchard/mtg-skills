@@ -193,3 +193,31 @@ Living End as built until a suspend cost is read; a symmetric mass return is no 
 - **A symmetric mass reanimation.** (a) As built: no rider (the riders are the caster's own
   draw, token or life). (b) A rider where the caster's graveyard is fuller than the opponents'
   (a deck read, which the read does not have).
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-sacrifice-all.md`):
+  merge after text fixes, applied; no code changed. Its hand recomputation of All Is Dust
+  (−0.11) and Living End (0.76) equals the code's; with the reach test dropped Barter in Blood
+  is scored and its test fails; `ChooseAndSacrificeRest` cards are another tag, untouched.
+- The coordinator's G169: the odd offers as above; All Is Dust's score is known wrong and is
+  the next slice.
+- Scoring run N204 against N203 (the 55 precons): 2 changed pairs, on one deck (Timey-Wimey:
+  Coward // Killer is upgraded to Season of Weaving where it was upgraded to Martial Coup, The
+  Day of the Doctor to Mizzium Mortars where it was to Winds of Abandon; guide adds 11 and cuts
+  16 unchanged). None of the seven cards is in those pairs: the builder's probe
+  (`~/mtg/tuner-work/cause-graph/impact/wipe-sacrifice-all/swapdiff.txt`) shows every sweep
+  field, feature, deck feature, commander answer and upgrade-gate answer of the six cards equal
+  on main and the head, and no sweep of any legal card differing beyond the seven; All Is Dust
+  and Scrap Mastery, castable in that deck's colours, now join the cards the upgrade order
+  ranks by (`upgrade_gates._blended_percentiles`), which moves every percentile slightly
+  (about 0.003 on a stand-in list). The step that then prefers the two new adds was not
+  pinned (it needs a tuner run).
+- The merge gate: the branch on main eb3eaf22; ONE full dump of the head 4d9ca33b (the merged
+  head's source and tests trees are equal to it; text followed) from main's checkout against
+  main's baseline `ac95f330…`
+  (`~/mtg/tuner-work/cause-graph/impact/wipe-sacrifice-all/dump-4d9ca33b/`,
+  `verdict-mine-4d9ca33b.txt`): nothing the kit dumps moved; the kit dumps no job read, so the
+  census above is the proof of what moved. CI's checks pass (16,446 passed in the mtg-utils
+  suite).
+
