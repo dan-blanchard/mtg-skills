@@ -1,0 +1,174 @@
+## Amendment, 2026-12-15: the board-wipe job read scores "each player sacrifices all"
+
+The board-wipe job read (`job_quality/board_wipe.py`) takes its population from the row's view
+since the amendment "the board-wipe job read's population reads the views". That slice stopped
+on seven Commander-legal cards the row counts as board wipes and the read could not score: "each
+player sacrifices all of a kind" (All Is Dust, Living Death, Killing Wave, Living End, Scrap
+Mastery, Bringer of the Last Gift, Wave of Vitriol). A deck's wipe row could hold All Is Dust and
+the tuner could never order, upgrade or prefer it as a wipe. This slice scores them in the read's
+EXISTING mode `sacrifice`, over the sacrificed filter, symmetric (the coordinator's G168). No
+weight is added, changed or typed in. Outputs: `~/mtg/tuner-work/cause-graph/impact/wipe-sacrifice-all/`
+(the probe `probe.py` over the whole bulk on main, `main.jsonl.gz`, and on the branch,
+`new.jsonl.gz`; the census `census.py` and `census.txt`; `peek.py`, `peek2.py` for single cards;
+`callers.py` and `callers.txt`; `hand-recomputation.txt`; `mutations.txt`; the quick comparison
+`quick/` and `quick-verdict.txt`; the standing checks `standing-checks-5d07586e-dirty.txt`; the suites
+`pytest-*.txt`).
+
+### The rules
+
+- CR 701.21a: "To sacrifice a permanent, its controller moves it from the battlefield directly to
+  its owner's graveyard. A player can't sacrifice something that isn't a permanent, or something
+  that's a permanent they don't control. Sacrificing a permanent doesn't destroy it, so
+  regeneration or other effects that replace destruction can't affect this action." So "each
+  player sacrifices all X they control" takes every player's X, the caster's included, and is a
+  kill no indestructible stops (All Is Dust's ruling: "Regeneration, umbra armor, and
+  indestructible can't save permanents from All Is Dust").
+- CR 118.12a: "Some spells, activated abilities, and triggered abilities read, '[Do something]
+  unless [a player does something else].' This means the same thing as '[A player may do
+  something else]. If [that player doesn't], [do something].'" Killing Wave's "For each creature,
+  its controller sacrifices it unless they pay X life" is each creature's controller's option
+  (its ruling: "A player may choose to pay life for some creatures and sacrifice the rest").
+
+### The read
+
+A row link (`labels.sweeps_for_the_row`) whose instruction is a `Sacrifice` is scored like every
+other sweep (`board_wipe._view_effects` no longer refuses the verb), by the same feature code:
+
+- **The mode** `sacrifice` (`board_wipe._mode`: one row, `"Sacrifice": "sacrifice"`), the mode
+  `ChooseAndSacrificeRest` already reads, a kill (`_KILLS`, so `lethal`).
+- **The filter** the sacrificed filter (`effect_filter`), and for a sacrifice of "it" an ability
+  repeats over each object of a population (Killing Wave: `repeat_for` an `ObjectCount` of
+  creatures, the sacrifice's target the `ParentTarget` in hand) that population
+  (`reads.looped_population`, the links' own read): `board_wipe._swept_filter` takes the unit.
+- **Whose** (`board_wipe._swept_controller`): a player sacrifices only what they control (CR
+  701.21a), so a `Sacrifice` takes the permanents of whoever it makes sacrifice
+  (`lanes._shared.sacrifice_actor_scope`): `each` reads `None`, every player's (the seven), and
+  `opponents` reads `Opponent`, one-sided (no such card today). The filter's own controller
+  (`ScopedPlayer` on All Is Dust) is no longer read for a sacrifice.
+- **The test for "all"** is the link's `reach`, which the row's view already reads
+  (`link.each_player and link.reach != "all"` is skipped, G152): the links read a `Sacrifice` as
+  reaching `all` where its count is the number of objects its own filter matches
+  (`reads.sacrifices_every_match`: All Is Dust's and Living Death's `count` is a `Ref` of an
+  `ObjectCount` over the sacrificed filter itself) or where it sacrifices each object of a looped
+  population (Killing Wave), and as reaching `one` where its count is a number (Barter in Blood's
+  `count` is `Fixed` 2: "Each player sacrifices two creatures"). Shown on both: All Is Dust's link
+  `reach` `all`, `each_player` true; Barter in Blood's `reach` `one`, `each_player` true
+  (`peek.py`); Barter in Blood stays unscored.
+- **Killing Wave's "unless"** (CR 118.12a): the read has one feature for a sweep that may not
+  happen, the gate (`_Sweep.gated`: a condition, a delayed trigger, a coin flip, text phase could
+  not parse), which keeps it from `clean` and so from `cheap_clean`. An `unless_pay` on the
+  wrapper that owns the sweep's instruction (`reads.effect_wrapper_field`) now gates it, no other
+  feature and no new weight; the link's `certain` (False on Killing Wave) is the same fact on the
+  links' side. No scored sweep held an `unless_pay` before (the census: no card moves).
+- **The mass reanimations** (Living Death, Living End; Scrap Mastery's artifacts, Bringer of the
+  Last Gift's creature cards): the read scores the SWEEP only. The riders it reads are a draw, a
+  token or life the caster gets in the sweep's unit (`rider`), tokens the wiped players get back
+  (`refills`) and a token for each of your own creatures destroyed (`replaces_yours`); a return of
+  cards from a graveyard to the battlefield is none of them, so no rider is read, and a symmetric
+  return (each player puts back their own) would be no rider for the caster alone in any case
+  (the rider asks for something the caster gets and the wiped players do not).
+
+### The census (legal cards, the whole bulk, 35,447 cards, no errors; `census.txt`)
+
+Scored before 844 (Commander-legal 833), after 851 (840). OUT none. IN exactly the seven, all
+Commander-legal, and no other card. No card that had a score moves (844 stay, 0 moves). Barter in
+Blood stays unscored, and so do the 153 each-player edicts and the 6 beside a land edict.
+
+| card | score | creatures | breadth | lethal | one_sided | spares | narrow | flexible | cost | clean | cheap_clean |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| All Is Dust | −0.11 | 1 | 4 | 1 | 0 | 0 | 1 | 0 | 7 | 0 | 0 |
+| Living Death | 0.30 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 5 | 1 | 0 |
+| Killing Wave | 0.30 | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 8 | 0 (gated) | 0 |
+| Living End | 0.76 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 4 | 1 | 1 |
+| Scrap Mastery | −0.05 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 5 | 0 | 0 |
+| Bringer of the Last Gift | 0.33 | 1 | 1 | 1 | 0 | 1 | 0 | 0 | 8 | 0 (gated) | 0 |
+| Wave of Vitriol | 0.12 | 0 | 2 | 1 | 0 | 1 | 0 | 0 | 7 | 0 | 0 |
+| Wrath of God | 0.76 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 4 | 1 | 1 |
+| Damnation | 0.76 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 4 | 1 | 1 |
+| Austere Command | 0.34 | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 6 | 0 | 0 |
+| Plague Wind | 0.47 | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 9 | 1 | 0 |
+
+(bounce, small, cheap, repeat and rider are 0 on every row.) Killing Wave's cost 8 is its {B}
+plus `X_ASSUMED` 3 plus `_BOARD_X` 4, as for every X sweep; Bringer of the Last Gift's "if you
+cast it" (`WasCast`) gates it and its "all other creatures" spares its own body; Wave of Vitriol's
+nonbasic lands are no swept type, its `NotSupertype` predicate a class spared; Living End, with no
+mana cost, costs `NO_COST` 4 as every unpriced card.
+
+Four of the 55 precons hold one of the seven (each newly scored, none moving): Eldrazi Unbound and
+Eldrazi Incursion (All Is Dust), Sultai Arisen and Necron Dynasties (Living Death).
+
+### The hand recomputation (`hand-recomputation.txt`)
+
+From the weights (no intercept): All Is Dust = creatures 0.21 + breadth 4 × −0.02 + lethal 0.07 +
+narrow −0.17 (its "one or more colors", the `ColorCount` predicate) + cost 7 × −0.02 = −0.11;
+Living Death = 0.21 − 0.02 + 0.07 + cost 5 × −0.02 + clean 0.14 = 0.30. Both equal the census.
+
+### The callers (`callers.txt`)
+
+| card | `_sweeps_creatures` | `_sweeps_no_creatures` | keeps / kills a colorless commander | keeps / kills a colored one |
+|---|---|---|---|---|
+| All Is Dust | True | False | False / False | False / False |
+| Living Death | True | False | False / True | False / True |
+| Killing Wave | True | False | False / True | False / True |
+| Living End | True | False | False / True | False / True |
+| Scrap Mastery | False | True | False / False | False / False |
+| Bringer of the Last Gift | True | False | False / True | False / True |
+| Wave of Vitriol | False | True | False / False | False / False |
+
+(Kozilek, the Great Distortion and Atraxa, Praetors' Voice as the commanders.) Right by the
+cards: the five creature sweeps are board-wipe upgrade jobs (`issues._sweeps_creatures`), Scrap
+Mastery and Wave of Vitriol sweep no creature and are barred from unnamed board-wipe fills
+(`swaps`' `_sweeps_no_creatures`); Living Death, Living End and Bringer of the Last Gift sacrifice
+the commander for sure (Bringer spares only itself). Wrong by the cards: All Is Dust spares a
+colorless commander and sacrifices a colored one for sure, but `keeps_commander` and
+`kills_commander` read no colour predicate (only a chosen set, a type left out, a power line,
+the caster's own pick), so both answer False on both; Killing Wave's caster may pay X life to keep
+the commander, but `kills_commander` reads no gate and answers True.
+
+### The proof
+
+- The tests (`tests/mtg-utils/test_job_quality_board_wipe.py`, real cards): All Is Dust (−0.11),
+  Living Death (0.30) and Killing Wave (0.30, gated, no clean sweep) scored in the mode
+  `sacrifice`, every player's, lethal; Barter in Blood (reach one) unscored; Wrath of God 0.76
+  unchanged (`test_the_reference_sweeps_read_as_before`). Each was shown to fail with its condition
+  removed (`mutations.txt`): the `_mode` row gone fails the three; the controller branch gone
+  fails All Is Dust and Living Death (`ScopedPlayer`); the gate gone fails Killing Wave (0.44); the
+  looped population gone fails Killing Wave (no type, no sweep); the view's reach-one skip gone
+  fails Barter in Blood; the old exclusion restored fails the three.
+- Lint, format and `uvx ty check src/` clean. The whole mtg-utils suite under an empty HOME and
+  cache: 16,446 passed, 973 skipped; the whole deck-forge suite: 3,023 passed.
+- The quick comparison against main's baseline (`quick/`, `quick-verdict.txt`): numbers on 35,447
+  cards, link facts (0 loose or errored), lanes and both boards' need pages unchanged ("nothing the
+  tuner reads moved, as far as a quick dump can see"); the kit dumps no job read, so the census is
+  its proof.
+- The standing checks (`standing-checks-5d07586e-dirty.txt`, the docs uncommitted): PASS (a/b 40
+  of 40, c PASS).
+
+### What stays known wrong
+
+- All Is Dust's "one or more colors" is the `ColorCount` predicate, which the read takes as
+  `narrow` (a colour slice), so it reads −0.11, below Scrap Mastery, though it sweeps every
+  colored nonland permanent; and the callers read no colour (above).
+- Killing Wave: `kills_commander` answers True though the caster may pay to keep it; phase types
+  its life payment as `PayLife` `Fixed` 0 (the X dropped), which no read here uses.
+- Living End reads 0.76, a reference wipe at four mana, by `NO_COST`, though it is cast only by
+  suspend three turns after it is exiled (or by a cascade).
+- The mass return of Living Death, Living End, Scrap Mastery and Bringer of the Last Gift, the
+  reason most decks play them, is read by no feature of this read (the recursion read reads it).
+- Wave of Vitriol's basic land for each nonbasic land sacrificed (each player's, its controller's
+  option) is read as nothing.
+
+### Odd offers (both readings; nothing decided)
+
+- **Killing Wave's "unless they pay X life".** (a) As built: a gate (no clean sweep), 0.30.
+  (b) No gate: the caster pays for none of their own and every opponent's choice is theirs; a
+  clean sweep, 0.44. (c) Neither: STOP on the card for a feature the read lacks (a sweep each
+  player may buy their way out of).
+- **All Is Dust's colour predicate.** (a) As built: `narrow`, −0.11. (b) Not narrow ("one or more
+  colors" is every colored permanent, nearly every nonland one): 0.06 with no clean sweep, 0.20
+  with one.
+- **Living End's cost.** (a) As built: `NO_COST` 4, 0.76. (b) Its suspend cost {2}{B}{B} with
+  the three turns it waits, a sweep no deck casts on demand.
+- **A symmetric mass reanimation.** (a) As built: no rider (the riders are the caster's own
+  draw, token or life). (b) A rider where the caster's graveyard is fuller than the opponents'
+  (a deck read, which the read does not have).
