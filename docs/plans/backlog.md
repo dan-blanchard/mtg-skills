@@ -260,15 +260,18 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   by 0.95 a game for one creature spared (Divine Reckoning and Cataclysm alike). Slaughter
   the Strong's and Destined Confrontation's power bound is built (ADR-0070's amendment "a
   sweep that spares 'total power 4 or less' reads what real players lost").
-- **The power bound's reading** (ADR-0070's amendment "a sweep that spares 'total power 4 or
-  less' reads what real players lost": its "What stays known wrong" and "Odd offers"): the
-  table is conditional on a player's creature count and is read over the board's spread
-  every own turn pooled, the path a kept count takes, while real casters cast it into
-  bigger boards (3.67 creatures on average against limited's pooled 1.60): on limited one
-  use reads 0.92 of the opponent's creatures where a real cast took 2.37; no reading of
-  the moment its player picks is built for a power-bounded or kept-count sweep (Divine
-  Reckoning, Duneblast alike). The thin one-creature row (0.716 on 25 casts) is read as
-  measured. A count past the table's floor keeps the last row's kept creatures (stated).
+- **The power bound's reading runs low off limited** (ADR-0070's amendment "a sweep that
+  spares 'total power 4 or less' reads what real players lost", fix round 1, the
+  coordinator's G164; its "What stays known wrong" and "Odd offers"): on limited a use reads
+  the measured loss a cast (2.366 opposing creatures); on Brawl and Commander the table is
+  carried to the board a timed sweep is cast into, read at a mean count between its rows,
+  and runs LOW: the same reading on limited gives 1.512 where the card measured 2.366 (36%
+  low), since players hold this card for bigger boards than a plain sweep's (4.05 creatures
+  a player on the measured casts against the path's 2.86) and the convex table read at a
+  mean loses against the real spread. Measuring the board an asymmetric sweep is cast into,
+  and how often, is a later measurement; do not scale the carried reading by limited's
+  ratio. The thin one-creature row (0.716 on 25 casts) is read as measured. A count past the
+  table's floor keeps the last row's kept creatures (stated).
 - **`targets_player` left** (fix round 1, item M2): "Comet deals damage … to a creature or
   player" (Comet, Stellar Pup's 4 or 5) names a player with no "target" (CR 115.10a), typed
   as phase types "target creature or player": no structure tells them apart; held.

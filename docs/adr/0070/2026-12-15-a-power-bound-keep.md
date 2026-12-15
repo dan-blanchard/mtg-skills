@@ -22,6 +22,11 @@ creatures a game). Every card's text below is from `uv run proof-kit card`.
   Confrontation, corrected the way kill spells are (what is lost on matched turns without
   the card subtracted); limited's table, carried to Commander and Brawl marked carried.
   The measured table of what a player could keep (rules C / B / A) stays as the bracket.
+- 2026-12-15, the coordinator's G164 (fix round 1; the owner is told and can overturn it):
+  on the limited boards, the population the measurement was made on, one use reads the
+  card's own measured loss a cast; on Brawl and Commander, carried, the by-count table at
+  the count a player holds on the board a timed sweep is cast into; the carried reading is
+  said plainly to run low, and is not scaled up by limited's ratio.
 
 ### The rules (`rules-lookup`, the rules file of 2026-06-19)
 
@@ -87,52 +92,74 @@ byte for byte; `test_links_power_bound_keep.py` pins its sha256. It carries, as
 `general_inputs.json` does, `per`, `population`, `source`, `status`, a `boards` flag
 (limited measured, Brawl and Commander carried), the bound (4, the measured card's text),
 and per side and row the casts, the real and control means, the value, its sd, its 95%
-range, the control levels and a thin mark (under 30 casts); the rule past the table
+range, the control levels and a thin mark (under 30 casts), and each side's pooled loss a
+cast over every cast (read on limited by the fix round's reading); the rule past the table
 (stated) and for another bound (carried).
 
-### The reading (commit 25577394)
+### The reading (commit 55eccec5, fix round 1; first built in 25577394)
 
-By the house's convention for a sweep that spares a kept count (`Board.past_kept`, Divine
-Reckoning's and Duneblast's path), which the brief named: one use takes, from each player
-on a side, the measured loss for that player's creature count (`impact.power_kept_at`; the
-non-casting player's table for opponents, the caster's for your own side), over the
-board's measured spread of creature counts (`Board.power_kept_loss`), on the turn the
-spread is read at: for a timed use, a spell, every own turn pooled (`per_use`'s
-`spread_turn`). Such a sweep is no timed sweep (`impact._timed_sweep`: it keeps some of an
-opponent's creatures, as Divine Reckoning does), so its uses are the plain spell row's.
+Such a sweep is timed as one (`impact._timed_sweep` no longer refuses a power bound), so its
+uses are the timed-sweep class's ("sweep_spell": E29's sweep row with rule C's delay, the
+cast turns Wrath of God reads: `uses_by_turn`, `spell_class`, `_readings`). In
+`impact.per_use`:
 
-- Past the table: a count at or past the open last row's floor (6) keeps the creatures
-  that row kept, its mean count less its value (2.231 an opponent, 2.752 the caster), and
-  loses every other (`past_the_table`, STATED): 6: 3.768, 7: 4.768, 10: 7.768 for an
-  opponent; the measured row for exactly 6, 3.822 on 102 casts, sits 0.054 above it. The
-  Commander and Brawl spreads hold "6 or more" at 7 (stated), limited's runs to 10.
-- No creature, nothing lost. A bound other than 4 would read this table, carried; no
-  card has one.
-- Carried: `Board.power_kept_status(bound, count)` gives `measured` on limited, `carried`
-  on Brawl and Commander and for another bound, `stated` at or past the floor, from the
-  file's flags. No output reports it yet (as `Board.names_carried`).
+- On the board the table was measured on (`Board.power_kept_status(bound) == "measured"`:
+  limited), one use takes from each player the measured loss a cast, the non-caster's
+  pooled figure for each opponent (2.3656) and the caster's for your own side (0.3456)
+  (`impact.power_kept_pooled`, the file's `pooled`): the measurement itself, applied to the
+  population it was measured on, no table lookup.
+- On another board (carried: Brawl, Commander), the by-count table at the count a player
+  holds on the board a timed sweep is cast into, the board Wrath of God's own path reads:
+  for each opponent `Board.timed_sweep` times `Board.mean_on("theirs", cast turn)` (each
+  cast turn of the class's uses), for your own side your creatures as a plain sweep reads
+  them (`Board.creatures_on("yours")`, 2.73 on Commander). The path carries a mean count a
+  player, not a spread, so the table is read on the line between its two whole rows
+  (`impact.power_kept_at`, stated).
+- Past the table: a count at or past the open last row's floor (6) keeps the creatures that
+  row kept, its mean count less its value (2.231 an opponent, 2.752 the caster), and loses
+  every other (`past_the_table`, STATED). No carried board reads a count that high (the
+  largest, Commander's, 4.35 a player).
+- No creature, nothing lost. A bound other than 4 reads this table, carried; no card has one.
+- Marks: `Board.power_kept_status(bound, count)` gives `measured` on limited, `carried` on
+  Brawl and Commander and for another bound, `stated` at or past the floor, from the file's
+  flags. No output reports it yet (as `Board.names_carried`). `Board.power_kept_loss`, the
+  first reading's, is deleted.
+- The binding check holds by construction: on limited a use is 2.3656 opposing creatures
+  (the measured pooled loss a cast; every single cast 2.371) and 0.3456 of your own (the
+  caster's measured, thin above three).
 
 ### The census
 
 `~/mtg/tuner-work/cause-graph/impact/power-bound-keep-build/` (`census.py`,
-`census_report.py`, `census.json`, `census.txt`): every card of the kit baseline's pool
-(35,447, main e20b32bf), every leave link on the controller's share and another player's,
-built on main and on the branch, 0 errors on either.
+`census_report.py`, `census.json`, `census.txt`, rerun on 55eccec5): every card of the kit
+baseline's pool (35,447, main e20b32bf), every leave link on the controller's share and
+another player's, built on main and on the branch, 0 errors on either.
 
 - Link facts change on exactly two cards, both shares: Slaughter the Strong and Destined
   Confrontation, `keeps_power` None to 4 on the `ChooseAndSacrificeRest` link; no other
   card carries the fact.
-- Removal numbers, theirs / yours, before and after:
+- Removal numbers, opposing / own creatures a game (and a use), before the slice, as first
+  built (25577394), and now; Wrath of God beside them:
 
-| board | Slaughter the Strong | Destined Confrontation |
-|---|---|---|
-| Commander | 5.8173 / 2.1111 to 2.3326 / 0.7757 | 6.1879 / 1.9960 to 2.2913 / 0.7620 |
-| Brawl | 1.3754 / 1.3410 to 0.5812 / 0.4247 | 1.3831 / 1.2363 to 0.5630 / 0.4114 |
-| limited | 1.7594 / 1.4004 to 0.7020 / 0.5404 | 1.9251 / 1.4113 to 0.6792 / 0.5229 |
+| board | card | before | first built | now, a game | now, a use |
+|---|---|---|---|---|---|
+| Commander | Slaughter the Strong | 5.8173 / 2.1111 | 2.3326 / 0.7757 | 3.1566 / 0.5419 | 4.0820 / 0.7007 |
+| Commander | Destined Confrontation | 6.1879 / 1.9960 | 2.2913 / 0.7620 | 3.3343 / 0.5123 | 4.5604 / 0.7007 |
+| Commander | Wrath of God | 6.1879 / 1.9960 | same | same | 8.4633 / 2.7300 |
+| Brawl | Slaughter the Strong | 1.3754 / 1.3410 | 0.5812 / 0.4247 | 0.6941 / 0.2070 | 0.9938 / 0.2963 |
+| Brawl | Destined Confrontation | 1.3831 / 1.2363 | 0.5630 / 0.4114 | 0.6841 / 0.1908 | 1.0623 / 0.2963 |
+| Brawl | Wrath of God | 1.3831 / 1.2363 | same | same | 2.1479 / 1.9200 |
+| limited | Slaughter the Strong | 1.7594 / 1.4004 | 0.7020 / 0.5404 | 1.5775 / 0.2305 | 2.3656 / 0.3456 |
+| limited | Destined Confrontation | 1.9251 / 1.4113 | 0.6792 / 0.5229 | 1.5898 / 0.2323 | 2.3656 / 0.3456 |
+| limited | Wrath of God | 1.9251 / 1.4113 | same | same | 2.8646 / 2.1000 |
 
-- Rows: both stay in every removal row. Both stay board wipes on Commander (one use takes
-  2.7225 of the opponents' creatures against the line 2) and limited (0.9203 against
-  0.75), and leave Brawl's wipe row (0.7343 against 0.75).
+  A use of either card takes, of what a full sweep (Wrath of God) takes there: on limited
+  0.826 (the measured 2.366 against the 2.865 creatures the timed-sweep path reads; the
+  measured casts' own boards held about 4.05), on Commander 0.482 and 0.539, on Brawl
+  0.463 and 0.495.
+- Rows: both stay in every removal row and every board-wipe row: one use of the opponents'
+  creatures 4.08 and 4.56 against Commander's line of 2, 0.99 and 1.06 against Brawl's
+  0.75, 2.37 against limited's 0.75 (the first build took both out of Brawl's).
 - Lanes: none read the fact (both hold `keep_n_wrath|each|`, `mass_removal|you|creature`
   and `mass_removal|you|`, unchanged).
 - The job read (`job_quality.job_score`, every job, on both cards and eight neighbours:
@@ -141,101 +168,124 @@ built on main and on the branch, 0 errors on either.
   Destined Confrontation 0.41).
 - Need pages: in the quick comparison below.
 - The 55 scored precons: one holds a mover, Abzan Armor (Slaughter the Strong; `decks.txt`).
-  Its ten removal cards now read 3.56 removals a game, under the Commander stopgap floor
-  3.76 (they read about 4.2), two cards short: `tests/deck-forge/test_budgets.py`'s
-  printed-precon test follows.
+  Its ten removal cards' removals a game against the Commander stopgap floor 3.76: before
+  the slice about 4.21 (over); as first built 3.56 (under, two cards short); now 3.71 (under
+  by 0.05, one card short); under the rejected readings below, the pooled loss on every
+  board about 4.15 (over), the spread at the cast turns about 3.65 (under).
+  `tests/deck-forge/test_budgets.py`'s printed-precon test follows.
 
-### The hand recomputation (`hand-recomputation.txt`, `hand.py`, `hand-inputs.txt`)
+### The hand recomputation (`hand-recomputation-r1.txt`, `hand_r1.py`, `hand-inputs-r1.json`, `hand_inputs_r1.py`)
 
-Slaughter the Strong on the Commander board, the opponents' side: uses 0.8568 (`cast_by(3)`,
-the plain spell row: E29's arrival, measured on limited, modelled for Commander) x 3
-opponents (stated board) x the table (carried) over one opponent's pooled spread (E24's
-engine games, measured, rough; "6 or more" at 7, stated): 0.2317x0.7162 + 0.1413x0.9197 +
-0.0785x1.5936 + 0.0469x2.2420 + 0.0278x2.9805 + 0.0626x4.7684 = 0.90750, so 2.33265; code
-2.3326490, inside [2.313, 2.353], which rules out the full sweep (5.8173), one kept a player
-(2.3797), two kept (1.4618), the spread at rule C's cast turns (2.8286) and the cast
-population's own pooled loss (6.0805). Your side: 0.8568 x (0.2301x0.0632 + 0.16x0.3166 +
-0.0999x0.8428 + 0.0684x1.8057 + 0.0458x2.716 + 0.1196x4.2482 = 0.90538) = 0.77573, code
-0.7757308. Destined Confrontation the same with uses 0.8416 (`cast_by(4)`): 2.29127 and
-0.76197, code 2.2912668 and 0.7619690. Wrath of God by the same arithmetic: your side
-0.73114 x 2.73 = 1.99601 (code 1.9960122), the opponents' side its timed sweep, 6.18786,
-both unchanged; the table takes 0.599 of one opponent's pooled mean count (1.5146) a use.
+Slaughter the Strong on the Commander board, carried, the opponents' side: the sum over its
+cast turns (the timed-sweep class's uses, 0.77329 in all: E29's sweep row with rule C's
+delay, measured on limited, modelled for Commander) of the turn's uses x 3 opponents
+(stated board) x the table (carried) read at 1.233 (`timed_sweep`, measured on limited
+within a turn) x one opponent's mean count that turn (E24's engine games, measured, rough),
+between its two whole rows: turn 6, uses 0.1033, a board of 2.391, rows 2 to 3, 1.1834;
+turn 7, 0.1008, 2.878, rows 2 to 3, 1.5116; turn 8, 0.0877, 3.162, rows 3 to 4, 1.6983;
+... (thirteen turns, every one in the file): 3.15658 a game, 4.0820 a use; code 3.1565785,
+inside [3.125, 3.188], which rules out the full sweep (5.8173), the first reading (2.3326),
+the spread at the cast turns (2.8286) and the pooled loss a cast on every board (5.4879).
+Your side: uses 0.77329 x the caster's table at 2.73 (rows 2 to 3: 0.3166 + 0.73 x 0.5262 =
+0.70073) = 0.54186, code 0.5418644. Destined Confrontation the same at its own cast turns
+(uses 0.73114): 3.33432 and 0.51233, code 3.3343158 and 0.5123288. Wrath of God by the same
+arithmetic, no keep: the sum of uses x 3 x 1.233 x the mean, 6.18786 (code 6.1878611), and
+0.73114 x 2.73 = 1.99601 (code 1.9960122), unchanged.
 
-### Proof
+### Proof (fix round 1, on 55eccec5)
 
 - Tests on real cards (`tests/mtg-utils/test_links_power_bound_keep.py`, through
-  `mtg_utils.testkit`, numbers through `impact` inside two-sided ranges around the hand
-  values): the bound read from each card's tree (`reads.total_power_kept` on the node, 4,
-  equal to the link's `keeps_power`; no kept count); no power bound on Archfiend of
-  Depravity, Cataclysm, Divine Reckoning or Wrath of God; the data file's digest; what the
-  input says of itself (per, population, source, status, boards, bound; each row's range
-  holds its value; thin under 30 casts); the table read as measured below the floor and by
-  the stated rule past it; the marks (limited measured, Brawl and Commander carried,
-  another bound carried, a count past the floor stated); both cards' numbers on Commander
-  and limited; Wrath of God and Divine Reckoning as before on both boards; every counted
-  link one the builder built, carrying the bound. Each fails with its fix removed
-  (`mutations.txt`, `mutations.py`: five mutations, each restored after: the link fact
-  dropped fails 8 tests, the number's branch off 4, the data file changed 1, the carried
-  mark ignored 1, the rule past the table flat 3). `test_links_keep_n.py`'s Slaughter the
-  Strong row keeps no kept count (its comment points here). No misparse row, so no canary.
+  `mtg_utils.testkit`, numbers through `impact` and `card_per_use`): the bound read from
+  each card's tree (`reads.total_power_kept` on the node, 4, equal to the link's
+  `keeps_power`; no kept count); no power bound on Archfiend of Depravity, Cataclysm, Divine
+  Reckoning or Wrath of God; the data file's digest; what the input says of itself; the
+  table read as measured below the floor, by the stated rule past it and on the line
+  between two rows; the marks (limited measured, Brawl and Commander carried, another bound
+  carried, a count past the floor stated); THE BINDING CHECK, on limited a use of either
+  card equal to the data file's pooled loss a cast on each side (read from the file, not
+  typed), the class `sweep_spell` and a game the timed-sweep uses times it; the carried
+  Commander and Brawl numbers inside 1% of the hand values; Wrath of God and Divine
+  Reckoning as before on Commander and limited; every counted link one the builder built,
+  carrying the bound. Each fails with its fix removed (`mutations-r1.txt`, `mutations.py`:
+  eight mutations, each restored after: the link fact dropped fails 10 tests, the number's
+  branch off 6, the data file changed 1, the carried mark ignored 5, the rule past the
+  table flat 1, the measured board reading the table 2, no interpolation 5, not timed as a
+  sweep 6). `test_links_keep_n.py`'s Slaughter the Strong row keeps no kept count. No
+  misparse row, so no canary.
 - `tests/deck-forge/test_budgets.py`: the printed Abzan Armor precon's ten removal cards
-  read 3.56 removals a game, under the stopgap floor, two cards short (eight under the
-  old five); the test is renamed `test_a_printed_precon_against_the_stopgap_and_five`.
+  read 3.71 removals a game, just under the stopgap floor, one card short (seven under the
+  old five); the test is `test_a_printed_precon_against_the_stopgap_and_five`.
 - The census above: two cards' link facts, no others; 0 errors.
-- The quick comparison against main e20b32bf's baseline (`quick-25577394/`,
-  `quick-verdict.txt`): numbers moved on exactly the census's two cards (theirs, yours,
-  events and wipe_row); lanes changed on 0 cards; card basics on 0; 0 loose or errored
-  links; link facts differ on every card with a leave link (9,888), the new field written
-  on every link, of which the census shows the two above change; need pages (Commander
-  313 of 503, Historic Brawl 186 of 342) change only by the two cards' values and places
-  (`need-pages.txt`, `need_pages.py`: each stays on the same pages and moves down on every
-  one; no other card's value or membership changes); the clean-card samples equal.
-- The standing checks (`standing-checks-25577394.txt`): PASS (a/b 40 PASS, c PASS), equal
-  to the last run's on main's ancestor 5b7b7a79 but for the commit and run time.
-- The whole mtg-utils suite 16,398 passed, 973 skipped; the whole deck-forge suite 3,023
-  passed (under an empty HOME and cache; `pytest-mtg-utils.txt`, `pytest-deck-forge.txt`);
-  ruff, ruff format and `ty` clean.
+- The quick comparison against main e20b32bf's baseline (`quick-55eccec5/`,
+  `quick-verdict-r1.txt`): numbers moved on exactly the census's two cards (theirs, yours,
+  events; no row moves, wipe_row moved in the first build only); lanes changed on 0 cards;
+  card basics on 0; 0 loose or errored links; link facts differ on every card with a leave
+  link (9,888), the new field written on every link, of which the census shows the two
+  above change; need pages (Commander 313 of 503, Historic Brawl 186 of 342) change only by
+  the two cards' values and places (`need-pages-r1.txt`, `need_pages.py`); the clean-card
+  samples equal.
+- The standing checks (`standing-checks-55eccec5.txt`): PASS (a/b 40 PASS, c PASS), equal
+  to the first build's (25577394) but for the commit and run time. Against the last run on
+  main's ancestor 5b7b7a79 one informational row of check b differs (the "enters" group
+  0.997 to 0.998, the twenty new sets' rank 0.515 to 0.517), by Detention Sphere (OTJ,
+  0.4076 to 0.6485 per seen copy), which main's distinct-from slice moved in e20b32bf; no
+  card-set of the checks is one of this slice's cards. (The first hand-back called the run
+  equal to 5b7b7a79's; it was not, by that row.)
+- The whole mtg-utils suite 16,400 passed, 973 skipped; the whole deck-forge suite 3,023
+  passed (each in the foreground of its own command, under an empty HOME and cache;
+  `pytest-mtg-utils-r1.txt`, `pytest-deck-forge-r1.txt`); ruff, ruff format and `ty` clean.
 
 ### What stays known wrong
 
-- The table is conditional on a player's creature count and is read over the board's
-  spread every own turn pooled, while real casters cast it into bigger boards (3.67
-  creatures on average against limited's pooled 1.60): on limited one use reads 0.920 of
-  the opponent's creatures where a real cast took 2.366. The same holds for Divine
-  Reckoning's and Duneblast's kept counts; no reading of the moment its player picks is
-  built for a sweep that keeps some (the timed-sweep reading, rule C and the 1.233 within a
-  turn, is measured on full sweeps).
-- The caster's rows above three are thin (5: 27 casts, 6 or more: 18) and the one-creature
-  opposing row is thin (25 casts).
+- THE CARRIED READING RUNS LOW. On limited the same reading (the table at the board a timed
+  sweep is cast into) gives 1.512 opposing creatures a use where the card measured 2.366, 36%
+  low (`timed-probe.txt`), for two reasons: players hold this card for bigger boards than a
+  plain sweep's (4.05 creatures a player on the measured casts, 3.67 on the readable boards
+  of `real_kept.json`, against the path's 2.86), and a table read at a mean count loses some
+  against the real spread (the table is convex: read at the measured casts' own mean, 4.05,
+  it gives 2.277, not 2.366). Brawl's and Commander's true figures are therefore somewhere
+  above the carried ones. Measuring the board an asymmetric sweep is cast into, and how
+  often, is a later measurement; the carried reading is not scaled up by limited's ratio,
+  since a later, fuller cast also reaches fewer games and nothing measures that.
+- Your own side off limited reads the table at your creatures as a plain sweep reads them
+  (2.73 on Commander), not at the turn it is cast; on limited the path's 0.369 a use against
+  the measured 0.346 (+7%), the caster's rows thin above three (5: 27 casts, 6 or more: 18).
+- The thin one-creature opposing row (25 casts) is read as measured where a carried board's
+  count falls below two.
 - Past the table the kept count is held at the last row's (stated); the open row's mean
-  count is the readable boards' (`real_kept.json`), not the baseline's own casts'.
+  count is the readable boards' (`real_kept.json`), not the baseline's own casts'; no board
+  reads it now.
 - Commander and Brawl read limited's two-player table, carried; a four-player board's
   choices (each player chooses knowing the earlier choices, CR 101.4) are not measured.
 
 ### Odd offers (both readings; nothing decided)
 
-Numbers `alt-readings.txt` (`alt_readings.py`), opposing / own side; Commander, Brawl,
-limited.
+Rejected alternatives (the coordinator's G164), each with its Commander number, opposing /
+own a game (`alt-readings.txt`, `alt_readings.py`; the first two at the plain spell row's
+uses, as first built):
 
-- The thin one-creature opposing row (0.716 on 25 casts, high because casters aim the
-  card at a lone big creature): (a) as built, measured; Slaughter the Strong 2.3326,
-  0.5812, 0.7020; Destined Confrontation 2.2913, 0.5630, 0.6792. (b) read at the
-  two-creature row's share (0.920 / 2 = 0.460): 2.1800, 0.5360, 0.6490; 2.1413, 0.5193,
-  0.6279. Your side unchanged.
-- The moment its player picks: (a) as built, the spread every own turn pooled (the kept
-  count's path). (b) the spread at rule C's cast turns (the timed sweep's measured delay,
-  no within-turn factor): Slaughter the Strong 2.8286 / 0.8568, 0.6740 / 0.5045, 0.8145 /
-  0.6697; Destined Confrontation 3.0059 / 0.9283, 0.6787 / 0.5140, 0.8933 / 0.7595. (c)
-  the measured cast population's own pooled loss a cast (2.366 an opponent, 0.346 the
-  caster) times the board's players and the uses: 6.0805 / 0.2961, 1.8723 / 0.2735,
-  1.8044 / 0.2636; 5.9727 / 0.2909, 1.8137 / 0.2650, 1.7459 / 0.2551 (the caster's
-  pooled figure counts the casts with no creature of their own).
-- Past the table: (a) as built, the last row's kept count held (stated); (b) the "6 or
-  more" row flat for every count at or past 6: Slaughter the Strong 2.3186 / 0.7416,
-  0.5776 / 0.4076, 0.7000 / 0.5285; Destined Confrontation 2.2774 / 0.7284, 0.5595 /
-  0.3949, 0.6773 / 0.5114.
-- The caster's figure: (a) as built, corrected (pooled 0.346); (b) the record's 0.357,
-  the same casts before the baseline is subtracted (0.011 a cast; the by-count rows move
-  by at most 0.03).
-- Brawl's board-wipe row: as built, both cards leave it, one use 0.7343 of the opponent's
-  creatures against the line 0.75, by 0.016.
+- The first reading, the table over the spread every own turn pooled (the kept count's
+  path): 2.3326 / 0.7757 and 2.2913 / 0.7620. Rejected: it did not reproduce the
+  measurement on its own population (limited 0.92 a use against 2.366 a cast).
+- The spread at rule C's cast turns: 2.8286 / 0.8568 and 3.0059 / 0.9283. Rejected: no
+  piece of the timed-sweep path carries a spread at the cast turn, and the turn's spread is
+  the plain board, without the fuller board a timed sweep is cast into (`timed_sweep`).
+- The measured pooled loss a cast on every board (at the timed-sweep uses now read):
+  5.4879 / 0.2672 and 5.1888 / 0.2527. Rejected off limited: it carries limited's casts'
+  boards (4.05 creatures a player) to boards whose own counts differ, scaling by nothing
+  measured.
+
+Remaining offers on the carried reading (`alt-readings-r1.txt`, `alt_r1.py`):
+
+- The thin one-creature opposing row (0.716 on 25 casts, high because casters aim the card
+  at a lone big creature): (a) as built, measured; Commander 3.1566 and 3.3343, Brawl 0.6941
+  and 0.6841. (b) read at the two-creature row's share (0.920 / 2 = 0.460): Commander 3.0636
+  and 3.2718, Brawl 0.6630 and 0.6691. Your side unchanged; limited unchanged (it reads the
+  pooled loss).
+- The "6 or more" row: (a) as built, the last row's kept count held past the floor (stated);
+  (b) the row's value flat. No board's reading reaches six creatures a player now (the
+  largest 4.35), so neither moves a number.
+- The caster's figure: (a) as built, corrected (pooled 0.346); (b) the record's 0.357, the
+  same casts before the baseline is subtracted (0.011 a cast); limited's own side a game
+  0.2305 against 0.2381 for Slaughter the Strong.
+
