@@ -5797,9 +5797,11 @@ def best_by_ability[V](
     choice among alternatives is made by). ``floor``: an ability, a use from
     the hand, a trigger with no rate and an ability that ends the card are
     each worth no less than ``zero`` (the scalar numbers' reading); without
-    it a value is taken as it is, below zero too, and an alternative the card
-    does not have is no alternative (the life number's: a drawback is
-    worth less than nothing)."""
+    it a value is taken as it is, below zero too, an alternative the card
+    does not have is no alternative, and a trigger with no rate whose value
+    is below zero is added to the face as a drawback, never weighed as an
+    alternative (the life number's: a drawback is worth less than
+    nothing)."""
     faces: dict[str, dict[str, V]] = {}
     for got, link in scored:
         face, ability = sum_key(link)
@@ -5831,7 +5833,19 @@ def best_by_ability[V](
             cast, total(v for key, v in values.items() if key.startswith("graveyard:"))
         )
         hand = best(v for key, v in values.items() if key.startswith("hand:"))
-        alt = best(v for key, v in values.items() if key.startswith("alt:"))
+        alts = [v for key, v in values.items() if key.startswith("alt:")]
+        if not floor:
+            # with no floor, a trigger with no rate whose value is below zero
+            # is a drawback the card brings with its main effect, no
+            # alternative to it: added, at the share of games its event
+            # comes where the face has a main effect of its own (City of
+            # Brass; Illusions of Grandeur's leave loss)
+            drawbacks = [v for v in alts if worth(v) < 0]
+            alts = [v for v in alts if worth(v) >= 0]
+            if drawbacks:
+                lost = total(drawbacks)
+                cast = plus(cast, times(lost, event_rate) if worth(cast) > 0 else lost)
+        alt = best(alts)
         if alt is not None and worth(cast) > 0:
             scaled = times(alt, event_rate)
             alt = cast if worth(cast) < worth(scaled) else scaled

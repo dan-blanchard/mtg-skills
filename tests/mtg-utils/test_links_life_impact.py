@@ -40,11 +40,12 @@ def _moved(name: str, board=COMMANDER) -> life_impact.LifeMoved:
     return life_moved(test_card(name), board)
 
 
-def _cast(name: str, board=COMMANDER) -> float:
+def _cast(name: str, board=COMMANDER, mana: float | None = None) -> float:
     """The share of seen copies cast (``impact.cast_by``'s rule, assembled
-    here from the board's measured arrival and reach)."""
+    here from the board's measured arrival and reach), at the card's mana
+    value or at ``mana`` where a one-shot use asks more than the card."""
     card = test_card(name)
-    mv = printed_value(card)
+    mv = printed_value(card) if mana is None else mana
     cls = arrival_class(stays_as(card))
     return sum(
         share * board.reaches[turn]
@@ -269,3 +270,29 @@ def test_the_code_holds_no_input_number_of_its_own():
         and not isinstance(node.value, bool)
     }
     assert numbers <= {0, 1}
+
+
+# ── fix round 1 ───────────────────────────────────────────────────────────────
+
+
+def test_a_mandatory_drawback_on_an_unrated_trigger_keeps_its_sign():
+    """City of Brass: "Whenever this land becomes tapped, it deals 1 damage
+    to you." A trigger on an event the board has no rate for is summed apart
+    as an alternative (``impact.sum_key``'s ``alt:``); a value below zero is
+    a drawback the card brings, added, never dropped. Hand recomputation: 1
+    life once, in the share of seen copies cast, times the delivered
+    share."""
+    moved = _moved("City of Brass")
+    assert moved.yours == pytest.approx(-1 * _cast("City of Brass") * SHARE, rel=1e-9)
+    assert -0.9 < moved.yours < -0.8
+
+
+def test_a_leave_loss_is_counted_beside_the_gain():
+    """Illusions of Grandeur: "When this enchantment enters, you gain 20 life.
+    When this enchantment leaves the battlefield, you lose 20 life." The
+    leave loss, a trigger with no rate, is added to the gain at the board's
+    event share, never weighed against it."""
+    card = test_card("Illusions of Grandeur")
+    moved = life_moved(card, COMMANDER)
+    gain = 20 * _cast("Illusions of Grandeur") * SHARE
+    assert 0 < moved.yours < gain - 1
