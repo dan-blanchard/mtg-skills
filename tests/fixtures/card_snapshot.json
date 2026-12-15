@@ -1324583,6 +1324583,156 @@
     "type_line": "Sorcery"
    }
   },
+  "Selective Obliteration": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose.",
+       "duration": null,
+       "effect": {
+        "choice_type": "Color",
+        "persist": false,
+        "type": "Choose"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "player_scope": {
+        "type": "All"
+       },
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "description": "exile each permanent unless it's colorless or it's only the color its controller chose (unless: it's colorless or it's only the color its controller chose)",
+         "name": "Unsupported unless clause",
+         "type": "Unimplemented"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Colorless",
+       "Colorless"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "f0c21e73-8db1-4ede-bea5-1dcd4b3cef01"
+      ]
+     },
+     "name": "Selective Obliteration",
+     "non_ability_text": null,
+     "oracle_text": "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose.",
+     "power": null,
+     "printings": [
+      "M3C"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-06-07",
+       "text": "For example, say you control a colorless creature, a blue creature, a green creature, and a creature that's both blue and green. No matter what you choose, your colorless creature will not be exiled, and your creature that's both blue and green will be exiled. If you choose blue or green, the creature you control that is only that color will not be exiled. It doesn't matter what anyone else chooses."
+      },
+      {
+       "date": "2024-06-07",
+       "text": "Lands have no mana cost, so they are colorless unless an effect states otherwise. The colors of mana that a land can produce do not affect that land's color."
+      },
+      {
+       "date": "2024-06-07",
+       "text": "No matter what color any player chooses, all multicolored permanents will be exiled."
+      },
+      {
+       "date": "2024-06-07",
+       "text": "Players decide and announce in turn order, starting with the active player, which color they are choosing. Players later in the turn order will know which colors were chosen by players before them."
+      },
+      {
+       "date": "2024-06-07",
+       "text": "The colors chosen by players affect only whether or not permanents they control will be exiled. That choice does not affect whether particular permanents controlled by other players will be exiled."
+      }
+     ],
+     "scryfall_oracle_id": "9f95027a-5f04-48b4-99a0-8913be3a520a",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 5.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{3}{C}{C}",
+    "name": "Selective Obliteration",
+    "oracle_id": "9f95027a-5f04-48b4-99a0-8913be3a520a",
+    "oracle_text": "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose.",
+    "type_line": "Sorcery"
+   }
+  },
   "Selenia, Dark Angel": {
    "phase_records": [
     {

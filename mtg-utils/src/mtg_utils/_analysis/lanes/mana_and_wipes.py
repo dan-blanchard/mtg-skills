@@ -1054,9 +1054,52 @@ def _discard_outlet(tree: ConceptTree) -> list[Signal]:
 
 
 def _mass_removal(tree: ConceptTree) -> list[Signal]:
-    """mass_removal — a BOARD WIPE (CR 115.10 / 701.8 / 701.21a / 406.1). Five
-    typed arms, each anchored on phase's first-class mass tag (the
-    counter_kind=='all' discriminator of the old IR, carried structurally):
+    """``mass_removal|you|``: a board wipe — removal that reaches every
+    permanent its filter names, no planeswalker's ultimate, no rider on one
+    object, not one creature's combat ("Destroy all creatures" — Wrath of God;
+    "deals 2 damage to each creature" — Pyroclasm; "Exile all nonland
+    permanents"; "Each player sacrifices all permanents they control that are
+    one or more colors" — All Is Dust; an overloaded Damn, CR 702.96a), not a
+    return to hand (``mass_bounce``), not lands alone (land destruction), not
+    damage to battles alone and not a continuous toughness change
+    (``population_shrink``). A view over the derived links (ADR-0070): the
+    ``links.labels.sweeps_away`` label, which states each condition once. An
+    edict each player makes ("Each player sacrifices two creatures of their
+    choice" — Barter in Blood) is ``edict_makers``' alone (the coordinator's
+    G152), and a sweep riding on one object (Maelstrom Pulse's "and all other
+    permanents with the same name") or of the card's own combat (Abu Ja'far)
+    is none (the owner's rulings (2) and (3) of 2026-12-13).
+
+    The subject ``creature`` is the ``links.labels.kills_en_masse`` label, a
+    sweep of the key whose creatures die (CR 700.4: put into a graveyard from
+    the battlefield; not an exile, a return to hand or an artifact sweep), the
+    sweep half of a mass-death turn ``mass_death_payoff`` reads. A card the
+    links cannot read yet keeps either by a bridge-ledger row. Scope "you".
+    """
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links, kills_en_masse
+
+    links = key_view_links(tree, "mass_removal")
+    if not links:
+        return []
+    hit = [Signal("mass_removal", "you", "", "", tree.name, "high")]
+    if any(kills_en_masse(link) for link in links):
+        hit.append(Signal("mass_removal", "you", "creature", "", tree.name, "high"))
+    return hit
+
+
+#: ``(unit, effect)`` pairs, in tree order: the effects a sweep walk reads as a
+#: sweep, each with the ability unit that holds it.
+SweepEffects = tuple[tuple[AbilityUnit, ConceptNode], ...]
+
+
+def mass_removal_effects(tree: ConceptTree) -> SweepEffects:
+    """Every ``(unit, effect)`` read as a board wipe (memoized on the tree): the
+    board-wipe job read's walk (the ``mass_removal`` key reads the links
+    instead, :func:`_mass_removal`). Five typed arms, each anchored on
+    phase's first-class mass tag (the counter_kind=='all' discriminator of
+    the old IR, carried structurally):
 
     * ``DestroyAll`` over a battlefield permanent type (Wrath of God);
     * ``ChangeZoneAll`` → Exile with no graveyard origin (Merciless
@@ -1098,7 +1141,7 @@ def _mass_removal(tree: ConceptTree) -> list[Signal]:
       zone-change verb from DESTROY (CR 701.8) — the permanent moves to the
       graveyard by its controller's own action, not the effect's — but the
       RESULT (the board is swept) is the same "clears the battlefield" shape
-      as the other three arms, so it belongs in this lane, not a new one.
+      as the other three arms, so it belongs in this walk.
       The tag's own ``sacrifice_filter`` core-types gate (never ``Land`` —
       matches the type gate below) is the only guard needed: unlike the
       DestroyAll/ChangeZoneAll arms there is no ``ctrl == "You"``-only shape
@@ -1111,49 +1154,13 @@ def _mass_removal(tree: ConceptTree) -> list[Signal]:
     one-combat trick is no sweep (:func:`_combat_scoped`): "each creature
     blocking it" gets -1/-1 (Baneblade Scoundrel; Knight of Valor's flanking
     template, CR 702.25a) or is dealt damage (Battle-Scarred Goblin, Fire
-    Juggler). Scope "you".
-    An overload spell's targeted destroy / damage / exile is a sweep when
+    Juggler). An overload spell's targeted destroy / damage / exile is a sweep when
     overloaded (``crosswalk.overload_sweep``, CR 702.96a — Damn, Mizzium
     Mortars). A sweep the card GRANTS reads the same as its own (Noxious
     Field's enchanted land "has '{T}: This land deals 1 damage to each creature
     and each player'" — :func:`iter_nested_granted_effect_concepts`, which also
     reaches a created token's ability).
-
-    The subject ``creature`` is a view over the derived links (ADR-0070):
-    the ``links.labels.kills_en_masse`` label, a sweep of the key whose
-    creatures die (CR 700.4: put into a graveyard from the battlefield; not an
-    exile, a return to hand or an artifact sweep), the sweep half of a
-    mass-death turn ``mass_death_payoff`` reads. A card the links cannot read
-    yet keeps it by a bridge-ledger row.
     """
-    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
-    # import would cycle while the ``lanes`` package initializes.
-    from mtg_utils._analysis.links.labels import key_view_links, kills_en_masse
-
-    hit = _board_wipe_signals(tree)
-    if any(kills_en_masse(link) for link in key_view_links(tree, "mass_removal")):
-        hit.append(Signal("mass_removal", "you", "creature", "", tree.name, "high"))
-    return hit
-
-
-def _board_wipe_signals(tree: ConceptTree) -> list[Signal]:
-    """The bare ``mass_removal`` signal of a board wipe (:func:`_mass_removal`'s
-    arms), or none."""
-    sweeps = mass_removal_effects(tree)
-    if not sweeps:
-        return []
-    return [Signal("mass_removal", "you", "", sweeps[0][1].raw, tree.name, "high")]
-
-
-#: ``(unit, effect)`` pairs, in tree order: the effects a sweep walk reads as a
-#: sweep, each with the ability unit that holds it.
-SweepEffects = tuple[tuple[AbilityUnit, ConceptNode], ...]
-
-
-def mass_removal_effects(tree: ConceptTree) -> SweepEffects:
-    """Every ``(unit, effect)`` a :func:`_mass_removal` arm reads as a board
-    wipe (memoized on the tree). The board-wipe job read takes its sweeps from
-    here, so "which effects count as a wipe" has one answer."""
     return memo_on(tree, "_xw_mass_removal_effects", _walk_mass_removal)
 
 

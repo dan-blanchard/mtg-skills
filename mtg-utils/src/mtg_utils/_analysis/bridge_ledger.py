@@ -8130,6 +8130,118 @@ BRIDGES.update(
 )
 
 
+# ── The board-wipe keys as views over the links, part two: ``mass_removal`` (ADR-0070,
+# "the board-wipe lanes become labels, part two") ─────────────────────────────
+# A board wipe: the lane emits on the leave links in ``links.labels.sweeps_away``
+# (and its ``creature`` subject on ``kills_en_masse``). Two shapes of mass exile
+# the links cannot read keep the key, each gap-gated on the card having no link in
+# the key's view: a typed mass exile of "all other" creatures, whose ``And``
+# filter holds a ``Not`` arm (Avatar's Wrath's "airbend all other creatures":
+# ``deaths._names_a_permanent`` reads a ``Not`` arm as naming no permanent, as for
+# Raise the Palisade's return), and a parked mass exile the recovery grammar reads
+# as every permanent of a swept type (Sculpted Sunburst's "exile each creature not
+# chosen by any player this way", Selective Obliteration's "exile each permanent
+# unless it's colorless or it's only the color its controller chose"), which the
+# leave walk's recovered routes (``deaths.RECOVERED_ROUTES``) do not read. Path of
+# Mettle's and Catastrophe's older rows above keep their keys as before. Neither
+# shape's creatures die, so neither row serves the ``creature`` subject.
+
+
+def _no_mass_removal_link(tree: ConceptTree) -> bool:
+    """No leave link of the card is in the ``mass_removal`` key's view
+    (``links.labels.sweeps_away``)."""
+    return _no_view_link(tree, "mass_removal")
+
+
+def _negated_arm_mass_exile(tree: ConceptTree) -> bool:
+    """A typed ``ChangeZoneAll`` from the battlefield to exile whose filter is
+    an ``And`` holding a ``Not`` arm ("all other creatures")."""
+    from mtg_utils._card_ir.crosswalk.reads import change_zone_dirs
+
+    for c in tree.iter_concepts():
+        if tag_of(c.node) != "ChangeZoneAll":
+            continue
+        if change_zone_dirs(c.node) != ("Battlefield", "Exile"):
+            continue
+        filt = effect_filter(c.node)
+        if tag_of(filt) == "And" and any(
+            tag_of(arm) == "Not" for arm in list_field(filt, "filters")
+        ):
+            return True
+    return False
+
+
+def _negated_arm_mass_exile_unlinked(tree: ConceptTree) -> bool:
+    return _negated_arm_mass_exile(tree) and _no_mass_removal_link(tree)
+
+
+#: The recovered verb a parked mass exile is read off.
+_EXILE_VERB: frozenset[str] = frozenset({"exile"})
+
+
+def _parked_mass_exile(tree: ConceptTree) -> bool:
+    """A parked exile the recovery grammar marks as reaching every permanent
+    of a swept type (``reads.recovered_each_permanent``)."""
+    from mtg_utils._card_ir.crosswalk import SWEPT_PERMANENT_TYPES
+    from mtg_utils._card_ir.crosswalk.reads import recovered_each_permanent
+
+    return any(
+        recovered_each_permanent(c, verbs=_EXILE_VERB, types=SWEPT_PERMANENT_TYPES)
+        for c in tree.iter_concepts()
+    )
+
+
+def _parked_mass_exile_unlinked(tree: ConceptTree) -> bool:
+    return _parked_mass_exile(tree) and _no_mass_removal_link(tree)
+
+
+BRIDGES.update(
+    {
+        b.bridge_id: b
+        for b in (
+            Bridge(
+                bridge_id="negated_arm_mass_exile_unread",
+                key="mass_removal",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): a mass exile whose filter "
+                    "holds a Not arm names no permanent to "
+                    "deaths._names_a_permanent (Avatar's Wrath's 'airbend all "
+                    "other creatures'); retires once the leave walk reads the arm"
+                ),
+                census=(
+                    "1 hit / every card the bulk holds (Avatar's Wrath), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Avatar's Wrath",),
+                gap=_negated_arm_mass_exile_unlinked,
+                match=_negated_arm_mass_exile,
+            ),
+            Bridge(
+                bridge_id="parked_mass_exile_unread",
+                key="mass_removal",
+                kind="grammar_straggler",
+                todo=(
+                    "the links' frontier (ADR-0070): the recovery grammar reads a "
+                    "parked mass exile as every permanent of a swept type "
+                    "(Sculpted Sunburst, Selective Obliteration) and the leave "
+                    "walk reads no recovered exile (deaths.RECOVERED_ROUTES); "
+                    "retires once it does, or on the bump that types the exile"
+                ),
+                census=(
+                    "3 hits / every card the bulk holds (Sculpted Sunburst, "
+                    "Selective Obliteration; Sunimret, legal nowhere), "
+                    f"{_REMOVAL_KEYS_CENSUS}"
+                ),
+                pins=("Sculpted Sunburst", "Selective Obliteration"),
+                gap=_parked_mass_exile_unlinked,
+                match=_parked_mass_exile,
+            ),
+        )
+    }
+)
+
+
 # ── The blink maker key as a view over the links (ADR-0070, "the blink lanes become
 # labels: the maker key and the self-blink key") ─────────────────────────────
 # ``blink_flicker|you|enabler`` is emitted on the leave links in
