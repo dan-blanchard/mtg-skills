@@ -166,10 +166,29 @@ No scored precon holds a card that gains the fact (`decks.txt`).
   its combat have no link.
 - The fact is read only on sweeps; on a one-target link it has no reader.
 
-### Odd offers (both readings; nothing decided)
+### Odd offers (both readings; settled at merge by the coordinator's G157: as built, the fact says what the text says and only the row's view reads it)
 
 1. The seven one-target links that gain the fact (Goblin Snowman, Tinder Wall, Urborg
    Panther, Wall of Corpses, Wall of Vipers; Gomazoa and Vortex Elemental on the card
    itself): (a) as built, a fact with no reader on a one-target link, as on the eight
    own-combat one-target links before; (b) set the fact only on a link whose reach is
    `all`. Neither moves anything today.
+
+### The independent check, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent check (`~/mtg/tuner-work/cause-graph/drafts/review-one-creatures-combat.md`,
+  a checklist: one ident, no number): merge. All fifteen carriers' text names the
+  removed creatures by their combat (Giant Albatross: their damage) with one creature;
+  Settle the Wreckage, Aetherize and Goblin Swine-Rider take every attacker or blocker
+  and carry nothing; an unknown `CombatRelation` subject reads false, so a new shape
+  stays a board wipe; the recovery mark's grammar cannot match an "all attacking
+  creatures" sentence; no reader of the old name `own_combat` is left.
+- Scoring run N194 against N186 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch on main bb6f93f4; ONE full dump of the head eacac6f0 from
+  main's checkout against main's baseline `f184511d…`
+  (`~/mtg/tuner-work/cause-graph/impact/one-creatures-combat/dump-eacac6f0/`,
+  `verdict-mine-eacac6f0.txt`): lanes on 1 card (Trial // Error); link facts on 9,888
+  cards by the renamed field; numbers, card basics, link values and need pages on both
+  boards none. CI's checks on that head pass (the whole mtg-utils suite 16,301 passed,
+  deck-forge 3,023).
+
