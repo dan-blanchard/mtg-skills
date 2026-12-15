@@ -54,6 +54,33 @@ site fails, and so does a site gone but still listed). With an import from the c
 grammar added to `deaths` and a `.raw` read added to a lane, both tests failed
 (`guard-fails-on-added-import.txt`).
 
+**The guard's rule for the links** (its fix round 1, closing the side door the review
+found: `from mtg_utils._card_ir import recovery` then `recovery.read_clause(...)`
+passed the count): under `_analysis/links/` no module binds the `clause_grammar` or
+`recovery` modules themselves (no `import`, no `import ... as`, no `from
+mtg_utils._card_ir import`, no module name as a string for `importlib`), nothing is
+imported from the clause grammar, and what a link module imports from `recovery` is one
+of an explicit set (`LINKS_RECOVERY_NAMES`), each a constant (`SAME_NAME_AS_TARGET`,
+`TARGET_OBJECT`, `TARGETED`, `YOUR_TARGET`, `UNLESS_BY_ITS_CONTROLLER`, the type
+`EscapeRead`) or a reader of a node's field (`parked_discard`: `discard_count`;
+`escaped_discard`: `unless_discard`). A new name fails with "put the reading into the
+tree as a mark and read the mark". With the review's case added to `draws` and `import
+mtg_utils._card_ir.clause_grammar as cg` to `supplies`, the guard failed on both
+(`guard-fails-on-module-binding.txt`).
+
+Two questions the round answered. `mark_unparsed_costs` runs after
+`apply_unimplemented_recovery`'s empty-table return, which the tree build never takes:
+it passes no table, so the stage reads the non-empty `ALLOWLIST` (only a test passing an
+empty table takes it; a test pins `ALLOWLIST` non-empty). A granted body's recovered
+nodes are read with no unit (the stage has none for them), and `read_clause`'s unit
+peels a player subject off the unit's description (`_peeled_subject`: "target
+player" adds `Targeted`) and lets a back-reference name the card (`_it_names_self`:
+`Self`); no link reads them (a granted trigger's link unit, `core.trigger_def_unit`,
+walks the body unrecovered), and the bulk holds no recovered fight in a granted body
+(`granted_fights.py`, `granted-fights.json`; the own-unit fights read in their own
+unit, among them Tolsimir, Friend to Wolves and Temur War Shaman, which the equivalence
+run covered).
+
 **What is LEFT** (`ALLOWED`, 47 entries, 358 sites; not moved: no existing mark or the
 reading just added stands in for any of them, and the lanes are being replaced by views
 over the links family by family): `lanes/` 291 (`card_advantage` 36, `keyword_mechanics`
