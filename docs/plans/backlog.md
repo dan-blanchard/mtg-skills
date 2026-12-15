@@ -204,6 +204,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   `card_classify._among_permanents` reads `get_colors`, both faces of an MDFC, where the review
   recommends `card_colours` (the same amendment's odd offer; neither is right for an MDFC with two
   spell faces of different colours). An adventurer or omen card on the stack as its Adventure or Omen has the inset half's colours alone (CR 715.3b, 720.3b), which no record read answers; and `_among_permanents`'s `get_colors` reads an adventurer card's both halves, though as a permanent it has its normal half's alone (CR 715.4; ADR-0070's amendment "an adventure card's colours are its creature half's alone", odd offer 2).
+- **A replacement that adds a mana token beside another mana ability of the same card** is keyed as an alternative to it (`mana._alternative_key`, G174), so a mana rock with such a replacement would be capped, not added; no card today (Xorn, Academy Manufactor, Hullbreacher, Bilbo, Jolene have no other mana ability).
 - **A flaky test under load:** `test_proof_kit.py::test_an_interrupt_keeps_the_lock_and_starts_nothing[2]` (the SIGINT case, dummy sleeper workers) failed once in each of two builders' whole-suite runs on a busy machine (2026-12-15) and passes alone and in CI: give its wait a margin or a retry.
 - **`card_colours.ALTERNATIVE_SPELL_TYPES` is typed by hand** (Adventure, Omen): a correct subset of the CR-generated `card_subtypes.SPELL_TYPES`; pin `<=` in a test.
 - **The two colorless needs treat a record that states no colour as colorless** where

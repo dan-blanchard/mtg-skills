@@ -269,6 +269,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [a sweep of "one or more colors" is not narrow, and the commander checks read colour](0070/2026-12-15-a-sweep-of-one-or-more-colors-is-not-narrow.md)
 - 2026-12-15: [a double-faced card's colours are its front face's, in every read](0070/2026-12-15-a-double-faced-cards-colours-are-its-front-faces.md)
 - 2026-12-15: [an adventure card's colours are its creature half's alone](0070/2026-12-15-an-adventure-cards-colours-are-its-creature-halfs.md)
+- 2026-12-15: [before the ramp lanes become labels: three small link gaps](0070/2026-12-15-before-the-ramp-lanes-become-labels-three-link-gaps.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

@@ -321,3 +321,28 @@ Treasure is one mana (CR 111.10a), firebending N is N mana (CR 702.189a). The in
    other reading: a target the card's controller picks is `chosen` (the 2026-11-30 decision for
    objects the controller picks a benefit for), which counts as yours too: no number moves
    either way, the fact's word does.
+
+### The independent review, the fix round and the merge gate (the coordinator's, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-ramp-link-gaps.md`): NOT
+  YET for one missing test (its mutation, `control_of_its_target` answering "for good" for
+  every `GainControl`, passed every test), then merge after text fixes. Its hand numbers on
+  Commander equal the code's (Furnace Reins 0.8568, Xorn 0.6309, Sozin's Comet 4.0863);
+  `attacks_as_printed` is the expression both former call sites used; both stops are right.
+- Fix round 1, verified by the same reviewer (MERGE): two tests pin the steal's duration and
+  its comparison with the grant on real cards and fail under the mutation; Jolene, the Plunder
+  Queen reads main's 0.8831 (the coordinator's G174: a replacement that adds a mana token
+  works with the card's other makers, so the better of the two is taken, in the mana family's
+  own key; adding them is not built); no card today has such a replacement beside another
+  mana ability (a future one would be capped, not added: the backlog).
+- For the next slices (the review's E; G174): firebending's mana lasts only for combat
+  (`lasts == "combat"`); the ramp views and the `ramp|you|` key drop such mana, so the owner's
+  verdict that firebending is no ramp holds when the role moves onto the links.
+- No scoring run: the merge gate's verdict is that nothing the tuner reads moved. The gate:
+  the branch on main 979b2ba9; ONE full dump of the head 0c64f6de (the merged head's source
+  and tests trees are equal to it) from main's checkout against main's baseline `acc1ba40…`
+  (`~/mtg/tuner-work/cause-graph/impact/ramp-link-gaps/dump-0c64f6de/`,
+  `verdict-mine-0c64f6de.txt`): the mana number on 11 cards, mana link facts and link values
+  on 12 (Jolene's link without her number), none loose or errored; no removal, card-draw or
+  token number, no lane, no need page, no card basic. CI's checks pass on that head.
+
