@@ -9,6 +9,7 @@ each inside a two-sided range around a value computed by hand
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 from importlib.resources import files
 
@@ -16,6 +17,7 @@ import pytest
 
 from mtg_utils._analysis.links import impact as impact_module
 from mtg_utils._analysis.links.deaths import card_leave_links
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, impact
 from mtg_utils._card_ir.crosswalk.reads import total_power_kept
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
@@ -102,3 +104,90 @@ def test_the_input_says_what_it_is():
             low, high = row["interval"]
             assert low <= row["value"] <= high
             assert row["thin"] == (row["casts"] < 30)
+
+
+def test_the_table_reads_as_measured_and_past_it_by_the_stated_rule():
+    data = impact_module.power_kept_input()
+    rows = {
+        side: {r["creatures"]: r for r in data["sides"][side]["rows"]}
+        for side in ("noncaster", "caster")
+    }
+    for side, table in (("theirs", "noncaster"), ("yours", "caster")):
+        assert impact_module.power_kept_at(side, 0) == 0
+        for count in range(1, 6):
+            assert impact_module.power_kept_at(side, count) == pytest.approx(
+                rows[table][str(count)]["value"]
+            )
+        top = rows[table]["6+"]
+        kept = top["mean_creatures"] - top["value"]
+        for count in (6, 7, 10):
+            assert impact_module.power_kept_at(side, count) == pytest.approx(
+                count - kept
+            )
+
+
+def test_the_reading_is_carried_off_limited():
+    """Measured on limited; carried to Brawl and Commander and to another
+    bound; a count past the table's floor by the stated rule."""
+    assert LIMITED.power_kept_status(4) == "measured"
+    assert BRAWL.power_kept_status(4) == "carried"
+    assert COMMANDER.power_kept_status(4) == "carried"
+    assert LIMITED.power_kept_status(5) == "carried"
+    assert LIMITED.power_kept_status(4, 6) == "stated"
+    assert LIMITED.power_kept_status(4, 5) == "measured"
+
+
+# ── The number, through the public entry ───────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "theirs", "yours"),
+    [
+        # uses (the plain spell row: MV 3 0.8568, MV 4 0.8416) x 3 opponents x
+        # 0.90750 (the table over their pooled spread); yours uses x 0.90538
+        ("Slaughter the Strong", COMMANDER, 2.3326, 0.7757),
+        ("Destined Confrontation", COMMANDER, 2.2913, 0.7620),
+        # uses (0.76276, 0.73805) x 0.92030 theirs, x 0.70845 yours
+        ("Slaughter the Strong", LIMITED, 0.7020, 0.5404),
+        ("Destined Confrontation", LIMITED, 0.6792, 0.5229),
+    ],
+)
+def test_a_power_bound_reads_the_measured_loss(name, board, theirs, yours):
+    """Before (a full sweep), on Commander 5.8173 / 2.1111 and 6.1879 / 1.9960;
+    on limited 1.7594 / 1.4004 and 1.9251 / 1.4113."""
+    card = test_card(name)
+    assert impact(card, board, "theirs")[0] == pytest.approx(theirs, abs=0.02)
+    assert impact(card, board, "yours")[0] == pytest.approx(yours, abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "theirs", "yours"),
+    [
+        ("Wrath of God", COMMANDER, 6.1879, 1.9960),
+        ("Divine Reckoning", COMMANDER, 2.3375, 1.2336),
+        ("Wrath of God", LIMITED, 1.9251, 1.4113),
+        ("Divine Reckoning", LIMITED, 0.6648, 0.9411),
+    ],
+)
+def test_the_other_sweeps_read_as_before(name, board, theirs, yours):
+    card = test_card(name)
+    assert impact(card, board, "theirs")[0] == pytest.approx(theirs, abs=0.002)
+    assert impact(card, board, "yours")[0] == pytest.approx(yours, abs=0.002)
+
+
+@pytest.mark.parametrize("name", _BOUNDED)
+def test_the_number_counts_the_links_the_builder_built(name):
+    """Every link the number counts, on each side's share, is one the card's
+    builder built, and it carries the bound."""
+    card = test_card(name)
+    for side in ("theirs", "yours", "any"):
+        share = impact_module.side_share(side)
+        built = card_leave_links(card, share)
+        counted = impact_module.counted_links(card, share=share)
+        assert counted
+        for link in counted:
+            assert any(
+                one == link or dataclasses.replace(one, branch=link.branch) == link
+                for one in built
+            )
+            assert link.keeps_power == 4

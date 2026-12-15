@@ -634,13 +634,17 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
     assert plain["interaction"]["max"] == 12
 
 
-def test_a_printed_precon_between_the_stopgap_and_five_is_no_longer_short():
+def test_a_printed_precon_against_the_stopgap_and_five():
     """The Commander floor's stopgap (Dan's ruling, 2026-12-03; ADR-0070): the
     floor sits where 22 of the 55 printed precons fall under it, as 22 fell
-    under five when it was set. Abzan Armor's removal expects about 4.2
+    under five when it was set. Abzan Armor's removal expected about 4.2
     removals a game (its ten removal cards' 22.41 times the 0.188 of a
-    100-card deck a game sees, by hand at 6449f81b): five cards short of the
-    old five, past the stopgap with one to spare."""
+    100-card deck a game sees, by hand at 6449f81b), past the stopgap with one
+    to spare. Since Slaughter the Strong reads what real players lost to it
+    (ADR-0070's amendment "a sweep that spares 'total power 4 or less' reads
+    what real players lost": 2.33 opposing creatures a game where a full
+    sweep read 5.82), the ten read 18.93, about 3.56 removals a game: under
+    the stopgap, two cards short; eight short of the old five."""
     from dataclasses import replace
 
     from mtg_utils._analysis.links.impact import COMMANDER
@@ -681,18 +685,16 @@ def test_a_printed_precon_between_the_stopgap_and_five_is_no_longer_short():
         / 100
     )
     assert now["events"] == int(events * 10) / 10
-    assert 4.0 < events < 4.4
-    assert COMMANDER.removal_floor < events < 5
+    assert 3.4 < events < 3.7
+    assert events < COMMANDER.removal_floor
     assert now["current"] == len(suite)
-    assert now["deviation"] == 0
-    # Past the floor: one removal card could be cut for another row's sake.
-    assert now["min"] == now["current"] - 1
-    # Under the old floor of five the same deck was short.
+    # Under the stopgap: two cards short.
+    assert now["deviation"] == -2
+    assert now["min"] == now["current"] + 2
+    # Under the old floor of five the same deck is shorter still.
     before = row(replace(COMMANDER, removal_floor=5.0))
-    # Five cards short: an added card counts as one removal at most, and
-    # 0.79 removals short is ceil(0.79 / 0.188) = 5 cards.
-    assert before["deviation"] == -5
-    assert before["min"] == now["current"] + 5
+    assert before["deviation"] == -8
+    assert before["min"] == now["current"] + 8
 
 
 def test_off_commander_a_card_added_counts_as_the_decks_own_removal_does():
