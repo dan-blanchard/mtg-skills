@@ -15,9 +15,9 @@ fact of another family moved.
 |---|---|---|
 | `gain`, `lose` | CR 119.3 ("If an effect causes a player to gain life or lose life, that player's life total is adjusted accordingly.") | `GainLife`, `LoseLife`; a Food's own ability (111.10b: "{2}, {T}, Sacrifice this token: You gain 3 life."), a Wicked Role's (111.10q: "each opponent loses 1 life"); lifelink (702.15b: "Damage dealt by a source with lifelink causes that source's controller, or its owner if it has no controller, to gain that much life") |
 | `damage` | CR 120.3a ("Damage dealt to a player by a source without infect causes that player to lose that much life."); 119.2 | `DealDamage`, `DamageAll`, `DamageEachPlayer`, `EachSourceDealsDamage`, where the damage can reach a player (CR 120.1; `reads.effect_reaches_player`), and damage to the source's own controller; "any target" can name a player (115.4: "These targets may be creatures, players, planeswalkers, or battles.") |
-| `pay` | CR 119.4 ("If a player pays life, the payment is subtracted from their life total; in other words, the player loses that much life."); 118.12 (a cost paid as an ability resolves); 118.9 (an alternative cost) | a cost leaf `PayLife`: an activation cost, a spell's additional, alternative or keyword cost, an ability a card hands out, a play permission's (Bolas's Citadel); a `PayCost` and an "unless … pays N life" (`unless_pay`, cumulative upkeep's, 702.24a) as an ability resolves |
+| `pay` | CR 119.4 ("If a player pays life, the payment is subtracted from their life total; in other words, the player loses that much life."); 118.12 (a cost paid as an ability resolves); 118.9 (an alternative cost) | a cost leaf `PayLife`: an activation cost, a spell's additional, alternative or keyword cost, an ability a card hands out, a play permission's (Bolas's Citadel); a `PayCost`, Sylvan Library's "pay 4 life or put the card on top" (`life_payment`) and cumulative upkeep's payment (702.24a: "you may pay [cost] for each age counter on it. If you don't, sacrifice it", which phase types as `unless_pay`) as an ability resolves |
 | `set` | CR 119.5 ("If an effect sets a player's life total to a specific number, the player gains or loses the necessary amount of life to end up with the new total.") | `SetLifeTotal` |
-| `exchange` | CR 701.12c ("When life totals are exchanged, each player gains or loses the amount of life necessary to equal the other player's previous life total."); 119.7 for a redistribution | `ExchangeLifeTotals`, `ExchangeLifeWithStat`, `RedistributeLifeTotals` |
+| `exchange` | CR 701.12c ("When life totals are exchanged, each player gains or loses the amount of life necessary to equal the other player's previous life total."); a redistribution (named in 119.7 and 119.8, defined by no rule), read as an exchange | `ExchangeLifeTotals`, `ExchangeLifeWithStat`, `RedistributeLifeTotals` |
 | `double` | CR 701.10d ("To double a player's life total, the player gains or loses an amount of life such that their new life total is twice its current value.") | `Double` of a life total |
 
 Neighbours read nowhere here: "can't gain life" and "can't lose life" (119.7, 119.8) stop
@@ -66,15 +66,22 @@ and afflict (702.130a) phase types as triggers of the card's own, read as any tr
 Left: infect, toxic (702.164c) and poisonous (poison, no life); ward's "pay N life"
 (702.21a: another player's cost); Phyrexian mana (107.4f: a mana symbol payable with 2
 life, which no tree holds); a lifelink an instruction grants for a while (a
-`GenericEffect`).
+`GenericEffect`: Vito, Thorn of the Dusk Rose's "Creatures you control gain lifelink
+until end of turn"); a lifelink on a token the card makes (`Token.keywords`, unread:
+Sorin, Lord of Innistrad's Vampires, 48 cards in phase's data).
 
 **The roster gate** (`test_links_life::test_every_phase_effect_is_classified`): every
-`EFFECT_VARIANTS` entry is in exactly one of `EFFECT_READS` (13: twelve read as a route,
-`Token` through the predefined tokens' rows), `UNREAD_LIFE_EFFECTS` (39, each with why:
-an unparsed clause, `EachDealsDamageEqualToPower`, which the shared reach read does not
-read, damage replacements and redirects, a grant for a while, copies and control changes,
-digital-only instructions, dungeon rooms and the initiative, the Ring's drain, rad
-counters) or `NO_LIFE_EFFECTS` (189). A new phase effect fails until classified.
+`EFFECT_VARIANTS` entry is in exactly one of `EFFECT_READS` (14: thirteen read as a route,
+Sylvan Library's `ChooseDrawnThisTurnPayOrTopdeck` among them, `Token` through the
+predefined tokens' rows), `UNREAD_LIFE_EFFECTS` (45, each with why: an unparsed clause,
+`EachDealsDamageEqualToPower`, which the shared reach read does not read, damage
+replacements and redirects, a grant for a while, copies and control changes, the casts
+(`CastFromZone`, whose cost can be life; `Cascade`, `Ripple`, `Discover`,
+`FreeCastFromZones`, `MadnessCast`, `MiracleCast`), a gift of a Food to an opponent
+(`GiftDelivery`), digital-only instructions, dungeon rooms (309.4c) and the initiative,
+the Ring's drain, rad counters) or `NO_LIFE_EFFECTS` (182). Fix round 1 moved the
+casts and the gift out of the no-life table, where the review found three of them
+changing life on real cards. A new phase effect fails until classified.
 
 **Two views** (`links/labels.py`), conditions on facts, read by nothing: `drains` (by an
 effect, not a cost, an opponent or a player the controller picks loses life or is dealt
@@ -94,24 +101,32 @@ links). `_READERS` need not name the module. The tree store's key (the closure o
 `_card_ir.trees`) does not reach `_analysis/` and is unchanged.
 
 **The census** (the whole bulk, 35,447 cards, one record per oracle_id;
-`~/mtg/tuner-work/cause-graph/impact/life-links/census.py`, output in `census/`): 6,203
-links on 5,276 cards (5,019 legal somewhere); 0 loose, 0 errors. By route: gain 2,600,
-damage 2,029, lose 1,219, pay 300, set 35, exchange 14, double 6. By who: yours 3,282,
-chosen 1,360, theirs 933, each 361, controller_of 139, either 128. By delivery: triggered
-2,721, spell 1,324, activated 1,040, granted 491, keyword 408, loyalty 131, delayed 36,
-replacement 28, emblem 13, on_resolution 7, static 4. Repeatable 3,355, not 2,848. 2,385
+`~/mtg/tuner-work/cause-graph/impact/life-links/census.py`, output in `census/`, re-run
+after fix round 1; the first run's in `census_round1.txt` and `census_round2.txt`): 6,204
+links on 5,277 cards (5,020 legal somewhere); 0 loose, 0 errors. By route: gain 2,600,
+damage 2,029, lose 1,219, pay 301, set 35, exchange 14, double 6. By who: yours 3,283,
+chosen 1,360, theirs 939, each 361, controller_of 139, either 122. By delivery: triggered
+2,722, spell 1,324, activated 1,040, granted 491, keyword 408, loyalty 131, delayed 36,
+replacement 28, emblem 13, on_resolution 7, static 4. Repeatable 3,356, not 2,848. 2,396
 cards are in `drains`, 2,435 in `gains_life`, 397 have a drain pair (823 paired links).
-Pay by surface: activation 179, resolution 56, unless 31, additional 16, keyword 11,
+Pay by surface: activation 179, resolution 57, unless 31, additional 16, keyword 11,
 alternative 6, static 1.
 
-**No link.** 608 cards (533 legal) whose phase text mentions life or damage to a player
+**No link.** 607 cards (532 legal) whose phase text mentions life or damage to a player
 hold no link; under them, phase's `Unimplemented` on 224, `Token` 54, `GenericEffect` 48,
 `PayCost` 13 (a payment of something else), `DealDamage` 12. Fifty legal ones of the
 first run were read by hand (`census/nolink_sample_round1_classes.txt`): 10 a gap fixed in
 the slice (damage to you, which the shared reach read leaves out as incidental: the
 Talismans, Mana Vault, Lord of the Pit; a handed-out "Pay 2 life:": Hibernation Sliver),
 11 a parked clause, 7 an unread effect or shape, 1 a keyword left (a granted ward), 21 no
-life change (a condition on life, a prevention, a redirect, damage to a creature).
+life change (a condition on life, a prevention, a redirect, damage to a creature). The
+independent review re-read ten of them (all ten classes agree) and estimates, from the
+forty not fixed (18 real gaps, 21 no life change), that about 270 of the 608 are real
+gaps (stated, from 40 cards: perhaps 200 to 330). The three commonest gap shapes: life
+in a parked `Unimplemented` clause (224 cards under one); lifelink not on the card's own
+keywords (granted for a while by a `GenericEffect`, or on a made token: 48 cards); life
+paid outside a typed `PayLife` (enters tapped unless you pay life, a cast permission's;
+Sylvan Library's is read since fix round 1).
 
 **The twenty cards read by hand** against their text (`proof-kit card`), each pinned by a
 test: Blood Artist (a pair: target player, chosen; you gain), Zulaport Cutthroat (a pair:
@@ -127,10 +142,27 @@ Tainted Remedy (an opponent's gain replaced by a loss), Phyrexian Arena and Dark
 (a loss of yours each upkeep; the mana value counted), Heartless Hidetsugu (damage to each
 player, half each life total). All twenty read right.
 
+**Fix round 1** (the independent review, `~/mtg/tuner-work/cause-graph/drafts/review-life-links.md`:
+thirty cards of its own, 24 right; each fix with a real-card test shown to fail without
+it): the roster's casts and gift (above), and Sylvan Library's "pay 4 life" read through
+its `life_payment`; a life payment that is an alternative cost asks none of the spell's
+mana (CR 118.9: "rather than paying its mana cost"; flashback 702.34a and warp 702.185a
+are alternative costs too): `mana_in` 0 on the `alternative` and `keyword` surfaces
+(Snuff Out, Force of Will), the spell's mana value on `additional` (paid with the mana
+cost, 601.2f), the ability's mana on `activation`, the delivering use's on `resolution`
+and `unless`, 0 on `static`; a repeated loss counts its repeats (Torment of Hailfire:
+X times, through the card family's repeat read, `draws.repeated_amount`, now shared);
+damage to the player or planeswalker an attacking creature of yours attacks is an
+opponent's with `any_target` (Hellrider; CR 506.2: the defending player "may be
+attacked"; 508.1b), by the shared read of the attacking player
+(`reads.triggering_actor_side`), an attacker of any side keeping `either`; and odd offer
+1 (below). No card-draw fact moved with the two shared reads.
+
 **What it leaves out.** The number (`life_moved` of the design's slice 1 is not built:
 the brief's decision, links only); combat damage by attacking (the later damage race);
 poison (104.3d) and commander damage (903.10a), later families; Phyrexian mana's life;
-ward's.
+ward's; lifelink on a token the card makes (48 cards: Sorin, Lord of Innistrad; Legion's
+Landing); lifelink granted for a while (Vito, Thorn of the Dusk Rose).
 
 **What stays known wrong** (the backlog): parked clauses read nothing (224 cards' phase
 text says life under an `Unimplemented`: Grave Endeavor, Druidic Satchel, Timeline
@@ -141,7 +173,11 @@ and a cast permission paid in life from an instruction (Inside Information) have
 Mogis, God of Slaughter's "unless they sacrifice a creature" is typed with the controller
 as payer, so its damage reads `opponent_decides` False (the record's reading of phase's
 typing); Glacial Chasm's cumulative upkeep is counted per age counter (`PerCounter`) with
-no amount; an exchange's amount is unknown by its nature.
+no amount; an exchange's amount is unknown by its nature; Dash Hopes' "any player may
+pay 5 life" reads `yours` (phase types the payer as the controller); the mana of an
+alternative or keyword cost of life is unread and reads 0 (right for Snuff Out and Force
+of Will, wrong for Deep Analysis's flashback {1}{U}); lifelink on a made token and
+lifelink granted for a while have no link.
 
 **Odd offers, settled by the coordinator's G163 (the independent review's
 recommendations): reading (b) for the first, built in fix round 1; reading (a), as

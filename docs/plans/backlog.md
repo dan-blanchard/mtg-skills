@@ -16,12 +16,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Gate); a cast permission paid in life from an instruction (Inside Information); a
   static's optional additional cost of life (Defiler of Vigor); a lifelink granted for a
   while (`GenericEffect`: Bloombrute); `EachDealsDamageEqualToPower` to a player;
-  damage replacements (Charging Tuskodon); Phyrexian mana's and ward's life; poison and
-  commander damage (later families); the damage race (an attack's damage). Known wrong:
+  damage replacements (Charging Tuskodon); Phyrexian mana's and ward's life; lifelink
+  on a token the card makes (`Token.keywords`: 48 cards, Sorin, Lord of Innistrad;
+  Legion's Landing) and lifelink granted for a while (Vito, Thorn of the Dusk Rose); a
+  cast permission's cost of life (`CastFromZone`) and a gifted Food (`GiftDelivery`);
+  poison and commander damage (later families); the damage race (an attack's damage).
+  About 270 of the 607 no-link cards are real gaps (the review's estimate). Known wrong:
   Mogis, God of Slaughter's "unless they sacrifice" is typed with the controller paying,
-  so its link reads `opponent_decides` False. Six odd offers wait for a ruling (the
-  amendment's list: `controller_of` and `each` in `drains`, "any target" in it, a pair
-  across a choice of target, a gain by a player you pick, a self-loss as `pay`).
+  so its link reads `opponent_decides` False; Dash Hopes' "any player may pay 5 life"
+  reads `yours` (phase types the payer as the controller); an alternative or keyword
+  cost's own mana reads 0 (Deep Analysis's flashback {1}{U}). The six odd offers are
+  settled (the coordinator's G163; the first built in fix round 1). A payoff reader
+  reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
+  Blood Artist note: a `wait` fact on the link would save that step).
 - **The job read's `unconditional`: what the fight slice left (ADR-0070's amendment "the job
   read's 'unconditional': a fight is none").** A fight, a bite and a subtype are
   conditions now (G144; Warbriar Blessing 0.57 to 0.42, under Sheltered by Ghosts). Left,

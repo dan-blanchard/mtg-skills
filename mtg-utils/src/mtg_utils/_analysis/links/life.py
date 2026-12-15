@@ -100,7 +100,8 @@ ROUTES: dict[str, str] = {
     # 119.4 above: a cost of life, or one paid as an ability resolves (118.12).
     "pay": "CR 119.4",
     "set": "CR 119.5",
-    # 701.12c above; a redistribution (119.7) is read as an exchange.
+    # 701.12c above; a redistribution (named in 119.7 and 119.8, defined by
+    # no rule) is read as an exchange.
     "exchange": "CR 701.12c",
     "double": "CR 701.10d",
 }
@@ -247,7 +248,7 @@ UNREAD_LIFE_EFFECTS: dict[str, str] = {
     "ApplyPerpetual": "a perpetual grant of an ability (digital-only)",
     "CreateBoon": "a boon's one-time trigger",
     "RuntimeHandled": "an instruction phase's engine runs by name",
-    # CR 309.4: a dungeon room's own text, not the card's: rooms gain and
+    # CR 309.4c: a dungeon room's own text, not the card's: rooms gain and
     # drain life.
     "VentureInto": "a dungeon room that gains or drains life",
     "VentureIntoDungeon": "a dungeon room that gains or drains life",
@@ -936,7 +937,9 @@ def _pairs(links: list[tuple[_Step, LifeLink]], key: str) -> list[LifeLink]:
 
 def _unless_links(read: _Read) -> Iterator[LifeLink]:
     """The life an "unless [a player] pays N life" asks (phase's ``unless_pay``
-    on an ability or an instruction: cumulative upkeep's, CR 702.24a), a
+    on an ability or an instruction: cumulative upkeep's payment, CR 702.24a:
+    "you may pay [cost] for each age counter on it. If you don't, sacrifice
+    it", which phase types as ``unless_pay``), a
     payment its payer may decline; who pays is the shared read of the payer
     slot."""
     for node in iter_typed_nodes(read.root):
