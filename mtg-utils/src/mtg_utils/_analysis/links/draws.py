@@ -835,7 +835,7 @@ class DrawLink:
 # ── reading one instruction's facts ────────────────────────────────────────────
 
 
-def _amount(count: object) -> tuple[int | None, str, str]:
+def count_amount(count: object) -> tuple[int | None, str, str]:
     """``(amount, amount_kind, counts)`` of a count field."""
     tag = tag_of(count)
     if tag == "Fixed":
@@ -846,7 +846,7 @@ def _amount(count: object) -> tuple[int | None, str, str]:
             return None, "open", ""
         return value, "fixed", ""
     if tag == "UpTo":
-        most, kind, counts = _amount(getattr(count, "max", None))
+        most, kind, counts = count_amount(getattr(count, "max", None))
         return most, "up_to" if kind == "fixed" else kind, counts
     if tag == "Ref":
         qty = getattr(count, "qty", None)
@@ -863,7 +863,7 @@ def _amount(count: object) -> tuple[int | None, str, str]:
 
 
 #: ``reads.InstructionPlayer.side`` -> :attr:`DrawLink.whose`.
-_WHOSE: dict[str, str] = {
+WHOSE_OF_SIDE: dict[str, str] = {
     "you": "yours",
     "each": "each",
     "opponents": "theirs",
@@ -881,7 +881,7 @@ def _whose(
     ``player_scope`` of the wrapper that owns it, a trigger's "that player"
     by ``reads.triggering_actor_side``, at a step of one player's turn by
     ``reads.step_player``). Who decides is the record's (:func:`_base`)."""
-    return _WHOSE[instruction_player(unit, root, node, slot, tree).side]
+    return WHOSE_OF_SIDE[instruction_player(unit, root, node, slot, tree).side]
 
 
 def _permanent_side(slot: object) -> str:
@@ -1089,7 +1089,7 @@ def _takes(
             if _discards_hand(node):
                 out.hand = "graveyard"
             else:
-                n, _kind, _counts = _amount(getattr(node, "count", None))
+                n, _kind, _counts = count_amount(getattr(node, "count", None))
                 out.discards = _add(out.discards, n)
             out.discard_when = out.discard_when or ("before" if i < at else "after")
             out.discard_random = (
@@ -1121,7 +1121,7 @@ def _takes(
             tag == "PutAtLibraryPosition"
             and _zone_of(getattr(node, "target", None)) == "Hand"
         ):
-            n, _kind, _counts = _amount(getattr(node, "count", None))
+            n, _kind, _counts = count_amount(getattr(node, "count", None))
             out.returned = _add(out.returned, n)
         elif tag in ("ChangeZoneAll", "ChangeZone") and (
             getattr(node, "origin", None) == "Hand"
@@ -1134,9 +1134,9 @@ def _takes(
             elif getattr(node, "destination", None) == "Library":
                 out.returned = _add(out.returned, 1)
         elif tag == "ChooseDrawnThisTurnPayOrTopdeck":
-            n, _kind, _counts = _amount(getattr(node, "count", None))
+            n, _kind, _counts = count_amount(getattr(node, "count", None))
             out.returned = _add(out.returned, n)
-            life, _kind, _counts = _amount(getattr(node, "life_payment", None))
+            life, _kind, _counts = count_amount(getattr(node, "life_payment", None))
             out.keep_for_life = life
     return out
 
@@ -1240,7 +1240,7 @@ def _leaf_costs(leaves: Iterable[object]) -> CostFacts:
             word = "tap"
         elif tag == "PayLife":
             word = "life"
-            amount, kind, _ = _amount(getattr(leaf, "amount", None))
+            amount, kind, _ = count_amount(getattr(leaf, "amount", None))
             if kind == "fixed":
                 life = (life or 0) + (amount or 0)
         elif tag in ("Sacrifice", "Exile", "ReturnToHand"):
@@ -1255,7 +1255,7 @@ def _leaf_costs(leaves: Iterable[object]) -> CostFacts:
         elif tag == "Discard":
             word = "discard:self" if own else "discard"
             if not own:
-                n, _kind, _ = _amount(getattr(leaf, "count", None))
+                n, _kind, _ = count_amount(getattr(leaf, "count", None))
                 discards += n or 1
                 random = random or getattr(leaf, "random", False) is True
         elif tag in ("Loyalty", "RemoveLoyalty", "AddLoyalty"):
@@ -1294,7 +1294,7 @@ def _names_a_token(filt: object) -> bool:
     return bool(subtypes) and all(t in _TOKEN_SUBTYPES for t in subtypes)
 
 
-def _modes(tree: ConceptTree) -> dict[int, int]:
+def spell_modes(tree: ConceptTree) -> dict[int, int]:
     """id(unit) -> its mode, for a modal spell phase types as one spell unit per
     mode (Prismari Command): the face's card-root ``modal`` names its modes
     (``ConceptTree.card_modal_mode_descriptions``, CR 700.2), one a spell unit.
@@ -1529,7 +1529,7 @@ def _split_to_hand(search: object) -> tuple[int | None, str, str] | None:
         )
     if getattr(split, "rest_destination", None) != "Hand":
         return None
-    total, kind, counts = _amount(getattr(search, "count", None))
+    total, kind, counts = count_amount(getattr(search, "count", None))
     if total is not None and isinstance(primary, int):
         return max(total - primary, 0), "fixed", ""
     return None, kind if kind != "fixed" else "unknown", counts
@@ -1609,7 +1609,7 @@ def _repeated(read: _Read, node: object, link: DrawLink) -> DrawLink:
     repeat = effect_wrapper_field(read.root, node, "repeat_for")
     if repeat is None:
         return link
-    times, kind, counts = _amount(repeat)
+    times, kind, counts = count_amount(repeat)
     if kind == "fixed" and times is not None and link.amount is not None:
         return replace(link, amount=link.amount * times)
     return replace(
@@ -1712,8 +1712,8 @@ def _step_links(
         who = instruction_player(
             read.unit, read.root, node, getattr(node, "target", None), read.tree
         )
-        whose, also = _WHOSE[who.side], "opponent" if who.with_opponent else ""
-        amount, kind, counts = _amount(getattr(node, "count", None))
+        whose, also = WHOSE_OF_SIDE[who.side], "opponent" if who.with_opponent else ""
+        amount, kind, counts = count_amount(getattr(node, "count", None))
         facts = _base(read, step, "draw", tag, ROUTES["draw"], whose)
         facts.update(_gain_facts(read, at, whose, hands))
         yield DrawLink(
@@ -1729,7 +1729,7 @@ def _step_links(
         )
     elif tag == "Connive":
         whose = _permanent_side(getattr(node, "target", None))
-        amount, kind, counts = _amount(getattr(node, "count", None))
+        amount, kind, counts = count_amount(getattr(node, "count", None))
         facts = _base(read, step, "draw", tag, "CR 701.50a", whose)
         gained = _gain_facts(read, at, whose, hands)
         facts.update(gained)
@@ -1785,7 +1785,7 @@ def _step_links(
         facts.update(_gain_facts(read, at, whose, hands))
         # "until you reveal three nonland cards" (Fathom Trawl): its count;
         # a later put of the same cards into the hand is this link's
-        amount, kind, counts = _amount(getattr(node, "count", None))
+        amount, kind, counts = count_amount(getattr(node, "count", None))
         used.update(
             id(st.node)
             for st in steps[at + 1 :]
@@ -1802,7 +1802,7 @@ def _step_links(
         if link is not None:
             yield link
     elif tag == "SearchOutsideGame" and getattr(node, "destination", None) == "Hand":
-        amount, kind, counts = _amount(getattr(node, "count", None))
+        amount, kind, counts = count_amount(getattr(node, "count", None))
         facts = _base(read, step, "to_hand", tag, "CR 121.5 + 108.3b", "yours")
         facts["from_zone"] = "Outside"
         yield DrawLink(
@@ -1894,7 +1894,7 @@ def _step_links(
         whose = _whose(
             read.tree, read.unit, read.root, node, getattr(node, "target", None)
         )
-        amount, kind, counts = _amount(getattr(node, "count", None))
+        amount, kind, counts = count_amount(getattr(node, "count", None))
         rule = "CR 701.22a" if tag == "Scry" else "CR 701.25a"
         facts = _base(read, step, "select", tag, rule, whose)
         yield DrawLink(
@@ -2082,7 +2082,7 @@ def _revealed_choice(
     of that type from among the revealed cards into your hand" (Atraxa, Grand
     Unifier). A reveal alone moves no card (CR 701.20b)."""
     step = read.steps[at]
-    looked, _kind, _counts = _amount(getattr(step.node, "count", None))
+    looked, _kind, _counts = count_amount(getattr(step.node, "count", None))
     split = _split(read.steps, at, looked, pile=False)
     if split is None:
         return None
@@ -2121,7 +2121,7 @@ def _search_links(
     top of your library", one filtered card, the owner's ruling R14)."""
     step = read.steps[at]
     node = step.node
-    amount, kind, counts = _amount(getattr(node, "count", None))
+    amount, kind, counts = count_amount(getattr(node, "count", None))
     searcher = _searcher(read, at)
     split = _split_to_hand(node)
     puts = _search_puts(read.steps, at)
@@ -2300,7 +2300,7 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     if "Graveyard" not in filter_inzone_zones(chose):
         return None
     most = getattr(multi, "max", None) if multi is not None else None
-    amount, kind, counts = _amount(most) if most is not None else (1, "fixed", "")
+    amount, kind, counts = count_amount(most) if most is not None else (1, "fixed", "")
     if multi is not None and kind == "fixed" and getattr(multi, "min", 0) == 0:
         kind = "up_to"
     whose = _hand_owner(chose)
@@ -2404,7 +2404,9 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     else:
         multi = effect_wrapper_field(read.root, node, "multi_target")
         most = getattr(multi, "max", None) if multi is not None else None
-        amount, kind, counts = _amount(most) if most is not None else (1, "fixed", "")
+        amount, kind, counts = (
+            count_amount(most) if most is not None else (1, "fixed", "")
+        )
         if multi is not None and kind == "fixed":
             kind = "up_to" if getattr(multi, "min", 0) == 0 else kind
     if effect_owner_player_scope(read.root, node) is not None:
@@ -2438,7 +2440,7 @@ def _dig_link(read: _Read, at: int, hands: _Hands, used: set[int]) -> DrawLink |
     no link unless a put on the bottom follows (Jace, the Mind Sculptor)."""
     step = read.steps[at]
     node = step.node
-    looked, kind, counts = _amount(getattr(node, "count", None))
+    looked, kind, counts = count_amount(getattr(node, "count", None))
     keep = getattr(node, "keep_count", None)
     dest = getattr(node, "destination", None)
     rest = getattr(node, "rest_destination", None)
@@ -2528,7 +2530,7 @@ def _library_put(read: _Read, at: int) -> DrawLink | None:
         return None
     if tag_of(getattr(node, "position", None)) != "Top":
         return None
-    amount, kind, counts = _amount(getattr(node, "count", None))
+    amount, kind, counts = count_amount(getattr(node, "count", None))
     facts = _base(read, step, "select", "PutAtLibraryPosition", "CR 401.4", whose)
     facts["from_zone"] = zone
     return DrawLink(
@@ -2569,7 +2571,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     source = ""
     if earlier is not None:
         if tag_of(earlier) == "Dig":
-            looked, _kind, _counts = _amount(getattr(earlier, "count", None))
+            looked, _kind, _counts = count_amount(getattr(earlier, "count", None))
             keep = getattr(earlier, "keep_count", None)
             amount, kind = (
                 (keep, "fixed")
@@ -2581,7 +2583,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
             amount, kind = 1, "fixed"
             source = _source(read, earlier)
         else:
-            amount, kind, counts = _amount(getattr(earlier, "count", None))
+            amount, kind, counts = count_amount(getattr(earlier, "count", None))
             source = _source(read, earlier)
         # "exile the top card of each player's library" (Etali)
         if effect_owner_player_scope(read.root, earlier) in _EACH_TAGS:
@@ -2658,7 +2660,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     )
 
 
-def _token_names(node: object) -> list[str]:
+def token_names(node: object) -> list[str]:
     """The names a ``Token`` node gives its token: its name and its types."""
     return [str(getattr(node, "name", "") or ""), *map(str, list_field(node, "types"))]
 
@@ -2677,10 +2679,10 @@ def _token_link(read: _Read, at: int) -> DrawLink | None:
         amount, kind, counts = 1, "fixed", ""
         slot: object = None
     else:
-        name = next((n for n in _token_names(node) if n in CARD_TOKENS), "")
+        name = next((n for n in token_names(node) if n in CARD_TOKENS), "")
         if not name:
             return None
-        amount, kind, counts = _amount(getattr(node, "count", None))
+        amount, kind, counts = count_amount(getattr(node, "count", None))
         slot = getattr(node, "owner", None)
     whose = _whose(read.tree, read.unit, read.root, node, slot)
     row = CARD_TOKENS[name]
@@ -2791,7 +2793,7 @@ def _cost_discard(
 _GAIN_ROUTES: frozenset[str] = frozenset({"draw", "to_hand", "play"})
 
 
-def _holder_whose(tree: ConceptTree, holder: object) -> str:
+def holder_whose(tree: ConceptTree, holder: object) -> str:
     """Whose the object a granted ability sits on is (its "you")."""
     tag = tag_of(holder)
     if tag in (None, "SelfRef"):
@@ -2834,7 +2836,7 @@ def _granted_links(
     holders: list[tuple[object, str, str]] = []
     for node in iter_typed_nodes(unit.node):
         if tag_of(node) == "Token" and not any(
-            n in CARD_TOKENS for n in _token_names(node)
+            n in CARD_TOKENS for n in token_names(node)
         ):
             side = token_creator_side(unit, node)
             whose = {"you": "yours", "opponents": "theirs"}.get(side or "", "either")
@@ -2843,7 +2845,7 @@ def _granted_links(
         elif tag_of(node) == "CreateEmblem":
             holders.append((node, "yours", "emblem"))
     holders.extend(
-        (sdef, _holder_whose(tree, getattr(sdef, "affected", None)), "granted")
+        (sdef, holder_whose(tree, getattr(sdef, "affected", None)), "granted")
         for sdef in iter_static_defs(unit.node)
     )
     for container, holder, kind in holders:
@@ -3081,7 +3083,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     trigger``) goes off once a cast, as its enters trigger does; a trigger on
     cycling the card ("When you cycle ~") rides on its cycling: one unit
     with it (:func:`_with_cycling`)."""
-    modes = _modes(tree)
+    modes = spell_modes(tree)
     held = set(card_blockers(tree))
     cycles = any(kw.lower().endswith("cycling") for kw in tree.card_keywords)
     keys = [ability_key(tree, i, unit) for i, unit in enumerate(tree.units)]
