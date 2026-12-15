@@ -91,7 +91,6 @@ from mtg_utils._card_ir.crosswalk import (
     named_filter_subtypes,
     negative_pt_field,
     out_of_reach,
-    overload_sweep,
     parked_targeting_payoffs,
     plays_lands_from_graveyard,
     pt_mod_signs,
@@ -100,7 +99,6 @@ from mtg_utils._card_ir.crosswalk import (
     recursion_card_types,
     replays_own_permanent,
     sacrifice_names_no_player,
-    sacrifices_every_match,
     self_tutor_found_types,
     settap_state,
     static_mode_field,
@@ -755,10 +753,8 @@ def _recovered_removal(c: ConceptNode) -> bool:
     return False
 
 
-#: The recovered verbs a sweep is read off (:func:`recovered_sweep`), and the
-#: ones whose swept creatures die.
+#: The recovered verbs a sweep is read off (:func:`recovered_sweep`).
 _RECOVERED_SWEEP_VERBS = frozenset({"destroy", "exile", "damage"})
-_RECOVERED_KILL_VERBS = frozenset({"destroy", "damage"})
 
 
 def recovered_sweep(
@@ -2510,62 +2506,6 @@ def _land_destruction(tree: ConceptTree) -> list[Signal]:
     ]
 
 
-#: The removal tags that kill creatures en masse — they die (CR 700.4: put into
-#: a graveyard from the battlefield): destroy all, damage to each, -X/-X to all.
-_MASS_KILL_TAGS: frozenset[str] = frozenset({"DestroyAll", "DamageAll", "PumpAll"})
-#: The overloaded sweeps (``crosswalk.overload_sweep``) whose creatures die.
-_OVERLOAD_KILLS: frozenset[str] = frozenset({"destroy", "damage", "shrink"})
-
-
-def kills_creatures_en_masse(tree: ConceptTree) -> bool:
-    """Whether the card's sweep makes creatures die (CR 700.4) — the board
-    wipe a mass-death payoff wants: a creature-answering mass destroy, damage or
-    toughness shrink not limited to yours, or damage to each creature
-    (:func:`_removal_answers` — Wrath of God, Blasphemous Act, Toxic Deluge,
-    Planar Cleansing), an overloaded
-    targeted kill (CR 702.96a — Damn), or every player sacrificing all their
-    creatures or all but chosen ones (Living Death, Cataclysm). An exile or
-    bounce sweep moves creatures without their dying (Farewell, Evacuation),
-    and an artifact or enchantment sweep kills none (Shatterstorm). The
-    ``mass_removal`` lane asks this only of a card it already reads as a sweep
-    (whose vetoes — a combat-only shrink, an Aura's own creature — stand), and
-    emits ``mass_removal|you|creature`` from it, so the subject refines that key
-    and never widens it."""
-    for c, types in _removal_answers(tree):
-        tag = tag_of(c.node)
-        if not types & CREATURE_OR_PERMANENT:
-            continue
-        # Damage to each creature dies whoever controls it (and phase stamps
-        # "each creature that player controls" as ``You`` — Radiating Lightning).
-        if tag != "DamageAll" and filter_controller(effect_filter(c.node)) == "You":
-            continue
-        if tag == "PumpAll" and not negative_pt_field(c.node, "toughness"):
-            continue
-        if tag in _MASS_KILL_TAGS:
-            return True
-    for c, types in _edict_answers(tree):
-        if types & CREATURE_OR_PERMANENT and sacrifices_every_match(c.node):
-            return True
-    for unit in tree.units:
-        for c in unit.effects:
-            if tag_of(c.node) == "ChooseAndSacrificeRest" and (
-                set(filter_core_types(getattr(c.node, "sacrifice_filter", None)))
-                & CREATURE_OR_PERMANENT
-            ):
-                return True
-            if overload_sweep(tree, unit, c) in _OVERLOAD_KILLS and (
-                set(filter_core_types(effect_filter(c.node))) & CREATURE_OR_PERMANENT
-            ):
-                return True
-            # a parked destroy or burn sweep (:func:`recovered_sweep`) over
-            # creatures; a parked exile sweep moves them without their dying
-            if recovered_sweep(c, verbs=_RECOVERED_KILL_VERBS) and (
-                set(c.subject) & CREATURE_OR_PERMANENT
-            ):
-                return True
-    return False
-
-
 def _returns_graveyard_creatures_en_masse(unit: AbilityUnit) -> bool:
     """A return of EVERY matching creature card from a graveyard to the
     battlefield (CR 700.4's reverse — the board refill after a wipe): a
@@ -2608,7 +2548,7 @@ def _mass_death_support(tree: ConceptTree) -> list[Signal]:
     """The board-refill half of a mass-death turn: a whole-graveyard creature
     return (:func:`_returns_graveyard_creatures_en_masse`) is
     ``creature_recursion|you|mass``. The sweep half, ``mass_removal|you|
-    creature`` (:func:`kills_creatures_en_masse`), is the ``mass_removal``
+    creature`` (``links.labels.kills_en_masse``), is the ``mass_removal``
     lane's own subject; the serve of ``mass_death_payoff`` reads both. Scope
     "you", HIGH.
     """

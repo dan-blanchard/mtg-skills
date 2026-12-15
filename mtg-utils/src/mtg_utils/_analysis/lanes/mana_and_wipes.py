@@ -25,10 +25,7 @@ from mtg_utils._analysis.lanes._shared import (
     _target_owner_beneficiary_scope,
     _tuck_preceded_by_selection,
 )
-from mtg_utils._analysis.lanes.removal_tutors import (
-    kills_creatures_en_masse,
-    recovered_sweep,
-)
+from mtg_utils._analysis.lanes.removal_tutors import recovered_sweep
 from mtg_utils._analysis.signal_base import (
     Signal,
     _clauses,
@@ -1122,12 +1119,19 @@ def _mass_removal(tree: ConceptTree) -> list[Signal]:
     and each player'" — :func:`iter_nested_granted_effect_concepts`, which also
     reaches a created token's ability).
 
-    A sweep whose creatures die (:func:`kills_creatures_en_masse` — not an
-    exile, bounce or artifact sweep) also takes the subject ``creature``, the
-    sweep half of a mass-death turn ``mass_death_payoff`` reads.
+    The subject ``creature`` is a view over the derived links (ADR-0070):
+    the ``links.labels.kills_en_masse`` label, a sweep of the key whose
+    creatures die (CR 700.4: put into a graveyard from the battlefield; not an
+    exile, a return to hand or an artifact sweep), the sweep half of a
+    mass-death turn ``mass_death_payoff`` reads. A card the links cannot read
+    yet keeps it by a bridge-ledger row.
     """
+    # Imported here: ``links.deaths`` imports ``lanes._shared``, so a module-level
+    # import would cycle while the ``lanes`` package initializes.
+    from mtg_utils._analysis.links.labels import key_view_links, kills_en_masse
+
     hit = _board_wipe_signals(tree)
-    if hit and kills_creatures_en_masse(tree):
+    if any(kills_en_masse(link) for link in key_view_links(tree, "mass_removal")):
         hit.append(Signal("mass_removal", "you", "creature", "", tree.name, "high"))
     return hit
 
