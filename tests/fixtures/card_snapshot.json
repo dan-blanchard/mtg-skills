@@ -451390,6 +451390,373 @@
     "type_line": "Instant"
    }
   },
+  "Disruptive Stormbrood // Petty Revenge": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Dragon"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 0,
+     "flavor_name": null,
+     "keywords": [
+      "Flying"
+     ],
+     "layout": "adventure",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 4,
+      "shards": [
+       "Green"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "24ca444d-f4ab-4375-a670-63f29eb863dd",
+       "72adc822-38d5-4a46-ad47-090fa8ea40c7",
+       "bd78e8ae-e927-40e7-9580-966c5e81f53c"
+      ]
+     },
+     "name": "Disruptive Stormbrood",
+     "non_ability_text": null,
+     "oracle_text": "Flying\nWhen this creature enters, destroy up to one target artifact or enchantment.",
+     "power": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "printings": [
+      "PLST",
+      "TDM"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2025-04-04",
+       "text": "An omen card is a creature card in every zone except the stack, as well as while on the stack if not cast as an Omen. Ignore its alternative characteristics in those cases. For example, while it’s in your graveyard, Twinmaw Stormbrood is a white creature card whose mana value is 6. It can’t be the target of the reflexive ability created by Kishla Trawlers’s triggered ability (“…When you do, return target instant or sorcery card from your graveyard to your hand.”)."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "As a player casts an omen card, the player chooses whether they cast the card normally or as an Omen."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "Casting a card as an Omen isn’t casting it for an alternative cost. Effects that allow you to cast a spell for an alternative cost or without paying its mana cost may allow you to apply those to the Omen."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "If a spell is cast as an Omen, its controller shuffles it into its owner’s library instead of putting it into its owner’s graveyard as it resolves."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "If an Omen spell has one or more targets and all of those targets are illegal when the spell tries to resolve, it won’t resolve. None of its effects will happen, and it will be put into its owner’s graveyard. It won’t be shuffled into its owner’s library."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "If an Omen spell is copied, that copy is also an Omen and is shuffled into its owner’s library as it resolves. Its owner still shuffles their library, but the copy ceases to exist as a state-based action."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "If an Omen spell is countered or an effect causes it to otherwise leave the stack, it won’t be shuffled into its owner’s library."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "If an effect instructs you to choose a card name, you may choose the alternative Omen name. Consider only the alternative characteristics to determine whether that is an appropriate name to choose."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "If the target creature’s power becomes greater than 3 before Petty Revenge resolves, the target is illegal and the spell is put into its owner’s graveyard."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "If you cast an omen card as an Omen, use only its alternative characteristics to determine whether it’s legal to cast that spell. For example, if you control Thundermane Dragon (“You may cast creature spells with power 4 or greater from the top of your library.”) and Twinmaw Stormbrood is on top of your library, you can cast Twinmaw Stormbrood, but not Charring Bite."
+      },
+      {
+       "date": "2025-04-04",
+       "text": "When casting a spell as an Omen, use the alternative characteristics and ignore all of the card’s normal characteristics. The spell’s color, mana cost, mana value, and so on are determined by only those alternative characteristics. If the spell leaves the stack, it immediately resumes using its normal characteristics."
+      }
+     ],
+     "scryfall_oracle_id": "ec74ae5d-1284-443c-9842-18954f8cf5a8",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "When ~ enters, destroy up to one target artifact or enchantment.",
+       "destination": "Battlefield",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "cant_regenerate": false,
+         "target": {
+          "filters": [
+           {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Artifact"
+            ]
+           },
+           {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Enchantment"
+            ]
+           }
+          ],
+          "type": "Or"
+         },
+         "type": "Destroy"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "multi_target": {
+         "max": {
+          "type": "Fixed",
+          "value": 1
+         },
+         "min": 0
+        },
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "ChangesZone",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    },
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Destroy target creature with power 3 or less.",
+       "duration": null,
+       "effect": {
+        "cant_regenerate": false,
+        "target": {
+         "controller": null,
+         "properties": [
+          {
+           "comparator": "LE",
+           "scope": "Current",
+           "stat": "Power",
+           "type": "PtComparison",
+           "value": {
+            "type": "Fixed",
+            "value": 3
+           }
+          }
+         ],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "Destroy"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [
+       "Omen"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black",
+      "Green"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 1,
+     "flavor_name": null,
+     "keywords": [],
+     "layout": "adventure",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "24ca444d-f4ab-4375-a670-63f29eb863dd",
+       "72adc822-38d5-4a46-ad47-090fa8ea40c7",
+       "bd78e8ae-e927-40e7-9580-966c5e81f53c"
+      ]
+     },
+     "name": "Petty Revenge",
+     "non_ability_text": null,
+     "oracle_text": "Destroy target creature with power 3 or less. (Then shuffle this card into its owner's library.)",
+     "power": null,
+     "printings": [
+      "PLST",
+      "TDM"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "ec74ae5d-1284-443c-9842-18954f8cf5a8",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "card_faces": [
+     {
+      "colors": [
+       "G"
+      ],
+      "keywords": [
+       "Flying"
+      ],
+      "mana_cost": "{4}{G}",
+      "name": "Disruptive Stormbrood",
+      "oracle_text": "Flying\nWhen this creature enters, destroy up to one target artifact or enchantment.",
+      "power": "3",
+      "toughness": "3",
+      "type_line": "Creature — Dragon"
+     },
+     {
+      "colors": [
+       "B"
+      ],
+      "keywords": [
+       "Flying"
+      ],
+      "mana_cost": "{1}{B}",
+      "name": "Petty Revenge",
+      "oracle_text": "Destroy target creature with power 3 or less. (Then shuffle this card into its owner's library.)",
+      "type_line": "Sorcery — Omen"
+     }
+    ],
+    "cmc": 5.0,
+    "color_identity": [
+     "B",
+     "G"
+    ],
+    "colors": [
+     "G",
+     "B"
+    ],
+    "keywords": [
+     "Flying"
+    ],
+    "layout": "adventure",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{4}{G} // {1}{B}",
+    "name": "Disruptive Stormbrood // Petty Revenge",
+    "oracle_id": "ec74ae5d-1284-443c-9842-18954f8cf5a8",
+    "power": "3",
+    "toughness": "3",
+    "type_line": "Creature — Dragon // Sorcery — Omen"
+   }
+  },
   "Dissension in the Ranks": {
    "phase_records": [
     {
@@ -666786,6 +667153,444 @@
     "power": "2",
     "toughness": "4",
     "type_line": "Creature — Beast"
+   }
+  },
+  "Glamdring, Foe-hammer // Gleam of Death": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "ability_tag": {
+        "type": "Equip"
+       },
+       "activation_restrictions": [
+        {
+         "type": "AsSorcery"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "cost": {
+         "generic": 2,
+         "shards": [],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       },
+       "description": "Equip {2}",
+       "duration": null,
+       "effect": {
+        "selection": {
+         "at_resolution": {}
+        },
+        "target": {
+         "controller": "You",
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "Attach"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [
+       "Equipment"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 0,
+     "flavor_name": null,
+     "keywords": [],
+     "layout": "adventure",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "53cd94e9-6006-4d43-8032-7920103740fa",
+       "a5cfbfde-783e-46ca-b3cf-11f16209d6cb"
+      ]
+     },
+     "name": "Glamdring, Foe-hammer",
+     "non_ability_text": null,
+     "oracle_text": "Instant and sorcery spells you cast cost {X} less to cast, where X is equipped creature's power.\nEquip {2}",
+     "power": null,
+     "printings": [
+      "HOB"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2026-06-29",
+       "text": "An adventurer card is a permanent card in every zone except the stack, as well as while on the stack if not cast as an Adventure. Ignore its alternative characteristics in those cases. For example, while it's in your graveyard, Bilbo, Luckwearer is a blue creature card whose mana value is 2. It can't be put into your hand by the effect of Speak Secrets (\"Mill four cards, then put an instant or sorcery card from among them into your hand.\")."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "An effect may refer to a card, spell, or permanent that \"has an Adventure.\" This refers to a card, spell, or permanent that has an adventurer card's set of alternative characteristics, even if they're not being used and even if that card was never cast as an Adventure."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "Casting a card as an Adventure isn't casting it for an alternative cost. Effects that allow you to cast a spell for an alternative cost or without paying its mana cost may allow you to apply those to the Adventure."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "Glamdring, Foe-hammer's cost reduction ability reduces only the generic mana in the spell's cost. The colored mana must still be paid."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "If a spell is cast as an Adventure, its controller exiles it instead of putting it into its owner's graveyard as it resolves. For as long as it remains exiled, that player may play it using its primary characteristics. If an Adventure spell leaves the stack in any way other than resolving (most likely by being countered or by failing to resolve because its targets have all become illegal), that card won't be exiled and the spell's controller won't be able to cast it as a permanent later."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "If an adventurer card ends up in exile for any other reason than by exiling itself while resolving, it won't give you permission to cast it as a permanent spell."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "If an effect copies an Adventure spell, that copy is exiled as it resolves. It ceases to exist as a state-based action; it's not possible to cast the copy as a permanent."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "If an effect instructs you to choose a card name, you may choose the alternative Adventure name. Consider only the alternative characteristics to determine whether that is an appropriate name to choose."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "If an effect refers to a card, spell, or permanent that has an Adventure, it won't find an instant or sorcery spell on the stack that's been cast as an Adventure."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "If an object becomes a copy of an object that has an Adventure, the copy also has an Adventure. If it changes zones, it will either cease to exist (if it's a token) or cease to be a copy (if it's a nontoken permanent), and so you won't be able to cast it as an Adventure."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "If you cast an adventurer card as an Adventure, use only its alternative characteristics to determine whether it's legal to cast that spell. For example, if you control Gandalf, Party Guest (\"At the beginning of combat on your turn, you may cast an instant or sorcery spell with mana value X or less from your hand without paying its mana cost, where X is twice the number of legendary Wizards you control.\"), you could cast Burglar's Plot from your hand without paying its mana cost (provided you control enough legendary Wizards), but not Bilbo, Luckwearer."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "Once you announce that you're casting a spell, no player may take actions until the spell has been paid for. Notably, opponents can't try to change how much Glamdring will reduce costs by lowering the power of the equipped creature."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "To determine the total cost of a spell, start with the mana cost or alternative cost you're paying, add any cost increases, then apply any cost reductions (such as that of Glamdring, Foe-hammer). The mana value of the spell remains unchanged, no matter what the total cost to cast it was."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "When casting a spell as an Adventure, use the alternative characteristics and ignore all of the card's normal characteristics. The spell's color, mana cost, mana value, and so on are determined by only those alternative characteristics. If the spell leaves the stack, it immediately resumes using its normal characteristics."
+      },
+      {
+       "date": "2026-06-29",
+       "text": "You must still follow any timing restrictions and permissions for the permanent spell you cast from exile. Normally, you'll be able to cast it only during your main phase while the stack is empty."
+      }
+     ],
+     "scryfall_oracle_id": "2802069f-201e-43a7-b5d3-43a95951a2ec",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": "You",
+        "properties": [],
+        "type": "Typed",
+        "type_filters": [
+         "Card"
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Instant and sorcery spells you cast cost {X} less to cast, where X is equipped creature's power.",
+       "effect_zone": null,
+       "mode": {
+        "ModifyCost": {
+         "amount": {
+          "generic": 1,
+          "shards": [],
+          "type": "Cost"
+         },
+         "dynamic_count": {
+          "function": "Sum",
+          "property": "Power",
+          "source": {
+           "filter": {
+            "controller": null,
+            "properties": [
+             {
+              "type": "EquippedBy"
+             }
+            ],
+            "type": "Typed",
+            "type_filters": [
+             "Creature"
+            ]
+           },
+           "type": "Objects"
+          },
+          "type": "PropertyAggregate"
+         },
+         "mode": "Reduce",
+         "spell_filter": {
+          "filters": [
+           {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Instant"
+            ]
+           },
+           {
+            "controller": null,
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             "Sorcery"
+            ]
+           }
+          ],
+          "type": "Or"
+         }
+        }
+       },
+       "modifications": []
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    },
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Mill six cards, then put all instant and sorcery cards from among them into your hand.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 6
+        },
+        "destination": "Graveyard",
+        "target": {
+         "type": "Controller"
+        },
+        "type": "Mill"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Hand",
+         "origin": "Graveyard",
+         "target": {
+          "filter": {
+           "filters": [
+            {
+             "controller": null,
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              "Instant"
+             ]
+            },
+            {
+             "controller": null,
+             "properties": [],
+             "type": "Typed",
+             "type_filters": [
+              "Sorcery"
+             ]
+            }
+           ],
+           "type": "Or"
+          },
+          "id": 0,
+          "type": "TrackedSetFiltered"
+         },
+         "type": "ChangeZoneAll"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Sorcery"
+      ],
+      "subtypes": [
+       "Adventure"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 1,
+     "flavor_name": null,
+     "keywords": [],
+     "layout": "adventure",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 3,
+      "shards": [
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "53cd94e9-6006-4d43-8032-7920103740fa",
+       "a5cfbfde-783e-46ca-b3cf-11f16209d6cb"
+      ]
+     },
+     "name": "Gleam of Death",
+     "non_ability_text": null,
+     "oracle_text": "Mill six cards, then put all instant and sorcery cards from among them into your hand. (Then exile this card. You may cast the artifact later from exile.)",
+     "power": null,
+     "printings": [
+      "HOB"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "2802069f-201e-43a7-b5d3-43a95951a2ec",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "card_faces": [
+     {
+      "colors": [],
+      "keywords": [
+       "Equip",
+       "Mill"
+      ],
+      "mana_cost": "{2}",
+      "name": "Glamdring, Foe-hammer",
+      "oracle_text": "Instant and sorcery spells you cast cost {X} less to cast, where X is equipped creature's power.\nEquip {2}",
+      "type_line": "Legendary Artifact — Equipment"
+     },
+     {
+      "colors": [
+       "U"
+      ],
+      "keywords": [
+       "Equip",
+       "Mill"
+      ],
+      "mana_cost": "{3}{U}",
+      "name": "Gleam of Death",
+      "oracle_text": "Mill six cards, then put all instant and sorcery cards from among them into your hand. (Then exile this card. You may cast the artifact later from exile.)",
+      "type_line": "Sorcery — Adventure"
+     }
+    ],
+    "cmc": 2.0,
+    "color_identity": [
+     "U"
+    ],
+    "colors": [
+     "U"
+    ],
+    "keywords": [
+     "Equip",
+     "Mill"
+    ],
+    "layout": "adventure",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2} // {3}{U}",
+    "name": "Glamdring, Foe-hammer // Gleam of Death",
+    "oracle_id": "2802069f-201e-43a7-b5d3-43a95951a2ec",
+    "type_line": "Legendary Artifact — Equipment // Sorcery — Adventure"
    }
   },
   "Glarb, Calamity's Augur": {

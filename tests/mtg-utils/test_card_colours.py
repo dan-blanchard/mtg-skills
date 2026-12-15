@@ -13,12 +13,18 @@ from mtg_utils._analysis.commander_need import commander_needs, satisfies
 from mtg_utils._card_ir.trees import object_facts
 from mtg_utils._tuner.classify import CardClass
 from mtg_utils._tuner.swaps import deck_profile
-from mtg_utils.card_classify import DeckLands, mana_source, restricted_mana_pays
+from mtg_utils.card_classify import (
+    DeckLands,
+    get_colors,
+    mana_source,
+    restricted_mana_pays,
+)
 from mtg_utils.card_colours import card_colours
 from mtg_utils.testkit import test_card
 
 ETALI = "Etali, Primal Conqueror // Etali, Primal Sickness"
 VALKI = "Valki, God of Lies"
+DREADKNIGHT = "Mosswood Dreadknight // Dread Whispers"
 
 
 def test_a_transform_card_is_its_front_faces_colours():
@@ -61,6 +67,38 @@ def test_a_single_faced_card_is_its_own_colours():
     assert card_colours(test_card("Llanowar Elves")) == {"G"}
 
 
+def test_a_colorless_artifact_with_a_coloured_adventure_is_colorless():
+    """Glamdring, Foe-hammer is a colorless Equipment; its Adventure, Gleam of
+    Death, is blue. The record's top-level colours are both halves' (blue), but
+    outside the stack the card has only its normal characteristics (CR 715.4)."""
+    assert test_card("Glamdring, Foe-hammer // Gleam of Death")["colors"] == ["U"]
+    assert (
+        card_colours(test_card("Glamdring, Foe-hammer // Gleam of Death"))
+        == frozenset()
+    )
+
+
+def test_an_adventurer_whose_adventure_is_another_colour_is_its_creatures():
+    # Mosswood Dreadknight is green; its Adventure, Dread Whispers, is black.
+    assert card_colours(test_card(DREADKNIGHT)) == {"G"}
+
+
+def test_an_omen_card_is_its_creatures_colours():
+    # Disruptive Stormbrood is green; its Omen, Petty Revenge, is black (CR 720.4).
+    assert card_colours(test_card("Disruptive Stormbrood // Petty Revenge")) == {"G"}
+
+
+def test_a_same_colour_adventurer_is_unchanged():
+    # Bonecrusher Giant and its Adventure, Stomp, are both red.
+    assert card_colours(test_card("Bonecrusher Giant // Stomp")) == {"R"}
+
+
+def test_get_colors_keeps_an_adventurers_castable_colours():
+    """``get_colors`` is the colours a card can be CAST as: an adventurer card
+    may be cast as its Adventure (CR 715.3), so both halves' colours."""
+    assert get_colors(test_card(DREADKNIGHT)) == {"B", "G"}
+
+
 def test_a_record_stating_no_colour_is_none():
     assert card_colours({"name": "Fictional Blank"}) is None
 
@@ -71,6 +109,16 @@ def test_a_record_stating_no_colour_is_none():
 def test_object_facts_reads_a_double_faced_cards_front_face_colours():
     assert object_facts(test_card(VALKI), zone="battlefield").colors == {"B"}
     assert object_facts(test_card(ETALI), zone="elsewhere").colors == {"R"}
+
+
+def test_object_facts_reads_an_adventurers_normal_half_colours():
+    assert (
+        object_facts(
+            test_card("Glamdring, Foe-hammer // Gleam of Death"), zone="battlefield"
+        ).colors
+        == set()
+    )
+    assert object_facts(test_card(DREADKNIGHT), zone="elsewhere").colors == {"G"}
 
 
 def _cc(name: str, bucket: str) -> CardClass:
@@ -112,6 +160,8 @@ def test_a_coloured_double_faced_spell_is_no_colorless_spell():
     )
     assert not satisfies(test_card(VALKI), any_spell)
     assert satisfies(test_card("Sol Ring"), any_spell)
+    # Glamdring cast as an Equipment is a colorless spell (CR 715.4).
+    assert satisfies(test_card("Glamdring, Foe-hammer // Gleam of Death"), any_spell)
 
 
 def test_multicolored_restricted_mana_pays_a_multicolored_double_faced_spell():
