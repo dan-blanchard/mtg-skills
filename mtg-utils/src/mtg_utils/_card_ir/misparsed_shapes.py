@@ -230,6 +230,20 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   of no fixed size: the coordinator's G141). The token half stays parked.
   ``test_die_result_counters_canary`` fails once phase types the counters.
 
+* **An add of mana phase parks in a form it types elsewhere.** "{T}: A player
+  of your choice adds {C}" (Victory Chimes) and "{T}: Add one mana of a chosen
+  color" (Desert Cenote) are left as ``Unimplemented`` residues, where phase
+  types "Add {C}" as a ``Mana`` of ``Colorless`` (Mind Stone), "Add one mana of
+  the chosen color" as ``ChosenColor`` (Coldsteel Heart) and a player the card
+  picks as the ``Player`` recipient ("Target player adds …" — Jetfire,
+  Ingenious Scientist). Where the shared clause grammar reads the residue
+  whole as one of those forms (``clause_grammar.parked_mana``'s ``form``) with
+  its controller or a player of their choice adding it (CR 106.3: a spell or
+  ability "instructs a player to add that mana"), the ``Mana`` is written in
+  its place. Any other parked add stays parked (the recovery stage marks it,
+  ``recovery.mark_parked_adds``). ``test_parked_typed_add_canary`` fails once
+  phase types the add.
+
 * **A perpetual pump phase parks.** "Those creatures perpetually get +2/+0"
   (Chaos Balor, after "deals 2 damage to each creature target player
   controls"), "~ and that creature perpetually get +1/+1" (Leaf-Leap Guide) are
@@ -1043,6 +1057,7 @@ from mtg_utils._card_ir.clause_grammar import (
     names_that_players_not_yours,
     opens_with_choice,
     opponent_has_you_create,
+    parked_mana,
     parked_perpetual_change,
     parked_pump,
     per_opponent_head,
@@ -1694,6 +1709,50 @@ def _die_result_counters(rec: dict) -> list[tuple[dict, dict]]:
                 },
             )
         )
+    return out
+
+
+#: The ``produced`` phase writes for each typed form of a parked add
+#: (``clause_grammar.ManaForm``), given its amount.
+_PRODUCED: dict[str, str] = {"colorless": "Colorless", "chosen color": "ChosenColor"}
+#: The recipient phase writes for each player a parked add's subject names
+#: (``clause_grammar.ManaAdder``): none for the controller, ``Player`` for a
+#: player the card's controller picks.
+_RECIPIENTS: dict[str, dict | None] = {"you": None, "chosen": {"type": "Player"}}
+
+
+def _parked_typed_adds(rec: dict) -> list[tuple[dict, dict]]:
+    """Each body whose effect is an ``Unimplemented`` residue the shared
+    clause grammar reads whole as an add phase types elsewhere
+    (``clause_grammar.parked_mana``: a ``form``, a stated amount, a subject of
+    :data:`_RECIPIENTS`), with the ``Mana`` written in its place: "A player of
+    your choice adds {C}" (Victory Chimes), "Add one mana of a chosen color"
+    (Desert Cenote). The only two legal cards of that shape (census
+    2026-12-15)."""
+    out: list[tuple[dict, dict]] = []
+    for body, _description, _trig, _earlier in _described_bodies(rec):
+        effect = body.get("effect") or {}
+        if effect.get("type") != "Unimplemented":
+            continue
+        read = parked_mana(str(effect.get("description") or ""))
+        if (
+            read is None
+            or not read.form
+            or read.amount is None
+            or read.who not in _RECIPIENTS
+        ):
+            continue
+        mana: dict = {
+            "type": "Mana",
+            "produced": {
+                "type": _PRODUCED[read.form],
+                "count": {"type": "Fixed", "value": read.amount},
+            },
+        }
+        recipient = _RECIPIENTS[read.who]
+        if recipient is not None:
+            mana["target"] = {"role": "Recipient", "recipient": recipient}
+        out.append((body, mana))
     return out
 
 
@@ -4063,6 +4122,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     untargeted = _untargeted_choices(rec) + _untargeted_objects(rec)
     player_pumps = _player_target_pumps(rec)
     die_counters = _die_result_counters(rec)
+    typed_adds = _parked_typed_adds(rec)
     per_opponent = _parked_per_opponent_heads(rec)
     each_opponents = _each_opponents_choice_as_yours(rec)
     starting_taps = _starting_player_taps(rec)
@@ -4156,6 +4216,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         opponent_options,
         player_pumps,
         die_counters,
+        typed_adds,
     )
     if not any(found):
         return rec
@@ -4363,7 +4424,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(sub)]
         assert isinstance(target, dict)
         target["origin"] = None
-    for body, typed in die_counters:
+    for body, typed in (*die_counters, *typed_adds):
         target = memo[id(body)]
         assert isinstance(target, dict)
         target["effect"] = typed

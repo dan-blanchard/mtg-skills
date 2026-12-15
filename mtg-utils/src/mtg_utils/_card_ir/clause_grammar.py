@@ -3515,20 +3515,25 @@ def parked_discard_count(clause: str) -> int | None:
 ManaAdder = Literal["you", "chosen", "each", "opponents", "its controller"]
 
 
+#: A parked add phase has a typed form for, the clause read whole: ``colorless``
+#: ("Add {C}", "adds {C}{C}": phase's ``Colorless``), ``chosen color`` ("Add one
+#: mana of a chosen color": phase's ``ChosenColor``); ``""`` for any other.
+ManaForm = Literal["colorless", "chosen color", ""]
+
+
 @dataclass(frozen=True)
 class ParkedMana:
     """What a parked "add" clause adds: ``amount`` the mana one use adds where
     the clause states it (``None``: a count the clause names, an X, "the mana
-    lost this way"), and ``who`` adds it (:data:`ManaAdder`)."""
+    lost this way"), ``who`` adds it (:data:`ManaAdder`), and the typed
+    ``form`` phase writes for the same words where it has one
+    (:data:`ManaForm`)."""
 
     amount: int | None
     who: ManaAdder
+    form: ManaForm = ""
 
 
-#: One word of mana symbols ("{C}", "{C}{U}").
-_SYMBOL_WORD_RX = re.compile(r"(?:\{[^{}\s]+\})+[.,]?")
-#: One mana symbol's inside ("C" of "{C}", "2" of "{2}": two generic mana).
-_SYMBOL_RX = re.compile(r"\{([^{}\s]+)\}")
 #: A parenthesized span: reminder text, never the instruction ("(… you add
 #: {U}{U}{B}.)").
 _REMINDER_SPAN_RX = re.compile(r"\([^()]*\)")
@@ -3593,6 +3598,24 @@ def _names_mana(object_words: list[str]) -> bool:
     return False
 
 
+def _symbols(word: str) -> str | None:
+    """A word that is mana symbols and nothing else (:data:`_MANA_ONLY_RX`,
+    a trailing comma or period aside), else ``None``."""
+    bare = word.rstrip(".,")
+    return bare if _MANA_ONLY_RX.fullmatch(bare) else None
+
+
+def _symbols_mana(symbols: str) -> int:
+    """The mana a run of symbols adds: its mana value (the cost code's
+    ``cost_text.mana_value_of_cost``: a generic symbol its number, any other
+    one)."""
+    # imported here: the cost code imports the crosswalk reads, which import
+    # this module
+    from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
+
+    return mana_value_of_cost(symbols) or 0
+
+
 def _stated_mana(after: str) -> int | None:
     """The mana the words after "add" state: a run of symbols, one size of
     each alternative ("{U} or {C}{U}": the smaller, as a choice among
@@ -3600,10 +3623,10 @@ def _stated_mana(after: str) -> int | None:
     mana"; ``None`` for any other."""
     sizes: list[int] = []
     rest = after
-    while (w := comb.word().run(rest)) is not None and _SYMBOL_WORD_RX.fullmatch(w[0]):
-        sizes.append(
-            sum(int(m) if m.isdigit() else 1 for m in _SYMBOL_RX.findall(w[0]))
-        )
+    while (w := comb.word().run(rest)) is not None and (
+        symbols := _symbols(w[0])
+    ) is not None:
+        sizes.append(_symbols_mana(symbols))
         rest = w[1]
         joined = comb.keyword({"or"}).run(rest)
         if joined is None:
@@ -3645,6 +3668,22 @@ def _object_words(after: str) -> list[str]:
     return out
 
 
+#: "one mana of a chosen color" / "of the chosen color", the add's whole object.
+_CHOSEN_COLOR = comb.phrase(
+    {"one"}, {"mana"}, {"of"}, {"a", "the"}, {"chosen"}, {"color", "color."}
+)
+
+
+def _form(object_words: list[str]) -> ManaForm:
+    """The typed form phase writes for an add's whole object
+    (:data:`ManaForm`): colorless symbols alone, or one mana of a chosen
+    color; ``""`` for any other."""
+    if len(object_words) == 1 and (symbols := _symbols(object_words[0])):
+        return "colorless" if set(symbols) <= {"{", "}", "C"} else ""
+    read = _CHOSEN_COLOR.run(" ".join(object_words))
+    return "chosen color" if read is not None and not read[1].strip() else ""
+
+
 def parked_mana(clause: str) -> ParkedMana | None:
     """A parked clause that adds mana, as :class:`ParkedMana`: an add in the
     clause's first sentence (reminder text aside) whose subject
@@ -3668,10 +3707,13 @@ def parked_mana(clause: str) -> ParkedMana | None:
         return None
     lead, after = split
     who = _adder(lead)
-    if who is None or not _names_mana(_object_words(after)):
+    words = _object_words(after)
+    if who is None or not _names_mana(words):
         return None
-    counted = _COUNTED_ADD.run(sentence) is not None
-    return ParkedMana(None if counted else _stated_mana(after), who)
+    if _COUNTED_ADD.run(sentence) is not None:
+        return ParkedMana(None, who)
+    whole = " ".join(words) == after.strip()
+    return ParkedMana(_stated_mana(after), who, _form(words) if whole else "")
 
 
 @dataclass(frozen=True)

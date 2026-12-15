@@ -843,6 +843,52 @@ def test_die_result_counters_canary():
     assert fixed[3]["type"] == "Unimplemented"
 
 
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "at", "typed"),
+    [
+        # "{T}: A player of your choice adds {C}."
+        (
+            "Victory Chimes",
+            0,
+            {
+                "type": "Mana",
+                "produced": {
+                    "type": "Colorless",
+                    "count": {"type": "Fixed", "value": 1},
+                },
+                "target": {"role": "Recipient", "recipient": {"type": "Player"}},
+            },
+        ),
+        # "{T}: Add one mana of a chosen color."
+        (
+            "Desert Cenote",
+            2,
+            {
+                "type": "Mana",
+                "produced": {
+                    "type": "ChosenColor",
+                    "count": {"type": "Fixed", "value": 1},
+                },
+            },
+        ),
+    ],
+)
+def test_parked_typed_add_canary(name, at, typed):
+    """An add phase parks in a form it types elsewhere: the stage writes
+    phase's own ``Mana`` (``Colorless``, ``ChosenColor``; a player the card's
+    controller picks as the ``Player`` recipient)."""
+    (rec,) = test_phase_records(name)
+    effect = rec["abilities"][at]["effect"]
+    assert effect.get("type") == "Unimplemented", (
+        f"misparsed_shapes parked typed add: RETIRE-READY — phase types {name}'s "
+        "add. Once no residue reads as one, delete _parked_typed_adds, "
+        "clause_grammar.parked_mana's form and this canary."
+    )
+    fixed = correct_misparsed_shapes(rec)["abilities"][at]["effect"]
+    assert fixed == typed
+
+
 @pytest.mark.parametrize(
     ("line", "kind"),
     [
