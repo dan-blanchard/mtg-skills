@@ -153,3 +153,27 @@ section C). Alpha Brawl's sweep on Commander: cast_by(8) 0.78804 x 1 player x 1.
 2. Alpha Brawl on Commander's board-wipe row. (a) As built: one player's creatures, under the
    row's line, out of the row (as every sweep of one player's creatures is read). (b) Keep a
    sweep of one opponent's whole board in the row.
+
+### The independent review, the scoring run and the merge gate (the coordinator's, 2026-12-14)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-rider-player-scope.md`):
+  merge after text fixes, applied. All seven cards sweep one player's permanents, the
+  controller of the spell's single target; `one_player` is read only by the number; its
+  hand recomputation of Alpha Brawl's sweep matches the code before and after (1.9386 and
+  0.6462); its mutation (the entry removed) fails four tests. It found no test pinned
+  Alpha Brawl, the one mover the tuner reads: added
+  (`test_alpha_brawl_sweeps_one_opponents_creatures_on_commander`).
+- The coordinator's G162: the own side of a "that player" sweep after a target an
+  opponent controls is read in a slice of its own (the backlog); Alpha Brawl out of
+  Commander's board-wipe row as built.
+- Scoring run N199 against N186 (the 55 precons): 0 changed pairs.
+- The merge gate: the branch rebased onto main 2535514d; ONE full dump of the rebased
+  head 265491b4 (the merged head's source tree is equal to it; a test and text were
+  added after) from main's checkout against main's baseline `a6c705a8…`
+  (`~/mtg/tuner-work/cause-graph/impact/rider-player-scope/dump-265491b4/`,
+  `verdict-mine-265491b4.txt`): numbers on 1 card (Alpha Brawl: the opposing side, the
+  events count, the wipe row); link facts and link values on the 7 cards, none loose or
+  errored; lanes and card basics none; need pages 66 on the Commander board by these
+  cards' values, none on Historic Brawl's. CI's checks pass on 265491b4 and again on the
+  merged head with the added test.
+
