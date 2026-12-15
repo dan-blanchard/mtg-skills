@@ -137,13 +137,7 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   yours than another player's; the damage is the source controller's, an opponent's in
   the case the lane means).
 - **Left by the board-wipe keys' part two** (ADR-0070's amendment "the board-wipe lanes
-  become labels, part two", its review of 2026-12-14): (a) COMBAT-POPULATION KILLS WITH NO
-  REMOVAL IDENT: Venomous Breath, Gaze of the Gorgon, Glyph of Doom, Glyph of
-  Reincarnation (one other creature's combat) and Abu Ja'far, Cathedral Membrane, Defiant
-  Vanguard (the card's own combat) left `mass_removal` and hold no removal key, though
-  they are removal by the label and the owner's boundary of 2026-12-12 puts combat-tied
-  kills in the `removal` key: `labels.removes_one` takes reach one only; the next slice.
-  (b) Call to the Void (each player picks one creature they control and one they don't)
+  become labels, part two", its review of 2026-12-14): (b) Call to the Void (each player picks one creature they control and one they don't)
   reads as reach `all` and now holds the creature subject too: two picks a player, the
   shape G152 calls an edict. (c) Sudden Disappearance and Planar Guide are served only as
   blink makers, Thieves' Auction by no ident. (d) The stale comment in
@@ -160,6 +154,13 @@ switches: the link misreads its recount found", 2026-12-14; outputs
   its chapter I made of up to one artifact an opponent), and may now hold no removal
   ident for that delayed artifact removal: check, and serve it by the `removal` key if
   so.
+- **Left by the one-combat removal key** (ADR-0070's amendment "a kill of one combat's
+  creatures is served as removal"): (a) the 13 cards that gained `removal|you|` (Venomous
+  Breath, Glyph of Doom, Abu Ja'far, …) have no answer in the interaction job read, which
+  takes no sweep (`job_quality/removal.py`). (b) The shrinks of one combat's creatures
+  (Plague Wight, Knight of Valor, Baneblade Scoundrel // Baneclaw Marauder: `PumpAll`,
+  where the `removal` key takes a `GenericEffect` shrink only) hold `debuff_makers|any|`
+  and no removal key.
 - **Kept counts no reading places** (ADR-0070's amendment "each player keeps N, the rest
   go": stopped on, read as before; the candidates' numbers in its "Odd offers" and
   `~/mtg/tuner-work/cause-graph/impact/wipe-keep-n/candidates.txt`): Last One Standing keeps
