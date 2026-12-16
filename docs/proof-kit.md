@@ -639,10 +639,14 @@ mix limited's, read low); a one-shot reanimation or each-player put from a grave
 sized, every other enter link reads 0 with its word (a repeating reanimation, a card
 returning itself, its own exile, a leyline, a library put, a card in hand to put). The countering family has a number since the counter number's slice C1
 (`counter_impact`): every counter link is counted, its value the MEASURED stops on the
-census's Brawl board, which reads 0 with "unsized: lifted boards wait on slice C2" until
-slice C2 (limited alone is sized in C1), each link the number does not size with its own
-word (protection, no value, unread, an ability or returning counter, a counter used after its
-permanent's cast): its links moved from L to Z, and none is covered yet. The cost family has a
+census's Brawl board, each link the number does not size with its own word (protection, no
+value, unread, an ability or returning counter, a counter used after its permanent's cast,
+narrowed arms). Since slice C2 (ADR-0070's amendment "the counterspell number lifted") a
+counter cast from the hand of the HARD, NARROWED (a creature counter), SOFT or MODAL group
+reads limited's read LIFTED to Brawl and Commander by the model's ratio, its input stated; a
+PERMANENT counter ("unsized: not lifted: a counter on a permanent (A2.1d)") and a card whose
+first castable turn is not its mana value ("unsized: not lifted: its first castable turn is not
+its mana value": convoke, a pitch, foretell, a cost reduction of its own) read 0 there. The cost family has a
 number too (`cost_impact.mana_saved`): every cost link is counted, its value the largest of its
 parts in mana on the census's Brawl board, the input noted by the part's own status: since
 ADR-0070's amendment "the cost-change number reads your own casts as measured", a measured kind

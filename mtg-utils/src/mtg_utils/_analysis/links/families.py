@@ -359,8 +359,13 @@ def _graveyard_value(
     return max(abs(x) for x in gi.link_moved(link, card, board))
 
 
-#: the counter number's curve statuses as the coverage input ranks
-COUNTER_INPUT = {cn.MEASURED_OWN: "measured", cn.CARRIED: "carried"}
+#: the counter number's part statuses as the coverage input ranks (a part lifted to
+#: Brawl or Commander: stated, slice C2)
+COUNTER_INPUT = {
+    cn.MEASURED_OWN: "measured",
+    cn.CARRIED: "carried",
+    cn.LIFTED_STATUS: "stated",
+}
 
 
 def _counter_value(
