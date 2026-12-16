@@ -788,7 +788,7 @@ FAMILIES: tuple[Family, ...] = (
         built=lambda card, _side: en.card_enter_links(card),
         # every link is counted, each read 0 with its word where the number does not
         # size it (slice A1 sizes one-shot reanimation and each-player puts from a
-        # graveyard)
+        # graveyard, slice A2 repeating reanimation from one with its cap)
         counted=lambda card, _side: en.card_enter_links(card),
         value=_arrivals_value,
         status=lambda name, _link, _board: name,
