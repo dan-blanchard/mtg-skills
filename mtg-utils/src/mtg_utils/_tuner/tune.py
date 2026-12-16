@@ -200,6 +200,7 @@ def tune(
     combos_fn: Callable[[dict], dict] | None = None,
     resolve_object: Callable[[str], dict | None] | None = None,
     pool: Mapping[str, int] | None = None,
+    values: bool = False,
 ) -> dict:
     """Diagnose the deck and (when ``max_swaps>0``) propose budgeted swaps.
 
@@ -221,7 +222,12 @@ def tune(
     ``resolve_object`` (ADR-0025): the folded-object resolver, threaded into
     signal ranking so the tune scorecard sees the SAME commander lanes the
     engine's avenues show (the deck-forge route passes
-    ``state.object_resolver``; the deck-tune CLI's ``None`` skips the fold)."""
+    ``state.object_resolver``; the deck-tune CLI's ``None`` skips the fold).
+
+    ``values`` (ADR-0073's amendment "the value readout"): the result gains a
+    ``values`` block, what every number family says about each deck card in its own
+    unit (``_analysis.value_readout``). It gates nothing: computed after the tune,
+    read by nothing in it, and absent by default."""
     owned = dict(owned or {})
     if pool is not None:
         # A pool card is owned in the pool's quantity (or the caller's, if larger).
@@ -697,7 +703,7 @@ def tune(
             owned=set(owned),
         )
 
-    return {
+    result = {
         "scorecard": scorecard,
         # Legality-driven trims for an over-sized deck (empty when at/under
         # deck_size) — separate from `swaps` because they need no add, no
@@ -722,3 +728,9 @@ def tune(
         # The adds this run was told never to propose (the builder's rejections).
         "excluded": sorted(params.exclude),
     }
+    if values:
+        # the value readout: after every decision of the tune, read by none of them
+        from mtg_utils._analysis.value_readout import deck_values
+
+        result["values"] = deck_values(hd.deck_records(), hd.format.board)
+    return result

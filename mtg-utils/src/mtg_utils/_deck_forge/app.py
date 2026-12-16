@@ -15,6 +15,7 @@ import json
 import threading
 from collections.abc import AsyncIterator, Callable, Collection
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 
 import click
@@ -893,7 +894,7 @@ def build_app(
         # searches); offload it to a worker thread so a slow combo lookup can't stall
         # the event loop and wedge the whole hub. Pure read of state, so thread-safe.
         def _run() -> dict:
-            kwargs = {
+            kwargs: dict[str, Any] = {
                 # A pool-bounded build searches its opened pool (and owns all of it).
                 "search_fn": engine.search_for(state, hd),
                 "params": params,

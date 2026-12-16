@@ -8,7 +8,8 @@ emits the scorecard + budgeted swaps as JSON.
     deck-tune <deck.json> [--bulk-data <path>] \
         [--budget N] [--max-swaps N] [--shape ...] [--bracket 1-5] [--land-swaps] \
         [--paper-only] \
-        [--exclude <name>]... [--meta auto|off|<archetype>] [--collection <file>]
+        [--exclude <name>]... [--meta auto|off|<archetype>] [--collection <file>] \
+        [--values]
 
 Every format family: the template and every floor are the deck's family's
 (``Format.family``), and the Commander-only axes — commander fit, the bracket gate —
@@ -157,6 +158,16 @@ def _ensure_ir() -> None:
     help="Sealed / draft: treat the pool as one set's for this run.",
 )
 @click.option(
+    "--values",
+    "values",
+    is_flag=True,
+    default=False,
+    help="Also print what every number family says about each card of the deck, "
+    "each in its own unit, with where each figure comes from and what no number "
+    "reads (the 'values' block and a markdown table). Gates nothing; nothing is "
+    "added up or converted.",
+)
+@click.option(
     "--output",
     "output",
     type=click.Path(),
@@ -180,6 +191,7 @@ def main(
     collection_path: Path | None,
     compare_commanders: bool,
     pool_kind: PoolKind | None,
+    values: bool,
     output: str | None,
 ) -> None:
     """Diagnose DECK_JSON and (with --max-swaps) propose swaps."""
@@ -298,6 +310,7 @@ def main(
         owned=owned,
         combos_fn=combos_fn,
         pool=pool,
+        values=values,
     )
     if compare_commanders:
         from mtg_utils._tuner.compare_commanders import compare_commanders as compare
@@ -318,3 +331,7 @@ def main(
         click.echo(f"deck-tune: wrote {output}")
     else:
         click.echo(text)
+    if values:
+        # the readout's table: beside the written JSON, or on stderr so stdout
+        # stays one JSON document
+        click.echo(result["values"]["markdown"], err=not output)

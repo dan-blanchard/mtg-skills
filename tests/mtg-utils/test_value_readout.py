@@ -6,10 +6,11 @@ testkit through the families' public entries."""
 from __future__ import annotations
 
 import dataclasses
+import json
 
 import pytest
 
-from mtg_utils import testkit
+from mtg_utils import combo_search, testkit
 from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import families as fm
@@ -17,6 +18,7 @@ from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
+from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
 
 COMMANDER = im.BOARDS["commander"]
@@ -199,7 +201,7 @@ def test_a_format_with_no_measured_board_reads_nothing():
     assert "No measured board" in block["note"]
 
 
-# ── a deck ───────────────────────────────────────────────────────────────────────
+# ── the tune: off by default, a block of its own with the flag ───────────────────
 for _n in ("Krenko, Mob Boss", "Goblin Rabblemaster", "Murder", "Arcane Signet",
            "Azorius Guildgate", "Mountain"):  # fmt: skip
     testkit.test_card_ir(_n)
@@ -214,3 +216,79 @@ def _hd() -> HydratedDeck:
         "cards": [{"name": n, "quantity": 1} for n in names],
     }
     return HydratedDeck.from_parsed(deck, by_name=index)
+
+
+def _no_search(**_kw):
+    return []
+
+
+def test_the_flag_off_leaves_the_tune_as_it_was_and_on_adds_only_values(monkeypatch):
+    monkeypatch.setattr(combo_search, "combo_search", lambda _hd: {"combos": []})
+    params = TuneParams(max_swaps=0)
+    plain = tune(_hd(), search_fn=_no_search, params=params)
+    off = tune(_hd(), search_fn=_no_search, params=params, values=False)
+    on = tune(_hd(), search_fn=_no_search, params=params, values=True)
+    assert "values" not in plain
+    assert json.dumps(off, sort_keys=True) == json.dumps(plain, sort_keys=True)
+    rest = {k: v for k, v in on.items() if k != "values"}
+    assert json.dumps(rest, sort_keys=True) == json.dumps(plain, sort_keys=True)
+    assert list(on) == [*plain, "values"]
+    assert on["values"]["board"] == "commander"
+    assert on["values"]["cards"][0]["name"] == "Krenko, Mob Boss"
+
+
+# ── the CLI: --values ────────────────────────────────────────────────────────────
+def _cli(tmp_path, monkeypatch, *flags):
+    from click.testing import CliRunner
+
+    import mtg_utils.deck_tune as deck_tune_mod
+
+    monkeypatch.setattr(combo_search, "combo_search", lambda _hd: {"combos": []})
+    monkeypatch.setattr(deck_tune_mod, "_ensure_ir", lambda: None)
+    seen: dict = {}
+
+    def spy(_hd, *, params, **kw):
+        seen.update(kw, params=params)
+        out = {"scorecard": {}}
+        if kw.get("values"):
+            out["values"] = {"markdown": "THE-TABLE"}
+        return out
+
+    monkeypatch.setattr(deck_tune_mod, "tune", spy)
+    deck = tmp_path / "deck.json"
+    deck.write_text(
+        json.dumps(
+            {
+                "format": "commander",
+                "commanders": [{"name": "Krenko, Mob Boss", "quantity": 1}],
+                "cards": [{"name": "Mountain", "quantity": 10}],
+            }
+        )
+    )
+    hyd = tmp_path / "hyd.json"
+    hyd.write_text(
+        json.dumps(
+            [testkit.test_card("Krenko, Mob Boss"), testkit.test_card("Mountain")]
+        )
+    )
+    res = CliRunner().invoke(
+        deck_tune_mod.main, [str(deck), "--bulk-data", str(hyd), *flags]
+    )
+    assert res.exit_code == 0, res.output
+    return seen, res
+
+
+def test_the_cli_asks_no_values_by_default(tmp_path, monkeypatch):
+    seen, res = _cli(tmp_path, monkeypatch)
+    assert seen["values"] is False
+    assert json.loads(res.stdout) == {"scorecard": {}}
+    assert "THE-TABLE" not in res.output
+
+
+def test_the_cli_values_flag_prints_the_table_beside_one_json_document(
+    tmp_path, monkeypatch
+):
+    seen, res = _cli(tmp_path, monkeypatch, "--values")
+    assert seen["values"] is True
+    assert json.loads(res.stdout)["values"] == {"markdown": "THE-TABLE"}
+    assert "THE-TABLE" in res.stderr
