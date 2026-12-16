@@ -31,7 +31,9 @@ The edges (the design's section 2, "Edges, decided"): turn 1 at k of 2 or more h
 no cell and reads the next turn's (stated); turns 11..20 are the run's INFO rows,
 read as measured; past the table's last turn its last (stated; the boards stop at
 turn 20 today); a k from a counted amount is the nearest whole mana (stated); the
-fourth extra mana and beyond is unsized (:data:`FOURTH`).
+fourth extra mana and beyond is unsized (:data:`FOURTH`); an untapped land put's
+arrival turn reads nothing, with its word (:data:`ARRIVAL`; G196); an X reads 0 with
+its word (:data:`X_AMOUNT`; G196).
 """
 
 from __future__ import annotations
@@ -57,6 +59,10 @@ COMBAT = "unsized: combat-only mana: not ramp (the owner)"
 OPPONENT_TURN = "unsized: made only on an opponent's turn: not in the table"
 #: A part of a sized link: its fourth extra mana and beyond (the owner's decision 13).
 FOURTH = "unmeasured: the fourth extra mana and beyond"
+#: A part of a sized link: an untapped land put's mana on the turn it arrives, read as
+#: nothing (G196): the run counts out the lands that arrived that turn, so the table
+#: has no cell for it (Nature's Lore).
+ARRIVAL = "unmeasured: an untapped land's mana on the turn it arrives"
 #: A Treasure, Gold, a Powerstone or another mana token: slice M2's hazard.
 TOKEN = "a mana token: slice M2's"
 #: A ritual, or another use that adds mana once (Lotus Petal): slice M2's.
@@ -71,7 +77,8 @@ LAND_EXTRA = "a land's own extra mana: slice M5's"
 #: A card whose own text takes lands (a bounce land's returned land, Lotus Field's
 #: two): its net is slice M5's (the coverage words' renamed ``BOUNCE_WORD``).
 LAND_TAKEN = "a land taken as it enters: its net is slice M5's"
-#: An X in the source, or an open count ("any number"): its amount is not read here.
+#: An X in the source, or an open count ("any number"): its amount is not read here,
+#: where the design's 2.10 offered a stated net (G196: no measured share fits an X).
 X_AMOUNT = "an X or open amount: not in this slice"
 #: A land given up for each land put (Crop Rotation, Knight of the Reliquary): no
 #: extra land, as the run counts a fetch land's swap ("nets 0 by construction"); a
@@ -194,6 +201,12 @@ class _Shares:
         return sum(self._cell(turn, k)["shares"][:k])
 
 
+def _arrives_untapped(link: ManaLink) -> bool:
+    """A land put onto the battlefield untapped: its arrival turn reads nothing
+    (:data:`ARRIVAL`)."""
+    return link.kind == "land" and not link.tapped
+
+
 def _asked_status(link: ManaLink) -> set[str]:
     """A land put by a use that asks mana: the asked mana is priced at the seam's
     forced share (``mana_impact._had_a_use``; the owner's decision 24), a share
@@ -219,6 +232,8 @@ def link_used(
             note(status)
     if shares.beyond and got:
         return got, FOURTH
+    if got and _arrives_untapped(link):
+        return got, ARRIVAL
     return got, ""
 
 
@@ -267,6 +282,8 @@ def mana_with_a_use(
             statuses |= _asked_status(link)
         if shares.beyond:
             left.append((FOURTH, ""))
+        if any(_arrives_untapped(link) for link in read):
+            left.append((ARRIVAL, ""))
     return ManaUsed(
         yours=yours,
         theirs=0.0,

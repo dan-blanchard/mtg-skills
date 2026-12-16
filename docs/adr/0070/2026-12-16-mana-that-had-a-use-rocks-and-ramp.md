@@ -102,6 +102,14 @@ combination over abilities and faces is extracted from `mana_impact` as
 - The fourth extra mana and beyond is unsized: "unmeasured: the fourth extra mana and
   beyond", noted while the link stays sized by its first three (Avatar Roku, Reshape the
   Earth).
+- An untapped land put reads nothing on its arrival turn (the run counts out the lands
+  that arrived that turn, so the table has no cell for it), and the record says so:
+  "unmeasured: an untapped land's mana on the turn it arrives" (G196; Nature's Lore).
+- An X or an open amount reads 0 with its word. This departs from the design, whose 2.10
+  offered a stated net: no measured share fits an X, whose size the player picks to the
+  mana they have, so a share measured on fixed amounts would be borrowed (G196). Three
+  cards carry the word; one is played (Nissa, Who Shakes the World, 0.0006 of play
+  weight, whose link is an open count): 0.122 / 0.246 (limited / Commander) if read.
 - **Brawl and Commander** read their own arrival, reaches and stays, and the share is
   carried from limited, marked `carried`.
 - The status is the worst input read: one cast weighted 1e-5 on turn 1 makes Gilded Lotus
@@ -119,7 +127,7 @@ combination over abilities and faces is extracted from `mana_impact` as
 | restricted mana (Delighted Halfling's legendary-only mana) | "unsized: restricted mana: not in the table" |
 | combat-only mana (firebending, CR 702.189a) | "unsized: combat-only mana: not ramp (the owner)" |
 | opponent-turn mana | "unsized: made only on an opponent's turn: not in the table" |
-| an X or open amount | "an X or open amount: not in this slice" |
+| an X or open amount (the design's 2.10 offered a stated net; G196, above) | "an X or open amount: not in this slice" |
 | a land's own extra (Ancient Tomb, Gaea's Cradle, Nykthos, Eldrazi Temple's {C}{C}) | "a land's own extra mana: slice M5's" |
 | a card whose own text takes lands (bounce lands, Lotus Field) | "a land taken as it enters: its net is slice M5's" |
 | a land swapped for a land (Crop Rotation, Knight of the Reliquary) | "a land given up for each land put: no extra land" |
@@ -226,6 +234,10 @@ Every card with a mana link (3,420 in the baseline's coverage rows; 1,948 played
 5. **Tokens, rituals, extra land plays, restricted and symmetric sources, X amounts, a
    land's own extra and lands taken read 0** with their words until slices M2 to M5.
 6. Never added to `mana_made` (the owner's decision 3).
+7. **An untapped land put under-reads**: its arrival turn reads nothing, with its word.
+   Nature's Lore reads 0.744 / 0.945 (limited / Commander); with its arrival turn read at
+   `share_1` it would read 0.998 / 1.211, +34% on limited. The table has no cell for that
+   turn, so reading it would borrow a figure (G196).
 
 ### What stays known wrong
 
@@ -241,7 +253,7 @@ Every card with a mana link (3,420 in the baseline's coverage rows; 1,948 played
 - A status is the worst input, however small its weight (Gilded Lotus, stated on
   limited by a 1e-5 cast on turn 1).
 - A land put untapped reads nothing on its arrival turn (the run's definition), where
-  `mana_made` counts it.
+  `mana_made` counts it: BEFORE item 7, with its word.
 - `ManaUsed.status` is one for the record. The readout gives the tapped entry its own
   status, and "had a use" the record's: on a card with both (Krosan Verge) the worse of
   the two.

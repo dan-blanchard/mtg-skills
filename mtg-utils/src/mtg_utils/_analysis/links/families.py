@@ -565,7 +565,9 @@ def _mana_read(
     tapped = [link for link in mi.counted_links(card) if link.kind == TAPPED_ENTRY]
     status = worst_status(mi.tapped_entry_status(link, card, board) for link in tapped)
     card_words = tuple(
-        word for word, _verb in got.left if word in (mu.LAND_TAKEN, mu.FOURTH)
+        word
+        for word, _verb in got.left
+        if word in (mu.LAND_TAKEN, mu.FOURTH, mu.ARRIVAL)
     )
     return (
         Figure("had a use", got.yours, MANA_WITH_A_USE, got.status, card_words),

@@ -160,6 +160,24 @@ def test_the_fourth_extra_mana_is_unmeasured():
 
 
 @pytest.mark.parametrize(
+    ("name", "untapped"), [("Nature's Lore", True), ("Rampant Growth", False)]
+)
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_an_untapped_land_puts_arrival_turn_reads_nothing_with_its_word(
+    name, untapped, board
+):
+    """Nature's Lore puts its Forest untapped: its arrival turn reads nothing (the
+    table has no cell for it, G196), and the record says so; Rampant Growth's land
+    enters tapped and gives nothing that turn: no word."""
+    card = _card(name)
+    got = mu.mana_with_a_use(card, board)
+    assert got.yours > 0
+    assert ((mu.ARRIVAL, "") in got.left) is untapped
+    (link,) = [lk for lk in mi.counted_links(card) if lk.kind == "land"]
+    assert mu.link_used(link, card, board)[1] == (mu.ARRIVAL if untapped else "")
+
+
+@pytest.mark.parametrize(
     ("name", "kept"),
     [
         # "Whenever a player attacks, add six {R}. Until end of combat, you don't
