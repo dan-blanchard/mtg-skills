@@ -16,7 +16,7 @@ on"). Nothing reads `mana_made` or `life_moved`, so no lane, row, need page or s
 The review of the first slice (`drafts/review-tapped-land-number.md`, C, D and J) set how
 the as-played price must be read.
 
-**The file** (`data/tapped_land_price.json`, re-pinned, sha256 `1fdfff26…d9c4`). It is
+**The file** (`data/tapped_land_price.json`, re-pinned, sha256 `9a6d26e2…05c9`). It is
 written by `tapped_land_inputs.py` from the run's own outputs, and now holds:
 - `read` `as_played`;
 - `tapped_drop_share` q(t): the K1 tapped-land drops on the held-out cut, by own turn

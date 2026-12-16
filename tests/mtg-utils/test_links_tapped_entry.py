@@ -69,7 +69,7 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     pinned."""
     raw = files("mtg_utils").joinpath("data/tapped_land_price.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "1fdfff261dd052dccc0e2cb7a7b24ed1c876211cc6868b504cd1ad849c56d9c4"
+        "9a6d26e28f5fa03c9ef0305934bfb3f14851da98db89d8122eed35b410a205c9"
     )
 
 
