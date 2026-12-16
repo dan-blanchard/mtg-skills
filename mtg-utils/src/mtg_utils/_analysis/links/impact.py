@@ -355,6 +355,25 @@ def power_kept_input() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@functools.cache
+def body_presence_input() -> Mapping[str, Any]:
+    """The creature-body inputs (``data/body_presence.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/body-slice-1/body_inputs.py`` from
+    the three body measurements' own output files, each named with its sha256
+    in ``meta.sources``): by side and kind of body, the rate of one more
+    creature at the end of each own turn 1..12 (model L's kind rate "with none
+    of the keywords", route B, in points of win chance, each cell with its
+    label and status), the stay ``s(u | t)``, the rent ``rho`` solved from
+    them (design-body-slices.md section 1), the keyword rates and rents and
+    the blocked shares (held for later slices), the bands' edges and the
+    boards' flags (measured on limited, carried to Brawl and Commander)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/body_presence.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 #: Which side's table of :func:`power_kept_input` a side reads: your own
 #: creatures the caster's, an opponent's the non-casting player's.
 _POWER_KEPT_SIDE: dict[str, str] = {"yours": "caster", "theirs": "noncaster"}

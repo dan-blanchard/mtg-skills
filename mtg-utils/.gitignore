@@ -11,3 +11,4 @@ build/
 !src/mtg_utils/data/arrival.json
 !src/mtg_utils/data/stay.json
 !src/mtg_utils/data/general_inputs.json
+!src/mtg_utils/data/body_presence.json
