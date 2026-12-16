@@ -348,3 +348,97 @@ built.
 - A sacrifice by any own trigger (becoming a target, a spell cast, a state trigger)
   is counted with enters and upkeep (as built: 105 cards), or only enters, upkeep,
   echo and cumulative upkeep (the owner's words' examples: 215 cards).
+- (The verifier's item 6, as found after fix round 1; settled in fix round 2, below.)
+  Odd offer: "'Can't block' alone (122 of the 214 can't-attack-or-block bodies:
+  Spineless Thug, Skrelv, Defector Mite): unread (as built, the owner's 'stops it
+  attacking or blocking'), or keeping its presence, marked (an aggressive body; the
+  measured kinds hold such creatures)". Known wrong: "An optional restriction reads as
+  a drawback: unleash (Gore-House Chainwalker); Alexios, Deimos of Kosmos's 'can't
+  attack its owner'"; "Cumulative upkeep paid other than in mana keeps its presence
+  (Herald of Leshrac, Jötun Grunt, Karplusan Minotaur, Sheltering Ancient, Varchild's
+  War-Riders) while 28 others are unread"; "A body that enters with -1/-1 counters is
+  unread where its printed size less the counters is its body (the counters
+  family's)"; "The Warring Triad's 'isn't a creature as long as' is a static on itself
+  the drawback walk does not read". The carry: "The switch reads `Board.stay_by_copy`;
+  a stay per copy measured on Commander for another family would switch this number
+  to Commander's per-turn rents, which the owner declined (tie it to `meta.boards`
+  before that)." The re-derivation test: "checks the file's copy and pooling against
+  the runs' outputs, not the runs themselves, and no rent".
+
+## Fix round 2 (2026-12-15)
+
+The verifier of fix round 1 (`drafts/review-body-slice-1.md`, "Fix round 1
+verification": MERGE AFTER TEXT FIXES; the carry, the shared read, the size line and
+the tests right) put "can't block" alone to the owner, who decided (2026-12-15, by
+picker): **"Keep its value, marked"**: a creature that ONLY "can't block" keeps its
+body value, marked (an aggressive creature that attacks normally; the measured kinds
+already include such creatures; a later slice subtracts the blocking part); a
+creature that can't attack, or can't attack or block, stays unread.
+
+### The fixes
+
+- **"Can't block" alone** (`CreatureBody.cant_block`, `creature_body._blocks_never`):
+  a creature whose only combat restriction on itself is "can't block", with or
+  without a condition (unleash's, CR 702.98a: Gore-House Chainwalker), keeps its
+  presence, its `marks` carrying "can't block: its blocking loss unread"; a
+  "can't attack" or "can't attack or block" restriction stays unread, reason
+  "can't attack". `reads.OwnHandicap` now carries the restriction's mode and whether
+  it names one player it can't attack (`attack_defended`: Alexios, Deimos of
+  Kosmos's "can't attack its owner", which holds nothing back and is no drawback).
+- **Cumulative upkeep paid other than in mana** (CR 702.24a; champion, CR 702.72a):
+  sacrifices itself by the keyword's own rule, read as `self_drawbacks` reads it
+  (`reads.UPKEEP_COST_KEYWORDS`, now public): the five cards above are unread.
+- **"Enters with N -1/-1 counters"** is the body's real size: read net of the
+  counters (`supplies.entering_counters`, the existing read of the counters a card
+  enters with; CR 614.1c, 122.1a), the shrink link that replacement makes no
+  drawback; where the tree fixes no number (an X) or the counters reach its
+  toughness, unread, reason "size" (four cards: Canker Abomination, Lichenthrope,
+  Phyrexian Hydra, Spinal Parasite). Carnifex Demon reads a 4/4 flier, Gnarlbark
+  Elm a 1/2; 34 cards read net.
+- **"Isn't a creature as long as / unless"**: no existing read typed it, so the
+  shared walk `reads.own_static_handicaps` reads it, a static `RemoveType` of
+  `Creature` on itself (kind "not a creature"): unread, reason "not a creature" (The
+  Warring Triad, Theros's and Amonkhet's gods, Arvinox), unless its condition is its
+  controller's own choice (`OwnHandicap.chosen`: impending's cast, CR 702.176a, and
+  reconfigure's attachment, CR 702.151b; 26 cards keep their presence: Lurker in the
+  Deep, Cloudsteel Kirin). `self_drawbacks` reads only its own two kinds, so its
+  answers and the lanes are unchanged (the quick comparison's lanes: 0 changed).
+- **The carry switch** (`body_presence.has_measured_stay`) reads this number's
+  inputs file (`meta.boards`: a board it marks measured), not `Board.stay_by_copy`,
+  which other families own: a stay per copy measured on Commander for another number
+  does not bring back the per-turn rents the owner declined. Tested both ways.
+- **The re-derivation test** is labelled for what it checks: the file's copy and
+  pooling of one rate cell and one stay cell against the runs' outputs; not the
+  runs themselves, and no rent.
+
+### The movers
+
+No card that kept a presence moved (limited, Brawl, Commander: Serra Angel 13.702217
+and Shivan Dragon 10.839308 on every board, as in fix round 1). 161 cards read a
+presence again (127 that only can't block or whose restriction names one player, 34
+that enter with -1/-1 counters), and 29 are newly unread (not a creature 23,
+cumulative upkeep paid other than in mana 5, size 1).
+
+### The unread census now (`body-slice-1/census-out/census.txt`)
+
+- 18,418 cards with a presence (17,656 legal somewhere); unread: sacrifices itself
+  325, toughness 0 280, star or X size 264, Vehicle 198, can't attack 87, shrinks
+  itself 31, not a creature 23, size 4. 123 cards that only can't block keep their
+  presence marked (`census-out/cant-block-alone.txt`; the verifier counted 122).
+- The played pool: 67 drawback bodies, play weight 0.0049 (sacrifices itself 23, not
+  a creature 21, can't attack 19, shrinks itself 4); newly covered 324 cards (flying
+  259, reach 41, vanilla 24; play weight 0.0200), the design's "about 326".
+- The top ten on limited now: Sleep-Cursed Faerie 18.212 (stun counters as it
+  enters), Guardian of the Great Door and Benevolent River Spirit 17.324 (an
+  additional cost to cast), then at 16.579 Wall of Denial, Rage Nimbus and Plumeveil
+  (defender), Skaab Ruinator (an additional cost), Razor Demon, Master of the Feast and
+  Indentured Djinn (gifts to opponents).
+
+### Still known wrong (later slices')
+
+- Stun counters as it enters (the counters family's), additional costs to cast (the
+  cost family's), defender's blocking-only body and every "can't block" body's
+  blocking loss (slice 2 and the blocking part the owner's decision leaves for a later
+  slice), gifts to opponents, "doesn't untap", "must attack", "can't attack or block
+  alone".
+
