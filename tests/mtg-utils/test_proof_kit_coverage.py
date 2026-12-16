@@ -491,3 +491,26 @@ def test_the_uncounted_links_are_listed_by_family_and_word():
     pool = {"Cloudshift": cv.PoolCard(1.0, land=False)}
     out = "\n".join(cv.uncounted(cv.Census.of(rows, pool)))
     assert "| leave: not counted | 1 | 100.00% | Cloudshift |" in out
+
+
+def test_the_land_drop_is_only_an_ability_whose_every_link_is_it():
+    """Field of Ruin's second ability destroys a land and fetches: its land search is
+    the land drop, its destroy is not counted, so it is Z and the card is not covered
+    (the reviewer's verification, item 2)."""
+    ab = {a.unit: a for a in _abilities("Field of Ruin")}
+    assert ab[0].cls == cv.G
+    assert ab[1].cls == cv.Z
+    assert cv.card_class(list(ab.values())) == "partly"
+
+
+def test_a_choice_with_a_nested_instruction_is_no_bare_choice():
+    """N6 excuses a replacement typing nothing but the choice; one that also types a
+    payment and a tap ("choose; you may pay 2 life, if you don't it enters tapped")
+    is not excused."""
+    bare = _synthetic_unit(
+        "t", 0, [], origin="replacement", kind="replacement", effects=["Choose"],
+        deep=["Choose", "Mandatory", "SelfRef"],
+    )  # fmt: skip
+    nested = {**bare, "deep": [*bare["deep"], "PayLife", "SetTapState", "Tap"]}
+    assert [a.sub for a in cv.classify(_card("t", bare))] == ["N6 as it enters, choose"]
+    assert [a.cls for a in cv.classify(_card("t", nested))] == [cv.E]
