@@ -74,23 +74,27 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   rocks, mana creatures and lands put read the measured use share in `mana_use` since
   slice M1, below).
 - **Mana that had a use: what slice M1 left (ADR-0070's amendment "mana that had a use:
-  rocks, mana creatures and lands put onto the battlefield").** `mana_use.mana_with_a_use`
-  reads a repeatable source's net and a land put (from the next turn) at the measured
-  `share_j(t, k = m)`; read by the coverage row and the readout only. Slices to come, each
-  link reading 0 with its word until then (the design's section 7): M2 tokens (the
-  Treasure hazard) and rituals (Q2: their pooled measured share or 1, stated); M3 extra
-  land plays and lands from the hand at the seam use(t); M4 restricted mana (Q1: unsized,
-  or the cast-rate reading) and symmetric sources (`theirs`); M5 a land's own extra mana
-  and lands that take lands (Lotus Field, the bounce lands, Q3), with `BOUNCE_WORD`'s
-  rename. Open readings for the owner: a land put by a use that asks mana pays it in full
-  (Burnished Hart 0.395 limited; none: 2.167; at the seam use(t): 0.893); the status is the
-  worst input however small its weight (Gilded Lotus stated on limited by a 1e-5 cast on
-  turn 1); X and open amounts read 0 (the design read X at its stated net, the brief
-  unsized it); a land put untapped reads nothing on its arrival turn (the run's
-  definition). Known wrong: a card alone reads k = its own mana (plan value's arrival
-  order corrects a rock-heavy deck); Brawl and Commander carry limited's share; a mana
-  creature that attacked reads low (0.184 of its turns); the readout's "had a use" figure
-  takes the record's one status (on Krosan Verge the worse of it and the tapped entry's).
+  rocks, mana creatures and lands put onto the battlefield", with its fix round).**
+  `mana_use.mana_with_a_use` reads a repeatable source's net and a land put (from the next
+  turn) at the measured `share_j(t, k = m)`; read by the coverage row and the readout only.
+  Slices to come, each link reading 0 with its word until then (the design's section 7):
+  M2 tokens (the Treasure hazard) and rituals (the owner's decision 21: their MEASURED
+  share pooled over adjacent turns to 2,000 turns, "measured, pooled over turns"); M3 extra
+  land plays and lands from the hand at the seam use(t); M4 restricted mana (decision 20:
+  the unrestricted share times the share of your casts the restriction allows, STATED,
+  counted apart; a restriction to abilities or to a kind the cast-rate file has no row for
+  stays unsized) and symmetric sources (`theirs`); M5 a land's own extra mana and lands
+  that take lands (Lotus Field, the bounce lands: decision 22), with `BOUNCE_WORD`'s
+  rename. The status by the worst input among those carrying at least 1% of the value
+  (decision 25) is its own slice, across every family. Known wrong: a card alone reads k =
+  its own mana (it over-reads later copies and under-reads a lone first source; plan
+  value's arrival order); Brawl and Commander carry limited's share (Commander's three
+  opponents' turns to spend in make it read low); a mana creature that attacked reads low
+  (0.184 of its turns); an untapped land put's arrival turn reads nothing, with its word
+  (Nature's Lore +34% on limited if read); X and open amounts read 0 with their word (G196);
+  the asked mana of a land put is at the seam's forced share (decision 24, stated); the
+  readout's "had a use" figure takes the record's one status (on Krosan Verge the worse of
+  it and the tapped entry's).
 
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
   amendment "the measured keywords of a creature's body", with its fix round 1).**

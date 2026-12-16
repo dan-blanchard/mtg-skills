@@ -83,8 +83,12 @@ combination over abilities and faces is extracted from `mana_impact` as
   the lands it nets past the lands the same use gives up, `kept`. It reads from the turn
   after it arrives, tapped or not, because the run counts out a land that arrived that
   turn. Each turn it stays (`survives_land`) is read at `share_j(t, k = kept)`. The mana
-  a use asks (Burnished Hart's {3}) is taken off in full, and each turn of a use its
-  controller chooses is floored at 0.
+  a use asks (Burnished Hart's {3}) counts against the gain only as far as it would have
+  had a use (the owner's decision 24): each asked mana at the seam's forced share on the
+  turn it is paid (`mana_impact.tapped_price_on(turn, "use")`, the read the tapped-land
+  price makes), stated; each turn of a use its controller chooses is floored at 0. A
+  source's asked mana is netted before its share, so a filter (Prophetic Prism, one in,
+  one out) stays 0.
 - **The count-once rule and the ceiling** are taken on mana that had a use. A land's
   other use of its tap (`_declined`) reads nothing here, so a land's plain tap borrows no
   share from its restricted or extra mana (Eldrazi Temple).
@@ -94,14 +98,13 @@ combination over abilities and faces is extracted from `mana_impact` as
 **The edges, each said:**
 - Turn 1 at k of 2 or more has no cell, so it reads turn 2's cell, which is itself pooled
   with turn 3. This is stated. It reaches 34 cards on limited, 7 on Commander, at most
-  0.20 of a card's value (Sol Ring).
+  0.20 of a card's value (Heritage Druid, 0.149 of 0.730; Sol Ring 0.096 of 2.834).
 - Turns 11..20 are the run's INFO rows, read as measured.
 - Past turn 20 would read turn 20's cell, stated; no board reaches past it (a test pins
   that).
 - A counted amount's k is the nearest whole mana, stated (Priest of Titania).
 - The fourth extra mana and beyond is unsized: "unmeasured: the fourth extra mana and
-  beyond", noted while the link stays sized by its first three (Avatar Roku, Reshape the
-  Earth).
+  beyond", noted while the link stays sized by its first three (Reshape the Earth).
 - An untapped land put reads nothing on its arrival turn (the run counts out the lands
   that arrived that turn, so the table has no cell for it), and the record says so:
   "unmeasured: an untapped land's mana on the turn it arrives" (G196; Nature's Lore).
@@ -125,7 +128,7 @@ combination over abilities and faces is extracted from `mana_impact` as
 | an extra land play or a land from the hand | "...: slice M3's" |
 | a symmetric source | "a symmetric source: slice M4's" |
 | restricted mana (Delighted Halfling's legendary-only mana) | "unsized: restricted mana: not in the table" |
-| combat-only mana (firebending, CR 702.189a) | "unsized: combat-only mana: not ramp (the owner)" |
+| combat-only mana: firebending (CR 702.189a), and mana a trigger of the combat phase adds that nothing keeps past it (CR 106.4, 506.1; G197, below) | "unsized: combat-only mana: not ramp (the owner)" |
 | opponent-turn mana | "unsized: made only on an opponent's turn: not in the table" |
 | an X or open amount (the design's 2.10 offered a stated net; G196, above) | "an X or open amount: not in this slice" |
 | a land's own extra (Ancient Tomb, Gaea's Cradle, Nykthos, Eldrazi Temple's {C}{C}) | "a land's own extra mana: slice M5's" |
@@ -225,8 +228,11 @@ Every card with a mana link (3,420 in the baseline's coverage rows; 1,948 played
    mana is used less: that is plan value's (the design's section 3, the deck's arrival
    order). The share is of extra mana as played by the decks that have it: "a deck built
    to use more mana spends more of it". For ten rocks, the own value over-reads the later
-   ones.
-2. **Brawl and Commander carry limited's share**, direction not known.
+   ones, and it under-reads a lone first source: at t=6, k=1's share_1 is 0.365, against
+   k=3+'s 0.625 (the design's section 3).
+2. **Brawl and Commander carry limited's share.** One part's direction is known: the
+   run's window is one opponent turn, and Commander gives three to spend in at instant
+   speed, so it reads low (stated).
 3. A mana creature that attacked keeps its mana in k, so its share reads LOW (0.184 of
    their turns), stated.
 4. **Spending is a total** ("u_mana_spent includes mana spent on abilities; what it paid
@@ -241,17 +247,18 @@ Every card with a mana link (3,420 in the baseline's coverage rows; 1,948 played
 
 ### What stays known wrong
 
-- **The asked mana of a land put is taken in full.** The design's 2.2 formula names no
-  cost, and the filter's net (2.1) is netted before the share. Readings offered (the
-  owner's), on 21 played cards of 0.0081 play weight:
-  - (a) in full, as built: Burnished Hart 0.395 limited, 0.785 Commander; Wayfarer's
-    Bauble 0.048, 0.140;
+- **The asked mana of a land put** was taken in full; the owner chose (c), at the seam
+  use(t), stated (decision 24; the fix round, below). The readings, on 21 played cards of
+  0.0081 play weight (`probe_asked.txt`):
+  - (a) in full: Burnished Hart 0.395 limited, 0.785 Commander; Wayfarer's Bauble 0.048,
+    0.140;
   - (b) none (2.2 as written): 2.167, 2.817; 0.972, 1.242;
-  - (c) at the seam use(t), stated: 0.893, 1.432; 0.198, 0.399.
-
-  (`probe_asked.txt`.)
+  - (c) at the seam use(t), stated, as built now: 0.893, 1.432; 0.198, 0.399.
+- An X or open amount reads 0 where the design's 2.10 offered a stated net: 3 cards
+  (Nissa, Who Shakes the World: 0.122 / 0.246 if read).
 - A status is the worst input, however small its weight (Gilded Lotus, stated on
-  limited by a 1e-5 cast on turn 1).
+  limited by a 1e-5 cast on turn 1). The owner's decision 25 (the worst input among
+  those carrying at least 1% of the value) is its own slice, across every family.
 - A land put untapped reads nothing on its arrival turn (the run's definition), where
   `mana_made` counts it: BEFORE item 7, with its word.
 - `ManaUsed.status` is one for the record. The readout gives the tapped entry its own
@@ -262,15 +269,27 @@ Every card with a mana link (3,420 in the baseline's coverage rows; 1,948 played
 
 The mana row's value is now the link's mana that had a use on the Brawl board
 (`mana_use.link_used`, its inputs noted). A link the new unit leaves unsized reads 0 with
-its word, even where `mana_made` sized it (the owner's rule).
+its word, even where `mana_made` sized it (the owner's rule). The owner decided (19) that
+the row switches now and the headline drops until the later mana slices size what this
+one leaves: the old number is in mana made, the wrong unit, and no stated reading of the
+new one. Restricted mana (decision 20: the unrestricted share times the share of your
+casts the restriction allows, stated, counted apart) and rituals (decision 21: their
+measured share, pooled over adjacent turns to 2,000 turns) are the NEXT slices; this
+slice builds neither.
 
-`proof-kit coverage --summary --against` main `122fef1c`'s baseline, on the played pool
-(`mana-with-a-use-m1/coverage-summary.txt`, `leavers.txt`):
+`proof-kit coverage --summary --against` main `122fef1c`'s baseline, on the played pool,
+after the fix round (`mana-with-a-use-m1/fix-round/coverage-summary.txt`; the first
+run's `coverage-summary.txt`, `leavers.txt`):
 
 | side | covered after | leave covered | play weight | enter covered |
 |---|---|---|---|---|
-| nonland | 33.8% of cards (3,769), 39.1% of play weight | 193 cards | 2.63% | 0 |
+| nonland | 33.8% of cards (3,771), 39.1% of play weight | 191 cards | 2.63% | 0 |
 | lands | covered 1.2%, the land drop 63.8% of cards (82.4% of play weight) | 18 cards | 2.06% | 0 |
+
+The first run's 193 nonland leavers held two cards that were sized and read 0 because the
+asked mana was charged in full: Greater Tanuki and Altanak, the Thrice-Called. At the
+seam's share (decision 24) they read above 0 on the Brawl board (3.2e-6 and 0.0012) and
+stay covered, by a number near 0.
 
 The nonland leavers are the unit's honest cost, each with its word:
 - the heaviest twenty: Delighted Halfling (restricted), Dark Ritual (ritual), Exploration
@@ -286,3 +305,4 @@ The readout (`deck-tune --values`) shows the mana family as three figures, never
 - "had a use" in mana that had a use, with the worst input's status;
 - "tapped entry" in mana that had a use, with its own status;
 - "made" in mana made, INFO.
+
