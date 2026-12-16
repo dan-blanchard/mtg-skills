@@ -19,7 +19,7 @@ from mtg_utils._analysis.links.enters import (
 from mtg_utils._analysis.links.labels import (
     begins_in_play,
     cheats_in,
-    each_player_returns,
+    each_player_puts,
     puts_from_library,
     reanimates,
     returns_its_exile,
@@ -37,7 +37,7 @@ _VIEWS = (
     cheats_in,
     begins_in_play,
     puts_from_library,
-    each_player_returns,
+    each_player_puts,
     returns_its_exile,
 )
 
@@ -279,10 +279,10 @@ def test_land_and_or_legendary_permanent_cards_is_no_land_only_put():
 
 
 @pytest.mark.parametrize("name", ["Living Death", "Exhume"])
-def test_each_player_returns_are_no_reanimation(name):
+def test_each_player_puts_are_no_reanimation(name):
     link = _one(name)
     assert link.under == "each"
-    assert _views(link) == {"each_player_returns"}
+    assert _views(link) == {"each_player_puts"}
 
 
 def test_a_library_search_onto_the_battlefield_is_its_own_view():

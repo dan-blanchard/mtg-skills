@@ -44,7 +44,7 @@ where a count or an offer is made.
   good, counters an activated or triggered ability, and counters what targets
   a permanent or player of yours (the counter family). Nothing reads them yet.
 * :func:`reanimates`, :func:`returns_itself`, :func:`cheats_in`,
-  :func:`puts_from_library`, :func:`each_player_returns`,
+  :func:`puts_from_library`, :func:`each_player_puts`,
   :func:`returns_its_exile` and :func:`begins_in_play` — the ways a card's own
   text puts a card from a graveyard onto the battlefield under your control,
   puts itself back from a graveyard or exile, puts a card from your hand or
@@ -700,10 +700,10 @@ def puts_from_library(link: EnterLink) -> bool:
     )
 
 
-def each_player_returns(link: EnterLink) -> bool:
+def each_player_puts(link: EnterLink) -> bool:
     """Whether an enter link has each player put cards onto the battlefield
-    under their own control (``under`` ``each``: Living Death, Exhume; CR
-    110.2a): you among them (the coordinator's G179: a view of its own, not
+    under their own control (``under`` ``each``: Living Death, Exhume, Show and
+    Tell; CR 110.2a): you among them (the coordinator's G179: a view of its own, not
     :func:`reanimates`)."""
     return link.under == "each"
 

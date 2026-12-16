@@ -1029,7 +1029,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     raw = (
         tuple(read.tree.card_types)
         if found.named_by == "self"
-        else (filter_core_types(found.filt))
+        else (filter_core_types(found.filt) or types)
     )
     if _lands_only(raw):
         # "land and/or legendary permanent cards" (a ``Permanent`` arm) is no
