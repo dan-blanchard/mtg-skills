@@ -74,7 +74,10 @@ the part the held union leaves (:data:`HELD_CREATURES`, stated). An
 untimed use (a repeating trigger, a repeating activated ability) reads the
 single-turn share on each turn of use, measured, and its once reading (the
 count-once ceiling) is never held (G195: a repeatable ability never reads
-the held share). The held share is read on LIMITED'S BOARD ALONE (the
+the held share); a permanent's one-use ability (an ability counted once, a
+face-up trigger) reads the held share CARRIED (:data:`HELD_CARRIED`, G195:
+measured for a card held in hand, it must also survive on the
+battlefield). The held share is read on LIMITED'S BOARD ALONE (the
 coordinator's G194): how often a target exists is a timing figure, limited's
 ``1 - H`` is almost all "the game ended first", an end every opponent's board
 shares, so it is never lifted over several boards; on Brawl and Commander the
@@ -257,6 +260,12 @@ TIMED_FLOOR = "stated: a floor: read at its cast turn, not held for a target"
 HELD = (
     "measured: held for a target: the share of games a target appears from its turn on"
 )
+HELD_CARRIED = (
+    "carried: held for a target: a permanent's one-use ability waits on the"
+    " battlefield; the held share was measured for a card held in hand"
+)
+#: The words of a use the held reading reads (measured or carried).
+HELD_WORDS: frozenset[str] = frozenset({HELD, HELD_CARRIED})
 HELD_UNSIZED = (
     "unsized: held for a target: no data for this board (the held share is"
     " limited's), so the single-turn reading at its cast turn"
@@ -731,13 +740,15 @@ def held_board(
     (:data:`HELD_CREATURES`), so the parts of one use never sum past one
     permanent. ``None`` where the held reading
     holds no union for the link's kinds (:func:`_held_kind`) or the board is
-    not the one it measured."""
+    not the one it measured. A permanent's one-use ability reads the held
+    share CARRIED (:func:`_waits_on_the_battlefield`, G195)."""
     if _board_status(board) != "measured":
         return None
     kind = _held_kind(got)
     if kind is None:
         return None
-    words = {HELD}
+    waits = _waits_on_the_battlefield(link)
+    words = {HELD_CARRIED if waits else HELD}
     _first, last = supply()["held"]["starts"]
     if start > last:
         words.add(PAST_HELD)
@@ -745,7 +756,7 @@ def held_board(
     def h(name: str) -> float:
         return float(_held_cell(side, name, moment, start)["held"])
 
-    status = "measured"
+    status = "carried" if waits else "measured"
     if got.dropped:
         words.add(ARM_DROPPED)
     if kind == "ae":
@@ -786,6 +797,23 @@ def held_board(
         frozenset(words),
         kstatus=status,
         cstatus=cstatus or status,
+    )
+
+
+def _waits_on_the_battlefield(link: DeathLink) -> bool:
+    """Whether a held use is a PERMANENT'S ONE-USE ABILITY, which must survive
+    on the battlefield until its target appears: an activated ability the
+    number counts once (``impact.timed``'s activated delivery, granted ones
+    included: Haywire Mite, Cathar Commando, Aura of Silence) or a trigger on
+    the card turned face up (``triggered:turnfaceup``: Ainok Survivalist).
+    The held share was measured for a card held in HAND (a spell, a
+    creature's own enters trigger), so these read it carried (G195; the
+    removal number's ruling A carries its measured kill level to the same
+    deliveries)."""
+    delivery = link.via or link.delivery
+    return (
+        delivery.startswith(("activated", "granted:activated"))
+        or link.delivery == "triggered:turnfaceup"
     )
 
 
@@ -866,7 +894,7 @@ def _reading(
             take = _capped(take, got, side, by_turn, board, players, boards)
         if (
             timed(read, board)
-            and HELD not in take.words
+            and not take.words & HELD_WORDS
             and take.kinds.total + take.creatures.total
         ):
             # a one-shot its player times that the held reading does not read

@@ -24,6 +24,7 @@ from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.noncreature_impact import (
     ARM_DROPPED,
     HELD,
+    HELD_CARRIED,
     HELD_CREATURES,
     HELD_UNSIZED,
     LAND_WORTH,
@@ -185,6 +186,34 @@ def test_a_repeatable_ability_never_reads_the_held_share():
     assert got.status == got.creatures_status == "stated"
     _within(got.kinds.enchantment, 0.08162)
     _within(got.creatures.enchantment, 0.00970)
+
+
+@pytest.mark.parametrize(
+    ("name", "artifact", "enchantment"),
+    [("Qasali Pridemage", 0.27129, 0.22746), ("Aura of Silence", 0.24903, 0.21076)],
+)
+def test_a_permanents_one_use_ability_reads_the_held_share_carried(
+    name, artifact, enchantment
+):
+    """G195 and the review's C: "{1}, Sacrifice this creature: Destroy target
+    artifact or enchantment." (Qasali Pridemage) and "Sacrifice this
+    enchantment: Destroy target artifact or enchantment." (Aura of Silence)
+    wait on the battlefield until a target appears; the held share was
+    measured for a card held in hand, so they read it CARRIED, never
+    measured (the same share, at the instant window: the fix round's
+    ``hand_values.py``). A spell (Disenchant) and a creature's own enters
+    trigger (Reclamation Sage) stay measured."""
+    got = permanents_removed(test_card(name), LIMITED).theirs
+    _within(got.kinds.artifact, artifact)
+    _within(got.kinds.enchantment, enchantment)
+    assert got.status == "carried"
+    assert HELD_CARRIED in got.words
+    assert HELD not in got.words
+    for kept in ("Disenchant", "Reclamation Sage"):
+        own = permanents_removed(test_card(kept), LIMITED).theirs
+        assert own.status == "measured"
+        assert HELD in own.words
+        assert HELD_CARRIED not in own.words
 
 
 def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():
