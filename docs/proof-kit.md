@@ -201,7 +201,7 @@ trial of main against the last run of the old scripts in the fresh root changed 
 | `DONE` | a finished FULL dump (never written by a quick dump) |
 | `QUICK` | a quick dump's report; its `KITHASH` is then `QUICK-not-a-full-dump:<kit hash>` |
 | `COMMIT` | a baseline's commit (always written once the folder is stamped) |
-| `COVERHASH` | the coverage rows' worker (`workers/coverage.py`), sha1 of its bytes: the rows are a readout beside a finished dump, outside `KITHASH` (below, "Coverage") |
+| `COVERHASH` | the coverage rows' worker (`workers/coverage.py`), sha1 of its bytes (the row it writes is the target's `families.card_row`, covered by `SRCHASH`): the rows are a readout beside a finished dump, outside `KITHASH` (below, "Coverage") |
 | `ADOPTED` | a baseline copied from an older kit, and the proof that allowed it |
 
 A dump REFUSES: a source of no tree (above); a cache missing the target's phase data
@@ -467,12 +467,19 @@ notes a land's tapped entry's, below; the removal and token numbers note none, s
 ability of its face; a made token's links go to the unit that makes it; a link that names
 no unit (a granted keyword's, a rule's) is listed as `unplaced`.
 
-**The registry** is `FAMILIES` in `workers/coverage.py`: one `Family` row per family, its
-link function, its counted links and number function (or none), its input reader, its
-unit reader and its role reader. The next family is one row, e.g.
-`Family("graveyard", built=lambda card, _side: gm.card_graveyard_links(card))` for a family
-whose links carry `unit` and have no number yet; its number joins the row as `counted=` and
-`value=`. Two families name no unit, so the worker places them: a mana link by its ability
+**The registry** is `FAMILIES` in `mtg_utils/_analysis/links/families.py` (moved out of
+the worker on 2026-12-16, ADR-0073's amendment "the value readout", so `deck-tune --values`
+reads the same declarations without importing the kit; the coverage rows were byte-equal
+before and after the move): one `Family` row per family, its link function, its counted
+links and number function (or none, each taking the board), its input reader, its unit
+reader, its role reader and, for the value readout, its card-level `read` (the number's
+parts, each a `Figure` in its own unit). The row of a card is `families.card_row`, the
+TARGET tree's; the worker is its loop, and refuses a target older than the registry (its
+rows are made by that checkout's own kit). The classification (`classify`, below) lives in
+`_analysis/links/ability_classes.py`, imported by the query. The next family is one row,
+e.g. `Family("graveyard", built=lambda card, _side: gm.card_graveyard_links(card))` for a
+family whose links carry `unit` and have no number yet; its number joins the row as
+`counted=`, `value=` and `read=`. Two families name no unit, so the row places them: a mana link by its ability
 key (the key's units, the one typing its verb first), a token link by the units' own token
 walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
 
@@ -505,8 +512,8 @@ planeswalker or battle, a link of no type and a narrowing the supply cannot read
 "not counted". A link the removal number counts keeps its reading (its noncreature
 alternative is no coverage of its own).
 
-A family whose number reads the card as a whole is a row of `CARD_FAMILIES` (its name and
-a reader of the card). The first is the creature body (`body_presence.presence`, on the
+A family whose number reads the card as a whole is a row of `CARD_FAMILIES` (its name, a
+reader of the card's row and its readout `read`). The first is the creature body (`body_presence.presence`, on the
 Brawl board): a printed creature's body has no ability unit, so the card row carries it as
 `body` (its face, its number, its status measured / carried / unread, its kind, why it is
 unread, whether the kind reads flying or reach), and the classification makes it ONE row

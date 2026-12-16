@@ -137,7 +137,24 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   so a covered card whose numbers are only theirs is "input unknown" (17.6% of the played
   nonland pool's weight on 2026-12-15) and the measured / stated split covers card draw,
   life and graveyard moves alone. Each is a field or argument in `_analysis/links/`, for a
-  links slice; the registry row in `workers/coverage.py` then reads it.
+  links slice; the registry row in `_analysis/links/families.py` then reads it (the
+  value readout's `unrecorded` figures are the same gap).
+
+- **The value readout: what slice R1 left (ADR-0073's amendment "the value readout").**
+  `deck-tune --values` prints each family's number in its own unit, gating nothing. Left:
+  the arrivals number and the count of noncreature removals (two other branches) each join
+  as ONE `Family` row with its `read` in `_analysis/links/families.py`; the mana and card
+  numbers read the board's stated deck, not the deck's own lands (`ManaDeck`, `DrawDeck`);
+  the removal, mana-made and token numbers record no status (`unrecorded`, the entry
+  above); the cost number's unit is named "mana in costs" (saved on yours, paid by
+  opponents under a tax), the coordinator's to confirm or rename; the removal number's
+  `yours` side of a targeted kill reads what it COULD take of yours (Murder 0.86 on
+  Commander, above its 0.79 of theirs), which a reader may take for a drawback; the
+  readout runs `card_row` and every family's number per card, nothing persisted (Abzan
+  Armor's tune took 76 s with `--values` and 81 s without, each on a cleared write-back
+  cache: no cost seen yet); deck-forge shows none of it yet. The coverage
+  query prints one example list in a different order run to run (an unordered tie: fix
+  with a sort key; with `PYTHONHASHSEED=0` it is stable).
 
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
