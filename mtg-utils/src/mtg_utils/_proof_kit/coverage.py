@@ -405,7 +405,7 @@ def _a_class(
     if not links:
         return None
     reading = (
-        [lk for lk in links if lk["role"] == "effect"] if rules.own_effect else links
+        [lk for lk in links if lk["role"] != "cost"] if rules.own_effect else links
     )
     if not reading:
         return None
@@ -461,7 +461,15 @@ def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
             return N, "N2 " + NO_VALUE["N2"]
         return "C", "C3 cost only"
     self_static = u["origin"] == "static" and u["affected"] == "SelfRef"
-    if self_static and not u["statics"] and RESTRICTION.match(u["mode"] or ""):
+    # a restriction on the card itself is a permanent's: an instant's or sorcery's
+    # "can't attack" static is a rule it sets for the game, never the card's own
+    permanent = not {"Instant", "Sorcery"} & set(u.get("types") or ())
+    if (
+        self_static
+        and permanent
+        and not u["statics"]
+        and RESTRICTION.match(u["mode"] or "")
+    ):
         return (
             (N, "N1 " + NO_VALUE["N1"])
             if rules.owner_list
@@ -476,17 +484,14 @@ def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
             return "C", "C1 timing permission"
         if (
             u["origin"] == "static"
-            and (u["mode"] or "").startswith("CantBeBlocked")
+            and u["mode"] == "CantBeBlockedExceptBy"
             and u["affected"] == "SelfRef"
         ):
-            return (
-                "C",
-                "C2 restriction on itself",
-            )  # the census's regex took evasion too
+            return "C", "C2 restriction on itself"  # the census's list held this one
         if (
             u["origin"] == "replacement"
-            and eff
             and set(eff) <= TAP_ONLY
+            and TAP_ONLY & set(u["deep"])
             and "SelfRef" in u["deep"]
         ):
             return "C", "C2 restriction on itself (enters tapped)"
@@ -545,6 +550,98 @@ def _place(card: dict, rules: Rules) -> dict[tuple[str, int], list[dict]]:
     return {k: moved.get(k, []) for k in out}
 
 
+def _carriers(face_units: list[dict], keywords: set[tuple[str, str]]) -> dict:
+    """(face, keyword) -> the unit key of the face unit phase built for that printed
+    keyword: its "CR 702.N" marker names the keyword's section; the static that gives
+    every creature type (changeling); a unit of costs alone (a kicker's cost line); a
+    unit whose one instruction is the keyword's own (encore)."""
+    out: dict[tuple[str, str], tuple[str, int]] = {}
+    for u in face_units:
+        key = (u["face"], u["unit"])
+        names = []
+        if u["cr"] and section(u["cr"]) in KEYWORD_SECTIONS:
+            names.append(KEYWORD_SECTIONS[section(u["cr"])])
+        if (
+            u["origin"] == "static"
+            and u["affected"] == "SelfRef"
+            and u["statics"] == ["AddAllCreatureTypes"]
+        ):
+            names.append("Changeling")
+        if not u["effects"] and not u["statics"] and u["costs"]:
+            names.append("Kicker")
+        eff = [t for t in u["effects"] if t not in GLUE]
+        if len(eff) == 1:
+            names.append(eff[0])
+        for name in names:
+            if (u["face"], norm(name)) in keywords:
+                out.setdefault((u["face"], norm(name)), key)
+    return out
+
+
+def _keywords(
+    card: dict, placed: dict[tuple[str, int], list[dict]], rules: Rules
+) -> list[tuple[dict, list[dict]]]:
+    """The keyword rows that are abilities of their own, each with its links; a row
+    its own unit carries gives that unit its links (``keyword_once``). A link on a face
+    unit whose verb is the keyword's name (an overload reading) reads the keyword too.
+    The census's rules instead: its U2 (a face with a keyword unit carries every
+    non-plain keyword with no link) and U5 (a link goes to the keyword's row only where
+    no unit of the face types its verb), and a duplicate row reads the first's links."""
+    face_units = [u for u in card["units"] if u["is_face"]]
+    present = {(k["face"], norm(k["keyword"])) for k in card["keywords"]}
+    carrier = _carriers(face_units, present) if rules.keyword_once else {}
+    built_faces = {
+        u["face"]
+        for u in face_units
+        if u["origin"] == "keyword" or u["built"] or u["cr"]
+    }
+    typed = {(u["face"], t) for u in face_units for t in u["deep"]}
+    first: dict[tuple[str, str], list[dict]] = {}
+    rows: list[tuple[dict, list[dict]]] = []
+    for k in card["keywords"]:
+        face, n = k["face"], norm(k["keyword"])
+        if k["dup"]:
+            if rules.keyword_once:
+                continue
+            rows.append((k, list(first.get((face, n), []))))
+            continue
+        links = _links(k["links"], rules)
+        for (f, i), ls in placed.items():
+            if f != face:
+                continue
+            named = [lk for lk in ls if lk["verb"] and norm(lk["verb"]) == n]
+            if not rules.own_unit:  # the census's U5: moved where no unit types it
+                named = [lk for lk in named if (face, lk["verb"]) not in typed]
+                placed[(f, i)] = [lk for lk in ls if lk not in named]
+            links += named
+        if not rules.own_unit:  # and a row's link whose verb a unit types goes there
+            for lk in list(links):
+                dest = next(
+                    (
+                        u
+                        for u in face_units
+                        if u["face"] == face and lk["verb"] in u["deep"]
+                    ),
+                    None,
+                )
+                if dest is not None:
+                    placed[(dest["face"], dest["unit"])].append(lk)
+                    links.remove(lk)
+        first[(face, n)] = links
+        if (face, n) in carrier:
+            placed[carrier[(face, n)]].extend(links)
+            continue
+        if (
+            not rules.keyword_once
+            and n not in PLAIN_KEYWORDS
+            and face in built_faces
+            and not links
+        ):
+            continue  # the census's U2: the face's keyword unit carries it
+        rows.append((k, links))
+    return rows
+
+
 def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
@@ -559,20 +656,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     placed = _place(card, rules)
     out: list[Ability] = []
     face_units = [u for u in card["units"] if u["is_face"]]
-    carried: set[tuple[str, str]] = set()  # (face, normalized keyword) a unit carries
-    for u in face_units:
-        name = KEYWORD_SECTIONS.get(section(u["cr"])) if u["cr"] else None
-        if name:
-            carried.add((u["face"], norm(name)))
-        if (
-            u["origin"] == "static"
-            and u["affected"] == "SelfRef"
-            and u["statics"] == ["AddAllCreatureTypes"]
-        ):
-            carried.add((u["face"], norm("Changeling")))
-        if not u["effects"] and not u["statics"] and u["costs"]:
-            # a kicker's cost line, typed as a unit of costs alone
-            carried.add((u["face"], norm("Kicker")))
+    keyword_rows = _keywords(card, placed, rules)
     for u in face_units:
         parked_any = any(p[0] != "unparsed_quantity" for p in u["parked"])
         links = placed[(u["face"], u["unit"])]
@@ -659,19 +743,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
             continue
         out.append(Ability(u["face"], u["unit"], E, "E", _e_group(u)))
-    built_faces = {
-        u["face"]
-        for u in face_units
-        if u["origin"] == "keyword" or u["built"] or u["cr"]
-    }
-    for k in card["keywords"]:
+    for k, links in keyword_rows:
         kw, face = k["keyword"], k["face"]
-        if rules.keyword_once:
-            if k["dup"] or (face, norm(kw)) in carried:
-                continue
-        elif norm(kw) not in PLAIN_KEYWORDS and face in built_faces and not k["links"]:
-            continue  # the census's U2: the face's keyword unit carries it
-        a = _a_class(_links(k["links"], rules), rules)
+        a = _a_class(links, rules)
         if a is not None:
             cls, sub, fams, total, best = a
             out.append(
@@ -679,7 +753,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             )
             continue
         n = norm(kw)
-        if not rules.numbers and any(lk["family"] == "life" for lk in k["links"]):
+        if not rules.numbers and any(lk["family"] == "life" for lk in links):
             out.append(Ability(face, -1, B, "B1 life link", "B1 life link (no number)"))
         elif n == "defender":
             sub = (

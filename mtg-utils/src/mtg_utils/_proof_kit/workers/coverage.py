@@ -21,7 +21,7 @@ built for it carries it (the kit decides that from ``cr``; ``_proof_kit/coverage
 UNIT = {"face", "tree", "unit", "is_face", "origin", "kind", "event" (a trigger's
 derived event), "mode" (a static's or trigger's mode, a replacement's mode),
 "repl_event" (a replacement's event), "ability" (``deaths.ability_key``), "zone" (an
-activated ability's zone), "effects" / "statics" / "costs" (the role nodes' phase tags,
+activated ability's zone), "types" (its face's card types), "effects" / "statics" / "costs" (the role nodes' phase tags,
 in order), "deep" (every typed tag under the unit), "affected" (a static's affected
 filter's tag), "moves" ([origin, destination, target tag] of each ``ChangeZone``
 effect), "cr" (phase's "CR 702.Nx" marker of a unit it built for a keyword, the rule
@@ -32,8 +32,8 @@ unit's own description, both phase's strings), "waits" ([event, whose] of
 ``deaths.unit_death_waits`` and ``unit_leave_waits``), "links": [LINK, ...]}
 
 LINK = {"family", "side" (the removal number's side, else null), "verb", "role"
-("effect", or "cost" where the link reads a payment of the ability: a leave link's
-``role``, a life link's payment ``surface``), "value" (the family's number for the
+("cost" where the link reads a payment of the ability: a leave link's ``role`` "cost",
+a life link's payment ``surface``; else "effect", or a leave link's "static"), "value" (the family's number for the
 link on the Brawl board, null where the family has no number or does not count the
 link), "state" ("sized": a number not 0; "unsized": 0 or not counted; "no number": the
 family has none yet), "why" (an unsized link's word: "not counted", "0", or the family's
@@ -303,6 +303,7 @@ def unit_row(tree, ti: int, idx: int, unit, *, is_face: bool) -> dict:
         "costs": [tag_of(c.node) or "" for c in unit.costs],
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
         "affected": str(tag_of(aff) or "") if aff is not None else "",
+        "types": list(tree.card_types),
         "moves": moves,
         "cr": mark.group(1) if mark else "",
         "built": not desc,
