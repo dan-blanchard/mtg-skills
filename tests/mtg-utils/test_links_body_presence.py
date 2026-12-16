@@ -363,9 +363,11 @@ def test_nothing_reads_the_number():
     )
     # card_reads keys its sidecar on the facts module; impact holds the loader;
     # the proof kit's coverage worker measures which rows the number counts (a
-    # developer tool, never on the tuner's path)
+    # developer tool, never on the tuner's path); the arrivals number reads the
+    # body file's stock r_k(t) for an arriving creature (itself read by nothing)
     assert readers == [
         "_analysis/card_reads.py",
+        "_analysis/links/arrivals_impact.py",
         "_analysis/links/impact.py",
         "_proof_kit/workers/coverage.py",
     ]
