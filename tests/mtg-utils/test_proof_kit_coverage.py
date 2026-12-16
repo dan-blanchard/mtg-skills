@@ -76,7 +76,9 @@ def test_a_family_with_no_number_says_so():
 def test_the_registry_is_one_row_a_family():
     w = _worker()
     names = [f.name for f in w.FAMILIES]
-    assert names == ["leave", "draw", "mana", "body", "life", "countering", "enters"]
+    assert names == [
+        "leave", "draw", "mana", "body", "life", "countering", "enters", "graveyard",
+    ]  # fmt: skip
     assert len(set(names)) == len(names)
     # a new family is one row: its link function alone gives "no number" links
     fam = w.Family(

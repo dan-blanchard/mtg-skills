@@ -191,6 +191,30 @@ FAMILIES: tuple[Family, ...] = (
     ),
 )
 
+try:  # a family a target tree older than its merge does not have (main d07f5675)
+    from mtg_utils._analysis.links import graveyard_impact as gi
+    from mtg_utils._analysis.links import graveyard_moves as gm
+except ImportError:  # pragma: no cover - an older target
+    pass
+else:
+    FAMILIES += (
+        Family(
+            "graveyard",
+            built=lambda card, _side: gm.card_graveyard_links(card),
+            counted=lambda card, _side: gi.counted_links(card),
+            # the cards moved (theirs, yours); the one input it reads is the
+            # graveyard's, measured for yours and carried for an opponent's
+            # (``graveyard_impact.input_status``, the source of
+            # ``GraveyardMoved.status``)
+            value=lambda card, link, _side, note: (
+                note("graveyard"),
+                max(abs(x) for x in gi.link_moved(link, card, BOARD)),
+            )[1],
+            status=lambda _name, link: gi.input_status(link),
+            unit=lambda link: link.unit or _kw_key(link.ability),
+        ),
+    )
+
 
 def positions(counted, built) -> list[int]:
     """Each counted link's position in the list it was counted from (``linkvals.py``'s
