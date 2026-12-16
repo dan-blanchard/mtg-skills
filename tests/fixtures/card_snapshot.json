@@ -610445,6 +610445,118 @@
     "type_line": "Legendary Creature — Frog Scout"
    }
   },
+  "Fluctuator": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "oathbreaker": "legal",
+      "premodern": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "92078408-e0e4-443e-b0fd-aac0ac651f46",
+       "c06a2fb3-d933-461f-bcf8-5c614bb75d0b"
+      ]
+     },
+     "name": "Fluctuator",
+     "non_ability_text": null,
+     "oracle_text": "Cycling abilities you activate cost {2} less to activate.",
+     "power": null,
+     "printings": [
+      "C20",
+      "USG"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "5ed0c7cc-9969-4387-90f8-3084dd18026b",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": null,
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Cycling abilities you activate cost {2} less to activate.",
+       "effect_zone": null,
+       "mode": {
+        "ReduceAbilityCost": {
+         "activator": {
+          "type": "Controller"
+         },
+         "amount": 2,
+         "exemption": "None",
+         "keyword": "cycling",
+         "mode": "Reduce"
+        }
+       },
+       "modifications": []
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 2.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "not_legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}",
+    "name": "Fluctuator",
+    "oracle_id": "5ed0c7cc-9969-4387-90f8-3084dd18026b",
+    "oracle_text": "Cycling abilities you activate cost {2} less to activate.",
+    "type_line": "Artifact"
+   }
+  },
   "Flunk": {
    "phase_records": [
     {
@@ -739823,6 +739935,171 @@
     "oracle_id": "05fdefb4-2be7-4d9a-9ab9-14bbbe72aef7",
     "oracle_text": "Target creature you control deals damage equal to its power to target creature or planeswalker you don't control.",
     "type_line": "Sorcery"
+   }
+  },
+  "Hardened Berserker": {
+   "phase_records": [
+    {
+     "abilities": [],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Human",
+       "Berserker"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "d10fb883-12b8-4050-967e-4281ea620906",
+       "e6dbda48-1216-4cbf-8360-46196c5f4ff5"
+      ]
+     },
+     "name": "Hardened Berserker",
+     "non_ability_text": null,
+     "oracle_text": "Whenever this creature attacks, the next spell you cast this turn costs {1} less to cast.",
+     "power": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "printings": [
+      "DTK",
+      "PLST"
+     ],
+     "rarities": [
+      "common"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2015-02-25",
+       "text": "Hardened Berserker can’t reduce the colored mana requirement of a spell you cast."
+      },
+      {
+       "date": "2015-02-25",
+       "text": "If there are any additional costs to cast a spell, apply those before applying Hardened Berserker and any other cost reductions."
+      },
+      {
+       "date": "2015-02-25",
+       "text": "The ability can apply to alternative costs to cast a spell."
+      }
+     ],
+     "scryfall_oracle_id": "2894efc6-ee78-4353-b98a-8005a2451139",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": [
+      {
+       "batched": false,
+       "condition": null,
+       "constraint": null,
+       "damage_kind": "Any",
+       "description": "Whenever ~ attacks, the next spell you cast this turn costs {1} less to cast.",
+       "destination": null,
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "amount": 1,
+         "type": "ReduceNextSpellCost"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": "Attacks",
+       "optional": false,
+       "origin": null,
+       "phase": null,
+       "secondary": false,
+       "trigger_zones": [
+        "Battlefield"
+       ],
+       "valid_card": {
+        "type": "SelfRef"
+       },
+       "valid_source": null,
+       "valid_target": null
+      }
+     ]
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 3.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}",
+    "name": "Hardened Berserker",
+    "oracle_id": "2894efc6-ee78-4353-b98a-8005a2451139",
+    "oracle_text": "Whenever this creature attacks, the next spell you cast this turn costs {1} less to cast.",
+    "power": "3",
+    "toughness": "2",
+    "type_line": "Creature — Human Berserker"
    }
   },
   "Hardened Scales": {
@@ -1449334,6 +1449611,167 @@
     "power": "3",
     "toughness": "3",
     "type_line": "Creature — Dwarf Peasant"
+   }
+  },
+  "Stoke the Flames": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "~ deals 4 damage to any target.",
+       "duration": null,
+       "effect": {
+        "amount": {
+         "type": "Fixed",
+         "value": 4
+        },
+        "target": {
+         "type": "Any"
+        },
+        "type": "DealDamage"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Red"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [
+      "Convoke"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Red",
+       "Red"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "04113b3c-cc8f-4b15-9091-f82ea3df2e7c",
+       "1d94c000-52e0-4215-83af-6351dc43e636",
+       "e59ba241-49c8-4913-9226-2eb384ef73df"
+      ]
+     },
+     "name": "Stoke the Flames",
+     "non_ability_text": null,
+     "oracle_text": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nStoke the Flames deals 4 damage to any target.",
+     "power": null,
+     "printings": [
+      "F14",
+      "M15",
+      "MOM",
+      "PLST",
+      "PRM"
+     ],
+     "rarities": [
+      "uncommon"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2024-01-12",
+       "text": "Because convoke isn't an alternative cost, it can be used in conjunction with alternative costs."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "If a creature you control has a mana ability with {T} in the cost, activating that ability while casting a spell with convoke will result in the creature being tapped before you pay the spell's costs. You won't be able to tap it again for convoke. Similarly, if you sacrifice a creature to activate a mana ability while casting a spell with convoke, that creature won't be on the battlefield when you pay the spell's costs, so you won't be able to tap it for convoke."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "Tapping a multicolored creature using convoke will pay for {1} or one mana of your choice of any of that creature's colors."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "Tapping an untapped creature that's attacking or blocking to convoke a spell won't cause that creature to stop attacking or blocking."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "When calculating a spell's total cost, include any alternative costs, additional costs, or anything else that increases or reduces the cost to cast the spell. Convoke applies after the total cost is calculated. Convoke doesn't change a spell's mana cost or mana value."
+      },
+      {
+       "date": "2024-01-12",
+       "text": "You can tap any untapped creature you control to convoke a spell, even one you haven't controlled continuously since the beginning of your most recent turn."
+      }
+     ],
+     "scryfall_oracle_id": "2249001c-08d5-4c0a-86f8-d97519a39f37",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 4.0,
+    "color_identity": [
+     "R"
+    ],
+    "colors": [
+     "R"
+    ],
+    "keywords": [
+     "Convoke"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{2}{R}{R}",
+    "name": "Stoke the Flames",
+    "oracle_id": "2249001c-08d5-4c0a-86f8-d97519a39f37",
+    "oracle_text": "Convoke (Your creatures can help cast this spell. Each creature you tap while casting this spell pays for {1} or one mana of that creature's color.)\nStoke the Flames deals 4 damage to any target.",
+    "type_line": "Instant"
    }
   },
   "Stolen Goods": {

@@ -1,0 +1,169 @@
+"""The cost-change family (ADR-0070's amendment "the cost-change family's links"): one
+:class:`CostLink` per way a card's own text changes what a spell or an ability costs,
+read on real cards from the testkit. Facts only; nothing reads them yet."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from mtg_utils import commander_cost
+from mtg_utils._analysis.links.cost_changes import (
+    EFFECT_READS,
+    NO_COST_EFFECTS,
+    NO_COST_STATIC_MODES,
+    STATIC_READS,
+    UNREAD_COST_EFFECTS,
+    UNREAD_COST_STATIC_MODES,
+    CostLink,
+    card_cost_links,
+)
+from mtg_utils._analysis.links.labels import (
+    discounts_itself,
+    pays_instead,
+    reduces_your_costs,
+    taxes_opponents,
+)
+from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
+from mtg_utils.testkit import test_card
+
+_SCHEMA = Path(__file__).parents[1] / "fixtures" / "phase_mirror_schema.json"
+
+
+def _links(name: str) -> tuple[CostLink, ...]:
+    return card_cost_links(test_card(name))
+
+
+def _one(name: str) -> CostLink:
+    (link,) = _links(name)
+    return link
+
+
+def test_every_phase_effect_is_classified():
+    read, unread, none = EFFECT_READS, set(UNREAD_COST_EFFECTS), NO_COST_EFFECTS
+    assert not read & unread
+    assert not read & none
+    assert not unread & none
+    assert read | unread | none == set(EFFECT_VARIANTS)
+
+
+def test_every_data_carrying_static_mode_is_classified():
+    modes = set(json.loads(_SCHEMA.read_text())["variants"]["mode"])
+    read, unread = STATIC_READS, set(UNREAD_COST_STATIC_MODES)
+    assert not read & unread
+    assert not read & NO_COST_STATIC_MODES
+    assert not unread & NO_COST_STATIC_MODES
+    assert read | unread | NO_COST_STATIC_MODES == modes
+
+
+def test_a_medallion_reduces_your_spells_of_one_colour():
+    link = _one("Ruby Medallion")
+    assert (link.what, link.whose, link.direction) == ("spells", "yours", "reduce")
+    assert (link.amount, link.amount_kind) == (1, "fixed")
+    assert link.narrowed == ("HasColor:Red",)
+    assert link.delivery == "static"
+    assert reduces_your_costs(link)
+    assert not discounts_itself(link)
+
+
+def test_a_typed_reducer_names_its_spell_types():
+    link = _one("Goblin Electromancer")
+    assert link.types == ("Instant", "Sorcery")
+    assert reduces_your_costs(link)
+
+
+def test_a_symmetric_reducer_lowers_yours_too():
+    link = _one("Helm of Awakening")
+    assert link.whose == "each"
+    assert reduces_your_costs(link)
+    assert not taxes_opponents(link)
+
+
+def test_a_for_each_self_discount_is_the_shared_read():
+    # "This spell costs {1} less to cast for each creature on the battlefield":
+    # the card's own spell, counted, priced by the read commander_cost and
+    # cast_turn take (commander_cost.discount_from_node)
+    card = test_card("Blasphemous Act")
+    link = _one("Blasphemous Act")
+    assert (link.what, link.lasts) == ("itself", "its_cast")
+    assert link.amount_kind == "counted"
+    assert link.counts == "ObjectCount:any:Creature"
+    assert discounts_itself(link)
+    assert not reduces_your_costs(link)
+    read = commander_cost.read_self_discount(card)
+    assert isinstance(read, commander_cost.SelfDiscount)
+    assert link.self_read == "count:Creature"
+    assert link.amount == read.per_unit
+
+
+def test_affinity_is_a_counted_reduction_of_its_own_spell():
+    link = _one("Frogmite")
+    assert (link.verb, link.rule) == ("Affinity", "702.41a")
+    assert (link.what, link.direction, link.amount_kind) == (
+        "itself",
+        "reduce",
+        "counted",
+    )
+    assert link.counts == "ObjectCount:You:Artifact"
+    assert discounts_itself(link)
+
+
+@pytest.mark.parametrize(
+    ("name", "spends"),
+    [("Stoke the Flames", "untapped_creature"), ("Treasure Cruise", "graveyard_card")],
+)
+def test_a_pay_instead_keyword_says_what_it_spends(name, spends):
+    link = _one(name)
+    assert link.direction == "pay_instead"
+    assert link.spends == spends
+    assert pays_instead(link)
+    assert not discounts_itself(link)
+
+
+def test_a_tax_on_every_players_spells():
+    link = _one("Thalia, Guardian of Thraben")
+    assert (link.whose, link.direction, link.amount) == ("each", "raise", 1)
+    assert link.narrowed == ("Non:Creature",)
+    assert taxes_opponents(link)
+    assert not reduces_your_costs(link)
+
+
+def test_a_one_shot_reduction_of_the_next_spell():
+    link = _one("Hardened Berserker")
+    assert (link.verb, link.lasts) == ("ReduceNextSpellCost", "next_spell")
+    assert link.delivery == "triggered:attacks"
+    assert link.repeatable
+    assert reduces_your_costs(link)
+
+
+def test_an_ability_cost_reducer_with_a_floor():
+    # "Activated abilities of creatures you control cost {2} less to activate.
+    # This effect can't reduce the mana in that cost to less than one mana."
+    link = _one("Training Grounds")
+    assert (link.what, link.amount, link.floor) == ("abilities", 2, 1)
+    assert link.types == ("Creature",)
+    assert reduces_your_costs(link)
+
+
+def test_a_named_ability_and_an_abilitys_own_discount():
+    assert _one("Fluctuator").what == "ability:cycling"
+    own = _one("Boseiju, Who Endures")
+    assert (own.what, own.amount_kind) == ("its_ability", "counted")
+    assert own.counts.endswith("HasSupertype:Legendary")
+    assert discounts_itself(own)
+
+
+def test_without_paying_its_mana_cost_is_no_reduction():
+    # an alternative cost (CR 118.9): no link of this family
+    assert _links("Omniscience") == ()
+
+
+def test_a_discount_handed_to_other_cards_is_not_the_cards_own():
+    # "each card you own with {X} in its mana cost perpetually gains 'This spell
+    # costs {1} less to cast'": those cards' spells, not this card's
+    link = _one("Scalar Scholar")
+    assert (link.what, link.whose, link.lasts) == ("spells", "yours", "granted")
+    assert "Granted" in link.narrowed
+    assert not discounts_itself(link)
