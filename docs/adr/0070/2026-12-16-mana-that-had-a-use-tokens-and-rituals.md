@@ -343,3 +343,27 @@ G200 a creature that spends itself sized (3), no Treasure-structure permanent (3
 the plain arm at its arm's chance (2); G202 a ritual's whole net at the share (2); the
 readout's INFO word dropped (4). Goldhound and Culling the Weak were added to the
 snapshot.
+
+### Merged (2026-12-16)
+
+- The owner's decision 21 is built: a ritual reads its MEASURED share pooled over adjacent
+  turns to 2,000 turns (0.94 at own turn 4, 0.91 at turn 10), not 1.
+- The independent review (`drafts/review-mana-with-a-use-m2.md`), by a reviewer who did not
+  write the slice: all 20 pooled cells re-derived and equal; five hand values equal the
+  code's to four places; MERGE AFTER TEXT FIXES with four readings, decided by the
+  coordinator (G199 the stock per cast with a use's chance on the tokens put in; G200 a
+  permanent with a Treasure's own ability sized by the same stock; G201 a ritual's plain arm
+  on every cast; G202 a ritual's third net mana and beyond unsized), built by a third agent
+  and verified by the reviewer: MERGE (Big Score 0.954 / 1.139 on limited / Commander;
+  Smothering Tithe 0.613 / 3.147; Lotus Petal 0.531 / 0.681; Cabal Ritual 0.732 / 0.809;
+  Culling the Weak 1.461 / 1.605).
+- The merge gate on `1af991687` (on main `f565b7bbf`): the whole pool compared with main's
+  baseline: no number the tuner reads, link fact, lane or need page moved on any of 35,447
+  cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland by a number 40.7% -> 42.0% of play weight (91 cards
+  enter, 1.30%: Dark Ritual, Smothering Tithe, Jeska's Will, Seething Song, Pyretic Ritual;
+  none leave); the covered cards' stated input 25.3% -> 26.2%, carried 5.9% -> 6.4%.
+- `mana_made` is unchanged on every card; none of slice M1's 1,745 sized links moved.
+- Nothing reads `mana_with_a_use` but the coverage row and the readout.
+
