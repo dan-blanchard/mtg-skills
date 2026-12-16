@@ -69,13 +69,27 @@ def test_a_unit_row_carries_its_own_links_and_their_numbers():
 
 
 def test_a_family_with_no_number_says_so():
+    """Persist's return (the enters family: no number yet)."""
+    row = _row("Glen Elendra Archmage")
+    enters = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"]
+    assert enters
+    assert {lk["state"] for lk in enters} == {"no number"}
+    assert all(lk["value"] is None for lk in enters)
+
+
+def test_a_counter_link_reads_0_with_its_word():
+    """The counter number (slice C1) counts every counter link; "{U}, Sacrifice
+    this creature: Counter target noncreature spell." is a counter used after its
+    permanent's cast, unsized in C1 with its word (a 0 is never covered)."""
     row = _row("Glen Elendra Archmage")
     counter = [
         lk for u in row["units"] for lk in u["links"] if lk["family"] == "countering"
     ]
     assert counter
-    assert {lk["state"] for lk in counter} == {"no number"}
-    assert all(lk["value"] is None for lk in counter)
+    assert {(lk["state"], lk["value"]) for lk in counter} == {("unsized", 0)}
+    assert {lk["why"] for lk in counter} == {
+        "unsized: a counter used after its permanent's cast (C3)"
+    }
 
 
 def test_the_registry_is_one_row_a_family():
@@ -130,7 +144,8 @@ def test_a_payment_link_is_no_reading_of_the_effect():
     took any link on the unit."""
     ours = {a.unit: a for a in _abilities("Glen Elendra Archmage")}
     theirs = {a.unit: a for a in _abilities("Glen Elendra Archmage", cv.Rules.census())}
-    assert ours[0].cls == cv.L  # its countering link, no number yet
+    # its countering link, counted 0 with its word in slice C1
+    assert ours[0].cls == cv.Z
     assert theirs[0].cls == cv.A
 
 

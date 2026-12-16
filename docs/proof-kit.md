@@ -580,8 +580,13 @@ moves alone.
 **A link no number counts yet; has facts, no number yet.** The headline's own lines for
 classes Z and L: the cards holding a Z ability (their play weight, and how many would be
 fully covered once their numbers counted them), and per family with links and no number
-(countering, ward's keyword link apart; enters; cost changes, `cost_changes`) the same: what each pending number is
-worth. The Z and L lines overlap each other and sit inside partly and unread: never add
+(enters; cost changes, `cost_changes`) the same: what each pending number is
+worth. The countering family has a number since the counter number's slice C1
+(`counter_impact`): every counter link is counted, its value the MEASURED stops on the
+census's Brawl board, which reads 0 with "unsized: lifted boards wait on slice C2" until
+slice C2 (limited alone is sized in C1), each link the number does not size with its own
+word (protection, no value, unread, an ability or returning counter, a counter used after its
+permanent's cast): its links moved from L to Z, and none is covered yet. The Z and L lines overlap each other and sit inside partly and unread: never add
 them to the table (the headline and `--summary` say so, with the overlap's count).
 `--attribute` also breaks down the lands the
 census's rules call covered and the corrected ones do not, by cause, ten lands each.

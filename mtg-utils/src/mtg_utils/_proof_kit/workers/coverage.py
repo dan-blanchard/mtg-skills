@@ -371,6 +371,39 @@ else:
     )
 
 
+try:  # a number a target tree older than its merge does not have (the counter C1)
+    from mtg_utils._analysis.links import counter_impact as ci
+except ImportError:  # pragma: no cover - an older target
+    pass
+else:
+    #: the counter number's curve statuses as the kit's input ranks
+    _COUNTER_INPUT = {ci.MEASURED_OWN: "measured", ci.CARRIED: "carried"}
+
+    def _counter_value(card, link, _side, note) -> float:
+        # the MEASURED stops (the number's term; the inferred term is a part
+        # apart, never this row's value); its input the curve's status
+        got = ci.link_measured(card, link, BOARD)
+        if got.value:
+            note(_COUNTER_INPUT.get(got.status, "stated"))
+        return got.value
+
+    FAMILIES = tuple(
+        replace(
+            fam,
+            # every link is counted, each read 0 with its word where the
+            # number does not size it (on the Brawl board, every one in C1:
+            # "unsized: lifted boards wait on slice C2")
+            counted=lambda card, _side: co.card_countering_links(card),
+            value=_counter_value,
+            status=lambda name, _link: name,
+            why=lambda link: ci.link_word_alone(link, BOARD),
+        )
+        if fam.name == "countering"
+        else fam
+        for fam in FAMILIES
+    )
+
+
 def positions(counted, built) -> list[int]:
     """Each counted link's position in the list it was counted from (``linkvals.py``'s
     reading: as itself, as an equal, or as equal but for ``branch``)."""
