@@ -1,0 +1,741 @@
+"""The arrivals number: the cards a card puts onto the battlefield without casting
+them, over a game, per seen copy (``links.enters``; ADR-0070's amendment "the
+arrivals number: the graveyard supply and one-shot reanimation"; the design
+``drafts/design-counter-and-arrivals-numbers.md`` PART B, slice A1).
+
+CR 110.2a: "If an effect instructs a player to put an object onto the
+battlefield, that object enters the battlefield under that player's control
+unless the effect states otherwise." CR 603.6a: "Enters-the-battlefield
+abilities trigger when a permanent enters the battlefield." CR 400.7: the card
+that arrives is a new object.
+
+THE UNIT (the design's B1, the owner's question Q3 on its RECOMMENDED reading):
+ARRIVALS AS EVENTS, creatures and noncreatures apart, yours and an opponent's
+apart (:class:`Arrived`), with the PRESENCE of the creatures arriving under your
+control beside them, in points of win chance (``links.body_presence``' unit),
+the two units never added (:attr:`Arrived.worth` reads one of them). By the
+owner's decision of 2026-12-15 ("THE ZONE MOVES", 1) a reanimation's own value
+counts the AVERAGE creature card a graveyard holds (``data/graveyard_supply.json``,
+:func:`impact.graveyard_supply_input`); the deck's real targets are plan value.
+A creature card of kind ``k`` put onto the battlefield on own turn ``t`` is
+worth ``r_k(t)``, the body file's rate of one more creature of the kind at the
+end of own turn ``t`` (``data/body_presence.json``' ``kinds.yours``, route B:
+the rent it collects over its kind's average stay from ``t``; past the last
+rated turn that turn's, stated); the average graveyard creature's worth on turn
+``t`` is ``S(t) = sum_k mix(t)[k] r_k(t)``, the supply's average-card kind mix
+(its ``unread`` share counts 0). GROSS and an association, as the body
+presence is.
+
+SIZED IN THIS SLICE (A1), each a one-shot its player times (a spell, or a
+trigger on the card's own entering or cast: ``own_moment``), its supply read
+at the START of an own turn:
+
+* a reanimation (``labels.reanimates``): yours, theirs (the caster picks the
+  opponent: ``1 - (1 - p_o)^n``) or any graveyard (``1 - (1 - p_y)(1 - p_o)^n``,
+  the average card of the graveyards that hold one; independence STATED);
+* each player puts (``labels.each_player_puts``) from their graveyards: yours
+  the reanimation on your own graveyard; theirs ``n`` times the same on one
+  opponent's, events only (opposing bodies are read by nothing yet).
+
+TIMED (the owner's question Q4 on its RECOMMENDED reading, :data:`TIMED`): a
+seen copy is ready on its class's arrival turn ``a`` (``Board.arrival``, the
+board's own) and used on the first own turn ``tau >= a`` whose graveyard holds a
+target, the holding taken as persistent (STATED): ``sum_a A(a) [p(a) v(a) +
+sum_{tau>a} (p(tau) - p(tau-1))+ R(tau)/R(a) v(tau)]``. The other reading
+(``timed=False``) reads the supply at the cast turn alone: ``sum_a A(a) p(a)
+v(a)``. ``v`` is the count (one; "up to N" ``E[min(N, X)]``; "all" the mean,
+each given at least one card) for the events and the count times ``S`` for
+the presence. Times the chance (``life_impact.chance``: the delivered share,
+the one condition value for a condition or another player's decision, none
+for a cast elsewhere).
+
+BOARDS: limited's supply is MEASURED; Brawl and Commander CARRY it (their own
+arrival and reaches, limited's supply), the card's kind mix there STATED and
+read LOW, the rents limited's, carried (``meta.boards``, ``meta.statuses``).
+
+EVERY OTHER ENTER LINK reads 0 with its word (:data:`WORDS`): a repeating
+reanimation (A2), a card returning itself (A3), its own exile and a leyline
+(A4), a put from your library (A5), a card from a hand (an unmeasured supply),
+a one-shot used at another moment than its card's arrival, cards a move took
+to exile first.
+
+WHAT THIS NUMBER DOES NOT COUNT (the design's B5): a card's own body (the body
+presence's: only stays that begin with a put are here); a token (CR 111.7: no
+enter link); a sacrifice of what arrived (the leave family's); a move to exile
+or a library (the graveyard-moves number's); a land-only put (the mana
+family's); a life loss or a boost (their families'); an arriving creature's
+haste attack (the body family's arrival-turn attack, not added).
+
+Read by nothing. This module holds no number but 0 and 1: every value comes
+from ``data/graveyard_supply.json``, ``data/body_presence.json``,
+``data/general_inputs.json`` and the board.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
+
+from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links.enters import EnterLink, card_enter_links
+from mtg_utils._analysis.links.impact import (
+    Board,
+    arrival_class,
+    best_by_ability,
+    body_presence_input,
+    graveyard_supply_input,
+    printed_value,
+    stays_as,
+)
+from mtg_utils._analysis.links.labels import (
+    begins_in_play,
+    cheats_in,
+    each_player_puts,
+    puts_from_library,
+    reanimates,
+    returns_its_exile,
+    returns_itself,
+)
+from mtg_utils._analysis.links.life_impact import chance
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+
+    from mtg_utils._analysis.links.life import LifeLink
+
+# ── the owner's two open questions: each a switch ─────────────────────────────
+#: Q4: a one-shot reanimation is TIMED (used on the first own turn its graveyard
+#: holds a target). ``False``: the supply at its class's cast turn alone.
+TIMED = True
+#: Q3: the events are the number's unit with the presence beside them
+#: (:attr:`Arrived.worth` reads the presence, else your events). ``False``: the
+#: presence alone (noncreature and opposing arrivals worth nothing).
+EVENTS_BESIDE_PRESENCE = True
+
+# ── the words a link counted 0 carries ─────────────────────────────────────────
+REPEATING = "unsized: a repeating reanimation (slice A2)"
+ITSELF = "unsized: a card returning itself (slice A3)"
+OWN_EXILE = "unsized: a card's own exile returned (slice A4)"
+BEGINS = "unsized: begins the game in play (slice A4)"
+LIBRARY = "unsized: a put from your library (slice A5)"
+HAND = "unmeasured supply: a card in hand to put"
+NOT_AT_ARRIVAL = "unsized: a one-shot used at another moment than its card's arrival"
+EXILED_FIRST = "unsized: cards a move took to exile first (their graveyard unread)"
+OTHER_ZONE = "unsized: a graveyard or another zone (the other zone's supply unread)"
+NO_SIDE = "unsized: a graveyard the link names no side for"
+NO_VIEW = "unsized: in no enters view"
+#: The words in the order a link is tried.
+WORDS = (
+    BEGINS,
+    OWN_EXILE,
+    ITSELF,
+    HAND,
+    LIBRARY,
+    NO_VIEW,
+    REPEATING,
+    NOT_AT_ARRIVAL,
+    EXILED_FIRST,
+    OTHER_ZONE,
+    NO_SIDE,
+)
+
+# ── the marks a sized link carries ─────────────────────────────────────────────
+NONCREATURE = "noncreature: events only"
+OPPOSING_BODIES = "opposing bodies unread"
+TAPPED = "tapped: its first blocking round unread"
+ATTACKING = "attacking: its arrival-turn combat unread"
+LEAVES_WITH_IT = "its stay also ends with the card that put it (stated)"
+LASTS = "its stay ends with the turn: presence 0"
+NARROWED = "a narrowing read as the whole supply (stated, a ceiling)"
+X_BOUND = "a mana value bound by X read at the stated X_COST_VALUE"
+OTHER_TYPES = "another card type offered: the creature supply read (a floor)"
+NONCREATURE_SUPPLY = (
+    "the nonland-permanent supply read for any noncreature type (stated, a ceiling)"
+)
+COUNT_FROM_ALL = "the count read from every creature card, not the bound's (stated)"
+HASTE = "haste: the arrival-turn attack unread (the body family's)"
+ENTERS_WITH = "counters and grants: the boosts family's"
+INDEPENDENT = "graveyards taken as independent (stated)"
+MIX_STATED = "the kind mix limited's: stated, read low"
+TAIL = "past the last rated or measured turn, that turn's (stated)"
+
+#: The statuses.
+MEASURED = "measured"
+CARRIED = "carried"
+STATED = "stated"
+#: The statuses from the best to the worst.
+_ORDER = ("", MEASURED, CARRIED, STATED)
+
+#: The moment a one-shot timed at its card's arrival reads the supply at (the
+#: run's readme: the START of the own turn for a sorcery-speed use).
+_MOMENT = "start"
+#: The graveyards a link's ``zone_whose`` names, read as a reanimation's, and one
+#: opponent's own (an each-player put's, per opponent).
+_YOURS, _THEIRS, _ANY, _ONE = "yours", "theirs", "any", "one"
+_ZONE_SIDES: dict[str, str] = {
+    "yours": _YOURS,
+    "theirs": _THEIRS,
+    "target_player": _THEIRS,
+    "any": _ANY,
+}
+#: A narrowing token the supply reads as no narrowing: a nonland card is what a
+#: creature or nonland-permanent supply counts already.
+_NO_NARROWING: frozenset[str] = frozenset({"Non:Land"})
+#: The mana value bound tokens (``deaths._narrowing``: ``Cmc:LE:3``).
+_MV = "Cmc"
+_AT_MOST, _BELOW = "LE", "LT"
+_X = "X"
+_CREATURE = "Creature"
+_HASTE = "Haste"
+
+
+class Events(NamedTuple):
+    """A link's or a card's arrivals by part: events (cards) and the presence
+    (points of win chance)."""
+
+    yours_creature: float = 0.0
+    yours_noncreature: float = 0.0
+    theirs_creature: float = 0.0
+    theirs_noncreature: float = 0.0
+    presence: float = 0.0
+
+    def __add__(self, other: object) -> Events:  # type: ignore[override]
+        if not isinstance(other, Events):
+            return NotImplemented
+        return Events(*(a + b for a, b in zip(self, other, strict=True)))
+
+    def times(self, by: float) -> Events:
+        return Events(*(a * by for a in self))
+
+    @property
+    def yours(self) -> float:
+        return self.yours_creature + self.yours_noncreature
+
+    @property
+    def worth(self) -> float:
+        """The scalar a choice among alternatives is made by (a card's modes,
+        abilities, faces): Q3's reading (:data:`EVENTS_BESIDE_PRESENCE`): the
+        presence, else your events; never their sum (the design's B5, 6)."""
+        if not EVENTS_BESIDE_PRESENCE:
+            return self.presence
+        return self.presence or self.yours
+
+
+@dataclass(frozen=True)
+class Part:
+    """One part of the number: its value, the status of what it read
+    (``measured``, ``carried``, ``stated``; ``""`` where nothing is sized) and
+    its marks."""
+
+    value: float = 0.0
+    status: str = ""
+    why: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Arrived:
+    """A card's arrivals over a game, per seen copy: the four event parts (cards)
+    and the presence part (points of win chance), each with its status and
+    marks; the links counted 0 with their words; the reading (``timed`` or
+    ``untimed``: Q4) and the statuses of the supply and the kind mix."""
+
+    yours_creature: Part = Part()
+    yours_noncreature: Part = Part()
+    theirs_creature: Part = Part()
+    theirs_noncreature: Part = Part()
+    presence: Part = Part()
+    left: tuple[tuple[str, str], ...] = ()
+    reading: str = ""
+    supply_status: str = ""
+    mix_status: str = ""
+
+    def events(self) -> Events:
+        return Events(
+            self.yours_creature.value,
+            self.yours_noncreature.value,
+            self.theirs_creature.value,
+            self.theirs_noncreature.value,
+            self.presence.value,
+        )
+
+    @property
+    def worth(self) -> float:
+        """Q3's scalar (:attr:`Events.worth`): the presence, else your events."""
+        return self.events().worth
+
+
+# ── the supply ─────────────────────────────────────────────────────────────────
+
+
+def board_status(board: Board) -> str:
+    """The supply's status on ``board`` (``meta.boards``): ``measured`` on
+    limited, ``carried`` on Brawl and Commander."""
+    return str(graveyard_supply_input()["meta"]["boards"][board.name])
+
+
+def mix_status(board: Board) -> str:
+    """The kind mix's status on ``board``: measured where the supply is, else
+    STATED, read low (``meta.statuses``' ``avg``)."""
+    return MEASURED if board_status(board) == MEASURED else STATED
+
+
+def _last_turn() -> int:
+    return max(int(t) for t in graveyard_supply_input()["supply"]["yours"][_MOMENT])
+
+
+def supply_cell(side: str, turn: int, moment: str = _MOMENT) -> Mapping[str, Any]:
+    """One cell of the supply: ``side`` (``yours`` / ``theirs``), ``moment``,
+    own turn ``turn`` (past the last measured turn, that turn's: stated)."""
+    cells = graveyard_supply_input()["supply"][side][moment]
+    return cells[str(min(max(turn, 1), _last_turn()))]
+
+
+def _bounded(key: str, bound: int | None) -> str | None:
+    """The key of a mana value bound in the supply's ``share_le`` / ``kind_le``
+    (the nearest the file holds: a bound above its largest reads the whole
+    supply, one below its smallest the smallest; both stated)."""
+    if bound is None:
+        return None
+    keys = sorted(
+        int(k) for k in graveyard_supply_input()["supply"]["yours"][_MOMENT]["1"][key]
+    )
+    if bound > keys[-1]:
+        return None
+    return str(max(bound, keys[0]))
+
+
+def _share(cell: Mapping[str, Any], bound: int | None, *, creature: bool) -> float:
+    """The share of states holding at least one card the link can take."""
+    if not creature:
+        return float(cell["nonland_permanent"]["share"])
+    key = _bounded("share_le", bound)
+    return float(cell["share"] if key is None else cell["share_le"][key])
+
+
+def _count(cell: Mapping[str, Any], link: EnterLink, *, creature: bool) -> float:
+    """How many cards one use takes from a graveyard holding at least one: one;
+    "up to N" ``E[min(N, X)]``; "all" or "any number" the mean (the count's
+    distribution ``count_dist``, 5 or more read as 5), each given at least
+    one. A noncreature put reads the nonland-permanent mean."""
+    if link.count == "one":
+        return 1.0
+    if not creature:
+        held = float(cell["nonland_permanent"]["share"])
+        mean = float(cell["nonland_permanent"]["mean"]) / held if held else 0.0
+        if link.count == "up_to":
+            return min(float(link.amount or 1), mean)
+        return mean
+    dist = [float(x) for x in cell["count_dist"]]
+    held = 1 - dist[0]
+    if held <= 0:
+        return 0.0
+    if link.count == "up_to":
+        most = link.amount or 1
+        # E[min(N, X)] = sum over k = 1..N of P(X >= k)
+        at_least = [sum(dist[k:]) for k in range(1, len(dist))]
+        return sum(at_least[: min(most, len(at_least))]) / held
+    return float(cell["mean"]) / held
+
+
+def _mix(cell: Mapping[str, Any], bound: int | None) -> Mapping[str, float]:
+    key = _bounded("kind_le", bound)
+    avg = cell["avg"]
+    return avg["kind"] if key is None else avg["kind_le"][key]
+
+
+def stock(kind: str, turn: int) -> float:
+    """``r_k(t)``: one more creature of ``kind`` at the end of own turn
+    ``turn`` (``body_presence.json``' ``kinds.yours``, route B), past the last
+    rated turn that turn's (stated); an ``unread`` kind is worth 0."""
+    data = body_presence_input()
+    kinds = data["kinds"]["yours"]
+    if kind not in kinds:
+        return 0.0
+    rated = int(data["meta"]["turns"]["rated"][-1])
+    return float(kinds[kind][str(min(turn, rated))]["r"])
+
+
+def average_worth(mix: Mapping[str, float], turn: int) -> float:
+    """``S(t)``: the average graveyard creature's worth on own turn ``turn``,
+    its kind mix's stock (the ``unread`` share counts 0)."""
+    return sum(float(weight) * stock(kind, turn) for kind, weight in mix.items())
+
+
+class _Graveyard(NamedTuple):
+    """What one use finds, by own turn: the chance its graveyard(s) hold a card
+    it can take (``held``), how many it takes given one (``count``), and the
+    average card's worth given one (``worth``)."""
+
+    held: float
+    count: float
+    worth: float
+
+
+def _read(
+    link: EnterLink, side: str, turn: int, board: Board, bound: int | None
+) -> _Graveyard:
+    """What ``link`` finds on own turn ``turn`` in ``side``'s graveyard
+    (``yours``; ``theirs``: the caster picks one opponent's of ``n``; ``any``:
+    yours or any opponent's; ``one``: one opponent's own), the supply's START
+    (the design's B2.1)."""
+    creature = link.creature
+    n = board.opponents
+    y, o = supply_cell(_YOURS, turn), supply_cell(_THEIRS, turn)
+    py, po = _share(y, bound, creature=creature), _share(o, bound, creature=creature)
+    cy, co = _count(y, link, creature=creature), _count(o, link, creature=creature)
+    wy = average_worth(_mix(y, bound), turn) if creature else 0.0
+    wo = average_worth(_mix(o, bound), turn) if creature else 0.0
+    if side == _YOURS:
+        return _Graveyard(py, cy, wy)
+    if side == _ONE:
+        return _Graveyard(po, co, wo)
+    if side == _THEIRS:
+        return _Graveyard(1 - (1 - po) ** n, co, wo)
+    weight_y, weight_o = py, n * po
+    total = weight_y + weight_o
+    if total <= 0:
+        return _Graveyard(0.0, 0.0, 0.0)
+    held = 1 - (1 - py) * (1 - po) ** n
+    count = (weight_y * cy + weight_o * co) / total
+    worth = (weight_y * wy + weight_o * wo) / total
+    return _Graveyard(held, count, worth)
+
+
+def _bound(link: EnterLink) -> tuple[int | None, tuple[str, ...]]:
+    """The link's mana value bound (``Cmc:LE:N``, ``Cmc:LT:N``, an X at
+    ``costs.X_COST_VALUE``) and the marks of what else narrows it."""
+    bound: int | None = None
+    marks: list[str] = []
+    for token in link.narrowed:
+        if token in _NO_NARROWING:
+            continue
+        kind, _, rest = token.partition(":")
+        comparator, _, number = rest.partition(":")
+        if kind == _MV and comparator in (_AT_MOST, _BELOW):
+            if number == _X:
+                value = int(X_COST_VALUE)
+                marks.append(X_BOUND)
+            elif number.isdigit():
+                value = int(number)
+            else:
+                marks.append(NARROWED)
+                continue
+            value -= comparator == _BELOW
+            bound = value if bound is None else min(bound, value)
+            continue
+        marks.append(NARROWED)
+    if bound is not None and link.count != "one":
+        marks.append(COUNT_FROM_ALL)
+    return bound, tuple(dict.fromkeys(marks))
+
+
+# ── the timing ─────────────────────────────────────────────────────────────────
+
+
+def arrival_rows(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """``A(a)``: per seen copy, the share of copies of ``card`` cast on each own
+    turn ``a`` (``Board.arrival``, the board's own, by its class: the share
+    among games that reach ``a`` times that reach)."""
+    return tuple(
+        (turn, share * board.reaches[turn])
+        for turn, share in board.arrival.turns(
+            printed_value(card), board.reaches, arrival_class(stays_as(card))
+        )
+    )
+
+
+def _over_a_game(
+    read: Callable[[int], _Graveyard],
+    rows: tuple[tuple[int, float], ...],
+    board: Board,
+    *,
+    timed: bool,
+) -> tuple[float, float]:
+    """The cards and the presence one link's use takes over a game, per seen
+    copy, before its chance: each arrival turn ``a`` at what the graveyard
+    holds then, and, TIMED, the first own turn after it that holds a target,
+    the holding taken as persistent (``(p(tau) - p(tau-1))+``, the share of
+    games reaching ``tau`` among those reaching ``a``)."""
+    last = len(board.reaches) - 1
+    cards = points = 0.0
+    found = {t: read(t) for t in range(1, last + 1)}
+    for a, share in rows:
+        here = found[a]
+        got_cards = here.held * here.count
+        got_points = here.held * here.count * here.worth
+        if timed:
+            for tau in range(a + 1, last + 1):
+                first = max(0.0, found[tau].held - found[tau - 1].held)
+                weight = first * board.reaches[tau] / board.reaches[a]
+                got_cards += weight * found[tau].count
+                got_points += weight * found[tau].count * found[tau].worth
+        cards += share * got_cards
+        points += share * got_points
+    return cards, points
+
+
+# ── one link ───────────────────────────────────────────────────────────────────
+
+
+def _at_arrival(link: EnterLink) -> bool:
+    """Whether a one-shot is used as its card arrives, by its player's timing:
+    a spell, or a trigger on the card's own entering or cast (``own_moment``),
+    on its front face, not from the graveyard."""
+    return (
+        (
+            link.delivery == "spell"
+            or (link.own_moment and link.delivery.startswith("triggered"))
+        )
+        and not link.back_face
+        and not link.graveyard
+        and not link.own_death
+    )
+
+
+def link_word(link: EnterLink) -> str:
+    """The word a link this slice reads 0 carries (:data:`WORDS`), or ``""``
+    for a link it sizes: a one-shot reanimation or each-player put from a
+    graveyard, used as its card arrives."""
+    if begins_in_play(link):
+        return BEGINS
+    if returns_its_exile(link):
+        return OWN_EXILE
+    if returns_itself(link):
+        return ITSELF
+    each = each_player_puts(link)
+    if not (reanimates(link) or each):
+        if cheats_in(link):
+            return HAND
+        if puts_from_library(link):
+            return LIBRARY
+        return NO_VIEW
+    zones = set(link.from_zone.split("+"))
+    if each and zones == {"hand"}:
+        return HAND
+    if each and zones == {"library"}:
+        return LIBRARY
+    if link.repeatable:
+        return REPEATING
+    if not _at_arrival(link):
+        return NOT_AT_ARRIVAL
+    if each and zones == {"exile"}:
+        return EXILED_FIRST
+    if zones != {"graveyard"}:
+        return OTHER_ZONE
+    if each:
+        return "" if link.zone_whose == "each" else NO_SIDE
+    return "" if link.zone_whose in _ZONE_SIDES else NO_SIDE
+
+
+def _as_life(link: EnterLink) -> LifeLink:
+    """``link`` as ``life_impact.chance`` reads a link: the record facts every
+    family's link carries, by name."""
+    return cast("LifeLink", link)
+
+
+def _marks(link: EnterLink, side: str, board: Board) -> list[str]:
+    """What a sized link's reading leaves unread or states (the design's B2.1,
+    B2.6)."""
+    marks: list[str] = []
+    if not link.creature:
+        marks += [NONCREATURE, NONCREATURE_SUPPLY]
+    elif set(link.types) - {_CREATURE}:
+        marks.append(OTHER_TYPES)
+    elif board_status(board) != MEASURED:
+        marks.append(MIX_STATED)
+    if link.tapped:
+        marks.append(TAPPED)
+    if link.attacking:
+        marks.append(ATTACKING)
+    if link.leaves_with_it:
+        marks.append(LEAVES_WITH_IT)
+    if link.lasts:
+        marks.append(LASTS)
+    if _HASTE in link.grants:
+        marks.append(HASTE)
+    if link.counters or set(link.grants) - {_HASTE}:
+        marks.append(ENTERS_WITH)
+    if side == _ANY:
+        marks.append(INDEPENDENT)
+    if each_player_puts(link):
+        marks.append(OPPOSING_BODIES)
+    if link.creature:
+        marks.append(TAIL)
+    return marks
+
+
+class LinkArrived(NamedTuple):
+    """One link's arrivals (:class:`Events`), the status of its events (the
+    supply's on the board, stated where a narrowing is read as the whole
+    supply), of its presence (the worse of that and the kind mix's) and its
+    marks."""
+
+    events: Events
+    status: str = ""
+    presence_status: str = ""
+    marks: tuple[str, ...] = ()
+
+
+def link_arrivals(
+    link: EnterLink, card: dict, board: Board, *, timed: bool = TIMED
+) -> LinkArrived:
+    """What ``link`` puts onto the battlefield over a game for ``card``'s
+    controller, per seen copy (:class:`LinkArrived`). A link this slice does
+    not size (:func:`link_word`) reads 0 and no status."""
+    if link_word(link):
+        return LinkArrived(Events())
+    bound, narrowing = _bound(link)
+    status = STATED if narrowing else board_status(board)
+    rows = arrival_rows(card, board)
+    share = chance(_as_life(link))
+    each = each_player_puts(link)
+    side = _YOURS if each else _ZONE_SIDES[link.zone_whose]
+
+    def read(on: str):  # noqa: ANN202 — own turn -> _Graveyard
+        return lambda turn: _read(link, on, turn, board, bound)
+
+    cards, points = _over_a_game(read(side), rows, board, timed=timed)
+    cards, points = cards * share, points * share
+    if link.lasts or not link.creature:
+        points = 0.0
+    if link.creature:
+        got = Events(yours_creature=cards, presence=points)
+    else:
+        got = Events(yours_noncreature=cards)
+    if each:
+        # theirs: n times the same one-shot on one opponent's own graveyard,
+        # events only (the design's B2.6)
+        theirs, _ = _over_a_game(read(_ONE), rows, board, timed=timed)
+        theirs *= share * board.opponents
+        got += (
+            Events(theirs_creature=theirs)
+            if link.creature
+            else Events(theirs_noncreature=theirs)
+        )
+    marks = (*narrowing, *_marks(link, side, board))
+    return LinkArrived(
+        got,
+        status,
+        _worst((status, mix_status(board))) if got.presence else "",
+        tuple(dict.fromkeys(marks)),
+    )
+
+
+# ── a card ─────────────────────────────────────────────────────────────────────
+
+
+def counted_links(card: dict) -> list[EnterLink]:
+    return list(card_enter_links(card))
+
+
+def _by_unit(
+    scored: list[tuple[Events, EnterLink]],
+) -> list[tuple[Events, EnterLink]]:
+    """Links of one ability unit added (separate instructions), the best of its
+    modes by :attr:`Events.worth` (the graveyard number's rule)."""
+    units: dict[str, dict[int | None, list[tuple[Events, EnterLink]]]] = {}
+    for got, link in scored:
+        units.setdefault(link.unit or link.ability, {}).setdefault(
+            link.mode, []
+        ).append((got, link))
+    out: list[tuple[Events, EnterLink]] = []
+    for modes in units.values():
+        best: tuple[Events, EnterLink] | None = None
+        for pairs in modes.values():
+            got = _total(g for g, _link in pairs)
+            if best is None or got.worth > best[0].worth:
+                best = (got, pairs[0][1])
+        if best is not None:
+            out.append(best)
+    return out
+
+
+def _total(values: Iterable[Events]) -> Events:
+    out = Events()
+    for value in values:
+        out += value
+    return out
+
+
+def _worth(events: Events) -> float:
+    return events.worth
+
+
+def _worst(statuses: Iterable[str]) -> str:
+    return max(statuses, key=_ORDER.index, default="")
+
+
+def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
+    """The cards ``card`` is expected to put onto the battlefield without
+    casting them, over a game on ``board``, per seen copy (:class:`Arrived`):
+    each sized link's arrivals (:func:`link_arrivals`), added within its
+    ability unit (the best of its modes), then over the card's abilities by
+    the shared summing rule (``impact.best_by_ability``: separate abilities
+    added, the best within one, the best face). ``timed``: Q4's reading
+    (:data:`TIMED`); ``False`` the supply at the cast turn alone."""
+    links = counted_links(card)
+    scored: list[tuple[Events, EnterLink]] = []
+    left: list[tuple[str, str]] = []
+    by_part: dict[str, list[str]] = {name: [] for name in Events._fields}
+    marks_of: dict[str, list[str]] = {name: [] for name in Events._fields}
+    for link in links:
+        word = link_word(link)
+        if word:
+            left.append((word, link.unit or link.ability))
+            continue
+        read = link_arrivals(link, card, board, timed=timed)
+        scored.append((read.events, link))
+        for name, value in zip(Events._fields, read.events, strict=True):
+            if not value:
+                continue
+            if name == "presence":
+                by_part[name].append(read.presence_status)
+            elif name.startswith("theirs"):
+                by_part[name].append(board_status(board))
+            else:
+                by_part[name].append(read.status)
+            marks_of[name].extend(read.marks)
+    total = best_by_ability(
+        _by_unit(scored),
+        board.event_rate,
+        zero=Events(),
+        plus=Events.__add__,
+        total=_total,
+        times=Events.times,
+        worth=_worth,
+        floor=False,
+    )
+    parts = [
+        Part(
+            value=value,
+            status=_worst(by_part[name]) if value else "",
+            why=tuple(dict.fromkeys(marks_of[name])) if value else (),
+        )
+        for name, value in zip(Events._fields, total, strict=True)
+    ]
+    return Arrived(
+        *parts,
+        left=tuple(left),
+        reading="timed" if timed else "untimed",
+        supply_status=board_status(board) if scored else "",
+        mix_status=mix_status(board) if scored else "",
+    )
+
+
+__all__ = [
+    "EVENTS_BESIDE_PRESENCE",
+    "TIMED",
+    "WORDS",
+    "Arrived",
+    "Events",
+    "LinkArrived",
+    "Part",
+    "arrival_rows",
+    "arrivals",
+    "average_worth",
+    "board_status",
+    "link_arrivals",
+    "link_word",
+    "stock",
+    "supply_cell",
+]

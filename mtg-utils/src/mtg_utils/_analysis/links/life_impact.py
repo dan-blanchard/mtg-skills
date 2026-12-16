@@ -382,7 +382,10 @@ def chance(link: LifeLink, *, note: Note = None) -> float:
     if link.cast_elsewhere:
         return 0.0
     share = 1.0
-    if not (link.route == "pay" and link.surface in _PAID_ON_USE):
+    # a link of another family (an enter link: ``arrivals_impact``) has no
+    # payment route: its share is the delivered one
+    route, surface = getattr(link, "route", ""), getattr(link, "surface", "")
+    if not (route == "pay" and surface in _PAID_ON_USE):
         _note(note, "delivered_share")
         share = float(_figure("delivered_share", "value"))
     if taken(link.branch) is not None or link.conditional or link.opponent_decides:
