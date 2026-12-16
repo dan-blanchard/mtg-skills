@@ -13,11 +13,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   coverage row. Next (the owner's decision of 2026-12-16): each kind's STATED worth,
   counted apart, and no tuner read until removal as a whole is decided after the body
   slices; a land's worth in mana (the design's A.2, with an opponent's land drop measured).
-  THE CUMULATIVE TARGET SHARE: the share of games in which a nontoken target of each kind
-  has appeared by each own turn (a column of `boards_noncreature`, asked of the runner):
-  the owner's decision reads a one-shot TIMED, and until that share is measured every
-  timed one-shot is a stated floor at its ordinary cast turn (the review: Disenchant about
-  0.49 held against 0.333; Abrade 0.28 against 0.207). Known wrong: the shared
+  THE HELD READING (ADR-0070's amendment "a noncreature removal is held for a target"): a
+  timed single-target removal reads the held share from its arrival turn (measured, the
+  run's section 8); left: the union of a planeswalker with an artifact or enchantment, any
+  land, a subtype and a battle on a carried board have no held union (the single-turn
+  floor); an edict and a sweep keep the floor; the A/E creatures past a held union keep the
+  floor; the arrival a(c) is a cast curve standing for the turn a copy can first be cast; a
+  copy past own turn 8 reads turn 8's held share; on Commander one target among three held
+  shares saturates near the cast share (a ceiling of use: the owner may want a hold for a
+  better target, or a castable-turn curve). Known wrong: the shared
   `deaths._narrowing` drops an `Or` arm's own narrowing (its fix moves 92 cards' links: a
   scored slice; the Or-arm hold, `DeathLink.arms_dropped`, keeps those kinds unsized
   here, a whole link where an arm names no core type: Cryoclasm, Sink into Stupor's
