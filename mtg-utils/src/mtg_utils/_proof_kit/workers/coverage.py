@@ -285,7 +285,9 @@ def _body_keywords(card: dict, body, got) -> dict:
     with each one's input: stated where a turn the copy can be out reads a stated
     cell (the cautious end), else the body's own status (measured, or carried off
     the board it was measured on); printed haste priced by its arrival-turn attack
-    (body slice 4, ``body_presence.arrival_attack``), stated; and the printed
+    (body slice 4, ``body_presence.arrival_attack``), with the attack's own status
+    (body slice 4b: measured on limited, carried elsewhere, stated for menace); and
+    the printed
     keywords it knows and does not read, each with its reason word: a haste that
     attack prices at 0 or leaves unread (the rule's word; a target older than
     slice 4, the measured rate's), every one of them on a body it leaves unread
@@ -303,8 +305,8 @@ def _body_keywords(card: dict, body, got) -> dict:
         k for k in sorted(body.keywords) if k in bp.KEYWORD_COLUMNS or k in unread
     ]
     # haste's arrival-turn attack (body slice 4): a priced attack covers the
-    # keyword (its input stated: a product of measured pieces), one priced at 0
-    # by a rule keeps that rule's word
+    # keyword (its input the attack's own status), one priced at 0 by a rule
+    # keeps that rule's word
     attack = bp.arrival_attack(card, BOARD) if hasattr(bp, "arrival_attack") else None
     if got.unread or got.status == "unread":
         word = f"{PRESENCE}: {got.unread or '0'}"

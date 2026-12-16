@@ -528,7 +528,8 @@ def _body_keyword(
     it was measured on). Printed lifelink is one of them (the owner's "measured
     figure alone"); a lifelink the card grants, or a combat-damage life trigger, is
     another unit's row and stays the life family's. Printed haste is covered by its
-    arrival-turn attack where that prices it above 0 (slice 4), its input stated,
+    arrival-turn attack where that prices it above 0 (slice 4), its input the
+    attack's own status (slice 4b: measured or carried, stated for menace),
     also on a body left unread only because it sacrifices itself (the worker's
     ``body.arrival``; :data:`ARRIVAL_ON_UNREAD_BODY`).
     Not covered (Z, with its reason word): a haste that attack prices at 0 or
