@@ -118,6 +118,8 @@ def test_a_ritual_and_a_treasure_read_mana_that_had_a_use_with_their_marks(
     )
     assert word in used.words
     assert used.value == mu.mana_with_a_use(card, LIMITED).yours > 0
+    assert (made.part, made.unit) == ("made", fm.MANA_MADE)
+    assert made.words == (fm.MADE_INFO,)
     assert made.value == mi.mana_made(card, LIMITED) > used.value
 
 
