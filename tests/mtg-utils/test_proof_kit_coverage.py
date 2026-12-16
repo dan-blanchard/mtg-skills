@@ -42,6 +42,11 @@ def _abilities(name: str, rules: cv.Rules = cv.Rules()) -> list[cv.Ability]:  # 
     return cv.classify(_row(name), rules)
 
 
+def _kw_rows(ab: list[cv.Ability]) -> list[cv.Ability]:
+    """The keyword rows (the body's own row apart)."""
+    return [a for a in ab if a.unit == -1 and a.keyword != cv.BODY]
+
+
 def _subs(name: str, rules: cv.Rules = cv.Rules()) -> list[str]:  # noqa: B008
     return sorted(a.sub for a in _abilities(name, rules))
 
@@ -92,7 +97,7 @@ def test_the_registry_is_one_row_a_family():
 # ── the classification ──────────────────────────────────────────────────────────
 def test_a_card_whose_every_ability_has_a_number_is_covered():
     ab = _abilities("Llanowar Elves")
-    assert [a.cls for a in ab] == [cv.A]
+    assert [(a.cls, a.families) for a in ab] == [(cv.A, "mana"), (cv.A, cv.BODY)]
     assert cv.card_class(ab) == "covered"
 
 
@@ -141,7 +146,7 @@ def test_a_wait_on_the_card_itself_is_no_payoff_wait():
 def test_a_keyword_its_own_unit_carries_is_counted_once():
     """Persist's unit (phase's "CR 702.79a") carries the keyword: no keyword row."""
     ab = _abilities("Glen Elendra Archmage")
-    assert [a.group for a in ab if a.unit == -1] == ["keyword:Flying"]
+    assert [a.keyword or a.group for a in _kw_rows(ab)] == ["Flying"]
     # changeling: the static phase built for it is the one ability
     assert (
         _subs("Changeling Outcast").count("U3 changeling: needs a plan-value reading")
@@ -154,7 +159,7 @@ def test_a_keyword_its_own_unit_carries_is_counted_once():
 def test_a_keyword_phase_lists_twice_is_one_ability():
     row = _row("Akroma, Angel of Fury")
     assert any(k["dup"] for k in row["keywords"])
-    groups = [a.group for a in cv.classify(row) if a.unit == -1]
+    groups = [a.group for a in _kw_rows(cv.classify(row))]
     assert len(groups) == len(set(groups))
 
 
@@ -365,15 +370,13 @@ def test_a_keyword_whose_unit_is_its_one_instruction_is_counted_once():
     """Amphin Mutineer's encore: its unit's one instruction is the keyword, and the
     keyword's links go to that unit."""
     ab = _abilities("Amphin Mutineer")
-    assert not [a for a in ab if a.unit == -1]
+    assert not _kw_rows(ab)
     # its links (encore's own sacrifice of the tokens it made) are on that unit
     assert {a.unit: a for a in ab}[0].cls in (cv.A, cv.Z)
 
 
 def test_four_printed_cascades_are_one_ability():
-    assert [a.group for a in _abilities("Apex Devastator") if a.unit == -1].count(
-        "A"
-    ) == 1
+    assert [a.group for a in _kw_rows(_abilities("Apex Devastator"))].count("A") == 1
 
 
 def test_an_additional_cost_link_reads_no_effect():
@@ -514,3 +517,30 @@ def test_a_choice_with_a_nested_instruction_is_no_bare_choice():
     nested = {**bare, "deep": [*bare["deep"], "PayLife", "SetTapState", "Tap"]}
     assert [a.sub for a in cv.classify(_card("t", bare))] == ["N6 as it enters, choose"]
     assert [a.cls for a in cv.classify(_card("t", nested))] == [cv.E]
+
+
+def test_a_creature_s_body_is_a_row_of_its_own():
+    """A vanilla creature (Grizzly Bears) is one body row, covered by the body
+    number; its input is the number's status (carried off limited)."""
+    ab = _abilities("Grizzly Bears")
+    assert [(a.cls, a.families, a.input) for a in ab] == [(cv.A, cv.BODY, "carried")]
+    assert cv.card_class(ab) == "covered"
+
+
+def test_the_body_reads_flying_and_reach():
+    """Serra Angel's Flying row is read by the body's kind; Vigilance is not yet."""
+    rows = {a.keyword: a for a in _abilities("Serra Angel") if a.unit == -1}
+    assert rows["Flying"].cls == cv.A
+    assert rows["Flying"].families == cv.BODY
+    assert [a.group for a in _abilities("Serra Angel")].count("keyword:Vigilance") == 1
+    assert {a.keyword: a for a in _abilities("Giant Spider")}["Reach"].cls == cv.A
+
+
+def test_an_unread_body_is_a_link_no_number_counts():
+    """Tarmogoyf's star size and Smuggler's Copter's Vehicle: the body number has no
+    reading, Z with its reason word."""
+    goyf = [a for a in _abilities("Tarmogoyf") if a.keyword == cv.BODY]
+    assert [a.cls for a in goyf] == [cv.Z]
+    assert goyf[0].reasons[0].startswith("body: ")
+    copter = [a for a in _abilities("Smuggler's Copter") if a.keyword == cv.BODY]
+    assert copter[0].reasons == ("body: vehicle",)
