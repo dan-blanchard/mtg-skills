@@ -122,7 +122,9 @@ carried.
   colours pays for more one-drops).
 - The two-strata reading (0.154 for K1: hands split only by whether they held a one-drop) is
   the alternative, printed beside in the run's output and in the file's note, never read.
-- Limited's figure on every board: Brawl and Commander are carried, direction not known.
+- Limited's figure on every board: on Brawl and Commander it is carried twice over (its
+  spend rate from basic drops, then the whole figure from limited's 25 sets, STX having no
+  hands), direction not known.
 - The weights are the first run's: a kind's turn-1 weight `r_k(1)` and its tapped share
   still come from `conditional_played.csv`; only its turn-1 `a` is the new run's (the
   `reveal` lands: 16,451 turn-1 tapped drops there, 5,550 with hands here; the first run's
