@@ -120,9 +120,10 @@ CREATURES_REMOVED = "creatures removed"
 MANA_MADE = "mana made"
 #: The mana family's unit (ADR-0073, "Mana that had a use"): a land's tapped entry.
 MANA_WITH_A_USE = "mana that had a use"
-#: The cost-change number's unit (``cost_impact.mana_saved``): mana its cost changes
-#: are worth on casts and uses, its own unit beside the two above, never added to them.
-MANA_SAVED = "mana saved"
+#: The cost-change number's unit (``cost_impact.mana_saved``): mana in the costs of
+#: spells and abilities cast, by part (saved on yours; paid by opponents under a tax;
+#: a raise on yours, negative), its own unit beside the two above, never added to them.
+MANA_IN_COSTS = "mana in costs"
 #: The card number's unit (``draw_impact.cards_gained``): cards gained, net.
 CARDS = "cards"
 #: The token count's unit (``impact.bodies``).
@@ -139,6 +140,21 @@ SPELLS_STOPPED = "opposing spells stopped"
 ARRIVALS = "arrivals"
 #: The creature body's unit (``body_presence.presence``).
 WIN_POINTS = "points of win chance"
+
+#: Every unit a figure can be in; a figure of one is never added to one of another.
+UNITS: tuple[str, ...] = (
+    CREATURES_REMOVED,
+    MANA_MADE,
+    MANA_WITH_A_USE,
+    MANA_IN_COSTS,
+    CARDS,
+    CREATURE_TOKENS,
+    LIFE_POINTS,
+    GRAVEYARD_CARDS,
+    SPELLS_STOPPED,
+    ARRIVALS,
+    WIN_POINTS,
+)
 
 #: A figure's status where its family records none for it (the removal, mana-made
 #: and token numbers: the backlog's "says for each input whether it is measured,
@@ -193,6 +209,8 @@ class Family:
     sides: tuple[str | None, ...] = (None,)
     #: the number's reading of a whole card, part by part (``None``: no number)
     read: Read | None = None
+    #: the family's name in the value readout (its own name where empty)
+    label: str = ""
 
 
 def _leave_unit(link: DeathLink) -> str:
@@ -339,7 +357,7 @@ def _mana_read(
     made (``mana_made`` less that price)."""
     tapped = [link for link in mi.counted_links(card) if link.kind == TAPPED_ENTRY]
     price = mi.tapped_entries_price(tapped, card, board) if tapped else 0.0
-    status = _worst_status(mi.tapped_entry_status(link, card, board) for link in tapped)
+    status = worst_status(mi.tapped_entry_status(link, card, board) for link in tapped)
     return (
         Figure("made", mi.mana_made(card, board) - price, MANA_MADE, UNRECORDED),
         Figure("tapped entry", price, MANA_WITH_A_USE, status),
@@ -392,7 +410,7 @@ def _cost_read(
     for f in fields(got):
         part = getattr(got, f.name)
         status = part.status if part.status in COST_STATUSES else None
-        out.append(Figure(f.name, part.value, MANA_SAVED, status, part.why))
+        out.append(Figure(f.name, part.value, MANA_IN_COSTS, status, part.why))
     return tuple(out)
 
 
@@ -406,7 +424,7 @@ def _graveyard_read(
     )
 
 
-def _worst_status(statuses: Iterable[str]) -> str | None:
+def worst_status(statuses: Iterable[str]) -> str | None:
     """The worst of ``statuses`` (stated, carried, measured), ``None`` with none."""
     got = [s for s in statuses if s in RANK]
     return max(got, key=lambda s: RANK[s]) if got else None
@@ -426,6 +444,7 @@ def _share(side: str | None) -> im.Share:
 FAMILIES: tuple[Family, ...] = (
     Family(
         "leave",
+        label="removal",
         built=lambda card, side: deaths.card_leave_links(card, _share(side)),
         counted=lambda card, side: im.counted_links(card, share=_share(side)),
         value=lambda card, link, side, board, _note: abs(
@@ -438,6 +457,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "draw",
+        label="card draw",
         built=lambda card, _side: di.card_draw_links(card),
         counted=lambda card, _side: di.counted_links(card),
         value=_draw_value,
@@ -458,6 +478,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "body",
+        label="tokens",
         built=lambda card, _side: bl.card_body_links(card),
         counted=lambda card, _side: im.arms_held(
             list(bl.card_body_links(card)), bl.body_arms_read(card)
@@ -482,6 +503,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "countering",
+        label="counterspells",
         built=lambda card, _side: co.card_countering_links(card),
         # every link is counted, each read 0 with its word where the number does
         # not size it
@@ -499,6 +521,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "cost",
+        label="cost changes",
         built=lambda card, _side: cc.card_cost_links(card),
         # every link is read: a card's own discount at 0 with its word, "its own
         # arrival", and where that arrival is read (``links.cast_turn``,
@@ -540,6 +563,8 @@ class CardFamily:
     name: str
     row: Callable[[dict, Board], dict | None]
     read: Read
+    #: the family's name in the value readout
+    label: str = ""
 
 
 def _body(card: dict, board: Board) -> dict | None:
@@ -662,7 +687,7 @@ def _presence_read(
 
 
 CARD_FAMILIES: tuple[CardFamily, ...] = (
-    CardFamily("body", row=_body, read=_presence_read),
+    CardFamily("body", row=_body, read=_presence_read, label="creature body"),
 )
 
 

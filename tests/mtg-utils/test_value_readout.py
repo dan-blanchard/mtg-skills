@@ -1,0 +1,216 @@
+"""The value readout (``_analysis/value_readout.py``, ``deck-tune --values``; ADR-0073's
+amendment "the value readout"): what every family's number says about a card, each
+figure in its own unit, side by side, never added up; read on real cards from the
+testkit through the families' public entries."""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import graveyard_impact as gi
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links.mana import TAPPED_ENTRY
+from mtg_utils.hydrated_deck import HydratedDeck
+
+COMMANDER = im.BOARDS["commander"]
+LIMITED = im.BOARDS["limited"]
+
+
+def _read(name: str, board: im.Board = COMMANDER) -> vr.CardReadout:
+    return vr.card_readout(testkit.test_card(name), board)
+
+
+def _family(r: vr.CardReadout, label: str) -> vr.FamilyReadout:
+    (got,) = [fr for fr in r.families if fr.family == label]
+    return got
+
+
+def _parts(fr: vr.FamilyReadout) -> dict[str, fm.Figure]:
+    return {f.part: f for f in fr.figures}
+
+
+# ── each family's figures, in its own unit ───────────────────────────────────────
+def test_a_removal_spell_reads_the_removal_number_by_side():
+    """Murder: the removal number's two sides, each its own figure, each the public
+    entry's own value; no status recorded for it (the backlog)."""
+    card = testkit.test_card("Murder")
+    r = _read("Murder")
+    parts = _parts(_family(r, "removal"))
+    assert set(parts) == {"theirs", "yours"}
+    for side, fig in parts.items():
+        assert fig.value == im.impact(card, COMMANDER, side)[0]
+        assert fig.unit == fm.CREATURES_REMOVED
+        assert fig.status == fm.UNRECORDED
+    assert r.coverage == "covered"
+    assert r.not_read == ()
+
+
+def test_a_mana_rock_reads_mana_made():
+    """Arcane Signet: mana MADE (the owner's decision 3: rocks are not yet scaled to
+    mana that had a use), and no figure in mana that had a use."""
+    card = testkit.test_card("Arcane Signet")
+    (fig,) = _family(_read("Arcane Signet"), "mana").figures
+    assert (fig.part, fig.unit, fig.status) == ("made", fm.MANA_MADE, fm.UNRECORDED)
+    assert fig.value == mi.mana_made(card, COMMANDER)
+    assert fig.value > 0
+
+
+@pytest.mark.parametrize(
+    ("board", "status"), [(COMMANDER, "carried"), (LIMITED, "measured")]
+)
+def test_a_tapped_land_reads_mana_that_had_a_use_negative(board, status):
+    """Azorius Guildgate: its tapped entry's price, negative, in mana that had a use,
+    with the price's own status (measured on limited, carried to Commander); no mana
+    made (its own mana is the land drop, zero by the mana number's definition)."""
+    card = testkit.test_card("Azorius Guildgate")
+    r = _read("Azorius Guildgate", board)
+    fr = _family(r, "mana")
+    (fig,) = fr.figures
+    tapped = [lk for lk in mi.counted_links(card) if lk.kind == TAPPED_ENTRY]
+    assert (fig.part, fig.unit, fig.status) == (
+        "tapped entry",
+        fm.MANA_WITH_A_USE,
+        status,
+    )
+    assert fig.value == mi.tapped_entries_price(tapped, card, board)
+    assert fig.value < 0
+    assert fm.LAND_DROP in fr.left
+    assert r.coverage == "covered (the land drop)"
+
+
+def test_a_symmetric_sweep_keeps_its_parts_apart():
+    """Wrath of God: the opponents' creatures and yours, two figures (the owner's
+    decision 11), never netted; Rest in Peace's graveyards likewise."""
+    wrath = _parts(_family(_read("Wrath of God"), "removal"))
+    assert wrath["theirs"].value > 0
+    assert wrath["yours"].value > 0
+    card = testkit.test_card("Rest in Peace")
+    rip = _parts(_family(_read("Rest in Peace"), "graveyard"))
+    got = gi.graveyard_cards_moved(card, COMMANDER)
+    assert (rip["theirs"].value, rip["yours"].value) == (got.theirs, got.yours)
+    assert {f.unit for f in rip.values()} == {fm.GRAVEYARD_CARDS}
+
+
+def test_a_haste_creature_reads_points_and_life_points_apart():
+    """Goblin Guide: its body in points of win chance and haste's arrival-turn attack
+    in one opponent's life points, two figures in two units."""
+    card = testkit.test_card("Goblin Guide")
+    fr = _family(_read("Goblin Guide", LIMITED), "creature body")
+    by_unit = {f.unit: f for f in fr.figures}
+    assert set(by_unit) == {fm.WIN_POINTS, fm.LIFE_POINTS}
+    assert by_unit[fm.WIN_POINTS].value == bp.presence(card, LIMITED).value
+    attack = bp.arrival_attack(card, LIMITED)
+    assert attack is not None
+    assert by_unit[fm.LIFE_POINTS].value == attack.life
+    assert by_unit[fm.WIN_POINTS].status == by_unit[fm.LIFE_POINTS].status == "measured"
+
+
+def test_a_narrowed_counterspell_is_unsized_with_its_word():
+    """Dispel ("Counter target instant spell."): the counter number has no figure
+    for it, says why, and the card is unread."""
+    r = _read("Dispel", LIMITED)
+    fr = _family(r, "counterspells")
+    assert fr.figures == ()
+    assert fr.left == ("unsized: narrowed arms (C4)",)
+    assert r.coverage == "unread"
+    (gap,) = r.not_read
+    assert gap.ability == "unit 0"
+    assert "narrowed arms" in gap.why
+
+
+def test_an_ability_with_no_number_is_listed():
+    """Glen Elendra Archmage: persist's return is the enters family's, which has no
+    number yet; its counter is unsized; the card is partly read."""
+    r = _read("Glen Elendra Archmage")
+    assert _family(r, "enters") == vr.FamilyReadout("enters", (), (vr.NO_NUMBER,))
+    assert r.coverage == "partly"
+    assert {n.why for n in r.not_read} >= {"L enters link (no number)"}
+    assert len(r.not_read) == 2
+
+
+# ── nothing adds across units ────────────────────────────────────────────────────
+def test_the_records_hold_no_field_that_sums():
+    """The record's fields are pinned: a figure has ONE unit, and nothing at the
+    family or card level holds a number of its own."""
+    assert [f.name for f in dataclasses.fields(fm.Figure)] == [
+        "part", "value", "unit", "status", "words",
+    ]  # fmt: skip
+    assert [f.name for f in dataclasses.fields(vr.FamilyReadout)] == [
+        "family", "figures", "left",
+    ]  # fmt: skip
+    assert [f.name for f in dataclasses.fields(vr.CardReadout)] == [
+        "name", "board", "families", "coverage", "not_read", "errors",
+    ]  # fmt: skip
+
+
+def _numbers_outside_figures(node: object, *, in_figure: bool = False) -> list:
+    if isinstance(node, dict):
+        figure = "unit" in node and "value" in node
+        if figure:
+            assert node["unit"] in fm.UNITS
+        return [
+            x
+            for k, v in node.items()
+            for x in _numbers_outside_figures(v, in_figure=figure and k == "value")
+        ]
+    if isinstance(node, list):
+        return [x for v in node for x in _numbers_outside_figures(v)]
+    if isinstance(node, (int, float)) and not isinstance(node, bool):
+        return [] if in_figure else [node]
+    return []
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Murder", "Azorius Guildgate", "Wrath of God", "Goblin Guide", "Mind Stone",
+     "Thalia, Guardian of Thraben", "Lightning Bolt", "Rest in Peace", "Dispel"],
+)  # fmt: skip
+def test_every_number_of_a_card_record_is_a_figure_with_its_unit(name):
+    record = vr.readout_json(_read(name))
+    assert _numbers_outside_figures(record) == []
+    assert record["families"]
+
+
+def test_the_table_has_one_column_a_family_unit():
+    hd = _hd()
+    block = vr.deck_values(hd.deck_records(), "commander")
+    md = block["markdown"]
+    head = md.splitlines()[2]
+    assert head.startswith("| card | ")
+    assert head.endswith(" | not read |")
+    columns = head.strip("| ").split(" | ")[1:-1]
+    assert "mana: mana made" in columns
+    assert "mana: mana that had a use" in columns
+    assert all(c.partition(": ")[2] in fm.UNITS for c in columns)
+    assert block["deck_line"].startswith(f"Deck ({len(hd.deck_records())} cards): ")
+    assert [c["name"] for c in block["cards"]] == [r["name"] for r in hd.deck_records()]
+
+
+def test_a_format_with_no_measured_board_reads_nothing():
+    block = vr.deck_values([testkit.test_card("Murder")], "")
+    assert block["cards"] == []
+    assert "No measured board" in block["note"]
+
+
+# ── a deck ───────────────────────────────────────────────────────────────────────
+for _n in ("Krenko, Mob Boss", "Goblin Rabblemaster", "Murder", "Arcane Signet",
+           "Azorius Guildgate", "Mountain"):  # fmt: skip
+    testkit.test_card_ir(_n)
+
+
+def _hd() -> HydratedDeck:
+    names = ["Goblin Rabblemaster", "Murder", "Arcane Signet", "Azorius Guildgate", "Mountain"]  # fmt: skip
+    index = {n: testkit.test_card(n) for n in ["Krenko, Mob Boss", *names]}
+    deck = {
+        "format": "commander",
+        "commanders": [{"name": "Krenko, Mob Boss", "quantity": 1}],
+        "cards": [{"name": n, "quantity": 1} for n in names],
+    }
+    return HydratedDeck.from_parsed(deck, by_name=index)

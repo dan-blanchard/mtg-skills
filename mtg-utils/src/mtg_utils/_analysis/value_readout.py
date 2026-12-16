@@ -1,0 +1,334 @@
+"""THE VALUE READOUT: what every number family says about each card of a deck, each in
+its own unit, side by side (ADR-0073, its amendment "the value readout").
+
+``deck-tune --values`` (``tune(..., values=True)``) prints it. It GATES NOTHING: no
+swap, score, lane, need page or default output reads it, and without the flag the tool's
+output is what it was. It ADDS NOTHING UP and CONVERTS NOTHING: the families' numbers
+are in different units (creatures removed, mana made, mana that had a use, cards,
+creature tokens, life points, ...) that no exchange rate joins yet, so a card's record
+holds one :class:`~mtg_utils._analysis.links.families.Figure` per part of each number,
+each with its unit, and no field sums across units or parts (a symmetric effect's parts
+are kept apart: the owner's decision 11 of 2026-12-16).
+
+Each figure says where it comes from (``measured``, ``carried``, ``stated``, or
+``unrecorded`` where its family records no status for that number yet), and each
+family what it leaves at 0 (its words: unsized, unread, not counted, no number yet).
+For the card: which of its abilities no number reads (the coverage query's classes,
+``links.ability_classes``) and its class (covered, partly, unread), so a reader sees
+what the numbers leave out.
+
+The families, their numbers and units are the registry's (``links.families``), the
+one the proof kit's coverage rows read: a family is declared once.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links.impact import BOARDS, Board
+
+#: The classes of an ability the coverage counts as read: a number (A), the land drop
+#: (G), the no-value list (N), a rule of the card's type (R).
+READ = frozenset({ac.A, ac.G, ac.N, ac.R})
+
+#: The marks a table cell carries for a figure's status (measured carries none).
+MARKS: dict[str, str] = {"carried": "†", "stated": "*", fm.UNRECORDED: "?"}
+
+#: The words a family with links and no number gives.
+NO_NUMBER = "no number yet"
+
+
+@dataclass(frozen=True)
+class FamilyReadout:
+    """One family's reading of one card: its figures (each part with a value not 0,
+    in its own unit) and its words for what it leaves at 0."""
+
+    family: str
+    figures: tuple[fm.Figure, ...]
+    left: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class NotRead:
+    """An ability of the card no number reads: its face, which ability (``unit N``,
+    a keyword, ``body``, a casting option) and the coverage class's words."""
+
+    face: str
+    ability: str
+    why: str
+
+
+@dataclass(frozen=True)
+class CardReadout:
+    """What every family says about one card on one board. No field sums."""
+
+    name: str
+    board: str
+    families: tuple[FamilyReadout, ...]
+    coverage: str
+    not_read: tuple[NotRead, ...]
+    errors: tuple[str, ...] = ()
+
+
+def _label(fam: fm.Family | fm.CardFamily) -> str:
+    return fam.label or fam.name
+
+
+def _family_rows(row: dict, name: str) -> list[dict]:
+    """The coverage row's links of family ``name`` wherever they were placed."""
+    links = [lk for u in row.get("units") or () for lk in u["links"]]
+    links += [lk for k in row.get("keywords") or () for lk in k["links"]]
+    links += list(row.get("unplaced") or ())
+    return [lk for lk in links if lk["family"] == name]
+
+
+def _left(rows: Iterable[dict]) -> tuple[str, ...]:
+    """The words of the links a number leaves at 0, once each."""
+    return tuple(
+        dict.fromkeys(lk["why"] or "0" for lk in rows if lk["state"] == "unsized")
+    )
+
+
+def _status(fig: fm.Figure, rows: Sequence[dict]) -> str:
+    """A figure's status: its own, else the worst input its family's sized links
+    noted, else :data:`~families.UNRECORDED`."""
+    if fig.status:
+        return fig.status
+    noted = [lk["input"] for lk in rows if lk["state"] == "sized" and lk["input"]]
+    return fm.worst_status(noted) or fm.UNRECORDED
+
+
+def _figures(
+    figures: Iterable[fm.Figure], rows: Sequence[dict]
+) -> tuple[fm.Figure, ...]:
+    return tuple(
+        fm.Figure(f.part, f.value, f.unit, _status(f, rows), f.words)
+        for f in figures
+        if f.value
+    )
+
+
+def _not_read(abilities: Iterable[ac.Ability]) -> tuple[NotRead, ...]:
+    out = []
+    for a in abilities:
+        if a.cls in READ or a.cls == ac.V:
+            continue
+        which = a.keyword or (f"unit {a.unit}" if a.unit >= 0 else "card")
+        out.append(NotRead(a.face, which, a.group))
+    return tuple(out)
+
+
+def card_readout(
+    card: dict, board: Board, deck: Sequence[dict] | None = None
+) -> CardReadout:
+    """What every family's number says about ``card`` on ``board``, each figure in its
+    own unit, with the abilities no number reads. ``deck``: the deck's card records,
+    passed to a number that reads the deck (the cost changes count the deck's
+    abilities; the mana and card numbers read the board's stated deck, not the
+    deck's own lands, in this slice)."""
+    errors: list[str] = []
+    try:
+        row = fm.card_row(card, board)
+    except Exception as exc:  # noqa: BLE001 - a readout never stops a tune
+        return CardReadout(
+            card.get("name", ""),
+            board.name,
+            (),
+            "error",
+            (),
+            (f"ERR {type(exc).__name__}: {str(exc)[:160]}",),
+        )
+    errors += [f"{k}: {v}" for k, v in sorted(row["errors"].items())]
+    abilities = ac.classify(row)
+    out: list[FamilyReadout] = []
+    for fam in fm.FAMILIES:
+        rows = _family_rows(row, fam.name)
+        if not rows:
+            continue
+        if fam.read is None:
+            out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
+            continue
+        try:
+            figures = _figures(fam.read(card, board, deck), rows)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
+            continue
+        out.append(FamilyReadout(_label(fam), figures, _left(rows)))
+    for cfam in fm.CARD_FAMILIES:
+        if not row.get(cfam.name):
+            continue
+        try:
+            got = cfam.read(card, board, deck)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{cfam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
+            continue
+        figures = _figures(got, ())
+        words = tuple(w for f in got if not f.value for w in f.words)
+        out.append(FamilyReadout(_label(cfam), figures, words))
+    return CardReadout(
+        card["name"],
+        board.name,
+        tuple(out),
+        ac.card_class(abilities),
+        _not_read(abilities),
+        tuple(errors),
+    )
+
+
+# ── the deck's block (``deck-tune --values``) ─────────────────────────────────────
+LEGEND = (
+    (
+        "Each column is one family's number in its own unit, per seen copy over a "
+        "game; no column is added to or converted into another, and a card's parts "
+        "(theirs, yours, ...) are kept apart."
+    ),
+    (
+        "Marks: † carried (measured in another format; how often is read here, the "
+        "worth carried), * stated (chosen, not measured), ? unrecorded (the family "
+        "records no status for this number yet); no mark: measured."
+    ),
+    (
+        "not read: the card's abilities no number reads (the coverage query's "
+        "classes); the JSON lists each with its words, and each family's words for "
+        "what it leaves at 0."
+    ),
+)
+
+
+def _round(value: float) -> float:
+    return round(value, 4)
+
+
+def _figure_json(f: fm.Figure) -> dict:
+    return {
+        "part": f.part,
+        "value": _round(f.value),
+        "unit": f.unit,
+        "status": f.status,
+        "words": list(f.words),
+    }
+
+
+def readout_json(r: CardReadout) -> dict:
+    """One card's record as the JSON block holds it (every number beside its unit)."""
+    return {
+        "name": r.name,
+        "coverage": r.coverage,
+        "families": {
+            fr.family: {
+                "figures": [_figure_json(f) for f in fr.figures],
+                "left": list(fr.left),
+            }
+            for fr in r.families
+        },
+        "not_read": [
+            {"face": n.face, "ability": n.ability, "why": n.why} for n in r.not_read
+        ],
+        "errors": list(r.errors),
+    }
+
+
+def _columns(readouts: Sequence[CardReadout]) -> list[tuple[str, str]]:
+    """(family, unit) of every figure in the deck, in the registry's order."""
+    seen: dict[tuple[str, str], None] = {}
+    order = [_label(f) for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)]
+    for r in readouts:
+        for fr in r.families:
+            for f in fr.figures:
+                seen[(fr.family, f.unit)] = None
+    return sorted(
+        seen,
+        key=lambda c: (order.index(c[0]), fm.UNITS.index(c[1])),
+    )
+
+
+def _cell(figures: Sequence[fm.Figure], *, parted: bool) -> str:
+    return " · ".join(
+        (f"{f.part} " if parted else "")
+        + f"{f.value:.3g}"
+        + MARKS.get(f.status or "", "")
+        for f in figures
+    )
+
+
+def render_markdown(block: dict) -> str:
+    """The deck's values as a compact table, its legend and the deck line."""
+    head = f"## Values (`deck-tune --values`, the {block['board']} board)"
+    if block.get("note"):
+        return f"{head}\n\n{block['note']}\n"
+    readouts: list[CardReadout] = block["_readouts"]
+    cols = _columns(readouts)
+    parted = {
+        c: len(
+            {
+                f.part
+                for r in readouts
+                for fr in r.families
+                if fr.family == c[0]
+                for f in fr.figures
+                if f.unit == c[1]
+            }
+            | {"yours"}
+        )
+        > 1
+        for c in cols
+    }
+    lines = [
+        head,
+        "",
+        "| card | "
+        + " | ".join(f"{fam}: {unit}" for fam, unit in cols)
+        + " | not read |",
+        "|---|" + "---|" * len(cols) + "---|",
+    ]
+    for r in readouts:
+        cells = []
+        for c in cols:
+            figs = [
+                f
+                for fr in r.families
+                if fr.family == c[0]
+                for f in fr.figures
+                if f.unit == c[1]
+            ]
+            cells.append(_cell(figs, parted=parted[c]))
+        lines.append(f"| {r.name} | " + " | ".join(cells) + f" | {len(r.not_read)} |")
+    lines += ["", *[f"- {line}" for line in LEGEND], "", block["deck_line"]]
+    return "\n".join(lines) + "\n"
+
+
+def deck_values(records: Sequence[dict], board_name: str) -> dict:
+    """The ``values`` block of a deck's tune: one record a deck card (``records``, the
+    counted deck, commander included, one a distinct card) on the format's measured
+    board, the deck line and the markdown. A format with no measured board reads
+    nothing (no figure is borrowed from another board)."""
+    board = BOARDS.get(board_name)
+    if board is None:
+        block = {
+            "board": board_name or None,
+            "note": "No measured board for this format: no number is read.",
+            "cards": [],
+        }
+        block["markdown"] = render_markdown({**block, "board": "no"})
+        return block
+    deck = list(records)
+    readouts = [card_readout(card, board, deck) for card in deck]
+    classes = Counter(r.coverage for r in readouts)
+    deck_line = (
+        f"Deck ({len(readouts)} cards): "
+        + ", ".join(f"{name} {n}" for name, n in classes.most_common())
+        + " (covered: every ability has a number or is on the no-value list)."
+    )
+    block = {
+        "board": board.name,
+        "cards": [readout_json(r) for r in readouts],
+        "deck_line": deck_line,
+        "classes": dict(classes),
+        "legend": list(LEGEND),
+    }
+    block["markdown"] = render_markdown({**block, "_readouts": readouts})
+    return block
