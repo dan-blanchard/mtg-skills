@@ -16,11 +16,23 @@ import pytest
 
 from mtg_utils._analysis.links.cast_turn import cost_feature
 from mtg_utils._analysis.links.counter_impact import (
+    LIFTED_STATUS,
+    MEASURED_OWN,
+    NOT_LIFTED_COST,
+    NOT_LIFTED_PERMANENT,
+    PROTECTION,
+    Curve,
+    lift,
     lift_cells,
+    lifted_casts,
     model_known_answer,
+    spells_stopped,
 )
-from mtg_utils._analysis.links.impact import counter_input
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, counter_input
 from mtg_utils.testkit import test_card
+
+_TOL = 1e-5
+
 
 # ── the model's known answer on its own ground ────────────────────────────────
 
@@ -48,11 +60,16 @@ def test_the_models_known_answer_pooled_by_group(group, rebuilt, measured):
     assert abs(got_rebuilt / got_measured - 1) <= tolerance
 
 
-def test_permanent_is_outside_the_tolerance():
+def test_permanent_is_outside_the_tolerance_and_not_lifted():
     """A2.1d: its pieces pool the flash cards with the later deliveries (+25.8%)."""
     rebuilt, measured = model_known_answer("PERMANENT")
     tolerance = counter_input()["meta"]["lift_tolerance"]["per_group_pooled"]
     assert rebuilt / measured - 1 > tolerance
+    for board in (BRAWL, COMMANDER):
+        got = spells_stopped(test_card("Hope-Ender Coatl"), board)
+        assert got.measured.value == got.inferred.value == 0
+        assert {w for w, _verb in got.left} == {NOT_LIFTED_PERMANENT}
+    assert spells_stopped(test_card("Hope-Ender Coatl"), LIMITED).measured.value > 0
 
 
 @pytest.mark.parametrize(
@@ -83,3 +100,98 @@ def test_the_lift_data_file_is_the_scripts_byte_for_byte():
     assert hashlib.sha256(raw).hexdigest() == (
         "e083857b8c3de91992a03b4367848fdd477b627779e88f040970b594352e6430"
     )
+
+
+# ── the hand values ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "measured", "inferred", "mark"),
+    [
+        # "Counter target spell." {U}{U}: HARD, its own curve and inflow;
+        # Commander lambda 0.853987 / 0.653825 = 1.306141, casts 0.936 of 0.999
+        ("Counterspell", COMMANDER, 0.601981, 0.191775, "+1.8%"),
+        # Brawl: one opponent, its longer games only (lambda 1.011987)
+        ("Counterspell", BRAWL, 0.466410, 0.149055, "+1.8%"),
+        # "Counter target creature spell." {1}{U}: NARROWED, its own curve;
+        # Commander casts 0.9985 of the cap 0.9994, not capped
+        ("Essence Scatter", COMMANDER, 0.890602, 0.038530, "+6.2%"),
+        ("Essence Scatter", BRAWL, 0.668381, 0.029563, "+6.2%"),
+        # "Counter target spell unless its controller pays {3}." {1}{U}: SOFT
+        # mv 2's supported cell, the cell's inflow (lambda 1.289267)
+        ("Mana Leak", COMMANDER, 0.634383, 0.127251, "+6.7%"),
+        ("Mana Leak", BRAWL, 0.497415, 0.101848, "+6.7%"),
+    ],
+)
+def test_the_lifted_read_by_hand(name, board, measured, inferred, mark):
+    got = spells_stopped(test_card(name), board)
+    assert measured - _TOL < got.measured.value < measured + _TOL
+    assert inferred - _TOL < got.inferred.value < inferred + _TOL
+    assert got.measured.status == got.inferred.status == LIFTED_STATUS
+    assert f"lifted: model off by {mark} on limited" in got.measured.why
+    assert got.stated.value == 0
+    # limited's read is the lift's base, unchanged
+    assert spells_stopped(test_card(name), LIMITED).measured.value < got.measured.value
+
+
+def test_the_limited_read_is_not_lifted():
+    got = spells_stopped(test_card("Counterspell"), LIMITED)
+    assert got.measured.status == MEASURED_OWN
+    assert not any(m.startswith("lifted") for m in got.measured.why)
+
+
+# ── what is not lifted, with its word ──────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "feature"),
+    [
+        # "You may return an Island you control to its owner's hand rather than
+        # pay this spell's mana cost."
+        ("Daze", "an alternative cost"),
+        # "You may sacrifice a nontoken blue creature rather than pay this
+        # spell's mana cost."
+        ("Flare of Denial", "an alternative cost"),
+        # "Foretell {1}{U}"
+        ("Saw It Coming", "an alternative cost of fewer mana: foretell"),
+        # "This spell costs {2} less to cast if it targets a blue spell."
+        ("Mystical Dispute", "a cost reduction of its own"),
+    ],
+)
+def test_a_card_whose_first_castable_turn_is_not_its_mana_value(name, feature):
+    card = test_card(name)
+    assert cost_feature(card) == feature
+    assert spells_stopped(card, LIMITED).measured.value > 0
+    for board in (BRAWL, COMMANDER):
+        got = spells_stopped(card, board)
+        assert got.measured.value == got.inferred.value == 0
+        assert {w for w, _verb in got.left} == {NOT_LIFTED_COST}
+
+
+@pytest.mark.parametrize("name", ["Counterspell", "Counterflux", "Mana Leak"])
+def test_no_cost_feature(name):
+    """Counterflux's overload costs more than its mana value."""
+    assert cost_feature(test_card(name)) == ""
+
+
+@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
+def test_ward_stays_protection(board):
+    # "Ward {2}" (CR 702.21a)
+    got = spells_stopped(test_card("Tolarian Terror"), board)
+    assert got.measured.value == got.inferred.value == 0
+    assert {w for w, _verb in got.left} == {PROTECTION}
+
+
+# ── the cap (mechanics only) ──────────────────────────────────────────────────
+
+
+def test_the_cap_scales_both_terms_down_together():
+    """Casts past ``1 - never_castable`` scale down together, their ratio kept."""
+    turns = {str(t): 0.5 for t in range(1, 3)}
+    curve = Curve(turns, {"1": 0.1}, "own", MEASURED_OWN, (), turns, 0.2)
+    opp, own, capped = lifted_casts("HARD", curve, COMMANDER)
+    assert capped
+    assert 0.8 - _TOL < opp + own < 0.8 + _TOL
+    ratio = 1.0 * lift("HARD", curve, COMMANDER) / 0.1
+    assert ratio - _TOL < opp / own < ratio + _TOL
+    assert not lifted_casts("HARD", Curve({}, {}, "own", MEASURED_OWN), COMMANDER)[2]
