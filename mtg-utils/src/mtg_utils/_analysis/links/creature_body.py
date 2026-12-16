@@ -147,7 +147,9 @@ def _forced_on_itself(tree: ConceptTree, link: DeathLink) -> bool:
     meets by their own choice (``DeathLink.own_condition``: evoke's "if its
     evoke cost was paid") nor a keyword of a cast its controller chooses
     (blitz: one of the card's alternative costs, ``card_alt_costs``)."""
-    if link.whose != "self" or link.role == "cost" or link.own_condition:
+    # a cost is never forced: on the whole bulk every own-card cost is an
+    # activation's or a granted one, both left out by their delivery below
+    if link.whose != "self" or link.own_condition:
         return False
     if not (
         link.delivery.startswith(_TRIGGERED) or link.delivery in _FORCED_DELIVERIES

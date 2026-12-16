@@ -239,6 +239,12 @@ def test_a_drawback_body_is_unread(name, reason):
         "Sakura-Tribe Elder",
         # "{1}{G}: This creature gets -0/-1 and gains flying": an activation
         "Leaping Lizard",
+        # "{1}: This creature gets +1/-1 until end of turn": an activation's
+        # shrink of itself, its controller's choice
+        "Aetherling",
+        # "At the beginning of your upkeep, you may sacrifice this creature.
+        # If you do, …": the trigger's own option
+        "Blood Speaker",
         # defender is a measured keyword (slice 2), not a drawback here
         "Wall of Omens",
     ],
