@@ -190,6 +190,34 @@ def test_a_target_nonland_permanent_is_the_removal_numbers(
         assert not [lk for lk in counted_links(card, side) if lk in removal]
 
 
+def test_your_own_side_reads_only_what_can_take_yours():
+    """ "Destroy target creature or enchantment an opponent controls" (Feed the
+    Swarm): an opponent's alone, so nothing on your own side, its alternative
+    there included; "Destroy target land" (Strip Mine) can take your own, read
+    on your side as the removal number reads "target creature" there
+    (0.70671 of your lands against 0.75106 of theirs on limited)."""
+    swarm = permanents_removed(test_card("Feed the Swarm"), LIMITED)
+    assert swarm.theirs.alternative.enchantment > 0.1
+    assert swarm.yours.alternative.total == swarm.yours.kinds.total == 0
+    strip = permanents_removed(test_card("Strip Mine"), LIMITED)
+    _within(strip.yours.kinds.land, 0.70671)
+    _within(strip.theirs.kinds.land, 0.75106)
+
+
+@pytest.mark.parametrize(
+    ("board", "artifact", "land"),
+    [(LIMITED, 0.15374, 0.48842), (COMMANDER, 0.41273, 0.22276)],
+)
+def test_one_target_is_aimed_at_a_land_last(board, artifact, land):
+    """ "Destroy target permanent." (Vindicate), a link the removal number
+    counts, reads as its alternative a planeswalker,
+    a battle, an artifact or enchantment, and a land only where none of those
+    is there (the stated aim order: removal|3's arrival, by hand)."""
+    got = permanents_removed(test_card("Vindicate"), board).theirs.alternative
+    _within(got.artifact, artifact)
+    _within(got.land, land)
+
+
 def test_damage_to_a_planeswalker_is_left_with_its_word():
     """ "Lightning Bolt deals 3 damage to any target.": the planeswalker link
     needs a loyalty the supply does not record."""
