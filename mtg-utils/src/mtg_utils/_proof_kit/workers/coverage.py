@@ -297,18 +297,54 @@ except ImportError:  # pragma: no cover - an older target
 else:
     CARD_FAMILIES += (("body", _body),)
 
+#: The cost number's statuses a part's input can have (``cost_impact.Part``).
+COST_STATUSES = frozenset({"measured", "carried", "stated"})
+
+
+def _cost_value(card, link, _side, note) -> float:
+    """The cost number's reading of one link (``cost_impact.link_parts``): the
+    largest of its parts in mana, each sized part's status noted (the part's own
+    ``Part.status``: stated for an amount read as a ceiling over carried casts).
+    A part it leaves at 0 (its own arrival, an ability's cost, an opponent's
+    part, a counted amount) gives its word by ``cost_impact.link_status``."""
+    parts = ci.link_parts(card, link, BOARD)
+    for _name, part in parts:
+        if part.status in COST_STATUSES and part.value:
+            note(part.status)
+    return max((abs(part.value) for _name, part in parts), default=0.0)
+
+
 try:  # a family a target tree older than its merge does not have (main 33fbdbc9)
     from mtg_utils._analysis.links import cost_changes as cc
 except ImportError:  # pragma: no cover - an older target
     pass
 else:
-    FAMILIES += (
-        Family(
-            "cost",
-            built=lambda card, _side: cc.card_cost_links(card),
-            unit=lambda link: link.unit or _kw_key(link.ability),
-        ),
-    )
+    try:  # its number (the cost-change number), on a target that has it
+        from mtg_utils._analysis.links import cost_impact as ci
+    except ImportError:  # pragma: no cover - an older target
+        FAMILIES += (
+            Family(
+                "cost",
+                built=lambda card, _side: cc.card_cost_links(card),
+                unit=lambda link: link.unit or _kw_key(link.ability),
+            ),
+        )
+    else:
+        FAMILIES += (
+            Family(
+                "cost",
+                built=lambda card, _side: cc.card_cost_links(card),
+                # every link is read: a card's own discount at 0 with its word,
+                # "its own arrival", and where that arrival is read
+                # (``links.cast_turn``, ``commander_cost``) or "unpriced"
+                counted=lambda card, _side: cc.card_cost_links(card),
+                value=_cost_value,
+                # a noted name is the part's own status
+                status=lambda name, _link: name,
+                why=ci.link_status,
+                unit=lambda link: link.unit or _kw_key(link.ability),
+            ),
+        )
 
 try:  # a family a target tree older than its merge does not have (main d07f5675)
     from mtg_utils._analysis.links import graveyard_impact as gi

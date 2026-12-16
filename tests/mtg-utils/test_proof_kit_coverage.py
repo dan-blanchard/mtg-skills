@@ -610,3 +610,35 @@ def test_an_unread_body_is_a_link_no_number_counts():
     assert goyf[0].reasons[0].startswith("presence: ")
     copter = [a for a in _abilities("Smuggler's Copter") if a.keyword == cv.BODY]
     assert copter[0].reasons == ("presence: vehicle",)
+
+
+def _cost_links(name: str) -> list[dict]:
+    row = _row(name)
+    units = [lk for u in row["units"] for lk in u["links"]]
+    keys = [lk for k in row["keywords"] for lk in k["links"]]
+    return [lk for lk in units + keys if lk["family"] == "cost"]
+
+
+def test_the_cost_number_sizes_a_reduction_and_names_its_stated_input():
+    (link,) = _cost_links("Ruby Medallion")
+    assert link["state"] == "sized"
+    assert link["value"] > 0
+    assert link["input"] == "stated"
+    assert [a.cls for a in _abilities("Ruby Medallion")] == [cv.A]
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Blasphemous Act", "its own arrival: read by links.cast_turn"),
+        ("Frogmite", "its own arrival: unpriced"),
+        ("Thalia, Guardian of Thraben", "unsized: no opposing cast rate on the board"),
+    ],
+)
+def test_a_cost_link_its_number_leaves_at_zero_gives_its_word(name, word):
+    # a card's own discount is its arrival (read by links.cast_turn or
+    # commander_cost, or unpriced), no mana its number counts; a tax on
+    # opponents has no opposing cast rate: each a Z with its word
+    links = _cost_links(name)
+    assert [(lk["state"], lk["why"]) for lk in links] == [("unsized", word)]
+    assert f"cost: {word}" in {r for a in _abilities(name) for r in a.reasons}
