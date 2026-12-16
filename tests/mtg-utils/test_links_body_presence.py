@@ -40,6 +40,7 @@ from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
     LIMITED,
+    body_presence_input,
 )
 from mtg_utils.testkit import test_card
 
@@ -177,12 +178,16 @@ def test_the_opposing_side_reads_its_own_rents():
         presence(card, LIMITED, "everyone")
 
 
-def test_a_size_past_the_measured_ones_reads_large_marked_carried():
-    """Machinery only (a body, not a card): a P+T above the largest size the
-    measurement held a creature of reads large, marked."""
-    body = CreatureBody(creature=True, power=40, toughness=40)
-    assert kind_of(body) == "neither large"
-    assert out_of_population(body)
+def test_a_size_past_the_size_line_reads_large_marked_carried():
+    """Machinery only (a body, not a card): a P+T above the file's size line
+    (the largest size the measurement held the thin floor of creature-turns
+    of) reads large, marked; the line itself is in population."""
+    line = body_presence_input()["meta"]["size_line"]["pt"]
+    at = CreatureBody(creature=True, power=line - 1, toughness=1)
+    above = CreatureBody(creature=True, power=line, toughness=1)
+    assert kind_of(above) == "neither large"
+    assert out_of_population(above)
+    assert not out_of_population(at)
     assert not out_of_population(CreatureBody(creature=True, power=6, toughness=4))
 
 

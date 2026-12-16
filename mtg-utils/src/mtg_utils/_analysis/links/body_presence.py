@@ -7,8 +7,9 @@ presence by kind of body").
 THE FACTS are ``links.creature_body``'s (:func:`card_body`). THE BAND is the
 printed P+T's, by the inputs file's edges. THE KIND: flying (with or without
 reach) by band, else reach (one kind across sizes), else neither by band. A
-size above the largest printed size the measurement held a creature of
-(``meta.largest_measured_size``) reads large, marked ``carried size``.
+size above the size line (``meta.size_line``: the largest printed P+T whose
+creatures had at least the measurement's thin floor of creature-turns) reads
+large, marked ``carried size``.
 
 THE NUMBER (:func:`presence`): points of a percent of the chance of winning per
 seen copy: the sum over own turns ``t`` of the kind's rent ``rho(t)`` (the
@@ -84,11 +85,12 @@ def kind_of(body: CreatureBody) -> str | None:
 
 
 def out_of_population(body: CreatureBody) -> bool:
-    """A size above the largest the measurement held a creature of: read at
-    its band's rates, marked carried ("a group's figure belongs to the cards
-    it was measured on")."""
-    largest = body_presence_input()["meta"]["largest_measured_size"]["pt"]
-    return body.size is not None and body.size > largest
+    """A size above the size line (``meta.size_line``: the largest printed
+    P+T whose creatures had at least the measurement's thin floor of
+    creature-turns): read at its band's rates, marked carried ("a group's
+    figure belongs to the cards it was measured on")."""
+    line = body_presence_input()["meta"]["size_line"]["pt"]
+    return body.size is not None and body.size > line
 
 
 def rated_turns() -> int:

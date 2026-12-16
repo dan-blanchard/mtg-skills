@@ -62,11 +62,13 @@
    "flying large",
    "reach"
   ],
-  "largest_measured_size": {
-   "pt": 40,
-   "creature_turns_at_it": 28.0,
-   "ids_at_it": 2,
-   "top_rows": [
+  "size_line": {
+   "pt": 24,
+   "floor_creature_turns": 20000,
+   "creature_turns_at_it": 28714.0,
+   "ids_at_it": 6,
+   "rule": "the largest printed P+T whose read creatures hold at least the thin floor of creature-turns",
+   "above_it": [
     {
      "pt": 40,
      "ct_band": 28.0,
@@ -91,11 +93,6 @@
      "pt": 26,
      "ct_band": 527.0,
      "ids": 2
-    },
-    {
-     "pt": 24,
-     "ct_band": 28714.0,
-     "ids": 6
     }
    ]
   },
@@ -278,6 +275,10 @@
    {
     "path": "~/mtg/tuner-work/cause-graph/impact/body-followup/kw.json",
     "sha256": "7565fa89c8e137d6c3a94e6189355ac9e14fa4eb8ecd1dd3753506570ac00618"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/body-followup/kw.py",
+    "sha256": "2f62bcaa73b02603e5cf7795cd9fe37d950652d0455ea6be8910c97638fa9d48"
    },
    {
     "path": "~/mtg/tuner-work/cause-graph/impact/body-followup/kw-table.csv",
