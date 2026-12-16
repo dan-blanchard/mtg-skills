@@ -606,7 +606,14 @@ two fixes give, on main 33fbdbc9's link code (`r4/` rows): nonland covered by a 
 points); a link no number counts 882 cards (9.2%), facts and no number 1,184 (12.0%), 66
 cards in both, all inside partly 40.0% and unread 26.4%. Lands: covered by a number 1.0%
 of play weight, the land drop 49.9%, partly 46.3%, unread 2.9%. Each card that changed
-class in the fix round is attributed to its item in `r3/attribution.txt`.
+class in the fix round is attributed to its item in `r3/attribution.txt`. With the creature body
+(main b1e81d10, `r5/`): nonland covered 29.2% of cards (3,256) and 35.5% of play weight
+(stated 18.7, unknown 16.6, carried 0.2 points), partly 51.1%, unread 13.4%; a link no
+number counts 1,156 cards (10.9%), facts and no number 1,184 (12.0%), 80 in both. The body
+covers 324 pool cards newly (274 of them with ladder weight; the body slice's own census
+said 324), and takes 18 off covered: copies and shapeshifters whose printed body is 0/0 or
+a star (Clone, Phantasmal Image, Death's Shadow), now Z with their reason word. Lands as
+before.
 
 ## The DuckDB tables
 
