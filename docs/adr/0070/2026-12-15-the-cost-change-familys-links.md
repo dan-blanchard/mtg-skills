@@ -254,3 +254,39 @@ Census (`census.txt`, "boundary"):
   and marked carried.
 - Convoke, delve and improvise spend creatures, cards and artifacts the board
   measures as supplies (`Board.supply`); their worth is the mana they stand for.
+
+## The review, the merge gate and the merge (the coordinator, 2026-12-16)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-cost-links.md`) read about
+sixty cards, roughly 600 facts, over every class: MERGE AFTER TEXT FIXES. The rules' quotations
+and descriptions match; no alternative-cost card is linked; the shared change is a rename
+(`commander_cost.discount_from_node`). "Unpriced" above means only that `commander_cost` does
+not price the card's own discount: the link still carries its own amount.
+
+Added to what stays known wrong, TO BE FIXED BEFORE A NUMBER READS THE LINKS (the next slice):
+- Offering (CR 702.48a) reduces a total cost by a sacrificed permanent's mana value, as emerge
+  (702.119a) does: it is a reduction, not an alternative cost, and has no link (Patron of the
+  Kitsune); strive has none (Ajani's Presence); neither is in the keyword roster, which is no
+  gate: a new cost keyword would pass silently.
+- Power Artifact's "enchanted artifact" reads as every artifact.
+- `Other` and `Unknown` (phase's catch-all static modes) are classed "no cost change"; they
+  are unread.
+- Elite Spellbinder's `permitted` raise, Ghostly Prison and Smothering Tithe sit in no tax view.
+
+The coordinator's readings of the six odd offers (G184, the reviewer's recommendations): a
+symmetric reducer keeps its link and gains a `symmetric` fact, out of `reduces_your_costs` as a
+player reads it (Helm of Awakening, Arcane Melee); a one-turn change stays a link, its `lasts`
+read by the number; the pay-instead keywords stay in this family with their own `direction`
+(CR 601.2f keeps them out of "reductions"); emerge and offering are reductions with what they
+sacrifice; a symmetric tax stays in `taxes_opponents` (the number reads `whose`); a tax on your
+own spells gets a `taxes_you` view, a drawback, and a `permitted` raise joins `taxes_opponents`
+where the permitted player is an opponent. The view and roster changes are code: next slice.
+
+"What the number will need" gains: an ability reducer needs which abilities the DECK has (a deck
+fact) beside the use rate; a floor (Training Grounds) or a minimum (Trinisphere) needs the cost
+spread of the spells or abilities it touches; a self-discount's counted amount needs the board
+count on its cast turn.
+
+The review's two mutations each failed a named test. The merge gate on `2d5b2732`: the whole
+pool compared with main's baseline: no number, link fact, link value, lane or need page moved
+on any of 35,447 cards (no scoring run); the source stamp equal; CI's checks passed.

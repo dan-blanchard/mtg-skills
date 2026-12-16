@@ -279,6 +279,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [the enters family's links](0070/2026-12-15-the-enters-familys-links.md)
 - 2026-12-15: [the enter links: the review's faults fixed at their cause](0070/2026-12-15-the-enter-links-the-reviews-faults.md)
 - 2026-12-15: [the graveyard-moves family: its links and its number](0070/2026-12-15-the-graveyard-moves-family.md)
+- 2026-12-15: [the cost-change family's links](0070/2026-12-15-the-cost-change-familys-links.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 
 ## Consequences

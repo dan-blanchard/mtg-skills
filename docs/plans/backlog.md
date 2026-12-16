@@ -69,6 +69,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
 - **The cost-change family's links: what its slice left (ADR-0070's amendment "the
+  BEFORE A NUMBER READS THEM (the review, the amendment's last section): offering and strive with no link and the keyword roster no gate; Power Artifact's enchanted artifact read as every artifact; phase's `Other` / `Unknown` static modes classed "no cost change"; Elite Spellbinder, Ghostly Prison and Smothering Tithe in no tax view; the views by the coordinator's G184 (a `symmetric` fact; emerge and offering as reductions; `taxes_you`).
   cost-change family's links").** Built and read by nothing: `links/cost_changes.py`
   (`CostLink`, `card_cost_links`) and the views `reduces_your_costs`,
   `discounts_itself`, `taxes_opponents`, `pays_instead`. The number is the next slice
