@@ -108,12 +108,15 @@ def test_reanimate_reads_the_designers_hand_figures():
     lim = arrivals(test_card("Reanimate"), LIMITED)
     assert 0.7215 < lim.yours_creature.value < 0.7225
     assert 7.37 < lim.presence.value < 7.39
-    assert (lim.yours_creature.status, lim.presence.status) == ("measured", "measured")
+    # the supply measured, the delivered share 0.95 stated (``general_inputs.json``:
+    # the owner's G6, carried here): every part reads its worst input, stated
+    assert (lim.yours_creature.status, lim.presence.status) == ("stated", "stated")
+    assert lim.supply_status == "measured"
     cmd = arrivals(test_card("Reanimate"), COMMANDER)
     assert 0.815 < cmd.yours_creature.value < 0.817
     assert 8.35 < cmd.presence.value < 8.37
-    # Commander: the supply carried, the presence stated (the kind mix read low)
-    assert (cmd.yours_creature.status, cmd.presence.status) == ("carried", "stated")
+    # Commander: the supply carried, the share and the kind mix stated
+    assert (cmd.yours_creature.status, cmd.presence.status) == ("stated", "stated")
     assert MIX_STATED in cmd.presence.why
     assert (cmd.supply_status, cmd.mix_status) == ("carried", "stated")
     untimed = arrivals(test_card("Reanimate"), LIMITED, timed=False)
@@ -134,6 +137,7 @@ def test_each_player_puts_counts_theirs_as_events_only():
         assert points - 0.02 < got.presence.value < points + 0.02
         assert _near(got.theirs_creature.value, theirs)
         assert OPPOSING_BODIES in got.theirs_creature.why
+        assert got.theirs_creature.status == "stated"
 
 
 def test_a_noncreature_reanimation_is_events_only():

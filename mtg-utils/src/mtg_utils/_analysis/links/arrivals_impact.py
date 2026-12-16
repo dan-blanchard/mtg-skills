@@ -96,7 +96,7 @@ from mtg_utils._analysis.links.labels import (
     returns_its_exile,
     returns_itself,
 )
-from mtg_utils._analysis.links.life_impact import chance
+from mtg_utils._analysis.links.life_impact import chance, input_status
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -597,9 +597,21 @@ def link_arrivals(
     if link_word(link):
         return LinkArrived(Events())
     bound, _, narrowing = _bound(link)
-    status = STATED if narrowing else board_status(board)
+    # the status of every input the events multiply: the supply's on the
+    # board, the delivered share's and the condition value's as
+    # ``general_inputs.json`` marks them for this link (``life_impact.
+    # input_status``: the share is stated; the condition value, measured on
+    # card draw and removal, is carried here), stated for an X bound
+    used: list[str] = []
+    share = chance(_as_life(link), note=used.append)
+    status = _worst(
+        (
+            board_status(board),
+            *(input_status(name, board, _as_life(link)) for name in used),
+            *((STATED,) if narrowing else ()),
+        )
+    )
     rows = arrival_rows(card, board)
-    share = chance(_as_life(link))
     each = each_player_puts(link)
     side = _YOURS if each else _ZONE_SIDES[link.zone_whose]
 
@@ -702,8 +714,6 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
                 continue
             if name == "presence":
                 by_part[name].append(read.presence_status)
-            elif name.startswith("theirs"):
-                by_part[name].append(board_status(board))
             else:
                 by_part[name].append(read.status)
             marks_of[name].extend(read.marks)
