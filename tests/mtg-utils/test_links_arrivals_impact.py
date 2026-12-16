@@ -214,6 +214,10 @@ def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word
         ("Brought Back", "ZoneChangedThisTurn"),
         # "X target outlaw creature cards": a subtype
         ("Back in Town", "Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock"),
+        # "Return all creature cards with mana value 2 or less": a bound the
+        # file holds, beside a count above one (the count's distribution is
+        # every creature card's, not the bound's)
+        ("Raise the Past", "Cmc:LE:2"),
     ],
 )
 def test_a_narrowing_the_supply_does_not_read_is_unsized(name, token):
