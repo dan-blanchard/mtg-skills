@@ -68,7 +68,8 @@ else the START; each arrival worth ``S(t)``; times the chance.
 EVERY OTHER ENTER LINK reads 0 with its word (:data:`WORDS`): a card returning
 itself (A3), its own exile and a leyline (A4), a put from your library (A5), a
 card from a hand (an unmeasured supply), a one-shot used at another moment than
-its card's arrival, cards a move took to exile first.
+its card's arrival, cards a move took to exile first, a repeating return of
+the card its trigger watched.
 
 WHAT THIS NUMBER DOES NOT COUNT (the design's B5): a card's own body (the body
 presence's: only stays that begin with a put are here); a token (CR 111.7: no
@@ -132,6 +133,12 @@ TIMED = True
 EVENTS_BESIDE_PRESENCE = True
 
 # ── the words a link counted 0 carries ─────────────────────────────────────────
+#: A repeating return of the card its trigger watched ("When enchanted creature
+#: dies, return that card"; a granted "return it"): that card is the event's,
+#: which the graveyard supply's average card does not stand for (the owner's
+#: standing rule: a figure is used only for the kind of card it was measured
+#: on).
+WATCHED = "unsized: the card a trigger watched (the event's card, not the supply's)"
 ITSELF = "unsized: a card returning itself (slice A3)"
 OWN_EXILE = "unsized: a card's own exile returned (slice A4)"
 BEGINS = "unsized: begins the game in play (slice A4)"
@@ -162,6 +169,7 @@ WORDS = (
     HAND,
     LIBRARY,
     NO_VIEW,
+    WATCHED,
     NOT_AT_ARRIVAL,
     EXILED_FIRST,
     OTHER_ZONE,
@@ -234,6 +242,9 @@ _AT_MOST, _BELOW = "LE", "LT"
 _X = "X"
 #: The counts that take every card the filter names, not a number of them.
 _EVERY: frozenset[str] = frozenset({"all", "any_number"})
+#: How a repeating return names the card that is the one a trigger watched:
+#: the card the trigger watched, the object a granted trigger is on.
+_WATCHED_BY: frozenset[str] = frozenset({"trigger", "holder"})
 #: The steps whose moment the supply holds (``meta.moments``).
 _STEPS: frozenset[str] = frozenset({"Upkeep", "End"})
 _CREATURE = "Creature"
@@ -719,7 +730,10 @@ def link_word(link: EnterLink) -> str:
         return HAND
     if each and zones == {"library"}:
         return LIBRARY
-    if not link.repeatable and not _at_arrival(link):
+    if link.repeatable:
+        if link.named_by in _WATCHED_BY:
+            return WATCHED
+    elif not _at_arrival(link):
         return NOT_AT_ARRIVAL
     if each and zones == {"exile"}:
         return EXILED_FIRST
