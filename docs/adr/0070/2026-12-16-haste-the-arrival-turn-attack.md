@@ -14,8 +14,8 @@ not scored.
   continuously since their most recent turn began." 508.1a: the chosen attackers "must
   be untapped … and each one must either have haste or have been controlled by the
   active player continuously since the turn began."
-- 702.4b: a creature with double strike assigns combat damage in the first combat damage
-  step and again in the second. 510.1a: a creature "assigns combat damage equal to its
+- See 702.4b: a creature with double strike assigns combat damage in both combat damage
+  steps (its effect). 510.1a: a creature "assigns combat damage equal to its
   power"; one that would assign 0 or less assigns none.
 - 702.3b: "A creature with defender can't attack." 702.90b: damage to a player by a
   source with infect gives poison counters and causes no life loss.
@@ -202,11 +202,22 @@ attack").
   attack of the kind's creatures, hasty or not): only the arrival turn is priced here,
   and counting any later attack again is a double count.
 - What is stated: the product itself; a blocked attack reading 0 (no trample excess, no
-  blocked-damage model); menace and double strike on their kind's blocked row; the
-  starting-life scale. What is carried: the attack rate and the blocked shares on Brawl
-  and Commander.
-- The attack rate is every able creature's, not a hasty one's on its arrival turn (the
-  board may hold blockers that were untapped for the first time; nothing measured).
+  blocked-damage model); double strike on its kind's blocked row; a flier with menace on
+  the smaller of its two rows (fix round 1); the starting-life scale. What is carried: on
+  Brawl and Commander the whole attack, limited's (fix round 1; as first built, the
+  attack rate and the blocked shares only).
+- The attack rate is E20's pooled 0.42 over all creatures and turns, so the arrival-turn
+  attack of a card played to attack at once is LIKELY UNDERSTATED (a measurement of the
+  arrival-turn attack and block rates of haste creatures from the replays is being
+  planned). The attack rate on a haste creature's arrival turn, and the blocked share
+  then, are unmeasured (E20 pools every turn and every creature): a query of the replay
+  facts (`casts` at the cast turn of a haste creature, `events`) measures both.
+- (As first built; settled in fix round 1, the coordinator's G190.) Ball Lightning's
+  class (an end-step exit after the arrival attack) reads 0 by the drawback rule; the
+  owner's call.
+- (As first built; settled in fix round 1, the coordinator's G190.) On Brawl and
+  Commander the arrival is the board's own, while the presence beside it carries
+  limited's total (odd offer 4).
 - The odd offers below.
 
 ### What stays known wrong
@@ -214,9 +225,11 @@ attack").
 - A keyword the card only names reads as printed (the body slice 2 amendment's stop):
   Odric, Blood-Cursed reads haste and double strike it does not print (1.414 on
   limited, the reach row).
-- A body the family leaves unread loses its attack too: Ball Lightning, Spark Trooper,
-  Hellspark Elemental and the other end-step sacrificers, whose whole value is often the
-  arrival-turn attack, read nothing.
+- (As first built; fixed in fix round 1.) A body the family leaves unread loses its
+  attack too: Ball Lightning, Spark Trooper, Hellspark Elemental and the other end-step
+  sacrificers, whose whole value is often the arrival-turn attack, read nothing. Since
+  fix round 1 only a body that sacrifices itself makes its attack; one that can't
+  attack, shrinks itself or is no creature still reads nothing.
 - A card that returns to hand or leaves at the end step (Viashino Sandsprinter,
   Archwing Dragon, Lightning Shrieker) is priced its attack AND its full presence (the
   body family reads it as a body that stays).
@@ -224,22 +237,32 @@ attack").
   triggers are not read; power is printed.
 - An attack that is forced ("attacks each combat if able": Zurgo Helmsmasher, Akoum
   Firebird) reads the board's 0.42; a forced attack is closer to 1.
-- Haste's other right, activating {T} abilities on the arrival turn (CR 702.10c), is not
-  in this record (the families that read a tap ability's wait read haste already:
-  `impact.sick_wait`).
+- Haste's other effect, {T} abilities on the arrival turn (CR 702.10c), is read by the
+  other numbers through `impact.sick_wait`, not in this record.
+- Hunted Dragon and Clackbridge Troll give the opponent blockers as they enter, read on
+  the plain blocked share (unread).
+- A flash haste creature (Deathleaper, Samut) is often cast in an opponent's turn, where
+  its haste does nothing: counted at its arrival as if cast in its own.
+- Arrival-turn lifelink and combat-damage triggers (Hellrider, Bladewing) are unread
+  here: the life family's "combat" class and the trigger families.
+- A card that comes back from the graveyard rather than being cast (Ichorid) reads its
+  cast arrival (fix round 1).
 - Commander damage (CR 903.10a) is not read.
 
 ### Odd offers (both readings; nothing decided)
 
-1. MENACE: its kind's blocked row (as built: Broadside Bombardiers "plain small" 0.235,
-   0.538 life on limited), or the file's measured "menace" row (0.137: 0.607).
+1. (Settled in fix round 1: the menace row.) MENACE: its kind's blocked row (as first
+   built: Broadside Bombardiers "plain small" 0.235, 0.538 life on limited), or the
+   file's measured "menace" row (0.137: 0.607). The file also holds measured rows for
+   trample (0.321) and double strike (0.336); those keep their kind's row (no evasion).
 2. INFECT: unread (as built: its damage is poison counters, not life points, CR
    702.90b), or priced as life points (Blackcleave Goblin 0.507 on limited).
 3. TRAMPLE: a blocked attack 0 (as built, marked), or a blocked trampler's excess over
    its blocker's toughness (no measured input; stated).
-4. THE BRAWL AND COMMANDER ARRIVAL: the board's own (as built: Goblin Guide 0.597 and
-   0.603, above limited's 0.579, because those boards cast a seen copy more often), or
-   limited's arrival carried with the rest of the body's total.
+4. (Settled in fix round 1: limited's total, carried.) THE BRAWL AND COMMANDER ARRIVAL:
+   the board's own (as first built: Goblin Guide 0.597 and 0.603, above limited's 0.579,
+   because those boards cast a seen copy more often), or limited's arrival carried with
+   the rest of the body's total.
 
 ### Coverage
 
@@ -265,3 +288,97 @@ The headline (a full dump of `c9c15495` in the session scratch, made by this kit
 Screaming Nemesis, Broadside Bombardiers, Rankle, Fanatical Firebrand), every one on a
 stated input; none leaves. The haste rows left are Z: power 0 (Rubblebelt Rioters, Life
 of the Party), defender (Errant, Street Artist), and those on unread bodies.
+
+## Fix round 1 (2026-12-16)
+
+The independent review (`drafts/review-body-slice-4.md`: MERGE AFTER TEXT FIXES; every
+hand value equal; no double count; the unit safely apart) and three of its
+recommendations built as code, the coordinator's readings (G190), each its own commit.
+
+### The fixes
+
+1. MENACE READS ITS OWN MEASURED BLOCKED SHARE (review F1). A haste body with printed
+   menace reads the inputs file's measured "menace" row (0.137, measured on limited,
+   carried elsewhere as every row), not its kind's (`body_presence.attack_row`, marked
+   `MENACE_MARK`, no longer "stated"). A body with BOTH flying and menace reads the
+   smaller blocked share of its kind's flying row and the menace row (the more evasive
+   of the file's own rows; a rule stated by G190, marked `FLYING_MENACE_MARK`): every
+   flying row is at or below the menace row (flying large 0.1366 against 0.1372), so a
+   flier with menace reads its flying row (Two-Headed Hellkite). Broadside Bombardiers
+   0.538 to 0.607 life points on limited.
+2. BRAWL AND COMMANDER CARRY LIMITED'S ARRIVAL ATTACK (review F4; the owner's "Carry each
+   body's total"). On a board the inputs file does not mark measured (`meta.boards`, the
+   switch `presence` uses: `read_on`), `arrival_attack` is the body's limited total,
+   `attack_status` `carried`, marked `carried`; `life_scale` is still the board's own,
+   only offered beside it. Goblin Guide reads limited's 0.579 on Brawl and on Commander
+   (0.597 and 0.603 as first built), with `life_scale` 0.8 and 0.5 beside it: 0.463 and
+   0.290 in limited's life points.
+3. A BODY THAT SACRIFICES ITSELF STILL MAKES ITS ARRIVAL-TURN ATTACK (review C).
+   `CreatureBody.drawbacks` keeps every drawback its text puts on its body
+   (`creature_body.own_drawbacks`, in the family's order; the first stays its `unread`
+   word). Where the only one is the family's "sacrifices itself" (its forced sacrifice of
+   itself, an upkeep cost's, champion's: by structure, the leave links and
+   `reads.own_static_handicaps`), `arrival_attack` reads the kind the body would have
+   with no drawback (`body_presence.attack_kind`) and prices it as any hasty body, marked
+   `SACRIFICED_MARK`; its presence stays unread (the owner: a drawback body is unread
+   until its drawback is read). The attack comes first: "A turn consists of five phases,
+   in this order: beginning, precombat main, combat, postcombat main, and ending" (CR
+   500.1); "The ending phase consists of two steps: end and cleanup" (512.1); "When a
+   phase or step begins, all abilities that trigger 'at the beginning of' that phase or
+   step trigger" (603.2b); an upkeep cost's sacrifice (echo, cumulative upkeep) comes on
+   a later turn. NOT a body that can't attack, shrinks itself or is no creature: those
+   drawbacks, alone or beside a sacrifice, keep it unread (no hasty card in the bulk has
+   two drawbacks; Dandân and Sea Serpent, which do, are tested for the fact). Ball
+   Lightning reads 1.428748 on limited (0.83723 x 0.42 x (1 - 0.32281) x 6: the
+   reviewer's figure). The coverage registry covers such a card's Haste row by the
+   attack, its sub saying so (`ARRIVAL_ON_UNREAD_BODY`: "A presence: the arrival-turn
+   attack (its body unread: it sacrifices itself)"), while its body row and its other
+   keywords (Ball Lightning's Trample) stay Z with the body's word.
+
+### The movers (`body-slice-4/census-out/movers.txt`, against `census-out-r0`)
+
+On limited 35 cards move, all up. The 29 that sacrifice themselves, from 0: Ball
+Lightning, Groundbreaker and Lightning Skelemental 1.428748; Liberty Prime, Recharged
+1.418; Impetuous Devils and Spark Trooper 1.346; Blistering Firecat 1.340; Hell's
+Thunder 1.214; Arc Runner 1.191; Yavimaya Ants 1.121; Changeling Berserker, Skizzik and
+Timbermare 0.957; Spark Elemental 0.869; Skizzik Surger 0.865; Hellspark Elemental 0.840;
+Frostbite Pyromental and Lathnu Hellion 0.813; Shivan Raptor 0.807; Ichorid 0.760;
+Rakdos Headliner 0.743; Uktabi Drake 0.709; Henchfiend of Ukor and Keldon Champion 0.673;
+Deepcavern Imp 0.658; Goblin War Buggy 0.560; Avalanche Riders and Lightning Serpent
+0.507. The 6 with menace, on the menace row: Heroes in a Half Shell 0.886 to 1.322;
+Volatile Arsonist 0.709 to 1.058; Kylox 0.597 to 0.891; Kari Zev 0.673 to 0.857; Satya
+0.574 to 0.857; Broadside Bombardiers 0.538 to 0.607; and Odric, Blood-Cursed 1.414 to
+1.820 on menace it only names (known wrong above). Putrefax (infect) stays unread. On
+Brawl and Commander 649 cards move (35 up, 614 down) to limited's totals. Ichorid
+returns from the graveyard rather than being cast, yet reads its cast arrival (known
+wrong, listed above).
+
+### The hand values (`body-slice-4/hand-values-fr1.txt`)
+
+The script reads limited's arrival row for every board now; all 24 agree with the code
+to 1e-9: Goblin Guide 0.579208 on each board; Broadside Bombardiers 0.83723 x 0.42 x
+(1 - 0.1372) x 2 = 0.606763; Ball Lightning 1.428748; the others unchanged on limited.
+
+### The proof
+
+- `ruff check`, `ruff format --check`, `ty check`: clean. Every suite under an empty
+  HOME and cache (`body-slice-4/ci-6f7a0074.log`): mtg-utils 16,985 passed, 973
+  skipped; deck-wizard 10, cube-wizard 23, rules-lawyer 6, deck-strat 13, lgs-search 210,
+  deck-forge 3,023, proxy-printer 181, twohg-guide 12.
+- New and changed tests: the menace row and a flier with menace (Two-Headed Hellkite);
+  the carried boards (Goblin Guide 0.579208 on Brawl and Commander, `life_scale` 0.8 and
+  0.5); a body that sacrifices itself (Ball Lightning 1.428748, Spark Trooper, Hellspark
+  Elemental: priced, presence unread); Halam Djinn (shrinks itself) still unread; the
+  fact that every drawback is listed (Dandân, Sea Serpent); the coverage rows (Ball
+  Lightning's Haste covered and saying so, its Trample Z; Hazoret the Fervent's Haste Z).
+  Twelve mutations, each failing its test (`body-slice-4/mutations-fr1.txt`).
+- The quick comparison against main's baseline `09dff1b6…`
+  (`body-slice-4/quick-verdict-fr1.txt`): nothing the tuner reads moved (numbers, card
+  basics, link facts, lanes, need pages on both boards: 0 changed; table scan 31 rows
+  ok).
+- The coverage headline (a full dump of `6f7a0074` in the session scratch made by this
+  kit, `SRCHASH` `c1ac691d…`, the source's own; `coverage-rows` a no-op;
+  `body-slice-4/coverage-6f7a0074.txt`): unchanged from the slice as first built,
+  34.2% of nonland cards (3,807) and 40.0% of play weight covered, +78 cards (0.65%)
+  against main, all stated. The sacrificing bodies' Haste rows are now covered, but
+  their bodies stay unread, so no card changes class.

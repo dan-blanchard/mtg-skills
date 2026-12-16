@@ -27,23 +27,26 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   keywords (slice 8) next; haste is built (below).
 
 - **Haste, the arrival-turn attack: what body slice 4 left (ADR-0070's amendment of
-  that name).** `body_presence.arrival_attack` prices printed haste as the attack on the
-  arrival turn, in one opponent's life points (`Presence.arrival_attack`, never in the
-  win-chance value), with `life_scale` (20/25 Brawl, 20/40 Commander) for the value
-  layer; read by nothing. BEFORE ANYTHING READS IT: the unit (a life point is priced by
-  the value layer first); later turns' attacks are in the kind's rent already; stated: the
-  product, a blocked attack as 0 (trample's excess unread), menace on its kind's blocked
-  row and not the file's measured menace row (0.235 against 0.137: an odd offer), the
-  starting-life scale; carried: the attack rate and blocked shares on Brawl and Commander;
-  infect unread (poison, not life: an odd offer); the Brawl and Commander arrival is the
-  board's own (an odd offer). Known wrong: named keywords read as printed (Odric); an
-  unread body loses its attack (Ball Lightning and the end-step sacrificers); a body that
-  leaves at the end step reads its attack and a full presence (Viashino Sandsprinter);
-  power that grows as it attacks (Rubblebelt Rioters) and forced attacks (Zurgo
+  that name, with its fix round 1).** `body_presence.arrival_attack` prices printed haste
+  as the attack on the arrival turn, in one opponent's life points
+  (`Presence.arrival_attack`, never in the win-chance value), limited's total carried to
+  Brawl and Commander with `life_scale` (20/25, 20/40) offered for the value layer; a
+  menace body on the measured menace row; a body that only sacrifices itself makes its
+  attack (Ball Lightning) while its presence stays unread; read by nothing. BEFORE
+  ANYTHING READS IT: the unit (a life point is priced by the value layer first); later
+  turns' attacks are in the kind's rent already; the attack rate is E20's pooled 0.42, so
+  an arrival-turn attack is LIKELY UNDERSTATED (a replay measurement of haste creatures'
+  arrival-turn attack and block rates is being planned); stated: the product, a blocked
+  attack as 0 (trample's excess unread), a flier with menace on the smaller row, the
+  starting-life scale; infect unread (poison, not life). Known wrong: named keywords
+  read as printed (Odric, now on the menace row too); a body that leaves at the end step
+  reads its attack and a full presence (Viashino Sandsprinter); Ichorid reads a cast
+  arrival; power that grows as it attacks (Rubblebelt Rioters) and forced attacks (Zurgo
   Helmsmasher) read as printed and at 0.42; blockers the card hands the opponent as it
-  enters (Hunted Dragon, Clackbridge Troll) are not read; the inputs file's `blocked`
-  status string still says "held for slice 6"; dash and granted haste are the grants
-  family's; Commander damage is unread.
+  enters (Hunted Dragon, Clackbridge Troll); flash haste creatures (Deathleaper, Samut)
+  counted as cast in their own turn; arrival-turn lifelink and combat-damage triggers;
+  the inputs file's `blocked` status string still says "held for slice 6"; dash and
+  granted haste are the grants family's; Commander damage is unread.
 
 - **The body presence: what its slice left (ADR-0070's amendment "the body presence of
   a creature card", with its fix rounds 1 and 2).** `links/body_presence.py`,
