@@ -1,0 +1,822 @@
+"""The count of noncreature removals: the opposing artifacts, enchantments,
+planeswalkers, battles and lands a card removes over a game, per seen copy, in
+EVENTS (permanents removed), by kind; no worth.
+
+ADR-0070's amendment "the count of noncreature removals" (the design
+``drafts/design-removal-leftovers-and-tapped-lands.md`` PART A, slice A1). A
+SIBLING of the removal number (``impact.impact``), over the same leave links
+(``deaths.card_leave_links``): it never changes ``impact.counted_links`` or
+``impact.impact``, and nothing the tuner reads reads it.
+
+THE LINKS it reads (:func:`reads_link`): a leave link that is an effect, can take
+a permanent another player controls (``whose`` ``theirs`` or ``either``; on your
+own side ``either`` alone: a sacrifice of your own artifact is a payment, the
+design's slice A4), is no blink (an exile the same ability returns under your
+control is: ``deaths.kept_by_you``), no cleanup of the card's own tokens and not
+the card itself, and names a noncreature kind (its ``types``: ``Artifact``,
+``Enchantment``, ``Planeswalker``, ``Battle``, ``Land``, or ``Permanent`` for
+all five), with every narrowing one the supply reads (:func:`admitted`).
+
+THE SPLIT WITH THE REMOVAL NUMBER (the supply run's report, section 5: "NOT
+COUNTING ONE CREATURE TWICE"):
+
+* a link the removal number does not count (``DeathLink.creature`` false:
+  "destroy target artifact", "artifact or enchantment", "noncreature
+  permanent", a land, a planeswalker) is THIS number's: its noncreature kinds
+  (:attr:`Removed.kinds`) and, where it names artifacts or enchantments and no
+  "noncreature", the artifact and enchantment CREATURES it can take, which no
+  other number counts (:attr:`Removed.creatures`, "a creature removed");
+* a link the removal number counts (it can name a creature: "target
+  permanent", "nonland permanent", "artifact or creature") reads ONLY the
+  noncreature supply here, as :attr:`Removed.alternative`: the same uses the
+  removal number counts as creatures, read on what else they can take. An
+  alternative to the removal number's creature, never to be added to it, and
+  no coverage of its own (the removal number covers the link).
+
+ONE USE TAKES, on one player's board at the start of your own turn of use
+(``data/noncreature_supply.json``, :func:`supply`; its turn ``t`` the use's
+turn from the shared machinery, every turn pooled where the turn is not known,
+``impact._turn_known``): a sweep (reach ``all``) the MEAN COUNT of each kind it
+admits; any other use (a target, an "each opponent sacrifices", a forced
+choice) one permanent where there is one, the share of boards with at least
+one of the kinds it admits, split among them in a stated order (a planeswalker,
+a battle, an artifact or enchantment, an artifact or enchantment creature, a
+land: what a player aims at first), each group's share read where the supply
+measures it (an artifact or enchantment: the run's union; an artifact and an
+artifact creature: its union) and the groups independent of each other
+(stated). Only NONTOKEN permanents are a target (the run's rule). Each player
+the use reaches (each opponent, every player, one target of each opponent's)
+takes one board's. A use that picks several targets is read as one (a floor).
+
+HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
+(reused, never cloned): ``impact.uses_by_turn`` over the card's readings
+(``impact._readings``: an X or a count at its turn), the card's own stay
+(``impact.own_stay``), its summoning-sickness routes (``impact.wait_routes``),
+the count-once ceiling (``impact._at_its_rate``: counting once is a ceiling on
+the repeating reading), the one condition value and the weighed outcomes
+(``impact._chance``), the weighing of an ability's exclusive outcomes
+(``impact.outcomes_weighed``) and the summing over abilities and faces
+(``impact.best_by_ability``). A repeating use takes no more of a kind than the
+board holds at its last turn of use (stated). The removal number's measured
+level of a timed kill (``Board.kill_level``) is a creature kill's and is not
+read here.
+
+ON BRAWL AND COMMANDER (the run's carry marks): the share with a target
+CARRIES as a FLOOR; the counts do not, so a sweep reads its share with at
+least one (a floor: P(N >= 1) <= E[N]); battles carry nothing. The status of a
+part: ``measured`` (limited, one measured share or count), ``carried`` (Brawl
+and Commander), ``stated`` (a split over groups the supply measures apart).
+
+NOT READ (a link counted 0, with its word, :attr:`NoncreatureRemoved.left`):
+damage to a planeswalker or a battle (loyalty and defense are not recorded); a
+link of no type; a narrowing the supply cannot read (a mana value, a land
+type, a same-name rider); a rider on one object. A land removed is an event
+here; its WORTH in mana is a later decision (the design's A.2), as every
+kind's worth is the owner's (the design's question 1).
+
+Nothing reads this number yet but the proof kit's coverage row.
+"""
+
+from __future__ import annotations
+
+import functools
+import math
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+from mtg_utils._analysis.links.deaths import (
+    card_leave_links,
+    kept_by_you,
+    leave_arms_read,
+)
+from mtg_utils._analysis.links.impact import (
+    _at_its_rate,
+    _chance,
+    _readings,
+    _spell_face,
+    _turn_known,
+    arms_held,
+    best_by_ability,
+    bodies,
+    cast_value,
+    outcomes_weighed,
+    own_stay,
+    side_share,
+    spell_class,
+    stays_as,
+    uses_by_turn,
+    wait_routes,
+)
+from mtg_utils._analysis.links.impact import (
+    counted_links as removal_counted_links,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from mtg_utils._analysis.links.deaths import DeathLink
+    from mtg_utils._analysis.links.impact import Board, Side
+
+
+@functools.cache
+def supply() -> Mapping[str, Any]:
+    """The noncreature supply (``data/noncreature_supply.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/noncreature-supply/
+    noncreature_inputs.py`` from the supply run's own output files, each named
+    with its sha256 in ``meta.sources``; re-derived): by side, moment and own
+    turn, the share of states with at least one nontoken permanent of each
+    kind and the mean count, tokens apart, the carry marks."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/noncreature_supply.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+#: The kinds counted, in order.
+KINDS: tuple[str, ...] = ("artifact", "enchantment", "planeswalker", "battle", "land")
+
+
+class Kinds(NamedTuple):
+    """Permanents removed, by kind (events)."""
+
+    artifact: float = 0.0
+    enchantment: float = 0.0
+    planeswalker: float = 0.0
+    battle: float = 0.0
+    land: float = 0.0
+
+    def __add__(self, other: object) -> Kinds:  # type: ignore[override]
+        if not isinstance(other, Kinds):
+            return NotImplemented
+        return Kinds(*(a + b for a, b in zip(self, other, strict=True)))
+
+    def times(self, by: float) -> Kinds:
+        return Kinds(*(a * by for a in self))
+
+    @property
+    def total(self) -> float:
+        return sum(self)
+
+
+#: No permanent removed.
+NONE = Kinds()
+
+
+@dataclass(frozen=True)
+class Removed:
+    """One side's count over a game, per seen copy: :attr:`kinds`, the
+    noncreature permanents removed by the links the removal number does not
+    count; :attr:`creatures`, the artifact (``artifact``) and enchantment
+    (``enchantment``) creatures those links take ("a creature removed", no
+    other number counts them); :attr:`alternative`, what the links the removal
+    number counts take of the noncreature supply (an alternative to its
+    creature, never added to it). Each with its status (``measured`` /
+    ``carried`` / ``stated``, the worst input read; ``""`` for none) and words."""
+
+    kinds: Kinds = NONE
+    creatures: Kinds = NONE
+    alternative: Kinds = NONE
+    status: str = ""
+    creatures_status: str = ""
+    alternative_status: str = ""
+    words: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class NoncreatureRemoved:
+    """A card's count of noncreature removals on a board, per seen copy:
+    :attr:`theirs` (every opponent's, added) and :attr:`yours` apart, each
+    side's own reading as the removal number's sides are (a link that can
+    take either side's permanent is read on each), and the links counted 0
+    with why (``(word, verb)``)."""
+
+    theirs: Removed = Removed()
+    yours: Removed = Removed()
+    left: tuple[tuple[str, str], ...] = ()
+
+
+#: Words (a link counted 0, or a part's reading).
+NO_TYPE = "unsized: a permanent the link names no type for"
+LOYALTY = (
+    "unsized: damage to a planeswalker or battle (loyalty and defense are not recorded)"
+)
+UNREAD = "unsized: a narrowing the supply cannot read"
+RIDER = "unsized: a rider on one object"
+FLOOR = "carried: the share with a target a floor (Brawl, Commander)"
+SWEEP_FLOOR = (
+    "carried: a sweep read at its share with at least one (counts do not carry)"
+)
+NO_BATTLE = "carried: battles carry nothing"
+SPLIT = "stated: one target split over kinds the supply measures apart"
+AS_ONE = "stated: more than one target read as one (a floor)"
+CAPPED = "stated: a repeating use capped at the board's count at its last use"
+LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
+
+#: Status ranks: the worst input wins.
+_RANK: dict[str, int] = {
+    status: rank for rank, status in enumerate(("", "measured", "carried", "stated"))
+}
+
+#: The core types a link names -> the kinds it admits.
+_TYPE_KINDS: dict[str, tuple[str, ...]] = {
+    "Artifact": ("artifact",),
+    "Enchantment": ("enchantment",),
+    "Planeswalker": ("planeswalker",),
+    "Battle": ("battle",),
+    "Land": ("land",),
+    "Permanent": KINDS,
+}
+
+#: A "non-" narrowing of a core type: the kind it takes out.
+_NON: dict[str, str] = {
+    "Non:Artifact": "artifact",
+    "Non:Enchantment": "enchantment",
+    "Non:Planeswalker": "planeswalker",
+    "Non:Battle": "battle",
+    "Non:Land": "land",
+}
+
+#: A subtype narrowing the supply reads: the kind it narrows and its column.
+_SUBTYPES: dict[str, tuple[str, str]] = {
+    "Subtype:Equipment": ("artifact", "equip"),
+    "Subtype:Vehicle": ("artifact", "vehicle"),
+    "Subtype:Aura": ("enchantment", "aura"),
+    "Subtype:Saga": ("enchantment", "saga"),
+}
+
+#: Narrowings that change nothing here: the supply's kinds are nontoken.
+_NO_CHANGE: frozenset[str] = frozenset({"NonToken"})
+
+#: The supply's column of each kind (unnarrowed), and of each creature kind.
+_COLUMN: dict[str, str] = {
+    "artifact": "art",
+    "enchantment": "ench",
+    "planeswalker": "pw",
+    "battle": "battle",
+    "land": "land",
+}
+_CREATURE_COLUMN: dict[str, str] = {"artifact": "art_cre", "enchantment": "ench_cre"}
+
+
+class Admitted(NamedTuple):
+    """What a link can take, as the supply reads it: each noncreature kind with
+    its column, each creature kind with its column (a link the removal number
+    does not count, naming artifacts or enchantments and no "noncreature")."""
+
+    kinds: tuple[tuple[str, str], ...]
+    creatures: tuple[tuple[str, str], ...]
+
+
+def admitted(link: DeathLink) -> Admitted | str:
+    """The kinds ``link`` admits and their supply columns, or the word why the
+    supply cannot read it (:data:`NO_TYPE`, :data:`UNREAD`, :data:`RIDER`)."""
+    if link.rider:
+        return RIDER
+    kinds: list[str] = []
+    for one in link.types:
+        kinds.extend(k for k in _TYPE_KINDS.get(one, ()) if k not in kinds)
+    if not kinds:
+        return NO_TYPE
+    columns = dict(_COLUMN)
+    creature = not link.creature
+    narrowed_to: str | None = None
+    for token in link.narrowed:
+        if token in _NO_CHANGE:
+            continue
+        if token == "Non:Creature":
+            creature = False
+        elif token in _NON:
+            kinds = [k for k in kinds if k != _NON[token]]
+        elif token == "NotSupertype:Basic":
+            columns["land"] = "land_nonbasic"
+        elif token in _SUBTYPES and narrowed_to is None:
+            narrowed_to, column = _SUBTYPES[token]
+            columns[narrowed_to] = column
+            creature = False
+        else:
+            return UNREAD
+    if narrowed_to is not None:
+        kinds = [k for k in kinds if k == narrowed_to]
+    if not kinds:
+        return NO_TYPE
+    return Admitted(
+        tuple((k, columns[k]) for k in kinds),
+        tuple(
+            (k, _CREATURE_COLUMN[k])
+            for k in kinds
+            if creature and k in _CREATURE_COLUMN
+        ),
+    )
+
+
+def reads_link(link: DeathLink, side: Side) -> bool:
+    """Whether ``link`` is one this number reads on ``side`` (the module's
+    "THE LINKS"), whatever its narrowing."""
+    whose = ("theirs", "either") if side == "theirs" else ("either",)
+    return (
+        link.role == "effect"
+        and link.whose in whose
+        and (link.back != "blink" or kept_by_you(link))
+        and not link.tokens_only
+        and any(t in _TYPE_KINDS for t in link.types)
+    )
+
+
+def counted_links(card: dict, side: Side) -> list[DeathLink]:
+    """The card's links this number counts on ``side`` and the removal number
+    does not (``DeathLink.creature`` false), the removal number's held arms
+    held here too (``impact.arms_held``), in the built order; damage to a
+    planeswalker or a battle and the links the supply cannot read are left
+    (:func:`left_words`)."""
+    built = [
+        link
+        for link in card_leave_links(card, side_share(side))
+        if not link.creature and reads_link(link, side)
+    ]
+    held = arms_held(built, leave_arms_read(card))
+    return [
+        link
+        for link in held
+        if link.route not in _UNSIZED_ROUTES and isinstance(admitted(link), Admitted)
+    ]
+
+
+#: The routes the supply cannot size: a planeswalker's loyalty, a battle's defense.
+_UNSIZED_ROUTES: frozenset[str] = frozenset({"loyalty", "defense"})
+
+
+def link_word(link: DeathLink) -> str:
+    """Why this number counts ``link`` 0 by its own facts, or ``""``."""
+    if link.route in _UNSIZED_ROUTES:
+        return LOYALTY
+    got = admitted(link)
+    return got if isinstance(got, str) else ""
+
+
+def zero_word(link: DeathLink, board: Board) -> str:
+    """Why a link this number counts reads 0 on ``board`` by its own facts: a
+    battle alone where battles carry nothing (:data:`NO_BATTLE`), else ``""``
+    (the coverage row's word for a 0)."""
+    got = admitted(link)
+    if (
+        isinstance(got, Admitted)
+        and _board_status(board) != "measured"
+        and {k for k, _c in got.kinds} == {"battle"}
+        and not got.creatures
+    ):
+        return NO_BATTLE
+    return link_word(link)
+
+
+def _board_status(board: Board) -> str:
+    return str(supply()["meta"]["boards"].get(board.name, "carried"))
+
+
+def _turns() -> tuple[int, int]:
+    first, last = supply()["meta"]["turns"]
+    return int(first), int(last)
+
+
+def _cell(side: str, turn: int) -> Mapping[str, Any]:
+    return supply()["supply"][side]["start"][str(turn)]
+
+
+def _at(side: str, table: str, column: str, turn: float | None) -> float:
+    """The supply's ``table`` (``share`` / ``mean``) ``column`` for one
+    player's board on ``side`` at the start of your own turn ``turn``, a turn
+    between two read between them, clamped to the turns measured; with
+    ``None``, every turn pooled by its states."""
+    first, last = _turns()
+    if turn is None:
+        cells = [_cell(side, t) for t in range(first, last + 1)]
+        states = sum(c["states"] for c in cells)
+        return sum(c["states"] * c[table][column] for c in cells) / states
+    turn = min(max(float(turn), float(first)), float(last))
+    low = math.floor(turn)
+    high = min(low + 1, last)
+    frac = turn - low
+    return (
+        _cell(side, low)[table][column] * (1 - frac)
+        + _cell(side, high)[table][column] * frac
+    )
+
+
+#: The order a player aims one use at kinds in (stated): a planeswalker, a
+#: battle, an artifact or enchantment, an artifact or enchantment creature, a
+#: land.
+_AIM: tuple[str, ...] = ("planeswalker", "battle", "artifact", "enchantment", "land")
+
+
+class _Take(NamedTuple):
+    kinds: Kinds
+    creatures: Kinds
+    status: str
+    words: frozenset[str]
+
+
+def _worse(a: str, b: str) -> str:
+    return a if _RANK[a] >= _RANK[b] else b
+
+
+def one_board(
+    link: DeathLink, got: Admitted, side: str, turn: float | None, board: Board
+) -> _Take:
+    """What one use of ``link`` takes of ONE player's board on ``side`` at your
+    own turn ``turn`` (the module's "ONE USE TAKES")."""
+    carried = _board_status(board) != "measured"
+    words: set[str] = set()
+    status = "carried" if carried else "measured"
+    battle_out = carried
+    kinds = {k: c for k, c in got.kinds if not (battle_out and k == "battle")}
+    creatures = dict(got.creatures)
+    if battle_out and any(k == "battle" for k, _c in got.kinds):
+        words.add(NO_BATTLE)
+    if carried:
+        words.add(FLOOR)
+    if link.reach == "all":
+        # a sweep: the mean count of each kind (limited); its share with at
+        # least one where the counts do not carry
+        table = "share" if carried else "mean"
+        if carried:
+            words.add(SWEEP_FLOOR)
+        return _Take(
+            Kinds(**{k: _at(side, table, c, turn) for k, c in kinds.items()}),
+            Kinds(**{k: _at(side, table, c, turn) for k, c in creatures.items()}),
+            status,
+            frozenset(words),
+        )
+    if link.targets * link.mode_times > 1:
+        words.add(AS_ONE)
+    share = {k: _at(side, "share", c, turn) for k, c in kinds.items()}
+    # the groups a player aims at in order; each group's share and its split
+    # where the supply measures the group whole
+    groups: list[tuple[str, dict[str, float]]] = []
+    for k in ("planeswalker", "battle"):
+        if k in share:
+            groups.append(("", {k: share[k]}))
+    art_ench = [k for k in ("artifact", "enchantment") if k in share]
+    if (
+        art_ench == ["artifact", "enchantment"]
+        and kinds["artifact"] == "art"
+        and kinds["enchantment"] == "ench"
+    ):
+        union = _at(side, "share", "ae", turn)
+        groups.append(
+            (
+                "",
+                {
+                    "artifact": share["artifact"],
+                    "enchantment": union - share["artifact"],
+                },
+            )
+        )
+    else:
+        for k in art_ench:
+            groups.append(("", {k: share[k]}))
+    if creatures:
+        cre = {k: _at(side, "share", c, turn) for k, c in creatures.items()}
+        if (
+            list(cre) == ["artifact"]
+            and "artifact" in share
+            and kinds["artifact"] == "art"
+        ):
+            # the run's union of an artifact, creature or not: the creature
+            # share past a noncreature artifact, measured, joined to its group
+            union = _at(side, "share", "art_incl_cre", turn)
+            for i, (_g, parts) in enumerate(groups):
+                if "artifact" in parts:
+                    groups[i] = ("", {**parts, "~artifact": union - share["artifact"]})
+        else:
+            first = cre.get("artifact", 0.0)
+            second = (1 - first) * cre.get("enchantment", 0.0)
+            groups.append(
+                (
+                    "",
+                    {
+                        f"~{k}": v
+                        for k, v in (("artifact", first), ("enchantment", second))
+                        if k in cre
+                    },
+                )
+            )
+    if "land" in share:
+        groups.append(("", {"land": share["land"]}))
+    if len(groups) > 1:
+        words.add(SPLIT)
+        status = _worse(status, "stated")
+    left = 1.0
+    out: dict[str, float] = {}
+    for _g, parts in groups:
+        union = sum(parts.values())
+        for k, v in parts.items():
+            out[k] = out.get(k, 0.0) + left * v
+        left *= 1 - union
+    return _Take(
+        Kinds(**{k: v for k, v in out.items() if not k.startswith("~")}),
+        Kinds(**{k[1:]: v for k, v in out.items() if k.startswith("~")}),
+        status,
+        frozenset(words),
+    )
+
+
+def _players(link: DeathLink, side: str, board: Board) -> int:
+    """The boards one use takes from on ``side``: one of yours; of the
+    opponents', every one a sweep, an each-player edict or a target of each
+    opponent's reaches, else one."""
+    if side == "yours":
+        return 1
+    every = (
+        (link.reach == "all" and not link.one_player)
+        or link.each_player
+        or link.per_opponent
+    )
+    return board.opponents if every else 1
+
+
+def _uses(
+    card: dict, link: DeathLink, board: Board, side: Side
+) -> list[tuple[float, tuple[tuple[float, float], ...], DeathLink, bool]]:
+    """Each reading of ``link`` (``impact._readings``): its uses, how they fall
+    over your turns, the reading, and whether its turn is known
+    (``impact._turn_known``), as ``impact._card_link_impact`` reads them."""
+    board = own_stay(card, board)
+    made = bodies(card, board) if link.watched_made else None
+    value, stays = cast_value(card, link), stays_as(card)
+    face = _spell_face(card, link)
+    if face is not None:
+        value, stays = face, "adventure"
+    stays = spell_class(link, board, stays)
+    out = []
+    for read, at, turn in _readings(card, link, board, value):
+        count, by_turn = uses_by_turn(
+            read, at, board, side, stays, made, cast_turn=turn
+        )
+        if read.needs_copy:
+            count *= board.second_copy()
+            by_turn = tuple((t, u * board.second_copy()) for t, u in by_turn)
+        out.append((count, by_turn, read, _turn_known(read, board, stays)))
+    return out
+
+
+def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
+    """One route's reading of ``link`` on ``side``: its uses times what each
+    takes (:func:`one_board`, on each board it reaches), at the use's chance
+    (``impact._chance``); the least of its readings, as the removal number."""
+    got = admitted(link)
+    if not isinstance(got, Admitted):
+        return _Take(Kinds(), Kinds(), "", frozenset())
+    best: _Take | None = None
+    for count, by_turn, read, known in _uses(card, link, board, side):
+        players = _players(read, side, board)
+        if count <= 0:
+            take = _Take(Kinds(), Kinds(), "", frozenset())
+        elif known and by_turn:
+            parts = [
+                (used, one_board(read, got, side, turn, board))
+                for turn, used in by_turn
+            ]
+            take = _Take(
+                sum((p.kinds.times(used) for used, p in parts), Kinds()),
+                sum((p.creatures.times(used) for used, p in parts), Kinds()),
+                _status(p.status for _u, p in parts),
+                frozenset().union(*(p.words for _u, p in parts)),
+            )
+        else:
+            one = one_board(read, got, side, None, board)
+            take = _Take(
+                one.kinds.times(count),
+                one.creatures.times(count),
+                one.status,
+                one.words,
+            )
+        chance = _chance(read, board) * players
+        take = take._replace(
+            kinds=take.kinds.times(chance), creatures=take.creatures.times(chance)
+        )
+        if read.repeatable and by_turn:
+            take = _capped(take, got, side, by_turn, board, players)
+        if (
+            best is None
+            or take.kinds.total + take.creatures.total
+            < best.kinds.total + best.creatures.total
+        ):
+            best = take
+    return best or _Take(Kinds(), Kinds(), "", frozenset())
+
+
+def _capped(
+    take: _Take,
+    got: Admitted,
+    side: str,
+    by_turn: tuple[tuple[float, float], ...],
+    board: Board,
+    players: int,
+) -> _Take:
+    """A repeating use takes no more of a kind than the board holds at its
+    last turn of use (the mean count; the share where counts do not carry)."""
+    last = max(turn for turn, _used in by_turn)
+    table = "mean" if _board_status(board) == "measured" else "share"
+    there = Kinds(**{k: players * _at(side, table, c, last) for k, c in got.kinds})
+    there_c = Kinds(
+        **{k: players * _at(side, table, c, last) for k, c in got.creatures}
+    )
+    kinds = Kinds(*(min(a, b) for a, b in zip(take.kinds, there, strict=True)))
+    creatures = Kinds(
+        *(min(a, b) for a, b in zip(take.creatures, there_c, strict=True))
+    )
+    words = take.words | (
+        {CAPPED} if (kinds, creatures) != (take.kinds, take.creatures) else set()
+    )
+    return take._replace(kinds=kinds, creatures=creatures, words=words)
+
+
+def _status(statuses: Iterable[str]) -> str:
+    out = ""
+    for one in statuses:
+        out = _worse(out, one)
+    return out
+
+
+def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
+    """``link``'s count over a game on ``side`` for ``card``'s controller: each
+    route's reading at its weight (``impact.wait_routes``), counting once a
+    ceiling on the repeating reading (``impact._at_its_rate``)."""
+    kinds, creatures = Kinds(), Kinds()
+    status, words = "", frozenset[str]()
+    for weight, read in wait_routes(link, board, link.skip_wait):
+        once = _reading(card, read, board, side)
+        repeating = _at_its_rate(read, board)
+        if repeating is not None:
+            again = _reading(card, repeating, board, side)
+            if (
+                again.kinds.total + again.creatures.total
+                < once.kinds.total + once.creatures.total
+            ):
+                once = again
+        kinds += once.kinds.times(weight)
+        creatures += once.creatures.times(weight)
+        status = _worse(status, once.status)
+        words |= once.words
+    if kinds.land:
+        words |= {LAND_WORTH}
+    return _Take(kinds, creatures, status, words)
+
+
+def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:
+    """``link``'s permanents removed over a game on ``side``, every kind and
+    the creatures it takes added: the proof kit's coverage row reads it."""
+    got = link_removed(card, link, board, side)
+    return got.kinds.total + got.creatures.total
+
+
+class _Both(NamedTuple):
+    """A link's noncreature kinds and the creatures it takes, summed together
+    (a mode is chosen whole)."""
+
+    kinds: Kinds = Kinds()
+    creatures: Kinds = Kinds()
+
+    def __add__(self, other: object) -> _Both:  # type: ignore[override]
+        if not isinstance(other, _Both):
+            return NotImplemented
+        return _Both(self.kinds + other.kinds, self.creatures + other.creatures)
+
+    def times(self, by: float) -> _Both:
+        return _Both(self.kinds.times(by), self.creatures.times(by))
+
+    @property
+    def total(self) -> float:
+        return self.kinds.total + self.creatures.total
+
+    def flat(self) -> tuple[float, ...]:
+        return (*self.kinds, *self.creatures)
+
+
+def _summed(scored: list[tuple[_Both, DeathLink]], board: Board) -> _Both:
+    """A card's links summed as the removal number sums them: each ability's
+    weighed exclusive outcomes taken together (``impact.outcomes_weighed``,
+    part by part: it groups by the links alone, so every part is grouped
+    alike), then separate abilities added, the best within one (a mode
+    whole, its creatures with its kinds), the best face
+    (``impact.best_by_ability``)."""
+    if not scored:
+        return _Both()
+    width = len(KINDS)
+    columns = [
+        outcomes_weighed([(got.flat()[i], link) for got, link in scored], board)
+        for i in range(width + width)
+    ]
+    weighed = [
+        (
+            _Both(
+                Kinds(*(column[j][0] for column in columns[:width])),
+                Kinds(*(column[j][0] for column in columns[width:])),
+            ),
+            columns[0][j][1],
+        )
+        for j in range(len(columns[0]))
+    ]
+    return best_by_ability(
+        weighed,
+        board.event_rate,
+        zero=_Both(),
+        plus=_Both.__add__,
+        total=_total,
+        times=_Both.times,
+        worth=_worth,
+        floor=True,
+    )
+
+
+def _total(values: Iterable[_Both]) -> _Both:
+    out = _Both()
+    for value in values:
+        out += value
+    return out
+
+
+def _worth(value: _Both) -> float:
+    return value.total
+
+
+def _side(
+    card: dict, board: Board, side: Side
+) -> tuple[Removed, list[tuple[str, str]]]:
+    left: list[tuple[str, str]] = []
+    mine: list[tuple[_Take, DeathLink]] = []
+    for link in card_leave_links(card, side_share(side)):
+        if link.creature or not reads_link(link, side):
+            continue
+        word = link_word(link)
+        if word:
+            left.append((word, link.verb))
+    for link in counted_links(card, side):
+        mine.append((link_removed(card, link, board, side), link))
+    alternative: list[tuple[_Take, DeathLink]] = []
+    for link in counted_links_of_the_removal_number(card, side):
+        got = link_removed(card, link, board, side)
+        alternative.append((got._replace(creatures=Kinds()), link))
+    own = _summed([(_Both(t.kinds, t.creatures), link) for t, link in mine], board)
+    other = _summed([(_Both(t.kinds), link) for t, link in alternative], board)
+    return (
+        Removed(
+            kinds=own.kinds,
+            creatures=own.creatures,
+            alternative=other.kinds,
+            status=_status(t.status for t, _l in mine if t.kinds.total),
+            creatures_status=_status(t.status for t, _l in mine if t.creatures.total),
+            alternative_status=_status(
+                t.status for t, _l in alternative if t.kinds.total
+            ),
+            words=tuple(
+                sorted(frozenset().union(*(t.words for t, _l in (*mine, *alternative))))
+            ),
+        ),
+        left,
+    )
+
+
+def counted_links_of_the_removal_number(card: dict, side: Side) -> list[DeathLink]:
+    """The removal number's counted links (``impact.counted_links``) on
+    ``side`` that this number reads on the noncreature supply
+    (:attr:`Removed.alternative`)."""
+    return [
+        link
+        for link in removal_counted_links(card, share=side_share(side))
+        if reads_link(link, side)
+        and link.route not in _UNSIZED_ROUTES
+        and isinstance(admitted(link), Admitted)
+    ]
+
+
+def permanents_removed(card: dict, board: Board) -> NoncreatureRemoved:
+    """The noncreature permanents ``card`` is expected to remove over a game
+    on ``board``, per seen copy, in events by kind (:class:`NoncreatureRemoved`;
+    the module's rules). Theirs and yours apart; no worth."""
+    theirs, left_theirs = _side(card, board, "theirs")
+    yours, left_yours = _side(card, board, "yours")
+    return NoncreatureRemoved(
+        theirs=theirs,
+        yours=yours,
+        left=tuple(dict.fromkeys((*left_theirs, *left_yours))),
+    )
+
+
+__all__ = [
+    "KINDS",
+    "Admitted",
+    "Kinds",
+    "NoncreatureRemoved",
+    "Removed",
+    "admitted",
+    "counted_links",
+    "link_events",
+    "link_removed",
+    "link_word",
+    "one_board",
+    "permanents_removed",
+    "reads_link",
+    "supply",
+    "zero_word",
+]
