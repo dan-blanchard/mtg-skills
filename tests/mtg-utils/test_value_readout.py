@@ -175,6 +175,16 @@ def test_a_family_gives_its_figures_in_its_own_units(label, name):
     assert {f.unit for f in figures} <= set(fam.units)
 
 
+def test_a_counterspells_inferred_stops_are_marked_inferred():
+    """Essence Scatter on limited: the measured stops measured (its own curve), the
+    inferred term apart with its own status, never measured (the review's D)."""
+    parts = _parts(_family(_read("Essence Scatter", LIMITED), "counterspells"))
+    assert set(parts) == {"measured", "inferred"}
+    assert parts["measured"].status == "measured"
+    assert parts["inferred"].status == fm.INFERRED
+    assert vr.MARKS[fm.INFERRED] in vr.LEGEND[1]
+
+
 # ── nothing adds across units ────────────────────────────────────────────────────
 def test_the_records_hold_no_field_that_sums():
     """The record's fields are pinned: a figure has ONE unit, and nothing at the

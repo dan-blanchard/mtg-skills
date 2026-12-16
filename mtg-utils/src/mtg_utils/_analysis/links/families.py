@@ -157,6 +157,11 @@ UNITS: tuple[str, ...] = (
     WIN_POINTS,
 )
 
+#: The status of a modelled part the readout shows beside a measured one and never adds
+#: to it (the counter number's inferred term: the owner's rule, every stop figure is
+#: measured plus inferred, never summed).
+INFERRED = "inferred"
+
 #: A figure's status where its family records none for it (the removal, mana-made
 #: and token numbers: the backlog's "says for each input whether it is measured,
 #: carried or stated").
@@ -389,19 +394,22 @@ def _life_read(
 def _counter_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """The measured stops, and the inferred term as a part apart (never added)."""
+    """The measured stops, its input the curve's status, and the inferred term as a
+    part apart (never added), its status :data:`INFERRED` whatever the curve: the
+    number gives both parts the curve's status (``Part.status`` says which curve
+    was read), but the inferred term is a modelled share, never an observed stop."""
     got = cn.spells_stopped(card, board)
-    return tuple(
+    measured = got.measured
+    status = (
+        None
+        if measured.status == cn.UNSIZED
+        else COUNTER_INPUT.get(measured.status, "stated")
+    )
+    return (
+        Figure("measured", measured.value, SPELLS_STOPPED, status, measured.why),
         Figure(
-            name,
-            part.value,
-            SPELLS_STOPPED,
-            None
-            if part.status == cn.UNSIZED
-            else COUNTER_INPUT.get(part.status, "stated"),
-            part.why,
-        )
-        for name, part in (("measured", got.measured), ("inferred", got.inferred))
+            "inferred", got.inferred.value, SPELLS_STOPPED, INFERRED, got.inferred.why
+        ),
     )
 
 

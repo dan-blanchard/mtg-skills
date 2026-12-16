@@ -36,7 +36,12 @@ from mtg_utils._analysis.links.impact import BOARDS, Board
 READ = frozenset({ac.A, ac.G, ac.N, ac.R})
 
 #: The marks a table cell carries for a figure's status (measured carries none).
-MARKS: dict[str, str] = {"carried": "†", "stated": "*", fm.UNRECORDED: "?"}
+MARKS: dict[str, str] = {
+    "carried": "†",
+    "stated": "*",
+    fm.INFERRED: "~",
+    fm.UNRECORDED: "?",
+}
 
 #: The words a family with links and no number gives.
 NO_NUMBER = "no number yet"
@@ -188,8 +193,10 @@ LEGEND = (
     ),
     (
         "Marks: † carried (measured in another format; how often is read here, the "
-        "worth carried), * stated (chosen, not measured), ? unrecorded (the family "
-        "records no status for this number yet); no mark: measured."
+        "worth carried), * stated (chosen, not measured), ~ inferred (a modelled "
+        "share beside a measured part, never added to it: the counterspells' "
+        "inferred stops), ? unrecorded (the family records no status for this "
+        "number yet); no mark: measured."
     ),
     (
         "not read: the card's abilities no number reads (the coverage query's "
