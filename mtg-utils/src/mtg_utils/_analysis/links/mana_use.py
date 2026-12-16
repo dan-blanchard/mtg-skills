@@ -73,6 +73,10 @@ LAND_EXTRA = "a land's own extra mana: slice M5's"
 LAND_TAKEN = "a land taken as it enters: its net is slice M5's"
 #: An X in the source, or an open count ("any number"): its amount is not read here.
 X_AMOUNT = "an X or open amount: not in this slice"
+#: A land given up for each land put (Crop Rotation, Knight of the Reliquary): no
+#: extra land, as the run counts a fetch land's swap ("nets 0 by construction"); a
+#: land's own swap (a fetch land) keeps the land drop's word.
+SWAP = "a land given up for each land put: no extra land"
 #: Lands there for one turn (Will Riker, First in the Field): the run counts out the
 #: lands that arrived that turn, so their mana is not in the table.
 ONE_TURN = "a land put for one turn: not in the table"
@@ -128,6 +132,13 @@ def link_word(link: ManaLink) -> str:
             return RITUAL
     if link.kind == "land" and link.temporary:
         return ONE_TURN
+    if (
+        link.kind == "land"
+        and not link.land_source
+        and link.amount is not None
+        and link.lands_lost >= link.amount
+    ):
+        return SWAP
     return ""
 
 

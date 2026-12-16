@@ -186,6 +186,19 @@ def test_a_tap_granted_to_a_land_is_the_lands_own_mana():
     assert mi.mana_made(card, COMMANDER) == 0
 
 
+@pytest.mark.parametrize("name", ["Burnished Hart", "Wayfarer's Bauble"])
+def test_a_land_put_by_a_use_that_asks_mana_pays_it(name):
+    """The mana a use asks ({3} and a sacrifice: Burnished Hart) is spent: it is taken
+    off the lands' mana that had a use, each turn floored at nothing (a use its
+    controller chooses); as built, in full (an odd offer for the owner)."""
+    card = _card(name)
+    (link,) = [lk for lk in mi.counted_links(card) if lk.kind == "land"]
+    share = mu._Shares(COMMANDER)
+    paid = mi.link_mana(link, card, COMMANDER, share=share)
+    free = mi.link_mana(link, card, COMMANDER, share=share, gross=True)
+    assert 0 < paid < free
+
+
 # ── the record: parts never summed ─────────────────────────────────────────────────
 def test_the_record_holds_its_parts_and_no_total():
     assert mu.ManaUsed._fields == (
@@ -232,6 +245,8 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
         ("Will Riker, First in the Field", mu.ONE_TURN),
         ("Simic Growth Chamber", mu.LAND_TAKEN),
         ("Lotus Field", mu.LAND_TAKEN),
+        ("Crop Rotation", mu.SWAP),
+        ("Knight of the Reliquary", mu.SWAP),
     ],
 )
 def test_a_link_the_table_does_not_hold_reads_nothing_with_its_word(name, word):
