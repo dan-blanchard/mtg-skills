@@ -88,12 +88,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
-- **The cost-change family's links: what its slice left (ADR-0070's amendment "the
-  BEFORE A NUMBER READS THEM (the review, the amendment's last section): offering and strive with no link and the keyword roster no gate; Power Artifact's enchanted artifact read as every artifact; phase's `Other` / `Unknown` static modes classed "no cost change"; Elite Spellbinder, Ghostly Prison and Smothering Tithe in no tax view; the views by the coordinator's G184 (a `symmetric` fact; emerge and offering as reductions; `taxes_you`).
-  cost-change family's links").** Built and read by nothing: `links/cost_changes.py`
-  (`CostLink`, `card_cost_links`) and the views `reduces_your_costs`,
-  `discounts_itself`, `taxes_opponents`, `pays_instead`. The number is the next slice
-  (the amendment's "What the number will need").
+- **The cost-change family's links: what its slice left (ADR-0070's amendments "the
+  cost-change family's links" and "the cost links: the review's faults fixed at their
+  cause").** Built and read by nothing: `links/cost_changes.py` (`CostLink`,
+  `card_cost_links`) and the views `reduces_your_costs`, `reduces_everyones_costs`,
+  `discounts_itself`, `taxes_opponents`, `taxes_you`, `pays_instead`. The number is the
+  next slice (the first amendment's "What the number will need").
 
   No link (phase leaves the clause unparsed or drops it): Kaza, Roil Chaser; Maelstrom
   Muse; Draconic Debut; Xho Cai, Flickering Talon; Tezzeret, Betrayer of Flesh; Will
@@ -103,11 +103,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   A spell filter phase drops ("from anywhere other than your hand": Bilbo, Thief in the
   Night, Savvy Trader; "with the chosen name": Anointed Peacekeeper, Curse of Silence;
   "you don't own": Gonti, Canny Acquisitor; "face-down": Goblin Maskmaker; "the next
-  planeswalker spell": Sparks Ablaze; Accursed Witch's back face).
+  planeswalker spell": Sparks Ablaze; Accursed Witch's back face; "you drew": Captain
+  Eberhart, read as symmetric).
 
   Also open: `counts` is the family's own token, not the mana links' (`mana._counts`
-  takes a `Ref`); a granted "This spell costs less" keeps no narrowing of its own;
-  the six odd offers wait for a decision.
+  takes a `Ref`); a granted "This spell costs less" keeps no narrowing of its own and is
+  read as yours (Teferi's Contingency's raise on the countered spell's controller's cards
+  sits in `taxes_you`); two affinity filters read phase's own words
+  (`Historic permanent`, Sojourner's Enforcermite's `Affinity`).
 - **The graveyard-moves family: what its slice left (ADR-0070's amendment "the
   graveyard-moves family: its links and its number").** Built and read by nothing:
   `links/graveyard_moves.py`, the views `hates_graveyards`, `exiles_own_graveyard`,
