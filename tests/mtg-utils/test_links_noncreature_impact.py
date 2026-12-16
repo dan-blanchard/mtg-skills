@@ -171,6 +171,22 @@ def test_one_target_takes_no_more_permanents_than_its_casts(name, casts, board):
         _within(got.kinds.total + got.creatures.total, hand)
 
 
+def test_a_repeatable_ability_never_reads_the_held_share():
+    """G195 and the review's G, H: "{T}: Destroy target Aura attached to a
+    creature." (Devout Harpist) is a repeatable ability, its once reading only
+    the count-once ceiling on its repeating reading; it is never held for a
+    target, so the held share cannot switch the ceiling over: main
+    21bbbfe5's single-turn reading at its cast turn, a stated floor
+    (``noncreature-held/census-before.jsonl``: enchantment 0.08162, the
+    enchantment creatures 0.00970)."""
+    got = permanents_removed(test_card("Devout Harpist"), LIMITED).theirs
+    assert HELD not in got.words
+    assert TIMED_FLOOR in got.words
+    assert got.status == got.creatures_status == "stated"
+    _within(got.kinds.enchantment, 0.08162)
+    _within(got.creatures.enchantment, 0.00970)
+
+
 def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():
     """ "When this creature enters, you may destroy target Equipment." (Acid Web
     Spider): the held reading measures no Equipment alone (the owner's rule),

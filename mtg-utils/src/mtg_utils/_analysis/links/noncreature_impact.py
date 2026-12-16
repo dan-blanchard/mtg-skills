@@ -72,12 +72,14 @@ turn, a STATED FLOOR (:data:`TIMED_FLOOR`); the artifact or enchantment
 creatures past a held union read the single-turn creature share scaled to
 the part the held union leaves (:data:`HELD_CREATURES`, stated). An
 untimed use (a repeating trigger, a repeating activated ability) reads the
-single-turn share on each turn of use, measured. The held share is read on
-LIMITED'S BOARD ALONE (the coordinator's G194): how often a target exists is
-a timing figure, limited's ``1 - H`` is almost all "the game ended first", an
-end every opponent's board shares, so it is never lifted over several boards;
-on Brawl and Commander the held reading is unsized (:data:`HELD_UNSIZED`)
-and the use keeps the single-turn reading at its cast turn.
+single-turn share on each turn of use, measured, and its once reading (the
+count-once ceiling) is never held (G195: a repeatable ability never reads
+the held share). The held share is read on LIMITED'S BOARD ALONE (the
+coordinator's G194): how often a target exists is a timing figure, limited's
+``1 - H`` is almost all "the game ended first", an end every opponent's board
+shares, so it is never lifted over several boards; on Brawl and Commander the
+held reading is unsized (:data:`HELD_UNSIZED`) and the use keeps the
+single-turn reading at its cast turn.
 
 HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 (reused, never cloned): ``impact.uses_by_turn`` over the card's readings
@@ -812,10 +814,14 @@ def _use_take(
     return single
 
 
-def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
+def _reading(
+    card: dict, link: DeathLink, board: Board, side: Side, *, hold: bool
+) -> _Take:
     """One route's reading of ``link`` on ``side``: its uses times what each
     takes (:func:`one_board`, on each board it reaches), at the use's chance
-    (``impact._chance``); the least of its readings, as the removal number."""
+    (``impact._chance``); the least of its readings, as the removal number.
+    A timed single-target use is held for a target only where ``hold``: never
+    for an ability the number also reads repeating (G195)."""
     got = admitted(link)
     if not isinstance(got, Admitted):
         return _Take(Kinds(), Kinds(), "", frozenset())
@@ -827,7 +833,7 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
             take = _Take(Kinds(), Kinds(), "", frozenset())
         elif known and by_turn:
             moment = "instant" if _at_instant_speed(card, read) else "start"
-            held = _levelled(read, board)
+            held = hold and _levelled(read, board)
 
             parts = [
                 (
@@ -922,15 +928,19 @@ def _status(statuses: Iterable[str]) -> str:
 def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
     """``link``'s count over a game on ``side`` for ``card``'s controller: each
     route's reading at its weight (``impact.wait_routes``), counting once a
-    ceiling on the repeating reading (``impact._at_its_rate``)."""
+    ceiling on the repeating reading (``impact._at_its_rate``). A link the
+    number reads repeating (a repeat reading exists: Goblin Tinkerer's "{R},
+    {T}: Destroy target artifact") is a REPEATABLE ability: its once reading
+    is never held for a target (G195), it keeps the single-turn reading at
+    its cast turn, so the held share cannot switch the ceiling over."""
     kinds, creatures = Kinds(), Kinds()
     status, words = "", frozenset[str]()
     kstatus = cstatus = ""
     for weight, read in wait_routes(link, board, link.skip_wait):
-        once = _reading(card, read, board, side)
         repeating = _at_its_rate(read, board)
+        once = _reading(card, read, board, side, hold=repeating is None)
         if repeating is not None:
-            again = _reading(card, repeating, board, side)
+            again = _reading(card, repeating, board, side, hold=False)
             if (
                 again.kinds.total + again.creatures.total
                 < once.kinds.total + once.creatures.total
