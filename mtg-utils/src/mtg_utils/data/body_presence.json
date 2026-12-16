@@ -104,7 +104,7 @@
    "last": 20
   },
   "tail_rule": "STATED: rho(u) = rho(12) for every own turn u past 12 (13+ has no rate offered, as the average); rho(12) = r(12) / sum_{u=12..20} s(u | 12)",
-  "not_offered_rule": "the owner's decision 2: where A or A' disagrees with B, the smallest in magnitude of B, A, A' when all three share a sign, else 0; status 'stated'",
+  "not_offered_rule": "the owner's decision 2: where A or A' disagrees with B, the smallest in magnitude of B, A, A' when all three share a sign, else 0; status 'stated'. A kind cell is labelled by its own turn's routes; a KEYWORD cell by its turn band's label (kw-table.csv, the coordinator's G182), the cautious end taken of the turn's own routes",
   "statuses": {
    "held": "association, deck and pilot held",
    "thin": "under a floor (20,000 creature-turns, 2,000 games, 500 decks), read, counted apart",
@@ -5883,7 +5883,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "2": {
       "r": 1.272438495401466,
@@ -5895,7 +5896,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "3": {
       "r": 1.3135883099474892,
@@ -5907,7 +5909,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "4": {
       "r": 1.229076244702706,
@@ -5919,7 +5922,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "5": {
       "r": 1.4944070108070613,
@@ -5931,7 +5935,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "6": {
       "r": 1.485974394783796,
@@ -5943,7 +5948,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "7": {
       "r": 1.9195388452261566,
@@ -5955,7 +5961,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 1.7436607321811717,
@@ -5967,7 +5974,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 1.7091332665863097,
@@ -5979,7 +5987,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 1.6989337888411733,
@@ -5991,7 +6000,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 2.116673571909742,
@@ -6003,7 +6013,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
       "r": 1.387942411933357,
@@ -6013,9 +6024,10 @@
       "A1": 1.990530821695689,
       "states_A": 853385,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -6041,7 +6053,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": 1.095986092822594,
@@ -6053,7 +6066,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 2.3902078636874906,
@@ -6065,7 +6079,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 2.5801457251153246,
@@ -6077,7 +6092,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 2.5015738315169345,
@@ -6089,7 +6105,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 2.4769428317634405,
@@ -6101,7 +6118,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 2.3447272776545653,
@@ -6111,9 +6129,10 @@
       "A1": 3.024666820831834,
       "states_A": 4933953,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
-      "dropped_in_rows": []
+      "label": "no rate offered",
+      "status": "stated",
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 2.2866560022215743,
@@ -6125,7 +6144,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "9": {
       "r": 2.466845701954625,
@@ -6137,7 +6157,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "10": {
       "r": 2.474031433810687,
@@ -6149,7 +6170,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": 2.001410698479874,
@@ -6161,7 +6183,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": 2.0353272990137965,
@@ -6173,7 +6196,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -6199,7 +6223,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": 3.0947966858266884,
@@ -6211,7 +6236,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 1.4984115884961628,
@@ -6223,7 +6249,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 1.708517694454298,
@@ -6235,7 +6262,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 1.872911614600404,
@@ -6247,7 +6275,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 2.011724839734643,
@@ -6259,7 +6288,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 1.475515609472893,
@@ -6271,7 +6301,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "8": {
       "r": 1.359017420539788,
@@ -6283,7 +6314,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "9": {
       "r": 1.3660618347056386,
@@ -6295,7 +6327,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "10": {
       "r": 1.2155200124633325,
@@ -6307,7 +6340,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": 1.1554968858977421,
@@ -6319,7 +6353,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": 1.1657076457450313,
@@ -6331,7 +6366,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -6357,7 +6393,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": 1.3089841501591164,
@@ -6369,7 +6406,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 2.1517996396976744,
@@ -6381,7 +6419,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 1.9568887240477013,
@@ -6393,7 +6432,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 1.902631162595147,
@@ -6405,7 +6445,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 1.7911690222043228,
@@ -6417,7 +6458,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 1.8602515073142496,
@@ -6429,7 +6471,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 1.7890992478463221,
@@ -6441,7 +6484,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 1.6221356138385497,
@@ -6453,19 +6497,21 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
-      "r": 1.4610646353808803,
+      "r": 1.1837120177350107,
       "r_B": 1.4610646353808803,
       "se": 0.14480589730943016,
       "A": 1.1837120177350107,
       "A1": 1.2221656185384737,
       "states_A": 1963194,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
-      "dropped_in_rows": []
+      "label": "no rate offered",
+      "status": "stated",
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 1.0706024221389958,
@@ -6477,7 +6523,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": 0.7129064030983028,
@@ -6489,7 +6536,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -6515,7 +6563,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": 1.3517401507826117,
@@ -6527,19 +6576,21 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
-      "r": 0.6235255142049263,
+      "r": 0.8501905153939232,
       "r_B": 0.8501905153939232,
       "se": 0.1368570373772662,
       "A": 0.7252690945487602,
       "A1": 0.6235255142049263,
       "states_A": 6631609,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "4": {
       "r": 0.5479858392327087,
@@ -6551,7 +6602,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 0.8775990298851033,
@@ -6563,7 +6615,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 1.2707894627090963,
@@ -6575,7 +6628,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 1.6567125875627415,
@@ -6587,7 +6641,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 1.8619067922868886,
@@ -6599,7 +6654,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 2.0271865335187966,
@@ -6611,7 +6667,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 2.20900150509803,
@@ -6623,7 +6680,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 2.0886197708139513,
@@ -6635,7 +6693,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
       "r": 1.9050626993586328,
@@ -6647,7 +6706,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      }
     },
     "kind_mix": {
@@ -6673,7 +6733,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": -1.5829949272778563,
@@ -6685,7 +6746,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": -1.25631318941938,
@@ -6695,9 +6757,10 @@
       "A1": -1.781948153680113,
       "states_A": 6631609,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "4": {
       "r": -0.6631989821062374,
@@ -6709,7 +6772,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "5": {
       "r": -0.4043754384757767,
@@ -6721,7 +6785,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "6": {
       "r": 0.0,
@@ -6733,7 +6798,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "7": {
       "r": 0.0,
@@ -6745,7 +6811,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "8": {
       "r": 0.0,
@@ -6757,7 +6824,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "9": {
       "r": 0.0,
@@ -6769,7 +6837,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "10": {
       "r": 0.0,
@@ -6781,7 +6850,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": 0.0,
@@ -6793,7 +6863,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": 0.0,
@@ -6805,7 +6876,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -6831,7 +6903,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "2": {
       "r": 2.6335116269887004,
@@ -6841,21 +6914,23 @@
       "A1": 2.6585915187593336,
       "states_A": 6643661,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
-      "dropped_in_rows": []
+      "label": "no rate offered",
+      "status": "stated",
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
-      "r": 3.048524936576033,
+      "r": 2.930485987425522,
       "r_B": 3.048524936576033,
       "se": 0.2451781970473528,
       "A": 3.1022982990532673,
       "A1": 2.930485987425522,
       "states_A": 6631609,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
-      "dropped_in_rows": []
+      "label": "no rate offered",
+      "status": "stated",
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 2.017825881243885,
@@ -6867,7 +6942,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "5": {
       "r": 1.6619084446468462,
@@ -6879,7 +6955,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "6": {
       "r": 1.5505997923186992,
@@ -6891,7 +6968,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "7": {
       "r": 1.5452863115914655,
@@ -6903,7 +6981,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "8": {
       "r": 1.6038040099428805,
@@ -6915,7 +6994,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "9": {
       "r": 1.772297320583574,
@@ -6927,7 +7007,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "10": {
       "r": 1.566265810394921,
@@ -6939,7 +7020,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": 1.7956054939884183,
@@ -6951,7 +7033,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": 2.2144305873749137,
@@ -6963,7 +7046,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -6986,12 +7070,13 @@
       "A": null,
       "A1": null,
       "states_A": 0,
-      "label": "not identified",
+      "label": "association, deck and pilot held",
       "status": "not identified",
       "dropped_in_rows": [
        1010,
        1011
-      ]
+      ],
+      "label_turn": "not identified"
      },
      "2": {
       "r": 4.169620880620075,
@@ -7003,7 +7088,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 6.218752604796047,
@@ -7015,7 +7101,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 5.755958247027307,
@@ -7027,7 +7114,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 5.468802529358116,
@@ -7039,7 +7127,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 5.290239723777114,
@@ -7051,7 +7140,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 5.096008324223032,
@@ -7063,7 +7153,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 4.806018157925605,
@@ -7075,7 +7166,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 4.297696549165492,
@@ -7087,7 +7179,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 4.268301737688029,
@@ -7099,7 +7192,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 3.8605745604439647,
@@ -7111,7 +7205,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
       "r": 3.644164699565147,
@@ -7123,7 +7218,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      }
     },
     "kind_mix": {
@@ -7140,16 +7236,17 @@
    "defender": {
     "turns": {
      "1": {
-      "r": 0.0,
+      "r": -0.8345111871175281,
       "r_B": -0.8345111871175281,
       "se": 0.4485056105461486,
       "A": 0.01558479838119746,
       "A1": 0.09093181355533665,
       "states_A": 6644884,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "2": {
       "r": -4.663189915327439,
@@ -7161,7 +7258,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": -3.218097868820091,
@@ -7173,7 +7271,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": -1.6481829895650228,
@@ -7185,7 +7284,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "5": {
       "r": -1.3341755886816025,
@@ -7197,7 +7297,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "6": {
       "r": -0.9824855848917349,
@@ -7209,7 +7310,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "7": {
       "r": -0.9550544812875671,
@@ -7221,7 +7323,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "8": {
       "r": -0.7782347290439997,
@@ -7233,7 +7336,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "9": {
       "r": -0.6450600489394371,
@@ -7245,7 +7349,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "10": {
       "r": -0.44659988544750695,
@@ -7257,7 +7362,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": -0.22085526357560845,
@@ -7269,7 +7375,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": -0.12550271253284118,
@@ -7281,7 +7388,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -7300,18 +7408,19 @@
    "menace": {
     "turns": {
      "1": {
-      "r": 0.0,
+      "r": -0.31270692459788674,
       "r_B": -0.31270692459788674,
       "se": 0.4125971736485128,
       "A": 0.04013243074486352,
       "A1": 0.015662549938421522,
       "states_A": 26357,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
+      "label": "association, deck and pilot held",
+      "status": "held",
       "dropped_in_rows": [
        1011
-      ]
+      ],
+      "label_turn": "no rate offered"
      },
      "2": {
       "r": 1.168161177497399,
@@ -7323,7 +7432,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 1.338612551975962,
@@ -7335,7 +7445,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 1.8770693604726834,
@@ -7347,7 +7458,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 2.0423500236518755,
@@ -7359,7 +7471,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 2.104281484134134,
@@ -7371,7 +7484,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 2.3676306027093785,
@@ -7383,7 +7497,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 2.528106393054883,
@@ -7395,7 +7510,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 2.5954815603852883,
@@ -7407,7 +7523,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 2.5357424958850534,
@@ -7419,7 +7536,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 2.913552693186342,
@@ -7431,7 +7549,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
       "r": 2.9625952604925962,
@@ -7443,7 +7562,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      }
     },
     "kind_mix": {
@@ -7460,42 +7580,45 @@
    "deathtouch": {
     "turns": {
      "1": {
-      "r": -4.160636332462789,
+      "r": -3.7282412237255036,
       "r_B": -4.160636332462789,
       "se": 0.3962897844709521,
       "A": -3.7282412237255036,
       "A1": -3.7466873214909775,
       "states_A": 27818,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
+      "label": "no rate offered",
+      "status": "stated",
       "dropped_in_rows": [
        1011
-      ]
+      ],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
-      "r": -0.7342244335312954,
+      "r": -0.5622434145570466,
       "r_B": -0.7342244335312954,
       "se": 0.19108336795249725,
       "A": -0.5622434145570466,
       "A1": -0.5771209738255222,
       "states_A": 112157,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
-      "dropped_in_rows": []
+      "label": "no rate offered",
+      "status": "stated",
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
-      "r": 0.7357231331343969,
+      "r": 0.7221770986561249,
       "r_B": 0.7357231331343969,
       "se": 0.13558760425401062,
       "A": 0.7537260084033334,
       "A1": 0.7221770986561249,
       "states_A": 204807,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
-      "dropped_in_rows": []
+      "label": "no rate offered",
+      "status": "stated",
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 1.3527224246078702,
@@ -7507,7 +7630,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 1.5499667918096327,
@@ -7519,7 +7643,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 1.7231014318484,
@@ -7531,7 +7656,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 1.862317080406509,
@@ -7543,7 +7669,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 2.0407148536067456,
@@ -7555,7 +7682,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 2.383898532712058,
@@ -7567,7 +7695,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 2.583219797910172,
@@ -7579,7 +7708,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 2.6573758328803385,
@@ -7591,7 +7721,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
       "r": 2.651729299923242,
@@ -7603,7 +7734,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      }
     },
     "kind_mix": {
@@ -7631,7 +7763,8 @@
       "status": "held",
       "dropped_in_rows": [
        1011
-      ]
+      ],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": 4.493855997342029,
@@ -7643,7 +7776,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 2.554124285265668,
@@ -7655,7 +7789,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 2.577225030942511,
@@ -7667,7 +7802,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 2.6666456107229095,
@@ -7679,7 +7815,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 2.7299209984408117,
@@ -7691,7 +7828,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 2.5275664300169467,
@@ -7703,7 +7841,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 2.3529553663141205,
@@ -7715,7 +7854,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 2.0263707998977223,
@@ -7727,7 +7867,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 1.927863289276845,
@@ -7739,7 +7880,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 1.6709791270234364,
@@ -7751,7 +7893,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
       "r": 0.8327396872377367,
@@ -7761,9 +7904,10 @@
       "A1": 1.4534601208019828,
       "states_A": 73338,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -7787,11 +7931,12 @@
       "A1": 0.8436450790328484,
       "states_A": 14279,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
+      "label": "association, deck and pilot held",
+      "status": "held",
       "dropped_in_rows": [
        1011
-      ]
+      ],
+      "label_turn": "no rate offered"
      },
      "2": {
       "r": 1.2241601950651098,
@@ -7803,7 +7948,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 1.9130942170242162,
@@ -7815,7 +7961,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 1.7290376173389095,
@@ -7827,7 +7974,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 1.5271846552160906,
@@ -7839,7 +7987,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 1.3721027351393829,
@@ -7851,7 +8000,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 1.0580503647786974,
@@ -7863,7 +8013,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 0.6720072073521709,
@@ -7875,7 +8026,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 0.5125709834469117,
@@ -7887,7 +8039,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 0.30612174002000414,
@@ -7899,7 +8052,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": 0.0,
@@ -7911,7 +8065,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": 0.030697450146696025,
@@ -7923,7 +8078,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -7951,7 +8107,8 @@
       "status": "held",
       "dropped_in_rows": [
        1011
-      ]
+      ],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": 1.5406424294332888,
@@ -7963,31 +8120,34 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
-      "r": 0.6865880492534653,
+      "r": 1.0043480761591952,
       "r_B": 1.0043480761591952,
       "se": 0.1514070797500684,
       "A": 0.6865880492534653,
       "A1": 0.708569270517573,
       "states_A": 168673,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "4": {
-      "r": 0.4830323608794933,
+      "r": 0.6483411744520496,
       "r_B": 0.6483411744520496,
       "se": 0.13076830334701306,
       "A": 0.5299558322521546,
       "A1": 0.4830323608794933,
       "states_A": 206185,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "5": {
       "r": 0.9447580932115427,
@@ -7999,7 +8159,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 1.4090686937375074,
@@ -8011,7 +8172,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 1.7665896821577753,
@@ -8023,7 +8185,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 2.2774293488409945,
@@ -8035,7 +8198,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 2.332939654740103,
@@ -8047,7 +8211,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 2.225853756631505,
@@ -8059,7 +8224,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 2.4939345306402334,
@@ -8071,7 +8237,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
       "r": 2.5488246441252285,
@@ -8083,7 +8250,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      }
     },
     "kind_mix": {
@@ -8109,7 +8277,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "2": {
       "r": -1.6431558199090424,
@@ -8121,7 +8290,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": -2.4668653201502906,
@@ -8133,7 +8303,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": -1.9915345345180222,
@@ -8145,7 +8316,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": -1.4782122829012103,
@@ -8157,7 +8329,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": -0.8743573226518812,
@@ -8169,19 +8342,21 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
-      "r": -0.5204015820498639,
+      "r": -0.4099805873377005,
       "r_B": -0.5204015820498639,
       "se": 0.1266554633494042,
       "A": -0.4099805873377005,
       "A1": -0.5177545646780413,
       "states_A": 184594,
       "pooled_by": "A's states",
-      "label": "association, deck and pilot held",
-      "status": "held",
-      "dropped_in_rows": []
+      "label": "no rate offered",
+      "status": "stated",
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": -0.22058878796644843,
@@ -8193,7 +8368,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "9": {
       "r": 0.0,
@@ -8205,7 +8381,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "10": {
       "r": 0.1292508035937603,
@@ -8217,7 +8394,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": 0.0,
@@ -8229,7 +8407,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": -0.16985164007010814,
@@ -8241,7 +8420,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -8258,18 +8438,19 @@
    "first_strike_only": {
     "turns": {
      "1": {
-      "r": -4.128744727423539,
+      "r": -5.920722888836605,
       "r_B": -5.920722888836605,
       "se": 0.8362478793796594,
       "A": -4.148202538276276,
       "A1": -4.128744727423539,
       "states_A": 6142,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
+      "label": "association, deck and pilot held",
+      "status": "held",
       "dropped_in_rows": [
        1011
-      ]
+      ],
+      "label_turn": "no rate offered"
      },
      "2": {
       "r": 1.1909266577892808,
@@ -8281,7 +8462,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 2.7296953528815724,
@@ -8293,7 +8475,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 2.2633122504017664,
@@ -8305,7 +8488,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 1.7740938100797983,
@@ -8317,7 +8501,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 1.52773270710507,
@@ -8329,7 +8514,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 1.5441054879952303,
@@ -8341,19 +8527,21 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
-      "r": 1.3611213679569265,
+      "r": 1.9608772885242634,
       "r_B": 1.9608772885242634,
       "se": 0.2547688740884692,
       "A": 1.4645696084673885,
       "A1": 1.3611213679569265,
       "states_A": 55951,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "9": {
       "r": 1.4636059634521266,
@@ -8365,7 +8553,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 1.4812707062440746,
@@ -8377,19 +8566,21 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
-      "r": 0.9892883446272569,
+      "r": 1.5508815267899105,
       "r_B": 1.5508815267899105,
       "se": 0.5700428848256608,
       "A": 1.0631951138509268,
       "A1": 0.9892883446272569,
       "states_A": 21540,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": 1.064728749059365,
@@ -8401,7 +8592,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      }
     },
     "kind_mix": {
@@ -8424,12 +8616,13 @@
       "A": null,
       "A1": null,
       "states_A": 0,
-      "label": "not identified",
+      "label": "association, deck and pilot held",
       "status": "not identified",
       "dropped_in_rows": [
        1010,
        1011
-      ]
+      ],
+      "label_turn": "not identified"
      },
      "2": {
       "r": 5.9987646775617876,
@@ -8443,7 +8636,8 @@
       "status": "held",
       "dropped_in_rows": [
        1021
-      ]
+      ],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": 7.136416086609191,
@@ -8455,7 +8649,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": 6.989669817868882,
@@ -8467,7 +8662,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": 6.372489905300849,
@@ -8479,7 +8675,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": 6.200712330236073,
@@ -8491,7 +8688,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": 5.176414515501172,
@@ -8503,7 +8701,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": 4.704077887642316,
@@ -8515,7 +8714,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": 3.969193493690034,
@@ -8527,7 +8727,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": 3.1935792907052853,
@@ -8539,7 +8740,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "11": {
       "r": 2.563971968587398,
@@ -8551,19 +8753,21 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "12": {
-      "r": 3.2725189216475346,
+      "r": 5.211568406739066,
       "r_B": 5.211568406739066,
       "se": 1.0665369493270798,
       "A": 3.30773413952919,
       "A1": 3.2725189216475346,
       "states_A": 8459,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
-      "dropped_in_rows": []
+      "label": "association, deck and pilot held",
+      "status": "held",
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -8580,18 +8784,19 @@
    "defender": {
     "turns": {
      "1": {
-      "r": 0.0,
+      "r": -0.3916664971215753,
       "r_B": -0.3916664971215753,
       "se": 0.6898134692123956,
       "A": 0.032608088460378694,
       "A1": 0.007052751670287169,
       "states_A": 8692,
       "pooled_by": "A's states",
-      "label": "no rate offered",
-      "status": "stated",
+      "label": "association, deck and pilot held",
+      "status": "held",
       "dropped_in_rows": [
        1011
-      ]
+      ],
+      "label_turn": "no rate offered"
      },
      "2": {
       "r": -5.987059791993656,
@@ -8603,7 +8808,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "3": {
       "r": -5.027324838391327,
@@ -8615,7 +8821,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "4": {
       "r": -3.9116330591650623,
@@ -8627,7 +8834,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "5": {
       "r": -3.0454276074036573,
@@ -8639,7 +8847,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "6": {
       "r": -2.13732680895685,
@@ -8651,7 +8860,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "7": {
       "r": -1.5420869249945668,
@@ -8663,7 +8873,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "8": {
       "r": -1.1674621315396878,
@@ -8675,7 +8886,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "9": {
       "r": -0.7401900449315778,
@@ -8687,7 +8899,8 @@
       "pooled_by": "A's states",
       "label": "association, deck and pilot held",
       "status": "held",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "association, deck and pilot held"
      },
      "10": {
       "r": -0.4358344451250577,
@@ -8699,7 +8912,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "11": {
       "r": -0.1665328918209789,
@@ -8711,7 +8925,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      },
      "12": {
       "r": -0.05342137870887636,
@@ -8723,7 +8938,8 @@
       "pooled_by": "A's states",
       "label": "no rate offered",
       "status": "stated",
-      "dropped_in_rows": []
+      "dropped_in_rows": [],
+      "label_turn": "no rate offered"
      }
     },
     "kind_mix": {
@@ -9045,100 +9261,100 @@
     "neither small": {
      "12": 0.290207647058851,
      "11": 0.6494144871101324,
-     "10": 0.7987127277027813,
-     "9": 0.7151009441937977,
-     "8": 0.7718556375327825,
-     "7": 0.6904369394406022,
-     "6": 0.5095214325484254,
-     "5": 0.5790810183624733,
-     "4": 0.44353797673735595,
-     "3": 0.526072815602955,
-     "2": -0.5257655954467557,
-     "1": -0.7915657296250347
+     "10": 0.5213601100569117,
+     "9": 0.9010941642923531,
+     "8": 0.7519891928806941,
+     "7": 0.6931436069954984,
+     "6": 0.5095845686226725,
+     "5": 0.5792465021013058,
+     "4": 0.4436388376540956,
+     "3": 0.5261305238821175,
+     "2": -0.5257393849587879,
+     "1": -0.7915949533481759
     },
     "neither medium": {
      "12": 0.2892699633022423,
      "11": 0.6511036998980106,
-     "10": 0.8047986857108387,
-     "9": 0.7291010336358188,
-     "8": 0.7937820835594088,
-     "7": 0.7275328494407347,
-     "6": 0.5620332052252748,
-     "5": 0.644896186514879,
-     "4": 0.5340001546677513,
-     "3": 0.599691826188194,
-     "2": -0.6947859693124174,
-     "1": -0.6986055367144883
+     "10": 0.5274460680649691,
+     "9": 0.911189406230538,
+     "8": 0.7756981361209916,
+     "7": 0.729994862354997,
+     "6": 0.5622844053053764,
+     "5": 0.6451242346748614,
+     "4": 0.5341885751116697,
+     "3": 0.5999948786319456,
+     "2": -0.6941691109250825,
+     "1": -0.6997784780036107
     },
     "neither large": {
      "12": 0.3095950603760544,
      "11": 0.6742365350012239,
-     "10": 0.8435176379147443,
-     "9": 0.7875088878867511,
-     "8": 0.861776217034349,
-     "7": 0.8081556101061469,
-     "6": 0.6510042645975129,
-     "5": 0.734062841347324,
-     "4": 0.5787213490933125,
-     "3": 0.40634457476698493,
-     "2": -0.7005738990004775,
-     "1": -0.6931990462543132
+     "10": 0.5661650202688747,
+     "9": 0.958404140891136,
+     "8": 0.8437991314818621,
+     "7": 0.8102954968409575,
+     "6": 0.651409652131925,
+     "5": 0.7343586929843897,
+     "4": 0.5791212649688506,
+     "3": 0.406929523204838,
+     "2": -0.6990043670908457,
+     "1": -0.6945364078531135
     },
     "flying small": {
      "12": 0.30990742988599856,
      "11": 0.6660126940890867,
-     "10": 0.8229885158659862,
-     "9": 0.7413561653153906,
-     "8": 0.7934594184771533,
-     "7": 0.6998487543349992,
-     "6": 0.4934500393358323,
-     "5": 0.5371266994483253,
-     "4": 0.39760086230522607,
-     "3": 0.4928800972403007,
-     "2": -0.7439373493685286,
-     "1": -0.7004677177601653
+     "10": 0.5456358982201166,
+     "9": 0.921979838736322,
+     "8": 0.7743600344492871,
+     "7": 0.7015430010405397,
+     "6": 0.49333542909357764,
+     "5": 0.5372035250665808,
+     "4": 0.39761121904680397,
+     "3": 0.49301437151398275,
+     "2": -0.7432932796226717,
+     "1": -0.7009037835147058
     },
     "flying medium": {
      "12": 0.3134238658538131,
      "11": 0.6731913032239341,
-     "10": 0.8342824566209194,
-     "9": 0.7671663160777177,
-     "8": 0.8285286221774306,
-     "7": 0.7492661739685809,
-     "6": 0.5570424677849146,
-     "5": 0.6147908978174204,
-     "4": 0.47724476250747827,
-     "3": 0.41489605255504336,
-     "2": -0.854869133474156,
-     "1": -0.7056469930713014
+     "10": 0.5569298389750498,
+     "9": 0.9423386237988195,
+     "8": 0.8104555990190471,
+     "7": 0.7505767893596689,
+     "6": 0.5569326846194365,
+     "5": 0.6149180141148181,
+     "4": 0.477414256840234,
+     "3": 0.4156710047635408,
+     "2": -0.8542708237812668,
+     "1": -0.7061280726852199
     },
     "flying large": {
      "12": 0.3450618473146756,
      "11": 0.7047744077910757,
-     "10": 0.8844837109437771,
-     "9": 0.832816761345697,
-     "8": 0.9011496995133089,
-     "7": 0.8426779331959569,
-     "6": 0.6720452068513125,
-     "5": 0.7695115431156727,
-     "4": 0.6061162515841947,
-     "3": 0.08546009840083446,
-     "2": -0.8968626837169649,
-     "1": -0.7087177937173317
+     "10": 0.6071310932979075,
+     "9": 0.9956984651684399,
+     "8": 0.8832309266999543,
+     "7": 0.8434590075106911,
+     "6": 0.6720315190388202,
+     "5": 0.7696949006271152,
+     "4": 0.6063391632186421,
+     "3": 0.08787733887880922,
+     "2": -0.8959136114994446,
+     "1": -0.7092987965255593
     },
     "reach": {
      "12": 0.27598720114493697,
      "11": 0.6396335042423149,
-     "10": 0.794007358990441,
-     "9": 0.714882484985924,
-     "8": 0.7789780272525544,
-     "7": 0.7118379955255802,
-     "6": 0.5414058376793183,
-     "5": 0.6085992005988006,
-     "4": 0.46591536958399327,
-     "3": 0.46599104663334456,
-     "2": -0.6739105094268127,
-     "1": -0.5249942742371998
+     "10": 0.5166547413445713,
+     "9": 0.8981188200650796,
+     "8": 0.7637478614842919,
+     "7": 0.7138471338985695,
+     "6": 0.5416187332852609,
+     "5": 0.6089007752993998,
+     "4": 0.46621038965024186,
+     "3": 0.46595462369035223,
+     "2": -0.6740137751217332,
+     "1": -0.5258027081088619
     }
    },
    "lifelink": {
@@ -9152,9 +9368,9 @@
      "6": 0.1373004493408918,
      "5": -0.055695252581652754,
      "4": -0.15014012094504559,
-     "3": 0.16442795299512536,
-     "2": 0.8204938425808377,
-     "1": 0.5220472660029665
+     "3": 0.39109295418412227,
+     "2": 0.6305231851043251,
+     "1": 0.5110499286155812
     },
     "neither medium": {
      "12": 0.7730010766307485,
@@ -9166,9 +9382,9 @@
      "6": 0.18092995969293058,
      "5": -0.013462824426322295,
      "4": -0.11809829071603006,
-     "3": 0.1656843053712238,
-     "2": 0.7163702492707397,
-     "1": 0.6410591835781438
+     "3": 0.3923493065602207,
+     "2": 0.5297043675115627,
+     "1": 0.6264386749540867
     },
     "neither large": {
      "12": 0.8273147763364636,
@@ -9180,9 +9396,9 @@
      "6": 0.25919267405121404,
      "5": 0.0475899321058878,
      "4": -0.10639580700022466,
-     "3": 0.04626871250585374,
-     "2": 0.6784498881790391,
-     "1": 0.6472703000898392
+     "3": 0.27293371369485064,
+     "2": 0.491784006419862,
+     "1": 0.6326497914657823
     },
     "flying small": {
      "12": 0.8281495051300686,
@@ -9194,9 +9410,9 @@
      "6": 0.1248792288086491,
      "5": -0.08401365007479045,
      "4": -0.16852380368130826,
-     "3": 0.15301536491122458,
-     "2": 0.7224513171785578,
-     "1": 0.5856449321880937
+     "3": 0.3796803661002215,
+     "2": 0.5207890522757156,
+     "1": 0.5786618830246568
     },
     "flying medium": {
      "12": 0.837546294060358,
@@ -9208,9 +9424,9 @@
      "6": 0.17935118081565227,
      "5": -0.03428962444282002,
      "4": -0.1500763398625391,
-     "3": 0.0734018100658016,
-     "2": 0.6790312549519295,
-     "1": 0.5843300002252836
+     "3": 0.3000668112547985,
+     "2": 0.4773689900490873,
+     "1": 0.5773469510618467
     },
     "flying large": {
      "12": 0.9220908262768517,
@@ -9222,9 +9438,9 @@
      "6": 0.28190690184810785,
      "5": 0.07890901740091827,
      "4": -0.08175926922300691,
-     "3": -0.19195739604045914,
-     "2": 0.6417326611362744,
-     "1": 0.5843221263235858
+     "3": 0.03470760514853777,
+     "2": 0.44007039623343225,
+     "1": 0.577339077160149
     },
     "reach": {
      "12": 0.7375062422171971,
@@ -9236,9 +9452,9 @@
      "6": 0.15986585876518244,
      "5": -0.044635939658517865,
      "4": -0.15927056100408565,
-     "3": 0.12016926644311399,
-     "2": 0.7482611291642564,
-     "1": 0.7176259844198465
+     "3": 0.3468342676321109,
+     "2": 0.5580542867565048,
+     "1": 0.7062081224411172
     }
    },
    "haste": {
@@ -9352,9 +9568,9 @@
      "6": 0.48741377221000093,
      "5": 0.5128474149436644,
      "4": 0.6951699580221093,
-     "3": 1.3739054677423241,
-     "2": 0.04594364312765897,
-     "1": -2.6430024367520066
+     "3": 1.2558665185918128,
+     "2": 0.1448735028780921,
+     "1": -2.637275420486367
     },
     "neither medium": {
      "12": 0.8985306513749689,
@@ -9366,9 +9582,9 @@
      "6": 0.5294669672705998,
      "5": 0.5700161083250741,
      "4": 0.7734910425876567,
-     "3": 1.4578287765259443,
-     "2": -0.10127307194578927,
-     "1": -2.5327224930186287
+     "3": 1.339789827375433,
+     "2": -0.004064220073970226,
+     "1": -2.525108659983194
     },
     "neither large": {
      "12": 0.9616644883779838,
@@ -9380,9 +9596,9 @@
      "6": 0.6028899299347276,
      "5": 0.6470674407525578,
      "4": 0.811354804664705,
-     "3": 1.2811940592961513,
-     "2": -0.10789323702314135,
-     "1": -2.5256876521466998
+     "3": 1.1631551101456399,
+     "2": -0.01068438515132275,
+     "1": -2.518073819111265
     },
     "flying small": {
      "12": 0.9626347708644047,
@@ -9394,9 +9610,9 @@
      "6": 0.4755646437813914,
      "5": 0.4777009508269108,
      "4": 0.6552587132974514,
-     "3": 1.3409945761829773,
-     "2": -0.21811041169769885,
-     "1": -2.5309597289626846
+     "3": 1.222955627032466,
+     "2": -0.11309198491113293,
+     "1": -2.5273232090730033
     },
     "flying medium": {
      "12": 0.9735575278095405,
@@ -9408,9 +9624,9 @@
      "6": 0.5275013796652872,
      "5": 0.5457357563750398,
      "4": 0.7241503435077687,
-     "3": 1.2789884292032865,
-     "2": -0.32163306536895897,
-     "1": -2.535417599790852
+     "3": 1.160949480052775,
+     "2": -0.21661463858239305,
+     "1": -2.5317810799011706
     },
     "flying large": {
      "12": 1.0718314576904506,
@@ -9422,9 +9638,9 @@
      "6": 0.6236334176306659,
      "5": 0.6811452393647873,
      "4": 0.8352941278639121,
-     "3": 0.9795145800414993,
-     "2": -0.3612487001278435,
-     "1": -2.536661282454429
+     "3": 0.8614756308909879,
+     "2": -0.25623027334127757,
+     "1": -2.5330247625647475
     },
     "reach": {
      "12": 0.8572717221829597,
@@ -9436,9 +9652,9 @@
      "6": 0.5114071741360031,
      "5": 0.5397236498429656,
      "4": 0.7150534202346677,
-     "3": 1.3314557790313186,
-     "2": -0.0937726193672841,
-     "1": -2.3600408682837806
+     "3": 1.2134168298808072,
+     "2": 0.005280236968164154,
+     "1": -2.3540948579935064
     }
    },
    "double_strike": {
@@ -9554,7 +9770,7 @@
      "4": -0.5864525035397443,
      "3": -1.8512853427250677,
      "2": -1.939593627447,
-     "1": 4.538329218069107
+     "1": 3.7038180309515787
     },
     "neither medium": {
      "12": -0.050924167451615446,
@@ -9568,7 +9784,7 @@
      "4": -0.6550540798524513,
      "3": -1.9254059878751872,
      "2": -1.850293644963017,
-     "1": 4.414254300146984
+     "1": 3.579743113029456
     },
     "neither large": {
      "12": -0.054502273643635434,
@@ -9582,7 +9798,7 @@
      "4": -0.6917003952263623,
      "3": -1.8020019163861871,
      "2": -1.8622630836204404,
-     "1": 4.411562265598541
+     "1": 3.5770510784810132
     },
     "flying small": {
      "12": -0.05455726434176939,
@@ -9596,7 +9812,7 @@
      "4": -0.5536332314601127,
      "3": -1.8249748544328088,
      "2": -1.7019470489852644,
-     "1": 4.437303247208741
+     "1": 3.6027920600912124
     },
     "flying medium": {
      "12": -0.05517631089611478,
@@ -9610,7 +9826,7 @@
      "4": -0.6191182537048108,
      "3": -1.7937350181079,
      "2": -1.6182662977428155,
-     "1": 4.441397054578229
+     "1": 3.606885867460701
     },
     "flying large": {
      "12": -0.060745979614400196,
@@ -9624,7 +9840,7 @@
      "4": -0.7065667584067965,
      "3": -1.6133226300859833,
      "2": -1.5965055105448038,
-     "1": 4.443794293152763
+     "1": 3.609283106035235
     },
     "reach": {
      "12": -0.048585820266872144,
@@ -9638,7 +9854,7 @@
      "4": -0.6129154244114363,
      "3": -1.8206076226694587,
      "2": -1.8330394233141734,
-     "1": 4.267942218464217
+     "1": 3.433431031346689
     }
    }
   },
@@ -9656,7 +9872,7 @@
      "4": 0.27682632078687397,
      "3": -0.20602230108149833,
      "2": 0.03070373541544269,
-     "1": -1.110163990803112
+     "1": -1.4228709154009986
     },
     "neither medium": {
      "12": 1.1817735728793168,
@@ -9670,7 +9886,7 @@
      "4": 0.33337146491886704,
      "3": -0.1834557394671732,
      "2": -0.11247025913991027,
-     "1": -1.0950585784580695
+     "1": -1.4077655030559564
     },
     "neither large": {
      "12": 1.25008186369613,
@@ -9684,7 +9900,7 @@
      "4": 0.4273651714937272,
      "3": -0.3871057760044123,
      "2": -0.1697667616163714,
-     "1": -1.0947061641829348
+     "1": -1.4074130887808214
     },
     "flying small": {
      "12": 1.2539459449189825,
@@ -9698,7 +9914,7 @@
      "4": 0.22510341184089455,
      "3": -0.299114359554544,
      "2": -0.08574554719133021,
-     "1": -1.0492492770253259
+     "1": -1.3619562016232125
     },
     "flying medium": {
      "12": 1.2577677708879729,
@@ -9712,7 +9928,7 @@
      "4": 0.2746424756742534,
      "3": -0.3344396578378064,
      "2": -0.18330376971064033,
-     "1": -1.048502129822953
+     "1": -1.36120905442084
     },
     "flying large": {
      "12": 1.3427451311440666,
@@ -9726,7 +9942,7 @@
      "4": -0.003154480768710499,
      "3": -0.3425844533325184,
      "2": -0.19412039699805783,
-     "1": -1.04182812340764
+     "1": -1.354535048005527
     },
     "reach": {
      "12": 1.1219979747849607,
@@ -9740,7 +9956,7 @@
      "4": 0.2632914033853613,
      "3": -0.2892565523066921,
      "2": -0.01753798837069631,
-     "1": -0.9782673696311112
+     "1": -1.290974294228998
     }
    },
    "deathtouch": {
@@ -9754,9 +9970,9 @@
      "6": 0.4442271131538942,
      "5": 0.2834313705689602,
      "4": 0.13933350883991036,
-     "3": -0.3771202577466731,
-     "2": -1.3546854470584326,
-     "1": -3.471240091443411
+     "3": -0.3906662922249451,
+     "2": -1.1710444350783906,
+     "1": -3.200303363180101
     },
     "neither medium": {
      "12": 1.0577697368482273,
@@ -9768,9 +9984,9 @@
      "6": 0.479979730810014,
      "5": 0.326484760329415,
      "4": 0.180877742832799,
-     "3": -0.3638210114232824,
-     "2": -1.471762877478952,
-     "1": -3.4504493051878566
+     "3": -0.37736704590155434,
+     "2": -1.2882818170740293,
+     "1": -3.1793621541446115
     },
     "neither large": {
      "12": 1.11891041934446,
@@ -9782,9 +9998,9 @@
      "6": 0.5554164821943961,
      "5": 0.4152814359767687,
      "4": 0.252990340545193,
-     "3": -0.5354604909186761,
-     "2": -1.513938224685928,
-     "1": -3.4493719357129025
+     "3": -0.549006525396948,
+     "2": -1.3304571642810052,
+     "1": -3.1782847846696574
     },
     "flying small": {
      "12": 1.1223690414291443,
@@ -9796,9 +10012,9 @@
      "6": 0.44117147807401236,
      "5": 0.2580761250589654,
      "4": 0.1007324113352539,
-     "3": -0.4465360242438613,
-     "2": -1.4318191944719842,
-     "1": -3.4266945814627974
+     "3": -0.46008205872213326,
+     "2": -1.2475213217340562,
+     "1": -3.1555990127605296
     },
     "flying medium": {
      "12": 1.1257898421157337,
@@ -9810,9 +10026,9 @@
      "6": 0.48227488748224845,
      "5": 0.2989142854570772,
      "4": 0.13777061869362806,
-     "3": -0.47477653723265345,
-     "2": -1.5108789766930562,
-     "1": -3.425935708670205
+     "3": -0.4883225717109254,
+     "2": -1.3265811039551283,
+     "1": -3.1548401399679373
     },
     "flying large": {
      "12": 1.2018505038693574,
@@ -9824,9 +10040,9 @@
      "6": 0.5733790536118386,
      "5": 0.4310646433965528,
      "4": -0.09240195041254662,
-     "3": -0.4816731561531141,
-     "2": -1.5204142250644355,
-     "1": -3.4200164087588973
+     "3": -0.4952191906313861,
+     "2": -1.3361163523265076,
+     "1": -3.1489208400566295
     },
     "reach": {
      "12": 1.0042664092080944,
@@ -9838,9 +10054,9 @@
      "6": 0.4504278726789783,
      "5": 0.2869902349787399,
      "4": 0.12844618324218726,
-     "3": -0.44016577265759815,
-     "2": -1.3887274331768054,
-     "1": -3.370424965430269
+     "3": -0.4537118071358701,
+     "2": -1.205002571243343,
+     "1": -3.0995670919271037
     }
    },
    "trample": {
@@ -10053,10 +10269,10 @@
      "7": 0.28736339516554543,
      "6": 0.21054297981629544,
      "5": -0.08628869529117766,
-     "4": -0.25335537142429343,
-     "3": 0.2913538680993977,
-     "2": 0.9647432433389348,
-     "1": 1.6750968486000457
+     "4": -0.0880465578517371,
+     "3": 0.4722712591297654,
+     "2": 0.6903351859683617,
+     "1": 1.6676283531423932
     },
     "neither medium": {
      "12": 1.0167212668226207,
@@ -10067,10 +10283,10 @@
      "7": 0.31954147197242877,
      "6": 0.2439166971553992,
      "5": -0.05242480217717094,
-     "4": -0.23208885462422035,
-     "3": 0.28393156050307194,
-     "2": 0.8775628633441355,
-     "1": 1.7041632506440767
+     "4": -0.06678004105166402,
+     "3": 0.4694668532405891,
+     "2": 0.6040759434276625,
+     "1": 1.691995846660422
     },
     "neither large": {
      "12": 1.0754892859826248,
@@ -10081,10 +10297,10 @@
      "7": 0.401623170774704,
      "6": 0.3203960494310145,
      "5": 0.02684678700783638,
-     "4": -0.1821077397287958,
-     "3": 0.12870720045056205,
-     "2": 0.8426011449780486,
-     "1": 1.7056230312795289
+     "4": -0.016798926156239458,
+     "3": 0.3124098796808138,
+     "2": 0.5706700406247036,
+     "1": 1.693513481244097
     },
     "flying small": {
      "12": 1.078813690628459,
@@ -10095,10 +10311,10 @@
      "7": 0.29592019132699976,
      "6": 0.21146112881135992,
      "5": -0.10341304431996501,
-     "4": -0.2729450293232951,
-     "3": 0.26011465263096434,
-     "2": 0.8982967254096372,
-     "1": 1.7182066570016776
+     "4": -0.10763621575073878,
+     "3": 0.43454350741979564,
+     "2": 0.6078837612724771,
+     "1": 1.7140671761453914
     },
     "flying medium": {
      "12": 1.0821017415968863,
@@ -10109,10 +10325,10 @@
      "7": 0.342296823185092,
      "6": 0.2519363010795759,
      "5": -0.06933241912371768,
-     "4": -0.24849626791095158,
-     "3": 0.235624227250341,
-     "2": 0.8305963870015484,
-     "1": 1.7191080591391261
+     "4": -0.08318745433839525,
+     "3": 0.4112624813192691,
+     "2": 0.5390837656843668,
+     "1": 1.7149546136619325
     },
     "flying large": {
      "12": 1.1552107460234395,
@@ -10123,10 +10339,10 @@
      "7": 0.4190030982399986,
      "6": 0.3469254663785808,
      "5": 0.05217331703017536,
-     "4": -0.4710268029111119,
-     "3": 0.22890768177476883,
-     "2": 0.8214143736278899,
-     "1": 1.724856077902998
+     "4": -0.30571798933855554,
+     "3": 0.404545935843697,
+     "2": 0.5299017523107081,
+     "1": 1.7207026324258048
     },
     "reach": {
      "12": 0.9652942225780121,
@@ -10137,10 +10353,10 @@
      "7": 0.2860939009474317,
      "6": 0.21605709398768735,
      "5": -0.08510055719270904,
-     "4": -0.263646103008887,
-     "3": 0.24982578101652964,
-     "2": 0.9447840655964586,
-     "1": 1.7449359029789973
+     "4": -0.09833728943633069,
+     "3": 0.4286419317175766,
+     "2": 0.6672183518183564,
+     "1": 1.7421808856799892
     }
    },
    "haste": {
@@ -10150,13 +10366,13 @@
      "10": 0.11880688048675922,
      "9": -0.08444726228175603,
      "8": -0.21211424331748058,
-     "7": -0.36731520927805894,
-     "6": -0.5063635032705691,
-     "5": -0.8279751364637059,
-     "4": -0.8279862828847979,
-     "3": -0.8243951346088336,
-     "2": 0.48289899626482025,
-     "1": -0.770576959563029
+     "7": -0.25689421456589556,
+     "6": -0.5864796768259687,
+     "5": -0.8248620833938569,
+     "4": -0.8280412704240352,
+     "3": -0.8243296361930079,
+     "2": 0.4832636129582857,
+     "1": -0.7702647041223047
     },
     "neither medium": {
      "12": -0.06775349377683414,
@@ -10164,13 +10380,13 @@
      "10": 0.11884067210220606,
      "9": -0.08357936440814598,
      "8": -0.21208204417734206,
-     "7": -0.3710058143292365,
-     "6": -0.5184352093691118,
-     "5": -0.8534664191834922,
-     "4": -0.8766441814038539,
-     "3": -0.8702551155488636,
-     "2": 0.5338439678167723,
-     "1": -0.7268428518041454
+     "7": -0.26058481961707314,
+     "6": -0.5959072417851339,
+     "5": -0.8505986106939272,
+     "4": -0.8767190741372004,
+     "3": -0.8704566337556636,
+     "2": 0.5328894830709887,
+     "1": -0.7259710204960548
     },
     "neither large": {
      "12": -0.07166974767095954,
@@ -10178,13 +10394,13 @@
      "10": 0.11850857917480745,
      "9": -0.0791773236506532,
      "8": -0.21066768245428233,
-     "7": -0.37713703951380584,
-     "6": -0.5355379766589612,
-     "5": -0.8896900148725484,
-     "4": -0.9343123657188055,
-     "3": -0.8242214454664176,
-     "2": 0.5634899995338365,
-     "1": -0.7246997675429712
+     "7": -0.26671604480164246,
+     "6": -0.6100418927371204,
+     "5": -0.8847271539296698,
+     "4": -0.9334456957499857,
+     "3": -0.8265551382773313,
+     "2": 0.5613329212356322,
+     "1": -0.7239136656840834
     },
     "flying small": {
      "12": -0.07189128334335392,
@@ -10192,13 +10408,13 @@
      "10": 0.11692011705849473,
      "9": -0.0840169562900864,
      "8": -0.21058713489819061,
-     "7": -0.36511603576062246,
-     "6": -0.4999694162123947,
-     "5": -0.808497704130169,
-     "4": -0.783543297029101,
-     "3": -0.7377169780593267,
-     "2": 0.624876483367798,
-     "1": -0.8086369105018567
+     "7": -0.2546950410484591,
+     "6": -0.5819620841519327,
+     "5": -0.8046117600491988,
+     "4": -0.783337711588872,
+     "3": -0.7375079806270601,
+     "2": 0.6248944308267321,
+     "1": -0.8079032764190959
     },
     "flying medium": {
      "12": -0.07211039643569973,
@@ -10206,13 +10422,13 @@
      "10": 0.11613074970773453,
      "9": -0.08317292280689957,
      "8": -0.20966996647698166,
-     "7": -0.3681077303992175,
-     "6": -0.5097265286542361,
-     "5": -0.8283537135919394,
-     "4": -0.817531601636281,
-     "3": -0.7250643028163573,
-     "2": 0.6595030964487811,
-     "1": -0.8082328221048256
+     "7": -0.25768673568705414,
+     "6": -0.589857167359943,
+     "5": -0.8243085840676281,
+     "4": -0.8171321444779776,
+     "3": -0.7252280502335102,
+     "2": 0.6586439492023775,
+     "1": -0.8074929467614425
     },
     "flying large": {
      "12": -0.07698232214246199,
@@ -10220,13 +10436,13 @@
      "10": 0.11482658938275143,
      "9": -0.08033934292896382,
      "8": -0.2069180745024549,
-     "7": -0.37255278701300004,
-     "6": -0.5266262689093962,
-     "5": -0.8747168841821118,
-     "4": -0.7687757365932113,
-     "3": -0.7239901982253467,
-     "2": 0.660315783326008,
-     "1": -0.8086098596202276
+     "7": -0.26213179230083666,
+     "6": -0.6043227872076682,
+     "5": -0.8669381581960985,
+     "4": -0.7728433482135131,
+     "3": -0.7242558471119247,
+     "2": 0.6593800142877291,
+     "1": -0.8078343721273618
     },
     "reach": {
      "12": -0.06432643659224596,
@@ -10234,213 +10450,213 @@
      "10": 0.11874428614670782,
      "9": -0.0856599970061167,
      "8": -0.21218359247260077,
-     "7": -0.36775558504003314,
-     "6": -0.5097848374281779,
-     "5": -0.8335728625212583,
-     "4": -0.8244165488421484,
-     "3": -0.768302089088595,
-     "2": 0.5319440052151136,
-     "1": -0.8613717886174712
+     "7": -0.25733459032786976,
+     "6": -0.5891069736106025,
+     "5": -0.8306695503628589,
+     "4": -0.8247616895155956,
+     "3": -0.768850789461822,
+     "2": 0.5321321559108536,
+     "1": -0.860381859916727
     }
    },
    "first_strike_only": {
     "neither small": {
      "12": 0.43002090436417434,
-     "11": 0.3565203242316529,
-     "10": 0.8922646967340673,
-     "9": 0.530994199444575,
-     "8": 0.45091495431127326,
-     "7": 0.6632119708277796,
-     "6": 0.4572309426192711,
-     "5": 0.6509340558835031,
-     "4": 0.8709676935835717,
-     "3": 0.8639512878149784,
-     "2": -1.1538488918086898,
-     "1": -5.29942820118683
+     "11": 0.9181135063943066,
+     "10": 0.52073654954936,
+     "9": 0.5707218490539863,
+     "8": 1.0453041735292836,
+     "7": 0.24464988634192264,
+     "6": 0.4831291559395394,
+     "5": 0.6490886224572125,
+     "4": 0.8706638214759339,
+     "3": 0.8639555080658881,
+     "2": -1.1531336579657558,
+     "1": -7.090747876650116
     },
     "neither medium": {
      "12": 0.42471825790810075,
-     "11": 0.35449509255613554,
-     "10": 0.8933458711248708,
-     "9": 0.5374048544508017,
-     "8": 0.464599297383237,
-     "7": 0.6827372618838772,
-     "6": 0.48907007678746695,
-     "5": 0.6911371360704055,
-     "4": 0.9238259786626246,
-     "3": 0.9070789562888699,
-     "2": -1.2495725543450005,
-     "1": -5.324722969945023
+     "11": 0.9160882747187892,
+     "10": 0.5225517262292501,
+     "9": 0.5772350176598834,
+     "8": 1.0585398189766146,
+     "7": 0.2738842550173879,
+     "6": 0.5136400975318465,
+     "5": 0.688832660498027,
+     "4": 0.9225454557243495,
+     "3": 0.9055493835514925,
+     "2": -1.25313462665542,
+     "1": -7.111854927844432
     },
     "neither large": {
      "12": 0.44926761232098666,
-     "11": 0.3835021859202109,
-     "10": 0.9217288424413093,
-     "9": 0.5833237740895962,
-     "8": 0.5154152261027587,
-     "7": 0.7329774238348581,
-     "6": 0.5479914446831136,
-     "5": 0.7679616686974435,
-     "4": 1.0015703467170318,
-     "3": 0.7767784496850603,
-     "2": -1.2931190367518235,
-     "1": -5.32590628304124
+     "11": 0.9450953680828645,
+     "10": 0.5658652138866648,
+     "9": 0.627278938297932,
+     "8": 1.1078650397376615,
+     "7": 0.3402585623121086,
+     "6": 0.5810511437929278,
+     "5": 0.7682653499733243,
+     "4": 0.9981109923943454,
+     "3": 0.7632847214774736,
+     "2": -1.2956425682972392,
+     "1": -7.112729446789681
     },
     "flying small": {
      "12": 0.45065632660860333,
-     "11": 0.37496580791522727,
-     "10": 0.907139034050108,
-     "9": 0.5463015188293444,
-     "8": 0.4665041438152592,
-     "7": 0.6687980880130753,
-     "6": 0.44965962738963583,
-     "5": 0.625828142249333,
-     "4": 0.822699495263499,
-     "3": 0.761440611337372,
-     "2": -1.3249753118912213,
-     "1": -5.24156492128823
+     "11": 0.9365589900778809,
+     "10": 0.5373405938664616,
+     "9": 0.5934740346587352,
+     "8": 1.0605010679176083,
+     "7": 0.2445982053154796,
+     "6": 0.4824416130500171,
+     "5": 0.6253071254152804,
+     "4": 0.8236165778978157,
+     "3": 0.7610353907232152,
+     "2": -1.3258323702931893,
+     "1": -7.03052268332081
     },
     "flying medium": {
      "12": 0.45202985475716634,
-     "11": 0.3761582138436198,
-     "10": 0.9146049859958497,
-     "9": 0.5566150570542336,
-     "8": 0.4862109958072689,
-     "7": 0.6968720076468253,
-     "6": 0.4821493272897499,
-     "5": 0.6619004576211984,
-     "4": 0.8648716940812187,
-     "3": 0.7385246734315583,
-     "2": -1.3948039997073638,
-     "1": -5.241399639429925
+     "11": 0.9377513960062734,
+     "10": 0.5462358004608073,
+     "9": 0.6070171571352357,
+     "8": 1.078993853355997,
+     "7": 0.28096682935914497,
+     "6": 0.5177994196300617,
+     "5": 0.6617477785896049,
+     "4": 0.8663748623200054,
+     "3": 0.7379118576453707,
+     "2": -1.4008575083432386,
+     "1": -7.030255395555199
     },
     "flying large": {
      "12": 0.4825699152542568,
-     "11": 0.41017066642808087,
-     "10": 0.9403222814440303,
-     "9": 0.5897684788881179,
-     "8": 0.5349665433935102,
-     "7": 0.7435930981449046,
-     "6": 0.5499113897601281,
-     "5": 0.7719581076815167,
-     "4": 0.6958737180166965,
-     "3": 0.7338464862329708,
-     "2": -1.4005124884878526,
-     "1": -5.237994345518743
+     "11": 0.9717638485907345,
+     "10": 0.5819112662150961,
+     "9": 0.6504543104139321,
+     "8": 1.125140311437804,
+     "7": 0.3385401982233689,
+     "6": 0.6002418932790731,
+     "5": 0.7765873030329074,
+     "4": 0.6788507022648103,
+     "3": 0.7326361870256073,
+     "2": -1.4073288034717282,
+     "1": -7.026367295677958
     },
     "reach": {
      "12": 0.40323547265153586,
-     "11": 0.3354638004383147,
-     "10": 0.8763911954570412,
-     "9": 0.5131806754222763,
-     "8": 0.4439918285395008,
-     "7": 0.6622913312839276,
-     "6": 0.46421740060442995,
-     "5": 0.655858464387475,
-     "4": 0.8614449761086742,
-     "3": 0.7889538166069943,
-     "2": -1.2111563626179802,
-     "1": -5.175998677997146
+     "11": 0.8970569826009683,
+     "10": 0.4956293331712156,
+     "9": 0.5521287165925586,
+     "8": 1.0382274373660367,
+     "7": 0.24492329723197992,
+     "6": 0.48906169233810637,
+     "5": 0.6530333197911335,
+     "4": 0.8610128849748602,
+     "3": 0.7879141617593903,
+     "2": -1.2100323797523813,
+     "1": -6.96545565257188
     }
    },
    "double_strike": {
     "neither small": {
-     "12": 1.3216995854380584,
-     "11": 0.6191148192078326,
-     "10": 1.6985777212460356,
-     "9": 1.9777157657638247,
-     "8": 2.183525784407677,
-     "7": 2.0867976536036172,
-     "6": 2.6244661745280644,
-     "5": 1.7886010428124859,
-     "4": 1.9996943420923081,
-     "3": 1.3792400736825368,
-     "2": -0.11910291079384105,
-     "1": -5.762046742128561
+     "12": 2.104839717535173,
+     "11": -0.5332617886506941,
+     "10": 1.8178069716354168,
+     "9": 1.9553120809877216,
+     "8": 2.181520431401419,
+     "7": 2.0849131968265264,
+     "6": 2.623355337109117,
+     "5": 1.7880255035898802,
+     "4": 1.9992468811138515,
+     "3": 1.3791125289032582,
+     "2": -0.1190834003749508,
+     "1": -5.762087146118219
     },
     "neither medium": {
-     "12": 1.3054015274795046,
-     "11": 0.6128901267829259,
-     "10": 1.7012777720663954,
-     "9": 1.9904098932847716,
-     "8": 2.2207079751080117,
-     "7": 2.1570495656247157,
-     "6": 2.7330328710111047,
-     "5": 1.9582356274466335,
-     "4": 2.1905430874283978,
-     "3": 1.5085298146079928,
-     "2": -0.47159292698747723,
-     "1": -5.8327772078991895
+     "12": 2.0788846517336776,
+     "11": -0.5431747673560947,
+     "10": 1.8201212527657955,
+     "9": 1.9656131176942342,
+     "8": 2.218198093503677,
+     "7": 2.1543998166954212,
+     "6": 2.731242471383203,
+     "5": 1.9572512323399387,
+     "4": 2.1898028101100673,
+     "3": 1.5075804183779722,
+     "2": -0.47119903106586225,
+     "1": -5.830659952689056
     },
     "neither large": {
-     "12": 1.380855700104575,
-     "11": 0.7020454745461904,
-     "10": 1.7758419405660724,
-     "9": 2.0887488842001103,
-     "8": 2.3506197841804397,
-     "7": 2.3222485140572795,
-     "6": 2.9340207958610662,
-     "5": 2.2498905249402785,
-     "4": 2.486975427939462,
-     "3": 1.0934799669732067,
-     "2": -0.664323481510797,
-     "1": -5.84078240203645
+     "12": 2.1990473128594017,
+     "11": -0.40119264140983946,
+     "10": 1.8984766394109611,
+     "9": 2.0563558111791718,
+     "8": 2.345888576222391,
+     "7": 2.317983306480645,
+     "6": 2.9313298847155598,
+     "5": 2.2477473718639756,
+     "4": 2.4850363980276606,
+     "3": 1.0847765883481086,
+     "2": -0.6590628480335949,
+     "1": -5.837493472295311
     },
     "flying small": {
-     "12": 1.3851240114345758,
-     "11": 0.6758083145480931,
-     "10": 1.74282688561064,
-     "9": 2.0155441965247727,
-     "8": 2.2156112281942133,
-     "7": 2.091829447914104,
-     "6": 2.598118689541142,
-     "5": 1.6740874385710995,
-     "4": 1.8242982100757983,
-     "3": 1.0580422878668632,
-     "2": -0.598182030278565,
-     "1": -5.583865956840305
+     "12": 2.2058447056354713,
+     "11": -0.4429759763278245,
+     "10": 1.8835956845881636,
+     "9": 1.9913768924701865,
+     "8": 2.215120112713657,
+     "7": 2.0899196159016715,
+     "6": 2.5972719296599425,
+     "5": 1.6732340548626006,
+     "4": 1.8236403662797542,
+     "3": 1.0563457832051233,
+     "2": -0.5992261700661432,
+     "1": -5.580829604063607
     },
     "flying medium": {
-     "12": 1.3893456470948875,
-     "11": 0.6794732582874221,
-     "10": 1.764560876332448,
-     "9": 2.038621035211621,
-     "8": 2.2634280831837117,
-     "7": 2.1818527612595586,
-     "6": 2.7073186516067715,
-     "5": 1.818642581133818,
-     "4": 1.978457257211316,
-     "3": 0.9637208536131325,
-     "2": -0.8350899924902935,
-     "1": -5.5838325639115025
+     "12": 2.2125677662376595,
+     "11": -0.437139461563,
+     "10": 1.9143412006294087,
+     "9": 2.0112028121617174,
+     "8": 2.263048309101896,
+     "7": 2.1794687756382833,
+     "6": 2.706366233757097,
+     "5": 1.8177475580118267,
+     "4": 1.978227863455973,
+     "3": 0.9624966834793698,
+     "2": -0.83715122041031,
+     "1": -5.5807404915635965
     },
     "flying large": {
-     "12": 1.4832126774848187,
-     "11": 0.7840129307181913,
-     "10": 1.835152387303373,
-     "9": 2.1123359294021524,
-     "8": 2.3790048125878593,
-     "7": 2.3300076720143648,
-     "6": 2.938061789180297,
-     "5": 2.2227804570578327,
-     "4": 1.4033356804006818,
-     "3": 0.9484397124275397,
-     "2": -0.8523447285661669,
-     "1": -5.573746472161298
+     "12": 2.3620533648628004,
+     "11": -0.2706574129835033,
+     "10": 1.9998211837139468,
+     "9": 2.073690120317761,
+     "8": 2.3776893043999427,
+     "7": 2.3269913553052013,
+     "6": 2.936442373451333,
+     "5": 2.2220619147298306,
+     "4": 1.3991118548999797,
+     "3": 0.9468350243089105,
+     "2": -0.8554083950704312,
+     "1": -5.569826313882572
     },
     "reach": {
-     "12": 1.2393726714878652,
-     "11": 0.5543961078940849,
-     "10": 1.6576268946347292,
-     "9": 1.9378872069687456,
-     "8": 2.1653702687067113,
-     "7": 2.0864489591523494,
-     "6": 2.649446928343572,
-     "5": 1.8151569699662398,
-     "4": 1.9631203975416787,
-     "3": 1.1178424056598892,
-     "2": -0.30550508779891583,
-     "1": -5.353120604473835
+     "12": 1.97373204358744,
+     "11": -0.6363279585592823,
+     "10": 1.7775707305459003,
+     "9": 1.9138468511480333,
+     "8": 2.162961284795992,
+     "7": 2.0842751880955794,
+     "6": 2.6474352065253224,
+     "5": 1.8148644225875845,
+     "4": 1.9633037637434114,
+     "3": 1.1185221348272014,
+     "2": -0.3034653564194061,
+     "1": -5.352132456894967
     }
    },
    "defender": {
@@ -10456,7 +10672,7 @@
      "4": -1.5180390596224727,
      "3": -1.8023023946396477,
      "2": -1.6595912249220994,
-     "1": 5.733510003652784
+     "1": 5.341843506531209
     },
     "neither medium": {
      "12": -0.021309685608026933,
@@ -10470,7 +10686,7 @@
      "4": -1.6152318210833454,
      "3": -1.8875277103293837,
      "2": -1.5377939775433456,
-     "1": 5.8105739986782385
+     "1": 5.418907501556664
     },
     "neither large": {
      "12": -0.022541417502472173,
@@ -10484,7 +10700,7 @@
      "4": -1.7405139215295389,
      "3": -1.7581998198923214,
      "2": -1.4662430936024773,
-     "1": 5.8151069214416315
+     "1": 5.423440424320056
     },
     "flying small": {
      "12": -0.022611094433749493,
@@ -10498,7 +10714,7 @@
      "4": -1.4293479801715097,
      "3": -1.6302083226197084,
      "2": -1.3638396242485573,
-     "1": 5.644294530544886
+     "1": 5.25262803342331
     },
     "flying medium": {
      "12": -0.022680009420272127,
@@ -10512,7 +10728,7 @@
      "4": -1.5006375484301575,
      "3": -1.598087875171252,
      "2": -1.2775991688755939,
-     "1": 5.644831664250021
+     "1": 5.253165167128445
     },
     "flying large": {
      "12": -0.024212317192602317,
@@ -10526,7 +10742,7 @@
      "4": -1.340142783313321,
      "3": -1.5942016954308533,
      "2": -1.2739785809865625,
-     "1": 5.642914537339901
+     "1": 5.251248040218325
     },
     "reach": {
      "12": -0.02023181482833182,
@@ -10540,7 +10756,7 @@
      "4": -1.507000021175195,
      "3": -1.6827632434290756,
      "2": -1.5584699859724438,
-     "1": 5.539967848332576
+     "1": 5.148301351211
     }
    }
   }

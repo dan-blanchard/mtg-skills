@@ -358,7 +358,7 @@ def power_kept_input() -> Mapping[str, Any]:
 @functools.cache
 def body_presence_input() -> Mapping[str, Any]:
     """The creature-body inputs (``data/body_presence.json``, written by
-    ``~/mtg/tuner-work/cause-graph/impact/body-slice-1/body_inputs.py`` from
+    ``~/mtg/tuner-work/cause-graph/impact/body-slice-2/body_inputs.py`` from
     the three body measurements' own output files, each named with its sha256
     in ``meta.sources``): by side and kind of body, the rate of one more
     creature at the end of each own turn 1..12 (model L's kind rate "with none

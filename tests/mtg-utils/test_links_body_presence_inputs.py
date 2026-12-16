@@ -1,7 +1,7 @@
 """The creature-body inputs file (ADR-0070's amendment "the body presence of a
 creature card"; the design ``drafts/design-body-slices.md`` sections 1 and 2):
 ``data/body_presence.json`` is the output of
-``~/mtg/tuner-work/cause-graph/impact/body-slice-1/body_inputs.py`` over the
+``~/mtg/tuner-work/cause-graph/impact/body-slice-2/body_inputs.py`` over the
 three body measurements' own files, copied unchanged (its digest pinned), and
 the rents it holds satisfy the rent identity on every cell: an average body of a
 kind, out at the end of own turn t and staying as its kind stays, collects
@@ -34,7 +34,7 @@ _RATED = range(1, 13)
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/body_presence.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "910e36aaed4590bef130213dd2a70565329a62fe789dbf6aa8ab08843cdca10e"
+        "32edd515ce6dfd40f426f0bf8e84e5ea388a14d27513ad2ed0006fd43c56835d"
     )
 
 
@@ -70,6 +70,35 @@ def test_every_cell_has_a_rate_a_status_and_a_rent():
                 # magnitude than route B
                 if cell["status"] == "stated":
                     assert abs(cell["r"]) <= abs(cell["r_B"])
+
+
+@pytest.mark.parametrize("side", _SIDES)
+def test_a_keyword_cell_is_labelled_by_its_band(side):
+    """Body slice 2 (the coordinator's G182): a keyword cell carries its turn
+    band's label; under "no rate offered" it reads the cautious end of its own
+    three routes (the owner's decision 2: the smallest in magnitude where all
+    three share a sign, else 0), under a held label its route B."""
+    for keyword, cells in body_presence_input()["keywords"][side].items():
+        for t in _RATED:
+            cell = cells["turns"][str(t)]
+            band = [cells["turns"][str(u)]["label"] for u in _band_of(t)]
+            assert len(set(band)) == 1, (keyword, t)
+            if cell["status"] == "not identified":
+                assert cell["r"] == 0
+                continue
+            routes = (cell["r_B"], cell["A"], cell["A1"])
+            if cell["label"] == "no rate offered":
+                assert cell["status"] == "stated"
+                same_sign = all(r > 0 for r in routes) or all(r < 0 for r in routes)
+                expected = min(routes, key=abs) if same_sign else 0
+                assert cell["r"] == pytest.approx(expected, abs=1e-12), (keyword, t)
+            else:
+                assert cell["r"] == cell["r_B"], (keyword, t)
+
+
+def _band_of(turn: int) -> range:
+    start = 1 + 3 * ((turn - 1) // 3)
+    return range(start, start + 3)
 
 
 # ── The identity (design section 1): r_k(t) = sum over u >= t of rho_k(u) s_k(u|t)
