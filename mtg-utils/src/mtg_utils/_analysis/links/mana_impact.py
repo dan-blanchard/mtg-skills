@@ -1132,19 +1132,41 @@ def tapped_entry_price(
     return tapped_entries_price([link], card, board, read)
 
 
+def _reads_turn_one(key: str) -> bool:
+    """Whether the as-played price of a tapped entry read as ``key``
+    (:func:`tapped_entries_price`) weighs own turn 1, where it reads the
+    stated ``use(1)``: an unconditional tapped land by its turn-1 share of
+    tapped drops (:func:`tapped_drop_turns`), a conditional kind by its own
+    row's turn-1 mix (``card_classify.as_played_row``; a kind with no row
+    prices nothing)."""
+    if key == ALWAYS:
+        return any(turn == 1 and q > 0 for turn, q in tapped_drop_turns())
+    row = as_played_row(key)
+    if row is None:
+        return False
+    cell = row["by_turn"].get("1")
+    return cell is not None and float(cell["r"]) > 0
+
+
 def tapped_entry_status(
     link: ManaLink, card: dict, board: Board, read: str | None = None
 ) -> str:
-    """How one tapped-entry link's price stands on ``board``: as played, the
-    price's (``data/tapped_land_price.json``'s ``boards``: measured on
-    limited, carried to Brawl and Commander); forced, the worse of that and
-    its chance's
-    (``card_classify.untapped_status``: measured, carried, stated, or a
-    rule's, which adds none)."""
+    """How one tapped-entry link's price stands on ``board``: as played,
+    ``stated`` where the price reads own turn 1's ``use(1)`` (a kind with a
+    tapped drop on turn 1: :func:`_reads_turn_one`), else the price's
+    (``data/tapped_land_price.json``'s ``boards``: measured on limited,
+    carried to Brawl and Commander); forced, the worse of that and its
+    chance's (``card_classify.untapped_status``: measured, carried, stated,
+    or a rule's, which adds none)."""
     price = str(tapped_land_price()["boards"][board.name])
     if _read(read) == "as_played":
         # the as-played price reads no chance: q(t) and as_played(t) are the
-        # file's, measured on limited and carried to the other boards
+        # file's, measured on limited and carried to the other boards; its
+        # turn 1 is use(1), stated (the ceiling)
+        if not link.unpriced and _reads_turn_one(
+            _entry_keys(card).get(link.ability, "")
+        ):
+            return "stated"
         return price
     chance = untapped_status(_entry_keys(card).get(link.ability, ""), board.name)
     rank = ("stated", "carried", "measured")

@@ -466,16 +466,29 @@ def test_the_as_played_weights_are_the_turns_tapped_lands_were_played():
     assert turns[0] == (1, pytest.approx(0.383838))
 
 
-def test_status_as_played_is_the_prices_and_forced_the_worse_of_two():
+def test_status_as_played_is_stated_where_turn_one_reads_use_one():
+    """As played, own turn 1 reads the stated ``use(1)``: a kind with a tapped
+    drop on turn 1 (an unconditional tapped land, a check land) is ``stated``
+    on every board; the fast land has none (no turn-1 cell in its row) and
+    keeps the file's status, measured on limited, carried elsewhere."""
+    for name in ("Azorius Guildgate", "Glacial Fortress"):
+        (link,) = _tapped(name)
+        for board in (LIMITED, BRAWL):
+            assert tapped_entry_status(link, test_card(name), board) == "stated"
+    (fast,) = _tapped("Spirebluff Canal")
+    canal = test_card("Spirebluff Canal")
+    assert tapped_entry_status(fast, canal, LIMITED) == "measured"
+    assert tapped_entry_status(fast, canal, BRAWL) == "carried"
+
+
+def test_status_forced_is_the_worse_of_two_and_unsized_keeps_the_files():
     card = test_card("Azorius Guildgate")
     (link,) = _tapped("Azorius Guildgate")
-    assert tapped_entry_status(link, card, LIMITED) == "measured"
-    assert tapped_entry_status(link, card, BRAWL) == "carried"
+    assert tapped_entry_status(link, card, LIMITED, "use") == "measured"
+    assert tapped_entry_status(link, card, BRAWL, "use") == "carried"
     vista = test_card("Canopy Vista")
     (stated,) = _tapped("Canopy Vista")
     assert tapped_entry_status(stated, vista, LIMITED, "use") == "stated"
-    # as played, the price reads no chance: the file's status alone
+    # as played, an unsized link (no row: it prices nothing) keeps the file's
+    # status
     assert tapped_entry_status(stated, vista, LIMITED) == "measured"
-    (check,) = _tapped("Glacial Fortress")
-    glacial = test_card("Glacial Fortress")
-    assert tapped_entry_status(check, glacial, BRAWL) == "carried"

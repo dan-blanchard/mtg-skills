@@ -277,9 +277,9 @@ def _mana_value(
     card: dict, link: ManaLink, _side: str | None, board: Board, note: Note
 ) -> float:
     """The mana number's reading of one link; a land's tapped entry notes its
-    input's status (``mana_impact.tapped_entry_status``: the price measured on
-    limited and carried to Brawl, the chance measured, carried, stated or a
-    rule's)."""
+    input's status (``mana_impact.tapped_entry_status``: as played, stated
+    where the price reads own turn 1's use(1), else measured on limited and
+    carried to Brawl; forced, the worse of that and the chance's)."""
     if link.kind == TAPPED_ENTRY:
         note(mi.tapped_entry_status(link, card, board))
     return abs(mi.link_mana(link, card, board))
