@@ -471,7 +471,9 @@ cumulative upkeep paid other than in mana 5, size 1).
   its wording). Still known wrong beside the lists above: Varchild, Betrayer of Kjeldor carries
   the "can't block" mark for a restriction on its opponents' Survivors (a phase misparse to
   confirm; its value is right).
-- The merge gate on `479b73c1` (fix round 2's head, on main `d07f5675`): the whole pool compared
+- The merge gate on `479b73c1` (fix round 2's head, on main `d07f5675`), and again on
+  `de84b440` (the same changes rebased over the cost-change family's merge, main `33fbdbc9`):
+  the whole pool compared
   with main's baseline: no number, link fact, link value, lane or need page moved on any of
   35,447 cards (so the shared `own_static_handicaps` walk left the lanes as they were; no
   scoring run); the source stamp equal; CI's checks passed.
