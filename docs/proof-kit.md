@@ -601,8 +601,14 @@ moves alone.
 **A link no number counts yet; has facts, no number yet.** The headline's own lines for
 classes Z and L: the cards holding a Z ability (their play weight, and how many would be
 fully covered once their numbers counted them), and per family with links and no number
-(enters; cost changes, `cost_changes`) the same: what each pending number is
-worth. The countering family has a number since the counter number's slice C1
+(cost changes, `cost_changes`) the same: what each pending number is
+worth. The enters family has a number since the arrivals number's slice A1
+(`arrivals_impact`): every enter link is counted, its value on the Brawl board the
+arriving creatures' presence (points) where it has one, else its largest event part
+(cards), its input the part's status (the supply carried, the presence stated: the kind
+mix limited's, read low); a one-shot reanimation or each-player put from a graveyard is
+sized, every other enter link reads 0 with its word (a repeating reanimation, a card
+returning itself, its own exile, a leyline, a library put, a card in hand to put). The countering family has a number since the counter number's slice C1
 (`counter_impact`): every counter link is counted, its value the MEASURED stops on the
 census's Brawl board, which reads 0 with "unsized: lifted boards wait on slice C2" until
 slice C2 (limited alone is sized in C1), each link the number does not size with its own

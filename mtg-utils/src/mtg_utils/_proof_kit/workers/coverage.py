@@ -473,6 +473,42 @@ else:
     )
 
 
+try:  # a number a target tree older than its merge does not have (the arrivals A1)
+    from mtg_utils._analysis.links import arrivals_impact as ar
+except ImportError:  # pragma: no cover - an older target
+    pass
+else:
+
+    def _arrivals_value(card, link, _side, note) -> float:
+        # the presence where it has one (points), else the largest event part
+        # (cards); its input the status of the part read (the supply's on the
+        # Brawl board: carried; the presence's: stated, the kind mix read low)
+        got = ar.link_arrivals(link, card, BOARD)
+        if got.events.presence:
+            note(got.presence_status)
+            return got.events.presence
+        value = max(got.events[:-1], default=0.0)
+        if value:
+            note(got.status)
+        return value
+
+    FAMILIES = tuple(
+        replace(
+            fam,
+            # every link is counted, each read 0 with its word where the number
+            # does not size it (slice A1 sizes one-shot reanimation and
+            # each-player puts from a graveyard)
+            counted=lambda card, _side: en.card_enter_links(card),
+            value=_arrivals_value,
+            status=lambda name, _link: name,
+            why=ar.link_word,
+        )
+        if fam.name == "enters"
+        else fam
+        for fam in FAMILIES
+    )
+
+
 def positions(counted, built) -> list[int]:
     """Each counted link's position in the list it was counted from (``linkvals.py``'s
     reading: as itself, as an equal, or as equal but for ``branch``)."""

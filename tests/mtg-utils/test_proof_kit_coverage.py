@@ -69,12 +69,46 @@ def test_a_unit_row_carries_its_own_links_and_their_numbers():
 
 
 def test_a_family_with_no_number_says_so():
-    """Persist's return (the enters family: no number yet)."""
+    """A family with links and no number reads "no number": the registry's own
+    row with no ``counted`` (the enters family has a number since slice A1)."""
+    w = _worker()
+    fam = w.Family("enters-bare", built=lambda card, _side: w.en.card_enter_links(card))
+    pairs = w.link_rows(fam, testkit.test_card("Glen Elendra Archmage"))
+    assert pairs
+    assert {row["state"] for _link, row in pairs} == {"no number"}
+    assert all(row["value"] is None for _link, row in pairs)
+
+
+def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word():
+    """Persist's return (the card returning itself: slice A3) is counted by the
+    arrivals number (slice A1) and read 0 with its word (a 0 is never covered)."""
     row = _row("Glen Elendra Archmage")
     enters = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"]
     assert enters
-    assert {lk["state"] for lk in enters} == {"no number"}
-    assert all(lk["value"] is None for lk in enters)
+    assert {(lk["state"], lk["value"]) for lk in enters} == {("unsized", 0)}
+    assert {lk["why"] for lk in enters} == {
+        "unsized: a card returning itself (slice A3)"
+    }
+
+
+def test_a_one_shot_reanimation_is_sized_on_brawl():
+    """Reanimate's put (slice A1): sized on the census's Brawl board at its
+    presence (points), its input stated (the kind mix limited's, read low)."""
+    row = _row("Reanimate")
+    (link,) = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"]
+    assert link["state"] == "sized"
+    assert 7.5 < link["value"] < 7.6
+    assert link["input"] == "stated"
+
+
+def test_a_noncreature_reanimation_is_sized_by_its_events():
+    """Argivian Restoration's put has no presence: its events (cards) on Brawl,
+    the supply's input carried."""
+    row = _row("Argivian Restoration")
+    (link,) = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"]
+    assert link["state"] == "sized"
+    assert 0.65 < link["value"] < 0.67
+    assert link["input"] == "carried"
 
 
 def test_a_counter_link_reads_0_with_its_word():
@@ -155,7 +189,8 @@ def test_a_wait_on_the_card_itself_is_no_payoff_wait():
     census = {a.unit: a for a in _abilities("Glen Elendra Archmage", cv.Rules.census())}
     assert census[1].sub == "B2 wait"
     ours = {a.unit: a for a in _abilities("Glen Elendra Archmage")}
-    assert ours[1].cls == cv.L  # its enters link, no number yet
+    # its enters link, counted 0 with its word since the arrivals number (A1)
+    assert ours[1].cls == cv.Z
 
 
 def test_a_keyword_its_own_unit_carries_is_counted_once():
