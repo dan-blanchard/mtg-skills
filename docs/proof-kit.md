@@ -486,9 +486,13 @@ card's rows) puts each ability in the first class that applies:
   number counts (`A-once`). Its input is the WORST of the sized links it rests on.
 - **G** the land drop: the ability's only links are a land's own mana, which reads 0 by
   the mana number's definition (mana beyond the land drop). Told by the mana link's own
-  facts (`kind` `mana`, `land_source`, no transformed back face); covered, its own column.
+  facts: a `mana` link of a land face (`land_source`, no transformed back face), or a fetch
+  land's `land` link whose same use gives up a land (`lands_lost` at least 1: the land
+  found stands for the land given up; the coordinator's G185); either only where it reads
+  0, a search netting a land beyond the drop being sized. Covered, its own column.
 - **Z** a link no number counts yet: not counted, 0, or a status word (life's "combat: a
-  later design"). Uncovered, its own line.
+  later design"). Uncovered, its own line, and a table by family and status word with the
+  top cards by play weight (the output's "A link no number counts").
 - **L** links only of a family with no number yet. Uncovered, its own line per family.
 - **B** a payoff wait with no link of its own (a wait on the card's own death or leaving
   is no payoff wait).
@@ -513,9 +517,10 @@ is dropped; a keyword its own unit carries gives that unit its links, the unit t
 phase's "CR 702.N" marker against CR 702's section (`KEYWORD_SECTIONS`), by a typed tag
 naming it ("Cycling", "NinjutsuFamily", "GiftDelivery", "Plotted"), or, for a keyword left
 over, by a unit phase built with no description and no mark (unearth, embalm, spree's modes,
-level up; never a land's plain mana ability). Known still counted twice: partner with
-(Rowan Kenrith: its search trigger has a description and no mark), escape (Escape Velocity)
-and the other keywords phase types with no unit and a description of their own. Reconfigure
+level up; never a land's plain mana ability); partner with's own trigger (a search for the
+named partner) carries its keyword. Known still counted twice: escape (Escape Velocity:
+phase gives the escape cost no unit of its own a structure can tell) and the other keywords
+phase types with no unit and a description of their own. Reconfigure
 stays three rows: CR 702.151a "Reconfigure represents two activated abilities", and the
 702.151b static is the third (the tree marks only the static). `Rules.census()` is the
 census's own definitions over the same rows.
@@ -549,7 +554,7 @@ moves alone.
 **A link no number counts yet; has facts, no number yet.** The headline's own lines for
 classes Z and L: the cards holding a Z ability (their play weight, and how many would be
 fully covered once their numbers counted them), and per family with links and no number
-(countering, ward's keyword link apart, and enters) the same: what each pending number is
+(countering, ward's keyword link apart; enters; cost changes, `cost_changes`) the same: what each pending number is
 worth. `--attribute` also breaks down the lands the
 census's rules call covered and the corrected ones do not, by cause, ten lands each.
 `--summary` is one screen for the merge log: the headline with its Z and L lines, the top
