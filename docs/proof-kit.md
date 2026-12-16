@@ -476,25 +476,55 @@ key (the key's units, the one typing its verb first), a token link by the units'
 walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
 
 **The classification** (`_proof_kit/coverage.py`, `classify`: a pure function of one
-card's rows) puts each ability in the first class that applies: **A** a link reading the
-ability's own effect with a number (`A-zero` where every number is 0, not counted, or
-counted once); **L** links only of a family with no number yet; **B** a payoff wait with
-no link of its own (a wait on the card's own death or leaving is no payoff wait); **D** the
-parser: a parked clause, an unparsed quantity or condition, an empty unit, no trees; **N**
-the no-value list as the owner left it (a restriction on the card itself, `CantAttack` /
-`MustBlock` and the like on itself and defender, never evasion; a kicker or additional-cost
-line; a spell's own exile line; madness's discard replacement); **U** the four undecided
-candidates, uncovered in a class of their own (an Aura's Enchant line, "as it enters,
-choose", changeling, can't be countered); **E** the rest, by phase's names. A card is
-COVERED when every ability is A or N and one is A, PARTLY with some A, UNREAD with none.
-A parked clause is also counted wherever it sits (the parser's share), and a keyword its
-own unit carries (phase's marker against CR 702's section, `KEYWORD_SECTIONS`) or that
-phase lists twice is one ability. `Rules.census()` is the census's own definitions over
-the same rows.
+card's rows) puts each ability in the first class that applies:
+- **R** a rule of the card's type, no ability of its text: a replacement putting the
+  counter its type's own rule gives on the card itself (CR 715.3a, "Each Saga without read
+  ahead has the intrinsic ability 'This Saga enters with a lore counter on it.'"; 306.5b, a
+  planeswalker's loyalty; 310.4b, a battle's defense). Excused; the chapters are the
+  abilities. An Aura's Enchant line is not here: it is one of the owner's undecided four.
+- **A** a sized link reading the ability's own effect (not a payment of it); a count-once
+  number counts (`A-once`). Its input is the WORST of the sized links it rests on.
+- **G** the land drop: the ability's only links are a land's own mana, which reads 0 by
+  the mana number's definition (mana beyond the land drop). Told by the mana link's own
+  facts (`kind` `mana`, `land_source`, no transformed back face); covered, its own column.
+- **Z** a link no number counts yet: not counted, 0, or a status word (life's "combat: a
+  later design"). Uncovered, its own line.
+- **L** links only of a family with no number yet. Uncovered, its own line per family.
+- **B** a payoff wait with no link of its own (a wait on the card's own death or leaving
+  is no payoff wait).
+- **D** the parser: a parked clause, an unparsed quantity or condition, an empty unit, no
+  trees.
+- **N** the no-value list as the owner left it: a restriction on the card itself
+  (`CantAttack` / `MustBlock` and the like on a permanent itself, and defender; never
+  evasion, never a spell's rule for the game); a kicker or additional-cost line; a spell's
+  own exile line; madness's discard replacement.
+- **U** the four undecided candidates, uncovered in a class of their own: an Aura's Enchant
+  line, "as it enters, choose", changeling, can't be countered.
+- **E** the rest, by phase's names; and one row for each other way to cast a face that no
+  keyword names (phase's `casting_options`: Force of Negation's pitch cost), uncovered until
+  a family reads it.
+
+A card is COVERED when every ability is A, G, R or N, one is A or G, and no covered ability
+holds a parked clause; "the land drop" where one rests on G; PARTLY with some A or G;
+UNREAD with none. A parked clause is counted wherever it sits: in the parser's share, and
+inside a covered ability it keeps the card from counting as covered (the work list's "D1 a
+parked clause inside a covered ability"). A keyword is one ability: a duplicate phase lists
+is dropped; a keyword its own unit carries gives that unit its links, the unit told by
+phase's "CR 702.N" marker against CR 702's section (`KEYWORD_SECTIONS`), by a typed tag
+naming it ("Cycling", "NinjutsuFamily", "GiftDelivery", "Plotted"), or, for a keyword left
+over, by a unit phase built with no description and no mark (unearth, embalm, spree's modes,
+level up; never a land's plain mana ability). Known still counted twice: partner with
+(Rowan Kenrith: its search trigger has a description and no mark), escape (Escape Velocity)
+and the other keywords phase types with no unit and a description of their own. Reconfigure
+stays three rows: CR 702.151a "Reconfigure represents two activated abilities", and the
+702.151b static is the third (the tree marks only the static). `Rules.census()` is the
+census's own definitions over the same rows.
 
 **The query.** `proof-kit coverage <dump> --pool <pool>` prints the headline (nonland and
-lands apart: covered / partly / unread / other, cards and play weight; the covered cards by
-their weakest number's input, stated apart), the work list by class with its "alone"
+lands apart: covered / the land drop / partly / unread / other, cards and play weight; the
+covered cards by their WORST input, each ability the worst of the links it rests on, stated
+apart; the line of the abilities whose link no number counts yet; and a line per family
+with links and no number yet), the work list by class with its "alone"
 counts (the cards this class alone keeps from covered), the parser's share, the abilities
 by class, and the links on no unit. `--against <dump>` lists which cards changed class and
 how much play weight (say it at every merge: the base's baseline against the merge's);
@@ -516,13 +546,15 @@ per-link status as `graveyard_impact.input_status`): without it their numbers ar
 `unknown` in the measured / stated split, which today covers card draw, life and graveyard
 moves alone.
 
-**Has facts, no number yet.** The headline's own lines for class L: per family with links
-and no number (countering, ward's keyword link apart, and enters), the cards holding such an
-ability, their play weight, and how many would be fully covered once that family has a
-number: what each pending number is worth. `--attribute` also breaks down the lands the
+**A link no number counts yet; has facts, no number yet.** The headline's own lines for
+classes Z and L: the cards holding a Z ability (their play weight, and how many would be
+fully covered once their numbers counted them), and per family with links and no number
+(countering, ward's keyword link apart, and enters) the same: what each pending number is
+worth. `--attribute` also breaks down the lands the
 census's rules call covered and the corrected ones do not, by cause, ten lands each.
-`--summary` is one screen for the merge log: the headline, the class L lines, the top ten
-of the work list and, with `--against`, the cards and play weight that changed class.
+`--summary` is one screen for the merge log: the headline with its Z and L lines, the top
+ten of the work list and, with `--against`, the cards and play weight that changed class
+and the from-to table with its top cards.
 
 **What it costs, and its known answer (2026-12-15, main c3e1054c's link code;
 `~/mtg/tuner-work/cause-graph/impact/coverage-rows/`).** The rows add one step after a
@@ -536,9 +568,14 @@ covered (2,986) and 35.3% of play weight, against the census's published 26.5% (
 `known-answer/c-explained.md`: 22 a census coding fault (`(unit_index or -1)` read a leave
 link on a face's first unit as no unit: 86 of its 113 unattributed links), 3 mana links
 keyed `alt:` it placed nowhere, 2 links of the parked-mana slice landed since its baseline,
-and 9 its description-word tests read otherwise than the structure. The corrected rules
-with every family: 28.1% of cards (3,135) and 35.8% of play weight covered; lands 51.8% of
-play weight (the census's 82.3%: "enters tapped" is no longer on the no-value list).
+and 9 where the census's description-word test and the replica's structural one disagree
+(in 7 of them the replica misreads: "lands you control enter untapped" and "creatures your
+opponents control enter tapped" are no restriction on the card itself; the census's word
+test was right). The corrected rules then (c3e1054c): 28.1% of cards (3,135) and 35.8% of
+play weight covered; with the graveyard-moves family (r2, main d07f5675): 28.5% (3,179) and
+36.3%; lands 51.9% (the census's 82.3%: "enters tapped" left the no-value list). Both
+counted an ability with an unsized link as covered, and a land's own 0 mana: the fix round
+of 2026-12-15 (classes Z and G) gives the headline below.
 
 ## The DuckDB tables
 
