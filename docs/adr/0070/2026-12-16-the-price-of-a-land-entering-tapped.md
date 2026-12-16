@@ -237,3 +237,29 @@ price sit together: the land's {T} ability stays G (its mana is the drop's, 0 by
 definition), its replacement is A with a sized negative price (input carried on the Brawl
 board), so a tapped dual is "covered (the land drop)", the class the land-drop lands
 already held when they had no tapped entry.
+
+**Merged (2026-12-16).**
+- The independent review (`drafts/review-tapped-land-number.md`), by a reviewer who did not
+  write the slice: MERGE AFTER TEXT FIXES, the wording applied. Seven hand values equal the
+  code's (limited forced / as-played / Commander: Guildgate -0.5086 / -0.3804 / -0.4876;
+  Glacial Fortress -0.1023 / -0.0748 / -0.0936; Spirebluff Canal -0.2483 / -0.2243 /
+  -0.2517; Deserted Beach -0.1504 / -0.0645 / -0.1362; Port Town -0.2338 / -0.1981 /
+  -0.2303; Hallowed Fountain 0 with its word; Den of the Bugbear -0.3582 / -0.3159 /
+  -0.3513). The read's proof was re-run by the reviewer on real precon lists (10,038
+  answers, 0 differences); the rewritten walk keeps the old first-match order. The
+  reviewer's judgement, and the owner's rule for skipping one: no scoring run.
+- The merge gate on `ec6ce11c` (on main `cfb40dba`): the whole pool compared with main's
+  baseline: the mana number moved on 645 cards and the mana link facts on 690, all lands or
+  land faces with a tapped entry (meant: `mana_made` is read by nothing); no other number
+  (removal, cards, bodies, life), no lane and no need page moved on any of 35,447 cards;
+  the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played LANDS covered: "the land drop" class 27.8% to 67.4% of
+  lands (202 to 489) and 49.9% to 76.3% of land play weight; 288 lands newly covered
+  (26.48% of land weight), none leaving; partly 46.3% to 20.2%; 14 modal double-faced
+  spells with a tapped land face newly covered (0.36% of nonland weight: 40.0% covered by
+  a number plus 0.4% on the land-drop line).
+- The owner's questions 4 (a shock land's 2 life) and 5 (the forced price, as built, or
+  the as-played one: the reviewer leans as-played, weighted by the turns tapped lands
+  were really played) are open; each is one constant.
+

@@ -287,6 +287,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-16: [the cost-change number](0070/2026-12-16-the-cost-change-number.md)
 - 2026-12-16: [the counterspell number: its inputs and the limited read](0070/2026-12-16-the-counterspell-number-the-limited-read.md)
 - 2026-12-16: [haste, the arrival-turn attack](0070/2026-12-16-haste-the-arrival-turn-attack.md)
+- 2026-12-16: [the price of a land entering tapped](0070/2026-12-16-the-price-of-a-land-entering-tapped.md)
 
 ## Consequences
 
