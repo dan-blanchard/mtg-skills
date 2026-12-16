@@ -606,11 +606,15 @@ def test_defender_is_priced_by_the_body_number_not_a_no_value_line():
 
 def test_haste_is_covered_by_its_arrival_turn_attack():
     """Body slice 4: Goblin Guide's printed Haste is priced by its arrival-turn
-    attack (``body_presence.arrival_attack``), its input stated (a product of
-    measured pieces); the card is covered."""
+    attack (``body_presence.arrival_attack``); since body slice 4b its input is
+    its measured arrival rates, carried on the Brawl board the query reads; the
+    card is covered. A menace body's input is stated (its blocked share a rule
+    over two measured rows: Broadside Bombardiers)."""
     haste = _kw("Goblin Guide")["Haste"]
-    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "stated")
+    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "carried")
     assert cv.card_class(_abilities("Goblin Guide")) == "covered"
+    menace = _kw("Broadside Bombardiers")["Haste"]
+    assert (menace.cls, menace.input) == (cv.A, "stated")
 
 
 @pytest.mark.parametrize(
@@ -641,7 +645,7 @@ def test_a_keyword_on_an_unread_body_is_not_covered():
     assert rows["Trample"].cls == cv.Z
     assert rows["Trample"].reasons == ("presence: sacrifices itself",)
     haste = rows["Haste"]
-    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "stated")
+    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "carried")
     assert haste.sub == cv.ARRIVAL_ON_UNREAD_BODY
 
 

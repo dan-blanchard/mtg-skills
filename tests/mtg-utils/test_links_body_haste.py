@@ -6,7 +6,8 @@ its presence, by the attack it can make on the turn it arrives (CR 702.10b,
 sum can take in. Real cards only (``mtg_utils.testkit``); every number through
 the public ``arrival_attack`` on the real boards, inside a two-sided range
 around a value computed by hand from the data files
-(``~/mtg/tuner-work/cause-graph/impact/body-slice-4/hand-values.txt``)."""
+(``~/mtg/tuner-work/cause-graph/impact/body-slice-4b/hand-values.txt``: the
+measured arrival rates of body slice 4b, ``data/haste_arrival.json``)."""
 
 from __future__ import annotations
 
@@ -17,7 +18,6 @@ import pytest
 from mtg_utils._analysis.links import body_presence
 from mtg_utils._analysis.links.body_presence import (
     DASH_MARK,
-    FLYING_MENACE_MARK,
     KIND_SOURCE,
     LIFE_UNIT_MARK,
     MENACE_MARK,
@@ -25,11 +25,13 @@ from mtg_utils._analysis.links.body_presence import (
     NO_ATTACK_POWER,
     NO_ATTACK_TAPPED,
     NO_LIFE_INFECT,
+    POOLED_MARK,
     SACRIFICED_MARK,
-    STATED_FROM_MEASURED,
+    STATED,
     TRAMPLE_MARK,
     UNREAD,
     arrival_attack,
+    arrival_cell,
     presence,
 )
 from mtg_utils._analysis.links.creature_body import card_body
@@ -38,41 +40,51 @@ from mtg_utils.testkit import test_card
 
 _NEAR = 1e-5
 
-#: name -> (the hand value on limited, its blocked row, power, strikes)
+#: name -> (the hand value on limited, its kind, power, strikes); each the sum
+#: over its cast turns t of arrived(t) x A(kind, t) x (1 - B(kind, t)), times
+#: power and strikes (``body-slice-4b/hand-values.txt``)
 _HAND = {
-    # 2/2 haste, mana value 1: 0.90166 x 0.42 x (1 - 0.23526) x 2
-    "Goblin Guide": (0.579208, "plain small", 2, 1),
-    # 4/4 flying haste, mana value 5: its kind's (flying large) share
-    "Stormbreath Dragon": (1.058619, "flying large", 4, 1),
-    # 7/2 haste, mana value 5: a five-drop
-    "Zurgo Helmsmasher": (1.240421, "plain large", 7, 1),
-    # 2/2 double strike haste: both combat damage steps (CR 702.4b)
-    "Lightning Runner": (0.937656, "plain small", 2, 2),
+    # 2/2 haste, mana value 1 (0.579208 on the pooled 0.42 before)
+    "Goblin Guide": (1.092613, "neither small", 2, 1),
+    # 4/4 flying haste, mana value 5: the flying large row (1.058619 before)
+    "Stormbreath Dragon": (2.119012, "flying large", 4, 1),
+    # 7/2 haste, mana value 5: a five-drop (1.240421 before)
+    "Zurgo Helmsmasher": (2.603355, "neither large", 7, 1),
+    # 2/2 double strike haste: both combat damage steps, CR 702.4b (0.937656)
+    "Lightning Runner": (1.193283, "neither small", 2, 2),
 }
 
 
 @pytest.mark.parametrize("name", sorted(_HAND))
 def test_the_arrival_turn_attack_by_hand(name):
-    """Each card's attack is its arrival share times the board's attack rate
-    times the unblocked share of its printed kind times its power, twice for
-    double strike."""
-    hand, row, power, strikes = _HAND[name]
+    """Each card's attack is, over the turns a copy is cast on, its arrival
+    share times the measured attack share of its kind on that turn's band
+    times the unblocked share, times its power, twice for double strike."""
+    hand, kind, power, strikes = _HAND[name]
     attack = arrival_attack(test_card(name), LIMITED)
     assert attack is not None
     assert hand - _NEAR < attack.life < hand + _NEAR
-    assert (attack.blocked_row, attack.power, attack.strikes) == (row, power, strikes)
-    assert attack.status == STATED_FROM_MEASURED
-    assert attack.attack_rate == LIMITED.attack_rate
-    assert attack.attack_status == "measured"
+    assert attack.blocked_row == f"arrival: {kind}"
+    assert (attack.power, attack.strikes) == (power, strikes)
+    assert attack.status == attack.attack_status == "measured"
 
 
-def test_the_pieces_multiply():
-    """The life is the product of the pieces the record names."""
+def test_the_pieces_multiply_turn_by_turn():
+    """The life is the sum of each cast turn's pieces, each turn reading its
+    band's cell, never ``Board.attack_rate``."""
     attack = arrival_attack(test_card("Goblin Guide"), LIMITED)
     assert attack is not None
-    product = attack.arrived * attack.attack_rate * (1 - attack.blocked) * 2
-    assert attack.life == pytest.approx(product)
+    assert attack.life == pytest.approx(
+        sum(s * a * (1 - b) for _t, s, a, b in attack.by_turn) * 2
+    )
+    for turn, _share, a, b in attack.by_turn:
+        read = arrival_cell("neither small", turn)["read"]
+        assert (a, b) == (read["attack"], read["blocked"])
     assert 0.9016 < attack.arrived < 0.9017
+    assert attack.attack_rate != LIMITED.attack_rate
+    first = attack.by_turn[0]
+    assert first[0] == 1
+    assert 0.8503 < first[2] < 0.8504
 
 
 def test_the_unit_is_kept_apart():
@@ -105,27 +117,32 @@ def test_trample_is_marked_not_raised():
     attack = arrival_attack(test_card("Charging Monstrosaur"), LIMITED)
     assert attack is not None
     assert TRAMPLE_MARK in attack.marks
-    assert attack.blocked_row == "plain large"
-    assert 0.886015 - _NEAR < attack.life < 0.886015 + _NEAR
+    assert attack.blocked_row == "arrival: neither large"
+    assert 1.859539 - _NEAR < attack.life < 1.859539 + _NEAR
 
 
-def test_menace_reads_its_own_measured_row():
-    """A menace attacker reads the file's measured menace row (0.137), not its
-    kind's (plain small 0.235): 0.83723 x 0.42 x (1 - 0.13723) x 2."""
+def test_menace_reads_the_smaller_blocked_share():
+    """The arrival run does not split menace: a menace attacker's B is the
+    smaller of its kind's arrival cell and the body file's measured menace row
+    (0.137), a stated rule: Broadside Bombardiers reads its own cell on turns
+    1 to 3 (0.049) and the menace row from turn 4 (its cell 0.179)."""
     attack = arrival_attack(test_card("Broadside Bombardiers"), LIMITED)
     assert attack is not None
     assert MENACE_MARK in attack.marks
-    assert attack.blocked_row == "menace"
-    assert 0.606763 - _NEAR < attack.life < 0.606763 + _NEAR
+    assert attack.status == STATED
+    assert 0.933703 - _NEAR < attack.life < 0.933703 + _NEAR
+    blocked = {turn: b for turn, _s, _a, b in attack.by_turn}
+    assert 0.0487 < blocked[3] < 0.0488
+    assert 0.1372 < blocked[4] < 0.1373
 
 
-def test_a_flier_with_menace_reads_the_smaller_row():
-    """Two-Headed Hellkite (5/5 flying, menace, haste): the smaller of its
-    kind's flying large share (0.1366) and the menace row's (0.1372)."""
+def test_a_flier_with_menace_reads_the_same_rule():
+    """Two-Headed Hellkite (5/5 flying, menace, haste, mana value 6): the
+    smaller of its flying large cell and the menace row on each turn."""
     attack = arrival_attack(test_card("Two-Headed Hellkite"), LIMITED)
     assert attack is not None
-    assert FLYING_MENACE_MARK in attack.marks
-    assert attack.blocked_row == "flying large"
+    assert MENACE_MARK in attack.marks
+    assert 2.102369 - _NEAR < attack.life < 2.102369 + _NEAR
 
 
 def test_a_defender_does_not_attack():
@@ -134,7 +151,7 @@ def test_a_defender_does_not_attack():
     assert attack is not None
     assert (attack.life, attack.status, attack.reason) == (
         0,
-        STATED_FROM_MEASURED,
+        STATED,
         NO_ATTACK_DEFENDER,
     )
 
@@ -164,8 +181,8 @@ def test_an_unread_body_leaves_its_attack_unread(name, reason):
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        # 6/1 trample haste, mana value 3: 0.83723 x 0.42 x (1 - 0.32281) x 6
-        ("Ball Lightning", 1.428748),
+        # 6/1 trample haste, mana value 3 (1.428748 on the pooled 0.42 before)
+        ("Ball Lightning", 2.676133),
         # 6/1 haste, sacrificed at the end step unless kicked
         ("Spark Trooper", None),
         ("Hellspark Elemental", None),
@@ -179,7 +196,7 @@ def test_a_body_that_sacrifices_itself_still_attacks(name, hand):
     assert card_body(card).drawbacks == ("sacrifices itself",)
     attack = arrival_attack(card, LIMITED)
     assert attack is not None
-    assert attack.status == STATED_FROM_MEASURED
+    assert attack.status == "measured"
     assert attack.life > 0
     assert SACRIFICED_MARK in attack.marks
     if hand is not None:
@@ -212,14 +229,14 @@ def test_the_carried_boards(board, scale):
     "Carry each body's total", as the presence beside it; the coordinator's
     G190), with the starting-life scale the value layer applies offered beside
     it: 20/25 on Brawl (CR 103.4d), 20/40 on Commander (CR 903.7)."""
-    hand = 0.579208
+    hand = 1.092613
     attack = arrival_attack(test_card("Goblin Guide"), board)
     assert attack is not None
     assert hand - _NEAR < attack.life < hand + _NEAR
     assert attack.arrived == arrival_attack(test_card("Goblin Guide"), LIMITED).arrived
     assert attack.life_scale == pytest.approx(scale)
     assert attack.in_limited_life == pytest.approx(hand * scale, abs=_NEAR)
-    assert attack.attack_status == "carried"
+    assert attack.status == attack.attack_status == "carried"
     assert "carried" in attack.marks
 
 
@@ -243,3 +260,17 @@ def test_the_fact_every_drawback_is_listed(name):
     body = card_body(test_card(name))
     assert body.drawbacks == ("sacrifices itself", "can't attack")
     assert body.unread == "sacrifices itself"
+
+
+def test_a_thin_band_reads_its_kind_pooled():
+    """The run calls flying medium on turns 1 to 3 thin (1,911 casts): a flying
+    medium haste body cast then reads its kind's arrival row pooled over the
+    bands (A 0.772), marked."""
+    cell = arrival_cell("flying medium", 2)
+    assert cell["read"]["from_A"] == "kind pooled: flying medium"
+    assert 0.7723 < cell["read"]["attack"] < 0.7724
+    attack = arrival_attack(test_card("Mantis Rider"), LIMITED)
+    assert attack is not None
+    assert attack.blocked_row == "arrival: flying medium"
+    assert POOLED_MARK in attack.marks
+    assert attack.by_turn[0][2] == cell["read"]["attack"]
