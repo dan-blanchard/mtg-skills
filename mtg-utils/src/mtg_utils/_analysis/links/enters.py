@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import dataclasses
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
@@ -71,8 +71,11 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_wrapper_field,
     filter_can_name_creature,
     filter_controller,
+    filter_core_types,
     filter_named_zones,
+    filter_owners,
     graveyard_recursion,
+    iter_static_defs,
     list_field,
     memo_on,
     once_with_its_removal,
@@ -448,11 +451,22 @@ class EnterLink:
     counters: tuple[str, ...] = ()
     #: The keywords the same ability gives it (``Haste``, ``Decayed``).
     grants: tuple[str, ...] = ()
-    #: What ends its stay with the turn where the same ability says so (a delayed
-    #: sacrifice or exile of it: ``Sacrifice``, ``ChangeZone``), ``""`` otherwise
-    #: (CR 702.84a unearth's "Exile it at the beginning of the next end step";
-    #: the sacrifice itself is a leave link).
+    #: What ends its stay with the TURN where the same ability says so: a delayed
+    #: sacrifice or exile of it at the beginning of a next step (``Sacrifice``,
+    #: ``ChangeZone``: CR 702.84a unearth's "Exile it at the beginning of the
+    #: next end step", Sneak Attack), ``""`` otherwise (the sacrifice itself is
+    #: a leave link).
     lasts: str = ""
+    #: What ends its stay when the card that put it leaves the battlefield ("When
+    #: this Aura leaves the battlefield, that creature's controller sacrifices
+    #: it" — Animate Dead: ``Sacrifice``), ``""`` otherwise.
+    leaves_with_it: str = ""
+    #: Whether the same ability exiles it if it would leave the battlefield
+    #: (unearth: "If it would leave the battlefield, exile it instead", a
+    #: replacement, CR 614.1a).
+    exiled_if_it_leaves: bool = False
+    #: For ``count`` ``up_to``, the most it puts ("up to two"); ``None`` otherwise.
+    amount: int | None = None
     #: The other instructions of the same ability (phase tags, in order), each read
     #: by its own family: named, never re-read here.
     with_effects: tuple[str, ...] = ()
@@ -559,6 +573,9 @@ class _Found:
     #: Whether the put returns what the same ability took off the battlefield (a
     #: blink: the leave family's ``back``) or what a leave trigger returns.
     blink: bool = False
+    #: Whether the put moves what an earlier instruction of the ability already
+    #: put onto the battlefield (one put, written twice).
+    again: bool = False
 
 
 def _lands_only(types: tuple[str, ...]) -> bool:
@@ -618,8 +635,11 @@ def _found(read: _Read, steps: list[_Step], at: int, node: TypedMirrorNode) -> _
         return _Found("found", _finder_zones(node), filt, finder=node)
     if ftag == "SelfRef":
         if read.granted:
-            # "this creature" of a handed-out ability is its holder
-            return _Found("holder", _self_zones(read, steps, at, node), filt)
+            # "this creature" of a handed-out ability is its holder: what the
+            # granting static names
+            return _Found(
+                "holder", _self_zones(read, steps, at, node), _holder_filter(read)
+            )
         if any(_exiles_itself(s.node) for s in steps[:at]):
             # "Exile this creature. Return it to the battlefield …" (a
             # self-blink: the leave family's ``back``)
@@ -653,6 +673,15 @@ def _found(read: _Read, steps: list[_Step], at: int, node: TypedMirrorNode) -> _
             continue
         if _off_the_battlefield(earlier.node):
             return _Found("found", (), blink=True)
+        if (
+            etag in ("Dig", "RevealUntil", "Seek")
+            and getattr(earlier.node, EFFECT_READS[etag], None) == "Battlefield"
+            and ftag in ("TrackedSet", "TrackedSetFiltered")
+        ):
+            # "put any number of permanent cards … onto the battlefield. Then put
+            # all cards revealed this way that weren't put onto the battlefield
+            # …": the dig's own put, typed again (Genesis Wave)
+            return _Found("found", (), again=True)
         efilt = _finder_filter(earlier.node)
         targeted = etag == "TargetOnly" and effect_targets(
             read.root, earlier.node, read.unit
@@ -731,6 +760,46 @@ def _self_zones(
     return _delayed_zones(steps, at)
 
 
+def _holder_filter(read: _Read) -> object:
+    """What a handed-out trigger's holder is: the ``affected`` of the static
+    that grants it, or, where that is an "it" (``ParentTarget``), the target of
+    the ``GenericEffect`` the static sits in ("target creature … gains 'When
+    this creature dies, return it …'" — Fake Your Own Death)."""
+    for node in read.unit.iter_typed():
+        for sdef in list_field(node, "static_abilities"):
+            for mod in list_field(sdef, "modifications"):
+                if getattr(mod, "trigger", None) is not read.trigger:
+                    continue
+                affected = getattr(sdef, "affected", None)
+                if tag_of(affected) == "ParentTarget":
+                    return getattr(node, "target", None)
+                return affected
+    for sdef in iter_static_defs(read.unit.node):
+        for mod in list_field(sdef, "modifications"):
+            if getattr(mod, "trigger", None) is read.trigger:
+                return getattr(sdef, "affected", None)
+    return None
+
+
+def _exiles_from_the_battlefield(tree: ConceptTree) -> bool:
+    """Whether the card exiles a permanent from the battlefield anywhere (an
+    exile with no origin or the battlefield's, its filter naming no other zone;
+    or a replacement exiling what would leave the battlefield): the first half
+    of an until-leaves return, the leave family's. A card whose linked exile
+    takes cards only from a graveyard or library ("exile target creature card
+    from your graveyard … When this creature dies, put all cards exiled with it
+    onto the battlefield" — Underworld Sentinel) is no such return."""
+    for unit in tree.units:
+        for node in unit.iter_typed():
+            if tag_of(node) not in ("ChangeZone", "ChangeZoneAll"):
+                continue
+            if getattr(node, "destination", None) != "Exile":
+                continue
+            if unit.origin == "replacement" or _off_the_battlefield(node):
+                return True
+    return False
+
+
 def _from_zone(zones: tuple[str, ...]) -> str:
     named = [_FROM_ZONES[z] for z in zones if z in _FROM_ZONES]
     return "+".join(dict.fromkeys(named)) or "unread"
@@ -738,6 +807,8 @@ def _from_zone(zones: tuple[str, ...]) -> str:
 
 #: A finder's player tags naming an opponent.
 _OPPONENT_PLAYERS: frozenset[str] = frozenset({"Opponent", "TargetOpponent"})
+#: A finder's player tags naming the controller.
+_YOU_PLAYERS: frozenset[object] = frozenset({None, "Controller", "You"})
 
 
 def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
@@ -747,11 +818,23 @@ def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
     scope = effect_owner_player_scope(read.root, node)
     if scope == "All":
         return "each"
-    if scope in OPPONENT_ACTOR_TAGS and set(found.zones) <= {"Hand", "Library"}:
+    if scope in OPPONENT_ACTOR_TAGS and (
+        set(found.zones) <= {"Hand", "Library"}
+        or "ScopedPlayer" in filter_owners(found.filt)
+    ):
         # "each opponent may put a creature card from their hand onto the
-        # battlefield": the putting player's own hand
+        # battlefield", "Each opponent may return a creature card from their
+        # graveyard": the putting player's own zone
         return "theirs"
     finder = tag_of(found.finder) or ""
+    if finder == "ChooseFromZone":
+        # "You may choose a creature card in your graveyard": the choice's own
+        # ``zone_owner``
+        owner = getattr(found.finder, "zone_owner", None)
+        if owner in ("Controller", "You"):
+            return "yours"
+        if owner in _OPPONENT_PLAYERS:
+            return "theirs"
     if _FINDERS.get(finder):
         # a search, dig, reveal, seek or mill is of its player's own zones (a
         # search's ``target_player``, the others' ``player``): the controller's
@@ -760,7 +843,7 @@ def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
             getattr(found.finder, "target_player", None)
             or getattr(found.finder, "player", None)
         )
-        if player in (None, "Controller", "You"):
+        if player in _YOU_PLAYERS:
             return "yours"
         return "theirs" if player in _OPPONENT_PLAYERS else "any"
     hit = graveyard_recursion(node, whoever=True)
@@ -790,6 +873,14 @@ def _under(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
     scope = effect_owner_player_scope(read.root, node)
     if scope == "All" and getattr(node, "enters_under", None) != "You":
         return "each"
+    if (
+        tag_of(found.finder) == "SearchLibrary"
+        and getattr(node, "enters_under", None) != "You"
+        and tag_of(getattr(found.finder, "target_player", None)) not in (_YOU_PLAYERS)
+    ):
+        # "That player may search their library for … and put it onto the
+        # battlefield": the searching player puts it (CR 110.2a)
+        return "other"
     if puts_under_your_control(node, actor=scope):
         if getattr(node, "enters_under", None) == "Owner" and found.named_by not in (
             "self",
@@ -800,48 +891,100 @@ def _under(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
     return "other"
 
 
-def _count(read: _Read, node: TypedMirrorNode) -> str:
+def _count(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, int | None]:
+    """How many it puts, and the most for "up to N": the put's own
+    ``multi_target`` or that of the target choice that found its cards ("Choose
+    up to two target permanent cards … Return them": its ``max``)."""
     tag = tag_of(node)
     if tag in ("Dig", "RevealUntil"):
-        return "kept"
+        return "kept", None
     if tag == "ChangeZoneAll":
-        return "all"
-    if effect_wrapper_field(read.root, node, "multi_target") is not None:
-        return "any_number"
+        return "all", None
+    multi = effect_wrapper_field(read.root, node, "multi_target")
+    if multi is None and found.finder is not None:
+        multi = effect_wrapper_field(read.root, found.finder, "multi_target")
+    if multi is not None:
+        most = getattr(getattr(multi, "max", None), "value", None)
+        if isinstance(most, int):
+            return "up_to", most
+        return "any_number", None
     if getattr(node, "up_to", None) is True:
-        return "up_to"
-    return "one"
+        return "up_to", None
+    return "one", None
 
 
-def _later_on_it(steps: list[_Step], at: int) -> tuple[tuple[str, ...], str]:
-    """The keywords the same ability gives the card it put (a ``GenericEffect``
-    on its ``ParentTarget``: haste, decayed) and what ends its stay with the turn
-    (a delayed sacrifice or exile of it)."""
+class _Later(NamedTuple):
+    grants: tuple[str, ...]
+    lasts: str
+    leaves_with_it: str
+    exiled_if_it_leaves: bool
+
+
+#: The names a later instruction calls the card a put moved by: what the put
+#: took, or the card itself where it put itself.
+_IT: frozenset[str] = frozenset({"ParentTarget", "TrackedSet"})
+
+
+def _names_it(filt: object, *, itself: bool) -> bool:
+    tag = tag_of(filt)
+    return tag in _IT or (itself and tag == "SelfRef")
+
+
+def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
+    """What the same ability does to the card it put after putting it: the
+    keywords it gives it (a ``GenericEffect`` on it: haste, decayed), a delayed
+    sacrifice or exile at the beginning of a next step (:attr:`EnterLink.lasts`),
+    one when the putting card leaves the battlefield
+    (:attr:`EnterLink.leaves_with_it`), a replacement exiling it if it would
+    leave (:attr:`EnterLink.exiled_if_it_leaves`)."""
     grants: list[str] = []
-    lasts = ""
+    lasts = leaves = ""
+    exiled = False
+    condition = ""
     for step in steps[at + 1 :]:
         node = step.node
-        tag = tag_of(node)
-        if tag == "GenericEffect":
+        tag = tag_of(node) or ""
+        if tag == "CreateDelayedTrigger":
+            condition = tag_of(getattr(node, "condition", None)) or ""
+        elif tag == "GenericEffect":
             for sdef in list_field(node, "static_abilities"):
-                if tag_of(getattr(sdef, "affected", None)) != "ParentTarget":
+                if not _names_it(getattr(sdef, "affected", None), itself=itself):
                     continue
                 for mod in list_field(sdef, "modifications"):
                     keyword = getattr(mod, "keyword", None)
                     if tag_of(mod) == "AddKeyword" and isinstance(keyword, str):
                         grants.append(keyword)
+        elif tag == "AddTargetReplacement" and _names_it(
+            getattr(node, "target", None), itself=itself
+        ):
+            moved = getattr(getattr(node, "replacement", None), "execute", None)
+            exiled = exiled or (
+                getattr(getattr(moved, "effect", None), "destination", None) == "Exile"
+            )
         elif (
             step.delayed
             and tag in ("Sacrifice", "ChangeZone")
-            and tag_of(getattr(node, "target", None)) in ("ParentTarget", "TrackedSet")
+            and _names_it(getattr(node, "target", None), itself=itself)
         ):
-            lasts = lasts or (tag or "")
-    return tuple(dict.fromkeys(grants)), lasts
+            if condition.startswith(_NEXT_STEP):
+                lasts = lasts or tag
+            elif condition.startswith(_LEAVES_PLAY):
+                leaves = leaves or tag
+    return _Later(tuple(dict.fromkeys(grants)), lasts, leaves, exiled)
+
+
+#: A delayed trigger's condition at the beginning of a next step ("at the
+#: beginning of the next end step"), and on the card's leaving the battlefield.
+_NEXT_STEP = "AtNextPhase"
+_LEAVES_PLAY = "WhenLeavesPlay"
 
 
 def _types(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, ...]:
     if found.named_by == "self":
         return tuple(read.tree.card_types)
+    if found.named_by == "holder":
+        types = filter_core_types(found.filt)
+        return tuple(dict.fromkeys(t for t in types if t not in ("Card", "Permanent")))
     types = recursion_card_types(read.tree, node, found.filt, read.unit)
     return tuple(dict.fromkeys(t for t in types if t not in ("Card", "Permanent")))
 
@@ -852,6 +995,8 @@ def _is_creature(read: _Read, node: TypedMirrorNode, found: _Found) -> bool:
     ``reads.filter_can_name_creature``."""
     if found.named_by == "self":
         return read.tree.is_type("Creature")
+    if found.named_by == "holder":
+        return filter_can_name_creature(found.filt, self_is_creature=False) is True
     made = _made_by(read.tree, node, unit=read.unit)
     if made is not None and not made.tokens:
         return made.creature
@@ -865,20 +1010,33 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     if getattr(node, EFFECT_READS[tag], None) != "Battlefield":
         return None
     found = _found(read, steps, at, node)
-    if found.blink or any(z in ("Battlefield", "Stack") for z in found.zones):
+    if (
+        found.blink
+        or found.again
+        or any(z in ("Battlefield", "Stack") for z in found.zones)
+    ):
         return None
     if (
         read.trigger is not None
         and read.unit.trigger_event in SELF_LEAVE_EVENTS
         and found.named_by == "linked"
+        and _exiles_from_the_battlefield(read.tree)
     ):
         # "When this leaves the battlefield, return the exiled card" (an exile
-        # until the card leaves): the leave family's ``back``
+        # of a permanent until the card leaves): the leave family's ``back``
         return None
     types = _types(read, node, found)
-    if _lands_only(types):
+    raw = (
+        tuple(read.tree.card_types)
+        if found.named_by == "self"
+        else (filter_core_types(found.filt))
+    )
+    if _lands_only(raw):
+        # "land and/or legendary permanent cards" (a ``Permanent`` arm) is no
+        # land-only put: the core types as the mana family reads them
         return None
-    grants, lasts = _later_on_it(steps, at)
+    later = _later_on_it(steps, at, itself=found.named_by == "self")
+    count, amount = _count(read, node, found)
     counters = tuple(
         str(c[0])
         for c in list_field(node, "enter_with_counters")
@@ -901,15 +1059,18 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         types=types,
         creature=_is_creature(read, node, found),
         narrowed=() if found.named_by == "self" else _narrowing(found.filt),
-        count=_count(read, node),
+        count=count,
+        amount=amount,
         named_by=found.named_by,
         targeted=found.targeted,
         tapped=getattr(node, "enter_tapped", None) is True,
         attacking=getattr(node, "enters_attacking", None) is True,
         transformed=getattr(node, "enter_transformed", None) is True,
         counters=counters,
-        grants=grants,
-        lasts=lasts,
+        grants=later.grants,
+        lasts=later.lasts,
+        leaves_with_it=later.leaves_with_it,
+        exiled_if_it_leaves=later.exiled_if_it_leaves,
         with_effects=tuple(tag_of(s.node) or "" for s in steps if s is not step),
         delivery="delayed" if step.delayed else read.way.delivery,
         repeatable=repeatable,
@@ -989,7 +1150,7 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
         facts = {
             k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS
         }
-        once = triggers_once_an_object(unit)
+        once = triggers_once_an_object(unit, own_moves=True)
         for link in _unit_links(tree, unit, modes.get(id(unit))):
             delivery = "activated" if link.delivery == "loyalty" else link.delivery
             words = list(delivery_blockers(delivery, repeatable=link.repeatable))
