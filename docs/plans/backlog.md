@@ -171,20 +171,27 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
-- **The cost-change number: what its slice left (ADR-0070's amendment "the cost-change
-  number", with its fix round).** `links/cost_impact.py`, `mana_saved(card, board,
-  deck=None)`, in mana by part, read by nothing. BEFORE ANYTHING READS IT, first: the
-  cast rates are the cast-trigger groups', carried to a reducer's casts (colour
-  reducers LOW, rare types HIGH): a measurement of your own casts by kind and colour
-  (the `casts` fact table) replaces them; then the amount ceiling on reductions; an
-  opposing cast rate (THEIRS, TAX_THEIRS unsized; `counterspell-inputs/report.txt`,
-  not yet an input); ABILITIES unsized; counted amounts unsized; dropped filters read
-  as every spell, now also as a tax on you (Defense Grid, Disruptor Flute, Curse of
-  Silence, Captain Eberhart, Fortune Teller's Talent, Advanced Reconstruction,
-  Council of the Absolute, The Countering Runner); Blood Funnel's drawback unread;
-  Aang, Master of Elements' five shards; 286 self-discount links whose arrival no
-  number prices (offering, strive, conditional and counted discounts; the curve cap
-  prices affinity, convoke, delve, emerge, improvise and undaunted).
+- **The cost-change number: what its slices left (ADR-0070's amendments "the
+  cost-change number", with its fix round, and "the cost-change number reads your own
+  casts as measured").** `links/cost_impact.py`, `mana_saved(card, board, deck=None)`,
+  in mana by part, read by nothing. YOURS, TAX_YOURS, THEIRS and TAX_THEIRS read the
+  measured own casts by kind (`data/own_cast_rates.json`). BEFORE ANYTHING READS IT,
+  first: limited's kind mix is carried to Brawl and Commander (noncreature and
+  instant-or-sorcery readings low there, creature high); a type kind's share from the
+  deck's own spells, as colour reads it with `deck=` (the next step); the no-deck colour
+  stand-in is limited's two-colour decks (low for a mono-coloured deck); Commander's
+  round reads one opponent's turn of your casts and three opponents on two-player rates;
+  odd offer 3 (net or apart) open. Dropped filters read as every spell, now on the
+  opponents' side too (Defense Grid, pinned known wrong: phase has no condition on the
+  casting player's turn; The Five Stages of Grief's chapter duration; Monastery Siege's
+  and Kaervek's Torch's "target"; Captain Eberhart, Fortune Teller's Talent, Advanced
+  Reconstruction, Council of the Absolute, The Countering Runner, Chatzuk); narrowings
+  no kind measures (a creature type, the Nth spell, a zone, two kinds) stay on the
+  carried cast-trigger groups, stated (128 cards); ABILITIES unsized; counted amounts
+  and an amount above 4 unsized; Blood Funnel's drawback unread; 286 self-discount
+  links whose arrival no number prices (offering, strive, conditional and counted
+  discounts; the curve cap prices affinity, convoke, delve, emerge, improvise and
+  undaunted).
 - **The cost-change family's links: what its slice left (ADR-0070's amendments "the
   From the fix slice's verification: offering reduces by the sacrificed permanent's mana COST, colour included (the link counts its mana value); Strong Back's reductions read as every equip ability; a `whose` `attached` link sits in no view; no test pins emerge's narrowing.
   cost-change family's links" and "the cost links: the review's faults fixed at their
