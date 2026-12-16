@@ -15,7 +15,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   BEFORE ANYTHING READS IT: keywords a card only names read as printed (the record's
   list; the tree cannot tell them apart on 586 creature cards: Odric, Commander Mustard,
   Steel Seraph, Celebr-8000; a structural fix needs a correction-layer mark of each
-  keyword line, put to the coordinator); a one-drop reads less for the same keyword (67
+  keyword line; the verification's reading: a per-card correction row each for the
+  cards Arena's printed flags show wrong: Odric prints none; Zur, Mardu Thunderkite and
+  Steel Seraph print only flying); in the coverage query first strike printed beside
+  double strike stays uncounted, and the body's own part is filed at its board's status
+  though every presence holds a stated tail past turn 12; a one-drop reads less for the same keyword (67
   negative early keyword rents; the owner's "Keep as measured"); the keyword rates are
   "the rate of the cards that print it"; a cast restriction's early turns (Spider-Man
   2099); the keyword stay is the kind's (stated); the coverage query's life row split

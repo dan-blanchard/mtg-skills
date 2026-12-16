@@ -282,6 +282,13 @@ The registry now reads them (`_proof_kit/workers/coverage.py`'s card row carries
   drawback, a star or X size, toughness 0). A Vehicle's keywords stay unclassed by the
   body family (its facts carry none). A keyword a card only names counts as printed
   (the stop above: the tree cannot tell them apart).
+- How the status is filed (the verification's note): the body's own part is filed at
+  its board's status, though every presence holds a stated tail past turn 12; a keyword
+  is stated where any turn the copy can be out reads a cautious-end band. By the
+  keyword's rule every body would be stated.
+- Known wrong: first strike printed beside double strike stays uncounted (the number
+  reads double strike's own column and no first-strike rent beside it; the row says
+  uncounted where it could say covered by the double-strike column: the backlog).
 
 The headline (the gate dump of `f727ec67`, its rows made again by this worker,
 `body-slice-2/coverage-after-registry.txt`; `--against` main's baseline `c6f919ed`):
