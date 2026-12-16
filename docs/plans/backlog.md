@@ -6,6 +6,20 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The body presence: what its slice left (ADR-0070's amendment "the body presence of
+  a creature card").** `links/body_presence.py`, `presence`, read by nothing.
+  BEFORE ANYTHING READS IT: the gross rents' other-text double count (the owner's
+  decision 4: subtract each kind's average other-text own value); the keyword,
+  evasion, haste, token-body, blocked-share and Vehicle / transforming slices (2 to
+  7 of `drafts/design-body-slices.md`); the known wrong: cheap bodies above big ones
+  on limited (the early rates), drawback bodies at their printed size (Phyrexian
+  Dreadnought), bodies that enter with counters at their printed size, the arrival's
+  top (mana value 8) and bottom (mana value 0) cells, the negative early rents
+  (theirs flying large at turn 2: -11.57), Dryad Arbor read as a cast creature. Six
+  odd offers listed in the amendment (null stay cells, theirs flying large at turn 1,
+  a modal double-faced card's back face, the out-of-population line, the X mana
+  value, per-turn keyword labels).
+
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
   `test_links_read_the_tree_guard.py`); every other module is pinned in its `ALLOWED`
