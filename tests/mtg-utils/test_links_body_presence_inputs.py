@@ -12,6 +12,8 @@ from __future__ import annotations
 import hashlib
 from importlib.resources import files
 
+import pytest
+
 from mtg_utils._analysis.links.impact import body_presence_input
 
 _KINDS = (
@@ -67,3 +69,46 @@ def test_every_cell_has_a_rate_a_status_and_a_rent():
                 if cell["status"] == "stated":
                     assert abs(cell["r"]) <= abs(cell["r_B"])
 
+
+# ── The identity (design section 1): r_k(t) = sum over u >= t of rho_k(u) s_k(u|t)
+
+
+def _collected(side: str, kind: str, t: int) -> float:
+    """What an average body of ``kind`` out at the end of own turn ``t``
+    collects through the rents over its kind's stay ``s(u | t)``, u = t..20,
+    the rent past the last rated turn held flat at that turn's (stated); a
+    null ``s`` (too few games reach u) adds nothing (stated)."""
+    data = body_presence_input()
+    last = data["meta"]["turns"]["rated"][-1]
+    rho = data["rent"][side][kind]
+    stay = data["stay"][side][kind][str(t)]
+    return sum(
+        rho[str(min(t + i, last))] * s for i, s in enumerate(stay) if s is not None
+    )
+
+
+@pytest.mark.parametrize("side", _SIDES)
+@pytest.mark.parametrize("kind", _KINDS)
+def test_an_average_body_collects_its_kinds_rate(side, kind):
+    """The tolerance is 1e-9 points: the solve is exact algebra on the file's
+    own numbers, so only the rounding of a sum of at most twenty terms of
+    magnitude under 40 points stays (about 1e-14); a rent off by its last
+    printed digit, or one solved with another stay, misses it by far more."""
+    data = body_presence_input()
+    for t in _RATED:
+        r = data["kinds"][side][kind][str(t)]["r"]
+        assert _collected(side, kind, t) == pytest.approx(r, abs=1e-9), t
+        assert abs(data["identity"][side][kind][str(t)]) < 1e-9
+
+
+def test_the_identity_fails_for_a_rent_solved_as_if_the_body_stayed():
+    """The check is not vacuous: rents read at the first report's stated stay
+    s = 1 (rho(t) = r(t) - r(t+1)) do not reproduce the rate under the
+    measured stay."""
+    data = body_presence_input()
+    side, kind = "yours", "neither small"
+    r = {t: data["kinds"][side][kind][str(t)]["r"] for t in _RATED}
+    naive = {t: r[t] - r[t + 1] for t in range(1, 12)} | {12: r[12]}
+    stay = data["stay"][side][kind]["6"]
+    collected = sum(naive[min(6 + i, 12)] * s for i, s in enumerate(stay) if s)
+    assert abs(collected - r[6]) > 1
