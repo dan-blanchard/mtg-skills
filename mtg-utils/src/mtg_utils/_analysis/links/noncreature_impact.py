@@ -207,9 +207,7 @@ ARM_DROPPED = (
     "unsized: an Or target's arm whose own narrowing the links drop (its kinds)"
 )
 FLOOR = "carried: the share with a target a floor (Brawl, Commander)"
-SWEEP_FLOOR = (
-    "carried: a sweep read at its share with at least one (counts do not carry)"
-)
+SWEEP_UNSIZED = "unsized: a sweep's count is limited's alone"
 NO_BATTLE = "carried: battles carry nothing"
 SPLIT = "stated: one target split over kinds the supply measures apart"
 AS_ONE = "stated: more than one target read as one (a floor)"
@@ -378,16 +376,15 @@ def link_word(link: DeathLink) -> str:
 
 def zero_word(link: DeathLink, board: Board) -> str:
     """Why a link this number counts reads 0 on ``board`` by its own facts: a
-    battle alone where battles carry nothing (:data:`NO_BATTLE`), else ``""``
-    (the coverage row's word for a 0)."""
+    sweep where its count does not carry (:data:`SWEEP_UNSIZED`), a battle
+    alone where battles carry nothing (:data:`NO_BATTLE`), else ``""`` (the
+    coverage row's word for a 0)."""
     got = admitted(link)
-    if (
-        isinstance(got, Admitted)
-        and _board_status(board) != "measured"
-        and {k for k, _c in got.kinds} == {"battle"}
-        and not got.creatures
-    ):
-        return NO_BATTLE
+    if isinstance(got, Admitted) and _board_status(board) != "measured":
+        if link.reach == "all":
+            return SWEEP_UNSIZED
+        if {k for k, _c in got.kinds} == {"battle"} and not got.creatures:
+            return NO_BATTLE
     return link_word(link)
 
 
@@ -459,14 +456,14 @@ def one_board(
     if carried:
         words.add(FLOOR)
     if link.reach == "all":
-        # a sweep: the mean count of each kind (limited); its share with at
-        # least one where the counts do not carry
-        table = "share" if carried else "mean"
+        # a sweep: the mean count of each kind, limited's alone: the counts do
+        # not carry (the run's carry marks), so on Brawl and Commander it is
+        # unsized (the owner's rule: a figure only where it was measured)
         if carried:
-            words.add(SWEEP_FLOOR)
+            return _Take(Kinds(), Kinds(), "", frozenset({SWEEP_UNSIZED}))
         return _Take(
-            Kinds(**{k: _at(side, table, c, turn) for k, c in kinds.items()}),
-            Kinds(**{k: _at(side, table, c, turn) for k, c in creatures.items()}),
+            Kinds(**{k: _at(side, "mean", c, turn) for k, c in kinds.items()}),
+            Kinds(**{k: _at(side, "mean", c, turn) for k, c in creatures.items()}),
             status,
             frozenset(words),
         )

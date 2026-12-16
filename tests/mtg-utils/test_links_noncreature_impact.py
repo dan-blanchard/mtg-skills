@@ -29,7 +29,7 @@ from mtg_utils._analysis.links.noncreature_impact import (
     LOYALTY,
     NO_BATTLE,
     SPLIT,
-    SWEEP_FLOOR,
+    SWEEP_UNSIZED,
     UNREAD,
     Admitted,
     counted_links,
@@ -81,23 +81,23 @@ def test_disenchant_splits_one_target_over_the_kinds():
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature"),
-    [(LIMITED, 0.18893, 0.11023), (COMMANDER, 0.54136, 0.32147)],
+    [(LIMITED, 0.18893, 0.11023), (COMMANDER, 0.0, 0.0)],
 )
 def test_farewell_takes_a_mode_whole(board, artifact, creature):
     """ "Choose one or more — • Exile all artifacts. • Exile all creatures. •
     Exile all enchantments. …": the modes of one ability are the removal
     number's alternatives (the best, not the sum); the artifact mode (with its
     artifact creatures, 0.299 on limited) beats the enchantment mode (0.236),
-    taken whole. A sweep reads the mean count on limited, the share with at
-    least one on Commander (the counts do not carry: a floor), times each
-    opponent."""
+    taken whole. A sweep reads the mean count on limited; on Commander it is
+    unsized: the counts do not carry (the run's carry marks), and the owner's
+    rule reads no figure where it was not measured."""
     got = permanents_removed(test_card("Farewell"), board).theirs
     _within(got.kinds.artifact, artifact)
     _within(got.creatures.artifact, creature)
     assert got.kinds.enchantment == 0
     if board is COMMANDER:
-        assert got.status == "carried"
-        assert SWEEP_FLOOR in got.words
+        assert got.kinds.total == got.creatures.total == 0
+        assert SWEEP_UNSIZED in got.words
 
 
 @pytest.mark.parametrize(
@@ -222,18 +222,21 @@ def test_battles_carry_nothing(reach):
     assert one_board(link, got, "theirs", 5, LIMITED).kinds.battle > 0
     carried = one_board(link, got, "theirs", 5, BRAWL)
     assert carried.kinds.battle == 0
-    assert NO_BATTLE in carried.words
+    # a sweep on a carried board is unsized before its kinds are read
+    assert (NO_BATTLE if reach == "one" else SWEEP_UNSIZED) in carried.words
 
 
-def test_a_carried_sweep_reads_its_share_not_its_count():
+def test_a_carried_sweep_is_unsized():
+    """A sweep's count is limited's alone: limited reads the mean count of
+    lands at the start of own turn 10 (several); Brawl and Commander read 0
+    with the word, the share with at least one being no count."""
     got = Admitted((("land", "land"),), ())
     link = _battle("all")
     measured = one_board(link, got, "theirs", 10, LIMITED).kinds.land
-    carried = one_board(link, got, "theirs", 10, COMMANDER).kinds.land
-    # limited's mean count of lands at the start of own turn 10 is several;
-    # the carried floor is the share with at least one
+    carried = one_board(link, got, "theirs", 10, COMMANDER)
     assert measured > 4
-    assert 0.99 < carried <= 1
+    assert carried.kinds.land == 0
+    assert SWEEP_UNSIZED in carried.words
 
 
 # ── the code holds no number of its own, and nothing reads the number ─────────
