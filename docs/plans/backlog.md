@@ -89,6 +89,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
 - **The cost-change family's links: what its slice left (ADR-0070's amendments "the
+  From the fix slice's verification: offering reduces by the sacrificed permanent's mana COST, colour included (the link counts its mana value); Strong Back's reductions read as every equip ability; a `whose` `attached` link sits in no view; no test pins emerge's narrowing.
   cost-change family's links" and "the cost links: the review's faults fixed at their
   cause").** Built and read by nothing: `links/cost_changes.py` (`CostLink`,
   `card_cost_links`) and the views `reduces_your_costs`, `reduces_everyones_costs`,
