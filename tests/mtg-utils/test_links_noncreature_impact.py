@@ -13,15 +13,13 @@ over own turns 1..20 (the boards' reach) times the supply's share or mean at the
 from __future__ import annotations
 
 import ast
-import importlib.util
 import inspect
 import pathlib
-import sys
 
 import pytest
 
+from mtg_utils._analysis.links import families, noncreature_impact
 from mtg_utils._analysis.links import impact as im
-from mtg_utils._analysis.links import noncreature_impact
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.noncreature_impact import (
     ARM_DROPPED,
@@ -37,7 +35,6 @@ from mtg_utils._analysis.links.noncreature_impact import (
     one_board,
     permanents_removed,
 )
-from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils.testkit import test_card
 
 _TOL = 5e-5
@@ -297,7 +294,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 
 def test_nothing_reads_the_number():
-    """Read by nothing in this slice but the proof kit's coverage row."""
+    """Read by nothing on the swap loop's path: the families registry reads it for
+    the proof kit's coverage row and the value readout (``deck-tune --values``)."""
     root = pathlib.Path(inspect.getfile(noncreature_impact)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -308,18 +306,7 @@ def test_nothing_reads_the_number():
             or "noncreature_supply" in text
         )
     )
-    assert readers == ["_proof_kit/workers/coverage.py"]
-
-
-def _worker():
-    path = kit_dump.HERE / "workers" / "coverage.py"
-    spec = importlib.util.spec_from_file_location("proof_kit_coverage_nc", path)
-    assert spec is not None
-    assert spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    assert readers == ["_analysis/links/families.py"]
 
 
 def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
@@ -327,7 +314,7 @@ def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
     number sizes it on the Brawl board (its input stated: a one-shot read at
     its cast turn is a floor), and the creature
     mode keeps the removal number's reading."""
-    w = _worker()
+    w = families  # the registry moved out of the kit's worker
     leave = next(f for f in w.FAMILIES if f.name == "leave")
     rows = w.link_rows(leave, test_card("Abrade"))
     theirs = {row["verb"]: row for _link, row in rows if row["side"] == "theirs"}

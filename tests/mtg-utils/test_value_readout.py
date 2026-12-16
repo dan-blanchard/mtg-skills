@@ -12,11 +12,13 @@ import pytest
 
 from mtg_utils import combo_search, testkit
 from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
@@ -144,21 +146,64 @@ def test_a_narrowed_counterspell_is_unsized_with_its_word():
     assert "narrowed arms" in gap.why
 
 
-def test_an_ability_with_no_number_is_listed():
-    """Glen Elendra Archmage: persist's return is the enters family's, which has no
-    number yet; its counter is unsized; the card is partly read."""
+def test_an_ability_no_number_sizes_is_listed():
+    """Glen Elendra Archmage: persist's return is counted by the arrivals number and
+    read 0 with its word (a card returning itself: slice A3); its counter is
+    unsized; the card is partly read."""
     r = _read("Glen Elendra Archmage")
-    assert _family(r, "enters") == vr.FamilyReadout("enters", (), (vr.NO_NUMBER,))
+    assert _family(r, "arrivals") == vr.FamilyReadout(
+        "arrivals", (), ("unsized: a card returning itself (slice A3)",)
+    )
     assert r.coverage == "partly"
-    assert {n.why for n in r.not_read} >= {"L enters link (no number)"}
     assert len(r.not_read) == 2
+    assert any("a card returning itself" in n.why for n in r.not_read)
+
+
+def test_a_reanimation_reads_arrivals_and_their_presence_apart():
+    """Reanimate on limited: one arrival of yours in events, and the arriving
+    creature's presence beside it in points of win chance, never added (the owner's
+    decision 6); each the arrivals number's own part."""
+    card = testkit.test_card("Reanimate")
+    got = ar.arrivals(card, LIMITED)
+    parts = _parts(_family(_read("Reanimate", LIMITED), "arrivals"))
+    assert set(parts) == {"yours creature", "yours, the arrivals' presence"}
+    assert parts["yours creature"].value == got.yours_creature.value
+    assert parts["yours creature"].unit == fm.ARRIVALS
+    presence = parts["yours, the arrivals' presence"]
+    assert (presence.value, presence.unit) == (got.presence.value, fm.WIN_POINTS)
+
+
+def test_a_noncreature_removal_reads_by_kind_apart_from_creatures():
+    """Shatter: the count of noncreature removals by side and kind in its own unit,
+    and the artifact creatures it takes in creatures removed; its own side is what
+    it could take aimed at your own (a target)."""
+    card = testkit.test_card("Shatter")
+    got = nc.permanents_removed(card, LIMITED)
+    parts = _parts(_family(_read("Shatter", LIMITED), "removal"))
+    assert parts["theirs: artifact"].value == got.theirs.kinds.artifact
+    assert parts["theirs: artifact"].unit == fm.NONCREATURE_REMOVED
+    assert parts["theirs: artifact creature"].unit == fm.CREATURES_REMOVED
+    assert f"{fm.AIMED_AT_YOUR_OWN}: artifact" in parts
+    assert "theirs" not in parts  # the removal number counts none of its links
+
+
+def test_a_kill_of_any_permanent_reads_its_noncreature_supply_as_an_alternative():
+    """Vindicate ("Destroy target permanent."): the removal number's creature, and
+    beside it what the same use could take of the noncreature supply, each kind a
+    part labelled an alternative, never added to the creature (unrecorded: the
+    removal number records no status)."""
+    parts = _parts(_family(_read("Vindicate", LIMITED), "removal"))
+    assert parts["theirs"].status == fm.UNRECORDED
+    alt = {p: f for p, f in parts.items() if p.endswith(fm.ALTERNATIVE)}
+    assert "theirs: land, alternative to its creature" in alt
+    assert {f.unit for f in alt.values()} == {fm.NONCREATURE_REMOVED}
 
 
 # ── each family's unit, pinned ───────────────────────────────────────────────────
 def test_each_family_declares_its_units():
     """One assertion a family: the units its figures are in (a swapped unit fails)."""
     units = {vr._label(f): f.units for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)}
-    assert units["removal"] == ("creatures removed",)
+    assert units["removal"] == ("creatures removed", "permanents removed (noncreature)")
     assert units["card draw"] == ("cards",)
     assert units["mana"] == ("mana made", "mana that had a use")
     assert units["tokens"] == ("creature tokens",)
@@ -167,7 +212,7 @@ def test_each_family_declares_its_units():
     assert units["cost changes"] == ("mana saved (from your side)",)
     assert units["graveyard"] == ("cards moved from a graveyard",)
     assert units["creature body"] == ("points of win chance", "life points")
-    assert units["enters"] == ()  # no number yet
+    assert units["arrivals"] == ("arrivals", "points of win chance")
 
 
 #: A card a family's number sizes, for each family with a number.
@@ -176,6 +221,7 @@ _SIZED = {
     "card draw": "Divination",
     "mana": "Arcane Signet",
     "tokens": "Krenko, Mob Boss",
+    "arrivals": "Reanimate",
     "life": "Gray Merchant of Asphodel",
     "counterspells": "Essence Scatter",
     "cost changes": "Thalia, Guardian of Thraben",

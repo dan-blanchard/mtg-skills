@@ -73,8 +73,10 @@ def test_a_unit_row_carries_its_own_links_and_their_numbers():
 def test_a_family_with_no_number_says_so():
     """A family with links and no number reads "no number": the registry's own
     row with no ``counted`` (the enters family has a number since slice A1)."""
-    w = _worker()
-    fam = w.Family("enters-bare", built=lambda card, _side: w.en.card_enter_links(card))
+    w = families  # the registry's module (it moved out of the worker)
+    fam = w.Family(
+        "enters-bare", built=lambda card, _side: enters.card_enter_links(card)
+    )
     pairs = w.link_rows(fam, testkit.test_card("Glen Elendra Archmage"))
     assert pairs
     assert {row["state"] for _link, row in pairs} == {"no number"}

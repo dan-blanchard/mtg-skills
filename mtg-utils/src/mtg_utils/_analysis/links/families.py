@@ -61,7 +61,10 @@ does not count the link), "state" ("sized": a number not 0; "unsized": 0 or not
 counted; "no number": the family has none yet), "why" (an unsized link's word: "not
 counted", "0", or the family's own status word), "once" (the first count-once word,
 ``unpriced``), "input" (measured / carried / stated: the worst input the family's own
-note says the number read; "" where the family notes none or has no per-link status)}
+note says the number read; "" where the family notes none or has no per-link status),
+and for a sized link of a family that words them (the enters family's) "inputs": each
+input with its own status, the worst first ("stated: the delivered share (0.95, the
+owner's G6); the supply measured on limited, carried elsewhere")}
 """
 
 from __future__ import annotations
@@ -71,6 +74,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, fields, replace
 from typing import Any
 
+from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_changes as cc
@@ -86,6 +90,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life as li
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
 from mtg_utils._analysis.links.creature_body import CreatureBody
@@ -141,12 +146,17 @@ SPELLS_STOPPED = "opposing spells stopped"
 #: The arrivals number's unit (events; the arriving card's worth kept beside, never
 #: summed: the owner's decision 6). No family reads it yet.
 ARRIVALS = "arrivals"
+#: The count of noncreature removals' unit (``noncreature_impact
+#: .permanents_removed``): opposing artifacts, enchantments, planeswalkers, battles and
+#: lands removed, in events, by kind; never added to :data:`CREATURES_REMOVED`.
+NONCREATURE_REMOVED = "permanents removed (noncreature)"
 #: The creature body's unit (``body_presence.presence``).
 WIN_POINTS = "points of win chance"
 
 #: Every unit a figure can be in; a figure of one is never added to one of another.
 UNITS: tuple[str, ...] = (
     CREATURES_REMOVED,
+    NONCREATURE_REMOVED,
     MANA_MADE,
     MANA_WITH_A_USE,
     MANA_SAVED,
@@ -221,6 +231,9 @@ class Family:
     label: str = ""
     #: the units its ``read`` gives its figures in (one each, or two never added)
     units: tuple[str, ...] = ()
+    #: a sized link's inputs in words, each with its own status (the coverage row's
+    #: ``inputs``): (card, link, board) -> str; ``None`` for a family with none
+    note: Callable[[dict, Any, Board], str] | None = None
 
 
 def _leave_unit(link: DeathLink) -> str:
@@ -343,6 +356,59 @@ def _counter_value(
     return got.value
 
 
+def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
+    """The removal number's counted links and, beside them, the leave links it does
+    not count (``creature`` false) that the count of noncreature removals sizes
+    (``noncreature_impact.counted_links``), in the built order; the rest keep "not
+    counted"."""
+    sided = _sided(side)
+    share = im.side_share(sided)
+    built = list(deaths.card_leave_links(card, share))
+    removal = im.counted_links(card, share=share)
+    mine = nc.counted_links(card, sided)
+    placed = dict(zip(positions(removal, built), removal, strict=True))
+    placed.update(zip(positions(mine, built), mine, strict=True))
+    return [placed[i] for i in sorted(placed)]
+
+
+def _leave_value(
+    card: dict, link: DeathLink, side: str | None, board: Board, note: Note
+) -> float:
+    """A link the removal number counts keeps its reading; any other is the count of
+    noncreature removals' (events, every kind and the artifact or enchantment
+    creatures added), its input the part's status."""
+    if link.creature:
+        return abs(im.card_link_impact(card, link, board, _sided(side)))
+    got = nc.link_removed(card, link, board, _sided(side))
+    if got.status:
+        note(got.status)
+    return got.kinds.total + got.creatures.total
+
+
+def _arrivals_inputs(card: dict, link: EnterLink, board: Board) -> str:
+    """The part read's inputs, each with its own status, the worst first ("stated:
+    the delivered share (0.95, the owner's G6); the supply measured on limited,
+    carried elsewhere")."""
+    got = ar.link_arrivals(link, card, board)
+    return ar.input_line(got.presence_inputs if got.events.presence else got.inputs)
+
+
+def _arrivals_value(
+    card: dict, link: EnterLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """The presence where it has one (points), else the largest event part (cards);
+    its input the status of the part read (the supply's on the Brawl board: carried;
+    the presence's: stated, the kind mix read low)."""
+    got = ar.link_arrivals(link, card, board)
+    if got.events.presence:
+        note(got.presence_status)
+        return got.events.presence
+    value = max(got.events[:-1], default=0.0)
+    if value:
+        note(got.status)
+    return value
+
+
 # ── each number's reading of a whole card, part by part (the value readout) ────────
 #: The removal number's own side where every link it counts there is a target its
 #: controller picks (``DeathLink.targeted``): what the card COULD take of yours, aimed
@@ -357,14 +423,110 @@ def _leave_read(
     counts there is no target picked (a sweep, a sacrifice), else
     :data:`AIMED_AT_YOUR_OWN`."""
     own = im.counted_links(card, share=im.side_share("yours"))
-    aimed = bool(own) and all(link.targeted for link in own)
+    aimed = _aimed(own)
     return (
-        Figure("theirs", im.impact(card, board, "theirs")[0], CREATURES_REMOVED),
+        # the removal number records no status (the backlog): never the worst
+        # input the count of noncreature removals notes on the same family's rows
+        Figure(
+            "theirs",
+            im.impact(card, board, "theirs")[0],
+            CREATURES_REMOVED,
+            UNRECORDED,
+        ),
         Figure(
             AIMED_AT_YOUR_OWN if aimed else "yours",
             im.impact(card, board, "yours")[0],
             CREATURES_REMOVED,
+            UNRECORDED,
         ),
+        *_noncreature_figures(
+            nc.permanents_removed(card, board),
+            own=_aimed(nc.counted_links(card, "yours")),
+            alternative=aimed,
+        ),
+    )
+
+
+def _aimed(links: Sequence[DeathLink]) -> bool:
+    """Whether every link a number counts on your own side is a target its
+    controller picks (``DeathLink.targeted``)."""
+    return bool(links) and all(link.targeted for link in links)
+
+
+#: The part a link the removal number counts reads of the noncreature supply:
+#: an alternative to its creature, never added to it (``Removed.alternative``).
+ALTERNATIVE = "alternative to its creature"
+
+
+def _noncreature_figures(
+    got: nc.NoncreatureRemoved, *, own: bool, alternative: bool
+) -> tuple[Figure, ...]:
+    """The count of noncreature removals, by side and kind (events): the noncreature
+    permanents in :data:`NONCREATURE_REMOVED`; the artifact and enchantment creatures
+    those links take, which no other number counts, in :data:`CREATURES_REMOVED`; and
+    what the removal number's own links could take instead, as :data:`ALTERNATIVE`
+    parts. Never added to the removal number's creatures. Your own side is named
+    :data:`AIMED_AT_YOUR_OWN` where every link read there is a target its controller
+    picks (``own`` for this number's links, ``alternative`` for the removal
+    number's), as the removal number's own side is."""
+    out: list[Figure] = []
+    for side, removed in (("theirs", got.theirs), ("yours", got.yours)):
+        mine = AIMED_AT_YOUR_OWN if side == "yours" and own else side
+        other = AIMED_AT_YOUR_OWN if side == "yours" and alternative else side
+        rows = (
+            (removed.kinds, mine, "", NONCREATURE_REMOVED, removed.status),
+            (
+                removed.creatures,
+                mine,
+                " creature",
+                CREATURES_REMOVED,
+                removed.creatures_status,
+            ),
+            (
+                removed.alternative,
+                other,
+                f", {ALTERNATIVE}",
+                NONCREATURE_REMOVED,
+                removed.alternative_status,
+            ),
+        )
+        for kinds, who, suffix, unit, status in rows:
+            out.extend(
+                Figure(
+                    f"{who}: {kind}{suffix}",
+                    value,
+                    unit,
+                    status if status in RANK else None,
+                    removed.words,
+                )
+                for kind, value in zip(nc.Kinds._fields, kinds, strict=True)
+            )
+    return tuple(out)
+
+
+def _arrivals_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """Arrivals as events, creatures and noncreatures, yours and theirs apart, and the
+    presence of the creatures arriving under your control beside them in points of
+    win chance: two units never added (the owner's decision 6)."""
+    got = ar.arrivals(card, board)
+    parts = (
+        ("yours creature", got.yours_creature, ARRIVALS),
+        ("yours noncreature", got.yours_noncreature, ARRIVALS),
+        ("theirs creature", got.theirs_creature, ARRIVALS),
+        ("theirs noncreature", got.theirs_noncreature, ARRIVALS),
+        ("yours, the arrivals' presence", got.presence, WIN_POINTS),
+    )
+    return tuple(
+        Figure(
+            name,
+            part.value,
+            unit,
+            part.status if part.status in RANK else None,
+            part.why,
+        )
+        for name, part, unit in parts
     )
 
 
@@ -472,13 +634,15 @@ def _share(side: str | None) -> im.Share:
 FAMILIES: tuple[Family, ...] = (
     Family(
         "leave",
-        units=(CREATURES_REMOVED,),
+        units=(CREATURES_REMOVED, NONCREATURE_REMOVED),
         label="removal",
         built=lambda card, side: deaths.card_leave_links(card, _share(side)),
-        counted=lambda card, side: im.counted_links(card, share=_share(side)),
-        value=lambda card, link, side, board, _note: abs(
-            im.card_link_impact(card, link, board, _sided(side))
-        ),
+        # the removal number's links, and beside them those the count of
+        # noncreature removals sizes (slice A1)
+        counted=_leave_counted,
+        value=_leave_value,
+        status=lambda name, _link, _board: name,
+        why=lambda link, board: "" if link.creature else nc.zero_word(link, board),
         unit=_leave_unit,
         role=lambda link: link.role,
         sides=("theirs", "yours"),
@@ -550,8 +714,19 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "enters",
+        units=(ARRIVALS, WIN_POINTS),
+        label="arrivals",
         built=lambda card, _side: en.card_enter_links(card),
+        # every link is counted, each read 0 with its word where the number does not
+        # size it (slice A1 sizes one-shot reanimation and each-player puts from a
+        # graveyard)
+        counted=lambda card, _side: en.card_enter_links(card),
+        value=_arrivals_value,
+        status=lambda name, _link, _board: name,
+        why=lambda link, _board: ar.link_word(link),
+        note=_arrivals_inputs,
         unit=_own_unit,
+        read=_arrivals_read,
     ),
     Family(
         "cost",
@@ -793,6 +968,8 @@ def link_rows(
                     row["value"] = value
                     if value:
                         row["state"] = "sized"
+                        if fam.note is not None:
+                            row["inputs"] = fam.note(card, counted[i], board)
                     else:
                         row.update(state="unsized", why=own or "0")
                     if fam.status is not None and noted:

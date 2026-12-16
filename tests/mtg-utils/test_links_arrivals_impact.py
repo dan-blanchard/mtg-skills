@@ -344,7 +344,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 
 def test_nothing_reads_the_number():
-    """Read by nothing in this slice but the proof kit's coverage row."""
+    """Read by nothing on the swap loop's path: the families registry reads it for
+    the proof kit's coverage row and the value readout (``deck-tune --values``)."""
     root = pathlib.Path(inspect.getfile(arrivals_impact)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -355,4 +356,4 @@ def test_nothing_reads_the_number():
             or "graveyard_supply_input" in text
         )
     )
-    assert readers == ["_analysis/links/impact.py", "_proof_kit/workers/coverage.py"]
+    assert readers == ["_analysis/links/families.py", "_analysis/links/impact.py"]
