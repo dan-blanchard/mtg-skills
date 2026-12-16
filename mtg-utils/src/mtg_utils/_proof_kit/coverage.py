@@ -412,6 +412,8 @@ class Ability:
     input: str = ""  # the A ability's best input: measured / carried / stated / unknown
     parked: bool = False  # a parked clause sits in it, whatever its class
     keyword: str = ""  # a keyword row's keyword
+    #: a Z ability's "<family>: <status word>" of each link its number does not count
+    reasons: tuple[str, ...] = ()
 
 
 def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
@@ -480,6 +482,20 @@ def _type_rule(u: dict) -> bool:
     field, name = rule
     have = u.get("subtypes") if field == "subtype" else u.get("types")
     return name in (have or ())
+
+
+def _z_reasons(links: list[dict], rules: Rules) -> tuple[str, ...]:
+    """A Z ability's links, each as "<family>: <the word its number gives>" (not
+    counted, 0, a family's status word)."""
+    return tuple(
+        sorted(
+            {
+                f"{lk['family']}: {lk['why'] or '0'}"
+                for lk in _links(links, rules)
+                if lk["role"] != "cost" and lk["state"] == "unsized"
+            }
+        )
+    )
 
 
 def _e_group(u: dict) -> str:
@@ -620,6 +636,10 @@ def _carriers(face_units: list[dict], keywords: set[tuple[str, str]]) -> dict:
             names.append("Changeling")
         if not u["effects"] and not u["statics"] and u["costs"]:
             names.append("Kicker")
+        if u["origin"] == "trigger" and {"SearchLibrary", "Named"} <= set(u["deep"]):
+            # partner with's own trigger (CR 702.124j: a search for the named partner
+            # as the card enters), which phase writes with no mark
+            names.append("Partner")
         eff = [t for t in u["effects"] if t not in GLUE]
         if len(eff) == 1:
             names.append(eff[0])
@@ -760,6 +780,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     total,
                     best,
                     parked_any,
+                    reasons=_z_reasons(links, rules) if cls == Z else (),
                 )
             )
             continue
@@ -845,6 +866,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     total,
                     best,
                     keyword=kw,
+                    reasons=_z_reasons(links, rules) if cls == Z else (),
                 )
             )
             continue
@@ -1284,6 +1306,30 @@ def lands_lost(legacy: Census, now: Census, top: int = 10) -> list[str]:
     return lines
 
 
+def uncounted(cen: Census, *, land: bool = False, top: int = 5) -> list[str]:
+    """Class Z by family and status word: for each "<family>: <word>" the cards
+    holding an ability whose link that family's number does not count for that
+    reason, their play weight, and the top cards by play weight."""
+    by: dict[str, set[str]] = defaultdict(set)
+    for n, p in cen.pool.items():
+        if p.land != land:
+            continue
+        for a in cen.abilities[n]:
+            if a.cls == Z:
+                for r in a.reasons:
+                    by[r].add(n)
+    tot = sum(p.weight for p in cen.pool.values() if p.land == land) or 1.0
+    w = lambda s: sum(cen.pool[n].weight for n in s) / tot  # noqa: E731
+    lines = [
+        "| family: status word | cards | play wt | top cards |",
+        "|---|---|---|---|",
+    ]
+    for r, ns in sorted(by.items(), key=lambda kv: -w(kv[1])):
+        names = sorted(ns, key=lambda n: -cen.pool[n].weight)
+        lines.append(f"| {r} | {len(ns):,} | {w(ns):.2%} | {'; '.join(names[:top])} |")
+    return lines
+
+
 def class_counts(cen: Census) -> Counter[str]:
     return Counter(
         a.sub for n, p in cen.pool.items() if not p.land for a in cen.abilities[n]
@@ -1390,6 +1436,9 @@ def summary(
     yield ""
     yield "## The work list's top ten (nonland)"
     yield from worklist(cen, top=10)
+    yield ""
+    yield "## A link no number counts, by family and status word (nonland)"
+    yield from uncounted(cen)
     if against is not None:
         yield ""
         yield "## Against the other dump"
@@ -1415,6 +1464,12 @@ def report(
         "covered)"
     )
     yield from worklist(cen)
+    yield ""
+    yield "## A link no number counts, by family and status word"
+    yield "Nonland:"
+    yield from uncounted(cen)
+    yield "Lands:"
+    yield from uncounted(cen, land=True)
     yield ""
     yield "## Lands"
     yield from worklist(cen, land=True, top=12)
