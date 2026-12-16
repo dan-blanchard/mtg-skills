@@ -216,6 +216,41 @@ FAMILIES: tuple[Family, ...] = (
     ),
 )
 
+#: CARD NUMBERS: a family whose number reads the card as a whole, not a link of a
+#: unit: one row a family, ``read(card)`` -> the card's ``body``-like record or None.
+#: The creature body (``body_presence.presence``, main b1e81d10): a creature card's
+#: printed body has no ability unit of its own, so the card row carries it as
+#: ``body`` (its face, its number on the Brawl board, its status: measured /
+#: carried / unread, its kind, why it is unread, its marks, and whether the kind
+#: reads flying or reach), and the kit makes it one row of kind "body".
+CARD_FAMILIES: tuple[tuple[str, Callable[[dict], dict | None]], ...] = ()
+
+
+def _body(card: dict) -> dict | None:
+    got = bp.presence(card, BOARD, "yours")
+    if got.unread == bp.NOT_A_CREATURE:
+        return None
+    body = bp.card_body(card)
+    face = str(card.get("name") or "").split(" // ")[0]
+    return {
+        "face": face,
+        "value": got.value,
+        "status": got.status,
+        "kind": got.kind or "",
+        "unread": got.unread,
+        "marks": list(got.marks),
+        "flying": bool(body.flying),
+        "reach": bool(body.reach),
+    }
+
+
+try:  # a family a target tree older than its merge does not have (main b1e81d10)
+    from mtg_utils._analysis.links import body_presence as bp
+except ImportError:  # pragma: no cover - an older target
+    pass
+else:
+    CARD_FAMILIES += (("body", _body),)
+
 try:  # a family a target tree older than its merge does not have (main 33fbdbc9)
     from mtg_utils._analysis.links import cost_changes as cc
 except ImportError:  # pragma: no cover - an older target
@@ -417,6 +452,14 @@ def _mana_units(rows_by_key: dict[str, dict], units: list[dict], link, row) -> s
     return f"{u['face']}|{u['unit']}"
 
 
+def _guarded(read, card: dict, errors: dict[str, str], name: str):
+    try:
+        return read(card)
+    except Exception as exc:  # noqa: BLE001
+        errors[name] = f"ERR {type(exc).__name__}: {str(exc)[:160]}"
+        return None
+
+
 def card_row(card: dict) -> dict:
     oid = str(card.get("oracle_id") or "")
     trees = trees_for(dict(card))
@@ -550,6 +593,7 @@ def card_row(card: dict) -> dict:
         "unplaced": unplaced,
         "conditions_unplaced": unplaced_conditions,
         "casting_options": casting,
+        **{name: _guarded(read, card, errors, name) for name, read in CARD_FAMILIES},
         "errors": errors,
     }
 
