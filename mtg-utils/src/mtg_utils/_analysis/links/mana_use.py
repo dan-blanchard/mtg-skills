@@ -84,6 +84,11 @@ TOKEN_LANDS = "unsized: a mana token that gives lands up: not in this slice"
 #: A part of a sized link: a ritual's mana read at its measured share, pooled over
 #: adjacent turns to 2,000 turns (the owner's decision 21 of 2026-12-16).
 POOLED = "measured, pooled over turns"
+#: A part of a sized link: a ritual's net mana past the net the pooled share was
+#: measured on (``rituals.read_to_net`` in the inputs file: 3,318 of its 3,447 turns
+#: were net 2; the coordinator's G202 of 2026-12-16), unmeasured; the link is still
+#: read by its first net mana, as M1's :data:`FOURTH`.
+RITUAL_BEYOND = "unmeasured: a ritual's third net mana and beyond"
 #: A ritual whose mana a stated condition gates (Cabal Ritual's threshold): the
 #: run's ritual share is of every ritual cast, never of a condition met.
 RITUAL_CONDITION = "unsized: a ritual's mana under a condition: not in the table"
@@ -297,9 +302,11 @@ class _RitualShares:
     ``rituals``, pooled over adjacent turns to 2,000 turns), read for one board,
     noting every input it reads. A call is the mana of a ritual's ``net`` on own
     turn ``turn`` that had a use: the net times the share of the turns with a ritual
-    and no other extra mana on which the whole net was spent (the design's 2.5). A
-    net below nothing keeps its sign, as ``mana_made`` keeps it: a spell's own cost
-    is no use its controller chooses (``mana_impact.chooses``)."""
+    and no other extra mana on which the whole net was spent (the design's 2.5), the
+    net read no further than the net the share was measured on (G202: the third net
+    mana and beyond unmeasured, :data:`RITUAL_BEYOND`). A net below nothing keeps
+    its sign, as ``mana_made`` keeps it: a spell's own cost is no use its controller
+    chooses (``mana_impact.chooses``)."""
 
     def __init__(self, board: Board) -> None:
         data = mana_use_input()
@@ -309,10 +316,17 @@ class _RitualShares:
         self.turns = sorted(int(t) for t in self.cells)
         self.board = str(data["meta"]["boards"][board.name])
         self.statuses: set[str] = set()
+        #: the net the share was measured on (G202): a ritual's net past it reads
+        #: only that far, the rest unmeasured (:data:`RITUAL_BEYOND`)
+        self.read_to = int(data["tokens_and_rituals"]["rituals"]["read_to_net"])
+        self.beyond = False
 
     def __call__(self, turn: int, extra: float) -> float:
         if not extra:
             return 0.0
+        if extra > self.read_to:
+            self.beyond = True
+            extra = float(self.read_to)
         first, last = self.turns[0], self.turns[-1]
         at = min(max(turn, first), last)
         if at != turn:
@@ -413,6 +427,8 @@ def link_used(
             note(status)
     if isinstance(shares, _Shares) and shares.beyond and got:
         return got, FOURTH
+    if isinstance(shares, _RitualShares) and shares.beyond and got:
+        return got, RITUAL_BEYOND
     if got and is_ritual(link):
         return got, POOLED
     if got and isinstance(shares, _Shares) and shares.stock:
@@ -477,6 +493,8 @@ def mana_with_a_use(
             statuses |= _asked_status(link) | _counted_status(link)
         if shares.beyond:
             left.append((FOURTH, ""))
+        if rituals.beyond:
+            left.append((RITUAL_BEYOND, ""))
         if rituals.statuses:
             left.append((POOLED, ""))
         if shares.stock:

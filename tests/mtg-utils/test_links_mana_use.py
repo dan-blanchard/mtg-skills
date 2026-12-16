@@ -524,6 +524,27 @@ def test_an_instead_rituals_plain_arm_reads_on_every_cast(board):
     assert mu.link_used(plain, card, board)[0] == pytest.approx(got.yours, rel=1e-12)
 
 
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_a_rituals_third_net_mana_and_beyond_is_unmeasured(board):
+    """G202: the pooled share was measured on rituals of net 2, so Culling the Weak's
+    net 3 reads its first two net mana at the share (Dark Ritual's figure, the same
+    cast turns: hand 1.4609 / 1.6054) and the third is unmeasured with its word, the
+    link still read; a net-2 ritual carries no such word."""
+    card = _card("Culling the Weak")
+    (link,) = mi.counted_links(card)
+    assert link.net == 3
+    want = (1.4609, 1.6054)[board is COMMANDER]
+    got = mu.mana_with_a_use(card, board)
+    assert want * 0.995 < got.yours < want * 1.005
+    assert mu.RITUAL_BEYOND in {w for w, _verb in got.left}
+    assert mu.link_used(link, card, board) == (
+        pytest.approx(got.yours),
+        mu.RITUAL_BEYOND,
+    )
+    dark = mu.mana_with_a_use(_card("Dark Ritual"), board)
+    assert mu.RITUAL_BEYOND not in {w for w, _verb in dark.left}
+
+
 def test_a_token_makers_casts_hold_every_use_of_the_maker():
     """G199: the stock is read one cast at a time; the casts' uses, each weighted by
     the share of games that cast the card then, are the card's uses over a game."""

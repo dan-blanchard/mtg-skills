@@ -6,7 +6,9 @@ over the use-share run's own files, copied unchanged (its digest pinned); its ce
 hold together as the script's known answers say. Slice M2's block (``tokens_and_rituals``,
 ADR-0070's amendment "mana that had a use: tokens and rituals") is added by
 ``~/mtg/tuner-work/cause-graph/impact/mana-with-a-use-m2/mana_m2_inputs.py`` from the
-same run's files, every key M1 wrote kept byte for byte."""
+same run's files, every key M1 wrote kept byte for byte; the rituals' nets (G202) by
+``mana-with-a-use-m2/fix-round/mana_m2_nets.py`` from the run's per-set ritual tables,
+every key M2 wrote kept byte for byte."""
 
 from __future__ import annotations
 
@@ -25,7 +27,7 @@ _KS = ("1", "2", "3+")
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/mana_use_share.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "77305762f31cf9a202072d8dd2eace18d155d6e6e3be35c492d156c55258b0f7"
+        "e17c77877ee09c145ea18505a4b3b31a13b48bcf9d448c914b1dd1de08337b3f"
     )
 
 
@@ -106,3 +108,14 @@ def test_the_ritual_shares_are_pooled_to_two_thousand_turns():
         "pooled_over": [4, 7],
         "status": "measured, pooled over turns",
     }
+
+
+def test_the_ritual_share_was_measured_on_rituals_of_net_two():
+    """G202: of the 3,447 k = 0 ritual turns 3,318 are net 2 (net 1: 58, net 3: 34,
+    two rituals' net 4: 37): a ritual's net reads the share up to the net with the
+    most turns, the rest is unmeasured."""
+    rituals = mana_use_input()["tokens_and_rituals"]["rituals"]
+    assert rituals["nets"] == {"1": 58, "2": 3318, "3": 34, "4": 37}
+    assert rituals["read_to_net"] == 2
+    assert len(rituals["nets_sources"]) == 26
+    assert all(len(s["sha256"]) == 64 for s in rituals["nets_sources"])

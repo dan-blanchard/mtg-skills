@@ -582,7 +582,15 @@ def _mana_read(
     card_words = tuple(
         word
         for word, _verb in got.left
-        if word in (mu.LAND_TAKEN, mu.FOURTH, mu.ARRIVAL, mu.POOLED, mu.HELD)
+        if word
+        in (
+            mu.LAND_TAKEN,
+            mu.FOURTH,
+            mu.ARRIVAL,
+            mu.POOLED,
+            mu.RITUAL_BEYOND,
+            mu.HELD,
+        )
     )
     return (
         Figure("had a use", got.yours, MANA_WITH_A_USE, got.status, card_words),

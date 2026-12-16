@@ -1760,7 +1760,122 @@
      "turns": 2193
     }
    },
+   "nets": {
+    "1": 58,
+    "2": 3318,
+    "3": 34,
+    "4": 37
+   },
+   "nets_rule": "the k = 0 ritual turns by the rituals' net (one ritual's, or two rituals' together), summed over the sets; the pooled share was measured on these turns, almost all of them at the net with the most turns (read_to_net): a ritual's net up to it reads the share, its mana past it is unmeasured (G202)",
+   "nets_script": "impact/mana-with-a-use-m2/fix-round/mana_m2_nets.py",
+   "nets_sources": [
+    {
+     "file": "impact/mana-use-share/mus_rit.AFR.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.BLB.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.DFT.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.DMU.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.DSK.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.EOE.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.FDN.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.FIN.parquet",
+     "sha256": "72b238238725f9caf826722723f68d75a75c161f0dc5afe7778c7c7d82a87423"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.HOB.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.KTK.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.LCI.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.LTR.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.MH3.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.MKM.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.MOM.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.MSH.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.OTJ.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.PIO.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.SIR.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.SNC.parquet",
+     "sha256": "ce3e0192b3d9300d2406d634b7d358fc5ecb48718e38320066c87a00a95a4f37"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.SOS.parquet",
+     "sha256": "3595eab3de41b33675faf30bcef7bd6fa49626fedd33e5052b116595d0034b9f"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.STX.parquet",
+     "sha256": "fda9b17983e400dc880103ac70a414e5ab34c3c224a23f27dcb2e165638b0cd8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.TDM.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.TLA.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.TMT.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    },
+    {
+     "file": "impact/mana-use-share/mus_rit.WOE.parquet",
+     "sha256": "dfcac8d343cc340d1bd12b9d83c5f948c5ff862a5e157421c619d562112fc1c8"
+    }
+   ],
    "past_turn_20": "turn 20's cell, STATED",
+   "read_to_net": 2,
    "rule": "a turn's own cell; while under 2,000 turns, the adjacent turn with more turns joins the window (a tie: the earlier); share = spent / turns over the window",
    "what": "own turn t -> the share of turns with a ritual (a one-shot mana link a spell delivers, cast as an instant or sorcery on the turn or the next row) and no other extra mana (k = 0) on which spent >= B + the rituals' net: the whole net spent"
   },
