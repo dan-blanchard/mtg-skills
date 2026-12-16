@@ -131,9 +131,6 @@ def test_a_lifted_board_waits_on_slice_c2(name, board):
     [
         # "Counter target creature spell.": its own curve
         ("Essence Scatter", "own", 0.657901),
-        # "Counter target spell with mana value 4 or greater.": a mana value
-        # floor, its own curve (opp-turn casts 0.527138 x 0.910349)
-        ("Disdainful Stroke", "own", 0.479879),
     ],
 )
 def test_a_creature_counter_reads_the_narrowed_group(name, curve, measured):
@@ -154,6 +151,10 @@ def test_a_creature_counter_reads_the_narrowed_group(name, curve, measured):
         # "Counter target noncreature spell.": its OWN curve before (0.377),
         # read on the group's creature counters' share
         "Negate",
+        # "Counter target spell with mana value 4 or greater.": an arm naming
+        # no card type, a mana value floor (``Cmc:GE:4``): its own curve before
+        # (0.480 on the group's 0.910; its own share 0.718, report section 1h)
+        "Disdainful Stroke",
     ],
 )
 def test_a_narrowed_counter_of_no_creature_spell_waits_on_c4(name):

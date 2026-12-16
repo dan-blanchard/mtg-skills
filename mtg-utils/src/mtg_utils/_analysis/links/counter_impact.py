@@ -305,34 +305,22 @@ def counters_creature_spells(link: CounteringLink) -> bool:
     of C1, D): one of its spell arms (``CounteringLink.arms``; the whole target
     where the tree names no ``Or``) names Creature among its card types
     (Essence Scatter; Strix Serenade's "artifact, creature, or planeswalker";
-    Stern Scolding's creature with its power or toughness bound), or names no
-    card type and asks only a mana value floor (``Cmc:GE:N``: Disdainful
-    Stroke's "mana value 4 or greater", mostly creatures in limited). Not an
-    arm asking no type and nothing else (Highly Illogical's kicked "counter
-    target spell": a hard counter's population), a mana value ceiling or an
-    exact value (Spell Snare's ``Cmc:EQ:2``, Minor Misstep's ``Cmc:LE:1``), a
-    "non-" type (Negate's ``Non:Creature``, Faerie Trickery's
-    ``Non:Faerie``), a target it asks of the spell (Keep Safe's
-    ``Targets``), or other card types (Dispel's Instant, Annul's)."""
+    Stern Scolding's creature with its power or toughness bound). Not an arm
+    naming no card type, whatever else it asks: nothing (Highly Illogical's
+    kicked "counter target spell": a hard counter's population), a mana value
+    floor, ceiling or exact value (Disdainful Stroke's ``Cmc:GE:4``, Spell
+    Snare's ``Cmc:EQ:2``, Minor Misstep's ``Cmc:LE:1``: the run's class by mana
+    value reads 0.714 measured a cast, Disdainful Stroke 0.718, against the
+    group's 0.910, report section 1h), a "non-" type (Negate's
+    ``Non:Creature``, Faerie Trickery's ``Non:Faerie``) or a target it asks of
+    the spell (Keep Safe's ``Targets``); nor an arm of other card types
+    (Dispel's Instant, Annul's)."""
     arms = link.arms or (CounterArm(link.what, link.types, link.narrowed),)
-    return any(
-        _SPELL in arm.what
-        and (
-            _CREATURE in arm.types
-            or (
-                not arm.types
-                and bool(arm.narrowed)
-                and all(t.startswith(_MANA_VALUE_FLOOR) for t in arm.narrowed)
-            )
-        )
-        for arm in arms
-    )
+    return any(_SPELL in arm.what and _CREATURE in arm.types for arm in arms)
 
 
-#: The card type a creature counter's arm names, and a mana value floor's
-#: narrowing token (``deaths._narrowing``'s ``Cmc:GE:N``).
+#: The card type a creature counter's arm names.
 _CREATURE = "Creature"
-_MANA_VALUE_FLOOR = "Cmc:GE:"
 
 
 def _chance(
