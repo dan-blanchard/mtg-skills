@@ -51,16 +51,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   link facts. The held reading's first build magnified it (Miracle Worker 0.082 -> 0.187)
   until the fix round stopped a repeatable ability from reading the held share. Fix in the
   links (the subtype and the attachment as a narrowing the supply reads, else unread).
-- **The price of a land entering tapped: what its two slices left (ADR-0070's amendments
-  "the price of a land entering tapped" and "a tapped land is priced as played, and a
-  shock land pays its life").** `mana_made` reads a land's tapped entry as played: a land
-  that always enters tapped `-sum_t q(t) x as_played(t)`, a conditional kind with measured
-  rows `-T_k x sum_t r_k(t) x a_k(t)` (the forced `-sum_t P(t)(1-u(t))use(t)` the
-  ceiling); `life_moved` counts a shock land's life (`-(life) x sum_t P(t) use(t)`);
-  nothing reads either number. Known wrong: turn 1 reads use(1), the forced share, as the
-  as-played one is 1 by construction there (stated; an unconditional land reads -0.2469
-  with 0 there); the slow lands' and the basic-land lands' later turns are thin even
-  pooled; 36 played lands have no row (battle, bond and starting-player lands, Starting
+- **The price of a land entering tapped: what its three slices left (ADR-0070's amendments
+  "the price of a land entering tapped", "a tapped land is priced as played, and a
+  shock land pays its life" and "a tapped land's turn one is measured").** `mana_made`
+  reads a land's tapped entry as played: a land that always enters tapped `-sum_t q(t) x
+  as_played(t)`, a conditional kind with measured rows `-T_k x sum_t r_k(t) x a_k(t)` (the
+  forced `-sum_t P(t)(1-u(t))use(t)` the ceiling), own turn 1 the measured turn-1 cell of
+  its kind (carried: the hand mix measured, the spend rate from basic drops; an upper
+  reading, and 97.8% of those drops had an untapped land in hand: a choice, not forced);
+  `life_moved` counts a shock land's life (`-(life) x sum_t P(t) use(t)`); nothing reads
+  either number. Known wrong: the slow lands' and the basic-land lands' later turns are
+  thin even pooled; 36 played lands have no row (battle, bond and starting-player lands, Starting
   Town, the 26 'never' lands) and read 0; q, as_played, T_k, r_k, a_k and use are
   limited's on every board (Commander's own tapped-drop timing unmeasured, the owner's
   decision 14); the figure comes from limited decks with one to three tapped lands (a deck
@@ -73,6 +74,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   while the rest of `mana_made` counts mana made (the owner's decision 3: never added;
   rocks, mana creatures and lands put read the measured use share in `mana_use` since
   slice M1, below).
+- **A tapped land's turn one: what its measurement left (ADR-0070's amendment "a tapped
+  land's turn one is measured").** The first run's (`impact/tapped-land-price/`) turn-1
+  `reveal` cells read an empty hand on the play (the turn-1 run found 5,550 reveal drops
+  with hands against the first run's 16,451 turn-1 tapped drops); the reveal lands' turn-1
+  weight `r_k(1)` and tapped share still come from those cells: re-read them on the turn-1
+  run's hands. `facts_seen.py` (the `seen` fact table) should pair the unpaired exits the
+  turn-1 run found (bottomed and played copies: cards seen a game, 16.81, is low by them).
 - **Mana that had a use: what slice M1 left (ADR-0070's amendment "mana that had a use:
   rocks, mana creatures and lands put onto the battlefield", with its fix round).**
   `mana_use.mana_with_a_use` reads a repeatable source's net and a land put (from the next
