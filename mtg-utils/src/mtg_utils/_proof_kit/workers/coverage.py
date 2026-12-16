@@ -292,7 +292,8 @@ def _body_keywords(card: dict, body, got) -> dict:
     cell (the cautious end), else the body's own status (measured, or carried off
     the board it was measured on); printed haste priced by its arrival-turn attack
     (body slice 4, ``body_presence.arrival_attack``), with the attack's own status
-    (body slice 4b: measured on limited, carried elsewhere, stated for menace); and
+    (body slice 4b: measured on limited, carried elsewhere, stated for menace; 4c:
+    carried rates on the board's own arrival); and
     the printed
     keywords it knows and does not read, each with its reason word: a haste that
     attack prices at 0 or leaves unread (the rule's word; a target older than

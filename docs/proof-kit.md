@@ -524,8 +524,9 @@ lifelink by the owner's "measured figure alone"; a lifelink the card grants is a
 row and stays the life family's). Printed haste on a sized body is covered by its
 arrival-turn attack (body slice 4: `body_presence.arrival_attack`, in an opponent's life
 points; since body slice 4b its input is the attack's own status: its measured arrival rates,
-measured on limited and carried on the Brawl board the query reads, stated for a menace body,
-whose blocked share is a rule over two measured rows); so is a haste on a body left unread only
+measured on limited and carried on the Brawl board the query reads (since body slice 4c
+the rates carried on that board's own arrival: "own timing, carried worth"), stated for a
+menace body, whose blocked share is a rule over two measured rows); so is a haste on a body left unread only
 because it sacrifices itself after the attack (`body.arrival`). A haste that attack prices at 0
 (defender, power 0, entering tapped) or leaves unread (infect; a sacrifice as it enters or on
 its own attack) is Z with that rule's word, and every one of those keywords on an unread body is
