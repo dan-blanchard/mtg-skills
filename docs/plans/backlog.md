@@ -435,7 +435,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   amendment "the counterspell number lifted": the lift on Brawl and Commander, stated;
   PERMANENT and cost-feature cards unsized there; its odd offers: the lifted status, the
   per-opponent independence of `1-(1-pi u)^n`, a cost reduction as a cost feature,
-  PERMANENT's flash-trigger cards, the cap). Next: C3 (the stated
+  PERMANENT's flash-trigger cards, the cap; its fix round: the one-opponent lower end,
+  decision 26, and a spree counter at its counter mode's whole cost, G198). Open from C2:
+  G198 lifts a plain cost REDUCTION at its printed cost, but `cast_turn.cost_feature` still
+  unsizes it (Mystical Dispute, Wizard's Retort, Brush Off, Out of Air, Ice Out, Ertai's
+  Scorn, Spectral Denial: 7 played; the fix round's `reductions-lifted.txt`), and HARD's
+  known answer still leaves mv 4 out (the data file `counter_lift.json` to regenerate,
+  +1.0% with it). To measure: the share of opposing spells worth countering in
+  multiplayer (decision 26: the lifted figure's `n` = 3 is stated, its lower end `n` = 1).
+  Pact of Negation (mana value 0, its payment delayed to the next upkeep) reads HARD's pool
+  on every board though it needs no open mana, like a pitch spell (older than C2: C1's
+  read). Next: C3 (the stated
   readings: returning, ability, repeating and later counters, conditional counters), C4
   (narrowed arms), C5 (ward, becomes-target: the body family's), C6 (the exile from the
   stack). Unsized until C4: every narrowed counter with no spell arm naming Creature (26

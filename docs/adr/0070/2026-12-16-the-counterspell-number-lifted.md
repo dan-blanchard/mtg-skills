@@ -14,7 +14,8 @@ The design's A2.1 recursion, per own turn t over the curve's own seen copies: th
 the opponents' turns after it with `q(t) = s(t) . (1 - (1 - pi(t) . u(t))^n)`, `C_opp(t) =
 H(t) . q(t)`. `a` is the curve's own inflow (a card's `by_card`, a cell's `inflow_by_mv`, the
 pooled curve's every cell by seen copies); `s`, `pi`, `u` the group's `by_own_turn` row (12 =
-12+, HARD's missing turn 1 reads turn 2's); `n` is `Board.opponents`; `R` the board's
+12+, HARD's missing turn 1 reads turn 2's; on the lifted boards each CARRIED from limited, `pi`
+a how-often figure carried by the owner's decision 4 over decision 14); `n` is `Board.opponents`; `R` the board's
 `reaches`, none past its table (the reading that reproduces the C1 builder's known answer
 exactly). On the lifted board the own-turn casts in the recursion are limited's times
 `R_B(t)/R_L(t)`. `lift = Σ C_opp(B) / Σ C_opp(limited)`, same inflow and pieces: the model's
@@ -54,9 +55,19 @@ On a board the inputs file does not mark measured:
 - the one condition value as on limited (a carried curve only);
 - status STATED (`LIFTED_STATUS`: the owner's decision 4, "marked stated"; the design's
   A2.1, the worst input the opposing mix `pi`), marked "lifted: model off by X on limited",
-  X the group's known answer above.
+  X the group's known answer above;
+- its inputs: Commander's own the reaches `R` (engine runs: precons, a weak pilot) and `n`
+  (stated); CARRIED from limited `s`, `pi` (how often an opponent's turn offers a target: a
+  how-often figure, carried by decision 4 over decision 14), `u`, the inflow `a` and the
+  stop shares (the carried worth); STATED limited's own-turn casts rescaled by `R_B/R_L`;
+- beside each lifted part its LOWER END (`Part.lower_end`, INFO; the owner's decision 26):
+  the same part read with `n` = 1 on the board's own timing, never added, never counted by
+  coverage; the readout shows it beside the figure as "measured lower end" / "inferred
+  lower end" where it differs (on Brawl, one opponent, it is the figure).
 
-Not lifted, 0 with a word of its own (the design's A2.1d; the owner's decision 13):
+Not lifted, 0 with a word of its own (the design's A2.1d; the owner's decision 13). A2.1d
+read these as limited's curve carried unchanged ("carried: not rebuilt"); decisions 13 and 14
+replace that: a borrowed figure known wrong is unsized.
 
 - PERMANENT: "unsized: not lifted: a counter on a permanent (A2.1d)";
 - a card whose first castable turn is not its mana value: "unsized: not lifted: its first
@@ -121,7 +132,8 @@ Counterflux and Mana Leak with no cost feature; ward (Tolarian Terror) still pro
 the cap (mechanics). Nineteen mutations, each failing its test
 (`counter-number-c2/mutations.txt`). The census: limited unchanged on all 780 cards. The
 quick comparison against the baseline `8496d25e` (main `0b8c6942`;
-`counter-number-c2/quick-verdict.txt`): nothing the tuner reads moves (numbers, card basics,
+`counter-number-c2/quick-verdict.txt`): nothing the tuner reads moves (a quick dump: no
+merge proof; the full dump at the merge gate is still owed) (numbers, card basics,
 link facts, lanes, need pages). Coverage (`counter-number-c2/coverage-summary.txt`,
 `coverage-entering.txt`; a full `--noneeds` dump of this branch against the baseline):
 played nonland covered 35.6% of cards and 41.8% of play weight before, 36.2% and 43.3%
@@ -136,10 +148,20 @@ passed. Lint, format and `ty` pass. The standing checks: `counter-number-c2/stan
 1. On Brawl and Commander it is limited's read lifted by a model's ratio, STATED: the
    opposing mix (`pi`), the opponents a round, whether they can pay an "unless", and
    limited's own-turn casts rescaled by the reaches are stated; `u` is a floor; `s`, `pi`,
-   `u` and the inflow are limited's. It reads above limited by design.
+   `u` and the inflow are limited's. It reads above limited by design. `pi`, how often an
+   opponent's turn offers a target, is a how-often figure carried from limited (the owner's
+   decision 4 takes it so, over decision 14); the reaches are Commander's own engine runs
+   (precons, a weak pilot).
 2. The model's level is off on limited by +1.8% (HARD), +6.2% (NARROWED), +6.7% (SOFT),
    −2.4% (MODAL); whether its lift is right cannot be tested on limited (one opponent).
-3. The round's opponent turns are treated as independent trials (above).
+   The level error divides out of λ; what is left, the error in the lift itself, is
+   untested.
+3. The round's opponent turns are treated as independent trials (above). Sized: with the
+   round's opponents fully correlated (n = 1) Counterspell reads 0.506 + 0.171 on Commander
+   against the built 0.602 + 0.192; a holder's choice among three chances is not three
+   independent trials. The owner's decision 26 keeps n = 3, stated, with that n = 1 reading
+   beside each lifted part as its lower end (INFO), and puts "the share of opposing spells
+   worth countering in multiplayer" on the measurement list.
 4. PERMANENT and cost-feature cards read 0 there (not covered), though more opponents' turns
    would raise them.
 5. The cap binds for 19 cards on Commander: their casts there are `1 - never_castable`.
@@ -162,7 +184,11 @@ passed. Lint, format and `ty` pass. The standing checks: `counter-number-c2/stan
    pitches only): Mystical Dispute, Brush Off, Out of Air, Ice Out, Wizard's Retort,
    Ertai's Scorn, Spectral Denial are unsized on the lifted boards, and HARD's known answer
    leaves mv 4 out (+1.8%). The other reading: they are lifted, HARD's known answer is
-   +1.0% over every cell.
+   +1.0% over every cell. Three Steps Ahead (spree, CR 702.172a: the counter mode's {1}{U}
+   is an additional cost) is first castable for its counter at 3 mana, mana value 1, and is
+   lifted as built (λ −4.4% with its inflow moved two turns); it goes with this offer's
+   answer. ANSWERED (the coordinator's G198): a plain cost reduction is lifted at its
+   printed cost; a spree card reads its counter mode's whole cost (the fix round, below).
 4. PERMANENT's flash-trigger cards. The pooled curve the limited read uses is those six
    cards', while the inflow and the pieces `s`, `pi`, `u` pool every delivery (A2.5); on
    that mix the model reads −3.9% (0.4919 / 0.5119), a figure of no one population. Built:
@@ -171,3 +197,49 @@ passed. Lint, format and `ty` pass. The standing checks: `counter-number-c2/stan
 5. The cap. Built: both terms scaled down together. The other reading: the own-turn casts
    kept and only the opponent-turn casts cut (the measured part lower for the 19 capped
    cards).
+
+### The fix round (after the independent review, `drafts/review-counter-number-c2.md`)
+
+1. THE LOWER END (the owner's decision 26). `link_parts` reads each lifted part a second time
+   with `n` = 1 (`lifted_casts(..., opponents=1)`, the board's own reaches and cap) and
+   carries it as `Part.lower_end`, INFO: never a part of the number, never added, `None`
+   where nothing is lifted (limited). The registry's counter read (`families._counter_read`)
+   gives it as a figure apart, "measured lower end" / "inferred lower end", with the word
+   `LOWER_END_INFO`, where it differs from the figure; the coverage row's value is the
+   figure's alone; the readout's legend says what it is. Counterspell on Commander:
+   0.601981 + 0.191775, lower end 0.505545 + 0.170798; Essence Scatter 0.890602 + 0.038530,
+   lower end 0.726379 + 0.032620 (`counter-number-c2/fix-round/hand_fix.py`,
+   `hand-fix.txt`, no repo code). Over the 258 sized cards the lower end is 0.714 (Temur
+   Charm) to 0.862 (Cryptic Command) of the figure, median 0.829; on Brawl it is the figure.
+2. SPREE (G198). The cast-turn read gives the counter mode's whole cost by structure:
+   `cast_turn.mode_cost` reads the face's `card_modal_mode_costs` (spree, CR 702.172a;
+   tiered, 702.183a) at the link's mode, shared with the tiered sweep's read. On Brawl and
+   Commander `counter_impact.lift_curve` reads, for a counter whose whole cost
+   (`counter_cost`) is above its face's mana value, its group's `inflow_by_mv` and never
+   castable share at the whole cost in place of its own (marked "lifted at its counter
+   mode's whole cost, its group's inflow there: N"), its casts still its own; where its
+   group has no supported cell there it is `NOT_LIFTED_COST`. Built so, not as a cost
+   feature, because the tree gives the cost: the copies become castable as a counter at the
+   whole cost, which is what the inflow is. Three Steps Ahead (whole cost 3): Brawl 0.324444
+   + 0.124606 to 0.323749 + 0.124461, Commander 0.435400 + 0.164932 to 0.435933 + 0.162764
+   (λ 1.357741 to 1.402506: MODAL's inflow at 3 gathers the opening hand's copies at turn 3,
+   where the reviewer's two-turn shift moved every copy); limited 0.320680 + 0.121071
+   unchanged. The only other played spree or tiered counter: Phantom Interference (whole
+   cost 2), Commander 0.477749 + 0.148611 to 0.477595 + 0.148546.
+3. NOT BUILT, the owner's to place: G198 also lifts a plain cost REDUCTION at its printed
+   cost, but this round's census was bounded to the spree cards, so `cost_feature` still
+   unsizes the seven played reduction cards and HARD's known answer still leaves mv 4 out.
+   G198's reading, measured on a probe copy with the reduction arm removed
+   (`fix-round/reductions-lifted.txt`), moves ten cards, limited none: on Commander
+   Mystical Dispute 0.6266 + 0.1285, Spectral Denial 0.5853 + 0.1482, Wizard's Retort
+   0.5690 + 0.2039, Brush Off 0.5417 + 0.2270, Out of Air 0.5737 + 0.1746, Ice Out 0.5953 +
+   0.2086, Ertai's Scorn 0.5911 + 0.2055; the data file `counter_lift.json` would be
+   regenerated (HARD +1.0% over every cell).
+
+The fix round's census (`fix-round/census-compare-fix.txt`, the first builder's census with
+the lower ends): LIMITED differs from main `0b8c6942` on 0 of 780 cards; Brawl and Commander
+differ from the slice's head `f2f10529` on 2, Three Steps Ahead and Phantom Interference. Its
+tests: the lower end on Counterspell and Essence Scatter through `spells_stopped` (below the
+figure on Commander, the figure on Brawl, none on limited), the readout's lower-end parts
+and the coverage row's value, Three Steps Ahead at its whole cost on Brawl and Commander and
+unchanged on limited. Six mutations, each failing its test (`fix-round/mutations.txt`).
