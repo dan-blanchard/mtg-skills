@@ -19,8 +19,11 @@ the copy's chance of being out at the end of own turn ``t``
 times the share of games that reach ``t``). The game's length is counted ONCE,
 in ``w``: the rent is solved with the stay ``s`` alone (the file's README).
 GROSS of the creature's other text (the owner's decision 4); an association,
-deck and pilot held (never a cause); measured on limited, CARRIED unscaled to
-Brawl and Commander. Its parts by the status of the rate cell each turn reads
+deck and pilot held (never a cause); measured on limited. On a board with no
+measured stay per copy (:func:`has_measured_stay`: Brawl and Commander today)
+the value is the measured board's, marked ``carried`` (the owner's decision of
+2026-12-15, "Carry each body's total"); a measured stay there switches its own
+reading on by data. Its parts by the status of the rate cell each turn reads
 (:attr:`Presence.parts`: held, thin, stated, and the stated tail past turn 12)
 are kept apart.
 
@@ -42,6 +45,7 @@ from mtg_utils._analysis.links.creature_body import (
     card_body,
 )
 from mtg_utils._analysis.links.impact import (
+    BOARDS,
     Board,
     body_presence_input,
     printed_value,
@@ -117,6 +121,33 @@ def board_status(board: Board) -> str:
     return str(body_presence_input()["meta"]["boards"][board.name])
 
 
+def has_measured_stay(board: Board) -> bool:
+    """Whether ``board`` carries a measured stay per seen copy
+    (``Board.stay_by_copy``: by class, mana value and cast turn): a fact of the
+    board's data, never of its name. A board with one reads a body on its own
+    arrival and stay; one without carries the measured board's total
+    (:func:`read_on`)."""
+    return bool(board.stay_by_copy)
+
+
+def measured_board() -> Board:
+    """The board the rates were measured on (``meta.boards``' ``measured``
+    entry, one of ``impact.BOARDS``)."""
+    boards = body_presence_input()["meta"]["boards"]
+    (name,) = (name for name, status in boards.items() if status == "measured")
+    return BOARDS[name]
+
+
+def read_on(board: Board) -> Board:
+    """The board a body's presence is computed on: ``board`` itself where it
+    has a measured stay per copy (:func:`has_measured_stay`); else the measured
+    board, so a body carries its whole measured total there (the owner's
+    decision of 2026-12-15, "Carry each body's total": on Brawl and Commander
+    a body is worth what it is worth on limited, computed on limited's arrival
+    and stay per copy, never on another board's one survival curve)."""
+    return board if has_measured_stay(board) else measured_board()
+
+
 @dataclass(frozen=True)
 class Presence:
     """A card's presence: ``value`` in points of win chance per seen copy;
@@ -145,9 +176,11 @@ def weights(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
 
 def presence(card: dict, board: Board, side: str = "yours") -> Presence:
     """The body presence of a printed creature card on ``board``: the sum over
-    own turns of its kind's rent times the copy's chance of being out
-    (``side`` ``yours``: your own copy; ``theirs``: an opponent's, the rate of
-    one FEWER, read by nothing)."""
+    own turns of its kind's rent times the copy's chance of being out, both
+    read on :func:`read_on`'s board (``side`` ``yours``: your own copy;
+    ``theirs``: an opponent's, the rate of one FEWER, read by nothing); the
+    status is ``board``'s own (``carried`` where the rates were not
+    measured)."""
     if side not in SIDES:
         raise ValueError(side)
     body = card_body(card)
@@ -155,13 +188,15 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
     if kind is None:
         return Presence(0, UNREAD, unread=body.unread or NOT_A_CREATURE)
     parts: dict[str, float] = {}
-    for turn, weight in weights(card, board):
+    for turn, weight in weights(card, read_on(board)):
         part = rate_status(side, kind, turn)
         parts[part] = parts.get(part, 0) + rent(side, kind, turn) * weight
     meta = body_presence_input()["meta"]
     marks = [str(meta["label"]), "gross"]
     if out_of_population(body):
         marks.append("carried size")
+    if read_on(board) is not board:
+        marks.append("carried total")
     return Presence(
         value=sum(parts.values()),
         status=board_status(board),

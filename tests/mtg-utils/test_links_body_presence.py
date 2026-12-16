@@ -12,6 +12,7 @@ each term the file's rent cell times ``w(t)``)."""
 from __future__ import annotations
 
 import ast
+import dataclasses
 import inspect
 import pathlib
 
@@ -32,7 +33,11 @@ from mtg_utils._analysis.links.creature_body import (
     CreatureBody,
     card_body,
 )
-from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.impact import (
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+)
 from mtg_utils.testkit import test_card
 
 # ── The facts, from the printed front face ────────────────────────────────────
@@ -106,26 +111,45 @@ def test_a_card_with_no_presence_says_why(name, unread):
 
 
 @pytest.mark.parametrize(
-    ("name", "limited", "commander"),
+    ("name", "limited"),
     [
-        ("Serra Angel", 13.702217, 20.445069),
-        ("Grizzly Bears", 8.853464, 8.957033),
-        ("Craw Wurm", 8.303456, 14.504685),
-        ("Giant Spider", 9.238818, 12.114308),
+        ("Serra Angel", 13.702217),
+        ("Grizzly Bears", 8.853464),
+        ("Craw Wurm", 8.303456),
+        ("Giant Spider", 9.238818),
+        # "Flying / {R}: This creature gets +1/+0 until end of turn." 5/5, mv 6
+        ("Shivan Dragon", 10.839308),
     ],
 )
-def test_presence_by_hand(name, limited, commander):
+def test_presence_by_hand(name, limited):
+    reading = presence(test_card(name), LIMITED)
+    assert limited - 1e-5 < reading.value < limited + 1e-5
+    assert reading.status == "measured"
+
+
+@pytest.mark.parametrize("name", ["Serra Angel", "Shivan Dragon", "Grizzly Bears"])
+@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
+def test_a_board_with_no_measured_stay_carries_each_bodys_total(name, board):
+    """The owner's "Carry each body's total" (2026-12-15): a board with no
+    measured stay per copy reads the body on limited's arrival and stay, so
+    its value is limited's, marked carried."""
     card = test_card(name)
-    for board, hand in ((LIMITED, limited), (COMMANDER, commander)):
-        reading = presence(card, board)
-        assert hand - 1e-5 < reading.value < hand + 1e-5, board.name
+    reading = presence(card, board)
+    assert not board.stay_by_copy
+    assert reading.value == presence(card, LIMITED).value
+    assert reading.status == "carried"
+    assert "carried total" in reading.marks
 
 
-def test_measured_on_limited_carried_elsewhere():
-    card = test_card("Serra Angel")
-    assert presence(card, LIMITED).status == "measured"
-    assert presence(card, BRAWL).status == "carried"
-    assert presence(card, COMMANDER).status == "carried"
+def test_a_measured_stay_switches_a_boards_own_reading_on_by_data():
+    """The switch is the board's data, not its name: Commander given limited's
+    stay per copy reads its own arrival and reach, no longer limited's total."""
+    card = test_card("Shivan Dragon")
+    measured = dataclasses.replace(COMMANDER, stay_by_copy=LIMITED.stay_by_copy)
+    reading = presence(card, measured)
+    assert reading.value != presence(card, LIMITED).value
+    assert reading.status == "carried"
+    assert "carried total" not in reading.marks
 
 
 def test_the_parts_add_to_the_value_and_the_tail_is_stated():
