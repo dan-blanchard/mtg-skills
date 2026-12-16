@@ -74,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_static_defs,
     list_field,
     memo_on,
+    normalised_keyword_name,
     once_with_its_removal,
     stack_object_kinds,
     stack_object_side,
@@ -510,6 +511,13 @@ class CounteringLink:
     back_face: bool = False
     #: Whether casting the card delivers it (a spell's own instruction).
     cast: bool = False
+    #: Whether the face the link is on has printed Flash (CR 702.8a: "'Flash'
+    #: means 'You may play this card any time you could cast an instant'"):
+    #: the tree's own keyword read (``ConceptTree.card_keywords``), never a
+    #: flash permission another card grants. With the link's delivery it tells
+    #: a counter that goes off as a flash permanent is cast or enters (the
+    #: counter number's measured PERMANENT delivery) from one used later.
+    flash: bool = False
     #: The conservative rule's words (``deaths.ability_blockers`` …).
     unpriced: tuple[str, ...] = ()
     #: The use facts of the link's own unit (``deaths.unit_use_facts``).
@@ -950,7 +958,12 @@ def _tree_links(tree: ConceptTree) -> tuple[CounteringLink, ...]:
             if link.delivery == "spell" and link.reach == "one" and link.targeted
         )
     out.extend(_ward_links(tree))
-    return tuple(out)
+    flash = any(normalised_keyword_name(k) == _FLASH for k in tree.card_keywords)
+    return tuple(replace(link, flash=flash) for link in out) if flash else tuple(out)
+
+
+#: The flash keyword, folded as ``reads.normalised_keyword_name`` folds.
+_FLASH = "flash"
 
 
 #: The overload keyword as phase names it (CR 702.96a).

@@ -349,3 +349,33 @@ def test_a_static_grant_of_ward_is_a_link():
     assert link.targeting == "holder"
     assert link.unless_mana == 1
     assert not _views(link)
+
+
+# ── the flash fact (ADR-0070's amendment "the counterspell number: its inputs
+# and the limited read") ───────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "flash", "delivery"),
+    [
+        # "Flash … When you cast this spell, counter target spell an opponent
+        # controls unless they pay {1}."
+        ("Hope-Ender Coatl", True, "triggered:cast_spell"),
+        # "Flash … When Ertai Resurrected enters, choose up to one — • Counter
+        # target spell, activated ability, or triggered ability. …"
+        ("Ertai Resurrected", True, "triggered:enters"),
+        # an instant is cast any time it could be, with no Flash keyword
+        ("Counterspell", False, "spell"),
+        # no Flash: its counter repeats on opponents' free spells
+        ("Boromir, Warden of the Tower", False, "triggered:cast_spell"),
+        # ward on a creature with no Flash
+        ("Tolarian Terror", False, "keyword"),
+    ],
+)
+def test_a_link_says_whether_its_face_has_printed_flash(name, flash, delivery):
+    """CR 702.8a: "'Flash' means 'You may play this card any time you could
+    cast an instant'": the face's own keyword (``ConceptTree.card_keywords``),
+    beside the link's delivery; never a permission another card grants."""
+    link = _one(name)
+    assert link.flash is flash
+    assert link.delivery == delivery
