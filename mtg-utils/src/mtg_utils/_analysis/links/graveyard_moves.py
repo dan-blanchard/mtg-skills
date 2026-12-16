@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_inzone_zones,
     filter_owners,
+    iter_typed_nodes,
     memo_on,
     once_with_its_removal,
     tag_of,
@@ -402,6 +403,16 @@ class GraveyardLink:
     #: Whether it reaches every player of its side ("each opponent", "each
     #: player"), the life number's ``per_player``.
     per_player: bool = False
+    #: Whether the exile is another player's own optional action whose doing or
+    #: not decides another of the ability's effects ("that player may exile a
+    #: card from their graveyard. If the player doesn't, creatures they control
+    #: can't attack you" — Web of Inertia): their price, CR 118.12a, no hate.
+    their_own_cost: bool = False
+    #: Whether it can put your own graveyard's cards back into your library: to
+    #: a library from a graveyard that can be yours (yours, a target player's,
+    #: each player's, every one: "Target player shuffles up to three target
+    #: cards from their graveyard into their library" — Gaea's Blessing).
+    may_refill_yours: bool = False
     delivery: str = ""
     repeatable: bool = False
     # the life number's amount facts, by which the shared use machinery reads a
@@ -555,8 +566,19 @@ def _zone_whose(read: _Read, node: object, filt: object) -> tuple[str, bool]:
             return "each", True
         if scope in OPPONENT_ACTOR_TAGS:
             return "theirs", True
+        if scope is None and read.unit.origin == "trigger":
+            # "that player may exile a card from their graveyard" on each
+            # opponent's turn: the acting player's own graveyard, the trigger's
+            # player by the shared read
+            side = triggering_actor_side(read.unit)
+            if side in ("you", "opponents"):
+                return ("yours" if side == "you" else "theirs"), False
     if owners & {"DeclaredPlayer"}:
         return "target_player", False
+    if "Opponent" in owners and tag_of(node) == "ChangeZoneAll":
+        # "Exile each opponent's graveyard": a whole graveyard of every
+        # opponent (the life number's ``per_player``)
+        return "theirs", True
     if owners & {"Opponent", "TargetOpponent"}:
         return "theirs", False
     if owners & {"You"}:
@@ -635,11 +657,37 @@ def _link(read: _Read, steps: list[_Step], at: int) -> GraveyardLink | None:
         targeted=effect_targets(read.root, node, read.unit),
         then=tuple(tag_of(s.node) or "" for s in steps if s is not step),
         per_player=per_player,
+        their_own_cost=_their_own_cost(read, steps, at),
+        may_refill_yours=to.startswith("library") and whose in _CAN_BE_YOURS,
         delivery="delayed" if step.delayed else read.way.delivery,
         repeatable=repeatable,
         mode=step.mode if step.mode is not None else read.mode,
         **_record_facts(read.tree, node),
     )
+
+
+#: The graveyards that can be the controller's own.
+_CAN_BE_YOURS: frozenset[str] = frozenset({"yours", "target_player", "each", "all"})
+
+#: The player tags naming the controller as an instruction's actor.
+_CONTROLLER_ACTORS: frozenset[str] = frozenset({"", "Controller", "You"})
+
+
+def _their_own_cost(read: _Read, steps: list[_Step], at: int) -> bool:
+    """Whether the move is another player's own optional action whose doing or
+    not a later instruction of the ability waits on (an ``EffectOutcome`` of
+    the optional effect in its condition): "that player may exile a card from
+    their graveyard. If the player doesn't, …" (CR 118.12a)."""
+    node = steps[at].node
+    if _actor(node) in _CONTROLLER_ACTORS:
+        return False
+    if effect_wrapper_field(read.root, node, "optional") is not True:
+        return False
+    for later in steps[at + 1 :]:
+        condition = effect_wrapper_field(read.root, later.node, "condition")
+        if any(tag_of(n) == "EffectOutcome" for n in iter_typed_nodes(condition)):
+            return True
+    return False
 
 
 def _root_links(read: _Read) -> list[GraveyardLink]:

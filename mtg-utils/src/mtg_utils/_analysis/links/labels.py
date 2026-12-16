@@ -735,16 +735,15 @@ def begins_in_play(link: EnterLink) -> bool:
 _REACHES_THEIRS: frozenset[str] = frozenset(
     {"theirs", "target_player", "any", "each", "all"}
 )
-#: Whose graveyard a link can put your own cards back from.
-_REACHES_YOURS: frozenset[str] = frozenset({"yours", "target_player", "each", "all"})
 
 
 def hates_graveyards(link: GraveyardLink) -> bool:
     """Whether a graveyard link can remove an opponent's graveyard cards, by an
     effect (every link is one: a cost is the record's payment, no link): cards
     moved out of a graveyard an opponent's can be, or kept from one by a
-    replacement (CR 614.6: Rest in Peace, Leyline of the Void)."""
-    return link.zone_whose in _REACHES_THEIRS
+    replacement (CR 614.6: Rest in Peace, Leyline of the Void); not another
+    player's own price (``their_own_cost``: Web of Inertia)."""
+    return link.zone_whose in _REACHES_THEIRS and not link.their_own_cost
 
 
 def exiles_own_graveyard(link: GraveyardLink) -> bool:
@@ -755,12 +754,9 @@ def exiles_own_graveyard(link: GraveyardLink) -> bool:
 
 def refills_library(link: GraveyardLink) -> bool:
     """Whether a graveyard link can put your own graveyard's cards back into your
-    library (Gaea's Blessing, Feldon's Cane, Emrakul, the Aeons Torn's shuffle)."""
-    return (
-        link.event == "leaves"
-        and link.to.startswith("library")
-        and link.zone_whose in _REACHES_YOURS
-    )
+    library (``may_refill_yours``: Gaea's Blessing, Feldon's Cane, Emrakul, the
+    Aeons Torn's shuffle)."""
+    return link.event == "leaves" and link.may_refill_yours
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:
