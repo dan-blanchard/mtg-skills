@@ -43,8 +43,11 @@ no number but 0 and 1.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+import functools
+import json
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
@@ -75,6 +78,18 @@ from mtg_utils._card_ir.trees import trees_for
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
+
+
+@functools.cache
+def own_cast_rates_input() -> Mapping[str, Any]:
+    """The own-cast inputs (``data/own_cast_rates.json``, written by
+    ``impact/own-cast-rates/cost_inputs.py`` from the own-cast-rates run's files,
+    its digest pinned by a test): per side (yours, theirs) and whose turn (own,
+    other), each kind's mean casts per turn and ``save`` 1..4 (the mean of
+    min(a, generic) per turn), turns 1..20; the no-deck colour stand-in."""
+    raw = files("mtg_utils").joinpath("data/own_cast_rates.json").read_text()
+    return json.loads(raw)
+
 
 #: The statuses, weakest last.
 _ORDER: tuple[str, ...] = ("measured", "carried", "stated")
@@ -514,4 +529,5 @@ __all__ = [
     "link_parts",
     "link_status",
     "mana_saved",
+    "own_cast_rates_input",
 ]
