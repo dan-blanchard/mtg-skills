@@ -186,3 +186,35 @@ coordinator:
    searches alone.
 2. The each-player view is named `each_player_puts`, not "returns", since Show and Tell is
    in it.
+
+## The verification, the merge gate and the merge (the coordinator, 2026-12-15)
+
+The reviewer of the links slice, not the fixer, verified this one
+(`~/mtg/tuner-work/cause-graph/drafts/review-enter-links.md`, "Fix slice verification"): MERGE
+AFTER TEXT FIXES. Unearth right on five cards (CR 702.84a's quotation matches); `lasts` and
+`leaves_with_it` right on Animate Dead, Dance of the Dead, Sneak Attack, Whip of Erebos and
+Gruesome Encore; Narcomoeba once, no other card's `repeatable` changed
+(`triggers_once_an_object(own_moves=...)` defaults to False); the stops honest: typing "under
+its owner's control" into the tree would drop the class from the recursion lanes (about 45
+cards, about 14 of them in `reanimates`: a scored slice); the boundary with the leave and mana
+families right; the views right (Living Death and Exhume were never in `reanimates`); the
+review's M2 and M3 now fail named tests, and a new mutation fails
+`test_each_player_puts_are_no_reanimation[Living Death]`.
+
+Added to what stays known wrong (and to the backlog):
+- Back for Seconds got WORSE in this slice: it reads "from hand, up to two" and sits in
+  `cheats_in`; its text puts one card from your graveyard (its bargained mode two).
+- Kamahl's Druidic Vow has its link, but `types` reads Land alone.
+- `exiled_if_it_leaves` is read only for unearth; Whip of Erebos and Gruesome Encore say the
+  same thing and do not carry it.
+- Five more battlefield exiles sit in `returns_its_exile` than this amendment names: Cold
+  Storage, Endless Sands, Northampton Farm, Mysterious Limousine, Mirror of Life Trapping.
+- A test gap: nothing pins a dig (Collected Company) into `puts_from_library` (the reviewer's
+  mutation M5 survived). The coordinator's reading (G180, the reviewer's recommendation): digs
+  stay in that view beside searches (neither needs a card in hand; the hit rate is the
+  number's), and the each-player view keeps the name `each_player_puts`.
+
+The merge gate on `00312341`: the whole pool compared with main's baseline: no number, link
+fact, link value, lane or need page moved on any of 35,447 cards (so no leave, death, mana or
+token link changed; no scoring run); the source stamp equal; CI's checks passed (16,695 tests
+in the main suite).

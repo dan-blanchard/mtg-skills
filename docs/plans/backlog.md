@@ -69,6 +69,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
 - **The enters family's links: what is left (ADR-0070's amendments "the enters family's
+  From the fix slice's verification: Back for Seconds reads "from hand, up to two" (worse than before: one card from your graveyard); Kamahl's Druidic Vow's `types` Land alone; `exiled_if_it_leaves` only for unearth (Whip of Erebos, Gruesome Encore); no test pins a dig into `puts_from_library` (Collected Company); the untyped "under its owner's control" class (about 45 cards, 14 in `reanimates`: Open the Vaults, Abduction) and Necromancy / Can't Stay Away need a typed row that changes the recursion lanes or the leave family's tree: a SCORED slice.
   links" and "the enter links: the review's faults fixed at their cause").** Built and
   read by nothing: `links/enters.py`, the views `reanimates`, `returns_itself`,
   `cheats_in` (the hand), `puts_from_library`, `each_player_puts`, `returns_its_exile`,
