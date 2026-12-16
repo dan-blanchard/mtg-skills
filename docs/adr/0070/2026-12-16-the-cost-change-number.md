@@ -34,13 +34,19 @@ it.
 - **The group a reduction falls in** (`cost_impact.group`) is the one
   `reads.cast_trigger_breadth` names for a cast trigger. Broad is any spell, a
   noncreature spell, or an instant or sorcery spell. Narrow is anything more specific:
-  a type, colour, subtype, mana value, zone, or a "second spell" condition. A
+  a type, colour, subtype, mana value or zone. A state condition ('the second spell
+  you cast each turn') stays in its group and takes the one condition value. The
+  groups' population is cast triggers with mostly rare filters (`general_inputs.json`'s
+  `cast_trigger`: thin, 5 card-sets): a colour reducer in its colour's deck reads LOW,
+  a rare-type reducer HIGH. (Fix round: "the second spell you cast each turn" is no
+  state condition; it is read as the narrowing `NthSpellThisTurn`, below.) A
   narrowing no group places (`Targets`, `Granted`, `CastThisWay`) is unsized. The
   rate is CARRIED on every board: it was measured on cast triggers' resolutions and
   is read here for the casts a reduction touches.
 - **The amount is a CEILING.** No board input holds how much generic mana your
   matching spells carry, so a reduction is read as saving its full amount on every
-  matching spell. That is stated and marked by the reason word `CEILING`.
+  matching spell. That is stated and marked by the reason word `CEILING`. A raise
+  (TAX_YOURS) is no ceiling: it applies in full.
 - **A one-shot** reads its delivery's uses through the shared `life_impact.uses`,
   `reading` and `chance`, with the graveyard link as the use vehicle and its unit's
   use facts (`deaths.unit_use_facts`). The next spell is at most one matching cast a
@@ -92,8 +98,12 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
   - `links.cast_turn`: 2 (Blasphemous Act, Vanquish the Horde);
   - `commander_cost`: 4 (Ghalta, Primal Hunger; The Lord of the Eagles; The Pride of
     Hull Clade; Volcanic Salvo);
-  - nothing prices them: 361 cards, 174 played (affinity, offering, emerge, undaunted,
-    and conditional or counted discounts). This is the family's remaining gap.
+  - no number prices them: 361 cards; the tuner's curve cap (`costs.cast_costs`) reads
+    affinity, convoke, delve, emerge, improvise and undaunted per deck. (Fix round:
+    those links now say so, 100 cards with "its own arrival: priced per deck by the
+    tuner's curve cap" and 159 pay-instead links with their own word; 286 links,
+    139 played, read "its own arrival: unpriced": offering, strive and the
+    conditional or counted discounts.)
 - **The largest YOURS on Commander:**
   - Vorthos, Steward of Myth 8.99;
   - Avatar Aang // Aang, Master of Elements 8.01;
@@ -121,7 +131,22 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
    first spell's generic mana.
 6. A colour reducer (a Medallion) reads the narrow group (0.31 a turn) though a
    mono-colour deck casts that colour nearly every spell. Low.
-7. Every amount is a ceiling.
+7. Every REDUCTION's amount is a ceiling (CR 118.7a to 118.7c: a generic reduction
+   touches only generic mana, a coloured one spills only up to the spell's cost); a
+   RAISE applies in full. Jade Leech still reads small (-0.69 on Commander) for the
+   rate: the narrow group's population (BEFORE ANYTHING READS THIS NUMBER, first).
+8. Morophon, the Boundless (2.81): five shards for the chosen type, coloured only (as
+   Vorthos). Fix round: unsized (`coloured_only`).
+9. Fortune Teller's Talent (4.16) and Advanced Reconstruction (3.22): 'from anywhere
+   other than your hand' dropped (phase), so every spell.
+10. Change the Narrative and The Ur-Sphinx: the narrow rate over-reads a rare spell
+    type.
+11. Highspire Bell-Ringer (1.20): 'the second spell each turn' read as the broad rate
+    times 0.70, about twice the share of turns with two spells. Fix round: narrow, no
+    condition value: 0.736.
+12. A symmetric tax (Thalia, Sphere of Resistance, Trinisphere) has no TAX_YOURS,
+    though a symmetric reducer has YOURS. Fix round: TAX_YOURS sized, Trinisphere's
+    floor unsized.
 
 **What this number is not:**
 - It is no worth: mana saved is mana, not a chance of winning.
@@ -153,6 +178,19 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
    - (a) as built: 0 mana, its arrival read elsewhere;
    - (b) the mana it saves on its own cast (amount once, at its cast).
 
+THE REVIEW'S LIST FOR THE OWNER (what "what a cost reducer saves" would not lead a
+player to expect; at the review's frozen copy, before the fix round):
+- Ruby Medallion saves 1.1 mana a game on Commander, a quarter of a Mind Stone (4.8).
+- Helm of Awakening saves you 2.8 and is credited no cost for helping three opponents.
+- Jade Leech costs only 0.7 mana a game in a green deck.
+- Highspire Bell-Ringer (1.2) beats Goblin Warchief (0.7). (Fix round: 0.74.)
+- Fortune Teller's Talent (4.2) and Morophon (2.8) are among the largest. (Fix
+  round: Morophon unsized.)
+- Thalia taxes only opponents here; your own noncreature spells pay nothing. (Fix
+  round: -1.80 for you.)
+- Treasure Cruise's delve reads as "its own arrival: unpriced" though the tuner's
+  curve cap prices it. (Fix round: its own word.)
+
 **What the number will need** (do NOT build or measure here):
 - an opposing cast rate by group (THEIRS, TAX_THEIRS). It now exists as a measurement,
   not yet an input file: `~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/report.txt`
@@ -164,9 +202,20 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
   deck fact, with their use rate (`Board.use_rate`);
 - for a counted amount, the board count on the turns it is out;
 - for OWN_ARRIVAL, `cast_turn`'s arrival read extended to every counted kind
-  (artifacts, opponents, sacrificed mana value).
+  (artifacts, opponents, sacrificed mana value);
+- the share of turns with two or more spells (a 'second spell' reducer);
+- the colour share of a deck's spells (a colour reducer).
 
 **BEFORE ANYTHING READS THIS NUMBER:**
+- FIRST, the rate's population. The cast rates are the cast-TRIGGER groups'
+  (measured on triggers with mostly rare filters; the broad group thin: five
+  card-sets), CARRIED to a different population, your casts of the spells a reducer
+  names. So colour reducers read LOW (Ruby Medallion 1.139 where a hand range is 1.40
+  to 2.08; a Mind Stone's mana number is 4.842, a ratio of 0.24 that is not believable)
+  and rare-type reducers HIGH. The fix is a measurement of your own casts per turn by
+  kind and colour (the `casts` fact table), planned next, which replaces these rates.
+  Until then every YOURS and TAX_YOURS value is STATED (the reason word
+  `RATE_POPULATION`) and known to mis-size in those directions.
 - settle odd offers 1 and 2 (the group and the ceiling);
 - size THEIRS and TAX_THEIRS from the opposing cast rate once it is a pinned input
   (`counterspell-inputs/report.txt`);
@@ -177,9 +226,81 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
 - Council of the Absolute ("the chosen name"), The Countering Runner ("that would
   counter a spell") and Chatzuk, Mighty Guitarist ("with banding") read every spell.
   The cause is phase, which drops the spell filter, so the link holds no narrowing.
-- Vorthos, Steward of Myth and Aang, Master of Elements read five mana a spell. The
-  cause is the number's rule: five coloured symbols are a ceiling, though few spells
-  hold that much, and Vorthos reduces only coloured mana (also a dropped filter, so
-  phase too).
+- Aang, Master of Elements reads five mana a spell (8.01). The cause is the number's
+  rule: five coloured symbols are a ceiling (CR 118.7c lets them spill into generic
+  mana), though few spells cost that much. (Vorthos and Morophon, coloured only, are
+  unsized since the fix round.)
+- Fortune Teller's Talent and Advanced Reconstruction ('from anywhere other than your
+  hand'), Captain Eberhart ('you drew'), Curse of Silence and Disruptor Flute ('the
+  chosen name'), Defense Grid ('except during its controller's turn'): phase drops the
+  filter or condition and the tree marks nothing, so the link holds none and the part
+  is sized over every spell. A tree row would change the `cost_reduction` lane's
+  subject, another family's tree: listed. Since the fix round three of them carry a
+  large TAX_YOURS (Defense Grid -8.32, Disruptor Flute -8.32, Curse of Silence -5.94
+  on Commander: the curse taxes the enchanted player, not you).
+- Change the Narrative and The Ur-Sphinx: the narrow rate over-reads a rare type (the
+  rate's population, first above).
 - price the 361 self-discounts nothing prices, where they matter;
 - STATE the worth of a mana saved (counted apart).
+
+### Fix round (2026-12-16; the coordinator's G188 on the review's B to G)
+
+Commits 80bde902, 994603b9, 7c02fa9c, 9b129fe2. Nothing reads the number.
+
+1. *A symmetric tax costs you too.* A tax whose link reaches every player
+   (`symmetric`) now has a TAX_YOURS part, sized as a tax on you alone: negative, at
+   your matching casts. The opponents' share stays unsized. A floor (Trinisphere,
+   `minimum`) is unsized on your side as well (`MINIMUM`: the touched spells' costs are
+   unread). 23 cards gain the part, 8 of them played:
+   - Thalia, Guardian of Thraben −1.80 and Captain Eberhart −1.80;
+   - Sphere of Resistance, Thorn of Amethyst and Charitable Levy −2.77;
+   - Vryn Wingmare −1.71; Lodestone Golem −0.69; Arachne, Psionic Weaver −0.74;
+   - Curse of Silence −5.94, Defense Grid −8.32 and Disruptor Flute −8.32 (the
+     dropped filters above);
+   - Trinisphere, Damping Sphere and Hum of the Radix unsized (a floor; counted
+     amounts).
+2. *The Bell-Ringer contradiction.* The code was wrong. By the amendment's own rule,
+   and by the cast trigger's (`reads.cast_trigger_breadth`: a trigger on the second or
+   Nth spell a turn is narrow), the Nth-spell count is no state condition but which
+   spell the change touches. A static whose condition only counts the spells cast this
+   turn (`reads.spells_cast_this_turn`) now carries the narrowing `NthSpellThisTurn`,
+   with no condition value: the narrow group. The cards sharing the shape (Commander,
+   before → after):
+   - Highspire Bell-Ringer 1.196 → 0.736;
+   - Melek, Reforged Researcher 3.107 → 1.935;
+   - Monk Class 1.940 → 1.139;
+   - Raging Battle Mouse 1.259 → 0.772;
+   - Uthros Psionicist and Alisaie Leveilleur 2.392 → 1.472.
+
+   Already narrow, a condition value lifted: Acolyte of Bahamut 1.594 → 2.278,
+   Artificer Class, Conduit of Ruin, Heartwood Storyteller Avatar, Hymn of the Wilds,
+   Kadena, Slinking Sorcerer, Radagast of Rhosgobel, Serah Farron, Shadow in the Warp,
+   Vine Gecko. Bard Class, Edgewalker, Nekrataal Avatar and Ragemonger read unsized
+   (coloured only).
+3. *A pay-instead link's word.* Convoke, delve and improvise read "pays part of its own
+   cost another way: priced per deck by the tuner's curve cap (costs.cast_costs)".
+   Affinity, emerge and undaunted read "its own arrival: priced per deck by the
+   tuner's curve cap". Both are read from the code: `costs.cast_costs` reads its
+   `SELF_PAYING_KEYWORDS` (affinity, convoke, delve, emerge, improvise) and an undaunted
+   arm. The coverage class stays "a link no number counts" (G187).
+4. *Dropped filters, link or number:*
+   - Morophon and Vorthos: the LINK lacked a fact phase holds (`ModifyCost.reach`
+     `ColoredManaOnly`). `CostLink.coloured_only` carries it, and the number leaves the
+     part unsized (`COLOURED_ONLY`).
+   - Fortune Teller's Talent, Advanced Reconstruction and the others above: phase drops
+     the filter and the tree marks nothing. Listed, not built (a tree row would change
+     another family's lane).
+   - Change the Narrative and The Ur-Sphinx: the link holds the type, and the rate's
+     population over-reads it. Listed.
+5. *Text.* A raise is no ceiling (the `CEILING` word now goes on reductions alone).
+   Every sized part carries `RATE_POPULATION` (stated). The review's section I wording
+   is applied above, and the rate's population comes first in "BEFORE ANYTHING READS
+   THIS NUMBER".
+
+**Census after the fix round** (`cost-number/census-after/`, movers in `movers.txt`):
+- played cards on Commander: every part sized 128, partly sized 13, nothing sized 117,
+  own arrival only 245;
+- `taxes_opponents` links: 20 stated (their TAX_YOURS), 62 unsized.
+
+**The proof:** 31 tests; 8 scripted mutations for the round, each failing its test
+(`mutations-fix.txt`).
