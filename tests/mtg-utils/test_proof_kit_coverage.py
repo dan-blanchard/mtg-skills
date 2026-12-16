@@ -431,7 +431,13 @@ def test_the_summary_is_one_screen_with_what_changed():
 def test_a_land_lost_to_the_owner_s_enters_tapped_decision_is_named():
     """Hallowed Fountain: the census's rules put its "enters tapped" on the no-value
     list; the owner took it off."""
-    rows = {"Hallowed Fountain": _row("Hallowed Fountain")}
+    row = _row("Hallowed Fountain")
+    # the census's row: its replacement had no link yet (the tapped entry's
+    # link came with ADR-0070's amendment "the price of a land entering tapped")
+    for unit in row["units"]:
+        if unit["origin"] == "replacement":
+            unit["links"] = []
+    rows = {"Hallowed Fountain": row}
     pool = {"Hallowed Fountain": cv.PoolCard(1.0, land=True)}
     legacy = cv.Census.of(rows, pool, cv.Rules.census())
     now = cv.Census.of(rows, pool)
@@ -455,7 +461,8 @@ def test_a_land_s_own_mana_is_the_land_drop_its_own_class():
     ab = _abilities("Hallowed Fountain")
     assert {a.cls for a in ab if a.unit in (0, 1)} == {cv.G}
     row = _row("Hallowed Fountain")
-    assert {lk["why"] for u in row["units"] for lk in u["links"]} == {cv.LAND_DROP}
+    tap_units = [u for u in row["units"] if u["origin"] != "replacement"]
+    assert {lk["why"] for u in tap_units for lk in u["links"]} == {cv.LAND_DROP}
 
 
 def test_a_saga_s_lore_counter_is_its_type_s_rule():
@@ -692,3 +699,34 @@ def test_a_cost_link_its_number_leaves_at_zero_gives_its_word(name, word):
     links = _cost_links(name)
     assert [(lk["state"], lk["why"]) for lk in links] == [("unsized", word)]
     assert f"cost: {word}" in {r for a in _abilities(name) for r in a.reasons}
+
+
+# ── a land's tapped entry (ADR-0070's amendment "the price of a land entering
+# tapped") ───────────────────────────────────────────────────────────────────────
+def _repl(name: str) -> dict:
+    (unit,) = [u for u in _row(name)["units"] if u["origin"] == "replacement"]
+    return unit
+
+
+def test_a_lands_tapped_entry_is_a_number_of_its_replacement():
+    """The replacement that taps the land as it enters carries a sized mana link
+    (its price, negative, read as its size), its input carried on the census's
+    Brawl board; the land's {T} ability stays the land drop, so the card is
+    covered resting on the land drop."""
+    (link,) = _repl("Azorius Guildgate")["links"]
+    assert (link["family"], link["verb"], link["state"]) == (
+        "mana",
+        "SetTapState",
+        "sized",
+    )
+    assert link["value"] > 0
+    assert link["input"] == "carried"
+    classes = sorted(a.cls for a in _abilities("Azorius Guildgate"))
+    assert classes == [cv.A, cv.G]
+    assert cv.card_class(_abilities("Azorius Guildgate")) == "covered (the land drop)"
+
+
+def test_a_shock_lands_tapped_entry_says_the_owners_question():
+    (link,) = _repl("Hallowed Fountain")["links"]
+    assert link["state"] == "unsized"
+    assert link["why"].startswith("the owner's question 4")

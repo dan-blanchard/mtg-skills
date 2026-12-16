@@ -461,8 +461,9 @@ unparsed conditions placed on it, its waits, and for each family the links built
 unit's own instructions, each with its role (`cost` where it reads a payment of the
 ability, else `effect` or a static's `static`), its number on the Brawl board, `state` (`sized`, `unsized` with the
 family's word, `no number`), its first count-once word, and `input` (the worst input the
-family's own note says the number read: card draw and life note theirs; the removal, mana
-and token numbers note none, so their `input` is empty). A printed keyword is one more
+family's own note says the number read: card draw and life note theirs; the mana number
+notes a land's tapped entry's, below; the removal and token numbers note none, so their
+`input` is empty). A printed keyword is one more
 ability of its face; a made token's links go to the unit that makes it; a link that names
 no unit (a granted keyword's, a rule's) is listed as `unplaced`.
 
@@ -474,6 +475,19 @@ whose links carry `unit` and have no number yet; its number joins the row as `co
 `value=`. Two families name no unit, so the worker places them: a mana link by its ability
 key (the key's units, the one typing its verb first), a token link by the units' own token
 walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
+
+**A land's tapped entry** (ADR-0070's amendment "the price of a land entering tapped"): the
+mana row's links include each land-drop face's `tapped_entry` link, keyed to the
+replacement that taps the land as it enters (its ability key, so the worker places it on
+that unit). Its number is the price of one mana less than the land drop on the turn the
+land is played (negative; its size the row's `value`), and the row notes its input
+(`mana_impact.tapped_entry_status`: the price measured on limited and so `carried` on the
+Brawl board, or `stated` where the chance is: a battle land, the starting player, a
+condition read nowhere), so the replacement is A where the price is sized. A shock land's
+link (the owner's question 4: no mana lost) and a land whose own text takes a land as it
+enters (a bounce land: slice A4's) read 0 with the link's own word (`why`), so that
+replacement is Z. The land's {T} ability stays the land drop (G): a tapped dual with a sized
+price is covered resting on the land drop, its replacement A and its mana G.
 
 A family whose number reads the card as a whole is a row of `CARD_FAMILIES` (its name and
 a reader of the card). The first is the creature body (`body_presence.presence`, on the

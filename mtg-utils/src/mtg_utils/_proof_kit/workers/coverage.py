@@ -146,6 +146,33 @@ def _land_drop(link) -> bool:
     return link.kind == "mana" or (link.kind == "land" and link.lands_lost >= 1)
 
 
+#: A land's own tapped entry (``mana.TAPPED_ENTRY``, the price of one mana less than
+#: its land drop on the turn it is played: ADR-0070's amendment "the price of a land
+#: entering tapped"); a target older than its merge has none.
+TAPPED_ENTRY = "tapped_entry"
+
+
+def _mana_value(card, link, _side, note) -> float:
+    """The mana number's reading of one link; a land's tapped entry notes its
+    input's status (``mana_impact.tapped_entry_status``: the price measured on
+    limited and carried to Brawl, the chance measured, carried, stated or a
+    rule's)."""
+    if link.kind == TAPPED_ENTRY:
+        note(mi.tapped_entry_status(link, card, BOARD))
+    return abs(mi.link_mana(link, card, BOARD))
+
+
+def _mana_why(link) -> str:
+    """A mana link's word where its number reads 0: the land drop (a land's own
+    mana), or a tapped entry's own word (a shock land's: the owner's question 4;
+    a land a card's own text takes a land with as it enters: slice A4's)."""
+    if _land_drop(link):
+        return LAND_DROP
+    if link.kind == TAPPED_ENTRY and link.unpriced:
+        return str(link.unpriced[0])
+    return ""
+
+
 def _draw_value(card, link, _side, note) -> float:
     got = di.link_draws(link, card, BOARD, note=note)
     return max(abs(got.worth), got.gained)
@@ -179,8 +206,10 @@ FAMILIES: tuple[Family, ...] = (
         "mana",
         built=lambda card, _side: mi.card_mana_links(card),
         counted=lambda card, _side: mi.counted_links(card),
-        value=lambda card, link, _side, _note: abs(mi.link_mana(link, card, BOARD)),
-        why=lambda link: LAND_DROP if _land_drop(link) else "",
+        value=_mana_value,
+        # a noted name is the input's own status (a land's tapped entry only)
+        status=lambda name, _link: name,
+        why=_mana_why,
         unit=lambda _link: "",  # no unit: placed by its ability key (``_mana_units``)
     ),
     Family(
