@@ -303,7 +303,7 @@ def test_a_window_of_whose_turn_is_a_fact_not_a_condition(name, turns):
 )
 def test_a_card_name_choice_and_an_aura_on_a_player_are_link_facts(name, names, player):
     # phase's Choose of a CardName anywhere on the card; an enchant filter that
-    # is a player (CR 303.4a)
+    # is a player (CR 303.4e)
     link = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
     assert link.names_a_card is names
     assert link.on_a_player is player

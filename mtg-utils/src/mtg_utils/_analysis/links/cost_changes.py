@@ -729,7 +729,7 @@ class CostLink:
     #: those of the chosen name.
     names_a_card: bool = False
     #: Whether the card is an Aura that enchants a player (its enchant filter a
-    #: player: CR 303.4a), whose change may fall on that player.
+    #: player: CR 303.4e), whose change may fall on that player.
     on_a_player: bool = False
     conditional: bool = False
     own_condition: bool = False
