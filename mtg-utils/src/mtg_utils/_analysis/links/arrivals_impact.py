@@ -152,6 +152,9 @@ OTHER_TYPES = "another card type offered: the creature supply read (a floor)"
 NONCREATURE_SUPPLY = (
     "the nonland-permanent supply read for any noncreature type (stated, a ceiling)"
 )
+BOUND_NEAREST = (
+    "a mana value bound the supply holds no cell for: the nearest read (stated)"
+)
 COUNT_FROM_ALL = "the count read from every creature card, not the bound's (stated)"
 HASTE = "haste: the arrival-turn attack unread (the body family's)"
 ENTERS_WITH = "counters and grants: the boosts family's"
@@ -290,15 +293,20 @@ def supply_cell(side: str, turn: int, moment: str = _MOMENT) -> Mapping[str, Any
     return cells[str(min(max(turn, 1), _last_turn()))]
 
 
-def _bounded(key: str, bound: int | None) -> str | None:
+def _bound_keys() -> tuple[int, ...]:
+    """The mana value bounds the supply holds a cell for (``share_le``, and the
+    same keys in ``avg.kind_le``)."""
+    cell = graveyard_supply_input()["supply"][_YOURS][_MOMENT]["1"]
+    return tuple(sorted(int(k) for k in cell["share_le"]))
+
+
+def _bounded(bound: int | None) -> str | None:
     """The key of a mana value bound in the supply's ``share_le`` / ``kind_le``
     (the nearest the file holds: a bound above its largest reads the whole
-    supply, one below its smallest the smallest; both stated)."""
+    supply, one below its smallest the smallest; both marked, stated)."""
     if bound is None:
         return None
-    keys = sorted(
-        int(k) for k in graveyard_supply_input()["supply"]["yours"][_MOMENT]["1"][key]
-    )
+    keys = _bound_keys()
     if bound > keys[-1]:
         return None
     return str(max(bound, keys[0]))
@@ -308,7 +316,7 @@ def _share(cell: Mapping[str, Any], bound: int | None, *, creature: bool) -> flo
     """The share of states holding at least one card the link can take."""
     if not creature:
         return float(cell["nonland_permanent"]["share"])
-    key = _bounded("share_le", bound)
+    key = _bounded(bound)
     return float(cell["share"] if key is None else cell["share_le"][key])
 
 
@@ -338,7 +346,7 @@ def _count(cell: Mapping[str, Any], link: EnterLink, *, creature: bool) -> float
 
 
 def _mix(cell: Mapping[str, Any], bound: int | None) -> Mapping[str, float]:
-    key = _bounded("kind_le", bound)
+    key = _bounded(bound)
     avg = cell["avg"]
     return avg["kind"] if key is None else avg["kind_le"][key]
 
@@ -424,6 +432,8 @@ def _bound(link: EnterLink) -> tuple[int | None, tuple[str, ...]]:
             bound = value if bound is None else min(bound, value)
             continue
         marks.append(NARROWED)
+    if bound is not None and bound not in _bound_keys():
+        marks.append(BOUND_NEAREST)
     if bound is not None and link.count != "one":
         marks.append(COUNT_FROM_ALL)
     return bound, tuple(dict.fromkeys(marks))

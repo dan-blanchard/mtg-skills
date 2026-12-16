@@ -382,8 +382,8 @@ def chance(link: LifeLink, *, note: Note = None) -> float:
     if link.cast_elsewhere:
         return 0.0
     share = 1.0
-    # a link of another family (an enter link: ``arrivals_impact``) has no
-    # payment route: its share is the delivered one
+    # a link of a family with no payment route (an enter link) reads the
+    # delivered share
     route, surface = getattr(link, "route", ""), getattr(link, "surface", "")
     if not (route == "pay" and surface in _PAID_ON_USE):
         _note(note, "delivered_share")
