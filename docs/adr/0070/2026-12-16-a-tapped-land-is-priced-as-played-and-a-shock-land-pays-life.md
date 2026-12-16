@@ -248,3 +248,31 @@ Commander:
 - **Nonland:** +9 covered (1.00% of nonland weight): the modal double-faced 3-life lands.
 - **Lands now:** covered 2.2% / the land drop 64.0% / partly 32.4% / unread 1.4% of cards
   (1.0% / 82.2% / 14.7% / 2.1% of play weight).
+
+### Merged (2026-12-16)
+
+- The owner's decisions of 2026-12-16 are built: a tapped land is priced as played, the
+  forced price beside it as the ceiling (1); a shock land pays its life when the mana has a
+  use and loses no mana (2); a kind with no measured row is unsized with its word (13).
+- The independent review (`drafts/review-tapped-land-number-2.md`), by a reviewer who did
+  not write the slice: the numbers right (eight hand values equal the code's to four
+  places; the file's rows equal the run's section 8; three mutations caught; the
+  `enters_untapped` read unchanged on 717 lands), NOT YET for four small items, fixed by a
+  third agent and verified by the coordinator: the data file re-pinned to the report on
+  disk (one line, the hash); a price that reads turn 1's stated `use(1)` is marked STATED
+  (27% of an unconditional land's price, 63% of a check land's, 94% of a slow land's); a
+  docstring; this file's wording.
+- The merge gate on `0a9438f4` (on main `7256b05a`): the whole pool compared with main's
+  baseline: `mana_made` moved on 645 cards and the mana link facts on 79, the slice's own;
+  no lane and no need page moved (no scoring run: nothing reads `mana_made`); the source
+  stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played lands on the land-drop line 78.6% -> 84.4% of land weight
+  (+10 lands covered, 7.14%: the shock lands; -34, 1.30%: the played lands whose kind has
+  no as-played row, unsized by the owner's rule); played nonland +11 cards on the land-drop
+  line (1.28%: the modal double-faced lands that pay 3 life); by a number 41.8%, unchanged.
+- FOR THE OWNER (nothing built): turn 1 reads the forced `use(1)` as a ceiling, marked
+  stated (the reviewer: keep it, or measure the share of turn-1 tapped drops made with a
+  castable one-drop in hand); 36 played lands stay unsized with their word.
+- Nothing reads either number.
+
