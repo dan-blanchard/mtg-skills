@@ -80,21 +80,59 @@ edict, a forced choice) one permanent where there is one: the share of boards wi
 least one of its kinds, split in a stated order (a planeswalker, a battle, an artifact or
 enchantment, an artifact or enchantment creature, a land), each group's share read where
 the supply measures it whole (the A/E union: an enchantment is the union less the
-artifact share, exact) and the groups independent of each other (stated). A use reaches
-one board, or each opponent's for a sweep, an each-player edict or one target of each
-opponent's. Several targets read as one (a floor). A repeating use takes no more of a kind
-than the board holds at its last turn of use (stated). The removal number's measured
-level of a timed kill (`Board.kill_level`, a creature kill's) is not read.
+artifact share; `ae` holds artifact and enchantment lands too, about 0.002, so the
+enchantment share holds them) and the groups independent of each other (stated). A use
+reaches one board, or each opponent's for a sweep, an each-player edict or one target of
+each opponent's; ONE target its controller aims among several opponents' boards (a
+target, an edict of one target player's) reads each share `s` as `1 - (1 - s)^opponents`
+(`Board.opponents`), as the removal number reads a timed kill over several opponents
+(`Board.narrowing_basis`). Several targets read as one (a floor). A repeating use takes no
+more of a kind than the board holds at its last turn of use (stated). The removal number's
+measured level of a timed kill (`Board.kill_level`, a creature kill's) is not read.
+
+The timing: a one-shot is cast at its ordinary turn, not held (a floor; decision 7 reads
+it timed). A one-shot its player times (`impact.timed`) reads the share at the cast turns
+the shared arrival gives; the owner's decision reads a one-shot TIMED (cast on the first
+turn a target exists: a targeted spell is cast with its target, CR 601.2c: "The player
+announces their choice of an appropriate object or player for each target the spell
+requires"; an illegal proposal is undone, 601.2e). That reading needs the share of games in
+which a nontoken target has appeared by each own turn, which the run's tables do not hold;
+until it is measured the cast-turn share is a STATED FLOOR: status `stated`, word "stated:
+a floor: read at its cast turn, not held for a target".
 
 On Brawl and Commander (the run's carry marks): the share carries as a FLOOR; the counts do
-not, so a sweep reads its share with at least one (P(N ≥ 1) ≤ E[N]); battles carry nothing.
-A part's status: `measured` (limited, one measured share or count), `carried`, `stated`
-(a split over groups measured apart); the worst over the card's links.
+not, so a sweep there is UNSIZED, "unsized: a sweep's count is limited's alone" (the owner's
+rule: a figure only for what it was measured on); limited keeps its mean count; an
+each-player edict (Smallpox) is no sweep and keeps its carried share; battles carry
+nothing. A part's status: `measured` (limited, one measured share or count, not a timed
+one-shot), `carried`, `stated` (a timed one-shot's floor, a split over groups measured
+apart); the worst over the card's links.
 
 Left at 0 with a word (`NoncreatureRemoved.left`): damage to a planeswalker or a battle
 (CR 120.3c, 120.3h: loyalty and defense counters, which the replays do not record); a link
 of no type; a narrowing the supply cannot read (a mana value, a land type, a same-name
-rider); a rider on one object.
+rider); a rider on one object; the kinds of an `Or` arm whose own narrowing the leave
+links drop (below).
+
+### The Or-arm hold (fix round 1, item 1)
+
+`deaths._narrowing` keeps what every arm of an `Or` target asks, so an arm's own narrowing
+is lost: Boseiju, Who Endures's "target artifact, enchantment, or nonbasic land an opponent
+controls" read ANY land (0.518 a seen copy on limited, where its text allows a nonbasic
+one, about 0.157). The shared `_narrowing` is left alone (its fix moves 92 cards' leave
+links, a scored slice of its own). A new link fact, `DeathLink.arms_dropped`
+(`deaths._arms_dropped`, by structure: the core types of each `Or` arm whose own
+narrowing the flattened `narrowed` lacks, `""` for an arm of no core type), is read by
+this number only: those kinds read 0 with "unsized: an Or target's arm whose own narrowing
+the links drop (its kinds)", and the other arms' kinds stay sized, since the fact names the
+dropped arm's types (Boseiju keeps its artifact and enchantment arms: 0.312 on limited,
+from 0.830); an arm of no core type, or a `Permanent` arm, leaves the whole link unread
+(Cryoclasm's "Plains or Island", Sink into Stupor's "spell or nonland permanent"); a
+creature arm is the removal number's and changes nothing here (Banishing Slash's "tapped
+creature", Everything Comes to Dust). The fact is set on links of 68 census cards (33
+played); 32 of the played are alternatives that read 0 now (Sink into Stupor 0.863 on
+Commander, Commit // Memory 0.755, Talion's Throneguard 0.883, Press the Enemy 0.841),
+Boseiju the one own part (`movers.txt`).
 
 ### The split with the removal number
 
@@ -130,16 +168,17 @@ with damage to a planeswalker or battle (most inside abilities the removal numbe
 covers: "any target"), 13 with an unread narrowing, 2 with a rider.
 
 The absurd list, for the owner (`census.txt`, end):
-1. Boseiju, Who Endures reads ANY land (0.52 a seen copy on limited) for "nonbasic land an
+1. Boseiju, Who Endures read ANY land (0.52 a seen copy on limited) for "nonbasic land an
    opponent controls": the leave links drop an `Or` arm's own narrowing
-   (`deaths._narrowing`; its shared fix moves 92 cards' links, a scored slice of its own).
+   (`deaths._narrowing`). Held since fix round 1 (the Or-arm hold): its land arm reads 0.
 2. A targeted land removal of either side reads your own land on "yours" (Strip Mine 0.71
    on limited; 48 cards), as the removal number reads your own creature for "target
    creature".
 3. Land events dwarf the rest: Armageddon removes 3.94 lands a game on limited against an
    A/E removal's 0.27; the events are right by the rules, the worth is not this number's.
-4. On Commander a sweep reads each opponent's share with at least one, times three
-   (Smallpox 2.58 against 0.78 on limited): a floor carried, not a count.
+4. On Commander a sweep reads the share with at least one, times three (Armageddon 2.52
+   against 3.94 on limited). Smallpox is an each-player edict, read right. Since fix round
+   1 a sweep is unsized on Brawl and Commander.
 5. "Destroy target noncreature permanent" and "target permanent" read a land as a target
    once no other kind is there (Terastodon 0.34; Vindicate's alternative 0.49 of lands).
 6. Decimate takes only its best link (the removal number's rule for one ability's links).
@@ -149,42 +188,80 @@ The absurd list, for the owner (`census.txt`, end):
 | card | board | hand | code |
 |---|---|---|---|
 | Abrade, "Destroy target artifact." | limited | artifact 0.14270, A creature 0.06445 | equal |
-| Abrade | commander | 0.16161, 0.07105 (carried floor, one target) | equal |
+| Abrade | commander | one target among 3 boards: 0.39030, 0.12391 (0.16161, 0.07105 before fix round 1) | equal |
 | Disenchant | limited | artifact 0.14270, enchantment 0.12261 (the A/E union less the artifact), creatures 0.05671 + 0.01130 | equal |
 | Farewell (the artifact mode, whole) | limited | 0.18893 + 0.11023 (the enchantment mode's 0.23579 smaller) | equal |
-| Farewell | commander | 3 × share: 0.54136 + 0.32147 | equal |
+| Farewell | commander | unsized since fix round 1 (3 × share 0.54136 + 0.32147 before) | 0 |
 | Sheoldred's Edict, the planeswalker mode | limited / commander | 0.00321 / 0.01150 | equal |
 | Strip Mine | limited | land 0.75106 | equal |
 | Oblivion Ring (alternative) | limited | planeswalker 0.00315, battle 0.01059, artifact 0.14329, enchantment 0.12145 | equal |
-| Oblivion Ring (alternative) | commander | 0.00329, 0, 0.14918, 0.12634 | equal |
+| Oblivion Ring (alternative) | commander | 0.00981, 0, 0.36136, 0.18743 (one target among 3 boards) | equal |
+| Strip Mine, your own side | limited | 0.70671 (against theirs 0.75106) | equal |
+| Vindicate (alternative, the aim order: a land last) | limited / commander | artifact 0.15374, land 0.48842 / 0.41273, 0.22276 | equal |
 
 A hand value sums each one-shot's arrival row (`data/arrival.json`) over own turns 1..20
-times the supply's share or mean at the start of that turn.
+times the supply's share or mean at the start of that turn. The review re-derived 48 hand
+cells on three boards, all equal to the code (`drafts/review-noncreature-removal.md`).
 
 ### The proof
 
-`impact.py`, `deaths.py` and every file the tuner reads are untouched (the diff adds
+As built: `impact.py`, `deaths.py` and every file the tuner reads untouched (the diff added
 `noncreature_impact.py`, the data file and the coverage worker's leave row); the quick
 comparison against main's baseline `9e64a5ce…`: "QUICK READING: nothing the tuner reads moved, as far as a quick dump can see" (NUMBERS: 35,447 cards, cards moved per value none; LINK FACTS 0 differ; LANES 0 changed; need pages 0 changed on both boards; links code equal to the baseline's; `quick-verdict.txt`). Tests: 15 tests (20 cases) in `test_links_noncreature_impact.py` and 8 cases in `test_links_noncreature_supply.py`; thirteen mutations each fail at least one test (`mutations.txt`; M13, the use's chance, failed none until its test was added). The whole mtg-utils suite: 17,153 passed, 973 skipped, 1 failed, the known SIGINT case `test_an_interrupt_keeps_the_lock_and_starts_nothing[2]` of a suite started as a shell background job (the backlog's entry; it passes alone: 4 passed); the whole deck-forge suite: 3,023 passed. The standing checks (`standing-checks-5b23c026-dirty.txt`): PASS (a/b 40 PASS, c PASS).
 
+Fix round 1 (the review `drafts/review-noncreature-removal.md`; the branch rebased onto
+main `dc6b44ce`; its baseline `bd63a37f…`): `deaths.py` gains the link fact `arms_dropped`
+(read by this number only) and `impact.py` is untouched. The quick comparison: "UNVERIFIED
+(changed from the baseline: deaths.py): QUICK READING: nothing the tuner reads moved, as far
+as a quick dump can see" (NUMBERS: 35,447 cards, cards moved per value none; LANES 0
+changed; need pages 0 changed on both boards; LINK FACTS 9,888 cards differ, every one by
+the new key alone: with `arms_dropped` set apart, 0 differ, and 241 bulk cards hold a
+non-empty one, `facts_cmp.txt`; `quick-verdict-fix1.txt`). Census movers (`movers.txt`,
+played pool): the Or-arm hold 33 cards (Boseiju's own part 0.830 → 0.312 on limited, 32
+alternatives to 0); a sweep unsized on Brawl and Commander 21 (Armageddon 2.525 → 0,
+Farewell 0.863 → 0 on Commander; limited unchanged); the timed floor's status 262; one
+target among three boards 545 on Commander (Abrade 0.233 → 0.514, Field of Ruin 0.282 →
+0.587). Tests: 18 tests (24 cases) in `test_links_noncreature_impact.py`, 8 in
+`test_links_noncreature_supply.py`; nineteen mutations each fail a test
+(`mutations-fix1.txt`; the review's surviving M2, your own side read as theirs, and M5, a
+land aimed first, now fail). The whole mtg-utils suite 17,217 passed, 973 skipped, none
+failed; deck-forge 3,023 passed; the standing checks PASS
+(`standing-checks-54823abe-dirty.txt`).
+
 ### BEFORE ANYTHING READS THIS NUMBER
 
+- The timing: a one-shot is read at its ordinary cast turn; the owner's decision 7 reads a
+  one-shot TIMED; the cumulative share of games with a target by each turn is unmeasured.
+  The review's figures on limited: Disenchant about 0.49 held for a target against 0.333 as
+  built; Abrade about 0.28 against 0.207. Every timed one-shot here is a stated floor.
+- On Commander a targeted use reads one target among three opponents' boards,
+  `1 - (1 - s)^3` of limited's one-board share (since fix round 1; before it, one
+  opponent's board): a floor carried.
 - Limited's supply is THIN and SET-DEPENDENT: the opponent's A/E share at the start of own
   turn 5 runs from 0.107 (DMU) to 0.533 (DSK) by set; planeswalkers are under 1%, battles
   MOM's alone.
 - Brawl and Commander carry limited's share as a FLOOR (a table with more opponents and
-  Sol Rings is far above it) and no count: every Commander figure is a floor until engine
-  games count opposing noncreatures.
-- Each kind's worth is stated later and counted apart (the owner's decision); a land's worth in mana
-  waits on the design's A.2 and a measured opponent land drop.
+  Sol Rings is far above it) and no count: a sweep is unsized there, and every Commander
+  figure is a floor until engine games count opposing noncreatures.
+- Each kind's worth is stated later and counted apart (the owner's decision); a land's worth
+  in mana waits on the design's A.2 and a measured opponent land drop.
 - The split over kinds is stated (independence between groups, an aim order).
 
 ### What stays known wrong
 
-- Boseiju, Who Endures and every `Or` target whose arm carries its own narrowing (the
-  absurd list's 1).
-- A use of several targets reads as one (Decimate's four links read as its best; Hex-like
-  noncreature removal under-read).
+- Decimate takes only its best link (a land at 0.738 on limited), under the shared "best
+  within one ability" rule; a use of several targets reads as one (Hex-like noncreature
+  removal under-read).
+- Strip Mine's own side: 0.71 of your own lands a seen copy on limited, the removal
+  number's "either" convention (a targeted removal is read on your own side too), printed
+  apart and never netted: listed for the owner.
+- Land events dwarf the other kinds (Armageddon 3.94 lands a game on limited against an
+  A/E removal's 0.27): right as events by the rules; a land removal's worth is the owner's,
+  later.
+- `ae` includes artifact and enchantment lands (about 0.002 of states), so an enchantment
+  read as the A/E union less the artifact share holds them.
+- The Or-arm hold leaves a whole link unread where an arm names no core type or every type
+  (Cryoclasm, Sink into Stupor's alternative); the shared `_narrowing` fix is its own slice.
 - A modal spell's modes are each number's alternatives: a card whose modes can all be
   chosen (Farewell, "one or more") reads its best mode.
 - A repeating use's cap is the board's count at its last use (what the opponent replays is
@@ -195,6 +272,17 @@ comparison against main's baseline `9e64a5ce…`: "QUICK READING: nothing the tu
 - The status of a card is the worst over its links, not of the link the sum chose.
 
 ### Coverage
+
+After fix round 1 (`coverage-summary-fix1.txt`, this tree's full `--noneeds` dump of
+`54823abe` against main's baseline `bd63a37f…`): nonland covered 3,806 → 3,919 cards
+(+113), 40.0% → 41.5% of play weight (+1.58%), none lost; 14 of the as-built +127 leave
+covered (sweep-only cards: their sweeps on the Brawl board read 0 with "unsized: a sweep's
+count is limited's alone", 17 cards, 0.29%: Farewell, Cleansing Nova, Armageddon); by
+worst input, carried 89 → 91 and stated 2,417 → 2,547 (the timed floor is stated); lands:
+the same 9 (2.23%) partly → covered resting on the land drop, Boseiju, Who Endures among
+them (its artifact and enchantment arms stay sized).
+
+As built (before fix round 1):
 
 `proof-kit coverage --summary` of this tree's full `--noneeds` dump (`5b23c026`) against
 main's baseline `9e64a5ce…` (`coverage-summary.txt`): nonland covered 3,807 → 3,934 cards

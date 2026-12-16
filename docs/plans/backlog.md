@@ -7,21 +7,29 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 ## Open
 
 - **The count of noncreature removals: what its slice left (ADR-0070's amendment "the
-  count of noncreature removals").** `noncreature_impact.permanents_removed` counts the
-  opposing artifacts, enchantments, planeswalkers, battles and lands a card removes, in
-  events by kind, on `data/noncreature_supply.json`; read by nothing but the coverage row.
-  Next (the owner's decision of 2026-12-16): each kind's STATED worth, counted apart, and
-  no tuner read until removal as a whole is decided after the body slices; a land's worth in mana (the design's A.2, with an opponent's land drop measured). Known
-  wrong: Boseiju, Who Endures and every `Or` target whose arm has its own narrowing read
-  any land (the shared `deaths._narrowing` fix, a scored slice); several targets read as
-  one (Decimate's best link); a modal "one or more" reads its best mode (Farewell); a
-  repeating use's cap is the board's count at its last use; an "instead" on a repeating
-  ability is not read through `upgrade_worths`; damage to a planeswalker or battle has no
-  value (loyalty and defense unrecorded: a stated mean loyalty, or a measurement); a
-  card's status is the worst over its links. Brawl and Commander read limited's share as a
-  floor and no count until engine games count opposing noncreature permanents. The
-  design's slices A4 (payments and the card's own stay), A3 (a blink of your own) and A2
-  (a self-exile returned transformed) follow.
+  count of noncreature removals", with its fix round 1).** `noncreature_impact.permanents_removed`
+  counts the opposing artifacts, enchantments, planeswalkers, battles and lands a card
+  removes, in events by kind, on `data/noncreature_supply.json`; read by nothing but the
+  coverage row. Next (the owner's decision of 2026-12-16): each kind's STATED worth,
+  counted apart, and no tuner read until removal as a whole is decided after the body
+  slices; a land's worth in mana (the design's A.2, with an opponent's land drop measured).
+  THE CUMULATIVE TARGET SHARE: the share of games in which a nontoken target of each kind
+  has appeared by each own turn (a column of `boards_noncreature`, asked of the runner):
+  the owner's decision reads a one-shot TIMED, and until that share is measured every
+  timed one-shot is a stated floor at its ordinary cast turn (the review: Disenchant about
+  0.49 held against 0.333; Abrade 0.28 against 0.207). Known wrong: the shared
+  `deaths._narrowing` drops an `Or` arm's own narrowing (its fix moves 92 cards' links: a
+  scored slice; the Or-arm hold, `DeathLink.arms_dropped`, keeps those kinds unsized
+  here, a whole link where an arm names no core type: Cryoclasm, Sink into Stupor's
+  alternative); several targets read as one (Decimate's best link); a modal "one or more"
+  reads its best mode (Farewell); a repeating use's cap is the board's count at its last
+  use; an "instead" on a repeating ability is not read through `upgrade_worths`; damage to
+  a planeswalker or battle has no value (loyalty and defense unrecorded); a card's status
+  is the worst over its links; `ae` holds artifact lands. Brawl and Commander read
+  limited's share as a floor (one target among the opponents' boards, `1 - (1 - s)^n`)
+  and no count (a sweep is unsized there) until engine games count opposing noncreature
+  permanents. The design's slices A4 (payments and the card's own stay), A3 (a blink of
+  your own) and A2 (a self-exile returned transformed) follow.
 - **The price of a land entering tapped: what its slice left (ADR-0070's amendment "the
   price of a land entering tapped").** A land-drop face's tapped entry is a negative mana
   link (`mana.TAPPED_ENTRY`), priced `-sum_t P(t) x (1 - u(t)) x use(t)` by

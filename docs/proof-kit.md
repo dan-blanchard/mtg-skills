@@ -497,7 +497,10 @@ battle or land an effect can take, every narrowing one the supply reads), in the
 order. Such a link's value is its events on the Brawl board (every kind and the artifact
 or enchantment creatures it takes, added), its input the part's status (`carried` off
 limited's board, `stated` where one target is split over kinds the supply measures
-apart); a battle alone reads 0 with "carried: battles carry nothing". Damage to a
+apart, or a one-shot read at its ordinary cast turn: a floor); on the Brawl board a
+sweep reads 0 with "unsized: a sweep's count is limited's alone" and a battle alone with
+"carried: battles carry nothing"; an `Or` arm whose own narrowing the links drop
+(`DeathLink.arms_dropped`) leaves its kinds, or the whole link, unread. Damage to a
 planeswalker or battle, a link of no type and a narrowing the supply cannot read keep
 "not counted". A link the removal number counts keeps its reading (its noncreature
 alternative is no coverage of its own).

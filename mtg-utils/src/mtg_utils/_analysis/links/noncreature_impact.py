@@ -46,7 +46,15 @@ measures it (an artifact or enchantment: the run's union; an artifact and an
 artifact creature: its union) and the groups independent of each other
 (stated). Only NONTOKEN permanents are a target (the run's rule). Each player
 the use reaches (each opponent, every player, one target of each opponent's)
-takes one board's. A use that picks several targets is read as one (a floor).
+takes one board's; one target its controller aims among several opponents'
+boards (a target, an edict of one target player's) reads each share ``s`` as
+``1 - (1 - s)^opponents``, as the removal number reads a timed kill over
+several opponents (``Board.narrowing_basis``). A use that picks several
+targets is read as one (a floor). A one-shot its player times
+(``impact.timed``) is read at its ordinary cast turn, not held for a target:
+the owner's decision reads a one-shot TIMED (a targeted spell is cast with its
+target, CR 601.2c), and the share of games a target has appeared by each turn
+is unmeasured, so this reading is a STATED FLOOR (:data:`TIMED_FLOOR`).
 
 HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 (reused, never cloned): ``impact.uses_by_turn`` over the card's readings
@@ -62,17 +70,21 @@ level of a timed kill (``Board.kill_level``) is a creature kill's and is not
 read here.
 
 ON BRAWL AND COMMANDER (the run's carry marks): the share with a target
-CARRIES as a FLOOR; the counts do not, so a sweep reads its share with at
-least one (a floor: P(N >= 1) <= E[N]); battles carry nothing. The status of a
-part: ``measured`` (limited, one measured share or count), ``carried`` (Brawl
-and Commander), ``stated`` (a split over groups the supply measures apart).
+CARRIES as a FLOOR; the counts do not, so a sweep there is UNSIZED
+(:data:`SWEEP_UNSIZED`: the owner's rule, a figure only for what it was
+measured on); battles carry nothing. The status of a part: ``measured``
+(limited, one measured share or count, not a timed one-shot), ``carried``
+(Brawl and Commander), ``stated`` (a timed one-shot's floor, a split over
+groups the supply measures apart).
 
 NOT READ (a link counted 0, with its word, :attr:`NoncreatureRemoved.left`):
 damage to a planeswalker or a battle (loyalty and defense are not recorded); a
 link of no type; a narrowing the supply cannot read (a mana value, a land
-type, a same-name rider); a rider on one object. A land removed is an event
-here; its WORTH in mana is a later decision (the design's A.2), as every
-kind's worth is the owner's (the design's question 1).
+type, a same-name rider); a rider on one object; the kinds of an ``Or`` arm
+whose own narrowing the leave links drop (``DeathLink.arms_dropped``: Boseiju,
+Who Endures's "nonbasic land"). A land removed is an event here; its WORTH in
+mana is a later decision (the design's A.2); every kind's worth is stated
+later and counted apart (the owner's decision).
 
 Nothing reads this number yet but the proof kit's coverage row.
 """
