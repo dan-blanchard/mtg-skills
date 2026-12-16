@@ -483,6 +483,28 @@ def _a_class(
     return A, "A", fams, total, best
 
 
+BODY = "body"
+
+
+def _body(card: dict, rules: Rules) -> Ability | None:
+    """A creature card's printed body as one row of its own (no ability unit carries
+    it): A where the body family's number sizes it (its input the number's status:
+    measured, or carried off the board it was measured on), Z with its reason word
+    where it is unread (a drawback, a star size, a Vehicle)."""
+    b = card.get("body")
+    if not b or (rules.families is not None and BODY not in rules.families):
+        return None
+    if b["status"] != "unread" and b["value"] > 0:
+        return Ability(
+            b["face"], -1, A, "A", A, BODY, b["value"], b["status"], keyword=BODY
+        )
+    why = f"{BODY}: {b['unread'] or '0'}"
+    sub = f"Z its number does not count it: {why}"
+    return Ability(
+        b["face"], -1, Z, sub, sub, BODY, 0.0, "", keyword=BODY, reasons=(why,)
+    )
+
+
 def _type_rule(u: dict) -> bool:
     """A replacement that puts the counter a card type's own rule gives
     (``TYPE_RULE_COUNTERS``) on the card itself, on a face of that type."""
@@ -869,8 +891,14 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
             continue
         out.append(Ability(u["face"], u["unit"], E, "E", _e_group(u)))
+    body = _body(card, rules)
     for k, links in keyword_rows:
         kw, face = k["keyword"], k["face"]
+        if body is not None and body.cls == A and face == body.face:
+            reads = card["body"].get(norm(kw)) if norm(kw) in ("flying", "reach") else 0
+            if reads:  # the body's kind reads it: its keyword row is the body's
+                out.append(replace(body, unit=-1, keyword=kw))
+                continue
         a = _a_class(links, rules)
         if a is not None:
             cls, sub, fams, total, best = a
@@ -923,6 +951,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             )
         else:
             out.append(Ability(face, -1, E, "E", f"keyword:{kw}"))
+    if body is not None:
+        out.append(body)
     if rules.keyword_once:
         # an other way to cast a face that no keyword names (Force of Negation's
         # pitch cost): an ability no family reads yet
