@@ -1,0 +1,193 @@
+"""The body presence of a printed creature card (ADR-0070's amendment of that
+name; the design ``drafts/design-body-slices.md`` sections 3 and 4.1): the facts
+read off the card's front face by structure (``links.creature_body``), and the
+number (``links.body_presence.presence``): the sum over own turns of the kind's
+rent times the copy's chance of being out, in points of win chance per seen
+copy. Real cards only (``mtg_utils.testkit``); every number through the public
+``presence`` on the real boards, inside a two-sided range around a value
+computed by hand
+(``~/mtg/tuner-work/cause-graph/impact/body-slice-1/hand-recomputation.txt``:
+each term the file's rent cell times ``w(t)``)."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+import pathlib
+
+import pytest
+
+from mtg_utils._analysis.links import body_presence, creature_body
+from mtg_utils._analysis.links.body_presence import (
+    kind_of,
+    out_of_population,
+    presence,
+    rent,
+)
+from mtg_utils._analysis.links.creature_body import (
+    NOT_A_CREATURE,
+    STAR_SIZE,
+    TOUGHNESS_ZERO,
+    VEHICLE,
+    CreatureBody,
+    card_body,
+)
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils.testkit import test_card
+
+# ── The facts, from the printed front face ────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "power", "toughness", "flying", "reach", "kind"),
+    [
+        # "Flying, vigilance" 4/4
+        ("Serra Angel", 4, 4, True, False, "flying large"),
+        ("Grizzly Bears", 2, 2, False, False, "neither small"),
+        ("Craw Wurm", 6, 4, False, False, "neither large"),
+        # "Reach" 2/4: one kind across sizes
+        ("Giant Spider", 2, 4, False, True, "reach"),
+        # "Flying, lifelink, deathtouch" 2/3 (the keywords are slice 2's)
+        ("Vampire Nighthawk", 2, 3, True, False, "flying medium"),
+        # a 0/4 defender: 4 is small's top edge
+        ("Wall of Omens", 0, 4, False, False, "neither small"),
+        # a transforming card has its front face's characteristics (CR 712.8a):
+        # a 1/1 with no flying, not the back face's 3/2 flier
+        (
+            "Delver of Secrets // Insectile Aberration",
+            1,
+            1,
+            False,
+            False,
+            "neither small",
+        ),
+    ],
+)
+def test_a_creature_cards_body_is_its_printed_front_face(
+    name, power, toughness, flying, reach, kind
+):
+    body = card_body(test_card(name))
+    assert (body.power, body.toughness, body.flying, body.reach) == (
+        power,
+        toughness,
+        flying,
+        reach,
+    )
+    assert body.creature
+    assert not body.unread
+    assert kind_of(body) == kind
+
+
+@pytest.mark.parametrize(
+    ("name", "unread"),
+    [
+        # "*/1+*": a characteristic-defining size, no presence, counted unread
+        ("Tarmogoyf", STAR_SIZE),
+        # a printed 0/0 that enters with counters: the counters family's
+        ("Walking Ballista", TOUGHNESS_ZERO),
+        # a Vehicle is no creature until crewed (slice 7)
+        ("Smuggler's Copter", VEHICLE),
+        ("Plummet", NOT_A_CREATURE),
+        # an artifact front face whose back face is a creature (slice 7)
+        ("Cryptolith Fragment // Aurora of Emrakul", NOT_A_CREATURE),
+    ],
+)
+def test_a_card_with_no_presence_says_why(name, unread):
+    card = test_card(name)
+    assert card_body(card).unread == unread
+    reading = presence(card, LIMITED)
+    assert reading.value == 0
+    assert reading.status == "unread"
+    assert reading.unread == unread
+    assert reading.kind is None
+
+
+# ── The number, by hand on two boards ─────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "commander"),
+    [
+        ("Serra Angel", 13.702217, 20.445069),
+        ("Grizzly Bears", 8.853464, 8.957033),
+        ("Craw Wurm", 8.303456, 14.504685),
+        ("Giant Spider", 9.238818, 12.114308),
+    ],
+)
+def test_presence_by_hand(name, limited, commander):
+    card = test_card(name)
+    for board, hand in ((LIMITED, limited), (COMMANDER, commander)):
+        reading = presence(card, board)
+        assert hand - 1e-5 < reading.value < hand + 1e-5, board.name
+
+
+def test_measured_on_limited_carried_elsewhere():
+    card = test_card("Serra Angel")
+    assert presence(card, LIMITED).status == "measured"
+    assert presence(card, BRAWL).status == "carried"
+    assert presence(card, COMMANDER).status == "carried"
+
+
+def test_the_parts_add_to_the_value_and_the_tail_is_stated():
+    """Each turn's product is filed under the status of the rate cell it
+    reads; past turn 12 the rent is turn 12's, stated, kept apart."""
+    reading = presence(test_card("Serra Angel"), LIMITED)
+    assert sum(reading.parts.values()) == pytest.approx(reading.value, abs=1e-12)
+    assert reading.parts["stated tail"] > 0
+    # Serra Angel's kind, flying large, is thin in own turns 1-3
+    assert "thin" in reading.parts
+    assert "association, deck and pilot held" in reading.marks
+    assert "gross" in reading.marks
+    assert rent("yours", "flying large", 15) == rent("yours", "flying large", 12)
+
+
+def test_the_opposing_side_reads_its_own_rents():
+    card = test_card("Grizzly Bears")
+    yours = presence(card, LIMITED, "yours").value
+    theirs = presence(card, LIMITED, "theirs").value
+    assert theirs != yours
+    with pytest.raises(ValueError, match="everyone"):
+        presence(card, LIMITED, "everyone")
+
+
+def test_a_size_past_the_measured_ones_reads_large_marked_carried():
+    """Machinery only (a body, not a card): a P+T above the largest size the
+    measurement held a creature of reads large, marked."""
+    body = CreatureBody(creature=True, power=40, toughness=40)
+    assert kind_of(body) == "neither large"
+    assert out_of_population(body)
+    assert not out_of_population(CreatureBody(creature=True, power=6, toughness=4))
+
+
+# ── The code holds no number of its own, and nothing reads the number ─────────
+
+
+@pytest.mark.parametrize("module", [body_presence, creature_body])
+def test_the_code_holds_no_input_number_of_its_own(module):
+    tree = ast.parse(inspect.getsource(module))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}
+
+
+def test_nothing_reads_the_number():
+    """Read by nothing in this slice: no module of the package imports the
+    number or the facts but the number itself."""
+    root = pathlib.Path(inspect.getfile(body_presence)).parents[2]
+    readers = sorted(
+        str(path.relative_to(root))
+        for path in root.rglob("*.py")
+        if path.name not in ("body_presence.py", "creature_body.py")
+        and (
+            "links.body_presence" in (text := path.read_text(encoding="utf-8"))
+            or "links.creature_body" in text
+            or "body_presence_input" in text
+        )
+    )
+    # card_reads keys its sidecar on the facts module; impact holds the loader
+    assert readers == ["_analysis/card_reads.py", "_analysis/links/impact.py"]

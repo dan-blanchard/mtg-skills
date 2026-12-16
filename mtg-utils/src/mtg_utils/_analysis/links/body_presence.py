@@ -1,0 +1,171 @@
+"""The body presence of a printed creature card: what the creature is worth for
+being on the battlefield (ADR-0070's amendment "the body presence of a creature
+card"; the design ``drafts/design-body-slices.md`` sections 1 and 4.1; the
+owner's model of 2026-12-15, "Rent per turn on the battlefield", "Measure
+presence by kind of body").
+
+THE FACTS are ``links.creature_body``'s (:func:`card_body`). THE BAND is the
+printed P+T's, by the inputs file's edges. THE KIND: flying (with or without
+reach) by band, else reach (one kind across sizes), else neither by band. A
+size above the largest printed size the measurement held a creature of
+(``meta.largest_measured_size``) reads large, marked ``carried size``.
+
+THE NUMBER (:func:`presence`): points of a percent of the chance of winning per
+seen copy: the sum over own turns ``t`` of the kind's rent ``rho(t)`` (the
+inputs file's ``rent``, past turn 12 the turn-12 rent, STATED) times ``w(t)``,
+the copy's chance of being out at the end of own turn ``t``
+(:func:`impact.turn_weights` with the creature stay: the board's arrival
+``Board.arrival`` and stay ``Board.stay_by_copy`` / the creature curve, each
+times the share of games that reach ``t``). The game's length is counted ONCE,
+in ``w``: the rent is solved with the stay ``s`` alone (the file's README).
+GROSS of the creature's other text (the owner's decision 4); an association,
+deck and pilot held (never a cause); measured on limited, CARRIED unscaled to
+Brawl and Commander. Its parts by the status of the rate cell each turn reads
+(:attr:`Presence.parts`: held, thin, stated, and the stated tail past turn 12)
+are kept apart.
+
+Read by nothing: no lane, number, need page or swap reads it. The token count's
+tokens are not bodies here: a made token's presence is slice 5's, through its
+``BodyLink`` (``impact.bodies``), never this card's own. This module holds no
+number but 0 and 1: every value comes from ``data/body_presence.json``
+(:func:`impact.body_presence_input`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+
+from mtg_utils._analysis.links.creature_body import (
+    NOT_A_CREATURE,
+    CreatureBody,
+    card_body,
+)
+from mtg_utils._analysis.links.impact import (
+    Board,
+    body_presence_input,
+    printed_value,
+    turn_weights,
+)
+
+#: The kind classes, the inputs file's kind names' first word, and the reach
+#: kind (one kind across sizes).
+_FLIER = "flying"
+_NEITHER = "neither"
+_REACH = "reach"
+#: The side a card's own body is read on, and the opposing side (one FEWER).
+SIDES = ("yours", "theirs")
+
+
+def band(size: int) -> str:
+    """The size band of a printed P+T, by the inputs file's edges
+    (``meta.bands``: the measurement's small / medium / large)."""
+    for name, edge in body_presence_input()["meta"]["bands"].items():
+        lo, hi = edge["lo"], edge["hi"]
+        if (lo is None or size >= lo) and (hi is None or size <= hi):
+            return name
+    raise ValueError(size)
+
+
+def kind_of(body: CreatureBody) -> str | None:
+    """The body's kind (the inputs file's kind name), ``None`` with no presence:
+    flying by band (with or without reach), else reach, else neither by band."""
+    if body.unread or not body.creature or body.size is None:
+        return None
+    if body.flying:
+        return f"{_FLIER} {band(body.size)}"
+    if body.reach:
+        return _REACH
+    return f"{_NEITHER} {band(body.size)}"
+
+
+def out_of_population(body: CreatureBody) -> bool:
+    """A size above the largest the measurement held a creature of: read at
+    its band's rates, marked carried ("a group's figure belongs to the cards
+    it was measured on")."""
+    largest = body_presence_input()["meta"]["largest_measured_size"]["pt"]
+    return body.size is not None and body.size > largest
+
+
+def rated_turns() -> int:
+    """The last own turn with a rate of its own (``meta.turns.rated``); past
+    it the rent is that turn's, STATED."""
+    return int(body_presence_input()["meta"]["turns"]["rated"][-1])
+
+
+def rent(side: str, kind: str, turn: int) -> float:
+    """The kind's rent per own turn on the battlefield at the end of own turn
+    ``turn`` (the inputs file's ``rent``): past the last rated turn, that
+    turn's (the stated flat tail)."""
+    return float(
+        body_presence_input()["rent"][side][kind][str(min(turn, rated_turns()))]
+    )
+
+
+def rate_status(side: str, kind: str, turn: int) -> str:
+    """The status of the rate cell a turn's rent stands on: ``held``,
+    ``thin``, ``stated`` (the cautious end), or ``stated tail`` past the last
+    rated turn."""
+    if turn > rated_turns():
+        return "stated tail"
+    return str(body_presence_input()["kinds"][side][kind][str(turn)]["status"])
+
+
+def board_status(board: Board) -> str:
+    """``measured`` on the board the rates were measured on, ``carried`` on the
+    others (``meta.boards``)."""
+    return str(body_presence_input()["meta"]["boards"][board.name])
+
+
+@dataclass(frozen=True)
+class Presence:
+    """A card's presence: ``value`` in points of win chance per seen copy;
+    ``status`` ``measured`` / ``carried`` / ``unread``; ``kind`` the body's kind;
+    ``parts`` the value by the status of the rate cell each turn read;
+    ``marks`` the labels it carries; ``unread`` why there is none."""
+
+    value: float
+    status: str
+    kind: str | None = None
+    parts: Mapping[str, float] | None = None
+    marks: tuple[str, ...] = ()
+    unread: str = ""
+
+
+#: The status of a card with no presence.
+UNREAD = "unread"
+
+
+def weights(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """``w(t)``: each own turn the copy can be out and its chance to be out at
+    that turn's end (:func:`impact.turn_weights` at the card's mana value with
+    the creature stay; the share of games that reach the turn is in it, once)."""
+    return turn_weights(printed_value(card), board, "creature")
+
+
+def presence(card: dict, board: Board, side: str = "yours") -> Presence:
+    """The body presence of a printed creature card on ``board``: the sum over
+    own turns of its kind's rent times the copy's chance of being out
+    (``side`` ``yours``: your own copy; ``theirs``: an opponent's, the rate of
+    one FEWER, read by nothing)."""
+    if side not in SIDES:
+        raise ValueError(side)
+    body = card_body(card)
+    kind = kind_of(body)
+    if kind is None:
+        return Presence(0, UNREAD, unread=body.unread or NOT_A_CREATURE)
+    parts: dict[str, float] = {}
+    for turn, weight in weights(card, board):
+        part = rate_status(side, kind, turn)
+        parts[part] = parts.get(part, 0) + rent(side, kind, turn) * weight
+    meta = body_presence_input()["meta"]
+    marks = [str(meta["label"]), "gross"]
+    if out_of_population(body):
+        marks.append("carried size")
+    return Presence(
+        value=sum(parts.values()),
+        status=board_status(board),
+        kind=kind,
+        parts=parts,
+        marks=tuple(marks),
+    )
