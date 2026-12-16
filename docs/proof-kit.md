@@ -575,7 +575,14 @@ test was right). The corrected rules then (c3e1054c): 28.1% of cards (3,135) and
 play weight covered; with the graveyard-moves family (r2, main d07f5675): 28.5% (3,179) and
 36.3%; lands 51.9% (the census's 82.3%: "enters tapped" left the no-value list). Both
 counted an ability with an unsized link as covered, and a land's own 0 mana: the fix round
-of 2026-12-15 (classes Z and G) gives the headline below.
+of 2026-12-15 (classes Z and G) gives, on main d07f5675's link code (`r3/`): nonland
+covered by a number 26.0% of cards (2,896) and 33.0% of play weight (stated 17.6, unknown
+15.4, carried 0.1 points); a link no number counts 882 cards (9.2%); facts and no number
+834 (8.8%); partly 40.5%, unread 26.4%. Lands: covered by a number 1.0% of play weight, the
+land drop 31.2%, a link no number counts 20.2% (the fetch lands: a land found for the land
+given up reads 0, which is not a land's own mana and stays Z until ruled), partly 49.4%,
+unread 18.4%. Each card that changed class is attributed to its item in
+`r3/attribution.txt`.
 
 ## The DuckDB tables
 
