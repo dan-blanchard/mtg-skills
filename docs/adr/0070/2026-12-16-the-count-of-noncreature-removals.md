@@ -1,0 +1,212 @@
+## Amendment, 2026-12-16: the count of noncreature removals
+
+The removal number (`impact.impact`) counts creatures only: `impact.counted_links` keeps a
+leave link only where it can name a creature (`DeathLink.creature`). 232 played cards hold
+a leave link it drops for that reason alone (Abrade's artifact mode, Witch Enchanter,
+Sheoldred's Edict's planeswalker mode, Farewell's artifact and enchantment modes,
+Boseiju, Who Endures, Field of Ruin): "a link no number counts", about 3.0% of played
+nonland weight and 2.2% of land weight. This slice is slice A1 of
+`~/mtg/tuner-work/cause-graph/drafts/design-removal-leftovers-and-tapped-lands.md`, PART A:
+a SIBLING number that COUNTS those removals as events on a measured supply, and no worth.
+The removal number, `counted_links`, every row, lane, need page and swap are unchanged.
+Outputs: `~/mtg/tuner-work/cause-graph/impact/noncreature-removal/`.
+
+### The decisions it reads
+
+- The owner's decision of 2026-12-16 (the design's question 1, settled): noncreature
+  removal is counted as EVENTS now and gets a STATED WORTH PER KIND LATER, counted apart;
+  the tuner does not read it until removal as a whole is decided after the body slices. So
+  this slice states no worth and nothing the tuner reads reads it.
+- The owner's standing rule, confirmed the same day: a figure is used only for the kind of
+  card it was measured on; a card outside it reads nothing (unsized, with its word) until
+  its own condition is read. Here: a narrowing the supply file cannot answer (a mana value,
+  a land type, a same-name rider, a "nonAura" enchantment) leaves the link at 0 with
+  `UNREAD`, never at a neighbouring kind's share; damage to a planeswalker or battle (no
+  loyalty or defense recorded) likewise (`LOYALTY`).
+- The supply run's rules (its report, sections 4 and 5): the nontoken share is "a target
+  exists"; tokens are no target; the two numbers never count one creature twice; Brawl
+  and Commander carry the share as a floor, no counts, battles nothing.
+
+### The unit
+
+Opposing noncreature permanents removed over a game, per seen copy, in EVENTS (permanents
+that leave the battlefield: destroyed, CR 701.8a; sacrificed, CR 701.21a; exiled, bounced,
+tucked), by kind: artifact, enchantment, planeswalker, battle, land. No worth: each kind's
+worth is stated later and counted apart (the owner's decision above); a land's worth in mana is a
+later decision (the design's A.2 gives a formula, the opponent's land drop lost over the
+turns left, with no measured input for an opponent's land drop: a word, `LAND_WORTH`, and
+no value).
+
+### The file
+
+`data/noncreature_supply.json`, written by
+`~/mtg/tuner-work/cause-graph/impact/noncreature-supply/noncreature_inputs.py` from the
+supply run's own output files (`ncs_st.SET.parquet`, `ncs_tok.SET.parquet`,
+`noncreature-supply.json`, `report.txt`; the re-derivation's `answer.txt`; 51 sources, each
+with its sha256), digest `ac73a655…` pinned by `test_links_noncreature_supply.py`. By side
+(theirs, yours), moment (the start and end of the user's own turn) and own turn 1..20,
+pooled over 24 sets of limited's replays: the share of states with at least one NONTOKEN
+permanent of each kind and the mean count, the run's unions where it measured one (an
+artifact or enchantment, `ae`; an artifact creature or not, `art_incl_cre`; an enchantment
+with Auras and Sagas, `ench`), tokens apart (never a target, the run's rule), the Aura
+split, the per-set spread as INFO, the carry marks. Known answers (all PASS): the
+re-derived 0.319009 = 5,303,599 of 16,625,212 (theirs, start of own turn 5, `ae`); every
+cell of the run's own json equal (0 of 4,000 differ); every share at most its mean and
+within [0, 1], every union between its largest part and its parts' sum, the Aura split
+adding up; FDN's per-set figure as the run's report prints it.
+
+### The formula (`links/noncreature_impact.py`, `permanents_removed(card, board)`)
+
+The links: a leave link that is an effect, can take another player's permanent (`whose`
+theirs or either; on your own side `either` alone: a sacrifice of your own artifact is a
+payment, the design's slice A4), is no blink (`kept_by_you` counts), no cleanup of the
+card's own tokens and not the card itself, and names a noncreature kind (`types`; a
+`Permanent` names all five), every narrowing one the supply reads (`Non:` a type,
+`Non:Creature`, `NonToken`, `NotSupertype:Basic` → the nonbasic land column,
+`Subtype:Equipment` / `Vehicle` / `Aura` / `Saga` → their columns).
+
+How often and when, and a use's chance, are the removal number's, reused: the card's
+readings (`impact._readings`), its own stay (`own_stay`), `uses_by_turn` (arrival, use
+rates, the step and event rates), the summoning-sickness routes (`wait_routes`), the
+count-once ceiling (`_at_its_rate`: the smaller of once and repeating), the one condition
+value and the weighed outcomes (`_chance`), the weighing of an ability's exclusive
+outcomes (`outcomes_weighed`) and the sum over abilities and faces (`best_by_ability`: a
+mode taken whole, its creatures with its kinds). A use's turn is the turn the machinery
+gives (every turn pooled by states where it gives none, `_turn_known`).
+
+One use takes, of ONE player's board at the start of the use's own turn: a sweep (reach
+`all`) the mean count of each kind it admits; any other use (a target, an each-opponent
+edict, a forced choice) one permanent where there is one: the share of boards with at
+least one of its kinds, split in a stated order (a planeswalker, a battle, an artifact or
+enchantment, an artifact or enchantment creature, a land), each group's share read where
+the supply measures it whole (the A/E union: an enchantment is the union less the
+artifact share, exact) and the groups independent of each other (stated). A use reaches
+one board, or each opponent's for a sweep, an each-player edict or one target of each
+opponent's. Several targets read as one (a floor). A repeating use takes no more of a kind
+than the board holds at its last turn of use (stated). The removal number's measured
+level of a timed kill (`Board.kill_level`, a creature kill's) is not read.
+
+On Brawl and Commander (the run's carry marks): the share carries as a FLOOR; the counts do
+not, so a sweep reads its share with at least one (P(N ≥ 1) ≤ E[N]); battles carry nothing.
+A part's status: `measured` (limited, one measured share or count), `carried`, `stated`
+(a split over groups measured apart); the worst over the card's links.
+
+Left at 0 with a word (`NoncreatureRemoved.left`): damage to a planeswalker or a battle
+(CR 120.3c, 120.3h: loyalty and defense counters, which the replays do not record); a link
+of no type; a narrowing the supply cannot read (a mana value, a land type, a same-name
+rider); a rider on one object.
+
+### The split with the removal number
+
+The supply run's rule ("NOT COUNTING ONE CREATURE TWICE"): a link the removal number does
+not count (`creature` false) is this number's: its kinds in `Removed.kinds`, and, where it
+names artifacts or enchantments and no "noncreature", the artifact and enchantment
+creatures it takes in `Removed.creatures` ("a creature removed": no other number counts
+them; Abrade's "Destroy target artifact" takes an artifact creature 0.064 a seen copy on
+limited, past its 0.143 noncreature artifacts). A link the removal number counts (it can
+name a creature: "another target nonland permanent", "target permanent", "target creature
+or planeswalker") reads ONLY the noncreature supply here, in `Removed.alternative`: the
+same uses the removal number counts as creatures, read on what else they can take, an
+alternative to its creature and never added to it, and no coverage of its own. Tested
+(`test_a_target_nonland_permanent_is_the_removal_numbers`): Oblivion Ring's own part is 0,
+its alternative 0.279 noncreature permanents on limited beside the removal number's 0.737
+creatures, and no link is counted by both. The modes of one ability are each number's own
+alternatives: Abrade's damage mode is the removal number's, its artifact mode this
+number's; neither number adds the other's.
+
+### The census (`census.py`, `census.txt`; the whole bulk, 35,447 cards, 40 s)
+
+2,869 bulk cards hold a leave link that can take an opponent's noncreature permanent;
+1,131 are in the played pool. This number's own part is sized on 813 bulk cards and 281
+played (196 artifact, 148 enchantment, 19 planeswalker on limited and 20 on Brawl and
+Commander, 10 battle on limited and none carried, 60 land; 212 with A/E creatures), 3.31% of
+played nonland and 2.23% of land weight; 355 more played cards have an alternative only.
+Statuses (limited): 122 measured, 159 stated; Brawl and Commander 122 carried, 159 stated.
+The largest on Commander: Smallpox 2.58 (lands), Restore Balance 2.53, Armageddon 2.53,
+Sylvan Primordial 2.47, Planetary Annihilation 2.45, Fall of the Thran 2.36, Ori, Plate
+Stacker 1.64; on limited: Armageddon 3.94 lands, Planetary Annihilation 3.80, Fall of the
+Thran 3.24, then single-target land and A/E removal near 0.75. Left at 0: 423 played cards
+with damage to a planeswalker or battle (most inside abilities the removal number already
+covers: "any target"), 13 with an unread narrowing, 2 with a rider.
+
+The absurd list, for the owner (`census.txt`, end):
+1. Boseiju, Who Endures reads ANY land (0.52 a seen copy on limited) for "nonbasic land an
+   opponent controls": the leave links drop an `Or` arm's own narrowing
+   (`deaths._narrowing`; its shared fix moves 92 cards' links, a scored slice of its own).
+2. A targeted land removal of either side reads your own land on "yours" (Strip Mine 0.71
+   on limited; 48 cards), as the removal number reads your own creature for "target
+   creature".
+3. Land events dwarf the rest: Armageddon removes 3.94 lands a game on limited against an
+   A/E removal's 0.27; the events are right by the rules, the worth is not this number's.
+4. On Commander a sweep reads each opponent's share with at least one, times three
+   (Smallpox 2.58 against 0.78 on limited): a floor carried, not a count.
+5. "Destroy target noncreature permanent" and "target permanent" read a land as a target
+   once no other kind is there (Terastodon 0.34; Vindicate's alternative 0.49 of lands).
+6. Decimate takes only its best link (the removal number's rule for one ability's links).
+
+### Hand values (`hand_values.py`, `hand_values.txt`: the data files alone; tests at ±5e-5)
+
+| card | board | hand | code |
+|---|---|---|---|
+| Abrade, "Destroy target artifact." | limited | artifact 0.14270, A creature 0.06445 | equal |
+| Abrade | commander | 0.16161, 0.07105 (carried floor, one target) | equal |
+| Disenchant | limited | artifact 0.14270, enchantment 0.12261 (the A/E union less the artifact), creatures 0.05671 + 0.01130 | equal |
+| Farewell (the artifact mode, whole) | limited | 0.18893 + 0.11023 (the enchantment mode's 0.23579 smaller) | equal |
+| Farewell | commander | 3 × share: 0.54136 + 0.32147 | equal |
+| Sheoldred's Edict, the planeswalker mode | limited / commander | 0.00321 / 0.01150 | equal |
+| Strip Mine | limited | land 0.75106 | equal |
+| Oblivion Ring (alternative) | limited | planeswalker 0.00315, battle 0.01059, artifact 0.14329, enchantment 0.12145 | equal |
+| Oblivion Ring (alternative) | commander | 0.00329, 0, 0.14918, 0.12634 | equal |
+
+A hand value sums each one-shot's arrival row (`data/arrival.json`) over own turns 1..20
+times the supply's share or mean at the start of that turn.
+
+### The proof
+
+`impact.py`, `deaths.py` and every file the tuner reads are untouched (the diff adds
+`noncreature_impact.py`, the data file and the coverage worker's leave row); the quick
+comparison against main's baseline `9e64a5ce…`: "QUICK READING: nothing the tuner reads moved, as far as a quick dump can see" (NUMBERS: 35,447 cards, cards moved per value none; LINK FACTS 0 differ; LANES 0 changed; need pages 0 changed on both boards; links code equal to the baseline's; `quick-verdict.txt`). Tests: 19 in
+`test_links_noncreature_impact.py` and 8 in `test_links_noncreature_supply.py`; thirteen
+mutations each fail at least one test (`mutations.txt`). The whole mtg-utils suite: 17,153 passed, 973 skipped, 1 failed, the known SIGINT case `test_an_interrupt_keeps_the_lock_and_starts_nothing[2]` of a suite started as a shell background job (the backlog's entry; it passes alone: 4 passed); the whole deck-forge suite: 3,023 passed. The standing checks (`standing-checks-5b23c026-dirty.txt`): PASS (a/b 40 PASS, c PASS).
+
+### BEFORE ANYTHING READS THIS NUMBER
+
+- Limited's supply is THIN and SET-DEPENDENT: the opponent's A/E share at the start of own
+  turn 5 runs from 0.107 (DMU) to 0.533 (DSK) by set; planeswalkers are under 1%, battles
+  MOM's alone.
+- Brawl and Commander carry limited's share as a FLOOR (a table with more opponents and
+  Sol Rings is far above it) and no count: every Commander figure is a floor until engine
+  games count opposing noncreatures.
+- Each kind's worth is stated later and counted apart (the owner's decision); a land's worth in mana
+  waits on the design's A.2 and a measured opponent land drop.
+- The split over kinds is stated (independence between groups, an aim order).
+
+### What stays known wrong
+
+- Boseiju, Who Endures and every `Or` target whose arm carries its own narrowing (the
+  absurd list's 1).
+- A use of several targets reads as one (Decimate's four links read as its best; Hex-like
+  noncreature removal under-read).
+- A modal spell's modes are each number's alternatives: a card whose modes can all be
+  chosen (Farewell, "one or more") reads its best mode.
+- A repeating use's cap is the board's count at its last use (what the opponent replays is
+  unread).
+- An "instead" on a repeating ability reads its arms at their chance (the removal number's
+  G57 ceiling, `upgrade_worths`, is not read here).
+- Damage to a planeswalker or battle has no value (loyalty and defense unrecorded).
+- The status of a card is the worst over its links, not of the link the sum chose.
+
+### Coverage
+
+`proof-kit coverage --summary` of this tree's full `--noneeds` dump (`5b23c026`) against
+main's baseline `9e64a5ce…` (`coverage-summary.txt`): nonland covered 3,807 → 3,934 cards
+(+127), 40.0% → 41.8% of play weight (+1.80%), none lost (99 partly → covered: Sheoldred's
+Edict, Abrade, Farewell, Kogla, the Titan Ape, Haywire Mite; 28 unread → covered:
+Disenchant, Fracture, Naturalize, The Elderspell, Stone Rain; 28 unread → partly); by worst
+input, carried 66 → 89 and stated 2,444 → 2,540 (the one-target split over kinds is
+stated), unknown 1,292 → 1,300; lands: 9 lands (2.23% of land weight: Boseiju, Who Endures,
+Field of Ruin, Demolition Field, Dust Bowl, Ghost Quarter) go from partly to covered resting
+on the land drop. The design's estimate was 133 cards (1.81% / 2.23%). "leave: not counted"
+keeps 298 nonland cards (2.81%): blinks, self-exiles returned transformed, payments and
+the card's own stay (the design's A2 to A4), loyalty and defense damage, unread narrowings;
+one link reads "carried: battles carry nothing" (Final Act).
