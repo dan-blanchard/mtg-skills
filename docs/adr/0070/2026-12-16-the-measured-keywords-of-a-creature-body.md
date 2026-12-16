@@ -131,12 +131,24 @@ turns 1 to 6 (B, A, A' -> r): t1 +0.700, -1.188, -1.156 -> 0 (signs differ); t2 
   first strike (the follow-up's 5b) are INFO, not read.
 - The menace interaction by the other side's creature count (the follow-up's section
   6) is held in the file (`info`) and not read.
+- Nor a keyword a card's text only names (see known wrong).
 
 ### What stays known wrong
 
-- A card whose text names keywords it does not have reads them, as phase's and the
-  record's keyword lists give them (Odric, Blood-Cursed: menace, deathtouch, trample,
-  lifelink, double strike, and the reach kind: 18.734).
+- A keyword the card's text only names (a grant to others, a choice, a count, a die)
+  reads as printed: the record's keyword list (phase's `keywords`, the same as
+  Scryfall's) holds every keyword the text names. 7 legal cards read a measured keyword
+  they don't print (Odric, Blood-Cursed; Commander Mustard; Zur, Eternal Schemer; Mardu
+  Thunderkite; Angelic Skirmisher; Steel Seraph; Celebr-8000), and 3 read a kind they
+  don't have (Odric and Mwonvuli Beast Tracker as reach, Celebr-8000 as flying).
+- A one-drop reads less for the same keyword: the keyword rents at turns 1-3 are
+  negative in 70 cells (67 after fix round 1; deathtouch on neither small -2.06 at turn
+  1), the early stocks' association again (Typhoid Rats' deathtouch 0.98, Vampire
+  Nighthawk's 1.78). The owner kept the early turns as measured ("Keep as measured",
+  body slice 1's fix round 1).
+- (As first built; fixed in fix round 1.) The per-turn cautious end read above the
+  band's route B in first strike yours turns 2 and 3 (+2.634 and +2.930 against the
+  band's B +2.127 and its cautious end +1.477).
 - A cast restriction's early turns are not read (Spider-Man 2099, which can't be cast
   in its first three turns, reads its mana value's arrival: 18.243).
 - Defenders that attack only after their own condition or cost read their defender rent
@@ -154,6 +166,7 @@ turns 1 to 6 (B, A, A' -> r): t1 +0.700, -1.188, -1.156 -> 0 (signs differ); t2 
    +2.018, +1.662, +1.551).
 2. A defender that attacks only under a condition or a cost (Backstreet Bruiser, Wall of
    Wonder): 0 (as built), or its defender rent times the share of its turns it can attack.
+   Novice Knight reads 14.485, a plain 2/3 one-drop, and ranks above Siege Rhino.
 3. A card that prints both first strike and double strike: double strike's column alone
    (as built), or both columns (the measurement had no such card in a column of both).
 4. The coverage gain: cards newly covered with flying and reach (313, as built), or
@@ -166,3 +179,83 @@ turns 1 to 6 (B, A, A' -> r): t1 +0.700, -1.188, -1.156 -> 0 (signs differ); t2 
 - The cast-restriction arrival (Spider-Man 2099) and named-but-absent keywords (Odric).
 - The four odd offers above.
 - Haste (slice 4), evasion and blocking (slice 3), protection keywords (slice 8).
+- The keyword read from the card's own keyword abilities, not the record's name list
+  (fix round 1: the tree cannot tell them apart on 586 creature cards; below).
+- The cautious end never above the band's route B (odd offer 1; settled in fix round 1).
+- A conditional defender's reading (odd offer 2; settled in fix round 1).
+- The negative early keyword rents (a one-drop gets less for the same keyword): the
+  owner kept the early turns as measured; revisited at the refit.
+
+## Fix round 1 (2026-12-16)
+
+The independent review (`drafts/review-body-slice-2.md`: MERGE AFTER TEXT FIXES plus
+tests; two keyword cells and two rents re-derived from the measurement's own files, the
+file diffed cell by cell, six creatures by hand to 2e-15). The coordinator's readings
+(G186, on the reviewer's recommendations, following the owner's rulings while he
+sleeps):
+
+> (a) THE CAUTIOUS END IS THE BAND'S on every turn of the band: the owner ruled the rule
+> while being shown the band figure ("first strike on turns 4-6 reads +1.75 instead of
+> +2.66"); a per-turn reading sits ABOVE the band's plain figure on two turns (first
+> strike yours turns 2 and 3: 2.63 and 2.93 against 2.13), which is not cautious.
+> (b) A DEFENDER THAT CAN ATTACK ONLY UNDER A CONDITION OR BY PAYING A COST keeps
+> defender's rent at the share of the time the condition FAILS: one minus the board's
+> one condition value (`Board.conditional`, the owner's "one value for every
+> condition"; read from the board, never typed); a defender whose own text lets it
+> attack with NO condition reads no defender rent, as built.
+
+### The fixes
+
+- **(a) The band's cautious end.** A "no rate offered" keyword cell reads the cautious
+  end of its band's pooled routes (`kw-table.csv`'s B, A, A') on each turn of the band.
+  The file is re-written by `body-slice-2/body_inputs.py` (digest
+  `b4afb0f5d1325a6c14545cfe0766347793692d509b6f79c1228eb2e5a005b8ea`); 59 stated cells
+  and the keyword rents they solve to change, nothing else (the kinds, the stay, the
+  kind rents and every held cell equal). First strike yours: turns 1-3 +1.477 (was 0,
+  +2.634, +2.930), 4-6 +1.752 (the figure the owner was shown), menace yours 1-3 +0.995,
+  4-6 +1.399.
+- **(b) The conditional defender.** `reads.lets_itself_attack` tells `always` (a static
+  of its own with no condition) from `conditionally` (a static's own condition, an
+  activated ability's cost, a trigger's event), by structure; a conditional defender
+  keeps defender's rent at `1 - Board.conditional` of the board it is read on. Of the
+  310 creature defenders in the bulk, 57 attack conditionally and none always.
+  Novice Knight by hand: kind 14.484547 (neither medium, mana value 1) plus defender
+  `sum_t keyword_rent[defender][neither medium][min(t,12)] w(t) x (1 - 0.70)` =
+  -0.396481; presence 14.088065 (it was 14.484547).
+- **Keywords a card only names (item 3): STOPPED.** The tree cannot tell a printed
+  keyword from a named one on these cards (`body-slice-2/named_keywords.py`,
+  `named-keywords.txt`): phase's keyword list is the record's (it holds every keyword
+  the text names), and the face's units name a keyword only where phase typed the
+  clause that names it. Odric, Mardu Thunderkite, Angelic Skirmisher and Celebr-8000
+  name their extra keywords in clauses phase leaves unparsed, so the tree shows no
+  reference at all and reads them as printed; Commander Mustard and Steel Seraph print
+  a keyword that their typed grants also name (vigilance; flying), so a rule "named in a
+  unit, so not printed" would drop a printed one; Zur and Mwonvuli Beast Tracker would be
+  right under that rule. Across the bulk, 586 creature cards (565 legal) hold a body
+  keyword that a unit of theirs also names (flying 308: Cloud Elemental, Wind Dancer;
+  trample 77; vigilance 50; deathtouch 40; Wurmcoil Engine), each ambiguous by structure.
+  Nothing is built; the reading stays as before, listed for the coordinator.
+- **The tests** the review's surviving mutations ask for: Boggart Brute's menace by
+  hand (1.037161), the opposing side's keyword rent (Boggart Brute as an opponent's,
+  menace 1.424577), a creature that lets its controller's defenders attack holds no such
+  text on itself (Felothar the Steadfast), and the stated tail past turn 12 (Boggart
+  Brute's 0.412146). Twenty scripted mutations each fail a test.
+
+### The movers
+
+On limited (Commander carries the same): 2,782 legal cards move. Without the
+defenders, 2,480 move by a median 0.003 points; the largest moves are first strikers at
+mana value 2 (Advance Scout, Black Knight 10.573 to 10.126: turns 2 and 3 no longer
+above the band) and Kari Zev, Skyship Raider (11.711 to 11.162). The 57 conditional
+defenders drop by 0.15 to 0.73 (Demon Wall 13.984 to 13.258; Backstreet Bruiser 12.792 to
+12.171). The hand values now: Vampire Nighthawk 14.622938, Colossal Dreadmaw 9.141259,
+Serra Angel 14.894419, Fencing Ace 12.734831, White Knight 10.126097, Wall of Omens
+6.835356, Novice Knight 14.088065, Boggart Brute 11.317347.
+
+### Notes
+
+- For the coverage query (another slice): a printed lifelinker's lifelink row is
+  covered by the body number (the owner's decision 3); the life row's other life text is
+  not. The coverage query should split the life row into keyword lifelink (covered here)
+  and other life text (still unread); the 74 cards above count only where their life row
+  is the keyword alone.

@@ -7,16 +7,20 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 ## Open
 
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
-  amendment "the measured keywords of a creature's body").** `body_presence.presence`
-  adds each printed measured keyword's rent (menace, deathtouch, trample, vigilance,
-  lifelink, first strike, double strike, defender) on the carrier kind's stay; read by
-  nothing. BEFORE ANYTHING READS IT: the keyword rates are "the rate of the cards that
-  print it" (rarity and card quality held in, gross); a card whose text names keywords
-  it lacks reads them (Odric, Blood-Cursed); a cast restriction's early turns (Spider-Man
-  2099); conditional defenders that attack read 0; the keyword stay is the kind's
-  (stated). Odd offers in the amendment (per-turn against band cautious end; a
-  conditional defender attacker; first strike beside double strike; the coverage
-  count). Haste (slice 4), evasion (slice 3), protection keywords (slice 8) next.
+  amendment "the measured keywords of a creature's body", with its fix round 1).**
+  `body_presence.presence` adds each printed measured keyword's rent (menace,
+  deathtouch, trample, vigilance, lifelink, first strike, double strike, defender) on the
+  carrier kind's stay; a "no rate offered" band reads its band's cautious end (G186); a
+  conditional defender keeps its rent at one less the condition value; read by nothing.
+  BEFORE ANYTHING READS IT: keywords a card only names read as printed (the record's
+  list; the tree cannot tell them apart on 586 creature cards: Odric, Commander Mustard,
+  Steel Seraph, Celebr-8000; a structural fix needs a correction-layer mark of each
+  keyword line, put to the coordinator); a one-drop reads less for the same keyword (67
+  negative early keyword rents; the owner's "Keep as measured"); the keyword rates are
+  "the rate of the cards that print it"; a cast restriction's early turns (Spider-Man
+  2099); the keyword stay is the kind's (stated); the coverage query's life row split
+  (keyword lifelink covered, other life text not). Haste (slice 4), evasion (slice 3),
+  protection keywords (slice 8) next.
 
 - **The body presence: what its slice left (ADR-0070's amendment "the body presence of
   a creature card", with its fix rounds 1 and 2).** `links/body_presence.py`,
