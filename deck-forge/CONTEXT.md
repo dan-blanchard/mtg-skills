@@ -283,6 +283,19 @@ _Avoid_: mana made, mana produced
 **As-played price** (ADR-0073):
 What a land that enters tapped costs on the turns players really chose to play it, in mana that had a use. The forced price, its cost if it fell on any land drop alike, is its ceiling.
 
+**Held** (ADR-0073):
+A card kept in hand until it has something to answer (a Disenchant held until an artifact or enchantment appears). Its number counts the games in which a target appears at some point after the card can be cast, not only the turn it is cast.
+_Avoid_: present at cast
+
+**Lift** (ADR-0073):
+A limited figure restated for a game with several opponents (three opponents bring a target sooner, so one counterspell stops more). A lift is always a stated reading, and where the opponents cannot be taken as independent its lower end, the one-opponent reading, is shown beside it. An effect whose shortfall is the game ending is not lifted: one game ends for every opponent at once.
+
+**Mana asked** (ADR-0073):
+The mana an ability costs to use. It counts against what the ability gains only as far as that mana would otherwise have had a use, so both sides are in mana that had a use.
+
+**Status that matters** (ADR-0073):
+A number's status (measured, carried, stated) is that of its worst input among those that carry at least one hundredth of its value. An input that moves the number by less does not decide how the number is counted.
+
 **Arrival** (ADR-0073):
 A card put onto the battlefield without being cast (a reanimation, a card returning itself). An arrival is counted as an event; what the arriving card is worth is kept beside the count and never added to it.
 _Avoid_: reanimation value
