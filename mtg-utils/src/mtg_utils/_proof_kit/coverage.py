@@ -391,6 +391,7 @@ class Ability:
     number: float | None = None
     input: str = ""  # the A ability's best input: measured / carried / stated / unknown
     parked: bool = False  # a parked clause sits in it, whatever its class
+    keyword: str = ""  # a keyword row's keyword
 
 
 def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
@@ -749,7 +750,17 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if a is not None:
             cls, sub, fams, total, best = a
             out.append(
-                Ability(face, -1, cls, sub, sub if cls == L else cls, fams, total, best)
+                Ability(
+                    face,
+                    -1,
+                    cls,
+                    sub,
+                    sub if cls == L else cls,
+                    fams,
+                    total,
+                    best,
+                    keyword=kw,
+                )
             )
             continue
         n = norm(kw)
@@ -1017,6 +1028,128 @@ def parser_share(cen: Census) -> list[str]:
     ]
 
 
+def _covered_if(abilities: list[Ability], family: str | None) -> bool:
+    """Whether a card would be COVERED once ``family`` (every pending family where
+    ``None``) has a number: each of its L abilities of that family read as A."""
+
+    def ok(a: Ability) -> bool:
+        if a.cls == L:
+            return family is None or family in a.families.split(",")
+        return a.cls in (A, N)
+
+    return all(ok(a) for a in abilities) and any(a.cls in (A, L) for a in abilities)
+
+
+def pending(cen: Census) -> list[str]:
+    """The families with links and no number yet (class L), each its own line: the
+    cards that hold such an ability and their play weight, and how many of those
+    would be fully covered once that family has a number (ward's keyword rows apart:
+    the countering family's)."""
+    lines = []
+    for land in (False, True):
+        names = [n for n, p in cen.pool.items() if p.land == land]
+        tot = sum(cen.pool[n].weight for n in names) or 1.0
+        fams = sorted(
+            {
+                f
+                for n in names
+                for a in cen.abilities[n]
+                if a.cls == L
+                for f in a.families.split(",")
+            }
+        )
+        kind = "lands" if land else "nonland"
+        for f in [*fams, None]:
+            held = [
+                n
+                for n in names
+                if any(
+                    a.cls == L and (f is None or f in a.families.split(","))
+                    for a in cen.abilities[n]
+                )
+            ]
+            if not held:
+                continue
+            would = [
+                n
+                for n in held
+                if cen.classes[n] != "covered" and _covered_if(cen.abilities[n], f)
+            ]
+            w = lambda s, tot=tot: sum(cen.pool[n].weight for n in s) / tot  # noqa: E731
+            label = f or "any pending family"
+            lines.append(
+                f"- {kind}, {label}: has facts, no number yet: {len(held):,} cards "
+                f"({w(held):.1%} of play weight); {len(would):,} of them "
+                f"({w(would):.1%}) fully covered once it has a number"
+            )
+            if f == "countering":
+                ward = [
+                    n
+                    for n in held
+                    if any(
+                        a.cls == L and norm(a.keyword) == "ward"
+                        for a in cen.abilities[n]
+                    )
+                ]
+                lines.append(
+                    f"  - of which ward (its keyword's countering link): "
+                    f"{len(ward):,} cards ({w(ward):.1%})"
+                )
+    return lines
+
+
+def lands_lost(legacy: Census, now: Census, top: int = 10) -> list[str]:
+    """The lands the census's rules call covered and the corrected ones do not, by
+    cause: each card's first ability that the census's rules read as covered (A or
+    its proposed no-value C) and the corrected ones do not, named by the two
+    readings' classes; ten lands by play weight each."""
+    tot = sum(p.weight for p in now.pool.values() if p.land) or 1.0
+    by: dict[str, list[str]] = defaultdict(list)
+    for n, p in now.pool.items():
+        if not p.land or legacy.classes[n] != "covered" or now.classes[n] == "covered":
+            continue
+        before = {(a.face, a.unit, a.keyword): a for a in legacy.abilities[n]}
+        cause = "other"
+        for a in now.abilities[n]:
+            if a.cls in (A, N):
+                continue
+            b = before.get((a.face, a.unit, a.keyword))
+            if b is None:
+                if a.unit == -1:
+                    cause = (
+                        f"a keyword the census's U2 dropped, an ability now ({a.group})"
+                    )
+                    break
+                continue
+            if b.sub.startswith("C2 restriction on itself (enters tapped)"):
+                cause = (
+                    "enters tapped and its kin: off the no-value list by the "
+                    f"owner's decision ({a.group})"
+                )
+            elif b.cls == A and a.cls == L:
+                cause = "its only effect link is of a family with no number yet"
+            elif b.cls == A:
+                cause = (
+                    "its only link reads a payment (the check's pattern 1): "
+                    "the effect is unread"
+                )
+            else:
+                cause = f"census {b.sub} -> now {a.group}"
+            break
+        by[cause].append(n)
+    lines = [
+        "| cause | lands | land play wt | ten by play weight |",
+        "|---|---|---|---|",
+    ]
+    for cause, ns in sorted(
+        by.items(), key=lambda kv: -sum(now.pool[n].weight for n in kv[1])
+    ):
+        ns.sort(key=lambda n: -now.pool[n].weight)
+        wt = sum(now.pool[n].weight for n in ns) / tot
+        lines.append(f"| {cause} | {len(ns):,} | {wt:.1%} | {'; '.join(ns[:top])} |")
+    return lines
+
+
 def class_counts(cen: Census) -> Counter[str]:
     return Counter(
         a.sub for n, p in cen.pool.items() if not p.land for a in cen.abilities[n]
@@ -1079,8 +1212,57 @@ def attribute(
         *diff(corrected, now),
         "",
     ]
-    out += ["### now", *headline(now)]
+    out += ["### now", *headline(now), ""]
+    out += [
+        "### Lands covered by the census's rules and not now, by cause",
+        *lands_lost(legacy, now),
+    ]
     return out
+
+
+def diff_totals(a: Census, b: Census) -> list[str]:
+    """One line a side: the cards that changed class and their play weight, and
+    the net move of covered."""
+    lines = []
+    for land in (False, True):
+        ns = [n for n, p in a.pool.items() if p.land == land]
+        moved = [n for n in ns if a.classes.get(n) != b.classes.get(n)]
+        tot = sum(a.pool[n].weight for n in ns) or 1.0
+        gained = [n for n in moved if b.classes.get(n) == "covered"]
+        lost = [n for n in moved if a.classes.get(n) == "covered"]
+        w = lambda s, tot=tot: sum(a.pool[n].weight for n in s) / tot  # noqa: E731
+        lines.append(
+            f"- {'lands' if land else 'nonland'}: {len(moved):,} cards changed class "
+            f"({w(moved):.2%} of play weight); covered +{len(gained):,} "
+            f"({w(gained):.2%}), -{len(lost):,} ({w(lost):.2%})"
+        )
+    return lines
+
+
+def summary(
+    rows: dict[str, dict],
+    pool: dict[str, PoolCard] | None,
+    against: dict[str, dict] | None = None,
+) -> Iterator[str]:
+    """One screen for the merge log: the headline, the families with facts and no
+    number, the top ten of the work list, and with ``against`` the cards and play
+    weight that changed class."""
+    whole = pool is None
+    pool = pool if pool is not None else whole_bulk(rows)
+    cen = Census.of(rows, pool)
+    what = "the whole bulk" if whole else "the played pool"
+    yield f"## Coverage ({what}: {len(pool):,} cards)"
+    yield from headline(cen)
+    yield ""
+    yield "## Has facts, no number yet (class L)"
+    yield from pending(cen)
+    yield ""
+    yield "## The work list's top ten (nonland)"
+    yield from worklist(cen, top=10)
+    if against is not None:
+        yield ""
+        yield "## Against the other dump"
+        yield from diff_totals(Census.of(against, pool), cen)
 
 
 def report(
@@ -1094,6 +1276,9 @@ def report(
     what = "the whole bulk, each card weighted alike" if whole else "the played pool"
     yield f"## Coverage ({what}: {len(pool):,} cards)"
     yield from headline(cen)
+    yield ""
+    yield "## Has facts, no number yet (class L: a family with links and no number)"
+    yield from pending(cen)
     yield ""
     yield (
         "## The work list (nonland; alone = the cards this class alone keeps from "
@@ -1122,7 +1307,9 @@ def report(
     if against is not None:
         yield ""
         yield "## Against the other dump (which cards changed class)"
-        yield from diff(Census.of(against, pool), cen)
+        before = Census.of(against, pool)
+        yield from diff_totals(before, cen)
+        yield from diff(before, cen)
 
 
 # ── the step: the rows beside a full dump ──────────────────────────────────────

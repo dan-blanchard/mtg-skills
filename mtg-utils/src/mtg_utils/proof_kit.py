@@ -149,7 +149,8 @@ def cmd_coverage(args: argparse.Namespace, _root: Path) -> int:
         note = kit_coverage.stamps_differ(Path(args.against), Path(args.dump))
         if note:
             print(note)
-    for line in kit_coverage.report(rows, pool, against):
+    show = kit_coverage.summary if args.summary else kit_coverage.report
+    for line in show(rows, pool, against):
         print(line)
     if args.attribute:
         print()
@@ -359,6 +360,12 @@ def parser() -> argparse.ArgumentParser:
         "default the whole bulk",
     )
     s.add_argument("--against", help="another dump: which cards changed class")
+    s.add_argument(
+        "--summary",
+        action="store_true",
+        help="one screen for the merge log: the headline, the families with facts "
+        "and no number, the top ten classes, and with --against what changed",
+    )
     s.add_argument(
         "--attribute",
         action="store_true",
