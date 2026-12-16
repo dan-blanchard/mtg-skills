@@ -4,6 +4,8 @@ without casting it, read on real cards from the testkit. Nothing reads them yet.
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from mtg_utils._analysis.links.enters import (
@@ -17,7 +19,10 @@ from mtg_utils._analysis.links.enters import (
 from mtg_utils._analysis.links.labels import (
     begins_in_play,
     cheats_in,
+    each_player_returns,
+    puts_from_library,
     reanimates,
+    returns_its_exile,
     returns_itself,
 )
 from mtg_utils._analysis.links.mana import card_mana_links
@@ -26,7 +31,15 @@ from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card
 
-_VIEWS = (reanimates, returns_itself, cheats_in, begins_in_play)
+_VIEWS = (
+    reanimates,
+    returns_itself,
+    cheats_in,
+    begins_in_play,
+    puts_from_library,
+    each_player_returns,
+    returns_its_exile,
+)
 
 
 def _links(name: str) -> tuple[EnterLink, ...]:
@@ -133,7 +146,7 @@ def test_a_search_of_the_library_and_graveyard():
     assert link.zone_whose == "yours"
     assert link.named_by == "found"
     assert link.narrowed == ("Cmc:LE:X",)
-    assert _views(link) == {"reanimates", "cheats_in"}
+    assert _views(link) == {"reanimates", "puts_from_library"}
 
 
 def test_a_stay_that_ends_with_the_turn():
@@ -184,3 +197,120 @@ def test_graveyard_recursion_reads_as_before_unless_asked_whoever():
     assert (plain.dest, plain.whose, plain.under_you) == ("battlefield", "", True)
     assert asked is not None
     assert (asked.whose, asked.under_you) == ("any", True)
+
+
+# ── the review's faults (ADR-0070's amendment "the enter links: the review's
+# faults fixed at their cause") ─────────────────────────────────────────────
+
+
+def test_unearth_gives_haste_and_ends_with_the_turn():
+    """Unearth (CR 702.84a): "Return this card from your graveyard to the
+    battlefield. It gains haste. Exile it at the beginning of the next end step.
+    If it would leave the battlefield, exile it instead"."""
+    link = _one("Dregscape Zombie")
+    assert link.grants == ("Haste",)
+    assert link.lasts == "ChangeZone"
+    assert link.exiled_if_it_leaves
+
+
+def test_a_sacrifice_when_the_aura_leaves_is_no_stay_of_the_turn():
+    """ "When this Aura leaves the battlefield, that creature's controller
+    sacrifices it.\""""
+    link = _one("Animate Dead")
+    assert link.lasts == ""
+    assert link.leaves_with_it == "Sacrifice"
+
+
+def test_a_trigger_on_its_own_move_off_the_battlefield_does_not_repeat():
+    """ "When this card is put into your graveyard from your library" (CR 400.7)."""
+    assert not _one("Narcomoeba").repeatable
+
+
+@pytest.mark.parametrize("name", ["Tooth and Nail", "Brought Back"])
+def test_up_to_two(name):
+    link = _one(name)
+    assert (link.count, link.amount) == ("up_to", 2)
+
+
+def test_whose_graveyard_through_a_choice_and_an_opponents_own():
+    """ "You may choose a creature card in your graveyard" (Cauldron's Gift);
+    "Each opponent may return a creature card from their graveyard" (Tempt with
+    Immortality's second put)."""
+    assert _one("Cauldron's Gift").zone_whose == "yours"
+    whose = [link.zone_whose for link in _links("Tempt with Immortality")]
+    assert whose == ["yours", "theirs", "yours"]
+
+
+def test_a_granted_dies_return_returns_a_creature():
+    """ "target creature … gains 'When this creature dies, return it …'\""""
+    link = _one("Fake Your Own Death")
+    assert link.named_by == "holder"
+    assert link.creature
+    assert link.types == ("Creature",)
+
+
+def test_a_search_by_another_player_puts_under_that_players_control():
+    """ "That player may search their library for a noncreature artifact card,
+    put it onto the battlefield" (CR 110.2a)."""
+    assert _one("Arcum Dagsson").under == "other"
+
+
+def test_one_put_typed_twice_is_one_link():
+    """Genesis Wave's put, typed by phase as a dig and again as a move."""
+    (link,) = _links("Genesis Wave")
+    assert link.verb == "Dig"
+
+
+def test_a_return_of_cards_exiled_from_a_graveyard_is_this_familys():
+    """ "exile target creature card from your graveyard … When this creature
+    dies, put all cards exiled with it onto the battlefield": no blink."""
+    link = _one("Underworld Sentinel")
+    assert link.named_by == "linked"
+    assert _views(link) == {"returns_its_exile"}
+
+
+def test_an_until_leaves_return_of_a_permanent_stays_the_leave_familys():
+    assert _links("Oblivion Ring") == ()
+
+
+def test_land_and_or_legendary_permanent_cards_is_no_land_only_put():
+    """Kamahl's Druidic Vow: "land and/or legendary permanent cards"."""
+    assert _one("Kamahl's Druidic Vow").from_zone == "library"
+
+
+@pytest.mark.parametrize("name", ["Living Death", "Exhume"])
+def test_each_player_returns_are_no_reanimation(name):
+    link = _one(name)
+    assert link.under == "each"
+    assert _views(link) == {"each_player_returns"}
+
+
+def test_a_library_search_onto_the_battlefield_is_its_own_view():
+    link = _one("Natural Order")
+    assert _views(link) == {"puts_from_library"}
+
+
+def test_a_replacements_linked_exile_is_returned_in_its_own_view():
+    """Gisa's exile is a replacement's (CR 607.2b, 614.14)."""
+    assert _views(_one("Gisa, Glorious Resurrector")) == {"returns_its_exile"}
+
+
+def test_the_shared_read_keeps_an_opponents_graveyard_out_by_default():
+    """The shared read without ``whoever`` refuses an opponent's graveyard as
+    before: by the owners ("Put up to three target cards from an opponent's
+    graveyard on top of their library" — Misinformation) and by the filter's controller (no card
+    of the bulk types this; Reanimate's own move with its filter's controller
+    set to an opponent, a machinery case)."""
+    (tree,) = trees_for(test_card("Misinformation"))
+    node = tree.units[0].effects[0].node
+    assert graveyard_recursion(node) is None
+    assert graveyard_recursion(node, whoever=True) is not None
+    (tree,) = trees_for(test_card("Reanimate"))
+    move = tree.units[0].effects[0].node
+    theirs = dataclasses.replace(
+        move, target=dataclasses.replace(move.target, controller="Opponent")
+    )
+    assert graveyard_recursion(theirs) is None
+    hit = graveyard_recursion(theirs, whoever=True)
+    assert hit is not None
+    assert hit.whose == "theirs"
