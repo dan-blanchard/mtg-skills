@@ -523,6 +523,51 @@ else:
     )
 
 
+try:  # a number a target tree older than its merge does not have (the count of
+    # noncreature removals, slice A1)
+    from mtg_utils._analysis.links import noncreature_impact as nc
+except ImportError:  # pragma: no cover - an older target
+    pass
+else:
+
+    def _leave_counted(card, side):
+        """The removal number's counted links and, beside them, the leave links
+        it does not count (``creature`` false) that the count of noncreature
+        removals sizes (``noncreature_impact.counted_links``), in the built
+        order; the rest keep "not counted"."""
+        share = im.side_share(side)
+        built = list(deaths.card_leave_links(card, share))
+        removal = im.counted_links(card, share=share)
+        mine = nc.counted_links(card, side)
+        placed = dict(zip(positions(removal, built), removal, strict=True))
+        placed.update(zip(positions(mine, built), mine, strict=True))
+        return [placed[i] for i in sorted(placed)]
+
+    def _leave_value(card, link, side, note) -> float:
+        # a link the removal number counts keeps its reading; any other is the
+        # count of noncreature removals' (events, every kind and the artifact
+        # or enchantment creatures added), its input the part's status
+        if link.creature:
+            return abs(im.card_link_impact(card, link, BOARD, side))
+        got = nc.link_removed(card, link, BOARD, side)
+        if got.status:
+            note(got.status)
+        return got.kinds.total + got.creatures.total
+
+    FAMILIES = tuple(
+        replace(
+            fam,
+            counted=_leave_counted,
+            value=_leave_value,
+            status=lambda name, _link: name,
+            why=lambda link: "" if link.creature else nc.zero_word(link, BOARD),
+        )
+        if fam.name == "leave"
+        else fam
+        for fam in FAMILIES
+    )
+
+
 def positions(counted, built) -> list[int]:
     """Each counted link's position in the list it was counted from (``linkvals.py``'s
     reading: as itself, as an equal, or as equal but for ``branch``)."""

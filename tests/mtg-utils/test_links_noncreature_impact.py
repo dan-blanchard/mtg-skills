@@ -13,8 +13,10 @@ over own turns 1..20 (the boards' reach) times the supply's share or mean at the
 from __future__ import annotations
 
 import ast
+import importlib.util
 import inspect
 import pathlib
+import sys
 
 import pytest
 
@@ -33,6 +35,7 @@ from mtg_utils._analysis.links.noncreature_impact import (
     one_board,
     permanents_removed,
 )
+from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils.testkit import test_card
 
 _TOL = 5e-5
@@ -237,7 +240,44 @@ def test_nothing_reads_the_number():
             or "noncreature_supply" in text
         )
     )
-    assert readers == []
+    assert readers == ["_proof_kit/workers/coverage.py"]
+
+
+def _worker():
+    path = kit_dump.HERE / "workers" / "coverage.py"
+    spec = importlib.util.spec_from_file_location("proof_kit_coverage_nc", path)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
+    """The leave family's row: Abrade's artifact mode was "not counted"; this
+    number sizes it on the Brawl board (its input carried), and the creature
+    mode keeps the removal number's reading."""
+    w = _worker()
+    leave = next(f for f in w.FAMILIES if f.name == "leave")
+    rows = w.link_rows(leave, test_card("Abrade"))
+    theirs = {row["verb"]: row for _link, row in rows if row["side"] == "theirs"}
+    assert theirs["Destroy"]["state"] == "sized"
+    assert theirs["Destroy"]["input"] == "carried"
+    assert 0.20 < theirs["Destroy"]["value"] < 0.22
+    assert theirs["DealDamage"]["state"] == "sized"
+    assert theirs["DealDamage"]["value"] == pytest.approx(
+        im.card_link_impact(
+            test_card("Abrade"),
+            next(
+                lk
+                for lk in im.counted_links(test_card("Abrade"), share="another")
+                if lk.verb == "DealDamage"
+            ),
+            BRAWL,
+            "theirs",
+        )
+    )
 
 
 def test_a_condition_takes_the_one_condition_value():

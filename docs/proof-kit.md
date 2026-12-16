@@ -489,6 +489,19 @@ enters (a bounce land: slice A4's) read 0 with the link's own word (`why`), so t
 replacement is Z. The land's {T} ability stays the land drop (G): a tapped dual with a sized
 price is covered resting on the land drop, its replacement A and its mana G.
 
+**The count of noncreature removals** (ADR-0070's amendment of that name,
+`noncreature_impact`): the leave row's counted links are the removal number's and, beside
+them, the leave links it does not count because they name no creature
+(`noncreature_impact.counted_links`: an opposing artifact, enchantment, planeswalker,
+battle or land an effect can take, every narrowing one the supply reads), in the built
+order. Such a link's value is its events on the Brawl board (every kind and the artifact
+or enchantment creatures it takes, added), its input the part's status (`carried` off
+limited's board, `stated` where one target is split over kinds the supply measures
+apart); a battle alone reads 0 with "carried: battles carry nothing". Damage to a
+planeswalker or battle, a link of no type and a narrowing the supply cannot read keep
+"not counted". A link the removal number counts keeps its reading (its noncreature
+alternative is no coverage of its own).
+
 A family whose number reads the card as a whole is a row of `CARD_FAMILIES` (its name and
 a reader of the card). The first is the creature body (`body_presence.presence`, on the
 Brawl board): a printed creature's body has no ability unit, so the card row carries it as

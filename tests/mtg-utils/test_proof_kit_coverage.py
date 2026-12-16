@@ -565,12 +565,12 @@ def test_the_uncounted_links_are_listed_by_family_and_word():
 
 def test_the_land_drop_is_only_an_ability_whose_every_link_is_it():
     """Field of Ruin's second ability destroys a land and fetches: its land search is
-    the land drop, its destroy is not counted, so it is Z and the card is not covered
-    (the reviewer's verification, item 2)."""
+    the land drop (the reviewer's verification, item 2); its destroy, "not counted"
+    by the removal number, is sized by the count of noncreature removals (a nonbasic
+    land an opponent controls), so the ability is covered by a number (A)."""
     ab = {a.unit: a for a in _abilities("Field of Ruin")}
     assert ab[0].cls == cv.G
-    assert ab[1].cls == cv.Z
-    assert cv.card_class(list(ab.values())) == "partly"
+    assert ab[1].cls == cv.A
 
 
 def test_a_choice_with_a_nested_instruction_is_no_bare_choice():
