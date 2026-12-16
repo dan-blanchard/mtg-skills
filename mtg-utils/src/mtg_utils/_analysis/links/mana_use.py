@@ -39,7 +39,8 @@ its word (:data:`X_AMOUNT`; G196).
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from typing import Any, NamedTuple
 
 from mtg_utils._analysis.links import mana_impact as mi
@@ -360,6 +361,39 @@ def _asked_status(link: ManaLink) -> set[str]:
     return set()
 
 
+def _plain_in_full(
+    read: Iterable[ManaLink], left: Iterable[ManaLink]
+) -> list[ManaLink]:
+    """The links ``read``, each plain arm of an "instead" whose upgrade arm is
+    ``left`` unsized (with its word) read on EVERY use (the coordinator's G201 of
+    2026-12-16): every use adds at least the plain arm (Cabal Ritual's {B}{B}{B};
+    threshold adds five "instead"), so its arm's chance is off, as the owner's
+    ruling G57 reads a plain part in full ("a card never reads below what it does
+    with no condition met", ``impact.upgrade_worths``); the upgrade's extra stays
+    unsized under the upgrade's word."""
+    held = {
+        one.group
+        for link in left
+        for one in link.branch
+        if one.kind == "instead" and one.arm == "taken" and one.group is not None
+    }
+    return [
+        replace(
+            link,
+            branch=tuple(
+                one
+                for one in link.branch
+                if not (
+                    one.kind == "instead" and one.arm == "rest" and one.group in held
+                )
+            ),
+        )
+        if any(one.kind == "instead" and one.group in held for one in link.branch)
+        else link
+        for link in read
+    ]
+
+
 def link_used(
     link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None = None
 ) -> tuple[float, str]:
@@ -368,6 +402,9 @@ def link_used(
     word = link_word(link)
     if word:
         return 0.0, word
+    if any(one.kind == "instead" for one in link.branch):
+        left = [other for other in mi.counted_links(card) if link_word(other)]
+        (link,) = _plain_in_full([link], left)
     shares = _share_of(link, board)
     held = shares.held if isinstance(shares, _Shares) else None
     got = mi.link_mana(link, card, board, share=shares, held=held)
@@ -406,12 +443,15 @@ def mana_with_a_use(
         left += [(LAND_TAKEN, link.verb) for link in links]
         links = []
     read: list[ManaLink] = []
+    unsized: list[ManaLink] = []
     for link in links:
         word = link_word(link)
         if word:
             left.append((word, link.verb))
+            unsized.append(link)
         else:
             read.append(link)
+    read = _plain_in_full(read, unsized)
     shares = _Shares(board)
     rituals = _RitualShares(board)
 

@@ -503,6 +503,27 @@ def test_a_permanent_with_a_treasures_own_ability_is_held_as_a_treasure(board):
     assert mu.link_used(link, card, board) == (pytest.approx(got.yours), mu.HELD)
 
 
+#: Cabal Ritual's plain arm on every cast (G201), the fix round's ``hand_fix.py``
+CABAL = (0.7315, 0.8089)
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_an_instead_rituals_plain_arm_reads_on_every_cast(board):
+    """G201: Cabal Ritual adds {B}{B}{B}, or five "instead" with threshold; every cast
+    adds at least the three, so its net 1 reads on every cast at the pooled share (not
+    on the 3 casts in 10 its arm's chance gives), and the threshold's extra stays
+    unsized with its word. The link's own row reads the same."""
+    card = _card("Cabal Ritual")
+    plain, upgrade = sorted(mi.counted_links(card), key=lambda link: link.amount or 0)
+    assert (plain.net, upgrade.net) == (1, 3)
+    assert mu.link_word(upgrade) == mu.RITUAL_CONDITION
+    got = mu.mana_with_a_use(card, board)
+    want = CABAL[board is COMMANDER]
+    assert want * 0.995 < got.yours < want * 1.005
+    assert mu.RITUAL_CONDITION in {w for w, _verb in got.left}
+    assert mu.link_used(plain, card, board)[0] == pytest.approx(got.yours, rel=1e-12)
+
+
 def test_a_token_makers_casts_hold_every_use_of_the_maker():
     """G199: the stock is read one cast at a time; the casts' uses, each weighted by
     the share of games that cast the card then, are the card's uses over a game."""
