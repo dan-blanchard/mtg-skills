@@ -30,30 +30,32 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   and no count (a sweep is unsized there) until engine games count opposing noncreature
   permanents. The design's slices A4 (payments and the card's own stay), A3 (a blink of
   your own) and A2 (a self-exile returned transformed) follow.
-- **The price of a land entering tapped: what its slice left (ADR-0070's amendment "the
-  price of a land entering tapped").** A land-drop face's tapped entry is a negative mana
-  link (`mana.TAPPED_ENTRY`), priced `-sum_t P(t) x (1 - u(t)) x use(t)` by
-  `mana_impact.tapped_entries_price` (the chance `card_classify.untapped_on`, the price
-  `data/tapped_land_price.json`); `mana_made` reads it past its floor at 0; nothing else
-  reads `mana_made`. Open for the owner: question 5 (the forced price `use(t)`, read now,
-  or the as-played one: `mana_impact.TAPPED_PRICE_READ`; the slow lands' as-played price
-  is under half of the forced) and question 4 (a shock land loses no mana; its 2 life in
-  the share `use(t)` is in no number: the life number has no link for the payment).
-  Known wrong: a modal double-faced card's tapped land face pays the full price (the
-  share played as a land unmeasured: Bala Ged Recovery, Hagra Mauling); Captivating
-  Crossroads's "first three turns" is not in the tree; 26 lands read as always tapped
-  (planeswalker Commons and Annexes, Taiga Stadium, Argoth, the three-typed-land lands,
-  the Turbulent lands); battle lands read the slow lands' share; a bounce land's entry
-  reads 0 until slice A4 nets it with its returned land; `P(t)` is stated (any land drop
-  alike); `use(t)` and the conditional shares are limited's, carried; two entries on one
-  card would multiply (none in the bulk); `Board.tapped_land_cost` / `tapped_land_net`
-  (E25, "demand, not price") stay unread. From the review: the as-played reading should
-  be weighted by the file's `tapped_drops` turns, not P(t); the typed three-land 'never'
-  lands (Mystic Sanctuary, Witch's Cottage, Gingerbread Cabin, Idyllic Grange, Dwarven
-  Mine) are over-read; the life number of the 14 modal double-faced spells is unchecked
-  beyond the gate's dump; a wider test of `enters_untapped` against the new chance; the
-  price counts mana that had a use while the rest of `mana_made` counts mana made: one
-  unit is needed before a reader adds rocks and tapped lands.
+- **The price of a land entering tapped: what its two slices left (ADR-0070's amendments
+  "the price of a land entering tapped" and "a tapped land is priced as played, and a
+  shock land pays its life").** A land that always enters tapped reads
+  `-sum_t q(t) x as_played(t)` in `mana_made` (the owner's decision 1; the forced
+  `-sum_t P(t)(1-u(t))use(t)` the ceiling beside); a shock land's life
+  (`-(life) x sum_t P(t) use(t)`) is in `life_moved` (decision 2); nothing reads either
+  number. NEXT: a CONDITIONAL land's as-played price needs one more pass of the run
+  (`impact/tapped-land-price/tl.py`): the as-played share on each conditional kind's own
+  UNMET (tapped) drops, by own turn (the agg pools met and unmet drops; the cond table
+  holds no spending); then `-sum_t r_k(t)(1-u_k(t))a_k(t)` (r_k the kind's own drops by
+  turn, in the file); until then check, fast, slow, reveal, creature-land, bond, Starting
+  Town, starting-player and 'never' lands read 0 with `mana.AS_PLAYED_WORD` (the owner's
+  decision 13). Known wrong: turn 1 reads use(1), the forced share, as the as-played one is
+  1 by construction there (q(1) = 0.38 of tapped drops: -0.2469 with 0 there); q(t) and
+  as_played(t) are limited's on every board (Commander's own tapped-drop timing
+  unmeasured, the owner's decision 14); the figure comes from limited decks with one to
+  three tapped lands (a deck with many drifts toward the forced price: a per-deck plan-value
+  reading later); Multiversal Passage's "choose a basic land type. Then you may pay 2 life"
+  is a shock land the read misses (its tap is not the MayCost decline's own); the 15 modal
+  double-faced 3-life lands pay in full though a spell some of the time (and Disciple of
+  Freyalise's life reads its front face, the better face); Theorist's Sanctum's behold is
+  unread; a modal double-faced card's tapped land face pays the full price; Captivating
+  Crossroads's "first three turns" is not in the tree; a bounce land reads 0 until slice
+  A4; `Board.tapped_land_cost` / `tapped_land_net` stay unread; the unit is mana that had a
+  use, while the rest of `mana_made` counts mana made (the owner's decision 3: never added
+  until rocks are scaled by a measured use share).
 
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
   amendment "the measured keywords of a creature's body", with its fix round 1).**
