@@ -179,6 +179,12 @@ UNITS: tuple[str, ...] = (
 #: measured plus inferred, never summed).
 INFERRED = "inferred"
 
+#: The counter number's lower end, a part's name beside the lifted figure, and its
+#: word: INFO (``counter_impact.Part.lower_end``, the owner's decision 26), never added
+#: to the figure, never counted by coverage (the row's value is the figure's alone).
+LOWER_END = "lower end"
+LOWER_END_INFO = "INFO: lower end, one opponent a round; never added, never counted"
+
 #: A figure's status where its family records none for it (the removal, mana-made
 #: and token numbers: the backlog's "says for each input whether it is measured,
 #: carried or stated").
@@ -607,7 +613,10 @@ def _counter_read(
     """The measured stops, its input the curve's status, and the inferred term as a
     part apart (never added), its status :data:`INFERRED` whatever the curve: the
     number gives both parts the curve's status (``Part.status`` says which curve
-    was read), but the inferred term is a modelled share, never an observed stop."""
+    was read), but the inferred term is a modelled share, never an observed stop.
+    Beside each lifted part whose one-opponent reading differs from it, that reading
+    (:data:`LOWER_END`, INFO with :data:`LOWER_END_INFO`; the owner's decision 26):
+    a figure apart, never added, which no coverage row reads."""
     got = cn.spells_stopped(card, board)
     measured = got.measured
     status = (
@@ -615,12 +624,23 @@ def _counter_read(
         if measured.status == cn.UNSIZED
         else COUNTER_INPUT.get(measured.status, "stated")
     )
-    return (
-        Figure("measured", measured.value, SPELLS_STOPPED, status, measured.why),
+    parts = (("measured", measured, status), ("inferred", got.inferred, INFERRED))
+    figures = [
+        Figure(name, part.value, SPELLS_STOPPED, part_status, part.why)
+        for name, part, part_status in parts
+    ]
+    figures += [
         Figure(
-            "inferred", got.inferred.value, SPELLS_STOPPED, INFERRED, got.inferred.why
-        ),
-    )
+            f"{name} {LOWER_END}",
+            part.lower_end,
+            SPELLS_STOPPED,
+            part_status,
+            (LOWER_END_INFO,),
+        )
+        for name, part, part_status in parts
+        if part.lower_end is not None and part.lower_end != part.value
+    ]
+    return tuple(figures)
 
 
 def _cost_read(

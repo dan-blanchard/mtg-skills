@@ -199,6 +199,11 @@ LEGEND = (
         "number yet); no mark: measured."
     ),
     (
+        f"{fm.LOWER_END}, the counterspells on a board of several opponents: beside "
+        "a lifted figure, the same figure read with one opponent a round (INFO, never "
+        "added, never counted)."
+    ),
+    (
         "mana saved (from your side), the cost changes: + saves you mana or costs the "
         "opponents; - saves the opponents mana or costs you; each part apart (yours, "
         "theirs, a tax on them, a tax on you)."

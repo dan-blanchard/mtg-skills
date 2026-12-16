@@ -134,6 +134,36 @@ def test_the_lifted_read_by_hand(name, board, measured, inferred, mark):
     assert spells_stopped(test_card(name), LIMITED).measured.value < got.measured.value
 
 
+@pytest.mark.parametrize(
+    ("name", "measured", "inferred"),
+    [
+        # lambda with one opponent a round 1.0969 (against 1.3061 with three)
+        ("Counterspell", 0.505545, 0.170798),
+        # lambda 1.1041 (against 1.3537)
+        ("Essence Scatter", 0.726379, 0.032620),
+    ],
+)
+def test_the_lower_end_is_the_one_opponent_reading(name, measured, inferred):
+    """The owner's decision 26: beside each lifted part, INFO, the same part with ONE
+    opponent a round on the board's own timing (hand values: ``fix-round/
+    hand_fix.py``, ``hand-fix.txt``): below the figure on Commander, the figure
+    itself where the board has one opponent (Brawl), none where nothing is lifted
+    (limited)."""
+    card = test_card(name)
+    got = spells_stopped(card, COMMANDER)
+    assert got.measured.lower_end is not None
+    assert got.inferred.lower_end is not None
+    assert measured - _TOL < got.measured.lower_end < measured + _TOL
+    assert inferred - _TOL < got.inferred.lower_end < inferred + _TOL
+    assert got.measured.lower_end < got.measured.value
+    assert got.inferred.lower_end < got.inferred.value
+    brawl = spells_stopped(card, BRAWL)
+    assert brawl.measured.lower_end == brawl.measured.value
+    assert brawl.inferred.lower_end == brawl.inferred.value
+    limited = spells_stopped(card, LIMITED)
+    assert limited.measured.lower_end is limited.inferred.lower_end is None
+
+
 def test_the_limited_read_is_not_lifted():
     got = spells_stopped(test_card("Counterspell"), LIMITED)
     assert got.measured.status == MEASURED_OWN

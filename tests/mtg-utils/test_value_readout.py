@@ -289,6 +289,27 @@ def test_a_counterspells_inferred_stops_are_marked_inferred():
     assert vr.MARKS[fm.INFERRED] in vr.LEGEND[1]
 
 
+def test_a_lifted_counterspell_shows_its_lower_end_beside_never_counted():
+    """Counterspell on Commander (the owner's decision 26): beside each lifted part
+    its one-opponent reading, INFO, a part of its own; the coverage row's value is the
+    figure's alone. On Brawl (one opponent) the lower end is the figure: none shown."""
+    parts = _parts(_family(_read("Counterspell", COMMANDER), "counterspells"))
+    assert set(parts) == {
+        "measured", "inferred", "measured lower end", "inferred lower end",
+    }  # fmt: skip
+    lower = parts["measured lower end"]
+    assert 0.505545 - 1e-5 < lower.value < 0.505545 + 1e-5
+    assert lower.status == parts["measured"].status == "stated"
+    assert parts["inferred lower end"].status == fm.INFERRED
+    assert lower.words == parts["inferred lower end"].words == (fm.LOWER_END_INFO,)
+    row = fm.card_row(testkit.test_card("Counterspell"), COMMANDER)
+    values = [lk["value"] for lk in vr._family_rows(row, "countering")]
+    assert values == [parts["measured"].value]
+    assert any(fm.LOWER_END in line for line in vr.LEGEND)
+    brawl = _parts(_family(_read("Counterspell", im.BOARDS["brawl"]), "counterspells"))
+    assert set(brawl) == {"measured", "inferred"}
+
+
 def test_the_legend_explains_the_cost_numbers_sign():
     assert any(
         fm.MANA_SAVED in line and "+ saves you mana" in line for line in vr.LEGEND

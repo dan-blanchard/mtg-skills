@@ -52,10 +52,12 @@ with a chance over the board's opponents' turns), its own-turn casts times the
 reach ratio, both under the cap ``1 - never_castable``; the same group stop
 shares. Every part read so is STATED (:data:`LIFTED_STATUS`: the opposing mix
 and the opponents a round are stated), marked with the group's known answer
-(:func:`model_known_answer`). Not lifted (the design's A2.1d), each 0 with its
-word: PERMANENT (:data:`NOT_LIFTED_PERMANENT`) and a card whose first castable
-turn is not its mana value (:data:`NOT_LIFTED_COST`,
-:func:`cast_turn.cost_feature`).
+(:func:`model_known_answer`). Beside each lifted part its LOWER END (INFO,
+``Part.lower_end``; the owner's decision 26): the same part read with one
+opponent a round on the board's own timing, never added, never counted. Not
+lifted (the design's A2.1d), each 0 with its word: PERMANENT
+(:data:`NOT_LIFTED_PERMANENT`) and a card whose first castable turn is not its
+mana value (:data:`NOT_LIFTED_COST`, :func:`cast_turn.cost_feature`).
 
 Read by nothing. This module holds no number but 0 and 1: every value comes
 from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`).
@@ -169,11 +171,16 @@ _FLASH_TRIGGER = "flash_trigger"
 class Part:
     """One part of the number: its value (stops per seen copy), the status of
     what it read (``own curve, group's share``, ``carried``, ``unsized``) and its
-    words."""
+    words; on a lifted part, beside it, its ``lower_end``: INFO, the same part
+    read with ONE opponent a round on the board's own timing (the owner's
+    decision 26: the round's opponents fully correlated), never a part of the
+    number, never added to it, never counted by coverage; ``None`` where the
+    part is not lifted."""
 
     value: float = 0
     status: str = UNSIZED
     why: tuple[str, ...] = ()
+    lower_end: float | None = None
 
 
 @dataclass(frozen=True)
@@ -397,14 +404,18 @@ def own_on(curve: Curve, board: Board, turn: int) -> float:
     return got * _reach(board, turn) / limited if limited else 0
 
 
-def model_casts(group: str, curve: Curve, board: Board) -> float:
+def model_casts(
+    group: str, curve: Curve, board: Board, opponents: int | None = None
+) -> float:
     """The model's opponent-turn casts per seen copy over a game on ``board``
     (the design's A2.1 recursion), on ``curve``'s inflow and own-turn casts:
     per own turn t, the copies held ``H(t) = max(0, H(t-1) - C_opp(t-1) -
     C_own(t)) . R(t)/R(t-1) + a(t)``, cast on the opponents' turns after it
     with the chance ``q(t) = s(t) . (1 - (1 - pi(t) . u(t))^n)`` (open mana once
     a round, at least one of the round's ``n`` opponent turns offering a target
-    it is used on; the copy is used at most once), ``C_opp(t) = H(t) . q(t)``."""
+    it is used on; the copy is used at most once), ``C_opp(t) = H(t) . q(t)``.
+    ``opponents``: ``n`` in place of the board's (the lower end's ``1``)."""
+    n = board.opponents if opponents is None else opponents
     held = 0.0
     cast = 0.0
     total = 0.0
@@ -416,17 +427,17 @@ def model_casts(group: str, curve: Curve, board: Board) -> float:
         ) + curve.inflow.get(str(turn), 0)
         pieces = _round_pieces(group, turn)
         target = pieces["opportunity"] * pieces["use_floor"]
-        cast = held * pieces["open_share"] * (1 - (1 - target) ** board.opponents)
+        cast = held * pieces["open_share"] * (1 - (1 - target) ** n)
         total += cast
     return total
 
 
-def lift(group: str, curve: Curve, board: Board) -> float:
+def lift(group: str, curve: Curve, board: Board, opponents: int | None = None) -> float:
     """The model's ratio of ``board`` to limited on ``curve``'s inflow, the same
     pieces (the design's A2.1b, ``lambda_B``): only the ratio is read, never the
-    model's level."""
+    model's level. ``opponents``: the board's opponents a round in its place."""
     base = model_casts(group, curve, LIMITED)
-    return model_casts(group, curve, board) / base if base else 0
+    return model_casts(group, curve, board, opponents) / base if base else 0
 
 
 @functools.cache
@@ -463,12 +474,15 @@ def lift_mark(group: str) -> str:
     return f"lifted: model off by {rebuilt / measured - 1:+.1%} on limited"
 
 
-def lifted_casts(group: str, curve: Curve, board: Board) -> tuple[float, float, bool]:
+def lifted_casts(
+    group: str, curve: Curve, board: Board, opponents: int | None = None
+) -> tuple[float, float, bool]:
     """(opponent-turn, own-turn) casts per seen copy on ``board``: limited's
     opponent-turn casts times :func:`lift`, its own-turn casts rescaled by the
     reaches; both scaled down together where they pass the cap ``1 -
-    never_castable`` (the third: whether they did)."""
-    opp = sum(curve.opp.values()) * lift(group, curve, board)
+    never_castable`` (the third: whether they did). ``opponents``: the
+    opponents a round in place of the board's (the lower end reads ``1``)."""
+    opp = sum(curve.opp.values()) * lift(group, curve, board, opponents)
     own = sum(own_on(curve, board, turn) for turn in _turns())
     cap = 1 - curve.never
     if opp + own > cap:
@@ -563,31 +577,35 @@ def link_parts(
 ) -> tuple[Part, Part]:
     """(MEASURED, INFERRED) of one counted link over ``curve``: on a board the
     inputs file does not mark measured, over the curve lifted
-    (:func:`lifted_casts`), STATED and marked."""
+    (:func:`lifted_casts`), STATED and marked, each with its lower end (INFO,
+    :class:`Part`): the same casts lifted with one opponent a round."""
     share = counter_input()["groups"][group]["stop_share_per_cast"]
+    own_turn = share["own_turn"]
     chance, marks = _chance(link, curve, board)
+
+    def terms(opp: float, own: float) -> tuple[float, float]:
+        return (
+            opp * share["opp_turn"]["measured"] * chance,
+            (opp * share["opp_turn"]["inferred"] + own * own_turn["inferred"]) * chance,
+        )
+
     status = CARRIED if marks else curve.status
+    lower: tuple[float | None, float | None] = (None, None)
     if _measured_board(board):
         opp = sum(curve.opp.values())
         own = sum(curve.own.values())
     else:
         opp, own, capped = lifted_casts(group, curve, board)
+        one_opp, one_own, _capped = lifted_casts(group, curve, board, opponents=1)
+        lower = terms(one_opp, one_own)
         status = LIFTED_STATUS
         marks = (*marks, lift_mark(group), *(("capped: never castable",) * capped))
-    measured = Part(
-        opp * share["opp_turn"]["measured"] * chance,
-        status,
-        (*curve.marks, *marks),
-    )
-    own_turn = share["own_turn"]
+    value_measured, value_inferred = terms(opp, own)
+    measured = Part(value_measured, status, (*curve.marks, *marks), lower[0])
     inferred_marks = [*curve.marks, *marks]
     if own_turn.get("status", _REDERIVED) != _REDERIVED:
         inferred_marks.append(f"own-turn share: {own_turn['status']}")
-    inferred = Part(
-        (opp * share["opp_turn"]["inferred"] + own * own_turn["inferred"]) * chance,
-        status,
-        tuple(inferred_marks),
-    )
+    inferred = Part(value_inferred, status, tuple(inferred_marks), lower[1])
     return measured, inferred
 
 
