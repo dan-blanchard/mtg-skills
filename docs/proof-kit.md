@@ -484,8 +484,17 @@ of its own, kind `body`, per creature card (the front face: a vanilla creature i
 covered row), its family named `presence` (the token links are `body`). A sized body is A, its input the number's status (`carried` off limited's
 board, printed apart as stated is); an unread body (a drawback, a star or X size, a
 Vehicle) is Z with its reason word. The body's kind reads flying and reach, so a Flying or
-Reach keyword row on the body's face is covered by the body where the body is sized; the
-other combat keywords stay uncovered until the body family reads them.
+Reach keyword row on the body's face is covered by the body where the body is sized. The
+body number also prices the measured keywords (body slice 2: `body_presence.keyword_columns`,
+the number's own set, carried by the card row as `body.keywords`, each with its input:
+stated where a turn the copy can be out reads a "no rate offered" band at its cautious end,
+else the body's status), so a Menace, Deathtouch, Trample, Vigilance, Lifelink, First
+strike, Double strike or Defender row on a sized body is covered by the body too (printed
+lifelink by the owner's "measured figure alone"; a lifelink the card grants is another unit's
+row and stays the life family's). Haste on a sized body, and every one of those keywords on
+an unread body, is Z with the body's reason word (`body.keyword_reasons`). A keyword the
+card only names counts as printed: phase's keyword list is the record's and the tree cannot
+tell them apart (the body slice 2 amendment's stop).
 
 **The classification** (`_proof_kit/coverage.py`, `classify`: a pure function of one
 card's rows) puts each ability in the first class that applies:

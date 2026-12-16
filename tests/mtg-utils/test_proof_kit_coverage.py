@@ -159,8 +159,10 @@ def test_a_keyword_its_own_unit_carries_is_counted_once():
 def test_a_keyword_phase_lists_twice_is_one_ability():
     row = _row("Akroma, Angel of Fury")
     assert any(k["dup"] for k in row["keywords"])
-    groups = [a.group for a in _kw_rows(cv.classify(row))]
-    assert len(groups) == len(set(groups))
+    # one row a keyword: a covered row names it in ``keyword`` (its group is "A"),
+    # an unread one in its group ("keyword:<name>")
+    names = [a.keyword or a.group for a in _kw_rows(cv.classify(row))]
+    assert len(names) == len(set(names))
 
 
 @pytest.mark.parametrize(
@@ -183,7 +185,6 @@ def test_a_line_that_needs_a_reading_is_uncovered_in_a_class_of_its_own(name, su
 @pytest.mark.parametrize(
     ("name", "sub"),
     [
-        ("Wall of Omens", "N1 restriction on the card itself"),
         ("Toski, Bearer of Secrets", "N1 restriction on the card itself"),
         ("Aether Figment", "N2 kicker or additional-cost line"),
         ("Teferi's Protection", "N3 a spell's own exile line"),
@@ -530,12 +531,75 @@ def test_a_creature_s_body_is_a_row_of_its_own():
 
 
 def test_the_body_reads_flying_and_reach():
-    """Serra Angel's Flying row is read by the body's kind; Vigilance is not yet."""
+    """Serra Angel's Flying row is read by the body's kind (slice 1)."""
     rows = {a.keyword: a for a in _abilities("Serra Angel") if a.unit == -1}
     assert rows["Flying"].cls == cv.A
     assert rows["Flying"].families == cv.PRESENCE
-    assert [a.group for a in _abilities("Serra Angel")].count("keyword:Vigilance") == 1
     assert {a.keyword: a for a in _abilities("Giant Spider")}["Reach"].cls == cv.A
+
+
+def _kw(name: str) -> dict[str, cv.Ability]:
+    return {a.keyword: a for a in _kw_rows(_abilities(name))}
+
+
+def test_a_measured_keyword_is_covered_by_the_body_number():
+    """Body slice 2: Colossal Dreadmaw's Trample row is priced by the body number
+    (``body_presence.keyword_columns``), its input stated (a six-drop is out in
+    trample's "no rate offered" bands 7-12, read at their cautious end); Serra
+    Angel's Vigilance likewise; the card is covered."""
+    trample = _kw("Colossal Dreadmaw")["Trample"]
+    assert (trample.cls, trample.families, trample.input) == (
+        cv.A,
+        cv.PRESENCE,
+        "stated",
+    )
+    assert _kw("Serra Angel")["Vigilance"].families == cv.PRESENCE
+    assert cv.card_class(_abilities("Colossal Dreadmaw")) == "covered"
+
+
+def test_printed_lifelink_is_the_body_number_s_and_a_granted_one_is_not():
+    """The owner's "measured figure alone": Vampire Nighthawk's printed Lifelink row
+    is the body number's (every lifelink band held, so its input is the body's own:
+    carried off limited); Alabaster Mage, which grants lifelink with an activated
+    ability and prints none, has no keyword row for it and its ability's row is no
+    presence row (the life family keeps a granted lifelink)."""
+    lifelink = _kw("Vampire Nighthawk")["Lifelink"]
+    assert (lifelink.cls, lifelink.families, lifelink.input) == (
+        cv.A,
+        cv.PRESENCE,
+        "carried",
+    )
+    mage = _abilities("Alabaster Mage")
+    assert "Lifelink" not in {a.keyword for a in mage}
+    assert all(a.families != cv.PRESENCE for a in mage if a.unit >= 0)
+
+
+def test_defender_is_priced_by_the_body_number_not_a_no_value_line():
+    """Body slice 2 reads defender's measured (negative) rent, so Wall of Omens'
+    Defender row is the body number's (the coordinator's registry round), no longer
+    the no-value list's "restriction on the card itself"."""
+    defender = _kw("Wall of Omens")["Defender"]
+    assert (defender.cls, defender.families) == (cv.A, cv.PRESENCE)
+
+
+def test_haste_is_not_covered_and_says_why():
+    """Haste is not read (slice 4): Goblin Guide's Haste row is Z with the body
+    number's reason word, the body itself covered."""
+    haste = _kw("Goblin Guide")["Haste"]
+    assert haste.cls == cv.Z
+    assert haste.reasons == (
+        "presence: haste: not read (its arrival-turn attack is slice 4)",
+    )
+
+
+def test_a_keyword_on_an_unread_body_is_not_covered():
+    """Ball Lightning sacrifices itself at the end step: a drawback body the
+    number leaves unread, so its Trample and Haste rows are Z with the body's
+    reason word."""
+    rows = _kw("Ball Lightning")
+    for kw in ("Trample", "Haste"):
+        assert rows[kw].cls == cv.Z, kw
+        assert rows[kw].reasons == ("presence: sacrifices itself",), kw
 
 
 def test_an_unread_body_is_a_link_no_number_counts():

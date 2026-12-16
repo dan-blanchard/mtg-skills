@@ -361,5 +361,11 @@ def test_nothing_reads_the_number():
             or "body_presence_input" in text
         )
     )
-    # card_reads keys its sidecar on the facts module; impact holds the loader
-    assert readers == ["_analysis/card_reads.py", "_analysis/links/impact.py"]
+    # card_reads keys its sidecar on the facts module; impact holds the loader;
+    # the proof kit's coverage worker measures which rows the number counts (a
+    # developer tool, never on the tuner's path)
+    assert readers == [
+        "_analysis/card_reads.py",
+        "_analysis/links/impact.py",
+        "_proof_kit/workers/coverage.py",
+    ]

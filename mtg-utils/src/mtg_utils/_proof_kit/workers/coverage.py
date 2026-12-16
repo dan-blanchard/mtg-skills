@@ -241,7 +241,53 @@ def _body(card: dict) -> dict | None:
         "marks": list(got.marks),
         "flying": bool(body.flying),
         "reach": bool(body.reach),
+        **_body_keywords(card, body, got),
     }
+
+
+#: The input status of a measured keyword's rent that stands on a "no rate offered"
+#: band cell (its cautious end, the owner's decision 2): stated.
+_STATED = "stated"
+
+
+def _body_keywords(card: dict, body, got) -> dict:
+    """The printed keywords the body number prices (body slice 2,
+    ``body_presence.keyword_columns``, the number's own set: never retyped here)
+    with each one's input: stated where a turn the copy can be out reads a stated
+    cell (the cautious end), else the body's own status (measured, or carried off
+    the board it was measured on); and the printed keywords it knows and does not
+    read, each with its reason word: haste on a body it reads (slice 4), every one
+    of them on a body it leaves unread (the body's reason). A keyword a card only
+    names reads as printed (phase's keyword list is the record's; the tree cannot
+    tell them apart: the body slice 2 amendment's stop). A target older than body
+    slice 2 gives neither."""
+    if not hasattr(bp, "keyword_columns"):
+        return {}
+    # the measured columns the number leaves unread (haste: the owner's decision 1),
+    # each named in the inputs file as the printed keyword it measures
+    columns = set(bp.body_presence_input()["keywords"]["yours"])
+    unread = columns - set(bp.KEYWORD_COLUMNS.values())
+    printed = [
+        k for k in sorted(body.keywords) if k in bp.KEYWORD_COLUMNS or k in unread
+    ]
+    if got.unread or got.status == "unread":
+        word = f"{PRESENCE}: {got.unread or '0'}"
+        return {"keywords": {}, "keyword_reasons": dict.fromkeys(printed, word)}
+    reasons = {k: f"{PRESENCE}: {bp.HASTE_MARK}" for k in printed if k in unread}
+    read = set(bp.keyword_columns(body))
+    turns = [t for t, w in bp.weights(card, bp.read_on(BOARD)) if w > 0]
+    inputs = {}
+    for keyword in printed:
+        column = bp.KEYWORD_COLUMNS.get(keyword)
+        if column not in read:
+            continue
+        stated = any(bp.keyword_status("yours", column, t) == _STATED for t in turns)
+        inputs[keyword] = _STATED if stated else got.status
+    return {"keywords": inputs, "keyword_reasons": reasons}
+
+
+#: The presence family's name in a reason word (the classifier's ``PRESENCE``).
+PRESENCE = "presence"
 
 
 try:  # a family a target tree older than its merge does not have (main b1e81d10)

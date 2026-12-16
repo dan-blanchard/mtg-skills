@@ -507,6 +507,43 @@ def _body(card: dict, rules: Rules) -> Ability | None:
     )
 
 
+def _body_keyword(
+    card: dict, body: Ability | None, face: str, kw: str
+) -> Ability | None:
+    """A printed keyword row the creature-body family answers, or None.
+
+    Covered (A, the body's family): flying or reach where the body's kind reads it
+    (slice 1), and a measured keyword the body number prices (slice 2: the worker's
+    ``body.keywords``, read from ``body_presence.keyword_columns``, the number's own
+    set), its input the keyword's own: stated where a turn the copy can be out reads
+    a band at its cautious end, else the body's (measured, or carried off the board
+    it was measured on). Printed lifelink is one of them (the owner's "measured
+    figure alone"); a lifelink the card grants, or a combat-damage life trigger, is
+    another unit's row and stays the life family's. Not covered (Z, with its reason
+    word): haste on a body it reads (slice 4), and every keyword it knows on a body
+    it leaves unread (a drawback, a star or X size: the body's reason word). A
+    keyword the card only names counts as printed: phase's keyword list is the
+    record's and the tree cannot tell them apart (the body slice 2 amendment's
+    stop). Every other keyword row is not the body family's."""
+    b = card.get("body")
+    if body is None or not b or face != body.face:
+        return None
+    n = norm(kw)
+    if body.cls == A:
+        if n in ("flying", "reach") and b.get(n):
+            return replace(body, unit=-1, keyword=kw)
+        status = (b.get("keywords") or {}).get(n)
+        if status:
+            return replace(body, unit=-1, keyword=kw, input=status)
+    why = (b.get("keyword_reasons") or {}).get(n)
+    if why:
+        sub = f"Z its number does not count it: {why}"
+        return Ability(
+            face, -1, Z, sub, sub, PRESENCE, 0.0, "", keyword=kw, reasons=(why,)
+        )
+    return None
+
+
 def _type_rule(u: dict) -> bool:
     """A replacement that puts the counter a card type's own rule gives
     (``TYPE_RULE_COUNTERS``) on the card itself, on a face of that type."""
@@ -896,11 +933,10 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     body = _body(card, rules)
     for k, links in keyword_rows:
         kw, face = k["keyword"], k["face"]
-        if body is not None and body.cls == A and face == body.face:
-            reads = card["body"].get(norm(kw)) if norm(kw) in ("flying", "reach") else 0
-            if reads:  # the body's kind reads it: its keyword row is the body's
-                out.append(replace(body, unit=-1, keyword=kw))
-                continue
+        priced = _body_keyword(card, body, face, kw)
+        if priced is not None:
+            out.append(priced)
+            continue
         a = _a_class(links, rules)
         if a is not None:
             cls, sub, fams, total, best = a
