@@ -890,6 +890,8 @@ def test_a_rock_or_ramp_link_is_sized_in_mana_that_had_a_use(name, status):
         # a Treasure stock: stated
         ("Big Score", "stated"),
         ("Smothering Tithe", "stated"),
+        # a permanent with a Treasure's own ability (G200): the same stock, stated
+        ("Lotus Petal", "stated"),
     ],
 )
 def test_a_ritual_or_a_treasure_link_is_sized_in_mana_that_had_a_use(name, status):
@@ -916,7 +918,7 @@ def test_a_ritual_or_a_treasure_link_is_sized_in_mana_that_had_a_use(name, statu
             "Dauntless Scrapbot",
             "unsized: a token that puts a land (a Lander): not in this slice",
         ),
-        ("Lotus Petal", "unsized: one-shot mana a permanent adds: not in the table"),
+        ("Goldhound", "unsized: one-shot mana a permanent adds: not in the table"),
         ("Exploration", "an extra land play or a land from the hand: slice M3's"),
         ("Delighted Halfling", "unsized: restricted mana: not in the table"),
         ("Eldrazi Temple", "a land's own extra mana: slice M5's"),

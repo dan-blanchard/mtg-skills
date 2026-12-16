@@ -753,9 +753,36 @@ def _had_a_use(
 
 
 def holds_itself(link: ManaLink) -> bool:
-    """A mana token that spends itself (a Treasure, Gold; CR 111.10a): read in
-    mana that had a use as a stock held from turn to turn (:func:`_held_tokens`)."""
-    return link.kind == "token" and link.spends_itself
+    """A mana token that spends itself (a Treasure, Gold; CR 111.10a), or a
+    permanent whose own ability is a Treasure's (:func:`spent_as_a_treasure`):
+    read in mana that had a use as a stock held from turn to turn
+    (:func:`_held_tokens`)."""
+    return (link.kind == "token" and link.spends_itself) or spent_as_a_treasure(link)
+
+
+def spent_as_a_treasure(link: ManaLink) -> bool:
+    """A permanent's own ability of a Treasure's structure (the coordinator's
+    G200 of 2026-12-16; CR 111.10a: "{T}, Sacrifice this token: Add one mana of
+    any color."): an activated ability whose cost taps the permanent and spends
+    it, asking no mana, that adds one mana and nothing the link's facts qualify
+    (no restriction, condition, count or X), on the card's own front face (not
+    granted, not reached by transforming): Lotus Petal. A creature that spends
+    itself for mana (Goldhound) is a body as well, never this kind."""
+    return (
+        link.kind == "mana"
+        and link.delivery == "activated"
+        and not link.repeatable
+        and link.tap
+        and link.spends_itself
+        and link.amount == 1
+        and link.mana_in == 0
+        and not link.creature
+        and not link.back_face
+        and not link.restricted
+        and not link.conditional
+        and not link.counted
+        and not link.x
+    )
 
 
 def _opponents_turns(link: ManaLink, board: Board) -> float:

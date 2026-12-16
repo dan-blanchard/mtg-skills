@@ -333,7 +333,7 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
     [
         ("Dauntless Scrapbot", mu.LANDER),
         ("Thran Spider", mu.RESTRICTED),
-        ("Lotus Petal", mu.ONE_SHOT),
+        ("Goldhound", mu.ONE_SHOT),
         ("Eldrazi Temple", mu.LAND_EXTRA),
         ("Beastcaller Savant", mu.RESTRICTED),
         ("Mana Flare", mu.SYMMETRIC),
@@ -480,6 +480,29 @@ def test_a_treasure_made_on_an_opponents_turn_is_held_from_the_next(monkeypatch)
     assert later < mu.mana_with_a_use(card, COMMANDER).yours
 
 
+#: Lotus Petal by the Treasure's stock (G200), the fix round's ``hand_fix.py``: mana
+#: that had a use, limited then Commander
+PETAL = (0.5305, 0.6814)
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_a_permanent_with_a_treasures_own_ability_is_held_as_a_treasure(board):
+    """G200: Lotus Petal's "{T}, Sacrifice this artifact: Add one mana of any color."
+    is a Treasure's own ability (CR 111.10a), read by its structure: one mana held from
+    the turn the Petal is cast, spent on the first turn it has a use, stated."""
+    card = _card("Lotus Petal")
+    (link,) = mi.counted_links(card)
+    assert mi.spent_as_a_treasure(link)
+    assert mi.holds_itself(link)
+    got = mu.mana_with_a_use(card, board)
+    want = PETAL[board is COMMANDER]
+    assert want * 0.995 < got.yours < want * 1.005
+    assert got.yours < got.made
+    assert mu.HELD in {w for w, _verb in got.left}
+    assert got.status == "stated"
+    assert mu.link_used(link, card, board) == (pytest.approx(got.yours), mu.HELD)
+
+
 def test_a_token_makers_casts_hold_every_use_of_the_maker():
     """G199: the stock is read one cast at a time; the casts' uses, each weighted by
     the share of games that cast the card then, are the card's uses over a game."""
@@ -532,13 +555,16 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
         ("Malevolent Rumble", mu.CREATURE_TOKEN),
         ("Dauntless Scrapbot", mu.LANDER),
         ("Cabal Ritual", mu.RITUAL_CONDITION),
-        ("Lotus Petal", mu.ONE_SHOT),
+        ("Goldhound", mu.ONE_SHOT),
+        ("Simian Spirit Guide", mu.ONE_SHOT),
     ],
 )
 def test_what_m2_leaves_unsized_keeps_its_word(name, word):
     """A Powerstone's restricted mana (decision 20's slice), an Eldrazi Spawn (a body
-    the run never counted as extra mana), a Lander, Cabal Ritual's threshold arm and
-    Lotus Petal read 0 for that link, with their words, though mana_made sizes them."""
+    the run never counted as extra mana), a Lander, Cabal Ritual's threshold arm, and
+    a creature that spends itself for one mana (Goldhound tapped and sacrificed,
+    Simian Spirit Guide exiled from the hand: a body too, G200) read 0 for that link,
+    with their words, though mana_made sizes them."""
     card = _card(name)
     got = mu.mana_with_a_use(card, LIMITED)
     assert word in {w for w, _verb in got.left}

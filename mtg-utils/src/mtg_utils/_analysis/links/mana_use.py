@@ -64,10 +64,12 @@ FOURTH = "unmeasured: the fourth extra mana and beyond"
 #: nothing (G196): the run counts out the lands that arrived that turn, so the table
 #: has no cell for it (Nature's Lore).
 ARRIVAL = "unmeasured: an untapped land's mana on the turn it arrives"
-#: A part of a sized link: mana tokens that spend themselves (a Treasure, Gold),
-#: read as a stock held from turn to turn (the design's 2.4): stated (a held
-#: token's turns independent in the hazard; the expected held count read between
-#: the two whole rows of the table).
+#: A part of a sized link: mana tokens that spend themselves (a Treasure, Gold)
+#: and a permanent with a Treasure's own ability (Lotus Petal, G200), read as a
+#: stock held from turn to turn (the design's 2.4), one stock a cast with a use's
+#: chance on what is put in (G199): stated (a held token's turns independent in
+#: the hazard; the expected held count read between the two whole rows of the
+#: table).
 HELD = "stated: mana tokens held as one stock"
 #: A creature token sacrificed for mana (an Eldrazi Spawn or Scion): the run counts
 #: a Treasure or Gold token as extra mana, never such a body (the owner's decision
@@ -84,9 +86,14 @@ POOLED = "measured, pooled over turns"
 #: A ritual whose mana a stated condition gates (Cabal Ritual's threshold): the
 #: run's ritual share is of every ritual cast, never of a condition met.
 RITUAL_CONDITION = "unsized: a ritual's mana under a condition: not in the table"
-#: Mana a permanent or an ability adds once (Lotus Petal, a Treasure's granted
-#: "Sacrifice: add two"): the run's rituals are spells only (cast as an instant or
-#: a sorcery), and its table counts no such source.
+#: Mana a permanent or an ability adds once in any shape but a Treasure's own
+#: ability (a trigger, a granted or loyalty ability, a creature that spends
+#: itself, more than one mana, mana asked: Goldspan Dragon's granted "Sacrifice:
+#: add two"): the run's rituals are spells only (cast as an instant or a sorcery)
+#: and it counted a Treasure or Gold token, never a nontoken permanent that
+#: spends itself for mana. A permanent whose own ability is a Treasure's (Lotus
+#: Petal) is read by the Treasure's stock (``mana_impact.spent_as_a_treasure``,
+#: G200), stated.
 ONE_SHOT = "unsized: one-shot mana a permanent adds: not in the table"
 #: An extra land play, or a land put from your hand: slice M3's, at the seam.
 LAND_PLAY = "an extra land play or a land from the hand: slice M3's"
@@ -170,7 +177,10 @@ def link_word(link: ManaLink) -> str:
         return ""
     if link.kind == "mana" and not link.repeatable:
         # a ritual (the design's 2.5): a one-shot mana link a spell delivers, as
-        # the run held its turns out
+        # the run held its turns out; a permanent with a Treasure's own ability,
+        # the Treasure's stock (G200)
+        if mi.spent_as_a_treasure(link):
+            return ""
         if link.delivery != "spell":
             return ONE_SHOT
         return RITUAL_CONDITION if link.conditional else ""
