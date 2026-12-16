@@ -267,10 +267,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   on Brawl and Commander, the model's known answer pooled by group, ±10%), C3 (the stated
   readings: returning, ability, repeating and later counters, conditional counters), C4
   (narrowed arms), C5 (ward, becomes-target: the body family's), C6 (the exile from the
-  stack). Unsized until C4: every narrowed counter whose arms admit no creature spell (25
-  of the 36 played: Dispel, Negate, Spell Snare, Swan Song, Tale's End …), since the
-  NARROWED share is its creature counters'; C4 needs the run's stop share split by what
-  the counter admits. Known wrong: Hydroblast and Pyroblast at MODAL's pooled 0.209; Pact
+  stack). Unsized until C4: every narrowed counter with no spell arm naming Creature (26
+  of the 36 played: Dispel, Negate, Disdainful Stroke, Spell Snare, Swan Song, Tale's End
+  …), since the NARROWED share is its creature counters'; C4 reads the run's split by what
+  the counter admits (`impact/counterspell-inputs/report.txt` section 1h). Known wrong: Hydroblast and Pyroblast at MODAL's pooled 0.209; Pact
   of Negation's payment unread; the two-faced mark's wording predates the run's faces fix.
 - **The job read's `unconditional`: what the fight slice left (ADR-0070's amendment "the job
   read's 'unconditional': a fight is none").** A fight, a bite and a subtype are

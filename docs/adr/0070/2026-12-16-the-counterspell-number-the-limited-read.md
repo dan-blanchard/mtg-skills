@@ -55,7 +55,11 @@ mana value 2): its own-turn inferred share per cast 0.2030 to 0.3211, its headli
 0.5640 + 0.0309 to 0.5698 + 0.0318. RE-DERIVED, EQUAL
 (`~/mtg/tuner-work/cause-graph/impact/rederive-counterspell-faces/answer.txt`, blind: 3,793
 of 11,814 = 0.321060). Nothing is held for the flaw; the file says so (`faces_fix`). The
-file before and after the fix: `counter-number-c1/faces-fix-changes.txt`.
+file before and after the fix: `counter-number-c1/faces-fix-changes.txt`. The run json was
+rewritten after the file was first written, when the report gained section 1h (the NARROWED
+split by what a counter admits), with no value changed: the script re-run on it gives 0
+numeric differences (`counter-number-c1/repin-round-2.txt`), its new sha256 and
+`report.txt` in `meta.sources`, and `meta.narrowed_split` noting that slice C4 reads it.
 
 The script's six known answers all pass (`counter-number-c1/known-answers.txt`): (1) each
 group's stops per seen copy from `stops.csv`, and as casts times shares, equal the run json
@@ -97,14 +101,16 @@ counter face's. PERMANENT reads its flash-trigger cards' own curves or their poo
 (98,272 copies). A NARROWED counter reads the group only as a creature counter
 (`counter_impact.counters_creature_spells`, the review of C1, D): one of its spell arms
 names Creature among its card types (Essence Scatter; Strix Serenade's "artifact, creature,
-or planeswalker"; Stern Scolding), or names no card type and asks only a mana value floor
-(`Cmc:GE:N`: Disdainful Stroke's "mana value 4 or greater", mostly creatures in limited).
-An arm asking no type and nothing else (Highly Illogical's kicked "counter target spell",
-a hard counter's population), a mana value ceiling or exact value (Spell Snare's
-`Cmc:EQ:2`, Minor Misstep's `Cmc:LE:1`), a "non-" type (Negate's `Non:Creature`, Faerie
-Trickery's `Non:Faerie`), a target of the spell's own (Keep Safe's `Targets`) or another
-card type (Dispel's Instant) is not: the link reads 0 with "unsized: narrowed arms (C4)",
-own curve or not, since the share is the group's. Then MEASURED = Σ opponent-turn casts × the group's measured share per
+or planeswalker"; Stern Scolding). An arm naming no card type, whatever else it asks, is
+not: nothing (Highly Illogical's kicked "counter target spell", a hard counter's
+population), a mana value floor, ceiling or exact value (Disdainful Stroke's `Cmc:GE:4`:
+the run's class by mana value reads 0.714 measured a cast and the card itself 0.718, where
+the group's 0.910 read it 27% over, report section 1h; Spell Snare's `Cmc:EQ:2`, Minor
+Misstep's `Cmc:LE:1`), a "non-" type (Negate's `Non:Creature`, Faerie Trickery's
+`Non:Faerie`) or a target of the spell's own (Keep Safe's `Targets`); nor an arm of another
+card type (Dispel's Instant): the link reads 0 with "unsized: narrowed arms (C4)", own curve
+or not, since the share is the group's. Every kept card's own share in section 1h is within
+about 7% of the group's. Then MEASURED = Σ opponent-turn casts × the group's measured share per
 cast; INFERRED = Σ opponent-turn casts × the inferred share + Σ own-turn casts × the
 own-turn inferred share (PERMANENT's 0). No delivered share; none for a cast elsewhere;
 the one condition value for a condition of the link's own, or another player's decision,
@@ -125,23 +131,25 @@ on slice C2". An unmeasured adventure or split counter carries the design's mark
 
 ### The census (`counter-number-c1/census/`)
 
-780 cards hold a counter link (757 legal, 360 played). Sized on limited: 296 (147 played,
-0.022 of play weight): HARD 118 (median 0.424), SOFT 82 (0.486), MODAL 49 (0.299),
-NARROWED 32 (0.570), PERMANENT 15 (0.268); own curves 70, cells 93, pooled 133. Unsized: 484
-(OTHER 307, PERMANENT 95 used later, NARROWED 77 by its arms, RETURNING 5); words:
-protection 273 cards, used later 95, narrowed arms 78, ability counter 25, no value 8,
-unread 6, returning 5. Sized on Brawl: 0. The narrowed rule moved 77 cards from a value to
-0 (`counter-number-c1/movers.txt`, each with its value before), 25 of them played, and no
-other card moved; of the 36 played narrowed counters 11 are kept (Essence Scatter 0.658,
-Glorious Gale 0.597, Long River's Pull 0.569, Essence Capture 0.552, Stern Scolding 0.519,
-Disdainful Stroke 0.480 on their own curves; Exclude, Hornswoggle, Trap Essence, Strix
-Serenade, No Escape 0.570 on the pool) and 25 go unsized: Tale's End, Dovin's Veto,
+780 cards hold a counter link (757 legal, 360 played). Sized on limited: 295 (146 played,
+0.021 of play weight): HARD 118 (median 0.424), SOFT 82 (0.486), MODAL 49 (0.299),
+NARROWED 31 (0.570), PERMANENT 15 (0.268); own curves 69, cells 93, pooled 133. Unsized: 485
+(OTHER 307, PERMANENT 95 used later, NARROWED 78 by its arms, RETURNING 5); words:
+protection 273 cards, used later 95, narrowed arms 79, ability counter 25, no value 8,
+unread 6, returning 5. Sized on Brawl: 0. The narrowed rule moved 78 cards from a value to
+0 (`counter-number-c1/movers.txt` and `movers-round-2.txt`, each with its value before), 26
+of them played, and no other card moved; of the 36 played narrowed counters 10 are kept
+(Essence Scatter 0.658, Glorious Gale 0.597, Long River's Pull 0.569, Essence Capture 0.552,
+Stern Scolding 0.519 on their own curves; Exclude, Hornswoggle, Trap Essence, Strix
+Serenade, No Escape 0.570 on the pool) and 26 go unsized: Disdainful Stroke 0.480 (its own
+curve; fix round 2), Tale's End, Dovin's Veto,
 Spider-Sense, Highly Illogical, Bind to Secrecy, Keep Safe (0.579, the cell); Force of
 Negation, Spell Snare, Swan Song, Unwind, Dispel, Machinist's Dismissal, Hypnotic Sprite //
 Mesmeric Glare, Louisoix's Sacrifice, Minor Misstep, Faerie Trickery, Fierce Guardianship,
 Not of This World, Rebuff the Wicked, Sapphire Dragon // Psionic Pulse (0.570, the pool);
 Annul 0.501, Consign to Memory 0.462, Negate 0.377, An Offer You Can't Refuse 0.307,
-Hindering Light 0.267 (their own curves): the review's two lists.
+Hindering Light 0.267 (their own curves): the review's two lists, with Disdainful Stroke
+moved from the first to the second.
 
 ### The hand values (`counter-number-c1/hand.py`, from the file alone)
 
@@ -154,14 +162,14 @@ On limited, measured + inferred: Counterspell (own) 0.460885 + 0.146789; Essence
 ### The proof
 
 `test_links_counter_inputs.py`, `test_links_counter_impact.py` (the hand values, the words,
-the narrowed rule on Dispel, Negate, Essence Scatter and Disdainful Stroke, the condition
+the narrowed rule on Dispel, Negate, Disdainful Stroke and Essence Scatter, the condition
 value on Dispelling Exhale's own curve and on Pyroblast's pool, a synthetic cell for the
 support rule, Lunar Force), the flash test in `test_links_countering.py`, the coverage
 tests (the countering family now has a number). Two of the review's mutations survive: the
 card threshold, which no real cell distinguishes, and a PERMANENT with no flash (Lunar
-Force); each is pinned by a test. Twenty-three mutations, each failing its test
-(`counter-number-c1/mutations.txt`). The quick comparison against the baseline `09dff1b6`
-(main `402550f6`; `counter-number-c1/quick-verdict-2.txt`): nothing the tuner reads moves
+Force); each is pinned by a test. Twenty-three mutations, each failing its test, and the
+mana value floor clause restored fails Disdainful Stroke's (`counter-number-c1/mutations.txt`). The quick comparison against the baseline `09dff1b6`
+(main `402550f6`; `counter-number-c1/quick-verdict-3.txt`, after fix round 2): nothing the tuner reads moves
 (numbers, card basics, lanes, need pages; LINK FACTS 0 cards, since the kit's facts worker
 dumps the leave, draw, mana and token links, not the counter links). The counter links' own
 facts, every field of every link on the whole bulk, main `402550f6` against this branch
@@ -171,9 +179,10 @@ pass (`counter-number-c1/standing-checks-*.txt`).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-1. 25 of the 36 played narrowed counters are unsized until slice C4, which needs the run's
-   stop share split by what the counter admits (the coordinator is asking the runner for
-   it).
+1. 25 of the 36 played narrowed counters (26 with Disdainful Stroke) are unsized until slice
+   C4, which reads the run's stop shares by what the counter admits (`report.txt` section
+   1h: creature only 0.970, noncreature 0.244, by mana value 0.714, a noncreature permanent
+   type 0.854, mixed 0.744, measured a cast).
 2. On Brawl and Commander it reads 0 until slice C2 lifts limited's read (A7.1); the
    coverage headline gains nothing in C1, since a 0 is never covered.
 3. MEASURED and INFERRED are separate parts; the inferred stops were never seen.
