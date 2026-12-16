@@ -112,8 +112,12 @@ from mtg_utils._analysis.links.impact import (
     weighed_outcomes,
 )
 from mtg_utils._analysis.links.life import LifeLink
-from mtg_utils._analysis.links.mana import KINDS as MANA_KINDS
-from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
+from mtg_utils._analysis.links.mana import (
+    KINDS,
+    TAPPED_ENTRY,
+    ManaLink,
+    card_mana_links,
+)
 from mtg_utils._analysis.links.outcomes import never
 from mtg_utils._card_ir.crosswalk.reads import (
     GIVER_CHOSEN,
@@ -465,6 +469,12 @@ def is_sacrifice_outlet(card: dict) -> bool:
 #: enchanted land). Only another player's (a gift of a Treasure, Generous
 #: Plunderer's second Treasure) is not.
 _CAN_BE_YOURS: frozenset[str] = frozenset({"yours", "each", "either"})
+
+
+#: The mana family's kinds that make mana or a land available: every kind but a
+#: land's own tapped entry (``mana.TAPPED_ENTRY``), which makes none (it is the
+#: mana a tapped land drop costs, read by the mana number alone).
+MANA_KINDS: frozenset[str] = frozenset(KINDS) - {TAPPED_ENTRY}
 
 
 def makes_mana(link: ManaLink) -> bool:

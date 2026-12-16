@@ -16,6 +16,24 @@ from importlib.resources import files
 
 import pytest
 
+from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.labels import makes_mana, ramp_links
+from mtg_utils._analysis.links.mana import (
+    BOUNCE_WORD,
+    SHOCK_WORD,
+    TAPPED_ENTRY,
+    card_mana_links,
+)
+from mtg_utils._analysis.links.mana_impact import (
+    TAPPED_PRICE_READ,
+    land_drop_turns,
+    link_mana,
+    mana_made,
+    tapped_entries_price,
+    tapped_entry_status,
+    tapped_price_on,
+)
 from mtg_utils._card_ir.crosswalk.reads import taps_itself_entering
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
@@ -188,3 +206,150 @@ def test_a_measured_kind_reads_the_file_by_own_turn():
     assert untapped_status("other_ge", "commander") == "carried"
     assert untapped_status(BASICS, "limited") == "stated"
     assert untapped_status(ALWAYS, "brawl") == "rule"
+
+
+# ── The link and the number ─────────────────────────────────────────────────────
+
+
+def _tapped(name: str) -> list:
+    return [
+        link for link in card_mana_links(test_card(name)) if link.kind == TAPPED_ENTRY
+    ]
+
+
+def test_a_land_drop_face_has_one_link_per_tapped_entry_keyed_to_its_unit():
+    (link,) = _tapped("Azorius Guildgate")
+    (tree,) = trees_for(test_card("Azorius Guildgate"))
+    (entry,) = tapped_entries(tree)
+    assert link.ability == ability_key(tree, entry.index, entry.unit)
+    assert (link.amount, link.net, link.whose, link.land_source) == (
+        -1,
+        -1,
+        "yours",
+        True,
+    )
+    assert link.enters_tapped
+    assert not link.repeatable
+    # not in the mana family's label: it makes no mana (the ramp row never sees it)
+    assert not makes_mana(link)
+    assert link not in ramp_links(test_card("Azorius Guildgate"))
+    # a land with no tapped entry, and a nonland that enters tapped, have none
+    assert _tapped("Forest") == []
+    assert _tapped("Coldsteel Heart") == []
+
+
+def test_a_rock_that_enters_tapped_already_waits_its_arrival_turn():
+    """The design's check for a nonland (Coldsteel Heart): the mana number
+    already holds a card's own activated mana ability a turn where the card
+    enters tapped (``mana_impact._wait``: ``enters_tapped``), so it builds no
+    tapped-entry link."""
+    (link,) = [
+        link
+        for link in card_mana_links(test_card("Coldsteel Heart"))
+        if link.kind == "mana"
+    ]
+    assert link.enters_tapped
+    assert link.delivery == "activated"
+
+
+#: The hand values (``impact/tapped-land-number/hand-values.txt``: by hand from
+#: the file and the boards' ``land_drop`` and ``reaches``, not the number's code),
+#: mana a game, forced (``use``), limited / Brawl / Commander.
+HAND = {
+    "Azorius Guildgate": (-0.508615, -0.502955, -0.487599),
+    "Glacial Fortress": (-0.102278, -0.101228, -0.093619),
+    "Spirebluff Canal": (-0.248305, -0.244726, -0.251724),
+    "Deserted Beach": (-0.150387, -0.149132, -0.136235),
+    "Port Town": (-0.233783, -0.230567, -0.230334),
+    "Raging Ravine": (-0.508615, -0.502955, -0.487599),
+    "Den of the Bugbear": (-0.358188, -0.353782, -0.351335),
+}
+#: The same, as played (``as_played``; use(1) at own turn 1).
+HAND_AS_PLAYED = {
+    "Azorius Guildgate": (-0.380380, -0.375474, -0.368227),
+    "Deserted Beach": (-0.064536, -0.063997, -0.058467),
+}
+TOL = 0.002
+
+
+@pytest.mark.parametrize("name", sorted(HAND))
+def test_mana_made_reads_the_tapped_price_by_hand(name):
+    """``mana_made``, the public entry, inside a two-sided range around the
+    hand value on each board: ``-sum_t P(played on t) x (1 - u(t)) x use(t)``."""
+    for board, want in zip((LIMITED, BRAWL, COMMANDER), HAND[name], strict=True):
+        got = mana_made(test_card(name), board)
+        assert want - TOL < got < want + TOL, (name, board.name, got)
+
+
+@pytest.mark.parametrize("name", sorted(HAND_AS_PLAYED))
+def test_the_as_played_switch_reads_its_own_table(name):
+    card = test_card(name)
+    links = _tapped(name)
+    for board, want in zip(
+        (LIMITED, BRAWL, COMMANDER), HAND_AS_PLAYED[name], strict=True
+    ):
+        got = tapped_entries_price(links, card, board, "as_played")
+        assert want - TOL < got < want + TOL, (name, board.name, got)
+    assert TAPPED_PRICE_READ == tapped_land_price()["read"] == "use"
+
+
+def test_a_shock_land_loses_no_mana_and_says_why():
+    """The owner's question 4, the recommended reading: the player pays 2 life
+    when the mana has a use (CR 119.4), so no mana is lost; its life part is
+    the life number's, unbuilt: the link carries the word and reads 0."""
+    (link,) = _tapped("Hallowed Fountain")
+    assert link.unpriced == (SHOCK_WORD,)
+    assert mana_made(test_card("Hallowed Fountain"), BRAWL) == 0.0
+
+
+def test_a_bounce_land_gives_its_word_and_no_price():
+    """A land whose own text takes a land as it enters (Arid Archway: a
+    returned land): its net is slice A4's; the tapped entry prices nothing, and
+    its mana number reads as before."""
+    (link,) = _tapped("Arid Archway")
+    assert link.unpriced == (BOUNCE_WORD,)
+    assert link_mana(link, test_card("Arid Archway"), BRAWL) == 0.0
+    assert mana_made(test_card("Arid Archway"), BRAWL) == 0.0
+
+
+def test_the_price_is_added_past_the_floor():
+    """The card's other links keep their floor at 0; the tapped entry's price is
+    added past it: a land that makes more than its land drop (Castle Garenbrig,
+    six mana for {2}{G}{G}) reads its plain number less the price; a plain
+    tapped land reads the price below 0."""
+    card = test_card("Castle Garenbrig")
+    price = tapped_entries_price(_tapped("Castle Garenbrig"), card, BRAWL)
+    plain = mana_made(card, BRAWL, accepts=lambda link: link.kind != TAPPED_ENTRY)
+    assert price < 0 < plain
+    assert mana_made(card, BRAWL) == pytest.approx(plain + price)
+    assert mana_made(test_card("Azorius Guildgate"), BRAWL) < 0
+
+
+def test_the_land_drop_turns_are_the_boards_land_drops():
+    for board in (LIMITED, BRAWL, COMMANDER):
+        turns = land_drop_turns(board)
+        assert sum(share for _t, share in turns) == pytest.approx(1.0)
+        # turns 1 and 2 hold every game's land drop: the same share
+        assert turns[0][1] == pytest.approx(turns[1][1])
+        assert turns[0][0] == 1
+
+
+def test_the_price_reads_the_files_use_by_turn():
+    use = tapped_land_price()["price"]["use"]
+    assert tapped_price_on(4) == use["4"] == 0.612784
+    assert tapped_price_on(40) == use["20"]
+    # as played: turn 1 is 1 by construction in the file, so it reads use(1)
+    assert tapped_price_on(1, "as_played") == use["1"]
+    assert (
+        tapped_price_on(2, "as_played")
+        == tapped_land_price()["price"]["as_played"]["2"]
+    )
+
+
+def test_status_is_the_worse_of_the_price_and_the_chance():
+    card = test_card("Azorius Guildgate")
+    (link,) = _tapped("Azorius Guildgate")
+    assert tapped_entry_status(link, card, LIMITED) == "measured"
+    assert tapped_entry_status(link, card, BRAWL) == "carried"
+    (vista,) = _tapped("Canopy Vista")
+    assert tapped_entry_status(vista, test_card("Canopy Vista"), LIMITED) == "stated"

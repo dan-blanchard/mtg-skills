@@ -126,6 +126,13 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirro
 from mtg_utils._card_ir.parked_marks import ParkedMana
 from mtg_utils._card_ir.recovery import is_theirs
 from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.card_classify import (
+    ALWAYS,
+    CHOICE,
+    UNTAPPED,
+    tapped_entries,
+    untapped_key,
+)
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
@@ -144,7 +151,32 @@ KINDS: dict[str, str] = {
     # 305.2 above; 505.6b: a player may play one land "unless an effect states
     # the player may play additional lands".
     "land_play": "CR 305.2 + 505.6b",
+    # 614.1d: "Continuous effects that read '[This permanent] enters . . .' ...
+    # are replacement effects"; 603.6d: "[This permanent] enters tapped" is a
+    # static ability "whose effect occurs as part of the event that puts the
+    # permanent onto the battlefield"; 502.3: the active player untaps their
+    # permanents in their untap step; 107.5: "A permanent that's already
+    # tapped can't be tapped again to pay the cost". A land drop (305.2 above)
+    # that enters tapped gives no mana the turn it is played: a NEGATIVE link
+    # of the land (:data:`TAPPED_ENTRY`).
+    "tapped_entry": "CR 614.1d + 603.6d + 502.3 + 107.5",
 }
+
+#: The kind of a land's own tapped entry (:func:`_tapped_entry_links`): one
+#: mana less than its land drop on the turn it is played, where that mana had
+#: a use (``mana_impact.tapped_entry_price``). Not in the mana family's label
+#: (``labels.makes_mana``): it makes no mana; the mana number reads it.
+TAPPED_ENTRY = "tapped_entry"
+#: The word of a tapped-entry link the player may skip by paying (a shock
+#: land's "you may pay 2 life. If you don't, it enters tapped"; CR 119.4: a
+#: player pays life only with the life to pay): it loses no mana (the owner's
+#: question 4, the recommended reading: pay when the mana has a use, enter
+#: tapped when it has none); its life part is the life number's, unbuilt.
+SHOCK_WORD = "the owner's question 4: pays life when the mana has a use, no mana lost"
+#: The word of a tapped-entry link of a land whose own text takes a land as
+#: it enters (``mana.card_land_costs``' ``enters``: a bounce land's returned
+#: land, Arid Archway): its net with that land is slice A4's, unpriced here.
+BOUNCE_WORD = "a land taken as it enters: its net is slice A4's"
 
 
 @dataclass(frozen=True)
@@ -3431,10 +3463,13 @@ _TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
 @card_read("mana_links")
 def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
     """:func:`mana_links` over every face's tree of ``card``; a link on a face
-    the card reaches only by transforming says so (``back_face``)."""
+    the card reaches only by transforming says so (``back_face``). Then the
+    tapped entry of each face played as a land drop
+    (:func:`_tapped_entry_links`)."""
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
-    return tuple(
+    trees = trees_for(dict(card))
+    made = tuple(
         replace(
             link,
             back_face=True,
@@ -3442,6 +3477,65 @@ def card_mana_links(card: dict) -> tuple[ManaLink, ...]:
         )
         if turned and tree.name != front
         else link
-        for tree in trees_for(dict(card))
+        for tree in trees
         for link in mana_links(tree)
     )
+    faces = str(card.get("name") or "").split(" // ")
+    played = [
+        tree
+        for tree in trees
+        if tree.name in faces
+        and tree.is_type("Land")
+        and not (turned and tree.name != front)
+    ]
+    if not played:
+        return made
+    word = BOUNCE_WORD if any(c.when == "enters" for c in card_land_costs(card)) else ""
+    return made + tuple(
+        link for tree in played for link in _tapped_entry_links(tree, word)
+    )
+
+
+def _tapped_entry_links(tree: ConceptTree, word: str = "") -> tuple[ManaLink, ...]:
+    """The tapped entry of a face played as a land drop (CR 305.2): one
+    :data:`TAPPED_ENTRY` link per replacement of the face's own that bears on
+    whether it enters tapped (``card_classify.tapped_entries``, the walk
+    ``card_classify.enters_untapped`` reads; a ``MayCost`` only where declining
+    it taps the land: ``card_classify.untapped_key``), keyed to that
+    replacement's unit (``deaths.ability_key``): one mana less than its land
+    drop (``amount`` and ``net`` -1) on the turn it is played, priced by
+    ``mana_impact.tapped_entry_price``. A shock land's link carries
+    :data:`SHOCK_WORD`, a land a card's own text takes a land with as it
+    enters ``word`` (:data:`BOUNCE_WORD`): each read at 0. A face reached only
+    by transforming is never a land drop, nor a token's tree."""
+    out = []
+    for entry in tapped_entries(tree):
+        key = untapped_key(entry)
+        if key == UNTAPPED:
+            continue
+        words = (SHOCK_WORD,) if key == CHOICE else ((word,) if word else ())
+        out.append(
+            ManaLink(
+                card=tree.name,
+                kind=TAPPED_ENTRY,
+                rule=KINDS[TAPPED_ENTRY],
+                whose="yours",
+                amount=-1,
+                counted=False,
+                mana_in=0,
+                net=-1,
+                delivery="replacement",
+                repeatable=False,
+                tap=False,
+                spends_itself=False,
+                restricted="",
+                lasts="",
+                colors=None,
+                verb=entry.kind,
+                land_source=True,
+                enters_tapped=key == ALWAYS,
+                unpriced=words,
+                ability=ability_key(tree, entry.index, entry.unit),
+            )
+        )
+    return tuple(out)

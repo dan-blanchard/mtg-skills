@@ -20,7 +20,11 @@ from mtg_utils._analysis.links.impact import (
     turns_out,
 )
 from mtg_utils._analysis.links.impact import on_curve as _on_curve
-from mtg_utils._analysis.links.mana import card_land_costs, card_mana_links
+from mtg_utils._analysis.links.mana import (
+    TAPPED_ENTRY,
+    card_land_costs,
+    card_mana_links,
+)
 from mtg_utils._analysis.links.mana_impact import (
     EXTRA_LAND_TURNS,
     LAND_DROP,
@@ -55,9 +59,15 @@ def _link(name: str):
     return link
 
 
+def _plain(link) -> bool:
+    """Every counted link but a land's own tapped entry (``mana.TAPPED_ENTRY``:
+    ``test_links_tapped_entry``)."""
+    return link.kind != TAPPED_ENTRY
+
+
 def _only(name: str):
-    """The card's one counted link, whatever it is worth."""
-    (link,) = counted_links(test_card(name))
+    """The card's one counted link past its tapped entry, whatever it is worth."""
+    (link,) = counted_links(test_card(name), accepts=_plain)
     return link
 
 
@@ -301,7 +311,7 @@ def test_a_land_that_sacrifices_two_lands_gives_nothing_past_them():
 
 
 def _link_or_zero(name: str):
-    (link,) = counted_links(test_card(name))
+    (link,) = counted_links(test_card(name), accepts=_plain)
     return link
 
 
@@ -363,10 +373,10 @@ def test_a_back_face_reached_by_transforming_counts_once(name):
 def test_a_modal_double_faced_lands_face_is_a_land_drop():
     """A modal double-faced card's land face is played as the land drop (CR
     712.12: it is played as a land with a land face up), so its own mana is the
-    drop's."""
+    drop's (its tapped entry apart: ``test_links_tapped_entry``)."""
     card = test_card("Strength of the Harvest // Haven of the Harvest")
     assert not any(link.back_face for link in counted_links(card))
-    assert mana_made(card, COMMANDER) == 0.0
+    assert mana_made(card, COMMANDER, accepts=_plain) == 0.0
 
 
 @pytest.mark.parametrize(
@@ -872,7 +882,8 @@ def test_a_land_that_returns_itself_to_hand_stands_in_for_its_land_drop():
     it, so it gives no land past the drop."""
     link = _only("Thawing Glaciers")
     assert link.lands_lost == 1.0
-    assert _made("Thawing Glaciers", COMMANDER) == 0.0
+    # its tapped entry apart (``test_links_tapped_entry``)
+    assert _made("Thawing Glaciers", COMMANDER, accepts=_plain) == 0.0
 
 
 def test_an_opponents_choice_to_give_you_tokens_is_their_choice():
@@ -912,7 +923,8 @@ def test_a_land_that_spends_itself_takes_its_own_mana_with_it(name):
     sacrificing = [link for link in counted_links(card) if link.lands_lost]
     assert sacrificing
     assert all(link.lands_lost == 1.0 for link in sacrificing)
-    assert _made(name, COMMANDER) == 0.0
+    # its tapped entry apart (``test_links_tapped_entry``)
+    assert _made(name, COMMANDER, accepts=_plain) == 0.0
     assert _made("Evolving Wilds", COMMANDER) == 0.0
 
 
@@ -989,7 +1001,8 @@ def test_a_fetch_land_spent_by_its_own_tap_is_gone_that_turn(name):
         True,
         1.0,
     )
-    assert _made(name, COMMANDER) == 0.0
+    # its tapped entry apart (``test_links_tapped_entry``)
+    assert _made(name, COMMANDER, accepts=_plain) == 0.0
 
 
 def test_a_cost_two_abilities_share_is_still_each_ones_own():
