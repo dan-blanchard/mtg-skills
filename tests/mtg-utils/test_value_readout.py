@@ -18,6 +18,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._tuner import TuneParams, tune
@@ -73,14 +74,26 @@ def test_the_removal_numbers_own_side_says_whether_it_is_a_loss(name, own):
     assert {"yours", fm.AIMED_AT_YOUR_OWN} & set(parts) == {own}
 
 
-def test_a_mana_rock_reads_mana_made():
-    """Arcane Signet: mana MADE (the owner's decision 3: rocks are not yet scaled to
-    mana that had a use), and no figure in mana that had a use."""
+@pytest.mark.parametrize(
+    ("board", "status"), [(COMMANDER, "carried"), (LIMITED, "measured")]
+)
+def test_a_mana_rock_reads_mana_that_had_a_use_and_mana_made_apart(board, status):
+    """Arcane Signet: the extra mana that had a use (``mana_use.mana_with_a_use``: the
+    share measured on limited, carried to Commander), and mana MADE beside it, INFO,
+    in its own unit, never added (the owner's decision 3); no tapped entry."""
     card = testkit.test_card("Arcane Signet")
-    (fig,) = _family(_read("Arcane Signet"), "mana").figures
-    assert (fig.part, fig.unit, fig.status) == ("made", fm.MANA_MADE, fm.UNRECORDED)
-    assert fig.value == mi.mana_made(card, COMMANDER)
-    assert fig.value > 0
+    used, made = _family(_read("Arcane Signet", board), "mana").figures
+    assert (used.part, used.unit, used.status) == (
+        "had a use",
+        fm.MANA_WITH_A_USE,
+        status,
+    )
+    assert used.value == mu.mana_with_a_use(card, board).yours
+    assert (made.part, made.unit, made.status) == ("made", fm.MANA_MADE, fm.UNRECORDED)
+    assert made.words == (fm.MADE_INFO,)
+    assert made.value == mi.mana_made(card, board)
+    # a third or less of what it makes had a use
+    assert 0 < used.value < made.value / 2
 
 
 @pytest.mark.parametrize(

@@ -90,6 +90,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life as li
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
@@ -124,7 +125,11 @@ CREATURES_REMOVED = "creatures removed"
 #: tapped entry): mana MADE beyond the land drops, two to three times what players
 #: spent; never added to :data:`MANA_WITH_A_USE` (the owner's decision 3, 2026-12-16).
 MANA_MADE = "mana made"
-#: The mana family's unit (ADR-0073, "Mana that had a use"): a land's tapped entry.
+#: The word on the readout's mana-made figure: INFO beside mana that had a use.
+MADE_INFO = "INFO: mana made, never added to mana that had a use"
+#: The mana family's unit (ADR-0073, "Mana that had a use"; ``mana_use``): the extra
+#: mana a rock, a mana creature or a land put onto the battlefield makes that had a
+#: use, and a land's tapped entry, two parts never added.
 MANA_WITH_A_USE = "mana that had a use"
 #: The cost-change number's unit (``cost_impact.mana_saved``, its own name), each part
 #: signed from your side: + saves you mana or costs the opponents (a tax on them), -
@@ -276,19 +281,31 @@ def _land_drop(link: ManaLink) -> bool:
 def _mana_value(
     card: dict, link: ManaLink, _side: str | None, board: Board, note: Note
 ) -> float:
-    """The mana number's reading of one link; a land's tapped entry notes its
-    input's status (``mana_impact.tapped_entry_status``: as played, stated
-    where the price reads own turn 1's use(1), else measured on limited and
-    carried to Brawl; forced, the worse of that and the chance's)."""
+    """The mana number's reading of one link, in mana that had a use
+    (``mana_use.link_used``: the measured share, measured on limited and carried
+    to Brawl, stated at an edge, each input noted); a land's tapped entry, its price,
+    notes its input's status (``mana_impact.tapped_entry_status``: as played, stated
+    where the price reads own turn 1's use(1), else measured on limited and carried
+    to Brawl; forced, the worse of that and the chance's). A link the new unit
+    leaves unsized reads 0 with its word (:func:`_mana_why`), whatever mana it
+    makes."""
     if link.kind == TAPPED_ENTRY:
         note(mi.tapped_entry_status(link, card, board))
-    return abs(mi.link_mana(link, card, board))
+        return abs(mi.link_mana(link, card, board))
+    return abs(mu.link_used(link, card, board, note)[0])
 
 
 def _mana_why(link: ManaLink, _board: Board) -> str:
-    """A mana link's word where its number reads 0: the land drop (a land's own
-    mana), or a tapped entry's own word (a shock land's: the owner's question 4;
-    a land a card's own text takes a land with as it enters: slice A4's)."""
+    """A mana link's word where its number reads 0: the slice's word of a link mana
+    that had a use does not read yet (``mana_use.link_word``: restricted, combat-only
+    or opponent-turn mana unsized; a token or a ritual slice M2's, an extra land play
+    M3's, a symmetric source M4's, a land's own extra mana M5's), the land drop (a
+    land's own mana), or a tapped entry's own word (a shock land's: the owner's
+    question 4; a land a card's own text takes a land with as it enters: slice
+    A4's)."""
+    word = mu.link_word(link)
+    if word:
+        return word
     if _land_drop(link):
         return LAND_DROP
     if link.kind == TAPPED_ENTRY and link.unpriced:
@@ -539,15 +556,21 @@ def _draw_read(
 def _mana_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """Two units never added (the owner's decision 3): a land's tapped entry in
-    mana that had a use (its price, negative, with its own status), the rest in mana
-    made (``mana_made`` less that price)."""
+    """Three figures, two units, never added (the owner's decision 3;
+    ``mana_use.mana_with_a_use``): the extra mana that had a use (its status the
+    worst input read) and a land's tapped entry (its price, negative, with its own
+    status), each in mana that had a use and two figures; and today's count of mana
+    made (``mana_made`` less the tapped entry), INFO, in its own unit."""
+    got = mu.mana_with_a_use(card, board)
     tapped = [link for link in mi.counted_links(card) if link.kind == TAPPED_ENTRY]
-    price = mi.tapped_entries_price(tapped, card, board) if tapped else 0.0
     status = worst_status(mi.tapped_entry_status(link, card, board) for link in tapped)
+    card_words = tuple(
+        word for word, _verb in got.left if word in (mu.LAND_TAKEN, mu.FOURTH)
+    )
     return (
-        Figure("made", mi.mana_made(card, board) - price, MANA_MADE, UNRECORDED),
-        Figure("tapped entry", price, MANA_WITH_A_USE, status),
+        Figure("had a use", got.yours, MANA_WITH_A_USE, got.status, card_words),
+        Figure("tapped entry", got.tapped_entry, MANA_WITH_A_USE, status),
+        Figure("made", got.made, MANA_MADE, UNRECORDED, (MADE_INFO,)),
     )
 
 

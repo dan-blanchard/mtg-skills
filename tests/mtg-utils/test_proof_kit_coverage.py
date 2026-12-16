@@ -843,3 +843,62 @@ def test_a_kind_with_no_row_is_unsized_as_played():
     (link,) = _repl("Canopy Vista")["links"]
     assert link["state"] == "unsized"
     assert link["why"].startswith("as played: no measured row")
+
+
+# ── the mana row in mana that had a use (ADR-0070's amendment "mana that had a use:
+# rocks, mana creatures and lands put onto the battlefield") ────────────────────────
+def _mana_links(name: str) -> list[dict]:
+    return [
+        lk for u in _row(name)["units"] for lk in u["links"] if lk["family"] == "mana"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "status"),
+    [
+        # turn 1 at k = 2 reads turn 2's cell: stated
+        ("Sol Ring", "stated"),
+        # measured on limited, carried to the Brawl board
+        ("Mind Stone", "carried"),
+        ("Llanowar Elves", "carried"),
+        ("Rampant Growth", "carried"),
+    ],
+)
+def test_a_rock_or_ramp_link_is_sized_in_mana_that_had_a_use(name, status):
+    """The row's value is the link's mana that had a use on the Brawl board
+    (``mana_use.link_used``), well under the mana it makes, its input noted."""
+    from mtg_utils._analysis.links import mana_impact as mi
+    from mtg_utils._analysis.links import mana_use as mu
+
+    card = testkit.test_card(name)
+    (link,) = _mana_links(name)
+    (built,) = mi.counted_links(card)
+    board = families.COVERAGE_BOARD
+    assert link["state"] == "sized"
+    assert link["value"] == mu.link_used(built, card, board)[0]
+    assert 0 < link["value"] < mi.link_mana(built, card, board) / 2
+    assert link["input"] == status
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Big Score", "a mana token: slice M2's"),
+        ("Dark Ritual", "a ritual or other one-shot mana: slice M2's"),
+        ("Exploration", "an extra land play or a land from the hand: slice M3's"),
+        ("Eldrazi Temple", "unsized: restricted mana: not in the table"),
+        ("Ancient Tomb", "a land's own extra mana: slice M5's"),
+    ],
+)
+def test_a_link_the_new_unit_leaves_unsized_is_no_number_even_where_mana_made_sizes_it(
+    name, word
+):
+    """The owner's rule: a link mana that had a use leaves unsized reads 0 with its
+    slice's word, though ``mana_made`` sizes it (the honest cost of the unit's
+    change)."""
+    from mtg_utils._analysis.links import mana_impact as mi
+
+    card = testkit.test_card(name)
+    links = _mana_links(name)
+    assert word in {lk["why"] for lk in links if lk["state"] == "unsized"}
+    assert mi.mana_made(card, families.COVERAGE_BOARD) > 0
