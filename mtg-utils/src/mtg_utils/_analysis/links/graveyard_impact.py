@@ -12,23 +12,34 @@ Its parts, kept apart (:class:`Cards`):
   graveyard's read as an opponent's: an aimed use), added over the opponents a use
   reaches ("each opponent", the life number's ``reach``);
 * YOURS — cards your own effects move out of your graveyard (a cost's exile is the
-  terms record's payment: no link, so no number);
-* EVERYONE'S — every graveyard's ("exile all graveyards", "each player"), per player.
+  terms record's payment: no link, so no number).
+
+Every graveyard's ("exile all graveyards", "each player", a symmetric replacement)
+is THEIRS over the opponents PLUS YOURS (the coordinator's G181 on odd offer 2: a
+symmetric hate's cost to you in the same units).
 
 A one-card link moves one card (the most, for "up to N"), never more than the
 graveyard holds on its turn; a whole-graveyard link the graveyard's accumulated size
 on its turn: the board's measured flow of cards reaching a graveyard a round
-(``Board.graveyard_per_turn``) summed over your turns so far. A continuing
+(``Board.graveyard_per_turn``) summed over your turns so far. A repeating link's uses
+deplete the graveyard they take from: a use takes at most what the earlier uses of
+the same link left (a whole-graveyard exile empties it; Séance's upkeeps); a Saga's
+later chapter exiling the graveyard an earlier chapter of the card exiled takes only
+what arrived since (Death in Heaven). A continuing
 replacement (CR 614.6: Rest in Peace, Leyline of the Void) counts the cards that would
 have reached the graveyards it covers each round it is out. How often a link is used
 is the life number's machinery (``life_impact.uses`` over ``impact.use_turns`` and
 ``impact.paced``, the count-once ceiling ``life_impact.reading``, its chance
 ``life_impact.chance``); a card's links are summed by the shared rule
-(``impact.best_by_ability``).
+(``impact.best_by_ability``), save that an ability that ends the card (sacrifice or
+exile it) is ADDED to the others, which come before it (the coordinator's G181 on
+odd offer 5: Relic of Progenitus' {T} exile, Soul-Guide Lantern's enters trigger,
+Scrabbling Claws), the best one of several such abilities.
 
 The graveyard input is MEASURED for YOUR graveyard (E25 on limited by turn; E24 on
 Brawl and Commander, fit) and CARRIED where it is read for an opponent's or every
-player's: your graveyard's rate read for theirs (:func:`input_status`).
+player's: your graveyard's rate read for theirs (:func:`input_status`); the output
+says so (:attr:`GraveyardMoved.status`).
 
 Nothing reads this number yet.
 """
@@ -48,24 +59,23 @@ from mtg_utils._analysis.links.impact import (
     best_by_ability,
     printed_value,
     stays_as,
+    sum_key,
     turn_weights,
 )
 from mtg_utils._analysis.links.life_impact import chance, reading, uses
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     from mtg_utils._analysis.links.life import LifeLink
 
 
 class Cards(NamedTuple):
     """Cards moved out of graveyards or kept from them, by whose graveyard:
-    :attr:`theirs` (added over the opponents reached), :attr:`yours`,
-    :attr:`everyone` (per player)."""
+    :attr:`theirs` (added over the opponents reached), :attr:`yours`."""
 
     theirs: float = 0.0
     yours: float = 0.0
-    everyone: float = 0.0
 
     def __add__(self, other: object) -> Cards:  # type: ignore[override]
         if not isinstance(other, Cards):
@@ -80,20 +90,23 @@ class Cards(NamedTuple):
         """The scalar a choice among alternatives is made by (a card's modes, its
         faces): the cards moved, every part (no worth of a card is stated
         here)."""
-        return self.theirs + self.yours + self.everyone
+        return self.theirs + self.yours
 
 
 @dataclass(frozen=True)
 class GraveyardMoved:
     """A card's cards moved over a game, per seen copy (:class:`Cards`' parts),
-    the most opponents one counted use reaches, and the links counted 0 with
-    why."""
+    the most opponents one counted use reaches, the links counted 0 with why,
+    and how the graveyard input stands for the links counted
+    (:func:`input_status`: ``measured`` where every one reads your own
+    graveyard, ``carried`` where any reads your graveyard's flow for an
+    opponent's; empty with none counted)."""
 
     theirs: float = 0.0
     yours: float = 0.0
-    everyone: float = 0.0
     reach: int = 0
     left: tuple[tuple[str, str], ...] = ()
+    status: str = ""
 
 
 #: Why a link counts 0: the card's own fate, no graveyard's.
@@ -101,6 +114,11 @@ NO_SIDE = "unsized: a graveyard the link names no side for"
 #: Why a replacement counts 0: it catches a kind of card the board has no flow
 #: for (a colour, an instant or sorcery card, a token).
 NO_FLOW = "unsized: a replacement of a kind of card no board flow measures"
+
+#: Why a link counts 0: another player's own optional exile, the price of
+#: something the ability's other effect refuses them (``their_own_cost``: the
+#: coordinator's G181 on odd offer 4).
+THEIR_COST = "no number: another player's own price (their_own_cost)"
 
 #: The narrowing tokens that only say the object is a card (no kind).
 _OF_A_CARD: frozenset[str] = frozenset({"RepresentedByCard"})
@@ -120,14 +138,15 @@ def _flow(link: GraveyardLink, board: Board) -> tuple[float, ...] | None:
 
 
 #: The link's side by whose graveyard: an opponent's (a target player's and any
-#: graveyard's aimed at one), your own, every player's.
+#: graveyard's aimed at one), your own, every player's (``both``: theirs over the
+#: opponents plus yours).
 _SIDES: dict[str, str] = {
     "theirs": "theirs",
     "target_player": "theirs",
     "any": "theirs",
     "yours": "yours",
-    "each": "everyone",
-    "all": "everyone",
+    "each": "both",
+    "all": "both",
 }
 
 
@@ -137,18 +156,24 @@ def _side(link: GraveyardLink) -> str:
 
 def reach(link: GraveyardLink, board: Board) -> int:
     """The opponents one use reaches: every one where it names each opponent
-    (``per_player``), else one; none for your own graveyard."""
+    (``per_player``) or every player, else one; none for your own graveyard."""
     side = _side(link)
+    if side == "both":
+        return board.opponents
     if side == "theirs":
         return board.opponents if link.per_player else 1
     return 0
 
 
-def graveyard_size(board: Board, turn: int) -> float:
+def graveyard_size(board: Board, turn: int, since: int = 0) -> float:
     """The cards in one player's graveyard on your own turn ``turn``: the board's
     measured flow of cards reaching a graveyard a round
-    (``Board.graveyard_per_turn``) over your turns so far."""
-    return sum(board.on_turn(board.graveyard_per_turn, k) for k in range(1, turn + 1))
+    (``Board.graveyard_per_turn``) over your turns so far, or over the last
+    ``since`` rounds where it was emptied then."""
+    first = max(1, turn - since + 1) if since else 1
+    return sum(
+        board.on_turn(board.graveyard_per_turn, k) for k in range(first, turn + 1)
+    )
 
 
 def input_status(link: GraveyardLink) -> str:
@@ -159,49 +184,47 @@ def input_status(link: GraveyardLink) -> str:
     return "measured" if _side(link) == "yours" else "carried"
 
 
-def _per_use(link: GraveyardLink, turn: int, board: Board) -> float:
-    """The cards one use moves from one graveyard on your turn ``turn``: a whole
-    graveyard its size, else its number (the most, for "up to N"), never more
+def _per_use(link: GraveyardLink, held: float) -> float:
+    """The cards one use moves from one graveyard holding ``held``: a whole
+    graveyard all of it, else its number (the most, for "up to N"), never more
     than the graveyard holds."""
-    size = graveyard_size(board, turn)
     if link.reach == "all":
-        return size
-    return min(float(link.amount or 1), size)
+        return held
+    return min(float(link.amount or 1), held)
 
 
-def link_cards(link: GraveyardLink, turn: int, board: Board) -> Cards:
-    """The cards one use of ``link`` on your turn ``turn`` moves, by side, before
-    the chance it happens."""
+def _on_sides(link: GraveyardLink, got: float, board: Board) -> Cards:
+    """``got`` cards from one graveyard as the link's sides: theirs over the
+    opponents it reaches, yours, or both."""
     side = _side(link)
-    got = _per_use(link, turn, board)
     if side == "yours":
         return Cards(yours=got)
-    if side == "everyone":
-        return Cards(everyone=got)
+    if side == "both":
+        return Cards(theirs=got * reach(link, board), yours=got)
     if side == "theirs":
         return Cards(theirs=got * reach(link, board))
     return Cards()
 
 
+def link_cards(link: GraveyardLink, turn: int, board: Board, since: int = 0) -> Cards:
+    """The cards one use of ``link`` on your turn ``turn`` moves, by side, before
+    the chance it happens (the graveyard emptied ``since`` rounds before, where
+    given: :func:`graveyard_size`)."""
+    return _on_sides(link, _per_use(link, graveyard_size(board, turn, since)), board)
+
+
 def _replacement(link: GraveyardLink, card: dict, board: Board) -> Cards:
     """A continuing replacement (CR 614.6): the cards that would have reached the
     graveyards it covers, each round the card is out (``impact.turn_weights``)
-    at the board's flow a round, THEIRS over the opponents, EVERYONE'S per
-    player; times the one condition value where the record holds one
+    at the board's flow a round, THEIRS over the opponents plus YOURS for
+    every graveyard's; times the one condition value where the record holds one
     (no delivered share: a static is no resolving effect)."""
     total = Cards()
     flows = _flow(link, board)
     if flows is None:
         return total
     for turn, weight in turn_weights(printed_value(card), board, stays_as(card)):
-        flow = board.on_turn(flows, turn)
-        side = _side(link)
-        if side == "theirs":
-            total += Cards(theirs=flow * reach(link, board) * weight)
-        elif side == "everyone":
-            total += Cards(everyone=flow * weight)
-        elif side == "yours":
-            total += Cards(yours=flow * weight)
+        total += _on_sides(link, board.on_turn(flows, turn) * weight, board)
     if link.conditional or link.opponent_decides:
         # the one condition value (``data/general_inputs.json``'s ``condition``)
         return total.times(float(_figure("condition", "value")))
@@ -215,19 +238,84 @@ def _as_life(link: GraveyardLink) -> LifeLink:
     return cast("LifeLink", link)
 
 
-def link_moved(link: GraveyardLink, card: dict, board: Board) -> Cards:
+def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) -> Cards:
     """The cards ``link`` moves over a game for ``card``'s controller: a
     replacement by :func:`_replacement`; any other at its counted reading
     (``life_impact.reading``: the count-once ceiling), each use
     (``life_impact.uses``) at :func:`link_cards` on its turn, times
-    ``life_impact.chance``."""
+    ``life_impact.chance``. A repeating link's uses come in the games the card
+    is out, so together they take at most what reaches the graveyard there
+    (:func:`_held`); a one-shot's uses on different turns are different games,
+    so none depletes another. ``since``: a Saga chapter's rounds after an
+    earlier chapter emptied the graveyard."""
     if link.event == "never_reaches":
         return _replacement(link, card, board)
     read = cast("GraveyardLink", reading(_as_life(link), card, board))
+    profile = uses(_as_life(read), printed_value(card), board, stays_as(card))
     total = Cards()
-    for turn, count in uses(_as_life(read), printed_value(card), board, stays_as(card)):
-        total += link_cards(read, turn, board).times(count)
+    if not read.repeatable:
+        for turn, count in profile:
+            total += link_cards(read, turn, board, since).times(count)
+        return total.times(chance(_as_life(read)))
+    held = _held(card, board)
+    taken = 0.0
+    for turn, count in sorted(profile):
+        there, out = held(turn)
+        left = max(0.0, there - taken)
+        if read.reach == "all":
+            # a whole graveyard: the share of the games the card is out that
+            # use it this turn, of what those games' graveyards hold
+            got = left * min(1.0, count / out) if out > 0 else 0.0
+        else:
+            got = min(float(read.amount or 1) * count, left)
+        taken += got
+        total += _on_sides(read, got, board)
     return total.times(chance(_as_life(read)))
+
+
+def _held(card: dict, board: Board) -> Callable[[int], tuple[float, float]]:
+    """For the games ``card`` is out, by your turn: the cards that have reached
+    one graveyard there so far, as a share of every game (``impact.turn_weights``'
+    weight ``w``: what the graveyard held as each copy arrived, plus the board's
+    flow each round it is out since), and ``w``. Uses in those games take at
+    most this (a use takes at most what the graveyard holds)."""
+    weights = dict(turn_weights(printed_value(card), board, stays_as(card)))
+    last = max(weights, default=0)
+    cumulative: dict[int, tuple[float, float]] = {}
+    there, before = 0.0, 0.0
+    for turn in range(1, last + 1):
+        weight = weights.get(turn, 0.0)
+        arrived = max(0.0, weight - before)
+        there += arrived * graveyard_size(board, turn - 1)
+        there += weight * board.on_turn(board.graveyard_per_turn, turn)
+        cumulative[turn] = (there, weight)
+        before = weight
+
+    def at(turn: int) -> tuple[float, float]:
+        if turn in cumulative:
+            return cumulative[turn]
+        return (cumulative[last][0], 0.0) if last and turn > last else (0.0, 0.0)
+
+    return at
+
+
+def _chapter_gap(link: GraveyardLink, links: list[GraveyardLink]) -> int:
+    """The rounds since an earlier chapter of the card exiled the same whole
+    graveyard (a Saga gains a lore counter as each of your precombat main
+    phases begins, CR 714.3c), or
+    0: Death in Heaven's chapter II takes what arrived since chapter I."""
+    if link.reach != "all" or not link.chapter:
+        return 0
+    earlier = [
+        other.chapter
+        for other in links
+        if other.reach == "all"
+        and other.chapter
+        and other.chapter < link.chapter
+        and other.zone_whose == link.zone_whose
+        and other.event == "leaves"
+    ]
+    return link.chapter - max(earlier) if earlier else 0
 
 
 def counted_links(card: dict) -> list[GraveyardLink]:
@@ -272,12 +360,45 @@ def graveyard_cards_moved(card: dict, board: Board) -> GraveyardMoved:
         if not _side(link):
             left.append((NO_SIDE, link.verb))
             continue
+        if link.their_own_cost:
+            left.append((THEIR_COST, link.verb))
+            continue
         if link.event == "never_reaches" and _flow(link, board) is None:
             left.append((NO_FLOW, link.verb))
             continue
-        scored.append((link_moved(link, card, board), link))
-    total = best_by_ability(
-        _by_unit(scored),
+        scored.append((link_moved(link, card, board, _chapter_gap(link, links)), link))
+    counted = [link for _got, link in scored]
+    statuses = {input_status(link) for link in counted}
+    return GraveyardMoved(
+        *_summed(_by_unit(scored), board),
+        reach=max((reach(link, board) for link in counted), default=0),
+        left=tuple(left),
+        status=("carried" if "carried" in statuses else "measured") if statuses else "",
+    )
+
+
+def _summed(scored: list[tuple[Cards, GraveyardLink]], board: Board) -> Cards:
+    """A card's links summed: the shared rule (``impact.best_by_ability``) over
+    the abilities that do not end the card, PLUS the best of those that do
+    (``impact.sum_key``'s ``ends``), on each face, the best face. The others come
+    before the card ends (the coordinator's G181 on odd offer 5); the shared rule,
+    which the other numbers read, takes the better of the two."""
+    faces: dict[str, list[tuple[Cards, GraveyardLink]]] = {}
+    for got, link in scored:
+        faces.setdefault(sum_key(link)[0], []).append((got, link))
+    best: Cards | None = None
+    for pairs in faces.values():
+        ends = [pair for pair in pairs if sum_key(pair[1])[1] == "ends"]
+        rest = [pair for pair in pairs if sum_key(pair[1])[1] != "ends"]
+        got = _by_rule(rest, board) + _by_rule(ends, board)
+        if best is None or got.worth > best.worth:
+            best = got
+    return best or Cards()
+
+
+def _by_rule(scored: list[tuple[Cards, GraveyardLink]], board: Board) -> Cards:
+    return best_by_ability(
+        scored,
         board.event_rate,
         zero=Cards(),
         plus=Cards.__add__,
@@ -285,12 +406,6 @@ def graveyard_cards_moved(card: dict, board: Board) -> GraveyardMoved:
         times=Cards.times,
         worth=_worth,
         floor=False,
-    )
-    counted = [link for link in links if _side(link)]
-    return GraveyardMoved(
-        *total,
-        reach=max((reach(link, board) for link in counted), default=0),
-        left=tuple(left),
     )
 
 

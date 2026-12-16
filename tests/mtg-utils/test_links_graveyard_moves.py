@@ -5,9 +5,16 @@ number in cards, read on real cards from the testkit. Nothing reads them yet."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, cast
+
 import pytest
 
-from mtg_utils._analysis.links.graveyard_impact import graveyard_cards_moved
+from mtg_utils._analysis.links.graveyard_impact import (
+    THEIR_COST,
+    graveyard_cards_moved,
+    graveyard_size,
+    link_moved,
+)
 from mtg_utils._analysis.links.graveyard_moves import (
     EFFECT_READS,
     NO_GRAVEYARD_EFFECTS,
@@ -26,8 +33,12 @@ from mtg_utils._analysis.links.labels import (
     hates_graveyards,
     refills_library,
 )
+from mtg_utils._analysis.links.life_impact import chance, uses
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils.testkit import test_card
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.life import LifeLink
 
 COMMANDER = BOARDS["commander"]
 BRAWL = BOARDS["brawl"]
@@ -63,7 +74,7 @@ def test_a_whole_target_players_graveyard():
     assert hates_graveyards(link)
     got = graveyard_cards_moved(test_card("Bojuka Bog"), COMMANDER)
     assert 2.6 < got.theirs < 6.2
-    assert got.yours == got.everyone == 0
+    assert got.yours == 0
 
 
 def test_a_one_shot_single_card_exile():
@@ -127,8 +138,9 @@ def test_rest_in_peace_exiles_all_graveyards_and_keeps_cards_from_them():
     events = sorted(link.event for link in _links("Rest in Peace"))
     assert events == ["leaves", "never_reaches"]
     got = graveyard_cards_moved(test_card("Rest in Peace"), COMMANDER)
-    assert got.everyone > 0
-    assert got.theirs == got.yours == 0
+    # every graveyard's: theirs over the opponents plus yours (G181, offer 2)
+    assert got.yours > 0
+    assert got.theirs == pytest.approx(got.yours * COMMANDER.opponents)
 
 
 def test_a_cost_exile_from_your_graveyard_is_no_link():
@@ -161,3 +173,96 @@ def test_its_owners_graveyard_on_its_own_trigger_is_yours():
     link = _one("Emrakul, the Aeons Torn")
     assert link.zone_whose == "yours"
     assert refills_library(link)
+
+
+def test_each_opponents_whole_graveyard_reaches_every_opponent():
+    # "Exile each opponent's graveyard": every opponent (the review's blocker)
+    for name in ("Dauntless Scrapbot", "Soul-Guide Lantern"):
+        (whole,) = [link for link in _links(name) if link.reach == "all"]
+        assert whole.zone_whose == "theirs"
+        assert whole.per_player
+    card = test_card("Dauntless Scrapbot")
+    (link,) = _links("Dauntless Scrapbot")
+    on_commander = graveyard_cards_moved(card, COMMANDER)
+    assert on_commander.reach == COMMANDER.opponents
+    assert on_commander.theirs == pytest.approx(
+        link_moved(link, card, COMMANDER).theirs
+    )
+    assert on_commander.theirs > 2 * graveyard_cards_moved(card, BRAWL).theirs
+
+
+@pytest.mark.parametrize(
+    "name", ["Soul-Guide Lantern", "Relic of Progenitus", "Scrabbling Claws"]
+)
+def test_an_ability_that_ends_the_card_is_added_to_the_others(name):
+    # the coordinator's G181 on odd offer 5: the others come before it
+    card = test_card(name)
+    links = _links(name)
+    assert len(links) == 2
+    got = graveyard_cards_moved(card, COMMANDER)
+    added = sum(
+        (link_moved(link, card, COMMANDER) for link in links),
+        start=type(link_moved(links[0], card, COMMANDER))(),
+    )
+    assert got.theirs == pytest.approx(added.theirs)
+    assert got.yours == pytest.approx(added.yours)
+
+
+def test_another_players_own_price_is_no_hate_and_no_number():
+    # "that player may exile a card from their graveyard. If the player
+    # doesn't, creatures they control can't attack you": their graveyard, their
+    # price (G181, offer 4)
+    link = _one("Web of Inertia")
+    assert link.zone_whose == "theirs"
+    assert link.their_own_cost
+    assert not hates_graveyards(link)
+    got = graveyard_cards_moved(test_card("Web of Inertia"), COMMANDER)
+    assert got.theirs == got.yours == 0
+    assert got.left == ((THEIR_COST, "ChangeZone"),)
+
+
+def test_a_target_players_shuffle_back_can_refill_yours():
+    # Gaea's Blessing: an aimed use (theirs in the number) that can refill your
+    # own library (G181, offer 1)
+    first, second = _links("Gaea's Blessing")
+    assert first.zone_whose == "target_player"
+    assert first.may_refill_yours
+    assert refills_library(first)
+    assert second.may_refill_yours
+    assert not _one("Bojuka Bog").may_refill_yours
+
+
+def test_a_later_chapter_takes_only_what_arrived_since():
+    # Death in Heaven's chapters I and II exile one graveyard: II takes the
+    # round's arrivals, not the whole graveyard again
+    card = test_card("Death in Heaven")
+    first, second = sorted(_links("Death in Heaven"), key=lambda link: link.chapter)
+    assert (first.chapter, second.chapter) == (1, 2)
+    again = link_moved(second, card, COMMANDER).theirs
+    since = link_moved(second, card, COMMANDER, since=1).theirs
+    assert since < again / 3
+    total = graveyard_cards_moved(card, COMMANDER).theirs
+    assert total == pytest.approx(link_moved(first, card, COMMANDER).theirs + since)
+
+
+def test_repeated_uses_take_no_more_than_the_graveyard_holds():
+    # Seance's exile at every upkeep: its uses together take at most what has
+    # reached your graveyard in the games it is out
+    card = test_card("Séance")
+    got = graveyard_cards_moved(card, COMMANDER)
+    weights = turn_weights(printed_value(card), COMMANDER, stays_as(card))
+    last = max(turn for turn, _weight in weights)
+    assert 0 < got.yours <= graveyard_size(COMMANDER, last)
+    (link,) = _links("Séance")
+    as_life = cast("LifeLink", link)
+    profile = uses(as_life, printed_value(card), COMMANDER, stays_as(card))
+    undepleted = sum(count for _turn, count in profile) * chance(as_life)
+    assert got.yours < undepleted / 2
+    assert got.status == "measured"
+
+
+def test_the_output_says_when_its_input_is_carried():
+    assert graveyard_cards_moved(test_card("Bojuka Bog"), COMMANDER).status == (
+        "carried"
+    )
+    assert graveyard_cards_moved(test_card("Treasure Cruise"), COMMANDER).status == ""
