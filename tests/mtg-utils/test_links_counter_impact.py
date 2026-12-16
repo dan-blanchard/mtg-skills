@@ -28,6 +28,7 @@ from mtg_utils._analysis.links.counter_impact import (
     NO_VALUE,
     PROTECTION,
     RETURNING,
+    cell_supported,
     counter_group,
     counters_creature_spells,
     link_parts,
@@ -163,6 +164,43 @@ def test_a_narrowed_counter_of_no_creature_spell_waits_on_c4(name):
     assert got.group == "NARROWED"
     assert got.measured.value == got.inferred.value == 0
     assert got.stated.why == (NARROWED_ARMS,)
+
+
+# ── the review's surviving mutations, pinned ──────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    ("cards", "effective", "seen", "supported"),
+    [
+        (3, 2.0, 20_000, True),
+        # two cards evenly split: 2.0 effective cards and copies enough, but
+        # fewer than three cards (no real cell has this shape: the review's M2)
+        (2, 2.0, 50_000, False),
+        (3, 1.9, 50_000, False),
+        (5, 4.0, 19_999, False),
+    ],
+)
+def test_the_cell_support_rule_on_a_synthetic_cell(cards, effective, seen, supported):
+    """Machinery only: ``meta.cell_support``'s three thresholds, each one
+    deciding a cell on its own."""
+    cell = {"cards": cards, "effective_cards": effective, "seen_copies": seen}
+    assert cell_supported(cell) is supported
+
+
+def test_a_permanents_cast_trigger_without_flash_reads_nothing():
+    """ "When an opponent casts a spell, sacrifice this enchantment and counter
+    that spell.": a cast trigger, once (it sacrifices the card), but on a
+    permanent with no flash, so not the run's measured PERMANENT delivery (the
+    review's M3): used after its permanent's cast."""
+    card = test_card("Lunar Force")
+    (link,) = card_countering_links(card)
+    assert link.delivery == "triggered:cast_spell"
+    assert not link.repeatable
+    assert not link.flash
+    got = spells_stopped(card, LIMITED)
+    assert got.group == "PERMANENT"
+    assert got.measured.value == got.inferred.value == 0
+    assert got.stated.why == (LATER,)
 
 
 # ── the group (the run's roll-up, a card's) ────────────────────────────────────

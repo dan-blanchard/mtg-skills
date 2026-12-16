@@ -141,7 +141,8 @@ _FLASH_TRIGGER = "flash_trigger"
 @dataclass(frozen=True)
 class Part:
     """One part of the number: its value (stops per seen copy), the status of
-    what it read (``own curve, group's share``, ``carried``, ``unsized``) and its words."""
+    what it read (``own curve, group's share``, ``carried``, ``unsized``) and its
+    words."""
 
     value: float = 0
     status: str = UNSIZED
@@ -229,7 +230,7 @@ def face_value(card: dict, link: CounteringLink) -> int:
     return int(printed_value(card))
 
 
-def _cell_supported(cell: Mapping[str, Any]) -> bool:
+def cell_supported(cell: Mapping[str, Any]) -> bool:
     """``meta.cell_support``: enough cards, effective cards and seen copies."""
     need = counter_input()["meta"]["cell_support"]
     return (
@@ -264,7 +265,7 @@ def curve_of(card: dict, group: str, value: int) -> Curve:
     if card.get("layout") in _TWO_FACED_LAYOUTS:
         marks = (TWO_FACED,)
     cell = entry["by_mv"].get(str(value))
-    if group != PERMANENT and cell is not None and _cell_supported(cell):
+    if group != PERMANENT and cell is not None and cell_supported(cell):
         return Curve(cell["opp_casts"], cell["own_casts"], "cell", CARRIED, marks)
     pooled = entry["pooled"]
     return Curve(pooled["opp_casts"], pooled["own_casts"], "pooled", CARRIED, marks)
@@ -455,6 +456,7 @@ __all__ = [
     "CounterStopped",
     "Curve",
     "Part",
+    "cell_supported",
     "counter_group",
     "counters_creature_spells",
     "curve_of",
