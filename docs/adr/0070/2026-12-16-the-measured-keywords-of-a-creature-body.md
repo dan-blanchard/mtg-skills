@@ -151,12 +151,8 @@ turns 1 to 6 (B, A, A' -> r): t1 +0.700, -1.188, -1.156 -> 0 (signs differ); t2 
   band's B +2.127 and its cautious end +1.477).
 - A cast restriction's early turns are not read (Spider-Man 2099, which can't be cast
   in its first three turns, reads its mana value's arrival: 18.243).
-- Defenders that attack only after their own condition or cost read their defender rent
-  as 0 whatever the condition (a stated reading of the design's "0, marked").
 - The keyword rents stand on the carrier kind's stay (stated); a keyworded body that
   stays longer or shorter than its kind is not read.
-- The keyword cells' "no rate offered" takes the cautious end per turn; at turn 1
-  first strike's routes differ in sign and read 0.
 
 ### Odd offers (both readings; nothing decided)
 
@@ -234,7 +230,10 @@ sleeps):
   right under that rule. Across the bulk, 586 creature cards (565 legal) hold a body
   keyword that a unit of theirs also names (flying 308: Cloud Elemental, Wind Dancer;
   trample 77; vigilance 50; deathtouch 40; Wurmcoil Engine), each ambiguous by structure.
-  Nothing is built; the reading stays as before, listed for the coordinator.
+  Nothing is built; the reading stays as before, listed for the coordinator. Arena's
+  printed flags confirm it: Odric prints none; Zur, Mardu Thunderkite and Steel Seraph
+  print only flying. Fix by a per-card correction row each, not a structural rule (the
+  backlog).
 - **The tests** the review's surviving mutations ask for: Boggart Brute's menace by
   hand (1.037161), the opposing side's keyword rent (Boggart Brute as an opponent's,
   menace 1.424577), a creature that lets its controller's defenders attack holds no such
