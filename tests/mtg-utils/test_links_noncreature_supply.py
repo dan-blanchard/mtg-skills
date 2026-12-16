@@ -1,0 +1,98 @@
+"""The count of noncreature removals' inputs file (ADR-0070's amendment "the
+count of noncreature removals"; the design
+``drafts/design-removal-leftovers-and-tapped-lands.md`` PART A, slice A1):
+``data/noncreature_supply.json`` is the output of
+``~/mtg/tuner-work/cause-graph/impact/noncreature-supply/noncreature_inputs.py``
+over the supply run's own files (re-derived), copied unchanged (its digest
+pinned); its cells hold together as the script's known answers say."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from importlib.resources import files
+
+import pytest
+
+_TURNS = [str(t) for t in range(1, 21)]
+_READ = ("art", "art_cre", "art_incl_cre", "ench", "ench_cre", "ae", "pw", "battle")
+_LANDS = ("land", "land_nonbasic")
+
+
+def _data() -> dict:
+    raw = files("mtg_utils").joinpath("data/noncreature_supply.json").read_text()
+    return json.loads(raw)
+
+
+def test_the_data_file_is_the_scripts_byte_for_byte():
+    raw = files("mtg_utils").joinpath("data/noncreature_supply.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "ac73a65509a571ffc17f9e29563e775b87beb00950ac404e7bfd77be1fc7a418"
+    )
+
+
+def test_the_input_says_what_it_is():
+    meta = _data()["meta"]
+    assert meta["boards"] == {
+        "limited": "measured",
+        "brawl": "carried",
+        "commander": "carried",
+    }
+    assert set(meta["carry"]) == {"share", "mean", "battle"}
+    assert meta["status"] == "re-derived"
+    assert "0.319009" in meta["rederived"]
+    assert len(meta["sets"]) == 24
+    assert meta["turns"] == [1, 20]
+    # every source named with its digest: the 24 sets' states and token
+    # names, the run's json and report, the re-derivation's answer
+    assert len(meta["sources"]) == 2 * 24 + 3
+    assert all(len(s["sha256"]) == 64 for s in meta["sources"])
+    assert not any(line.startswith("MISS") for line in _data()["known_answers"])
+
+
+def test_the_re_derived_figure():
+    """Known answer 1: theirs, at the start of own turn 5, the share with at
+    least one nontoken noncreature artifact or enchantment."""
+    cell = _data()["supply"]["theirs"]["start"]["5"]
+    assert cell["states"] == 16_625_212
+    assert cell["share"]["ae"] == pytest.approx(5_303_599 / 16_625_212, abs=1e-12)
+
+
+@pytest.mark.parametrize("side", ["theirs", "yours"])
+@pytest.mark.parametrize("moment", ["start", "end"])
+def test_every_turn_holds_every_kind_read(side, moment):
+    turns = _data()["supply"][side][moment]
+    assert list(turns) == _TURNS
+    for cell in turns.values():
+        for kind in (*_READ, *_LANDS):
+            share = cell["share"][kind]
+            assert 0 <= share <= 1
+            # at least one is never more than the mean count
+            assert share <= cell["mean"][kind] + 1e-12
+        # the floor has a share and no count
+        assert "floor" in cell["share"]
+        assert "floor" not in cell["mean"]
+        # tokens apart
+        assert "tok_treasure" in cell["tokens"]["share"]
+        assert "tok_treasure" not in cell["share"]
+
+
+def test_the_unions_and_the_aura_split():
+    for moments in _data()["supply"].values():
+        for turns in moments.values():
+            for cell in turns.values():
+                share, mean = cell["share"], cell["mean"]
+                assert (
+                    max(share["art"], share["art_cre"]) - 1e-12
+                    <= share["art_incl_cre"]
+                    <= share["art"] + share["art_cre"] + 1e-12
+                )
+                assert mean["art_incl_cre"] == pytest.approx(
+                    mean["art"] + mean["art_cre"], abs=1e-12
+                )
+                assert mean["ench"] == pytest.approx(
+                    mean["ench_nt"] + mean["saga"] + mean["aura"], abs=1e-12
+                )
+                assert mean["aura"] == pytest.approx(
+                    mean["aura_rm"] + mean["aura_other"], abs=1e-12
+                )
