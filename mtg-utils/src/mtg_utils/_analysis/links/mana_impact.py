@@ -217,7 +217,7 @@ def _stays(card: dict, link: ManaLink | None = None) -> Stays:
     return stays_as(card)
 
 
-def _activation_mana(link: ManaLink) -> float:
+def activation_mana(link: ManaLink) -> float:
     """The mana an activated use asks (an X at ``costs.X_COST_VALUE``); 0 for
     a spell, a trigger or a static."""
     if link.delivery not in ("activated", "loyalty"):
@@ -239,7 +239,7 @@ def _wait(link: ManaLink, board: Board) -> tuple[int, float | None]:
     tap as well (:func:`_taps_its_land`), the same turn: Cabal Coffers'
     "{2}, {T}" is first paid on turn three either way."""
     if (link.delivery == "activated" and link.enters_tapped) or (
-        link.kind == "mana" and _activation_mana(link) > 0
+        link.kind == "mana" and activation_mana(link) > 0
     ):
         return 1, None
     return sick_wait(link, board)
@@ -249,7 +249,7 @@ def _taps_its_land(link: ManaLink) -> bool:
     """Whether a use asks mana and taps the land whose ability it is, so the
     land's own mana cannot pay for it (CR 107.5: "A permanent that's already
     tapped can't be tapped again to pay the cost"; ``impact.use_turns``'
-    ``own_tap``): an activation that asks mana (:func:`_activation_mana`) of
+    ``own_tap``): an activation that asks mana (:func:`activation_mana`) of
     a land (``land_source``) with {T} in its cost — ``tap`` on a link of the
     land's mana or lands, and on a token link, whose ``tap`` is the token's
     own, the key the land's {T} abilities share (:func:`_of_the_tap`). The
@@ -257,7 +257,7 @@ def _taps_its_land(link: ManaLink) -> bool:
     three other lands. A nonland source's mana is not among the turn's on
     curve, which counts lands alone (``impact.Arrival.first``), so its own
     tap takes nothing from what pays."""
-    if not link.land_source or _activation_mana(link) <= 0:
+    if not link.land_source or activation_mana(link) <= 0:
         return False
     return _of_the_tap(link) if link.kind == "token" else link.tap
 
@@ -314,7 +314,7 @@ def uses(
         )
     repeatable = _repeats(link, board)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
-    # the mana a use asks, as ``_activation_mana`` reads it: an activated or
+    # the mana a use asks, as ``activation_mana`` reads it: an activated or
     # loyalty ability, not a granted one (narrower than ``ACTIVATIONS``)
     activated = link.delivery in ("activated", "loyalty")
     rate = board.combat_rate(link.combat) if link.combat else rules_rate(link, board)
@@ -570,7 +570,7 @@ def _own_mana_in(link: ManaLink, card: dict) -> float:
     mana, or a spell's own cost, which buys the rest of the card too and is
     the curve's (a Treasure outlasts the turn it is made; a ritual's mana does
     not, and its ``net`` keeps its cost)."""
-    made_by = _activation_mana(link)
+    made_by = activation_mana(link)
     if link.delivery == "spell":
         made_by = float(card.get("cmc") or 0)
     return max(0.0, float(link.mana_in or 0) - made_by)
@@ -590,7 +590,7 @@ def _each_use(
     mana, a token's own activation) is not taken off: the footing of a
     measure that counts every mana spent. With ``share``, in mana that had a
     use (:func:`_had_a_use`)."""
-    asked = 0.0 if gross else _activation_mana(link)
+    asked = 0.0 if gross else activation_mana(link)
     # the lands the same use takes: gone from the next turn where each can be
     # tapped for mana before it is paid (CR 601.2g: mana abilities are
     # activated before costs are paid), from the turn of use where it gives
@@ -692,14 +692,17 @@ def _had_a_use(
     itself; the design's section 2.1): a land put onto the battlefield (2.2),
     the lands it nets past the lands the same use gives up, each later turn
     it stays at that turn's share, from the turn after it arrives (the run
-    counts out the lands that arrived that turn), less the mana the use asks,
-    spent. Any other kind reads nothing here (``mana_use`` gives it its
-    slice's word)."""
+    counts out the lands that arrived that turn), less the mana the use asks
+    only as far as it would have had a use (the owner's decision 24 of
+    2026-12-16: never in full, never nothing): each asked mana at the seam's
+    forced share on the turn it is paid (:func:`tapped_price_on`'s ``use``, the
+    price of a mana a tapped land withholds; stated: Burnished Hart's {3}). Any
+    other kind reads nothing here (``mana_use`` gives it its slice's word)."""
     if link.kind == "land" and link.from_zone != "Hand":
         kept = _amount(link, board) - link.lands_lost
         return lambda turn: (
             _lasting(turn, board, 1, "land", per_turn=lambda at: share(at, kept))
-            - asked
+            - asked * tapped_price_on(turn, "use")
         )
     return lambda _turn: 0.0
 

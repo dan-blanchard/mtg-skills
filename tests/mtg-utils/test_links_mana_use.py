@@ -229,15 +229,44 @@ def test_a_tap_granted_to_a_land_is_the_lands_own_mana():
 
 @pytest.mark.parametrize("name", ["Burnished Hart", "Wayfarer's Bauble"])
 def test_a_land_put_by_a_use_that_asks_mana_pays_it(name):
-    """The mana a use asks ({3} and a sacrifice: Burnished Hart) is spent: it is taken
-    off the lands' mana that had a use, each turn floored at nothing (a use its
-    controller chooses); as built, in full (an odd offer for the owner)."""
+    """The mana a use asks ({3} and a sacrifice: Burnished Hart) is taken off the
+    lands' mana that had a use only as far as it would have had a use, each turn
+    floored at nothing (a use its controller chooses)."""
     card = _card(name)
     (link,) = [lk for lk in mi.counted_links(card) if lk.kind == "land"]
     share = mu._Shares(COMMANDER)
     paid = mi.link_mana(link, card, COMMANDER, share=share)
     free = mi.link_mana(link, card, COMMANDER, share=share, gross=True)
     assert 0 < paid < free
+
+
+#: Burnished Hart's mana that had a use (limited, Commander), the asked {3} at the
+#: seam's forced share on the turn it is paid (the owner's decision 24 of
+#: 2026-12-16), by hand (``fix-round/hand_asked.py``: the forced share read straight
+#: off ``data/tapped_land_price.json``): 0.893 / 1.432; in full 0.395 / 0.785, none
+#: 2.167 / 2.817.
+HART = {"limited": (0.893, 0.395, 2.167), "commander": (1.432, 0.785, 2.817)}
+
+
+@pytest.mark.parametrize("board", ["limited", "commander"])
+def test_the_asked_mana_counts_as_far_as_it_had_a_use(board):
+    """The asked mana counts against the gain at the seam's use(t) on the turn it is
+    paid: never in full, never nothing; the reading is stated."""
+    (hand, full, none) = HART[board]
+    got = mu.mana_with_a_use(_card("Burnished Hart"), im.BOARDS[board])
+    assert hand * 0.995 < got.yours < hand * 1.005
+    assert full < got.yours < none
+    assert got.status == "stated"
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER])
+def test_a_filters_net_stays_nothing(board):
+    """Prophetic Prism's {1}, {T}: one mana of any colour: one in, one out, netted
+    before the share (a source of mana's path): 0, as ``mana_made`` reads it."""
+    card = _card("Prophetic Prism")
+    (link,) = [lk for lk in mi.counted_links(card) if lk.kind == "mana"]
+    assert link.net == 0
+    assert mu.mana_with_a_use(card, board).yours == 0
 
 
 @pytest.mark.parametrize("name", ["Cavern of Souls", "Forest", "Command Tower"])

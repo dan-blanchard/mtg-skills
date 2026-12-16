@@ -194,6 +194,16 @@ class _Shares:
         return sum(self._cell(turn, k)["shares"][:k])
 
 
+def _asked_status(link: ManaLink) -> set[str]:
+    """A land put by a use that asks mana: the asked mana is priced at the seam's
+    forced share (``mana_impact._had_a_use``; the owner's decision 24), a share
+    measured for a mana a tapped land withholds, read here for another kind of
+    mana: stated."""
+    if link.kind == "land" and mi.activation_mana(link) > 0:
+        return {STATED}
+    return set()
+
+
 def link_used(
     link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None = None
 ) -> tuple[float, str]:
@@ -205,7 +215,7 @@ def link_used(
     shares = _Shares(board)
     got = mi.link_mana(link, card, board, share=shares)
     if note is not None and got:
-        for status in shares.statuses:
+        for status in shares.statuses | _asked_status(link):
             note(status)
     if shares.beyond and got:
         return got, FOURTH
@@ -253,6 +263,8 @@ def mana_with_a_use(
         yours = max(0.0, total)
     if yours:
         statuses |= shares.statuses
+        for link in read:
+            statuses |= _asked_status(link)
         if shares.beyond:
             left.append((FOURTH, ""))
     return ManaUsed(
