@@ -64,7 +64,9 @@ from mtg_utils._analysis.links.creature_body import (
 )
 from mtg_utils._analysis.links.impact import (
     BOARDS,
+    LIMITED,
     Board,
+    arrival_class,
     body_presence_input,
     printed_value,
     turn_weights,
@@ -73,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ATTACKS_ALWAYS,
     ATTACKS_CONDITIONALLY,
 )
+from mtg_utils.formats import FORMATS
 
 #: The kind classes, the inputs file's kind names' first word, and the reach
 #: kind (one kind across sizes).
@@ -106,10 +109,10 @@ KEYWORD_COLUMNS: dict[str, str] = {
 _DOUBLE_STRIKE = "doublestrike"
 _FIRST_STRIKE = "firststrike"
 _DEFENDER = "defender"
-#: Haste has a column but is not read (the owner's decision 1 of 2026-12-15:
-#: haste is the arrival-turn attack, body slice 4).
-_HASTE = "haste"
-HASTE_MARK = "haste: not read (its arrival-turn attack is slice 4)"
+#: Haste's measured column is not read (the owner's decision 1 of 2026-12-15:
+#: haste is the arrival-turn attack, :func:`arrival_attack`, body slice 4).
+HASTE = "haste"
+HASTE_MARK = "haste: its measured rate not read (the arrival-turn attack instead)"
 #: A defender whose own text lets it attack with no condition and no cost
 #: reads no defender rent (the design's 4.2: "defenders that attack", 0,
 #: marked); one that attacks only under a condition, a cost or an event keeps
@@ -266,10 +269,180 @@ class Presence:
     #: The value by source: the kind's rent (:data:`KIND_SOURCE`) and each
     #: measured keyword's column (body slice 2).
     sources: Mapping[str, float] | None = None
+    #: Haste's arrival-turn attack (body slice 4), in ONE OPPONENT'S LIFE
+    #: POINTS, not win-chance points: a record of its own, never a key of
+    #: :attr:`sources` or :attr:`parts` and never in :attr:`value`, so no reader
+    #: that sums the points can sum it (the value layer prices a life point);
+    #: ``None`` for a card that prints no haste.
+    arrival_attack: ArrivalAttack | None = None
 
 
 #: The status of a card with no presence.
 UNREAD = "unread"
+
+
+# ── haste: the arrival-turn attack (body slice 4) ─────────────────────────────
+
+
+@dataclass(frozen=True)
+class ArrivalAttack:
+    """Haste's arrival-turn attack (the owner's decision 1 of 2026-12-15,
+    "Price the arrival-turn attack"; the design's 4.4): a haste body can attack
+    the turn it arrives (CR 702.10b, 302.6), damage no kind's rent holds, since
+    a rent is collected at the end of a turn it is out and every later turn's
+    attacks are in the kind's stock. Per seen copy:
+    ``life = arrived x attack_rate x (1 - blocked) x power x strikes``, in ONE
+    OPPONENT'S LIFE POINTS (damage events the value layer prices: on Brawl and
+    Commander at its own starting-life scale, the design's section 2).
+
+    ``arrived``: the share of seen copies cast on each own turn
+    (``Board.arrival``, the board's own), summed; ``attack_rate``: the share of
+    its controller's turns a creature able to attack does (``Board.attack_rate``,
+    E20: measured on limited, carried to the other boards); ``blocked``: the
+    measured share of attacks by an attacker of its printed kind that were
+    blocked (the inputs file's ``blocked`` rows, section 9 of the body
+    follow-up: by kind, not by turn), a blocked attack dealing no damage to the
+    player (STATED: no blocked-damage model; trample's excess is not read);
+    ``power``: printed power less the -1/-1 counters it enters with;
+    ``strikes``: two for double strike (CR 702.4b: it assigns combat damage in
+    both combat damage steps), else one. The product is STATED from measured
+    pieces. ``status``: ``stated``, or ``unread`` (a body the family leaves
+    unread, or infect's damage, which is no life point); ``reason`` why a
+    priced attack is 0 (a defender, entering tapped, power 0) or why it is
+    unread."""
+
+    life: float
+    status: str
+    reason: str = ""
+    arrived: float = 0
+    attack_rate: float = 0
+    attack_status: str = ""
+    blocked_row: str = ""
+    blocked: float = 0
+    power: int = 0
+    strikes: int = 0
+    #: Limited's starting life over this board's (:func:`life_scale`): the
+    #: design's section 2 rule for a part whose unit is an opponent's life
+    #: point, applied by the value layer, never here (stated: a point's worth
+    #: taken as proportional to the life it comes off).
+    life_scale: float = 1
+    marks: tuple[str, ...] = ()
+
+    @property
+    def in_limited_life(self) -> float:
+        """:attr:`life` in limited's life points (times :attr:`life_scale`)."""
+        return self.life * self.life_scale
+
+
+#: The printed keywords the arrival-turn attack reads (folded).
+_DOUBLE = "doublestrike"
+_TRAMPLE = "trample"
+_MENACE = "menace"
+_DASH = "dash"
+_INFECT = "infect"
+#: The status of the arrival-turn attack: a product of measured pieces.
+STATED_FROM_MEASURED = "stated"
+#: A priced arrival-turn attack of 0, and why (each by structure).
+NO_ATTACK_DEFENDER = "defender: it can't attack (CR 702.3b)"
+NO_ATTACK_TAPPED = "it enters tapped (CR 508.1a: attackers must be untapped)"
+NO_ATTACK_POWER = "power 0"
+#: An arrival-turn attack left unread: its damage is no life point.
+NO_LIFE_INFECT = (
+    "infect: its damage to a player is poison counters, not life (CR 702.90b)"
+)
+#: The marks of an arrival-turn attack.
+TRAMPLE_MARK = "trample: a blocked attack read as no damage (stated)"
+MENACE_MARK = "menace: its kind's blocked share (stated)"
+LIFE_UNIT_MARK = "life points of one opponent, priced by the value layer"
+DASH_MARK = "dash: its haste is the grants family's, not read here"
+#: A kind's first word in the file's blocked rows: a body of neither flying nor
+#: reach is a "plain" attacker of its band (section 9's "plain").
+_BLOCKED_ROW_WORD = {_NEITHER: "plain"}
+
+
+def starting_life(board_name: str) -> int:
+    """The starting life of every format played on the board ``board_name``
+    (``Format.life_total``: CR 103.4 twenty, 903.7 Commander's forty, 103.4d a
+    two-player Brawl game's twenty-five); one value or an error."""
+    lives = {f.life_total for f in FORMATS.values() if f.board == board_name}
+    if len(lives) != 1:
+        raise ValueError(f"no one starting life on {board_name}: {sorted(lives)}")
+    return lives.pop()
+
+
+def life_scale(board: Board) -> float:
+    """Limited's starting life over ``board``'s (the design's section 2: a point
+    of an opponent's life on Commander is limited's times 20/40, on Brawl
+    20/25; each attack damages one opponent)."""
+    return starting_life(LIMITED.name) / starting_life(board.name)
+
+
+def blocked_row(kind: str) -> str:
+    """The inputs file's blocked row for an attacker of ``kind`` (section 9 of
+    the body follow-up: the attacker's printed kind)."""
+    first, _, rest = kind.partition(" ")
+    word = _BLOCKED_ROW_WORD.get(first, first)
+    return f"{word} {rest}" if rest else word
+
+
+def arrived(card: dict, board: Board) -> float:
+    """The share of seen copies of ``card`` cast at all, summed over its own
+    turns (``Board.arrival``: the board's own, per seen copy, the share among
+    games that reach each turn times that reach)."""
+    return sum(
+        share * board.reaches[turn]
+        for turn, share in board.arrival.turns(
+            printed_value(card), board.reaches, arrival_class("creature")
+        )
+    )
+
+
+def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
+    """Haste's arrival-turn attack of ``card`` on ``board`` (:class:`ArrivalAttack`),
+    or ``None`` where its body prints no haste (a granted or dashed haste is the
+    grants family's)."""
+    body = card_body(card)
+    if HASTE not in body.keywords:
+        return None
+    kind = kind_of(body)
+    if kind is None:
+        return ArrivalAttack(0, UNREAD, reason=body.unread or NOT_A_CREATURE)
+    defender = KEYWORD_COLUMNS[_DEFENDER]
+    if defender in keyword_columns(body) and body.attacks_with_defender != (
+        ATTACKS_ALWAYS
+    ):
+        return ArrivalAttack(0, STATED_FROM_MEASURED, reason=NO_ATTACK_DEFENDER)
+    if body.enters_tapped:
+        return ArrivalAttack(0, STATED_FROM_MEASURED, reason=NO_ATTACK_TAPPED)
+    if _INFECT in body.keywords:
+        return ArrivalAttack(0, UNREAD, reason=NO_LIFE_INFECT)
+    power = (body.power or 0) - body.counters
+    if power <= 0:
+        return ArrivalAttack(0, STATED_FROM_MEASURED, reason=NO_ATTACK_POWER)
+    row = blocked_row(kind)
+    blocked = float(body_presence_input()["blocked"]["rows"][row]["share"])
+    strikes = 1 + (_DOUBLE in body.keywords)
+    share = arrived(card, board)
+    marks = [LIFE_UNIT_MARK]
+    if board_status(board) != _MEASURED:
+        marks.append("carried")
+    if _TRAMPLE in body.keywords:
+        marks.append(TRAMPLE_MARK)
+    if _MENACE in body.keywords:
+        marks.append(MENACE_MARK)
+    return ArrivalAttack(
+        life=share * board.attack_rate * (1 - blocked) * power * strikes,
+        status=STATED_FROM_MEASURED,
+        arrived=share,
+        attack_rate=board.attack_rate,
+        attack_status=board_status(board),
+        blocked_row=row,
+        blocked=blocked,
+        power=power,
+        strikes=strikes,
+        life_scale=life_scale(board),
+        marks=tuple(marks),
+    )
 
 
 def weights(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
@@ -324,8 +497,10 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
         marks.append(DEFENDER_ATTACKS_MARK)
     if sometimes:
         marks.append(DEFENDER_SOMETIMES_MARK)
-    if _HASTE in body.keywords:
+    if HASTE in body.keywords:
         marks.append(HASTE_MARK)
+    elif _DASH in body.keywords:
+        marks.append(DASH_MARK)
     if out_of_population(body):
         marks.append("carried size")
     if read_on(board) is not board:
@@ -339,4 +514,5 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
         parts=parts,
         marks=tuple(marks),
         sources=sources,
+        arrival_attack=arrival_attack(card, board) if side == SIDES[0] else None,
     )
