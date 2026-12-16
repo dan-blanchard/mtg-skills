@@ -52,7 +52,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
@@ -1096,11 +1096,17 @@ def tapped_price_on(turn: int, read: str | None = None) -> float:
     (``card_classify.tapped_land_price``): the read's table
     (:data:`TAPPED_PRICE_READ`), measured on limited's own turns 1..10, the
     run's INFO rows past them, past the last its last value. ``as_played`` at
-    own turn 1 reads ``use``: the file's as-played share is 1 by construction
-    there (the other lands' mana, L(1) - 1 = 0, is always all spent), no
-    measurement; the forced share is its ceiling (stated)."""
+    own turn 1 reads the file's ``as_played_turn1`` (the owner's decision 23:
+    of turn-1 tapped drops of a land that always enters tapped, the share that
+    cost a mana with a use, on the hands players held; carried), where the
+    file has it, else ``use(1)``, the forced ceiling (stated): the as-played
+    table's turn 1 is 1 by construction (L(1) - 1 = 0), no measurement. The
+    forced read (``use``) is the file's ``use`` table on every turn."""
     price = tapped_land_price()["price"]
-    table = price["as_played" if _read(read) == "as_played" and turn > 1 else "use"]
+    as_played = _read(read) == "as_played"
+    if as_played and turn <= 1 and "as_played_turn1" in price:
+        return float(price["as_played_turn1"]["pooled"])
+    table = price["as_played" if as_played and turn > 1 else "use"]
     turns = sorted(int(t) for t in table)
     return float(table[str(min(max(turn, turns[0]), turns[-1]))])
 
@@ -1156,9 +1162,10 @@ def tapped_entries_price(
     TAPPED drops (the chance of entering tapped is already in it, so it is
     never multiplied by ``1 - u(t)`` again), a_k(t) the as-played share on
     them (a thin turn cell the kind's share pooled over its turns 2..20, the
-    file's own reading); own turn 1 reads ``use(1)`` for every kind (the
-    as-played share is 1 by construction there: stated). A link whose kind
-    has no row carries ``mana.AS_PLAYED_WORD`` and prices nothing.
+    file's own reading); own turn 1 reads the measured turn-1 cell where the
+    file has one for the kind (:func:`_turn_one_price`, carried), else
+    ``use(1)`` (stated). A link whose kind has no row carries
+    ``mana.AS_PLAYED_WORD`` and prices nothing.
 
     FORCED (``use``, the ceiling): on each own turn ``t`` the land is played on
     (:func:`land_drop_turns`), the chance it enters tapped, ``1 - u(t)``,
@@ -1186,7 +1193,7 @@ def tapped_entries_price(
             return 0.0
         return -float(row["tapped_share"]) * sum(
             float(cell["r"])
-            * (tapped_price_on(1, "use") if turn == "1" else float(cell["a"]))
+            * (_turn_one_price(cell) if turn == "1" else float(cell["a"]))
             for turn, cell in row["by_turn"].items()
         )
     read_keys = [
@@ -1212,6 +1219,17 @@ def tapped_entry_price(
     """One tapped-entry link's own price (:func:`tapped_entries_price` of it
     alone)."""
     return tapped_entries_price([link], card, board, read)
+
+
+def _turn_one_price(cell: Mapping[str, Any]) -> float:
+    """A conditional kind's own turn 1 as played: the file's measured turn-1
+    cell (``a``: of the kind's turn-1 tapped drops, the share that cost a mana
+    with a use, on its own hand mix; the owner's decision 23, carried), else
+    the forced ``use(1)`` (stated: the as-played share is 1 by construction
+    there)."""
+    if cell["a"] is None:
+        return tapped_price_on(1, "use")
+    return float(cell["a"])
 
 
 def _reads_turn_one(key: str) -> bool:

@@ -264,20 +264,21 @@ def test_a_rock_that_enters_tapped_already_waits_its_arrival_turn():
     assert link.delivery == "activated"
 
 
-#: The hand values (``impact/tapped-land-number-2/hand-values.txt``: by hand from
-#: the file and the run's own rows, not the number's code), mana a game, limited /
-#: Brawl / Commander. AS PLAYED, the number's (the owner's decision 1): a land that
-#: always enters tapped ``-sum_t q(t) x as_played(t)``; a conditional kind
-#: ``-T_k x sum_t r_k(t) x a_k(t)`` on its own rows (decision 13); ``use(1)`` at
-#: own turn 1 for every kind (stated).
-AS_PLAYED = -0.339692
+#: The hand values (``impact/tapped-land-number-2/hand-values.txt``, own turn 1
+#: since ``impact/tapped-turn1-measured/hand-values.txt``: by hand from the file and
+#: the run's own rows, not the number's code), mana a game, limited / Brawl /
+#: Commander. AS PLAYED, the number's (the owner's decision 1): a land that always
+#: enters tapped ``-sum_t q(t) x as_played(t)``; a conditional kind
+#: ``-T_k x sum_t r_k(t) x a_k(t)`` on its own rows (decision 13); own turn 1 the
+#: kind's measured turn-1 cell (decision 23, carried).
+AS_PLAYED = -0.292460
 HAND_AS_PLAYED = {
     "Azorius Guildgate": (AS_PLAYED,) * 3,
     "Raging Ravine": (AS_PLAYED,) * 3,
-    "Glacial Fortress": (-0.077615,) * 3,
+    "Glacial Fortress": (-0.047626,) * 3,
     "Spirebluff Canal": (-0.138540,) * 3,
-    "Deserted Beach": (-0.074775,) * 3,
-    "Port Town": (-0.193847,) * 3,
+    "Deserted Beach": (-0.032587,) * 3,
+    "Port Town": (-0.187331,) * 3,
     "Den of the Bugbear": (-0.207629,) * 3,
 }
 #: FORCED (``use``), the ceiling printed beside:
@@ -341,15 +342,15 @@ def test_a_kind_with_no_measured_row_is_unsized_as_played_with_its_word(name):
 def test_a_conditional_kind_reads_its_own_rows_never_the_chance_twice():
     """``-T_k x sum_t r_k(t) x a_k(t)``: r_k is the turn mix of the kind's
     TAPPED drops, so the chance of entering tapped is in it already and is
-    never multiplied in again; own turn 1 reads use(1); a thin cell reads the
-    kind's share pooled over its turns 2..20 (a slow land's turn 2)."""
+    never multiplied in again; own turn 1 reads the kind's measured turn-1 cell;
+    a thin cell reads the kind's share pooled over its turns 2..20 (a slow
+    land's turn 2)."""
     row = tapped_land_price()["conditional_as_played"]["other_ge"]
     assert row["by_turn"]["2"]["mark"].startswith("thin")
     assert row["by_turn"]["2"]["a"] == row["later_turns_pooled_a"]
-    use1 = tapped_land_price()["price"]["use"]["1"]
+    assert row["by_turn"]["1"]["a"] != tapped_land_price()["price"]["use"]["1"]
     want = -row["tapped_share"] * sum(
-        cell["r"] * (use1 if turn == "1" else cell["a"])
-        for turn, cell in row["by_turn"].items()
+        cell["r"] * cell["a"] for cell in row["by_turn"].values()
     )
     card = test_card("Deserted Beach")
     assert tapped_entries_price(_tapped("Deserted Beach"), card, BRAWL) == (
@@ -429,7 +430,7 @@ def test_the_price_is_added_past_the_floor():
     card = test_card("Krosan Verge")
     price = tapped_entries_price(_tapped("Krosan Verge"), card, BRAWL)
     plain = mana_made(card, BRAWL, accepts=lambda link: link.kind != TAPPED_ENTRY)
-    assert price == pytest.approx(AS_PLAYED, abs=1e-6)
+    assert price == pytest.approx(AS_PLAYED, abs=1e-6)  # the hand value's 6 places
     assert price < 0 < plain
     assert mana_made(card, BRAWL) == pytest.approx(plain + price)
     assert mana_made(test_card("Azorius Guildgate"), BRAWL) < 0
@@ -448,9 +449,9 @@ def test_the_price_reads_the_files_tables_by_turn():
     price = tapped_land_price()["price"]
     assert tapped_price_on(4, "use") == price["use"]["4"] == 0.612784
     assert tapped_price_on(40, "use") == price["use"]["20"]
-    # as played, the default: turn 1 is 1 by construction in the file, so it
-    # reads use(1)
-    assert tapped_price_on(1) == price["use"]["1"]
+    # as played, the default: turn 1 reads the measured K1 cell (the file's
+    # as-played table is 1 by construction there)
+    assert tapped_price_on(1) == price["as_played_turn1"]["pooled"] == 0.118565
     assert tapped_price_on(2) == price["as_played"]["2"]
     assert tapped_price_on(40) == price["as_played"]["20"]
 
