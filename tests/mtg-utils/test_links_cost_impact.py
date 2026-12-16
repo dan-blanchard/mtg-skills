@@ -530,3 +530,21 @@ def test_a_static_line_of_an_instant_or_sorcery_is_unsized(name):
         assert part.status in ("", "unsized")
         if part.status:
             assert part.why == (ON_A_SPELL,)
+
+
+def test_a_permanent_face_is_never_held_as_a_spell():
+    # a permanent face whose other face is a spell keeps its link as before: an
+    # equipment's counted reduction (unsized for its count), a creature's sized
+    # reduction (its adventure is the spell face)
+    glamdring = test_card("Glamdring, Foe-hammer")
+    (link,) = [x for x in card_cost_links(glamdring) if x.what == "spells"]
+    assert not link.on_a_spell
+    got = mana_saved(glamdring, COMMANDER).yours
+    assert got.why == (COUNTED,)
+    beluna = test_card("Beluna Grandsquall")
+    links = [x for x in card_cost_links(beluna) if x.what == "spells"]
+    assert links
+    assert not any(x.on_a_spell for x in links)
+    sized = mana_saved(beluna, COMMANDER).yours
+    assert sized.value > 0
+    assert ON_A_SPELL not in sized.why
