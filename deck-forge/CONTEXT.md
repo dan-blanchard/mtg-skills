@@ -268,6 +268,32 @@ The cards the value must read before it is refit: the cards behind 99% of played
 **Covered** (ADR-0073):
 A card is covered when each of its abilities either has a number in some event family or is on the reviewed list of things with no value of their own. A card with one ability read and another ignored is not covered. Coverage by a stated number is counted apart from coverage by a measured one.
 
+**Unsized** (ADR-0073):
+A way a card does something that has no number yet because the only figure at hand was measured on a different kind of card. A counterspell that can only stop instants is unsized while the measured stop rate is of creature-spell counters. An unsized ability leaves its card not Covered.
+_Avoid_: stated (a stated number is a reading chosen on purpose for that kind of card)
+
+**Measured, carried, stated** (ADR-0073):
+Where a number's inputs come from. Measured: read from recorded games, for the kind of card and the format it is used on. Carried: measured in one format and used in another, where how often a thing happens is read on that format's own timing and only the worth of each event is carried. Stated: chosen, not measured, and counted apart.
+_Avoid_: estimated, assumed
+
+**Mana that had a use** (ADR-0073):
+The mana family's unit: mana a player would have spent. Mana a card makes that nothing was waiting for is not counted.
+_Avoid_: mana made, mana produced
+
+**As-played price** (ADR-0073):
+What a land that enters tapped costs on the turns players really chose to play it, in mana that had a use. The forced price, its cost if it fell on any land drop alike, is its ceiling.
+
+**Arrival** (ADR-0073):
+A card put onto the battlefield without being cast (a reanimation, a card returning itself). An arrival is counted as an event; what the arriving card is worth is kept beside the count and never added to it.
+_Avoid_: reanimation value
+
+**Protection** (ADR-0073):
+What keeps a player's own permanent or spell from being answered: ward, a trigger that counters whatever targets the permanent, "can't be countered". Protection is priced as a share of what it protects, never as opposing spells stopped.
+_Avoid_: counterspell (a counterspell stops an opponent's spell of the player's choosing)
+
+**Symmetric effect** (ADR-0073):
+An effect that gives or takes the same thing from every player. Its value is kept in parts, what it does for its controller and what it does for the opponents, and the parts are never netted into one figure.
+
 **Job read**:
 How well a card does one template job — removal (the `interaction` job), card draw, ramp, board wipe, protection — read off its own concept trees (`_analysis/job_quality/`, ADR-0060): a few features (what the effect reaches, its conditions, its real cost, its magnitude, whether it repeats) with weights fitted on play-rate, which stays the yardstick and never an input. A card the read can't see scores `None`. Every read gates which cards may be a Tune upgrade (the add must do the job by the read); "better than the cut" stays play-rate's, because against the guides' cuts every read found the weaker card less often. Board wipe, card draw and protection also order the candidates, blended with play-rate and the card's quality read (read percentile + play-rate percentile + quality percentile, ADR-0063; held-out plan-consistency +19 with the guide floor held), because at the top of the list the read alone found the guides' adds less often than play-rate (protection's blend trailed play-rate slightly and orders by Dan's call); removal and ramp gate only.
 
