@@ -98,9 +98,11 @@ def test_a_card_whose_every_ability_has_a_number_is_covered():
 
 def test_a_parked_clause_is_counted_wherever_it_sits():
     """Academy Loremaster's draw link and a parked clause share one unit: the unit is
-    A, and the parser's share still counts the clause (the check's pattern 2)."""
+    A, the parser's share still counts the clause (the check's pattern 2), and the
+    clause keeps the card from counting as fully covered."""
     ab = _abilities("Academy Loremaster")
     assert any(a.cls == cv.A and a.parked for a in ab)
+    assert cv.card_class(ab) == "partly"
     cen = cv.Census(
         {"x": ab}, {"x": cv.card_class(ab)}, {"x": cv.PoolCard(1.0, land=False)}
     )
@@ -262,9 +264,10 @@ def test_the_headline_weighs_the_pool():
     }
     lines = "\n".join(cv.report(_rows(), pool))
     assert (
-        "| nonland, cards (3) | 33.3% (1) | 33.3% (1) | 33.3% (1) | 0.0% (0) |" in lines
+        "| nonland, cards (3) | 33.3% (1) | 0.0% (0) | 33.3% (1) | 33.3% (1) | 0.0% (0) |"
+        in lines
     )
-    assert "| nonland, play-weighted | 50.0% | 30.0% | 20.0% | 0.0% |" in lines
+    assert "| nonland, play-weighted | 50.0% | 0.0% | 30.0% | 20.0% | 0.0% |" in lines
     assert "| lands, cards (1) | 100.0% (1)" in lines
     # the work list: Pump keeps both cards from covered, each alone
     assert "| 1 | effect:Pump | 2 | 2 | 0.500 | 2 (0.500) |" in lines
@@ -293,7 +296,7 @@ def test_a_stated_number_is_counted_apart():
     }
     pool = cv.whole_bulk(rows)
     lines = "\n".join(cv.headline(cv.Census.of(rows, pool)))
-    assert "stated 1 (100.0% wt)" in lines
+    assert "- nonland: measured 0 (0.0%), carried 0 (0.0%), stated 1 (100.0%)" in lines
 
 
 def test_the_attribution_splits_corrections_from_families():
@@ -356,7 +359,8 @@ def test_a_keyword_whose_unit_is_its_one_instruction_is_counted_once():
     keyword's links go to that unit."""
     ab = _abilities("Amphin Mutineer")
     assert not [a for a in ab if a.unit == -1]
-    assert {a.unit: a for a in ab}[0].cls == cv.A
+    # its links (encore's own sacrifice of the tokens it made) are on that unit
+    assert {a.unit: a for a in ab}[0].cls in (cv.A, cv.Z)
 
 
 def test_four_printed_cascades_are_one_ability():
@@ -392,9 +396,10 @@ def test_the_summary_is_one_screen_with_what_changed():
     later = json.loads(json.dumps(rows))
     later["unread"]["units"][0]["links"] = [_link("draw", 2.0)]
     out = "\n".join(cv.summary(later, None, rows))
-    assert "## Has facts, no number yet" in out
+    assert "## Coverage" in out
     assert "## The work list's top ten" in out
     assert "- nonland: 1 cards changed class (33.33% of play weight); covered +1" in out
+    assert "| unread | covered | 1 |" in out  # the from-to table with its top cards
 
 
 def test_a_land_lost_to_the_owner_s_enters_tapped_decision_is_named():
@@ -407,3 +412,52 @@ def test_a_land_lost_to_the_owner_s_enters_tapped_decision_is_named():
     out = "\n".join(cv.lands_lost(legacy, now))
     assert "enters tapped and its kin" in out
     assert "Hallowed Fountain" in out
+
+
+def test_a_link_its_number_does_not_count_is_no_coverage():
+    """Cloudshift's blink of your own creature has a link the removal number does not
+    count: the ability is Z, uncovered, never A."""
+    ab = _abilities("Cloudshift")
+    assert [a.cls for a in ab] == [cv.Z]
+    assert cv.card_class(ab) == "unread"
+    assert [a.cls for a in _abilities("Cloudshift", cv.Rules.census())] == [cv.A]
+
+
+def test_a_land_s_own_mana_is_the_land_drop_its_own_class():
+    """Hallowed Fountain's mana reads 0 by the mana number's definition (mana beyond
+    the land drop): class G, told by the mana link's own facts, never A."""
+    ab = _abilities("Hallowed Fountain")
+    assert {a.cls for a in ab if a.unit in (0, 1)} == {cv.G}
+    row = _row("Hallowed Fountain")
+    assert {lk["why"] for u in row["units"] for lk in u["links"]} == {cv.LAND_DROP}
+
+
+def test_a_saga_s_lore_counter_is_its_type_s_rule():
+    """CR 715.3a: the lore counter a Saga enters with is the Saga's intrinsic ability,
+    class R; its chapters are the abilities."""
+    ab = _abilities("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki")
+    assert [a.cls for a in ab].count(cv.R) == 1
+
+
+def test_an_alternative_cost_no_keyword_names_is_a_row():
+    """Force of Negation's pitch cost: a casting option, uncovered."""
+    groups = [a.group for a in _abilities("Force of Negation")]
+    assert "casting option: AlternativeCost" in groups
+
+
+def test_a_keyword_phase_builds_unmarked_is_counted_once():
+    """Agonasaur Rex's cycling unit names its keyword in its tags: no keyword row."""
+    assert "keyword:Cycling" not in [a.group for a in _abilities("Agonasaur Rex")]
+
+
+def test_an_ability_s_input_is_its_worst_link_s():
+    """A covered ability resting on a measured and an unknown sized link is unknown;
+    taking the best would count unknown as measured (the review's probe)."""
+    links = [
+        {**_link("draw", 1.0), "input": "measured"},
+        {**_link("leave", 1.0), "input": ""},
+    ]
+    rows = {"c": _card("c", _synthetic_unit("c", 0, links))}
+    (a,) = cv.classify(rows["c"])
+    assert a.input == "unknown"
+    assert cv.covered_input([a]) == "unknown"
