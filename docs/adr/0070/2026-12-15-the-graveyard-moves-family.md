@@ -86,7 +86,8 @@ apart:
 - THEIRS: opponents' graveyards, added over the opponents a use reaches. A target
   player's and any graveyard's are read as an opponent's, an aimed use.
 - YOURS: your own, by an effect.
-- EVERYONE'S: all graveyards, per player.
+- EVERYONE'S: all graveyards, per player. (Fix round 1: gone; every graveyard's is
+  THEIRS over the opponents plus YOURS.)
 
 How each use is sized:
 - A one-card use moves one card (the most for "up to N"), never more than the graveyard
@@ -135,8 +136,10 @@ output in `census/`):
   - EVERYONE'S on 72, median 5.83, max 9.00.
 - The twenty largest are in `census.txt`: Séance, Death in Heaven, Web of Inertia,
   Leyline of the Void, Rest in Peace, Dauthi Voidwalker, Anafenza, S.S. Botany Bay,
-  Sanctifier en-Vec, Valgavoth, the Eldrazi shuffles. No legal card with a link reads
-  zero.
+  Sanctifier en-Vec, Valgavoth, the Eldrazi shuffles. Eight legal cards with a link
+  read zero, each an unsized replacement (listed): Draugr Necromancer, Dryad Militant,
+  Kalitas, Traitor of Ghet, Lorcan, Warlock Collector, Rayami, First of the Fallen,
+  Samurai of the Pale Curtain, The Darkness Crystal, Valentin, Dean of the Vein.
 
 The design's G units (`split_units.csv`; `census/units.txt`):
 
@@ -210,9 +213,17 @@ All are inside their ranges.
    alternative.
 8. A whole-graveyard exile repeated reads once (the count-once ceiling's "an amount
    counted off the board").
+9. "Each opponent's graveyard" read as one opponent's (Soul-Guide Lantern, Dauntless
+   Scrapbot, Ashiok, Dream Render, Kaya's Guile, Szat's Will). Fixed in fix round 1.
+10. Valgavoth, Terror Eater's "a card you didn't control" is dropped from the
+    replacement.
+11. Soul-Guide Lantern's enters exile and Scrabbling Claws' exile are dropped by the
+    summing rule, as Relic's is. Fixed in fix round 1.
+12. A {1} activation's carried use rate: Withered Wretch and Scavenging Ooze read 0.88,
+    against Ghost Vacuum's 2.33.
 
 **The proof.**
-- Thirteen tests through the public `graveyard_cards_moved` and the links
+- Twelve tests through the public `graveyard_cards_moved` and the links
   (`test_links_graveyard_moves.py`).
 - Seventeen scripted mutations, every one failing its test (`graveyard-moves/mutate.py`,
   `mutations.txt`).
@@ -225,6 +236,8 @@ All are inside their ranges.
 - The absurd numbers above.
 - Erebos's Intervention, Ashiok's −10, Clear, the Mind, Archival Whorl, Eradicate,
   Endless Detour (no link).
+- Kotose, the Silent Spider; Never // Return; Not Forgotten; Crabomination; Spellweaver
+  Volute; Dermotaxi; Grip of Amnesia (no link; the review's, fix round 1).
 - Replacements of a narrowed kind are unsized.
 - The G2/G3 plays are the card family's later route.
 - Back for Seconds' from-hand enter link.
@@ -256,4 +269,121 @@ All are inside their ranges.
 - read the opening-hand arrival (5);
 - settle odd offers 1 and 5;
 - measure the opponents' graveyard flow, now carried from yours;
+- STATE the worth per card (the owner's decision: counted apart).
+
+### Fix round 1 (2026-12-15)
+
+The independent review (`drafts/review-graveyard-moves.md`) said NOT YET. The
+coordinator's readings G181 settle its odd offers. Commits fe6a5daa, b8093472 and
+09ca7883. Nothing reads the number; the tuner's reads are unchanged (the quick
+comparison below).
+
+**What changed.**
+1. *Each opponent's whole graveyard* (the blocker). A whole-graveyard move of cards an
+   opponent owns is `per_player`. 16 links on 16 cards change, 14 of them legal:
+   Ashiok, Dream Render; Assimilation Assessor; Author of Shadows; Dauntless Scrapbot;
+   Disciple of Perdition; Elspeth's Nightmare; Espers to Magicite; Hedonist's Trove;
+   Kaya's Guile; Mnemonic Betrayal; Phyrexian Scriptures; Release to Memory; Soul-Guide
+   Lantern; Szat's Will (and Hag of Scoured Thoughts, Trash Panda, not legal). No other
+   link's `per_player` moves.
+2. *The summing rule*, inside this number only. An ability that ends the card is ADDED
+   to the card's other abilities, which come before it; the best one is taken where
+   several end it. The shared `impact.best_by_ability` is unchanged, so the other
+   numbers are bit for bit (the quick comparison).
+3. *The odd offers*, per G181:
+   - (1) A "target player" or "a graveyard" use stays THEIRS, an aimed use.
+     `may_refill_yours` is a fact of its own: a move to a library from a graveyard that
+     can be yours (35 links not on your own graveyard, Gaea's Blessing among them).
+     `refills_library` reads it.
+   - (2) Every graveyard's reads THEIRS over the opponents PLUS YOURS. The EVERYONE'S
+     part is gone.
+   - (3) A replacement stays inside this family.
+   - (4) Web of Inertia. Its zone is the trigger's player's, an opponent's (`theirs`).
+     `their_own_cost` is another player's optional exile that a later effect of the
+     ability waits on (CR 118.12a). It is out of `hates_graveyards` and gets no number,
+     only a `left` reason.
+   - (5) As item 2.
+4. *Depletion.*
+   - A repeating use takes at most what one game with the card out holds. Together the
+     uses take no more than those games' graveyards: what each held as the card
+     arrived, plus the flow each round it is out (`_held`, over
+     `impact.turn_weights`).
+   - A trigger on the card's own move to a graveyard is not depleted (Emrakul).
+   - A Saga's later chapter that exiles a graveyard an earlier chapter exiled takes
+     only what arrived since (CR 714.3c). A one-shot's uses on different turns are
+     different games, so none depletes another.
+   - The trigger's-player read takes only an opponents' side: Curse of Oblivion's
+     enchanted player stays any graveyard.
+5. *A status on the output.* `GraveyardMoved.status` is `carried` where any counted link
+   reads your graveyard's flow for an opponent's, else `measured`.
+
+**Stopped on.**
+- Valgavoth, Terror Eater. Phase's replacement keeps only `Owned` Opponent, and phase
+  has no filter form for "a card you didn't control" (no previous-controller
+  property). A tree fix would need a new form. The narrowing excludes only cards you
+  controlled, so the number is near right; listed.
+- Death in Heaven's two milled cards (the mill a "then" adds): unread, listed.
+
+**Movers** (census before at 9a7e0c34, after at 09ca7883: `graveyard-moves/cmp-fix1.txt`,
+`attrib-fix1.txt`; on Commander THEIRS/YOURS/EVERYONE'S → THEIRS/YOURS). 114 cards move
+on Commander (107 legal) and 100 on Brawl (94 legal):
+- 1 alone, 13 cards (12 legal). Dauntless Scrapbot 5.13 → 15.40, Kaya's Guile 5.81 →
+  17.44, Szat's Will 6.13 → 18.38.
+- 1 with 2: Soul-Guide Lantern 4.49 → 14.31. 1 with 4: Ashiok, Dream Render 5.15 →
+  10.67.
+- 2 alone: Stone of Erech 6.05 → 10.88. 2 with 4, 5 cards: Scrabbling Claws 2.33 → 3.17,
+  Phyrexian Furnace 2.33 → 3.17, Steamclaw 0.93 → 1.76.
+- 3(2) alone, 66 cards (61 legal): each EVERYONE'S x → 3x THEIRS + x YOURS (Farewell 6.30
+  → 18.89 + 6.30). With 2: Lantern of the Lost 4.49 → 14.31 + 4.49, Relic of
+  Progenitus 4.49 → 15.79 + 4.49, Crook of Condemnation 4.83 → 15.69 + 4.83. With 4, 8
+  cards: Kefka, Dancing Mad 6.55 → 12.05 + 4.02; Jace, the Living Guildpact 3.36 → 9.31
+  + 3.10.
+- 4 alone, 9 cards: Séance 12.16 → 4.81 YOURS, Curse of Oblivion 6.47 → 4.81, Agent of
+  Erebos 5.53 → 3.49, Kroxa and Kunoros 5.28 → 3.85. Chapter: Death in Heaven 10.90 →
+  6.20.
+- 3(4): Web of Inertia 10.83 → 0.
+- 4 unsized replacements' `reach` 3 → 0 (no counted link): Draugr Necromancer, Kalitas,
+  The Darkness Crystal, Valentin.
+
+Nine legal cards now read zero: the eight unsized replacements and Web of Inertia.
+
+**Hand values** on Commander (`hand2.py`). Inputs: the uses by turn printed by the code's
+machinery; flow 1.04 t; delivered share 0.95; 3 opponents. Summed over turns 1–16 by
+hand. The code's tail past turn 16 explains the 1.5–3% gap.
+
+| card | hand reckoning | hand | code | review's range |
+|---|---|---|---|---|
+| Soul-Guide Lantern | sacrifice Σ u·1.04t × 0.95 = 4.36, × 3; + enters Σ u·1 × 0.95 = 0.84 | 13.92 | 14.31 | 8.7–19.4 |
+| Dauntless Scrapbot | Σ u·1.04t × 0.95 × 3 | 15.17 | 15.40 | 8.1–16.3 |
+| Relic of Progenitus | {T} Σ u × 0.95 = 2.29, + exile all 4.36 × 3 THEIRS; 4.36 YOURS | 15.37 / 4.36 | 15.79 / 4.49 | — |
+| Rest in Peace | enters Σ u·1.04t × 0.95 = 4.70; + replacement Σ w·1.04 = 4.10; per graveyard 8.80, × 3 THEIRS | 26.40 / 8.80 | 27.01 / 9.00 | 6.5–9.7 per graveyard |
+
+**The proof.**
+- 23 tests in `test_links_graveyard_moves.py`.
+- 30 scripted mutations, each failing its test (`mutate.py`, `mutations.txt`).
+- The guard, lint, format and ty; both whole suites.
+- The quick comparison against `504513d5…` and the standing checks (`quick-verdict-fix1.txt`,
+  `standing-checks-fix1.txt`).
+
+**What the number will need** (the review's, added):
+- the opponents' graveyard fill, measured (now carried from yours, and said so by
+  `status`);
+- the creature-card share of a graveyard (Séance, Deathrite Shaman's arms and typed
+  exiles read one card a use whether or not the type is there);
+- the mill a "then" adds (Death in Heaven);
+- an output status for carried inputs (done: `status`).
+
+**Still known wrong.**
+- Grafdigger's Cage is no graveyard hate here: a "can't" moves no card.
+- The review's seven gaps (no link): Kotose, the Silent Spider; Never // Return; Not
+  Forgotten; Crabomination; Spellweaver Volute; Dermotaxi; Grip of Amnesia.
+- Absurd 5, 6 (as the coordinator read it), 8 and 12. Absurd 4 with Valgavoth.
+
+**BEFORE ANYTHING READS THIS NUMBER** (replacing the list above):
+- the replacements whose narrowing phase drops (Sanctifier en-Vec, Anafenza, Valgavoth);
+- Scavenging Ooze's and Withered Wretch's carried {1} use rate;
+- the creature-card share of a graveyard, unmeasured;
+- the opponents' graveyard fill, unmeasured (carried; `status`);
+- the opening-hand arrival (Leyline of the Void);
+- a repeated whole-graveyard exile read once (absurd 8);
 - STATE the worth per card (the owner's decision: counted apart).

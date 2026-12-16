@@ -74,21 +74,28 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `refills_library`, and the number `links/graveyard_impact.py`, `graveyard_cards_moved`,
   in cards. Its worth is STATED and counted apart (the owner's decision of 2026-12-15).
 
+  Fix round 1 settled the review's blocker ("each opponent's graveyard" read as one),
+  the odd offers (G181: aimed THEIRS with a `may_refill_yours` fact; every graveyard's
+  THEIRS plus YOURS; Web of Inertia no number; a card-ending ability added), depletion
+  (Séance, Death in Heaven's chapters) and an output `status`.
+
   BEFORE ANYTHING READS THE NUMBER:
-  - one graveyard exiled whole twice reads its full size each time (Death in Heaven);
-  - repeated exiles are not depleted against the flow (Séance, an upper bound);
-  - an opponent's own optional exile reads as hate (Web of Inertia);
-  - phase drops a replacement's colour or creature (Sanctifier en-Vec; Anafenza, the
-    Foremost);
+  - phase drops a replacement's narrowing (Sanctifier en-Vec; Anafenza, the Foremost;
+    Valgavoth, Terror Eater's "a card you didn't control", which phase has no form for);
+  - Scavenging Ooze's and Withered Wretch's carried {1} use rate (0.88 against Ghost
+    Vacuum's 2.33);
+  - the creature-card share of a graveyard, unmeasured (Séance, Deathrite Shaman);
+  - the opponents' graveyard fill, carried from yours (`status` says so);
   - a leyline's opening-hand arrival is unread (Leyline of the Void);
-  - the opponents' graveyard flow is carried from yours;
-  - the five odd offers wait for a decision (a target player's graveyard read as an
-    opponent's; Rest in Peace's EVERYONE'S part; a replacement as this family; Web of
-    Inertia; the summing rule dropping Relic of Progenitus' {T} exile).
+  - a repeated whole-graveyard exile reads once (the count-once ceiling);
+  - the mill a "then" adds (Death in Heaven).
 
   No link:
   - Erebos's Intervention and Ashiok, Nightmare Weaver's −10 (phase misparses);
   - Clear, the Mind, Archival Whorl, Eradicate and Endless Detour (shapes unread);
+  - Kotose, the Silent Spider; Never // Return; Not Forgotten; Crabomination;
+    Spellweaver Volute; Dermotaxi; Grip of Amnesia (the review's, parse gaps);
+  - Grafdigger's Cage (a "can't" moves no card: no graveyard hate here);
   - replacements of a narrowed kind unsized (Kalitas, Traitor of Ghet; The Darkness
     Crystal).
 
