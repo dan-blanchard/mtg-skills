@@ -21,6 +21,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils.testkit import test_card
 
@@ -53,7 +54,7 @@ def test_a_lands_costed_tap_ability_waits_for_other_lands(board, hand):
     from the next turn less the {2} and the Verge's own mana from turn 3 on:
     2.883769 on limited, 3.082746 on Brawl, 4.454338 on Commander, so 2.8722
     / 3.0735 / 4.4365 mana. Timed from turn 2 it read 3.8617 / 4.0670 /
-    5.4262."""
-    assert mana_made(test_card("Krosan Verge"), board) == pytest.approx(
-        hand, rel=WITHIN
-    )
+    5.4262. Its tapped entry is priced apart (``test_links_tapped_entry``)."""
+    assert mana_made(
+        test_card("Krosan Verge"), board, accepts=lambda link: link.kind != TAPPED_ENTRY
+    ) == pytest.approx(hand, rel=WITHIN)

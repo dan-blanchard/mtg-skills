@@ -23,6 +23,7 @@ from mtg_utils._analysis.links.impact import (
     impact,
 )
 from mtg_utils._analysis.links.labels import removes_for_a_row, sweeps_for_a_row
+from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._analysis.links.mana_impact import mana_made
 from mtg_utils._analysis.links.terms import holds_restriction
 from mtg_utils._card_ir.crosswalk.reads import list_field
@@ -631,7 +632,12 @@ def test_g53_a_level_a_tier_or_solved_draws_at_the_condition_value(name, board, 
     ids=_id,
 )
 def test_g53_a_level_or_a_tier_makes_mana_at_the_condition_value(name, board, hand):
-    assert mana_made(test_card(name), board) == pytest.approx(hand, abs=WITHIN)
+    # the plain mana: Evendo's tapped entry is priced apart
+    # (``test_links_tapped_entry``)
+    got = mana_made(
+        test_card(name), board, accepts=lambda link: link.kind != TAPPED_ENTRY
+    )
+    assert got == pytest.approx(hand, abs=WITHIN)
 
 
 # ── Part two. C11: a stated condition the recovery stage marks is a condition

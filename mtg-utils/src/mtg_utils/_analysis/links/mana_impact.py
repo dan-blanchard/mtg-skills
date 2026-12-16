@@ -810,7 +810,7 @@ def link_mana(
     value's, and ``gross`` leaves the mana a use asks on (both for a
     measurement: casts on later turns, every mana spent counted); ``deck``
     what is known of the deck the card is in (:class:`ManaDeck`)."""
-    if link.kind == TAPPED_ENTRY:
+    if _is_tapped_entry(link):
         return tapped_entry_price(link, card, board)
     return (
         sum(
@@ -946,13 +946,12 @@ def mana_impact(
     mana a tapped land drop costs (ADR-0070's amendment "the price of a land
     entering tapped")."""
     counted = counted_links(card, accepts=accepts)
-    links = [link for link in counted if link.kind != TAPPED_ENTRY]
+    tapped = [link for link in counted if _is_tapped_entry(link)]
+    links = [link for link in counted if not _is_tapped_entry(link)]
     # a land's tapped entry: a cost of its land drop, never a use its
     # controller chooses, so added past the floor below (the part the floor
     # reads stays as it was)
-    price = tapped_entries_price(
-        [link for link in counted if link.kind == TAPPED_ENTRY], card, board
-    )
+    price = tapped_entries_price(tapped, card, board)
     if not links:
         return (price, None)
     scored = [(link_mana(link, card, board, deck=deck), link) for link in links]
@@ -968,6 +967,11 @@ def mana_impact(
     ) - land_losses(card, board)
     best = max(scored, key=lambda pair: pair[0])
     return (total + price, best[1]) if total > 0 else (price, None)
+
+
+def _is_tapped_entry(link: object) -> bool:
+    """Whether a counted link is a land's own tapped entry (``mana.TAPPED_ENTRY``)."""
+    return getattr(link, "kind", "") == TAPPED_ENTRY
 
 
 def mana_made(
