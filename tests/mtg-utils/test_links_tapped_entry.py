@@ -359,6 +359,19 @@ def test_a_conditional_kind_reads_its_own_rows_never_the_chance_twice():
     )
 
 
+def test_a_shock_land_whose_choice_comes_first_pays_its_life():
+    """Multiversal Passage: "choose a basic land type. Then you may pay 2 life.
+    If you don't, it enters tapped": the tap sits in the decline's sub ability,
+    after the choice (``reads.taps_itself_entering``'s decline chain)."""
+    card = test_card("Multiversal Passage")
+    (link,) = _tapped("Multiversal Passage")
+    assert link.unpriced == (SHOCK_WORD,)
+    (pay,) = [p for p in card_life_links(card) if p.surface == ENTRY_PAYMENT]
+    assert pay.amount == 2
+    got = life_moved(card, LIMITED).yours
+    assert -1.017229 - TOL < got < -1.017229 + TOL
+
+
 def test_a_shock_land_loses_no_mana_and_pays_its_life():
     """The owner's decision 2: the player pays 2 life when the mana has a use
     (CR 119.4), so no mana is lost (the mana link says the life is counted)

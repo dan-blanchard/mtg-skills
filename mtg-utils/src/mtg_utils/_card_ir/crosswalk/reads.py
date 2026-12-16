@@ -9872,16 +9872,22 @@ def taps_itself_entering(unit: AbilityUnit, *, declinable: bool = False) -> bool
     untaps other permanents ("Gates you control enter untapped" — Gond
     Gate). With ``declinable``, one the player may decline too, where the tap is
     what declining it does ("you may pay 2 life. If you don't, it enters
-    tapped" — Hallowed Fountain: the ``MayCost`` mode's ``decline`` effect)."""
+    tapped" — Hallowed Fountain: the ``MayCost`` mode's ``decline`` effect, or
+    an instruction its ``sub_ability`` chain carries after it: Multiversal
+    Passage's "choose a basic land type. Then you may pay 2 life. If you
+    don't, it enters tapped", whose decline repeats the choice and taps the
+    land in its sub ability)."""
     if unit.origin != "replacement" or replacement_event_tag(unit.node) != "Moved":
         return False
     mode = getattr(unit.node, "mode", None)
     if tag_of(mode) in _DECLINABLE_MODES:
         if not declinable:
             return False
-        declined = getattr(getattr(mode, "decline", None), "effect", None)
-        if declined is not None and _self_tap_node(declined):
-            return True
+        step = getattr(mode, "decline", None)
+        while step is not None:
+            if _self_tap_node(getattr(step, "effect", None)):
+                return True
+            step = getattr(step, "sub_ability", None)
     return any(_self_tap_node(c.node) for c in unit.effects)
 
 
