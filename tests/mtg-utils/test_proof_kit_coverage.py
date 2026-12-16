@@ -883,6 +883,33 @@ def test_a_rock_or_ramp_link_is_sized_in_mana_that_had_a_use(name, status):
 
 
 @pytest.mark.parametrize(
+    ("name", "status"),
+    [
+        # a ritual's pooled share: measured on limited, carried to the Brawl board
+        ("Dark Ritual", "carried"),
+        # a Treasure stock: stated
+        ("Big Score", "stated"),
+        ("Smothering Tithe", "stated"),
+    ],
+)
+def test_a_ritual_or_a_treasure_link_is_sized_in_mana_that_had_a_use(name, status):
+    """Slice M2 (ADR-0070's amendment "mana that had a use: tokens and rituals"): the
+    row's value is the link's mana that had a use on the Brawl board, under the mana
+    it makes, its input noted."""
+    from mtg_utils._analysis.links import mana_impact as mi
+    from mtg_utils._analysis.links import mana_use as mu
+
+    card = testkit.test_card(name)
+    (link,) = _mana_links(name)
+    (built,) = mi.counted_links(card)
+    board = families.COVERAGE_BOARD
+    assert link["state"] == "sized"
+    assert link["value"] == mu.link_used(built, card, board)[0]
+    assert 0 < link["value"] < mi.link_mana(built, card, board)
+    assert link["input"] == status
+
+
+@pytest.mark.parametrize(
     ("name", "word"),
     [
         (

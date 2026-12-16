@@ -399,3 +399,114 @@ def test_nothing_on_the_tuners_path_reads_the_number():
         and ("mana_use import" in (text := path.read_text()) or "mana_use as" in text)
     )
     assert readers == ["_analysis/links/families.py"]
+
+
+# ── slice M2: rituals and mana tokens (ADR-0070's amendment "mana that had a use:
+# tokens and rituals"; the design's 2.4 and 2.5) ──────────────────────────────────
+#: the builder's hand figures (``impact/mana-with-a-use-m2/hand_m2.py``: the inputs
+#: read straight from the data file, the stock and the pooled share by its own
+#: arithmetic), mana that had a use beside mana made, limited then Commander
+HAND_M2 = {
+    "Dark Ritual": ((1.4609, 1.5616), (1.6054, 1.7210)),
+    "Seething Song": ((1.4242, 1.5255), (1.5962, 1.7136)),
+    "Big Score": ((0.9040, 1.4761), (1.0868, 1.6832)),
+    "Smothering Tithe": ((0.7515, 1.5633), (3.1171, 7.1558)),
+    "Curse of Opulence": ((0.8430, 1.2624), (1.1361, 1.7920)),
+    "Treasure Map": ((0.9590, 1.1619), (1.0656, 1.2282)),
+}
+
+
+@pytest.mark.parametrize("name", sorted(HAND_M2))
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_the_m2_hand_values(name, board):
+    """A ritual's net at its pooled share on the turn it is cast; a Treasure or Gold
+    maker's tokens held as one stock (Smothering Tithe's from the next own turn,
+    Treasure Map's {1} at the seam's share); each within 0.5% of the hand figure,
+    mana made beside it unmoved."""
+    (used, made) = HAND_M2[name][board is COMMANDER]
+    card = _card(name)
+    got = mu.mana_with_a_use(card, board)
+    assert used * 0.995 < got.yours < used * 1.005
+    assert made - 0.001 < mi.mana_made(card, board) < made + 0.001
+    assert got.made == mi.mana_made(card, board)
+
+
+@pytest.mark.parametrize(
+    ("name", "word", "status"),
+    [
+        ("Dark Ritual", mu.POOLED, "measured"),
+        ("Seething Song", mu.POOLED, "measured"),
+        ("Big Score", mu.HELD, "stated"),
+        ("Curse of Opulence", mu.HELD, "stated"),
+    ],
+)
+def test_a_ritual_is_marked_pooled_and_a_held_token_stated(name, word, status):
+    """The owner's decision 21: "measured, pooled over turns" (measured on limited,
+    carried to Commander); the stock of tokens that spend themselves is stated."""
+    card = _card(name)
+    got = mu.mana_with_a_use(card, LIMITED)
+    assert word in {w for w, _verb in got.left}
+    assert got.status == status
+    if status == "measured":
+        assert mu.mana_with_a_use(card, COMMANDER).status == "carried"
+
+
+def test_a_ritual_reads_its_net_at_the_pooled_share_of_its_cast_turn():
+    """Dark Ritual: net 2 on each turn it is cast (the board's cast share), times
+    that turn's pooled share from the file, never 1."""
+    card = _card("Dark Ritual")
+    (link,) = mi.counted_links(card)
+    cells = im.mana_use_input()["tokens_and_rituals"]["rituals"]["cells"]
+    profile = mi.uses(link, mi.printed_value(card), LIMITED, mi._stays(card, link))
+    want = sum(count * link.net * cells[str(turn)]["share"] for turn, count in profile)
+    assert mu.mana_with_a_use(card, LIMITED).yours == pytest.approx(want, rel=1e-9)
+    assert want < mi.mana_made(card, LIMITED)
+
+
+def test_a_treasure_made_on_an_opponents_turn_is_held_from_the_next(monkeypatch):
+    """Smothering Tithe makes its Treasure on an opponent's draw (CR 504.1): held
+    from your next own turn, so it reads less than the same tokens held from the turn
+    they are counted under."""
+    card = _card("Smothering Tithe")
+    (link,) = mi.counted_links(card)
+    assert link.rated_by == "draws:opponents"
+    assert mi._opponents_turns(link, COMMANDER) == 1
+    later = mu.mana_with_a_use(card, COMMANDER).yours
+    monkeypatch.setattr(mi, "_opponents_turns", lambda _link, _board: 0.0)
+    assert later < mu.mana_with_a_use(card, COMMANDER).yours
+
+
+def test_tokens_held_at_once_spend_by_the_wider_rows():
+    """Smothering Tithe on Commander holds more than one Treasure at once: the stock
+    spends by the k = 2 and 3+ rows, more than each Treasure read alone at k = 1
+    would (the table's own shape)."""
+    card = _card("Smothering Tithe")
+    shares = mu._Shares(COMMANDER)
+    assert shares._spent(6, 2.0) == shares(6, 2) > 2 * shares(6, 1)
+    assert shares._spent(6, 1.5) == pytest.approx(
+        (shares(6, 1) + shares(6, 2)) / 2, rel=1e-12
+    )
+    assert shares._spent(6, 5.0) == shares(6, 3)
+    assert mu.FOURTH in {w for w, _v in mu.mana_with_a_use(card, COMMANDER).left}
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Thran Spider", mu.RESTRICTED),
+        ("Malevolent Rumble", mu.CREATURE_TOKEN),
+        ("Dauntless Scrapbot", mu.LANDER),
+        ("Cabal Ritual", mu.RITUAL_CONDITION),
+        ("Lotus Petal", mu.ONE_SHOT),
+    ],
+)
+def test_what_m2_leaves_unsized_keeps_its_word(name, word):
+    """A Powerstone's restricted mana (decision 20's slice), an Eldrazi Spawn (a body
+    the run never counted as extra mana), a Lander, Cabal Ritual's threshold arm and
+    Lotus Petal read 0 for that link, with their words, though mana_made sizes them."""
+    card = _card(name)
+    got = mu.mana_with_a_use(card, LIMITED)
+    assert word in {w for w, _verb in got.left}
+    assert mi.mana_made(card, LIMITED) > 0
+    if name != "Cabal Ritual":
+        assert got.yours == 0
