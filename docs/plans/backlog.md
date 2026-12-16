@@ -116,7 +116,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   the asked mana of a land put is at the seam's forced share (decision 24, stated); the
   readout's "had a use" figure takes the record's one status (on Krosan Verge the worse of
   it and the tapped entry's).
-
+  A permanent that exiles itself for its mana (Ether, not played) reads as a sacrifice: the
+  link's facts cannot tell the two costs apart. It is harmless for mana, which is spent
+  once either way. A field is needed when a leave or death family reads such a cost.
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
   amendment "the measured keywords of a creature's body", with its fix round 1).**
   `body_presence.presence` adds each printed measured keyword's rent (menace,
