@@ -60,6 +60,8 @@ _NEITHER = "neither"
 _REACH = "reach"
 #: The side a card's own body is read on, and the opposing side (one FEWER).
 SIDES = ("yours", "theirs")
+#: The mark of a body that can't block and keeps its presence (fix round 2).
+CANT_BLOCK_MARK = "can't block: its blocking loss unread"
 
 
 def band(size: int) -> str:
@@ -199,6 +201,8 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
         marks.append("carried size")
     if read_on(board) is not board:
         marks.append("carried total")
+    if body.cant_block:
+        marks.append(CANT_BLOCK_MARK)
     return Presence(
         value=sum(parts.values()),
         status=board_status(board),

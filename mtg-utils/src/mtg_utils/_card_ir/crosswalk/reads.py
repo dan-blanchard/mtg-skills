@@ -19594,6 +19594,13 @@ class OwnHandicap(NamedTuple):
     kind: str
     #: Whether a condition gates it ("as long as …", "unless …").
     conditional: bool
+    #: A combat restriction's static mode (``CantAttack``, ``CantBlock``,
+    #: ``CantAttackOrBlock``); ``""`` for the other kinds.
+    mode: str = ""
+    #: Whether a combat restriction names the one player or planeswalker it
+    #: can't attack (``attack_defended``: "can't attack its owner"), so it
+    #: still attacks the others.
+    defended: bool = False
 
 
 def own_static_handicaps(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
@@ -19611,8 +19618,10 @@ def own_static_handicaps(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
         ):
             continue
         conditional = _present(getattr(node, "condition", MISSING))
-        if static_mode_tag(node) in COMBAT_RESTRICTION_MODES:
-            out.append(OwnHandicap("combat", conditional))
+        mode = static_mode_tag(node)
+        if mode in COMBAT_RESTRICTION_MODES:
+            defended = _present(getattr(node, "attack_defended", MISSING))
+            out.append(OwnHandicap("combat", conditional, mode, defended))
         if min(pt_mod_signs(node)) < 0:
             out.append(OwnHandicap("shrink", conditional))
     return tuple(out)
@@ -19690,7 +19699,8 @@ def self_drawbacks(tree: ConceptTree) -> SelfDrawbacks:
     restriction = bool(_UPKEEP_COST_KEYWORDS & set(tree.card_keywords))
     # a combat restriction on itself only under a condition; any shrink
     restriction = restriction or any(
-        h.kind == "shrink" or h.conditional for h in own_static_handicaps(tree)
+        h.kind == "shrink" or (h.kind == "combat" and h.conditional)
+        for h in own_static_handicaps(tree)
     )
     enters_only = False  # a restriction found only in its own enters trigger
     harm = False

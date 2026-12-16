@@ -18,13 +18,22 @@ replacement or static makes and no option of its controller's: an enters or
 upkeep sacrifice, "unless you pay", cumulative upkeep's and echo's, CR 702.24a,
 702.30a, champion's, 702.72a; never an activation cost, a sacrifice only on a
 cast its controller chooses, evoke's or blitz's, CR 702.74a, 702.152a);
-shrinks it (a leave link of the toughness route on itself, a -1/-1 counter it
-enters with included, or a static negative power or toughness change on itself,
-``reads.own_static_handicaps``); or keeps it from attacking or blocking (a
-combat restriction static on itself, unconditional or under a condition, CR
-508.1c, 509.1b). Defender is a measured keyword (slice 2), not a drawback
-here. Facts, never a verdict; the number is ``links.body_presence``. A made
-token's body is not read here (slice 5: the token count's ``BodyLink``)."""
+shrinks it (a leave link of the toughness route on itself, or a static negative
+power or toughness change on itself, ``reads.own_static_handicaps``); takes its
+own creature type (a static ``RemoveType`` of ``Creature`` on itself: "As long as
+…, this isn't a creature"; not under a condition its controller meets by choice,
+reconfigure's attachment or impending's cast, ``OwnHandicap.chosen``); or
+keeps it from attacking (a combat restriction static on itself, unconditional
+or under a condition, CR 508.1c, 509.1b, but a restriction on one player it
+can't attack). Fix round 2 (the owner's decision of
+2026-12-15, "Keep its value, marked"): a creature that can only not block keeps
+its presence, marked (:attr:`CreatureBody.cant_block`; unleash's restriction,
+CR 702.98a, is one); the -1/-1 counters it enters with are its size, not a
+drawback (:attr:`CreatureBody.counters`; a number the tree does not fix, or as
+many as its toughness: unread, ``size``). Defender is a measured keyword
+(slice 2), not a drawback here. Facts, never a verdict; the number is
+``links.body_presence``. A made token's body is not read here (slice 5: the
+token count's ``BodyLink``)."""
 
 from __future__ import annotations
 
@@ -34,6 +43,7 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links
 from mtg_utils._card_ir.crosswalk.reads import (
+    OwnHandicap,
     normalised_keyword_name,
     own_static_handicaps,
 )
@@ -45,6 +55,8 @@ if TYPE_CHECKING:
 #: The printed keywords that choose a kind (the measurement's evasion classes).
 _FLYING = "flying"
 _REACH = "reach"
+#: The combat restriction that holds back only its blocking.
+_CANT_BLOCK = "CantBlock"
 
 
 @dataclass(frozen=True)
@@ -60,6 +72,10 @@ class CreatureBody:
     flying: bool = False
     reach: bool = False
     unread: str = ""
+    #: It can't block, and nothing else holds its combat back (a "can't block"
+    #: alone: the owner's decision of 2026-12-15, "Keep its value, marked"):
+    #: it keeps its presence, its blocking loss unread.
+    cant_block: bool = False
 
     @property
     def size(self) -> int | None:
@@ -83,10 +99,11 @@ NO_TREES = "no trees"
 SACRIFICES_ITSELF = "sacrifices itself"
 #: A drawback body: its own text lowers its power or toughness.
 SHRINKS_ITSELF = "shrinks itself"
-#: A drawback body: its own text keeps it from attacking or blocking.
-CANT_ATTACK_OR_BLOCK = "can't attack or block"
+#: A drawback body: its own text keeps it from attacking ("can't attack", or
+#: "can't attack or block", each with or without a condition).
+CANT_ATTACK = "can't attack"
 #: The drawback reasons, in the order a card is tested for them.
-DRAWBACKS = (SACRIFICES_ITSELF, SHRINKS_ITSELF, CANT_ATTACK_OR_BLOCK)
+DRAWBACKS = (SACRIFICES_ITSELF, SHRINKS_ITSELF, CANT_ATTACK)
 
 #: The deliveries of an instruction the card's own text forces on its body:
 #: its triggers (``triggered:<event>``), a delayed trigger, a replacement as it
@@ -133,10 +150,27 @@ def card_body(card: dict) -> CreatureBody:
         return replace(body, unread=STAR_SIZE)
     if body.toughness == 0:
         return replace(body, unread=TOUGHNESS_ZERO)
+    body = replace(body, cant_block=_blocks_never(tree))
     drawback = own_drawback(tree)
     if drawback:
         return replace(body, unread=drawback)
     return body
+
+
+def _held_back(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
+    """The combat restrictions on itself that hold its body back: every one
+    but a restriction on one player it can't attack ("can't attack its owner":
+    it still attacks the others)."""
+    return tuple(
+        h for h in own_static_handicaps(tree) if h.kind == "combat" and not h.defended
+    )
+
+
+def _blocks_never(tree: ConceptTree) -> bool:
+    """Whether its only combat restriction on itself is "can't block" (with or
+    without a condition: unleash's, CR 702.98a, is one)."""
+    held = _held_back(tree)
+    return bool(held) and all(h.mode == _CANT_BLOCK for h in held)
 
 
 def _forced_on_itself(tree: ConceptTree, link: DeathLink) -> bool:
@@ -167,9 +201,10 @@ def _forced_on_itself(tree: ConceptTree, link: DeathLink) -> bool:
 def own_drawback(tree: ConceptTree) -> str:
     """The drawback the card's front face puts on its own body
     (:data:`DRAWBACKS`), ``""`` with none: a sacrifice of itself its own text
-    forces (:func:`_forced_on_itself` over its leave links), a shrink of itself
-    (a leave link of the toughness route, or a static negative power or
-    toughness change on itself), a combat restriction on itself."""
+    forces (:func:`_forced_on_itself` over its leave links); a shrink of
+    itself (a leave link of the toughness route, or a static negative power or
+    toughness change on itself); a restriction on its own attacking
+    (:func:`_held_back`; "can't block" alone keeps its presence)."""
     forced = [link for link in leave_links(tree) if _forced_on_itself(tree, link)]
     handicaps = own_static_handicaps(tree)
     if any(link.route == "sacrifice" for link in forced):
@@ -178,6 +213,6 @@ def own_drawback(tree: ConceptTree) -> str:
         h.kind == "shrink" for h in handicaps
     ):
         return SHRINKS_ITSELF
-    if any(h.kind == "combat" for h in handicaps):
-        return CANT_ATTACK_OR_BLOCK
+    if any(h.mode != _CANT_BLOCK for h in _held_back(tree)):
+        return CANT_ATTACK
     return ""

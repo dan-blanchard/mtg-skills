@@ -26,7 +26,7 @@ from mtg_utils._analysis.links.body_presence import (
     rent,
 )
 from mtg_utils._analysis.links.creature_body import (
-    CANT_ATTACK_OR_BLOCK,
+    CANT_ATTACK,
     NOT_A_CREATURE,
     SACRIFICES_ITSELF,
     SHRINKS_ITSELF,
@@ -209,12 +209,10 @@ def test_a_size_past_the_size_line_reads_large_marked_carried():
         ("Vexing Sphinx", SACRIFICES_ITSELF),
         # "This creature gets -X/-X, where X is your life total."
         ("Death's Shadow", SHRINKS_ITSELF),
-        # "This creature enters with two -1/-1 counters on it."
-        ("Gnarlbark Elm", SHRINKS_ITSELF),
-        # "This creature can't block."
-        ("Bloodghast", CANT_ATTACK_OR_BLOCK),
+        # "Whenever this creature attacks or blocks, put a -1/-1 counter on it."
+        ("Dusk Urchins", SHRINKS_ITSELF),
         # "can't attack or block unless it has five or more +1/+1 counters"
-        ("Slumbering Dragon", CANT_ATTACK_OR_BLOCK),
+        ("Slumbering Dragon", CANT_ATTACK),
     ],
 )
 def test_a_drawback_body_is_unread(name, reason):
@@ -247,12 +245,34 @@ def test_a_drawback_body_is_unread(name, reason):
         "Blood Speaker",
         # defender is a measured keyword (slice 2), not a drawback here
         "Wall of Omens",
+        # "can't attack its owner": a restriction on one player; it attacks
+        # the others
+        "Alexios, Deimos of Kosmos",
     ],
 )
 def test_no_drawback_of_its_own_keeps_its_presence(name):
     card = test_card(name)
     assert not card_body(card).unread
     assert presence(card, LIMITED).value > 0
+
+
+@pytest.mark.parametrize("name", ["Bloodghast", "Gravecrawler"])
+def test_a_creature_that_only_cant_block_keeps_its_presence_marked(name):
+    """The owner's decision of 2026-12-15, "Keep its value, marked": "This
+    creature can't block." alone is an aggressive body that attacks normally;
+    its blocking loss is unread, marked."""
+    card = test_card(name)
+    body = card_body(card)
+    assert body.cant_block
+    assert not body.unread
+    reading = presence(card, LIMITED)
+    assert reading.value > 0
+    assert reading.status == "measured"
+    assert body_presence.CANT_BLOCK_MARK in reading.marks
+    assert (
+        body_presence.CANT_BLOCK_MARK
+        not in presence(test_card("Grizzly Bears"), LIMITED).marks
+    )
 
 
 # ── The code holds no number of its own, and nothing reads the number ─────────
