@@ -73,6 +73,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     modify_cost_mode,
     names_attached_object,
+    spells_cast_this_turn,
     static_mode_field,
     static_mode_tag,
     tag_of,
@@ -797,6 +798,21 @@ def _self_read(node: object) -> str:
     return read
 
 
+#: The narrowing token of a change to the Nth spell a player casts each turn.
+NTH_SPELL = "NthSpellThisTurn"
+
+
+def _nth_spell(condition: object) -> bool:
+    """Whether a static's condition only counts the spells cast this turn ("The
+    second spell you cast each turn": a comparison whose left side is phase's
+    ``SpellsCast`` count, ``reads.spells_cast_this_turn``)."""
+    if tag_of(condition) != "QuantityComparison":
+        return False
+    lhs = getattr(condition, "lhs", None)
+    qty = getattr(lhs, "qty", None) if tag_of(lhs) == "Ref" else lhs
+    return spells_cast_this_turn(qty)
+
+
 def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | None:
     """The link of one cost-changing static (``carrier`` holds the mode)."""
     mode = static_mode_tag(carrier)
@@ -805,13 +821,17 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
     affected = getattr(carrier, "affected", None)
     condition = getattr(carrier, "condition", None)
     cond = tag_of(condition) or ""
+    # "The second spell you cast each turn": a count of the spells cast this
+    # turn is no state of the game but which spell the change touches, the
+    # narrowing ``reads.cast_trigger_breadth`` calls narrow for a cast trigger
+    nth = _nth_spell(condition)
     base: dict[str, Any] = {
         "card": tree.name,
         "rule": _MODE_RULE[mode],
         "verb": mode,
         "lasts": lasts,
-        "condition": cond,
-        "conditional": bool(cond),
+        "condition": NTH_SPELL if nth else cond,
+        "conditional": bool(cond) and not nth,
         "repeatable": True,
     }
     # "This spell costs {1} less" on the card's own static; the same words an
@@ -848,7 +868,11 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             amount_kind="counted" if counted is not None else "fixed",
             counts=count_token(counted),
             floor=floor,
-            narrowed=("Granted", *narrowed) if granted else narrowed,
+            narrowed=(
+                *(("Granted",) if granted else ()),
+                *narrowed,
+                *((NTH_SPELL,) if nth else ()),
+            ),
             types=types,
             self_read=_self_read(carrier) if own and direction == "reduce" else "",
         )

@@ -219,3 +219,20 @@ def test_a_links_status_word_is_read_off_its_facts(name, word):
 def test_a_keyword_link_names_its_keyword():
     (link,) = card_cost_links(test_card("Frogmite"))
     assert link.ability == "Frogmite|kw:Affinity"
+
+
+@pytest.mark.parametrize(
+    ("name", "group_of"),
+    [("Highspire Bell-Ringer", "narrow"), ("Melek, Reforged Researcher", "narrow")],
+)
+def test_the_nth_spell_each_turn_is_a_narrowing_not_a_condition(name, group_of):
+    # "The second spell you cast each turn costs {1} less": which spell it
+    # touches, the narrow group as for a cast trigger (reads.cast_trigger_breadth),
+    # no condition value
+    (link,) = card_cost_links(test_card(name))
+    assert "NthSpellThisTurn" in link.narrowed
+    assert not link.conditional
+    assert group(link) == group_of
+    got = mana_saved(test_card(name), COMMANDER).yours
+    amount = link.amount or 0
+    assert got.value == pytest.approx(amount * _casts(name, group_of, COMMANDER))
