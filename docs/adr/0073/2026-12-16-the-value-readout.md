@@ -9,29 +9,37 @@ data sources say about each card. This is its first slice, R1.
 deck, one a distinct card), read on the format's measured board (`Format.board`,
 `impact.BOARDS`; a format with none reads nothing and says so: no figure is borrowed from
 another board). A record holds, for every family that has a link on the card, each part of
-its number as a `Figure`: the part (theirs, yours, everyone, aimed, made, tapped entry, a
-cost part), the value per seen copy over a game, ONE unit, the status (measured, carried,
-stated, or `unrecorded` where the family records none for that number yet) and the
+its number as a `Figure`: the part (theirs, yours, "yours, if aimed at your own",
+everyone, aimed, made, tapped entry, a cost part), the value per seen copy over a game, ONE
+unit, the status (measured, carried, stated, `inferred` for a modelled part beside a
+measured one, or `unrecorded` where the family records none for that number yet) and the
 family's words; beside it, the family's words for each link it leaves at 0 (unsized,
 unread, not counted, `no number yet` for a family with links and no number: the enters
 family). For the card: its class in the coverage query's own words (covered, covered (the
 land drop), partly, unread) and each ability no number reads (face, which ability, the
 class's words). The CLI prints a markdown table, one column a family's unit (the figure, a
-mark for carried, stated or unrecorded), a last column "not read" (the count of those
+mark for carried, stated, inferred or unrecorded), a last column "not read" (the count of those
 abilities), a legend and the deck line (how many of the deck's cards are covered, partly,
 unread), beside the written JSON, or on stderr so stdout stays one JSON document.
 
-**The units.** Creatures removed (`impact.impact`, theirs and yours); mana made
+**The units.** Creatures removed (`impact.impact`, theirs and yours; the own side of a
+kill whose every counted link is a target its controller picks is named "yours, if aimed
+at your own": what it COULD take of yours, an alternative, not a loss); mana made
 (`mana_impact.mana_made` less a tapped entry's price: a rock's or ramp's mana, not yet
 scaled to a use, the owner's decision 3); mana that had a use (a land's tapped entry,
-negative); mana in costs (`cost_impact.mana_saved`, by part: saved on yours, paid by
-opponents under a tax, a raise on yours); cards (`draw_impact.cards_gained`); creature
+negative); mana saved (from your side) (`cost_impact.mana_saved`, by part, each signed
+from your side: + saves you mana or costs the opponents, - saves the opponents mana or
+costs you; what opponents save or pay is a part of its own); cards (`draw_impact.cards_gained`); creature
 tokens (`impact.bodies`); life points (`life_impact.life_moved`: yours, theirs, everyone's,
 aimed); cards moved from a graveyard (`graveyard_impact.graveyard_cards_moved`); opposing
-spells stopped (`counter_impact.spells_stopped`: measured, and the inferred term apart);
+spells stopped (`counter_impact.spells_stopped`: the measured stops, and the inferred term
+apart, marked inferred: the number gives both parts the curve's status, which the
+registry's read first carried onto the inferred term, showing it as measured on limited:
+the review's D, fixed in the read);
 points of win chance (`body_presence.presence`), with haste's arrival-turn attack apart in
 one opponent's life points. Arrivals (the arrivals number, another branch) has its unit
-string and no row yet.
+string and no row yet. Each family's row names its units (`Family.units`), pinned by a test
+one family at a time.
 
 **What it does NOT do.** It adds nothing up and converts nothing: no record has a field
 that sums across units or parts (a test pins the fields, and that every number of a card's
@@ -55,8 +63,8 @@ clause's text (the tree guard).
 **The proof.**
 - Coverage rows: a clone of the baseline dump `bd63a37f` (main `dc6b44ce`), its rows
   remade by the moved registry (`proof-kit coverage-rows`): 35,447 rows, byte for byte the
-  baseline's once decompressed (sha256 `40383549…563a` both; again on the final commit), the `COVERHASH` stamp alone
-  changed (the worker's bytes). The coverage query over those rows (`--pool`, `--against`
+  baseline's once decompressed (sha256 `40383549…563a` both; again on the final commit),
+  the `COVERHASH` stamp alone changed (the worker's bytes). The coverage query over those rows (`--pool`, `--against`
   the baseline), main's kit and this branch's (classifier moved), with
   `PYTHONHASHSEED=0`: identical (main's kit alone prints one example list in another order
   run to run without a fixed seed: the backlog).
@@ -67,19 +75,31 @@ clause's text (the tree guard).
   before each run, the signals index and tree store off, the network closed, so Commander
   Spellbook was skipped in both): the JSON identical (8 swaps each), stderr identical but
   its timing lines, stdout identical but the `--output` path.
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-value-readout.md`):
+  2,000 cards classified by main's kit and by the moved code, 0 differences; the cache
+  closures and the tree guard unchanged; five cards' figures equal each family's own entry.
 - Tests on real cards (`test_value_readout.py`): a removal spell, a mana rock, a tapped
   land (mana that had a use, negative, measured on limited and carried on Commander), two
   symmetric cards, a haste creature (points and life points apart), a narrowed
   counterspell (unsized with its word), an ability with no number, the no-summing pins,
-  the flag off (the tune's result equal) and on (only `values` added), and the CLI.
+  the flag off (the tune's result equal) and on (only `values` added), the CLI, each
+  family's units, the inferred mark, and the own side's name.
 
-**Known wrong, for the owner** (seen on Abzan Armor and the tests' cards; listed, not
-fixed): Goblin Guide reads 0.62 cards as YOURS (its land goes to the defending player);
-a targeted kill's `yours` side reads above its `theirs` (Swords to Plowshares 0.86 of
-yours, 0.78 of theirs: what it could take aimed at your own); Staff of Compleation's four
-{T} abilities each read at full rate in four families (they share one tap); Mind Stone's
-mana made all game beside its card from sacrificing it; a 0/3 for one mana (Arboreal
-Grazer) at 15.3 points of win chance, near Zetalpa's 15.8 (the body number's known top).
+**What the readout already shows that looks wrong** (in plain words; each fault is its
+family's or the value layer's, shown faithfully here):
+1. Goblin Guide "draws you" 0.62 cards, though the land goes to your opponent: the card-draw
+   links read the defending player's land as yours (who gains).
+2. Swords to Plowshares shows more of your own creatures than of theirs (0.86 against
+   0.78): the removal number's yours side of a targeted kill is what it could take aimed at
+   your own (the table now names that part so).
+3. A card with several tap abilities (Staff of Compleation) is counted as if it used them all
+   every turn: the value layer's (one tap shared across families).
+4. Mind Stone is counted making mana all game and also drawing its card, though drawing ends
+   the mana: the value layer's (a sacrifice ending the card's mana).
+5. A 0/3 for one mana (Arboreal Grazer) is worth almost as much as Zetalpa: the body
+   number's early turns (cheap above big, kept by the owner until the refit).
+
+Nothing here is added up, so none of it moves a swap yet.
 
 **Consequences.** The next families (arrivals, the count of noncreature removals) each add
 one row with its `read`. The removal, mana-made and token numbers show `unrecorded` until

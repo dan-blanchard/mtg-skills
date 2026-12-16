@@ -146,10 +146,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   as ONE `Family` row with its `read` in `_analysis/links/families.py`; the mana and card
   numbers read the board's stated deck, not the deck's own lands (`ManaDeck`, `DrawDeck`);
   the removal, mana-made and token numbers record no status (`unrecorded`, the entry
-  above); the cost number's unit is named "mana in costs" (saved on yours, paid by
-  opponents under a tax), the coordinator's to confirm or rename; the removal number's
-  `yours` side of a targeted kill reads what it COULD take of yours (Murder 0.86 on
-  Commander, above its 0.79 of theirs), which a reader may take for a drawback; the
+  above); the table cell of a family with links and no figure (an unsized counterspell, the
+  enters family) is blank: show its word or "—"; a removal card whose own side mixes a
+  picked target and a real loss (a kill with a sacrifice) reads plain "yours"; the
   readout runs `card_row` and every family's number per card, nothing persisted (Abzan
   Armor's tune took 76 s with `--values` and 81 s without, each on a cleared write-back
   cache: no cost seen yet); deck-forge shows none of it yet. The coverage

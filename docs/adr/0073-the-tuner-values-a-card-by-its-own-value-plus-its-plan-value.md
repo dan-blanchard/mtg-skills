@@ -49,6 +49,14 @@ coverage can pass but cannot fail informatively); a finish line of every legal c
 work would be on cards nobody runs); counting a card as covered once any ability is read (a card
 could count while its main ability is unread).
 
+## Amendments
+
+Each amendment is its own file under [`0073/`](0073/), in the order it was written. A new
+amendment is a new file there, named `YYYY-MM-DD-<title>.md` and opening with its
+`## Amendment, <date>: <title>` heading; code and docs refer to an amendment by that title.
+
+- 2026-12-16: [the value readout](0073/2026-12-16-the-value-readout.md)
+
 **Consequences.** The remaining ADR-0070 work is ordered by coverage, not by lane family. The
 parser pin bump is reconsidered when the census shows how much of the gap is the parser's.
 Combos are the first alternate win route for plan value after the base case.
