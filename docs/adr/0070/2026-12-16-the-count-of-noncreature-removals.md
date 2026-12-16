@@ -154,6 +154,9 @@ number's; neither number adds the other's.
 
 ### The census (`census.py`, `census.txt`; the whole bulk, 35,447 cards, 40 s)
 
+As built (before fix round 1; since then a sweep reads 0 on Brawl and Commander, a timed
+one-shot is stated, and one target reads 1 - (1 - s)^3 on Commander: `movers.txt`):
+
 2,869 bulk cards hold a leave link that can take an opponent's noncreature permanent;
 1,131 are in the played pool. This number's own part is sized on 813 bulk cards and 281
 played (196 artifact, 148 enchantment, 19 planeswalker on limited and 20 on Brawl and
@@ -249,6 +252,10 @@ failed; deck-forge 3,023 passed; the standing checks PASS
 
 ### What stays known wrong
 
+- The Or-arm hold leaves out a dropped token the supply could read (`Non:Land`: Sink into
+  Stupor, Commit // Memory, Press the Enemy, Talion's Throneguard; `Subtype:Vehicle`: Momentum
+  Breaker), names an alternative it holds in no word, and is set only on links `deaths._link`
+  builds.
 - Decimate takes only its best link (a land at 0.738 on limited), under the shared "best
   within one ability" rule; a use of several targets reads as one (Hex-like noncreature
   removal under-read).
