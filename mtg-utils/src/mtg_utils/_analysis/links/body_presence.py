@@ -21,7 +21,9 @@ cards that print it"), solved on the carrier kind's stay (stated); its cell's
 status is its turn band's label (a "no rate offered" band reads the cautious end,
 the owner's decision 2). A printed lifelinker's value is its measured rent alone
 (the owner's decision 3: the life number's combat lifelink feeds plan value
-only). A defender whose own text lets it attack reads 0 there, marked. Haste is
+only). A defender whose own text lets it attack with no condition reads 0 there;
+one that attacks only under a condition, a cost or an event keeps defender's rent
+at one less the board's one condition value (fix round 1, G186); each marked. Haste is
 not read (slice 4); a keyword with no column (indestructible, hexproof, ward,
 the evasions) is a later slice's. :attr:`Presence.sources` keeps the kind's rent
 and each keyword's apart.
@@ -67,6 +69,10 @@ from mtg_utils._analysis.links.impact import (
     printed_value,
     turn_weights,
 )
+from mtg_utils._card_ir.crosswalk.reads import (
+    ATTACKS_ALWAYS,
+    ATTACKS_CONDITIONALLY,
+)
 
 #: The kind classes, the inputs file's kind names' first word, and the reach
 #: kind (one kind across sizes).
@@ -104,9 +110,17 @@ _DEFENDER = "defender"
 #: haste is the arrival-turn attack, body slice 4).
 _HASTE = "haste"
 HASTE_MARK = "haste: not read (its arrival-turn attack is slice 4)"
-#: A defender whose own text lets it attack reads no defender rent (the
-#: design's 4.2: "defenders that attack", 0, marked).
+#: A defender whose own text lets it attack with no condition and no cost
+#: reads no defender rent (the design's 4.2: "defenders that attack", 0,
+#: marked); one that attacks only under a condition, a cost or an event keeps
+#: it at the share of the time the condition fails, one less the board's one
+#: condition value (``Board.conditional``; the coordinator's G186, the
+#: owner's "one value for every condition").
 DEFENDER_ATTACKS_MARK = "defender that attacks: its defender rent read as 0"
+DEFENDER_SOMETIMES_MARK = (
+    "defender that attacks under a condition or a cost: its defender rent at "
+    "one less the board's condition value"
+)
 #: The keyword rents' stay is their carrier kind's (stated: M-S is by kind).
 KEYWORD_STAY_MARK = "keyword rents on the carrier kind's stay (stated)"
 #: The breakdown's key for the kind's own rent.
@@ -279,28 +293,37 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
     if kind is None:
         return Presence(0, UNREAD, unread=body.unread or NOT_A_CREATURE)
     columns = keyword_columns(body)
-    zeroed = body.attacks_with_defender and KEYWORD_COLUMNS[_DEFENDER] in columns
+    on = read_on(board)
+    defender = KEYWORD_COLUMNS[_DEFENDER]
+    held = defender in columns and body.attacks_with_defender == ATTACKS_ALWAYS
+    sometimes = (
+        defender in columns and body.attacks_with_defender == ATTACKS_CONDITIONALLY
+    )
+    # the share of the time defender's rent holds: all of it, the share a
+    # condition fails (one less the board's one condition value), or none
+    held_share = 0 if held else (1 - on.conditional) if sometimes else 1
     parts: dict[str, float] = {}
     sources: dict[str, float] = {KIND_SOURCE: 0}
-    for turn, weight in weights(card, read_on(board)):
+    for turn, weight in weights(card, on):
         part = rate_status(side, kind, turn)
         share = rent(side, kind, turn) * weight
         parts[part] = parts.get(part, 0) + share
         sources[KIND_SOURCE] += share
         for column in columns:
-            if zeroed and column == KEYWORD_COLUMNS[_DEFENDER]:
-                sources[column] = 0
-                continue
             part = keyword_status(side, column, turn)
             share = keyword_rent(side, column, kind, turn) * weight
+            if column == defender:
+                share *= held_share
             parts[part] = parts.get(part, 0) + share
             sources[column] = sources.get(column, 0) + share
     meta = body_presence_input()["meta"]
     marks = [str(meta["label"]), "gross"]
     if columns:
         marks.append(KEYWORD_STAY_MARK)
-    if zeroed:
+    if held:
         marks.append(DEFENDER_ATTACKS_MARK)
+    if sometimes:
+        marks.append(DEFENDER_SOMETIMES_MARK)
     if _HASTE in body.keywords:
         marks.append(HASTE_MARK)
     if out_of_population(body):

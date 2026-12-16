@@ -20506,20 +20506,21 @@ def suspends_own_card(unit: AbilityUnit) -> bool:
 
 
 def _defender_attack_grants(unit: AbilityUnit) -> Iterator[object]:
-    """The ``affected`` filter of every "can attack as though it didn't have
+    """The static definition of every "can attack as though it didn't have
     defender" in ``unit`` (CR 702.3b: "A creature with defender can't
-    attack"): a ``CanAttackWithDefender`` static, or the mode a grant adds
-    (``AddStaticMode``). Read by :func:`lets_defenders_attack` (the others it
-    lets attack) and :func:`lets_itself_attack` (the card itself)."""
+    attack"): a ``CanAttackWithDefender`` static, or the static a grant adding
+    that mode sits in (``AddStaticMode``). Read by :func:`lets_defenders_attack`
+    (the others it lets attack) and :func:`lets_itself_attack` (the card
+    itself), each by its ``affected`` filter."""
     for sdef in iter_static_defs(unit.node, granted=True):
         if static_mode_tag(sdef) == "CanAttackWithDefender":
-            yield getattr(sdef, "affected", None)
+            yield sdef
     for sdef, mod in iter_mod_sites(unit.node, deep=True):
         if (
             added_static_mode(mod) is not None
             and static_mode_tag(mod) == "CanAttackWithDefender"
         ):
-            yield getattr(sdef, "affected", None)
+            yield sdef
 
 
 def lets_defenders_attack(unit: AbilityUnit) -> bool:
@@ -20534,28 +20535,51 @@ def lets_defenders_attack(unit: AbilityUnit) -> bool:
     return any(
         tag_of(affected) != "SelfRef"
         and filter_controller_side(affected) != "opponents"
-        for affected in _defender_attack_grants(unit)
+        for affected in (
+            getattr(sdef, "affected", None) for sdef in _defender_attack_grants(unit)
+        )
     )
 
 
-def lets_itself_attack(tree: ConceptTree) -> bool:
-    """Whether a card's own text lets it attack though it has defender: a
-    "can attack as though it didn't have defender" of its own on itself
-    (:func:`_defender_attack_grants` with ``affected`` ``SelfRef``: Backstreet
-    Bruiser's static, Wall of Wonder's activated ability), or a loss of its
-    own defender (a ``RemoveKeyword`` of ``Defender`` on itself: Torpid
-    Moloch)."""
+#: :func:`lets_itself_attack`'s answers: its own text lets it attack with no
+#: condition and no cost, or only under a condition, a cost or an event.
+ATTACKS_ALWAYS = "always"
+ATTACKS_CONDITIONALLY = "conditionally"
+
+
+def lets_itself_attack(tree: ConceptTree) -> str:
+    """Whether and how a card's own text lets it attack though it has
+    defender: :data:`ATTACKS_ALWAYS` for a static of its own with no condition
+    (a "can attack as though it didn't have defender" or a loss of its
+    defender on itself), :data:`ATTACKS_CONDITIONALLY` where every such text is
+    gated: a static's own condition (Backstreet Bruiser's "As long as there are
+    two or more counters among creatures you control", Novice Knight's "As long
+    as ~ is enchanted or equipped"), an activated ability's cost (Wall of
+    Wonder; Torpid Moloch's "Sacrifice three lands: ~ loses defender until end
+    of turn") or a trigger's event (Elder Land Wurm's "When this creature
+    blocks, it loses defender"); ``""`` where none lets it attack. Read by
+    structure: :func:`_defender_attack_grants` with ``affected`` ``SelfRef``,
+    or a ``RemoveKeyword`` of ``Defender`` on itself."""
+    found = ""
     for unit in tree.units:
-        if any(tag_of(a) == "SelfRef" for a in _defender_attack_grants(unit)):
-            return True
-        if any(
-            tag_of(mod) == "RemoveKeyword"
+        sites = [
+            sdef
+            for sdef in _defender_attack_grants(unit)
+            if tag_of(getattr(sdef, "affected", None)) == "SelfRef"
+        ] + [
+            sdef
+            for sdef, mod in iter_mod_sites(unit.node, deep=True)
+            if tag_of(mod) == "RemoveKeyword"
             and normalised_keyword_name(str(getattr(mod, "keyword", ""))) == _DEFENDER
             and tag_of(getattr(sdef, "affected", None)) == "SelfRef"
-            for sdef, mod in iter_mod_sites(unit.node, deep=True)
-        ):
-            return True
-    return False
+        ]
+        for sdef in sites:
+            if unit.origin == "static" and not _present(
+                getattr(sdef, "condition", MISSING)
+            ):
+                return ATTACKS_ALWAYS
+            found = ATTACKS_CONDITIONALLY
+    return found
 
 
 #: The defender keyword, folded (:func:`normalised_keyword_name`).

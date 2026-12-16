@@ -13,7 +13,7 @@ import pytest
 
 from mtg_utils._analysis.links import body_presence
 from mtg_utils._analysis.links.body_presence import (
-    DEFENDER_ATTACKS_MARK,
+    DEFENDER_SOMETIMES_MARK,
     HASTE_MARK,
     KIND_SOURCE,
     keyword_columns,
@@ -111,16 +111,19 @@ def test_a_defender_reads_its_negative_rent_and_is_no_drawback_body():
     assert reading.value < reading.sources[KIND_SOURCE]
 
 
-def test_a_defender_that_attacks_reads_no_defender_rent():
-    """The design's 4.2: a defender whose own text lets it attack ("As long as
-    ~ is enchanted or equipped, it can attack as though it didn't have
-    defender") reads 0 there, marked."""
+def test_a_defender_that_attacks_only_under_a_condition_keeps_part_of_its_rent():
+    """The coordinator's G186 (fix round 1): a defender whose own text lets it
+    attack only "As long as ~ is enchanted or equipped" keeps defender's rent
+    at one less the board's one condition value (``Board.conditional``), the
+    share of the time the condition fails: by hand -2.018108 x 0.3 summed per
+    turn on its own kind (neither medium) = -0.396481."""
     card = test_card("Novice Knight")
-    assert card_body(card).attacks_with_defender
+    assert card_body(card).attacks_with_defender == "conditionally"
     reading = presence(card, LIMITED)
-    assert reading.sources["defender"] == 0
-    assert DEFENDER_ATTACKS_MARK in reading.marks
-    assert reading.value == reading.sources[KIND_SOURCE]
+    assert -0.396481 - 1e-5 < reading.sources["defender"] < -0.396481 + 1e-5
+    assert DEFENDER_SOMETIMES_MARK in reading.marks
+    total = 14.484547 - 0.396481
+    assert total - 1e-5 < reading.value < total + 1e-5
 
 
 def test_haste_is_not_read():

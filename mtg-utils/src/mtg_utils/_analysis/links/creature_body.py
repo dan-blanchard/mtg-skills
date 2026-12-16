@@ -89,9 +89,11 @@ class CreatureBody:
     #: (``reads.normalised_keyword_name``): the body slices read the measured
     #: ones (``links.body_presence``).
     keywords: frozenset[str] = frozenset()
-    #: Its own text lets it attack though it has defender
-    #: (``reads.lets_itself_attack``: Backstreet Bruiser, Wall of Wonder).
-    attacks_with_defender: bool = False
+    #: Whether and how its own text lets it attack though it has defender
+    #: (``reads.lets_itself_attack``): ``always`` (no condition, no cost),
+    #: ``conditionally`` (a condition, a cost or an event: Novice Knight,
+    #: Wall of Wonder), ``""`` (none).
+    attacks_with_defender: str = ""
 
     @property
     def size(self) -> int | None:
