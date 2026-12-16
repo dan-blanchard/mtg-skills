@@ -13,15 +13,20 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   coverage row. Next (the owner's decision of 2026-12-16): each kind's STATED worth,
   counted apart, and no tuner read until removal as a whole is decided after the body
   slices; a land's worth in mana (the design's A.2, with an opponent's land drop measured).
-  THE HELD READING (ADR-0070's amendment "a noncreature removal is held for a target"): a
-  timed single-target removal reads the held share from its arrival turn (measured, the
-  run's section 8); left: the union of a planeswalker with an artifact or enchantment, any
-  land, a subtype and a battle on a carried board have no held union (the single-turn
-  floor); an edict and a sweep keep the floor; the A/E creatures past a held union keep the
-  floor; the arrival a(c) is a cast curve standing for the turn a copy can first be cast; a
-  copy past own turn 8 reads turn 8's held share; on Commander one target among three held
-  shares saturates near the cast share (a ceiling of use: the owner may want a hold for a
-  better target, or a castable-turn curve). Known wrong: the shared
+  THE HELD READING (ADR-0070's amendment "a noncreature removal is held for a target",
+  with its fix round): on limited a timed single-target removal reads the held share from
+  its arrival turn (measured, the run's section 8; a permanent's one-use ability carried,
+  G195; a repeatable ability never held); on Brawl and Commander it is UNSIZED (G194:
+  limited's 1 - H is its game length, no Commander timing) and the single-turn floor stays
+  until a Commander board counts noncreature permanents over a game; left: the union of a
+  planeswalker with an artifact or enchantment, any land and a subtype have no held union
+  (the single-turn floor); an edict and a sweep keep the floor; the A/E creatures past a
+  held union are the single-turn share scaled to what the held union leaves (stated); the
+  A/E split of the held union is a stated priority; the arrival a(c) is a cast curve
+  standing for the turn a copy can first be cast; a copy past own turn 8 reads turn 8's
+  held share; a delivery from the battlefield other than an ability counted once or a
+  face-up trigger (a Saga chapter, an attack or combat-damage trigger, monstrosity) still
+  reads the held share measured (an offer for the owner: carried too). Known wrong: the shared
   `deaths._narrowing` drops an `Or` arm's own narrowing (its fix moves 92 cards' links: a
   scored slice; the Or-arm hold, `DeathLink.arms_dropped`, keeps those kinds unsized
   here, a whole link where an arm names no core type: Cryoclasm, Sink into Stupor's
@@ -34,6 +39,18 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   and no count (a sweep is unsized there) until engine games count opposing noncreature
   permanents. The design's slices A4 (payments and the card's own stay), A3 (a blink of
   your own) and A2 (a self-exile returned transformed) follow.
+- **A link reads "Aura attached to a creature you control" as any enchantment (the review
+  of "a noncreature removal is held for a target", its owner list item 3).** Miracle
+  Worker ("{T}: Destroy target Aura attached to a creature you control.") builds one leave
+  link, delivery `activated`, reach one, types `Enchantment`, no narrowing, either side's:
+  the Aura subtype and the "attached to a creature you control" narrowing are
+  lost upstream in the links (`deaths`), so `noncreature_impact` reads any opposing
+  enchantment (limited, theirs: 0.0816 enchantments a seen copy, main 21bbbfe5) where the
+  card can only take an Aura on its controller's own creature. Devout Harpist ("Aura
+  attached to a creature") and Savaen Elves ("Aura attached to a land") show the same
+  link facts. The held reading's first build magnified it (Miracle Worker 0.082 -> 0.187)
+  until the fix round stopped a repeatable ability from reading the held share. Fix in the
+  links (the subtype and the attachment as a narrowing the supply reads, else unread).
 - **The price of a land entering tapped: what its two slices left (ADR-0070's amendments
   "the price of a land entering tapped" and "a tapped land is priced as played, and a
   shock land pays its life").** `mana_made` reads a land's tapped entry as played: a land
