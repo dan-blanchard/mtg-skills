@@ -33,6 +33,8 @@ _HAND = {
     },
     # "Trample" 6/6
     "Colossal Dreadmaw": {KIND_SOURCE: 8.303456, "trample": 0.837803},
+    # "Menace" 3/2: menace yours is "no rate offered" in turns 1-6
+    "Boggart Brute": {KIND_SOURCE: 10.280185, "menace": 1.037161},
     # "Flying, vigilance" 4/4
     "Serra Angel": {KIND_SOURCE: 13.702217, "vigilance": 1.192201},
     # "Double strike" 1/1
@@ -124,6 +126,36 @@ def test_a_defender_that_attacks_only_under_a_condition_keeps_part_of_its_rent()
     assert DEFENDER_SOMETIMES_MARK in reading.marks
     total = 14.484547 - 0.396481
     assert total - 1e-5 < reading.value < total + 1e-5
+
+
+def test_a_defender_grant_to_others_is_not_the_cards_own():
+    """A creature that lets its controller's creatures with defender attack
+    ("Creatures you control can attack as though they didn't have defender")
+    holds no such text on itself (``SelfRef``): its own defender reading,
+    were it a defender, is untouched (the review's surviving mutation M3)."""
+    from mtg_utils._card_ir.crosswalk.reads import lets_defenders_attack
+    from mtg_utils._card_ir.trees import trees_for
+
+    card = test_card("Felothar the Steadfast")
+    (tree,) = trees_for(card)
+    assert any(lets_defenders_attack(unit) for unit in tree.units)
+    assert card_body(card).attacks_with_defender == ""
+
+
+def test_the_opposing_side_reads_its_own_keyword_rents():
+    """Boggart Brute as an opponent's (theirs: one FEWER), by hand from the
+    file's ``keyword_rent['theirs']['menace']['neither medium']``: 1.424577."""
+    reading = presence(test_card("Boggart Brute"), LIMITED, "theirs")
+    assert 1.424577 - 1e-5 < reading.sources["menace"] < 1.424577 + 1e-5
+    assert 10.905481 - 1e-5 < reading.sources[KIND_SOURCE] < 10.905481 + 1e-5
+
+
+def test_past_turn_twelve_a_keyword_part_is_the_stated_tail():
+    """Each turn past 12 reads turn 12's rents, kind's and keyword's, filed as
+    the stated tail: Boggart Brute's tail by hand 0.412146."""
+    assert keyword_status("yours", "menace", 13) == "stated tail"
+    reading = presence(test_card("Boggart Brute"), LIMITED)
+    assert 0.412146 - 1e-5 < reading.parts["stated tail"] < 0.412146 + 1e-5
 
 
 def test_haste_is_not_read():
