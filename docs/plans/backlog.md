@@ -81,9 +81,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   weight `r_k(1)` and tapped share still come from those cells: re-read them on the turn-1
   run's hands. `facts_seen.py` (the `seen` fact table) should pair the unpaired exits the
   turn-1 run found (bottomed and played copies: cards seen a game, 16.81, is low by them).
-- **Mana that had a use: what slices M1 and M2 left (ADR-0070's amendments "mana that had
-  a use: rocks, mana creatures and lands put onto the battlefield", with its fix round,
-  and "mana that had a use: tokens and rituals").**
+- **Mana that had a use: what slices M1, M2 and M4's first half left (ADR-0070's
+  amendments "mana that had a use: rocks, mana creatures and lands put onto the
+  battlefield", with its fix round, "mana that had a use: tokens and rituals" and "mana
+  that had a use: restricted mana").**
   `mana_use.mana_with_a_use` reads a repeatable source's net and a land put (from the next
   turn) at the measured `share_j(t, k = m)`, a ritual's net at its share pooled over
   adjacent turns to 2,000 turns, and Treasure and Gold makers' tokens as one held stock
@@ -99,12 +100,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   3, granted 2, other 3) read 0 with their words (read by the stock: Malevolent Rumble
   0.529 / 0.599); a Lander (17) and a token giving lands up (1) are no slice's yet; Cabal
   Ritual's threshold extra (+2) keeps its word, its plain arm read on every cast (G201).
+  Restricted mana (M4, decision 20) reads the unrestricted reading times limited's share
+  of your casts of its kind (`own_cast_rates.json`), stated; known wrong: a deck built
+  around the restriction spends more of it there, and Brawl and Commander carry limited's
+  creature-heavy kind mix; mana that may also pay for abilities is read by its spells
+  alone, and "any spell" at the whole share, which counts ability spending; a union no row
+  gives reads its larger kind; abilities-only mana (7 played cards, 0.039%) and a kind no
+  row names (34, 0.517%: a creature type, legendary spells, a zone, a mana value) stay
+  unsized with their words (a legendary or creature-type row would need a cast-rate
+  measurement by kind).
   Slices to come, each link reading 0 with its word until then (the design's section 7):
   M3 extra
-  land plays and lands from the hand at the seam use(t); M4 restricted mana (decision 20:
-  the unrestricted share times the share of your casts the restriction allows, STATED,
-  counted apart; a restriction to abilities or to a kind the cast-rate file has no row for
-  stays unsized) and symmetric sources (`theirs`); M5 a land's own extra mana and lands
+  land plays and lands from the hand at the seam use(t); M4's other half, symmetric
+  sources (`theirs`); M5 a land's own extra mana and lands
   that take lands (Lotus Field, the bounce lands: decision 22), with `BOUNCE_WORD`'s
   rename. The status by the worst input among those carrying at least 1% of the value
   (decision 25) is its own slice, across every family. Known wrong: a card alone reads k =
