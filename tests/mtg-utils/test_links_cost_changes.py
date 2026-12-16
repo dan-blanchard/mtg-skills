@@ -169,3 +169,9 @@ def test_a_discount_handed_to_other_cards_is_not_the_cards_own():
     assert (link.what, link.whose, link.lasts) == ("spells", "yours", "granted")
     assert "Granted" in link.narrowed
     assert not discounts_itself(link)
+
+
+def test_the_zone_a_spell_is_cast_from_narrows_it():
+    # "Spells you cast from your graveyard cost {1} less to cast"
+    link = next(x for x in _links("Gravebreaker Lamia") if x.what == "spells")
+    assert "From:Graveyard" in link.narrowed

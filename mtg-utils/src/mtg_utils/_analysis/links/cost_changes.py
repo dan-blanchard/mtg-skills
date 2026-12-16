@@ -64,6 +64,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     added_static_mode,
     filter_controller,
     filter_core_types,
+    filter_inzone_zones,
     filter_subtypes,
     iter_typed_nodes,
     list_field,
@@ -552,12 +553,15 @@ def count_token(qty: object) -> str:
 
 
 def _spell_filter_facts(filt: object) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """A spell filter's narrowing tokens (the removal links' ``_narrowing``) and
-    its card types (``Card`` dropped: every spell is a card)."""
+    """A spell filter's narrowing tokens (the removal links' ``_narrowing``, and
+    ``From:<zone>`` for the zone a spell is cast from: "Spells you cast from your
+    graveyard", ``reads.filter_inzone_zones``) and its card types (``Card``
+    dropped: every spell is a card)."""
     if filt is None or filt is MISSING:
         return (), ()
     types = tuple(dict.fromkeys(t for t in filter_core_types(filt) if t != "Card"))
-    return _narrowing(filt), types
+    zones = tuple(f"From:{zone}" for zone in filter_inzone_zones(filt))
+    return (*_narrowing(filt), *zones), types
 
 
 def _self_read(node: object) -> str:
