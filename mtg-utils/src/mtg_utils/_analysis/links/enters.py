@@ -474,6 +474,16 @@ class EnterLink:
     #: replacement | begin_game | granted:<kind> | emblem.
     delivery: str = ""
     repeatable: bool = False
+    #: The life number's amount facts, by which the shared use machinery reads a
+    #: link (``life_impact.uses``, ``held_back``; the graveyard moves' links carry
+    #: the same): one use puts its count, a fixed amount no board count sets.
+    route: str = "put"
+    amount_kind: str = "fixed"
+    board_count: str = ""
+    rated_by: str = ""
+    surface: str = ""
+    whose: str = ""
+    per_player: bool = False
     #: The record facts (``links.terms``' views at the instruction, on the
     #: controller's share).
     conditional: bool = False

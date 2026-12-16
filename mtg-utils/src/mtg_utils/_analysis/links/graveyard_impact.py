@@ -273,23 +273,40 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
     return total.times(chance(_as_life(read)))
 
 
-def _held(card: dict, board: Board) -> Callable[[int], tuple[float, float]]:
+def _held(
+    card: dict,
+    board: Board,
+    *,
+    before: Callable[[int], float] | None = None,
+    flow: Callable[[int], float] | None = None,
+) -> Callable[[int], tuple[float, float]]:
     """For the games ``card`` is out, by your turn: the cards that have reached
     one graveyard there so far, as a share of every game (``impact.turn_weights``'
     weight ``w``: what the graveyard held as each copy arrived, plus the board's
     flow each round it is out since), and ``w``. Uses in those games take at
-    most this (a use takes at most what the graveyard holds)."""
+    most this (a use takes at most what the graveyard holds). ``before``: what
+    the graveyard held before own turn ``turn``'s round (by default the board's
+    flow over the turns before, :func:`graveyard_size`); ``flow``: what reaches
+    it in that round (by default ``Board.graveyard_per_turn``). The arrivals
+    number's repeating reanimation reads its cap here, on the graveyard supply's
+    creature cards."""
     weights = dict(turn_weights(printed_value(card), board, stays_as(card)))
     last = max(weights, default=0)
     cumulative: dict[int, tuple[float, float]] = {}
-    there, before = 0.0, 0.0
+    there, before_weight = 0.0, 0.0
     for turn in range(1, last + 1):
         weight = weights.get(turn, 0.0)
-        arrived = max(0.0, weight - before)
-        there += arrived * graveyard_size(board, turn - 1)
-        there += weight * board.on_turn(board.graveyard_per_turn, turn)
+        arrived = max(0.0, weight - before_weight)
+        there += arrived * (
+            graveyard_size(board, turn - 1) if before is None else before(turn)
+        )
+        there += weight * (
+            board.on_turn(board.graveyard_per_turn, turn)
+            if flow is None
+            else flow(turn)
+        )
         cumulative[turn] = (there, weight)
-        before = weight
+        before_weight = weight
 
     def at(turn: int) -> tuple[float, float]:
         if turn in cumulative:

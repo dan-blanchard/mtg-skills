@@ -1,7 +1,8 @@
 """The arrivals number: the cards a card puts onto the battlefield without casting
-them, over a game, per seen copy (``links.enters``; ADR-0070's amendment "the
-arrivals number: the graveyard supply and one-shot reanimation"; the design
-``drafts/design-counter-and-arrivals-numbers.md`` PART B, slice A1).
+them, over a game, per seen copy (``links.enters``; ADR-0070's amendments "the
+arrivals number: the graveyard supply and one-shot reanimation" and "the arrivals
+number: repeating reanimation"; the design
+``drafts/design-counter-and-arrivals-numbers.md`` PART B, slices A1 and A2).
 
 CR 110.2a: "If an effect instructs a player to put an object onto the
 battlefield, that object enters the battlefield under that player's control
@@ -26,7 +27,7 @@ rated turn that turn's, stated); the average graveyard creature's worth on turn
 (its ``unread`` share counts 0). GROSS and an association, as the body
 presence is.
 
-SIZED IN THIS SLICE (A1), each a one-shot its player times (a spell, or a
+SIZED IN SLICE A1, each a one-shot its player times (a spell, or a
 trigger on the card's own entering or cast: ``own_moment``), its supply read
 at the START of an own turn:
 
@@ -53,11 +54,21 @@ BOARDS: limited's supply is MEASURED; Brawl and Commander CARRY it (their own
 arrival and reaches, limited's supply), the card's kind mix there STATED and
 read LOW, the rents limited's, carried (``meta.boards``, ``meta.statuses``).
 
-EVERY OTHER ENTER LINK reads 0 with its word (:data:`WORDS`): a repeating
-reanimation (A2), a card returning itself (A3), its own exile and a leyline
-(A4), a put from your library (A5), a card from a hand (an unmeasured supply),
-a one-shot used at another moment than its card's arrival, cards a move took
-to exile first.
+SIZED IN SLICE A2, a REPEATING reanimation (a step trigger, an activation, a
+repeatable trigger: the design's B2.2), from the same graveyards with the same
+narrowings: its uses by the shared machinery (``life_impact.reading``, the
+count-once ceiling, and ``life_impact.uses``), each use on own turn ``t`` taking
+``min(p(t) c(t), left / out)`` times its uses that turn, the uses together no
+more than ``left``: the supply's ``mean`` as each copy arrives plus its creature
+``refill`` a round for each round out (``graveyard_impact._held``), less the
+arrivals the card's uses took before, one cap a graveyard carried across the
+card's uses and links (B2.9); the supply at the END for an end-step trigger,
+else the START; each arrival worth ``S(t)``; times the chance.
+
+EVERY OTHER ENTER LINK reads 0 with its word (:data:`WORDS`): a card returning
+itself (A3), its own exile and a leyline (A4), a put from your library (A5), a
+card from a hand (an unmeasured supply), a one-shot used at another moment than
+its card's arrival, cards a move took to exile first.
 
 WHAT THIS NUMBER DOES NOT COUNT (the design's B5): a card's own body (the body
 presence's: only stays that begin with a put are here); a token (CR 111.7: no
@@ -73,11 +84,12 @@ from ``data/graveyard_supply.json``, ``data/body_presence.json``,
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.enters import EnterLink, card_enter_links
+from mtg_utils._analysis.links.graveyard_impact import _held
 from mtg_utils._analysis.links.impact import (
     Board,
     _figure,
@@ -97,7 +109,13 @@ from mtg_utils._analysis.links.labels import (
     returns_its_exile,
     returns_itself,
 )
-from mtg_utils._analysis.links.life_impact import chance, input_status
+from mtg_utils._analysis.links.life_impact import (
+    chance,
+    held_back,
+    input_status,
+    reading,
+    uses,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
@@ -114,7 +132,6 @@ TIMED = True
 EVENTS_BESIDE_PRESENCE = True
 
 # ── the words a link counted 0 carries ─────────────────────────────────────────
-REPEATING = "unsized: a repeating reanimation (slice A2)"
 ITSELF = "unsized: a card returning itself (slice A3)"
 OWN_EXILE = "unsized: a card's own exile returned (slice A4)"
 BEGINS = "unsized: begins the game in play (slice A4)"
@@ -145,7 +162,6 @@ WORDS = (
     HAND,
     LIBRARY,
     NO_VIEW,
-    REPEATING,
     NOT_AT_ARRIVAL,
     EXILED_FIRST,
     OTHER_ZONE,
@@ -171,6 +187,14 @@ ENTERS_WITH = "counters and grants: the boosts family's"
 INDEPENDENT = "graveyards taken as independent (stated)"
 MIX_STATED = "the kind mix limited's: stated, read low"
 TAIL = "past the last rated or measured turn, that turn's (stated)"
+#: A repeating reanimation's marks (the design's B2.2).
+CAPPED = (
+    "its uses take at most what the graveyards hold: the supply's mean as each"
+    " copy arrives plus its refill a round, less the card's own arrivals"
+)
+ONCE = "counted once: the count-once ceiling (the conservative rule holds it back)"
+BOUND_CAP = "a mana value bound's cap read on every creature card (a ceiling)"
+AT_START = "a use at no upkeep or end step read at its turn's START (stated)"
 
 #: The inputs a part keeps with their own statuses (:attr:`Part.inputs`).
 SUPPLY = "the supply"
@@ -210,6 +234,8 @@ _AT_MOST, _BELOW = "LE", "LT"
 _X = "X"
 #: The counts that take every card the filter names, not a number of them.
 _EVERY: frozenset[str] = frozenset({"all", "any_number"})
+#: The steps whose moment the supply holds (``meta.moments``).
+_STEPS: frozenset[str] = frozenset({"Upkeep", "End"})
 _CREATURE = "Creature"
 _HASTE = "Haste"
 
@@ -398,14 +424,20 @@ class _Graveyard(NamedTuple):
 
 
 def _read(
-    link: EnterLink, side: str, turn: int, board: Board, bound: int | None
+    link: EnterLink,
+    side: str,
+    turn: int,
+    board: Board,
+    bound: int | None,
+    moment: str = _MOMENT,
 ) -> _Graveyard:
     """What ``link`` finds on own turn ``turn`` in ``side``'s graveyard
     (``yours``; ``theirs``: the caster picks one opponent's of ``n``; ``any``:
-    yours or any opponent's; ``one``: one opponent's own), the supply's START
-    (the design's B2.1)."""
+    yours or any opponent's; ``one``: one opponent's own), the supply at
+    ``moment`` (the START for a one-shot: the design's B2.1; the END for an
+    end-step trigger: B2.2)."""
     n = board.opponents
-    y, o = supply_cell(_YOURS, turn), supply_cell(_THEIRS, turn)
+    y, o = supply_cell(_YOURS, turn, moment), supply_cell(_THEIRS, turn, moment)
     py, po = _share(y, bound), _share(o, bound)
     cy, co = _count(y, link), _count(o, link)
     wy, wo = average_worth(_mix(y, bound), turn), average_worth(_mix(o, bound), turn)
@@ -505,6 +537,147 @@ def _over_a_game(
     return cards, points
 
 
+# ── a repeating reanimation (the design's B2.2) ────────────────────────────────
+
+#: The graveyards a cap pools, by the link's side: (the supply's side, how many
+#: of them). Yours; an opponent's the caster picks (each opponent's graveyard
+#: is one it can pick); any graveyard (yours and each opponent's); one
+#: opponent's own (an each-player put's, per opponent).
+_POOLED: dict[str, Callable[[Board], tuple[tuple[str, int], ...]]] = {
+    _YOURS: lambda _board: ((_YOURS, 1),),
+    _THEIRS: lambda board: ((_THEIRS, board.opponents),),
+    _ANY: lambda board: ((_YOURS, 1), (_THEIRS, board.opponents)),
+    _ONE: lambda _board: ((_THEIRS, 1),),
+}
+#: The supply's keys a cap reads: the mean creature cards a graveyard holds and
+#: the refill a round of creature cards (``refill.creature``).
+_MEAN, _REFILL_KEY, _REFILL = "mean", "refill", "creature"
+#: The end step (a trigger's ``step``) and the supply's END moment.
+_END_STEP, _END = "End", "end"
+
+
+def _moment(link: EnterLink) -> str:
+    """The moment a repeating use reads the supply at (the file's ``meta.moments``:
+    the END for an end-step trigger, the START for an upkeep trigger or a
+    sorcery-speed use; every other use at the START, stated)."""
+    return _END if link.step == _END_STEP else _MOMENT
+
+
+def _pooled(board: Board, side: str, moment: str, turn: int, key: str) -> float:
+    """The supply's ``mean`` or ``refill`` over the graveyards ``side`` pools."""
+    total = 0.0
+    for on, times in _POOLED[side](board):
+        cell = supply_cell(on, turn, moment)
+        total += times * float(cell[key] if key == _MEAN else cell[key][_REFILL])
+    return total
+
+
+def _cap(
+    card: dict, board: Board, side: str, moment: str
+) -> Callable[[int], tuple[float, float]]:
+    """The cumulative cap of a card's repeating reanimations from ``side``'s
+    graveyards, by own turn: ``graveyard_impact._held`` on the graveyard
+    supply's creature cards (each copy's graveyards hold the supply's ``mean``
+    as it arrives, plus its ``refill`` a round for each round it is out since)
+    and the share of games the card is out. Outflows other than its own
+    arrivals are the supply's own (its mean), never read again."""
+
+    def refill(turn: int) -> float:
+        return _pooled(board, side, moment, turn, _REFILL_KEY)
+
+    def before(turn: int) -> float:
+        # what the graveyards held before the round's refill: an arriving copy
+        # then holds the supply's mean at its own turn
+        return _pooled(board, side, moment, turn, _MEAN) - refill(turn)
+
+    return _held(card, board, before=before, flow=refill)
+
+
+@dataclass
+class _Repeat:
+    """One repeating link's arrivals over a game, per seen copy, before its
+    chance: your cards (``cards``), one opponent's (``theirs``, an each-player
+    put's), the presence of yours (``points``); the reading the count-once
+    ceiling took (``read``, ``once`` where it counts once), the board inputs
+    its uses read (``noted``), the side and moment it reads the supply at."""
+
+    read: EnterLink
+    once: bool
+    profile: tuple[tuple[int, float], ...]
+    noted: tuple[str, ...]
+    side: str
+    moment: str
+    bound: int | None
+    cards: float = 0.0
+    points: float = 0.0
+    theirs: float = 0.0
+
+
+def _plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
+    """A repeating link's reading by the count-once ceiling
+    (``life_impact.reading``) and its uses by the shared machinery
+    (``life_impact.uses``), by own turn. The machinery reads a link with no
+    amount as one counted off what no board carries (``life_impact.held_back``);
+    a put's count is read off the supply (:func:`_count`), so the link it reads
+    carries its count's amount, one where the count names none."""
+    vehicle = replace(link, amount=link.amount or 1)
+    read = cast("EnterLink", reading(_as_life(vehicle), card, board))
+    noted: list[str] = []
+    profile = uses(
+        _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
+    )
+    side = _YOURS if each_player_puts(link) else _ZONE_SIDES[link.zone_whose]
+    bound, _, _ = _bound(link)
+    # the reading the ceiling took counts once where the conservative rule
+    # still holds it back (``life_impact.uses``)
+    once = bool(held_back(_as_life(read), board))
+    return _Repeat(
+        read, once, profile, tuple(dict.fromkeys(noted)), side, _moment(link), bound
+    )
+
+
+def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat]:
+    """Every repeating link of ``card`` at once (the design's B2.2 and B2.9),
+    each at its reading and uses (:func:`_plan`): each use, on its own turn,
+    takes ``min(p(t) c(t), left / out)`` cards times its uses that turn (what
+    one of the games the card is out finds, at most what that game's
+    graveyards hold), the uses together no more than ``left`` (:func:`_cap`,
+    less what the card's uses before it took from the same graveyards): the
+    cap carries across the card's uses and its links, turn by turn. An
+    each-player put's opponents read their own graveyards (one opponent's cap,
+    times ``n`` by the caller); its presence is yours alone."""
+    plans = [_plan(link, card, board) for link in links]
+    caps: dict[tuple[str, str], Callable[[int], tuple[float, float]]] = {}
+    taken: dict[tuple[str, str], float] = {}
+    steps = sorted(
+        (turn, index, count)
+        for index, plan in enumerate(plans)
+        for turn, count in plan.profile
+    )
+    for turn, index, count in steps:
+        plan, link = plans[index], links[index]
+        sides = [plan.side, *((_ONE,) if each_player_puts(link) else ())]
+        for on in sides:
+            key = (on, plan.moment)
+            if key not in caps:
+                caps[key] = _cap(card, board, on, plan.moment)
+            there, out = caps[key](turn)
+            left = max(0.0, there - taken.get(key, 0.0))
+            found = _read(link, on, turn, board, plan.bound, plan.moment)
+            got = (
+                min(min(found.held * found.count, left / out) * count, left)
+                if out > 0
+                else 0.0
+            )
+            taken[key] = taken.get(key, 0.0) + got
+            if on == _ONE:
+                plan.theirs += got
+            else:
+                plan.cards += got
+                plan.points += got * found.worth
+    return plans
+
+
 # ── one link ───────────────────────────────────────────────────────────────────
 
 
@@ -524,9 +697,10 @@ def _at_arrival(link: EnterLink) -> bool:
 
 
 def link_word(link: EnterLink) -> str:
-    """The word a link this slice reads 0 carries (:data:`WORDS`), or ``""``
-    for a link it sizes: a one-shot reanimation or each-player put from a
-    graveyard, used as its card arrives."""
+    """The word a link the number reads 0 carries (:data:`WORDS`), or ``""``
+    for a link it sizes: a reanimation or each-player put from a graveyard, a
+    one-shot used as its card arrives (slice A1) or a repeating one (slice
+    A2) that takes a card the supply holds (not the card a trigger watched)."""
     if begins_in_play(link):
         return BEGINS
     if returns_its_exile(link):
@@ -545,9 +719,7 @@ def link_word(link: EnterLink) -> str:
         return HAND
     if each and zones == {"library"}:
         return LIBRARY
-    if link.repeatable:
-        return REPEATING
-    if not _at_arrival(link):
+    if not link.repeatable and not _at_arrival(link):
         return NOT_AT_ARRIVAL
     if each and zones == {"exile"}:
         return EXILED_FIRST
@@ -615,21 +787,34 @@ class LinkArrived(NamedTuple):
 
 
 def link_arrivals(
-    link: EnterLink, card: dict, board: Board, *, timed: bool = TIMED
+    link: EnterLink,
+    card: dict,
+    board: Board,
+    *,
+    timed: bool = TIMED,
+    repeat: _Repeat | None = None,
 ) -> LinkArrived:
     """What ``link`` puts onto the battlefield over a game for ``card``'s
-    controller, per seen copy (:class:`LinkArrived`). A link this slice does
-    not size (:func:`link_word`) reads 0 and no status."""
+    controller, per seen copy (:class:`LinkArrived`). A link the number does
+    not size (:func:`link_word`) reads 0 and no status. A repeating link reads
+    its uses and its cap (:func:`_repeating`): alone, or ``repeat``, its share
+    of the card's links read together (:func:`arrivals`); ``timed`` is a
+    one-shot's."""
     if link_word(link):
         return LinkArrived(Events())
     bound, _, narrowing = _bound(link)
+    if link.repeatable and repeat is None:
+        repeat = _repeating([link], card, board)[0]
     # the status of every input the events multiply: the supply's on the
     # board, the delivered share's and the condition value's as
     # ``general_inputs.json`` marks them for this link (``life_impact.
     # input_status``: the share is stated; the condition value, measured on
-    # card draw and removal, is carried here), stated for an X bound
+    # card draw and removal, is carried here), stated for an X bound; a
+    # repeating link's at its reading, with the board rates its uses read
     used: list[str] = []
-    share = chance(_as_life(link), note=used.append)
+    share = chance(_as_life(link if repeat is None else repeat.read), note=used.append)
+    if repeat is not None:
+        used.extend(repeat.noted)
     inputs = (
         (SUPPLY, board_status(board)),
         *(
@@ -642,14 +827,19 @@ def link_arrivals(
     # each arrival's worth is the body file's stock, measured for cast bodies
     # on limited and carried here; the kind mix the supply's
     presence_inputs = (*inputs, (WORTH, CARRIED), (MIX, mix_status(board)))
-    rows = arrival_rows(card, board)
     each = each_player_puts(link)
     side = _YOURS if each else _ZONE_SIDES[link.zone_whose]
+    if repeat is not None:
+        cards, points, theirs = repeat.cards, repeat.points, repeat.theirs
+    else:
+        rows = arrival_rows(card, board)
 
-    def read(on: str):  # noqa: ANN202 — own turn -> _Graveyard
-        return lambda turn: _read(link, on, turn, board, bound)
+        def read(on: str):  # noqa: ANN202 — own turn -> _Graveyard
+            return lambda turn: _read(link, on, turn, board, bound)
 
-    cards, points = _over_a_game(read(side), rows, board, timed=timed)
+        cards, points = _over_a_game(read(side), rows, board, timed=timed)
+        # theirs: the same one-shot on one opponent's own graveyard (B2.6)
+        theirs = _over_a_game(read(_ONE), rows, board, timed=timed)[0] if each else 0.0
     cards, points = cards * share, points * share
     if link.lasts:
         points = 0.0
@@ -657,11 +847,9 @@ def link_arrivals(
     # parts stay 0 until a noncreature supply is measured
     got = Events(yours_creature=cards, presence=points)
     if each:
-        # theirs: n times the same one-shot on one opponent's own graveyard,
-        # events only (the design's B2.6)
-        theirs, _ = _over_a_game(read(_ONE), rows, board, timed=timed)
+        # theirs: n times one opponent's own graveyard, events only (B2.6)
         got += Events(theirs_creature=theirs * share * board.opponents)
-    marks = (*narrowing, *_marks(link, side, board))
+    marks = (*narrowing, *_marks(link, side, board), *_repeat_marks(link, repeat))
     return LinkArrived(
         got,
         status,
@@ -670,6 +858,20 @@ def link_arrivals(
         inputs,
         presence_inputs if got.presence else (),
     )
+
+
+def _repeat_marks(link: EnterLink, repeat: _Repeat | None) -> list[str]:
+    """What a repeating link's reading states or caps (the design's B2.2)."""
+    if repeat is None:
+        return []
+    marks = [CAPPED]
+    if repeat.once:
+        marks.append(ONCE)
+    if repeat.bound is not None:
+        marks.append(BOUND_CAP)
+    if link.step not in _STEPS:
+        marks.append(AT_START)
+    return marks
 
 
 # ── a card ─────────────────────────────────────────────────────────────────────
@@ -763,12 +965,19 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
     by_part: dict[str, list[str]] = {name: [] for name in Events._fields}
     inputs_of: dict[str, list[tuple[str, str]]] = {name: [] for name in Events._fields}
     marks_of: dict[str, list[str]] = {name: [] for name in Events._fields}
+    # the sized repeating links read together: one cap a graveyard (B2.9)
+    repeating = [link for link in links if link.repeatable and not link_word(link)]
+    repeats = dict(
+        zip(map(id, repeating), _repeating(repeating, card, board), strict=True)
+    )
     for link in links:
         word = link_word(link)
         if word:
             left.append((word, link.unit or link.ability))
             continue
-        read = link_arrivals(link, card, board, timed=timed)
+        read = link_arrivals(
+            link, card, board, timed=timed, repeat=repeats.get(id(link))
+        )
         scored.append((read.events, link))
         for name, value in zip(Events._fields, read.events, strict=True):
             if not value:
