@@ -105,6 +105,13 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.draws import DrawLink
     from mtg_utils._analysis.links.life import LifeLink
 
+#: The mana of ``m`` extra on your own turn ``t`` that had a use (``mana_use``'s
+#: reading of the measured share, ADR-0070's amendment "mana that had a use: rocks,
+#: mana creatures and lands put onto the battlefield"): a hook the readings below
+#: take in place of counting every mana made. ``None`` everywhere is
+#: :func:`mana_made`'s own path, unchanged.
+UseShare = Callable[[int, float], float]
+
 #: Stated, not measured: the amount taken for a count the board does not
 #: carry (another player's permanents — Dockside Extortionist; a creature type
 #: — Elvish Archdruid; counters; a multiplier — Nyxbloom Ancient). Such a link
@@ -389,6 +396,7 @@ def _lasting(
     stays: Stays,
     turns: int | None = None,
     mana_value: float | None = None,
+    per_turn: Callable[[int], float] | None = None,
 ) -> float:
     """Your turns, from ``turn`` (``wait`` turns later: a land or token that
     enters tapped), that something put onto the battlefield on ``turn`` is
@@ -401,12 +409,20 @@ def _lasting(
     ``survives_mana_creature`` for a mana creature token; not the per-copy
     stay, which is a seen card's); with ``turns``, no more than that many of
     them; with ``mana_value``, the stay of a card of that mana value cast on
-    ``turn`` (a token that goes when its maker does: the maker's own stay)."""
+    ``turn`` (a token that goes when its maker does: the maker's own stay);
+    with ``per_turn``, each later turn's weight times what it reads on that
+    turn (the mana that had a use, :data:`UseShare`)."""
     if turn >= len(board.reaches) or board.reaches[turn] <= 0:
         return 0.0
     weights = from_turn(turn, board, stays, wait, mana_value)
     if turns is not None:
         weights = weights[:turns]
+    if per_turn is not None:
+        return (
+            # a turn it is never there on reads nothing (and notes no input)
+            sum(weight * per_turn(at) for at, weight in weights if weight)
+            / board.reaches[turn]
+        )
     return sum(weight for _, weight in weights) / board.reaches[turn]
 
 
@@ -567,11 +583,13 @@ def _each_use(
     *,
     gross: bool = False,
     deck: ManaDeck | None = None,
+    share: UseShare | None = None,
 ) -> Callable[[int], float]:
     """The mana one use on a given turn is worth over the rest of the game.
     With ``gross`` the mana a use asks (a ritual's own cost, an activation's
     mana, a token's own activation) is not taken off: the footing of a
-    measure that counts every mana spent."""
+    measure that counts every mana spent. With ``share``, in mana that had a
+    use (:func:`_had_a_use`)."""
     asked = 0.0 if gross else _activation_mana(link)
     # the lands the same use takes: gone from the next turn where each can be
     # tapped for mana before it is paid (CR 601.2g: mana abilities are
@@ -593,6 +611,8 @@ def _each_use(
             turn, board, 0, "land"
         )
 
+    if share is not None:
+        return _had_a_use(link, card, board, share, asked, taken, deck)
     if link.kind == "mana":
         cost = 0.0 if gross else float(link.mana_in or 0)
         drop = _land_drop(link, card)
@@ -659,6 +679,39 @@ def _each_use(
     )
 
 
+def _had_a_use(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    share: UseShare,
+    asked: float,
+    taken: Callable[[int], float],
+    deck: ManaDeck | None,
+) -> Callable[[int], float]:
+    """:func:`_each_use` in mana that had a use, for the two kinds the measured
+    share reads (the design's sections 2.1 and 2.2): a source of mana, its net
+    on the turn of use (the amount less what a use asks and the land drop, as
+    :func:`_each_use` reads it) at that turn's share; a land put onto the
+    battlefield, the lands it nets past the lands the same use gives up, each
+    later turn it stays at that turn's share, from the turn after it arrives
+    (the run counts out the lands that arrived that turn), less the mana the
+    use asks, spent. Any other kind reads nothing here (``mana_use`` gives it
+    its slice's word)."""
+    if link.kind == "mana":
+        drop = _land_drop(link, card)
+        cost = float(link.mana_in or 0)
+        return lambda turn: share(
+            turn, _amount(link, board, turn, card, deck) - cost - drop - taken(turn)
+        )
+    if link.kind == "land" and link.from_zone != "Hand":
+        kept = _amount(link, board) - link.lands_lost
+        return lambda turn: (
+            _lasting(turn, board, 1, "land", per_turn=lambda at: share(at, kept))
+            - asked
+        )
+    return lambda _turn: 0.0
+
+
 def _front_is_land(card: dict) -> bool:
     """Whether the card's front face is a land (Havengul Laboratory): a back
     face's mana is then the same land's, past the same land drop."""
@@ -695,6 +748,7 @@ def _declined(
     *,
     gross: bool = False,
     deck: ManaDeck | None = None,
+    share: UseShare | None = None,
 ) -> Callable[[int], float]:
     """What declining a use its controller chooses (:func:`chooses`) leaves on
     a turn, on :func:`_each_use`'s footing. A land's own ability that taps it
@@ -709,9 +763,13 @@ def _declined(
     instead"), nor one asking more than the tap, which :func:`uses` makes
     only as often as what it asks is there (Phyrexian Tower's "{T},
     Sacrifice a creature: Add {B}{B}", Castle Garenbrig's "{2}{G}{G}, {T}:
-    Add six {G}"). Anything else leaves nothing: 0."""
+    Add six {G}"). Anything else leaves nothing: 0. With ``share`` (mana
+    that had a use) nothing either: a land's other use of its tap is its own
+    link, read apart, and mana that had a use reads a land's own mana as
+    nothing past its land drop (its extra is slice M5's, ``mana_use``), so a
+    use is floored at 0 (the design's section 2.7)."""
     drop = _land_drop(link, card)
-    if not drop or not _of_the_tap(link):
+    if share is not None or not drop or not _of_the_tap(link):
         return lambda _turn: 0.0
     others = [
         _each_use(other, card, board, gross=gross, deck=deck)
@@ -793,6 +851,7 @@ def link_mana(
     cast_on: float | None = None,
     gross: bool = False,
     deck: ManaDeck | None = None,
+    share: UseShare | None = None,
 ) -> float:
     """The extra mana ``link`` is expected to give ``card``'s controller over
     a game: each use (:func:`uses`) at what it is worth from its turn on (no
@@ -812,14 +871,15 @@ def link_mana(
     ``cast_on`` takes the card as cast on that turn rather than its mana
     value's, and ``gross`` leaves the mana a use asks on (both for a
     measurement: casts on later turns, every mana spent counted); ``deck``
-    what is known of the deck the card is in (:class:`ManaDeck`)."""
+    what is known of the deck the card is in (:class:`ManaDeck`); ``share``
+    reads it in mana that had a use (:data:`UseShare`; ``mana_use``)."""
     if _is_tapped_entry(link):
         return tapped_entry_price(link, card, board)
     return (
         sum(
             weight * (once if again is None else min(once, again))
             for weight, once, again in _route_reads(
-                link, card, board, cast_on=cast_on, gross=gross, deck=deck
+                link, card, board, cast_on=cast_on, gross=gross, deck=deck, share=share
             )
         )
         or 0.0
@@ -827,7 +887,12 @@ def link_mana(
 
 
 def link_once_and_again(
-    link: ManaLink, card: dict, board: Board, *, deck: ManaDeck | None = None
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    *,
+    deck: ManaDeck | None = None,
+    share: UseShare | None = None,
 ) -> tuple[float, float | None]:
     """:func:`link_mana`'s two readings of ``link``, before the count-once
     ceiling takes the smaller: counted once, and repeating at its own rate
@@ -836,7 +901,7 @@ def link_once_and_again(
     adds from them (the owner's ruling G57)."""
     once = again = 0.0
     rated = True
-    for weight, one, more in _route_reads(link, card, board, deck=deck):
+    for weight, one, more in _route_reads(link, card, board, deck=deck, share=share):
         once += weight * one
         if more is None:
             rated = False
@@ -853,6 +918,7 @@ def _route_reads(
     cast_on: float | None = None,
     gross: bool = False,
     deck: ManaDeck | None = None,
+    share: UseShare | None = None,
 ) -> list[tuple[float, float, float | None]]:
     """Each route of a use of ``link`` (``impact.wait_routes``): its weight,
     its mana counted once and repeating at its own rate (``None`` where it has
@@ -869,10 +935,10 @@ def _route_reads(
         link = replace(link, counter_uses=max(1, math.ceil(printed_value(card))))
     stays = _stays(card, link)
     when = printed_value(card) if cast_on is None else cast_on
-    each_use = _each_use(link, card, board, gross=gross, deck=deck)
+    each_use = _each_use(link, card, board, gross=gross, deck=deck, share=share)
     worth: Callable[[int], float] = each_use
     if chooses(link):
-        declined = _declined(link, card, board, gross=gross, deck=deck)
+        declined = _declined(link, card, board, gross=gross, deck=deck, share=share)
 
         def floored(turn: int) -> float:
             return max(declined(turn), each_use(turn))
@@ -893,6 +959,10 @@ def _route_reads(
             read, board, WEIGHED, reads_its_own_doing=read.opponent_pays
         )
         profile = uses(read, when, board, stays)
+        if share is not None:
+            # in mana that had a use, a turn of no use reads nothing (and notes
+            # no input of the share's)
+            profile = tuple((turn, count) for turn, count in profile if count)
         return chance * sum(count * worth(turn) for turn, count in profile)
 
     def readings(route: ManaLink) -> tuple[float, float | None]:
@@ -957,19 +1027,36 @@ def mana_impact(
     price = tapped_entries_price(tapped, card, board)
     if not links:
         return (price, None)
-    scored = [(link_mana(link, card, board, deck=deck), link) for link in links]
-    # an "instead" on a repeating ability: the plain part in full, the
-    # ceiling on what the upgrade adds (the owner's ruling G57)
-    read = upgrade_worths(
-        scored,
+    scored, combined = links_combined(
+        links,
         lambda link: link_mana(link, card, board, deck=deck),
         lambda link: link_once_and_again(link, card, board, deck=deck),
+        board,
     )
-    total = sum_by_ability(
-        outcomes_weighed(read, board, WEIGHED), event_rate=board.event_rate
-    ) - land_losses(card, board)
+    total = combined - land_losses(card, board)
     best = max(scored, key=lambda pair: pair[0])
     return (total + price, best[1]) if total > 0 else (price, None)
+
+
+def links_combined(
+    links: list[ManaLink],
+    read: Callable[[ManaLink], float],
+    once_and_again: Callable[[ManaLink], tuple[float, float | None]],
+    board: Board,
+) -> tuple[list[tuple[float, ManaLink]], float]:
+    """A card's links, each read by ``read``, and their total: the best of
+    them within each ability, added over its separate abilities, the best of
+    its faces (``impact.sum_by_ability``), each exclusive outcome at its
+    chance (``impact.outcomes_weighed``), and an "instead" on a repeating
+    ability the plain part in full with the ceiling on what the upgrade adds
+    (``once_and_again``; the owner's ruling G57). :func:`mana_impact`'s
+    combination, shared with the reading in mana that had a use
+    (``mana_use``)."""
+    scored = [(read(link), link) for link in links]
+    weighed = upgrade_worths(scored, read, once_and_again)
+    return scored, sum_by_ability(
+        outcomes_weighed(weighed, board, WEIGHED), event_rate=board.event_rate
+    )
 
 
 def _is_tapped_entry(link: object) -> bool:

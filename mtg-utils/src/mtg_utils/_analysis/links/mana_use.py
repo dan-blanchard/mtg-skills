@@ -1,0 +1,251 @@
+"""The mana number in the owner's unit, MANA THAT HAD A USE: mana a player would
+have spent (ADR-0073's glossary; the owner's decisions 3 and 17 of 2026-12-16).
+
+ADR-0070's amendment "mana that had a use: rocks, mana creatures and lands put onto
+the battlefield" (slice M1 of ``drafts/design-mana-that-had-a-use.md``). Beside
+:func:`~links.mana_impact.mana_made`, which stays as it is (mana MADE beyond the land
+drops) and is never added to this.
+
+The input is the measured use share (``data/mana_use_share.json``,
+``impact.mana_use_input``): on your own turn t with k mana beyond the land drops
+(``1``, ``2``, ``3+``), the share of turns on which the j-th of them was spent
+(over the turn and the opponent's turn after), measured on limited's 17Lands
+replays and CARRIED to Brawl and Commander (the owner's decision 14: own timing,
+carried worth). A card alone is the extra (the design's section 2: its own value,
+no deck): a source of m extra mana on turn t reads ``sum over j = 1..m of
+share_j(t, k = m)``.
+
+When the mana comes is :func:`~links.mana_impact.mana_made`'s own reading, called,
+never copied (``mana_impact.link_mana`` with a :data:`~links.mana_impact.UseShare`):
+the board's arrival, reaches and stays, the wait, the conservative rule, the
+count-once ceiling, a use its controller chooses floored at nothing, and the
+combination over abilities and faces (``mana_impact.links_combined``). Two kinds
+are read (M1): a rock, a mana creature or another repeatable source of mana, each
+use its net on that turn at that turn's share; and a land put onto the
+battlefield, from the turn after it arrives, each turn it stays at that turn's
+share (the run counts out a land that arrived that turn). Every other link reads 0
+with its slice's word (:func:`link_word`): the record never borrows a share for a
+kind of mana the table does not hold (the owner's decision 13).
+
+The edges (the design's section 2, "Edges, decided"): turn 1 at k of 2 or more has
+no cell and reads the next turn's (stated); turns 11..20 are the run's INFO rows,
+read as measured; past the table's last turn its last (stated; the boards stop at
+turn 20 today); a k from a counted amount is the nearest whole mana (stated); the
+fourth extra mana and beyond is unsized (:data:`FOURTH`).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from typing import Any, NamedTuple
+
+from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links.impact import Board, mana_use_input
+from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, card_land_costs
+
+#: The statuses of an input, worst last.
+_RANK = ("measured", "carried", "stated")
+STATED = "stated"
+
+# ── the words of a link the number reads at 0 (the design's sections 2 and 7) ──
+#: Restricted mana (CR 106.6): the run held its turns out, so the unrestricted
+#: share is not its (the owner's decision 13; the owner's question Q1).
+RESTRICTED = "unsized: restricted mana: not in the table"
+#: Firebending and the like (CR 702.189a): the owner, "firebending isn't ramp".
+COMBAT = "unsized: combat-only mana: not ramp (the owner)"
+#: "Activate only during an opponent's turn": the run's export kept no such link.
+OPPONENT_TURN = "unsized: made only on an opponent's turn: not in the table"
+#: A part of a sized link: its fourth extra mana and beyond (the owner's decision 13).
+FOURTH = "unmeasured: the fourth extra mana and beyond"
+#: A Treasure, Gold, a Powerstone or another mana token: slice M2's hazard.
+TOKEN = "a mana token: slice M2's"
+#: A ritual, or another use that adds mana once (Lotus Petal): slice M2's.
+RITUAL = "a ritual or other one-shot mana: slice M2's"
+#: An extra land play, or a land put from your hand: slice M3's, at the seam.
+LAND_PLAY = "an extra land play or a land from the hand: slice M3's"
+#: A source whose mana every player gets (Mana Flare): two parts, slice M4's.
+SYMMETRIC = "a symmetric source: slice M4's"
+#: A land's own mana past its land drop (Ancient Tomb, Gaea's Cradle, a bounce land,
+#: Lotus Field): slice M5's.
+LAND_EXTRA = "a land's own extra mana: slice M5's"
+#: A card whose own text takes lands (a bounce land's returned land, Lotus Field's
+#: two): its net is slice M5's (the coverage words' renamed ``BOUNCE_WORD``).
+LAND_TAKEN = "a land taken as it enters: its net is slice M5's"
+#: An X in the source, or an open count ("any number"): its amount is not read here.
+X_AMOUNT = "an X or open amount: not in this slice"
+#: Lands there for one turn (Will Riker, First in the Field): the run counts out the
+#: lands that arrived that turn, so their mana is not in the table.
+ONE_TURN = "a land put for one turn: not in the table"
+
+
+class ManaUsed(NamedTuple):
+    """The mana number in mana that had a use, by part, NEVER summed (the owner's
+    decisions 3 and 11): ``yours`` the extra mana the card makes you that had a use;
+    ``theirs`` a symmetric source's for the opponents (slice M4's: 0 here);
+    ``tapped_entry`` a land's tapped entry, negative, already in this unit
+    (``mana_impact.tapped_entries_price``); ``made`` today's count of mana made
+    (``mana_made`` less the tapped entry), in its own unit, INFO; ``status`` the
+    worst input of the parts read (measured on limited, carried to Brawl and
+    Commander, stated at an edge); ``left`` the links read at 0, each ``(word,
+    verb)``."""
+
+    yours: float
+    theirs: float
+    tapped_entry: float
+    made: float
+    status: str
+    left: tuple[tuple[str, str], ...]
+
+
+def _worst(statuses: set[str]) -> str:
+    return max(statuses, key=_RANK.index) if statuses else ""
+
+
+def link_word(link: ManaLink) -> str:
+    """The word of a link the number reads at 0, by its own facts; ``""`` for a
+    link it reads (a source of mana, a land put onto the battlefield, or a land's
+    own plain mana, the land drop, which reads 0 by the definition)."""
+    if link.kind == TAPPED_ENTRY:
+        return ""
+    if link.kind == "token":
+        return TOKEN
+    if link.kind == "land_play" or (link.kind == "land" and link.from_zone == "Hand"):
+        return LAND_PLAY
+    if link.whose == "each":
+        return SYMMETRIC
+    if link.restricted:
+        return RESTRICTED
+    if link.lasts == "combat":
+        return COMBAT
+    if link.lasts == "opponent_turn":
+        return OPPONENT_TURN
+    if link.x or link.open_count or (link.amount is None and not link.counted):
+        return X_AMOUNT
+    if link.kind == "mana":
+        if link.land_source and (link.counted or (link.net or 0) > 1):
+            return LAND_EXTRA
+        if not link.repeatable:
+            return RITUAL
+    if link.kind == "land" and link.temporary:
+        return ONE_TURN
+    return ""
+
+
+class _Shares:
+    """The measured share, read for one board, noting every input it reads (the
+    worst is the record's status). A call is the mana of ``extra`` mana on own turn
+    ``turn`` that had a use."""
+
+    def __init__(self, board: Board) -> None:
+        data = mana_use_input()
+        self.table: Mapping[str, Mapping[str, Any]] = data["share"]
+        self.turns = sorted(int(t) for t in self.table)
+        #: the table's range of j: its widest row ("3+")
+        self.widest = max(
+            len(cell["shares"])
+            for cells in self.table.values()
+            for cell in cells.values()
+        )
+        self.board = str(data["meta"]["boards"][board.name])
+        self.statuses: set[str] = set()
+        self.beyond = False
+
+    def _cell(self, turn: int, k: int) -> Mapping[str, Any]:
+        """The cell of own turn ``turn`` for ``k`` extra: the row whose shares run
+        to k, the widest past it ("3+", the fourth extra mana and beyond noted
+        unsized); a turn with none (turn 1 at k of 2 or more) the next turn's, past
+        the table's last turn its last, each stated."""
+        if k > self.widest:
+            self.beyond = True
+        want = min(k, self.widest)
+        first, last = self.turns[0], self.turns[-1]
+        start = min(max(turn, first), last)
+        for at in range(start, last + 1):
+            for cell in self.table[str(at)].values():
+                if len(cell["shares"]) == want:
+                    if at != turn:
+                        self.statuses.add(STATED)
+                    return cell
+        msg = f"no cell of {want} shares from own turn {start}"
+        raise KeyError(msg)
+
+    def __call__(self, turn: int, extra: float) -> float:
+        k = round(extra)
+        if k < 1:
+            return 0.0
+        if k != extra:
+            # a k from a counted amount: the nearest whole mana (stated)
+            self.statuses.add(STATED)
+        self.statuses.add(self.board)
+        return sum(self._cell(turn, k)["shares"][:k])
+
+
+def link_used(
+    link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None = None
+) -> tuple[float, str]:
+    """One link's mana that had a use on ``board`` and its word (``""`` where it is
+    read). ``note`` takes each input's status (the coverage row's)."""
+    word = link_word(link)
+    if word:
+        return 0.0, word
+    shares = _Shares(board)
+    got = mi.link_mana(link, card, board, share=shares)
+    if note is not None and got:
+        for status in shares.statuses:
+            note(status)
+    if shares.beyond and got:
+        return got, FOURTH
+    return got, ""
+
+
+def mana_with_a_use(
+    card: dict, board: Board, deck: mi.ManaDeck | None = None
+) -> ManaUsed:
+    """``card``'s mana that had a use on ``board``, by part (:class:`ManaUsed`).
+    ``deck`` only as :func:`~links.mana_impact.mana_made` reads it, for a counted
+    amount (the deck's basic land types); which j a card's mana is in a deck is plan
+    value's, never read here (the design's section 3)."""
+    counted = mi.counted_links(card)
+    tapped = [link for link in counted if link.kind == TAPPED_ENTRY]
+    links = [link for link in counted if link.kind != TAPPED_ENTRY]
+    price = mi.tapped_entries_price(tapped, card, board) if tapped else 0.0
+    made = mi.mana_made(card, board, deck=deck) - price
+    statuses: set[str] = set()
+    if price:
+        statuses |= {mi.tapped_entry_status(link, card, board) for link in tapped}
+    left: list[tuple[str, str]] = []
+    if links and card_land_costs(card):
+        # its links stand on the lands it takes: the net is slice M5's
+        left += [(LAND_TAKEN, link.verb) for link in links]
+        links = []
+    read: list[ManaLink] = []
+    for link in links:
+        word = link_word(link)
+        if word:
+            left.append((word, link.verb))
+        else:
+            read.append(link)
+    shares = _Shares(board)
+    yours = 0.0
+    if read:
+        _scored, total = mi.links_combined(
+            read,
+            lambda link: mi.link_mana(link, card, board, deck=deck, share=shares),
+            lambda link: mi.link_once_and_again(
+                link, card, board, deck=deck, share=shares
+            ),
+            board,
+        )
+        yours = max(0.0, total)
+    if yours:
+        statuses |= shares.statuses
+        if shares.beyond:
+            left.append((FOURTH, ""))
+    return ManaUsed(
+        yours=yours,
+        theirs=0.0,
+        tapped_entry=price,
+        made=made,
+        status=_worst(statuses) or (shares.board if yours or price else ""),
+        left=tuple(dict.fromkeys(left)),
+    )
