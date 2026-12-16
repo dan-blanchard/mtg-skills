@@ -269,3 +269,53 @@ admits, in the right zone, by turn.
 - A search of the library is certain where the deck holds the kind (a deck fact).
 - Repeating links read their delivery's rate, capped by the supply refilling.
 - A creature arrival is priced as a body by the body model (the design's slice 8).
+
+## The review, the merge gate and the merge (the coordinator, 2026-12-15)
+
+The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-enter-links.md`) read 38
+cards in full, about 500 facts: 27 cards fully right, 11 wrong facts on 10 cards, all new, and
+ten more parse gaps. Its verdict: MERGE AFTER TEXT FIXES, since nothing reads the links and no
+existing caller's result changes, with this bar: THE ARRIVALS NUMBER MUST NOT READ `lasts`,
+`count`, `zone_whose` OR `under` UNTIL THESE ARE FIXED (the next slice):
+
+- Unearth's delayed exile and haste are unread (`lasts` "", `grants` ()): Dregscape Zombie,
+  Sedraxis Specter, Priest of Fell Rites (the section above said unearth is read: its put is,
+  its end-step exile and haste are not).
+- An until-leaves return of cards exiled from a graveyard or library is declined as a blink:
+  Underworld Sentinel, Trove Warden (Caldera Breaker: lands).
+- A put of "land and/or legendary permanent cards" is declined as land-only (Kamahl's Druidic
+  Vow).
+- Genesis Wave has two links for one put.
+- Animate Dead's `lasts` reads its leaves-the-battlefield sacrifice.
+- Once-an-object graveyard triggers read `repeatable` (Narcomoeba).
+- `count` misreads "up to two" (Tooth and Nail, Brought Back).
+- `zone_whose` `any` for "your graveyard" through `ChooseFromZone` (Cauldron's Gift) and for
+  each opponent's own graveyard (Tempt with Immortality).
+- A granted dies-return reads no creature (Fake Your Own Death).
+- "That player … put it onto the battlefield" reads `under` you (Arcum Dagsson); Open the
+  Vaults' and Abduction's "under their owners' control" reads `you` (the untyped-owner class),
+  so both sit in `reanimates`.
+- Parse gaps beside the parked list (no link): Necromancy, Can't Stay Away, Custodi Soulcaller,
+  Legion's Chant, Perennial Gravewarden, Nether Shadow, Patriarch's Bidding, Necromantic
+  Selection, Krovikan Vampire, Revival Experiment.
+- Gisa and The Darkness Crystal (a replacement's linked exile: CR 607.2b and 614.14 beside
+  607.2a) sit in no view; Gemstone Caverns is not with the leylines.
+- The land paragraph's cause is partial: three of the land-only cards the mana family misses are
+  the seek cards; most of the rest put another player's land (Path to Exile, Assassin's Trophy,
+  Ghost Quarter), a land from hand (Back-Alley Gardener, Gemstone Caverns) or a land returning
+  itself (Drownyard Temple).
+- Two test gaps: nothing pins Living Death and Exhume out of `reanimates`, and the test pinning
+  the recursion lane cannot catch an opponent-filter regression in `graveyard_recursion` (the
+  review's mutations M2 and M3 survived; M1 and M4 failed named tests).
+
+The coordinator's readings of the five odd offers (G179, the reviewer's recommendations):
+each-player returns keep their links as built and get a view of their own (Living Death, Exhume
+are not `reanimates`); granted "return it" tricks, craft and a land among permanents stay as
+built; a library search that puts onto the battlefield leaves `cheats_in` for a view of its own.
+The view changes are code and go with the next slice. "What the number will need" gains the
+review's five inputs (its section H).
+
+The merge gate on `35cf2c50`: the whole pool compared with main's baseline: no number, link
+fact, link value, lane or need page moved on any of 35,447 cards (so the shared
+`graveyard_recursion` change left every lane as it was; no scoring run); the source stamp equal;
+CI's checks passed (16,678 tests in the main suite).
