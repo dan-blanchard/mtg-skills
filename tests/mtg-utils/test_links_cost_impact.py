@@ -6,6 +6,8 @@ from the testkit, against the board's own inputs. Nothing reads it yet."""
 from __future__ import annotations
 
 import ast
+import json
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -14,19 +16,31 @@ from mtg_utils._analysis.links import cost_impact
 from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.cost_impact import (
     ABILITIES_UNREAD,
+    ABOVE_FOUR,
     CEILING,
+    COLOUR_STAND_IN,
     COLOURED_ONLY,
+    CONDITION_VALUE,
     COUNTED,
+    DECK_COLOUR,
+    KIND_MIX,
+    MEASURED_CASTS,
     MINIMUM,
+    NAMED_CARD,
     NO_GROUP,
     NO_OPPOSING_CASTS,
+    ON_A_PLAYER,
+    ONE_OPPONENT_TURN,
+    OPPONENTS_CARRIED,
     OWN_ARRIVAL_CAST_TURN,
     OWN_ARRIVAL_COMMANDER,
     OWN_ARRIVAL_CURVE_CAP,
     OWN_ARRIVAL_UNPRICED,
     PAYS_INSTEAD_CURVE_CAP,
     RATE_POPULATION,
+    THEIRS_FLOOR,
     group,
+    kind,
     link_status,
     mana_saved,
 )
@@ -42,6 +56,84 @@ from mtg_utils.testkit import test_card
 
 COMMANDER = BOARDS["commander"]
 BRAWL = BOARDS["brawl"]
+LIMITED = BOARDS["limited"]
+
+#: The inputs file read directly (not through the module's own series code).
+_FILE = json.loads(files("mtg_utils").joinpath("data/own_cast_rates.json").read_text())
+
+
+def _row(side, whose, which, field, on=None):
+    if which.startswith("non:"):
+        whole = _row(side, whose, "all", field, on)
+        part = _row(side, whose, which[4:], field, on)
+        return [w - p for w, p in zip(whole, part, strict=True)]
+    node = _FILE[side][whose][which]
+    node = node[on] if on else node
+    return node["mean"] if field == "mean" else node["save"][field]
+
+
+def _on(series, turn):
+    return series[min(turn, 20) - 1]
+
+
+def _profile(card, board):
+    """The turns the card is out after its arrival, and its arrivals, by own turn."""
+    mv, stays = printed_value(card), stays_as(card)
+    out = use_turns(
+        "triggered:cast_spell",
+        mv,
+        board,
+        repeatable=True,
+        rate=1.0,
+        arrival_rate=0.0,
+        stays=stays,
+    )
+    arrived = use_turns(
+        "triggered:cast_spell",
+        mv,
+        board,
+        repeatable=True,
+        rate=0.0,
+        arrival_rate=1.0,
+        stays=stays,
+    )
+    return dict(out), dict(arrived)
+
+
+def _by_hand(card, board, side, which, field, window=""):
+    """A side's casts or savings over the card's stay, by hand from the file: your
+    own turn t out (not the arrival turn), and the opponent's turn that follows:
+    their t when you are on the play, t + 1 on the draw, by the play share."""
+    out, arrived = _profile(card, board)
+    mine, after = ("own", "other") if side == "yours" else ("other", "own")
+    own = _row(side, mine, which, field)
+    play = _row(side, after, which, field, "play")
+    draw = _row(side, after, which, field, "draw")
+    share = _FILE["meta"]["play_share"]
+    total = 0.0
+    for t in set(out) | set(arrived):
+        p = _on(share, t)
+        follows = p * _on(play, t) + (1 - p) * _on(draw, t + 1)
+        on_mine = _on(own, t) if window != "other" else 0.0
+        on_theirs = follows if window != "own" else 0.0
+        total += out.get(t, 0.0) * (on_mine + on_theirs)
+        total += arrived.get(t, 0.0) * on_theirs
+    return total
+
+
+def _stand_in(name, letter, board, saves=None):
+    """The no-deck colour stand-in over your own turns out: its casts, or with
+    ``saves`` its casts times every spell's saving per cast that turn."""
+    out, _arrived = _profile(test_card(name), board)
+    stand = _FILE["colour"][letter]
+    every = _row("yours", "own", "all", "mean")
+    total = 0.0
+    for t, w in out.items():
+        per = 1.0
+        if saves:
+            per = _on(_row("yours", "own", "all", saves), t) / _on(every, t)
+        total += w * _on(stand, t) * per
+    return total
 
 
 def _casts(name: str, which: str, board: object) -> float:
@@ -69,39 +161,18 @@ def _casts(name: str, which: str, board: object) -> float:
 
 
 @pytest.mark.parametrize("board", [COMMANDER, BRAWL])
-def test_a_colour_reducer_saves_its_amount_per_matching_cast(board):
-    # "Red spells you cast cost {1} less to cast": a narrow group's casts
-    got = mana_saved(test_card("Ruby Medallion"), board).yours
-    assert got.value == pytest.approx(_casts("Ruby Medallion", "narrow", board))
-    assert got.status == "stated"
-    assert CEILING in got.why
-
-
-def test_a_typed_reducer_reads_the_broad_group():
-    (link,) = card_cost_links(test_card("Goblin Electromancer"))
-    assert group(link) == "broad"
-    got = mana_saved(test_card("Goblin Electromancer"), COMMANDER).yours
-    assert got.value == pytest.approx(
-        _casts("Goblin Electromancer", "broad", COMMANDER)
-    )
-
-
-def test_a_tribal_reducer_is_narrow():
+def test_a_tribal_reducer_keeps_the_carried_narrow_group(board):
+    # "Goblin spells you cast cost {1} less": a creature type is no measured kind,
+    # so the carried cast-trigger group stands, with its population word
     reducer = next(
         x for x in card_cost_links(test_card("Goblin Warchief")) if x.what == "spells"
     )
+    assert kind(reducer) == ""
     assert group(reducer) == "narrow"
-    got = mana_saved(test_card("Goblin Warchief"), BRAWL).yours
-    assert got.value == pytest.approx(_casts("Goblin Warchief", "narrow", BRAWL))
-
-
-def test_a_symmetric_reducer_keeps_theirs_apart_and_unsized():
-    got = mana_saved(test_card("Helm of Awakening"), COMMANDER)
-    assert got.yours.value == pytest.approx(
-        _casts("Helm of Awakening", "broad", COMMANDER)
-    )
-    assert got.theirs.status == "unsized"
-    assert got.theirs.why == (NO_OPPOSING_CASTS,)
+    got = mana_saved(test_card("Goblin Warchief"), board).yours
+    assert got.value == pytest.approx(_casts("Goblin Warchief", "narrow", board))
+    assert got.status == "stated"
+    assert RATE_POPULATION in got.why
 
 
 def test_a_one_shot_is_once_a_use():
@@ -114,12 +185,17 @@ def test_a_one_shot_is_once_a_use():
 
 
 def test_a_tax_on_your_own_spells_is_negative():
+    # "Green spells you cast cost {G} more": the no-deck colour stand-in's casts,
+    # your own turns only, times the amount (a raise is no ceiling)
     got = mana_saved(test_card("Jade Leech"), COMMANDER).tax_yours
-    assert got.value == pytest.approx(-_casts("Jade Leech", "narrow", COMMANDER))
+    assert got.value == pytest.approx(-_stand_in("Jade Leech", "G", COMMANDER))
     assert got.value < 0
+    assert COLOUR_STAND_IN in got.why
 
 
-def test_a_tax_on_opponents_is_unsized():
+def test_a_tax_on_two_kinds_at_once_is_unsized_on_the_opponents():
+    # "Artifact and enchantment spells your opponents cast cost {2} more": two
+    # kinds together are no measured kind
     got = mana_saved(test_card("Aura of Silence"), COMMANDER)
     assert got.tax_theirs.status == "unsized"
     assert got.tax_theirs.why == (NO_OPPOSING_CASTS,)
@@ -127,17 +203,19 @@ def test_a_tax_on_opponents_is_unsized():
     assert got.tax_yours.status == ""
 
 
-def test_a_symmetric_tax_costs_you_too():
-    # "Noncreature spells cost {1} more to cast": every player's, so your own
-    # noncreature casts pay it as a tax on you (the coordinator's G188); the
-    # opponents' share stays unsized
+def test_a_symmetric_tax_costs_you_and_the_opponents_apart():
+    # "Noncreature spells cost {1} more to cast": your own noncreature casts as a
+    # tax on you (G188), the opponents' as their own part, never netted
     got = mana_saved(test_card("Thalia, Guardian of Thraben"), COMMANDER)
-    mine = -_casts("Thalia, Guardian of Thraben", "broad", COMMANDER)
-    assert got.tax_yours.value == pytest.approx(mine)
-    assert got.tax_yours.value < 0
+    card = test_card("Thalia, Guardian of Thraben")
+    mine = _by_hand(card, COMMANDER, "yours", "noncreature", "mean")
+    theirs = _by_hand(card, COMMANDER, "theirs", "noncreature", "mean")
+    assert got.tax_yours.value == pytest.approx(-mine)
+    assert got.tax_theirs.value == pytest.approx(COMMANDER.opponents * theirs)
     assert CEILING not in got.tax_yours.why
-    assert RATE_POPULATION in got.tax_yours.why
-    assert got.tax_theirs.why == (NO_OPPOSING_CASTS,)
+    assert ONE_OPPONENT_TURN in got.tax_yours.why
+    assert OPPONENTS_CARRIED in got.tax_theirs.why
+    assert THEIRS_FLOOR in got.tax_theirs.why
     # a floor ("costs at least three mana") needs the spells' own costs
     floor = mana_saved(test_card("Trinisphere"), COMMANDER).tax_yours
     assert floor.status == "unsized"
@@ -173,10 +251,32 @@ def test_a_cards_own_discount_is_its_arrival(name, why):
 
 
 def test_a_condition_reads_the_one_condition_value():
-    # "During turns other than yours, spells you cast cost {1} less to cast"
-    got = mana_saved(test_card("Geyser Drake"), COMMANDER).yours
-    plain = _casts("Geyser Drake", "broad", COMMANDER)
+    # "Max speed — Spells you cast cost {1} less to cast": a state condition at the
+    # one condition value over the measured savings
+    card = test_card("Racers' Scoreboard")
+    got = mana_saved(card, LIMITED).yours
+    plain = _by_hand(card, LIMITED, "yours", "all", "1")
     assert got.value == pytest.approx(plain * _figure("condition", "value"))
+    assert got.status == "measured"
+    assert CONDITION_VALUE in got.why
+
+
+def test_a_turn_window_reads_whose_turn_not_the_condition_value():
+    # "During turns other than yours, spells you cast cost {1} less": your casts on
+    # the opponent's turn alone, no condition value
+    card = test_card("Geyser Drake")
+    got = mana_saved(card, LIMITED).yours
+    assert got.value == pytest.approx(
+        _by_hand(card, LIMITED, "yours", "all", "1", window="other")
+    )
+    assert CONDITION_VALUE not in got.why
+    # "Spells your opponents cast during your turn cost {1} more": the
+    # opponents' casts on your turns alone
+    taker = test_card("Tithe Taker")
+    tax = mana_saved(taker, LIMITED).tax_theirs
+    assert tax.value == pytest.approx(
+        _by_hand(taker, LIMITED, "theirs", "all", "mean", window="own")
+    )
 
 
 def test_a_counted_amount_and_an_unplaced_narrowing_are_unsized():
@@ -210,6 +310,9 @@ def test_the_module_holds_no_number_but_zero_and_one():
         ("Training Grounds", ABILITIES_UNREAD),
         ("Aura of Silence", NO_OPPOSING_CASTS),
         ("Thalia, Guardian of Thraben", ""),
+        ("God-Pharaoh's Statue", ""),
+        ("Disruptor Flute", NAMED_CARD),
+        ("Curse of Silence", ON_A_PLAYER),
         ("Animar, Soul of Elements", COUNTED),
     ],
 )
@@ -252,3 +355,147 @@ def test_a_reduction_of_coloured_mana_alone_is_unsized():
     got = mana_saved(test_card("Morophon, the Boundless"), COMMANDER).yours
     assert got.status == "unsized"
     assert got.why == (COLOURED_ONLY,)
+
+
+@pytest.mark.parametrize(
+    ("name", "which"),
+    [
+        ("Helm of Awakening", "all"),
+        ("Thalia, Guardian of Thraben", "noncreature"),
+        ("Lodestone Golem", "non:artifact"),
+        ("Etherium Sculptor", "artifact"),
+        ("Goblin Electromancer", "instant_sorcery"),
+        ("Turri Island", "creature"),
+        ("Ruby Medallion", "colour:R"),
+        ("Goblin Warchief", ""),
+        ("Highspire Bell-Ringer", ""),
+    ],
+)
+def test_the_kind_is_read_by_structure(name, which):
+    # a card type alone, one narrowing token that is a measured kind, a "non-"
+    # token as every spell less its kind, a colour; a creature type or the Nth
+    # spell each turn is no measured kind
+    link = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
+    assert kind(link) == which
+
+
+#: The hand values (ADR-0070's amendment "the cost-change number reads your own
+#: casts as measured"): the file's rows over the card's turns out, recomputed by
+#: hand (``impact/cost-number-2/hand2.py``); each a two-sided range.
+_HAND = [
+    ("Ruby Medallion", "yours", LIMITED, 0.9661),
+    ("Ruby Medallion", "yours", COMMANDER, 1.2624),
+    ("Lodestone Golem", "tax_yours", COMMANDER, -1.8653),
+    ("Lodestone Golem", "tax_theirs", COMMANDER, 7.6723),
+    ("Thalia, Guardian of Thraben", "tax_yours", COMMANDER, -0.9952),
+    ("Thalia, Guardian of Thraben", "tax_yours", LIMITED, -1.0042),
+    ("Sphere of Resistance", "tax_yours", COMMANDER, -3.5725),
+    ("Sphere of Resistance", "tax_theirs", BRAWL, 3.7867),
+    ("Highspire Bell-Ringer", "yours", COMMANDER, 0.7361),
+    ("Goblin Warchief", "yours", COMMANDER, 0.7361),
+    ("Helm of Awakening", "yours", COMMANDER, 3.0688),
+    ("Helm of Awakening", "theirs", COMMANDER, -11.0137),
+    ("Grand Arbiter Augustin IV", "tax_theirs", COMMANDER, 8.4362),
+    ("Grand Arbiter Augustin IV", "tax_theirs", BRAWL, 2.9847),
+    ("Grand Arbiter Augustin IV", "yours", COMMANDER, 1.4225),
+    ("Racers' Scoreboard", "yours", LIMITED, 1.1216),
+]
+
+
+@pytest.mark.parametrize(("name", "part", "board", "hand"), _HAND)
+def test_the_hand_values(name, part, board, hand):
+    got = getattr(mana_saved(test_card(name), board), part).value
+    low, high = sorted((hand * 0.995, hand * 1.005))
+    assert low <= got <= high
+
+
+def test_a_measured_reduction_saves_its_amount_capped_by_each_spells_generic():
+    # "Creature spells cost {2} less to cast", every player's: the mean of
+    # min(2, generic) of your creature spells (CR 118.7a), and the opponents'
+    # saving apart, negative to you
+    card = test_card("Turri Island")
+    got = mana_saved(card, LIMITED)
+    assert got.yours.value == pytest.approx(
+        _by_hand(card, LIMITED, "yours", "creature", "2")
+    )
+    assert got.yours.value < 2 * _by_hand(card, LIMITED, "yours", "creature", "mean")
+    assert got.theirs.value == pytest.approx(
+        -_by_hand(card, LIMITED, "theirs", "creature", "2")
+    )
+    assert MEASURED_CASTS in got.yours.why
+    assert got.yours.status == "measured"
+
+
+def test_a_raise_on_opponents_is_the_amount_times_their_casts():
+    # "Spells your opponents cast cost {2} more to cast": no ceiling
+    card = test_card("God-Pharaoh's Statue")
+    got = mana_saved(card, BRAWL).tax_theirs
+    assert got.value == pytest.approx(
+        2 * _by_hand(card, BRAWL, "theirs", "all", "mean")
+    )
+    assert got.status == "carried"
+    assert OPPONENTS_CARRIED not in got.why
+
+
+def test_a_colour_reads_the_decks_own_share_with_a_deck():
+    # with a deck: its own share of its spells of the colour times every spell's
+    # savings; with none, the measured stand-in
+    card = test_card("Ruby Medallion")
+    deck = [test_card(n) for n in ("Lightning Bolt", "Shock", "Opt", "Mountain")]
+    got = mana_saved(card, LIMITED, deck=deck).yours
+    every = _by_hand(card, LIMITED, "yours", "all", "1")
+    assert got.value == pytest.approx(2 / 3 * every)
+    assert DECK_COLOUR in got.why
+    alone = mana_saved(card, LIMITED).yours
+    assert alone.value == pytest.approx(_stand_in("Ruby Medallion", "R", LIMITED, "1"))
+    assert COLOUR_STAND_IN in alone.why
+
+
+def test_the_carry_marks():
+    # Commander: one opponent's turn of your casts a round (likely low), the
+    # opponents' part three of limited's opponent; Brawl and Commander read
+    # limited's kind mix
+    thalia = test_card("Thalia, Guardian of Thraben")
+    assert ONE_OPPONENT_TURN in mana_saved(thalia, COMMANDER).tax_yours.why
+    assert ONE_OPPONENT_TURN not in mana_saved(thalia, BRAWL).tax_yours.why
+    assert KIND_MIX in mana_saved(thalia, BRAWL).tax_yours.why
+    assert KIND_MIX not in mana_saved(thalia, LIMITED).tax_yours.why
+    helm = mana_saved(test_card("Helm of Awakening"), BRAWL).yours
+    assert KIND_MIX not in helm.why
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Disruptor Flute", NAMED_CARD),
+        ("Anointed Peacekeeper", NAMED_CARD),
+        ("Curse of Silence", ON_A_PLAYER),
+    ],
+)
+def test_a_change_the_link_cannot_place_is_held_on_every_part(name, word):
+    # a card-name choice the link does not carry, or an Aura on a player: the
+    # change falls on cards or a player the link does not name
+    got = mana_saved(test_card(name), COMMANDER)
+    for part in (got.yours, got.theirs, got.tax_yours, got.tax_theirs):
+        assert part.status in ("", "unsized")
+        assert part.value == 0
+    assert word in (*got.tax_yours.why, *got.tax_theirs.why)
+
+
+def test_defense_grid_is_known_wrong():
+    # KNOWN WRONG, pinned: phase drops "except during its controller's turn" and
+    # has no condition on the spell's controller's turn; the change reads as on
+    # every spell at every turn. This test fails once the link carries a window.
+    (link,) = card_cost_links(test_card("Defense Grid"))
+    assert link.turns == ""
+    assert not link.conditional
+    got = mana_saved(test_card("Defense Grid"), LIMITED)
+    assert got.tax_yours.value < 0
+    assert got.tax_theirs.value > 0
+
+
+def test_a_reduction_above_four_is_unsized():
+    # the file holds the savings of amounts 1 to 4; a larger one is unsized
+    got = mana_saved(test_card("Avatar Aang // Aang, Master of Elements"), LIMITED)
+    assert got.yours.status == "unsized"
+    assert ABOVE_FOUR in got.yours.why

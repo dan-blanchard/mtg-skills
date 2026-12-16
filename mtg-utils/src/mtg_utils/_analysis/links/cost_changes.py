@@ -721,6 +721,16 @@ class CostLink:
     #: ``ModifyCost.reach`` ``ColoredManaOnly``: "This effect reduces only the
     #: amount of colored mana you pay").
     coloured_only: bool = False
+    #: The turns the change holds on where its condition only names whose turn
+    #: it is: ``own`` (the card's controller's turns), ``other``, or ``""``.
+    turns: str = ""
+    #: Whether the card makes a card-name choice ("As this enters, choose a card
+    #: name": phase's ``Choose`` of ``CardName``), the change's spells perhaps
+    #: those of the chosen name.
+    names_a_card: bool = False
+    #: Whether the card is an Aura that enchants a player (its enchant filter a
+    #: player: CR 303.4a), whose change may fall on that player.
+    on_a_player: bool = False
     conditional: bool = False
     own_condition: bool = False
     cast_elsewhere: bool = False
@@ -809,6 +819,23 @@ NTH_SPELL = "NthSpellThisTurn"
 _COLOURED_ONLY = "ColoredManaOnly"
 
 
+#: The condition tag of "during your turn" (phase's ``DuringYourTurn``).
+_DURING_YOUR_TURN = "DuringYourTurn"
+
+
+def _turn_window(condition: object) -> str:
+    """The turns a static's change holds on where its condition only names whose
+    turn it is: ``own`` ("during your turn": phase's ``DuringYourTurn``),
+    ``other`` ("during turns other than yours": its ``Not``), else ``""``."""
+    if tag_of(condition) == _DURING_YOUR_TURN:
+        return "own"
+    if tag_of(condition) == "Not" and (
+        tag_of(getattr(condition, "condition", None)) == _DURING_YOUR_TURN
+    ):
+        return "other"
+    return ""
+
+
 def _nth_spell(condition: object) -> bool:
     """Whether a static's condition only counts the spells cast this turn ("The
     second spell you cast each turn": a comparison whose left side is phase's
@@ -832,14 +859,18 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
     # turn is no state of the game but which spell the change touches, the
     # narrowing ``reads.cast_trigger_breadth`` calls narrow for a cast trigger
     nth = _nth_spell(condition)
+    # "During your turn" / "During turns other than yours": which turns the
+    # change holds on, a fact of the turn structure, no state condition
+    window = _turn_window(condition)
     base: dict[str, Any] = {
         "card": tree.name,
         "rule": _MODE_RULE[mode],
         "verb": mode,
         "lasts": lasts,
         "condition": NTH_SPELL if nth else cond,
-        "conditional": bool(cond) and not nth,
+        "conditional": bool(cond) and not nth and not window,
         "repeatable": True,
+        "turns": window,
     }
     # "This spell costs {1} less" on the card's own static; the same words an
     # effect hands to other cards ("each instant card in your hand perpetually
@@ -1123,8 +1154,11 @@ def _cast_cost_modifier(node: object) -> object | None:
 
 
 def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
-    """Every unit's links, with its ability key and unit."""
+    """Every unit's links, with its ability key and unit, and the tree's own
+    facts (a card-name choice; an Aura on a player)."""
     out: list[CostLink] = []
+    names = _names_a_card(tree)
+    on_player = tag_of(tree.card_enchant_filter) == "Player"
     for index, unit in enumerate(tree.units):
         key = ability_key(tree, index, unit)
         out.extend(
@@ -1133,10 +1167,26 @@ def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
                 ability=key,
                 unit=f"{tree.name}|{index}",
                 symmetric=link.whose == "each",
+                names_a_card=names,
+                on_a_player=on_player,
             )
             for link in _unit_links(tree, unit)
         )
     return tuple(out)
+
+
+#: phase's choice type of a card name.
+_CARD_NAME = "CardName"
+
+
+def _names_a_card(tree: ConceptTree) -> bool:
+    """Whether the card makes a card-name choice (phase's ``Choose`` of
+    ``CardName``), in any of its units."""
+    return any(
+        tag_of(node) == "Choose" and getattr(node, "choice_type", None) == _CARD_NAME
+        for unit in tree.units
+        for node in iter_typed_nodes(unit.node)
+    )
 
 
 def cost_links(tree: ConceptTree) -> tuple[CostLink, ...]:

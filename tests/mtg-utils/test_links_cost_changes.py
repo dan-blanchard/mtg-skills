@@ -275,3 +275,35 @@ def test_a_cost_to_attack_and_a_punisher_are_no_cost_change(name):
     # a cost to attack (CR 508.1h) and "that player may pay {2}. If the player
     # doesn't, …" (CR 118.12) change no spell's or ability's cost
     assert _links(name) == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "turns"),
+    [
+        ("Geyser Drake", "other"),
+        ("Tithe Taker", "own"),
+        ("Helm of Awakening", ""),
+    ],
+)
+def test_a_window_of_whose_turn_is_a_fact_not_a_condition(name, turns):
+    # "During turns other than yours" (phase's Not DuringYourTurn) and "during
+    # your turn" (DuringYourTurn): which turns the change holds on, by structure
+    link = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
+    assert link.turns == turns
+    assert not link.conditional
+
+
+@pytest.mark.parametrize(
+    ("name", "names", "player"),
+    [
+        ("Disruptor Flute", True, False),
+        ("Curse of Silence", True, True),
+        ("Thalia, Guardian of Thraben", False, False),
+    ],
+)
+def test_a_card_name_choice_and_an_aura_on_a_player_are_link_facts(name, names, player):
+    # phase's Choose of a CardName anywhere on the card; an enchant filter that
+    # is a player (CR 303.4a)
+    link = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
+    assert link.names_a_card is names
+    assert link.on_a_player is player

@@ -248,9 +248,15 @@ def _casts(card: dict, board: Board, which: str) -> tuple[float, str]:
     )
 
 
-def _condition(link: CostLink, board: Board) -> tuple[float, str]:
-    """The one condition value for a state condition, and its status."""
-    if not (link.conditional or link.opponent_decides):
+def _condition(
+    link: CostLink, board: Board, *, window_read: bool = False
+) -> tuple[float, str]:
+    """The one condition value for a state condition (and, on the carried
+    cast-trigger reading, which has no whose-turn split, for a turn window; the
+    measured reading reads the window by whose turn: ``window_read``), and its
+    status."""
+    window = bool(link.turns) and not window_read
+    if not (link.conditional or link.opponent_decides or window):
         return 1.0, ""
     return float(_figure("condition", "value")), input_status("condition", board)
 
@@ -275,14 +281,315 @@ def _static_value(card: dict, link: CostLink, board: Board) -> Part:
     )
 
 
-def _tax_on_you(card: dict, link: CostLink, board: Board) -> Part:
+def _tax_on_you(
+    card: dict, link: CostLink, board: Board, deck: list[dict] | None = None
+) -> Part:
     """A raise on your own spells, negative: the amount on each of your matching
     casts. A floor ("costs at least three", ``minimum``) raises each spell by what
     it lacks of the floor: the touched spells' costs are unread, unsized."""
     if link.direction == "minimum":
         return Part(status="unsized", why=(MINIMUM,))
-    found = _static_value(card, link, board)
+    found = _yours(card, link, board, deck)
     return Part(-found.value, found.status, found.why)
+
+
+# ── the measured own casts (``data/own_cast_rates.json``) ───────────────────────
+
+
+#: A card type a cost change names alone, as the measured kind it is.
+_TYPE_KINDS: dict[tuple[str, ...], str] = {
+    ("Creature",): "creature",
+    ("Artifact",): "artifact",
+    ("Enchantment",): "enchantment",
+    ("Planeswalker",): "planeswalker",
+    ("Battle",): "battle",
+    ("Instant",): "instant",
+    ("Sorcery",): "sorcery",
+    ("Instant", "Sorcery"): "instant_sorcery",
+}
+#: A narrowing token, alone, as the measured kind it is.
+_TOKEN_KINDS: dict[str, str] = {
+    "Non:Creature": "noncreature",
+    "Historic": "historic",
+    "ColorCount:EQ:0": "colourless",
+    "ColorCount:GE:2": "multicoloured",
+}
+#: A "non-" token whose kind is every spell less a measured kind, built from the
+#: file's rows by subtraction (a sum over casts: exact).
+_COMPLEMENTS: dict[str, str] = {
+    "Non:Artifact": "artifact",
+    "Non:Enchantment": "enchantment",
+    "Non:Planeswalker": "planeswalker",
+    "Non:Instant": "instant",
+    "Non:Sorcery": "sorcery",
+}
+#: A mana-value token's comparison, as the file's band prefix.
+_MV_BANDS: dict[str, str] = {"GE": "mv_ge", "EQ": "mv"}
+#: A colour token's prefix, and the colour letters of the file's stand-in.
+_COLOUR_TOKEN = "HasColor:"
+_COLOUR_LETTERS: dict[str, str] = {
+    "White": "W",
+    "Blue": "U",
+    "Black": "B",
+    "Red": "R",
+    "Green": "G",
+}
+
+#: The reason words of the measured reading.
+MEASURED_CASTS = "own casts by kind (own_cast_rates.json)"
+COLOUR_STAND_IN = "the colour stand-in: casts of the colour in decks of it"
+COLOUR_SAVE_CARRIED = (
+    "carried: a colour's saving per cast read as every spell's (save over casts)"
+)
+DECK_COLOUR = "the deck's own share of its spells of the colour"
+ABOVE_FOUR = "unsized: an amount above 4: no measured saving (the file: stated)"
+THEIRS_FLOOR = "THEIRS on your turn is a floor (flash permanents unseen)"
+CONDITION_VALUE = "times the one condition value"
+ONE_OPPONENT_TURN = (
+    "carried, likely low: one opponent's turn of your casts a round, limited's"
+)
+KIND_MIX = (
+    "carried: limited's kind mix (creature-heavy): a noncreature kind likely low, "
+    "a creature kind likely high"
+)
+OPPONENTS_CARRIED = "carried by arithmetic: one opponent's casts times the opponents"
+NO_OPPOSING_COLOUR = "unsized: an opponent's colour share unread"
+NAMED_CARD = (
+    "unsized: a card the card names (a card-name choice the link does not carry)"
+)
+ON_A_PLAYER = "unsized: an Aura on a player: the enchanted player is taxed"
+
+
+def kind(link: CostLink) -> str:
+    """The measured kind a cost change's spells are, BY STRUCTURE: its card types
+    alone (``_TYPE_KINDS``), one narrowing token that is a measured kind
+    (``_TOKEN_KINDS``; a mana-value band ``Cmc:GE:n`` / ``Cmc:EQ:n``), a "non-"
+    token read as every spell less its kind (``nonartifact`` …), ``all`` with no
+    narrowing, ``colour:X`` for one colour alone; ``""`` for anything else (a
+    creature type, a chosen name, the Nth spell, two kinds together)."""
+    rows = own_cast_rates_input()["meta"]["kinds"]
+    types, narrowed = tuple(link.types), tuple(link.narrowed)
+    if not types and not narrowed:
+        return "all"
+    if not narrowed:
+        return _TYPE_KINDS.get(tuple(sorted(types)), "")
+    if types or len(narrowed) != 1:
+        return ""
+    (token,) = narrowed
+    if token in _TOKEN_KINDS:
+        return _TOKEN_KINDS[token]
+    if token in _COMPLEMENTS:
+        return f"non:{_COMPLEMENTS[token]}"
+    if token.startswith(_COLOUR_TOKEN):
+        letter = _COLOUR_LETTERS.get(token.removeprefix(_COLOUR_TOKEN), "")
+        return f"colour:{letter}" if letter else ""
+    head, _, rest = token.partition(":")
+    if head == "Cmc":
+        op, _, n = rest.partition(":")
+        band = f"{_MV_BANDS.get(op, '')}{n}" if op in _MV_BANDS else ""
+        return band if band in rows else ""
+    return ""
+
+
+def _series(side: str, whose: str, which: str, field: str, on: str = "") -> list[float]:
+    """One kind's per-turn series (``mean`` or ``save:<a>``) from the file, pooled
+    or, with ``on``, the user on the ``play`` or the ``draw``; a ``non:<kind>``
+    as every spell less that kind, turn by turn."""
+    rows = own_cast_rates_input()[side][whose]
+
+    def read(name: str) -> list[float]:
+        node = rows[name][on] if on else rows[name]
+        head, _, a = field.partition(":")
+        return list(node["save"][a]) if head == "save" else list(node["mean"])
+
+    if which.startswith("non:"):
+        whole, part = read("all"), read(which.removeprefix("non:"))
+        return [w - p for w, p in zip(whole, part, strict=True)]
+    return read(which)
+
+
+def _at(series: list[float], turn: int) -> float:
+    """A per-turn series at own turn ``turn`` (1-based); past the file's last
+    turn, its last (stated: the file holds turns 1..20)."""
+    if turn < 1:
+        return 0.0
+    return series[min(turn, len(series)) - 1]
+
+
+def _turns_out(card: dict, board: Board) -> tuple[dict[int, float], dict[int, float]]:
+    """The card's own turns out after the one it arrives (``out``) and its
+    arrivals (``arrived``) by own turn, through the shared ``impact.use_turns``:
+    the arrival turn reads 0 (the measurement's rule), its opponent's turn after
+    counts."""
+    mv, stays = printed_value(card), stays_as(card)
+    out = use_turns(
+        "triggered:cast_spell",
+        mv,
+        board,
+        repeatable=True,
+        rate=1.0,
+        arrival_rate=0.0,
+        stays=stays,
+    )
+    arrived = use_turns(
+        "triggered:cast_spell",
+        mv,
+        board,
+        repeatable=True,
+        rate=0.0,
+        arrival_rate=1.0,
+        stays=stays,
+    )
+    return dict(out), dict(arrived)
+
+
+def _measured(
+    card: dict,
+    board: Board,
+    side: str,
+    which: str,
+    field: str,
+    window: str,
+) -> float:
+    """``side``'s casts (``mean``) or savings (``save:<a>``) of kind ``which`` over
+    the card's own turns out: on your own turn t, and on the opponent's turn that
+    follows it: their own turn t when you are on the play, t + 1 on the draw
+    (report.txt choice 5), weighted by your share of own turns t on the play (the
+    file's ``play_share``). YOURS' own turns are ``yours/own``, its opponent's
+    turns ``yours/other``; THEIRS' casts on your turn ``theirs/other``, on theirs
+    ``theirs/own``. ``window`` keeps only your turns (``own``) or theirs
+    (``other``). One opponent turn a round: Commander's other opponents' turns
+    are not read (carried)."""
+    mine, after = ("own", "other") if side == "yours" else ("other", "own")
+    on_yours = _series(side, mine, which, field)
+    on_play = _series(side, after, which, field, "play")
+    on_draw = _series(side, after, which, field, "draw")
+    share = list(own_cast_rates_input()["meta"]["play_share"])
+    out, arrived = _turns_out(card, board)
+    total = 0.0
+    for turn in sorted(set(out) | set(arrived)):
+        yours_turn = _at(on_yours, turn) if window != "other" else 0.0
+        played = _at(share, turn)
+        their_turn = (
+            played * _at(on_play, turn) + (1 - played) * _at(on_draw, turn + 1)
+            if window != "own"
+            else 0.0
+        )
+        total += out.get(turn, 0.0) * (yours_turn + their_turn)
+        total += arrived.get(turn, 0.0) * their_turn
+    return total
+
+
+def _board_status(board: Board) -> str:
+    """The file's mark for ``board``: limited measured, Brawl and Commander
+    carried."""
+    return str(own_cast_rates_input()["meta"]["boards"].get(board.name, "carried"))
+
+
+def _deck_colour_share(deck: list[dict], letter: str) -> float | None:
+    """The deck's own share of its spells (its nonland cards) of a colour."""
+    spells = [c for c in deck if "Land" not in (c.get("type_line") or "")]
+    if not spells:
+        return None
+    held = [c for c in spells if letter in (c.get("colors") or ())]
+    return len(held) / len(spells)
+
+
+def _measured_part(
+    card: dict, link: CostLink, board: Board, side: str, deck: list[dict] | None
+) -> Part | None:
+    """A change's mana on ``side``'s spells, read as measured, or ``None`` where
+    its kind is no measured one (the carried cast-trigger reading then stands for
+    YOURS). A reduction saves ``save_a`` (the cap by the spell's generic mana is
+    in the measure, CR 118.7a); a raise costs ``a`` times the casts (no ceiling).
+    THEIRS is one opponent's, times the board's opponents."""
+    which = kind(link)
+    if not which:
+        return None
+    amount = _amount(link)
+    if amount is None:
+        return Part(status="unsized", why=(COUNTED if link.counts else NO_AMOUNT,))
+    if link.coloured_only:
+        return Part(status="unsized", why=(COLOURED_ONLY,))
+    saves = own_cast_rates_input()["meta"]["saves"]
+    a = int(amount)
+    reduce = link.direction == "reduce"
+    if reduce and a not in saves:
+        return Part(status="unsized", why=(ABOVE_FOUR,))
+    status = _board_status(board)
+    words: list[str] = [MEASURED_CASTS]
+    field = f"save:{a}" if reduce else "mean"
+    if which.startswith("colour:"):
+        letter = which.removeprefix("colour:")
+        if side == "theirs":
+            return Part(status="unsized", why=(NO_OPPOSING_COLOUR,))
+        share = _deck_colour_share(deck, letter) if deck is not None else None
+        if share is not None:
+            value = share * _measured(card, board, side, "all", field, link.turns)
+            words.append(DECK_COLOUR)
+        else:
+            value = _colour_stand_in(
+                card, board, letter, a, reduce=reduce, window=link.turns
+            )
+            words.append(COLOUR_STAND_IN)
+            if reduce:
+                words.append(COLOUR_SAVE_CARRIED)
+                status = _weakest((status, "carried"))
+    else:
+        value = _measured(card, board, side, which, field, link.turns)
+        if which != "all" and status != "measured":
+            words.append(KIND_MIX)
+    if side == "yours" and board.opponents > 1 and link.turns != "own":
+        words.append(ONE_OPPONENT_TURN)
+        status = _weakest((status, "carried"))
+    if not reduce:
+        value *= a
+    held, held_status = _condition(link, board, window_read=True)
+    if held_status:
+        value *= held
+        status = _weakest((status, held_status))
+        words.append(CONDITION_VALUE)
+    if side == "theirs":
+        value *= board.opponents
+        words.append(THEIRS_FLOOR)
+        if board.opponents > 1:
+            words.append(OPPONENTS_CARRIED)
+            status = _weakest((status, "carried"))
+    return Part(value=value, status=status, why=(f"kind/{which}", *words))
+
+
+def _colour_stand_in(
+    card: dict, board: Board, letter: str, a: int, *, reduce: bool, window: str
+) -> float:
+    """The no-deck colour stand-in: casts of the colour per own turn in decks of
+    it (your own turns only: the stand-in has no other-turn row, a floor); a
+    reduction's saving per cast that of every spell (``save_a / mean`` of
+    ``all`` on the turn: carried)."""
+    if window == "other":
+        return 0.0
+    stand = own_cast_rates_input()["colour"][letter]
+    every = _series("yours", "own", "all", "mean")
+    saved = _series("yours", "own", "all", f"save:{a}")
+    out, _arrived = _turns_out(card, board)
+    total = 0.0
+    for turn, weight in out.items():
+        casts = _at(stand, turn)
+        per = _at(saved, turn) / _at(every, turn) if reduce and _at(every, turn) else 1
+        total += weight * casts * per
+    return total
+
+
+def _yours(
+    card: dict, link: CostLink, board: Board, deck: list[dict] | None = None
+) -> Part:
+    """A static change's mana on your own spells: measured where its kind is a
+    measured one, else the carried cast-trigger reading (``_static_value``);
+    held unsized where the link cannot place it (:func:`_held`)."""
+    held = _held(link)
+    if held is not None:
+        return held
+    found = _measured_part(card, link, board, "yours", deck)
+    return found if found is not None else _static_value(card, link, board)
 
 
 def _vehicle(card: dict, link: CostLink) -> GraveyardLink:
@@ -436,20 +743,34 @@ def link_status(link: CostLink) -> str:
         return _own_arrival(link).why[0]
     if link.what.startswith(_ABILITIES):
         return ABILITIES_UNREAD
-    if taxes_opponents(link) and not taxes_you(link):
-        if link.symmetric and link.what.startswith(_OTHERS):
-            # its own part on your spells, sized below as a tax on you
-            if link.direction == "minimum":
-                return MINIMUM
-        else:
-            return NO_OPPOSING_CASTS
+    if link.direction == "minimum":
+        return MINIMUM
     if link.direction == "reduce" and link.whose not in ("yours", "each"):
         return NO_GROUP
     if _amount(link) is None:
         return COUNTED if link.counts else NO_AMOUNT
     if link.coloured_only:
         return COLOURED_ONLY
-    if not group(link):
+    which = kind(link)
+    held = _held(link)
+    if held is not None:
+        return held.why[0]
+    if (
+        taxes_opponents(link)
+        and not taxes_you(link)
+        and not (link.symmetric and link.what.startswith(_OTHERS))
+    ):
+        # the opponents' part alone: sized where their casts of its kind are read
+        if which.startswith("colour:"):
+            return NO_OPPOSING_COLOUR
+        return "" if which else NO_OPPOSING_CASTS
+    if (
+        which
+        and link.direction == "reduce"
+        and int(_amount(link) or 0) not in own_cast_rates_input()["meta"]["saves"]
+    ):
+        return ABOVE_FOUR
+    if not which and not group(link):
         return NO_GROUP
     return ""
 
@@ -461,6 +782,37 @@ def link_parts(
     ``board``: the per-link reading :func:`mana_saved` adds up, and the coverage
     rows read."""
     return _link_parts(card, link, board, list(deck) if deck is not None else None)
+
+
+def _theirs(card: dict, link: CostLink, board: Board) -> Part:
+    """The opponents' part of a change: their casts of its kind (measured), times
+    the board's opponents; unsized where its kind is no measured one or no
+    opposing cast rate reads it."""
+    if link.direction == "minimum":
+        return Part(status="unsized", why=(MINIMUM,))
+    held = _held(link)
+    if held is not None:
+        return held
+    found = _measured_part(card, link, board, "theirs", None)
+    if found is None:
+        return Part(status="unsized", why=(NO_OPPOSING_CASTS,))
+    return found
+
+
+def _negated(part: Part) -> Part:
+    return Part(-part.value, part.status, part.why)
+
+
+def _held(link: CostLink) -> Part | None:
+    """A change the link cannot place, held unsized on every part (yours, the
+    opponents', a reduction or a tax): the card names a card and the link holds
+    no name narrowing (the change is likely on the named card's spells), or the
+    card is an Aura on a player (the change falls on the enchanted player)."""
+    if link.on_a_player:
+        return Part(status="unsized", why=(ON_A_PLAYER,))
+    if link.names_a_card and not any("Name" in t for t in link.narrowed):
+        return Part(status="unsized", why=(NAMED_CARD,))
+    return None
 
 
 def _link_parts(
@@ -488,44 +840,61 @@ def _link_parts(
         value = (
             _one_shot_value(card, link, board)
             if one_shot
-            else _static_value(card, link, board)
+            else _yours(card, link, board, deck)
         )
         return [("yours", value)]
     if reduces_everyones_costs(link):
+        # the opponents' saving is their own part, negative to you, never
+        # netted against yours (the amendment's odd offer 3)
         return [
-            ("yours", _static_value(card, link, board)),
-            ("theirs", Part(status="unsized", why=(NO_OPPOSING_CASTS,))),
+            ("yours", _yours(card, link, board, deck)),
+            ("theirs", _negated(_theirs(card, link, board))),
         ]
     if taxes_you(link):
-        return [("tax_yours", _tax_on_you(card, link, board))]
+        return [("tax_yours", _held(link) or _tax_on_you(card, link, board, deck))]
     if taxes_opponents(link):
-        theirs = ("tax_theirs", Part(status="unsized", why=(NO_OPPOSING_CASTS,)))
+        theirs = ("tax_theirs", _theirs(card, link, board))
         if link.symmetric and link.what.startswith(_OTHERS):
             # a tax on every player's spells costs you too: your own matching
             # casts, as a tax on you alone (the coordinator's G188), the
             # opponents' share apart
-            return [("tax_yours", _tax_on_you(card, link, board)), theirs]
+            mine = _held(link) or _tax_on_you(card, link, board, deck)
+            return [("tax_yours", mine), theirs]
         return [theirs]
     return [("yours", Part(status="unsized", why=(NO_GROUP,)))]
 
 
 __all__ = [
     "ABILITIES_UNREAD",
+    "ABOVE_FOUR",
     "CEILING",
     "COLOURED_ONLY",
+    "COLOUR_SAVE_CARRIED",
+    "COLOUR_STAND_IN",
+    "CONDITION_VALUE",
     "COUNTED",
+    "DECK_COLOUR",
+    "KIND_MIX",
+    "MEASURED_CASTS",
     "MINIMUM",
+    "NAMED_CARD",
     "NO_GROUP",
     "NO_OPPOSING_CASTS",
+    "NO_OPPOSING_COLOUR",
+    "ONE_OPPONENT_TURN",
+    "ON_A_PLAYER",
+    "OPPONENTS_CARRIED",
     "OWN_ARRIVAL_CAST_TURN",
     "OWN_ARRIVAL_COMMANDER",
     "OWN_ARRIVAL_CURVE_CAP",
     "OWN_ARRIVAL_UNPRICED",
     "PAYS_INSTEAD_CURVE_CAP",
     "RATE_POPULATION",
+    "THEIRS_FLOOR",
     "ManaSaved",
     "Part",
     "group",
+    "kind",
     "link_parts",
     "link_status",
     "mana_saved",
