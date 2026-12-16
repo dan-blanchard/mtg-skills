@@ -1,0 +1,1000 @@
+{
+ "README": [
+  "MEASURED in limited (17Lands replays, 26 sets, every strict game, both sides pooled); per copy CAST of a creature printing haste, on the caster's own turn of the cast, by the body's kind and the caster's own-turn band.",
+  "the number reads attack x (1 - blocked) of the arrival row, per kind and band, in place of Board.attack_rate x (1 - the pooled blocked share).",
+  "A is the share of copies cast that attacked that turn, cast after combat included: per copy cast, the attack that happened.",
+  "EXACT population (the number's input): no copy of the id on the caster's side at the end of the row before and one copy cast that row; the bounds for the other casts are in haste.csv.",
+  "B is the share blocked of the exact attackers that were their id's only attacker that row, by any number of blockers.",
+  "what an attack hit is not recorded (a player, a planeswalker or a battle): A x (1 - B) x power is damage to any of them; MOM printed apart in the report.",
+  "a blocked trampler's excess damage is not counted (stated).",
+  "dash and blitz and granted haste are their own rows, never printed haste's.",
+  "selection: the rate of the cards that print haste as the decks that run them played them (mostly fast aggressive decks); not the worth of haste on any body.",
+  "Brawl and Commander carry it with the body's limited total (marked carried); Commander's three opponents stated.",
+  "The arrival attack rate is read on the casts whose copy can be told apart (about 95%); the rest could move it by at most the printed amount, about one point pooled.",
+  "LATER and FIRST-ABLE rows: able = a copy in in_play's creature list at the end of the previous own turn and of the row before, the smaller count (E20's rule).",
+  "read: a cell the run calls thin, or bias-marked, reads its kind's row pooled over the bands (from the cells' own counts), else (a thin pooled row) the band's all-kinds row; each read cell says where it came from (the coordinator's rule for body slice 4b).",
+  "status: A and B measured on limited; carried to Brawl and Commander with each body's limited total.",
+  "later and first: INFO, read by nothing."
+ ],
+ "all_kinds": {
+  "1-3": {
+   "attack": 0.8478311334805608,
+   "blocked": 0.055685744669159834,
+   "n_attacked": 1238109.0,
+   "n_blocked": 68912.0,
+   "n_exact": 1460325.0,
+   "n_single": 1237516.0,
+   "thin": false
+  },
+  "10+": {
+   "attack": 0.5325730944342925,
+   "blocked": 0.29567178330728033,
+   "n_attacked": 275123.0,
+   "n_blocked": 80766.0,
+   "n_exact": 516592.0,
+   "n_single": 273161.0,
+   "thin": false
+  },
+  "4-6": {
+   "attack": 0.6618272647192053,
+   "blocked": 0.15800818595403895,
+   "n_attacked": 1187835.0,
+   "n_blocked": 186924.0,
+   "n_exact": 1794781.0,
+   "n_single": 1183002.0,
+   "thin": false
+  },
+  "7-9": {
+   "attack": 0.5735329497343608,
+   "blocked": 0.24783325962274216,
+   "n_attacked": 717566.0,
+   "n_blocked": 176518.0,
+   "n_exact": 1251133.0,
+   "n_single": 712245.0,
+   "thin": false
+  }
+ },
+ "arrival": {
+  "flying large": {
+   "1-3": {
+    "attack": 0.955868320610687,
+    "bias_marked": false,
+    "bias_max": 0.0,
+    "blocked": 0.004992511233150275,
+    "n_attacked": 4007.0,
+    "n_blocked": 20.0,
+    "n_exact": 4192.0,
+    "n_single": 4006.0,
+    "read": {
+     "attack": 0.955868320610687,
+     "blocked": 0.004992511233150275,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "10+": {
+    "attack": 0.6778060111393445,
+    "bias_marked": false,
+    "bias_max": 0.00904017326895785,
+    "blocked": 0.12856871317240068,
+    "n_attacked": 26408.0,
+    "n_blocked": 3382.0,
+    "n_exact": 38961.0,
+    "n_single": 26305.0,
+    "read": {
+     "attack": 0.6778060111393445,
+     "blocked": 0.12856871317240068,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.829071799660035,
+    "bias_marked": false,
+    "bias_max": 0.005033656647399498,
+    "blocked": 0.03632651879307349,
+    "n_attacked": 69259.0,
+    "n_blocked": 2509.0,
+    "n_exact": 83538.0,
+    "n_single": 69068.0,
+    "read": {
+     "attack": 0.829071799660035,
+     "blocked": 0.03632651879307349,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.7264503717793532,
+    "bias_marked": false,
+    "bias_max": 0.007451112285012862,
+    "blocked": 0.08552936428453985,
+    "n_attacked": 67217.0,
+    "n_blocked": 5722.0,
+    "n_exact": 92528.0,
+    "n_single": 66901.0,
+    "read": {
+     "attack": 0.7264503717793532,
+     "blocked": 0.08552936428453985,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  },
+  "flying medium": {
+   "1-3": {
+    "attack": 0.9827315541601256,
+    "bias_marked": false,
+    "bias_max": 0.0,
+    "blocked": 0.002129925452609159,
+    "n_attacked": 1878.0,
+    "n_blocked": 4.0,
+    "n_exact": 1911.0,
+    "n_single": 1878.0,
+    "read": {
+     "attack": 0.7723871448605921,
+     "blocked": 0.002129925452609159,
+     "from_A": "kind pooled: flying medium",
+     "from_B": "own"
+    },
+    "status_A": "merged with 4-6",
+    "status_B": "measured"
+   },
+   "10+": {
+    "attack": 0.6732162458836444,
+    "bias_marked": false,
+    "bias_max": 0.007505116070894504,
+    "blocked": 0.13124564495634708,
+    "n_attacked": 24532.0,
+    "n_blocked": 3202.0,
+    "n_exact": 36440.0,
+    "n_single": 24397.0,
+    "read": {
+     "attack": 0.6732162458836444,
+     "blocked": 0.13124564495634708,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.8376538772576152,
+    "bias_marked": false,
+    "bias_max": 0.0015398000196725477,
+    "blocked": 0.03173856349729127,
+    "n_attacked": 74578.0,
+    "n_blocked": 2361.0,
+    "n_exact": 89032.0,
+    "n_single": 74389.0,
+    "read": {
+     "attack": 0.8376538772576152,
+     "blocked": 0.03173856349729127,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.738435814032475,
+    "bias_marked": false,
+    "bias_max": 0.004740092994981892,
+    "blocked": 0.07909725188665813,
+    "n_attacked": 56528.0,
+    "n_blocked": 4444.0,
+    "n_exact": 76551.0,
+    "n_single": 56184.0,
+    "read": {
+     "attack": 0.738435814032475,
+     "blocked": 0.07909725188665813,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  },
+  "flying small": {
+   "1-3": {
+    "attack": 0.9325788680422016,
+    "bias_marked": false,
+    "bias_max": 0.0008925614549466207,
+    "blocked": 0.007430539097461349,
+    "n_attacked": 71775.0,
+    "n_blocked": 533.0,
+    "n_exact": 76964.0,
+    "n_single": 71731.0,
+    "read": {
+     "attack": 0.9325788680422016,
+     "blocked": 0.007430539097461349,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "10+": {
+    "attack": 0.6125453602903058,
+    "bias_marked": false,
+    "bias_max": 0.006738908677402628,
+    "blocked": 0.08321304237072259,
+    "n_attacked": 11816.0,
+    "n_blocked": 980.0,
+    "n_exact": 19290.0,
+    "n_single": 11777.0,
+    "read": {
+     "attack": 0.6125453602903058,
+     "blocked": 0.08321304237072259,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.7721491545020956,
+    "bias_marked": false,
+    "bias_max": 0.0038420624747099114,
+    "blocked": 0.03238660927426176,
+    "n_attacked": 53425.0,
+    "n_blocked": 1723.0,
+    "n_exact": 69190.0,
+    "n_single": 53201.0,
+    "read": {
+     "attack": 0.7721491545020956,
+     "blocked": 0.03238660927426176,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.6493519055910234,
+    "bias_marked": false,
+    "bias_max": 0.004507609451010919,
+    "blocked": 0.06425356339084771,
+    "n_attacked": 26852.0,
+    "n_blocked": 1713.0,
+    "n_exact": 41352.0,
+    "n_single": 26660.0,
+    "read": {
+     "attack": 0.6493519055910234,
+     "blocked": 0.06425356339084771,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  },
+  "neither large": {
+   "1-3": {
+    "attack": 0.39804974252218694,
+    "bias_marked": false,
+    "bias_max": 0.00028596316050224217,
+    "blocked": 0.026170798898071626,
+    "n_attacked": 3633.0,
+    "n_blocked": 95.0,
+    "n_exact": 9127.0,
+    "n_single": 3630.0,
+    "read": {
+     "attack": 0.39804974252218694,
+     "blocked": 0.026170798898071626,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "10+": {
+    "attack": 0.6033076803126061,
+    "bias_marked": false,
+    "bias_max": 0.0061317722798530806,
+    "blocked": 0.4058880087908063,
+    "n_attacked": 65772.0,
+    "n_blocked": 26595.0,
+    "n_exact": 109019.0,
+    "n_single": 65523.0,
+    "read": {
+     "attack": 0.6033076803126061,
+     "blocked": 0.4058880087908063,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.7406733922862955,
+    "bias_marked": false,
+    "bias_max": 0.002239912826414386,
+    "blocked": 0.17796184926941425,
+    "n_attacked": 267609.0,
+    "n_blocked": 47524.0,
+    "n_exact": 361305.0,
+    "n_single": 267046.0,
+    "read": {
+     "attack": 0.7406733922862955,
+     "blocked": 0.17796184926941425,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.6503185483297544,
+    "bias_marked": false,
+    "bias_max": 0.004539047146175545,
+    "blocked": 0.3276490811832032,
+    "n_attacked": 182919.0,
+    "n_blocked": 59659.0,
+    "n_exact": 281276.0,
+    "n_single": 182082.0,
+    "read": {
+     "attack": 0.6503185483297544,
+     "blocked": 0.3276490811832032,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  },
+  "neither medium": {
+   "1-3": {
+    "attack": 0.8252563805241208,
+    "bias_marked": false,
+    "bias_max": 0.0003073585865763557,
+    "blocked": 0.10531784083651857,
+    "n_attacked": 209951.0,
+    "n_blocked": 22098.0,
+    "n_exact": 254407.0,
+    "n_single": 209822.0,
+    "read": {
+     "attack": 0.8252563805241208,
+     "blocked": 0.10531784083651857,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "10+": {
+    "attack": 0.4755526345021661,
+    "bias_marked": false,
+    "bias_max": 0.008138850541619556,
+    "blocked": 0.3528349082823791,
+    "n_attacked": 51373.0,
+    "n_blocked": 17773.0,
+    "n_exact": 108028.0,
+    "n_single": 50372.0,
+    "read": {
+     "attack": 0.4755526345021661,
+     "blocked": 0.3528349082823791,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.656844086034344,
+    "bias_marked": false,
+    "bias_max": 0.004023969922982168,
+    "blocked": 0.20647609170385411,
+    "n_attacked": 275062.0,
+    "n_blocked": 56541.0,
+    "n_exact": 418763.0,
+    "n_single": 273838.0,
+    "read": {
+     "attack": 0.656844086034344,
+     "blocked": 0.20647609170385411,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.5286808237054499,
+    "bias_marked": false,
+    "bias_max": 0.0045135309431158285,
+    "blocked": 0.31184160333343114,
+    "n_attacked": 138148.0,
+    "n_blocked": 42509.0,
+    "n_exact": 261307.0,
+    "n_single": 136316.0,
+    "read": {
+     "attack": 0.5286808237054499,
+     "blocked": 0.31184160333343114,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  },
+  "neither small": {
+   "1-3": {
+    "attack": 0.8503173429876102,
+    "bias_marked": false,
+    "bias_max": 0.003375468314892472,
+    "blocked": 0.04874965085867606,
+    "n_attacked": 945592.0,
+    "n_blocked": 46077.0,
+    "n_exact": 1112046.0,
+    "n_single": 945176.0,
+    "read": {
+     "attack": 0.8503173429876102,
+     "blocked": 0.04874965085867606,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "10+": {
+    "attack": 0.4461601390735249,
+    "bias_marked": false,
+    "bias_max": 0.01135343817011013,
+    "blocked": 0.30109208150006667,
+    "n_attacked": 82897.0,
+    "n_blocked": 24841.0,
+    "n_exact": 185801.0,
+    "n_single": 82503.0,
+    "read": {
+     "attack": 0.4461601390735249,
+     "blocked": 0.30109208150006667,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.561604969907876,
+    "bias_marked": false,
+    "bias_max": 0.010948434527115976,
+    "blocked": 0.1785147475648898,
+    "n_attacked": 396679.0,
+    "n_blocked": 70413.0,
+    "n_exact": 706331.0,
+    "n_single": 394438.0,
+    "read": {
+     "attack": 0.561604969907876,
+     "blocked": 0.1785147475648898,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.4725716036214919,
+    "bias_marked": false,
+    "bias_max": 0.008855403753169806,
+    "blocked": 0.25774326263449704,
+    "n_attacked": 211343.0,
+    "n_blocked": 54065.0,
+    "n_exact": 447219.0,
+    "n_single": 209763.0,
+    "read": {
+     "attack": 0.4725716036214919,
+     "blocked": 0.25774326263449704,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  },
+  "reach": {
+   "1-3": {
+    "attack": 0.7142857142857143,
+    "bias_marked": false,
+    "bias_max": 0.0,
+    "blocked": 0.0,
+    "n_attacked": 5.0,
+    "n_blocked": 0.0,
+    "n_exact": 7.0,
+    "n_single": 5.0,
+    "read": {
+     "attack": 0.7014877000763191,
+     "blocked": 0.2024754997452573,
+     "from_A": "kind pooled: reach",
+     "from_B": "kind pooled: reach"
+    },
+    "status_A": "merged with 4-6",
+    "status_B": "merged with 4-6"
+   },
+   "10+": {
+    "attack": 0.6046213093709885,
+    "bias_marked": false,
+    "bias_max": 0.007133913718455181,
+    "blocked": 0.3708759954493743,
+    "n_attacked": 7065.0,
+    "n_blocked": 2608.0,
+    "n_exact": 11685.0,
+    "n_single": 7032.0,
+    "read": {
+     "attack": 0.6046213093709885,
+     "blocked": 0.3708759954493743,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.7606473424153314,
+    "bias_marked": false,
+    "bias_max": 0.00148814759317117,
+    "blocked": 0.1253995509179765,
+    "n_attacked": 38024.0,
+    "n_blocked": 4747.0,
+    "n_exact": 49989.0,
+    "n_single": 37855.0,
+    "read": {
+     "attack": 0.7606473424153314,
+     "blocked": 0.1253995509179765,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.6477480129526052,
+    "bias_marked": false,
+    "bias_max": 0.004024013526410996,
+    "blocked": 0.2818881054848457,
+    "n_attacked": 22004.0,
+    "n_blocked": 6157.0,
+    "n_exact": 33970.0,
+    "n_single": 21842.0,
+    "read": {
+     "attack": 0.6477480129526052,
+     "blocked": 0.2818881054848457,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  },
+  "unread": {
+   "1-3": {
+    "attack": 0.7588270496708558,
+    "bias_marked": false,
+    "bias_max": 0.0012151093723483362,
+    "blocked": 0.06703470031545741,
+    "n_attacked": 1268.0,
+    "n_blocked": 85.0,
+    "n_exact": 1671.0,
+    "n_single": 1268.0,
+    "read": {
+     "attack": 0.7577578517440495,
+     "blocked": 0.06703470031545741,
+     "from_A": "kind pooled: unread",
+     "from_B": "own"
+    },
+    "status_A": "merged with 4-6",
+    "status_B": "measured"
+   },
+   "10+": {
+    "attack": 0.7138979370249728,
+    "bias_marked": false,
+    "bias_max": 0.010599783990672062,
+    "blocked": 0.2637090632140137,
+    "n_attacked": 5260.0,
+    "n_blocked": 1385.0,
+    "n_exact": 7368.0,
+    "n_single": 5252.0,
+    "read": {
+     "attack": 0.7138979370249728,
+     "blocked": 0.2637090632140137,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "4-6": {
+    "attack": 0.7935429567726808,
+    "bias_marked": false,
+    "bias_max": 0.00432289609090318,
+    "blocked": 0.08399787347155768,
+    "n_attacked": 13199.0,
+    "n_blocked": 1106.0,
+    "n_exact": 16633.0,
+    "n_single": 13167.0,
+    "read": {
+     "attack": 0.7935429567726808,
+     "blocked": 0.08399787347155768,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   },
+   "7-9": {
+    "attack": 0.7415829887773183,
+    "bias_marked": false,
+    "bias_max": 0.010074241159095583,
+    "blocked": 0.1799631911658798,
+    "n_attacked": 12555.0,
+    "n_blocked": 2249.0,
+    "n_exact": 16930.0,
+    "n_single": 12497.0,
+    "read": {
+     "attack": 0.7415829887773183,
+     "blocked": 0.1799631911658798,
+     "from_A": "own",
+     "from_B": "own"
+    },
+    "status_A": "measured",
+    "status_B": "measured"
+   }
+  }
+ },
+ "bands": {
+  "1-3": [
+   1,
+   3
+  ],
+  "10+": [
+   10,
+   null
+  ],
+  "4-6": [
+   4,
+   6
+  ],
+  "7-9": [
+   7,
+   9
+  ]
+ },
+ "boards": {
+  "brawl": "carried",
+  "commander": "carried",
+  "limited": "measured"
+ },
+ "first": {
+  "by_band": {
+   "1-3": {
+    "attack": 0.6322931669508796,
+    "blocked": 0.09821246362681467,
+    "n_attacked": 13743186.0,
+    "n_blocked": 1348008.0,
+    "n_exact": 21735465.0,
+    "n_single": 13725427.0,
+    "thin": false
+   },
+   "10+": {
+    "attack": 0.3966733995395957,
+    "blocked": 0.33493176292350363,
+    "n_attacked": 8227019.0,
+    "n_blocked": 2741316.0,
+    "n_exact": 20740032.0,
+    "n_single": 8184700.0,
+    "thin": false
+   },
+   "4-6": {
+    "attack": 0.5297464963839439,
+    "blocked": 0.1782882952459529,
+    "n_attacked": 29090337.0,
+    "n_blocked": 5157266.0,
+    "n_exact": 54913694.0,
+    "n_single": 28926554.0,
+    "thin": false
+   },
+   "7-9": {
+    "attack": 0.44023829270646764,
+    "blocked": 0.2848937188716952,
+    "n_attacked": 17839009.0,
+    "n_blocked": 5039681.0,
+    "n_exact": 40521257.0,
+    "n_single": 17689688.0,
+    "thin": false
+   }
+  },
+  "by_kind": {
+   "flying large": {
+    "attack": 0.6548876409179227,
+    "blocked": 0.11841377417597966,
+    "n_attacked": 1413592.0,
+    "n_blocked": 166544.0,
+    "n_exact": 2158526.0,
+    "n_single": 1406458.0,
+    "thin": false
+   },
+   "flying medium": {
+    "attack": 0.6492629633562419,
+    "blocked": 0.08579309788437628,
+    "n_attacked": 4231187.0,
+    "n_blocked": 361563.0,
+    "n_exact": 6516908.0,
+    "n_single": 4214360.0,
+    "thin": false
+   },
+   "flying small": {
+    "attack": 0.6766902364579986,
+    "blocked": 0.05424953906079101,
+    "n_attacked": 7576299.0,
+    "n_blocked": 409691.0,
+    "n_exact": 11196111.0,
+    "n_single": 7551972.0,
+    "thin": false
+   },
+   "neither large": {
+    "attack": 0.5599809617251857,
+    "blocked": 0.3668952028039434,
+    "n_attacked": 6436835.0,
+    "n_blocked": 2347758.0,
+    "n_exact": 11494739.0,
+    "n_single": 6398988.0,
+    "thin": false
+   },
+   "neither medium": {
+    "attack": 0.484508426977158,
+    "blocked": 0.27507574159171316,
+    "n_attacked": 15656587.0,
+    "n_blocked": 4281489.0,
+    "n_exact": 32314375.0,
+    "n_single": 15564764.0,
+    "thin": false
+   },
+   "neither small": {
+    "attack": 0.4496160511057263,
+    "blocked": 0.1887552386004712,
+    "n_attacked": 28637914.0,
+    "n_blocked": 5376998.0,
+    "n_exact": 63694154.0,
+    "n_single": 28486616.0,
+    "thin": false
+   },
+   "reach": {
+    "attack": 0.405216158763271,
+    "blocked": 0.2880334850973557,
+    "n_attacked": 2164702.0,
+    "n_blocked": 619539.0,
+    "n_exact": 5342092.0,
+    "n_single": 2150927.0,
+    "thin": false
+   },
+   "unread": {
+    "attack": 0.5357489097519748,
+    "blocked": 0.26257791710448486,
+    "n_attacked": 2782435.0,
+    "n_blocked": 722689.0,
+    "n_exact": 5193543.0,
+    "n_single": 2752284.0,
+    "thin": false
+   }
+  }
+ },
+ "kind_pooled": {
+  "flying large": {
+   "attack": 0.7612980626679257,
+   "blocked": 0.06996030791436132,
+   "n_attacked": 166891.0,
+   "n_blocked": 11633.0,
+   "n_exact": 219219.0,
+   "n_single": 166280.0,
+   "thin": false
+  },
+  "flying medium": {
+   "attack": 0.7723871448605921,
+   "blocked": 0.06382612465571763,
+   "n_attacked": 157516.0,
+   "n_blocked": 10011.0,
+   "n_exact": 203934.0,
+   "n_single": 156848.0,
+   "thin": false
+  },
+  "flying small": {
+   "attack": 0.7924137797636318,
+   "blocked": 0.030293384913906554,
+   "n_attacked": 163868.0,
+   "n_blocked": 4949.0,
+   "n_exact": 206796.0,
+   "n_single": 163369.0,
+   "thin": false
+  },
+  "neither large": {
+   "attack": 0.6834685767693273,
+   "blocked": 0.25830196360661495,
+   "n_attacked": 519933.0,
+   "n_blocked": 133873.0,
+   "n_exact": 760727.0,
+   "n_single": 518281.0,
+   "thin": false
+  },
+  "neither medium": {
+   "attack": 0.6470319087198623,
+   "blocked": 0.2072371365320699,
+   "n_attacked": 674534.0,
+   "n_blocked": 138921.0,
+   "n_exact": 1042505.0,
+   "n_single": 670348.0,
+   "thin": false
+  },
+  "neither small": {
+   "attack": 0.6675830149094577,
+   "blocked": 0.11973674534892272,
+   "n_attacked": 1636511.0,
+   "n_blocked": 195396.0,
+   "n_exact": 2451397.0,
+   "n_single": 1631880.0,
+   "thin": false
+  },
+  "reach": {
+   "attack": 0.7014877000763191,
+   "blocked": 0.2024754997452573,
+   "n_attacked": 67098.0,
+   "n_blocked": 13512.0,
+   "n_exact": 95651.0,
+   "n_single": 66734.0,
+   "thin": false
+  },
+  "unread": {
+   "attack": 0.7577578517440495,
+   "blocked": 0.14991921451652995,
+   "n_attacked": 32282.0,
+   "n_blocked": 4825.0,
+   "n_exact": 42602.0,
+   "n_single": 32184.0,
+   "thin": false
+  }
+ },
+ "known_answers": {
+  "pooled_arrival": {
+   "attack": 0.6806187586243694,
+   "blocked": 0.1506551526105691,
+   "n_exact": 5022831.0
+  },
+  "rederived": {
+   "attacked": 945592.0,
+   "band": "1-3",
+   "by": "rederive-haste-arrival/answer.txt (blind; equal)",
+   "exact": 1112046.0,
+   "kind": "neither small",
+   "share": 0.850317
+  }
+ },
+ "later": {
+  "by_band": {
+   "1-3": {
+    "attack": 0.7413932006836907,
+    "blocked": 0.10334785226621604,
+    "n_attacked": 840192.0,
+    "n_blocked": 85133.0,
+    "n_exact": 1133261.0,
+    "n_single": 823752.0,
+    "thin": false
+   },
+   "10+": {
+    "attack": 0.3677648226763257,
+    "blocked": 0.3469598583234947,
+    "n_attacked": 529745.0,
+    "n_blocked": 171623.0,
+    "n_exact": 1440445.0,
+    "n_single": 494648.0,
+    "thin": false
+   },
+   "4-6": {
+    "attack": 0.5848230363187987,
+    "blocked": 0.21869736103312745,
+    "n_attacked": 2046111.0,
+    "n_blocked": 422997.0,
+    "n_exact": 3498684.0,
+    "n_single": 1934166.0,
+    "thin": false
+   },
+   "7-9": {
+    "attack": 0.46118604627162635,
+    "blocked": 0.31210332423604475,
+    "n_attacked": 1295960.0,
+    "n_blocked": 381154.0,
+    "n_exact": 2810059.0,
+    "n_single": 1221243.0,
+    "thin": false
+   }
+  },
+  "by_kind": {
+   "flying large": {
+    "attack": 0.5777966493472558,
+    "blocked": 0.17096335300561896,
+    "n_attacked": 114985.0,
+    "n_blocked": 19351.0,
+    "n_exact": 199006.0,
+    "n_single": 113188.0,
+    "thin": false
+   },
+   "flying medium": {
+    "attack": 0.5943234028854877,
+    "blocked": 0.14531057762074515,
+    "n_attacked": 162469.0,
+    "n_blocked": 23031.0,
+    "n_exact": 273368.0,
+    "n_single": 158495.0,
+    "thin": false
+   },
+   "flying small": {
+    "attack": 0.7389270900030622,
+    "blocked": 0.06323372764478331,
+    "n_attacked": 371602.0,
+    "n_blocked": 22558.0,
+    "n_exact": 502894.0,
+    "n_single": 356740.0,
+    "thin": false
+   },
+   "neither large": {
+    "attack": 0.5062312669503763,
+    "blocked": 0.4453810640233775,
+    "n_attacked": 422410.0,
+    "n_blocked": 185030.0,
+    "n_exact": 834421.0,
+    "n_single": 415442.0,
+    "thin": false
+   },
+   "neither medium": {
+    "attack": 0.4590957178235676,
+    "blocked": 0.3225376461489468,
+    "n_attacked": 687393.0,
+    "n_blocked": 212691.0,
+    "n_exact": 1497276.0,
+    "n_single": 659430.0,
+    "thin": false
+   },
+   "neither small": {
+    "attack": 0.5295785194694053,
+    "blocked": 0.21256761341497563,
+    "n_attacked": 2881191.0,
+    "n_blocked": 573913.0,
+    "n_exact": 5440536.0,
+    "n_single": 2699908.0,
+    "thin": false
+   },
+   "reach": {
+    "attack": 0.4945454978051131,
+    "blocked": 0.3936926265916494,
+    "n_attacked": 41571.0,
+    "n_blocked": 15954.0,
+    "n_exact": 84059.0,
+    "n_single": 40524.0,
+    "thin": false
+   },
+   "unread": {
+    "attack": 0.5971231503861345,
+    "blocked": 0.278538660993285,
+    "n_attacked": 30387.0,
+    "n_blocked": 8379.0,
+    "n_exact": 50889.0,
+    "n_single": 30082.0,
+    "thin": false
+   }
+  }
+ },
+ "script": "~/mtg/tuner-work/cause-graph/impact/haste-arrival-attack/haste_inputs.py",
+ "sources": {
+  "haste-arrival-attack/haste.csv": "932c04fcb8de73b5ac5b78bb3ea818052ebe8de9e03c8979e537868ca4d4e277",
+  "haste-arrival-attack/haste_arrival.json": "186f7cfaf1e38f468745716d8ba565b926eb984564c8217dfa404a14e49748b0",
+  "haste-arrival-attack/haste_inputs.py": "8b0530b4238540656d6498761f59cb5d1a49720b879aa199cd0ceedc81ea9255",
+  "haste-arrival-attack/report.txt": "bad7794062e0b4c72ce974605b21959825b32fc4decca5e7c68031233aee983b",
+  "rederive-haste-arrival/answer.txt": "519047f964c391af6024e4ba45b06a5448be4b48f276f6d5006c55f0dc728c37"
+ },
+ "what": "the arrival-turn attack of a creature printing haste: per copy cast, on the caster's own turn of the cast, the share that attacked (A) and of the exact single attackers the share blocked (B), by the body's kind and the caster's own-turn band"
+}

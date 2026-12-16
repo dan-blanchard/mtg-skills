@@ -54,8 +54,10 @@ number but 0 and 1: every value comes from ``data/body_presence.json``
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from typing import Any
 
 from mtg_utils._analysis.links.creature_body import (
     NOT_A_CREATURE,
@@ -366,6 +368,42 @@ DASH_MARK = "dash: its haste is the grants family's, not read here"
 #: A kind's first word in the file's blocked rows: a body of neither flying nor
 #: reach is a "plain" attacker of its band (section 9's "plain").
 _BLOCKED_ROW_WORD = {_NEITHER: "plain"}
+
+
+#: The arrival row the number reads, and where a cell's read came from.
+_ARRIVAL_ROW = "arrival"
+_OWN = "own"
+
+
+@functools.cache
+def haste_arrival_input() -> Mapping[str, Any]:
+    """The arrival-turn attack's inputs (``data/haste_arrival.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/haste-arrival-attack/haste_inputs.py``
+    from that run's own output files, each named with its sha256 in
+    ``sources``): the ARRIVAL row's A and B by kind and the caster's own-turn
+    band, each with the run's status and the cell the number reads
+    (``read``), the pooled rows, the INFO rows and the known answers."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/haste_arrival.json")
+    return json.loads(path.read_text())
+
+
+def arrival_band(turn: int) -> str:
+    """The inputs file's band holding own turn ``turn`` (its ``bands``' ends,
+    an open end past the last)."""
+    for name, (low, high) in haste_arrival_input()["bands"].items():
+        if low <= turn and (high is None or turn <= high):
+            return str(name)
+    raise ValueError(f"no band holds own turn {turn}")
+
+
+def arrival_cell(kind: str, turn: int) -> Mapping[str, Any]:
+    """The ARRIVAL row's cell for an attacker of ``kind`` cast on own turn
+    ``turn``: its ``read`` (the A and B the number reads, and where each came
+    from: its own cell, or its kind pooled over the bands for a thin one)."""
+    return haste_arrival_input()[_ARRIVAL_ROW][kind][arrival_band(turn)]
 
 
 def starting_life(board_name: str) -> int:
