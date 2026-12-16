@@ -24,6 +24,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import noncreature_impact
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.noncreature_impact import (
+    ARM_DROPPED,
     LAND_WORTH,
     LOYALTY,
     NO_BATTLE,
@@ -127,6 +128,28 @@ def test_field_of_ruin_reads_a_nonbasic_land():
     strip = permanents_removed(test_card("Strip Mine"), LIMITED).theirs.kinds.land
     assert 0.26 < field < 0.28
     assert field < strip / 2
+
+
+def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
+    """ "Destroy target artifact, enchantment, or nonbasic land an opponent
+    controls" (Boseiju, Who Endures): the leave link's flattened narrowing
+    loses the land arm's "nonbasic" (``DeathLink.arms_dropped``), so the land
+    arm is no kind the supply reads (the owner's rule); the artifact and
+    enchantment arms stay sized, the link naming which kinds they are. Before
+    the hold it read any land, 0.518 a seen copy on limited."""
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    card = test_card("Boseiju, Who Endures")
+    link = next(lk for lk in card_leave_links(card, "another") if not lk.creature)
+    assert link.arms_dropped == ("Land",)
+    got = permanents_removed(card, LIMITED).theirs
+    assert got.kinds.land == 0
+    assert 0.12 < got.kinds.artifact < 0.14
+    assert ARM_DROPPED in got.words
+    # a link with no dropped arm keeps every kind it names
+    assert not any(
+        lk.arms_dropped for lk in card_leave_links(test_card("Disenchant"), "another")
+    )
 
 
 # ── the split with the removal number ─────────────────────────────────────────

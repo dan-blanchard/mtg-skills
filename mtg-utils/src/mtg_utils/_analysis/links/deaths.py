@@ -1043,6 +1043,16 @@ class DeathLink:
     #: takes every such permanent from every source. A sweep of a type the
     #: card does not make is not: "Destroy all Goblins" (Tivadar's Crusade).
     own_kind: bool = False
+    #: The core types of the arms of an ``Or`` target whose own narrowing
+    #: :attr:`narrowed` drops (:func:`_arms_dropped`: ``_narrowing`` keeps what
+    #: every arm asks, so an arm's own "nonbasic" is lost): "target artifact,
+    #: enchantment, or nonbasic land an opponent controls" (Boseiju, Who
+    #: Endures: ``("Land",)``); ``""`` for such an arm that names no core type.
+    #: Read only by the count of noncreature removals (ADR-0070's amendment of
+    #: that name), which leaves those arms unsized; the shared
+    #: ``_narrowing`` is left alone (its fix moves 92 cards' links: the
+    #: backlog).
+    arms_dropped: tuple[str, ...] = ()
     #: Which test of the conservative rule's whitelist the link fails, in
     #: plain words: its cost (the record's payments the whitelist does not
     #: measure, :func:`use_record_facts`), its activation
@@ -1351,6 +1361,7 @@ def _death_link(
     branch: tuple[Branch, ...] = (),
     rider: str = "",
     one_combat: bool = False,
+    arms_dropped: tuple[str, ...] = (),
 ) -> DeathLink:
     """A link by ``route``: its rule and certainty from :data:`ROUTES` (a
     keyword row names its own rule); ``certain=False`` makes a certain route
@@ -1409,6 +1420,7 @@ def _death_link(
         branch=branch,
         rider=rider,
         one_combat=one_combat,
+        arms_dropped=arms_dropped,
     )
 
 
@@ -1530,6 +1542,25 @@ def _narrowing_token(prop: object) -> str:
         kind = getattr(getattr(prop, "counters", None), "data", None)
         return f"{token}:{kind}" if isinstance(kind, str) else token
     return tag
+
+
+def _arms_dropped(filt: object) -> tuple[str, ...]:
+    """The core types of the arms of an ``Or`` filter (at any depth) whose own
+    narrowing :func:`_narrowing` drops in flattening it: an arm asking a token
+    the flattened narrowing does not hold ("target artifact, enchantment, or
+    nonbasic land": the land arm's ``NotSupertype:Basic``); ``""`` for such an
+    arm that names no core type. ``()`` where nothing is dropped."""
+    tag = tag_of(filt)
+    if tag not in ("Or", "And"):
+        return ()
+    flat = set(_narrowing(filt))
+    out: list[str] = []
+    for arm in list_field(filt, "filters"):
+        own = set(_narrowing(arm))
+        if tag == "Or" and own - flat:
+            out.extend(filter_core_types(arm) or ("",))
+        out.extend(_arms_dropped(arm))
+    return tuple(dict.fromkeys(out))
 
 
 def _narrowing(filt: object) -> tuple[str, ...]:
@@ -2343,6 +2374,7 @@ def _link(
         # the card itself, bound by phase to the ability's target ("sacrifice
         # this creature" — Heart Wolf), is no narrowing of what that target is
         narrowed=narrowed,
+        arms_dropped=() if whose == "self" else _arms_dropped(event or target),
         rider=sweep_rider(target),
         one_combat=combat_with_one_object(event or target),
         spares=spares,

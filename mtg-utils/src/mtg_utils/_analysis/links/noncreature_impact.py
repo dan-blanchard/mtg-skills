@@ -203,6 +203,9 @@ LOYALTY = (
 )
 UNREAD = "unsized: a narrowing the supply cannot read"
 RIDER = "unsized: a rider on one object"
+ARM_DROPPED = (
+    "unsized: an Or target's arm whose own narrowing the links drop (its kinds)"
+)
 FLOOR = "carried: the share with a target a floor (Brawl, Commander)"
 SWEEP_FLOOR = (
     "carried: a sweep read at its share with at least one (counts do not carry)"
@@ -266,11 +269,20 @@ class Admitted(NamedTuple):
 
     kinds: tuple[tuple[str, str], ...]
     creatures: tuple[tuple[str, str], ...]
+    #: The kinds an ``Or`` arm admits whose own narrowing the link drops
+    #: (``DeathLink.arms_dropped``): read 0 with :data:`ARM_DROPPED`.
+    dropped: tuple[str, ...] = ()
 
 
 def admitted(link: DeathLink) -> Admitted | str:
     """The kinds ``link`` admits and their supply columns, or the word why the
-    supply cannot read it (:data:`NO_TYPE`, :data:`UNREAD`, :data:`RIDER`)."""
+    supply cannot read it (:data:`NO_TYPE`, :data:`UNREAD`, :data:`RIDER`,
+    :data:`ARM_DROPPED`). An ``Or`` arm whose own narrowing the link drops
+    (``DeathLink.arms_dropped``: Boseiju, Who Endures's "nonbasic land") is no
+    kind the number reads (the owner's rule: a figure only for the kind it was
+    measured on): its kinds are left out (:attr:`Admitted.dropped`), the other
+    arms' kept where the link names the dropped arm's core types; an arm of no
+    core type, or one of every type, leaves the whole link unread."""
     if link.rider:
         return RIDER
     kinds: list[str] = []
@@ -300,6 +312,15 @@ def admitted(link: DeathLink) -> Admitted | str:
         kinds = [k for k in kinds if k == narrowed_to]
     if not kinds:
         return NO_TYPE
+    dropped: list[str] = []
+    for arm in link.arms_dropped:
+        arm_kinds = _TYPE_KINDS.get(arm, ())
+        if not arm_kinds or arm == "Permanent":
+            return ARM_DROPPED
+        dropped.extend(k for k in arm_kinds if k in kinds and k not in dropped)
+    kinds = [k for k in kinds if k not in dropped]
+    if not kinds:
+        return ARM_DROPPED
     return Admitted(
         tuple((k, columns[k]) for k in kinds),
         tuple(
@@ -307,6 +328,7 @@ def admitted(link: DeathLink) -> Admitted | str:
             for k in kinds
             if creature and k in _CREATURE_COLUMN
         ),
+        tuple(dropped),
     )
 
 
@@ -427,6 +449,8 @@ def one_board(
     carried = _board_status(board) != "measured"
     words: set[str] = set()
     status = "carried" if carried else "measured"
+    if got.dropped:
+        words.add(ARM_DROPPED)
     battle_out = carried
     kinds = {k: c for k, c in got.kinds if not (battle_out and k == "battle")}
     creatures = dict(got.creatures)
