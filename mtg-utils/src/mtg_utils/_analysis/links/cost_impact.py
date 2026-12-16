@@ -74,6 +74,7 @@ from mtg_utils._analysis.links.labels import (
 )
 from mtg_utils._analysis.links.life_impact import chance, reading, uses
 from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.card_colours import card_colours
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
@@ -487,11 +488,13 @@ def _board_status(board: Board) -> str:
 
 
 def _deck_colour_share(deck: list[dict], letter: str) -> float | None:
-    """The deck's own share of its spells (its nonland cards) of a colour."""
+    """The deck's own share of its spells (its nonland cards) of a colour, each
+    card's colours by the shared read (``card_colours``: a double-faced card's
+    are its front face's)."""
     spells = [c for c in deck if "Land" not in (c.get("type_line") or "")]
     if not spells:
         return None
-    held = [c for c in spells if letter in (c.get("colors") or ())]
+    held = [c for c in spells if letter in (card_colours(c) or ())]
     return len(held) / len(spells)
 
 

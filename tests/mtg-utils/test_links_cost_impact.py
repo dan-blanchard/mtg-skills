@@ -499,3 +499,14 @@ def test_a_reduction_above_four_is_unsized():
     got = mana_saved(test_card("Avatar Aang // Aang, Master of Elements"), LIMITED)
     assert got.yours.status == "unsized"
     assert ABOVE_FOUR in got.yours.why
+
+
+def test_a_double_faced_card_counts_by_its_front_faces_colour():
+    # the deck's colour share asks the shared read (card_colours): a transform
+    # card's record carries no colours of its own, its front face's are red
+    card = test_card("Ruby Medallion")
+    deck = [test_card("Kruin Outlaw"), test_card("Opt")]
+    got = mana_saved(card, LIMITED, deck=deck).yours
+    every = _by_hand(card, LIMITED, "yours", "all", "1")
+    assert got.value == pytest.approx(every / 2)
+    assert got.value > 0
