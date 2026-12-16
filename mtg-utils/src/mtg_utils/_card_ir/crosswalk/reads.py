@@ -7488,6 +7488,23 @@ def find_owner_wrapper(root: object, target: object) -> TypedMirrorNode | None:
 _find_owner_wrapper = find_owner_wrapper
 
 
+def effect_target_constraints(root: object, effect_node: object) -> tuple[object, ...]:
+    """The ``target_constraints`` phase hangs on the ability wrapper whose
+    ``.effect`` is ``effect_node`` (:func:`find_owner_wrapper`) and on ``root``,
+    whose rule binds every target of its ability (a spree's: Lively Dirge's
+    "up to two creature cards with total mana value 4 or less" sits on the
+    spell, its mode's wrapper states none): a rule over the targets together
+    (``TotalManaValue``; "from a single graveyard" — Push // Pull:
+    ``SameZoneOwner``), ``()`` where they state none."""
+    out: list[object] = []
+    wrapper = find_owner_wrapper(root, effect_node)
+    for holder in (wrapper, root) if wrapper is not root else (root,):
+        constraints = getattr(holder, "target_constraints", None)
+        if isinstance(constraints, (list, tuple)):
+            out.extend(c for c in constraints if c not in out)
+    return tuple(out)
+
+
 def effect_wrapper_field(root: object, effect_node: object, name: str) -> object:
     """A field of the ability wrapper that directly owns ``effect_node`` (the
     one whose ``.effect`` IS it: a trigger's ``execute``, a ``sub_ability``, a

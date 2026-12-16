@@ -24,6 +24,7 @@ from mtg_utils._analysis.links import arrivals_impact
 from mtg_utils._analysis.links.arrivals_impact import (
     ALL_GRAVEYARDS,
     BEGINS,
+    BOUND_CAP_UNREAD,
     CAPPED,
     EXILED_FIRST,
     HAND,
@@ -245,6 +246,12 @@ def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word
         # file holds, beside a count above one (the count's distribution is
         # every creature card's, not the bound's)
         ("Raise the Past", "Cmc:LE:2"),
+        # "up to two target creature cards with total mana value 3 or less":
+        # a rule over the targets together (phase's target constraint)
+        ("Patch Up", "TotalManaValue:LE:3"),
+        # a spree's mode, its rule on the spell ("up to two creature cards with
+        # total mana value 4 or less")
+        ("Lively Dirge", "TotalManaValue:LE:4"),
     ],
 )
 def test_a_narrowing_the_supply_does_not_read_is_unsized(name, token):
@@ -270,6 +277,23 @@ def test_a_bound_the_file_holds_stays_sized():
         got = arrivals(test_card(name), LIMITED)
         assert got.yours_creature.value > 0
         assert not [w for w, _u in got.left if w.startswith(NARROWING_UNREAD)]
+
+
+def test_a_repeating_reanimations_mana_value_bound_is_unsized():
+    """G204: Sun Titan's "return target permanent card with mana value 3 or less
+    from your graveyard" on each entering and attack: each use's share is the
+    supply's by the bound, but its cap would read the mean and refill of every
+    creature card, which the file holds by no bound, so it is 0 with its word
+    (0.4425 / 0.7854 before); a one-shot's bound stays sized (Feed the Bog)."""
+    card = test_card("Sun Titan")
+    assert [link_word(lk) for lk in card_enter_links(card) if lk.repeatable] == [
+        BOUND_CAP_UNREAD
+    ]
+    for board in (LIMITED, COMMANDER):
+        got = arrivals(card, board)
+        assert got.events() == Events()
+        assert BOUND_CAP_UNREAD in {w for w, _unit in got.left}
+    assert arrivals(test_card("Feed the Bog"), COMMANDER).yours_creature.value > 0
 
 
 # ── a repeating reanimation (slice A2, the design's B2.2) ───────────────────────
@@ -447,14 +471,14 @@ def test_a_watched_card_stays_unsized():
 def test_a_one_shot_beside_a_repeating_link_is_unmoved():
     """U.S.S. Reliant's enter trigger (a one-shot timed at its arrival) reads as
     slice A1 reads it, with no cap; its combat-damage return is the repeating
-    one."""
+    one, bounded by mana value 4 or less, so unsized (G204)."""
     card = test_card("U.S.S. Reliant, From Hell's Heart")
-    links = [link for link in card_enter_links(card) if not link_word(link)]
-    assert sorted(link.repeatable for link in links) == [False, True]
-    for link in links:
-        read = link_arrivals(link, card, COMMANDER)
-        assert read.events.yours_creature > 0
-        assert (CAPPED in read.marks) == link.repeatable
+    words = {link.repeatable: link_word(link) for link in card_enter_links(card)}
+    assert words == {False: "", True: BOUND_CAP_UNREAD}
+    (link,) = (link for link in card_enter_links(card) if not link.repeatable)
+    read = link_arrivals(link, card, COMMANDER)
+    assert read.events.yours_creature > 0
+    assert CAPPED not in read.marks
 
 
 # ── the switches (the owner's questions Q3 and Q4) ──────────────────────────────

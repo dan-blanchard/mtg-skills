@@ -56,13 +56,15 @@ read LOW, the rents limited's, carried (``meta.boards``, ``meta.statuses``).
 
 SIZED IN SLICE A2, a REPEATING reanimation (a step trigger, an activation, a
 repeatable trigger: the design's B2.2), from the same graveyards with the same
-narrowings: its uses by the shared machinery (``life_impact.reading``, the
-count-once ceiling, and ``life_impact.uses``), each use on own turn ``t`` taking
-``min(p(t) c(t), left / out)`` times its uses that turn, the uses together no
-more than ``left``: the supply's ``mean`` as each copy arrives plus its creature
-``refill`` a round for each round out (``graveyard_impact._held``), less the
-arrivals the card's uses took before, one cap a graveyard carried across the
-card's uses and links (B2.9); the supply at the END for an end-step trigger,
+narrowings but a mana value bound (its cap's mean and refill are every creature
+card's: unsized, :data:`BOUND_CAP_UNREAD`, the coordinator's G204): its uses by
+the shared machinery (``life_impact.reading``, the count-once ceiling, and
+``life_impact.uses``), each use on own turn ``t`` taking ``min(p(t) c(t), left /
+out)`` times its uses that turn, the uses together no more than ``left``: the
+supply's ``mean`` as each copy arrives plus its creature ``refill`` a round for
+each round out (``graveyard_impact._held``), less the arrivals the card's uses
+took before, one cap a (graveyard side, moment) carried across the card's uses
+and links (B2.9); the supply at the END for an end-step trigger,
 else the START; each arrival worth ``S(t)``; times the chance.
 
 EVERY OTHER ENTER LINK reads 0 with its word (:data:`WORDS`): a card returning
@@ -161,6 +163,15 @@ NONCREATURE_PUT = "unsized: a noncreature put: its type's supply unmeasured"
 #: applied only inside the population it was measured on): the link's word is
 #: this, a colon and the first such token.
 NARROWING_UNREAD = "unsized: a narrowing the supply does not read"
+#: A repeating reanimation bounded by mana value: each use's share is the
+#: supply's by the bound (``share_le``), but its cap would read the mean and
+#: refill of every creature card, which the file holds by no bound (the
+#: coordinator's G204: a reanimation narrowed to a mana value reads no supply it
+#: was not measured on; Sun Titan).
+BOUND_CAP_UNREAD = (
+    "unsized: a mana value bound's cap (the supply holds no mean or refill by"
+    " mana value)"
+)
 #: The words in the order a link is tried.
 WORDS = (
     BEGINS,
@@ -177,6 +188,7 @@ WORDS = (
     ALL_GRAVEYARDS,
     NONCREATURE_PUT,
     NARROWING_UNREAD,
+    BOUND_CAP_UNREAD,
 )
 
 # ── the marks a sized link carries ─────────────────────────────────────────────
@@ -201,7 +213,6 @@ CAPPED = (
     " copy arrives plus its refill a round, less the card's own arrivals"
 )
 ONCE = "counted once: the count-once ceiling (the conservative rule holds it back)"
-BOUND_CAP = "a mana value bound's cap read on every creature card (a ceiling)"
 AT_START = "a use at no upkeep or end step read at its turn's START (stated)"
 
 #: The inputs a part keeps with their own statuses (:attr:`Part.inputs`).
@@ -236,8 +247,10 @@ _ZONE_SIDES: dict[str, str] = {
     "any": _ANY,
 }
 #: A narrowing token the supply reads as no narrowing: a nonland card is what a
-#: creature or nonland-permanent supply counts already.
-_NO_NARROWING: frozenset[str] = frozenset({"Non:Land"})
+#: creature or nonland-permanent supply counts already; targets "from a single
+#: graveyard" (phase's ``SameZoneOwner`` target constraint: Push // Pull) are
+#: what a count read in one graveyard's cell takes.
+_NO_NARROWING: frozenset[str] = frozenset({"Non:Land", "SameZoneOwner"})
 #: The mana value bound tokens (``deaths._narrowing``: ``Cmc:LE:3``).
 _MV = "Cmc"
 _AT_MOST, _BELOW = "LE", "LT"
@@ -479,9 +492,11 @@ def _bound(link: EnterLink) -> tuple[int | None, str, tuple[str, ...]]:
     (the coordinator's G192, which takes the place of the design's "Any other
     narrowing … reads share and kind, marked stated, as a ceiling"): every other
     token (a "this turn" window, a subtype, a name, a power or parity bound, a
-    supertype, a counter), a mana value bound the file holds no cell for, and a
-    bound beside a count above one (the count's distribution is every creature
-    card's, not the bound's)."""
+    supertype, a counter, a bound over the targets together: "total mana value
+    4 or less", phase's ``TotalManaValue`` target constraint), a mana value
+    bound the file holds no cell for, and a bound beside a count above one (the
+    count's distribution is every creature card's, not the bound's). A
+    repeating link's bound is read by :func:`link_word` (its cap's)."""
     bound: int | None = None
     marks: list[str] = []
     for token in link.narrowed:
@@ -620,7 +635,6 @@ class _Repeat:
     noted: tuple[str, ...]
     side: str
     moment: str
-    bound: int | None
     cards: float = 0.0
     points: float = 0.0
     theirs: float = 0.0
@@ -640,12 +654,11 @@ def _plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
         _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
     )
     side = _YOURS if each_player_puts(link) else _ZONE_SIDES[link.zone_whose]
-    bound, _, _ = _bound(link)
     # the reading the ceiling took counts once where the conservative rule
     # still holds it back (``life_impact.uses``)
     once = bool(held_back(_as_life(read), board))
     return _Repeat(
-        read, once, profile, tuple(dict.fromkeys(noted)), side, _moment(link), bound
+        read, once, profile, tuple(dict.fromkeys(noted)), side, _moment(link)
     )
 
 
@@ -681,7 +694,7 @@ def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat
                 caps[key] = _cap(card, board, on, plan.moment)
             there, out = caps[key](turn)
             left = max(0.0, there - taken.get(key, 0.0))
-            found = _read(link, on, turn, board, plan.bound, plan.moment)
+            found = _read(link, on, turn, board, None, plan.moment)
             got = (
                 min(min(found.held * found.count, left / out) * count, left)
                 if out > 0
@@ -754,8 +767,10 @@ def link_word(link: EnterLink) -> str:
         return ALL_GRAVEYARDS
     if not link.creature:
         return NONCREATURE_PUT
-    _, unread, _ = _bound(link)
-    return f"{NARROWING_UNREAD}: {unread}" if unread else ""
+    bound, unread, _ = _bound(link)
+    if unread:
+        return f"{NARROWING_UNREAD}: {unread}"
+    return BOUND_CAP_UNREAD if link.repeatable and bound is not None else ""
 
 
 def _as_life(link: EnterLink) -> LifeLink:
@@ -888,8 +903,6 @@ def _repeat_marks(link: EnterLink, repeat: _Repeat | None) -> list[str]:
     marks = [CAPPED]
     if repeat.once:
         marks.append(ONCE)
-    if repeat.bound is not None:
-        marks.append(BOUND_CAP)
     if link.step not in _STEPS:
         marks.append(AT_START)
     return marks

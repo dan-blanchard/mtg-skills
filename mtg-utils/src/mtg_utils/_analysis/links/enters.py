@@ -45,6 +45,7 @@ from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     _made_by,
     _narrowing,
+    _narrowing_token,
     ability_blockers,
     ability_key,
     card_blockers,
@@ -67,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     SELF_LEAVE_EVENTS,
     ability_cost,
     effect_owner_player_scope,
+    effect_target_constraints,
     effect_targets,
     effect_wrapper_field,
     filter_can_name_creature,
@@ -431,7 +433,8 @@ class EnterLink:
     #: card's own for :attr:`itself`), whether it can be a creature
     #: (``deaths._made_by``'s reading where it reads the put, else
     #: ``reads.filter_can_name_creature``), and what else it must be in the removal
-    #: links' tokens (``deaths._narrowing``: ``Cmc:LE:X``, ``Subtype:Equipment``).
+    #: links' tokens (``deaths._narrowing``: ``Cmc:LE:X``, ``Subtype:Equipment``),
+    #: with a rule over the targets together (``TotalManaValue:LE:4``).
     types: tuple[str, ...]
     creature: bool
     narrowed: tuple[str, ...]
@@ -1018,6 +1021,14 @@ def _is_creature(read: _Read, node: TypedMirrorNode, found: _Found) -> bool:
     return filter_can_name_creature(found.filt, self_is_creature=False) is not False
 
 
+def _narrowed(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, ...]:
+    """What else the put asks of the card it moves: its filter's narrowing and
+    a rule over its targets together (``reads.effect_target_constraints``:
+    "total mana value 4 or less" — Lively Dirge, ``TotalManaValue:LE:4``)."""
+    together = (_narrowing_token(c) for c in effect_target_constraints(read.root, node))
+    return tuple(sorted({*_narrowing(found.filt), *together}))
+
+
 def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
     step = steps[at]
     node = step.node
@@ -1073,7 +1084,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         itself=found.named_by == "self",
         types=types,
         creature=_is_creature(read, node, found),
-        narrowed=() if found.named_by == "self" else _narrowing(found.filt),
+        narrowed=() if found.named_by == "self" else _narrowed(read, node, found),
         count=count,
         amount=amount,
         named_by=found.named_by,
