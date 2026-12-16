@@ -7,7 +7,9 @@ with the arriving creatures' presence beside them in points. Real cards only
 boards, inside a two-sided range around a value computed by hand from the data
 files alone (``~/mtg/tuner-work/cause-graph/impact/arrivals-number-a1/hand.py``,
 ``hand-values.txt``), each with the other reading of the owner's question Q4
-(untimed) beside it."""
+(untimed) beside it. Slice A2 (repeating reanimation, the design's B2.2): the
+hand values of ``impact/arrivals-number-a2/hand.py`` (``hand-values.txt``), from
+the data files and the shared machinery's uses (``machinery.json``)."""
 
 from __future__ import annotations
 
@@ -22,6 +24,7 @@ from mtg_utils._analysis.links import arrivals_impact
 from mtg_utils._analysis.links.arrivals_impact import (
     ALL_GRAVEYARDS,
     BEGINS,
+    CAPPED,
     EXILED_FIRST,
     HAND,
     ITSELF,
@@ -31,14 +34,16 @@ from mtg_utils._analysis.links.arrivals_impact import (
     MIX_STATED,
     NARROWING_UNREAD,
     NONCREATURE_PUT,
+    ONCE,
     OPPOSING_BODIES,
     OWN_EXILE,
-    REPEATING,
     TIMED,
+    WATCHED,
     Arrived,
     Events,
     arrivals,
     input_line,
+    link_arrivals,
     link_word,
 )
 from mtg_utils._analysis.links.deaths import card_leave_links
@@ -199,7 +204,10 @@ def test_animate_dead_reads_the_stock_and_marks_its_aura():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Sun Titan", REPEATING),
+        # "Whenever an opponent sacrifices a nontoken permanent or discards a
+        # permanent card, you may put that card from a graveyard onto the
+        # battlefield under your control": the card the trigger watched
+        ("Tergrid, God of Fright // Tergrid's Lantern", WATCHED),
         ("Bloodghast", ITSELF),
         ("Show and Tell", HAND),
         ("Living Death", EXILED_FIRST),
@@ -262,6 +270,134 @@ def test_a_bound_the_file_holds_stays_sized():
         got = arrivals(test_card(name), LIMITED)
         assert got.yours_creature.value > 0
         assert not [w for w, _u in got.left if w.startswith(NARROWING_UNREAD)]
+
+
+# ── a repeating reanimation (slice A2, the design's B2.2) ───────────────────────
+#: hand-values.txt of slice A2: (board) -> (your arrivals, presence points), after
+#: the delivered share (and the condition value for Meren's "otherwise" arm).
+_REPEAT_HAND = {
+    # "At the beginning of your end step, choose target creature card in your
+    # graveyard. If that card's mana value is less than or equal to the number
+    # of experience counters you have, return it to the battlefield": your
+    # graveyard at the END, held back by its condition, so counted once
+    "Meren of Clan Nel Toth": {
+        "limited": (0.3291, 3.3165),
+        "commander": (0.3564, 3.5542),
+    },
+    # "At the beginning of your upkeep, put target creature card from a
+    # graveyard onto the battlefield under your control": any graveyard
+    "Portal to Phyrexia": {"limited": (0.7903, 6.8303), "commander": (1.7911, 15.3734)},
+    # "{B}{B}{B}, Pay 3 life: Put target creature card from a graveyard onto
+    # the battlefield under your control": an activation at the use-rate table
+    "Chainer, Dementia Master": {
+        "limited": (0.2530, 2.2736),
+        "commander": (0.5605, 5.0903),
+    },
+    # "At the beginning of your upkeep, you may return target creature card from
+    # your graveyard to the battlefield ... Exile it at the beginning of the
+    # next end step": its stay ends with the turn, presence 0; the cap binds
+    "Dawn of the Dead": {"limited": (0.9202, 0.0), "commander": (1.6449, 0.0)},
+}
+
+
+@pytest.mark.parametrize(
+    ("name", "board"),
+    [(name, b) for name, rows in _REPEAT_HAND.items() for b in rows],
+)
+def test_a_repeating_reanimation_by_hand(name, board):
+    """Each use by the shared machinery takes ``min(p(t), left / out)`` times its
+    uses, the uses together at most ``left`` (the supply's mean as each copy
+    arrives plus its creature refill a round, less the arrivals taken)."""
+    want_cards, want_points = _REPEAT_HAND[name][board]
+    got = arrivals(test_card(name), _BOARDS[board])
+    assert _near(got.yours_creature.value, want_cards)
+    assert want_points - 0.02 < got.presence.value < want_points + 0.02
+    assert got.theirs_creature.value == got.yours_noncreature.value == 0
+    assert got.left == ()
+    assert CAPPED in got.yours_creature.why
+    assert (ONCE in got.yours_creature.why) == (name == "Meren of Clan Nel Toth")
+
+
+def test_any_graveyard_pools_yours_and_each_opponents():
+    """Portal to Phyrexia's "from a graveyard": a use finds a target where yours
+    or any opponent's holds one, and its cap pools yours and each opponent's,
+    more than yours alone."""
+    card = test_card("Portal to Phyrexia")
+    (link,) = (link for link in card_enter_links(card) if not link_word(link))
+    assert (link.zone_whose, link.repeatable) == ("any", True)
+    turn = len(COMMANDER.reaches) - 1
+    limited = arrivals_impact._cap(card, LIMITED, "any", "start")(turn)[0]
+    alone = arrivals_impact._cap(card, LIMITED, "yours", "start")(turn)[0]
+    assert alone < limited
+
+
+def _lifted(monkeypatch):
+    """The cap lifted: every graveyard holds more than any use takes."""
+    real = arrivals_impact._cap
+
+    def cap(card, board, side, moment):
+        at = real(card, board, side, moment)
+        return lambda turn: (float("inf"), at(turn)[1])
+
+    monkeypatch.setattr(arrivals_impact, "_cap", cap)
+
+
+def test_the_cap_binds_and_never_lets_events_past_the_supply(monkeypatch):
+    """Dawn of the Dead returns one card each upkeep of yours; on Commander its
+    uses (2.39 a copy) outrun what your graveyard gains (the supply's mean as it
+    arrives plus its refill a round): the cap holds it to 1.645 arrivals from
+    1.971 uncapped (hand-values.txt), and its arrivals never pass the supply plus
+    the refill the card's games gather."""
+    card = test_card("Dawn of the Dead")
+    capped = arrivals(card, COMMANDER).yours_creature.value
+    last = len(COMMANDER.reaches) - 1
+    there, _out = arrivals_impact._cap(card, COMMANDER, "yours", "start")(last)
+    share = arrivals_impact.inputs_value("delivered_share")
+    assert capped / share <= there + 1e-12
+    _lifted(monkeypatch)
+    lifted = arrivals(card, COMMANDER).yours_creature.value
+    assert _near(lifted, 1.9709)
+    assert capped < lifted - 0.3
+
+
+def test_the_cap_carries_across_a_cards_links():
+    """B2.9: Archpriest of Shadows' own combat-damage trigger and the one its
+    backup grants return from the same graveyard: read together their uses take
+    at most what it holds (the cap's last turn), less than each read alone."""
+    card = test_card("Archpriest of Shadows")
+    links = [link for link in card_enter_links(card) if not link_word(link)]
+    assert len(links) == 2
+    assert all(link.repeatable for link in links)
+    together = sum(r.cards for r in arrivals_impact._repeating(links, card, LIMITED))
+    alone = sum(
+        arrivals_impact._repeating([link], card, LIMITED)[0].cards for link in links
+    )
+    last = len(LIMITED.reaches) - 1
+    there, _out = arrivals_impact._cap(card, LIMITED, "yours", "start")(last)
+    assert 0 < together <= there + 1e-12 < alone
+
+
+def test_a_watched_card_stays_unsized():
+    """Tergrid returns the card its trigger watched (an opponent's sacrificed or
+    discarded card), not the graveyard supply's average card: 0 with its word."""
+    card = test_card("Tergrid, God of Fright // Tergrid's Lantern")
+    for board in (LIMITED, COMMANDER):
+        got = arrivals(card, board)
+        assert got.events() == Events()
+        assert {w for w, _u in got.left} == {WATCHED}
+
+
+def test_a_one_shot_beside_a_repeating_link_is_unmoved():
+    """U.S.S. Reliant's enter trigger (a one-shot timed at its arrival) reads as
+    slice A1 reads it, with no cap; its combat-damage return is the repeating
+    one."""
+    card = test_card("U.S.S. Reliant, From Hell's Heart")
+    links = [link for link in card_enter_links(card) if not link_word(link)]
+    assert sorted(link.repeatable for link in links) == [False, True]
+    for link in links:
+        read = link_arrivals(link, card, COMMANDER)
+        assert read.events.yours_creature > 0
+        assert (CAPPED in read.marks) == link.repeatable
 
 
 # ── the switches (the owner's questions Q3 and Q4) ──────────────────────────────
