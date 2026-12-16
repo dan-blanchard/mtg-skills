@@ -18,16 +18,19 @@ from mtg_utils._analysis.links.cast_turn import cost_feature
 from mtg_utils._analysis.links.counter_impact import (
     LIFTED_STATUS,
     MEASURED_OWN,
+    MODE_COST,
     NOT_LIFTED_COST,
     NOT_LIFTED_PERMANENT,
     PROTECTION,
     Curve,
+    counter_cost,
     lift,
     lift_cells,
     lifted_casts,
     model_known_answer,
     spells_stopped,
 )
+from mtg_utils._analysis.links.countering import card_countering_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED, counter_input
 from mtg_utils.testkit import test_card
 
@@ -196,6 +199,36 @@ def test_a_card_whose_first_castable_turn_is_not_its_mana_value(name, feature):
         got = spells_stopped(card, board)
         assert got.measured.value == got.inferred.value == 0
         assert {w for w, _verb in got.left} == {NOT_LIFTED_COST}
+
+
+@pytest.mark.parametrize(
+    ("board", "measured", "inferred"),
+    [
+        # "Spree" + "{1}{U} — Counter target spell." on {U}: the counter mode's
+        # whole cost 3, MODAL's inflow at 3 (lambda 1.009570; 1.011738 at its own)
+        (BRAWL, 0.323749, 0.124461),
+        # lambda 1.402506 (1.357741 at its own inflow: 0.435400 + 0.164932)
+        (COMMANDER, 0.435933, 0.162764),
+    ],
+)
+def test_a_spree_counter_is_lifted_at_its_counter_modes_whole_cost(
+    board, measured, inferred
+):
+    """G198 (spree, CR 702.172a: the mode's cost is an additional cost): the copies
+    become castable as a counter at the mode's whole cost, read by structure
+    (``card_modal_mode_costs``); the lift reads its group's inflow there, its casts
+    still its own. Hand values: ``fix-round/hand_fix.py``, ``hand-fix.txt``."""
+    card = test_card("Three Steps Ahead")
+    (link,) = [link for link in card_countering_links(card) if link.mode is not None]
+    assert counter_cost(card, link) == 3
+    assert cost_feature(card) == ""
+    got = spells_stopped(card, board)
+    assert measured - _TOL < got.measured.value < measured + _TOL
+    assert inferred - _TOL < got.inferred.value < inferred + _TOL
+    assert f"{MODE_COST}: 3" in got.measured.why
+    limited = spells_stopped(card, LIMITED)
+    assert 0.320680 - _TOL < limited.measured.value < 0.320680 + _TOL
+    assert not any(m.startswith(MODE_COST) for m in limited.measured.why)
 
 
 @pytest.mark.parametrize("name", ["Counterspell", "Counterflux", "Mana Leak"])

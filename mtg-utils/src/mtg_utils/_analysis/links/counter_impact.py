@@ -57,7 +57,11 @@ and the opponents a round are stated), marked with the group's known answer
 opponent a round on the board's own timing, never added, never counted. Not
 lifted (the design's A2.1d), each 0 with its word: PERMANENT
 (:data:`NOT_LIFTED_PERMANENT`) and a card whose first castable turn is not its
-mana value (:data:`NOT_LIFTED_COST`, :func:`cast_turn.cost_feature`).
+mana value (:data:`NOT_LIFTED_COST`, :func:`cast_turn.cost_feature`). A
+counter whose mode asks a cost of its own (spree, CR 702.172a; tiered,
+702.183a) is lifted at that mode's WHOLE cost, read by structure
+(:func:`counter_cost`, G198): its group's inflow there (:func:`lift_curve`),
+else :data:`NOT_LIFTED_COST`.
 
 Read by nothing. This module holds no number but 0 and 1: every value comes
 from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`).
@@ -66,11 +70,11 @@ from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`).
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
-from mtg_utils._analysis.links.cast_turn import cost_feature
+from mtg_utils._analysis.links.cast_turn import cost_feature, mode_cost
 from mtg_utils._analysis.links.countering import (
     CounterArm,
     CounteringLink,
@@ -104,9 +108,14 @@ RETURNING = "unsized: a counter that returns the spell (C3)"
 #: A2.1d), is not lifted.
 NOT_LIFTED_PERMANENT = "unsized: not lifted: a counter on a permanent (A2.1d)"
 #: There, a card whose first castable turn is not its mana value
-#: (:func:`cast_turn.cost_feature`: convoke, delve, a pitch, foretell ...): the
-#: model's inflow is its mana value's.
+#: (:func:`cast_turn.cost_feature`: convoke, delve, a pitch, foretell ...), or a
+#: counter mode's whole cost where its group has no supported inflow
+#: (:func:`mode_inflow`): the model's inflow is its mana value's.
 NOT_LIFTED_COST = "unsized: not lifted: its first castable turn is not its mana value"
+#: The mark a lifted counter whose mode asks a cost of its own carries (spree, CR
+#: 702.172a; tiered, 702.183a: G198): the lift reads its group's inflow at the
+#: counter's whole cost, which follows.
+MODE_COST = "lifted at its counter mode's whole cost, its group's inflow there"
 #: A NARROWED counter whose arms are not a creature counter's: the group's
 #: measured stop share is its creature counters' (the review of C1, D), so it
 #: waits on slice C4 (narrowed arms), own curve or not.
@@ -368,6 +377,55 @@ def curve_of(card: dict, group: str, value: int) -> Curve:
 # ── the lift (slice C2) ───────────────────────────────────────────────────────
 
 
+def counter_cost(card: dict, link: CounteringLink) -> int:
+    """The mana the counter itself asks: its face's mana value, and for a mode
+    that asks a cost of its own (spree, CR 702.172a; tiered, 702.183a:
+    :func:`cast_turn.mode_cost`) that cost on top (G198: Three Steps Ahead's
+    counter mode, {U} plus {1}{U})."""
+    value = face_value(card, link)
+    extra = None if link.mode is None else mode_cost(card, link.card, link.mode)
+    return value + extra if extra else value
+
+
+def mode_inflow(
+    card: dict, link: CounteringLink, group: str
+) -> tuple[int, Mapping[str, Any] | None] | None:
+    """For a counter whose mode asks a cost of its own (:func:`counter_cost` above
+    its face's mana value): its whole cost and the group's inflow at it
+    (``inflow_by_mv``, the share first castable each own turn at that mana value,
+    used inside the lift only), ``None`` for the inflow where the group has no
+    supported cell there; ``None`` for any other counter."""
+    whole = counter_cost(card, link)
+    if whole == face_value(card, link):
+        return None
+    entry = counter_input()["groups"][group]
+    cell = entry["by_mv"].get(str(whole))
+    supported = cell is not None and cell_supported(cell)
+    return whole, entry["inflow_by_mv"].get(str(whole)) if supported else None
+
+
+def lift_curve(
+    card: dict, link: CounteringLink, group: str, curve: Curve, board: Board
+) -> Curve:
+    """The curve a link reads on ``board``: ``curve``; lifted, for a counter whose
+    mode asks a cost of its own, with the group's inflow and never castable share
+    at its whole cost in place of its own (:func:`mode_inflow`, marked
+    :data:`MODE_COST`): the copies become castable as a counter only then. Its
+    casts are its own still (limited's, every mode's)."""
+    got = None if _measured_board(board) else mode_inflow(card, link, group)
+    if got is None:
+        return curve
+    whole, inflow = got
+    if inflow is None:
+        return curve
+    return replace(
+        curve,
+        inflow=inflow["a"],
+        never=inflow["never_castable"],
+        marks=(*curve.marks, f"{MODE_COST}: {whole}"),
+    )
+
+
 def _turns() -> range:
     """The own turns the curves run over (``meta.turns``)."""
     turns = counter_input()["meta"]["turns"]
@@ -520,9 +578,18 @@ def link_word(
     if not _measured_board(board):
         if group == PERMANENT:
             return NOT_LIFTED_PERMANENT
-        if card is not None and cost_feature(card):
+        if card is not None and (
+            cost_feature(card) or _mode_cost_unread(card, link, group)
+        ):
             return NOT_LIFTED_COST
     return ""
+
+
+def _mode_cost_unread(card: dict, link: CounteringLink, group: str) -> bool:
+    """A counter whose mode asks a cost of its own where its group has no
+    supported inflow at the whole cost (:func:`mode_inflow`)."""
+    got = mode_inflow(card, link, group)
+    return got is not None and got[1] is None
 
 
 def counters_creature_spells(link: CounteringLink) -> bool:
@@ -629,6 +696,7 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
             left.append((word, link.verb))
             continue
         curve = curve_of(card, group, face_value(card, link))
+        curve = lift_curve(card, link, group, curve, board)
         measured, inferred = link_parts(link, curve, group, board)
         if best is None or measured.value > best[0].value:
             best = (measured, inferred, curve)
@@ -658,7 +726,9 @@ def link_measured(card: dict, link: CounteringLink, board: Board) -> Part:
     if word:
         return Part(why=(word,))
     curve = curve_of(card, group, face_value(card, link))
-    return link_parts(link, curve, group, board)[0]
+    return link_parts(link, lift_curve(card, link, group, curve, board), group, board)[
+        0
+    ]
 
 
 def link_word_alone(card: dict, link: CounteringLink, board: Board) -> str:
@@ -672,6 +742,7 @@ __all__ = [
     "ABILITIES",
     "LATER",
     "LIFTED_STATUS",
+    "MODE_COST",
     "NARROWED_ARMS",
     "NOT_LIFTED_COST",
     "NOT_LIFTED_PERMANENT",
@@ -684,6 +755,7 @@ __all__ = [
     "Curve",
     "Part",
     "cell_supported",
+    "counter_cost",
     "counter_group",
     "counters_creature_spells",
     "curve_of",
@@ -691,12 +763,14 @@ __all__ = [
     "group_of_links",
     "lift",
     "lift_cells",
+    "lift_curve",
     "lift_mark",
     "lifted_casts",
     "link_measured",
     "link_parts",
     "link_word",
     "link_word_alone",
+    "mode_inflow",
     "model_casts",
     "model_known_answer",
     "own_card",

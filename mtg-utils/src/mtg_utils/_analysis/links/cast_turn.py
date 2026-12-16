@@ -143,14 +143,18 @@ def sweep_cast_turn(card: dict, link: DeathLink, board: Board) -> tuple[float, s
         # unit among the spell's units (Cloud's Limit Break's third tier,
         # Omnislash, {3}{W}: the fifth review)
         tree = next((t for t in trees if t.name == link.card), trees[0])
-        costs = tree.card_modal_mode_costs
         spells = [
             i
             for i, unit in enumerate(tree.units)
             if unit.origin == "ability" and unit.kind == "Spell"
         ]
-        if link.unit_index in spells and spells.index(link.unit_index) < len(costs):
-            first = printed + costs[spells.index(link.unit_index)]
+        extra = (
+            mode_cost(card, link.card, spells.index(link.unit_index))
+            if link.unit_index in spells
+            else None
+        )
+        if extra is not None:
+            first = printed + extra
             why = "its tier's cost"
     elif link.own_condition and "Kicker" in keywords:
         kicker = _kicker_value(card)
@@ -219,6 +223,20 @@ def cost_feature(card: dict) -> str:
     if discount not in (commander_cost.STATUS_NONE, commander_cost.STATUS_NO_IR):
         return "a cost reduction of its own"
     return ""
+
+
+def mode_cost(card: dict, face: str, mode: int) -> int | None:
+    """The mana value of the cost mode ``mode`` of face ``face`` asks beyond the
+    face's own mana cost, ``None`` where its modes carry no cost of their own:
+    spree (CR 702.172a, "as an additional cost to cast this spell, pay the costs
+    associated with those modes": Three Steps Ahead's counter mode, {1}{U}) and
+    tiered (CR 702.183a). Read off the face's ``card_modal_mode_costs`` (the
+    card-root ``modal.mode_costs``), ``mode`` the mode's index among the face's
+    spell units."""
+    trees = trees_for(dict(card))
+    tree = next((t for t in trees if t.name == face), trees[0] if trees else None)
+    costs = tree.card_modal_mode_costs if tree is not None else ()
+    return costs[mode] if 0 <= mode < len(costs) else None
 
 
 def miracle_cost(card: dict) -> float | None:
