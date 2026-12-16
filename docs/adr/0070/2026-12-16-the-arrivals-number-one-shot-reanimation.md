@@ -448,3 +448,30 @@ cards across its tokens.
 
 AS FIRST BUILT (against main 8774b7af's baseline, `coverage-summary.txt`): covered +74
 cards (+0.47% of play weight).
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-arrivals-number-a1.md`) with six hand recomputations
+  from the file, each equal to the code's (Reanimate 0.7218 arrivals and 7.379 points on
+  limited, 0.8164 and 8.358 on Commander; Animate Dead 0.7631 / 7.988; Exhume yours 0.6571,
+  theirs 0.6657, on Commander 0.7645 and 2.3173; Ashen Powder 0.6368 / 6.233), and its
+  verification of two fix rounds, by a reviewer who did not write the slice: MERGE AFTER TEXT
+  FIXES, then NOT YET on one point (31 noncreature puts read a supply that is mostly creature
+  cards), then MERGE.
+- The owner's decisions of 2026-12-16: the arrivals number is EVENTS WITH THE WORTH BESIDE,
+  never summed; a one-shot reanimation is TIMED; on Commander OWN TIMING, CARRIED WORTH (as
+  built); and the standing rule on borrowed figures (a figure is used only for the kind of
+  card it was measured on: the coordinator's G192 confirmed): 55 narrowed puts, 31 noncreature
+  puts and 5 "all graveyards" cards read 0 with their words.
+- The measurement behind the file (`impact/graveyard-supply/`): planned, its plan
+  independently checked, run, re-derived blind and reconciled exactly (a draw-side flaw
+  found by the re-derivation and fixed: 0.468863).
+- The merge gate on `a2a8a1e3` (on main `dc6b44ce`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447 cards
+  (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland cards covered by a number 34.2% to 34.5% of cards
+  (3,806 to 3,849) and 40.0% to 40.2% of play weight: 43 cards newly covered (28 from unread:
+  Zombify, Helping Hand; 15 from partly: Unearth), none leaving; unread 12.9% to 12.6%.
+- Nothing reads `arrivals`.
+
