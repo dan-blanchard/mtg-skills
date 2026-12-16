@@ -9894,6 +9894,25 @@ def _self_tap_node(node: object) -> bool:
     )
 
 
+def life_to_enter_untapped(unit: AbilityUnit) -> int | None:
+    """The life a player may pay to have the card enter untapped, where
+    declining taps it ("As this land enters, you may pay 2 life. If you don't,
+    it enters tapped" — Hallowed Fountain; 3 — The Black Gate; CR 119.4: a
+    player pays life only with the life to pay): a ``MayCost`` replacement
+    (:func:`taps_itself_entering` with ``declinable``) whose cost is a
+    ``PayLife`` of a fixed amount, read from the tree. ``None`` for any other
+    (a behold, a sacrifice; Multiversal Passage's choice before it)."""
+    mode = getattr(unit.node, "mode", None)
+    if tag_of(mode) != "MayCost" or not taps_itself_entering(unit, declinable=True):
+        return None
+    cost = getattr(mode, "cost", None)
+    if tag_of(cost) != "PayLife":
+        return None
+    amount = getattr(cost, "amount", None)
+    value = getattr(amount, "value", None)
+    return value if tag_of(amount) == "Fixed" and isinstance(value, int) else None
+
+
 def entry_condition(unit: AbilityUnit) -> object | None:
     """The condition a replacement states, its own or else its instruction's
     ("enters tapped unless you control two or more basic lands" — Vernal Fen),

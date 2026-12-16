@@ -817,7 +817,13 @@ def test_a_lands_tapped_entry_is_a_number_of_its_replacement():
     assert cv.card_class(_abilities("Azorius Guildgate")) == "covered (the land drop)"
 
 
-def test_a_shock_lands_tapped_entry_says_the_owners_question():
+def test_a_shock_lands_tapped_entry_says_the_owners_decision():
     (link,) = _repl("Hallowed Fountain")["links"]
     assert link["state"] == "unsized"
-    assert link["why"].startswith("the owner's question 4")
+    assert link["why"].startswith("the owner's decision 2")
+
+
+def test_a_conditional_lands_tapped_entry_is_unsized_as_played():
+    (link,) = _repl("Glacial Fortress")["links"]
+    assert link["state"] == "unsized"
+    assert link["why"].startswith("as played: measured only")

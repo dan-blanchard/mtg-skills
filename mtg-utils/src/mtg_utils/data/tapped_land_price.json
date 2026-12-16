@@ -19,10 +19,10 @@
  "carried": "CARRIED to Brawl and Commander, direction not known: higher curves push use(t) up, more mana rocks and longer games push it down (report section 4, 7)",
  "per": "mana per land drop: one mana times the chance it had a use, on the user's own turn t and the opponent's turn after it (a tapped land untaps at its controller's next untap step, CR 502.3)",
  "population": "two-player limited (17Lands replays, every strict game of 26 sets); own turns with exactly one land played, that land basic (use) or enters tapped with no condition (as_played); the HELD-OUT cut: no nonland mana source of the user's in play (card_groups.c2a3e5fb mana_source), the check's author's ruling; the all-turns figure beside it",
- "read": "use",
+ "read": "as_played",
  "reads": {
-  "use": "THE FORCED PRICE (the owner's question 5, the recommended reading, pending his answer): the share of untapped land drops on which all land mana was spent",
-  "as_played": "the share of tapped-land drops spending every mana the other lands made (>= L(t) - 1): the price on the turns players chose; at own turn 1 it is 1 by construction (L(1) - 1 = 0) and has no meaning, so a reading of it takes use(1) there"
+  "as_played": "THE PRICE (the owner's decision 1 of 2026-12-16, 'As played'): the share of tapped-land drops spending every mana the other lands made (>= L(t) - 1), weighted by the turns tapped lands were really played on (tapped_drop_share); at own turn 1 it is 1 by construction (L(1) - 1 = 0) and has no meaning, so the number reads use(1) there (stated: the ceiling)",
+  "use": "THE FORCED PRICE, printed beside as the ceiling: the share of untapped land drops on which all land mana was spent, for a land played on any land drop"
  },
  "plan_turns": 10,
  "info_turns": "own turns past 10: the run's INFO rows, the same path outside the plan's turns, carried beside; past the last row, its last value",
@@ -228,6 +228,29 @@
    "20": 2018
   }
  },
+ "tapped_drop_share": {
+  "1": 0.383838,
+  "2": 0.079357,
+  "3": 0.082542,
+  "4": 0.094316,
+  "5": 0.085332,
+  "6": 0.074257,
+  "7": 0.058752,
+  "8": 0.044151,
+  "9": 0.032052,
+  "10": 0.0225,
+  "11": 0.015248,
+  "12": 0.01019,
+  "13": 0.006595,
+  "14": 0.004182,
+  "15": 0.002667,
+  "16": 0.001645,
+  "17": 0.001052,
+  "18": 0.000659,
+  "19": 0.00041,
+  "20": 0.000255
+ },
+ "tapped_drop_share_note": "q(t): the share of unconditional tapped-land drops (K1, the held-out cut, tapped_drops) made on own turn t, over own turns 1..20: the turns tapped lands were really played on, the weights of the as-played price",
  "conditional": {
   "sub_any": {
    "kind": "UnlessControlsSubtype",

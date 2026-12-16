@@ -1727,6 +1727,27 @@ def tapped_entries(tree: ConceptTree) -> tuple[TappedEntry, ...]:
     return tuple(out)
 
 
+#: The layouts whose second face the card reaches only by transforming or
+#: flipping it (CR 712.2, 712.11): never played as a land drop.
+_TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
+
+
+def land_drop_faces(record: dict) -> list[ConceptTree]:
+    """The faces of ``record`` played as a land drop (CR 305.2): a face tree of
+    the card (not a made token's) that is a land, never one the card reaches
+    only by transforming (a modal double-faced card's land face is played as a
+    land with that face up, CR 712.12)."""
+    faces = str(record.get("name") or "").split(" // ")
+    turned = record.get("layout") in _TURNED_LAYOUTS
+    return [
+        tree
+        for tree in trees_for(dict(record))
+        if tree.name in faces
+        and tree.is_type("Land")
+        and not (turned and tree.name != faces[0])
+    ]
+
+
 def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool:
     """Whether a land enters untapped in ``deck``, for an automatic add: with no
     "enters tapped" of its own, or one the player may pay to skip (a shock

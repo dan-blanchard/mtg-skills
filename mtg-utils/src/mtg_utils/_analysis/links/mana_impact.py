@@ -82,6 +82,7 @@ from mtg_utils._analysis.links.impact import (
 )
 from mtg_utils._analysis.links.labels import makes_mana
 from mtg_utils._analysis.links.mana import (
+    NO_PRICE_WORDS,
     TAPPED_ENTRY,
     ManaLink,
     card_land_costs,
@@ -989,27 +990,45 @@ def mana_made(
 
 # ── the price of a land entering tapped ─────────────────────────────────────
 
-#: Which of the measured file's prices the number reads (the owner's question
-#: 5; ``data/tapped_land_price.json``'s ``read``): ``use``, the FORCED price,
-#: the share of untapped land drops on which all land mana was spent (the
-#: recommended reading), or ``as_played``, the share of tapped-land drops
-#: spending every mana the other lands made (the price on the turns players
-#: chose; at own turn 1 the file's as-played is 1 by construction, so it reads
-#: ``use`` there). The census prints both.
-TAPPED_PRICE_READ: str = "use"
+#: Which of the measured file's prices the number reads (the owner's decision
+#: 1 of 2026-12-16, "As played"; ``data/tapped_land_price.json``'s ``read``):
+#: ``as_played``, the share of tapped-land drops spending every mana the other
+#: lands made, weighted by the turns tapped lands were really played on
+#: (:func:`tapped_drop_turns`); or ``use``, the FORCED price, the share of
+#: untapped land drops on which all land mana was spent, over every land drop
+#: alike (:func:`land_drop_turns`): the ceiling, printed beside. Read when a
+#: price is computed (a ``read`` of ``None``), not bound at import.
+TAPPED_PRICE_READ: str = "as_played"
 
 
-def tapped_price_on(turn: int, read: str = TAPPED_PRICE_READ) -> float:
+def _read(read: str | None) -> str:
+    return TAPPED_PRICE_READ if read is None else read
+
+
+def tapped_price_on(turn: int, read: str | None = None) -> float:
     """One mana's use on your own turn ``turn`` and the opponent's turn after
     it (a land played tapped untaps at its controller's next untap step, CR
     502.3), in mana per land drop, from ``data/tapped_land_price.json``
-    (``card_classify.tapped_land_price``): :data:`TAPPED_PRICE_READ`'s table,
-    measured on limited's own turns 1..10, the run's INFO rows past them,
-    past the last its last value; ``as_played`` at turn 1 reads ``use``."""
+    (``card_classify.tapped_land_price``): the read's table
+    (:data:`TAPPED_PRICE_READ`), measured on limited's own turns 1..10, the
+    run's INFO rows past them, past the last its last value. ``as_played`` at
+    own turn 1 reads ``use``: the file's as-played share is 1 by construction
+    there (the other lands' mana, L(1) - 1 = 0, is always all spent), no
+    measurement; the forced share is its ceiling (stated)."""
     price = tapped_land_price()["price"]
-    table = price["as_played" if read == "as_played" and turn > 1 else "use"]
+    table = price["as_played" if _read(read) == "as_played" and turn > 1 else "use"]
     turns = sorted(int(t) for t in table)
     return float(table[str(min(max(turn, turns[0]), turns[-1]))])
+
+
+def tapped_drop_turns() -> tuple[tuple[int, float], ...]:
+    """``(turn, q)``: the share of unconditional tapped-land drops made on own
+    turn ``t`` (the file's ``tapped_drop_share``: K1 drops on the held-out cut,
+    own turns 1..20; measured on limited, carried to Brawl and Commander): the
+    turns tapped lands were really played on, which the as-played price is
+    weighted by."""
+    share = tapped_land_price()["tapped_drop_share"]
+    return tuple(sorted((int(t), float(q)) for t, q in share.items()))
 
 
 def land_drop_turns(board: Board) -> tuple[tuple[int, float], ...]:
@@ -1040,18 +1059,38 @@ def _entry_keys(card: dict) -> dict[str, str]:
 
 
 def tapped_entries_price(
-    links: list[ManaLink], card: dict, board: Board, read: str = TAPPED_PRICE_READ
+    links: list[ManaLink], card: dict, board: Board, read: str | None = None
 ) -> float:
-    """The mana ``card``'s tapped entries cost over a game: on each own turn
-    ``t`` it is played on (:func:`land_drop_turns`), the chance it enters
-    tapped, ``1 - u(t)``, times that turn's price (:func:`tapped_price_on`),
-    negative. ``u(t)`` is the chance every one of ``links`` lets it enter
-    untapped (``card_classify.untapped_on`` of each, multiplied, as
-    ``card_classify.untapped_chance`` reads them); a link with a word (a shock
-    land's, a land a card's own text takes a land with: ``mana.SHOCK_WORD``,
-    ``BOUNCE_WORD``) prices nothing."""
+    """The mana ``card``'s tapped entries cost over a game, negative.
+
+    AS PLAYED (:data:`TAPPED_PRICE_READ`, the owner's decision 1):
+    ``-sum_t q(t) x as_played(t)`` (:func:`tapped_drop_turns`,
+    :func:`tapped_price_on`), for a land that always enters tapped (a link
+    with no word: ``card_classify.ALWAYS``), the one kind it was measured on;
+    a link whose tapped entry has a condition or a rule carries
+    ``mana.AS_PLAYED_WORD`` and prices nothing (the owner's decision 13).
+
+    FORCED (``use``, the ceiling): on each own turn ``t`` the land is played on
+    (:func:`land_drop_turns`), the chance it enters tapped, ``1 - u(t)``,
+    times that turn's forced price; ``u(t)`` the chance every one of
+    ``links`` lets it enter untapped (``card_classify.untapped_on`` of each,
+    multiplied, as ``card_classify.untapped_chance`` reads them).
+
+    A link with a word of ``mana.NO_PRICE_WORDS`` (a shock land's, another
+    paid skip, a land a card's own text takes a land with) prices nothing
+    under either read."""
+    if _read(read) == "as_played":
+        if not any(not link.unpriced for link in links):
+            return 0.0
+        return -sum(
+            q * tapped_price_on(turn, "as_played") for turn, q in tapped_drop_turns()
+        )
     keys = _entry_keys(card)
-    read_keys = [keys.get(link.ability, "") for link in links if not link.unpriced]
+    read_keys = [
+        keys.get(link.ability, "")
+        for link in links
+        if not NO_PRICE_WORDS & set(link.unpriced)
+    ]
     if not read_keys:
         return 0.0
     opponents = board.opponents
@@ -1060,25 +1099,32 @@ def tapped_entries_price(
         untapped = 1.0
         for key in read_keys:
             untapped *= untapped_on(key, turn, opponents=opponents)
-        total += share * (1.0 - untapped) * tapped_price_on(turn, read)
+        total += share * (1.0 - untapped) * tapped_price_on(turn, "use")
     return -total
 
 
 def tapped_entry_price(
-    link: ManaLink, card: dict, board: Board, read: str = TAPPED_PRICE_READ
+    link: ManaLink, card: dict, board: Board, read: str | None = None
 ) -> float:
     """One tapped-entry link's own price (:func:`tapped_entries_price` of it
-    alone): ``-sum_t P(played on t) x (1 - u(t)) x price(t)``."""
+    alone)."""
     return tapped_entries_price([link], card, board, read)
 
 
-def tapped_entry_status(link: ManaLink, card: dict, board: Board) -> str:
-    """How one tapped-entry link's price stands on ``board``: the worse of the
+def tapped_entry_status(
+    link: ManaLink, card: dict, board: Board, read: str | None = None
+) -> str:
+    """How one tapped-entry link's price stands on ``board``: as played, the
     price's (``data/tapped_land_price.json``'s ``boards``: measured on
-    limited, carried to Brawl and Commander) and its chance's
+    limited, carried to Brawl and Commander); forced, the worse of that and
+    its chance's
     (``card_classify.untapped_status``: measured, carried, stated, or a
     rule's, which adds none)."""
     price = str(tapped_land_price()["boards"][board.name])
+    if _read(read) == "as_played":
+        # the as-played price reads no chance: q(t) and as_played(t) are the
+        # file's, measured on limited and carried to the other boards
+        return price
     chance = untapped_status(_entry_keys(card).get(link.ability, ""), board.name)
     rank = ("stated", "carried", "measured")
     return min((price, chance), key=lambda s: rank.index(s) if s in rank else 3)
