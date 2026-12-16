@@ -118,3 +118,23 @@ THE KIT: the coverage dump was stopped at its start because the machine's free d
 13 GB, under the standing rules' 15 GB line (`body-slice-4c/dump-stopped-low-disk.log`; the
 fall was not this slice's: its quick dump had been deleted); the headline is the
 coordinator's to take at the gate.
+
+### Merged (2026-12-16)
+
+- The owner's decision of 2026-12-16 ("own timing, carried worth") is built; it overturns the
+  coordinator's G190 (2), which carried the card's whole limited total.
+- The independent review (`drafts/review-body-slice-4c.md`), by a reviewer who did not write
+  the slice: MERGE AFTER TEXT FIXES, the wording applied. Four hand values equal the code's
+  (Brawl / Commander: Goblin Guide 1.138821 / 1.113161; Stormbreath Dragon 2.361520 /
+  2.507020; Ball Lightning 2.860713 / 2.873452; Broadside Bombardiers 0.999310 / 1.012213);
+  limited is bit for bit unchanged.
+- The merge gate on `e4e3ac55` (on main `21bbbfe5`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447 cards
+  (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with this
+  slice's own kit): no card changes class (41.8% of played nonland weight by a number).
+- FOR THE OWNER (listed above, nothing built): whether a body's lasting PRESENCE should
+  follow the same rule on Brawl and Commander; the reviewer recommends keeping it carried
+  until a Commander stay per copy is measured.
+- Nothing reads `arrival_attack`.
+
