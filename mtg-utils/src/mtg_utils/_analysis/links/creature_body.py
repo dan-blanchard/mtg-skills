@@ -46,6 +46,7 @@ from mtg_utils._analysis.links.supplies import entering_counters
 from mtg_utils._card_ir.crosswalk.reads import (
     UPKEEP_COST_KEYWORDS,
     OwnHandicap,
+    enters_tapped_itself,
     lets_itself_attack,
     normalised_keyword_name,
     own_static_handicaps,
@@ -94,6 +95,10 @@ class CreatureBody:
     #: ``conditionally`` (a condition, a cost or an event: Novice Knight,
     #: Wall of Wonder), ``""`` (none).
     attacks_with_defender: str = ""
+    #: It enters the battlefield tapped whatever else holds
+    #: (``reads.enters_tapped_itself``): it cannot attack on its arrival turn
+    #: (CR 508.1a: the chosen attackers must be untapped).
+    enters_tapped: bool = False
 
     @property
     def size(self) -> int | None:
@@ -173,6 +178,7 @@ def card_body(card: dict) -> CreatureBody:
         reach=_REACH in keywords,
         keywords=frozenset(keywords),
         attacks_with_defender=lets_itself_attack(tree),
+        enters_tapped=enters_tapped_itself(tree),
     )
     if body.size is None:
         return replace(body, unread=STAR_SIZE)
