@@ -16,64 +16,75 @@ on"). Nothing reads `mana_made` or `life_moved`, so no lane, row, need page or s
 The review of the first slice (`drafts/review-tapped-land-number.md`, C, D and J) set how
 the as-played price must be read.
 
-**The file** (`data/tapped_land_price.json`, re-pinned, sha256 `bd10c47b…216f`). It is
-written by `tapped_land_inputs.py` from the same run outputs, and now holds:
+**The file** (`data/tapped_land_price.json`, re-pinned, sha256 `1fdfff26…d9c4`). It is
+written by `tapped_land_inputs.py` from the run's own outputs, and now holds:
 - `read` `as_played`;
 - `tapped_drop_share` q(t): the K1 tapped-land drops on the held-out cut, by own turn
-  1..20, over their sum (q(1) 0.3838, q(2) 0.0794, q(3) 0.0825, q(4) 0.0943, …).
+  1..20, over their sum (q(1) 0.3838, q(2) 0.0794, q(3) 0.0825, q(4) 0.0943, …);
+- `conditional_as_played`, from the run's section 8 (`conditional_played.csv`, sha256 in
+  `provenance`), per conditional kind:
+  - its tapped share T_k (tapped drops over drops, on the cut);
+  - by own turn, r_k(t) (the turn mix of its TAPPED drops) and a(t), the as-played share the
+    number reads, each cell marked.
 
-Every measured figure is as before; the known answer use(4) = 0.612784 is unchanged.
+The known answers: use(4) = 0.612784, unchanged; and a_k(4) for the life-total lands =
+15,514 of 29,648 = 0.523273, re-derived blind and equal
+(`rederive-tapped-conditional/answer.txt`, which prints it rounded up, 0.523274). The script
+asserts both.
 
 **The as-played price** (`mana_impact.tapped_entries_price`, `TAPPED_PRICE_READ`
 `as_played`, read when a price is computed, no longer bound at import).
 
-For a land that ALWAYS enters tapped (key `ALWAYS`):
+- **A land that always enters tapped** (key `ALWAYS`): `price = - sum_t q(t) x as_played(t)`.
+- **A conditional kind with measured rows** (`card_classify.as_played_row`):
 
-    price = - sum_t q(t) x as_played(t)
+      price_k = - T_k x sum_t r_k(t) x a_k(t)
 
 | input | what it is | status |
 |---|---|---|
-| q(t) | the turns tapped lands were really played on | measured on limited, carried to Brawl and Commander |
-| as_played(t) | of tapped-land drops on own turn t, the share spending every mana the other lands made (two turns), the held-out cut | measured on limited, carried |
-| own turn 1 | the file's as-played is 1 by construction (L(1) - 1 = 0); the number reads use(1) = 0.2416, the forced share | stated, the ceiling |
+| q(t) | the turns unconditional tapped lands were really played on | measured on limited, carried to Brawl and Commander |
+| as_played(t) | of those drops on own turn t, the share spending every mana the other lands made (two turns), the held-out cut | measured, carried |
+| T_k | the kind's share of drops that entered tapped | measured, carried |
+| r_k(t) | the turn mix of the kind's TAPPED drops | measured, carried |
+| a_k(t) | the as-played share on the kind's tapped drops on own turn t | measured, carried |
+| own turn 1, every kind | the as-played share is 1 by construction (L(1) - 1 = 0); the number reads use(1) = 0.2416, the forced share | stated |
 
-The price is -0.3397 mana on every board; it would be -0.2469 with turn 1 read at 0.
+**Why this form.** Its inputs are all the run's own section-8 rows, on one cut. The other
+form the runner offers, `- sum_t q_k(t) x (1 - u_k(t)) x a_k(t)`, is the same number on the
+same cut, since q_k × (1 − u_k) = T_k × r_k. But it would invite reading u_k from the board's
+chance (`card_classify.untapped_on`, section 1b, over every drop), a second population.
+r_k(t) already holds the chance of entering tapped, so (1 − u) is never multiplied in again.
+A land that always enters tapped is the same form with T = 1 and r = q.
 
-The weights are q(t), not P(t). As-played is what tapped lands cost on the turns players
-chose, so it belongs with those turns (the review, C). The forced price, use(t) over P(t),
-the spread of every land drop, is the no-choice ceiling. It stays computable
+**Turn 1 is a stated reading.** The as-played share there is 1 by construction, so the number
+reads the forced use(1). The other reading, 0 at turn 1, gives -0.2469 for an unconditional
+land (against -0.3397). q(1) is 0.38 of the unconditional tapped drops, and r_k(1) is 0.92
+of a slow land's and 0.69 of a check land's, so turn 1 weighs heavily.
+
+**A thin turn cell** (under 2,000 tapped drops, the run's line) reads the kind's a_k pooled
+over its own turns 2..20 (marked "thin" in the file). The run's own merge rule, its pooled
+a_k, counts turn 1's by-construction 1: for example 0.934 for the slow lands against 0.164
+over turns 2..20. So it is printed beside and not read. A kind under 2,000 tapped drops in
+all would be unsized; none of the ten measured kinds is.
+
+Two kinds are thin even pooled, but marked and read:
+- the slow lands: 1,134 tapped drops on turns 2..20;
+- the "unless you control a basic land" lands: 349.
+
+**Which kinds are sized.**
+- **Ten conditional kinds read their own rows:** check (`sub_any`), fast (`other_le`), slow
+  (`other_ge`), reveal, the creature lands' "if you control two or more other lands"
+  (`if_other_ge`), a basic land, a legendary creature, an Equipment, a Mount or Vehicle, and a
+  player at 13 or less life.
+- **These have no row and read 0** with `mana.AS_PLAYED_WORD` (the owner's decision 13):
+  - the battle lands;
+  - the bond lands;
+  - Starting Town;
+  - the starting-player lands;
+  - the 26 lands whose condition is read nowhere.
+
+The forced price (P(t) × (1 − u(t)) × use(t)) stays computable as the ceiling
 (`read="use"`) and is printed beside every value below.
-
-**A conditional land: STOPPED, unsized.** The as-played share was measured only on lands
-that always enter tapped. A conditional land's tapped drops are not that kind of card
-(decision 13), and the run's tables cannot answer for them:
-- the per-set `agg` tables give a kind's `asp` over its met and unmet drops pooled;
-- the `cond` tables hold no spending.
-
-The proposed formula, which does not multiply the chance twice:
-
-    price_k = - sum_t r_k(t) x (1 - u_k(t)) x a_k(t)
-
-| input | what it is | in the file? |
-|---|---|---|
-| r_k(t) | the kind's own drops by own turn, as played | yes (`conditional.drops_by_turn`) |
-| u_k(t) | the kind's measured untapped share on those drops | yes |
-| a_k(t) | the as-played share on the kind's own UNMET (tapped) drops | NO: one more pass of `tl.py` |
-
-The proposal with K1's as_played(t) standing in for a_k(t), shown and NOT built:
-
-| land | proposal | forced ceiling, limited |
-|---|---|---|
-| check land | -0.0781 | -0.1023 |
-| fast land | -0.1602 | -0.2483 |
-| slow land | -0.0587 | -0.1504 |
-| reveal land | -0.1817 | -0.2338 |
-| Den of the Bugbear | -0.2049 | -0.3582 |
-
-Until then, every land whose tapped entry has a condition or a rule carries
-`mana.AS_PLAYED_WORD` and reads 0 as played. That is the check, fast, slow, reveal and
-creature lands, the bond lands, Starting Town, the starting-player lands and the 26 lands
-read as always tapped.
 
 **The shock land's life** (`life.ENTRY_PAYMENT`, `life_impact.entry_payment`). The rules:
 - CR 119.4: a player may pay life "only if their life total is greater than or equal to the
@@ -83,7 +94,8 @@ read as always tapped.
 The link:
 - one `pay` link of surface `replacement` per land-drop face whose tapped entry the player
   may skip by paying life (`reads.life_to_enter_untapped`: a `MayCost` replacement whose cost
-  is a fixed `PayLife`, the amount read from the tree, and whose decline taps the land);
+  is a fixed `PayLife`, the amount read from the tree, and whose decline taps the land, in
+  its own effect or along its `sub_ability` chain);
 - keyed to the replacement's unit, read as yours, negative:
 
       life = - (life paid) x sum_t P(t) x use(t)
@@ -105,64 +117,83 @@ counted. A paid skip that is no life (Theorist's Sanctum's behold) has `mana.CHO
 and no life link.
 
 **The cards the life link reaches** (`~/mtg/tuner-work/cause-graph/impact/
-tapped-land-number-2/census.txt`): 26 cards, all played.
+tapped-land-number-2/census.txt`): 27 cards, all played.
 
 | cards | life paid | life a game, limited / Brawl / Commander |
 |---|---|---|
-| the ten shock lands (Hallowed Fountain, Watery Grave, Godless Shrine, Steam Vents, Sacred Foundry, Breeding Pool, Stomping Ground, Blood Crypt, Temple Garden, Overgrown Tomb) | 2 | -1.0172 / -1.0059 / -0.9752 |
+| the ten shock lands (Hallowed Fountain, Watery Grave, Godless Shrine, Steam Vents, Sacred Foundry, Breeding Pool, Stomping Ground, Blood Crypt, Temple Garden, Overgrown Tomb) and Multiversal Passage | 2 | -1.0172 / -1.0059 / -0.9752 |
 | The Black Gate and 15 modal double-faced lands (Witch-Blessed Meadow, Fell Mire, Soporific Springs, Agadeem, the Undercrypt …) | 3 | -1.5258 / -1.5089 / -1.4628 |
 
-No nonland has the shape. The life number moved on 25 of the 26: Disciple of Freyalise //
-Garden of Freyalise reads its front face's gain, the better face (the shared summing
-rule). It moved on no other card of the bulk.
+No nonland has the shape. **Multiversal Passage** ("As this land enters, choose a basic
+land type. Then you may pay 2 life. If you don't, it enters tapped"): its replacement is
+`MayCost` `PayLife` 2 whose `decline` repeats the basic-land-type `Choose` and taps the land
+in its `sub_ability`. The second shape is small: `reads.taps_itself_entering` with
+`declinable` now walks the decline's `sub_ability` chain. So the Passage takes the shock
+land's life link and mana word; `enters_untapped` never reads the declinable path.
+
+The life number moved on 26 of the 27. Disciple of Freyalise // Garden of Freyalise reads
+its front face's gain, the better face (the shared summing rule). It moved on no other card
+of the bulk.
 
 **The census** (`census.txt`; scripts beside it). 690 lands have a link.
-- **As played:** 490 are sized at -0.3397 on every board. They are the lands that always
-  enter tapped, less 18 bounce lands at 0 with their word. Played: 280 lands, 15.01% of land
-  play weight. The other 200 read 0.
-- **Forced ceiling:** unchanged from the first slice (a Guildgate -0.5086 / -0.5030 /
-  -0.4876).
-- **`mana_made`** moved on 645 cards, every one with a link, all toward 0. A K1 land moves
-  from the forced to the as-played price; a conditional land moves to 0.
+- **Sized as played:** 594 lands, of which 366 are played (30.48% of land play weight).
+- **Unsized:** 36 played lands, no row for their kind.
+- **Shock lands and bounce lands:** read 0, each with its word.
 
-**Hand values** (`hand-values.txt`: by hand from the file and the boards' `land_drop` and
-`reaches`, not the number's code; the code equal to six places). As played on every board,
-with the forced price beside on limited / Brawl / Commander:
+Mean as played on every board, with the forced on limited beside:
+
+| kind | as played | forced, limited |
+|---|---|---|
+| K1 (with the 18 bounce lands at 0) | -0.3277 | -0.4906 |
+| check land | -0.0776 | -0.1023 |
+| slow land | -0.0748 | -0.1504 |
+| fast land | -0.1385 | -0.2483 |
+| basic land / matching | -0.2088 | -0.2752 |
+| creature land | -0.2076 | -0.3582 |
+| reveal land | -0.1938 | -0.2338 |
+| life total | -0.2659 | -0.4130 |
+
+`mana_made` moved on 645 cards, every one with a link, all toward 0 (the as-played price is
+below the forced on every land). The life number moved on 26 cards and no other.
+
+**Hand values** (`hand-values.txt`: by hand from the file's prices and the run's
+`conditional_played.csv` rows read directly, not the number's code; the code equal to the
+sixth place). As played on every board, with the forced price beside on limited / Brawl /
+Commander:
 
 | land | as played | forced (the ceiling) |
 |---|---|---|
 | Azorius Guildgate | -0.3397 | -0.5086 / -0.5030 / -0.4876 |
-| Glacial Fortress (check) | 0, its word | -0.1023 / -0.1012 / -0.0936 |
-| Spirebluff Canal (fast) | 0, its word | -0.2483 / -0.2447 / -0.2517 |
-| Deserted Beach (slow) | 0, its word | -0.1504 / -0.1491 / -0.1362 |
-| Port Town (reveal) | 0, its word | -0.2338 / -0.2306 / -0.2303 |
+| Glacial Fortress (check) | -0.0776 | -0.1023 / -0.1012 / -0.0936 |
+| Spirebluff Canal (fast) | -0.1385 | -0.2483 / -0.2447 / -0.2517 |
+| Deserted Beach (slow) | -0.0748 | -0.1504 / -0.1491 / -0.1362 |
+| Port Town (reveal) | -0.1938 | -0.2338 / -0.2306 / -0.2303 |
 | Raging Ravine (creature land) | -0.3397 | -0.5086 / -0.5030 / -0.4876 |
-| Den of the Bugbear | 0, its word | -0.3582 / -0.3538 / -0.3513 |
-| Hallowed Fountain | mana 0; life -1.0172 / -1.0059 / -0.9752 | 0 |
-
-The review asked what the Guildgate's as-played price is on q(t): -0.3397. It was -0.3804
-on P(t).
+| Den of the Bugbear | -0.2076 | -0.3582 / -0.3538 / -0.3513 |
+| Hallowed Fountain, Multiversal Passage | mana 0; life -1.0172 / -1.0059 / -0.9752 | 0 |
 
 **The proof.** Everything below is in `~/mtg/tuner-work/cause-graph/impact/tapped-land-number-2/`.
 
 - **Code checks.** Lint, format and `uvx ty check src/` are clean.
-- **The read is unchanged.** The whole-bulk `enters_untapped` proof was re-run
-  (`read_proof.txt`): 354,470 answers, 0 differences, the outputs byte-identical (the first
-  slice's digest).
-- **Suites.** Whole mtg-utils suite: 17,196 passed, 973 skipped. One proof-kit
-  lock-interrupt timing test failed under machine load and passed alone. Whole deck-forge
-  suite: 3,023 passed. Both ran under an empty HOME and cache.
-- **Tests and mutations.** 14 mutations, each caught by its named test (`mutations.txt`).
+- **The read is unchanged.** The whole-bulk `enters_untapped` proof was re-run at
+  f8118aa1 (`read_proof.txt`): 354,470 answers, 0 differences, the outputs byte-identical.
+- **Suites.** Whole mtg-utils suite: 17,200 passed, 973 skipped. One proof-kit
+  lock-interrupt timing test failed under machine load and passed alone, as in the first
+  round. Whole deck-forge suite: 3,023 passed. Both ran under an empty HOME and cache.
+- **Tests and mutations.** 16 mutations, each caught by its named test (`mutations.txt`).
+  Among them: the chance multiplied in twice, T_k dropped, turn 1 read at the file's 1, a
+  conditional kind read at the unconditional price, and the decline chain cut to its first
+  step.
 - **The quick comparison** against baseline `bd63a37f` (`quick-verdict.txt`):
   - "NUMBERS: 35447 cards, 850728 cells; cards moved per value: mana 645";
-  - "LINK FACTS: cards differing 182; mana 182" (the conditional lands' new word);
+  - "LINK FACTS: cards differing 79; mana 79; loose or errored: 0";
   - "LANES: … changed 0";
   - both need boards "per-card values changed 0";
   - the clean samples differ on 0;
   - "QUICK READING: nothing the tuner reads moved".
-- **The life number** is in no dump. The census compares it on every card of the bulk: it
-  moved on the 25 shock and 3-life lands and on no other card.
-- **The standing checks** (`standing-checks-46fcd374.txt`): a/b PASS (40), c PASS.
+- **The life number** is in no dump. The census compares it on every card: it moved on the
+  26 shock and 3-life lands and on no other card.
+- **The standing checks** (`standing-checks-f8118aa1.txt`): a/b PASS (40), c PASS.
 
 **BEFORE ANYTHING READS THIS NUMBER.**
 - The as-played figure comes from limited decks with one to three tapped lands. A deck with
@@ -173,30 +204,44 @@ on P(t).
   decision 3).
 - q(t), as_played(t) and use(t) are limited's, carried. On Commander, the owner's decision
   14 asks for its own timing, which is unmeasured for tapped drops.
-- Turn 1 reads the forced share (stated). A conditional land reads 0 until the next pass.
+- Turn 1 reads the forced share (stated; -0.2469 for an unconditional land with 0 there).
+  The thin cells read their kind's pool over turns 2..20, and two kinds' pools are thin
+  (the slow lands, the basic-land lands).
 
 **What stays known wrong.**
-- Every conditional land is unsized as played (the stop above).
-- Multiversal Passage ("choose a basic land type. Then you may pay 2 life. If you don't, it
-  enters tapped") is a shock land the read misses: its tap is not the `MayCost` decline's
-  own. It has no life link and no tapped-entry link.
+- 36 played lands have no as-played row and read 0, each with its word (the owner's
+  decision 13), by kind:
+  - battle lands (10, "unless you control two or more basic lands"; no drop of the kind in
+    the run's 26 sets): Canopy Vista, Cinder Glade, Eclipsed Steppe, Prairie Stream,
+    Radiant Summit, Scorched Geyser, Smoldering Marsh, Sodden Verdure, Sunken Hollow, Vernal
+    Fen;
+  - bond lands (3, "unless you have two or more opponents"): Morphic Pool, Spectator
+    Seating, Training Center;
+  - starting-player lands (3): Captivating Crossroads, Desert Cenote, Potential Horizon;
+  - Starting Town (1, the run's stated kind: no met test);
+  - a condition the read places nowhere (19 played of the 26): Argoth, Sanctum of Nature;
+    Dedicated, Innovative and Meticulous Commons; Fatehold and Konstrari Annex; Dwarven Mine,
+    Gingerbread Cabin, Idyllic Grange, Mystic Sanctuary and Witch's Cottage (three other
+    lands of a type); the eight Turbulent lands (an opponent's eight lands).
+- The thin-cell rule: a cell under 2,000 tapped drops reads its kind's a_k pooled over turns
+  2..20, not the run's pooled a_k, which counts turn 1's by-construction 1 (slow lands 0.934
+  against 0.164). The slow lands' (1,134 tapped drops) and the basic-land lands' (349) pools
+  are thin even pooled: marked, read.
 - The 15 modal double-faced 3-life lands pay in full, though they are spells some of the
   time.
 - The first slice's known wrongs stand (Captivating Crossroads, the bounce lands, the
   battle lands' share, the typed-three 'never' lands).
 
 **Coverage.** Run with this tree's kit over a full `--noneeds` dump
-(`coverage-summary.txt`), against `bd63a37f`.
+(`coverage-summary.txt`), against `bd63a37f` (main).
 
-- **Lands:** 117 cards changed class (21.65% of land play weight).
-  - +10 covered (7.14%): the shock lands, whose replacement is now A by the life number,
-    input stated.
-  - -105 (14.46%): the conditional lands, whose tapped entry is unsized as played (Deserted
-    Beach, Shattered Sanctum, Shipwreck Marsh, Arena of Glory, Castle Garenbrig).
-  - Net: -7.32% of land play weight.
+- **Lands:** 45 cards changed class (8.81% of land play weight).
+  - +10 covered (7.14%): the shock lands, covered by the life number.
+  - -34 (1.30%): played lands with no as-played row (Starting Town, Mystic Sanctuary,
+    Potential Horizon, Prairie Stream, Witch's Cottage …).
+  - Multiversal Passage moved from unread to partly.
+- **The 105 conditional lands** this follow-up's first round left unsized: 71 came back. The
+  34 that did not are listed by kind above; two of the 36 were not covered on main.
 - **Nonland:** +9 covered (1.00% of nonland weight): the modal double-faced 3-life lands.
-- **Lands now:** covered 2.2% / the land drop 54.3% / partly 41.7% / unread 1.8% of cards
-  (1.0% / 69.0% / 27.5% / 2.5% of play weight).
-
-The conditional lands return to covered once the run's next pass gives their own as-played
-share.
+- **Lands now:** covered 2.2% / the land drop 64.0% / partly 32.4% / unread 1.4% of cards
+  (1.0% / 82.2% / 14.7% / 2.1% of play weight).

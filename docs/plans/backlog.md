@@ -32,30 +32,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   your own) and A2 (a self-exile returned transformed) follow.
 - **The price of a land entering tapped: what its two slices left (ADR-0070's amendments
   "the price of a land entering tapped" and "a tapped land is priced as played, and a
-  shock land pays its life").** A land that always enters tapped reads
-  `-sum_t q(t) x as_played(t)` in `mana_made` (the owner's decision 1; the forced
-  `-sum_t P(t)(1-u(t))use(t)` the ceiling beside); a shock land's life
-  (`-(life) x sum_t P(t) use(t)`) is in `life_moved` (decision 2); nothing reads either
-  number. NEXT: a CONDITIONAL land's as-played price needs one more pass of the run
-  (`impact/tapped-land-price/tl.py`): the as-played share on each conditional kind's own
-  UNMET (tapped) drops, by own turn (the agg pools met and unmet drops; the cond table
-  holds no spending); then `-sum_t r_k(t)(1-u_k(t))a_k(t)` (r_k the kind's own drops by
-  turn, in the file); until then check, fast, slow, reveal, creature-land, bond, Starting
-  Town, starting-player and 'never' lands read 0 with `mana.AS_PLAYED_WORD` (the owner's
-  decision 13). Known wrong: turn 1 reads use(1), the forced share, as the as-played one is
-  1 by construction there (q(1) = 0.38 of tapped drops: -0.2469 with 0 there); q(t) and
-  as_played(t) are limited's on every board (Commander's own tapped-drop timing
-  unmeasured, the owner's decision 14); the figure comes from limited decks with one to
-  three tapped lands (a deck with many drifts toward the forced price: a per-deck plan-value
-  reading later); Multiversal Passage's "choose a basic land type. Then you may pay 2 life"
-  is a shock land the read misses (its tap is not the MayCost decline's own); the 15 modal
-  double-faced 3-life lands pay in full though a spell some of the time (and Disciple of
-  Freyalise's life reads its front face, the better face); Theorist's Sanctum's behold is
-  unread; a modal double-faced card's tapped land face pays the full price; Captivating
-  Crossroads's "first three turns" is not in the tree; a bounce land reads 0 until slice
-  A4; `Board.tapped_land_cost` / `tapped_land_net` stay unread; the unit is mana that had a
-  use, while the rest of `mana_made` counts mana made (the owner's decision 3: never added
-  until rocks are scaled by a measured use share).
+  shock land pays its life").** `mana_made` reads a land's tapped entry as played: a land
+  that always enters tapped `-sum_t q(t) x as_played(t)`, a conditional kind with measured
+  rows `-T_k x sum_t r_k(t) x a_k(t)` (the forced `-sum_t P(t)(1-u(t))use(t)` the
+  ceiling); `life_moved` counts a shock land's life (`-(life) x sum_t P(t) use(t)`);
+  nothing reads either number. Known wrong: turn 1 reads use(1), the forced share, as the
+  as-played one is 1 by construction there (stated; an unconditional land reads -0.2469
+  with 0 there); the slow lands' and the basic-land lands' later turns are thin even
+  pooled; 36 played lands have no row (battle, bond and starting-player lands, Starting
+  Town, the 26 'never' lands) and read 0; q, as_played, T_k, r_k, a_k and use are
+  limited's on every board (Commander's own tapped-drop timing unmeasured, the owner's
+  decision 14); the figure comes from limited decks with one to three tapped lands (a deck
+  with many drifts toward the forced price: a per-deck plan-value reading later); the 15
+  modal double-faced 3-life lands pay in full though a spell some of the time (Disciple of
+  Freyalise's life reads its better front face); Theorist's Sanctum's behold is unread; a
+  modal double-faced card's tapped land face pays the full price; Captivating Crossroads's
+  "first three turns" is not in the tree; a bounce land reads 0 until slice A4;
+  `Board.tapped_land_cost` / `tapped_land_net` stay unread; the unit is mana that had a use,
+  while the rest of `mana_made` counts mana made (the owner's decision 3: never added until
+  rocks are scaled by a measured use share).
 
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
   amendment "the measured keywords of a creature's body", with its fix round 1).**
