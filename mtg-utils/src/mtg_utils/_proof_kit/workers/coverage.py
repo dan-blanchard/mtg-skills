@@ -273,14 +273,26 @@ def _body_keywords(card: dict, body, got) -> dict:
     printed = [
         k for k in sorted(body.keywords) if k in bp.KEYWORD_COLUMNS or k in unread
     ]
-    if got.unread or got.status == "unread":
-        word = f"{PRESENCE}: {got.unread or '0'}"
-        return {"keywords": {}, "keyword_reasons": dict.fromkeys(printed, word)}
-    reasons = {k: f"{PRESENCE}: {bp.HASTE_MARK}" for k in printed if k in unread}
     # haste's arrival-turn attack (body slice 4): a priced attack covers the
     # keyword (its input stated: a product of measured pieces), one priced at 0
     # by a rule keeps that rule's word
     attack = bp.arrival_attack(card, BOARD) if hasattr(bp, "arrival_attack") else None
+    if got.unread or got.status == "unread":
+        word = f"{PRESENCE}: {got.unread or '0'}"
+        # a body unread only because it sacrifices itself still makes its
+        # arrival-turn attack (the fix round's G190): its haste row is covered
+        # by that attack, the body and its other keywords stay unread
+        arrival = (
+            {k: attack.status for k in printed if k == bp.HASTE}
+            if attack is not None and attack.life > 0
+            else {}
+        )
+        return {
+            "keywords": {},
+            "keyword_reasons": {k: word for k in printed if k not in arrival},
+            "arrival": arrival,
+        }
+    reasons = {k: f"{PRESENCE}: {bp.HASTE_MARK}" for k in printed if k in unread}
     haste: dict[str, str] = {}
     if attack is not None:
         for k in [k for k in printed if k == bp.HASTE]:

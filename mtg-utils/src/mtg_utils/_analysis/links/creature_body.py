@@ -99,6 +99,11 @@ class CreatureBody:
     #: (``reads.enters_tapped_itself``): it cannot attack on its arrival turn
     #: (CR 508.1a: the chosen attackers must be untapped).
     enters_tapped: bool = False
+    #: Every drawback its own text puts on its body (:func:`own_drawbacks`, in
+    #: :data:`DRAWBACKS`' order; the first is :attr:`unread`'s word): a body
+    #: whose only one is that it sacrifices itself still makes its arrival-turn
+    #: attack (body slice 4's fix round, the coordinator's G190).
+    drawbacks: tuple[str, ...] = ()
 
     @property
     def size(self) -> int | None:
@@ -188,9 +193,9 @@ def card_body(card: dict) -> CreatureBody:
     if counters < 0 or counters >= (body.toughness or 0):
         return replace(body, unread=SIZE)
     body = replace(body, counters=counters, cant_block=_blocks_never(tree))
-    drawback = own_drawback(tree)
-    if drawback:
-        return replace(body, unread=drawback)
+    drawbacks = own_drawbacks(tree)
+    if drawbacks:
+        return replace(body, unread=drawbacks[0], drawbacks=drawbacks)
     return body
 
 
@@ -242,9 +247,9 @@ def _entering_put(link: DeathLink) -> bool:
     return link.delivery == "replacement" and link.verb == "PutCounter"
 
 
-def own_drawback(tree: ConceptTree) -> str:
-    """The drawback the card's front face puts on its own body
-    (:data:`DRAWBACKS`), ``""`` with none: a sacrifice of itself its own text
+def own_drawbacks(tree: ConceptTree) -> tuple[str, ...]:
+    """The drawbacks the card's front face puts on its own body, in
+    :data:`DRAWBACKS`' order, ``()`` with none: a sacrifice of itself its own text
     forces (:func:`_forced_on_itself` over its leave links) or its upkeep-cost
     keyword's rule makes (``reads.UPKEEP_COST_KEYWORDS``: cumulative upkeep,
     CR 702.24a, whatever it is paid in; champion, CR 702.72a); a shrink of
@@ -254,16 +259,16 @@ def own_drawback(tree: ConceptTree) -> str:
     attacking (:func:`_held_back`; "can't block" alone keeps its presence)."""
     forced = [link for link in leave_links(tree) if _forced_on_itself(tree, link)]
     handicaps = own_static_handicaps(tree)
-    if any(link.route == "sacrifice" for link in forced) or (
-        UPKEEP_COST_KEYWORDS & set(tree.card_keywords)
-    ):
-        return SACRIFICES_ITSELF
-    if any(
-        link.route == "shrink" and not _entering_put(link) for link in forced
-    ) or any(h.kind == "shrink" for h in handicaps):
-        return SHRINKS_ITSELF
-    if any(h.kind == LOSES_CREATURE_TYPE and not h.chosen for h in handicaps):
-        return LOSES_CREATURE_TYPE
-    if any(h.mode != _CANT_BLOCK for h in _held_back(tree)):
-        return CANT_ATTACK
-    return ""
+    found = {
+        SACRIFICES_ITSELF: any(link.route == "sacrifice" for link in forced)
+        or bool(UPKEEP_COST_KEYWORDS & set(tree.card_keywords)),
+        SHRINKS_ITSELF: any(
+            link.route == "shrink" and not _entering_put(link) for link in forced
+        )
+        or any(h.kind == "shrink" for h in handicaps),
+        LOSES_CREATURE_TYPE: any(
+            h.kind == LOSES_CREATURE_TYPE and not h.chosen for h in handicaps
+        ),
+        CANT_ATTACK: any(h.mode != _CANT_BLOCK for h in _held_back(tree)),
+    }
+    return tuple(word for word in DRAWBACKS if found[word])

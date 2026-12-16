@@ -59,6 +59,7 @@ from dataclasses import dataclass, replace
 
 from mtg_utils._analysis.links.creature_body import (
     NOT_A_CREATURE,
+    SACRIFICES_ITSELF,
     CreatureBody,
     card_body,
 )
@@ -356,6 +357,10 @@ MENACE_MARK = "menace: its own measured blocked row"
 FLYING_MENACE_MARK = (
     "flying and menace: the smaller of its two measured blocked rows (stated rule)"
 )
+SACRIFICED_MARK = (
+    "sacrifices itself: the attack comes first (CR 500.1, 512.1, 603.2b), its"
+    " presence unread"
+)
 LIFE_UNIT_MARK = "life points of one opponent, priced by the value layer"
 DASH_MARK = "dash: its haste is the grants family's, not read here"
 #: A kind's first word in the file's blocked rows: a body of neither flying nor
@@ -400,6 +405,21 @@ def arrived(card: dict, board: Board) -> float:
     )
 
 
+def attack_kind(body: CreatureBody) -> str | None:
+    """The kind an attack is read for: the body's (:func:`kind_of`), or, where
+    the body's only drawback is that it sacrifices itself (the family's word,
+    ``creature_body.SACRIFICES_ITSELF``: its forced sacrifice, an upkeep cost's,
+    champion's), the kind it would have with none (the attack is made before the
+    sacrifice: the combat phase comes before the ending phase, CR 500.1, whose
+    end step, CR 512.1, sets off an "at the beginning of the end step" trigger
+    as it begins, CR 603.2b; an upkeep cost's comes on a later turn; the
+    coordinator's G190); ``None`` for every other unread body."""
+    kind = kind_of(body)
+    if kind is None and body.drawbacks == (SACRIFICES_ITSELF,):
+        return kind_of(replace(body, unread=""))
+    return kind
+
+
 def attack_row(kind: str, body: CreatureBody) -> tuple[str, tuple[str, ...]]:
     """The inputs file's blocked row an attacker reads, and its marks: its
     kind's (:func:`blocked_row`), or with printed menace the file's own measured
@@ -440,7 +460,7 @@ def _arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     body = card_body(card)
     if HASTE not in body.keywords:
         return None
-    kind = kind_of(body)
+    kind = attack_kind(body)
     if kind is None:
         return ArrivalAttack(0, UNREAD, reason=body.unread or NOT_A_CREATURE)
     defender = KEYWORD_COLUMNS[_DEFENDER]
@@ -460,6 +480,8 @@ def _arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     strikes = 1 + (_DOUBLE in body.keywords)
     share = arrived(card, board)
     marks = [LIFE_UNIT_MARK, *row_marks]
+    if body.unread:
+        marks.append(SACRIFICED_MARK)
     if _TRAMPLE in body.keywords:
         marks.append(TRAMPLE_MARK)
     return ArrivalAttack(

@@ -507,6 +507,14 @@ def _body(card: dict, rules: Rules) -> Ability | None:
     )
 
 
+#: The sub of a haste row covered by its arrival-turn attack on a body the
+#: presence leaves unread (body slice 4's fix round: it sacrifices itself after
+#: the attack).
+ARRIVAL_ON_UNREAD_BODY = (
+    "A presence: the arrival-turn attack (its body unread: it sacrifices itself)"
+)
+
+
 def _body_keyword(
     card: dict, body: Ability | None, face: str, kw: str
 ) -> Ability | None:
@@ -520,7 +528,9 @@ def _body_keyword(
     it was measured on). Printed lifelink is one of them (the owner's "measured
     figure alone"); a lifelink the card grants, or a combat-damage life trigger, is
     another unit's row and stays the life family's. Printed haste is covered by its
-    arrival-turn attack where that prices it above 0 (slice 4), its input stated.
+    arrival-turn attack where that prices it above 0 (slice 4), its input stated,
+    also on a body left unread only because it sacrifices itself (the worker's
+    ``body.arrival``; :data:`ARRIVAL_ON_UNREAD_BODY`).
     Not covered (Z, with its reason word): a haste that attack prices at 0 or
     leaves unread (the rule's word), and every keyword it knows on a body it leaves
     unread (a drawback, a star or X size: the body's reason word). A
@@ -537,6 +547,21 @@ def _body_keyword(
         status = (b.get("keywords") or {}).get(n)
         if status:
             return replace(body, unit=-1, keyword=kw, input=status)
+    status = (b.get("arrival") or {}).get(n)
+    if status:
+        # a haste priced by its arrival-turn attack on a body left unread (it
+        # sacrifices itself after the attack): the row says so
+        return Ability(
+            face,
+            -1,
+            A,
+            ARRIVAL_ON_UNREAD_BODY,
+            ARRIVAL_ON_UNREAD_BODY,
+            PRESENCE,
+            None,
+            status,
+            keyword=kw,
+        )
     why = (b.get("keyword_reasons") or {}).get(n)
     if why:
         sub = f"Z its number does not count it: {why}"

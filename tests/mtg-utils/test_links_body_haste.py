@@ -25,6 +25,7 @@ from mtg_utils._analysis.links.body_presence import (
     NO_ATTACK_POWER,
     NO_ATTACK_TAPPED,
     NO_LIFE_INFECT,
+    SACRIFICED_MARK,
     STATED_FROM_MEASURED,
     TRAMPLE_MARK,
     UNREAD,
@@ -148,8 +149,8 @@ def test_power_zero_deals_nothing():
 @pytest.mark.parametrize(
     ("name", "reason"),
     [
-        ("Ball Lightning", "sacrifices itself"),
         ("Hazoret the Fervent", "can't attack"),
+        ("Halam Djinn", "shrinks itself"),
         ("Magnivore", "star or X size"),
     ],
 )
@@ -158,6 +159,33 @@ def test_an_unread_body_leaves_its_attack_unread(name, reason):
     attack = arrival_attack(test_card(name), LIMITED)
     assert attack is not None
     assert (attack.life, attack.status, attack.reason) == (0, UNREAD, reason)
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # 6/1 trample haste, mana value 3: 0.83723 x 0.42 x (1 - 0.32281) x 6
+        ("Ball Lightning", 1.428748),
+        # 6/1 haste, sacrificed at the end step unless kicked
+        ("Spark Trooper", None),
+        ("Hellspark Elemental", None),
+    ],
+)
+def test_a_body_that_sacrifices_itself_still_attacks(name, hand):
+    """The coordinator's G190: a body whose only drawback is that it sacrifices
+    itself makes its arrival-turn attack before the end step (CR 500.1, 512.1,
+    603.2b); its presence stays unread."""
+    card = test_card(name)
+    assert card_body(card).drawbacks == ("sacrifices itself",)
+    attack = arrival_attack(card, LIMITED)
+    assert attack is not None
+    assert attack.status == STATED_FROM_MEASURED
+    assert attack.life > 0
+    assert SACRIFICED_MARK in attack.marks
+    if hand is not None:
+        assert hand - _NEAR < attack.life < hand + _NEAR
+    reading = presence(card, LIMITED)
+    assert (reading.unread, reading.value) == ("sacrifices itself", 0)
 
 
 def test_infect_is_no_life():
@@ -203,3 +231,15 @@ def test_the_fact_it_enters_tapped(name, tapped):
     """The body's fact, read off its tree: "This creature enters tapped."
     (``reads.enters_tapped_itself``) is set; a body with no such line is not."""
     assert card_body(test_card(name)).enters_tapped is tapped
+
+
+@pytest.mark.parametrize("name", ["Dandân", "Sea Serpent"])
+def test_the_fact_every_drawback_is_listed(name):
+    """A body keeps every drawback its text puts on it, in the family's order
+    (``creature_body.DRAWBACKS``), so "sacrifices itself" alone is told from
+    "sacrifices itself" beside "can't attack": these can't attack unless the
+    defending player controls an Island, and are sacrificed when you control
+    none."""
+    body = card_body(test_card(name))
+    assert body.drawbacks == ("sacrifices itself", "can't attack")
+    assert body.unread == "sacrifices itself"

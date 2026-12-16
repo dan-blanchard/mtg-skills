@@ -627,12 +627,23 @@ def test_haste_priced_at_nothing_says_why(name, word):
 
 def test_a_keyword_on_an_unread_body_is_not_covered():
     """Ball Lightning sacrifices itself at the end step: a drawback body the
-    number leaves unread, so its Trample and Haste rows are Z with the body's
-    reason word."""
+    number leaves unread, so its Trample row is Z with the body's reason word;
+    its Haste row is covered by the arrival-turn attack, made before the
+    sacrifice (the fix round's G190), and says so."""
     rows = _kw("Ball Lightning")
-    for kw in ("Trample", "Haste"):
-        assert rows[kw].cls == cv.Z, kw
-        assert rows[kw].reasons == ("presence: sacrifices itself",), kw
+    assert rows["Trample"].cls == cv.Z
+    assert rows["Trample"].reasons == ("presence: sacrifices itself",)
+    haste = rows["Haste"]
+    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "stated")
+    assert haste.sub == cv.ARRIVAL_ON_UNREAD_BODY
+
+
+def test_a_haste_on_a_body_that_cannot_attack_is_not_covered():
+    """Hazoret the Fervent can't attack (a drawback besides any sacrifice): its
+    Haste row keeps the body's word."""
+    haste = _kw("Hazoret the Fervent")["Haste"]
+    assert haste.cls == cv.Z
+    assert haste.reasons == ("presence: can't attack",)
 
 
 def test_an_unread_body_is_a_link_no_number_counts():
