@@ -47,6 +47,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
 from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links.cost_changes import CostLink, card_cost_links
 from mtg_utils._analysis.links.deaths import (
@@ -90,6 +91,22 @@ ABILITIES_UNREAD = (
 OWN_ARRIVAL_CAST_TURN = "its own arrival: read by links.cast_turn"
 OWN_ARRIVAL_COMMANDER = "its own arrival: priced by commander_cost"
 OWN_ARRIVAL_UNPRICED = "its own arrival: unpriced"
+#: A keyword the tuner's curve cap prices per deck (``_analysis.costs.
+#: cast_costs``: what THIS deck pays for a self-paying card, undaunted at its
+#: pod's opponents), no number of this family.
+OWN_ARRIVAL_CURVE_CAP = (
+    "its own arrival: priced per deck by the tuner's curve cap (costs.cast_costs)"
+)
+#: Convoke, delve, improvise: part of the card's own cost paid by tapping or
+#: exiling things, no discount; the curve cap prices it per deck.
+PAYS_INSTEAD_CURVE_CAP = (
+    "pays part of its own cost another way: priced per deck by the tuner's "
+    "curve cap (costs.cast_costs)"
+)
+
+#: The keywords ``costs.cast_costs`` reads: its self-paying set (affinity,
+#: convoke, delve, emerge, improvise) and its undaunted arm.
+_CURVE_CAP_KEYWORDS: frozenset[str] = SELF_PAYING_KEYWORDS | {"Undaunted"}
 #: A reason word: the amount is read as a ceiling on what the touched spells'
 #: generic mana allows (CR 118.7a).
 CEILING = "stated: the amount is a ceiling (the touched spells' generic mana unread)"
@@ -311,7 +328,11 @@ def _one_shot_value(card: dict, link: CostLink, board: Board) -> Part:
 def _own_arrival(link: CostLink) -> Part:
     """The card's own discount or pay-instead keyword: no mana here, the arrival
     it changes named by where it is read."""
-    if link.self_read.startswith("count:") and link.counts.startswith(
+    if link.direction == "pay_instead":
+        why = PAYS_INSTEAD_CURVE_CAP
+    elif link.verb in _CURVE_CAP_KEYWORDS:
+        why = OWN_ARRIVAL_CURVE_CAP
+    elif link.self_read.startswith("count:") and link.counts.startswith(
         "ObjectCount:any:Creature"
     ):
         why = OWN_ARRIVAL_CAST_TURN
@@ -470,7 +491,9 @@ __all__ = [
     "NO_OPPOSING_CASTS",
     "OWN_ARRIVAL_CAST_TURN",
     "OWN_ARRIVAL_COMMANDER",
+    "OWN_ARRIVAL_CURVE_CAP",
     "OWN_ARRIVAL_UNPRICED",
+    "PAYS_INSTEAD_CURVE_CAP",
     "RATE_POPULATION",
     "ManaSaved",
     "Part",

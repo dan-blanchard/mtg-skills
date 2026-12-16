@@ -21,7 +21,9 @@ from mtg_utils._analysis.links.cost_impact import (
     NO_OPPOSING_CASTS,
     OWN_ARRIVAL_CAST_TURN,
     OWN_ARRIVAL_COMMANDER,
+    OWN_ARRIVAL_CURVE_CAP,
     OWN_ARRIVAL_UNPRICED,
+    PAYS_INSTEAD_CURVE_CAP,
     RATE_POPULATION,
     group,
     link_status,
@@ -156,8 +158,10 @@ def test_an_ability_reducer_is_unsized_and_counts_the_decks_abilities():
     [
         ("Blasphemous Act", OWN_ARRIVAL_CAST_TURN),
         ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
-        ("Frogmite", OWN_ARRIVAL_UNPRICED),
-        ("Stoke the Flames", OWN_ARRIVAL_UNPRICED),
+        ("Frogmite", OWN_ARRIVAL_CURVE_CAP),
+        ("Stoke the Flames", PAYS_INSTEAD_CURVE_CAP),
+        ("Treasure Cruise", PAYS_INSTEAD_CURVE_CAP),
+        ("Patron of the Kitsune", OWN_ARRIVAL_UNPRICED),
     ],
 )
 def test_a_cards_own_discount_is_its_arrival(name, why):
@@ -201,7 +205,7 @@ def test_the_module_holds_no_number_but_zero_and_one():
         ("Ruby Medallion", ""),
         ("Blasphemous Act", OWN_ARRIVAL_CAST_TURN),
         ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
-        ("Frogmite", OWN_ARRIVAL_UNPRICED),
+        ("Frogmite", OWN_ARRIVAL_CURVE_CAP),
         ("Training Grounds", ABILITIES_UNREAD),
         ("Aura of Silence", NO_OPPOSING_CASTS),
         ("Thalia, Guardian of Thraben", ""),

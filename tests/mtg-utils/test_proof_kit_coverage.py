@@ -631,7 +631,13 @@ def test_the_cost_number_sizes_a_reduction_and_names_its_stated_input():
     ("name", "word"),
     [
         ("Blasphemous Act", "its own arrival: read by links.cast_turn"),
-        ("Frogmite", "its own arrival: unpriced"),
+        (
+            "Frogmite",
+            (
+                "its own arrival: priced per deck by the tuner's curve cap "
+                "(costs.cast_costs)"
+            ),
+        ),
         ("Aura of Silence", "unsized: no opposing cast rate on the board"),
     ],
 )
