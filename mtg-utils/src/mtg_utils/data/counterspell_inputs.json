@@ -55,6 +55,11 @@
    "status": "STATED",
    "why": "a (group, mana value) cell with fewer cards, or one card holding most of its copies, measures that card, not its mana value (A2.1 rule 2); effective cards = 1 / sum of the cards' squared shares of seen copies; 20,000 the body tables' thin floor, reused"
   },
+  "narrowed_split": {
+   "where": "report.txt section 1h, 'NARROWED BY WHAT THE COUNTER ADMITS' (arms.py; its class (a) re-derived blind, equal)",
+   "reader": "slice C4 (narrowed arms)",
+   "what": "the NARROWED group's stop shares by what each counter's arms admit, same definitions, control and two terms as the group's: per single cast on the opponent's turn, MEASURED (a) creature spells only 0.970, (b) noncreature 0.244, (c) instant or sorcery only 0.018 (thin), (d) a noncreature permanent type 0.854, (e) by mana value or power 0.714, (f) other or mixed 0.744; C1 reads the group only where a spell arm names Creature"
+  },
   "lift_tolerance": {
    "per_group_pooled": 0.1,
    "status": "STATED",
@@ -116,7 +121,7 @@
   "sources": [
    {
     "path": "~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/counterspell-inputs.json",
-    "sha256": "e2446a60e847e268d8397e842589d94bf2c292c4a8eda68dd9c892faea175e86",
+    "sha256": "4c92d167fd9b0d322d3e5f9f679bf4d26450bc303ab63341c1ccd750d402f3e0",
     "what": "the run's json (stop shares, readme)"
    },
    {
@@ -288,6 +293,11 @@
     "path": "~/mtg/tuner-work/cause-graph/impact/rederive-counterspell-inputs/answer.txt",
     "sha256": "d72ee0103f5abcd75e5abc0f2c1390349fdc72c04cb9129de2553e33c627cd2e",
     "what": "the independent re-derivation (0.7107)"
+   },
+   {
+    "path": "~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/report.txt",
+    "sha256": "6bd30d355709e106ac0c10075f7fe3125fe4ed56a0c3683d86334eb37363bf78",
+    "what": "the run's report: section 1h, the NARROWED split by what a counter admits (slice C4's input; not read in C1)"
    },
    {
     "path": "~/mtg/tuner-work/cause-graph/impact/rederive-counterspell-faces/answer.txt",

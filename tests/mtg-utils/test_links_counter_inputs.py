@@ -22,7 +22,7 @@ _TURNS = [str(t) for t in range(1, 22)]
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/counterspell_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "051b8752d1945541077e3db7560711e27fa698cfb9280250d74ee49b81142a61"
+        "26eb634fde105609fdddf490ea0017e2a2ffe1feb020a084da41c707bfc4709a"
     )
 
 
