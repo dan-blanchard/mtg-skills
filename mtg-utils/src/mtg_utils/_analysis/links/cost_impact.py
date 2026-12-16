@@ -120,6 +120,14 @@ MINIMUM = "unsized: a floor on a cost: the touched spells' costs unread"
 #: for a different population, your casts of the spells a reducer names.
 RATE_POPULATION = "stated: the cast groups are cast triggers' (a different population)"
 
+#: Why a reduction of coloured mana alone is unsized (``CostLink.coloured_only``):
+#: it saves at most the coloured mana each touched spell asks, which no input
+#: holds.
+COLOURED_ONLY = (
+    "unsized: a reduction of coloured mana alone: the touched spells' coloured "
+    "mana unread"
+)
+
 #: Narrowings no cast group can place: spells that target something, cards an
 #: effect hands a discount to, the spells a casting permission allows.
 _UNPLACED: frozenset[str] = frozenset({"Targets", "Granted", "CastThisWay"})
@@ -238,6 +246,8 @@ def _static_value(card: dict, link: CostLink, board: Board) -> Part:
     amount = _amount(link)
     if amount is None:
         return Part(status="unsized", why=(COUNTED if link.counts else NO_AMOUNT,))
+    if link.coloured_only:
+        return Part(status="unsized", why=(COLOURED_ONLY,))
     which = group(link)
     if not which:
         return Part(status="unsized", why=(NO_GROUP,))
@@ -422,6 +432,8 @@ def link_status(link: CostLink) -> str:
         return NO_GROUP
     if _amount(link) is None:
         return COUNTED if link.counts else NO_AMOUNT
+    if link.coloured_only:
+        return COLOURED_ONLY
     if not group(link):
         return NO_GROUP
     return ""
@@ -485,6 +497,7 @@ def _link_parts(
 __all__ = [
     "ABILITIES_UNREAD",
     "CEILING",
+    "COLOURED_ONLY",
     "COUNTED",
     "MINIMUM",
     "NO_GROUP",

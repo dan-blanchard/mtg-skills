@@ -717,6 +717,10 @@ class CostLink:
     #: still carries its own ``amount``, ``counts`` and ``condition`` (Avatar of
     #: Woe's conditional 6; Bedlam Reveler's ``ZoneCardCount``).
     self_read: str = ""
+    #: Whether a coloured reduction reduces only coloured mana (phase's
+    #: ``ModifyCost.reach`` ``ColoredManaOnly``: "This effect reduces only the
+    #: amount of colored mana you pay").
+    coloured_only: bool = False
     conditional: bool = False
     own_condition: bool = False
     cast_elsewhere: bool = False
@@ -801,6 +805,9 @@ def _self_read(node: object) -> str:
 #: The narrowing token of a change to the Nth spell a player casts each turn.
 NTH_SPELL = "NthSpellThisTurn"
 
+#: phase's ``ModifyCost.reach`` for a reduction of coloured mana alone.
+_COLOURED_ONLY = "ColoredManaOnly"
+
 
 def _nth_spell(condition: object) -> bool:
     """Whether a static's condition only counts the spells cast this turn ("The
@@ -875,6 +882,7 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             ),
             types=types,
             self_read=_self_read(carrier) if own and direction == "reduce" else "",
+            coloured_only=static_mode_field(carrier, "reach") == _COLOURED_ONLY,
         )
     if mode == "ReduceAbilityCost":
         keyword = str(static_mode_field(carrier, "keyword") or "")

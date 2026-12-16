@@ -15,6 +15,7 @@ from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.cost_impact import (
     ABILITIES_UNREAD,
     CEILING,
+    COLOURED_ONLY,
     COUNTED,
     MINIMUM,
     NO_GROUP,
@@ -240,3 +241,14 @@ def test_the_nth_spell_each_turn_is_a_narrowing_not_a_condition(name, group_of):
     got = mana_saved(test_card(name), COMMANDER).yours
     amount = link.amount or 0
     assert got.value == pytest.approx(amount * _casts(name, group_of, COMMANDER))
+
+
+def test_a_reduction_of_coloured_mana_alone_is_unsized():
+    # "Spells of the chosen type you cast cost {W}{U}{B}{R}{G} less to cast.
+    # This effect reduces only the amount of colored mana you pay": it saves at
+    # most each spell's coloured mana, which no input holds
+    (link,) = card_cost_links(test_card("Morophon, the Boundless"))
+    assert link.coloured_only
+    got = mana_saved(test_card("Morophon, the Boundless"), COMMANDER).yours
+    assert got.status == "unsized"
+    assert got.why == (COLOURED_ONLY,)
