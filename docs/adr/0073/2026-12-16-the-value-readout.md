@@ -118,3 +118,21 @@ Nothing here is added up, so none of it moves a swap yet.
 **Consequences.** The next families (arrivals, the count of noncreature removals) each add
 one row with its `read`. The removal, mana-made and token numbers show `unrecorded` until
 they record their inputs' status (the backlog). Nothing in the swap loop reads the readout.
+
+## Merged (2026-12-16)
+
+- The independent review (`drafts/review-value-readout.md`, by a reviewer who did not write
+  the slice) and its two verifications: every item fixed and confirmed; the registry's move
+  classifies 2,000 cards the same with main's kit and with the moved code (0 differences);
+  the last finding (the "alternative" noncreature parts summed into the removal figure
+  passed every test) is closed by a test on Vindicate.
+- The merge gate on `980aa586` (on main `d8b2a147`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447 cards;
+  the source stamp equal; the coverage rows made with the moved registry BYTE-IDENTICAL to
+  the baseline's; CI's checks passed.
+- A quick scoring run (N211 against N210): 0 changed swaps on the 25 precons, the held-out
+  20 and the fresh set: `deck-tune` without `--values` is unchanged.
+- From this merge a link family is declared ONCE, in `_analysis/links/families.py`; a slice
+  that adds a family or a number adds its declaration there, and both the coverage meter and
+  the readout read it.
+
