@@ -45,13 +45,30 @@ def test_a_removal_spell_reads_the_removal_number_by_side():
     card = testkit.test_card("Murder")
     r = _read("Murder")
     parts = _parts(_family(r, "removal"))
-    assert set(parts) == {"theirs", "yours"}
-    for side, fig in parts.items():
-        assert fig.value == im.impact(card, COMMANDER, side)[0]
+    # its own side is what it could take aimed at your own, never a loss
+    assert set(parts) == {"theirs", fm.AIMED_AT_YOUR_OWN}
+    sides = {"theirs": "theirs", fm.AIMED_AT_YOUR_OWN: "yours"}
+    for part, fig in parts.items():
+        assert fig.value == im.impact(card, COMMANDER, sides[part])[0]
         assert fig.unit == fm.CREATURES_REMOVED
         assert fig.status == fm.UNRECORDED
     assert r.coverage == "covered"
     assert r.not_read == ()
+
+
+@pytest.mark.parametrize(
+    ("name", "own"),
+    [
+        # "Exile target creature.": its own side only if you aim it at your own
+        ("Swords to Plowshares", fm.AIMED_AT_YOUR_OWN),
+        # "{U}, Sacrifice this creature: ...": a loss of your own creature
+        ("Glen Elendra Archmage", "yours"),
+    ],
+)
+def test_the_removal_numbers_own_side_says_whether_it_is_a_loss(name, own):
+    parts = _parts(_family(_read(name), "removal"))
+    assert own in parts
+    assert {"yours", fm.AIMED_AT_YOUR_OWN} & set(parts) == {own}
 
 
 def test_a_mana_rock_reads_mana_made():
@@ -92,7 +109,7 @@ def test_a_symmetric_sweep_keeps_its_parts_apart():
     decision 11), never netted; Rest in Peace's graveyards likewise."""
     wrath = _parts(_family(_read("Wrath of God"), "removal"))
     assert wrath["theirs"].value > 0
-    assert wrath["yours"].value > 0
+    assert wrath["yours"].value > 0  # a loss: a sweep takes yours, no aim
     card = testkit.test_card("Rest in Peace")
     rip = _parts(_family(_read("Rest in Peace"), "graveyard"))
     got = gi.graveyard_cards_moved(card, COMMANDER)

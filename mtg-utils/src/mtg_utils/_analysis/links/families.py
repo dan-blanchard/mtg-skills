@@ -342,12 +342,27 @@ def _counter_value(
 
 
 # ── each number's reading of a whole card, part by part (the value readout) ────────
+#: The removal number's own side where every link it counts there is a target its
+#: controller picks (``DeathLink.targeted``): what the card COULD take of yours, aimed
+#: at your own (Swords to Plowshares), an alternative to its opposing side, not a loss.
+AIMED_AT_YOUR_OWN = "yours, if aimed at your own"
+
+
 def _leave_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    return tuple(
-        Figure(side, im.impact(card, board, side)[0], CREATURES_REMOVED)
-        for side in ("theirs", "yours")
+    """The opposing creatures it removes, and your own: a loss where any link it
+    counts there is no target picked (a sweep, a sacrifice), else
+    :data:`AIMED_AT_YOUR_OWN`."""
+    own = im.counted_links(card, share=im.side_share("yours"))
+    aimed = bool(own) and all(link.targeted for link in own)
+    return (
+        Figure("theirs", im.impact(card, board, "theirs")[0], CREATURES_REMOVED),
+        Figure(
+            AIMED_AT_YOUR_OWN if aimed else "yours",
+            im.impact(card, board, "yours")[0],
+            CREATURES_REMOVED,
+        ),
     )
 
 
