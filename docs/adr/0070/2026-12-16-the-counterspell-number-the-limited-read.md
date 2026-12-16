@@ -207,3 +207,30 @@ fix: an unmeasured adventure or split counter is read at its counter face's mana
 which the run now measures so); RETURNING, ability counters, repeating and later counters,
 conditional counters' stated readings (C3); narrowed arms on the lifted boards (C4); ward
 and becomes-target (C5); the exile from the stack (C6).
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-counter-number-c1.md`) with five hand
+  recomputations (each equal to the code's), and its verification of two fix rounds, by a
+  reviewer who did not write the slice: NOT YET twice (a narrowed counter read the
+  creature-dominated group's stop share whatever it could counter: Dispel 0.570 measured
+  stops of permanent spells it cannot counter; then a mana-value arm, Disdainful Stroke,
+  27% over its own measured class), then MERGE AFTER TEXT FIXES, the wording applied.
+- The design (`drafts/design-counter-and-arrivals-numbers.md`, Part A) was revised once,
+  after the builder stopped at the inputs script's fourth known answer: the model for the
+  other boards missed limited's own curve on 16 of 23 rows, so it became a LIFT on
+  limited's figure (slice C2) and the limited read took a support rule. The run was fixed
+  twice on the way (a two-faced card's creature-face casts counted as counter casts; the
+  NARROWED group split by what a counter admits), each fix re-derived blind and equal
+  (0.321060; 0.969846).
+- The merge gate on `3659cec1` (on main `402550f6`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447
+  cards (no scoring run; the counter family is not in the proof kit's link-facts dump:
+  the new `flash` key is shown by the builder's whole-bulk comparison of 816 counter
+  links: the only key that moves, true on 25); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): unchanged (39.4% of played nonland weight): the query's board is
+  Brawl, where every part reads 0 until slice C2; the counter links move from "facts, no
+  number" to "a link no number counts" with their words. On limited 373 cards are sized.
+- Nothing reads `spells_stopped`.
+
