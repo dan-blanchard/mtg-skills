@@ -27,7 +27,7 @@ def _data() -> dict:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/noncreature_supply.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "ac73a65509a571ffc17f9e29563e775b87beb00950ac404e7bfd77be1fc7a418"
+        "302ed3c8e8cfc3fc7d5c3777d26e36b9a7e97c929ad4f58aa449061ad5bd6f54"
     )
 
 
@@ -43,9 +43,10 @@ def test_the_input_says_what_it_is():
     assert "0.319009" in meta["rederived"]
     assert len(meta["sets"]) == 24
     assert meta["turns"] == [1, 20]
-    # every source named with its digest: the 24 sets' states and token
-    # names, the run's json and report, the re-derivation's answer
-    assert len(meta["sources"]) == 2 * 24 + 3
+    # every source named with its digest: the 24 sets' states, token names
+    # and held reading, the run's json and report, the two re-derivations'
+    # answers
+    assert len(meta["sources"]) == 3 * 24 + 4
     assert all(len(s["sha256"]) == 64 for s in meta["sources"])
     assert not any(line.startswith("MISS") for line in _data()["known_answers"])
 
@@ -96,3 +97,35 @@ def test_the_unions_and_the_aura_split():
                 assert mean["aura"] == pytest.approx(
                     mean["aura_rm"] + mean["aura_other"], abs=1e-12
                 )
+
+
+def test_the_held_figure_and_its_single_turn():
+    """Known answer 5: theirs, an artifact or enchantment, the start of own
+    turn: of the games reaching own turn 3, one exists on SOME own turn from 3
+    on in 9,562,075 of 17,005,722; at turn 3 itself in 0.152167."""
+    cell = _data()["held"]["cells"]["theirs"]["ae"]["start"]["3"]
+    assert cell["games"] == 17_005_722
+    assert cell["held"] == pytest.approx(9_562_075 / 17_005_722, abs=1e-12)
+    assert cell["first_at"]["3"] == pytest.approx(0.152167, abs=5e-7)
+
+
+@pytest.mark.parametrize("side", ["theirs", "yours"])
+def test_the_held_cells_hold_together(side):
+    """Every (kind, moment, c): held is the sum of its first-turn shares, at
+    least the single-turn share, and held plus the never shares is one; the
+    instant window sees at least the start of turn."""
+    kinds = _data()["held"]["cells"][side]
+    assert set(kinds) == {"art", "ench", "ae", "pw", "nonbasic", "nlnc", "floor"}
+    for moments in kinds.values():
+        assert set(moments) == {"start", "instant", "end"}
+        for moment, starts in moments.items():
+            assert list(starts) == [str(c) for c in range(1, 9)]
+            for c, cell in starts.items():
+                assert cell["held"] == pytest.approx(sum(cell["first_at"].values()))
+                assert cell["held"] >= cell["first_at"][c]
+                total = (
+                    cell["held"] + cell["never_game_ended"] + cell["never_by_turn_20"]
+                )
+                assert total == pytest.approx(1.0, abs=1e-9)
+                if moment == "instant":
+                    assert cell["held"] >= moments["start"][c]["held"] - 1e-12
