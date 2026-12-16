@@ -88,32 +88,60 @@ repeating trigger, a turned-up morph, an emblem).
 
 ### The limited read
 
-Rule (a): a measured card with at least 2,000 seen copies reads its own curve (`measured
-(own)`); any other card its (group, mana value) cell where supported (HARD 3, MODAL 2 and 3,
+Rule (a): a measured card with at least 2,000 seen copies reads its own curve (`own curve,
+group's share`) (its casts; the stop shares are always the group's: at the floor a share
+of seen copies is within ±0.022 at 95%, `meta.own_floor.sampling_error_95`, more with games
+clustered); any other card its (group, mana value) cell where supported (HARD 3, MODAL 2 and 3,
 NARROWED 2, SOFT 1 and 2), else its group's pooled curve (`carried`); the mana value is the
 counter face's. PERMANENT reads its flash-trigger cards' own curves or their pooled curve
-(98,272 copies). Then MEASURED = Σ opponent-turn casts × the group's measured share per
+(98,272 copies). A NARROWED counter reads the group only as a creature counter
+(`counter_impact.counters_creature_spells`, the review of C1, D): one of its spell arms
+names Creature among its card types (Essence Scatter; Strix Serenade's "artifact, creature,
+or planeswalker"; Stern Scolding), or names no card type and asks only a mana value floor
+(`Cmc:GE:N`: Disdainful Stroke's "mana value 4 or greater", mostly creatures in limited).
+An arm asking no type and nothing else (Highly Illogical's kicked "counter target spell",
+a hard counter's population), a mana value ceiling or exact value (Spell Snare's
+`Cmc:EQ:2`, Minor Misstep's `Cmc:LE:1`), a "non-" type (Negate's `Non:Creature`, Faerie
+Trickery's `Non:Faerie`), a target of the spell's own (Keep Safe's `Targets`) or another
+card type (Dispel's Instant) is not: the link reads 0 with "unsized: narrowed arms (C4)",
+own curve or not, since the share is the group's. Then MEASURED = Σ opponent-turn casts × the group's measured share per
 cast; INFERRED = Σ opponent-turn casts × the inferred share + Σ own-turn casts × the
 own-turn inferred share (PERMANENT's 0). No delivered share; none for a cast elsewhere;
-the one condition value for a condition of the link's own, or another player's decision
-that is not the countered spell's controller's "unless" (CR 118.12a: the shares hold the
-payments made). One cast stops at most one spell: a card reads its best counted link.
+the one condition value for a condition of the link's own, or another player's decision,
+on a carried curve (a cell's or the pool's casts are other cards'). Two stated rules (the
+review of C1, G): an "unless" of the countered spell's controller is no condition (CR
+118.12a; the MEASURED term is an outcome, an opposing permanent spell that never arrived,
+so an opponent who paid is already a non-stop: a further ×0.70 would count it twice); and
+a conditional card read on its OWN curve takes no condition value (its casts already hold
+the condition). One cast stops at most one spell: a card reads its best counted link.
 
 Words, each a link counted 0: "protection: the body family's (M-D)" (ward,
 becomes-target), "no value: a restriction on the card itself" (its own spell or only
 yours), "unread: names nothing on the stack", "unsized: an ability counter (C3)",
 "unsized: a counter that returns the spell (C3)", "unsized: a counter used after its
-permanent's cast (C3)", and on Brawl and Commander every link "unsized: lifted boards wait
+permanent's cast (C3)", "unsized: narrowed arms (C4)", and on Brawl and Commander every link "unsized: lifted boards wait
 on slice C2". An unmeasured adventure or split counter carries the design's mark
 "two-faced: M1 counts the other face (runner's fix)" beside its carried read.
 
 ### The census (`counter-number-c1/census/`)
 
-780 cards hold a counter link (757 legal, 360 played). Sized on limited: 373 (172 played,
-0.028 of play weight): HARD 118 (median 0.424), NARROWED 109 (0.570), SOFT 82 (0.486),
-MODAL 49 (0.299), PERMANENT 15 (0.268); own curves 76, cells 128, pooled 169. Unsized: 407
-(OTHER 307, PERMANENT 95 used later, RETURNING 5); words: protection 273 cards, used later
-95, ability counter 25, no value 8, unread 6, returning 5. Sized on Brawl: 0.
+780 cards hold a counter link (757 legal, 360 played). Sized on limited: 296 (147 played,
+0.022 of play weight): HARD 118 (median 0.424), SOFT 82 (0.486), MODAL 49 (0.299),
+NARROWED 32 (0.570), PERMANENT 15 (0.268); own curves 70, cells 93, pooled 133. Unsized: 484
+(OTHER 307, PERMANENT 95 used later, NARROWED 77 by its arms, RETURNING 5); words:
+protection 273 cards, used later 95, narrowed arms 78, ability counter 25, no value 8,
+unread 6, returning 5. Sized on Brawl: 0. The narrowed rule moved 77 cards from a value to
+0 (`counter-number-c1/movers.txt`, each with its value before), 25 of them played, and no
+other card moved; of the 36 played narrowed counters 11 are kept (Essence Scatter 0.658,
+Glorious Gale 0.597, Long River's Pull 0.569, Essence Capture 0.552, Stern Scolding 0.519,
+Disdainful Stroke 0.480 on their own curves; Exclude, Hornswoggle, Trap Essence, Strix
+Serenade, No Escape 0.570 on the pool) and 25 go unsized: Tale's End, Dovin's Veto,
+Spider-Sense, Highly Illogical, Bind to Secrecy, Keep Safe (0.579, the cell); Force of
+Negation, Spell Snare, Swan Song, Unwind, Dispel, Machinist's Dismissal, Hypnotic Sprite //
+Mesmeric Glare, Louisoix's Sacrifice, Minor Misstep, Faerie Trickery, Fierce Guardianship,
+Not of This World, Rebuff the Wicked, Sapphire Dragon // Psionic Pulse (0.570, the pool);
+Annul 0.501, Consign to Memory 0.462, Negate 0.377, An Offer You Can't Refuse 0.307,
+Hindering Light 0.267 (their own curves): the review's two lists.
 
 ### The hand values (`counter-number-c1/hand.py`, from the file alone)
 
@@ -125,39 +153,48 @@ On limited, measured + inferred: Counterspell (own) 0.460885 + 0.146789; Essence
 
 ### The proof
 
-`test_links_counter_inputs.py`, `test_links_counter_impact.py`, the flash test in
-`test_links_countering.py`, two coverage tests changed (the countering family now has a
-number); sixteen mutations, each failing its test (`counter-number-c1/mutations.txt`). The
-quick comparison against the baseline `c6f919ed` (`counter-number-c1/quick-verdict.txt`):
-nothing the tuner reads moves (numbers, lanes, need pages; LINK FACTS 0 cards, since the
-kit's facts worker dumps the leave, draw, mana and token links, not the counter links).
-The counter links' own facts, every field of every link on the whole bulk, main
-`85873c53` against this branch (`counter-number-c1/linkfacts-compare.txt`): 816 links on
-780 cards, no link added or lost, the `flash` key the only one that moves (true on 25
-links of 25 cards). The standing checks pass (`standing-checks-fcb5535b.txt`).
+`test_links_counter_inputs.py`, `test_links_counter_impact.py` (the hand values, the words,
+the narrowed rule on Dispel, Negate, Essence Scatter and Disdainful Stroke, the condition
+value on Dispelling Exhale's own curve and on Pyroblast's pool, a synthetic cell for the
+support rule, Lunar Force), the flash test in `test_links_countering.py`, the coverage
+tests (the countering family now has a number). Two of the review's mutations survive: the
+card threshold, which no real cell distinguishes, and a PERMANENT with no flash (Lunar
+Force); each is pinned by a test. Twenty-three mutations, each failing its test
+(`counter-number-c1/mutations.txt`). The quick comparison against the baseline `09dff1b6`
+(main `402550f6`; `counter-number-c1/quick-verdict-2.txt`): nothing the tuner reads moves
+(numbers, card basics, lanes, need pages; LINK FACTS 0 cards, since the kit's facts worker
+dumps the leave, draw, mana and token links, not the counter links). The counter links' own
+facts, every field of every link on the whole bulk, main `402550f6` against this branch
+(`counter-number-c1/linkfacts-compare.txt`): 816 links on 780 cards, no link added or lost,
+the `flash` key the only one that moves (true on 25 links of 25 cards). The standing checks
+pass (`counter-number-c1/standing-checks-*.txt`).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-1. On Brawl and Commander it reads 0 until slice C2 lifts limited's read (A7.1); the
+1. 25 of the 36 played narrowed counters are unsized until slice C4, which needs the run's
+   stop share split by what the counter admits (the coordinator is asking the runner for
+   it).
+2. On Brawl and Commander it reads 0 until slice C2 lifts limited's read (A7.1); the
    coverage headline gains nothing in C1, since a 0 is never covered.
-2. MEASURED and INFERRED are separate parts; the inferred stops were never seen.
-3. A measured card reads its own curve "as its decks cast it" (set speed, decks and pilots
+3. MEASURED and INFERRED are separate parts; the inferred stops were never seen.
+4. A measured card reads its own curve "as its decks cast it" (set speed, decks and pilots
    in it, not held); every other card is carried, at its group's average mana value where
    its cell is unsupported; the stop shares are the group's, never a card's own.
-4. Narrow counters read the NARROWED group's level, which its creature counters set:
-   Dispel ("Counter target instant spell") reads 0.570 MEASURED stops though that term
-   counts permanent spells it cannot counter; Spell Snare, Swan Song 0.570; Tale's End,
-   Keep Safe 0.579 (the mv 2 cell). Narrowed arms on limited too are a later slice's.
-5. SOFT's share is carried where opponents hold more mana; an "unless" is no condition
-   on top (built so; the other reading, ×0.70, gives Mana Leak 0.344).
-6. PERMANENT counters used after their permanent's cast have no measured figure (C3).
-7. Hydroblast and Pyroblast ("Counter target spell if it's red", a mode) read MODAL's
-   pooled 0.209; Pact of Negation (mana value 0) HARD's pooled 0.424, its payment unread.
+5. A narrowed counter reads the NARROWED group only where its arms admit creature spells
+   (the group's measured population is about 89% creature-spell counters, its measured
+   share 0.910). Every other narrowed counter is unsized until C4 (narrowed arms), own
+   curve or not, since the share is the group's.
+6. Remand and the returning counters (Memory Lapse, Delay) read 0 with their word, as do
+   PERMANENT counters used after their permanent's cast: no measured figure (C3).
+7. SOFT's share is carried where opponents hold more mana.
+8. Hydroblast and Pyroblast ("Counter target spell if it's red" or blue, a mode) read
+   MODAL's pooled curve at the one condition value (0.209); Pact of Negation (mana value 0)
+   HARD's pooled 0.424, its payment unread.
 
 ### What stays known wrong
 
-The narrow counters of item 4; the two-faced mark's wording (written before the faces fix:
-an unmeasured adventure or split counter is read at its counter face's mana value, which
-the run now measures so); RETURNING, ability counters, repeating and later counters,
+The narrowed counters of item 1 (C4); the two-faced mark's wording (written before the faces
+fix: an unmeasured adventure or split counter is read at its counter face's mana value,
+which the run now measures so); RETURNING, ability counters, repeating and later counters,
 conditional counters' stated readings (C3); narrowed arms on the lifted boards (C4); ward
 and becomes-target (C5); the exile from the stack (C6).
