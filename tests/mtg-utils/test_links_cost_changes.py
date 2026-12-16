@@ -307,3 +307,14 @@ def test_a_card_name_choice_and_an_aura_on_a_player_are_link_facts(name, names, 
     link = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
     assert link.names_a_card is names
     assert link.on_a_player is player
+
+
+@pytest.mark.parametrize(
+    ("name", "spell"),
+    [("Kaervek's Torch", True), ("Sparks Ablaze", True), ("Ruby Medallion", False)],
+)
+def test_a_line_of_an_instant_or_sorcery_says_so(name, spell):
+    # an instant's or sorcery's abilities usually function only while it is on
+    # the stack (CR 113.6): the face's own card types
+    link = next(x for x in card_cost_links(test_card(name)) if x.what == "spells")
+    assert link.on_a_spell is spell

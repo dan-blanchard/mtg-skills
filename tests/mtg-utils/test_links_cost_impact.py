@@ -30,6 +30,7 @@ from mtg_utils._analysis.links.cost_impact import (
     NO_GROUP,
     NO_OPPOSING_CASTS,
     ON_A_PLAYER,
+    ON_A_SPELL,
     ONE_OPPONENT_TURN,
     OPPONENTS_CARRIED,
     OWN_ARRIVAL_CAST_TURN,
@@ -313,6 +314,7 @@ def test_the_module_holds_no_number_but_zero_and_one():
         ("God-Pharaoh's Statue", ""),
         ("Disruptor Flute", NAMED_CARD),
         ("Curse of Silence", ON_A_PLAYER),
+        ("Kaervek's Torch", ON_A_SPELL),
         ("Animar, Soul of Elements", COUNTED),
     ],
 )
@@ -510,3 +512,17 @@ def test_a_double_faced_card_counts_by_its_front_faces_colour():
     every = _by_hand(card, LIMITED, "yours", "all", "1")
     assert got.value == pytest.approx(every / 2)
     assert got.value > 0
+
+
+@pytest.mark.parametrize("name", ["Kaervek's Torch", "Sparks Ablaze"])
+def test_a_static_line_of_an_instant_or_sorcery_is_unsized(name):
+    # CR 113.6: an instant's or sorcery's abilities usually function only while
+    # it is on the stack, so no permanent's stay reads them
+    got = mana_saved(test_card(name), COMMANDER)
+    parts = (got.yours, got.theirs, got.tax_yours, got.tax_theirs)
+    assert any(part.status == "unsized" for part in parts)
+    for part in parts:
+        assert part.value == 0
+        assert part.status in ("", "unsized")
+        if part.status:
+            assert part.why == (ON_A_SPELL,)

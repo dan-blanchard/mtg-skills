@@ -359,6 +359,10 @@ NAMED_CARD = (
     "unsized: a card the card names (a card-name choice the link does not carry)"
 )
 ON_A_PLAYER = "unsized: an Aura on a player: the enchanted player is taxed"
+ON_A_SPELL = (
+    "unsized: a static line of an instant or sorcery: it works while the spell "
+    "is on the stack (CR 113.6), not over a permanent's stay"
+)
 
 
 def kind(link: CostLink) -> str:
@@ -809,8 +813,12 @@ def _negated(part: Part) -> Part:
 def _held(link: CostLink) -> Part | None:
     """A change the link cannot place, held unsized on every part (yours, the
     opponents', a reduction or a tax): the card names a card and the link holds
-    no name narrowing (the change is likely on the named card's spells), or the
-    card is an Aura on a player (the change falls on the enchanted player)."""
+    no name narrowing (the change is likely on the named card's spells), the
+    card is an Aura on a player (the change falls on the enchanted player), or
+    the change is a static line of an instant or sorcery (it works while the
+    spell is on the stack, CR 113.6, so no stay reads it)."""
+    if link.on_a_spell and link.lasts not in ("next_spell", "this_turn"):
+        return Part(status="unsized", why=(ON_A_SPELL,))
     if link.on_a_player:
         return Part(status="unsized", why=(ON_A_PLAYER,))
     if link.names_a_card and not any("Name" in t for t in link.narrowed):
@@ -886,6 +894,7 @@ __all__ = [
     "NO_OPPOSING_COLOUR",
     "ONE_OPPONENT_TURN",
     "ON_A_PLAYER",
+    "ON_A_SPELL",
     "OPPONENTS_CARRIED",
     "OWN_ARRIVAL_CAST_TURN",
     "OWN_ARRIVAL_COMMANDER",

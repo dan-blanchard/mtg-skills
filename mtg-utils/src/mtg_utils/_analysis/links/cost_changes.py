@@ -731,6 +731,10 @@ class CostLink:
     #: Whether the card is an Aura that enchants a player (its enchant filter a
     #: player: CR 303.4e), whose change may fall on that player.
     on_a_player: bool = False
+    #: Whether the change is a line of an instant or sorcery face (its card
+    #: types), whose abilities usually function only while it is on the stack
+    #: (CR 113.6).
+    on_a_spell: bool = False
     conditional: bool = False
     own_condition: bool = False
     cast_elsewhere: bool = False
@@ -1159,6 +1163,7 @@ def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
     out: list[CostLink] = []
     names = _names_a_card(tree)
     on_player = tag_of(tree.card_enchant_filter) == "Player"
+    on_spell = bool(set(tree.card_types) & _SPELL_TYPES)
     for index, unit in enumerate(tree.units):
         key = ability_key(tree, index, unit)
         out.extend(
@@ -1169,11 +1174,16 @@ def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
                 symmetric=link.whose == "each",
                 names_a_card=names,
                 on_a_player=on_player,
+                on_a_spell=on_spell,
             )
             for link in _unit_links(tree, unit)
         )
     return tuple(out)
 
+
+#: The card types whose objects' abilities usually work only on the stack
+#: (CR 113.6).
+_SPELL_TYPES = frozenset({"Instant", "Sorcery"})
 
 #: phase's choice type of a card name.
 _CARD_NAME = "CardName"
