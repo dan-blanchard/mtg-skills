@@ -165,9 +165,7 @@ times the supply's share or mean at the start of that turn.
 
 `impact.py`, `deaths.py` and every file the tuner reads are untouched (the diff adds
 `noncreature_impact.py`, the data file and the coverage worker's leave row); the quick
-comparison against main's baseline `9e64a5ce…`: "QUICK READING: nothing the tuner reads moved, as far as a quick dump can see" (NUMBERS: 35,447 cards, cards moved per value none; LINK FACTS 0 differ; LANES 0 changed; need pages 0 changed on both boards; links code equal to the baseline's; `quick-verdict.txt`). Tests: 19 in
-`test_links_noncreature_impact.py` and 8 in `test_links_noncreature_supply.py`; thirteen
-mutations each fail at least one test (`mutations.txt`). The whole mtg-utils suite: 17,153 passed, 973 skipped, 1 failed, the known SIGINT case `test_an_interrupt_keeps_the_lock_and_starts_nothing[2]` of a suite started as a shell background job (the backlog's entry; it passes alone: 4 passed); the whole deck-forge suite: 3,023 passed. The standing checks (`standing-checks-5b23c026-dirty.txt`): PASS (a/b 40 PASS, c PASS).
+comparison against main's baseline `9e64a5ce…`: "QUICK READING: nothing the tuner reads moved, as far as a quick dump can see" (NUMBERS: 35,447 cards, cards moved per value none; LINK FACTS 0 differ; LANES 0 changed; need pages 0 changed on both boards; links code equal to the baseline's; `quick-verdict.txt`). Tests: 15 tests (20 cases) in `test_links_noncreature_impact.py` and 8 cases in `test_links_noncreature_supply.py`; thirteen mutations each fail at least one test (`mutations.txt`; M13, the use's chance, failed none until its test was added). The whole mtg-utils suite: 17,153 passed, 973 skipped, 1 failed, the known SIGINT case `test_an_interrupt_keeps_the_lock_and_starts_nothing[2]` of a suite started as a shell background job (the backlog's entry; it passes alone: 4 passed); the whole deck-forge suite: 3,023 passed. The standing checks (`standing-checks-5b23c026-dirty.txt`): PASS (a/b 40 PASS, c PASS).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
