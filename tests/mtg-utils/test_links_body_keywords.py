@@ -28,20 +28,21 @@ _HAND = {
     # "Flying, deathtouch, lifelink" 2/3: flying medium
     "Vampire Nighthawk": {
         KIND_SOURCE: 11.959903,
-        "deathtouch": 1.783977,
+        "deathtouch": 1.786407,
         "lifelink": 0.876628,
     },
     # "Trample" 6/6
-    "Colossal Dreadmaw": {KIND_SOURCE: 8.303456, "trample": 0.837300},
+    "Colossal Dreadmaw": {KIND_SOURCE: 8.303456, "trample": 0.837803},
     # "Flying, vigilance" 4/4
-    "Serra Angel": {KIND_SOURCE: 13.702217, "vigilance": 1.184727},
+    "Serra Angel": {KIND_SOURCE: 13.702217, "vigilance": 1.192201},
     # "Double strike" 1/1
     "Fencing Ace": {KIND_SOURCE: 8.853464, "double_strike": 3.881368},
     # "First strike, protection from black" 2/2: first strike yours is "no
-    # rate offered" in every band, so its rent stands on the cautious end
-    "White Knight": {KIND_SOURCE: 8.853464, "first_strike_only": 1.719089},
+    # rate offered" in every band, so its rent stands on each band's cautious
+    # end (fix round 1, G186)
+    "White Knight": {KIND_SOURCE: 8.853464, "first_strike_only": 1.272634},
     # "Defender" 0/4
-    "Wall of Omens": {KIND_SOURCE: 8.853464, "defender": -2.018571},
+    "Wall of Omens": {KIND_SOURCE: 8.853464, "defender": -2.018108},
 }
 
 

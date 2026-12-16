@@ -34,7 +34,7 @@ _RATED = range(1, 13)
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/body_presence.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "32edd515ce6dfd40f426f0bf8e84e5ea388a14d27513ad2ed0006fd43c56835d"
+        "b4afb0f5d1325a6c14545cfe0766347793692d509b6f79c1228eb2e5a005b8ea"
     )
 
 
@@ -74,26 +74,35 @@ def test_every_cell_has_a_rate_a_status_and_a_rent():
 
 @pytest.mark.parametrize("side", _SIDES)
 def test_a_keyword_cell_is_labelled_by_its_band(side):
-    """Body slice 2 (the coordinator's G182): a keyword cell carries its turn
-    band's label; under "no rate offered" it reads the cautious end of its own
-    three routes (the owner's decision 2: the smallest in magnitude where all
-    three share a sign, else 0), under a held label its route B."""
+    """Body slice 2 (the coordinator's G182 and, fix round 1, G186): a keyword
+    cell carries its turn band's label; under "no rate offered" every turn of
+    the band reads the band's cautious end (the owner's decision 2, the figure
+    he was shown), one value, status stated; under a held label the turn's own
+    route B."""
     for keyword, cells in body_presence_input()["keywords"][side].items():
         for t in _RATED:
             cell = cells["turns"][str(t)]
-            band = [cells["turns"][str(u)]["label"] for u in _band_of(t)]
-            assert len(set(band)) == 1, (keyword, t)
+            band = [cells["turns"][str(u)] for u in _band_of(t)]
+            assert len({c["label"] for c in band}) == 1, (keyword, t)
             if cell["status"] == "not identified":
                 assert cell["r"] == 0
-                continue
-            routes = (cell["r_B"], cell["A"], cell["A1"])
-            if cell["label"] == "no rate offered":
+            elif cell["label"] == "no rate offered":
                 assert cell["status"] == "stated"
-                same_sign = all(r > 0 for r in routes) or all(r < 0 for r in routes)
-                expected = min(routes, key=abs) if same_sign else 0
-                assert cell["r"] == pytest.approx(expected, abs=1e-12), (keyword, t)
+                assert {c["r"] for c in band} == {cell["r"]}, (keyword, t)
             else:
                 assert cell["r"] == cell["r_B"], (keyword, t)
+
+
+def test_the_band_cautious_end_is_the_figure_the_owner_was_shown():
+    """The design's example of the owner's decision 2: first strike yours
+    4-6, route B +2.659, A +1.927, A' +1.752: the cautious end +1.752 on each
+    of turns 4, 5 and 6; and turns 2 and 3 no longer above the band's route B
+    (+2.127): the band's +1.477."""
+    cells = body_presence_input()["keywords"]["yours"]["first_strike_only"]["turns"]
+    for t in (4, 5, 6):
+        assert cells[str(t)]["r"] == pytest.approx(1.752, abs=5e-4)
+    for t in (1, 2, 3):
+        assert cells[str(t)]["r"] == pytest.approx(1.477, abs=5e-4)
 
 
 def _band_of(turn: int) -> range:
