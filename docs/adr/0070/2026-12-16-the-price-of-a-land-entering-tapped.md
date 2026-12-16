@@ -82,7 +82,9 @@ and tribal cards; Forests, shock lands and a creature land) and two player count
 copy against the branch's: 0 differences in 354,470 answers, both outputs byte for byte
 equal (`~/mtg/tuner-work/cause-graph/impact/tapped-land-number/read_proof.py`,
 `read_proof.txt`; 57 cards' answers differ across the eight contexts, so every branch was
-taken).
+taken). Re-checked by the reviewer on 717 lands with a replacement x five real precon lists
+and no deck x two player counts, plus `enters_tapped_unconditionally`: 10,038 answers, 0
+differences.
 
 **The link and the formula.** `mana.TAPPED_ENTRY`: one link per tapped entry of a face
 played as a land drop (a land face, not one reached by transforming, never a token's tree),
@@ -111,6 +113,8 @@ as-played is 1 by construction), and question 4 as the shock link's word (its ot
 reading, "the cheaper of the two at a stated life-for-mana rate", needs a rate no file
 holds; the life number has no link for a shock land's payment and its payment arithmetic
 does not take one without a new rule, so the life part is unbuilt).
+`TAPPED_PRICE_READ` is read as a default argument at import: it is a source constant, not
+a run-time switch.
 
 A nonland that enters tapped (Coldsteel Heart; 129 cards with such a replacement, 43 of
 them with a mana number above 0) gets no link: the mana number already holds the card's
@@ -192,6 +196,11 @@ mana number of lands is meant to move and only it moved. The standing checks
 - The conditional kinds' shares are as played (players choose when to play a check land),
   not forced.
 - A bounce land's tapped entry reads 0 until slice A4 nets it with the land it returns.
+- The price counts mana that had a use (the measured use(t)); the rest of `mana_made`
+  counts mana made, which runs two to three times what players were seen to spend. A
+  reader adding a deck's rocks and tapped lands mixes the two units.
+- Forced x P(t) (any land drop alike) is the no-choice upper bound; as-played belongs with
+  the turns tapped lands were really played on (the file's `tapped_drops`), not with P(t).
 
 **What stays known wrong** (the backlog):
 - A modal double-faced card whose land face enters tapped (Bala Ged Recovery // Bala Ged
@@ -203,6 +212,9 @@ mana number of lands is meant to move and only it moved. The standing checks
   planeswalker Commons and Annexes, Taiga Stadium's coloured permanent, Argoth's legendary
   green creature, Mystic Sanctuary and the Cottages' three typed lands, the Turbulent
   lands' opponent's eight lands); `enters_untapped` reads them the same.
+- The 26 'never' lands include typed three-land conditions (Mystic Sanctuary, Witch's
+  Cottage, Gingerbread Cabin, Idyllic Grange, Dwarven Mine) that are mostly met late in a
+  mono-colour deck: their price is an over-read.
 - The battle lands read the slow lands' share (basics counted as lands).
 - `Board.tapped_land_cost` / `tapped_land_net` (E25 item 11a, the same-deck spending gap,
   which the run's INFO 3e calls demand, not price) stay unread.

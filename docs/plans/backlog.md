@@ -23,7 +23,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   reads 0 until slice A4 nets it with its returned land; `P(t)` is stated (any land drop
   alike); `use(t)` and the conditional shares are limited's, carried; two entries on one
   card would multiply (none in the bulk); `Board.tapped_land_cost` / `tapped_land_net`
-  (E25, "demand, not price") stay unread.
+  (E25, "demand, not price") stay unread. From the review: the as-played reading should
+  be weighted by the file's `tapped_drops` turns, not P(t); the typed three-land 'never'
+  lands (Mystic Sanctuary, Witch's Cottage, Gingerbread Cabin, Idyllic Grange, Dwarven
+  Mine) are over-read; the life number of the 14 modal double-faced spells is unchecked
+  beyond the gate's dump; a wider test of `enters_untapped` against the new chance; the
+  price counts mana that had a use while the rest of `mana_made` counts mana made: one
+  unit is needed before a reader adds rocks and tapped lands.
 
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
   amendment "the measured keywords of a creature's body", with its fix round 1).**
