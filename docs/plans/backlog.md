@@ -6,6 +6,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The price of a land entering tapped: what its slice left (ADR-0070's amendment "the
+  price of a land entering tapped").** A land-drop face's tapped entry is a negative mana
+  link (`mana.TAPPED_ENTRY`), priced `-sum_t P(t) x (1 - u(t)) x use(t)` by
+  `mana_impact.tapped_entries_price` (the chance `card_classify.untapped_on`, the price
+  `data/tapped_land_price.json`); `mana_made` reads it past its floor at 0; nothing else
+  reads `mana_made`. Open for the owner: question 5 (the forced price `use(t)`, read now,
+  or the as-played one: `mana_impact.TAPPED_PRICE_READ`; the slow lands' as-played price
+  is under half of the forced) and question 4 (a shock land loses no mana; its 2 life in
+  the share `use(t)` is in no number: the life number has no link for the payment).
+  Known wrong: a modal double-faced card's tapped land face pays the full price (the
+  share played as a land unmeasured: Bala Ged Recovery, Hagra Mauling); Captivating
+  Crossroads's "first three turns" is not in the tree; 26 lands read as always tapped
+  (planeswalker Commons and Annexes, Taiga Stadium, Argoth, the three-typed-land lands,
+  the Turbulent lands); battle lands read the slow lands' share; a bounce land's entry
+  reads 0 until slice A4 nets it with its returned land; `P(t)` is stated (any land drop
+  alike); `use(t)` and the conditional shares are limited's, carried; two entries on one
+  card would multiply (none in the bulk); `Board.tapped_land_cost` / `tapped_land_net`
+  (E25, "demand, not price") stay unread.
+
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
   amendment "the measured keywords of a creature's body", with its fix round 1).**
   `body_presence.presence` adds each printed measured keyword's rent (menace,
