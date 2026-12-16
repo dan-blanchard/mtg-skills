@@ -154,7 +154,11 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
    - (b) the mana it saves on its own cast (amount once, at its cast).
 
 **What the number will need** (do NOT build or measure here):
-- an opposing cast rate by group (THEIRS, TAX_THEIRS; a measurement is running);
+- an opposing cast rate by group (THEIRS, TAX_THEIRS). It now exists as a measurement,
+  not yet an input file: `~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/report.txt`
+  (the opponent casts a spell on 0.67 to 0.84 of its turns, by kind and turn). The tax
+  parts can be sized from it in a later slice, once it is pinned as an input; it is not
+  wired in here;
 - the generic mana of a matching spell, for the ceiling;
 - for ABILITIES, the touched abilities' presence beside the reducer, a per-game
   deck fact, with their use rate (`Board.use_rate`);
@@ -164,8 +168,18 @@ narrow group (the cause: a colour is "narrow" by the cast-trigger rule; absurd 6
 
 **BEFORE ANYTHING READS THIS NUMBER:**
 - settle odd offers 1 and 2 (the group and the ceiling);
-- measure an opposing cast rate (THEIRS, TAX_THEIRS);
+- size THEIRS and TAX_THEIRS from the opposing cast rate once it is a pinned input
+  (`counterspell-inputs/report.txt`);
 - size ABILITIES, or keep it out of any reader;
-- fix the dropped filters (absurd 2, 3) and read a card's drawback (absurd 4);
+- Blood Funnel: its drawback (a noncreature spell countered unless you sacrifice a
+  creature) is a trigger this number does not read. The cause is the number's rule,
+  which reads the reduction alone.
+- Council of the Absolute ("the chosen name"), The Countering Runner ("that would
+  counter a spell") and Chatzuk, Mighty Guitarist ("with banding") read every spell.
+  The cause is phase, which drops the spell filter, so the link holds no narrowing.
+- Vorthos, Steward of Myth and Aang, Master of Elements read five mana a spell. The
+  cause is the number's rule: five coloured symbols are a ceiling, though few spells
+  hold that much, and Vorthos reduces only coloured mana (also a dropped filter, so
+  phase too).
 - price the 361 self-discounts nothing prices, where they matter;
 - STATE the worth of a mana saved (counted apart).
