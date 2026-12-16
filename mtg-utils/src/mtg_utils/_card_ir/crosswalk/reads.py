@@ -9863,23 +9863,34 @@ def drawing_players(unit: AbilityUnit, *, controller_is_you: bool = False) -> st
 _DECLINABLE_MODES = frozenset({"Optional", "MayCost"})
 
 
-def taps_itself_entering(unit: AbilityUnit) -> bool:
+def taps_itself_entering(unit: AbilityUnit, *, declinable: bool = False) -> bool:
     """Whether ``unit`` is a replacement of the card's own that has it enter the
     battlefield tapped ("This artifact enters tapped" — Worn Powerstone; CR
     614.1d: a replacement effect): a ``Moved`` replacement whose instruction
     taps the card itself (``SetTapState`` ``Tap`` of ``SelfRef``), and that the
     player may not decline (:data:`_DECLINABLE_MODES`). Never one that taps or
     untaps other permanents ("Gates you control enter untapped" — Gond
-    Gate)."""
+    Gate). With ``declinable``, one the player may decline too, where the tap is
+    what declining it does ("you may pay 2 life. If you don't, it enters
+    tapped" — Hallowed Fountain: the ``MayCost`` mode's ``decline`` effect)."""
     if unit.origin != "replacement" or replacement_event_tag(unit.node) != "Moved":
         return False
-    if tag_of(getattr(unit.node, "mode", None)) in _DECLINABLE_MODES:
-        return False
-    return any(
-        tag_of(c.node) == "SetTapState"
-        and tag_of(getattr(c.node, "state", None)) == "Tap"
-        and tag_of(getattr(c.node, "target", None)) == "SelfRef"
-        for c in unit.effects
+    mode = getattr(unit.node, "mode", None)
+    if tag_of(mode) in _DECLINABLE_MODES:
+        if not declinable:
+            return False
+        declined = getattr(getattr(mode, "decline", None), "effect", None)
+        if declined is not None and _self_tap_node(declined):
+            return True
+    return any(_self_tap_node(c.node) for c in unit.effects)
+
+
+def _self_tap_node(node: object) -> bool:
+    """A ``SetTapState`` ``Tap`` of the card itself (``SelfRef``)."""
+    return (
+        tag_of(node) == "SetTapState"
+        and tag_of(getattr(node, "state", None)) == "Tap"
+        and tag_of(getattr(node, "target", None)) == "SelfRef"
     )
 
 

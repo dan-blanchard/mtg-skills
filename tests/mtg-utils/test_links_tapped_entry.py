@@ -14,6 +14,27 @@ import hashlib
 import json
 from importlib.resources import files
 
+import pytest
+
+from mtg_utils._card_ir.crosswalk.reads import taps_itself_entering
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.card_classify import (
+    ALWAYS,
+    BASICS,
+    CHOICE,
+    NEVER,
+    OPPONENTS,
+    STARTING,
+    DeckLands,
+    enters_untapped,
+    tapped_entries,
+    tapped_land_price,
+    untapped_chance,
+    untapped_key,
+    untapped_status,
+)
+from mtg_utils.testkit import test_card
+
 # ── The input: the measurement's own output, byte for byte ─────────────────────
 
 
@@ -42,3 +63,128 @@ def test_the_input_holds_the_re_derived_figure():
         "brawl": "carried",
         "commander": "carried",
     }
+
+
+# ── The read: the chance a land enters untapped, beside enters_untapped ─────────
+
+
+def _deck(*names: str) -> DeckLands:
+    return DeckLands.of([test_card(n) for n in names])
+
+
+@pytest.mark.parametrize(
+    ("name", "deck", "multiplayer", "untapped"),
+    [
+        # a shock land: the player's choice (pay 2 life)
+        ("Hallowed Fountain", (), False, True),
+        ("Azorius Guildgate", ("Plains", "Island"), True, False),
+        # a check land: a third of the deck's other lands of a type
+        ("Glacial Fortress", ("Plains", "Island", "Forest"), False, True),
+        ("Glacial Fortress", ("Forest", "Forest", "Forest"), False, False),
+        ("Spirebluff Canal", (), False, True),
+        # a slow land: met (untapped from the third land drop on)
+        ("Deserted Beach", (), False, True),
+        # a battle land: half the deck's other lands basic
+        ("Canopy Vista", ("Plains", "Island"), False, True),
+        ("Canopy Vista", (), False, False),
+        # a bond land: two or more opponents
+        ("Spectator Seating", (), True, True),
+        ("Spectator Seating", (), False, False),
+        ("Den of the Bugbear", ("Mountain",), False, False),
+        ("Forest", (), False, True),
+    ],
+)
+def test_enters_untapped_answers_as_before(name, deck, multiplayer, untapped):
+    """``enters_untapped`` reads the one walk (``tapped_entries``) and answers
+    as it did on main (the whole-bulk proof: ``impact/tapped-land-number/
+    read_proof.txt``, 0 differences in 354,470 answers)."""
+    card = test_card(name)
+    assert enters_untapped(card, _deck(*deck), multiplayer=multiplayer) is untapped
+
+
+@pytest.mark.parametrize(
+    ("name", "key"),
+    [
+        ("Azorius Guildgate", ALWAYS),
+        ("Hallowed Fountain", CHOICE),
+        ("Glacial Fortress", "sub_any"),
+        ("Spirebluff Canal", "other_le"),
+        ("Deserted Beach", "other_ge"),
+        ("Canopy Vista", "basic_ge"),
+        ("Realm of Koh", "basic_any"),
+        ("Minas Tirith", "leg_cre"),
+        ("Country Roads", "mount_vehicle"),
+        ("The Lonely Mountain", "equip"),
+        ("Den of the Bugbear", "if_other_ge"),
+        ("Abandoned Campground", "life_le"),
+        ("Port Town", "reveal"),
+        ("Spectator Seating", OPPONENTS),
+        ("Desert Cenote", STARTING),
+        ("Starting Town", "early:3"),
+        # a condition the read places nowhere: read as tapped
+        ("Taiga Stadium", NEVER),
+        ("Mystic Sanctuary", NEVER),
+    ],
+)
+def test_each_kind_is_read_by_its_structure(name, key):
+    keys = [
+        untapped_key(entry)
+        for tree in trees_for(test_card(name))
+        for entry in tapped_entries(tree)
+    ]
+    assert keys == [key]
+
+
+def test_a_shock_lands_tap_is_what_declining_it_does():
+    """Hallowed Fountain's tap is the ``MayCost`` mode's ``decline`` effect:
+    read only with ``declinable`` (the land passes read it as no tap)."""
+    (entry,) = [
+        e for t in trees_for(test_card("Hallowed Fountain")) for e in tapped_entries(t)
+    ]
+    assert taps_itself_entering(entry.unit, declinable=True)
+    assert not taps_itself_entering(entry.unit)
+    # Echoing Deeps's "you may have this land enter tapped as a copy" is no tap of
+    # its own entry: no bearing
+    assert untapped_chance(test_card("Echoing Deeps"), 2, opponents=1) == 1.0
+
+
+@pytest.mark.parametrize(
+    ("name", "turn", "opponents", "chance"),
+    [
+        ("Starting Town", 3, 1, 1.0),
+        ("Starting Town", 4, 1, 0.0),
+        ("Spectator Seating", 2, 1, 0.0),
+        ("Spectator Seating", 2, 3, 1.0),
+        # tapped only for the starting player: one seat of the game's players
+        ("Desert Cenote", 5, 1, 0.5),
+        ("Desert Cenote", 5, 3, 0.75),
+        ("Azorius Guildgate", 4, 1, 0.0),
+        ("Hallowed Fountain", 1, 1, 1.0),
+        ("Forest", 1, 1, 1.0),
+    ],
+)
+def test_the_rules_chances(name, turn, opponents, chance):
+    assert untapped_chance(test_card(name), turn, opponents=opponents) == chance
+
+
+def test_a_measured_kind_reads_the_file_by_own_turn():
+    measured = tapped_land_price()["conditional"]
+    for turn in (1, 2, 5, 20):
+        assert (
+            untapped_chance(test_card("Glacial Fortress"), turn, opponents=1)
+            == (measured["sub_any"]["untapped_by_turn"][str(turn)])
+        )
+    # past the last turn, the last value
+    assert (
+        untapped_chance(test_card("Spirebluff Canal"), 40, opponents=1)
+        == (measured["other_le"]["untapped_by_turn"]["20"])
+    )
+    # a battle land reads the slow land's share (stated)
+    assert (
+        untapped_chance(test_card("Canopy Vista"), 3, opponents=1)
+        == (measured["other_ge"]["untapped_by_turn"]["3"])
+    )
+    assert untapped_status("other_ge", "limited") == "measured"
+    assert untapped_status("other_ge", "commander") == "carried"
+    assert untapped_status(BASICS, "limited") == "stated"
+    assert untapped_status(ALWAYS, "brawl") == "rule"

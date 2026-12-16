@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import functools
+import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import NamedTuple
+from importlib.resources import files
+from typing import Any, NamedTuple
 
 from mtg_utils._card_ir.crosswalk import (
     BASIC_LAND_TYPE_COLORS,
@@ -14,7 +17,7 @@ from mtg_utils._card_ir.crosswalk import (
     mana_colors,
     normalised_keyword_name,
 )
-from mtg_utils._card_ir.crosswalk.core import AbilityUnit
+from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 from mtg_utils._card_ir.crosswalk.reads import (
     LandSearch,
     TypedMirrorNode,
@@ -1601,29 +1604,43 @@ def land_type_held(deck: DeckLands, types: Iterable[str]) -> bool:
     return land_type_share(deck, types) >= LAND_TYPE_SHARE
 
 
+def _count_kind(cond: object) -> str:
+    """What an "unless you control N or more [lands]" condition counts, as
+    :func:`_count_condition_met` reads it: ``lands`` (your lands, or your
+    other lands: a slow land), ``basic`` (your basic lands: a battle land),
+    ``typed`` (lands of a subtype: Mystic Sanctuary), or ``""`` for a count
+    past :data:`COUNT_CONDITION_MAX` or any other filter."""
+    minimum = getattr(cond, "minimum", None)
+    if not isinstance(minimum, int) or minimum > COUNT_CONDITION_MAX:
+        return ""
+    filt = getattr(cond, "filter", None)
+    if list(getattr(filt, "type_filters", None) or ()) != ["Land"]:
+        return "typed"
+    props = {tag_of(p): p for p in list_field(filt, "properties")}
+    if set(props) - {"Another", "HasSupertype"}:
+        return ""
+    if "HasSupertype" in props:
+        if getattr(props["HasSupertype"], "value", None) != "Basic":
+            return ""
+        return "basic"
+    return "lands"
+
+
 def _count_condition_met(cond: object, deck: DeckLands) -> bool:
     """An "unless you control N or more [lands]" condition (a slow land, a
     battle land, Mystic Sanctuary): see :data:`COUNT_CONDITION_MAX`."""
-    minimum = getattr(cond, "minimum", None)
-    if not isinstance(minimum, int) or minimum > COUNT_CONDITION_MAX:
-        return False
-    filt = getattr(cond, "filter", None)
-    if list(getattr(filt, "type_filters", None) or ()) != ["Land"]:
-        types = filter_subtypes(filt)
+    kind = _count_kind(cond)
+    if kind == "typed":
+        types = filter_subtypes(getattr(cond, "filter", None))
         return bool(types) and _typed_share(deck, types, lands_only=True) >= 0.5
-    props = {tag_of(p): p for p in list_field(filt, "properties")}
-    if set(props) - {"Another", "HasSupertype"}:
-        return False
-    if "HasSupertype" in props:
-        if getattr(props["HasSupertype"], "value", None) != "Basic":
-            return False
+    if kind == "basic":
         lands = [r for r in deck.lands if r.get("name") != deck.candidate]
         total = sum(deck.copies_of(str(r.get("name", ""))) for r in lands)
         basics = sum(
             deck.copies_of(str(r.get("name", ""))) for r in lands if is_basic_land(r)
         )
         return bool(total) and basics / total >= 0.5
-    return True
+    return kind == "lands"
 
 
 def _basic_land_condition(cond: object) -> bool:
@@ -1642,6 +1659,72 @@ def _early_turns_condition(cond: object) -> bool:
     return getattr(cond, "comparator", None) == "LE" and any(
         tag_of(n) == "TurnsTaken" for n in iter_typed_nodes(lhs)
     )
+
+
+#: :attr:`TappedEntry.kind` of a replacement the player may decline by paying
+#: (``MayCost``: a shock land's "you may pay 2 life"; CR 119.4).
+CHOICE = "MayCost"
+#: :attr:`TappedEntry.kind` of a replacement that reveals a card from the hand
+#: (``RevealFromHand``: Port Town, a Snarl).
+REVEAL = "RevealFromHand"
+#: :attr:`TappedEntry.kind` of a replacement that taps the card itself as it
+#: enters with no condition (CR 614.1d, 603.6d: "This land enters tapped").
+ALWAYS = "SetTapState"
+
+
+@dataclass(frozen=True)
+class TappedEntry:
+    """One replacement of a card's own that bears on whether it enters the
+    battlefield tapped (CR 614.1d: "[This permanent] enters . . ." is a
+    replacement effect; CR 603.6d: its effect occurs as part of the event that
+    puts the permanent onto the battlefield), as :func:`enters_untapped` reads
+    them, in the tree's order: its tree, the unit's index there and the unit,
+    and its ``kind``: :data:`CHOICE` (every ``MayCost`` replacement),
+    :data:`REVEAL` (``reveal`` its ``RevealFromHand`` node), :data:`ALWAYS`
+    (one that taps the card itself with no condition), or the tag of the
+    condition it states (``cond``)."""
+
+    tree: ConceptTree
+    index: int
+    unit: AbilityUnit
+    kind: str
+    cond: object | None = None
+    reveal: object | None = None
+
+
+def tapped_entries(tree: ConceptTree) -> tuple[TappedEntry, ...]:
+    """The replacements of ``tree`` that bear on whether the card enters
+    tapped (:class:`TappedEntry`): the one walk :func:`enters_untapped` and
+    :func:`untapped_chance` read. A replacement that taps the card itself is
+    ``reads.taps_itself_entering``'s (never one the player may decline other
+    than by paying, Echoing Deeps's "you may have this land enter tapped as a
+    copy", nor one that taps other permanents, Gond Gate); its condition is
+    ``reads.entry_condition``'s."""
+    out: list[TappedEntry] = []
+    for index, unit in enumerate(tree.units):
+        if unit.origin != "replacement":
+            continue
+        node = unit.node
+        if tag_of(getattr(node, "mode", None)) == CHOICE:
+            out.append(TappedEntry(tree, index, unit, CHOICE))
+            continue
+        reveal = next(
+            (
+                n
+                for n in iter_typed_nodes(getattr(node, "execute", None))
+                if tag_of(n) == REVEAL
+            ),
+            None,
+        )
+        if reveal is not None:
+            out.append(TappedEntry(tree, index, unit, REVEAL, reveal=reveal))
+            continue
+        if not taps_itself_entering(unit):
+            continue  # declinable (Echoing Deeps), or not its own tapping
+        cond = entry_condition(unit)
+        kind = ALWAYS if cond is None else str(tag_of(cond))
+        out.append(TappedEntry(tree, index, unit, kind, cond))
+    return tuple(out)
 
 
 def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool:
@@ -1668,34 +1751,21 @@ def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool
     if not is_land(record):
         return False
     for tree in trees_for(dict(record)):
-        for unit in tree.units:
-            if unit.origin != "replacement":
-                continue
-            node = unit.node
-            if tag_of(getattr(node, "mode", None)) == "MayCost":
+        for entry in tapped_entries(tree):
+            if entry.kind == CHOICE:
                 continue  # the player's choice: pay and it enters untapped
-            reveal = next(
-                (
-                    n
-                    for n in iter_typed_nodes(getattr(node, "execute", None))
-                    if tag_of(n) == "RevealFromHand"
-                ),
-                None,
-            )
-            if reveal is not None:
-                types = filter_subtypes(getattr(reveal, "filter", None))
+            if entry.kind == REVEAL:
+                types = filter_subtypes(getattr(entry.reveal, "filter", None))
                 if (
                     not types
                     or _typed_share(deck, types, lands_only=False) < REVEAL_SHARE
                 ):
                     return False
                 continue
-            if not taps_itself_entering(unit):
-                continue  # declinable (Echoing Deeps), or not its own tapping
-            cond = entry_condition(unit)
+            cond = entry.cond
             if cond is None:
                 return False
-            kind = tag_of(cond)
+            kind = entry.kind
             if kind == "UnlessControlsSubtype":
                 met = land_type_held(deck, getattr(cond, "subtypes", ()) or ())
             elif kind == "UnlessControlsMatching":
@@ -1714,6 +1784,178 @@ def enters_untapped(record: dict, deck: DeckLands, *, multiplayer: bool) -> bool
             if not met:
                 return False
     return True
+
+
+# ── the chance a land enters untapped, by kind and land-drop turn ────────────
+
+#: :func:`untapped_key` of a replacement that does not bear on the card's own
+#: tapped entry (a ``MayCost`` that does not tap it), or of a card with none.
+UNTAPPED = ""
+#: :func:`untapped_key` of a condition the read places nowhere: read as a land
+#: that enters tapped, as :func:`enters_untapped` reads it (a planeswalker, a
+#: coloured permanent, Mystic Sanctuary's three other Islands, an opponent's
+#: eight lands).
+NEVER = "never"
+#: :func:`untapped_key` of "unless you have two or more opponents" (a bond land):
+#: by the board's opponents (CR 102.2: in a two-player game a player's
+#: opponent is the other player).
+OPPONENTS = "opponents"
+#: :func:`untapped_key` of "If you were the starting player, it enters tapped"
+#: (Desert Cenote): you are the starting player in one game of each player's
+#: seat, by symmetry (CR 103.1: the starting player is chosen; stated).
+STARTING = "starting"
+#: The prefix of :func:`untapped_key` of "unless it's your first, second, or
+#: third turn of the game" (Starting Town): ``early:<N>``, untapped on your own
+#: turns 1..N by the rule.
+EARLY = "early:"
+#: :func:`untapped_key` of "unless you control two or more basic lands" (a
+#: battle land): read at the slow land's measured share (the design's K3d
+#: groups them; stated, the count of basics read as the count of lands).
+BASICS = "basic_ge"
+#: The measured met share a key reads where it is not its own file key.
+_READS_AS: dict[str, str] = {BASICS: "other_ge"}
+
+
+@functools.cache
+def tapped_land_price() -> Mapping[str, Any]:
+    """The price of a land entering tapped (``data/tapped_land_price.json``,
+    written by ``~/mtg/tuner-work/cause-graph/impact/tapped-land-price/
+    tapped_land_inputs.py`` from that run's ``price.csv`` and
+    ``conditional.csv``, each named with its sha256): ``price`` (use(t), the
+    forced price, and as-played(t) by own turn), ``conditional`` (each
+    conditional kind's measured share of drops that entered untapped, by own
+    turn), the boards' flags (measured on limited, carried to Brawl and
+    Commander) and the known answers."""
+    path = files("mtg_utils").joinpath("data/tapped_land_price.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _matching_key(cond: object) -> str:
+    """The measured kind of an "unless you control a [permanent]" condition
+    (``UnlessControlsMatching``), by its filter's structure: a basic land
+    (:func:`_basic_land_condition`), a legendary creature (Minas Tirith), an
+    Equipment (The Lonely Mountain), a Mount or Vehicle (Country Roads);
+    :data:`NEVER` for any other."""
+    if _basic_land_condition(cond):
+        return "basic_any"
+    filt = getattr(cond, "filter", None)
+    props = list_field(filt, "properties")
+    if tag_of(filt) == "Typed":
+        if (
+            list(getattr(filt, "type_filters", None) or ()) == ["Creature"]
+            and len(props) == 1
+            and tag_of(props[0]) == "HasSupertype"
+            and getattr(props[0], "value", None) == "Legendary"
+        ):
+            return "leg_cre"
+        if not props and filter_subtypes(filt) == ("Equipment",):
+            return "equip"
+    if tag_of(filt) == "Or" and sorted(filter_subtypes(filt)) == ["Mount", "Vehicle"]:
+        arms = list_field(filt, "filters")
+        if all(tag_of(a) == "Typed" and not list_field(a, "properties") for a in arms):
+            return "mount_vehicle"
+    return NEVER
+
+
+def untapped_key(entry: TappedEntry) -> str:
+    """How :func:`untapped_on` reads ``entry``'s chance of letting the card
+    enter untapped, over :func:`enters_untapped`'s own kinds: :data:`UNTAPPED`
+    (no bearing), :data:`CHOICE` (pay and it enters untapped: a shock land),
+    :data:`ALWAYS` (it enters tapped), a key of the measured file's
+    ``conditional`` (a check land ``sub_any``, a fast land ``other_le``, a slow
+    land ``other_ge``, a creature land's "If you control two or more other
+    lands" ``if_other_ge``, ``basic_any``, ``leg_cre``, ``equip``,
+    ``mount_vehicle``, a life total ``life_le``, a reveal land ``reveal``), or a
+    rule's key (:data:`OPPONENTS`, :data:`STARTING`, :data:`EARLY`), the battle
+    land's :data:`BASICS`, else :data:`NEVER`."""
+    kind, cond = entry.kind, entry.cond
+    if kind == CHOICE:
+        return CHOICE if taps_itself_entering(entry.unit, declinable=True) else UNTAPPED
+    if kind == REVEAL:
+        types = filter_subtypes(getattr(entry.reveal, "filter", None))
+        return "reveal" if types else NEVER
+    if cond is None:
+        return ALWAYS
+    if kind == "UnlessControlsSubtype":
+        return "sub_any"
+    if kind == "UnlessControlsMatching":
+        return _matching_key(cond)
+    if kind == "UnlessQuantity":
+        bound = getattr(getattr(cond, "rhs", None), "value", None)
+        if _early_turns_condition(cond) and isinstance(bound, int):
+            return f"{EARLY}{bound}"
+        return NEVER
+    if kind == "UnlessMultipleOpponents":
+        return OPPONENTS
+    if kind == "UnlessControlsOtherLeq":
+        return "other_le"
+    if kind == "UnlessControlsCountMatching":
+        return {"lands": "other_ge", "basic": BASICS}.get(_count_kind(cond), NEVER)
+    if kind == "IfControlsMatching":
+        return "if_other_ge" if _count_kind(cond) == "lands" else NEVER
+    if kind == "UnlessPlayerLifeAtMost":
+        return "life_le"
+    if kind == "WasStartingPlayer":
+        return STARTING
+    return NEVER
+
+
+def _by_turn(table: Mapping[str, float], turn: int) -> float:
+    """A by-own-turn table of the file at ``turn`` (before its first turn, the
+    first; past its last, the last)."""
+    turns = sorted(int(t) for t in table)
+    return float(table[str(min(max(turn, turns[0]), turns[-1]))])
+
+
+def untapped_on(key: str, turn: int, *, opponents: int) -> float:
+    """The chance a replacement read as ``key`` (:func:`untapped_key`) lets the
+    card enter untapped as the land drop of your own turn ``turn``, with
+    ``opponents`` opponents: a measured key the file's share of drops of the
+    kind that entered untapped on that own turn (as played, limited's;
+    :func:`untapped_status`); a rule's key by the rule; :data:`ALWAYS` and
+    :data:`NEVER` none; :data:`CHOICE` and :data:`UNTAPPED` all."""
+    if key in (UNTAPPED, CHOICE):
+        return 1.0
+    if key in (ALWAYS, NEVER):
+        return 0.0
+    if key == OPPONENTS:
+        return 1.0 if opponents > 1 else 0.0
+    if key == STARTING:
+        # tapped only for the starting player: one seat of the game's players
+        return 1.0 - 1.0 / (opponents + 1)
+    if key.startswith(EARLY):
+        return 1.0 if turn <= int(key.removeprefix(EARLY)) else 0.0
+    measured = tapped_land_price()["conditional"][_READS_AS.get(key, key)]
+    return _by_turn(measured["untapped_by_turn"], turn)
+
+
+def untapped_status(key: str, board: str) -> str:
+    """How :func:`untapped_on`'s chance for ``key`` stands on the board named
+    ``board``: ``measured`` / ``carried`` (a measured key: the file's
+    ``boards`` flag), ``stated`` (:data:`NEVER`, :data:`STARTING`,
+    :data:`BASICS`), or ``rule`` (a chance the rules give: :data:`ALWAYS`,
+    :data:`CHOICE`, :data:`OPPONENTS`, :data:`EARLY`, :data:`UNTAPPED`)."""
+    if key in (NEVER, STARTING, BASICS):
+        return "stated"
+    if key in tapped_land_price()["conditional"]:
+        return str(tapped_land_price()["boards"][board])
+    return "rule"
+
+
+def untapped_chance(record: dict, turn: int, *, opponents: int) -> float:
+    """The chance ``record`` enters the battlefield untapped as the land drop
+    of your own turn ``turn``, with ``opponents`` opponents: each of its
+    replacements that bears on it (:func:`tapped_entries`, the walk
+    :func:`enters_untapped` reads) at :func:`untapped_on`, every one of them
+    letting it (a product: two replacements read as independent, stated). A
+    card with none enters untapped. :func:`enters_untapped` stays the deck's
+    yes or no for an automatic add; this is the board's chance, by turn, which
+    the mana number's price of a tapped entry reads."""
+    chance = 1.0
+    for tree in trees_for(dict(record)):
+        for entry in tapped_entries(tree):
+            chance *= untapped_on(untapped_key(entry), turn, opponents=opponents)
+    return chance
 
 
 def enters_on_condition(record: dict) -> bool:
