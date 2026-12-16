@@ -396,6 +396,23 @@ def graveyard_supply_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def mana_use_input() -> Mapping[str, Any]:
+    """The use share of extra mana (``data/mana_use_share.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/mana-use-share/mana_inputs.py`` from
+    the use-share run's own output files, each named with its sha256 in
+    ``meta.sources``): by own turn 1..20 and extra mana k (``1``, ``2``,
+    ``3+``), the share of turns on which the j-th extra mana beyond the land
+    drops was spent (``share[t][k]``: ``share_0``, ``shares`` j = 1..k, the
+    cell's turns and status), measured on limited and carried to Brawl and
+    Commander; the rituals' cells and the run's INFO beside, not read."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/mana_use_share.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def counter_input() -> Mapping[str, Any]:
     """The counterspell number's inputs (``data/counterspell_inputs.json``,
     written by ``~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/

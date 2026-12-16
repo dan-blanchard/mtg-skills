@@ -1,0 +1,1509 @@
+{
+ "info": {
+  "mana_creatures_attacked": {
+   "attacked": 1125216,
+   "share": 0.184255,
+   "turns": 6106827
+  },
+  "out_of_the_table_turns": {
+   "restricted": 2540651,
+   "ritual": 5344,
+   "unsized": 494474
+  },
+  "seam": {
+   "of": 12121275,
+   "spent": 7427724,
+   "use_4": 0.612784
+  },
+  "status": "INFO, NOT READ",
+  "within_deck_increment": {
+   "1": {
+    "k1_turns": 266,
+    "mean_spent_increment": 0.654887
+   },
+   "10": {
+    "k1_turns": 226353,
+    "mean_spent_increment": 0.415622
+   },
+   "2": {
+    "k1_turns": 96981,
+    "mean_spent_increment": 0.411816
+   },
+   "3": {
+    "k1_turns": 799277,
+    "mean_spent_increment": 0.74289
+   },
+   "4": {
+    "k1_turns": 1316822,
+    "mean_spent_increment": 0.832746
+   },
+   "5": {
+    "k1_turns": 1346420,
+    "mean_spent_increment": 0.778165
+   },
+   "6": {
+    "k1_turns": 1208485,
+    "mean_spent_increment": 0.669957
+   },
+   "7": {
+    "k1_turns": 953107,
+    "mean_spent_increment": 0.583262
+   },
+   "8": {
+    "k1_turns": 657777,
+    "mean_spent_increment": 0.503973
+   },
+   "9": {
+    "k1_turns": 405896,
+    "mean_spent_increment": 0.448656
+   }
+  }
+ },
+ "known_answers": [
+  "PASS  1. share_1(5, 1) = 0.424836 = the run's figure 0.424836 (822,335 of 1,935,655)",
+  "PASS  2. every cell share_0 >= share_1 >= ... in [0, 1]: 0 break",
+  "PASS  3. mana_use.json's cells equal share.csv's pooled rows: 173 cells, largest difference 4.98e-07",
+  "PASS  4. tapped_land_price.json use['4'] 0.612784 = the run's seam 0.612784 (7,427,724 of 12,121,275): the two files meet at k = 0",
+  "PASS  5. every (t, k) cell of turns 1..20 present but turn 1 at k >= 2: [('1', '2'), ('1', '3+')]"
+ ],
+ "meta": {
+  "boards": {
+   "brawl": "carried",
+   "commander": "carried",
+   "limited": "measured"
+  },
+  "carried": "carried; direction stated, not known",
+  "edges": {
+   "j_4_or_more": "UNSIZED: read 0, 'unmeasured: the fourth extra mana and beyond' (the owner's decision 13)",
+   "past_turn_20": "turn 20's cell, STATED",
+   "turn_1_k_2_or_more": "no cell: reads turn 2's cell at the same k (itself pooled with turn 3), STATED",
+   "turns_11_20": "the run's INFO rows, read: measured (INFO row)"
+  },
+  "export": "card_groups_mana.dc6b44ce.parquet (repo main dc6b44ce)",
+  "own_value": "a card alone is the extra: a source of m extra mana on turn t reads sum over j = 1..min(m, 3) of share_j(t, k = m), k = 3+ for m >= 3",
+  "per": "per user own turn t, the j-th extra mana beyond the land drops, given k extra; spending over the turn and the opponent's turn after",
+  "population": "two-player limited (17Lands replays), 26 sets, every strict game; the DEFAULT population: no ritual, no restricted source and no unsized source; play and draw pooled; thin cells merged by the plan's rule",
+  "readme": [
+   "MEASURED in limited (17Lands replays, 26 sets, every strict game); per user own turn t, the share of the j-th extra mana (beyond the land drops) that was spent, given k extra available; spending read over the turn and the opponent's turn after it.",
+   "the mana number counts a card's extra mana on turn t times the share used: for the card alone, sum over j = 1..m of share_j(t, k = m); with a deck, its j by the deck's other sources (arrival order).",
+   "u_mana_spent includes mana spent on abilities; what it paid for is not seen.",
+   "a ritual's mana reads the measured share (rituals.csv) where the cell holds 2,000 turns, else 1 (STATED).",
+   "restricted mana is not in the table.",
+   "a Treasure is a token named Treasure (any id); Gold by name; a Powerstone restricted; a Treasure made and spent within one turn is not seen.",
+   "as played by the decks that had extra mana: a deck built to use more mana spends more of it.",
+   "Brawl and Commander CARRIED, direction not known.",
+   "until this lands, mana_made and this unit are never added (the owner's decision 3)."
+  ],
+  "rederivation": {
+   "after": 0.424836,
+   "before_the_out_rule_fix": 0.424933,
+   "blind": 0.423591,
+   "reconciled": "exactly, row by row",
+   "where": "impact/rederive-mana-use-share/answer.txt"
+  },
+  "run_source": "impact/mana-use-share/tables.py over mus_agg.*.parquet (mus.py). RE-DERIVED 2026-12-16 (impact/rederive-mana-use-share/answer.txt): reconciled exactly row by row (the blind figure 0.423591; this run's 0.424933 before the out-rule fix); the fix's figure is 0.424836.",
+  "script": "impact/mana-use-share/mana_inputs.py",
+  "sets": [
+   "AFR",
+   "BLB",
+   "DFT",
+   "DMU",
+   "DSK",
+   "EOE",
+   "FDN",
+   "FIN",
+   "HOB",
+   "KTK",
+   "LCI",
+   "LTR",
+   "MH3",
+   "MKM",
+   "MOM",
+   "MSH",
+   "OTJ",
+   "PIO",
+   "SIR",
+   "SNC",
+   "SOS",
+   "STX",
+   "TDM",
+   "TLA",
+   "TMT",
+   "WOE"
+  ],
+  "sources": [
+   {
+    "path": "impact/mana-use-share/mana_use.json",
+    "sha256": "0a87f17d966631d05b24d5d8d88c49eb2b640085ef2ea7b3dcda0fa864b17004"
+   },
+   {
+    "path": "impact/mana-use-share/share.csv",
+    "sha256": "faa90910bab5d25506ba1b7629fa562f0abf7f85aeed4ef2a58b1e0a7f5a7421"
+   },
+   {
+    "path": "impact/mana-use-share/rituals.csv",
+    "sha256": "e3f149b5fbde156fae6dd972fb62dcaebdb97ea4053254f782c3c1c1c47a4e11"
+   },
+   {
+    "path": "impact/mana-use-share/deck_check.csv",
+    "sha256": "14c78a222ad0a83e3597f294b1d2cab0c8639b6041dc4a16cfc68d63549156f8"
+   },
+   {
+    "path": "impact/mana-use-share/info.csv",
+    "sha256": "5a75473fb0f4ca058f9311e633dde1c267b31625eaf4f61c9a415bde2ccfd86b"
+   },
+   {
+    "path": "impact/mana-use-share/card_groups_mana.dc6b44ce.parquet",
+    "sha256": "c9a45248ed73dd93e54b6eca07efd14ac11b84d774a328dc797ba7b5f5e20661"
+   },
+   {
+    "path": "impact/mana-use-share/report.txt",
+    "sha256": "18e2163f58b40d76bc82a8b50570f100fb94b6c644f9f3e359103a950bdac469"
+   }
+  ],
+  "status": "re-derived",
+  "thin_rule": "under 2,000 turns: pooled over play / draw, then with the adjacent turn (each such cell's status says so)",
+  "unit": "mana per extra mana available: one mana times the chance it had a use",
+  "what": "the use share of extra mana, by own turn and amount"
+ },
+ "play_draw": {
+  "rows": {
+   "draw": {
+    "1": {
+     "1": {
+      "0": 0.809646,
+      "1": 0.205323
+     }
+    },
+    "10": {
+     "1": {
+      "0": 0.348545,
+      "1": 0.173055
+     },
+     "2": {
+      "0": 0.413562,
+      "1": 0.283772,
+      "2": 0.145699
+     },
+     "3+": {
+      "0": 0.449299,
+      "1": 0.351622,
+      "2": 0.256243,
+      "3": 0.154485
+     }
+    },
+    "11": {
+     "1": {
+      "0": 0.295053,
+      "1": 0.143646
+     },
+     "2": {
+      "0": 0.352885,
+      "1": 0.235988,
+      "2": 0.119297
+     },
+     "3+": {
+      "0": 0.390473,
+      "1": 0.300572,
+      "2": 0.215413,
+      "3": 0.13127
+     }
+    },
+    "12": {
+     "1": {
+      "0": 0.248473,
+      "1": 0.119049
+     },
+     "2": {
+      "0": 0.302427,
+      "1": 0.198222,
+      "2": 0.099616
+     },
+     "3+": {
+      "0": 0.338056,
+      "1": 0.258189,
+      "2": 0.183554,
+      "3": 0.111466
+     }
+    },
+    "13": {
+     "1": {
+      "0": 0.213311,
+      "1": 0.100062
+     },
+     "2": {
+      "0": 0.259618,
+      "1": 0.168076,
+      "2": 0.081232
+     },
+     "3+": {
+      "0": 0.293099,
+      "1": 0.220389,
+      "2": 0.154914,
+      "3": 0.092844
+     }
+    },
+    "14": {
+     "1": {
+      "0": 0.182163,
+      "1": 0.083722
+     },
+     "2": {
+      "0": 0.221932,
+      "1": 0.140415,
+      "2": 0.068934
+     },
+     "3+": {
+      "0": 0.254349,
+      "1": 0.188539,
+      "2": 0.129612,
+      "3": 0.076085
+     }
+    },
+    "15": {
+     "1": {
+      "0": 0.15412,
+      "1": 0.068858
+     },
+     "2": {
+      "0": 0.192647,
+      "1": 0.121355,
+      "2": 0.056521
+     },
+     "3+": {
+      "0": 0.221319,
+      "1": 0.162932,
+      "2": 0.112109,
+      "3": 0.066304
+     }
+    },
+    "16": {
+     "1": {
+      "0": 0.135927,
+      "1": 0.060615
+     },
+     "2": {
+      "0": 0.166025,
+      "1": 0.099324,
+      "2": 0.047664
+     },
+     "3+": {
+      "0": 0.190796,
+      "1": 0.140681,
+      "2": 0.096974,
+      "3": 0.055894
+     }
+    },
+    "17": {
+     "1": {
+      "0": 0.109551,
+      "1": 0.048174
+     },
+     "2": {
+      "0": 0.138895,
+      "1": 0.082978,
+      "2": 0.039636
+     },
+     "3+": {
+      "0": 0.177624,
+      "1": 0.128436,
+      "2": 0.087124,
+      "3": 0.050956
+     }
+    },
+    "18": {
+     "1": {
+      "0": 0.095641,
+      "1": 0.040773
+     },
+     "2": {
+      "0": 0.11595,
+      "1": 0.067856,
+      "2": 0.032529
+     },
+     "3+": {
+      "0": 0.149764,
+      "1": 0.107612,
+      "2": 0.073147,
+      "3": 0.046367
+     }
+    },
+    "19": {
+     "1": {
+      "0": 0.084353,
+      "1": 0.040674
+     },
+     "2": {
+      "0": 0.098388,
+      "1": 0.057666,
+      "2": 0.02241
+     },
+     "3+": {
+      "0": 0.133716,
+      "1": 0.095785,
+      "2": 0.067816,
+      "3": 0.040613
+     }
+    },
+    "2": {
+     "1": {
+      "0": 0.830382,
+      "1": 0.228058
+     },
+     "2": {
+      "0": 0.849909,
+      "1": 0.448159,
+      "2": 0.124374
+     },
+     "3+": {
+      "0": 0.827093,
+      "1": 0.406278,
+      "2": 0.057048,
+      "3": 0.012555
+     }
+    },
+    "20": {
+     "1": {
+      "0": 0.074642,
+      "1": 0.03327
+     },
+     "2": {
+      "0": 0.094395,
+      "1": 0.05689,
+      "2": 0.027813
+     },
+     "3+": {
+      "0": 0.127305,
+      "1": 0.092213,
+      "2": 0.061988,
+      "3": 0.036117
+     }
+    },
+    "3": {
+     "1": {
+      "0": 0.892689,
+      "1": 0.44333
+     },
+     "2": {
+      "0": 0.872911,
+      "1": 0.477942,
+      "2": 0.146535
+     },
+     "3+": {
+      "0": 0.851197,
+      "1": 0.459661,
+      "2": 0.071146,
+      "3": 0.016508
+     }
+    },
+    "4": {
+     "1": {
+      "0": 0.820179,
+      "1": 0.486184
+     },
+     "2": {
+      "0": 0.868374,
+      "1": 0.655299,
+      "2": 0.343106
+     },
+     "3+": {
+      "0": 0.884585,
+      "1": 0.638118,
+      "2": 0.430313,
+      "3": 0.232049
+     }
+    },
+    "5": {
+     "1": {
+      "0": 0.760254,
+      "1": 0.442784
+     },
+     "2": {
+      "0": 0.837686,
+      "1": 0.651361,
+      "2": 0.366836
+     },
+     "3+": {
+      "0": 0.842094,
+      "1": 0.684704,
+      "2": 0.506881,
+      "3": 0.285013
+     }
+    },
+    "6": {
+     "1": {
+      "0": 0.670875,
+      "1": 0.374449
+     },
+     "2": {
+      "0": 0.761923,
+      "1": 0.575796,
+      "2": 0.317992
+     },
+     "3+": {
+      "0": 0.777557,
+      "1": 0.639279,
+      "2": 0.475348,
+      "3": 0.275916
+     }
+    },
+    "7": {
+     "1": {
+      "0": 0.576058,
+      "1": 0.310123
+     },
+     "2": {
+      "0": 0.662682,
+      "1": 0.487505,
+      "2": 0.266275
+     },
+     "3+": {
+      "0": 0.686845,
+      "1": 0.551761,
+      "2": 0.410395,
+      "3": 0.244092
+     }
+    },
+    "8": {
+     "1": {
+      "0": 0.486755,
+      "1": 0.25379
+     },
+     "2": {
+      "0": 0.567117,
+      "1": 0.406249,
+      "2": 0.2186
+     },
+     "3+": {
+      "0": 0.595201,
+      "1": 0.474986,
+      "2": 0.350243,
+      "3": 0.211644
+     }
+    },
+    "9": {
+     "1": {
+      "0": 0.411139,
+      "1": 0.209485
+     },
+     "2": {
+      "0": 0.484083,
+      "1": 0.339339,
+      "2": 0.176671
+     },
+     "3+": {
+      "0": 0.520524,
+      "1": 0.40906,
+      "2": 0.299537,
+      "3": 0.181668
+     }
+    }
+   },
+   "play": {
+    "1": {
+     "1": {
+      "0": 0.809646,
+      "1": 0.205323
+     }
+    },
+    "10": {
+     "1": {
+      "0": 0.369189,
+      "1": 0.18553
+     },
+     "2": {
+      "0": 0.433678,
+      "1": 0.299359,
+      "2": 0.155049
+     },
+     "3+": {
+      "0": 0.466121,
+      "1": 0.364912,
+      "2": 0.265552,
+      "3": 0.160194
+     }
+    },
+    "11": {
+     "1": {
+      "0": 0.316216,
+      "1": 0.156489
+     },
+     "2": {
+      "0": 0.375128,
+      "1": 0.254717,
+      "2": 0.129619
+     },
+     "3+": {
+      "0": 0.413443,
+      "1": 0.320117,
+      "2": 0.228161,
+      "3": 0.137185
+     }
+    },
+    "12": {
+     "1": {
+      "0": 0.271004,
+      "1": 0.130988
+     },
+     "2": {
+      "0": 0.324259,
+      "1": 0.214645,
+      "2": 0.107642
+     },
+     "3+": {
+      "0": 0.364502,
+      "1": 0.280534,
+      "2": 0.200042,
+      "3": 0.120883
+     }
+    },
+    "13": {
+     "1": {
+      "0": 0.232921,
+      "1": 0.110595
+     },
+     "2": {
+      "0": 0.278792,
+      "1": 0.181676,
+      "2": 0.090038
+     },
+     "3+": {
+      "0": 0.320089,
+      "1": 0.241808,
+      "2": 0.169359,
+      "3": 0.103067
+     }
+    },
+    "14": {
+     "1": {
+      "0": 0.199935,
+      "1": 0.091985
+     },
+     "2": {
+      "0": 0.239702,
+      "1": 0.152883,
+      "2": 0.073552
+     },
+     "3+": {
+      "0": 0.275837,
+      "1": 0.204819,
+      "2": 0.145177,
+      "3": 0.0868
+     }
+    },
+    "15": {
+     "1": {
+      "0": 0.171576,
+      "1": 0.077694
+     },
+     "2": {
+      "0": 0.211473,
+      "1": 0.134008,
+      "2": 0.065217
+     },
+     "3+": {
+      "0": 0.247698,
+      "1": 0.178251,
+      "2": 0.122165,
+      "3": 0.073827
+     }
+    },
+    "16": {
+     "1": {
+      "0": 0.148166,
+      "1": 0.067062
+     },
+     "2": {
+      "0": 0.178661,
+      "1": 0.108916,
+      "2": 0.05386
+     },
+     "3+": {
+      "0": 0.207026,
+      "1": 0.151652,
+      "2": 0.106817,
+      "3": 0.062903
+     }
+    },
+    "17": {
+     "1": {
+      "0": 0.126364,
+      "1": 0.054341
+     },
+     "2": {
+      "0": 0.15199,
+      "1": 0.089975,
+      "2": 0.042941
+     },
+     "3+": {
+      "0": 0.182259,
+      "1": 0.131445,
+      "2": 0.088707,
+      "3": 0.053547
+     }
+    },
+    "18": {
+     "1": {
+      "0": 0.110469,
+      "1": 0.047666
+     },
+     "2": {
+      "0": 0.132664,
+      "1": 0.080033,
+      "2": 0.037846
+     },
+     "3+": {
+      "0": 0.168437,
+      "1": 0.124837,
+      "2": 0.084218,
+      "3": 0.048631
+     }
+    },
+    "19": {
+     "1": {
+      "0": 0.093301,
+      "1": 0.043621
+     },
+     "2": {
+      "0": 0.119816,
+      "1": 0.078969,
+      "2": 0.03561
+     },
+     "3+": {
+      "0": 0.152261,
+      "1": 0.107327,
+      "2": 0.070979,
+      "3": 0.04522
+     }
+    },
+    "2": {
+     "1": {
+      "0": 0.787635,
+      "1": 0.179925
+     },
+     "2": {
+      "0": 0.849909,
+      "1": 0.448159,
+      "2": 0.124374
+     },
+     "3+": {
+      "0": 0.827093,
+      "1": 0.406278,
+      "2": 0.057048,
+      "3": 0.012555
+     }
+    },
+    "20": {
+     "1": {
+      "0": 0.077917,
+      "1": 0.032706
+     },
+     "2": {
+      "0": 0.105532,
+      "1": 0.064279,
+      "2": 0.030381
+     },
+     "3+": {
+      "0": 0.137343,
+      "1": 0.101436,
+      "2": 0.069569,
+      "3": 0.041293
+     }
+    },
+    "3": {
+     "1": {
+      "0": 0.856551,
+      "1": 0.394997
+     },
+     "2": {
+      "0": 0.825841,
+      "1": 0.414664,
+      "2": 0.102384
+     },
+     "3+": {
+      "0": 0.811735,
+      "1": 0.39501,
+      "2": 0.048972,
+      "3": 0.009933
+     }
+    },
+    "4": {
+     "1": {
+      "0": 0.77414,
+      "1": 0.438455
+     },
+     "2": {
+      "0": 0.821968,
+      "1": 0.59281,
+      "2": 0.298318
+     },
+     "3+": {
+      "0": 0.84729,
+      "1": 0.576676,
+      "2": 0.368902,
+      "3": 0.18923
+     }
+    },
+    "5": {
+     "1": {
+      "0": 0.717981,
+      "1": 0.40681
+     },
+     "2": {
+      "0": 0.802529,
+      "1": 0.608763,
+      "2": 0.333982
+     },
+     "3+": {
+      "0": 0.806415,
+      "1": 0.641384,
+      "2": 0.461376,
+      "3": 0.25129
+     }
+    },
+    "6": {
+     "1": {
+      "0": 0.645639,
+      "1": 0.355194
+     },
+     "2": {
+      "0": 0.737,
+      "1": 0.551104,
+      "2": 0.302724
+     },
+     "3+": {
+      "0": 0.755394,
+      "1": 0.611951,
+      "2": 0.449286,
+      "3": 0.257598
+     }
+    },
+    "7": {
+     "1": {
+      "0": 0.569258,
+      "1": 0.305751
+     },
+     "2": {
+      "0": 0.655061,
+      "1": 0.481685,
+      "2": 0.260921
+     },
+     "3+": {
+      "0": 0.676794,
+      "1": 0.544105,
+      "2": 0.399247,
+      "3": 0.234764
+     }
+    },
+    "8": {
+     "1": {
+      "0": 0.494614,
+      "1": 0.260187
+     },
+     "2": {
+      "0": 0.575013,
+      "1": 0.414338,
+      "2": 0.22002
+     },
+     "3+": {
+      "0": 0.602353,
+      "1": 0.480201,
+      "2": 0.355498,
+      "3": 0.213237
+     }
+    },
+    "9": {
+     "1": {
+      "0": 0.428587,
+      "1": 0.220692
+     },
+     "2": {
+      "0": 0.500825,
+      "1": 0.354029,
+      "2": 0.186616
+     },
+     "3+": {
+      "0": 0.530168,
+      "1": 0.419327,
+      "2": 0.306371,
+      "3": 0.184898
+     }
+    }
+   }
+  },
+  "status": "INFO, NOT READ"
+ },
+ "rituals": {
+  "1": {
+   "measured": 1.0,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 39
+  },
+  "10": {
+   "measured": 0.801242,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 161
+  },
+  "11": {
+   "measured": 0.786517,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 89
+  },
+  "12": {
+   "measured": 0.59322,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 59
+  },
+  "13": {
+   "measured": 0.757576,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 33
+  },
+  "14": {
+   "measured": 0.652174,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 23
+  },
+  "15": {
+   "measured": 0.875,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 8
+  },
+  "16": {
+   "measured": 0.0,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 3
+  },
+  "17": {
+   "measured": 0.142857,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 7
+  },
+  "18": {
+   "measured": 0.0,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 1
+  },
+  "2": {
+   "measured": 0.967033,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 91
+  },
+  "3": {
+   "measured": 0.980769,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 104
+  },
+  "4": {
+   "measured": 0.968553,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 636
+  },
+  "5": {
+   "measured": 0.966074,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 619
+  },
+  "6": {
+   "measured": 0.925781,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 512
+  },
+  "7": {
+   "measured": 0.892617,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 447
+  },
+  "8": {
+   "measured": 0.872629,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 369
+  },
+  "9": {
+   "measured": 0.849593,
+   "reading": 1.0,
+   "status": "1, stated (under 2,000 turns)",
+   "turns": 246
+  }
+ },
+ "share": {
+  "1": {
+   "1": {
+    "share_0": 0.809646,
+    "shares": [
+     0.205323
+    ],
+    "status": "pooled over play and draw, with turn 2",
+    "turns": 353
+   }
+  },
+  "10": {
+   "1": {
+    "share_0": 0.359684,
+    "shares": [
+     0.179786
+    ],
+    "status": "measured",
+    "turns": 977821
+   },
+   "2": {
+    "share_0": 0.424364,
+    "shares": [
+     0.292142,
+     0.15072
+    ],
+    "status": "measured",
+    "turns": 318910
+   },
+   "3+": {
+    "share_0": 0.458269,
+    "shares": [
+     0.358709,
+     0.261207,
+     0.157529
+    ],
+    "status": "measured",
+    "turns": 162243
+   }
+  },
+  "11": {
+   "1": {
+    "share_0": 0.306601,
+    "shares": [
+     0.150654
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 681942
+   },
+   "2": {
+    "share_0": 0.364963,
+    "shares": [
+     0.246158,
+     0.124902
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 232607
+   },
+   "3+": {
+    "share_0": 0.40288,
+    "shares": [
+     0.311129,
+     0.222298,
+     0.134465
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 128413
+   }
+  },
+  "12": {
+   "1": {
+    "share_0": 0.26086,
+    "shares": [
+     0.125613
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 458545
+   },
+   "2": {
+    "share_0": 0.314421,
+    "shares": [
+     0.207244,
+     0.104025
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 162470
+   },
+   "3+": {
+    "share_0": 0.352475,
+    "shares": [
+     0.270373,
+     0.192545,
+     0.116601
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 94991
+   }
+  },
+  "13": {
+   "1": {
+    "share_0": 0.224162,
+    "shares": [
+     0.10589
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 301170
+   },
+   "2": {
+    "share_0": 0.270203,
+    "shares": [
+     0.175584,
+     0.086093
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 109788
+   },
+   "3+": {
+    "share_0": 0.307919,
+    "shares": [
+     0.23215,
+     0.162846,
+     0.098457
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 67745
+   }
+  },
+  "14": {
+   "1": {
+    "share_0": 0.192032,
+    "shares": [
+     0.088311
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 194665
+   },
+   "2": {
+    "share_0": 0.231761,
+    "shares": [
+     0.147311,
+     0.071488
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 72907
+   },
+   "3+": {
+    "share_0": 0.266277,
+    "shares": [
+     0.197576,
+     0.138252,
+     0.082033
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 47030
+   }
+  },
+  "15": {
+   "1": {
+    "share_0": 0.163842,
+    "shares": [
+     0.073778
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 124779
+   },
+   "2": {
+    "share_0": 0.203201,
+    "shares": [
+     0.128449,
+     0.061397
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 47918
+   },
+   "3+": {
+    "share_0": 0.236021,
+    "shares": [
+     0.17147,
+     0.117713,
+     0.070497
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 31959
+   }
+  },
+  "16": {
+   "1": {
+    "share_0": 0.142734,
+    "shares": [
+     0.064201
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 80030
+   },
+   "2": {
+    "share_0": 0.173109,
+    "shares": [
+     0.104702,
+     0.051138
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 31327
+   },
+   "3+": {
+    "share_0": 0.199832,
+    "shares": [
+     0.146789,
+     0.102454,
+     0.059796
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 21473
+   }
+  },
+  "17": {
+   "1": {
+    "share_0": 0.11892,
+    "shares": [
+     0.051611
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 51152
+   },
+   "2": {
+    "share_0": 0.14627,
+    "shares": [
+     0.086918,
+     0.041497
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 20387
+   },
+   "3+": {
+    "share_0": 0.180238,
+    "shares": [
+     0.130133,
+     0.088017,
+     0.052418
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 14270
+   }
+  },
+  "18": {
+   "1": {
+    "share_0": 0.103876,
+    "shares": [
+     0.044601
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 32712
+   },
+   "2": {
+    "share_0": 0.125363,
+    "shares": [
+     0.074714,
+     0.035523
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 13090
+   },
+   "3+": {
+    "share_0": 0.160426,
+    "shares": [
+     0.117447,
+     0.079468,
+     0.04766
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 9400
+   }
+  },
+  "19": {
+   "1": {
+    "share_0": 0.089306,
+    "shares": [
+     0.042305
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 20872
+   },
+   "2": {
+    "share_0": 0.110518,
+    "shares": [
+     0.069726,
+     0.029883
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 8433
+   },
+   "3+": {
+    "share_0": 0.144332,
+    "shares": [
+     0.102392,
+     0.069626,
+     0.04325
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 6104
+   }
+  },
+  "2": {
+   "1": {
+    "share_0": 0.809813,
+    "shares": [
+     0.204897
+    ],
+    "status": "measured",
+    "turns": 106795
+   },
+   "2": {
+    "share_0": 0.849909,
+    "shares": [
+     0.448159,
+     0.124374
+    ],
+    "status": "pooled over play and draw, with turn 3",
+    "turns": 374
+   },
+   "3+": {
+    "share_0": 0.827093,
+    "shares": [
+     0.406278,
+     0.057048,
+     0.012555
+    ],
+    "status": "pooled over play and draw, with turn 3",
+    "turns": 450
+   }
+  },
+  "20": {
+   "1": {
+    "share_0": 0.076464,
+    "shares": [
+     0.032956
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 13078
+   },
+   "2": {
+    "share_0": 0.100727,
+    "shares": [
+     0.061091,
+     0.029273
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 5500
+   },
+   "3+": {
+    "share_0": 0.127305,
+    "shares": [
+     0.092213,
+     0.061988,
+     0.036117
+    ],
+    "status": "measured; INFO (turns 11..20)",
+    "turns": 3904
+   }
+  },
+  "3": {
+   "1": {
+    "share_0": 0.874693,
+    "shares": [
+     0.41926
+    ],
+    "status": "measured",
+    "turns": 916180
+   },
+   "2": {
+    "share_0": 0.849004,
+    "shares": [
+     0.445803,
+     0.12411
+    ],
+    "status": "measured",
+    "turns": 58730
+   },
+   "3+": {
+    "share_0": 0.831402,
+    "shares": [
+     0.427231,
+     0.060023,
+     0.01321
+    ],
+    "status": "measured",
+    "turns": 8630
+   }
+  },
+  "4": {
+   "1": {
+    "share_0": 0.797347,
+    "shares": [
+     0.462513
+    ],
+    "status": "measured",
+    "turns": 1660545
+   },
+   "2": {
+    "share_0": 0.845275,
+    "shares": [
+     0.624195,
+     0.320812
+    ],
+    "status": "measured",
+    "turns": 165985
+   },
+   "3+": {
+    "share_0": 0.865885,
+    "shares": [
+     0.60731,
+     0.399521,
+     0.210579
+    ],
+    "status": "measured",
+    "turns": 27961
+   }
+  },
+  "5": {
+   "1": {
+    "share_0": 0.739162,
+    "shares": [
+     0.424836
+    ],
+    "status": "measured",
+    "turns": 1935655
+   },
+   "2": {
+    "share_0": 0.819934,
+    "shares": [
+     0.629851,
+     0.350247
+    ],
+    "status": "measured",
+    "turns": 353331
+   },
+   "3+": {
+    "share_0": 0.824113,
+    "shares": [
+     0.662872,
+     0.483948,
+     0.268018
+    ],
+    "status": "measured",
+    "turns": 66503
+   }
+  },
+  "6": {
+   "1": {
+    "share_0": 0.658093,
+    "shares": [
+     0.364697
+    ],
+    "status": "measured",
+    "turns": 2047529
+   },
+   "2": {
+    "share_0": 0.749162,
+    "shares": [
+     0.563153,
+     0.310174
+    ],
+    "status": "measured",
+    "turns": 470068
+   },
+   "3+": {
+    "share_0": 0.766186,
+    "shares": [
+     0.625259,
+     0.461977,
+     0.266518
+    ],
+    "status": "measured",
+    "turns": 125121
+   }
+  },
+  "7": {
+   "1": {
+    "share_0": 0.572551,
+    "shares": [
+     0.307868
+    ],
+    "status": "measured",
+    "turns": 1961742
+   },
+   "2": {
+    "share_0": 0.65873,
+    "shares": [
+     0.484487,
+     0.263498
+    ],
+    "status": "measured",
+    "turns": 514637
+   },
+   "3+": {
+    "share_0": 0.681631,
+    "shares": [
+     0.547789,
+     0.404611,
+     0.239253
+    ],
+    "status": "measured",
+    "turns": 175020
+   }
+  },
+  "8": {
+   "1": {
+    "share_0": 0.490877,
+    "shares": [
+     0.257145
+    ],
+    "status": "measured",
+    "turns": 1690566
+   },
+   "2": {
+    "share_0": 0.571264,
+    "shares": [
+     0.410498,
+     0.219346
+    ],
+    "status": "measured",
+    "turns": 486875
+   },
+   "3+": {
+    "share_0": 0.598933,
+    "shares": [
+     0.477707,
+     0.352985,
+     0.212475
+    ],
+    "status": "measured",
+    "turns": 196790
+   }
+  },
+  "9": {
+   "1": {
+    "share_0": 0.420428,
+    "shares": [
+     0.215451
+    ],
+    "status": "measured",
+    "turns": 1331021
+   },
+   "2": {
+    "share_0": 0.492966,
+    "shares": [
+     0.347133,
+     0.181947
+    ],
+    "status": "measured",
+    "turns": 412130
+   },
+   "3+": {
+    "share_0": 0.525602,
+    "shares": [
+     0.414467,
+     0.303135,
+     0.183369
+    ],
+    "status": "measured",
+    "turns": 189318
+   }
+  }
+ }
+}
