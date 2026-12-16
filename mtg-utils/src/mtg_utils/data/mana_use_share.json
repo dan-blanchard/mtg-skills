@@ -1505,5 +1505,276 @@
     "turns": 189318
    }
   }
+ },
+ "tokens_and_rituals": {
+  "meta": {
+   "boards": {
+    "brawl": "carried",
+    "commander": "carried",
+    "limited": "measured"
+   },
+   "known_answers": [
+    "PASS  1. every pooled ritual cell holds 2,000 turns or more: smallest 2,001",
+    "PASS  2. every k = 0 cell's share times its turns is a whole count (largest gap 0.0e+00); 3,447 k = 0 ritual turns of the run's 5,344 ritual turns held out of the table (info.csv)",
+    "PASS  3. every pooled share lies between its window's lowest and highest cell",
+    "PASS  4. the run counted a Treasure or Gold in play at the row before as one extra mana in k: 4,058,181 turns (info.csv), the README's line"
+   ],
+   "script": "impact/mana-with-a-use-m2/mana_m2_inputs.py",
+   "sources": [
+    {
+     "path": "impact/mana-use-share/rituals.csv",
+     "sha256": "e3f149b5fbde156fae6dd972fb62dcaebdb97ea4053254f782c3c1c1c47a4e11"
+    },
+    {
+     "path": "impact/mana-use-share/info.csv",
+     "sha256": "5a75473fb0f4ca058f9311e633dde1c267b31625eaf4f61c9a415bde2ccfd86b"
+    },
+    {
+     "path": "impact/mana-use-share/mana_use.json",
+     "sha256": "0a87f17d966631d05b24d5d8d88c49eb2b640085ef2ea7b3dcda0fa864b17004"
+    }
+   ],
+   "unit": "mana per extra mana available: one mana times the chance it had a use",
+   "what": "slice M2's inputs: a ritual's measured share, pooled over adjacent turns to 2,000 turns (the owner's decision 21); the rules a mana token is read by (the design's 2.4), on the share table above"
+  },
+  "rituals": {
+   "cells": {
+    "1": {
+     "own_turns": 39,
+     "pooled_over": [
+      1,
+      6
+     ],
+     "share": 0.958021,
+     "spent": 1917,
+     "status": "measured, pooled over turns",
+     "turns": 2001
+    },
+    "10": {
+     "own_turns": 161,
+     "pooled_over": [
+      5,
+      10
+     ],
+     "share": 0.905268,
+     "spent": 2131,
+     "status": "measured, pooled over turns",
+     "turns": 2354
+    },
+    "11": {
+     "own_turns": 89,
+     "pooled_over": [
+      5,
+      11
+     ],
+     "share": 0.900941,
+     "spent": 2201,
+     "status": "measured, pooled over turns",
+     "turns": 2443
+    },
+    "12": {
+     "own_turns": 59,
+     "pooled_over": [
+      5,
+      12
+     ],
+     "share": 0.893685,
+     "spent": 2236,
+     "status": "measured, pooled over turns",
+     "turns": 2502
+    },
+    "13": {
+     "own_turns": 33,
+     "pooled_over": [
+      5,
+      13
+     ],
+     "share": 0.891913,
+     "spent": 2261,
+     "status": "measured, pooled over turns",
+     "turns": 2535
+    },
+    "14": {
+     "own_turns": 23,
+     "pooled_over": [
+      5,
+      14
+     ],
+     "share": 0.889758,
+     "spent": 2276,
+     "status": "measured, pooled over turns",
+     "turns": 2558
+    },
+    "15": {
+     "own_turns": 8,
+     "pooled_over": [
+      5,
+      15
+     ],
+     "share": 0.889712,
+     "spent": 2283,
+     "status": "measured, pooled over turns",
+     "turns": 2566
+    },
+    "16": {
+     "own_turns": 3,
+     "pooled_over": [
+      5,
+      16
+     ],
+     "share": 0.888673,
+     "spent": 2283,
+     "status": "measured, pooled over turns",
+     "turns": 2569
+    },
+    "17": {
+     "own_turns": 7,
+     "pooled_over": [
+      5,
+      17
+     ],
+     "share": 0.886646,
+     "spent": 2284,
+     "status": "measured, pooled over turns",
+     "turns": 2576
+    },
+    "18": {
+     "own_turns": 1,
+     "pooled_over": [
+      5,
+      18
+     ],
+     "share": 0.886302,
+     "spent": 2284,
+     "status": "measured, pooled over turns",
+     "turns": 2577
+    },
+    "19": {
+     "own_turns": 0,
+     "pooled_over": [
+      5,
+      19
+     ],
+     "share": 0.886302,
+     "spent": 2284,
+     "status": "measured, pooled over turns",
+     "turns": 2577
+    },
+    "2": {
+     "own_turns": 91,
+     "pooled_over": [
+      2,
+      7
+     ],
+     "share": 0.945205,
+     "spent": 2277,
+     "status": "measured, pooled over turns",
+     "turns": 2409
+    },
+    "20": {
+     "own_turns": 0,
+     "pooled_over": [
+      5,
+      20
+     ],
+     "share": 0.886302,
+     "spent": 2284,
+     "status": "measured, pooled over turns",
+     "turns": 2577
+    },
+    "3": {
+     "own_turns": 104,
+     "pooled_over": [
+      3,
+      7
+     ],
+     "share": 0.944349,
+     "spent": 2189,
+     "status": "measured, pooled over turns",
+     "turns": 2318
+    },
+    "4": {
+     "own_turns": 636,
+     "pooled_over": [
+      4,
+      7
+     ],
+     "share": 0.942638,
+     "spent": 2087,
+     "status": "measured, pooled over turns",
+     "turns": 2214
+    },
+    "5": {
+     "own_turns": 619,
+     "pooled_over": [
+      4,
+      7
+     ],
+     "share": 0.942638,
+     "spent": 2087,
+     "status": "measured, pooled over turns",
+     "turns": 2214
+    },
+    "6": {
+     "own_turns": 512,
+     "pooled_over": [
+      4,
+      7
+     ],
+     "share": 0.942638,
+     "spent": 2087,
+     "status": "measured, pooled over turns",
+     "turns": 2214
+    },
+    "7": {
+     "own_turns": 447,
+     "pooled_over": [
+      4,
+      7
+     ],
+     "share": 0.942638,
+     "spent": 2087,
+     "status": "measured, pooled over turns",
+     "turns": 2214
+    },
+    "8": {
+     "own_turns": 369,
+     "pooled_over": [
+      4,
+      8
+     ],
+     "share": 0.932636,
+     "spent": 2409,
+     "status": "measured, pooled over turns",
+     "turns": 2583
+    },
+    "9": {
+     "own_turns": 246,
+     "pooled_over": [
+      5,
+      9
+     ],
+     "share": 0.912905,
+     "spent": 2002,
+     "status": "measured, pooled over turns",
+     "turns": 2193
+    }
+   },
+   "past_turn_20": "turn 20's cell, STATED",
+   "rule": "a turn's own cell; while under 2,000 turns, the adjacent turn with more turns joins the window (a tie: the earlier); share = spent / turns over the window",
+   "what": "own turn t -> the share of turns with a ritual (a one-shot mana link a spell delivers, cast as an instant or sorcery on the turn or the next row) and no other extra mana (k = 0) on which spent >= B + the rituals' net: the whole net spent"
+  },
+  "tokens": {
+   "population": "a Treasure is a token named Treasure (any id); Gold by name; a Powerstone restricted; a Treasure made and spent within one turn is not seen.",
+   "spends_itself": "a token that spends itself for mana (a Treasure, Gold; CR 111.10a): held from the turn it is made (made on an opponent's turn, from your next own turn), spent on the first turn its mana has a use: the expected held mana H(t) spends sum over j = 1..min(H, 3) of share_j(t, k = min(H, 3)), a fractional H read between the two whole rows, the rest held into the next turn the game reaches",
+   "stated": [
+    "a held token's turns are independent in the hazard",
+    "the stock: the expected held count, read between the two whole rows",
+    "a token made on an opponent's turn first counts on your next own turn",
+    "a Treasure made and spent within one turn is not seen by the run"
+   ],
+   "stays": "a token that stays (CR 111.10h's kind): a source of mana, read as the design's 2.1, one use a turn out",
+   "treasure_turns": 4058181
+  }
  }
 }

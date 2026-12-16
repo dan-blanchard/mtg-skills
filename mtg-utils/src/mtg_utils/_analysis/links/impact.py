@@ -404,7 +404,10 @@ def mana_use_input() -> Mapping[str, Any]:
     ``3+``), the share of turns on which the j-th extra mana beyond the land
     drops was spent (``share[t][k]``: ``share_0``, ``shares`` j = 1..k, the
     cell's turns and status), measured on limited and carried to Brawl and
-    Commander; the rituals' cells and the run's INFO beside, not read."""
+    Commander; the run's INFO beside, not read; slice M2's block
+    (``tokens_and_rituals``: a ritual's measured share pooled over adjacent turns to
+    2,000 turns, and the rules a mana token is read by, written by
+    ``impact/mana-with-a-use-m2/mana_m2_inputs.py``)."""
     import json
     from importlib.resources import files
 

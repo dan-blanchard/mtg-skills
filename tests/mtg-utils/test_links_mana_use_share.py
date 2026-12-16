@@ -3,7 +3,10 @@ creatures and lands put onto the battlefield"; the design
 ``drafts/design-mana-that-had-a-use.md`` section 6.1): ``data/mana_use_share.json`` is
 the output of ``~/mtg/tuner-work/cause-graph/impact/mana-use-share/mana_inputs.py``
 over the use-share run's own files, copied unchanged (its digest pinned); its cells
-hold together as the script's known answers say."""
+hold together as the script's known answers say. Slice M2's block (``tokens_and_rituals``,
+ADR-0070's amendment "mana that had a use: tokens and rituals") is added by
+``~/mtg/tuner-work/cause-graph/impact/mana-with-a-use-m2/mana_m2_inputs.py`` from the
+same run's files, every key M1 wrote kept byte for byte."""
 
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ _KS = ("1", "2", "3+")
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/mana_use_share.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "575e6874b86ed8616ca265d123e62504762755a4655f4f9fad2f530099d37063"
+        "77305762f31cf9a202072d8dd2eace18d155d6e6e3be35c492d156c55258b0f7"
     )
 
 
@@ -77,3 +80,29 @@ def test_every_cell_falls_with_j_and_is_a_share(turn):
         assert len(cell["shares"]) == (3 if k == "3+" else int(k))
         assert all(0 <= v <= 1 for v in chain)
         assert chain == sorted(chain, reverse=True)
+
+
+def test_the_ritual_shares_are_pooled_to_two_thousand_turns():
+    """The owner's decision 21 (2026-12-16, MIDDAY): a ritual reads its measured
+    share, pooled over adjacent turns to 2,000 turns, marked "measured, pooled over
+    turns"; each cell's share is its window's spent turns over its turns."""
+    block = mana_use_input()["tokens_and_rituals"]
+    assert all(line.startswith("PASS") for line in block["meta"]["known_answers"])
+    assert len(block["meta"]["known_answers"]) == 4
+    cells = block["rituals"]["cells"]
+    assert set(cells) == set(_TURNS)
+    for cell in cells.values():
+        assert cell["turns"] >= 2000
+        assert cell["status"] == "measured, pooled over turns"
+        assert cell["share"] == pytest.approx(cell["spent"] / cell["turns"], abs=1e-6)
+        lo, hi = cell["pooled_over"]
+        assert lo <= hi
+    # own turn 4's 636 turns, pooled with turns 5 to 7 (rituals.csv's k = 0 rows)
+    assert cells["4"] == {
+        "share": 0.942638,
+        "turns": 2214,
+        "spent": 2087,
+        "own_turns": 636,
+        "pooled_over": [4, 7],
+        "status": "measured, pooled over turns",
+    }
