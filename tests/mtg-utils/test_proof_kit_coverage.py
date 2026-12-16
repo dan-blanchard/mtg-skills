@@ -376,3 +376,34 @@ def test_an_additional_cost_link_reads_no_effect():
 def test_a_spell_sets_no_restriction_on_itself():
     """An instant's "can't attack" static is a rule it sets for the game."""
     assert not [a for a in _abilities("Illusionist's Gambit") if a.cls == cv.N]
+
+
+def test_a_pending_family_is_its_own_line_with_what_its_number_would_cover():
+    rows = _rows()
+    rows["unread"]["units"][0]["links"] = [_link("countering", None)]
+    pool = cv.whole_bulk(rows)
+    lines = "\n".join(cv.pending(cv.Census.of(rows, pool)))
+    assert "nonland, countering: has facts, no number yet: 1 cards" in lines
+    assert "1 of them (33.3%) fully covered once it has a number" in lines
+
+
+def test_the_summary_is_one_screen_with_what_changed():
+    rows = _rows()
+    later = json.loads(json.dumps(rows))
+    later["unread"]["units"][0]["links"] = [_link("draw", 2.0)]
+    out = "\n".join(cv.summary(later, None, rows))
+    assert "## Has facts, no number yet" in out
+    assert "## The work list's top ten" in out
+    assert "- nonland: 1 cards changed class (33.33% of play weight); covered +1" in out
+
+
+def test_a_land_lost_to_the_owner_s_enters_tapped_decision_is_named():
+    """Hallowed Fountain: the census's rules put its "enters tapped" on the no-value
+    list; the owner took it off."""
+    rows = {"Hallowed Fountain": _row("Hallowed Fountain")}
+    pool = {"Hallowed Fountain": cv.PoolCard(1.0, land=True)}
+    legacy = cv.Census.of(rows, pool, cv.Rules.census())
+    now = cv.Census.of(rows, pool)
+    out = "\n".join(cv.lands_lost(legacy, now))
+    assert "enters tapped and its kin" in out
+    assert "Hallowed Fountain" in out
