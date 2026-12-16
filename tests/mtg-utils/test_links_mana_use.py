@@ -166,6 +166,26 @@ def test_the_boards_stop_at_the_tables_last_turn():
         assert len(board.reaches) - 1 == max(int(t) for t in table)
 
 
+@pytest.mark.parametrize(
+    "name", ["Wild Growth", "Utopia Sprawl", "Gift of Paradise", "Overgrowth"]
+)
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_an_aura_on_a_land_reads_what_it_adds_past_the_lands_own(name, board):
+    """The land an Aura is on taps for its own mana already (``mana_impact._each_use``'s
+    ``on_land``): only what the Aura adds is extra, at its share."""
+    card = _card(name)
+    got = mu.mana_with_a_use(card, board)
+    assert 0 < got.yours < got.made / 2
+
+
+def test_a_tap_granted_to_a_land_is_the_lands_own_mana():
+    """Abundant Growth: "Enchanted land has '{T}: Add one mana of any color.'" adds no
+    mana past the land's own: nothing, as ``mana_made`` reads it."""
+    card = _card("Abundant Growth")
+    assert mu.mana_with_a_use(card, COMMANDER).yours == 0
+    assert mi.mana_made(card, COMMANDER) == 0
+
+
 # ── the record: parts never summed ─────────────────────────────────────────────────
 def test_the_record_holds_its_parts_and_no_total():
     assert mu.ManaUsed._fields == (

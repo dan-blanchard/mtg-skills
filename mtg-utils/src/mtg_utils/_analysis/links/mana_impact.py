@@ -611,17 +611,22 @@ def _each_use(
             turn, board, 0, "land"
         )
 
-    if share is not None:
-        return _had_a_use(link, card, board, share, asked, taken, deck)
     if link.kind == "mana":
         cost = 0.0 if gross else float(link.mana_in or 0)
         drop = _land_drop(link, card)
         if link.on_land and link.tap:
             # the land it is handed to taps for one mana of its own already
             drop += 1.0
-        return lambda turn: (
-            _amount(link, board, turn, card, deck) - cost - drop - taken(turn)
-        )
+
+        def net(turn: int) -> float:
+            return _amount(link, board, turn, card, deck) - cost - drop - taken(turn)
+
+        if share is not None:
+            # its net on the turn of use, at that turn's share (:func:`_had_a_use`)
+            return lambda turn: share(turn, net(turn))
+        return net
+    if share is not None:
+        return _had_a_use(link, board, share, asked)
     if link.kind == "land_play":
         plays = None if link.open_count else int(_amount(link, board))
         return lambda turn: _early_land(turn, board, plays) - taken(turn)
@@ -680,29 +685,16 @@ def _each_use(
 
 
 def _had_a_use(
-    link: ManaLink,
-    card: dict,
-    board: Board,
-    share: UseShare,
-    asked: float,
-    taken: Callable[[int], float],
-    deck: ManaDeck | None,
+    link: ManaLink, board: Board, share: UseShare, asked: float
 ) -> Callable[[int], float]:
-    """:func:`_each_use` in mana that had a use, for the two kinds the measured
-    share reads (the design's sections 2.1 and 2.2): a source of mana, its net
-    on the turn of use (the amount less what a use asks and the land drop, as
-    :func:`_each_use` reads it) at that turn's share; a land put onto the
-    battlefield, the lands it nets past the lands the same use gives up, each
-    later turn it stays at that turn's share, from the turn after it arrives
-    (the run counts out the lands that arrived that turn), less the mana the
-    use asks, spent. Any other kind reads nothing here (``mana_use`` gives it
-    its slice's word)."""
-    if link.kind == "mana":
-        drop = _land_drop(link, card)
-        cost = float(link.mana_in or 0)
-        return lambda turn: share(
-            turn, _amount(link, board, turn, card, deck) - cost - drop - taken(turn)
-        )
+    """:func:`_each_use` in mana that had a use for a kind other than mana (a
+    source of mana is its net at the turn's share, in :func:`_each_use`
+    itself; the design's section 2.1): a land put onto the battlefield (2.2),
+    the lands it nets past the lands the same use gives up, each later turn
+    it stays at that turn's share, from the turn after it arrives (the run
+    counts out the lands that arrived that turn), less the mana the use asks,
+    spent. Any other kind reads nothing here (``mana_use`` gives it its
+    slice's word)."""
     if link.kind == "land" and link.from_zone != "Hand":
         kept = _amount(link, board) - link.lands_lost
         return lambda turn: (
