@@ -486,7 +486,9 @@ card's rows) puts each ability in the first class that applies:
 - **A** a sized link reading the ability's own effect (not a payment of it); a count-once
   number counts (`A-once`). Its input is the WORST of the sized links it rests on.
 - **G** the land drop: the ability's only links are a land's own mana, which reads 0 by
-  the mana number's definition (mana beyond the land drop). Told by the mana link's own
+  the mana number's definition (mana beyond the land drop): EVERY own-effect link of it is
+  the land drop, and it types nothing beyond mana, a search, a move and a shuffle (Field of
+  Ruin's destroy, Maze's End's win, an untap or counters make it Z). Told by the mana link's own
   facts: a `mana` link of a land face (`land_source`, no transformed back face), or a fetch
   land's `land` link whose same use gives up a land (`lands_lost` at least 1: the land
   found stands for the land given up; the coordinator's G185); either only where it reads
@@ -504,7 +506,7 @@ card's rows) puts each ability in the first class that applies:
   and the like on a permanent itself, and defender; never evasion, never a spell's rule
   for the game); N2 a kicker or additional-cost line; N3 a spell's own "Exile this card"
   line; N4 madness's discard-replacement half; N5 an Aura's "Enchant ..." line (its keyword
-  row); N6 "As it enters, choose ..." (a replacement whose one instruction is a choice).
+  row); N6 "As it enters, choose ..." (a replacement that types nothing but the choice).
 - **U** needs a reading, uncovered in a class of its own: changeling (U3, waits on a
   plan-value reading) and "can't be countered" (U4, waits on a small stated number).
 - **E** the rest, by phase's names; and one row for each other way to cast a face that no
@@ -558,7 +560,9 @@ moves alone.
 classes Z and L: the cards holding a Z ability (their play weight, and how many would be
 fully covered once their numbers counted them), and per family with links and no number
 (countering, ward's keyword link apart; enters; cost changes, `cost_changes`) the same: what each pending number is
-worth. `--attribute` also breaks down the lands the
+worth. The Z and L lines overlap each other and sit inside partly and unread: never add
+them to the table (the headline and `--summary` say so, with the overlap's count).
+`--attribute` also breaks down the lands the
 census's rules call covered and the corrected ones do not, by cause, ten lands each.
 `--summary` is one screen for the merge log: the headline with its Z and L lines, the top
 ten of the work list and, with `--against`, the cards and play weight that changed class
@@ -583,14 +587,14 @@ test was right). The corrected rules then (c3e1054c): 28.1% of cards (3,135) and
 play weight covered; with the graveyard-moves family (r2, main d07f5675): 28.5% (3,179) and
 36.3%; lands 51.9% (the census's 82.3%: "enters tapped" left the no-value list). Both
 counted an ability with an unsized link as covered, and a land's own 0 mana: the fix round
-of 2026-12-15 (classes Z and G) gives, on main d07f5675's link code (`r3/`): nonland
-covered by a number 26.0% of cards (2,896) and 33.0% of play weight (stated 17.6, unknown
-15.4, carried 0.1 points); a link no number counts 882 cards (9.2%); facts and no number
-834 (8.8%); partly 40.5%, unread 26.4%. Lands: covered by a number 1.0% of play weight, the
-land drop 31.2%, a link no number counts 20.2% (the fetch lands: a land found for the land
-given up reads 0, which is not a land's own mana and stays Z until ruled), partly 49.4%,
-unread 18.4%. Each card that changed class is attributed to its item in
-`r3/attribution.txt`.
+of 2026-12-15 (classes Z and G), the owner's rulings of 2026-12-16 (fetch lands are the
+land drop, the coordinator's G185; N5 and N6 on the no-value list) and the review's last
+two fixes give, on main 33fbdbc9's link code (`r4/` rows): nonland covered by a number
+26.5% of cards (2,950) and 33.6% of play weight (stated 17.7, unknown 15.7, carried 0.1
+points); a link no number counts 882 cards (9.2%), facts and no number 1,184 (12.0%), 66
+cards in both, all inside partly 40.0% and unread 26.4%. Lands: covered by a number 1.0%
+of play weight, the land drop 49.9%, partly 46.3%, unread 2.9%. Each card that changed
+class in the fix round is attributed to its item in `r3/attribution.txt`.
 
 ## The DuckDB tables
 
