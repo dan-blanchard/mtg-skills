@@ -97,7 +97,7 @@ def test_the_registry_is_one_row_a_family():
 # ── the classification ──────────────────────────────────────────────────────────
 def test_a_card_whose_every_ability_has_a_number_is_covered():
     ab = _abilities("Llanowar Elves")
-    assert [(a.cls, a.families) for a in ab] == [(cv.A, "mana"), (cv.A, cv.BODY)]
+    assert [(a.cls, a.families) for a in ab] == [(cv.A, "mana"), (cv.A, cv.PRESENCE)]
     assert cv.card_class(ab) == "covered"
 
 
@@ -523,7 +523,9 @@ def test_a_creature_s_body_is_a_row_of_its_own():
     """A vanilla creature (Grizzly Bears) is one body row, covered by the body
     number; its input is the number's status (carried off limited)."""
     ab = _abilities("Grizzly Bears")
-    assert [(a.cls, a.families, a.input) for a in ab] == [(cv.A, cv.BODY, "carried")]
+    assert [(a.cls, a.families, a.input) for a in ab] == [
+        (cv.A, cv.PRESENCE, "carried")
+    ]
     assert cv.card_class(ab) == "covered"
 
 
@@ -531,7 +533,7 @@ def test_the_body_reads_flying_and_reach():
     """Serra Angel's Flying row is read by the body's kind; Vigilance is not yet."""
     rows = {a.keyword: a for a in _abilities("Serra Angel") if a.unit == -1}
     assert rows["Flying"].cls == cv.A
-    assert rows["Flying"].families == cv.BODY
+    assert rows["Flying"].families == cv.PRESENCE
     assert [a.group for a in _abilities("Serra Angel")].count("keyword:Vigilance") == 1
     assert {a.keyword: a for a in _abilities("Giant Spider")}["Reach"].cls == cv.A
 
@@ -541,6 +543,6 @@ def test_an_unread_body_is_a_link_no_number_counts():
     reading, Z with its reason word."""
     goyf = [a for a in _abilities("Tarmogoyf") if a.keyword == cv.BODY]
     assert [a.cls for a in goyf] == [cv.Z]
-    assert goyf[0].reasons[0].startswith("body: ")
+    assert goyf[0].reasons[0].startswith("presence: ")
     copter = [a for a in _abilities("Smuggler's Copter") if a.keyword == cv.BODY]
-    assert copter[0].reasons == ("body: vehicle",)
+    assert copter[0].reasons == ("presence: vehicle",)

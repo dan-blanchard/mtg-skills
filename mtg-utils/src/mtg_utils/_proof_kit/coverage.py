@@ -483,7 +483,9 @@ def _a_class(
     return A, "A", fams, total, best
 
 
-BODY = "body"
+BODY = "body"  # the row's kind (its keyword field)
+#: the creature-body family's name (``body_presence``; the token links are "body")
+PRESENCE = "presence"
 
 
 def _body(card: dict, rules: Rules) -> Ability | None:
@@ -492,16 +494,16 @@ def _body(card: dict, rules: Rules) -> Ability | None:
     measured, or carried off the board it was measured on), Z with its reason word
     where it is unread (a drawback, a star size, a Vehicle)."""
     b = card.get("body")
-    if not b or (rules.families is not None and BODY not in rules.families):
+    if not b or (rules.families is not None and PRESENCE not in rules.families):
         return None
     if b["status"] != "unread" and b["value"] > 0:
         return Ability(
-            b["face"], -1, A, "A", A, BODY, b["value"], b["status"], keyword=BODY
+            b["face"], -1, A, "A", A, PRESENCE, b["value"], b["status"], keyword=BODY
         )
-    why = f"{BODY}: {b['unread'] or '0'}"
+    why = f"{PRESENCE}: {b['unread'] or '0'}"
     sub = f"Z its number does not count it: {why}"
     return Ability(
-        b["face"], -1, Z, sub, sub, BODY, 0.0, "", keyword=BODY, reasons=(why,)
+        b["face"], -1, Z, sub, sub, PRESENCE, 0.0, "", keyword=BODY, reasons=(why,)
     )
 
 

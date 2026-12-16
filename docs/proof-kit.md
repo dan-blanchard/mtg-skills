@@ -481,7 +481,7 @@ Brawl board): a printed creature's body has no ability unit, so the card row car
 `body` (its face, its number, its status measured / carried / unread, its kind, why it is
 unread, whether the kind reads flying or reach), and the classification makes it ONE row
 of its own, kind `body`, per creature card (the front face: a vanilla creature is one
-covered row). A sized body is A, its input the number's status (`carried` off limited's
+covered row), its family named `presence` (the token links are `body`). A sized body is A, its input the number's status (`carried` off limited's
 board, printed apart as stated is); an unread body (a drawback, a star or X size, a
 Vehicle) is Z with its reason word. The body's kind reads flying and reach, so a Flying or
 Reach keyword row on the body's face is covered by the body where the body is sized; the
