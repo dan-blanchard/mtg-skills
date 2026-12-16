@@ -405,3 +405,36 @@ weight):
 
 A tax on opponents of two kinds at once stays a Z with its word (13 played cards:
 Elite Spellbinder, Aven Interrupter).
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-cost-number-2.md`) with nine hand recomputations
+  from the file, each equal to the code's (Commander, no deck: Ruby Medallion 1.262;
+  Lodestone Golem -1.865; Thalia, Guardian of Thraben -0.995; Sphere of Resistance -3.572;
+  Highspire Bell-Ringer 0.736; Goblin Warchief 0.736; Helm of Awakening 3.069 and THEIRS
+  -11.014; Grand Arbiter Augustin IV's tax on opponents 8.436, Brawl 2.985; Racers'
+  Scoreboard 1.785), and its verification of the fix round, by a reviewer who did not write
+  the slice: NOT YET (a deck's colour share read a double-faced card as no colour; an
+  instant's or sorcery's static line was read over a stay), then MERGE AFTER TEXT FIXES,
+  the wording and a permanent-face test applied.
+- The coordinator's G191: the measurement supersedes the first review's ranges, which
+  rested on assumed cast rates (judged fair by the reviewer).
+- The owner's decision of 2026-12-16: a symmetric effect keeps its parts apart (yours;
+  theirs), never netted into one figure (Helm of Awakening's two parts stand as built).
+- The measurement behind the file (`impact/own-cast-rates/`): planned, its plan
+  independently checked, run (two known answers that stopped it were ruled by the check's
+  author; the coordinator's G189 on face-down casts), and its figure re-derived blind and
+  equal (0.597104 = 10,071,839 of 16,867,816).
+- The merge gate on `db7140c9` (on main `91cee327`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447
+  cards (no scoring run; the cost family is not in the proof kit's link-facts dump: its
+  facts are compared by the census before and after); the source stamp equal; CI's checks
+  passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): 40.0% of played nonland weight covered by a number, as before;
+  six cards change class: Curse of Silence, Sparks Ablaze and Stonehide Ancient // Warning
+  Tremor leave covered (held: each counted on a value known wrong), God-Pharaoh's Statue
+  and Thalia, the Survivor enter it; carried inputs 0.3 to 0.9 points of the covered
+  weight, stated 22.8 to 22.1.
+- Nothing reads `mana_saved`.
+

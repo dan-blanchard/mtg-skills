@@ -289,6 +289,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-16: [haste, the arrival-turn attack](0070/2026-12-16-haste-the-arrival-turn-attack.md)
 - 2026-12-16: [the price of a land entering tapped](0070/2026-12-16-the-price-of-a-land-entering-tapped.md)
 - 2026-12-16: [haste reads its measured arrival rates](0070/2026-12-16-haste-reads-its-measured-arrival-rates.md)
+- 2026-12-16: [the cost-change number reads your own casts as measured](0070/2026-12-16-the-cost-number-reads-your-casts-as-measured.md)
 
 ## Consequences
 
