@@ -67,11 +67,16 @@ turn's share (:func:`held_board`). The held reading measures these unions
 alone: an artifact, an enchantment, the two together, a planeswalker, a
 nonbasic land, and every nonland noncreature kind together (its split
 stated); any other set of kinds (any land, a subtype, three kinds with a
-planeswalker, a battle on a carried board), an edict, a sweep and the
-artifact or enchantment creatures past a held union keep the single-turn
-share at the cast turn, a STATED FLOOR (:data:`TIMED_FLOOR`). An untimed use
-(a repeating trigger, a repeating activated ability) reads the single-turn
-share on each turn of use, measured.
+planeswalker), an edict, a sweep and the artifact or enchantment creatures
+past a held union keep the single-turn share at the cast turn, a STATED
+FLOOR (:data:`TIMED_FLOOR`). An untimed use (a repeating trigger, a
+repeating activated ability) reads the single-turn share on each turn of
+use, measured. The held share is read on LIMITED'S BOARD ALONE (the
+coordinator's G194): how often a target exists is a timing figure, limited's
+``1 - H`` is almost all "the game ended first", an end every opponent's board
+shares, so it is never lifted over several boards; on Brawl and Commander the
+held reading is unsized (:data:`HELD_UNSIZED`) and the use keeps the
+single-turn reading at its cast turn.
 
 HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 (reused, never cloned): ``impact.uses_by_turn`` over the card's readings
@@ -248,6 +253,10 @@ ONE_AMONG = "carried: one target among the opponents' boards, 1 - (1 - s)^oppone
 TIMED_FLOOR = "stated: a floor: read at its cast turn, not held for a target"
 HELD = (
     "measured: held for a target: the share of games a target appears from its turn on"
+)
+HELD_UNSIZED = (
+    "unsized: held for a target: no data for this board (the held share is"
+    " limited's), so the single-turn reading at its cast turn"
 )
 PAST_HELD = "a use past the held reading's last start turn reads that turn's held share"
 HELD_SPLIT = "stated: a held share split over kinds the held reading measures apart"
@@ -697,7 +706,6 @@ def held_board(
     side: str,
     start: float,
     board: Board,
-    boards: int,
     moment: str,
 ) -> _Take | None:
     """What one copy of a TIMED single-target removal (``impact._levelled``,
@@ -705,17 +713,16 @@ def held_board(
     ``start`` takes when held for a target (the owner's decision: a one-shot
     is timed): one permanent where a target of its kinds exists on SOME own
     turn from ``start`` on, the held share (``held``), at ``moment`` (``start``
-    for a sorcery-speed use, ``instant`` for an instant-speed one); over
-    ``boards`` opponents' boards ``1 - (1 - h)^boards``. The held reading is
-    conditional on the game reaching ``start`` alone: the arrival that gives
-    ``start`` weighs reaching it, so the game's length is counted once. Its
-    artifact and enchantment creatures (no held reading measures them) keep
-    the single-turn reading, a stated floor. ``None`` where the held reading
-    holds no union for the link's kinds (:func:`_held_kind`)."""
-    carried = _board_status(board) != "measured"
-    if carried and any(k == "battle" for k, _c in got.kinds):
-        # battles carry nothing: the held union without them is one the
-        # held reading does not measure
+    for a sorcery-speed use, ``instant`` for an instant-speed one), on ONE
+    player's board of limited's (the board the held reading measured; G194:
+    never lifted over several boards). The held reading is conditional on the
+    game reaching ``start`` alone: the arrival that gives ``start`` weighs
+    reaching it, so the game's length is counted once. Its artifact and
+    enchantment creatures (no held reading measures them) keep the
+    single-turn reading, a stated floor. ``None`` where the held reading
+    holds no union for the link's kinds (:func:`_held_kind`) or the board is
+    not the one it measured."""
+    if _board_status(board) != "measured":
         return None
     kind = _held_kind(got)
     if kind is None:
@@ -726,13 +733,9 @@ def held_board(
         words.add(PAST_HELD)
 
     def h(name: str) -> float:
-        return 1 - (1 - _held_cell(side, name, moment, start)["held"]) ** boards
+        return float(_held_cell(side, name, moment, start)["held"])
 
-    status = "carried" if carried else "measured"
-    if carried:
-        words.add(FLOOR)
-    if boards > 1:
-        words.add(ONE_AMONG)
+    status = "measured"
     if got.dropped:
         words.add(ARM_DROPPED)
     if kind == "ae":
@@ -757,7 +760,7 @@ def held_board(
     creatures = Kinds()
     cstatus = ""
     if got.creatures:
-        single = one_board(link, got, side, start, board, boards)
+        single = one_board(link, got, side, start, board)
         creatures = single.creatures
         cstatus = "stated"
         words.add(TIMED_FLOOR)
@@ -783,13 +786,17 @@ def _use_take(
     held: bool,
 ) -> _Take:
     """One use on own turn ``turn``: held for a target (:func:`held_board`)
-    where ``held`` and the held reading reads its kinds, else the single-turn
-    share (:func:`one_board`)."""
+    where ``held`` and the held reading reads its kinds on this board, else
+    the single-turn share (:func:`one_board`); where only the board is not
+    the one the held reading measured, with :data:`HELD_UNSIZED` (G194)."""
     if held:
-        got_held = held_board(link, got, side, turn, board, boards, moment)
+        got_held = held_board(link, got, side, turn, board, moment)
         if got_held is not None:
             return got_held
-    return one_board(link, got, side, turn, board, boards)
+    single = one_board(link, got, side, turn, board, boards)
+    if held and _held_kind(got) is not None:
+        return single._replace(words=single.words | {HELD_UNSIZED})
+    return single
 
 
 def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:

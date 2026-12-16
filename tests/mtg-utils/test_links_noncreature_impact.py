@@ -24,6 +24,7 @@ from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.noncreature_impact import (
     ARM_DROPPED,
     HELD,
+    HELD_UNSIZED,
     LAND_WORTH,
     LOYALTY,
     NO_BATTLE,
@@ -50,7 +51,7 @@ def _within(got: float, hand: float) -> None:
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature", "status"),
-    [(LIMITED, 0.24160, 0.06445, "measured"), (COMMANDER, 0.58055, 0.12391, "carried")],
+    [(LIMITED, 0.24160, 0.06445, "measured"), (COMMANDER, 0.39030, 0.12391, "stated")],
 )
 def test_abrade_artifact_mode(board, artifact, creature, status):
     """ "Choose one — • Abrade deals 3 damage to target creature. • Destroy
@@ -59,17 +60,19 @@ def test_abrade_artifact_mode(board, artifact, creature, status):
     one-shot is timed): each seen copy cast on own turn c (the arrival row)
     takes one where an opposing nontoken artifact exists on some own turn from
     c on, at the instant window (``held``); the artifact creature past it, no
-    held reading measuring it, keeps the single-turn floor. On Commander one
-    target among the three opponents' boards: ``1 - (1 - h)^3``."""
+    held reading measuring it, keeps the single-turn floor. On Commander the
+    held reading is unsized (G194: limited's game length is no Commander
+    timing): main's single-turn reading at the cast turn, one target among
+    the three opponents' boards ``1 - (1 - s)^3``, a stated floor (the hand
+    values of ``noncreature-removal/hand_values.txt``)."""
     got = permanents_removed(test_card("Abrade"), board).theirs
     _within(got.kinds.artifact, artifact)
     _within(got.creatures.artifact, creature)
     assert got.kinds.enchantment == got.kinds.land == 0
     assert got.status == status
     assert got.creatures_status == "stated"
-    assert HELD in got.words
-    # the creature part: the single-turn reading at its cast turn, a floor
-    assert TIMED_FLOOR in got.words
+    assert (HELD in got.words) is (board is LIMITED)
+    assert (HELD_UNSIZED in got.words) is (board is COMMANDER)
 
 
 @pytest.mark.parametrize(
@@ -77,16 +80,12 @@ def test_abrade_artifact_mode(board, artifact, creature, status):
     [
         # instants: the instant window
         ("Disenchant", LIMITED, "theirs", 0.24160, 0.20466),
-        ("Disenchant", COMMANDER, "theirs", 0.58055, 0.21787),
         ("Disenchant", LIMITED, "yours", 0.23212, 0.18908),
-        ("Disenchant", COMMANDER, "yours", 0.25718, 0.20988),
         ("Naturalize", LIMITED, "theirs", 0.24160, 0.20466),
         # a sorcery: the start of own turn
         ("Containment Breach", LIMITED, "theirs", 0.22957, 0.19543),
-        ("Containment Breach", COMMANDER, "theirs", 0.56405, 0.21841),
         # a creature's own enters trigger: the start of own turn
         ("Reclamation Sage", LIMITED, "theirs", 0.25351, 0.21404),
-        ("Reclamation Sage", COMMANDER, "theirs", 0.59609, 0.22774),
     ],
 )
 def test_an_artifact_or_enchantment_removal_is_held(
@@ -99,7 +98,28 @@ def test_an_artifact_or_enchantment_removal_is_held(
     got = getattr(permanents_removed(test_card(name), board), side)
     _within(got.kinds.artifact, artifact)
     _within(got.kinds.enchantment, enchantment)
-    assert got.status == ("measured" if board is LIMITED else "carried")
+    assert got.status == "measured"
+    assert HELD in got.words
+
+
+@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
+def test_the_held_reading_is_unsized_off_limited(board):
+    """G194: the held share is limited's (its ``1 - H`` almost all "the game
+    ended first", an end every board of one game shares), so on Brawl and
+    Commander it is unsized with its word and the card keeps main's
+    single-turn reading at its cast turn: Disenchant on Commander, the hand
+    values of ``noncreature-removal/hand_values.txt`` (artifact 0.39030,
+    enchantment 0.20232, creatures 0.06949 + 0.01111)."""
+    got = permanents_removed(test_card("Disenchant"), board).theirs
+    assert HELD not in got.words
+    assert HELD_UNSIZED in got.words
+    assert TIMED_FLOOR in got.words
+    assert got.status == got.creatures_status == "stated"
+    if board is COMMANDER:
+        _within(got.kinds.artifact, 0.39030)
+        _within(got.kinds.enchantment, 0.20232)
+        _within(got.creatures.artifact, 0.06949)
+        _within(got.creatures.enchantment, 0.01111)
 
 
 def test_the_creatures_past_a_held_union_keep_the_floor():
@@ -217,8 +237,8 @@ def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
     [
         # limited: the held nonland noncreature union, its split stated
         (LIMITED, 0.00995, 0.00441, 0.24325, 0.20614),
-        # Commander: battles carry nothing, and the held reading holds no
-        # union without them: the single-turn floor
+        # Commander: the held reading is unsized there (G194): the
+        # single-turn floor, battles carrying nothing
         (COMMANDER, 0.00981, 0.0, 0.36136, 0.18743),
     ],
 )
@@ -361,7 +381,7 @@ def test_nothing_reads_the_number():
 def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
     """The leave family's row: Abrade's artifact mode was "not counted"; this
     number sizes it on the Brawl board (its input stated: a one-shot read at
-    its cast turn is a floor), and the creature
+    its cast turn is a floor, the held reading unsized there), and the creature
     mode keeps the removal number's reading."""
     w = families  # the registry moved out of the kit's worker
     leave = next(f for f in w.FAMILIES if f.name == "leave")
@@ -378,7 +398,7 @@ def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
     assert theirs["Destroy"]["value"] == pytest.approx(
         got.kinds.total + got.creatures.total
     )
-    assert got.kstatus == "carried"
+    assert 0.20 < theirs["Destroy"]["value"] < 0.22
     assert theirs["DealDamage"]["state"] == "sized"
     assert theirs["DealDamage"]["value"] == pytest.approx(
         im.card_link_impact(
