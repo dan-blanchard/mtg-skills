@@ -38,6 +38,7 @@ from mtg_utils._analysis.links.arrivals_impact import (
     Arrived,
     Events,
     arrivals,
+    input_line,
     link_word,
 )
 from mtg_utils._analysis.links.deaths import card_leave_links
@@ -120,6 +121,25 @@ def test_reanimate_reads_the_designers_hand_figures():
     assert (cmd.yours_creature.status, cmd.presence.status) == ("stated", "stated")
     assert MIX_STATED in cmd.presence.why
     assert (cmd.supply_status, cmd.mix_status) == ("carried", "stated")
+    # each input keeps its own status (the review's point 2): the supply
+    # measured on limited, the delivered share stated, each arrival's worth
+    # carried, the kind mix measured on limited and stated on Commander
+    assert dict(lim.yours_creature.inputs) == {
+        "the supply": "measured",
+        "the delivered share": "stated",
+    }
+    assert dict(lim.presence.inputs) == {
+        "the supply": "measured",
+        "the delivered share": "stated",
+        "each arrival's worth": "carried",
+        "the kind mix": "measured",
+    }
+    assert dict(cmd.yours_creature.inputs)["the supply"] == "carried"
+    assert dict(cmd.presence.inputs)["the kind mix"] == "stated"
+    assert input_line(lim.yours_creature.inputs) == (
+        "stated: the delivered share (0.95, the owner's G6); the supply measured"
+        " on limited, carried elsewhere"
+    )
     untimed = arrivals(test_card("Reanimate"), LIMITED, timed=False)
     assert 0.5275 < untimed.yours_creature.value < 0.5285
 

@@ -43,7 +43,10 @@ link), "state" ("sized": a number not 0; "unsized": 0 or not counted; "no number
 family has none yet), "why" (an unsized link's word: "not counted", "0", or the family's
 own status word), "once" (the first count-once word, ``unpriced``), "input" (measured /
 carried / stated: the worst input the family's own note says the number read; "" where
-the family notes none or has no per-link status)}
+the family notes none or has no per-link status), and for a sized link of a family that
+words them (the enters family's) "inputs": each input with its own status, the worst
+first ("stated: the delivered share (0.95, the owner's G6); the supply measured on
+limited, carried elsewhere")}
 
 THE REGISTRY (``FAMILIES``): one row a family: its link function (the card's built
 links, per side where the number is read per side), its counted links and number
@@ -113,6 +116,9 @@ class Family:
     role: Callable[[object], str] = lambda _link: "effect"
     #: the sides its number reads (the removal number's two)
     sides: tuple[str | None, ...] = (None,)
+    #: a sized link's inputs in words, each with its own status (the row's
+    #: ``inputs``): (card, link) -> str; ``None`` for a family with none
+    note: Callable[[dict, object], str] | None = None
 
 
 def _leave_unit(link) -> str:
@@ -479,6 +485,13 @@ except ImportError:  # pragma: no cover - an older target
     pass
 else:
 
+    def _arrivals_inputs(card, link) -> str:
+        # the part read's inputs, each with its own status, the worst first:
+        # "stated: the delivered share (0.95, the owner's G6); the supply
+        # measured on limited, carried elsewhere"
+        got = ar.link_arrivals(link, card, BOARD)
+        return ar.input_line(got.presence_inputs if got.events.presence else got.inputs)
+
     def _arrivals_value(card, link, _side, note) -> float:
         # the presence where it has one (points), else the largest event part
         # (cards); its input the status of the part read (the supply's on the
@@ -502,6 +515,7 @@ else:
             value=_arrivals_value,
             status=lambda name, _link: name,
             why=ar.link_word,
+            note=_arrivals_inputs,
         )
         if fam.name == "enters"
         else fam
@@ -564,6 +578,8 @@ def link_rows(fam: Family, card: dict) -> list[tuple[object, dict]]:
                     row["value"] = value
                     if value:
                         row["state"] = "sized"
+                        if fam.note is not None:
+                            row["inputs"] = fam.note(card, counted[i])
                     else:
                         row.update(state="unsized", why=own or "0")
                     if fam.status is not None and noted:

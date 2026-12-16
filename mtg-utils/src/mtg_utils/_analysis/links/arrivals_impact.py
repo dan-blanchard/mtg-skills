@@ -80,6 +80,7 @@ from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.enters import EnterLink, card_enter_links
 from mtg_utils._analysis.links.impact import (
     Board,
+    _figure,
     arrival_class,
     best_by_ability,
     body_presence_input,
@@ -171,6 +172,16 @@ INDEPENDENT = "graveyards taken as independent (stated)"
 MIX_STATED = "the kind mix limited's: stated, read low"
 TAIL = "past the last rated or measured turn, that turn's (stated)"
 
+#: The inputs a part keeps with their own statuses (:attr:`Part.inputs`).
+SUPPLY = "the supply"
+DELIVERED = "the delivered share"
+CONDITION = "the condition value"
+X_INPUT = "an X bound"
+WORTH = "each arrival's worth"
+MIX = "the kind mix"
+#: ``general_inputs.json``'s names of the inputs ``life_impact.chance`` reads.
+_CHANCE_INPUTS = {"delivered_share": DELIVERED, "condition": CONDITION}
+
 #: The statuses.
 MEASURED = "measured"
 CARRIED = "carried"
@@ -237,13 +248,17 @@ class Events(NamedTuple):
 
 @dataclass(frozen=True)
 class Part:
-    """One part of the number: its value, the status of what it read
-    (``measured``, ``carried``, ``stated``; ``""`` where nothing is sized) and
-    its marks."""
+    """One part of the number: its value, the status of what it read (the
+    WORST of its inputs: ``measured``, ``carried``, ``stated``; ``""`` where
+    nothing is sized), its marks, and each input with its own status
+    (``inputs``: :data:`SUPPLY` measured on limited and carried elsewhere,
+    :data:`DELIVERED` stated, :data:`WORTH` carried, :data:`MIX`, the
+    condition value, an X; :func:`input_line` words them)."""
 
     value: float = 0.0
     status: str = ""
     why: tuple[str, ...] = ()
+    inputs: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -279,6 +294,11 @@ class Arrived:
 
 
 # ── the supply ─────────────────────────────────────────────────────────────────
+
+
+def inputs_value(name: str) -> float:
+    """A general input's value (``data/general_inputs.json``)."""
+    return float(_figure(name, "value"))
 
 
 def board_status(board: Board) -> str:
@@ -589,6 +609,9 @@ class LinkArrived(NamedTuple):
     status: str = ""
     presence_status: str = ""
     marks: tuple[str, ...] = ()
+    #: The events' inputs and the presence's, each with its own status.
+    inputs: tuple[tuple[str, str], ...] = ()
+    presence_inputs: tuple[tuple[str, str], ...] = ()
 
 
 def link_arrivals(
@@ -607,13 +630,18 @@ def link_arrivals(
     # card draw and removal, is carried here), stated for an X bound
     used: list[str] = []
     share = chance(_as_life(link), note=used.append)
-    status = _worst(
-        (
-            board_status(board),
-            *(input_status(name, board, _as_life(link)) for name in used),
-            *((STATED,) if narrowing else ()),
-        )
+    inputs = (
+        (SUPPLY, board_status(board)),
+        *(
+            (_CHANCE_INPUTS.get(name, name), input_status(name, board, _as_life(link)))
+            for name in dict.fromkeys(used)
+        ),
+        *(((X_INPUT, STATED),) if narrowing else ()),
     )
+    status = _worst(st for _name, st in inputs)
+    # each arrival's worth is the body file's stock, measured for cast bodies
+    # on limited and carried here; the kind mix the supply's
+    presence_inputs = (*inputs, (WORTH, CARRIED), (MIX, mix_status(board)))
     rows = arrival_rows(card, board)
     each = each_player_puts(link)
     side = _YOURS if each else _ZONE_SIDES[link.zone_whose]
@@ -637,8 +665,10 @@ def link_arrivals(
     return LinkArrived(
         got,
         status,
-        _worst((status, mix_status(board))) if got.presence else "",
+        _worst(st for _name, st in presence_inputs) if got.presence else "",
         tuple(dict.fromkeys(marks)),
+        inputs,
+        presence_inputs if got.presence else (),
     )
 
 
@@ -682,6 +712,39 @@ def _worth(events: Events) -> float:
     return events.worth
 
 
+def _merged(inputs: Iterable[tuple[str, str]]) -> tuple[tuple[str, str], ...]:
+    """Each input once, at the worst status any link read it at."""
+    out: dict[str, str] = {}
+    for name, status in inputs:
+        out[name] = _worst((out.get(name, ""), status))
+    return tuple(out.items())
+
+
+def input_line(inputs: tuple[tuple[str, str], ...]) -> str:
+    """A part's inputs in words, its worst status first: "stated: the delivered
+    share (0.95, the owner's G6); the supply measured on limited, carried
+    elsewhere" (the review's wording). The supply's and the kind mix's statuses
+    are the file's boards (``meta.boards``); the delivered share's value is
+    ``general_inputs.json``'s."""
+    if not inputs:
+        return ""
+    worst = _worst(status for _name, status in inputs)
+    boards = graveyard_supply_input()["meta"]["boards"]
+    measured = " and ".join(b for b, st in boards.items() if st == MEASURED)
+    words = {
+        SUPPLY: f"{SUPPLY} measured on {measured}, carried elsewhere",
+        DELIVERED: f"{DELIVERED} ({inputs_value('delivered_share')}, the owner's G6)",
+        MIX: f"{MIX} measured on {measured}, stated, read low, elsewhere",
+    }
+    named = [name for name, status in inputs if status == worst]
+    named += [name for name, status in inputs if status != worst]
+    return f"{worst}: " + "; ".join(
+        words.get(name, f"{name} {status}")
+        for name in named
+        for status in [dict(inputs)[name]]
+    )
+
+
 def _worst(statuses: Iterable[str]) -> str:
     return max(statuses, key=_ORDER.index, default="")
 
@@ -698,6 +761,7 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
     scored: list[tuple[Events, EnterLink]] = []
     left: list[tuple[str, str]] = []
     by_part: dict[str, list[str]] = {name: [] for name in Events._fields}
+    inputs_of: dict[str, list[tuple[str, str]]] = {name: [] for name in Events._fields}
     marks_of: dict[str, list[str]] = {name: [] for name in Events._fields}
     for link in links:
         word = link_word(link)
@@ -711,8 +775,10 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
                 continue
             if name == "presence":
                 by_part[name].append(read.presence_status)
+                inputs_of[name].extend(read.presence_inputs)
             else:
                 by_part[name].append(read.status)
+                inputs_of[name].extend(read.inputs)
             marks_of[name].extend(read.marks)
     total = best_by_ability(
         _by_unit(scored),
@@ -729,6 +795,7 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
             value=value,
             status=_worst(by_part[name]) if value else "",
             why=tuple(dict.fromkeys(marks_of[name])) if value else (),
+            inputs=_merged(inputs_of[name]) if value else (),
         )
         for name, value in zip(Events._fields, total, strict=True)
     ]

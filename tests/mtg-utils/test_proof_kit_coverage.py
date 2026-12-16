@@ -101,6 +101,12 @@ def test_a_one_shot_reanimation_is_sized_on_brawl():
     assert link["state"] == "sized"
     assert 7.5 < link["value"] < 7.6
     assert link["input"] == "stated"
+    # each input with its own status, the worst first (the review's point 2)
+    assert link["inputs"] == (
+        "stated: the delivered share (0.95, the owner's G6); the kind mix measured"
+        " on limited, stated, read low, elsewhere; the supply measured on limited,"
+        " carried elsewhere; each arrival's worth carried"
+    )
 
 
 def test_a_noncreature_put_reads_0_with_its_word():
