@@ -55,7 +55,7 @@ number but 0 and 1: every value comes from ``data/body_presence.json``
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from mtg_utils._analysis.links.creature_body import (
     NOT_A_CREATURE,
@@ -418,7 +418,25 @@ def attack_row(kind: str, body: CreatureBody) -> tuple[str, tuple[str, ...]]:
 def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     """Haste's arrival-turn attack of ``card`` on ``board`` (:class:`ArrivalAttack`),
     or ``None`` where its body prints no haste (a granted or dashed haste is the
-    grants family's)."""
+    grants family's). On a board the inputs file does not mark measured
+    (``meta.boards``, :func:`read_on`), the body's measured-board total, marked
+    carried, as :func:`presence` carries the body's (the owner's "Carry each
+    body's total"; the coordinator's G190): ``life_scale`` is the board's own,
+    offered beside it."""
+    on = read_on(board)
+    attack = _arrival_attack(card, on)
+    if attack is None or on is board:
+        return attack
+    return replace(
+        attack,
+        attack_status=board_status(board) if attack.life else attack.attack_status,
+        life_scale=life_scale(board),
+        marks=(*attack.marks, "carried") if attack.life else attack.marks,
+    )
+
+
+def _arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
+    """:func:`arrival_attack` on a board this number measures."""
     body = card_body(card)
     if HASTE not in body.keywords:
         return None
@@ -442,8 +460,6 @@ def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     strikes = 1 + (_DOUBLE in body.keywords)
     share = arrived(card, board)
     marks = [LIFE_UNIT_MARK, *row_marks]
-    if board_status(board) != _MEASURED:
-        marks.append("carried")
     if _TRAMPLE in body.keywords:
         marks.append(TRAMPLE_MARK)
     return ArrivalAttack(

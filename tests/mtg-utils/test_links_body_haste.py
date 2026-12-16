@@ -178,17 +178,17 @@ def test_entering_tapped_does_not_attack(monkeypatch):
     assert (attack.life, attack.reason) == (0, NO_ATTACK_TAPPED)
 
 
-@pytest.mark.parametrize(
-    ("board", "hand", "scale"),
-    [(BRAWL, 0.596597, 0.8), (COMMANDER, 0.602777, 0.5)],
-)
-def test_the_carried_boards(board, hand, scale):
-    """On Brawl and Commander the board's own arrival, limited's attack rate
-    and blocked shares (carried), and the starting-life scale the value layer
-    applies: 20/25 on Brawl (CR 103.4d), 20/40 on Commander (CR 903.7)."""
+@pytest.mark.parametrize(("board", "scale"), [(BRAWL, 0.8), (COMMANDER, 0.5)])
+def test_the_carried_boards(board, scale):
+    """On Brawl and Commander the body's limited total, carried (the owner's
+    "Carry each body's total", as the presence beside it; the coordinator's
+    G190), with the starting-life scale the value layer applies offered beside
+    it: 20/25 on Brawl (CR 103.4d), 20/40 on Commander (CR 903.7)."""
+    hand = 0.579208
     attack = arrival_attack(test_card("Goblin Guide"), board)
     assert attack is not None
     assert hand - _NEAR < attack.life < hand + _NEAR
+    assert attack.arrived == arrival_attack(test_card("Goblin Guide"), LIMITED).arrived
     assert attack.life_scale == pytest.approx(scale)
     assert attack.in_limited_life == pytest.approx(hand * scale, abs=_NEAR)
     assert attack.attack_status == "carried"
