@@ -238,8 +238,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **The counter family's links: what is left (ADR-0070's amendments "the counter
   family's links" and "the counter links: the review's faults fixed at their cause").** From the fix slice's verification: a printed ward whose cost phase parks has no link (Auntie Ool, Cursewretch; Axebane Ferox; Titania, Rugged Rumbler); Denied!, Equinox and Grimoire Thief stay in `counters_hard`; Diffusion Sliver's lost subtype; a link's `arms` are a union for the number. A shared fix of `deaths._narrowing` for `Or` targets would move 92 cards' leave links (`~/mtg/tuner-work/cause-graph/impact/counter-link-fixes/or-shared-fix.txt`: Airship Crash, Boseiju, Atraxa's Fall): a scored removal slice of its own.
   Built and read by nothing: `links/countering.py`, the views `counters_a_spell`,
-  `counters_hard`, `counters_an_ability`, `counters_what_targets`. Next: the counterspell
-  number (the amendments' "What the number will need"). The review's faults are fixed
+  `counters_hard`, `counters_an_ability`, `counters_what_targets`; the counterspell
+  number's slice C1 (below). The review's faults are fixed
   but these, each stopped on with its reason in the second amendment: Thrull Wizard's
   "{B} or {3}" reads {B} alone (a `misparsed_shapes` row writing phase's `OneOf` cost);
   Denied!'s "if a card with the chosen name is revealed" (no typed condition in phase);
@@ -260,6 +260,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   link carries no coin-flip branch; "you or a permanent you control" reads `targeting`
   `yours` (Parnesse, Unsettled Mariner); a ward an animation or an instruction grants
   (Hall of Storm Giants) has no link.
+- **The counterspell number: what C1 left (ADR-0070's amendment "the counterspell number:
+  its inputs and the limited read"; the design `drafts/design-counter-and-arrivals-numbers.md`
+  A6).** Built: `data/counterspell_inputs.json`, `counter_impact.counter_group` and
+  `spells_stopped` on limited, `CounteringLink.flash`; read by nothing. Next: C2 (the lift
+  on Brawl and Commander, the model's known answer pooled by group, ±10%), C3 (the stated
+  readings: returning, ability, repeating and later counters, conditional counters), C4
+  (narrowed arms), C5 (ward, becomes-target: the body family's), C6 (the exile from the
+  stack). Known wrong: narrow counters read the NARROWED group's creature-counter level
+  (Dispel 0.570 MEASURED stops of permanent spells it cannot counter; Spell Snare, Swan
+  Song, Tale's End, Keep Safe); Hydroblast and Pyroblast at MODAL's pooled 0.209; Pact of
+  Negation's payment unread; the two-faced mark's wording predates the run's faces fix.
 - **The job read's `unconditional`: what the fight slice left (ADR-0070's amendment "the job
   read's 'unconditional': a fight is none").** A fight, a bite and a subtype are
   conditions now (G144; Warbriar Blessing 0.57 to 0.42, under Sheltered by Ghosts). Left,
