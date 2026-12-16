@@ -38,7 +38,7 @@ uv run proof-kit adopt <old kit's baseline> ...    # copied into this root's bas
 uv run proof-kit cleanup <dir in the root>... [--baseline <tree>]... [--delete]
 uv run proof-kit card "<name>" "<name>" ...        # oracle text and rulings (below)
 uv run proof-kit kithash
-uv run proof-kit coverage <dump> [--pool <pool>] [--against <dump>] [--attribute]
+uv run proof-kit coverage <dump> [--pool <pool>] [--against <dump>] [--attribute] [--summary]
 uv run proof-kit coverage-rows <source> <dump>    # the coverage rows of a finished dump
 uv run precon-score quick <run> <commit> <base run>
 uv run precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
@@ -505,6 +505,24 @@ the families landed since. The pool is private data (the census's `pool.parquet`
 from Untapped: `name`, `play_weight`, `is_land`) and stays outside the repo; a `.parquet`
 pool needs pyarrow (`uv run --with pyarrow proof-kit coverage ...`), a `.jsonl` or `.csv`
 one nothing. With no pool it reports over the whole bulk, each card weighted alike.
+
+**What the families must expose.** Three things the rows need are not public in
+`_analysis/links/`, so the worker works round them (and the backlog lists them for a links
+slice): `ManaLink.unit` (a mana link names only its ability key, shared by every {T}
+ability of a face: placed by key, verb and order) and `BodyLink.unit` (placed by repeating
+the token walk the token links are built by); and an input note on the removal, mana and
+token numbers (`note=`, as card draw's `link_draws` and life's `link_moved` take, or a
+per-link status as `graveyard_impact.input_status`): without it their numbers are
+`unknown` in the measured / stated split, which today covers card draw, life and graveyard
+moves alone.
+
+**Has facts, no number yet.** The headline's own lines for class L: per family with links
+and no number (countering, ward's keyword link apart, and enters), the cards holding such an
+ability, their play weight, and how many would be fully covered once that family has a
+number: what each pending number is worth. `--attribute` also breaks down the lands the
+census's rules call covered and the corrected ones do not, by cause, ten lands each.
+`--summary` is one screen for the merge log: the headline, the class L lines, the top ten
+of the work list and, with `--against`, the cards and play weight that changed class.
 
 **What it costs, and its known answer (2026-12-15, main c3e1054c's link code;
 `~/mtg/tuner-work/cause-graph/impact/coverage-rows/`).** The rows add one step after a

@@ -25,6 +25,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   read them; Dryad Arbor read as a cast creature. Odd offers in the amendment's fix
   round 1 (a payoff's own sacrifice, an option's "if you don't", a Saga creature's
   last chapter, which own triggers count).
+- **What the link families must expose for coverage (`proof-kit coverage`, ADR-0072's
+  note "the coverage rows").** The coverage rows place every link on the ability unit it
+  was built from and say how its number stands, but three things are not public and the
+  rows work round them: `ManaLink` carries no `unit` (only its ability key, which every
+  {T} ability of a face shares: the rows place it by key, verb and order); `BodyLink`
+  carries no `unit` (the rows repeat the token walk `bodies.body_links` builds in); and
+  the removal (`impact.card_link_impact`), mana (`mana_impact.link_mana`) and token
+  (`impact.body_worth`) numbers take no input note (`note=`, as `draw_impact.link_draws`,
+  `life_impact.link_moved` do, or a per-link status as `graveyard_impact.input_status`),
+  so a covered card whose numbers are only theirs is "input unknown" (17.6% of the played
+  nonland pool's weight on 2026-12-15) and the measured / stated split covers card draw,
+  life and graveyard moves alone. Each is a field or argument in `_analysis/links/`, for a
+  links slice; the registry row in `workers/coverage.py` then reads it.
 
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
