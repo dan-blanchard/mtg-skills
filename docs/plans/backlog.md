@@ -398,10 +398,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `begins_in_play`. The supply is measured and the arrivals number's slice A1 is built
   (ADR-0070's amendment "the arrivals number: the graveyard supply and one-shot
   reanimation": one-shot reanimation and each-player puts from a graveyard, read by
-  nothing). Next: its slices A2 to A6 (the design
+  nothing), and slice A2 (ADR-0070's amendment "the arrivals number: repeating
+  reanimation": its uses by the shared machinery, capped by what the graveyards hold).
+  Next: its slices A3 to A6 (the design
   `~/mtg/tuner-work/cause-graph/drafts/design-counter-and-arrivals-numbers.md`, B6:
-  repeating reanimation, returns itself, its own exile and a leyline, library puts, the
-  leyline's arrival shift), and A1's known wrong: Living Death, Living End and Scrap
+  returns itself, its own exile and a leyline, library puts, the leyline's arrival
+  shift); A2's open offer for the owner (a held-back repeating use counted once by the
+  count-once ceiling, 20 played cards: Meren of Clan Nel Toth, The Soul Stone; or
+  repeating at its rate times the condition value; or unsized) and its known wrong: the
+  card a trigger watched returned (52 links, 29 played cards: Tergrid, Abduction) reads 0
+  until the event's card is read; a mana value bound's cap reads every creature card;
+  four repeating misreads sized as read (Captain N'ghathrod's "put there from their
+  library this turn", "The Ignoble Serpent"'s sea monster, Bloodbond March's same name,
+  Dawnbreak Reclaimer's two chosen cards read as "all" from yours); and A1's known wrong: Living Death, Living End and Scrap
   Mastery read 0 (their put names cards an earlier move exiled from the graveyards; the
   enter link needs a fact for the zone they came from); Elemental Teachings' land search read as "all
   cards from your graveyard" (a creature put with no type) and Ghouls' Night Out's link
