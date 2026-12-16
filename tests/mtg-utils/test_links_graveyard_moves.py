@@ -266,3 +266,21 @@ def test_the_output_says_when_its_input_is_carried():
         "carried"
     )
     assert graveyard_cards_moved(test_card("Treasure Cruise"), COMMANDER).status == ""
+
+
+def test_an_enchanted_players_step_is_not_read_as_yours():
+    # "At the beginning of enchanted player's upkeep, that player exiles two
+    # cards from their graveyard": a player the Curse is on, not you
+    assert _one("Curse of Oblivion").zone_whose == "any"
+
+
+def test_a_trigger_on_its_own_move_to_a_graveyard_is_not_depleted():
+    # its uses come in no game the card is out, so no stay bounds them: each
+    # use takes the whole graveyard on its turn
+    card = test_card("Emrakul, the Aeons Torn")
+    (link,) = _links("Emrakul, the Aeons Torn")
+    as_life = cast("LifeLink", link)
+    profile = uses(as_life, printed_value(card), COMMANDER, stays_as(card))
+    whole = sum(count * graveyard_size(COMMANDER, turn) for turn, count in profile)
+    got = graveyard_cards_moved(card, COMMANDER)
+    assert got.yours == pytest.approx(whole * chance(as_life))

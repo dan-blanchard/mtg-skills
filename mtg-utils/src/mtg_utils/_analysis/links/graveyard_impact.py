@@ -253,7 +253,9 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
     read = cast("GraveyardLink", reading(_as_life(link), card, board))
     profile = uses(_as_life(read), printed_value(card), board, stays_as(card))
     total = Cards()
-    if not read.repeatable:
+    if not read.repeatable or read.delivery == _FROM_THE_GRAVEYARD:
+        # a one-shot; or a trigger on the card's own move to a graveyard, whose
+        # uses come in no game the card is out (Emrakul, the Aeons Torn)
         for turn, count in profile:
             total += link_cards(read, turn, board, since).times(count)
         return total.times(chance(_as_life(read)))
@@ -262,12 +264,10 @@ def link_moved(link: GraveyardLink, card: dict, board: Board, since: int = 0) ->
     for turn, count in sorted(profile):
         there, out = held(turn)
         left = max(0.0, there - taken)
-        if read.reach == "all":
-            # a whole graveyard: the share of the games the card is out that
-            # use it this turn, of what those games' graveyards hold
-            got = left * min(1.0, count / out) if out > 0 else 0.0
-        else:
-            got = min(float(read.amount or 1) * count, left)
+        # what one of the games the card is out holds, a use taking its whole
+        # graveyard or its number of that, and the uses together no more
+        # than those games hold
+        got = min(_per_use(read, left / out) * count, left) if out > 0 else 0.0
         taken += got
         total += _on_sides(read, got, board)
     return total.times(chance(_as_life(read)))
@@ -297,6 +297,10 @@ def _held(card: dict, board: Board) -> Callable[[int], tuple[float, float]]:
         return (cumulative[last][0], 0.0) if last and turn > last else (0.0, 0.0)
 
     return at
+
+
+#: A trigger on the card's own move to a zone.
+_FROM_THE_GRAVEYARD = "triggered:changes_zone"
 
 
 def _chapter_gap(link: GraveyardLink, links: list[GraveyardLink]) -> int:

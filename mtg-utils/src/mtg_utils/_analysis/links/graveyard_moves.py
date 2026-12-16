@@ -566,13 +566,16 @@ def _zone_whose(read: _Read, node: object, filt: object) -> tuple[str, bool]:
             return "each", True
         if scope in OPPONENT_ACTOR_TAGS:
             return "theirs", True
-        if scope is None and read.unit.origin == "trigger":
+        if (
+            scope is None
+            and read.unit.origin == "trigger"
+            and triggering_actor_side(read.unit) == "opponents"
+        ):
             # "that player may exile a card from their graveyard" on each
             # opponent's turn: the acting player's own graveyard, the trigger's
-            # player by the shared read
-            side = triggering_actor_side(read.unit)
-            if side in ("you", "opponents"):
-                return ("yours" if side == "you" else "theirs"), False
+            # player by the shared read (an enchanted player's step is no
+            # side the read names: Curse of Oblivion stays any graveyard)
+            return "theirs", False
     if owners & {"DeclaredPlayer"}:
         return "target_player", False
     if "Opponent" in owners and tag_of(node) == "ChangeZoneAll":
