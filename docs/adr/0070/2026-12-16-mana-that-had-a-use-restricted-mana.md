@@ -72,7 +72,9 @@ What stays unsized, each with its word:
   for"): a creature type (Giada's Angels, Flamebraider's Elementals), legendary spells
   (Delighted Halfling: `historic` is wider, a borrowed figure), a type pair phase writes
   as one name with a type the file lacks (Séance Board's "instant, sorcery, Demon, and
-  Spirit"), a mana value, a zone, a chosen type, {X} costs, kicked spells, an equip
+  Spirit"), a mana value with no band row (Helga's creature AND mana value; Troyan's mana
+  value or {X}); Ashling, Rimebound's mana value 4 or greater has the file's `mv_ge4` row
+  and is left unsized here, against decision 20 (the backlog), a zone, a chosen type, {X} costs, kicked spells, an equip
   ability (Freya Crescent), and a restriction with no alternative read.
 - A restriction that also GRANTS something: phase types no grant on any played source's
   `Mana` effect (Delighted Halfling's "that spell can't be countered" is not on the
@@ -176,10 +178,15 @@ spell, so the cap never binds.
    built around the restriction spends it there: a Powerstone in an artifact deck, Herd
    Heirloom in a creature deck read low. Brawl and Commander carry limited's kind mix
    (creature-heavy): a noncreature kind likely reads low there, a creature kind high.
+   The product spreads a turn's spending over its casts by count. Mana is fungible, so
+   restricted mana pays the kind spell while the lands pay the rest. On a turn with two or
+   more casts, the honest condition is that a kind spell was cast at all, so for a
+   spell-only kind the reading errs low there. It errs high by the ability spending the use
+   share counts (item 3).
 2. **The ability part is unread.** Mana that may also pay for abilities (a Powerstone,
-   Gwenna, Dalakos) is read by its spells alone. The use share it multiplies counts
-   ability spending as spent, so "the share of your casts" is a stated stand-in, not a
-   floor.
+   Gwenna, Dalakos) is read by its spells alone. Reading the kind's cast share alone is a
+   floor for such mana: the share of uses it could pay for, (c_kind + abilities) / (c_all +
+   abilities), is at least c_kind / c_all.
 3. **Any spell reads the unrestricted share** (Leyline Immersion, kind share 1), though
    that share counts ability spending the restriction forbids.
 4. **A union no row gives reads its larger single kind**, a floor of the union (Open the
@@ -187,7 +194,9 @@ spell, so the cap never binds.
 5. **A source with an unrestricted twin reads the better of the two per use.** Delighted
    Halfling and Tablet of Discovery read their unrestricted ability on every turn,
    whatever the restricted one reads (`probe_offers.txt`: the Halfling's legendary mana
-   read at the historic row, or Tablet's read as no row, changes neither figure).
+   read at the historic row, or Tablet's read as no row, changes neither figure). Its
+   status and words are still stated / `KIND_SHARE` when the restricted arm never wins
+   (Tablet of Discovery's figure is wholly its measured {R}: the backlog).
 6. **A grant on restricted mana is unread** (phase types none on a played source).
 7. Never added to `mana_made` (the owner's decision 3). Decision 25 (a status by the
    worst input carrying at least 1% of the value) is its own slice.

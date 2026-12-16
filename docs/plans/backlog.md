@@ -127,6 +127,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   A permanent that exiles itself for its mana (Ether, not played) reads as a sacrifice: the
   link's facts cannot tell the two costs apart. It is harmless for mana, which is spent
   once either way. A field is needed when a leave or death family reads such a cost.
+  From the review of the restricted-mana slice: Ashling, Rimebound's "mana value 4 or
+  greater" has the cast-rate file's `mv_ge4` row and is left unsized (decision 20 sizes a
+  kind with a row: a small fix); a source whose restricted arm never wins a use is still
+  marked stated (Tablet of Discovery: its figure is wholly its measured {R}; the status
+  slice, decision 25, should read which arm supplied the value); the product of the use
+  share and the kind's cast share spreads a turn's spending over its casts by count: a
+  later reading "turns with a cast of the kind" would not (errs low on turns with two
+  or more casts, high by ability spending); Commander's kind mix is limited's.
 - **The measured keywords of a creature body: what body slice 2 left (ADR-0070's
   amendment "the measured keywords of a creature's body", with its fix round 1).**
   `body_presence.presence` adds each printed measured keyword's rent (menace,
