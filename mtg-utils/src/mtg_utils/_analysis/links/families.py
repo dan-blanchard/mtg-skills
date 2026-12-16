@@ -212,6 +212,8 @@ class Family:
     read: Read | None = None
     #: the family's name in the value readout (its own name where empty)
     label: str = ""
+    #: the units its ``read`` gives its figures in (one each, or two never added)
+    units: tuple[str, ...] = ()
 
 
 def _leave_unit(link: DeathLink) -> str:
@@ -445,6 +447,7 @@ def _share(side: str | None) -> im.Share:
 FAMILIES: tuple[Family, ...] = (
     Family(
         "leave",
+        units=(CREATURES_REMOVED,),
         label="removal",
         built=lambda card, side: deaths.card_leave_links(card, _share(side)),
         counted=lambda card, side: im.counted_links(card, share=_share(side)),
@@ -458,6 +461,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "draw",
+        units=(CARDS,),
         label="card draw",
         built=lambda card, _side: di.card_draw_links(card),
         counted=lambda card, _side: di.counted_links(card),
@@ -468,6 +472,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "mana",
+        units=(MANA_MADE, MANA_WITH_A_USE),
         built=lambda card, _side: mi.card_mana_links(card),
         counted=lambda card, _side: mi.counted_links(card),
         value=_mana_value,
@@ -479,6 +484,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "body",
+        units=(CREATURE_TOKENS,),
         label="tokens",
         built=lambda card, _side: bl.card_body_links(card),
         counted=lambda card, _side: im.arms_held(
@@ -493,6 +499,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "life",
+        units=(LIFE_POINTS,),
         built=lambda card, _side: li.card_life_links(card),
         counted=lambda card, _side: lim.counted_links(card),
         value=_life_value,
@@ -504,6 +511,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "countering",
+        units=(SPELLS_STOPPED,),
         label="counterspells",
         built=lambda card, _side: co.card_countering_links(card),
         # every link is counted, each read 0 with its word where the number does
@@ -522,6 +530,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "cost",
+        units=(MANA_IN_COSTS,),
         label="cost changes",
         built=lambda card, _side: cc.card_cost_links(card),
         # every link is read: a card's own discount at 0 with its word, "its own
@@ -537,6 +546,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "graveyard",
+        units=(GRAVEYARD_CARDS,),
         built=lambda card, _side: gm.card_graveyard_links(card),
         counted=lambda card, _side: gi.counted_links(card),
         value=_graveyard_value,
@@ -566,6 +576,8 @@ class CardFamily:
     read: Read
     #: the family's name in the value readout
     label: str = ""
+    #: the units its ``read`` gives its figures in
+    units: tuple[str, ...] = ()
 
 
 def _body(card: dict, board: Board) -> dict | None:
@@ -688,7 +700,13 @@ def _presence_read(
 
 
 CARD_FAMILIES: tuple[CardFamily, ...] = (
-    CardFamily("body", row=_body, read=_presence_read, label="creature body"),
+    CardFamily(
+        "body",
+        row=_body,
+        read=_presence_read,
+        label="creature body",
+        units=(WIN_POINTS, LIFE_POINTS),
+    ),
 )
 
 

@@ -137,6 +137,44 @@ def test_an_ability_with_no_number_is_listed():
     assert len(r.not_read) == 2
 
 
+# ── each family's unit, pinned ───────────────────────────────────────────────────
+def test_each_family_declares_its_units():
+    """One assertion a family: the units its figures are in (a swapped unit fails)."""
+    units = {vr._label(f): f.units for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)}
+    assert units["removal"] == ("creatures removed",)
+    assert units["card draw"] == ("cards",)
+    assert units["mana"] == ("mana made", "mana that had a use")
+    assert units["tokens"] == ("creature tokens",)
+    assert units["life"] == ("life points",)
+    assert units["counterspells"] == ("opposing spells stopped",)
+    assert units["cost changes"] == (fm.MANA_IN_COSTS,)
+    assert units["graveyard"] == ("cards moved from a graveyard",)
+    assert units["creature body"] == ("points of win chance", "life points")
+    assert units["enters"] == ()  # no number yet
+
+
+#: A card a family's number sizes, for each family with a number.
+_SIZED = {
+    "removal": "Murder",
+    "card draw": "Divination",
+    "mana": "Arcane Signet",
+    "tokens": "Krenko, Mob Boss",
+    "life": "Gray Merchant of Asphodel",
+    "counterspells": "Essence Scatter",
+    "cost changes": "Thalia, Guardian of Thraben",
+    "graveyard": "Rest in Peace",
+    "creature body": "Goblin Guide",
+}
+
+
+@pytest.mark.parametrize(("label", "name"), sorted(_SIZED.items()))
+def test_a_family_gives_its_figures_in_its_own_units(label, name):
+    (fam,) = [f for f in (*fm.FAMILIES, *fm.CARD_FAMILIES) if vr._label(f) == label]
+    figures = _family(_read(name, LIMITED), label).figures
+    assert figures
+    assert {f.unit for f in figures} <= set(fam.units)
+
+
 # ── nothing adds across units ────────────────────────────────────────────────────
 def test_the_records_hold_no_field_that_sums():
     """The record's fields are pinned: a figure has ONE unit, and nothing at the
