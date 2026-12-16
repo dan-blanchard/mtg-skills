@@ -24,6 +24,7 @@ from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.noncreature_impact import (
     ARM_DROPPED,
     HELD,
+    HELD_CREATURES,
     HELD_UNSIZED,
     LAND_WORTH,
     LOYALTY,
@@ -51,7 +52,7 @@ def _within(got: float, hand: float) -> None:
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature", "status"),
-    [(LIMITED, 0.24160, 0.06445, "measured"), (COMMANDER, 0.39030, 0.12391, "stated")],
+    [(LIMITED, 0.24160, 0.05542, "measured"), (COMMANDER, 0.39030, 0.12391, "stated")],
 )
 def test_abrade_artifact_mode(board, artifact, creature, status):
     """ "Choose one — • Abrade deals 3 damage to target creature. • Destroy
@@ -60,7 +61,9 @@ def test_abrade_artifact_mode(board, artifact, creature, status):
     one-shot is timed): each seen copy cast on own turn c (the arrival row)
     takes one where an opposing nontoken artifact exists on some own turn from
     c on, at the instant window (``held``); the artifact creature past it, no
-    held reading measuring it, keeps the single-turn floor. On Commander the
+    held reading measuring it, the single-turn share past a noncreature
+    artifact scaled to the part the held share leaves (stated; the fix
+    round's ``hand_values.py``). On Commander the
     held reading is unsized (G194: limited's game length is no Commander
     timing): main's single-turn reading at the cast turn, one target among
     the three opponents' boards ``1 - (1 - s)^3``, a stated floor (the hand
@@ -122,14 +125,50 @@ def test_the_held_reading_is_unsized_off_limited(board):
         _within(got.creatures.enchantment, 0.01111)
 
 
-def test_the_creatures_past_a_held_union_keep_the_floor():
-    """Disenchant's artifact and enchantment creatures: no held reading
-    measures them, so the single-turn reading at the cast turn, a stated
-    floor, as before the held reading."""
-    got = permanents_removed(test_card("Disenchant"), LIMITED).theirs
-    _within(got.creatures.artifact, 0.05671)
-    _within(got.creatures.enchantment, 0.01130)
+@pytest.mark.parametrize(
+    ("name", "side", "artifact", "enchantment"),
+    [
+        ("Disenchant", "theirs", 0.03887, 0.00795),
+        ("Disenchant", "yours", 0.03702, 0.00670),
+        ("Reclamation Sage", "theirs", 0.04137, 0.00801),
+    ],
+)
+def test_the_creatures_are_read_past_the_held_union(name, side, artifact, enchantment):
+    """The review's F: the artifact and enchantment creatures, which no held
+    reading measures, are read past the HELD union, not the single-turn one:
+    the single-turn creature share at the cast turn scaled to the part the
+    held union leaves, ``(1 - H_ae) / (1 - s_ae)``, stated (the hand values of
+    ``noncreature-held/fix-round/hand_values.py``)."""
+    got = getattr(permanents_removed(test_card(name), LIMITED), side)
+    _within(got.creatures.artifact, artifact)
+    _within(got.creatures.enchantment, enchantment)
     assert got.creatures_status == "stated"
+    assert HELD_CREATURES in got.words
+
+
+@pytest.mark.parametrize(
+    ("name", "casts"),
+    [
+        ("Disenchant", {"limited": 0.78226, "brawl": 0.81306, "commander": 0.86717}),
+        (
+            "Reclamation Sage",
+            {"limited": 0.83723, "brawl": 0.87600, "commander": 0.90126},
+        ),
+    ],
+)
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER])
+def test_one_target_takes_no_more_permanents_than_its_casts(name, casts, board):
+    """One target a cast: per seen copy, every kind and the creatures added
+    never pass the copy's casts (its arrival row summed, the hand script's
+    ``casts``) on any board; on limited the total is the hand value (Disenchant
+    0.49309, Reclamation Sage 0.51694)."""
+    for side in ("theirs", "yours"):
+        got = getattr(permanents_removed(test_card(name), board), side)
+        assert got.kinds.total + got.creatures.total < casts[board.name]
+    if board is LIMITED:
+        got = permanents_removed(test_card(name), LIMITED).theirs
+        hand = {"Disenchant": 0.49309, "Reclamation Sage": 0.51694}[name]
+        _within(got.kinds.total + got.creatures.total, hand)
 
 
 def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():

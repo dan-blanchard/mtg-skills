@@ -67,16 +67,17 @@ turn's share (:func:`held_board`). The held reading measures these unions
 alone: an artifact, an enchantment, the two together, a planeswalker, a
 nonbasic land, and every nonland noncreature kind together (its split
 stated); any other set of kinds (any land, a subtype, three kinds with a
-planeswalker), an edict, a sweep and the artifact or enchantment creatures
-past a held union keep the single-turn share at the cast turn, a STATED
-FLOOR (:data:`TIMED_FLOOR`). An untimed use (a repeating trigger, a
-repeating activated ability) reads the single-turn share on each turn of
-use, measured. The held share is read on LIMITED'S BOARD ALONE (the
-coordinator's G194): how often a target exists is a timing figure, limited's
-``1 - H`` is almost all "the game ended first", an end every opponent's board
-shares, so it is never lifted over several boards; on Brawl and Commander the
-held reading is unsized (:data:`HELD_UNSIZED`) and the use keeps the
-single-turn reading at its cast turn.
+planeswalker), an edict and a sweep keep the single-turn share at the cast
+turn, a STATED FLOOR (:data:`TIMED_FLOOR`); the artifact or enchantment
+creatures past a held union read the single-turn creature share scaled to
+the part the held union leaves (:data:`HELD_CREATURES`, stated). An
+untimed use (a repeating trigger, a repeating activated ability) reads the
+single-turn share on each turn of use, measured. The held share is read on
+LIMITED'S BOARD ALONE (the coordinator's G194): how often a target exists is
+a timing figure, limited's ``1 - H`` is almost all "the game ended first", an
+end every opponent's board shares, so it is never lifted over several boards;
+on Brawl and Commander the held reading is unsized (:data:`HELD_UNSIZED`)
+and the use keeps the single-turn reading at its cast turn.
 
 HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 (reused, never cloned): ``impact.uses_by_turn`` over the card's readings
@@ -260,6 +261,10 @@ HELD_UNSIZED = (
 )
 PAST_HELD = "a use past the held reading's last start turn reads that turn's held share"
 HELD_SPLIT = "stated: a held share split over kinds the held reading measures apart"
+HELD_CREATURES = (
+    "stated: the artifact or enchantment creatures past the held union: the"
+    " single-turn creature share scaled to the part the held union leaves"
+)
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
 #: Status ranks: the worst input wins.
@@ -718,8 +723,11 @@ def held_board(
     never lifted over several boards). The held reading is conditional on the
     game reaching ``start`` alone: the arrival that gives ``start`` weighs
     reaching it, so the game's length is counted once. Its artifact and
-    enchantment creatures (no held reading measures them) keep the
-    single-turn reading, a stated floor. ``None`` where the held reading
+    enchantment creatures (no held reading measures them) are read past the
+    held union: the single-turn creature share scaled to the part the held
+    union leaves (``(1 - h) / (1 - s)``, and never past ``1 - h``), stated
+    (:data:`HELD_CREATURES`), so the parts of one use never sum past one
+    permanent. ``None`` where the held reading
     holds no union for the link's kinds (:func:`_held_kind`) or the board is
     not the one it measured."""
     if _board_status(board) != "measured":
@@ -760,10 +768,15 @@ def held_board(
     creatures = Kinds()
     cstatus = ""
     if got.creatures:
+        # past the HELD union, not the single-turn one: the single-turn
+        # creature share (past its own union) scaled to the part the held
+        # union leaves, so one use never takes more than one permanent
         single = one_board(link, got, side, start, board)
-        creatures = single.creatures
+        left = 1 - sum(parts.values())
+        room = max(1 - single.kinds.total, single.creatures.total)
+        creatures = single.creatures.times(left / room if room > 0 else 0.0)
         cstatus = "stated"
-        words.add(TIMED_FLOOR)
+        words.add(HELD_CREATURES)
     return _Take(
         Kinds(**parts),
         creatures,
