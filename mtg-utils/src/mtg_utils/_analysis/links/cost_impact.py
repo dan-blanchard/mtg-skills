@@ -363,8 +363,9 @@ ON_A_PLAYER = (
     "targeting, the enchanted player"
 )
 ON_A_SPELL = (
-    "unsized: a static line of an instant or sorcery: it works while the spell "
-    "is on the stack (CR 113.6), not over a permanent's stay"
+    "unsized: a line of an instant or sorcery read as a static: a spell has no "
+    "stay (CR 113.6); its change works on the stack or is a one-shot the link "
+    "misreads"
 )
 
 

@@ -145,14 +145,23 @@ reduction or a tax), each with its word:
   cast by, or targeting, the enchanted player (`ON_A_PLAYER`): Curse of Silence (spells
   the enchanted player casts); Accursed Witch // Infectious Curse (spells you cast that
   target the enchanted player: nothing is taxed there).
-- **(c) A static line of an instant or sorcery** (after the review, `5d870d86`). An
-  instant's or sorcery's abilities "usually function only while that object is on the
-  stack" (CR 113.6), so no permanent's stay reads them. The new `CostLink.on_a_spell` (the
-  face's own card types) holds such a static change unsized (`ON_A_SPELL`): Kaervek's
-  Torch (TAX_THEIRS 14.53 and TAX_YOURS −3.82 on Commander before), Sparks Ablaze (YOURS
-  2.616) and Stonehide Ancient // Warning Tremor (YOURS 2.336, its sorcery Omen face).
-  The last two are "the next … spell you cast costs less" one-shots the links misread as
-  statics. Those three cards, and no other, move (`compare-round.txt`).
+- **(c) A line of an instant or sorcery read as a static** (after the review,
+  `5d870d86`). An instant's or sorcery's abilities "usually function only while that
+  object is on the stack" (CR 113.6): a spell has no stay. The new
+  `CostLink.on_a_spell` (the face's own card types) holds such a change unsized, with the
+  word "unsized: a line of an instant or sorcery read as a static: a spell has no stay
+  (CR 113.6); its change works on the stack or is a one-shot the link misreads"
+  (`ON_A_SPELL`). Three cards move, and no other (`compare-round.txt`):
+  - Kaervek's Torch (TAX_THEIRS 14.53 and TAX_YOURS −3.82 on Commander before): its
+    change works on the stack;
+  - Sparks Ablaze (YOURS 2.616): "the next planeswalker spell you cast costs {1} less",
+    a one-shot the link misreads;
+  - Stonehide Ancient // Warning Tremor (YOURS 2.336, its sorcery Omen face): "The next
+    Dragon spell you cast costs {2} less to cast", a one-shot the link misreads.
+
+  Teferi's Contingency's link is held too, unsized before and after: only its word
+  changes. A permanent face whose other face is a spell is never held (Glamdring,
+  Foe-hammer; Beluna Grandsquall: a test).
 
 The holds reach the opponents' parts too, because those are now sized and the same text
 is unplaced there. Membership in every view is unchanged by the three new facts (the
