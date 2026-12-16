@@ -920,7 +920,13 @@ def test_a_ritual_or_a_treasure_link_is_sized_in_mana_that_had_a_use(name, statu
         ),
         ("Goldhound", "unsized: one-shot mana a permanent adds: not in the table"),
         ("Exploration", "an extra land play or a land from the hand: slice M3's"),
-        ("Delighted Halfling", "unsized: restricted mana: not in the table"),
+        (
+            "Delighted Halfling",
+            (
+                "unsized: restricted mana: a kind of spell the cast-rate file has no "
+                "row for"
+            ),
+        ),
         ("Eldrazi Temple", "a land's own extra mana: slice M5's"),
         ("Ancient Tomb", "a land's own extra mana: slice M5's"),
     ],

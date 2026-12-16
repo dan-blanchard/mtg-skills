@@ -16,6 +16,7 @@ from dataclasses import replace
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
@@ -332,10 +333,10 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
     ("name", "word"),
     [
         ("Dauntless Scrapbot", mu.LANDER),
-        ("Thran Spider", mu.RESTRICTED),
+        ("Pit Automaton", mu.ABILITIES),
         ("Goldhound", mu.ONE_SHOT),
         ("Eldrazi Temple", mu.LAND_EXTRA),
-        ("Beastcaller Savant", mu.RESTRICTED),
+        ("Séance Board", mu.NO_ROW),
         ("Mana Flare", mu.SYMMETRIC),
         ("Exploration", mu.LAND_PLAY),
         ("Ancient Tomb", mu.LAND_EXTRA),
@@ -593,7 +594,6 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Thran Spider", mu.RESTRICTED),
         ("Malevolent Rumble", mu.CREATURE_TOKEN),
         ("Dauntless Scrapbot", mu.LANDER),
         ("Cabal Ritual", mu.RITUAL_CONDITION),
@@ -602,7 +602,7 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
     ],
 )
 def test_what_m2_leaves_unsized_keeps_its_word(name, word):
-    """A Powerstone's restricted mana (decision 20's slice), an Eldrazi Spawn (a body
+    """An Eldrazi Spawn (a body
     the run never counted as extra mana), a Lander, Cabal Ritual's threshold arm, and
     a creature that spends itself for one mana (Goldhound tapped and sacrificed,
     Simian Spirit Guide exiled from the hand: a body too, G200) read 0 for that link,
@@ -613,3 +613,171 @@ def test_what_m2_leaves_unsized_keeps_its_word(name, word):
     assert mi.mana_made(card, LIMITED) > 0
     if name != "Cabal Ritual":
         assert got.yours == 0
+
+
+# ── slice M4: restricted mana (ADR-0070's amendment "mana that had a use: restricted
+# mana"; the owner's decision 20 of 2026-12-16; the design's 2.9) ─────────────────
+#: the builder's hand figures (``impact/mana-with-a-use-m4-restricted/hand_m4.py``:
+#: each use's unrestricted reading on its turn, times min(1, c_kind(t) / c_all(t))
+#: read straight from ``own_cast_rates.json``), mana that had a use beside mana made,
+#: limited then Commander
+HAND_M4 = {
+    "Adherent's Heirloom": ((0.6026, 3.3778), (0.7637, 4.5609)),
+    "Beastcaller Savant": ((0.6856, 3.4697), (0.7544, 4.1514)),
+    "Gwenna, Eyes of Gaea": ((0.9221, 4.4392), (1.1467, 5.9656)),
+    "Thran Spider": ((0.0662, 2.2941), (0.0831, 3.1366)),
+    "Powerstone Engineer": ((0.0252, 1.0240), (0.0414, 1.8744)),
+    "The Mightstone and Weakstone": ((0.1378, 4.7907), (0.2095, 7.6297)),
+}
+
+
+@pytest.mark.parametrize("name", sorted(HAND_M4))
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_the_m4_hand_values(name, board):
+    """Restricted mana to creature spells (Adherent's Heirloom, Beastcaller Savant,
+    Gwenna's creature spells or abilities) or artifact spells (a Powerstone, CR
+    111.10h; The Mightstone and Weakstone) reads the unrestricted share times its
+    kind's share of your casts on each turn, within 0.5% of the hand figure, stated
+    with its word; mana made beside it unmoved."""
+    (used, made) = HAND_M4[name][board is COMMANDER]
+    card = _card(name)
+    got = mu.mana_with_a_use(card, board)
+    assert used * 0.995 < got.yours < used * 1.005
+    assert made - 0.001 < mi.mana_made(card, board) < made + 0.001
+    assert got.status == mu.STATED
+    assert mu.KIND_SHARE in {w for w, _v in got.left}
+
+
+def _restricted(name: str):
+    (link,) = [lk for lk in mi.counted_links(_card(name)) if lk.restricted]
+    return link
+
+
+def test_the_kind_share_is_the_files_casts_of_the_kind_over_all():
+    """``min(1, c_kind(t) / c_all(t))`` from ``own_cast_rates.json``'s yours / own
+    means: creature spells about 0.62 of your casts at limited's turn 5 (the design's
+    2.9), every spell 1, never above 1."""
+    rates = ci.own_cast_rates_input()["yours"]["own"]
+    for turn in (1, 3, 5, 20, 25):
+        at = min(turn, 20) - 1
+        want = rates["creature"]["mean"][at] / rates["all"]["mean"][at]
+        assert mu.kind_share(("creature",), turn) == pytest.approx(want, rel=1e-12)
+        assert mu.kind_share(("all",), turn) == 1
+    assert 0.61 < mu.kind_share(("creature",), 5) < 0.63
+    assert mu.kind_share(("creature", "artifact"), 5) == mu.kind_share(("creature",), 5)
+
+
+@pytest.mark.parametrize(
+    ("name", "spend_on", "kinds", "abilities"),
+    [
+        ("Adherent's Heirloom", ("spell:Creature",), ("creature",), False),
+        ("Gwenna, Eyes of Gaea", ("spell:Creature", "ability"), ("creature",), True),
+        ("Thran Spider", ("spell:Artifact", "ability"), ("artifact",), True),
+        (
+            "Galazeth Prismari",
+            ("spell:Instant", "spell:Sorcery"),
+            ("instant_sorcery",),
+            False,
+        ),
+        ("Pit Automaton", ("ability",), (), True),
+        ("Delighted Halfling", ("spell:Legendary",), (), False),
+        ("Freya Crescent", ("spell:Equipment", "ActivateTagged"), (), False),
+    ],
+)
+def test_what_restricted_mana_may_pay_for_is_read_off_the_tree(
+    name, spend_on, kinds, abilities
+):
+    """``ManaLink.spend_on`` (``reads.mana_spend_alternatives``; a Powerstone's from
+    CR 111.10h) and its reading: a spell type the file has a row for, the union's
+    row for instant or sorcery spells, abilities apart, a type no row names
+    (legendary spells) nothing; each choice of an ``Any`` list (Freya Crescent's
+    Equipment spells or an equip ability: neither has a row)."""
+    link = _restricted(name)
+    assert link.spend_on == spend_on
+    got = mu.spend(link)
+    assert (got.kinds, got.abilities) == (kinds, abilities)
+
+
+def test_restricted_mana_only_for_abilities_stays_unsized():
+    """Pit Automaton's {C}{C} pays only for abilities: the cast-rate file counts no
+    activation (the owner's decision 20)."""
+    card = _card("Pit Automaton")
+    got = mu.mana_with_a_use(card, LIMITED)
+    assert got.yours == 0
+    assert (mu.ABILITIES, "Mana") in got.left
+    assert mi.mana_made(card, LIMITED) > 0
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_a_type_restricted_source_reads_only_its_unrestricted_mana(board):
+    """Delighted Halfling's any-colour mana pays only for legendary spells (no row:
+    ``historic`` is wider, a borrowed figure); its {C} reads as Llanowar Elves'
+    {G} (the hand figure 0.901 / 0.990), the rider "can't be countered" is
+    protection's and not read here. Intrepid Stablemaster's Mount or Vehicle mana
+    likewise: its {G} alone."""
+    halfling = mu.mana_with_a_use(_card("Delighted Halfling"), board)
+    elves = mu.mana_with_a_use(_card("Llanowar Elves"), board)
+    assert halfling.yours == elves.yours
+    assert mu.link_word(_restricted("Delighted Halfling")) == mu.NO_ROW
+    assert (mu.NO_ROW, "Mana") in halfling.left
+    stable = _card("Intrepid Stablemaster")
+    got = mu.mana_with_a_use(stable, board)
+    assert mu.link_word(_restricted("Intrepid Stablemaster")) == mu.NO_ROW
+    plain = [lk for lk in mi.counted_links(stable) if not lk.restricted]
+    assert got.yours == pytest.approx(
+        sum(mu.link_used(lk, stable, board)[0] for lk in plain), rel=1e-12
+    )
+    assert got.yours > 0
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_a_union_no_row_gives_reads_its_larger_kind(board):
+    """Creature or enchantment spells (Open the Omenpaths' shape, on Adherent's
+    Heirloom's link): no row gives the union, so each turn reads the larger single
+    kind, marked; here creature's, so the figure is the creature-only one."""
+    card = _card("Adherent's Heirloom")
+    link = _restricted("Adherent's Heirloom")
+    union = replace(link, spend_on=("spell:Creature", "spell:Enchantment"))
+    assert mu.spend(union).kinds == ("creature", "enchantment")
+    assert mu.link_used(union, card, board)[0] == pytest.approx(
+        mu.link_used(link, card, board)[0], rel=1e-12
+    )
+    assert mu.link_word(union) == ""
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_restricted_mana_is_its_unrestricted_reading_times_the_kind_share(board):
+    """The formula as built: the link with its restriction taken off, each turn's
+    reading times that turn's kind share (a share that records each turn)."""
+    card = _card("Beastcaller Savant")
+    link = _restricted("Beastcaller Savant")
+    plain = replace(link, restricted="", spend_on=())
+    base = mu._Shares(board)
+    want = mi.link_mana(
+        plain,
+        card,
+        board,
+        share=lambda t, x: base(t, x) * mu.kind_share(("creature",), t),
+    )
+    assert mu.link_used(link, card, board)[0] == pytest.approx(want, rel=1e-12)
+    assert want < mi.link_mana(plain, card, board, share=mu._Shares(board))
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_a_restricted_ritual_reads_its_pooled_share_times_the_kind_share(board):
+    """A ritual whose mana pays only for creature spells (Dark Ritual's link with
+    that restriction, the shape of Open the Omenpaths): the pooled ritual share on
+    its cast turn times creature spells' share of your casts there, stated."""
+    card = _card("Dark Ritual")
+    (link,) = mi.counted_links(card)
+    restricted = replace(link, restricted="SpellType", spend_on=("spell:Creature",))
+    assert mu.is_ritual(restricted)
+    rituals = mu._RitualShares(board)
+    want = mi.link_mana(
+        link,
+        card,
+        board,
+        share=lambda t, x: rituals(t, x) * mu.kind_share(("creature",), t),
+    )
+    assert mu.link_used(restricted, card, board)[0] == pytest.approx(want, rel=1e-12)
+    assert 0 < want < mu.link_used(link, card, board)[0]

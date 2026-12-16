@@ -34,6 +34,18 @@ turn 20 today); a k from a counted amount is the nearest whole mana (stated); th
 fourth extra mana and beyond is unsized (:data:`FOURTH`); an untapped land put's
 arrival turn reads nothing, with its word (:data:`ARRIVAL`; G196); an X reads 0 with
 its word (:data:`X_AMOUNT`; G196).
+
+Restricted mana (CR 106.6; slice M4, the owner's decision 20 of 2026-12-16; ADR-0070's
+amendment "mana that had a use: restricted mana"): what it may be spent on is read off
+the tree (``ManaLink.spend_on``, :func:`spend`), and mana for a kind of spell the
+cast-rate file (``data/own_cast_rates.json``, ``cost_impact.own_casts``) has a row for
+reads the same source's unrestricted reading times ``min(1, c_kind(t) / c_all(t))``,
+your casts of the kind over all your casts on that own turn (:func:`kind_share`),
+STATED (:data:`KIND_SHARE`); a union no row gives its larger single kind
+(:data:`LARGER_KIND`), mana it may also spend on abilities by its spells alone
+(:data:`ABILITY_PART`). Mana only for abilities (:data:`ABILITIES`) or for a kind no
+row names (:data:`NO_ROW`: a creature type, legendary spells) stays unsized; a land's
+own restricted mana keeps the land drop's reading or slice M5's word.
 """
 
 from __future__ import annotations
@@ -41,20 +53,40 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
+from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links.impact import Board, mana_use_input
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, card_land_costs
+from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
 
 #: The statuses of an input, worst last.
 _RANK = ("measured", "carried", "stated")
 STATED = "stated"
 
 # ── the words of a link the number reads at 0 (the design's sections 2 and 7) ──
-#: Restricted mana (CR 106.6): the run held its turns out, so the unrestricted
-#: share is not its (the owner's decision 13; the owner's question Q1).
-RESTRICTED = "unsized: restricted mana: not in the table"
+#: Restricted mana (CR 106.6) spent only on abilities: the run held restricted
+#: mana's turns out, and the cast-rate file counts casts, never activations (the
+#: owner's decision 20 of 2026-12-16: unsized).
+ABILITIES = "unsized: restricted mana only for abilities: no casts to read"
+#: Restricted mana spent only on a kind of spell ``own_cast_rates.json`` has no row
+#: for (a creature type, legendary spells, a mana value, a spell from a zone, a
+#: chosen type, a spell with {X}) or under a restriction no read names (the owner's
+#: decision 20: unsized; decision 13: no borrowed figure).
+NO_ROW = "unsized: restricted mana: a kind of spell the cast-rate file has no row for"
+#: A part of a sized link: restricted mana read at the unrestricted share times the
+#: share of your casts on that turn the restriction allows (the owner's decision
+#: 20), stated.
+KIND_SHARE = "stated: restricted mana read at its kind's share of your casts"
+#: A part of a sized link: restricted mana that may also pay for abilities (a
+#: Powerstone's, CR 111.10h), read by its spells' share alone: its spending on
+#: abilities is unread.
+ABILITY_PART = "unread: restricted mana's spending on abilities"
+#: A part of a sized link: restricted mana for any of several kinds whose union the
+#: file has no row for (creature or enchantment spells), read on each turn as its
+#: larger single kind (the brief of 2026-12-16), stated.
+LARGER_KIND = "stated: a union of kinds read as its larger single kind"
 #: Firebending and the like (CR 702.189a): the owner, "firebending isn't ramp".
 COMBAT = "unsized: combat-only mana: not ramp (the owner)"
 #: "Activate only during an opponent's turn": the run's export kept no such link.
@@ -163,7 +195,9 @@ def link_word(link: ManaLink) -> str:
     if link.whose == "each":
         return SYMMETRIC
     if link.restricted:
-        return RESTRICTED
+        word = spend(link).word
+        if word:
+            return word
     if link.lasts == "combat":
         return COMBAT
     if link.lasts == "opponent_turn":
@@ -202,12 +236,102 @@ def link_word(link: ManaLink) -> str:
     return ""
 
 
+#: The cast-rate file's row of every spell.
+_EVERY = "all"
+#: A spell type a spend restriction names (phase's string after
+#: ``reads.SPEND_SPELL``), as the card types and narrowing tokens
+#: ``cost_impact.kind_of`` reads to name the cast-rate file's row. Phase writes
+#: "instant and sorcery spells" (Tablet of Discovery) and "instant and/or sorcery
+#: spells" (Cormela, Glamour Thief) as one name: a spell of either type. Any other
+#: name (a creature type, ``Legendary``, ``Colorless Eldrazi``) has no row.
+_SPELL_KINDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "Creature": (("Creature",), ()),
+    "Artifact": (("Artifact",), ()),
+    "Enchantment": (("Enchantment",), ()),
+    "Planeswalker": (("Planeswalker",), ()),
+    "Battle": (("Battle",), ()),
+    "Instant": (("Instant",), ()),
+    "Sorcery": (("Sorcery",), ()),
+    "Instant and Sorcery": (("Instant", "Sorcery"), ()),
+    "Instant And/or Sorcery": (("Instant", "Sorcery"), ()),
+    "Noncreature": ((), ("Non:Creature",)),
+    "Colorless": ((), ("ColorCount:EQ:0",)),
+    "Multicolored": ((), ("ColorCount:GE:2",)),
+    "Historic": ((), ("Historic",)),
+}
+
+
+class Spend(NamedTuple):
+    """How restricted mana is read (the owner's decision 20): ``kinds`` the
+    cast-rate file's rows of the spells it may pay for (one; or several whose union
+    no row gives, read on each turn as the larger, :data:`LARGER_KIND`), empty for
+    mana that can be spent on anything or that is unsized; ``abilities`` whether it
+    may pay for abilities too (unread, :data:`ABILITY_PART`); ``word`` the word of
+    restricted mana the number leaves unsized (:data:`ABILITIES`, :data:`NO_ROW`),
+    ``""`` where it reads."""
+
+    kinds: tuple[str, ...]
+    abilities: bool
+    word: str
+
+
+def spend(link: ManaLink) -> Spend:
+    """How ``link``'s mana is read by what it may be spent on
+    (``ManaLink.spend_on``): any spell (``SpellOnly``) every spell's row; spell
+    types the union's row where the file has one (instant or sorcery:
+    ``instant_sorcery``), else each type's own; abilities alone, a type no row
+    names (:data:`_SPELL_KINDS`), any other restriction, or a restriction with no
+    alternative read: unsized."""
+    if not link.restricted:
+        return Spend((), abilities=False, word="")
+    alts = link.spend_on
+    abilities = SPEND_ABILITY in alts
+    spells = tuple(
+        dict.fromkeys(
+            one.removeprefix(SPEND_SPELL) for one in alts if one.startswith(SPEND_SPELL)
+        )
+    )
+    others = [
+        one for one in alts if one != SPEND_ABILITY and not one.startswith(SPEND_SPELL)
+    ]
+    if not alts or others:
+        return Spend((), abilities, NO_ROW)
+    if not spells:
+        return Spend((), abilities, ABILITIES)
+    if "" in spells:
+        return Spend((_EVERY,), abilities, "")
+    if any(one not in _SPELL_KINDS for one in spells):
+        return Spend((), abilities, NO_ROW)
+    forms = [_SPELL_KINDS[one] for one in spells]
+    if not any(narrowed for _types, narrowed in forms):
+        whole = ci.kind_of(sorted({t for types, _n in forms for t in types}), ())
+        if whole:
+            return Spend((whole,), abilities, "")
+    singles = tuple(dict.fromkeys(ci.kind_of(*form) for form in forms))
+    if "" in singles:
+        return Spend((), abilities, NO_ROW)
+    return Spend(singles, abilities, "")
+
+
+def kind_share(kinds: Sequence[str], turn: int) -> float:
+    """The share of your casts on own turn ``turn`` that restricted mana for
+    ``kinds`` may pay for: ``min(1, c_kind(t) / c_all(t))``, the larger kind's for
+    several (``cost_impact.own_casts``: your mean casts a turn, measured on
+    limited)."""
+    every = ci.own_casts(_EVERY, turn)
+    if every <= 0:
+        return 0.0
+    return min(1.0, max(ci.own_casts(one, turn) for one in kinds) / every)
+
+
 class _Shares:
     """The measured share, read for one board, noting every input it reads (the
     worst is the record's status). A call is the mana of ``extra`` mana on own turn
-    ``turn`` that had a use."""
+    ``turn`` that had a use; of restricted mana for ``kinds`` (:class:`Spend`), that
+    times the kinds' share of your casts on that turn (:func:`kind_share`), stated."""
 
-    def __init__(self, board: Board) -> None:
+    def __init__(self, board: Board, kinds: tuple[str, ...] = ()) -> None:
+        self.kinds = kinds
         data = mana_use_input()
         self.table: Mapping[str, Mapping[str, Any]] = data["share"]
         self.turns = sorted(int(t) for t in self.table)
@@ -250,7 +374,8 @@ class _Shares:
             # a k from a counted amount: the nearest whole mana (stated)
             self.statuses.add(STATED)
         self.statuses.add(self.board)
-        return sum(self._cell(turn, k)["shares"][:k])
+        got = sum(self._cell(turn, k)["shares"][:k])
+        return _allowed(self, turn, got)
 
     def _spent(self, turn: int, held: float) -> float:
         """Of ``held`` extra mana held on own turn ``turn``, the mana spent: the
@@ -308,7 +433,8 @@ class _RitualShares:
     its sign, as ``mana_made`` keeps it: a spell's own cost is no use its controller
     chooses (``mana_impact.chooses``)."""
 
-    def __init__(self, board: Board) -> None:
+    def __init__(self, board: Board, kinds: tuple[str, ...] = ()) -> None:
+        self.kinds = kinds
         data = mana_use_input()
         self.cells: Mapping[str, Mapping[str, Any]] = data["tokens_and_rituals"][
             "rituals"
@@ -333,7 +459,17 @@ class _RitualShares:
             # past the table's last turn its last (stated)
             self.statuses.add(STATED)
         self.statuses.add(self.board)
-        return extra * float(self.cells[str(at)]["share"])
+        return _allowed(self, turn, extra * float(self.cells[str(at)]["share"]))
+
+
+def _allowed(shares: _Shares | _RitualShares, turn: int, got: float) -> float:
+    """``got``, a share's reading on own turn ``turn``, times the share of your
+    casts its restricted mana may pay for (:func:`kind_share`), stated; as it is for
+    mana that can be spent on anything."""
+    if not shares.kinds:
+        return got
+    shares.statuses.add(STATED)
+    return got * kind_share(shares.kinds, turn)
 
 
 def is_ritual(link: ManaLink) -> bool:
@@ -349,8 +485,25 @@ def is_ritual(link: ManaLink) -> bool:
 
 def _share_of(link: ManaLink, board: Board) -> _Shares | _RitualShares:
     """The share a link reads: a ritual its own pooled share, any other link the
-    table's (:class:`_Shares`)."""
-    return _RitualShares(board) if is_ritual(link) else _Shares(board)
+    table's (:class:`_Shares`); restricted mana either times its kinds' share of
+    your casts (:func:`spend`)."""
+    kinds = spend(link).kinds
+    return _RitualShares(board, kinds) if is_ritual(link) else _Shares(board, kinds)
+
+
+def _spend_words(links: Iterable[ManaLink]) -> list[str]:
+    """The words of the restricted mana among ``links`` the number reads
+    (:data:`KIND_SHARE`, :data:`ABILITY_PART`, :data:`LARGER_KIND`)."""
+    words: list[str] = []
+    for link in links:
+        got = spend(link)
+        if got.kinds:
+            words.append(KIND_SHARE)
+            if got.abilities:
+                words.append(ABILITY_PART)
+            if len(got.kinds) > 1:
+                words.append(LARGER_KIND)
+    return words
 
 
 def _counted_status(link: ManaLink) -> set[str]:
@@ -425,6 +578,8 @@ def link_used(
     if note is not None and got:
         for status in shares.statuses | _asked_status(link) | _counted_status(link):
             note(status)
+    if got and spend(link).kinds:
+        return got, KIND_SHARE
     if isinstance(shares, _Shares) and shares.beyond and got:
         return got, FOURTH
     if isinstance(shares, _RitualShares) and shares.beyond and got:
@@ -468,39 +623,58 @@ def mana_with_a_use(
         else:
             read.append(link)
     read = _plain_in_full(read, unsized)
-    shares = _Shares(board)
-    rituals = _RitualShares(board)
+    # one share a kind of reading: the table's or a ritual's, for mana that can be
+    # spent on anything or for each restriction's kinds (:func:`spend`)
+    made_shares: dict[tuple[bool, tuple[str, ...]], _Shares | _RitualShares] = {}
+
+    def shares_for(kinds: tuple[str, ...], *, ritual: bool) -> _Shares | _RitualShares:
+        key = (ritual, kinds)
+        if key not in made_shares:
+            made_shares[key] = (
+                _RitualShares(board, kinds) if ritual else _Shares(board, kinds)
+            )
+        return made_shares[key]
 
     def share(link: ManaLink) -> _Shares | _RitualShares:
-        return rituals if is_ritual(link) else shares
+        return shares_for(spend(link).kinds, ritual=is_ritual(link))
 
+    def held(link: ManaLink) -> mi.HeldShare:
+        return cast("_Shares", shares_for(spend(link).kinds, ritual=False)).held
+
+    shares = cast("_Shares", shares_for((), ritual=False))
     yours = 0.0
     if read:
         _scored, total = mi.links_combined(
             read,
             lambda link: mi.link_mana(
-                link, card, board, deck=deck, share=share(link), held=shares.held
+                link, card, board, deck=deck, share=share(link), held=held(link)
             ),
             lambda link: mi.link_once_and_again(
-                link, card, board, deck=deck, share=share(link), held=shares.held
+                link, card, board, deck=deck, share=share(link), held=held(link)
             ),
             board,
         )
         yours = max(0.0, total)
     if yours:
-        statuses |= shares.statuses | rituals.statuses
+        tables = [one for one in made_shares.values() if isinstance(one, _Shares)]
+        rituals = [
+            one for one in made_shares.values() if isinstance(one, _RitualShares)
+        ]
+        for one in made_shares.values():
+            statuses |= one.statuses
         for link in read:
             statuses |= _asked_status(link) | _counted_status(link)
-        if shares.beyond:
+        if any(one.beyond for one in tables):
             left.append((FOURTH, ""))
-        if rituals.beyond:
+        if any(one.beyond for one in rituals):
             left.append((RITUAL_BEYOND, ""))
-        if rituals.statuses:
+        if any(one.statuses for one in rituals):
             left.append((POOLED, ""))
-        if shares.stock:
+        if any(one.stock for one in tables):
             left.append((HELD, ""))
         if any(_arrives_untapped(link) for link in read):
             left.append((ARRIVAL, ""))
+        left += [(word, "") for word in _spend_words(read)]
     return ManaUsed(
         yours=yours,
         theirs=0.0,

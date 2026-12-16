@@ -370,14 +370,21 @@ ON_A_SPELL = (
 
 
 def kind(link: CostLink) -> str:
-    """The measured kind a cost change's spells are, BY STRUCTURE: its card types
-    alone (``_TYPE_KINDS``), one narrowing token that is a measured kind
+    """The measured kind a cost change's spells are, BY STRUCTURE
+    (:func:`kind_of` over its card types and narrowing tokens)."""
+    return kind_of(link.types, link.narrowed)
+
+
+def kind_of(types: Iterable[str], narrowed: Iterable[str]) -> str:
+    """The measured kind of the spells ``types`` and ``narrowed`` name: their card
+    types alone (``_TYPE_KINDS``), one narrowing token that is a measured kind
     (``_TOKEN_KINDS``; a mana-value band ``Cmc:GE:n`` / ``Cmc:EQ:n``), a "non-"
     token read as every spell less its kind (``nonartifact`` …), ``all`` with no
     narrowing, ``colour:X`` for one colour alone; ``""`` for anything else (a
-    creature type, a chosen name, the Nth spell, two kinds together)."""
+    creature type, a chosen name, the Nth spell, two kinds together). The cost
+    change's spells (:func:`kind`) and restricted mana's (``mana_use``) read it."""
     rows = own_cast_rates_input()["meta"]["kinds"]
-    types, narrowed = tuple(link.types), tuple(link.narrowed)
+    types, narrowed = tuple(types), tuple(narrowed)
     if not types and not narrowed:
         return "all"
     if not narrowed:
@@ -423,6 +430,13 @@ def _at(series: list[float], turn: int) -> float:
     if turn < 1:
         return 0.0
     return series[min(turn, len(series)) - 1]
+
+
+def own_casts(which: str, turn: int) -> float:
+    """Your mean casts of kind ``which`` (a :func:`kind_of` row, ``non:<kind>``
+    every spell less it) on your own turn ``turn``, pooled play and draw
+    (``yours/own``), measured on limited; past the file's last turn its last."""
+    return _at(_series("yours", "own", which, "mean"), turn)
 
 
 def _turns_out(card: dict, board: Board) -> tuple[dict[int, float], dict[int, float]]:
@@ -919,8 +933,10 @@ __all__ = [
     "Part",
     "group",
     "kind",
+    "kind_of",
     "link_parts",
     "link_status",
     "mana_saved",
     "own_cast_rates_input",
+    "own_casts",
 ]
