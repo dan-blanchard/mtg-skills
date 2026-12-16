@@ -116,14 +116,19 @@ def test_the_identity_fails_for_a_rent_solved_as_if_the_body_stayed():
     assert abs(collected - r[6]) > 1
 
 
-# ── An independent re-derivation of one rate cell and one stay cell ─────────────
+# ── The file's copy and pooling against the runs' outputs ──────────────────────
 #
 # The identity is true by construction (the solve on the file's own r and s): it
-# cannot catch a wrong r or s. This recomputes one of each from the runs' raw values
+# cannot catch a wrong r or s. These two tests check the FILE'S COPY AND POOLING of
+# one rate cell and one stay cell against the runs' own outputs
 # (``tests/fixtures/body_presence_cells.json``, written by
 # ``impact/body-slice-1/extract_cells.py``, its sources named with their sha256): the
 # kind's model L route-B coefficient in the two rows of the turn, pooled by route A's
-# states, and the stay as J / N from the stay run's own table.
+# states, and the stay as J / N from the stay run's own table. A regression check:
+# they check neither the runs themselves (the stay table comes from the same run as
+# the stay the file copies; the column is the builder's own rule, report2.py's
+# ``kindpos``) nor any rent; the independent check of those is the review's
+# re-derivation from the runs' aggregates.
 
 _CELLS = (
     pathlib.Path(__file__).resolve().parents[1]
