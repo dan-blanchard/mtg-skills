@@ -121,6 +121,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
+- **The cost-change number: what its slice left (ADR-0070's amendment "the cost-change
+  number").** `links/cost_impact.py`, `mana_saved(card, board, deck=None)`, in mana by
+  part, read by nothing. BEFORE ANYTHING READS IT: the colour group and the amount
+  ceiling (its odd offers 1 and 2); an opposing cast rate (THEIRS, TAX_THEIRS
+  unsized); ABILITIES unsized (the touched abilities' presence beside the reducer);
+  counted amounts unsized; dropped filters read as every spell (Council of the
+  Absolute, The Countering Runner); Blood Funnel's drawback unread; 361 self-discounts
+  (174 played) whose arrival nothing prices (affinity, offering, emerge, undaunted,
+  conditional and counted discounts).
 - **The cost-change family's links: what its slice left (ADR-0070's amendments "the
   From the fix slice's verification: offering reduces by the sacrificed permanent's mana COST, colour included (the link counts its mana value); Strong Back's reductions read as every equip ability; a `whose` `attached` link sits in no view; no test pins emerge's narrowing.
   cost-change family's links" and "the cost links: the review's faults fixed at their
