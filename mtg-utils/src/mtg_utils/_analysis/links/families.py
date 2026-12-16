@@ -222,8 +222,9 @@ class Family:
     #: an input's status for a link: (input name, link, board) -> measured /
     #: carried / stated
     status: Callable[[str, Any, Board], str] | None = None
-    #: the family's own word for a link it counts at 0 (``""`` for none)
-    why: Callable[[Any, Board], str] | None = None
+    #: the family's own word for a link it counts at 0: (card, link, board) ->
+    #: word (``""`` for none)
+    why: Callable[[dict, Any, Board], str] | None = None
     #: the unit key a link names: "<face>|<index>", "<face>|kw:<keyword>", or ""
     unit: Callable[[Any], str] = lambda link: str(getattr(link, "unit", "") or "")
     #: "effect", or "cost" for a link that reads a payment of its ability
@@ -667,7 +668,9 @@ FAMILIES: tuple[Family, ...] = (
         counted=_leave_counted,
         value=_leave_value,
         status=lambda name, _link, _board: name,
-        why=lambda link, board: "" if link.creature else nc.zero_word(link, board),
+        why=lambda _card, link, board: (
+            "" if link.creature else nc.zero_word(link, board)
+        ),
         unit=_leave_unit,
         role=lambda link: link.role,
         sides=("theirs", "yours"),
@@ -692,7 +695,7 @@ FAMILIES: tuple[Family, ...] = (
         value=_mana_value,
         # a noted name is the input's own status (a land's tapped entry only)
         status=lambda name, _link, _board: name,
-        why=_mana_why,
+        why=lambda _card, link, board: _mana_why(link, board),
         unit=lambda _link: "",  # no unit: placed by its ability key (``_mana_units``)
         read=_mana_read,
     ),
@@ -718,7 +721,7 @@ FAMILIES: tuple[Family, ...] = (
         counted=lambda card, _side: lim.counted_links(card),
         value=_life_value,
         status=lambda name, link, board: lim.input_status(name, board, link),
-        why=lambda link, _board: lim.link_status(link),
+        why=lambda _card, link, _board: lim.link_status(link),
         unit=_own_unit,
         role=lambda link: "cost" if link.surface in LIFE_COST_SURFACES else "effect",
         read=_life_read,
@@ -748,7 +751,7 @@ FAMILIES: tuple[Family, ...] = (
         counted=lambda card, _side: en.card_enter_links(card),
         value=_arrivals_value,
         status=lambda name, _link, _board: name,
-        why=lambda link, _board: ar.link_word(link),
+        why=lambda _card, link, _board: ar.link_word(link),
         note=_arrivals_inputs,
         unit=_own_unit,
         read=_arrivals_read,
@@ -765,7 +768,7 @@ FAMILIES: tuple[Family, ...] = (
         value=_cost_value,
         # a noted name is the part's own status
         status=lambda name, _link, _board: name,
-        why=lambda link, _board: ci.link_status(link),
+        why=lambda _card, link, _board: ci.link_status(link),
         unit=_own_unit,
         read=_cost_read,
     ),
@@ -989,7 +992,9 @@ def link_rows(
                 else:
                     noted: list[str] = []
                     value = fam.value(card, counted[i], side, board, noted.append)
-                    own = fam.why(counted[i], board) if fam.why is not None else ""
+                    own = (
+                        fam.why(card, counted[i], board) if fam.why is not None else ""
+                    )
                     row["value"] = value
                     if value:
                         row["state"] = "sized"

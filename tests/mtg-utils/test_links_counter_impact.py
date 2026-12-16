@@ -22,7 +22,6 @@ from mtg_utils._analysis.links.counter_impact import (
     ABILITIES,
     CARRIED,
     LATER,
-    LIFTED,
     MEASURED_OWN,
     NARROWED_ARMS,
     NO_VALUE,
@@ -35,7 +34,7 @@ from mtg_utils._analysis.links.counter_impact import (
     spells_stopped,
 )
 from mtg_utils._analysis.links.countering import card_countering_links
-from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.impact import LIMITED
 from mtg_utils.testkit import test_card
 
 _TOL = 1e-5
@@ -113,14 +112,6 @@ def test_a_link_this_slice_does_not_size_reads_nothing_with_its_word(name, word)
     assert got.measured.value == got.inferred.value == got.stated.value == 0
     assert word in got.stated.why
     assert {w for w, _verb in got.left} == {word}
-
-
-@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
-@pytest.mark.parametrize("name", ["Counterspell", "Hope-Ender Coatl", "Mana Leak"])
-def test_a_lifted_board_waits_on_slice_c2(name, board):
-    got = spells_stopped(test_card(name), board)
-    assert got.measured.value == got.inferred.value == 0
-    assert got.stated.why == (LIFTED,)
 
 
 # ── NARROWED: only its creature counters are the measured population ──────────

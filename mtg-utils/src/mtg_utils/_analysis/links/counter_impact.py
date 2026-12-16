@@ -41,11 +41,21 @@ COUNTED (in C1): a counter of another player's spell cast from the hand
 :func:`counters_creature_spells`: the population the group's stop share was
 measured on), and in the PERMANENT group a counter that goes off
 once, as a flash permanent is cast or enters (``CounteringLink.flash`` and the
-link's delivery). Every other link reads 0 with its word (:data:`WORDS`), and on
-a board the inputs file does not mark measured (Brawl, Commander) every link
-does (:data:`LIFTED`: slice C2). The lift's model and its known answer
-(:func:`model_casts`, :func:`lift`, :func:`model_known_answer`; slice C2) are
-built; no part reads them yet.
+link's delivery). Every other link reads 0 with its word (:data:`WORDS`).
+
+THE LIFT (slice C2; the owner's decision 4 of 2026-12-16): on a board the inputs
+file does not mark measured (Brawl, Commander) a counted link of the HARD,
+NARROWED, SOFT or MODAL group reads limited's curve LIFTED: its opponent-turn
+casts times the model's ratio :func:`lift` (the design's A2.1 recursion,
+:func:`model_casts`: copies become castable, are held, and each round are cast
+with a chance over the board's opponents' turns), its own-turn casts times the
+reach ratio, both under the cap ``1 - never_castable``; the same group stop
+shares. Every part read so is STATED (:data:`LIFTED_STATUS`: the opposing mix
+and the opponents a round are stated), marked with the group's known answer
+(:func:`model_known_answer`). Not lifted (the design's A2.1d), each 0 with its
+word: PERMANENT (:data:`NOT_LIFTED_PERMANENT`) and a card whose first castable
+turn is not its mana value (:data:`NOT_LIFTED_COST`,
+:func:`cast_turn.cost_feature`).
 
 Read by nothing. This module holds no number but 0 and 1: every value comes
 from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`).
@@ -58,6 +68,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from mtg_utils._analysis.links.cast_turn import cost_feature
 from mtg_utils._analysis.links.countering import (
     CounterArm,
     CounteringLink,
@@ -86,8 +97,14 @@ LATER = "unsized: a counter used after its permanent's cast (C3)"
 ABILITIES = "unsized: an ability counter (C3)"
 #: A counter that returns the spell (Remand), stated in slice C3.
 RETURNING = "unsized: a counter that returns the spell (C3)"
-#: Every link on a board the inputs file does not mark measured.
-LIFTED = "unsized: lifted boards wait on slice C2"
+#: On a board the inputs file does not mark measured (Brawl, Commander): a
+#: PERMANENT counter, whose model misses limited's own level (the design's
+#: A2.1d), is not lifted.
+NOT_LIFTED_PERMANENT = "unsized: not lifted: a counter on a permanent (A2.1d)"
+#: There, a card whose first castable turn is not its mana value
+#: (:func:`cast_turn.cost_feature`: convoke, delve, a pitch, foretell ...): the
+#: model's inflow is its mana value's.
+NOT_LIFTED_COST = "unsized: not lifted: its first castable turn is not its mana value"
 #: A NARROWED counter whose arms are not a creature counter's: the group's
 #: measured stop share is its creature counters' (the review of C1, D), so it
 #: waits on slice C4 (narrowed arms), own curve or not.
@@ -101,7 +118,8 @@ WORDS = (
     RETURNING,
     LATER,
     NARROWED_ARMS,
-    LIFTED,
+    NOT_LIFTED_PERMANENT,
+    NOT_LIFTED_COST,
 )
 
 #: A mark on a card that holds its counter on one face of an adventure, omen or
@@ -116,6 +134,9 @@ _TWO_FACED_LAYOUTS = frozenset({"adventure", "split"})
 MEASURED_OWN = "own curve, group's share"
 CARRIED = "carried"
 UNSIZED = "unsized"
+#: A part lifted to a board the inputs file does not mark measured: STATED (the
+#: owner's decision 4; the design's A2.1: the worst input, the opposing mix).
+LIFTED_STATUS = "stated"
 #: An input's status once independently re-derived (no mark on the part).
 _REDERIVED = "re-derived"
 
@@ -459,8 +480,11 @@ def lifted_casts(group: str, curve: Curve, board: Board) -> tuple[float, float, 
 # ── one link ───────────────────────────────────────────────────────────────────
 
 
-def link_word(link: CounteringLink, group: str, board: Board) -> str:
-    """The word a link counted 0 carries, ``""`` for a link this slice sizes."""
+def link_word(
+    link: CounteringLink, group: str, board: Board, card: dict | None = None
+) -> str:
+    """The word a link counted 0 carries, ``""`` for a link the number sizes;
+    with ``card``, on a board not measured, a cost feature's too."""
     if link.targeting or link.delivery in _KEYWORD:
         return PROTECTION
     if link.whose in ("self", "yours"):
@@ -480,7 +504,10 @@ def link_word(link: CounteringLink, group: str, board: Board) -> str:
     if group == NARROWED and not counters_creature_spells(link):
         return NARROWED_ARMS
     if not _measured_board(board):
-        return LIFTED
+        if group == PERMANENT:
+            return NOT_LIFTED_PERMANENT
+        if card is not None and cost_feature(card):
+            return NOT_LIFTED_COST
     return ""
 
 
@@ -534,12 +561,19 @@ _OWN = "own"
 def link_parts(
     link: CounteringLink, curve: Curve, group: str, board: Board
 ) -> tuple[Part, Part]:
-    """(MEASURED, INFERRED) of one counted link over ``curve``."""
+    """(MEASURED, INFERRED) of one counted link over ``curve``: on a board the
+    inputs file does not mark measured, over the curve lifted
+    (:func:`lifted_casts`), STATED and marked."""
     share = counter_input()["groups"][group]["stop_share_per_cast"]
     chance, marks = _chance(link, curve, board)
-    opp = sum(curve.opp.values())
-    own = sum(curve.own.values())
     status = CARRIED if marks else curve.status
+    if _measured_board(board):
+        opp = sum(curve.opp.values())
+        own = sum(curve.own.values())
+    else:
+        opp, own, capped = lifted_casts(group, curve, board)
+        status = LIFTED_STATUS
+        marks = (*marks, lift_mark(group), *(("capped: never castable",) * capped))
     measured = Part(
         opp * share["opp_turn"]["measured"] * chance,
         status,
@@ -572,7 +606,7 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
     left: list[tuple[str, str]] = []
     best: tuple[Part, Part, Curve] | None = None
     for link in links:
-        word = link_word(link, group, board)
+        word = link_word(link, group, board, card)
         if word:
             left.append((word, link.verb))
             continue
@@ -602,25 +636,27 @@ def link_measured(card: dict, link: CounteringLink, board: Board) -> Part:
     """One link's MEASURED part on ``board`` (value 0, status ``unsized`` and
     its word where it carries one): the coverage row's value and input."""
     group = counter_group(card)
-    word = link_word(link, group, board)
+    word = link_word(link, group, board, card)
     if word:
         return Part(why=(word,))
     curve = curve_of(card, group, face_value(card, link))
     return link_parts(link, curve, group, board)[0]
 
 
-def link_word_alone(link: CounteringLink, board: Board) -> str:
+def link_word_alone(card: dict, link: CounteringLink, board: Board) -> str:
     """:func:`link_word` with the group the link alone names (a delivery by no
-    spell is PERMANENT's, a spell that comes back RETURNING's): the coverage
-    row's ``why``, which sees the link and not its card."""
-    return link_word(link, group_of_links((link,)), board)
+    spell is PERMANENT's, a spell that comes back RETURNING's) and the card's
+    cost feature: the coverage row's ``why``."""
+    return link_word(link, group_of_links((link,)), board, card)
 
 
 __all__ = [
     "ABILITIES",
     "LATER",
-    "LIFTED",
+    "LIFTED_STATUS",
     "NARROWED_ARMS",
+    "NOT_LIFTED_COST",
+    "NOT_LIFTED_PERMANENT",
     "NO_VALUE",
     "PROTECTION",
     "RETURNING",
