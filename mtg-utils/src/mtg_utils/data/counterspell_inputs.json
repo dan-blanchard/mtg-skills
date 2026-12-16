@@ -44,7 +44,9 @@
   "own_floor": {
    "seen_copies": 2000,
    "status": "STATED",
-   "why": "a measured card with at least this many seen copies reads its own curve (A2.1 rule 1): at 2,000 copies the standard error of a cast share's total is at most 0.011"
+   "why": "a measured card with at least this many seen copies reads its own curve (A2.1 rule 1): its casts are its own, the stop share per cast always the group's",
+   "sampling_error_95": 0.02191346617949794,
+   "sampling_error_what": "the 95% half-width of a share of seen copies at the floor, at its largest (a share of one half): 1.96 x sqrt(0.25 / 2,000); more with games clustered (the review of C1, F)"
   },
   "cell_support": {
    "cards": 3,

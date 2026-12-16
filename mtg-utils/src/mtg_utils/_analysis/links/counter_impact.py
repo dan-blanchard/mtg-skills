@@ -19,7 +19,8 @@ slice: each such link carries its word).
 THE GROUP (:func:`counter_group`) is a CARD's, by the run's roll-up
 (``meta.group_rule``). THE CURVE a card reads (:func:`curve_of`), casts per seen
 copy by own turn, on limited: its own where it is a measured card with at least
-``meta.own_floor`` seen copies (``measured (own)``); else its (group, mana value)
+``meta.own_floor`` seen copies (``own curve, group's share``: its casts; the
+stop shares are always the group's); else its (group, mana value)
 cell where ``meta.cell_support`` holds; else its group's pooled curve
 (``carried``). The mana value is the face that holds the counter's. Then, per
 counted link: MEASURED = the curve's opponent-turn casts times the group's
@@ -104,7 +105,9 @@ TWO_FACED = "two-faced: M1 counts the other face (runner's fix)"
 _TWO_FACED_LAYOUTS = frozenset({"adventure", "split"})
 
 #: The curve statuses.
-MEASURED_OWN = "measured (own)"
+#: A card's own measured curve: its casts are its own, the stop share per cast
+#: always its group's (the review of C1, F).
+MEASURED_OWN = "own curve, group's share"
 CARRIED = "carried"
 UNSIZED = "unsized"
 #: An input's status once independently re-derived (no mark on the part).
@@ -138,7 +141,7 @@ _FLASH_TRIGGER = "flash_trigger"
 @dataclass(frozen=True)
 class Part:
     """One part of the number: its value (stops per seen copy), the status of
-    what it read (``measured (own)``, ``carried``, ``unsized``) and its words."""
+    what it read (``own curve, group's share``, ``carried``, ``unsized``) and its words."""
 
     value: float = 0
     status: str = UNSIZED

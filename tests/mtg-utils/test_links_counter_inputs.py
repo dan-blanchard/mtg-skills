@@ -22,7 +22,7 @@ _TURNS = [str(t) for t in range(1, 22)]
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/counterspell_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "c9eb95cec66cfba9502076b2024e374ee71d479a8e0ff835183db50d74f24e13"
+        "051b8752d1945541077e3db7560711e27fa698cfb9280250d74ee49b81142a61"
     )
 
 
@@ -37,6 +37,8 @@ def test_the_input_says_what_it_is():
     assert set(meta["terms"]) == {"measured", "inferred", "stated"}
     assert meta["status"] == "re-derived"
     assert meta["own_floor"]["status"] == "STATED"
+    # the review of C1, F: +-0.022 at 95% at the floor, a share of one half
+    assert 0.0219 < meta["own_floor"]["sampling_error_95"] < 0.0220
     assert meta["cell_support"]["status"] == "STATED"
     assert len(meta["sets"]) == 24
     # every source named with its digest, the faces-fixed files only
