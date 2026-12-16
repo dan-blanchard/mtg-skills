@@ -894,14 +894,16 @@ def _under(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
 def _count(read: _Read, node: TypedMirrorNode, found: _Found) -> tuple[str, int | None]:
     """How many it puts, and the most for "up to N": the put's own
     ``multi_target`` or that of the target choice that found its cards ("Choose
-    up to two target permanent cards … Return them": its ``max``)."""
+    up to two target permanent cards … Return them": its ``max``); never an
+    earlier move's (a put "instead of putting it into your hand" moves one of
+    the cards that move took)."""
     tag = tag_of(node)
     if tag in ("Dig", "RevealUntil"):
         return "kept", None
     if tag == "ChangeZoneAll":
         return "all", None
     multi = effect_wrapper_field(read.root, node, "multi_target")
-    if multi is None and found.finder is not None:
+    if multi is None and tag_of(found.finder) == "TargetOnly":
         multi = effect_wrapper_field(read.root, found.finder, "multi_target")
     if multi is not None:
         most = getattr(getattr(multi, "max", None), "value", None)

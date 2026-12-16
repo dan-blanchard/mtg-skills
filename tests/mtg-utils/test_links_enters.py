@@ -285,6 +285,21 @@ def test_each_player_puts_are_no_reanimation(name):
     assert _views(link) == {"each_player_puts"}
 
 
+def test_a_dig_onto_the_battlefield_is_a_put_from_the_library():
+    """ "Look at the top six cards of your library. Put up to two creature cards
+    with mana value 3 or less from among them onto the battlefield.\""""
+    link = _one("Collected Company")
+    assert link.verb == "Dig"
+    assert _views(link) == {"puts_from_library"}
+
+
+def test_an_earlier_moves_count_is_not_the_puts():
+    """ "Return up to two target creature cards from your graveyard to your hand.
+    If this spell was bargained, you may put one of those cards … onto the
+    battlefield instead": one card."""
+    assert _one("Back for Seconds").count == "one"
+
+
 def test_a_library_search_onto_the_battlefield_is_its_own_view():
     link = _one("Natural Order")
     assert _views(link) == {"puts_from_library"}
