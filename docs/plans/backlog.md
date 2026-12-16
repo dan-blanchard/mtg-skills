@@ -81,13 +81,24 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   weight `r_k(1)` and tapped share still come from those cells: re-read them on the turn-1
   run's hands. `facts_seen.py` (the `seen` fact table) should pair the unpaired exits the
   turn-1 run found (bottomed and played copies: cards seen a game, 16.81, is low by them).
-- **Mana that had a use: what slice M1 left (ADR-0070's amendment "mana that had a use:
-  rocks, mana creatures and lands put onto the battlefield", with its fix round).**
+- **Mana that had a use: what slices M1 and M2 left (ADR-0070's amendments "mana that had
+  a use: rocks, mana creatures and lands put onto the battlefield", with its fix round,
+  and "mana that had a use: tokens and rituals").**
   `mana_use.mana_with_a_use` reads a repeatable source's net and a land put (from the next
-  turn) at the measured `share_j(t, k = m)`; read by the coverage row and the readout only.
+  turn) at the measured `share_j(t, k = m)`, a ritual's net at its share pooled over
+  adjacent turns to 2,000 turns, and Treasure and Gold makers' tokens as one held stock
+  (stated); read by the coverage row and the readout only. M2's known wrong: the stock is
+  the expected held count over every game (each use its own stock would read Big Score
+  0.954 / 1.139 against 0.904 / 1.087, Smothering Tithe 0.717 / 3.407 against 0.752 /
+  3.117: the owner's call); a ritual's share is all-or-nothing on its whole net; only an
+  opponent's draw is placed on their turn (an attack trigger on another player's turn is
+  held from your own); a creature token sacrificed for mana (31 played cards, 0.122%) and
+  one-shot mana a permanent adds (53, 0.516%) read 0 with their words (read by the stock:
+  Malevolent Rumble 0.529 / 0.599, Lotus Petal 0.531 / 0.681); a Lander (17) and a token
+  giving lands up (1) are no slice's yet; Cabal Ritual reads its plain arm only at its
+  outcome chance (0.219 limited), its threshold arm keeping its word.
   Slices to come, each link reading 0 with its word until then (the design's section 7):
-  M2 tokens (the Treasure hazard) and rituals (the owner's decision 21: their MEASURED
-  share pooled over adjacent turns to 2,000 turns, "measured, pooled over turns"); M3 extra
+  M3 extra
   land plays and lands from the hand at the seam use(t); M4 restricted mana (decision 20:
   the unrestricted share times the share of your casts the restriction allows, STATED,
   counted apart; a restriction to abilities or to a kind the cast-rate file has no row for
