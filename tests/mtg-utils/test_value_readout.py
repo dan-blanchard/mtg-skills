@@ -187,6 +187,26 @@ def test_a_noncreature_removal_reads_by_kind_apart_from_creatures():
     assert "theirs" not in parts  # the removal number counts none of its links
 
 
+def test_the_removal_figure_is_the_removal_number_alone_its_alternatives_apart():
+    """Vindicate on Commander: the removal family's "theirs" is exactly the removal
+    number's (``impact.impact``), never with the noncreature alternative added; the
+    alternative parts are listed apart, each equal to the count of noncreature
+    removals' own ``alternative`` of its side and kind."""
+    card = testkit.test_card("Vindicate")
+    parts = _parts(_family(_read("Vindicate"), "removal"))
+    assert parts["theirs"].value == im.impact(card, COMMANDER, "theirs")[0]
+    got = nc.permanents_removed(card, COMMANDER)
+    want = {
+        f"{who}: {kind}, {fm.ALTERNATIVE}": value
+        for who, removed in (("theirs", got.theirs), (fm.AIMED_AT_YOUR_OWN, got.yours))
+        for kind, value in zip(nc.Kinds._fields, removed.alternative, strict=True)
+        if value
+    }
+    assert want
+    alt = {p: f.value for p, f in parts.items() if p.endswith(fm.ALTERNATIVE)}
+    assert alt == want
+
+
 def test_a_kill_of_any_permanent_reads_its_noncreature_supply_as_an_alternative():
     """Vindicate ("Destroy target permanent."): the removal number's creature, and
     beside it what the same use could take of the noncreature supply, each kind a
