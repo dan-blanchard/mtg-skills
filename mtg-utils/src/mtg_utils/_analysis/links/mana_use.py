@@ -115,6 +115,12 @@ def link_word(link: ManaLink) -> str:
         return TOKEN
     if link.kind == "land_play" or (link.kind == "land" and link.from_zone == "Hand"):
         return LAND_PLAY
+    if link.kind == "mana" and link.land_source and not link.back_face:
+        # a land's own mana: past its land drop slice M5's; else the land drop,
+        # nothing by the definition, whatever restricts its spending (Cavern of Souls)
+        if link.counted or link.x or link.amount is None or (link.net or 0) > 1:
+            return LAND_EXTRA
+        return ""
     if link.whose == "each":
         return SYMMETRIC
     if link.restricted:
@@ -125,11 +131,8 @@ def link_word(link: ManaLink) -> str:
         return OPPONENT_TURN
     if link.x or link.open_count or (link.amount is None and not link.counted):
         return X_AMOUNT
-    if link.kind == "mana":
-        if link.land_source and (link.counted or (link.net or 0) > 1):
-            return LAND_EXTRA
-        if not link.repeatable:
-            return RITUAL
+    if link.kind == "mana" and not link.repeatable:
+        return RITUAL
     if link.kind == "land" and link.temporary:
         return ONE_TURN
     if (

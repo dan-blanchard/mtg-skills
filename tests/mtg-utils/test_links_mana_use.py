@@ -199,6 +199,18 @@ def test_a_land_put_by_a_use_that_asks_mana_pays_it(name):
     assert 0 < paid < free
 
 
+@pytest.mark.parametrize("name", ["Cavern of Souls", "Forest", "Command Tower"])
+def test_a_lands_own_mana_is_the_land_drop_whatever_restricts_it(name):
+    """A land's own mana nets nothing past its land drop (Cavern of Souls' mana for
+    creature spells of the chosen type too): no word of this slice's, the land drop's
+    (``families.LAND_DROP``)."""
+    card = _card(name)
+    for link in mi.counted_links(card):
+        if link.kind == "mana":
+            assert mu.link_word(link) == ""
+            assert mu.link_used(link, card, COMMANDER)[0] == 0
+
+
 # ── the record: parts never summed ─────────────────────────────────────────────────
 def test_the_record_holds_its_parts_and_no_total():
     assert mu.ManaUsed._fields == (
@@ -234,7 +246,8 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
         ("Smothering Tithe", mu.TOKEN),
         ("Dark Ritual", mu.RITUAL),
         ("Lotus Petal", mu.RITUAL),
-        ("Eldrazi Temple", mu.RESTRICTED),
+        ("Eldrazi Temple", mu.LAND_EXTRA),
+        ("Beastcaller Savant", mu.RESTRICTED),
         ("Mana Flare", mu.SYMMETRIC),
         ("Exploration", mu.LAND_PLAY),
         ("Ancient Tomb", mu.LAND_EXTRA),
