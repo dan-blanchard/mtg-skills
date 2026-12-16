@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from mtg_utils._analysis.links.graveyard_impact import (
+    NO_FLOW,
     THEIR_COST,
     graveyard_cards_moved,
     graveyard_size,
@@ -284,3 +285,29 @@ def test_a_trigger_on_its_own_move_to_a_graveyard_is_not_depleted():
     whole = sum(count * graveyard_size(COMMANDER, turn) for turn, count in profile)
     got = graveyard_cards_moved(card, COMMANDER)
     assert got.yours == pytest.approx(whole * chance(as_life))
+
+
+@pytest.mark.parametrize(
+    "name", ["Cranial Extraction", "Crypt Incursion", "Eradicate", "Extirpate"]
+)
+def test_one_aimed_players_graveyard_is_never_every_graveyard(name):
+    # a target player's (or a target's controller's, owner's) graveyard, though
+    # the search also names their hand and library: one aimed player, THEIRS
+    # at one opponent and no YOURS
+    (link,) = [link for link in _links(name) if link.reach == "all"]
+    assert link.zone_whose == "target_player"
+    got = graveyard_cards_moved(test_card(name), COMMANDER)
+    assert got.reach == 1
+    assert got.yours == 0
+    assert got.theirs > 0
+
+
+def test_a_replacement_of_creatures_this_card_damaged_is_unsized():
+    # "If a creature dealt damage by this creature this turn would die, exile
+    # it instead": the check narrows the creatures caught, a kind no board flow
+    # measures, so it counts 0 and says why (no number rises on a condition)
+    (link,) = _links("Frostwielder")
+    assert "DealtDamageThisTurnBySource" in link.narrowed
+    got = graveyard_cards_moved(test_card("Frostwielder"), COMMANDER)
+    assert got.theirs == got.yours == 0
+    assert got.left == ((NO_FLOW, "Replacement"),)

@@ -520,6 +520,14 @@ def _actor(node: object) -> str:
 
 #: The tags naming the owner of the object the ability names.
 _OWN_OBJECT_OWNER: frozenset[str] = frozenset({"ParentTargetOwner"})
+#: The owner tags naming ONE player the ability aims at: a declared or target
+#: player ("Search target player's graveyard, hand, and library"; "Exile all
+#: creature cards from target player's graveyard"), the controller or owner of
+#: an object it targets ("its controller's graveyard"). Never every graveyard,
+#: though the filter may name several zones (``InAnyZone``).
+_ONE_AIMED_OWNER: frozenset[str] = frozenset(
+    {"DeclaredPlayer", "TargetPlayer", "ParentTargetController", "ParentTargetOwner"}
+)
 #: The tags naming the object a trigger watched.
 _WATCHED: frozenset[str] = frozenset({"TriggeringSource", "EventTarget"})
 
@@ -576,7 +584,7 @@ def _zone_whose(read: _Read, node: object, filt: object) -> tuple[str, bool]:
             # player by the shared read (an enchanted player's step is no
             # side the read names: Curse of Oblivion stays any graveyard)
             return "theirs", False
-    if owners & {"DeclaredPlayer"}:
+    if owners & _ONE_AIMED_OWNER:
         return "target_player", False
     if "Opponent" in owners and tag_of(node) == "ChangeZoneAll":
         # "Exile each opponent's graveyard": a whole graveyard of every
@@ -704,6 +712,12 @@ def _root_links(read: _Read) -> list[GraveyardLink]:
     return out
 
 
+#: A replacement's conditions that check the replaced object itself ("If a
+#: creature dealt damage by this creature this turn would die"): a narrowing of
+#: the kind it catches, which no board flow measures.
+_REPLACED_OBJECT_CHECKS: frozenset[str] = frozenset({"DealtDamageThisTurnBySource"})
+
+
 def _replacement_link(tree: ConceptTree, unit: AbilityUnit) -> GraveyardLink | None:
     """A replacement that exiles a card instead of putting it into a graveyard
     ("If a card or token would be put into a graveyard from anywhere, exile it
@@ -728,6 +742,11 @@ def _replacement_link(tree: ConceptTree, unit: AbilityUnit) -> GraveyardLink | N
         whose = "yours"
     else:
         whose = "all"
+    checks = tuple(
+        tag
+        for tag in (tag_of(getattr(node, "condition", None)),)
+        if tag in _REPLACED_OBJECT_CHECKS
+    )
     return GraveyardLink(
         card=tree.name,
         rule=REPLACEMENT_RULE,
@@ -739,7 +758,7 @@ def _replacement_link(tree: ConceptTree, unit: AbilityUnit) -> GraveyardLink | N
         amount=None,
         amount_kind="all",
         what=tuple(dict.fromkeys(t for t in filter_core_types(watched) if t != "Card")),
-        narrowed=_narrowing(watched),
+        narrowed=_narrowing(watched) + checks,
         to="exile",
         per_player=whose in ("theirs", "all"),
         delivery="replacement",
