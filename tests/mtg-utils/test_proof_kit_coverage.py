@@ -692,12 +692,27 @@ def _cost_links(name: str) -> list[dict]:
     return [lk for lk in units + keys if lk["family"] == "cost"]
 
 
-def test_the_cost_number_sizes_a_reduction_and_names_its_stated_input():
+def test_the_cost_number_sizes_a_reduction_and_names_its_input():
+    # a colour reducer reads the measured stand-in, its saving per cast carried
+    # from every spell's: carried
     (link,) = _cost_links("Ruby Medallion")
     assert link["state"] == "sized"
     assert link["value"] > 0
-    assert link["input"] == "stated"
+    assert link["input"] == "carried"
     assert [a.cls for a in _abilities("Ruby Medallion")] == [cv.A]
+    # a creature type keeps the carried cast-trigger group: stated
+    reducer = next(lk for lk in _cost_links("Goblin Warchief") if lk["value"])
+    assert reducer["input"] == "stated"
+
+
+def test_the_cost_number_sizes_a_tax_on_opponents():
+    # "Spells your opponents cast cost {2} more": the opponents' measured casts
+    # (Brawl, the query's board: carried), newly sized
+    (link,) = _cost_links("God-Pharaoh's Statue")
+    assert link["state"] == "sized"
+    assert link["value"] > 0
+    assert link["input"] == "carried"
+    assert cv.A in {a.cls for a in _abilities("God-Pharaoh's Statue")}
 
 
 @pytest.mark.parametrize(

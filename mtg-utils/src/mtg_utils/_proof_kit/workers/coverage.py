@@ -369,7 +369,10 @@ COST_STATUSES = frozenset({"measured", "carried", "stated"})
 def _cost_value(card, link, _side, note) -> float:
     """The cost number's reading of one link (``cost_impact.link_parts``): the
     largest of its parts in mana, each sized part's status noted (the part's own
-    ``Part.status``: stated for an amount read as a ceiling over carried casts).
+    ``Part.status``: measured on limited for a measured kind of spell, yours or
+    the opponents' (``data/own_cast_rates.json``), carried on Brawl and Commander
+    and for a colour's no-deck stand-in, stated for a narrowing no kind measures,
+    read on the carried cast-trigger groups).
     A part it leaves at 0 (its own arrival, an ability's cost, an opponent's
     part, a counted amount) gives its word by ``cost_impact.link_status``."""
     parts = ci.link_parts(card, link, BOARD)

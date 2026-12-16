@@ -607,7 +607,15 @@ worth. The countering family has a number since the counter number's slice C1
 census's Brawl board, which reads 0 with "unsized: lifted boards wait on slice C2" until
 slice C2 (limited alone is sized in C1), each link the number does not size with its own
 word (protection, no value, unread, an ability or returning counter, a counter used after its
-permanent's cast): its links moved from L to Z, and none is covered yet. The Z and L lines overlap each other and sit inside partly and unread: never add
+permanent's cast): its links moved from L to Z, and none is covered yet. The cost family has a
+number too (`cost_impact.mana_saved`): every cost link is counted, its value the largest of its
+parts in mana on the census's Brawl board, the input noted by the part's own status: since
+ADR-0070's amendment "the cost-change number reads your own casts as measured", a measured kind
+of spell (yours, and the opponents' for a tax on them or a symmetric reducer's gift) reads the
+own-cast file (`data/own_cast_rates.json`, measured on limited, so CARRIED on Brawl), a colour's
+no-deck stand-in carried, a narrowing no kind measures the cast-trigger groups (stated); a link
+it leaves at 0 gives `cost_impact.link_status`'s word (its own arrival, an ability's cost, a
+card-name choice or an Aura on a player held, two kinds at once on the opponents). The Z and L lines overlap each other and sit inside partly and unread: never add
 them to the table (the headline and `--summary` say so, with the overlap's count).
 `--attribute` also breaks down the lands the
 census's rules call covered and the corrected ones do not, by cause, ten lands each.
