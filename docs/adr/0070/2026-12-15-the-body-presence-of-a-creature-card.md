@@ -84,6 +84,11 @@ within 1e-9 points (exact algebra on the file's own numbers; the rounding of a
 twenty-term sum of magnitude under 40 is about 1e-14). Past turn 12 the rent is
 turn 12's, stated. A rent read at the first report's stated stay s = 1 misses by
 more than a point (`test_the_identity_fails_for_a_rent_solved_as_if_the_body_stayed`).
+The identity checks the solve on the file's own numbers; it cannot catch a wrong r
+or s, since both come from the same script as rho. The rents' independent check is
+the review's re-derivation from `lin2.json`, `logit.L.json` and the stay run's
+aggregates, and (fix round 1) one rate cell and one stay cell recomputed in a test
+from the runs' raw values (`tests/fixtures/body_presence_cells.json`).
 
 ### The facts and the number
 
@@ -99,7 +104,7 @@ no creature have no presence, and say why.
 
 `links/body_presence.py`: `band`, `kind_of` (flying by band, with or without reach;
 else reach, one kind; else neither by band; CR 702.9b, 702.17b), `out_of_population`
-(a size above the largest measured: read large, marked "carried size"), `rent`
+(a size above the size line: read large, marked "carried size"), `rent`
 (turn 12's past it), `rate_status`, `board_status`, `weights` and `presence`, which
 returns `Presence(value, status, kind, parts, marks, unread)`: `status` measured
 on limited, carried on Brawl and Commander, unread with none; `parts` the value by
@@ -151,8 +156,8 @@ at turn 6: r = 20.867118 = sum rho(u) s(u | 6).
   netted out once the value readout exists.
 - Printed facts only: counters, pumps, Auras, Equipment, granted keywords and a
   characteristic-defining size are other families' and later slices'.
-- Measured on limited's boards; Brawl's and Commander's values are limited's rents
-  on their own `w`, carried unscaled.
+- Measured on limited's boards; Brawl's and Commander's values are limited's,
+  carried (fix round 1).
 
 ### What stays known wrong
 
@@ -162,17 +167,28 @@ at turn 6: r = 20.867118 = sum rho(u) s(u | 6).
 - A big printed body behind a drawback reads its size at its mana value (Phyrexian
   Dreadnought, Death's Shadow, Moonshadow, mv 1, the limited maximum 18.400; Wall of
   Shards, Stoic Ephemera as flying large).
+- As first built, the twenty largest on limited were all drawback bodies (an own
+  sacrifice, a -X/-X of its own, can't attack or block); fix round 1 leaves them
+  unread. A 0/1, a 1/1 and a 2/2 read alike (one band); every mv 1 small body reads
+  11.31, above Shivan Dragon's 10.84.
 - A body that enters with counters reads its printed size (Clockwork Beast 0/4,
   Prime Speaker Zegana 1/1, Phyrexian Devourer: small, the limited minimum 3.518).
-- The board's arrival tops out at mana value 8 (Draco, mv 16, arrives as an
-  eight-drop: 11.140 on limited), and mana value 0 arrives later than mana value 1
-  (Memnite 7.349, below Llanowar Elves' 11.310).
+- The board's arrival and stay rows top out at mana value 7, seven or more (Draco,
+  mv 16, and every mv 7+ creature arrive and stay as one row; an eight-drop reads
+  more turns out than a six-drop on limited, 1.310 against 1.283), and mana value 0
+  arrives later than mana value 1 (Memnite 7.349, below Llanowar Elves' 11.310).
 - Negative rents where an earlier rate is below what the later rents collect:
   yours neither large at turn 2 (-0.44), yours flying large at turns 2 and 3 (-1.31,
   -1.79, thin), theirs neither medium at turn 1 (-4.25), theirs neither large at
-  turn 2 (-7.51), theirs flying large at turn 2 (-11.57, thin).
-- Commander reads large fliers about 1.8 times their limited value (Ziatora 10.84
-  to 19.11): the longer game's `w` on limited's rents, unscaled (decision).
+  turn 2 (-7.51), theirs flying large at turn 2 (-11.57, thin): merged, thin and
+  out-of-population early cells, of about no weight on a printed card; marked before
+  the enters family, tokens' bodies or opposing bodies read them. At t = 1 neither
+  medium's r is merged with neither small, its s with neither large and reach.
+- As first built, Commander read large fliers about 1.8 times their limited value
+  (Ziatora 10.84 to 19.11) and one-drops less (Llanowar Elves 11.31 to 9.74), mostly
+  because Commander's `w` reads one creature stay curve for every mana value (no
+  stay by copy), so a six-drop stays as long as a one-drop; the flat tail is about 8%
+  of a value. Replaced in fix round 1: Brawl and Commander carry each body's total.
 - A land creature (Dryad Arbor) reads a cast creature's arrival at mana value 0.
 - The keyword table's labels are per own turn; 22 keyword cells differ from the
   follow-up's band labels (read by nothing until slice 2).
@@ -201,7 +217,134 @@ at turn 6: r = 20.867118 = sum rho(u) s(u | 6).
 - Slices 2 to 7 (keywords, evasion, haste, tokens' bodies, blocked shares, Vehicles
   and transforming bodies) each add or replace a part; until slice 2 a keyworded
   creature reads its kind's rate "with none of the keywords".
-- The six odd offers above, and the known-wrong list (the curve association, the
-  arrival's top and bottom cells, the negative early rents).
-- The Commander carry: the rents are a two-player limited game's; the value layer
-  decides whether a four-player game reads them as they are.
+- Cheap against expensive: the owner's "Keep as measured" (fix round 1) stands until
+  the final refit, which is his to revisit there.
+- Mana value 0 arriving late and the mana value 7 cap are shared `Board` inputs
+  every number reads.
+- One band holds a 0/1, a 1/1 and a 2/2.
+- The negative early rents, before the enters family (reanimation and cheats from
+  turn 2), tokens' bodies or opposing bodies read them.
+- The drawbacks still read (fix round 1's census): enters tapped with stun counters,
+  doesn't untap, isn't a creature unless, must attack, an additional cost to cast,
+  a symmetric gift to opponents; and the drawback bodies themselves, uncovered until
+  their drawback is read.
+
+## Fix round 1 (2026-12-15)
+
+The independent review (`drafts/review-body-slice-1.md`: MERGE AFTER TEXT FIXES; three
+file cells re-derived from the runs' own files, six creatures recomputed on both
+boards to 2e-15) put its section E to the owner, who decided (rulings digest, "THE
+FIRST BODY NUMBER: THREE DECISIONS OF THE OWNER'S", 2026-12-15 22:35):
+
+1. Cheap above big: **"Keep as measured"**. The review's finding: a 1/1 for one mana
+   reads 11.31 on limited, above Shivan Dragon's 10.84; its two causes: an earlier
+   copy is out more turns (limited turns out: mana value 1 3.40, 6 1.28), and turns
+   1-2 stand on the largest stocks (a creature out on turn 1 goes with a hand that
+   curves out; route B holds the deck and pilot, not the draw), with one band holding
+   a 0/1, a 1/1 and a 2/2. Nothing changes: turns 1 to 3 stay as measured; the final
+   refit calibrates.
+2. Commander: **"Carry each body's total"**: a body is worth on Commander (and Brawl)
+   what it is worth on limited, marked carried, until that board has a measured stay.
+3. Drawback bodies: **"Unread until its drawback is read"**: a creature whose own
+   text sacrifices it as it enters or at upkeep, shrinks itself, or stops it
+   attacking or blocking gets no body value for now, counted uncovered, by structure.
+
+The coordinator's G182 on the odd offers: the out-of-population line by a
+creature-turns floor; keyword labels by turn band at slice 2; the other four as
+built.
+
+### The fixes
+
+- **The carry** (`body_presence.read_on`, `has_measured_stay`, `measured_board`): a
+  board with a measured stay per seen copy (`Board.stay_by_copy` non-empty: a fact of
+  the board's data, not its name) reads a body on its own arrival and stay; a board
+  without one (Brawl and Commander today) reads it on the measured board's (the file's
+  `meta.boards` "measured" entry: limited), so its value is limited's, status
+  `carried`, marked "carried total". The per-turn rents on Commander's one survival
+  curve are gone; a measured Commander stay would switch its own reading on by data
+  (tested by giving Commander limited's stay).
+- **Drawback bodies** (`creature_body.own_drawback`): by structure, through existing
+  reads. *Sacrifices itself*: a leave link of the front face, `whose` self, the
+  sacrifice route, delivered by its own trigger, a delayed trigger, a replacement or a
+  static (never an activation or a granted ability), not under its own trigger's
+  "you may", not under a condition its controller meets by choice (`own_condition`:
+  evoke's, CR 702.74a), not a keyword of a cast its controller chooses (blitz, one of
+  `card_alt_costs`, CR 702.152a): enters and upkeep sacrifices, "unless you pay",
+  cumulative upkeep (CR 702.24a), echo (CR 702.30a), champion (CR 702.72a). *Shrinks
+  itself*: a leave link of the toughness route on itself by the same deliveries (a
+  -1/-1 counter it enters with included) or a static negative power or toughness
+  change on itself. *Can't attack or block*: a combat restriction static on itself,
+  unconditional or under a condition (CR 508.1c, 509.1b). The statics are one shared
+  walk, `reads.own_static_handicaps`, which `reads.self_drawbacks` now reads too (its
+  answers unchanged). Defender (CR 702.3b) is a keyword, not a drawback here.
+- **The size line** (G182): the largest printed P+T whose read creatures hold at
+  least the measurement's thin floor of creature-turns (20,000, read from the
+  follow-up's `kw.py`): P+T 24 (28,714 creature-turns); `meta.size_line` replaces
+  `largest_measured_size`, the file's digest re-pinned at
+  `910e36aaed4590bef130213dd2a70565329a62fe789dbf6aa8ab08843cdca10e`, every other
+  cell unchanged. Seven cards with a presence are now marked carried size (Ancient
+  Adamantoise, Emrakul, the Aeons Torn, Emrakul, the Promised End, Impervious
+  Greatwurm, The Walls of Ba Sing Se, Worldspine Wurm, and Emrakul and
+  Chatterfang, legal nowhere); no value moves. A test holds the boundary (the review's surviving
+  mutation M3).
+- **The re-derivation test**: one rate cell (yours neither small, own turn 3, from
+  model L's route-B coefficients and route A's states) and one stay cell (yours
+  neither medium, t = 4, J / N) recomputed from `tests/fixtures/body_presence_cells.json`
+  (written by `body-slice-1/extract_cells.py`, its sources with their sha256).
+- The wording fixes of the review's section J, above (the mana value 7 cap; the
+  Commander ratio's cause and its replacement; what the identity cannot catch; the
+  negative early rents marked; the BEFORE list).
+
+### The movers
+
+- Limited: 602 cards lose their presence (the drawback bodies); every other card's
+  value is equal bit for bit.
+- Brawl and Commander: every card with a presence now reads its limited value
+  (17,551 legal cards; Commander mean 11.40 to 9.05). Large fliers drop most
+  (Adarkar Valkyrie 19.109 to 10.839), one-drops rise (Sleeper Agent 12.474 to
+  14.485).
+
+| card | limited (before, after) | Commander (before, after) |
+|---|---|---|
+| Serra Angel | 13.702217, 13.702217 | 20.445069, 13.702217 (carried) |
+| Shivan Dragon | 10.839308, 10.839308 | 19.108700, 10.839308 (carried) |
+
+### The drawback census (`body-slice-1/census-out/census.txt`)
+
+- 602 cards lose their presence (583 legal somewhere): sacrifices itself 320, can't
+  attack or block 214, shrinks itself 68. The sacrifices by delivery: a phase trigger
+  (upkeep, end step) 82, enters 57, echo 48, cumulative upkeep 28, a state trigger 26,
+  a delayed trigger 21, becoming a target 19, a counter removed 14, others 25; 215 by
+  an enters, step, cumulative-upkeep or echo trigger alone, 105 by another.
+- Every one of the first build's twenty largest on limited is unread now but three
+  (Sleep-Cursed Faerie, Benevolent River Spirit, Guardian of the Great Door).
+- The played pool: 97 drawback bodies, play weight 0.0064 (can't attack or block 55,
+  sacrifices itself 23, shrinks itself 19; the most played Uro, Titan of Nature's
+  Wrath; Skrelv, Defector Mite; Phlage, Titan of Fire's Fury; Topiary Stomper;
+  Bloodghast). Newly covered: 316 cards (flying 251, reach 41, vanilla 24; play weight
+  0.0197); ten flying cards are now drawback bodies (Quickling, Carnifex Demon).
+- Who leads on limited now: Sleep-Cursed Faerie 18.212 (enters tapped with three stun
+  counters), Guardian of the Great Door and Benevolent River Spirit 17.324 (an
+  additional cost to cast), then 16.579 for a mana value 3 flying large body: Wall of
+  Denial, Rage Nimbus, Plumeveil (defenders: slice 2), The Warring Triad (isn't a
+  creature unless eight cards in the graveyard), Skaab Ruinator and Abhorrent Oculus
+  (an additional cost), Master of the Feast and Indentured Djinn (gifts to
+  opponents), Illusory Angel (a cast restriction), Dormant Gomazoa (doesn't untap),
+  Chaos Dragon (must attack). A player would call most of these drawbacks; none is
+  one of the three the owner named. They stay read, listed below.
+
+### Still known wrong, and odd offers (both readings; nothing decided)
+
+- Drawbacks not read: enters tapped with stun counters; doesn't untap (`CantUntap`);
+  isn't a creature unless; must attack; an additional cost to cast; a gift to
+  opponents; "can't attack or block alone" (`CombatAlone`).
+- A self-sacrifice inside a payoff reads as a drawback (Tellah, Great Sage: "If eight
+  or more mana was spent …, sacrifice Tellah and it deals that much damage"): unread
+  (as built), or read where the sacrifice is conditional on a benefit.
+- An "if you don't, sacrifice" after its own trigger's option reads as the option
+  (Lim-Dûl's Paladin keeps its presence): as built, or a drawback.
+- A Saga creature sacrificed after its last chapter (the Summon cards, a state-based
+  action) keeps its presence: as built, or a drawback.
+- A sacrifice by any own trigger (becoming a target, a spell cast, a state trigger)
+  is counted with enters and upkeep (as built: 105 cards), or only enters, upkeep,
+  echo and cumulative upkeep (the owner's words' examples: 215 cards).

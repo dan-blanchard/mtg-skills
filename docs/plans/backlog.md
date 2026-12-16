@@ -7,18 +7,22 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 ## Open
 
 - **The body presence: what its slice left (ADR-0070's amendment "the body presence of
-  a creature card").** `links/body_presence.py`, `presence`, read by nothing.
-  BEFORE ANYTHING READS IT: the gross rents' other-text double count (the owner's
-  decision 4: subtract each kind's average other-text own value); the keyword,
-  evasion, haste, token-body, blocked-share and Vehicle / transforming slices (2 to
-  7 of `drafts/design-body-slices.md`); the known wrong: cheap bodies above big ones
-  on limited (the early rates), drawback bodies at their printed size (Phyrexian
-  Dreadnought), bodies that enter with counters at their printed size, the arrival's
-  top (mana value 8) and bottom (mana value 0) cells, the negative early rents
-  (theirs flying large at turn 2: -11.57), Dryad Arbor read as a cast creature. Six
-  odd offers listed in the amendment (null stay cells, theirs flying large at turn 1,
-  a modal double-faced card's back face, the out-of-population line, the X mana
-  value, per-turn keyword labels).
+  a creature card", with its fix round 1).** `links/body_presence.py`, `presence`,
+  read by nothing; Brawl and Commander carry each body's limited total (the owner's
+  "Carry each body's total"), drawback bodies are unread (his "Unread until its
+  drawback is read": 602 cards, 97 in the played pool), cheap above big kept as
+  measured (his "Keep as measured", to revisit at the refit). BEFORE ANYTHING READS
+  IT: the gross rents' other-text double count (his decision 4); slices 2 to 7 of
+  `drafts/design-body-slices.md` (keyword labels by turn band at slice 2, the
+  coordinator's G182); the drawbacks not yet read (enters tapped with stun counters,
+  doesn't untap, isn't a creature unless, must attack, an additional cost to cast, a
+  gift to opponents, can't attack or block alone); bodies that enter with counters at
+  their printed size; the arrival's mana value 7 cap and late mana value 0 (shared
+  `Board` inputs); one band for a 0/1, a 1/1 and a 2/2; the negative early rents
+  before the enters family, tokens' bodies or opposing bodies read them; Dryad Arbor
+  read as a cast creature. Odd offers in the amendment's fix round 1 (a payoff's own
+  sacrifice, an option's "if you don't", a Saga creature's last chapter, which own
+  triggers count).
 
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
