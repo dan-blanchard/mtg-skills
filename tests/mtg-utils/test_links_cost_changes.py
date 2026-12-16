@@ -222,3 +222,12 @@ def test_strive_raises_its_own_cost_per_extra_target():
     assert (link.amount, link.shards) == (2, ("White",))
     assert link.counts == "TargetsBeyondFirst"
     assert not discounts_itself(link)
+
+
+def test_an_auras_reduction_is_the_attached_objects_alone():
+    # "Enchanted artifact's activated abilities cost {2} less": the one artifact
+    # it enchants, not every artifact
+    link = _one("Power Artifact")
+    assert link.whose == "attached"
+    assert "Attached" in link.narrowed
+    assert not reduces_your_costs(link)

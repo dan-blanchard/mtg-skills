@@ -57,7 +57,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
-from mtg_utils._analysis.links.deaths import _narrowing, ability_key
+from mtg_utils._analysis.links.deaths import _narrowing, ability_key, host_side
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -70,6 +70,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     memo_on,
     modify_cost_mode,
+    names_attached_object,
     static_mode_field,
     static_mode_tag,
     tag_of,
@@ -125,6 +126,8 @@ UNREAD_COST_EFFECTS: dict[str, str] = {
 #: The data-carrying static modes that change no cost (phase's schema).
 NO_COST_STATIC_MODES: frozenset[str] = frozenset(
     {
+        "Other",
+        "Unknown",
         "ActivateAsInstant",
         "AdditionalLandDrop",
         "AttachmentRestriction",
@@ -165,7 +168,6 @@ NO_COST_STATIC_MODES: frozenset[str] = frozenset(
         "MustAttackDefender",
         "MustBeBlocked",
         "MustBeBlockedByAll",
-        "Other",
         "PerTurnCastLimit",
         "PerTurnDrawLimit",
         "Planeswalked",
@@ -176,7 +178,6 @@ NO_COST_STATIC_MODES: frozenset[str] = frozenset(
         "SkipStep",
         "StepEndUnspentMana",
         "SuppressTriggers",
-        "Unknown",
     }
 )
 
@@ -654,6 +655,9 @@ _MODE_RULE: dict[str, str] = {
 #: Whose spells a ``Typed`` filter's controller names.
 _WHOSE: dict[str | None, str] = {"You": "yours", "Opponent": "theirs", None: "each"}
 
+#: Whose an attached object is, by ``deaths.host_side``'s side.
+_HOST_WHOSE: dict[str, str] = {"yours": "yours", "theirs": "theirs"}
+
 #: An activator's tag naming the card's controller.
 _CONTROLLER_TAGS: frozenset[str] = frozenset({"Controller", "You"})
 
@@ -840,6 +844,13 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
         amount = static_mode_field(carrier, "amount")
         floor = static_mode_field(carrier, "minimum_mana")
         narrowed, types = _spell_filter_facts(affected)
+        if names_attached_object(affected):
+            # "Enchanted artifact's activated abilities": the one permanent the
+            # Aura or Equipment is attached to, whose by the shared host read
+            # (``deaths.host_side``: an Equipment's yours, an Aura's by its
+            # enchant restriction), else the attached object's controller
+            whose = _HOST_WHOSE.get(host_side(tree, affected) or "", "attached")
+            narrowed = ("Attached", *narrowed)
         return CostLink(
             **base,
             what="abilities" if keyword == "activated" else f"ability:{keyword}",
