@@ -68,6 +68,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
+- **The cost-change family's links: what its slice left (ADR-0070's amendment "the
+  cost-change family's links").** Built and read by nothing: `links/cost_changes.py`
+  (`CostLink`, `card_cost_links`) and the views `reduces_your_costs`,
+  `discounts_itself`, `taxes_opponents`, `pays_instead`. The number is the next slice
+  (the amendment's "What the number will need").
+
+  No link (phase leaves the clause unparsed or drops it): Kaza, Roil Chaser; Maelstrom
+  Muse; Draconic Debut; Xho Cai, Flickering Talon; Tezzeret, Betrayer of Flesh; Will
+  Kenrith; Cunning Nightbonder; Thryx, the Sudden Storm; Catalyst Stone and Warbringer
+  (no tree); and 27 more in the census's `cost_reduction|you|` key-no-view list.
+
+  A spell filter phase drops ("from anywhere other than your hand": Bilbo, Thief in the
+  Night, Savvy Trader; "with the chosen name": Anointed Peacekeeper, Curse of Silence;
+  "you don't own": Gonti, Canny Acquisitor; "face-down": Goblin Maskmaker; "the next
+  planeswalker spell": Sparks Ablaze; Accursed Witch's back face).
+
+  Also open: `counts` is the family's own token, not the mana links' (`mana._counts`
+  takes a `Ref`); a granted "This spell costs less" keeps no narrowing of its own;
+  the six odd offers wait for a decision.
 - **The graveyard-moves family: what its slice left (ADR-0070's amendment "the
   graveyard-moves family: its links and its number").** Built and read by nothing:
   `links/graveyard_moves.py`, the views `hates_graveyards`, `exiles_own_graveyard`,
