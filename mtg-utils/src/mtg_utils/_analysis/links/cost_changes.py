@@ -1,0 +1,921 @@
+"""The cost-change family's links (ADR-0070's amendment "the cost-change family's
+links"): one :class:`CostLink` per way a card's own text changes what a spell or an
+ability COSTS. Facts, never a verdict; read by nothing yet.
+
+The rules:
+- CR 601.2f: the total cost is the mana cost or an alternative cost, plus every
+  additional cost and cost increase, minus every cost reduction; reduced to nothing it
+  is {0} and can't be less.
+- CR 602.2b: an activated ability's activation cost is its analog of a spell's mana
+  cost, so the same changes apply to it.
+- CR 118.7 and its subrules: a reduction of generic mana touches only the generic
+  part (118.7a); a coloured or colourless reduction the cost doesn't ask for reduces
+  generic mana (118.7b to 118.7d).
+- CR 118.8: an additional cost, paid with the mana cost.
+- CR 118.9: an ALTERNATIVE cost is paid RATHER THAN the mana cost ("You may cast
+  [this] without paying its mana cost"). It is no change to a cost, so no link of this
+  family: alternative costs stay with ``ConceptTree.card_alt_costs`` /
+  ``card_curve_costs`` and the unread modes listed here.
+- The cost keywords, each by its own rule:
+  - affinity (CR 702.41a) and undaunted (CR 702.125a): a reduction "for each" thing;
+  - convoke (CR 702.51a), delve (CR 702.66a) and improvise (CR 702.126a): a way to pay
+    part of the total cost by tapping or exiling things "rather than pay that mana".
+    Their link says what it spends.
+
+What a link says:
+- ``what``: the card's own spell (``itself``), other spells (``spells``), activated
+  abilities (``abilities``), one named ability (``ability:<keyword>``: cycling,
+  equip), the card's own activated ability (``its_ability``), a special action
+  (``action:<action>``: plot).
+- ``whose``: the player whose spells or abilities it changes: yours, theirs (a tax
+  when it raises), each player's, or ``permitted`` (the player a casting permission
+  names).
+- ``direction``: ``reduce``, ``raise``, ``minimum`` (a cost raised to at least an
+  amount), ``pay_instead`` (convoke, delve, improvise).
+- The amount: ``amount`` (generic mana a unit), ``shards`` (coloured symbols),
+  ``amount_kind``, ``counts`` (what a "for each" amount counts), ``floor`` (the mana
+  the change can't take a cost below), ``extra`` (a non-mana cost added: life).
+- ``narrowed`` and ``types``: what the change applies to.
+- ``condition``: a state condition, as its tag.
+- ``delivery`` and ``lasts``.
+- The terms facts of a one-shot instruction.
+
+Built by structure over phase's static modes (``ModifyCost``, ``ReduceAbilityCost``,
+``ReduceActionCost``, ``DefilerCostReduction``, ``ImposeAdditionalCost``), an
+activated ability's own ``cost_reduction``, the one-shot effects
+(``ReduceNextSpellCost``; a casting permission's ``cast_cost_modifier``) and the cost
+keywords of the phase record. The card's own discount is read by the same shared read
+``commander_cost`` and ``links.cast_turn`` price it by
+(``commander_cost.discount_from_node``); its reading is carried as ``self_read``.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, cast
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.deaths import _narrowing, ability_key
+from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
+from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._card_ir.crosswalk.reads import (
+    added_static_mode,
+    filter_controller,
+    filter_core_types,
+    filter_subtypes,
+    iter_typed_nodes,
+    list_field,
+    memo_on,
+    modify_cost_mode,
+    static_mode_field,
+    static_mode_tag,
+    tag_of,
+)
+from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.trees import phase_records_for, trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+
+#: The static modes read here.
+STATIC_READS: frozenset[str] = frozenset(
+    {
+        "ModifyCost",
+        "ReduceAbilityCost",
+        "ReduceActionCost",
+        "DefilerCostReduction",
+        "ImposeAdditionalCost",
+    }
+)
+
+#: The static modes that bear on a cost but are no change to one, each with why.
+UNREAD_COST_STATIC_MODES: dict[str, str] = {
+    "AlternativeKeywordCost": "an alternative cost (CR 118.9)",
+    "CastWithAlternativeCost": "an alternative cost (CR 118.9)",
+    "CastFromHandFree": "an alternative cost: without paying its mana cost (CR 118.9)",
+    "CastWithKeyword": "a keyword granted to spells, read by its own rule",
+    "PayLifeAsColoredMana": "another way to pay a coloured symbol, not a change",
+    "CantPayCost": "a restriction on paying, not a change",
+    "SpendManaAsAnyColor": "what mana pays, not what the cost is",
+    "ExileCastPermission": "a permission to cast; its extra cost is the permission's",
+    "GraveyardCastPermission": "a permission to cast; its extra cost is the "
+    "permission's",
+    "TopOfLibraryCastPermission": "a permission to cast",
+}
+
+#: The effects read here: a one-shot reduction of the next spell, and a casting
+#: permission's own cost change (``cast_cost_modifier``).
+EFFECT_READS: frozenset[str] = frozenset(
+    {"ReduceNextSpellCost", "CastFromZone", "GrantCastingPermission"}
+)
+
+#: The effects that bear on a cost but are no change to one, each with why.
+UNREAD_COST_EFFECTS: dict[str, str] = {
+    "FreeCastFromZones": "an alternative cost: without paying its mana cost (CR 118.9)",
+    "MiracleCast": "an alternative cost: the miracle cost (CR 702.94a)",
+    "MadnessCast": "an alternative cost: the madness cost (CR 702.35a)",
+    "CastCopyOfCard": "a copy cast without paying its mana cost",
+    "PayCost": "a cost paid, not a cost changed",
+}
+
+#: The data-carrying static modes that change no cost (phase's schema).
+NO_COST_STATIC_MODES: frozenset[str] = frozenset(
+    {
+        "ActivateAsInstant",
+        "AdditionalLandDrop",
+        "AttachmentRestriction",
+        "BlockRestriction",
+        "CantActivateDuring",
+        "CantBeActivated",
+        "CantBeBlockedBy",
+        "CantBeBlockedByMoreThan",
+        "CantBeBlockedExceptBy",
+        "CantBeCast",
+        "CantBeTargeted",
+        "CantCastDuring",
+        "CantCastFrom",
+        "CantCauseForcedAction",
+        "CantCauseSacrificeOrExile",
+        "CantDraw",
+        "CantHaveKeyword",
+        "CantSearchLibrary",
+        "ChangesController",
+        "CombatAlone",
+        "ControlPlayersDuringOwnLibrarySearch",
+        "CountersCantBeRemoved",
+        "CountersPersistAcrossZones",
+        "CountsAsNamed",
+        "CrewContribution",
+        "DoubleTriggers",
+        "DrawFromBottom",
+        "EntersWithAdditionalCounters",
+        "ExtraBlockers",
+        "FinalSagaChapterAbility",
+        "IgnoreLandwalkForBlocking",
+        "KeywordAbilityActivated",
+        "MaxAttackersEachCombat",
+        "MaxBlockersEachCombat",
+        "MaxUntapPerType",
+        "MaximumHandSize",
+        "ModifyActivationLimit",
+        "MustAttackDefender",
+        "MustBeBlocked",
+        "MustBeBlockedByAll",
+        "Other",
+        "PerTurnCastLimit",
+        "PerTurnDrawLimit",
+        "Planeswalked",
+        "PlayerProtection",
+        "RestrictLibrarySearchToTop",
+        "RevealHand",
+        "RevealTopOfLibrary",
+        "SkipStep",
+        "StepEndUnspentMana",
+        "SuppressTriggers",
+        "Unknown",
+    }
+)
+
+#: The effects that change no cost.
+NO_COST_EFFECTS: frozenset[str] = frozenset(
+    {
+        "AbandonScheme",
+        "Adapt",
+        "AddPendingETBCounters",
+        "AddPendingEntersModifications",
+        "AddRestriction",
+        "AddTargetReplacement",
+        "AdditionalPhase",
+        "Amass",
+        "Animate",
+        "ApplyPerpetual",
+        "ApplyPostReplacementDamage",
+        "ApplySticker",
+        "ArrangePlanarDeckTop",
+        "AssembleContraptionOnSprocket",
+        "AssembleContraptions",
+        "AssembleContraptionsFromRollDifference",
+        "Attach",
+        "BecomeBlocked",
+        "BecomeCopy",
+        "BecomeMonarch",
+        "BecomePrepared",
+        "BecomeSaddled",
+        "BecomeUnprepared",
+        "Behold",
+        "BlightEffect",
+        "Bolster",
+        "Bounce",
+        "BounceAll",
+        "Cascade",
+        "ChangeSpeed",
+        "ChangeTargets",
+        "ChangeZone",
+        "ChangeZoneAll",
+        "ChaosEnsues",
+        "Choose",
+        "ChooseAndSacrificeRest",
+        "ChooseAugmentAndCombineWithHost",
+        "ChooseCard",
+        "ChooseCounterAdjustment",
+        "ChooseCounterKind",
+        "ChooseDamageSource",
+        "ChooseDrawnThisTurnPayOrTopdeck",
+        "ChooseFromZone",
+        "ChooseObjectsIntoTrackedSet",
+        "ChooseOneOf",
+        "ChoosePermanent",
+        "Clash",
+        "Cleanup",
+        "Cloak",
+        "CollectEvidence",
+        "CombineHost",
+        "CompletePlayerAction",
+        "Conjure",
+        "Connive",
+        "ControlNextTurn",
+        "CopySpell",
+        "CopyTokenBlockingAttacker",
+        "CopyTokenOf",
+        "Counter",
+        "CounterAll",
+        "CrankContraptions",
+        "CreateBoon",
+        "CreateCardCopyByName",
+        "CreateDamageReplacement",
+        "CreateDelayedTrigger",
+        "CreateDrawReplacement",
+        "CreateEmblem",
+        "CreatePlaneswalkReplacement",
+        "CreateTokenCopyFromPool",
+        "DamageAll",
+        "DamageEachPlayer",
+        "DealDamage",
+        "Destroy",
+        "DestroyAll",
+        "Detain",
+        "Dig",
+        "Discard",
+        "DiscardCard",
+        "Discover",
+        "Double",
+        "DoublePT",
+        "DoublePTAll",
+        "DraftFromSpellbook",
+        "Draw",
+        "EachDealsDamageEqualToPower",
+        "EachPlayerCopyChosen",
+        "EachSourceDealsDamage",
+        "EmpowerJace",
+        "Encore",
+        "EndCombatPhase",
+        "EndTheTurn",
+        "Endure",
+        "EpicCopy",
+        "ExchangeControl",
+        "ExchangeLifeTotals",
+        "ExchangeLifeWithStat",
+        "ExileFaceDownPile",
+        "ExileFromTopUntil",
+        "ExileHaunting",
+        "ExileResolvingSpellInsteadOfGraveyard",
+        "ExileTop",
+        "ExileTopCardContest",
+        "Exploit",
+        "Explore",
+        "ExploreAll",
+        "ExtraTurn",
+        "Fight",
+        "FlipCoins",
+        "FlipPermanent",
+        "ForEachCategory",
+        "Forage",
+        "ForceAttack",
+        "ForceBlock",
+        "GainActivatedAbilitiesOfTarget",
+        "GainControl",
+        "GainControlAll",
+        "GainEnergy",
+        "GainLife",
+        "GenericEffect",
+        "GiftDelivery",
+        "GiveControl",
+        "GivePlayerCounter",
+        "Goad",
+        "GoadAll",
+        "GrantExtraLoyaltyActivations",
+        "GrantNextSpellAbility",
+        "Harness",
+        "Heist",
+        "HeistExile",
+        "HideawayConceal",
+        "HordePlayCard",
+        "Incubate",
+        "Intensify",
+        "Investigate",
+        "Learn",
+        "LoseAllPlayerCounters",
+        "LoseLife",
+        "LoseTheGame",
+        "Mana",
+        "Manifest",
+        "ManifestDread",
+        "Meld",
+        "Mill",
+        "ModifyAnnouncedX",
+        "Monstrosity",
+        "MoveCounters",
+        "MultiplyCounter",
+        "Myriad",
+        "NoOp",
+        "NoteManaSpent",
+        "NoteNumber",
+        "OpenAttractions",
+        "OpenBoosterPack",
+        "OpponentGuess",
+        "PairWith",
+        "PhaseIn",
+        "PhaseOut",
+        "PhysicalContest",
+        "Planeswalk",
+        "Populate",
+        "PreventDamage",
+        "ProcessRadCounters",
+        "Proliferate",
+        "ProliferateTarget",
+        "Pump",
+        "PumpAll",
+        "PutAtLibraryPosition",
+        "PutChosenCounter",
+        "PutCounter",
+        "PutCounterAll",
+        "PutOnTopOrBottom",
+        "PutSticker",
+        "ReassembleContraption",
+        "ReassembleContraptionOnSprocket",
+        "RedistributeLifeTotals",
+        "Regenerate",
+        "RegisterBending",
+        "RememberCard",
+        "RemoveAllDamage",
+        "RemoveCounter",
+        "RemoveFromCombat",
+        "Renown",
+        "ReproduceEventCounters",
+        "ResumeDamageBatch",
+        "ReturnAsAura",
+        "Reveal",
+        "RevealChosenNumbers",
+        "RevealFromHand",
+        "RevealHand",
+        "RevealTop",
+        "RevealUntil",
+        "ReverseTurnOrder",
+        "RingTemptsYou",
+        "Ripple",
+        "RollDie",
+        "RollToVisitAttractions",
+        "RuntimeHandled",
+        "Sacrifice",
+        "Scry",
+        "SearchLibrary",
+        "SearchOutsideGame",
+        "Seek",
+        "SeparateIntoPiles",
+        "SetClassLevel",
+        "SetDayNight",
+        "SetLifeTotal",
+        "SetRoomDoorLock",
+        "SetTapState",
+        "Shuffle",
+        "SkipNextStep",
+        "SkipNextTurn",
+        "SolveCase",
+        "Specialize",
+        "StartYourEngines",
+        "Surveil",
+        "Suspect",
+        "SwapChosenLabels",
+        "SwitchPT",
+        "TakeTheInitiative",
+        "TargetOnly",
+        "TimeTravel",
+        "Token",
+        "Transform",
+        "Tribute",
+        "TurnFaceDown",
+        "TurnFaceUp",
+        "UnattachAll",
+        "Unimplemented",
+        "Unsuspect",
+        "VentureInto",
+        "VentureIntoDungeon",
+        "Vote",
+        "WinTheGame",
+    }
+)
+
+#: The cost keywords read here, each by its own rule: what it does to the cost.
+KEYWORD_READS: dict[str, tuple[str, str]] = {
+    "Affinity": ("reduce", "702.41a"),
+    "Undaunted": ("reduce", "702.125a"),
+    "Convoke": ("pay_instead", "702.51a"),
+    "Delve": ("pay_instead", "702.66a"),
+    "Improvise": ("pay_instead", "702.126a"),
+}
+
+#: The cost keywords left with a reason.
+UNREAD_COST_KEYWORDS: dict[str, str] = {
+    "Emerge": "an alternative cost whose total is reduced (CR 702.119a): "
+    "with card_alt_costs",
+    "Assist": "another player pays part of the cost (CR 702.132a): no change",
+}
+
+#: What a "rather than pay that mana" keyword spends, from its rule.
+KEYWORD_SPENDS: dict[str, str] = {
+    "Convoke": "untapped_creature",
+    "Delve": "graveyard_card",
+    "Improvise": "untapped_artifact",
+}
+
+#: The rule each static mode's change reads by.
+_MODE_RULE: dict[str, str] = {
+    "ModifyCost": "601.2f",
+    "ReduceAbilityCost": "602.2b",
+    "ReduceActionCost": "601.2f",
+    "DefilerCostReduction": "118.8",
+    "ImposeAdditionalCost": "118.8",
+}
+
+#: Whose spells a ``Typed`` filter's controller names.
+_WHOSE: dict[str | None, str] = {"You": "yours", "Opponent": "theirs", None: "each"}
+
+#: An activator's tag naming the card's controller.
+_CONTROLLER_TAGS: frozenset[str] = frozenset({"Controller", "You"})
+
+
+@dataclass(frozen=True)
+class CostLink:
+    """One way a card's own text changes what a spell or ability costs."""
+
+    card: str
+    rule: str
+    #: The structure read: a static mode, an effect, ``AbilityCostReduction`` (an
+    #: activated ability's own), or a keyword.
+    verb: str
+    what: str
+    whose: str
+    direction: str
+    #: Generic mana a unit (``None`` with none).
+    amount: int | None = None
+    shards: tuple[str, ...] = ()
+    #: ``fixed``, ``counted`` ("for each"), ``spent`` (a keyword's things paid).
+    amount_kind: str = "fixed"
+    counts: str = ""
+    floor: int | None = None
+    #: A non-mana cost added ("an additional 3 life": ``life:3``).
+    extra: str = ""
+    narrowed: tuple[str, ...] = ()
+    types: tuple[str, ...] = ()
+    #: What a "rather than pay that mana" keyword spends.
+    spends: str = ""
+    condition: str = ""
+    #: ``static`` (while the card is out), ``this_turn`` (a static an effect
+    #: grants until the turn ends), ``granted`` (a "this spell costs less" an
+    #: effect hands to other cards), ``next_spell`` (the next spell you cast),
+    #: ``cast_this_way`` (a casting permission's), ``its_cast`` (the card's own
+    #: spell), ``its_activations`` (the card's own ability), ``keyword``.
+    lasts: str = "static"
+    delivery: str = ""
+    repeatable: bool = False
+    #: The card's own discount as ``commander_cost.discount_from_node`` prices it
+    #: (``count:<types>`` / ``sum:<property>``, else its status).
+    self_read: str = ""
+    conditional: bool = False
+    own_condition: bool = False
+    cast_elsewhere: bool = False
+    optional: bool = False
+    opponent_decides: bool = False
+    branch: tuple[Branch, ...] = ()
+    ability: str = ""
+    unit: str = ""
+    back_face: bool = False
+
+
+def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
+    """A one-shot instruction's record facts on the controller's share. A link
+    with no record raises, as every family's does."""
+    found = terms.site(tree, node)
+    if found is None:
+        msg = f"{tree.name}: a cost link with no terms record"
+        raise LookupError(msg)
+    rec = terms.resolved(found.record, "you")
+    site = found if rec is found.record else dataclasses.replace(found, record=rec)
+    return {
+        "conditional": terms.conditional(site),
+        "own_condition": terms.own_condition(site),
+        "cast_elsewhere": terms.cast_elsewhere(site),
+        "optional": terms.optional(site),
+        "opponent_decides": terms.decided(site),
+        "branch": legacy.branches(site),
+    }
+
+
+def _mana(amount: object) -> tuple[int | None, tuple[str, ...]]:
+    """A ``Cost`` amount's generic mana and coloured symbols."""
+    generic = getattr(amount, "generic", None)
+    shards = tuple(str(s) for s in list_field(amount, "shards"))
+    return (generic if isinstance(generic, int) else None), shards
+
+
+def count_token(qty: object) -> str:
+    """What a "for each" amount counts, as a token: the quantity's tag, then for an
+    object count whose objects and their kinds ("ObjectCount:You:Artifact"), for an
+    aggregate the function and property ("PropertyAggregate:Max:Power")."""
+    tag = tag_of(qty)
+    if tag is None:
+        return ""
+    if tag == "Ref":
+        return count_token(getattr(qty, "qty", None))
+    if tag in ("ObjectCount", "ObjectCountDistinct"):
+        filt = getattr(qty, "filter", None)
+        kinds = [*filter_core_types(filt), *filter_subtypes(filt)]
+        token = f"{tag}:{filter_controller(filt) or 'any'}:{'+'.join(kinds) or 'any'}"
+        rest = [t for t in _narrowing(filt) if not t.startswith("InZone")]
+        return f"{token}:{'+'.join(rest)}" if rest else token
+    if tag == "PropertyAggregate":
+        return f"{tag}:{getattr(qty, 'function', '')}:{getattr(qty, 'property', '')}"
+    return tag
+
+
+def _spell_filter_facts(filt: object) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """A spell filter's narrowing tokens (the removal links' ``_narrowing``) and
+    its card types (``Card`` dropped: every spell is a card)."""
+    if filt is None or filt is MISSING:
+        return (), ()
+    types = tuple(dict.fromkeys(t for t in filter_core_types(filt) if t != "Card"))
+    return _narrowing(filt), types
+
+
+def _self_read(node: object) -> str:
+    """The card's own discount as ``commander_cost`` prices it."""
+    from mtg_utils import commander_cost
+
+    read = commander_cost.discount_from_node(node)
+    if isinstance(read, commander_cost.SelfDiscount):
+        kinds = "+".join([*read.core_types, *read.subtypes, *read.keywords]) or "any"
+        what = read.property if read.kind == "sum" else kinds
+        return f"{read.kind}:{what}"
+    return read
+
+
+def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | None:
+    """The link of one cost-changing static (``carrier`` holds the mode)."""
+    mode = static_mode_tag(carrier)
+    if mode not in STATIC_READS:
+        return None
+    affected = getattr(carrier, "affected", None)
+    condition = getattr(carrier, "condition", None)
+    cond = tag_of(condition) or ""
+    base: dict[str, Any] = {
+        "card": tree.name,
+        "rule": _MODE_RULE[mode],
+        "verb": mode,
+        "lasts": lasts,
+        "condition": cond,
+        "conditional": bool(cond),
+        "repeatable": True,
+    }
+    # "This spell costs {1} less" on the card's own static; the same words an
+    # effect hands to other cards ("each instant card in your hand perpetually
+    # gains 'This spell costs {1} less to cast'") change those cards' spells
+    granted = tag_of(affected) == "SelfRef" and lasts != "static"
+    own = tag_of(affected) == "SelfRef" and not granted
+    whose = (
+        "yours"
+        if tag_of(affected) == "SelfRef"
+        else _WHOSE.get(_affected_controller(affected), "each")
+    )
+    if granted:
+        base["lasts"] = "granted"
+    if mode == "ModifyCost":
+        if own:
+            # the card's own spell: each cast of it, no repeat of a use
+            base["lasts"] = "its_cast"
+            base["repeatable"] = False
+        direction = (modify_cost_mode(cast("TypedMirrorNode", carrier)) or "").lower()
+        generic, shards = _mana(static_mode_field(carrier, "amount"))
+        counted = static_mode_field(carrier, "dynamic_count")
+        narrowed, types = _spell_filter_facts(
+            static_mode_field(carrier, "spell_filter")
+        )
+        floor = generic if direction == "minimum" else None
+        return CostLink(
+            **base,
+            what="itself" if own else "spells",
+            whose=whose,
+            direction=direction,
+            amount=generic,
+            shards=shards,
+            amount_kind="counted" if counted is not None else "fixed",
+            counts=count_token(counted),
+            floor=floor,
+            narrowed=("Granted", *narrowed) if granted else narrowed,
+            types=types,
+            self_read=_self_read(carrier) if own and direction == "reduce" else "",
+        )
+    if mode == "ReduceAbilityCost":
+        keyword = str(static_mode_field(carrier, "keyword") or "")
+        activator = tag_of(static_mode_field(carrier, "activator"))
+        if activator in _CONTROLLER_TAGS:
+            whose = "yours"
+        amount = static_mode_field(carrier, "amount")
+        floor = static_mode_field(carrier, "minimum_mana")
+        narrowed, types = _spell_filter_facts(affected)
+        return CostLink(
+            **base,
+            what="abilities" if keyword == "activated" else f"ability:{keyword}",
+            whose=whose,
+            direction=str(static_mode_field(carrier, "mode") or "").lower(),
+            amount=amount if isinstance(amount, int) else None,
+            amount_kind=(
+                "counted"
+                if static_mode_field(carrier, "dynamic_count") is not None
+                else "fixed"
+            ),
+            counts=count_token(static_mode_field(carrier, "dynamic_count")),
+            floor=floor if isinstance(floor, int) else None,
+            narrowed=narrowed,
+            types=types,
+        )
+    if mode == "ReduceActionCost":
+        amount = static_mode_field(carrier, "amount")
+        action = str(static_mode_field(carrier, "action") or "").lower()
+        return CostLink(
+            **base,
+            what=f"action:{action}",
+            whose="yours",
+            direction=str(static_mode_field(carrier, "mode") or "").lower(),
+            amount=amount if isinstance(amount, int) else None,
+        )
+    if mode == "DefilerCostReduction":
+        generic, shards = _mana(static_mode_field(carrier, "mana_reduction"))
+        colour = str(static_mode_field(carrier, "color") or "")
+        life = static_mode_field(carrier, "life_cost")
+        return CostLink(
+            **base,
+            what="spells",
+            whose="yours",
+            direction="reduce",
+            amount=generic,
+            shards=shards,
+            extra=f"life:{life}" if isinstance(life, int) else "",
+            narrowed=(f"HasColor:{colour}", "Permanent"),
+            optional=True,
+        )
+    # ImposeAdditionalCost: a cost added to the spells it names (CR 118.8)
+    cost = static_mode_field(carrier, "cost")
+    narrowed, types = _spell_filter_facts(static_mode_field(carrier, "spell_filter"))
+    return CostLink(
+        **base,
+        what="spells",
+        whose=whose,
+        direction="raise",
+        extra=_extra_cost(cost),
+        narrowed=narrowed,
+        types=types,
+    )
+
+
+def _affected_controller(affected: object) -> str | None:
+    if tag_of(affected) == "Typed":
+        return filter_controller(affected)
+    return None
+
+
+def _extra_cost(cost: object) -> str:
+    """A non-mana cost added, as ``<kind>:<amount>`` (``PayLife`` of 3:
+    ``life:3``)."""
+    tag = tag_of(cost) or ""
+    amount = getattr(getattr(cost, "amount", None), "value", None)
+    kind = {"PayLife": "life"}.get(tag, tag)
+    return f"{kind}:{amount}" if isinstance(amount, int) else kind
+
+
+def _modifier_link(node: object, modifier: object, base: dict[str, Any]) -> CostLink:
+    """A casting permission's own cost change ("Spells you cast this way cost {2}
+    less" — a ``cast_cost_modifier``)."""
+    generic, shards = _mana(getattr(modifier, "amount", None))
+    return CostLink(
+        **base,
+        rule="601.2f",
+        verb=tag_of(node) or "",
+        what="spells",
+        whose="permitted",
+        direction=str(getattr(modifier, "mode", "") or "").lower(),
+        amount=generic,
+        shards=shards,
+        narrowed=("CastThisWay",),
+        lasts="cast_this_way",
+    )
+
+
+def _ability_link(node: object, base: dict[str, Any]) -> CostLink:
+    """An activated ability's own cost change ("This ability costs {1} less to
+    activate for each legendary creature you control"; CR 602.2b)."""
+    reduction = getattr(node, "cost_reduction", None)
+    count = getattr(reduction, "count", None)
+    per = getattr(reduction, "amount_per", None)
+    cond = tag_of(getattr(reduction, "condition", None)) or ""
+    mode = getattr(reduction, "mode", MISSING)
+    direction = mode.lower() if isinstance(mode, str) else "reduce"
+    counted = tag_of(count) == "Ref"
+    fixed = getattr(count, "value", None) if tag_of(count) == "Fixed" else None
+    amount = per if isinstance(per, int) else None
+    if not counted and isinstance(fixed, int) and amount is not None:
+        amount *= fixed
+    return CostLink(
+        **base,
+        conditional=bool(cond),
+        rule="602.2b",
+        verb="AbilityCostReduction",
+        what="its_ability",
+        whose="yours",
+        direction=direction,
+        amount=amount,
+        amount_kind="counted" if counted else "fixed",
+        counts=count_token(count) if counted else "",
+        condition=cond,
+        lasts="its_activations",
+    )
+
+
+def _unit_links(tree: ConceptTree, unit: AbilityUnit) -> list[CostLink]:
+    """The links one unit's text makes: its statics (its own, or one an effect
+    grants until the turn ends), its one-shot effects, an activated ability's
+    own cost reduction."""
+    out: list[CostLink] = []
+    way = _unit_way(tree, unit)
+    common: dict[str, Any] = {
+        "card": tree.name,
+        "delivery": way.delivery,
+        "repeatable": way.repeatable,
+    }
+    seen: set[int] = set()
+    for node in iter_typed_nodes(unit.node):
+        carrier = (
+            added_static_mode(node) if tag_of(node) == "GrantStaticAbility" else node
+        )
+        if id(carrier) in seen:
+            continue
+        mode = static_mode_tag(carrier)
+        if mode in STATIC_READS:
+            seen.add(id(carrier))
+            lasts = "static" if unit.origin == "static" else "this_turn"
+            found = _static_link(tree, carrier, lasts)
+            if found is not None:
+                if unit.origin != "static":
+                    found = replace(
+                        found,
+                        delivery=way.delivery,
+                        repeatable=way.repeatable,
+                        **_record_facts(tree, node),
+                    )
+                else:
+                    found = replace(found, delivery="static")
+                out.append(found)
+            continue
+        tag = tag_of(node)
+        if tag == "ReduceNextSpellCost":
+            amount = getattr(node, "amount", None)
+            narrowed, types = _spell_filter_facts(getattr(node, "spell_filter", None))
+            out.append(
+                CostLink(
+                    **common,
+                    **_record_facts(tree, node),
+                    rule="601.2f",
+                    verb=tag,
+                    what="spells",
+                    whose="yours",
+                    direction="reduce",
+                    amount=amount if isinstance(amount, int) else None,
+                    narrowed=narrowed,
+                    types=types,
+                    lasts="next_spell",
+                )
+            )
+            continue
+        modifier = _cast_cost_modifier(node)
+        if tag in EFFECT_READS and modifier is not None:
+            out.append(
+                _modifier_link(node, modifier, {**common, **_record_facts(tree, node)})
+            )
+    reduction = getattr(unit.node, "cost_reduction", MISSING)
+    if unit.origin == "ability" and reduction not in (MISSING, None):
+        out.append(_ability_link(unit.node, common))
+    return out
+
+
+def _cast_cost_modifier(node: object) -> object | None:
+    """A casting permission's ``cast_cost_modifier``: on the effect
+    (``CastFromZone``) or on the permission it grants (``PlayFromExile``)."""
+    for holder in (node, getattr(node, "permission", None)):
+        found = getattr(holder, "cast_cost_modifier", MISSING)
+        if found not in (MISSING, None):
+            return found
+    return None
+
+
+def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
+    """Every unit's links, with its ability key and unit."""
+    out: list[CostLink] = []
+    for index, unit in enumerate(tree.units):
+        key = ability_key(tree, index, unit)
+        out.extend(
+            replace(link, ability=key, unit=f"{tree.name}|{index}")
+            for link in _unit_links(tree, unit)
+        )
+    return tuple(out)
+
+
+def cost_links(tree: ConceptTree) -> tuple[CostLink, ...]:
+    """Every way one tree's text changes a cost. Walked once a tree
+    (``reads.memo_on``)."""
+    return memo_on(tree, "_xw_cost_links", _tree_links)
+
+
+def _keyword_links(card: dict) -> tuple[CostLink, ...]:
+    """The cost keywords of the card's phase record, each by its own rule: affinity
+    "for each [text] you control" and undaunted "for each opponent you have" a
+    counted reduction of the card's own spell; convoke, delve and improvise a way
+    to pay part of it, saying what it spends."""
+    out: list[CostLink] = []
+    name = str(card.get("name") or "").split(" // ")[0]
+    for record in phase_records_for(str(card.get("oracle_id") or "")):
+        for keyword in record.get("keywords") or ():
+            key, data = (
+                next(iter(keyword.items()))
+                if isinstance(keyword, dict) and keyword
+                else (keyword, None)
+            )
+            if key not in KEYWORD_READS:
+                continue
+            direction, rule = KEYWORD_READS[key]
+            counts = ""
+            if key == "Affinity" and isinstance(data, dict):
+                kinds = [
+                    w for w in data.get("type_filters") or () if isinstance(w, str)
+                ]
+                counts = f"ObjectCount:You:{'+'.join(kinds) or 'any'}"
+            elif key == "Undaunted":
+                counts = "Opponents"
+            out.append(
+                CostLink(
+                    card=str(record.get("name") or name),
+                    rule=rule,
+                    verb=str(key),
+                    what="itself",
+                    whose="yours",
+                    direction=direction,
+                    amount=1 if direction == "reduce" else None,
+                    amount_kind="counted" if direction == "reduce" else "spent",
+                    counts=counts,
+                    spends=KEYWORD_SPENDS.get(str(key), ""),
+                    lasts="keyword",
+                    delivery="keyword",
+                )
+            )
+    return tuple(out)
+
+
+@card_read("cost_links")
+def card_cost_links(card: dict) -> tuple[CostLink, ...]:
+    """:func:`cost_links` over every face's tree of ``card``, then its cost
+    keywords; a link on a face the card reaches only by transforming says so
+    (``back_face``)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    links = tuple(
+        replace(link, back_face=True) if turned and tree.name != front else link
+        for tree in trees_for(dict(card))
+        for link in cost_links(tree)
+    )
+    return links + _keyword_links(card)
+
+
+__all__ = [
+    "EFFECT_READS",
+    "KEYWORD_READS",
+    "KEYWORD_SPENDS",
+    "STATIC_READS",
+    "UNREAD_COST_EFFECTS",
+    "UNREAD_COST_KEYWORDS",
+    "UNREAD_COST_STATIC_MODES",
+    "CostLink",
+    "card_cost_links",
+    "cost_links",
+    "count_token",
+]

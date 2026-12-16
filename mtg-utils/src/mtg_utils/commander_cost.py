@@ -125,7 +125,7 @@ def read_self_discount(record: Mapping) -> SelfDiscount | str:
                     continue
                 if tag_of(getattr(node, "affected", None)) != "SelfRef":
                     continue
-                return _discount_from_node(node)
+                return discount_from_node(node)
     # A discount phase parks whole ("This spell costs {3} less to cast for each
     # other spell cast this turn" — Thrasta, Tempest's Roar), read by the
     # recovery stage's ``self_discount`` token: there, with no operand to price.
@@ -139,7 +139,10 @@ def read_self_discount(record: Mapping) -> SelfDiscount | str:
     return STATUS_NONE
 
 
-def _discount_from_node(node: object) -> SelfDiscount | str:
+def discount_from_node(node: object) -> SelfDiscount | str:
+    """One ``ModifyCost{Reduce}`` static's own discount priced, or why it can't be
+    (the read :func:`read_self_discount` takes of a card's first one, and the cost
+    links read of each: ``links.cost_changes``)."""
     condition = getattr(node, "condition", None)
     if condition is not None and tag_of(condition) is not None:
         return "unmodelled (conditional)"

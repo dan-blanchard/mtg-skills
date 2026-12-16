@@ -30,6 +30,9 @@ card is ruled in or out here, relevance is left to whatever scores the link.
   for exile or a library, or never reach one" (CR 404.1, 614.6;
   :func:`card_graveyard_links`); its number is
   :mod:`~mtg_utils._analysis.links.graveyard_impact`. Nothing reads them yet.
+* :mod:`~mtg_utils._analysis.links.cost_changes` — "a spell's or ability's cost is
+  changed": one :class:`CostLink` per way a card's own text changes a cost
+  (:func:`card_cost_links`). Nothing reads them yet.
 * :mod:`~mtg_utils._analysis.links.labels` — named views over the links
   (removal, a sweep, a sacrifice outlet, making mana, gaining and selecting
   cards): membership by the rules alone.
@@ -37,6 +40,11 @@ card is ruled in or out here, relevance is left to whatever scores the link.
 
 from __future__ import annotations
 
+from mtg_utils._analysis.links.cost_changes import (
+    CostLink,
+    card_cost_links,
+    cost_links,
+)
 from mtg_utils._analysis.links.countering import (
     CounteringLink,
     card_countering_links,
@@ -65,6 +73,7 @@ from mtg_utils._analysis.links.life import LifeLink, card_life_links, life_links
 from mtg_utils._analysis.links.mana import ManaLink, card_mana_links, mana_links
 
 __all__ = [
+    "CostLink",
     "CounteringLink",
     "DeathLink",
     "DeathWait",
@@ -73,6 +82,7 @@ __all__ = [
     "GraveyardLink",
     "LifeLink",
     "ManaLink",
+    "card_cost_links",
     "card_countering_links",
     "card_death_links",
     "card_death_waits",
@@ -82,6 +92,7 @@ __all__ = [
     "card_leave_links",
     "card_life_links",
     "card_mana_links",
+    "cost_links",
     "countering_links",
     "death_links",
     "death_waits",
