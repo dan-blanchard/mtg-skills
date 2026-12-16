@@ -431,8 +431,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **The counterspell number: what C1 left (ADR-0070's amendment "the counterspell number:
   its inputs and the limited read"; the design `drafts/design-counter-and-arrivals-numbers.md`
   A6).** Built: `data/counterspell_inputs.json`, `counter_impact.counter_group` and
-  `spells_stopped` on limited, `CounteringLink.flash`; read by nothing. Next: C2 (the lift
-  on Brawl and Commander, the model's known answer pooled by group, ±10%), C3 (the stated
+  `spells_stopped` on limited, `CounteringLink.flash`; read by nothing. C2 built (ADR-0070's
+  amendment "the counterspell number lifted": the lift on Brawl and Commander, stated;
+  PERMANENT and cost-feature cards unsized there; its odd offers: the lifted status, the
+  per-opponent independence of `1-(1-pi u)^n`, a cost reduction as a cost feature,
+  PERMANENT's flash-trigger cards, the cap). Next: C3 (the stated
   readings: returning, ability, repeating and later counters, conditional counters), C4
   (narrowed arms), C5 (ward, becomes-target: the body family's), C6 (the exile from the
   stack). Unsized until C4: every narrowed counter with no spell arm naming Creature (26
