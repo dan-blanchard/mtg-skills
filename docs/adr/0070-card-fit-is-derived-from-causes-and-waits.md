@@ -297,6 +297,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-16: [a noncreature removal is held for a target](0070/2026-12-16-a-noncreature-removal-is-held-for-a-target.md)
 - 2026-12-16: [mana that had a use: rocks, mana creatures and lands put onto the battlefield](0070/2026-12-16-mana-that-had-a-use-rocks-and-ramp.md)
 - 2026-12-16: [the counterspell number lifted](0070/2026-12-16-the-counterspell-number-lifted.md)
+- 2026-12-16: [a tapped land's turn one is measured](0070/2026-12-16-a-tapped-lands-turn-one-is-measured.md)
 
 ## Consequences
 

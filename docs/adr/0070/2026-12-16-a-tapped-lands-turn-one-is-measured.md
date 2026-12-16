@@ -129,3 +129,29 @@ carried.
   still come from `conditional_played.csv`; only its turn-1 `a` is the new run's (the
   `reveal` lands: 16,451 turn-1 tapped drops there, 5,550 with hands here; the first run's
   turn-1 `reveal` cells read an empty hand on the play: the backlog).
+
+### Merged (2026-12-16)
+
+- The owner's decision 23 ("measure it now") is built. The measurement: planned
+  (`drafts/plan-turn1-tapped-land.md`), checked before it ran and ruled at each stop by the
+  check's author (`drafts/check-plan-turn1-tapped-land.md`), run, and re-derived blind: the
+  run and the re-derivation equal to nine places (0.118171378 = 345,851.58 / 2,926,695
+  without thin-cell pooling) after two rulings on which bottomed copies count as held; the
+  file reads the plan's pooled value 0.118565, the unpooled figure beside it as the known
+  answer. Two new traps in the data's TRAPS.md.
+- The independent review (`drafts/review-tapped-turn1-measured.md`), by a reviewer who did
+  not write the slice: MERGE AFTER ONE TEXT FIX, applied. The saved script reproduces the
+  file byte for byte; the old file comes back byte for byte with the new keys removed; four
+  hand values equal the code's to six places (Azorius Guildgate -0.292460 from -0.339692);
+  five mutations fail named tests; the forced seam unmoved (Burnished Hart 0.893339 on main
+  and on the branch).
+- The merge gate on `cc77877da` (on main `2dcbb452`): the whole pool compared with main's
+  baseline: `mana_made` moved on 578 cards, all lands with a tapped entry; no link fact, lane
+  or need page moved (no scoring run: nothing reads it); the source stamp equal; CI's checks
+  passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): no card changes class (40.7% of played nonland weight by a number;
+  lands 82.4% on the land-drop line). The tapped entry's price is CARRIED where it was
+  stated; a land's covered status is unchanged (its worst input elsewhere).
+- Nothing reads the tapped entry but the coverage row and the readout.
+
