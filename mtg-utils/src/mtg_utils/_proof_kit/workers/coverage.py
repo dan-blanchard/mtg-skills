@@ -255,9 +255,12 @@ def _body_keywords(card: dict, body, got) -> dict:
     ``body_presence.keyword_columns``, the number's own set: never retyped here)
     with each one's input: stated where a turn the copy can be out reads a stated
     cell (the cautious end), else the body's own status (measured, or carried off
-    the board it was measured on); and the printed keywords it knows and does not
-    read, each with its reason word: haste on a body it reads (slice 4), every one
-    of them on a body it leaves unread (the body's reason). A keyword a card only
+    the board it was measured on); printed haste priced by its arrival-turn attack
+    (body slice 4, ``body_presence.arrival_attack``), stated; and the printed
+    keywords it knows and does not read, each with its reason word: a haste that
+    attack prices at 0 or leaves unread (the rule's word; a target older than
+    slice 4, the measured rate's), every one of them on a body it leaves unread
+    (the body's reason). A keyword a card only
     names reads as printed (phase's keyword list is the record's; the tree cannot
     tell them apart: the body slice 2 amendment's stop). A target older than body
     slice 2 gives neither."""
@@ -274,6 +277,18 @@ def _body_keywords(card: dict, body, got) -> dict:
         word = f"{PRESENCE}: {got.unread or '0'}"
         return {"keywords": {}, "keyword_reasons": dict.fromkeys(printed, word)}
     reasons = {k: f"{PRESENCE}: {bp.HASTE_MARK}" for k in printed if k in unread}
+    # haste's arrival-turn attack (body slice 4): a priced attack covers the
+    # keyword (its input stated: a product of measured pieces), one priced at 0
+    # by a rule keeps that rule's word
+    attack = bp.arrival_attack(card, BOARD) if hasattr(bp, "arrival_attack") else None
+    haste: dict[str, str] = {}
+    if attack is not None:
+        for k in [k for k in printed if k == bp.HASTE]:
+            if attack.life > 0:
+                haste[k] = attack.status
+                reasons.pop(k, None)
+            elif attack.reason:
+                reasons[k] = f"{PRESENCE}: haste: {attack.reason}"
     read = set(bp.keyword_columns(body))
     turns = [t for t, w in bp.weights(card, bp.read_on(BOARD)) if w > 0]
     inputs = {}
@@ -283,7 +298,7 @@ def _body_keywords(card: dict, body, got) -> dict:
             continue
         stated = any(bp.keyword_status("yours", column, t) == _STATED for t in turns)
         inputs[keyword] = _STATED if stated else got.status
-    return {"keywords": inputs, "keyword_reasons": reasons}
+    return {"keywords": {**inputs, **haste}, "keyword_reasons": reasons}
 
 
 #: The presence family's name in a reason word (the classifier's ``PRESENCE``).

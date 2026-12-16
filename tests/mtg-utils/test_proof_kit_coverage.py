@@ -597,14 +597,32 @@ def test_defender_is_priced_by_the_body_number_not_a_no_value_line():
     assert (defender.cls, defender.families) == (cv.A, cv.PRESENCE)
 
 
-def test_haste_is_not_covered_and_says_why():
-    """Haste is not read (slice 4): Goblin Guide's Haste row is Z with the body
-    number's reason word, the body itself covered."""
+def test_haste_is_covered_by_its_arrival_turn_attack():
+    """Body slice 4: Goblin Guide's printed Haste is priced by its arrival-turn
+    attack (``body_presence.arrival_attack``), its input stated (a product of
+    measured pieces); the card is covered."""
     haste = _kw("Goblin Guide")["Haste"]
+    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "stated")
+    assert cv.card_class(_abilities("Goblin Guide")) == "covered"
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Bonded Fetch", "defender: it can't attack (CR 702.3b)"),
+        ("Cunning Sparkmage", "power 0"),
+        (
+            "Blackcleave Goblin",
+            "infect: its damage to a player is poison counters, not life (CR 702.90b)",
+        ),
+    ],
+)
+def test_haste_priced_at_nothing_says_why(name, word):
+    """A haste the attack prices at 0 by a rule, or leaves unread (infect's
+    damage is no life point), is a Z row with the rule's word."""
+    haste = _kw(name)["Haste"]
     assert haste.cls == cv.Z
-    assert haste.reasons == (
-        "presence: haste: not read (its arrival-turn attack is slice 4)",
-    )
+    assert haste.reasons == (f"presence: haste: {word}",)
 
 
 def test_a_keyword_on_an_unread_body_is_not_covered():

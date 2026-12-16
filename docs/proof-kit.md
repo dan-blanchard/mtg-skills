@@ -491,8 +491,11 @@ stated where a turn the copy can be out reads a "no rate offered" band at its ca
 else the body's status), so a Menace, Deathtouch, Trample, Vigilance, Lifelink, First
 strike, Double strike or Defender row on a sized body is covered by the body too (printed
 lifelink by the owner's "measured figure alone"; a lifelink the card grants is another unit's
-row and stays the life family's). Haste on a sized body, and every one of those keywords on
-an unread body, is Z with the body's reason word (`body.keyword_reasons`). A keyword the
+row and stays the life family's). Printed haste on a sized body is covered by its
+arrival-turn attack (body slice 4: `body_presence.arrival_attack`, its input stated, a product
+of measured pieces, in an opponent's life points); a haste that attack prices at 0 (defender,
+power 0, entering tapped) or leaves unread (infect) is Z with that rule's word, and every one of
+those keywords on an unread body is Z with the body's reason word (`body.keyword_reasons`). A keyword the
 card only names counts as printed: phase's keyword list is the record's and the tree cannot
 tell them apart (the body slice 2 amendment's stop).
 

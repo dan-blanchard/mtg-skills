@@ -519,9 +519,11 @@ def _body_keyword(
     a band at its cautious end, else the body's (measured, or carried off the board
     it was measured on). Printed lifelink is one of them (the owner's "measured
     figure alone"); a lifelink the card grants, or a combat-damage life trigger, is
-    another unit's row and stays the life family's. Not covered (Z, with its reason
-    word): haste on a body it reads (slice 4), and every keyword it knows on a body
-    it leaves unread (a drawback, a star or X size: the body's reason word). A
+    another unit's row and stays the life family's. Printed haste is covered by its
+    arrival-turn attack where that prices it above 0 (slice 4), its input stated.
+    Not covered (Z, with its reason word): a haste that attack prices at 0 or
+    leaves unread (the rule's word), and every keyword it knows on a body it leaves
+    unread (a drawback, a star or X size: the body's reason word). A
     keyword the card only names counts as printed: phase's keyword list is the
     record's and the tree cannot tell them apart (the body slice 2 amendment's
     stop). Every other keyword row is not the body family's."""
