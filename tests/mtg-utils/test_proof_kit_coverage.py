@@ -77,7 +77,7 @@ def test_the_registry_is_one_row_a_family():
     w = _worker()
     names = [f.name for f in w.FAMILIES]
     assert names == [
-        "leave", "draw", "mana", "body", "life", "countering", "enters", "graveyard",
+        "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "graveyard",
     ]  # fmt: skip
     assert len(set(names)) == len(names)
     # a new family is one row: its link function alone gives "no number" links
@@ -461,3 +461,26 @@ def test_an_ability_s_input_is_its_worst_link_s():
     (a,) = cv.classify(rows["c"])
     assert a.input == "unknown"
     assert cv.covered_input([a]) == "unknown"
+
+
+def test_a_fetch_land_is_the_land_drop():
+    """The coordinator's G185: a fetch land's land search, whose same use gives up a
+    land (``lands_lost``), reads 0 by the mana number's definition: the land drop."""
+    ab = _abilities("Misty Rainforest")
+    assert [a.cls for a in ab] == [cv.G]
+    assert cv.card_class(ab) == "covered (the land drop)"
+
+
+def test_partner_with_is_counted_once():
+    """Partner with's own trigger (a search for the named partner) carries the
+    keyword: no keyword row beside it."""
+    groups = [a.group for a in _abilities("Alisaie Leveilleur")]
+    assert not [g for g in groups if g.lower().startswith("keyword:partner")]
+
+
+def test_the_uncounted_links_are_listed_by_family_and_word():
+    """Cloudshift's blink: the removal number does not count it."""
+    rows = {"Cloudshift": _row("Cloudshift")}
+    pool = {"Cloudshift": cv.PoolCard(1.0, land=False)}
+    out = "\n".join(cv.uncounted(cv.Census.of(rows, pool)))
+    assert "| leave: not counted | 1 | 100.00% | Cloudshift |" in out
