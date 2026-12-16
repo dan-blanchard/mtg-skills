@@ -133,7 +133,8 @@ output in `census/`):
 - The number on Commander, legal cards:
   - THEIRS nonzero on 337, median 0.89, p90 5.57, max 10.90;
   - YOURS on 203, median 0.86, max 12.16;
-  - EVERYONE'S on 72, median 5.83, max 9.00.
+  - EVERYONE'S on 72, median 5.83, max 9.00 (before fix round 1, which reads every
+    graveyard's as THEIRS plus YOURS).
 - The twenty largest are in `census.txt`: Séance, Death in Heaven, Web of Inertia,
   Leyline of the Void, Rest in Peace, Dauthi Voidwalker, Anafenza, S.S. Botany Bay,
   Sanctifier en-Vec, Valgavoth, the Eldrazi shuffles. Eight legal cards with a link
@@ -378,6 +379,8 @@ hand. The code's tail past turn 16 explains the 1.5–3% gap.
 - The review's seven gaps (no link): Kotose, the Silent Spider; Never // Return; Not
   Forgotten; Crabomination; Spellweaver Volute; Dermotaxi; Grip of Amnesia.
 - Absurd 5, 6 (as the coordinator read it), 8 and 12. Absurd 4 with Valgavoth.
+- Relic of Progenitus' {T} uses are counted over the card's whole stay, past its own
+  exile: an upper bound, at most the {T} part (2.29 cards on Commander).
 
 **BEFORE ANYTHING READS THIS NUMBER** (replacing the list above):
 - the replacements whose narrowing phase drops (Sanctifier en-Vec, Anafenza, Valgavoth);
@@ -387,3 +390,81 @@ hand. The code's tail past turn 16 explains the 1.5–3% gap.
 - the opening-hand arrival (Leyline of the Void);
 - a repeated whole-graveyard exile read once (absurd 8);
 - STATE the worth per card (the owner's decision: counted apart).
+
+### Fix round 2 (2026-12-15)
+
+The fix round 1 verification (`drafts/review-graveyard-moves.md`) found one fault that
+round 1 exposed. Commit 13b72705.
+
+**The fault.** A move from ONE player's graveyard was typed `zone_whose` `all`. This
+happened when the filter names the graveyard by its owner as a target player, or as a
+target's controller or owner, and no scope reads it:
+- "Search target player's graveyard, hand, and library": `InAnyZone`, controller
+  `TargetPlayer`;
+- "Exile all creature cards from target player's graveyard": `Owned` `TargetPlayer`;
+- "its controller's graveyard": `ParentTargetController`.
+
+`_zone_whose` read only `DeclaredPlayer` as one aimed player, so these fell to the
+fallback `all`. Round 1's every-graveyard rule then counted them about four times on
+Commander, with a YOURS part the text does not have.
+
+**The fix** is in this family's reading; no shared read changes. Those owner tags
+(`_ONE_AIMED_OWNER`: a declared or target player, a target's controller or owner) are
+`target_player`.
+
+`zone_whose` census (`cmp-fix2.txt`): 21 links on 21 legal cards change.
+- 19 go from `all` to `target_player`: Counterbore, Cranial Extraction, Crypt
+  Incursion, Eradicate, Extirpate, Ghastly Conscription, Haunting Echoes, Identity
+  Crisis, Legion's End, Necromancer's Covenant, Quash, Repopulate, Scour, Shadow of the
+  Enemy, Shimian Specter, Sowing Salt, Splinter, Thought Distortion, Thought
+  Hemorrhage.
+- Two go from `any`: Drafna's Restoration, which gains `refills_library`, and Suffer the
+  Past.
+- No `per_player` changes.
+
+**The Frostwielder class.** A replacement whose condition checks the replaced creature
+("If a creature dealt damage by this creature this turn would die",
+`DealtDamageThisTurnBySource`) now carries that check as a narrowing. No board flow
+measures such a kind, so it is unsized (`NO_FLOW`, listed in `left`), and no number
+rises on a condition. It covers six cards: Frostwielder, Incendiary Oracle, Kumano's
+Pupils, Kumano, Master Yamabushi, Kumano's Blessing and Kumano Faces Kakkazan // Etching
+of Kumano. Void Maw is not of this class: "If another creature would die" catches every
+creature, so its rise in round 1 is right.
+
+**Movers on Commander** (THEIRS + YOURS before → after). 25 cards move on each board,
+all legal:
+- the 19: Cranial Extraction 17.98 + 5.99 → 5.99; Counterbore 18.38 + 6.13 → 6.13;
+  Shimian Specter 10.08 + 3.36 → 3.36;
+- the six, to 0: Frostwielder 2.56 + 0.85, Kumano's Blessing 3.78 + 1.26, Etching of
+  Kumano 4.24 + 1.41.
+
+**Hand values** on Commander (`hand3.py`): the uses by turn printed by the code's
+machinery, summed over turns 2–17 by hand.
+
+| card | hand reckoning | hand | code |
+|---|---|---|---|
+| Cranial Extraction | Σ u·1.04t × 0.95, one graveyard (cast in 0.84 of games) | 5.92 | 5.99 |
+| Crypt Incursion | Σ u·1.04t × 0.95, one graveyard (cast in 0.85 of games) | 5.74 | 5.81 |
+
+Both are upper bounds: the chosen name and "creature cards" are not sized (the whole
+graveyard is read).
+
+**Relic of Progenitus** (item 3) is listed, not fixed. Its card-ending exile is read
+at its arrival profile, as a use the moment it can be. Ending the {T} stay at that use
+would zero the {T} part. A stay under an optional card-ending use needs a model of
+when the player takes it, which the shared machinery does not have. Known wrong:
+counted past its exile, at most 2.29 cards on Commander.
+
+**The proof.**
+- 28 tests; 32 scripted mutations, each failing its test (two new: the aimed owner
+  tags, and the replaced object's check).
+- Both suites, the quick comparison and the standing checks
+  (`quick-verdict-fix2.txt`, `standing-checks-fix2.txt`).
+
+**BEFORE ANYTHING READS THIS NUMBER** gains:
+- a whole-graveyard exile of one name or one kind is read at the graveyard's size
+  (Cranial Extraction, Crypt Incursion; the chosen-name share and the creature-card
+  share unmeasured);
+- Relic of Progenitus' {T} uses past its exile;
+- the Frostwielder class unsized (a flow of creatures one source damaged,
+  unmeasured).

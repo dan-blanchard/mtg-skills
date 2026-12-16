@@ -88,7 +88,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   - the opponents' graveyard fill, carried from yours (`status` says so);
   - a leyline's opening-hand arrival is unread (Leyline of the Void);
   - a repeated whole-graveyard exile reads once (the count-once ceiling);
-  - the mill a "then" adds (Death in Heaven).
+  - the mill a "then" adds (Death in Heaven);
+  - a whole-graveyard exile of one name or kind read at the graveyard's size (Cranial
+    Extraction, Crypt Incursion: fix round 2 made them one aimed graveyard);
+  - Relic of Progenitus' {T} uses counted past its own exile (at most 2.29 cards on
+    Commander);
+  - a one-creature replacement's "dealt damage by this creature this turn" is read and
+    unsized (Frostwielder, Kumano's Pupils, Kumano, Master Yamabushi): a flow no board
+    measures.
 
   No link:
   - Erebos's Intervention and Ashiok, Nightmare Weaver's −10 (phase misparses);
