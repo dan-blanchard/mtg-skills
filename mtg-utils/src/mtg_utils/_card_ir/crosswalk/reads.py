@@ -9768,7 +9768,7 @@ _ONCE_AN_OBJECT_EVENTS: frozenset[str] = frozenset(
 )
 
 
-def triggers_once_an_object(unit: AbilityUnit) -> bool:
+def triggers_once_an_object(unit: AbilityUnit, *, own_moves: bool = False) -> bool:
     """Whether UNIT is a trigger on an event of the card's own that the rules
     let happen to one object once, so the trigger goes off once a copy as
     its enters trigger does: its own cast (:func:`is_self_cast_trigger`, CR
@@ -9787,15 +9787,37 @@ def triggers_once_an_object(unit: AbilityUnit) -> bool:
     off again. Not one that also watches other objects ("Whenever ~ or
     another creature you control is turned face up" — Printlifter Ooze),
     nor one the event can come back to ("Whenever this creature mutates",
-    CR 702.140d)."""
+    CR 702.140d). ``own_moves`` (the enters links) also takes the card's own
+    move between two zones off the battlefield
+    (:func:`_own_move_off_the_battlefield`); every other caller reads it
+    without."""
     if is_self_cast_trigger(unit):
         return True
     if unit.origin != "trigger":
         return False
     watched = tag_of(getattr(unit.node, "valid_card", None))
+    if own_moves and watched == "SelfRef" and _own_move_off_the_battlefield(unit):
+        return True
     if unit.trigger_event == "unlockdoor":
         return watched in (None, "SelfRef")
     return watched == "SelfRef" and unit.trigger_event in _ONCE_AN_OBJECT_EVENTS
+
+
+def _own_move_off_the_battlefield(unit: AbilityUnit) -> bool:
+    """Whether a trigger watches the card itself move between two zones other
+    than the battlefield ("When this card is put into your graveyard from your
+    library" — Narcomoeba): once a copy, since the card that arrives in the zone
+    is a new object (CR 400.7) and only another card's effect moves it back.
+    Read for :func:`triggers_once_an_object`'s ``own_moves`` (the enters links
+    only)."""
+    origin = getattr(unit.node, "origin", None)
+    dest = getattr(unit.node, "destination", None)
+    return (
+        unit.trigger_event == "changes_zone"
+        and isinstance(origin, str)
+        and isinstance(dest, str)
+        and "Battlefield" not in (origin, dest)
+    )
 
 
 #: The derived trigger events a permanent's own leaving fires (CR 603.6c, a
