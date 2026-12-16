@@ -466,7 +466,10 @@ notes the inputs of mana that had a use (`mana_use.link_used`: the use share mea
 limited and so `carried` on the Brawl board, `stated` at an edge; a ritual's share pooled
 over adjacent turns to 2,000 turns, carried; a token that spends itself `stated`, its stock
 and the hazard's independence being stated; ADR-0070's amendment "mana that had a use:
-tokens and rituals") and a land's tapped entry's, below; the removal and token numbers note none, so their
+tokens and rituals"; restricted mana `stated`, the use share times its kind's share of your
+casts from `own_cast_rates.json`, while mana only for abilities or for a kind the file has
+no row for stays `unsized` with its word: ADR-0070's amendment "mana that had a use:
+restricted mana") and a land's tapped entry's, below; the removal and token numbers note none, so their
 `input` is empty). A printed keyword is one more
 ability of its face; a made token's links go to the unit that makes it; a link that names
 no unit (a granted keyword's, a rule's) is listed as `unplaced`.

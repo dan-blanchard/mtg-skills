@@ -305,8 +305,10 @@ def _mana_value(
 
 def _mana_why(link: ManaLink, _board: Board) -> str:
     """A mana link's word where its number reads 0: the slice's word of a link mana
-    that had a use does not read yet (``mana_use.link_word``: restricted, combat-only
-    or opponent-turn mana unsized, and since slice M2 a ritual under a condition,
+    that had a use does not read yet (``mana_use.link_word``: combat-only or
+    opponent-turn mana unsized; since slice M4 restricted mana only for abilities or
+    for a kind of spell the cast-rate file has no row for, the rest of it read
+    stated at its kind's share of your casts; since slice M2 a ritual under a condition,
     one-shot mana a permanent adds, a creature token sacrificed for mana, a Lander
     and a mana token that gives lands up; an extra land play M3's, a symmetric
     source M4's, a land's own extra mana M5's), the land drop (a
@@ -590,6 +592,9 @@ def _mana_read(
             mu.POOLED,
             mu.RITUAL_BEYOND,
             mu.HELD,
+            mu.KIND_SHARE,
+            mu.ABILITY_PART,
+            mu.LARGER_KIND,
         )
     )
     return (

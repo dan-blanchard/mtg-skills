@@ -124,6 +124,31 @@ def test_a_ritual_and_a_treasure_read_mana_that_had_a_use_with_their_marks(
 
 
 @pytest.mark.parametrize(
+    ("name", "words"),
+    [
+        ("Beastcaller Savant", (mu.KIND_SHARE,)),
+        ("Thran Spider", (mu.KIND_SHARE, mu.ABILITY_PART)),
+    ],
+)
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_restricted_mana_reads_its_figure_marked_stated(name, words, board):
+    """Slice M4 (ADR-0070's amendment "mana that had a use: restricted mana"): mana
+    spent only on creature spells (Beastcaller Savant) or a Powerstone's artifact
+    spells and abilities (Thran Spider) reads the unrestricted share times its kind's
+    share of your casts, stated, with its words; mana made beside, INFO, more."""
+    card = testkit.test_card(name)
+    used, made = _family(_read(name, board), "mana").figures
+    assert (used.part, used.unit, used.status) == (
+        "had a use",
+        fm.MANA_WITH_A_USE,
+        "stated",
+    )
+    assert set(words) <= set(used.words)
+    assert used.value == mu.mana_with_a_use(card, board).yours > 0
+    assert made.value == mi.mana_made(card, board) > used.value
+
+
+@pytest.mark.parametrize(
     ("name", "board", "status"),
     [
         ("Azorius Guildgate", COMMANDER, "carried"),
