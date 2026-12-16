@@ -184,13 +184,21 @@ The independent review found the file and the formula right, and four faults in 
    the two switch over (five limited cards moved; Goblin Tinkerer stated -> measured).
 4. **A permanent's one-use ability (G195, the review's C).** An ability counted once
    (`activated`, `granted:activated`: Haywire Mite, Cathar Commando, Aura of Silence,
-   Qasali Pridemage, Field of Ruin) and a face-up trigger (`triggered:turnfaceup`: Ainok
-   Survivalist) read the same held share marked CARRIED, with the word "carried: held for
-   a target: a permanent's one-use ability waits on the battlefield; the held share was
-   measured for a card held in hand". Why: the run measured a card held in HAND; a
-   permanent must also survive on the battlefield. A spell and a creature's own enters
-   trigger stay measured. These are the delivery facts the removal number's ruling A names
-   for its carried kill level.
+   Qasali Pridemage, Field of Ruin) and every trigger that waits on the battlefield read
+   the same held share marked CARRIED, with the word "carried: held for a target: a
+   permanent's one-use ability waits on the battlefield; the held share was measured for a
+   card held in hand". Why: the run measured a card held in HAND; a permanent must also
+   survive on the battlefield. A spell stays measured, and so does a trigger whose event
+   is the card's own arrival or a moment from hand (`_FROM_HAND`: its own enters, its
+   cast, cycling, CR 702.29c; mutate, CR 702.140d; exploit, CR 702.110b; and a Saga's
+   chapter I, CR 714.3a). The predicate is STRUCTURAL (the verification's point 5): a
+   trigger is carried unless its delivery is one of those, so a new trigger kind is
+   carried by default, never silently measured (a face-up trigger, Ainok Survivalist;
+   monstrosity, Protector of the Wastes, 0.3376 a seen copy, carried since). Of the
+   verification's 14 cards (`fix-round/offer14.py`, `offer14.txt`) 1 reads a carried held
+   use, 13 stay measured (their held use is a chapter I, an enters or a cast; their attack,
+   combat-damage, upkeep and granted triggers are not timed, so never held); across the
+   bulk only Protector of the Wastes moves, in status alone.
 
 The census of the fix round (`fix-round/census_cmp.py`, `census.txt`: the first build's walk
 `census.py` on this tree against main 21bbbfe5's rows; 1,131 played cards holding a link
@@ -262,11 +270,11 @@ Silence). The whole suites and the standing checks are the coordinator's gate.
 - An edict and a sweep keep the floor at their cast turn.
 - The A/E creatures past the held union: the single-turn creature share scaled to the part
   the held union leaves, stated.
-- A held use that goes off from the battlefield by a trigger (a Saga chapter, an attack or
-  combat-damage trigger, monstrosity, an upkeep trigger; 14 bulk cards, 10 played: Binding
-  the Old Gods, Cityscape Leveler, Protector of the Wastes) still reads the held share
-  measured: only an ability counted once and a face-up trigger are carried (G195's named
-  deliveries). An offer for the owner: carried too.
+- A trigger that waits on the battlefield (monstrosity, an attack or combat-damage trigger)
+  reads carried; a Saga's chapter I, a cycling, mutate or exploit trigger fires from hand
+  and stays measured. A heroic trigger ("Whenever you cast a spell that targets ~": Triton
+  Cavalry) waits on the battlefield, but its link's facts are an own cast's
+  (`triggered:cast_spell`, `own_moment`), so it reads measured.
 - A link reads "Aura attached to a creature you control" as any enchantment (Miracle
   Worker, Devout Harpist, Savaen Elves; the backlog).
 - The nonland noncreature union's split over kinds is stated.

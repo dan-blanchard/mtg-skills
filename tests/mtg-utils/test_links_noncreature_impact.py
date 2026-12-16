@@ -216,6 +216,52 @@ def test_a_permanents_one_use_ability_reads_the_held_share_carried(
         assert HELD_CARRIED not in own.words
 
 
+def _held_links(name: str) -> dict[str, object]:
+    """Each counted noncreature link of a card on limited by its delivery."""
+    card = test_card(name)
+    return {
+        lk.delivery: link_removed(card, lk, LIMITED, "theirs")
+        for lk in counted_links(card, "theirs")
+    }
+
+
+def test_a_trigger_that_waits_on_the_battlefield_reads_the_held_share_carried():
+    """G195, the review's verification, point 5: Protector of the Wastes'
+    monstrosity trigger ("When this creature becomes monstrous, exile up to two
+    target artifacts and/or enchantments"; CR 701.37a, by its own activated
+    ability) waits on the battlefield until its target appears: carried. Its
+    own enters trigger fires as it arrives: measured. A trigger is carried
+    unless its event is the card's own arrival or a moment from hand."""
+    links = _held_links("Protector of the Wastes")
+    monstrous = links["triggered:becomemonstrous"]
+    assert monstrous.kstatus == "carried"
+    assert HELD_CARRIED in monstrous.words
+    assert HELD not in monstrous.words
+    enters = links["triggered:enters"]
+    assert enters.kstatus == "measured"
+    assert HELD in enters.words
+
+
+@pytest.mark.parametrize(
+    ("name", "delivery"),
+    [
+        # "When you cycle this card, ..." (CR 702.29c: discarded from hand)
+        ("Rampaging War Mammoth", "triggered:cycled"),
+        # chapter I: "Destroy up to one other target artifact or enchantment"
+        # (CR 714.3a: the Saga enters with its first lore counter)
+        ("Balance of Terror", "triggered:counter_added"),
+    ],
+)
+def test_a_trigger_from_hand_or_as_it_arrives_stays_measured(name, delivery):
+    """A trigger whose event is the card's own arrival or a moment from hand
+    is inside the population the held share was measured on (a card held in
+    hand): it stays measured."""
+    got = _held_links(name)[delivery]
+    assert got.kstatus == "measured"
+    assert HELD in got.words
+    assert HELD_CARRIED not in got.words
+
+
 def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():
     """ "When this creature enters, you may destroy target Equipment." (Acid Web
     Spider): the held reading measures no Equipment alone (the owner's rule),

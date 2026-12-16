@@ -75,9 +75,10 @@ untimed use (a repeating trigger, a repeating activated ability) reads the
 single-turn share on each turn of use, measured, and its once reading (the
 count-once ceiling) is never held (G195: a repeatable ability never reads
 the held share); a permanent's one-use ability (an ability counted once, a
-face-up trigger) reads the held share CARRIED (:data:`HELD_CARRIED`, G195:
-measured for a card held in hand, it must also survive on the
-battlefield). The held share is read on LIMITED'S BOARD ALONE (the
+trigger that waits on the battlefield: every trigger but the card's own
+arrival or a moment from hand) reads the held share CARRIED
+(:data:`HELD_CARRIED`, G195: measured for a card held in hand, it must also
+survive on the battlefield). The held share is read on LIMITED'S BOARD ALONE (the
 coordinator's G194): how often a target exists is a timing figure, limited's
 ``1 - H`` is almost all "the game ended first", an end every opponent's board
 shares, so it is never lifted over several boards; on Brawl and Commander the
@@ -800,21 +801,46 @@ def held_board(
     )
 
 
+#: The trigger events of the card's own arrival or of a moment from hand: its
+#: own enters trigger, its cast (a held one is timed, so its own: Mockery of
+#: Nature), its cycling (CR 702.29c: discarded from hand), its mutating spell
+#: merging (CR 702.140d) and its exploiting (an enters trigger, CR 702.110b).
+#: A Saga's chapter I is the other (CR 714.3a: it enters with its first lore
+#: counter; ``DeathLink.chapter``).
+_FROM_HAND: frozenset[str] = frozenset(
+    {
+        "triggered:enters",
+        "triggered:cast_spell",
+        "triggered:spellcastorcopy",
+        "triggered:cycled",
+        "triggered:mutates",
+        "triggered:exploited",
+    }
+)
+
+
 def _waits_on_the_battlefield(link: DeathLink) -> bool:
     """Whether a held use is a PERMANENT'S ONE-USE ABILITY, which must survive
-    on the battlefield until its target appears: an activated ability the
-    number counts once (``impact.timed``'s activated delivery, granted ones
-    included: Haywire Mite, Cathar Commando, Aura of Silence) or a trigger on
-    the card turned face up (``triggered:turnfaceup``: Ainok Survivalist).
-    The held share was measured for a card held in HAND (a spell, a
-    creature's own enters trigger), so these read it carried (G195; the
-    removal number's ruling A carries its measured kill level to the same
-    deliveries)."""
+    on the battlefield until its target appears (G195): an activated ability
+    the number counts once (``impact.timed``'s activated delivery, granted
+    ones included: Haywire Mite, Cathar Commando, Aura of Silence), and every
+    trigger UNLESS its event is the card's own arrival or a moment from hand
+    (:data:`_FROM_HAND`, a Saga's chapter I), so a trigger kind not named
+    there is carried by default, never silently measured (a face-up trigger:
+    Ainok Survivalist; monstrosity: Protector of the Wastes; a later Saga
+    chapter). The held share was measured for a card held in HAND (a spell,
+    a creature's own enters trigger), so these read it carried. Known wrong:
+    a heroic trigger ("Whenever you cast a spell that targets ~": Triton
+    Cavalry) waits on the battlefield, but its link's facts are an own cast's
+    (``triggered:cast_spell``, ``own_moment``), so it reads measured."""
     delivery = link.via or link.delivery
-    return (
-        delivery.startswith(("activated", "granted:activated"))
-        or link.delivery == "triggered:turnfaceup"
-    )
+    if delivery.startswith(("activated", "granted:activated")):
+        return True
+    if not delivery.startswith(("triggered:", "granted:triggered")):
+        return False
+    if delivery == "triggered:counter_added" and link.chapter == 1:
+        return False
+    return delivery not in _FROM_HAND
 
 
 def _use_take(

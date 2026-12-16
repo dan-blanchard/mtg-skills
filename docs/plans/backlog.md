@@ -24,9 +24,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   held union are the single-turn share scaled to what the held union leaves (stated); the
   A/E split of the held union is a stated priority; the arrival a(c) is a cast curve
   standing for the turn a copy can first be cast; a copy past own turn 8 reads turn 8's
-  held share; a delivery from the battlefield other than an ability counted once or a
-  face-up trigger (a Saga chapter, an attack or combat-damage trigger, monstrosity) still
-  reads the held share measured (an offer for the owner: carried too). Known wrong: the shared
+  held share; a heroic trigger (Triton Cavalry) waits on the battlefield but reads the
+  held share measured: its link carries no fact telling it from the card's own cast
+  trigger (a `DeathLink` fact from `deaths._targets_the_card` would). Known wrong: the shared
   `deaths._narrowing` drops an `Or` arm's own narrowing (its fix moves 92 cards' links: a
   scored slice; the Or-arm hold, `DeathLink.arms_dropped`, keeps those kinds unsized
   here, a whole link where an arm names no core type: Cryoclasm, Sink into Stupor's
