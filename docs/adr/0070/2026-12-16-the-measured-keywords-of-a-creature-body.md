@@ -258,3 +258,35 @@ Serra Angel 14.894419, Fencing Ace 12.734831, White Knight 10.126097, Wall of Om
   not. The coverage query should split the life row into keyword lifelink (covered here)
   and other life text (still unread); the 74 cards above count only where their life row
   is the keyword alone.
+
+## Coverage (the registry round, 2026-12-16)
+
+The coverage query (merged to main the same night; CLAUDE.md: "a new link family adds
+its registry row in the same slice") did not yet know the measured keywords this slice
+prices: against main, "+0 cards covered", `keyword:Trample` 384 played cards unread.
+The registry now reads them (`_proof_kit/workers/coverage.py`'s card row carries
+`body.keywords`, read from `body_presence.keyword_columns`, the number's own set, and
+`body.keyword_reasons`; `_proof_kit/coverage.py`'s `_body_keyword` classes the rows):
+
+- Covered by the presence family, on a sized body: Menace, Deathtouch, Trample,
+  Vigilance, Lifelink, First strike, Double strike, Defender, each with its own input:
+  stated where a turn the copy can be out reads a "no rate offered" band at its
+  cautious end, else the body's (carried off limited on the Brawl board the query
+  reads). Printed lifelink is the body number's (the owner's "measured figure
+  alone"); a lifelink the card grants is another unit's row and stays the life
+  family's "waits on combat damage". Defender is priced now, so it leaves the
+  no-value list's example of a restriction on the card itself.
+- Not covered, with its reason word: haste on a sized body ("presence: haste: not read
+  (its arrival-turn attack is slice 4)": 257 played cards, 1.99% of play weight), and
+  every one of those keywords on a body the number leaves unread (its reason word: a
+  drawback, a star or X size, toughness 0). A Vehicle's keywords stay unclassed by the
+  body family (its facts carry none). A keyword a card only names counts as printed
+  (the stop above: the tree cannot tell them apart).
+
+The headline (the gate dump of `f727ec67`, its rows made again by this worker,
+`body-slice-2/coverage-after-registry.txt`; `--against` main's baseline `c6f919ed`):
+nonland covered 32.8% of cards (3,657) and 38.2% of play weight; 401 nonland cards newly
+covered (all from partly), 2.69% of play weight, of which 380 cards (2.48%) rest on a
+stated input (the cautious-end bands), 12 on an `unknown` one from another family and 9
+carried (`body-slice-2/coverage-gain.txt`: Sheoldred, the Apocalypse; Fury; Primeval
+Titan; Baleful Strix). No card left the covered class.
