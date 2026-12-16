@@ -81,6 +81,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_nested_granted_bodies,
     iter_static_defs,
     iter_typed_nodes,
+    life_to_enter_untapped,
     list_field,
     memo_on,
     once_with_its_removal,
@@ -92,6 +93,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.card_classify import land_drop_faces, tapped_entries
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
@@ -582,7 +584,8 @@ class LifeLink:
     #: (flashback, warp …), ``upkeep`` (cumulative upkeep), ``resolution``
     #: (CR 118.12: "you may pay N life. If you do"), ``unless`` ("unless …
     #: pays N life"), ``static`` (a play permission's cost — Bolas's
-    #: Citadel). ``""`` for any other route.
+    #: Citadel), ``replacement`` (a land's "you may pay 2 life. If you don't,
+    #: it enters tapped": :data:`ENTRY_PAYMENT`). ``""`` for any other route.
     surface: str = ""
     #: The record facts (``links.terms``' views, read on the share of the
     #: player whose life changes): a stated condition gates it; every
@@ -1411,10 +1414,12 @@ _TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
 @card_read("life_links")
 def card_life_links(card: dict) -> tuple[LifeLink, ...]:
     """:func:`life_links` over every face's tree of ``card``; a link on a face
-    the card reaches only by transforming says so (``back_face``)."""
+    the card reaches only by transforming says so (``back_face``). Then the
+    life a land-drop face may pay to enter untapped
+    (:func:`_entry_payment_links`)."""
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
-    return tuple(
+    made = tuple(
         replace(
             link,
             back_face=True,
@@ -1425,3 +1430,44 @@ def card_life_links(card: dict) -> tuple[LifeLink, ...]:
         for tree in trees_for(dict(card))
         for link in life_links(tree)
     )
+    return made + tuple(
+        link for tree in land_drop_faces(card) for link in _entry_payment_links(tree)
+    )
+
+
+#: :attr:`LifeLink.surface` of the life a land-drop face may pay to enter
+#: untapped (:func:`_entry_payment_links`).
+ENTRY_PAYMENT = "replacement"
+
+
+def _entry_payment_links(tree: ConceptTree) -> Iterator[LifeLink]:
+    """The life a face played as a land drop may pay to enter untapped ("As
+    this land enters, you may pay 2 life. If you don't, it enters tapped" —
+    Hallowed Fountain; 3 — The Black Gate, Agadeem, the Undercrypt; CR 119.4,
+    614.1d): one ``pay`` link per such replacement of the face's own
+    (``card_classify.tapped_entries`` read by ``reads.life_to_enter_untapped``,
+    the amount read from the tree), surface :data:`ENTRY_PAYMENT`, keyed to the
+    replacement's unit. The owner's decision 2 of 2026-12-16: the player pays
+    when the mana has a use, so the land loses no mana (its tapped-entry mana
+    link reads 0 with ``mana.SHOCK_WORD``) and the life number counts the
+    life (``life_impact.entry_payment``)."""
+    for entry in tapped_entries(tree):
+        life = life_to_enter_untapped(entry.unit)
+        if life is None:
+            continue
+        yield LifeLink(
+            card=tree.name,
+            route="pay",
+            rule=ROUTES["pay"],
+            verb="PayLife",
+            whose="yours",
+            amount=life,
+            amount_kind="fixed",
+            counts="",
+            delivery="replacement",
+            repeatable=False,
+            surface=ENTRY_PAYMENT,
+            replaces="Moved",
+            ability=ability_key(tree, entry.index, entry.unit),
+            unit=f"{tree.name}|{entry.index}",
+        )

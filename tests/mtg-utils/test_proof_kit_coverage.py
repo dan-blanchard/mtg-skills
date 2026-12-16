@@ -817,10 +817,18 @@ def test_a_lands_tapped_entry_is_a_number_of_its_replacement():
     assert cv.card_class(_abilities("Azorius Guildgate")) == "covered (the land drop)"
 
 
-def test_a_shock_lands_tapped_entry_says_the_owners_decision():
-    (link,) = _repl("Hallowed Fountain")["links"]
-    assert link["state"] == "unsized"
-    assert link["why"].startswith("the owner's decision 2")
+def test_a_shock_lands_replacement_is_covered_by_the_life_it_pays():
+    """The owner's decision 2: the shock land's mana link reads 0 with its word,
+    and the life number counts the 2 life (its input stated: the land-drop
+    share is stated); the replacement is A by the life link."""
+    links = _repl("Hallowed Fountain")["links"]
+    (mana,) = [lk for lk in links if lk["family"] == "mana"]
+    (life,) = [lk for lk in links if lk["family"] == "life"]
+    assert mana["state"] == "unsized"
+    assert mana["why"].startswith("the owner's decision 2")
+    assert (life["state"], life["role"], life["input"]) == ("sized", "effect", "stated")
+    assert life["value"] > 0
+    assert cv.card_class(_abilities("Hallowed Fountain")) == "covered (the land drop)"
 
 
 def test_a_conditional_lands_tapped_entry_is_unsized_as_played():

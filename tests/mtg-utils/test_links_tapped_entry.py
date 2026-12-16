@@ -19,6 +19,8 @@ import pytest
 from mtg_utils._analysis.links.deaths import ability_key
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.labels import makes_mana, ramp_links
+from mtg_utils._analysis.links.life import ENTRY_PAYMENT, card_life_links
+from mtg_utils._analysis.links.life_impact import life_moved
 from mtg_utils._analysis.links.mana import (
     AS_PLAYED_WORD,
     BOUNCE_WORD,
@@ -323,14 +325,42 @@ def test_a_conditional_land_is_unsized_as_played_with_its_word(name):
     assert link_mana(link, test_card(name), BRAWL) == 0.0
 
 
-def test_a_shock_land_loses_no_mana():
+def test_a_shock_land_loses_no_mana_and_pays_its_life():
     """The owner's decision 2: the player pays 2 life when the mana has a use
-    (CR 119.4), so no mana is lost: the mana link reads 0 with its word."""
+    (CR 119.4), so no mana is lost (the mana link says the life is counted)
+    and the life number counts ``-2 x sum_t P(t) x use(t)`` on your side."""
+    card = test_card("Hallowed Fountain")
     (link,) = _tapped("Hallowed Fountain")
     assert link.unpriced == (SHOCK_WORD,)
-    assert mana_made(test_card("Hallowed Fountain"), BRAWL) == 0.0
-    (sanctum,) = _tapped("Theorist's Sanctum")
-    assert sanctum.unpriced == (CHOICE_WORD,)
+    assert mana_made(card, BRAWL) == 0.0
+    (pay,) = [p for p in card_life_links(card) if p.surface == ENTRY_PAYMENT]
+    assert (pay.route, pay.amount, pay.whose, pay.ability) == (
+        "pay",
+        2,
+        "yours",
+        link.ability,
+    )
+    for board, want in zip(
+        (LIMITED, BRAWL, COMMANDER), (-1.017229, -1.005910, -0.975198), strict=True
+    ):
+        got = life_moved(card, board)
+        assert want - TOL < got.yours < want + TOL, (board.name, got)
+        assert (got.theirs, got.everyone, got.aimed) == (0.0, 0.0, 0.0)
+
+
+def test_the_life_paid_is_read_from_the_tree():
+    """The Black Gate pays 3 life (its tree's amount, not a number typed in);
+    Theorist's Sanctum's behold is no life: no life link, its own word."""
+    (pay,) = [
+        p
+        for p in card_life_links(test_card("The Black Gate"))
+        if p.surface == ENTRY_PAYMENT
+    ]
+    assert pay.amount == 3
+    sanctum = test_card("Theorist's Sanctum")
+    assert not [p for p in card_life_links(sanctum) if p.surface == ENTRY_PAYMENT]
+    (link,) = _tapped("Theorist's Sanctum")
+    assert link.unpriced == (CHOICE_WORD,)
 
 
 def test_a_bounce_land_gives_its_word_and_no_price():

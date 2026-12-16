@@ -483,18 +483,22 @@ family whose links carry `unit` and have no number yet; its number joins the row
 key (the key's units, the one typing its verb first), a token link by the units' own token
 walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
 
-**A land's tapped entry** (ADR-0070's amendment "the price of a land entering tapped"): the
-mana row's links include each land-drop face's `tapped_entry` link, keyed to the
-replacement that taps the land as it enters (its ability key, so the worker places it on
-that unit). Its number is the price of one mana less than the land drop on the turn the
-land is played (negative; its size the row's `value`), and the row notes its input
-(`mana_impact.tapped_entry_status`: the price measured on limited and so `carried` on the
-Brawl board, or `stated` where the chance is: a battle land, the starting player, a
-condition read nowhere), so the replacement is A where the price is sized. A shock land's
-link (the owner's question 4: no mana lost) and a land whose own text takes a land as it
-enters (a bounce land: slice A4's) read 0 with the link's own word (`why`), so that
-replacement is Z. The land's {T} ability stays the land drop (G): a tapped dual with a sized
-price is covered resting on the land drop, its replacement A and its mana G.
+**A land's tapped entry** (ADR-0070's amendments "the price of a land entering tapped" and
+"a tapped land is priced as played, and a shock land pays its life"): the mana row's links
+include each land-drop face's `tapped_entry` link, keyed to the replacement that taps the
+land as it enters (its ability key, so the worker places it on that unit). Its number is
+the AS-PLAYED price of one mana less than the land drop (negative; its size the row's
+`value`), sized only for a land that always enters tapped, and the row notes its input
+(`mana_impact.tapped_entry_status`: measured on limited and so `carried` on the Brawl
+board), so that replacement is A. A land whose tapped entry has a condition or a rule (a
+check, fast, slow, reveal or bond land) reads 0 with the word "as played: measured only for
+a land that always enters tapped", a land whose own text takes a land as it enters (a
+bounce land: slice A4's) and a behold land with theirs: each such replacement is Z. A shock
+land's mana link reads 0 with the owner's decision 2's word, and its replacement carries
+the life family's sized `pay` link (surface `replacement`: `life_impact.entry_payment`,
+input `stated`, the land-drop share being stated), so that replacement is A by the life
+number. The land's {T} ability stays the land drop (G): a tapped dual or a shock land is
+covered resting on the land drop.
 
 **The count of noncreature removals** (ADR-0070's amendment of that name,
 `noncreature_impact`): the leave row's counted links are the removal number's and, beside

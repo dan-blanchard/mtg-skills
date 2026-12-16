@@ -61,6 +61,10 @@ number"):
   (body slice 2's ``body_presence.presence``), and this number's combat lifelink,
   once sized, feeds plan value only (lifegain payoffs: the owner's decision 3
   of 2026-12-15, "Yes: measured figure alone");
+* a land's payment to enter untapped (``life.ENTRY_PAYMENT``: a shock land's
+  "you may pay 2 life. If you don't, it enters tapped") is paid on the land
+  drops whose mana had a use (the owner's decision 2 of 2026-12-16):
+  ``-(life) x sum_t P(t) x use(t)`` (:func:`entry_payment`), yours;
 * doubling your own life total gains your life on that turn
   (``Board.your_life``), setting it moves the difference; setting, doubling
   or exchanging another player's life total, and any exchange, are left
@@ -105,12 +109,19 @@ from mtg_utils._analysis.links.impact import (
     use_turns,
 )
 from mtg_utils._analysis.links.life import (
+    ENTRY_PAYMENT,
     KEYWORD_ROUTES,
     LIFE_TOKENS,
     LifeLink,
     card_life_links,
 )
-from mtg_utils._analysis.links.mana_impact import UNCOUNTED, count_on, rules_rate
+from mtg_utils._analysis.links.mana_impact import (
+    UNCOUNTED,
+    count_on,
+    land_drop_turns,
+    rules_rate,
+    tapped_price_on,
+)
 from mtg_utils._analysis.links.outcomes import add, combine, taken
 from mtg_utils._card_ir.trees import trees_for
 
@@ -199,11 +210,14 @@ _ELSEWHERE: dict[str, str] = {
     "Board.event_rate": "stated",
     "Board.your_life": "measured",
     "the smaller outcome": "stated",
+    # the land-drop share by own turn (``mana_impact.land_drop_turns``):
+    # every land drop alike, stated
+    "land drops by own turn": "stated",
 }
 
 #: The board inputs measured on limited and carried to the other boards.
 _CARRIED_OFF_LIMITED: frozenset[str] = frozenset(
-    {"Board.use_rate", "Board.combat_rate"}
+    {"Board.use_rate", "Board.combat_rate", "tapped_land_price/use"}
 )
 
 
@@ -592,9 +606,34 @@ def link_moved(
     note: Note = None,
 ) -> Life:
     """The life ``link`` is expected to move over a game for ``card``'s
-    controller, at its counted reading (:func:`reading`)."""
+    controller, at its counted reading (:func:`reading`); a land's payment to
+    enter untapped by :func:`entry_payment`."""
+    if link.surface == ENTRY_PAYMENT:
+        return Life(yours=entry_payment(link, board, note=note))
     return _over_a_game(
         reading(link, card, board), card, board, amount=amount, note=note
+    )
+
+
+def entry_payment(link: LifeLink, board: Board, *, note: Note = None) -> float:
+    """The life a land-drop face pays to enter untapped over a game (the
+    owner's decision 2 of 2026-12-16: a shock land pays its life when the
+    mana has a use and never loses mana), negative, yours:
+    ``-(life paid) x sum_t P(t) x use(t)``. ``P(t)`` is the share of a game's
+    land drops made on own turn ``t`` (``mana_impact.land_drop_turns``: the
+    board's land-drop rate times its reach; stated, every land drop alike),
+    ``use(t)`` the FORCED share of untapped land drops on which all land mana
+    was spent (``data/tapped_land_price.json``, measured on limited, carried
+    to Brawl and Commander). The forced pair is right here, where the
+    as-played pair is right for a land that always enters tapped: a shock land
+    can enter untapped, so it is never held for an idle turn and is played on
+    any land drop (``P(t)``), and its player pays exactly on the drops whose
+    mana had a use, the share ``use(t)`` measured on untapped drops."""
+    _note(note, "land drops by own turn")
+    _note(note, "tapped_land_price/use")
+    paid = float(link.amount or 0)
+    return -paid * sum(
+        share * tapped_price_on(turn, "use") for turn, share in land_drop_turns(board)
     )
 
 
