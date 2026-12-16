@@ -1,0 +1,138 @@
+{
+ "what": "Fixture for the body inputs' re-derivation test (fix round 1, the review's section C):\nthe raw run values behind ONE rate cell (yours, neither small, own turn 3: model L's\nroute-B coefficient of the kind's column in rows 1030 and 1031 of lin2.json, and route A's\nstates in logit.L.json, the pooling weight) and ONE stay cell (yours, neither medium, t = 4:\nthe stay run's J and N for each u, stay.csv), each source named with its sha256. Written to\ntests/fixtures/body_presence_cells.json in the worktree. Run with the shared tools python.",
+ "sources": [
+  {
+   "path": "~/mtg/tuner-work/cause-graph/impact/body-followup/lin2.json",
+   "sha256": "159b66b7cadff939e2cd7ea9481c294dd1a8d18a1c8c64499932928d3246379e"
+  },
+  {
+   "path": "~/mtg/tuner-work/cause-graph/impact/body-followup/logit.L.json",
+   "sha256": "b722a45d0cff48483d72c9081a4887d2a9f5289dc3452c3eea60977dee971629"
+  },
+  {
+   "path": "~/mtg/tuner-work/cause-graph/impact/body-followup/kw.json",
+   "sha256": "7565fa89c8e137d6c3a94e6189355ac9e14fa4eb8ecd1dd3753506570ac00618"
+  },
+  {
+   "path": "~/mtg/tuner-work/cause-graph/impact/body-stay/stay.csv",
+   "sha256": "542ff833379559e8728e36b5f7e17720340ad63eedeb8844e1c8b7cdf4b171f8"
+  }
+ ],
+ "rate": {
+  "side": "yours",
+  "kind": "neither small",
+  "turn": 3,
+  "rows": [
+   {
+    "row": 1030,
+    "group": [
+     0
+    ],
+    "column": 15,
+    "beta_fe": 0.10912147176701145,
+    "states_A": 3309014
+   },
+   {
+    "row": 1031,
+    "group": [
+     0
+    ],
+    "column": 15,
+    "beta_fe": 0.12559080811793613,
+    "states_A": 3322595
+   }
+  ]
+ },
+ "stay": {
+  "side": "yours",
+  "kind": "neither medium",
+  "t": 4,
+  "cells": [
+   {
+    "u": 4,
+    "J": 2761767.0,
+    "N": 2761767.0
+   },
+   {
+    "u": 5,
+    "J": 2031474.1666666667,
+    "N": 2761767.0
+   },
+   {
+    "u": 6,
+    "J": 1478512.1666666667,
+    "N": 2761767.0
+   },
+   {
+    "u": 7,
+    "J": 992656.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 8,
+    "J": 618816.0,
+    "N": 2761767.0
+   },
+   {
+    "u": 9,
+    "J": 369225.0,
+    "N": 2761767.0
+   },
+   {
+    "u": 10,
+    "J": 215754.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 11,
+    "J": 125127.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 12,
+    "J": 72214.0,
+    "N": 2761767.0
+   },
+   {
+    "u": 13,
+    "J": 42369.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 14,
+    "J": 25139.0,
+    "N": 2761767.0
+   },
+   {
+    "u": 15,
+    "J": 14927.0,
+    "N": 2761767.0
+   },
+   {
+    "u": 16,
+    "J": 9030.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 17,
+    "J": 5479.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 18,
+    "J": 3422.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 19,
+    "J": 2113.5,
+    "N": 2761767.0
+   },
+   {
+    "u": 20,
+    "J": 1323.5,
+    "N": 2761767.0
+   }
+  ]
+ }
+}

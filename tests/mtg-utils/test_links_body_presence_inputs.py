@@ -10,6 +10,8 @@ exactly its kind's measured rate at t."""
 from __future__ import annotations
 
 import hashlib
+import json
+import pathlib
 from importlib.resources import files
 
 import pytest
@@ -112,3 +114,42 @@ def test_the_identity_fails_for_a_rent_solved_as_if_the_body_stayed():
     stay = data["stay"][side][kind]["6"]
     collected = sum(naive[min(6 + i, 12)] * s for i, s in enumerate(stay) if s)
     assert abs(collected - r[6]) > 1
+
+
+# ── An independent re-derivation of one rate cell and one stay cell ─────────────
+#
+# The identity is true by construction (the solve on the file's own r and s): it
+# cannot catch a wrong r or s. This recomputes one of each from the runs' raw values
+# (``tests/fixtures/body_presence_cells.json``, written by
+# ``impact/body-slice-1/extract_cells.py``, its sources named with their sha256): the
+# kind's model L route-B coefficient in the two rows of the turn, pooled by route A's
+# states, and the stay as J / N from the stay run's own table.
+
+_CELLS = (
+    pathlib.Path(__file__).resolve().parents[1]
+    / "fixtures"
+    / "body_presence_cells.json"
+)
+
+
+def test_one_rate_cell_re_derives_from_the_runs_coefficients():
+    cells = json.loads(_CELLS.read_text(encoding="utf-8"))["rate"]
+    rows = cells["rows"]
+    pooled = sum(r["beta_fe"] * r["states_A"] for r in rows) / sum(
+        r["states_A"] for r in rows
+    )
+    cell = body_presence_input()["kinds"][cells["side"]][cells["kind"]][
+        str(cells["turn"])
+    ]
+    # the file's unit is points: the run's fractions times 100
+    assert cell["r"] == pytest.approx(100 * pooled, abs=1e-9)
+    assert cell["status"] == "held"
+
+
+def test_one_stay_cell_re_derives_from_the_runs_counts():
+    cells = json.loads(_CELLS.read_text(encoding="utf-8"))["stay"]
+    stay = body_presence_input()["stay"][cells["side"]][cells["kind"]][str(cells["t"])]
+    t = cells["t"]
+    for row in cells["cells"]:
+        # stay-inputs.json prints s to six places
+        assert stay[row["u"] - t] == pytest.approx(row["J"] / row["N"], abs=5e-7)
