@@ -231,3 +231,9 @@ def test_an_auras_reduction_is_the_attached_objects_alone():
     assert link.whose == "attached"
     assert "Attached" in link.narrowed
     assert not reduces_your_costs(link)
+
+
+def test_phases_catch_all_static_modes_are_unread():
+    # a cost change can hide in a static phase does not type
+    assert {"Other", "Unknown"} <= set(UNREAD_COST_STATIC_MODES)
+    assert not {"Other", "Unknown"} & NO_COST_STATIC_MODES

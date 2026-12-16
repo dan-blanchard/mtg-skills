@@ -106,6 +106,10 @@ UNREAD_COST_STATIC_MODES: dict[str, str] = {
     "GraveyardCastPermission": "a permission to cast; its extra cost is the "
     "permission's",
     "TopOfLibraryCastPermission": "a permission to cast",
+    "Other": "phase's catch-all for a static it does not type: a cost change can "
+    "hide there",
+    "Unknown": "phase's catch-all for a static it does not type: a cost change can "
+    "hide there",
 }
 
 #: The effects read here: a one-shot reduction of the next spell, and a casting
@@ -126,8 +130,6 @@ UNREAD_COST_EFFECTS: dict[str, str] = {
 #: The data-carrying static modes that change no cost (phase's schema).
 NO_COST_STATIC_MODES: frozenset[str] = frozenset(
     {
-        "Other",
-        "Unknown",
         "ActivateAsInstant",
         "AdditionalLandDrop",
         "AttachmentRestriction",
