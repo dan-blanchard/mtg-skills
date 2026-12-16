@@ -95,7 +95,9 @@ def test_a_one_shot_reanimation_is_sized_on_brawl():
     """Reanimate's put (slice A1): sized on the census's Brawl board at its
     presence (points), its input stated (the kind mix limited's, read low)."""
     row = _row("Reanimate")
-    (link,) = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"]
+    (link,) = [
+        lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"
+    ]
     assert link["state"] == "sized"
     assert 7.5 < link["value"] < 7.6
     assert link["input"] == "stated"
@@ -105,7 +107,9 @@ def test_a_noncreature_reanimation_is_sized_by_its_events():
     """Argivian Restoration's put has no presence: its events (cards) on Brawl,
     its input stated (the delivered share, ``general_inputs.json``)."""
     row = _row("Argivian Restoration")
-    (link,) = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"]
+    (link,) = [
+        lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"
+    ]
     assert link["state"] == "sized"
     assert 0.65 < link["value"] < 0.67
     assert link["input"] == "stated"
