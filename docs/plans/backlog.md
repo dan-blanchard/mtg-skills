@@ -195,7 +195,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   undaunted). Tithe Taker's abilities link reads whose "each" where its text says "your
   opponents" (abilities unsized: no number moves). A static line of an instant or sorcery
   is held unsized (Kaervek's Torch; the misread "next spell" one-shots of Sparks Ablaze and
-  Warning Tremor wait for a links fix).
+  Warning Tremor wait for a links fix). A spell // land modal double-faced card counts as a
+  land in a deck's colour share (its type line holds Land), neither spell nor colour (ten
+  Shatterskull Smashing give Ruby Medallion the no-deck 1.2624). Teferi's Contingency's
+  perpetual tax reads whose yours.
 - **The cost-change family's links: what its slice left (ADR-0070's amendments "the
   From the fix slice's verification: offering reduces by the sacrificed permanent's mana COST, colour included (the link counts its mana value); Strong Back's reductions read as every equip ability; a `whose` `attached` link sits in no view; no test pins emerge's narrowing.
   cost-change family's links" and "the cost links: the review's faults fixed at their

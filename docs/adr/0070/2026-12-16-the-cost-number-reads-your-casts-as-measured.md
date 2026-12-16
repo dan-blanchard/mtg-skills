@@ -339,6 +339,11 @@ Without the opponent's turn: Sphere −3.122, Lodestone −1.566, Thalia −0.72
   later.
 - Tithe Taker's abilities link reads whose "each" (symmetric), where its text says "your
   opponents": from an older slice. Abilities are unsized, so no number moves.
+- A spell // land modal double-faced card counts as a land in a deck's colour share (its
+  type line holds Land), neither spell nor colour (ten Shatterskull Smashing give no
+  spells, so Ruby Medallion falls back to the no-deck 1.2624).
+- Teferi's Contingency's perpetual tax reads whose yours (its perpetual grant falls on
+  the countered spell's controller).
 - The other dropped filters in list item 4 above.
 - Blood Funnel's drawback.
 - Aang's five shards (now unsized).
