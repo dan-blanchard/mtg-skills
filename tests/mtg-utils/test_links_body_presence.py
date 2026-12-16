@@ -27,6 +27,7 @@ from mtg_utils._analysis.links.body_presence import (
 )
 from mtg_utils._analysis.links.creature_body import (
     CANT_ATTACK,
+    LOSES_CREATURE_TYPE,
     NOT_A_CREATURE,
     SACRIFICES_ITSELF,
     SHRINKS_ITSELF,
@@ -207,10 +208,16 @@ def test_a_size_past_the_size_line_reads_large_marked_carried():
         ("Ball Lightning", SACRIFICES_ITSELF),
         # cumulative upkeep: "If you don't, sacrifice it" (CR 702.24a)
         ("Vexing Sphinx", SACRIFICES_ITSELF),
+        # "Cumulative upkeep—Gain control of a land you don't control": no
+        # mana, read by the keyword's rule (CR 702.24a)
+        ("Herald of Leshrac", SACRIFICES_ITSELF),
         # "This creature gets -X/-X, where X is your life total."
         ("Death's Shadow", SHRINKS_ITSELF),
         # "Whenever this creature attacks or blocks, put a -1/-1 counter on it."
         ("Dusk Urchins", SHRINKS_ITSELF),
+        # "As long as your devotion to white is less than five, Heliod isn't a
+        # creature."
+        ("Heliod, Sun-Crowned", LOSES_CREATURE_TYPE),
         # "can't attack or block unless it has five or more +1/+1 counters"
         ("Slumbering Dragon", CANT_ATTACK),
     ],
@@ -248,6 +255,12 @@ def test_a_drawback_body_is_unread(name, reason):
         # "can't attack its owner": a restriction on one player; it attacks
         # the others
         "Alexios, Deimos of Kosmos",
+        # impending: "isn't a creature" only while it has a time counter, which
+        # only its impending cast puts (CR 702.176a)
+        "Lurker in the Deep",
+        # reconfigure: not a creature only while its own ability attaches it
+        # (CR 702.151b)
+        "Cloudsteel Kirin",
     ],
 )
 def test_no_drawback_of_its_own_keeps_its_presence(name):
@@ -273,6 +286,27 @@ def test_a_creature_that_only_cant_block_keeps_its_presence_marked(name):
         body_presence.CANT_BLOCK_MARK
         not in presence(test_card("Grizzly Bears"), LIMITED).marks
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "counters", "kind"),
+    [
+        # a 3/4 that "enters with two -1/-1 counters on it": a 1/2
+        ("Gnarlbark Elm", 2, "neither small"),
+        # a 6/6 flier with two: a 4/4 flier
+        ("Carnifex Demon", 2, "flying large"),
+    ],
+)
+def test_the_counters_it_enters_with_are_its_size(name, counters, kind):
+    """Fix round 2: "enters with N -1/-1 counters" is the body's real size, not
+    a drawback: its printed size less the counters."""
+    card = test_card(name)
+    body = card_body(card)
+    assert body.counters == counters
+    assert not body.unread
+    assert body.size == body.power + body.toughness - 2 * counters
+    assert kind_of(body) == kind
+    assert presence(card, LIMITED).value > 0
 
 
 # ── The code holds no number of its own, and nothing reads the number ─────────

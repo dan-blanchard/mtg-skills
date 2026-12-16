@@ -19580,8 +19580,19 @@ def _loses_you_the_game(root: object) -> bool:
     return any(id(n) not in tokens for n in losses)
 
 
-#: The keyword abilities that make a permanent pay to stay or arrive.
-_UPKEEP_COST_KEYWORDS: frozenset[str] = frozenset({"CumulativeUpkeep", "Champion"})
+#: The keyword abilities that make a permanent pay to stay or arrive: each
+#: sacrifices it unless its cost is paid (cumulative upkeep, CR 702.24a;
+#: champion, CR 702.72a), whatever it is paid in.
+UPKEEP_COST_KEYWORDS: frozenset[str] = frozenset({"CumulativeUpkeep", "Champion"})
+
+
+#: The core type whose loss leaves a permanent no creature.
+_CREATURE_TYPE = "Creature"
+#: The condition nodes a permanent's controller meets only by their own
+#: choice (:attr:`OwnHandicap.chosen`).
+_CHOSEN_CONDITIONS: frozenset[str] = frozenset(
+    {"CastVariantPaid", "SourceAttachedToCreature"}
+)
 
 
 class OwnHandicap(NamedTuple):
@@ -19590,7 +19601,9 @@ class OwnHandicap(NamedTuple):
 
     #: ``combat``: a restriction on its own attacking or blocking (CR 508.1c,
     #: 509.1b: "can't attack", "can't block", or either "unless some condition
-    #: is met"); ``shrink``: a negative power or toughness change on itself.
+    #: is met"); ``shrink``: a negative power or toughness change on itself;
+    #: ``not a creature``: it loses the creature type ("As long as …, this
+    #: isn't a creature": a ``RemoveType`` of ``Creature`` on itself).
     kind: str
     #: Whether a condition gates it ("as long as …", "unless …").
     conditional: bool
@@ -19601,13 +19614,19 @@ class OwnHandicap(NamedTuple):
     #: can't attack (``attack_defended``: "can't attack its owner"), so it
     #: still attacks the others.
     defended: bool = False
+    #: Whether its condition holds only by its controller's own choice
+    #: (:data:`_CHOSEN_CONDITIONS`): a cast variant paid (impending's "as
+    #: long as it has a time counter", CR 702.176a), or being attached by its
+    #: own reconfigure (CR 702.151b).
+    chosen: bool = False
 
 
 def own_static_handicaps(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
     """The statics on ``tree`` that apply to the card itself (``SelfRef``) and
     hold its body back: a combat restriction mode
-    (:data:`COMBAT_RESTRICTION_MODES`) or a negative power or toughness change
-    (:func:`pt_mod_signs`), each with whether a condition gates it. Defender is
+    (:data:`COMBAT_RESTRICTION_MODES`), a negative power or toughness change
+    (:func:`pt_mod_signs`) or a loss of the creature type, each with whether a
+    condition gates it. Defender is
     a keyword (CR 702.3b), not a static here. Read by :func:`self_drawbacks`
     and the creature-body facts (``_analysis/links/creature_body.py``)."""
     out: list[OwnHandicap] = []
@@ -19617,13 +19636,23 @@ def own_static_handicaps(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
             "SelfRef"
         ):
             continue
-        conditional = _present(getattr(node, "condition", MISSING))
+        condition = getattr(node, "condition", MISSING)
+        conditional = _present(condition)
+        chosen = conditional and any(
+            tag_of(n) in _CHOSEN_CONDITIONS for n in iter_typed_nodes(condition)
+        )
         mode = static_mode_tag(node)
         if mode in COMBAT_RESTRICTION_MODES:
             defended = _present(getattr(node, "attack_defended", MISSING))
             out.append(OwnHandicap("combat", conditional, mode, defended))
         if min(pt_mod_signs(node)) < 0:
             out.append(OwnHandicap("shrink", conditional))
+        if any(
+            tag_of(mod) == "RemoveType"
+            and getattr(mod, "core_type", None) == _CREATURE_TYPE
+            for mod in list_field(node, "modifications")
+        ):
+            out.append(OwnHandicap("not a creature", conditional, chosen=chosen))
     return tuple(out)
 
 
@@ -19696,7 +19725,7 @@ def self_drawbacks(tree: ConceptTree) -> SelfDrawbacks:
         return SelfDrawbacks(restriction=False, harm=False, standing=False)
     # Cumulative upkeep (CR 702.24a) and champion (CR 702.72a: sacrifice it
     # unless you exile another) — keyword costs phase may type only as a keyword.
-    restriction = bool(_UPKEEP_COST_KEYWORDS & set(tree.card_keywords))
+    restriction = bool(UPKEEP_COST_KEYWORDS & set(tree.card_keywords))
     # a combat restriction on itself only under a condition; any shrink
     restriction = restriction or any(
         h.kind == "shrink" or (h.kind == "combat" and h.conditional)

@@ -42,7 +42,9 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links
+from mtg_utils._analysis.links.supplies import entering_counters
 from mtg_utils._card_ir.crosswalk.reads import (
+    UPKEEP_COST_KEYWORDS,
     OwnHandicap,
     normalised_keyword_name,
     own_static_handicaps,
@@ -55,6 +57,8 @@ if TYPE_CHECKING:
 #: The printed keywords that choose a kind (the measurement's evasion classes).
 _FLYING = "flying"
 _REACH = "reach"
+#: Phase's -1/-1 counter kind (CR 122.1).
+_MINUS_COUNTER = "M1M1"
 #: The combat restriction that holds back only its blocking.
 _CANT_BLOCK = "CantBlock"
 
@@ -72,6 +76,10 @@ class CreatureBody:
     flying: bool = False
     reach: bool = False
     unread: str = ""
+    #: The -1/-1 counters it enters with by its own replacement (CR 614.1c:
+    #: "This creature enters with two -1/-1 counters on it"): its body is its
+    #: printed size less them.
+    counters: int = 0
     #: It can't block, and nothing else holds its combat back (a "can't block"
     #: alone: the owner's decision of 2026-12-15, "Keep its value, marked"):
     #: it keeps its presence, its blocking loss unread.
@@ -79,10 +87,12 @@ class CreatureBody:
 
     @property
     def size(self) -> int | None:
-        """Printed power plus toughness, ``None`` where either is unread."""
+        """Printed power plus toughness less the -1/-1 counters it enters
+        with, ``None`` where either is unread."""
         if self.power is None or self.toughness is None:
             return None
-        return self.power + self.toughness
+        # each -1/-1 counter takes one from each (CR 122.1a)
+        return (self.power - self.counters) + (self.toughness - self.counters)
 
 
 #: Why a card has no presence: its front face is no creature (no body).
@@ -102,8 +112,14 @@ SHRINKS_ITSELF = "shrinks itself"
 #: A drawback body: its own text keeps it from attacking ("can't attack", or
 #: "can't attack or block", each with or without a condition).
 CANT_ATTACK = "can't attack"
+#: A drawback body: a static of its own takes its creature type ("As long as
+#: …, this isn't a creature").
+LOSES_CREATURE_TYPE = "not a creature"
 #: The drawback reasons, in the order a card is tested for them.
-DRAWBACKS = (SACRIFICES_ITSELF, SHRINKS_ITSELF, CANT_ATTACK)
+DRAWBACKS = (SACRIFICES_ITSELF, SHRINKS_ITSELF, LOSES_CREATURE_TYPE, CANT_ATTACK)
+#: A body whose size its own text leaves unknown: -1/-1 counters it enters
+#: with in a number the tree does not fix, or as many as its toughness.
+SIZE = "size"
 
 #: The deliveries of an instruction the card's own text forces on its body:
 #: its triggers (``triggered:<event>``), a delayed trigger, a replacement as it
@@ -150,7 +166,10 @@ def card_body(card: dict) -> CreatureBody:
         return replace(body, unread=STAR_SIZE)
     if body.toughness == 0:
         return replace(body, unread=TOUGHNESS_ZERO)
-    body = replace(body, cant_block=_blocks_never(tree))
+    counters = entering_counters(tree, _MINUS_COUNTER) or 0
+    if counters < 0 or counters >= (body.toughness or 0):
+        return replace(body, unread=SIZE)
+    body = replace(body, counters=counters, cant_block=_blocks_never(tree))
     drawback = own_drawback(tree)
     if drawback:
         return replace(body, unread=drawback)
@@ -198,21 +217,35 @@ def _forced_on_itself(tree: ConceptTree, link: DeathLink) -> bool:
     return normalised_keyword_name(link.verb) not in cast_ways
 
 
+def _entering_put(link: DeathLink) -> bool:
+    """Whether a shrink link is the -1/-1 counters the card enters with (its
+    replacement's ``PutCounter``): its size, read by :func:`card_body`, not a
+    drawback."""
+    return link.delivery == "replacement" and link.verb == "PutCounter"
+
+
 def own_drawback(tree: ConceptTree) -> str:
     """The drawback the card's front face puts on its own body
     (:data:`DRAWBACKS`), ``""`` with none: a sacrifice of itself its own text
-    forces (:func:`_forced_on_itself` over its leave links); a shrink of
-    itself (a leave link of the toughness route, or a static negative power or
-    toughness change on itself); a restriction on its own attacking
-    (:func:`_held_back`; "can't block" alone keeps its presence)."""
+    forces (:func:`_forced_on_itself` over its leave links) or its upkeep-cost
+    keyword's rule makes (``reads.UPKEEP_COST_KEYWORDS``: cumulative upkeep,
+    CR 702.24a, whatever it is paid in; champion, CR 702.72a); a shrink of
+    itself (a leave link of the toughness route, the -1/-1 counters it enters
+    with apart, or a static negative power or toughness change on itself); a
+    static of its own taking its creature type; a restriction on its own
+    attacking (:func:`_held_back`; "can't block" alone keeps its presence)."""
     forced = [link for link in leave_links(tree) if _forced_on_itself(tree, link)]
     handicaps = own_static_handicaps(tree)
-    if any(link.route == "sacrifice" for link in forced):
-        return SACRIFICES_ITSELF
-    if any(link.route == "shrink" for link in forced) or any(
-        h.kind == "shrink" for h in handicaps
+    if any(link.route == "sacrifice" for link in forced) or (
+        UPKEEP_COST_KEYWORDS & set(tree.card_keywords)
     ):
+        return SACRIFICES_ITSELF
+    if any(
+        link.route == "shrink" and not _entering_put(link) for link in forced
+    ) or any(h.kind == "shrink" for h in handicaps):
         return SHRINKS_ITSELF
+    if any(h.kind == LOSES_CREATURE_TYPE and not h.chosen for h in handicaps):
+        return LOSES_CREATURE_TYPE
     if any(h.mode != _CANT_BLOCK for h in _held_back(tree)):
         return CANT_ATTACK
     return ""
