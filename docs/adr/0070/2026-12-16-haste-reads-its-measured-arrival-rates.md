@@ -190,6 +190,11 @@ the flying large 1-3 cell (A 0.956 there) as a three-drop 4/4 flier.
 
 ### What stays known wrong
 
+- The exclusion reads the sacrificing link's trigger unit: an own attack trigger that
+  creates a delayed end-of-combat sacrifice would be excluded though its damage comes first
+  (none among haste bodies today).
+- The builder's `body-slice-4b/hand-values.txt` marks Two-Headed Hellkite "DIFF": its
+  script's error, not the number's (the reviewer's hand value 2.102369 equals the code).
 - A keyword the card only names reads as printed: Odric, Blood-Cursed reads haste, double
   strike and menace it does not print (3.062).
 - A body that leaves at the end step reads its attack and a full presence (Viashino
@@ -222,9 +227,12 @@ the flying large 1-3 cell (A 0.956 there) as a three-drop 4/4 flier.
 3. A SACRIFICE ON ITS OWN ATTACK (Liberty Prime, Recharged: "sacrifice it unless you pay"
    on its attack or block): unread (as built), or its attack priced, the sacrifice coming
    after the damage on the turn it arrives (2.975), or at the one condition value (2.083).
+   The attack trigger resolves before combat damage (CR 508.1m) and its energy ability
+   needs {T}, so a priced attack (2.975) is wrong by the rules on its arrival turn.
 4. MENACE: the smaller of its kind's arrival B and the body file's all-turn menace row (as
    built, stated: Broadside Bombardiers 0.934), or its kind's arrival B alone, measured
-   (0.886: its cell 0.179 on turns 4 to 6 against the row's 0.137).
+   (0.886: its cell 0.179 on turns 4 to 6 against the row's 0.137), or the kind's arrival
+   B times menace's all-turn ratio to its kind (0.137 / 0.235: Broadside Bombardiers 0.949).
 
 ### Coverage
 
