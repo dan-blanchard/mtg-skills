@@ -422,6 +422,10 @@ def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
     return [lk for lk in links if fams is None or lk["family"] in fams]
 
 
+#: N6, "as it enters, choose": a replacement that types nothing but the choice (a
+#: nested "pay 2 life or it enters tapped" is no bare choice: Multiversal Passage)
+CHOICE_ONLY = frozenset({"Choose", "Mandatory", "SelfRef", "Random"})
+
 #: an input's rank, worst first: an ability's or card's input is its worst
 WORST = ("stated", "unknown", "carried", "measured")
 
@@ -431,8 +435,14 @@ def _worst(inputs: Iterable[str]) -> str:
     return next((s for s in WORST if s in got), "unknown")
 
 
+#: What a land's own mana ability types beyond the land drop it reads: its mana, or a
+#: fetch's search, move and shuffle. A unit typing anything else (a destroy, a win,
+#: counters, an untap) holds text the land drop does not read.
+LAND_DROP_EFFECTS = frozenset({"Mana", "SearchLibrary", "ChangeZone", "Shuffle"}) | GLUE
+
+
 def _a_class(
-    links: list[dict], rules: Rules
+    links: list[dict], rules: Rules, effects: list[str] | None = None
 ) -> tuple[str, str, str, float, str] | None:
     """(cls, sub, families, number, input) for a unit's links, or ``None``. A: a
     link reading the ability's own effect with a number that counts it (sized, a
@@ -462,7 +472,10 @@ def _a_class(
         why = min(lk["why"] or "0" for lk in numbered)
         if not rules.numbers:  # the census: any link is A
             return A, f"A-zero: {why}", fams, total, best
-        if any(lk["why"] == LAND_DROP for lk in numbered):
+        if (
+            all(lk["why"] == LAND_DROP for lk in numbered)
+            and set(effects or ()) <= LAND_DROP_EFFECTS
+        ):
             return G, f"G {LAND_DROP}", fams, total, ""
         return Z, f"Z its number does not count it: {why}", fams, total, ""
     if all(lk["once"] for lk in sized):
@@ -581,7 +594,11 @@ def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
         and KEYWORD_SECTIONS.get(section(u["cr"])) == "Madness"
     ):
         return N, "N4 " + NO_VALUE["N4"]
-    if u["origin"] == "replacement" and eff == ["Choose"]:
+    if (
+        u["origin"] == "replacement"
+        and "Choose" in u["deep"]
+        and set(u["deep"]) <= CHOICE_ONLY
+    ):
         return N, "N6 " + NO_VALUE["N6"]
     if self_static and u["statics"] == ["AddAllCreatureTypes"]:
         return U, "U3 " + NEEDS_READING["U3"]
@@ -768,7 +785,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             sub = "R a rule of the card's type (an intrinsic ability)"
             out.append(Ability(u["face"], u["unit"], R, sub, sub))
             continue
-        a = _a_class(links, rules)
+        a = _a_class(links, rules, u["effects"])
         if a is not None:
             cls, sub, fams, total, best = a
             out.append(
@@ -1214,6 +1231,15 @@ def pending(cen: Census) -> list[str]:
                 f"- {kind}: has a link, its number does not count it yet: "
                 f"{len(held):,} cards ({w(held):.1%} of play weight); {len(would):,} "
                 f"of them ({w(would):.1%}) fully covered once it counts them"
+            )
+        zs = {n for n in names if any(a.cls == Z for a in cen.abilities[n])}
+        ls = {n for n in names if any(a.cls == L for a in cen.abilities[n])}
+        if zs or ls:
+            both = zs & ls
+            lines.append(
+                f"  ({kind}: the uncounted-link and the facts-no-number lines OVERLAP, "
+                f"{len(both):,} cards ({w(both):.1%}) in both, and every card in them "
+                "sits inside partly or unread: never add them to the table)"
             )
         fams = sorted(
             {
