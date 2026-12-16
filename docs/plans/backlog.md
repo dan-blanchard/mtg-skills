@@ -276,13 +276,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   repeating reanimation, returns itself, its own exile and a leyline, library puts, the
   leyline's arrival shift), and A1's known wrong: Living Death, Living End and Scrap
   Mastery read 0 (their put names cards an earlier move exiled from the graveyards; the
-  enter link needs a fact for the zone they came from); the absurd list of A1's census
-  (Elemental Teachings' land search read as "all cards from your graveyard", a creature put
-  with no type; Ghouls' Night Out's link says no creature; Haunting Voyage's foretold "all"
-  read for the cast; subtype, name, "this turn" and "mana value X" narrowings read as the
-  whole supply: Faith's Reward, Continue?, Brought Back, Demigod of Revenge, Fix What's
-  Broken, Back in Town; Rise of the Dark Realms' "all graveyards" read as one); Feed the
-  Bog's replicate copies. Stopped on
+  enter link needs a fact for the zone they came from); Elemental Teachings' land search read as "all
+  cards from your graveyard" (a creature put with no type) and Ghouls' Night Out's link
+  that says no creature (enter-link misreads); the narrowings A1's fix round left unsized
+  (a "this turn" window, a subtype, a name, an equality or a bound beside a count above
+  one: 67 cards, Faith's Reward, Haunting Voyage, Raise the Past), each needing a measure
+  of its own population; "all" from every graveyard (Rise of the Dark Realms, Command the
+  Dreadhorde: unsized, the design counts one graveyard), a sum over the players'
+  graveyards to design; Feed the Bog's replicate copies. Stopped on
   in the fix slice, each with what blocks it in its amendment:
   - the untyped "under its owner's control" (Open the Vaults, Abduction, Gift of
     Immortality): phase's own form exists (`enters_under` `ParentTargetOwner`), but a

@@ -24,7 +24,23 @@ Read by nothing: no lane, existing number, need page or swap moves, and it is no
 - CR 103.5: "starting hand size, which is normally seven" (the file's `opening_hand`, for
   slice A6).
 
-### The unit (the owner's question Q3, on its recommended reading)
+### The owner's decisions (2026-12-16, settled)
+
+- Q3: the arrivals number is EVENTS WITH THE WORTH BESIDE, never summed (as built:
+  `Arrived`'s event parts and its presence part; `worth` reads one of them).
+- Q4: a one-shot reanimation is TIMED (as built: `TIMED`).
+- On Commander, "own timing, carried worth": how often an arrival happens is read on
+  Commander's own board (its arrival and reaches) and only each arrival's worth is carried
+  from limited (the rents `r_k(t)` and the kind mix), AS BUILT. The other reading (carry
+  limited's whole total, Reanimate 7.379 points where the built reading gives 8.358) is no
+  longer open.
+- The coordinator's G192, confirmed by the owner as a standing rule: a figure is used only
+  for the kind of card it was measured on; a card outside it reads nothing until its own
+  condition is read (fix round 1, item 1).
+
+The switches `EVENTS_BESIDE_PRESENCE` and `TIMED` stay in the code at the decided readings.
+
+### The unit (the owner's question Q3, decided: events with the worth beside)
 
 ARRIVALS AS EVENTS (cards put onto the battlefield, per seen copy, over a game), creatures
 and noncreatures apart, yours and an opponent's apart, with the PRESENCE of the creatures
@@ -48,9 +64,10 @@ record carries both parts, so the owner's answer changes no computation.
 `test_links_graveyard_supply.py`), written by
 `~/mtg/tuner-work/cause-graph/impact/graveyard-supply/arrivals_inputs.py` from the
 graveyard-supply run's own files: `supply.csv` (sha256 `14d2c12b…f75ed`, the design's) and
-`graveyard-supply.json` (sha256 `14e6333d…bb843`; the design's B3 names `abcc63dd…`, the
-file as it stood at 02:12, before `table.py` rewrote it at 02:41 with its readme's
-RE-DERIVED line: known answer 4 holds every cell of it to `supply.csv`). The shape is the
+`graveyard-supply.json` (sha256 `14e6333d…bb843`). The design's B3 quotes `abcc63dd…`,
+the digest of the EARLIER file (as it stood at 02:12, before `table.py` rewrote it at 02:41
+with its readme's RE-DERIVED line); the file read is `14e6333d…`, and known answer 4 holds
+every cell of it to `supply.csv`. The shape is the
 design's B3: `meta` (what, the run's section 5 "NEITHER A FLOOR NOR A CEILING" verbatim, the
 24 sets, the population, the boards: limited measured, Brawl and Commander carried; the
 statuses: share, share_le, count_dist, mean, refill CARRIED; avg, kind_le, mv STATED, read
@@ -88,9 +105,9 @@ own turn:
 - which graveyard (`zone_whose`): yours `p = p_y`, `mix = mix_y`; theirs or a target
   player's `p = 1 - (1 - p_o)^n` (the caster picks the opponent), `mix_o`; any `p = 1 - (1 -
   p_y)(1 - p_o)^n`, the mix and count weighted by `p_y` and `n p_o` (independence stated);
-- the filter: a mana value bound reads `share_le[N]` and `kind_le[N]` (an X at
-  `costs.X_COST_VALUE`; a bound the file holds no cell for, the nearest, stated); any other
-  narrowing reads `share` and `kind`, marked stated, a ceiling; a noncreature put reads the
+- the filter (fix round 1, below): a mana value bound the file holds a cell for reads
+  `share_le[N]` and `kind_le[N]` with a count of one (an X at `costs.X_COST_VALUE`);
+  every other narrowing is UNSIZED with its word; a noncreature put reads the
   nonland-permanent supply (a ceiling, stated), events only;
 - how many, given at least one: one 1; "up to N" `E[min(N, X)]` from `count_dist`; "all" or
   "any number" the mean;
@@ -115,9 +132,11 @@ own turn:
 THE SWITCH: `arrivals_impact.TIMED` (True), and the keyword `arrivals(card, board,
 timed=False)`: the supply at the cast turn alone, `sum_a A(a) p(a) c(a)` (Q4's other reading).
 
-On Brawl and Commander the board's own arrival and reaches with limited's supply, CARRIED
-(the events' status), and limited's kind mix and rents (the presence's status STATED: the
-kind mix read low). A card's links add within an ability unit (the best mode) and over its
+On Brawl and Commander the board's own arrival and reaches with limited's supply, CARRIED,
+and limited's kind mix and rents (the kind mix STATED, read low). Each part's status is the
+worst of its inputs (fix round 1): the supply's, the delivered share's (STATED in
+`general_inputs.json`) and the condition value's for a conditional link (measured on card
+draw and removal, CARRIED here), so every sized part reads STATED on every board. A card's links add within an ability unit (the best mode) and over its
 abilities by `impact.best_by_ability`, as the graveyard number does.
 
 THE RECORD (`Arrived`): five parts, each a `Part(value, status, why)` (`yours_creature`,
@@ -131,7 +150,9 @@ A4)", "unsized: begins the game in play (slice A4)", "unsized: a put from your l
 (slice A5)", "unmeasured supply: a card in hand to put", "unsized: a one-shot used at
 another moment than its card's arrival", "unsized: cards a move took to exile first (their
 graveyard unread)", "unsized: a graveyard or another zone (the other zone's supply
-unread)", "unsized: a graveyard the link names no side for", "unsized: in no enters view".
+unread)", "unsized: a graveyard the link names no side for", "unsized: in no enters view",
+and since fix round 1 "unsized: a narrowing the supply does not read: <token>" and
+"unsized: every graveyard's cards (the design counts one graveyard)".
 
 ### What it does not count (the design's B5, each a guard with its test)
 
@@ -144,7 +165,7 @@ unread)", "unsized: a graveyard the link names no side for", "unsized: in no ent
 5. The life number and the boosts: the record holds events and a presence only.
 6. The two units: `worth` reads one of them, never their sum.
 
-### The census (`arrivals-number-a1/census.py`, `census.txt`, `census.csv`)
+### The census (`arrivals-number-a1/census.py`, `census.txt`, `census.csv`; as first built, before fix round 1)
 
 Over the whole bulk, 1,605 cards hold an enter link (721 played). 293 cards are sized
 (any part above 0 on Commander), 155 of them played (play weight 0.0121), 284
@@ -189,6 +210,57 @@ THE ABSURD LIST FOR THE OWNER (read from each card's text, `proof-kit card`):
   (the backlog's known wrong of the enter links).
 - Bringer of the Last Gift ("that weren't put there this way"): every creature card read.
 
+### Fix round 1 (the independent review, `drafts/review-arrivals-number-a1.md`; the coordinator's G192)
+
+The review: MERGE AFTER TEXT FIXES; all six of its hand values equal the code's; the file
+re-runs byte for byte; the guards hold. The coordinator took two of its points as code
+(G192: a figure is applied only inside the population it was measured on).
+
+1. A NARROWING THE SUPPLY CANNOT READ IS UNSIZED. The file answers "a graveyard holds a
+   creature card" (at a mana value bound 2..6 too) and the average creature card. A link
+   whose narrowing asks more reads 0 with "unsized: a narrowing the supply does not read:
+   <token>" (`arrivals_impact._bound`, by the link's `narrowed` tokens): a "this turn"
+   window (`ZoneChangedThisTurn`), a subtype, a name, a chosen type, a power, parity or
+   colour bound, a supertype, a card type, a mana value bound the file holds no cell for
+   (`Cmc:LE:1`, `Cmc:EQ:X`, `Cmc:LE:counted`), and a bound beside a count above one (the
+   count's distribution is every creature card's). This takes the place of the design's
+   B2.1 line "Any other narrowing (a subtype, a power bound, "nonlegendary") reads share and
+   kind, marked stated, as a ceiling". STAYS SIZED, each by a line of the design's B2.1:
+   "A mana-value bound reads share_le[N] and kind_le[N]" (Feed the Bog, Claim // Fame, at a
+   count of one); "A bound by X reads the stated X_COST_VALUE" (Black Sun's Twilight,
+   Confront the Past, Dune Drifter, Profane Command, Stir the Grave: one card, X at 3, a
+   cell the file holds); "A noncreature put ("return target artifact card") reads the
+   nonland-permanent supply (… any noncreature type as a ceiling, STATED)" (31 cards:
+   Argivian Restoration); and a link offering a creature or another type (11 cards: Beacon
+   of Unrest) reads the creature supply, a floor (its creature arm is inside the
+   population). THE MOVERS (`movers-fix1.txt`): the review's 60 sized cards (30 played)
+   that read a narrowing as the whole supply are reproduced; 55 of them (28 played) read 0
+   (Faith's Reward 15.79 points on Commander to 0, Haunting Voyage 22.01, Demigod of
+   Revenge 15.60, Back in Town 15.82, Rot Hulk 16.38, Persist 7.50), and 5 stay sized by
+   another link of theirs that names no narrowing (Graceful Restoration, One Last Job,
+   Relive the Past, Thwart the Grave, Unfinished Business); 12 more (8 played) read a bound
+   beside a count above one or a bound with no cell (Raise the Past, Return to the Ranks,
+   Dewdrop Cure, Ascend from Avernus, Orzhov Charm).
+2. THE STATUS LABEL. The 0.95 is `general_inputs.json`'s delivered share, measured for card
+   draw and STATED there for every board (the owner's G6); a part that multiplies it reads
+   the worst of its inputs (`life_impact.input_status`): every sized part, events and
+   presence, reads STATED on limited, Brawl and Commander (`Arrived.supply_status` keeps
+   the supply's own: measured on limited, carried elsewhere).
+3. "ALL" FROM ANY GRAVEYARD. The design's B2 gives no reading for every graveyard's cards
+   (its B2.1 reads "a graveyard"; its count is one graveyard's), so a link taking all or any
+   number of cards from any graveyard reads 0 with "unsized: every graveyard's cards (the
+   design counts one graveyard)", a listed known wrong: 5 cards (3 played: Rise of the Dark
+   Realms 16.84 to 0, Command the Dreadhorde 16.35 to 0, Breach the Multiverse; Ghouls'
+   Night Out, Open the Vaults). "Up to N" from any graveyard keeps one graveyard's count (a
+   floor).
+
+THE CENSUS AFTER THE ROUND (`census-fix1/census.txt`): 221 cards sized (116 played, play
+weight 0.0090; 215 Commander-legal), 72 fewer (39 played); 216 `reanimates` and 7
+`each_player_puts` links sized; 179 cards with a presence (97 played). The largest by
+presence on Commander: Orcus, Prince of Undeath 16.38; Eerie Ultimatum, Return to the Light
+Realms, Reunion of the House 16.18; Entreat the Dead, Pyrrhic Revival, Storm of Souls,
+Twilight's Call 15.82; Elemental Teachings 15.71 (the enter-link misread above).
+
 ### The hand values (`arrivals-number-a1/hand.py`, `hand-values.txt`, from the data files alone)
 
 Per seen copy, after the 0.95 (yours in cards; presence in points), timed (untimed):
@@ -225,51 +297,88 @@ reading is the presence column alone.
   differ; "QUICK READING: nothing the tuner reads moved, as far as a quick dump can see"
   (`impact.py` named unverified: it holds the new loader).
 - The standing checks (30098c3f): a/b PASS (40), c PASS.
+- FIX ROUND 1: lint, format, `uvx ty check src/` clean; the arrivals and coverage tests
+  pass, with five more mutations each caught (`mutations-fix1.txt`: an unread narrowing
+  read as the whole supply, a bound beside a count above one kept, a non-bound token read
+  as no narrowing, a part's status without its inputs', every graveyard's cards read as
+  one's); the whole mtg-utils suite 17,179 passed, 973 skipped, 1 failed
+  (`test_proof_kit.py::test_an_interrupt_keeps_the_lock_and_starts_nothing[2]`, the
+  backlog's known background-shell SIGINT cause; it passes alone, 3 passed); the whole
+  deck-forge suite 3,023 passed; the quick comparison against main 91cee327's baseline:
+  NUMBERS none moved, LINK FACTS 0, LANES 0, NEED PAGES 0 on both boards, "QUICK READING:
+  nothing the tuner reads moved, as far as a quick dump can see" (`impact.py` unverified:
+  the loader); the census re-run (`census-fix1/`) with its movers (`movers-fix1.txt`).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-1. A reanimation's own value is the AVERAGE creature card a graveyard holds; a reanimator
+1. TIMED assumes every copy is used on the first turn a target exists (it over-states how
+   early and how often), while the average-card rule under-states the target a player
+   waits for.
+2. On Commander the EVENTS are read on the board's own arrival while each arrival's worth
+   carries limited's: Reanimate's presence reads 8.358 points on Commander against
+   limited's 7.379 (haste carries its whole limited total, G190). The owner decided "own
+   timing, carried worth" (as built, 8.358); carrying limited's total (7.379) is no longer
+   open.
+3. Living Death, Living End and Scrap Mastery need the earlier move's origin zone as an
+   enter-link fact (0 with their word).
+4. The review's words (section K): "The events read the general delivered share (0.95),
+   which is STATED (the owner's G6): the events' status on limited should read stated, not
+   measured." (built in fix round 1: every part reads stated) "On Commander the presence
+   part reads Commander's arrival and reaches; the haste slice's precedent (G190) carried
+   limited's whole value: one reading for both." (item 2 above: both printed) "60 sized
+   cards (30 played) read a narrowing as the whole supply (a ceiling): they top the census
+   (Faith's Reward 15.79, Haunting Voyage 22.01 points on Commander) and count as covered;
+   a 'this turn', name or equality narrowing should read 0 with a word." (built in fix
+   round 1: 55 read 0, 5 stay sized by another link)
+5. A reanimation's own value is the AVERAGE creature card a graveyard holds; a reanimator
    deck's real targets are plan value. On Brawl and Commander the kind mix is limited's,
    STATED, read low; `best_INFO` is in the file and never read.
-2. The supply is "NEITHER A FLOOR NOR A CEILING": low for mills, surveil and discards on
+6. The supply is "NEITHER A FLOOR NOR A CEILING": low for mills, surveil and discards on
    the opponent's turn; high for graveyard exiles, delve and the opponents' unseen returns;
    most sets are apart by the line of 0.3 graveyard-moving uses a game.
-3. The presence is GROSS, an association with deck and pilot held, never a cause; on
+7. The presence is GROSS, an association with deck and pilot held, never a cause; on
    Commander limited's stock, carried, at Commander's own arrival turn.
-4. The timed reading takes a graveyard's holding as persistent (stated); the untimed
+8. The timed reading takes a graveyard's holding as persistent (stated); the untimed
    reading is 27% lower on Reanimate on limited (0.528 against 0.722).
-5. "Any graveyard" with several opponents takes the graveyards as independent (stated).
-6. A tapped arrival's lost blocking round, an attacking arrival's combat, a haste attack,
+9. "Any graveyard" with several opponents takes the graveyards as independent (stated).
+10. A tapped arrival's lost blocking round, an attacking arrival's combat, a haste attack,
    `leaves_with_it` stays: the stock read, marked.
-7. Opponents' arrivals: events only.
-8. Every narrowing but a mana value bound reads the whole supply (a ceiling): the absurd
-   list's subtype, name, "this turn" and equality cards read far above their text.
-9. "All creature cards from all graveyards" reads one graveyard's mean (low).
-10. An enter link that misreads its card is sized as read (Elemental Teachings, Ghouls'
-    Night Out, the untyped "under its owner's control").
+11. Opponents' arrivals: events only.
+12. A narrowing the supply does not read is unsized (fix round 1); reading it needs a
+    measurement of its own population ("this turn", a subtype, a name).
+13. "All creature cards from all graveyards" is unsized (fix round 1).
+14. An enter link that misreads its card is sized as read (Elemental Teachings; the
+    untyped "under its owner's control").
 
 ### What stays known wrong
 
 - Living Death, Living End and Scrap Mastery read 0 ("exiled first"): their put names cards
   an earlier move exiled from the graveyards; the link holds no fact for the zone they came
   from (a link fact of the enters family, a slice of its own).
-- The absurd list above; the backlog's enter-link misreads (the untyped "under its owner's
+- Rise of the Dark Realms and the other "all from every graveyard" cards: unsized (fix
+  round 1, item 3).
+- The absurd list above (its narrowing and every-graveyard cards now unsized); the backlog's enter-link misreads (the untyped "under its owner's
   control", the ten parked reanimations: Necromancy).
 - Feed the Bog's replicate copies are unread (one cast).
 - A "permanent card" put reads the creature supply (a floor for its other types).
 
 ### Coverage
 
-`proof-kit coverage --summary --against` main 8774b7af's baseline, on this slice's own full
-`--noneeds` dump with its coverage rows (`arrivals-number-a1/coverage-summary.txt`; the two
-dumps' rows from different coverage workers): 104 played nonland cards change class (0.61%
-of play weight), covered +74 cards (+0.47% of play weight) and none lost (49 unread to
-covered: Breach the Multiverse, Rise of the Dark Realms, Zombify; 25 partly to covered:
-Unearth, Glimpse the Core; 30 unread to partly: Bloodline Bidding, Feed the Bog). Nonland
-covered by a number 34.8% of cards (3,881) and 40.5% of play weight. On the Brawl board a
-sized link's input is the supply CARRIED (events only) or the presence STATED (the kind mix
-limited's, read low): every newly covered card is covered on a carried or stated input. The
-enter links this slice reads 0, by word, played cards: a repeating reanimation 114 (1.06%
-of play weight), a library put 93 (0.92%), a card returning itself 77 (0.70%), a one-shot at
-another moment 43 (0.51%), in no view 61 (0.32%), a card in hand 36 (0.26%), its own exile
-9, begins in play 11, a graveyard or another zone 3.
+AFTER FIX ROUND 1 (`arrivals-number-a1/coverage-summary-fix1.txt`): `proof-kit coverage
+--summary --against` main 91cee327's baseline, on this slice's own full `--noneeds` dump
+with its coverage rows (the two dumps' rows from different coverage workers): 75 played
+nonland cards change class (0.38% of play weight), covered +52 cards (+0.27% of play
+weight), none lost (35 unread to covered: Helping Hand, Zombify, Desertion, Brilliant
+Restoration; 17 partly to covered: Unearth, Nullpriest of Oblivion; 23 unread to partly:
+Feed the Bog, Sevinne's Reclamation). Nonland covered by a number 34.6% of cards (3,859)
+and 40.3% of play weight. The round's G192 and every-graveyard words take 22 cards and
+0.20 points of play weight from the first build's +74 (+0.47%). Every newly covered card is
+covered on a STATED input (fix round 1, item 2). The enter links read 0, by word, played
+cards: a repeating reanimation 114 (1.06% of play weight), a library put 93 (0.92%), a
+card returning itself 77 (0.70%), a one-shot at another moment 43 (0.51%), in no view 61
+(0.32%), a card in hand 36 (0.26%), its own exile 9, begins in play 11, every graveyard's
+cards 2 (0.08%), a graveyard or another zone 3, a narrowing the supply does not read 34
+cards across its tokens.
+
+AS FIRST BUILT (against main 8774b7af's baseline, `coverage-summary.txt`): covered +74
+cards (+0.47% of play weight).
