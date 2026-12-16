@@ -23,15 +23,16 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils._analysis.links.noncreature_impact import (
     ARM_DROPPED,
+    HELD,
     LAND_WORTH,
     LOYALTY,
     NO_BATTLE,
-    SPLIT,
     SWEEP_UNSIZED,
     TIMED_FLOOR,
     UNREAD,
     Admitted,
     counted_links,
+    link_removed,
     one_board,
     permanents_removed,
 )
@@ -49,38 +50,79 @@ def _within(got: float, hand: float) -> None:
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature", "status"),
-    [(LIMITED, 0.14270, 0.06445, "stated"), (COMMANDER, 0.39030, 0.12391, "stated")],
+    [(LIMITED, 0.24160, 0.06445, "measured"), (COMMANDER, 0.58055, 0.12391, "carried")],
 )
 def test_abrade_artifact_mode(board, artifact, creature, status):
     """ "Choose one — • Abrade deals 3 damage to target creature. • Destroy
     target artifact.": the artifact mode, a link the removal number does not
-    count, takes the share with an opposing nontoken artifact at each cast
-    turn, and the artifact creature past it (the run's union), which no
-    other number counts. On Commander one target is aimed among the three
-    opponents' boards: each share ``s`` read as ``1 - (1 - s)^3``, as the
-    removal number reads a timed kill over several opponents."""
+    count, a timed one-shot HELD for a target (the owner's decision: a
+    one-shot is timed): each seen copy cast on own turn c (the arrival row)
+    takes one where an opposing nontoken artifact exists on some own turn from
+    c on, at the instant window (``held``); the artifact creature past it, no
+    held reading measuring it, keeps the single-turn floor. On Commander one
+    target among the three opponents' boards: ``1 - (1 - h)^3``."""
     got = permanents_removed(test_card("Abrade"), board).theirs
     _within(got.kinds.artifact, artifact)
     _within(got.creatures.artifact, creature)
     assert got.kinds.enchantment == got.kinds.land == 0
-    # a one-shot read at its ordinary cast turn, not held for a target: a
-    # stated floor (the owner's decision: a one-shot is timed; CR 601.2c, a
-    # spell's targets are announced as it is cast)
     assert got.status == status
+    assert got.creatures_status == "stated"
+    assert HELD in got.words
+    # the creature part: the single-turn reading at its cast turn, a floor
     assert TIMED_FLOOR in got.words
 
 
-def test_disenchant_splits_one_target_over_the_kinds():
-    """ "Destroy target artifact or enchantment.": one permanent a cast, the
-    A/E union's share split artifact first; the A/E creatures past the union
-    by independence (stated)."""
+@pytest.mark.parametrize(
+    ("name", "board", "side", "artifact", "enchantment"),
+    [
+        # instants: the instant window
+        ("Disenchant", LIMITED, "theirs", 0.24160, 0.20466),
+        ("Disenchant", COMMANDER, "theirs", 0.58055, 0.21787),
+        ("Naturalize", LIMITED, "theirs", 0.24160, 0.20466),
+        # a sorcery: the start of own turn
+        ("Containment Breach", LIMITED, "theirs", 0.22957, 0.19543),
+        ("Containment Breach", COMMANDER, "theirs", 0.56405, 0.21841),
+        # a creature's own enters trigger: the start of own turn
+        ("Reclamation Sage", LIMITED, "theirs", 0.25351, 0.21404),
+        ("Reclamation Sage", COMMANDER, "theirs", 0.59609, 0.22774),
+    ],
+)
+def test_an_artifact_or_enchantment_removal_is_held(
+    name, board, side, artifact, enchantment
+):
+    """ "Destroy target artifact or enchantment." held for a target: the held
+    A/E union split, the artifact share first and the enchantment the union
+    less it; the moment by its speed; your own side on your own side's rows
+    (one board there). The A/E creatures keep the single-turn floor."""
+    got = getattr(permanents_removed(test_card(name), board), side)
+    _within(got.kinds.artifact, artifact)
+    _within(got.kinds.enchantment, enchantment)
+    assert got.status == ("measured" if board is LIMITED else "carried")
+
+
+def test_the_creatures_past_a_held_union_keep_the_floor():
+    """Disenchant's artifact and enchantment creatures: no held reading
+    measures them, so the single-turn reading at the cast turn, a stated
+    floor, as before the held reading."""
     got = permanents_removed(test_card("Disenchant"), LIMITED).theirs
-    _within(got.kinds.artifact, 0.14270)
-    _within(got.kinds.enchantment, 0.12261)
     _within(got.creatures.artifact, 0.05671)
     _within(got.creatures.enchantment, 0.01130)
-    assert got.status == "stated"
-    assert SPLIT in got.words
+    assert got.creatures_status == "stated"
+
+
+def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():
+    """ "When this creature enters, you may destroy target Equipment." (Acid Web
+    Spider): the held reading measures no Equipment alone (the owner's rule),
+    so the single-turn floor; an edict ("Each opponent sacrifices a
+    planeswalker" — Sheoldred's Edict) is no timed kill
+    (``impact._levelled``) and keeps it too."""
+    spider = permanents_removed(test_card("Acid Web Spider"), LIMITED).theirs
+    assert spider.kinds.artifact > 0
+    assert spider.status == "stated"
+    assert HELD not in spider.words
+    edict = permanents_removed(test_card("Sheoldred's Edict"), LIMITED).theirs
+    assert edict.status == "stated"
+    assert TIMED_FLOOR in edict.words
 
 
 @pytest.mark.parametrize(
@@ -130,8 +172,10 @@ def test_field_of_ruin_reads_a_nonbasic_land():
     share, about a third of any land's."""
     field = permanents_removed(test_card("Field of Ruin"), LIMITED).theirs.kinds.land
     strip = permanents_removed(test_card("Strip Mine"), LIMITED).theirs.kinds.land
-    assert 0.26 < field < 0.28
-    assert field < strip / 2
+    # held for a nonbasic land (its once-used ability a timed kill), against
+    # Strip Mine's any land, which no held reading measures (its floor)
+    assert 0.36 < field < 0.37
+    assert field < strip
 
 
 def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
@@ -148,7 +192,7 @@ def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
     assert link.arms_dropped == ("Land",)
     got = permanents_removed(card, LIMITED).theirs
     assert got.kinds.land == 0
-    assert 0.12 < got.kinds.artifact < 0.14
+    assert 0.25 < got.kinds.artifact < 0.26
     assert ARM_DROPPED in got.words
     # a dropped creature arm is the removal number's: its artifact and
     # enchantment arms stay read (Banishing Slash)
@@ -169,7 +213,10 @@ def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
 @pytest.mark.parametrize(
     ("board", "walkers", "battles", "artifact", "enchantment"),
     [
-        (LIMITED, 0.00315, 0.01059, 0.14329, 0.12145),
+        # limited: the held nonland noncreature union, its split stated
+        (LIMITED, 0.00995, 0.00441, 0.24325, 0.20614),
+        # Commander: battles carry nothing, and the held reading holds no
+        # union without them: the single-turn floor
         (COMMANDER, 0.00981, 0.0, 0.36136, 0.18743),
     ],
 )
@@ -320,7 +367,16 @@ def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
     theirs = {row["verb"]: row for _link, row in rows if row["side"] == "theirs"}
     assert theirs["Destroy"]["state"] == "sized"
     assert theirs["Destroy"]["input"] == "stated"
-    assert 0.20 < theirs["Destroy"]["value"] < 0.22
+    got = link_removed(
+        test_card("Abrade"),
+        next(lk for lk in counted_links(test_card("Abrade"), "theirs")),
+        BRAWL,
+        "theirs",
+    )
+    assert theirs["Destroy"]["value"] == pytest.approx(
+        got.kinds.total + got.creatures.total
+    )
+    assert got.kstatus == "carried"
     assert theirs["DealDamage"]["state"] == "sized"
     assert theirs["DealDamage"]["value"] == pytest.approx(
         im.card_link_impact(

@@ -50,11 +50,28 @@ takes one board's; one target its controller aims among several opponents'
 boards (a target, an edict of one target player's) reads each share ``s`` as
 ``1 - (1 - s)^opponents``, as the removal number reads a timed kill over
 several opponents (``Board.narrowing_basis``). A use that picks several
-targets is read as one (a floor). A one-shot its player times
-(``impact.timed``) is read at its ordinary cast turn, not held for a target:
-the owner's decision reads a one-shot TIMED (a targeted spell is cast with its
-target, CR 601.2c), and the share of games a target has appeared by each turn
-is unmeasured, so this reading is a STATED FLOOR (:data:`TIMED_FLOOR`).
+targets is read as one (a floor).
+
+A TIMED SINGLE-TARGET REMOVAL (``impact._levelled``, the removal number's own
+test for a timed kill: a one-shot its player times, no sweep, no edict) is
+HELD FOR A TARGET (the owner's decision: a one-shot is timed, cast on the
+first turn a target exists; a targeted spell is cast with its target, CR
+601.2c): each seen copy arriving on own turn c (the shared arrival,
+``impact.uses_by_turn``: it weighs reaching c) takes one permanent where a
+target of its kinds exists on SOME own turn from c on, the held share of
+``data/noncreature_supply.json`` (conditional on reaching c alone, so the
+game's length is counted once), at the moment its speed gives
+(``impact._at_instant_speed``: the instant window, else the start of own
+turn); a copy arriving past the held reading's last start turn reads that
+turn's share (:func:`held_board`). The held reading measures these unions
+alone: an artifact, an enchantment, the two together, a planeswalker, a
+nonbasic land, and every nonland noncreature kind together (its split
+stated); any other set of kinds (any land, a subtype, three kinds with a
+planeswalker, a battle on a carried board), an edict, a sweep and the
+artifact or enchantment creatures past a held union keep the single-turn
+share at the cast turn, a STATED FLOOR (:data:`TIMED_FLOOR`). An untimed use
+(a repeating trigger, a repeating activated ability) reads the single-turn
+share on each turn of use, measured.
 
 HOW OFTEN AND WHEN, and the chance a use happens, are the removal number's
 (reused, never cloned): ``impact.uses_by_turn`` over the card's readings
@@ -102,8 +119,10 @@ from mtg_utils._analysis.links.deaths import (
     leave_arms_read,
 )
 from mtg_utils._analysis.links.impact import (
+    _at_instant_speed,
     _at_its_rate,
     _chance,
+    _levelled,
     _readings,
     _spell_face,
     _turn_known,
@@ -227,6 +246,11 @@ AS_ONE = "stated: more than one target read as one (a floor)"
 CAPPED = "stated: a repeating use capped at the board's count at its last use"
 ONE_AMONG = "carried: one target among the opponents' boards, 1 - (1 - s)^opponents"
 TIMED_FLOOR = "stated: a floor: read at its cast turn, not held for a target"
+HELD = (
+    "measured: held for a target: the share of games a target appears from its turn on"
+)
+PAST_HELD = "a use past the held reading's last start turn reads that turn's held share"
+HELD_SPLIT = "stated: a held share split over kinds the held reading measures apart"
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
 #: Status ranks: the worst input wins.
@@ -451,6 +475,19 @@ class _Take(NamedTuple):
     creatures: Kinds
     status: str
     words: frozenset[str]
+    #: The kinds part's and the creatures part's own statuses where they
+    #: differ (a held reading: its kinds measured, its creatures a floor);
+    #: ``""``: :attr:`status`.
+    kstatus: str = ""
+    cstatus: str = ""
+
+
+def _kst(take: _Take) -> str:
+    return take.kstatus or take.status
+
+
+def _cst(take: _Take) -> str:
+    return take.cstatus or take.status
 
 
 def _worse(a: str, b: str) -> str:
@@ -622,6 +659,139 @@ def _uses(
     return out
 
 
+def _held_kind(got: Admitted) -> str | None:
+    """The held reading's kind (``data/noncreature_supply.json``'s ``held``)
+    for exactly the noncreature kinds ``got`` admits, read by their own
+    columns; ``None`` where the held reading measures no such union (any
+    land, a battle alone, a subtype: Equipment, Aura), which keeps the
+    single-turn reading."""
+    kinds = dict(got.kinds)
+    plain = all(column == _COLUMN[k] for k, column in kinds.items())
+    found = (
+        {
+            frozenset({"artifact"}): "art",
+            frozenset({"enchantment"}): "ench",
+            frozenset({"artifact", "enchantment"}): "ae",
+            frozenset({"planeswalker"}): "pw",
+            frozenset({"artifact", "enchantment", "planeswalker", "battle"}): "nlnc",
+        }.get(frozenset(kinds))
+        if plain
+        else None
+    )
+    if found is None and kinds == {"land": "land_nonbasic"}:
+        return "nonbasic"
+    return found
+
+
+def _held_cell(side: str, kind: str, moment: str, start: float) -> Mapping[str, Any]:
+    """The held cell from own turn ``start`` (clamped to the start turns the
+    reading measured)."""
+    first, last = supply()["held"]["starts"]
+    c = min(max(math.floor(start), int(first)), int(last))
+    return supply()["held"]["cells"][side][kind][moment][str(c)]
+
+
+def held_board(
+    link: DeathLink,
+    got: Admitted,
+    side: str,
+    start: float,
+    board: Board,
+    boards: int,
+    moment: str,
+) -> _Take | None:
+    """What one copy of a TIMED single-target removal (``impact._levelled``,
+    the removal number's own test for a timed kill) arriving on own turn
+    ``start`` takes when held for a target (the owner's decision: a one-shot
+    is timed): one permanent where a target of its kinds exists on SOME own
+    turn from ``start`` on, the held share (``held``), at ``moment`` (``start``
+    for a sorcery-speed use, ``instant`` for an instant-speed one); over
+    ``boards`` opponents' boards ``1 - (1 - h)^boards``. The held reading is
+    conditional on the game reaching ``start`` alone: the arrival that gives
+    ``start`` weighs reaching it, so the game's length is counted once. Its
+    artifact and enchantment creatures (no held reading measures them) keep
+    the single-turn reading, a stated floor. ``None`` where the held reading
+    holds no union for the link's kinds (:func:`_held_kind`)."""
+    carried = _board_status(board) != "measured"
+    if carried and any(k == "battle" for k, _c in got.kinds):
+        # battles carry nothing: the held union without them is one the
+        # held reading does not measure
+        return None
+    kind = _held_kind(got)
+    if kind is None:
+        return None
+    words = {HELD}
+    _first, last = supply()["held"]["starts"]
+    if start > last:
+        words.add(PAST_HELD)
+
+    def h(name: str) -> float:
+        return 1 - (1 - _held_cell(side, name, moment, start)["held"]) ** boards
+
+    status = "carried" if carried else "measured"
+    if carried:
+        words.add(FLOOR)
+    if boards > 1:
+        words.add(ONE_AMONG)
+    if got.dropped:
+        words.add(ARM_DROPPED)
+    if kind == "ae":
+        parts = {"artifact": h("art"), "enchantment": h("ae") - h("art")}
+    elif kind == "nlnc":
+        # the union measured whole; its split over kinds stated: the
+        # planeswalker, artifact and enchantment held shares, the battle the
+        # rest, scaled to the union
+        total = h("nlnc")
+        some = {
+            "planeswalker": h("pw"),
+            "artifact": h("art"),
+            "enchantment": h("ae") - h("art"),
+        }
+        some["battle"] = max(0.0, total - sum(some.values()))
+        scale = total / sum(some.values()) if sum(some.values()) else 0.0
+        parts = {k: v * scale for k, v in some.items()}
+        words.add(HELD_SPLIT)
+        status = _worse(status, "stated")
+    else:
+        parts = {next(k for k, _c in got.kinds): h(kind)}
+    creatures = Kinds()
+    cstatus = ""
+    if got.creatures:
+        single = one_board(link, got, side, start, board, boards)
+        creatures = single.creatures
+        cstatus = "stated"
+        words.add(TIMED_FLOOR)
+    return _Take(
+        Kinds(**parts),
+        creatures,
+        _worse(status, cstatus) if creatures.total else status,
+        frozenset(words),
+        kstatus=status,
+        cstatus=cstatus or status,
+    )
+
+
+def _use_take(
+    link: DeathLink,
+    got: Admitted,
+    side: str,
+    turn: float,
+    board: Board,
+    boards: int,
+    moment: str,
+    *,
+    held: bool,
+) -> _Take:
+    """One use on own turn ``turn``: held for a target (:func:`held_board`)
+    where ``held`` and the held reading reads its kinds, else the single-turn
+    share (:func:`one_board`)."""
+    if held:
+        got_held = held_board(link, got, side, turn, board, boards, moment)
+        if got_held is not None:
+            return got_held
+    return one_board(link, got, side, turn, board, boards)
+
+
 def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
     """One route's reading of ``link`` on ``side``: its uses times what each
     takes (:func:`one_board`, on each board it reaches), at the use's chance
@@ -636,8 +806,14 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
         if count <= 0:
             take = _Take(Kinds(), Kinds(), "", frozenset())
         elif known and by_turn:
+            moment = "instant" if _at_instant_speed(card, read) else "start"
+            held = _levelled(read, board)
+
             parts = [
-                (used, one_board(read, got, side, turn, board, boards))
+                (
+                    used,
+                    _use_take(read, got, side, turn, board, boards, moment, held=held),
+                )
                 for turn, used in by_turn
             ]
             take = _Take(
@@ -645,6 +821,8 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
                 sum((p.creatures.times(used) for used, p in parts), Kinds()),
                 _status(p.status for _u, p in parts),
                 frozenset().union(*(p.words for _u, p in parts)),
+                kstatus=_status(_kst(p) for _u, p in parts),
+                cstatus=_status(_cst(p) for _u, p in parts),
             )
         else:
             one = one_board(read, got, side, None, board, boards)
@@ -660,13 +838,19 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
         )
         if read.repeatable and by_turn:
             take = _capped(take, got, side, by_turn, board, players, boards)
-        if timed(read, board) and take.kinds.total + take.creatures.total:
-            # a one-shot its player times, read at its ordinary cast turn and
-            # not held for a target (the owner's decision: a one-shot is
-            # timed; the share of games a target has appeared by each turn is
-            # unmeasured): a stated floor
+        if (
+            timed(read, board)
+            and HELD not in take.words
+            and take.kinds.total + take.creatures.total
+        ):
+            # a one-shot its player times that the held reading does not read
+            # (a sweep, an edict, kinds it holds no union for): read at its
+            # ordinary cast turn and not held for a target, a stated floor
             take = take._replace(
-                status=_worse(take.status, "stated"), words=take.words | {TIMED_FLOOR}
+                status=_worse(take.status, "stated"),
+                words=take.words | {TIMED_FLOOR},
+                kstatus="",
+                cstatus="",
             )
         if (
             best is None
@@ -721,6 +905,7 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
     ceiling on the repeating reading (``impact._at_its_rate``)."""
     kinds, creatures = Kinds(), Kinds()
     status, words = "", frozenset[str]()
+    kstatus = cstatus = ""
     for weight, read in wait_routes(link, board, link.skip_wait):
         once = _reading(card, read, board, side)
         repeating = _at_its_rate(read, board)
@@ -734,10 +919,12 @@ def link_removed(card: dict, link: DeathLink, board: Board, side: Side) -> _Take
         kinds += once.kinds.times(weight)
         creatures += once.creatures.times(weight)
         status = _worse(status, once.status)
+        kstatus = _worse(kstatus, _kst(once))
+        cstatus = _worse(cstatus, _cst(once))
         words |= once.words
     if kinds.land:
         words |= {LAND_WORTH}
-    return _Take(kinds, creatures, status, words)
+    return _Take(kinds, creatures, status, words, kstatus, cstatus)
 
 
 def link_events(card: dict, link: DeathLink, board: Board, side: Side) -> float:
@@ -841,10 +1028,10 @@ def _side(
             kinds=own.kinds,
             creatures=own.creatures,
             alternative=other.kinds,
-            status=_status(t.status for t, _l in mine if t.kinds.total),
-            creatures_status=_status(t.status for t, _l in mine if t.creatures.total),
+            status=_status(_kst(t) for t, _l in mine if t.kinds.total),
+            creatures_status=_status(_cst(t) for t, _l in mine if t.creatures.total),
             alternative_status=_status(
-                t.status for t, _l in alternative if t.kinds.total
+                _kst(t) for t, _l in alternative if t.kinds.total
             ),
             words=tuple(
                 sorted(frozenset().union(*(t.words for t, _l in (*mine, *alternative))))
