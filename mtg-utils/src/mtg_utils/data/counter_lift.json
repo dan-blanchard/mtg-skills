@@ -1,0 +1,135 @@
+{
+ "cell_checks_INFO": [
+  "HARD mv 2: inputs 2 cards, the export's read 2",
+  "HARD mv 3: inputs 17 cards, the export's read 17",
+  "HARD mv 4: inputs 2 cards, the export's read 2",
+  "HARD mv 5: inputs 4 cards, the export's read 4",
+  "HARD mv 6: inputs 1 cards, the export's read 1",
+  "NARROWED mv 1: inputs 8 cards, the export's read 8",
+  "NARROWED mv 2: inputs 9 cards, the export's read 9",
+  "NARROWED mv 3: inputs 3 cards, the export's read 3",
+  "NARROWED mv 5: inputs 1 cards, the export's read 1",
+  "SOFT mv 1: inputs 5 cards, the export's read 3",
+  "SOFT mv 2: inputs 17 cards, the export's read 18",
+  "SOFT mv 3: inputs 1 cards, the export's read 3",
+  "MODAL mv 1: inputs 3 cards, the export's read 3",
+  "MODAL mv 2: inputs 6 cards, the export's read 6",
+  "MODAL mv 3: inputs 6 cards, the export's read 6",
+  "MODAL mv 4: inputs 3 cards, the export's read 3",
+  "MODAL mv 6: inputs 1 cards, the export's read 1",
+  "PERMANENT mv 1: inputs 3 cards, the export's read 3",
+  "PERMANENT mv 2: inputs 2 cards, the export's read 2",
+  "PERMANENT mv 3: inputs 4 cards, the export's read 4",
+  "PERMANENT mv 4: inputs 4 cards, the export's read 4",
+  "PERMANENT mv 5: inputs 1 cards, the export's read 1"
+ ],
+ "kept_with_a_cost_feature": [
+  {
+   "card": "Ertai's Scorn",
+   "feature": "a cost reduction of its own",
+   "group": "HARD",
+   "mv": "3"
+  },
+  {
+   "card": "Flare of Denial",
+   "feature": "an alternative cost",
+   "group": "HARD",
+   "mv": "3"
+  },
+  {
+   "card": "Ice Out",
+   "feature": "a cost reduction of its own",
+   "group": "HARD",
+   "mv": "3"
+  },
+  {
+   "card": "Force of Will",
+   "feature": "an alternative cost",
+   "group": "HARD",
+   "mv": "5"
+  },
+  {
+   "card": "Force of Negation",
+   "feature": "an alternative cost",
+   "group": "NARROWED",
+   "mv": "3"
+  },
+  {
+   "card": "Aurelia's Vindicator",
+   "feature": "an alternative cost of fewer mana: disguise",
+   "group": "OTHER",
+   "mv": "4"
+  },
+  {
+   "card": "Kappa Cannoneer",
+   "feature": "paid by other means: improvise",
+   "group": "OTHER",
+   "mv": "6"
+  },
+  {
+   "card": "Ancient Imperiosaur",
+   "feature": "paid by other means: convoke",
+   "group": "OTHER",
+   "mv": "7"
+  },
+  {
+   "card": "Tolarian Terror",
+   "feature": "a cost reduction of its own",
+   "group": "OTHER",
+   "mv": "7"
+  },
+  {
+   "card": "Kheru Spellsnatcher",
+   "feature": "an alternative cost of fewer mana: morph",
+   "group": "PERMANENT",
+   "mv": "4"
+  },
+  {
+   "card": "Daze",
+   "feature": "an alternative cost",
+   "group": "SOFT",
+   "mv": "2"
+  },
+  {
+   "card": "Spectral Denial",
+   "feature": "a cost reduction of its own",
+   "group": "SOFT",
+   "mv": "2"
+  },
+  {
+   "card": "Mystical Dispute",
+   "feature": "a cost reduction of its own",
+   "group": "SOFT",
+   "mv": "3"
+  }
+ ],
+ "left_out": {
+  "HARD": {
+   "4": {
+    "cards": [
+     "Brush Off",
+     "Out of Air"
+    ],
+    "seen_copies": 42452,
+    "why": "a cost reduction of its own"
+   }
+  },
+  "MODAL": {
+   "6": {
+    "cards": [
+     "Artistic Refusal"
+    ],
+    "seen_copies": 98477,
+    "why": "paid by other means: convoke"
+   }
+  }
+ },
+ "sources": {
+  "cost-features.jsonl": "a399e0c3654756eb7cd2c7e6659fd297836d58a79148febb27d1dc3848b5adf0",
+  "counterspell_inputs.json": "26eb634fde105609fdddf490ea0017e2a2ffe1feb020a084da41c707bfc4709a",
+  "export_groups.json": "53624cb15a5cd3a86dc8201cec11a34a95721f4d3a086c68eca3f2b33e28a32a",
+  "script": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/counter-number-c2/counter_lift.py"
+ },
+ "status": "derived: the card reads of slice C2's code over the run's export",
+ "what": "the lift model's known answer (the design's A2.1d): the (group, mana value) cells it leaves out, every card of the cell a card whose first castable turn is not its mana value (cast_turn.cost_feature); a cell with such a card among others is kept (listed in kept_with_a_cost_feature)"
+}

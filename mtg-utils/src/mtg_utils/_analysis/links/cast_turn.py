@@ -33,7 +33,7 @@ import math
 import re
 from typing import TYPE_CHECKING
 
-from mtg_utils._analysis.costs import effective_mana_value
+from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS, effective_mana_value
 from mtg_utils._card_ir.trees import phase_records_for, trees_for
 
 if TYPE_CHECKING:
@@ -164,6 +164,61 @@ def sweep_cast_turn(card: dict, link: DeathLink, board: Board) -> tuple[float, s
         if curve < printed:
             first, why = first - printed + curve, "a cheaper curve cost"
     return board.arrival.sweep_turn(first, delay), why
+
+
+#: The keyword alternative costs that pay for a cast (``AltCost.cost_kind``):
+#: CR 118.9, a cost "its controller may pay rather than paying the spell's mana
+#: cost" (foretell's cast, web-slinging, evoke ...), and suspend's exile, a
+#: special action (CR 116.2f), to cast it free later.
+_ALT_PAYMENT_KINDS = frozenset({"alternative", "special_action"})
+
+
+def _root_alternative_cost(card: dict) -> bool:
+    """Whether the card's phase record offers an alternative cost at its root
+    (``casting_options``, ``kind='AlternativeCost'``, CR 118.9): a pitch, Force
+    of Will's "pay 1 life and exile a blue card from your hand rather than pay
+    this spell's mana cost", Daze's "return an Island you control to its
+    owner's hand"."""
+    for rec in phase_records_for(str(card.get("oracle_id") or "")):
+        for option in rec.get("casting_options") or ():
+            if isinstance(option, dict) and option.get("kind") == "AlternativeCost":
+                return True
+    return False
+
+
+def cost_feature(card: dict) -> str:
+    """The cost feature that can move ``card``'s first castable turn off its mana
+    value, ``""`` for none (the counter number's not-lifted cards, the design's
+    A2.1d): a keyword that pays the cost by other means
+    (:data:`costs.SELF_PAYING_KEYWORDS`: convoke, CR 702.51a; delve, 702.66a;
+    improvise, affinity, emerge), a card-root alternative cost (a pitch), or a
+    keyword alternative cost of fewer mana than its mana value
+    (``card_alt_costs``: foretell's cast, CR 702.143a; web-slinging; evoke;
+    suspend), or a cost reduction of its own (``commander_cost
+    .read_self_discount``, priced or not: Mystical Dispute's "costs {2} less to
+    cast if it targets a blue spell"). A dearer one (overload) leaves it at its
+    mana value."""
+    from mtg_utils import commander_cost
+
+    trees = trees_for(dict(card))
+    keywords = sorted({k for tree in trees for k in tree.card_keywords})
+    paying = [k for k in keywords if k in SELF_PAYING_KEYWORDS]
+    if paying:
+        return f"paid by other means: {paying[0].lower()}"
+    if _root_alternative_cost(card):
+        return "an alternative cost"
+    printed = float(card.get("cmc") or 0)
+    for tree in trees:
+        for alt in tree.card_alt_costs:
+            if (
+                alt.cost_kind in _ALT_PAYMENT_KINDS
+                and _cost_value(str(alt.cost)) < printed
+            ):
+                return f"an alternative cost of fewer mana: {alt.kind}"
+    discount = commander_cost.read_self_discount(card)
+    if discount not in (commander_cost.STATUS_NONE, commander_cost.STATUS_NO_IR):
+        return "a cost reduction of its own"
+    return ""
 
 
 def miracle_cost(card: dict) -> float | None:

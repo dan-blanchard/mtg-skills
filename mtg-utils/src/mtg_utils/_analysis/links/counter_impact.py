@@ -1,7 +1,9 @@
 """The counterspell number: the opposing spells a card is expected to stop over a
 game, per seen copy, kept as EVENTS (ADR-0070's amendment "the counterspell
 number: its inputs and the limited read"; the design
-``drafts/design-counter-and-arrivals-numbers.md`` PART A, slice C1).
+``drafts/design-counter-and-arrivals-numbers.md`` PART A, slice C1; its
+lift on Brawl and Commander, the amendment "the counterspell number lifted",
+slice C2).
 
 CR 701.6a: "To counter a spell or ability means to cancel it, removing it from
 the stack. It doesn't resolve and none of its effects occur." A countered spell
@@ -41,7 +43,9 @@ measured on), and in the PERMANENT group a counter that goes off
 once, as a flash permanent is cast or enters (``CounteringLink.flash`` and the
 link's delivery). Every other link reads 0 with its word (:data:`WORDS`), and on
 a board the inputs file does not mark measured (Brawl, Commander) every link
-does (:data:`LIFTED`: slice C2).
+does (:data:`LIFTED`: slice C2). The lift's model and its known answer
+(:func:`model_casts`, :func:`lift`, :func:`model_known_answer`; slice C2) are
+built; no part reads them yet.
 
 Read by nothing. This module holds no number but 0 and 1: every value comes
 from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`).
@@ -49,7 +53,9 @@ from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`).
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links.countering import (
@@ -57,7 +63,7 @@ from mtg_utils._analysis.links.countering import (
     CounteringLink,
     card_countering_links,
 )
-from mtg_utils._analysis.links.impact import counter_input, printed_value
+from mtg_utils._analysis.links.impact import LIMITED, counter_input, printed_value
 from mtg_utils._analysis.links.labels import counters_a_spell, counters_hard
 from mtg_utils._card_ir.trees import trees_for
 
@@ -208,13 +214,17 @@ def counter_group(card: dict) -> str:
 
 @dataclass(frozen=True)
 class Curve:
-    """Casts per seen copy by own turn, which curve it is, its status, marks."""
+    """Casts per seen copy by own turn, which curve it is, its status, marks;
+    beside it the same seen copies' inflow (the share first castable on each
+    own turn) and the share never castable, which only the lift reads."""
 
     opp: Mapping[str, float]
     own: Mapping[str, float]
     kind: str
     status: str
     marks: tuple[str, ...] = ()
+    inflow: Mapping[str, float] = MappingProxyType({})
+    never: float = 0
 
 
 def _measured_board(board: Board) -> bool:
@@ -252,23 +262,198 @@ def own_card(card: dict) -> tuple[str, Mapping[str, Any]] | None:
     return None
 
 
+def pooled_cells(group: str, cells: Sequence[str]) -> Curve:
+    """The (group, mana value) ``cells``' curves and inflow pooled, each cell
+    weighted by its seen copies (``kind`` ``"cells"``, status ``carried``)."""
+    entry = counter_input()["groups"][group]
+    weights = {mv: entry["by_mv"][mv]["seen_copies"] for mv in cells}
+    total = sum(weights.values())
+
+    def pool(field: str, source: str) -> dict[str, float]:
+        got: dict[str, float] = {}
+        for mv, weight in weights.items():
+            row = entry[source][mv]
+            for turn, value in row[field].items():
+                got[turn] = got.get(turn, 0) + value * weight / total
+        return got
+
+    never = sum(
+        entry["inflow_by_mv"][mv]["never_castable"] * weight / total
+        for mv, weight in weights.items()
+    )
+    return Curve(
+        pool("opp_casts", "by_mv"),
+        pool("own_casts", "by_mv"),
+        "cells",
+        CARRIED,
+        inflow=pool("a", "inflow_by_mv"),
+        never=never,
+    )
+
+
 def curve_of(card: dict, group: str, value: int) -> Curve:
     """The curve rule (a) picks: the card's own, a supported (group, mana
-    value) cell, else the group's pooled curve."""
+    value) cell, else the group's pooled curve; each with its own seen copies'
+    inflow (the pooled curve's: every cell's, by seen copies)."""
     entry = counter_input()["groups"][group]
     own = own_card(card)
     if own is not None:
         measured_as, found = own
         marks = () if measured_as == group else (f"measured as {measured_as}",)
-        return Curve(found["opp_casts"], found["own_casts"], _OWN, MEASURED_OWN, marks)
+        return Curve(
+            found["opp_casts"],
+            found["own_casts"],
+            _OWN,
+            MEASURED_OWN,
+            marks,
+            found["inflow"]["a"],
+            found["inflow"]["never_castable"],
+        )
     marks: tuple[str, ...] = ()
     if card.get("layout") in _TWO_FACED_LAYOUTS:
         marks = (TWO_FACED,)
     cell = entry["by_mv"].get(str(value))
     if group != PERMANENT and cell is not None and cell_supported(cell):
-        return Curve(cell["opp_casts"], cell["own_casts"], "cell", CARRIED, marks)
+        inflow = entry["inflow_by_mv"][str(value)]
+        return Curve(
+            cell["opp_casts"],
+            cell["own_casts"],
+            "cell",
+            CARRIED,
+            marks,
+            inflow["a"],
+            inflow["never_castable"],
+        )
     pooled = entry["pooled"]
-    return Curve(pooled["opp_casts"], pooled["own_casts"], "pooled", CARRIED, marks)
+    cells = pooled_cells(group, tuple(entry["by_mv"]))
+    return Curve(
+        pooled["opp_casts"],
+        pooled["own_casts"],
+        "pooled",
+        CARRIED,
+        marks,
+        cells.inflow,
+        cells.never,
+    )
+
+
+# ── the lift (slice C2) ───────────────────────────────────────────────────────
+
+
+def _turns() -> range:
+    """The own turns the curves run over (``meta.turns``)."""
+    turns = counter_input()["meta"]["turns"]
+    return range(turns["first"], turns["last"] + 1)
+
+
+def _reach(board: Board, turn: int) -> float:
+    """The share of the board's games that reach own turn ``turn``; past the
+    board's table none (the reading that reproduces the builder's known answer
+    of slice C1 exactly)."""
+    return board.reaches[turn] if 0 <= turn < len(board.reaches) else 0
+
+
+def _round_pieces(group: str, turn: int) -> Mapping[str, float]:
+    """The group's by-own-turn pieces (``by_own_turn``: open mana, opportunity,
+    use) for ``turn``: its row, the last row for every turn past it (``12 =
+    12+``), the first row for a turn before it (HARD has no own turn 1: it
+    reads turn 2's)."""
+    rows = counter_input()["groups"][group]["by_own_turn"]
+    turns = sorted(int(t) for t in rows)
+    at = min(max(turn, turns[0]), turns[-1])
+    return rows[str(at)]
+
+
+def own_on(curve: Curve, board: Board, turn: int) -> float:
+    """Limited's own-turn casts on ``turn`` on ``board``: as measured on the
+    measured board, else rescaled by the reaches (stated, the design's A2.1b:
+    ``C_own^B(t) = C_own^L(t) . R_B(t) / R_L(t)``; none where limited's games
+    never reach the turn)."""
+    got = curve.own.get(str(turn), 0)
+    if _measured_board(board):
+        return got
+    limited = _reach(LIMITED, turn)
+    return got * _reach(board, turn) / limited if limited else 0
+
+
+def model_casts(group: str, curve: Curve, board: Board) -> float:
+    """The model's opponent-turn casts per seen copy over a game on ``board``
+    (the design's A2.1 recursion), on ``curve``'s inflow and own-turn casts:
+    per own turn t, the copies held ``H(t) = max(0, H(t-1) - C_opp(t-1) -
+    C_own(t)) . R(t)/R(t-1) + a(t)``, cast on the opponents' turns after it
+    with the chance ``q(t) = s(t) . (1 - (1 - pi(t) . u(t))^n)`` (open mana once
+    a round, at least one of the round's ``n`` opponent turns offering a target
+    it is used on; the copy is used at most once), ``C_opp(t) = H(t) . q(t)``."""
+    held = 0.0
+    cast = 0.0
+    total = 0.0
+    for turn in _turns():
+        before = _reach(board, turn - 1)
+        kept = max(0.0, held - cast - own_on(curve, board, turn))
+        held = kept * (
+            _reach(board, turn) / before if before else 0
+        ) + curve.inflow.get(str(turn), 0)
+        pieces = _round_pieces(group, turn)
+        target = pieces["opportunity"] * pieces["use_floor"]
+        cast = held * pieces["open_share"] * (1 - (1 - target) ** board.opponents)
+        total += cast
+    return total
+
+
+def lift(group: str, curve: Curve, board: Board) -> float:
+    """The model's ratio of ``board`` to limited on ``curve``'s inflow, the same
+    pieces (the design's A2.1b, ``lambda_B``): only the ratio is read, never the
+    model's level."""
+    base = model_casts(group, curve, LIMITED)
+    return model_casts(group, curve, board) / base if base else 0
+
+
+@functools.cache
+def lift_cells() -> Mapping[str, Any]:
+    """``data/counter_lift.json`` (written by ``~/mtg/tuner-work/cause-graph/
+    impact/counter-number-c2/counter_lift.py`` from the inputs file and the
+    card reads, each named with its sha256): the (group, mana value) cells the
+    model's known answer leaves out, every card of the cell a not-lifted one
+    (the design's A2.1d: Artistic Refusal's convoke)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/counter_lift.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def model_known_answer(group: str) -> tuple[float, float]:
+    """The model's known answer on its own ground (limited, one opponent,
+    limited's reaches), pooled by group over the group's cells less those
+    :func:`lift_cells` leaves out: (rebuilt opponent-turn casts per seen copy,
+    measured)."""
+    out = lift_cells()["left_out"].get(group, {})
+    cells = pooled_cells(
+        group,
+        tuple(mv for mv in counter_input()["groups"][group]["by_mv"] if mv not in out),
+    )
+    return model_casts(group, cells, LIMITED), sum(cells.opp.values())
+
+
+def lift_mark(group: str) -> str:
+    """The lifted part's mark: the group's known answer (the design's A2.1d)."""
+    rebuilt, measured = model_known_answer(group)
+    return f"lifted: model off by {rebuilt / measured - 1:+.1%} on limited"
+
+
+def lifted_casts(group: str, curve: Curve, board: Board) -> tuple[float, float, bool]:
+    """(opponent-turn, own-turn) casts per seen copy on ``board``: limited's
+    opponent-turn casts times :func:`lift`, its own-turn casts rescaled by the
+    reaches; both scaled down together where they pass the cap ``1 -
+    never_castable`` (the third: whether they did)."""
+    opp = sum(curve.opp.values()) * lift(group, curve, board)
+    own = sum(own_on(curve, board, turn) for turn in _turns())
+    cap = 1 - curve.never
+    if opp + own > cap:
+        scale = cap / (opp + own)
+        return opp * scale, own * scale, True
+    return opp, own, False
 
 
 # ── one link ───────────────────────────────────────────────────────────────────
@@ -450,10 +635,18 @@ __all__ = [
     "curve_of",
     "face_value",
     "group_of_links",
+    "lift",
+    "lift_cells",
+    "lift_mark",
+    "lifted_casts",
     "link_measured",
     "link_parts",
     "link_word",
     "link_word_alone",
+    "model_casts",
+    "model_known_answer",
     "own_card",
+    "own_on",
+    "pooled_cells",
     "spells_stopped",
 ]
