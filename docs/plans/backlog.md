@@ -68,22 +68,41 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
-- **The enters family's links: what the first slice left (ADR-0070's amendment "the
-  enters family's links").** BEFORE THE ARRIVALS NUMBER READS `lasts`, `count`, `zone_whose` OR `under` (the review's list, the amendment's last section): unearth's delayed exile and haste unread (Dregscape Zombie); until-leaves returns of cards exiled from a graveyard declined as blinks (Underworld Sentinel, Trove Warden); Kamahl's Druidic Vow declined as land-only; Genesis Wave's two links; Animate Dead's `lasts`; Narcomoeba repeatable; "up to two" miscounted (Tooth and Nail); `zone_whose` on Cauldron's Gift and Tempt with Immortality; Fake Your Own Death; `under` on Arcum Dagsson, Open the Vaults and Abduction; ten parse gaps (Necromancy, Patriarch's Bidding, Can't Stay Away); Gisa and The Darkness Crystal in no view; two test gaps (Living Death out of `reanimates`; the opponent filter of `graveyard_recursion`); the views by the coordinator's G179 (an each-player view; library searches out of `cheats_in`). The mana family misses land puts beyond the seek cards: another player's land (Path to Exile), a land from hand (Back-Alley Gardener), a land returning itself (Drownyard Temple). Built and read by nothing: `links/enters.py`, the views
-  `reanimates`, `returns_itself`, `cheats_in`, `begins_in_play`. Next: the supply
-  measurement and the arrivals number (the design
-  `~/mtg/tuner-work/cause-graph/drafts/design-zone-moves.md`, slices 3 and 4). The mana
-  family misses the seek-a-land puts (Spirited Simulacrum, Worldweave, Song of Seasons:
-  `Seek` unread in `mana.py`, and the put after it names its card by an untyped
-  `ParentTarget`); 40 land-only puts have no mana link by the census's loose test
-  (`~/mtg/tuner-work/cause-graph/impact/enter-links/census/census.txt`). Known wrong: an
-  untyped "under its owner's control" read `you` (Abduction, Gift of Immortality); Animal
-  Magnetism's put typed from the graveyard; "the rest onto the battlefield" after a split
-  (Elemental Teachings); Chaos Warp's owner's put read `under` `you`; 119 links with
-  `from_zone` `unread`; ninjutsu and other keyword puts with no link; parked recursions
-  (All Hallow's Eve, Grusilda, Monster Masher, Revivify, Venerable Warsinger). The five odd
-  offers, each with both readings in the amendment, for the coordinator; no lane key
-  switched (the amendment's lane-against-view table).
+- **The enters family's links: what is left (ADR-0070's amendments "the enters family's
+  links" and "the enter links: the review's faults fixed at their cause").** Built and
+  read by nothing: `links/enters.py`, the views `reanimates`, `returns_itself`,
+  `cheats_in` (the hand), `puts_from_library`, `each_player_puts`, `returns_its_exile`,
+  `begins_in_play`. Next: the supply measurement and the arrivals number (the design
+  `~/mtg/tuner-work/cause-graph/drafts/design-zone-moves.md`, slices 3 and 4). Stopped on
+  in the fix slice, each with what blocks it in its amendment:
+  - the untyped "under its owner's control" (Open the Vaults, Abduction, Gift of
+    Immortality): phase's own form exists (`enters_under` `ParentTargetOwner`), but a
+    `misparsed_shapes` row writing it would move the recursion lanes (a scored slice);
+  - ten parse gaps (Necromancy, Can't Stay Away, Custodi Soulcaller, Legion's Chant,
+    Perennial Gravewarden, Nether Shadow, Patriarch's Bidding, Necromantic Selection,
+    Krovikan Vampire, Revival Experiment);
+  - Gemstone Caverns: a land-only put, the mana family's;
+  - Salvation Colossus' unearth paid in energy, which phase leaves untyped.
+
+  Known wrong:
+  - Animal Magnetism's put typed from the graveyard;
+  - "the rest onto the battlefield" after a split (Elemental Teachings);
+  - Chaos Warp's owner's put read `under` `you`;
+  - links with `from_zone` `unread`;
+  - ninjutsu and other keyword puts with no link;
+  - parked recursions (All Hallow's Eve, Grusilda, Monster Masher, Revivify, Venerable
+    Warsinger);
+  - a linked return of permanents exiled from the battlefield by a cost or by another
+    trigger than the card's own leaving reads as this family's (Mechtitan Core, Vault
+    13: Dweller's Journey);
+  - Caldera Breaker's linked cards are lands whose type sits on the exile.
+
+  The mana family misses land puts (`~/mtg/tuner-work/cause-graph/impact/enter-links/census/census.txt`):
+  - the seek-a-land puts (Spirited Simulacrum, Worldweave, Song of Seasons: `Seek` unread
+    in `mana.py`, and the put after it names its card by an untyped `ParentTarget`);
+  - another player's land (Path to Exile);
+  - a land from hand (Back-Alley Gardener);
+  - a land returning itself (Drownyard Temple).
 - **The counter family's links: what is left (ADR-0070's amendments "the counter
   family's links" and "the counter links: the review's faults fixed at their cause").** From the fix slice's verification: a printed ward whose cost phase parks has no link (Auntie Ool, Cursewretch; Axebane Ferox; Titania, Rugged Rumbler); Denied!, Equinox and Grimoire Thief stay in `counters_hard`; Diffusion Sliver's lost subtype; a link's `arms` are a union for the number. A shared fix of `deaths._narrowing` for `Or` targets would move 92 cards' leave links (`~/mtg/tuner-work/cause-graph/impact/counter-link-fixes/or-shared-fix.txt`: Airship Crash, Boseiju, Atraxa's Fall): a scored removal slice of its own.
   Built and read by nothing: `links/countering.py`, the views `counters_a_spell`,
