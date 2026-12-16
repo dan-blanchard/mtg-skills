@@ -240,12 +240,25 @@ player to expect; at the review's frozen copy, before the fix round):
   on Commander: the curse taxes the enchanted player, not you).
 - Change the Narrative and The Ur-Sphinx: the narrow rate over-reads a rare type (the
   rate's population, first above).
+- `group()` takes `Non:Creature` as broad but `Non:Artifact` as narrow: Lodestone
+  Golem's tax reads -0.69 where a nonartifact share of 0.7 to 0.9 gives -1.1 to -1.4.
+- A symmetric tax charges your own casts at the group's rate whatever the deck holds
+  (Gloom -3.22 though a Gloom deck casts few white spells).
+- Acolyte of Bahamut's grant needs your commander on the battlefield, unread.
+- THE NEXT SLICE HOLDS THE ABSURD TAXES BY STRUCTURE (the verification's
+  recommendation): a TAX_YOURS is unsized with a word where the card makes a card-name
+  choice and the cost link holds no name narrowing (Disruptor Flute, Curse of
+  Silence), or the card is an Aura that enchants a player (Curse of Silence: the
+  enchanted player is taxed); Defense Grid's dropped "except during its controller's
+  turn" has no mark in the tree and stays known wrong (-8.32) until a tree row closes
+  it. Until then Curse of Silence counts as covered in the coverage query on a value
+  known wrong.
 - price the 361 self-discounts nothing prices, where they matter;
 - STATE the worth of a mana saved (counted apart).
 
 ### Fix round (2026-12-16; the coordinator's G188 on the review's B to G)
 
-Commits 80bde902, 994603b9, 7c02fa9c, 9b129fe2. Nothing reads the number.
+Commits 9965e14b, 00b2b8dd, 30c11e0d, de702310 (as rebased onto main `f2fd9921`). Nothing reads the number.
 
 1. *A symmetric tax costs you too.* A tax whose link reaches every player
    (`symmetric`) now has a TAX_YOURS part, sized as a tax on you alone: negative, at
@@ -303,4 +316,29 @@ Commits 80bde902, 994603b9, 7c02fa9c, 9b129fe2. Nothing reads the number.
 - `taxes_opponents` links: 20 stated (their TAX_YOURS), 62 unsized.
 
 **The proof:** 31 tests; 8 scripted mutations for the round, each failing its test
-(`mutations-fix.txt`).
+(`mutations-fix.txt`) (the cost family is not in the proof kit's link-facts dump; its
+facts are compared by the census before and after).
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-cost-number.md`) with five hand recomputations
+  and its verification of the fix round, by a reviewer who did not write the slice: MERGE
+  AFTER TEXT FIXES both times, the wording applied. The reviewer's hand ranges on
+  Commander beside the code: Ruby Medallion 1.40 to 2.08 against 1.139 (low); Goblin
+  Warchief 0.60 to 0.86 against 0.736; Helm of Awakening 2.3 to 2.8 against 2.772 (yours
+  alone); Thalia, Guardian of Thraben -1.1 to -1.7 against -1.80; Sphere of Resistance
+  -2.7 to -4.0 against -2.77; Lodestone Golem -1.1 to -1.4 against -0.69 (low); Highspire
+  Bell-Ringer 0.41 to 0.68 against 0.736. Every value is STATED on a carried rate and
+  mis-sizes as the first item of "BEFORE ANYTHING READS THIS NUMBER" says; the measurement
+  that replaces the rate (your own casts per turn by kind, `impact/own-cast-rates/`) is
+  running as this merges.
+- The merge gate on `add987fd` (on main `f2fd9921`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447
+  cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland cards covered by a number 32.8% to 33.5% of cards
+  (3,657 to 3,729) and 38.2% to 39.4% of play weight: 72 cards newly covered (62 from
+  partly, 11 from unread: the five Medallions), all on stated inputs, none leaving; one
+  land. A card's own discount stays "a link no number counts" (the coordinator's G187).
+- Nothing reads `mana_saved`.
+
