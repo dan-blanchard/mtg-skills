@@ -38,6 +38,8 @@ uv run proof-kit adopt <old kit's baseline> ...    # copied into this root's bas
 uv run proof-kit cleanup <dir in the root>... [--baseline <tree>]... [--delete]
 uv run proof-kit card "<name>" "<name>" ...        # oracle text and rulings (below)
 uv run proof-kit kithash
+uv run proof-kit coverage <dump> [--pool <pool>] [--against <dump>] [--attribute]
+uv run proof-kit coverage-rows <source> <dump>    # the coverage rows of a finished dump
 uv run precon-score quick <run> <commit> <base run>
 uv run precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
 uv run precon-score diff <a misses.json> <b misses.json> [--keys k1,k2]
@@ -199,6 +201,7 @@ trial of main against the last run of the old scripts in the fresh root changed 
 | `DONE` | a finished FULL dump (never written by a quick dump) |
 | `QUICK` | a quick dump's report; its `KITHASH` is then `QUICK-not-a-full-dump:<kit hash>` |
 | `COMMIT` | a baseline's commit (always written once the folder is stamped) |
+| `COVERHASH` | the coverage rows' worker (`workers/coverage.py`), sha1 of its bytes: the rows are a readout beside a finished dump, outside `KITHASH` (below, "Coverage") |
 | `ADOPTED` | a baseline copied from an older kit, and the proof that allowed it |
 
 A dump REFUSES: a source of no tree (above); a cache missing the target's phase data
@@ -225,6 +228,7 @@ differs from the baseline's. `verdict` says PROOF NOT VALID on a side with no `D
 | `linkvals.jsonl.gz` | `linkvals.py` (full dumps only) | one card per line: each COUNTED link's own number per board (removal per side), keyed by its index in `facts.jsonl.gz` (its docstring lists what only a private function reaches) |
 | `poolx.json` | `poolx.py` (full dumps only) | one card: the removal number as the need reads call it, per board: `any`, `theirs_dies`, `yours_dies`, `any_dies`, `theirs_blinks`, `yours_blinks`, `any_blinks` |
 | `needs.json.gz` / `needs-brawl.json.gz` | `needs.py` (+ `needs_merge.py`) | every Commander (Historic Brawl) commander's link needs, and per distinct need its page in order and every computed card's row `[satisfies, weak, strength, breadth, impact]` |
+| `coverage.jsonl.gz` | `coverage.py` (after a finished dump; not compared by the verdict) | one card per line: one row per ability unit with the links each family builds from that unit's own instructions and each link's Brawl-board number and status (below, "Coverage") |
 
 ## The verdict
 
@@ -432,6 +436,91 @@ run catches each because it recomputes every row of every page from the head's c
    its statement structure makes it refuse too. `needs_quick.py` and `quick.py` are in
    KITHASH since the in-repo kit's fix round 1: an edit to either changes it.
 
+
+## Coverage (`proof-kit coverage`)
+
+The owner's finish line for the value's data sources (2026-12-15): every ability of every
+PLAYED card is COVERED, that is it has a link with a number in some family, or it is on the
+short reviewed NO-VALUE list; a stated number counts, counted apart. A one-off census
+measured it once (`~/mtg/tuner-work/cause-graph/drafts/coverage-census.md`, checked by
+`check-coverage-census.md`); this is that census as a query over every full dump.
+
+**The rows.** After a finished dump (`dump`, `baseline`; or `coverage-rows <source>
+<dump>` for a dump made before) the kit runs `workers/coverage.py` on the same source and
+writes `coverage.jsonl.gz`, stamped `COVERHASH` and recorded in `MADE`. Neither is in
+`KITHASH`, and the verdict reads neither: a readout, so a change to the rows' worker
+invalidates no baseline, and the existing files of a dump are untouched. One line per card
+(every card the bulk holds), one row per ABILITY UNIT: an `AbilityUnit` of a face's
+`ConceptTree` (one entry of phase's abilities, a spell's instructions or one mode of it, an
+activated ability, a trigger, a static, a replacement, or a keyword's own payload), keyed
+`<face>|<index in tree.units>`, the key the card-draw, life, countering and enters links
+carry. A row holds the unit's phase tags (effects, statics, costs, every typed tag), its
+static, trigger or replacement mode and event, its affected filter, its zone moves,
+phase's "CR 702.N" marker of a unit built for a keyword, its parked clauses, phase's
+unparsed conditions placed on it, its waits, and for each family the links built from that
+unit's own instructions, each with its role (`cost` where it reads a payment of the
+ability, else `effect` or a static's `static`), its number on the Brawl board, `state` (`sized`, `unsized` with the
+family's word, `no number`), its first count-once word, and `input` (the worst input the
+family's own note says the number read: card draw and life note theirs; the removal, mana
+and token numbers note none, so their `input` is empty). A printed keyword is one more
+ability of its face; a made token's links go to the unit that makes it; a link that names
+no unit (a granted keyword's, a rule's) is listed as `unplaced`.
+
+**The registry** is `FAMILIES` in `workers/coverage.py`: one `Family` row per family, its
+link function, its counted links and number function (or none), its input reader, its
+unit reader and its role reader. The next family is one row, e.g.
+`Family("graveyard", built=lambda card, _side: gm.card_graveyard_links(card))` for a family
+whose links carry `unit` and have no number yet; its number joins the row as `counted=` and
+`value=`. Two families name no unit, so the worker places them: a mana link by its ability
+key (the key's units, the one typing its verb first), a token link by the units' own token
+walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
+
+**The classification** (`_proof_kit/coverage.py`, `classify`: a pure function of one
+card's rows) puts each ability in the first class that applies: **A** a link reading the
+ability's own effect with a number (`A-zero` where every number is 0, not counted, or
+counted once); **L** links only of a family with no number yet; **B** a payoff wait with
+no link of its own (a wait on the card's own death or leaving is no payoff wait); **D** the
+parser: a parked clause, an unparsed quantity or condition, an empty unit, no trees; **N**
+the no-value list as the owner left it (a restriction on the card itself, `CantAttack` /
+`MustBlock` and the like on itself and defender, never evasion; a kicker or additional-cost
+line; a spell's own exile line; madness's discard replacement); **U** the four undecided
+candidates, uncovered in a class of their own (an Aura's Enchant line, "as it enters,
+choose", changeling, can't be countered); **E** the rest, by phase's names. A card is
+COVERED when every ability is A or N and one is A, PARTLY with some A, UNREAD with none.
+A parked clause is also counted wherever it sits (the parser's share), and a keyword its
+own unit carries (phase's marker against CR 702's section, `KEYWORD_SECTIONS`) or that
+phase lists twice is one ability. `Rules.census()` is the census's own definitions over
+the same rows.
+
+**The query.** `proof-kit coverage <dump> --pool <pool>` prints the headline (nonland and
+lands apart: covered / partly / unread / other, cards and play weight; the covered cards by
+their weakest number's input, stated apart), the work list by class with its "alone"
+counts (the cards this class alone keeps from covered), the parser's share, the abilities
+by class, and the links on no unit. `--against <dump>` lists which cards changed class and
+how much play weight (say it at every merge: the base's baseline against the merge's);
+`--attribute` puts the census's rules beside the corrected ones and attributes each
+difference: (c) the census's rules on these rows against the census's own classes (the
+pool's `card_class` column), (a) the check's corrections and the owner's no-value list, (b)
+the families landed since. The pool is private data (the census's `pool.parquet`, derived
+from Untapped: `name`, `play_weight`, `is_land`) and stays outside the repo; a `.parquet`
+pool needs pyarrow (`uv run --with pyarrow proof-kit coverage ...`), a `.jsonl` or `.csv`
+one nothing. With no pool it reports over the whole bulk, each card weighted alike.
+
+**What it costs, and its known answer (2026-12-15, main c3e1054c's link code;
+`~/mtg/tuner-work/cause-graph/impact/coverage-rows/`).** The rows add one step after a
+full dump: about 70 s (35,447 cards, 53,421 units; its peak memory not measured), against 624 s for the dump's
+two phases (400 s and 224 s, as the baseline's), and 3.3 MB (`coverage.jsonl.gz`) against
+about 130 MB of dump files; `verdict` against main's baseline `504513d5…` says nothing the
+tuner reads moved (`KITHASH` and `DATA` equal). `proof-kit coverage --attribute` with the
+census's pool: the census's rules read off the rows give 26.8% of the played nonland cards
+covered (2,986) and 35.3% of play weight, against the census's published 26.5% (2,958) and
+35.0%; the 36 cards between (0.003 of play weight) are each named in
+`known-answer/c-explained.md`: 22 a census coding fault (`(unit_index or -1)` read a leave
+link on a face's first unit as no unit: 86 of its 113 unattributed links), 3 mana links
+keyed `alt:` it placed nowhere, 2 links of the parked-mana slice landed since its baseline,
+and 9 its description-word tests read otherwise than the structure. The corrected rules
+with every family: 28.1% of cards (3,135) and 35.8% of play weight covered; lands 51.8% of
+play weight (the census's 82.3%: "enters tapped" is no longer on the no-value list).
 
 ## The DuckDB tables
 

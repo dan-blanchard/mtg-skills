@@ -126,6 +126,20 @@ is a port: behaviour, file formats and results stay the same.
   starting workers without it. Both are fixed above; the folder list the tests use is a
   literal, and the tests run under a fixture that keeps every one away from the real
   cache, the real card data and the real workers.
+- *The coverage rows (2026-12-15; `docs/proof-kit.md`, "Coverage").* Coverage, the owner's
+  finish line for the value's data sources (every ability of every played card has a link
+  with a number in some family, or is on the reviewed no-value list), is a query over every
+  full dump: a worker (`workers/coverage.py`) writes one row per ability unit beside a
+  finished dump (`coverage.jsonl.gz`, its own stamp `COVERHASH`), a pure function in the kit
+  classifies the rows, and `proof-kit coverage` prints the headline, the work list and a
+  diff against another dump. The rows are a readout, so they sit OUTSIDE `KITHASH` and the
+  verdict: adding them changed no stamp and no file of a dump, every baseline stays
+  comparable, and a change to the rows' worker invalidates none. The families are one
+  registry (`FAMILIES` in the worker), so a new family is one row.
+  Proof (`~/mtg/tuner-work/cause-graph/impact/coverage-rows/`): a full dump of the branch
+  with the rows, `verdict` against main's baseline `504513d5…`: nothing the tuner reads
+  moved; the rows cost about 70 s after the dump's 624 s; the census's rules on the rows
+  reproduce its headline within 36 cards, each attributed (`known-answer/c-explained.md`).
 
 **Proof (2026-12-12, `~/mtg/tuner-work/cause-graph/impact/proof-kit-in-repo/`).** A full dump
 of main 3d47b695 by `proof-kit dump` equals the installed kit's baseline of the same tree
