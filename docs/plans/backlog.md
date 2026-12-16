@@ -268,8 +268,21 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   links" and "the enter links: the review's faults fixed at their cause").** Built and
   read by nothing: `links/enters.py`, the views `reanimates`, `returns_itself`,
   `cheats_in` (the hand), `puts_from_library`, `each_player_puts`, `returns_its_exile`,
-  `begins_in_play`. Next: the supply measurement and the arrivals number (the design
-  `~/mtg/tuner-work/cause-graph/drafts/design-zone-moves.md`, slices 3 and 4). Stopped on
+  `begins_in_play`. The supply is measured and the arrivals number's slice A1 is built
+  (ADR-0070's amendment "the arrivals number: the graveyard supply and one-shot
+  reanimation": one-shot reanimation and each-player puts from a graveyard, read by
+  nothing). Next: its slices A2 to A6 (the design
+  `~/mtg/tuner-work/cause-graph/drafts/design-counter-and-arrivals-numbers.md`, B6:
+  repeating reanimation, returns itself, its own exile and a leyline, library puts, the
+  leyline's arrival shift), and A1's known wrong: Living Death, Living End and Scrap
+  Mastery read 0 (their put names cards an earlier move exiled from the graveyards; the
+  enter link needs a fact for the zone they came from); the absurd list of A1's census
+  (Elemental Teachings' land search read as "all cards from your graveyard", a creature put
+  with no type; Ghouls' Night Out's link says no creature; Haunting Voyage's foretold "all"
+  read for the cast; subtype, name, "this turn" and "mana value X" narrowings read as the
+  whole supply: Faith's Reward, Continue?, Brought Back, Demigod of Revenge, Fix What's
+  Broken, Back in Town; Rise of the Dark Realms' "all graveyards" read as one); Feed the
+  Bog's replicate copies. Stopped on
   in the fix slice, each with what blocks it in its amendment:
   - the untyped "under its owner's control" (Open the Vaults, Abduction, Gift of
     Immortality): phase's own form exists (`enters_under` `ParentTargetOwner`), but a
