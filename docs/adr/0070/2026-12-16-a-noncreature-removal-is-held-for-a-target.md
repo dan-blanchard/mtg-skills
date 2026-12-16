@@ -298,3 +298,28 @@ The fix round: the row reads the Brawl board, where the held reading is unsized 
 The census finds 0 cards whose values or statuses differ from main 21bbbfe5 on Brawl, so
 the row reads as main's and its note (`docs/proof-kit.md`) needs no change; the first
 build's `carried` notes are gone. Not re-run.
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-noncreature-held.md`), by a reviewer who did not
+  write the slice: the file equal to the run's section 8 on all 336 cells, four hand values
+  equal to the code's to five places; NOT YET for the Commander lift, a count past the
+  held union, repeatable abilities reading the held share, and permanents marked measured.
+  The coordinator's G194 (no lift on Brawl or Commander: main's single-turn reading stays
+  and the held part is unsized there) and G195 (a permanent's one-use ability and a trigger
+  that waits on the battlefield read the held share carried; a repeatable ability never
+  reads it) follow the owner's standing rules of the same day.
+- Two fix rounds by a third agent: the first verified by the reviewer (their surviving
+  mutation now fails a named test; Disenchant on limited 0.493 permanents a seen copy
+  against 0.782 casts), the second (the waiting-trigger predicate, built as a default with
+  a short list of from-hand events) by the coordinator, its four rule numbers checked.
+- The merge gate on `2a75da92` (on main `122fef1c`): the whole pool compared with main's
+  baseline: no number the tuner reads, link fact, lane or need page moved on any of 35,447
+  cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): no card changes class (41.8% of played nonland weight by a
+  number; the count's creature-alternative floor stays each card's worst input, stated).
+- Known wrong, listed above: a heroic trigger (Triton Cavalry) reads measured; the arrival
+  curve stands in for the first castable turn; copies arriving past turn 8 read turn 8.
+- Nothing reads `permanents_removed` but the coverage row and the readout.
+

@@ -294,6 +294,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-16: [the count of noncreature removals](0070/2026-12-16-the-count-of-noncreature-removals.md)
 - 2026-12-16: [haste on Brawl and Commander: own timing, carried worth](0070/2026-12-16-haste-on-brawl-and-commander-own-timing.md)
 - 2026-12-16: [a tapped land is priced as played, and a shock land pays its life](0070/2026-12-16-a-tapped-land-is-priced-as-played-and-a-shock-land-pays-life.md)
+- 2026-12-16: [a noncreature removal is held for a target](0070/2026-12-16-a-noncreature-removal-is-held-for-a-target.md)
 
 ## Consequences
 
