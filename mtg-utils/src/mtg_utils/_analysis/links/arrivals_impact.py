@@ -127,6 +127,11 @@ NO_VIEW = "unsized: in no enters view"
 #: "All" or "any number of" cards from any graveyard: every graveyard's cards,
 #: which the design's B2 gives no reading for (its count is one graveyard's).
 ALL_GRAVEYARDS = "unsized: every graveyard's cards (the design counts one graveyard)"
+#: A put of a card that can't be a creature: the file's nonland-permanent supply
+#: is mostly creature cards, measured for no noncreature type (the owner's
+#: standing rule: a figure is used only for the kind of card it was measured
+#: on), so it is unsized; the file's noncreature cells are INFO, read by nothing.
+NONCREATURE_PUT = "unsized: a noncreature put: its type's supply unmeasured"
 #: A narrowing the supply does not read (the coordinator's G192: a figure is
 #: applied only inside the population it was measured on): the link's word is
 #: this, a colon and the first such token.
@@ -145,20 +150,20 @@ WORDS = (
     OTHER_ZONE,
     NO_SIDE,
     ALL_GRAVEYARDS,
+    NONCREATURE_PUT,
     NARROWING_UNREAD,
 )
 
 # ── the marks a sized link carries ─────────────────────────────────────────────
-NONCREATURE = "noncreature: events only"
 OPPOSING_BODIES = "opposing bodies unread"
 TAPPED = "tapped: its first blocking round unread"
 ATTACKING = "attacking: its arrival-turn combat unread"
 LEAVES_WITH_IT = "its stay also ends with the card that put it (stated)"
 LASTS = "its stay ends with the turn: presence 0"
 X_BOUND = "a mana value bound by X read at the stated X_COST_VALUE"
-OTHER_TYPES = "another card type offered: the creature supply read (a floor)"
-NONCREATURE_SUPPLY = (
-    "the nonland-permanent supply read for any noncreature type (stated, a ceiling)"
+OTHER_TYPES = (
+    "another card type offered: its creature part read on the creature supply,"
+    " a floor (the other type's supply unmeasured)"
 )
 HASTE = "haste: the arrival-turn attack unread (the body family's)"
 ENTERS_WITH = "counters and grants: the boosts family's"
@@ -312,27 +317,20 @@ def _bounded(bound: int | None) -> str | None:
     return None if bound is None else str(bound)
 
 
-def _share(cell: Mapping[str, Any], bound: int | None, *, creature: bool) -> float:
-    """The share of states holding at least one card the link can take."""
-    if not creature:
-        return float(cell["nonland_permanent"]["share"])
+def _share(cell: Mapping[str, Any], bound: int | None) -> float:
+    """The share of states holding at least one creature card the link can
+    take."""
     key = _bounded(bound)
     return float(cell["share"] if key is None else cell["share_le"][key])
 
 
-def _count(cell: Mapping[str, Any], link: EnterLink, *, creature: bool) -> float:
-    """How many cards one use takes from a graveyard holding at least one: one;
-    "up to N" ``E[min(N, X)]``; "all" or "any number" the mean (the count's
-    distribution ``count_dist``, 5 or more read as 5), each given at least
-    one. A noncreature put reads the nonland-permanent mean."""
+def _count(cell: Mapping[str, Any], link: EnterLink) -> float:
+    """How many creature cards one use takes from a graveyard holding at least
+    one: one; "up to N" ``E[min(N, X)]``; "all" or "any number" the mean (the
+    count's distribution ``count_dist``, 5 or more read as 5), each given at
+    least one."""
     if link.count == "one":
         return 1.0
-    if not creature:
-        held = float(cell["nonland_permanent"]["share"])
-        mean = float(cell["nonland_permanent"]["mean"]) / held if held else 0.0
-        if link.count == "up_to":
-            return min(float(link.amount or 1), mean)
-        return mean
     dist = [float(x) for x in cell["count_dist"]]
     held = 1 - dist[0]
     if held <= 0:
@@ -386,13 +384,11 @@ def _read(
     (``yours``; ``theirs``: the caster picks one opponent's of ``n``; ``any``:
     yours or any opponent's; ``one``: one opponent's own), the supply's START
     (the design's B2.1)."""
-    creature = link.creature
     n = board.opponents
     y, o = supply_cell(_YOURS, turn), supply_cell(_THEIRS, turn)
-    py, po = _share(y, bound, creature=creature), _share(o, bound, creature=creature)
-    cy, co = _count(y, link, creature=creature), _count(o, link, creature=creature)
-    wy = average_worth(_mix(y, bound), turn) if creature else 0.0
-    wo = average_worth(_mix(o, bound), turn) if creature else 0.0
+    py, po = _share(y, bound), _share(o, bound)
+    cy, co = _count(y, link), _count(o, link)
+    wy, wo = average_worth(_mix(y, bound), turn), average_worth(_mix(o, bound), turn)
     if side == _YOURS:
         return _Graveyard(py, cy, wy)
     if side == _ONE:
@@ -543,6 +539,8 @@ def link_word(link: EnterLink) -> str:
         return NO_SIDE
     if not each and _ZONE_SIDES[link.zone_whose] == _ANY and link.count in _EVERY:
         return ALL_GRAVEYARDS
+    if not link.creature:
+        return NONCREATURE_PUT
     _, unread, _ = _bound(link)
     return f"{NARROWING_UNREAD}: {unread}" if unread else ""
 
@@ -557,9 +555,7 @@ def _marks(link: EnterLink, side: str, board: Board) -> list[str]:
     """What a sized link's reading leaves unread or states (the design's B2.1,
     B2.6)."""
     marks: list[str] = []
-    if not link.creature:
-        marks += [NONCREATURE, NONCREATURE_SUPPLY]
-    elif set(link.types) - {_CREATURE}:
+    if set(link.types) - {_CREATURE}:
         marks.append(OTHER_TYPES)
     elif board_status(board) != MEASURED:
         marks.append(MIX_STATED)
@@ -579,8 +575,7 @@ def _marks(link: EnterLink, side: str, board: Board) -> list[str]:
         marks.append(INDEPENDENT)
     if each_player_puts(link):
         marks.append(OPPOSING_BODIES)
-    if link.creature:
-        marks.append(TAIL)
+    marks.append(TAIL)
     return marks
 
 
@@ -628,22 +623,16 @@ def link_arrivals(
 
     cards, points = _over_a_game(read(side), rows, board, timed=timed)
     cards, points = cards * share, points * share
-    if link.lasts or not link.creature:
+    if link.lasts:
         points = 0.0
-    if link.creature:
-        got = Events(yours_creature=cards, presence=points)
-    else:
-        got = Events(yours_noncreature=cards)
+    # a sized link can be a creature (:func:`link_word`): its noncreature
+    # parts stay 0 until a noncreature supply is measured
+    got = Events(yours_creature=cards, presence=points)
     if each:
         # theirs: n times the same one-shot on one opponent's own graveyard,
         # events only (the design's B2.6)
         theirs, _ = _over_a_game(read(_ONE), rows, board, timed=timed)
-        theirs *= share * board.opponents
-        got += (
-            Events(theirs_creature=theirs)
-            if link.creature
-            else Events(theirs_noncreature=theirs)
-        )
+        got += Events(theirs_creature=theirs * share * board.opponents)
     marks = (*narrowing, *_marks(link, side, board))
     return LinkArrived(
         got,

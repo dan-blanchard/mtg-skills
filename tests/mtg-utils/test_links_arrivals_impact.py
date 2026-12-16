@@ -30,7 +30,7 @@ from mtg_utils._analysis.links.arrivals_impact import (
     LIBRARY,
     MIX_STATED,
     NARROWING_UNREAD,
-    NONCREATURE,
+    NONCREATURE_PUT,
     OPPOSING_BODIES,
     OWN_EXILE,
     REPEATING,
@@ -141,20 +141,19 @@ def test_each_player_puts_counts_theirs_as_events_only():
         assert got.theirs_creature.status == "stated"
 
 
-def test_a_noncreature_reanimation_is_events_only():
+def test_a_noncreature_put_is_unsized_with_its_word():
     """Argivian Restoration ("Return target artifact card from your graveyard
-    to the battlefield"): the nonland-permanent supply, no presence."""
-    for board, timed, yours in (
-        (LIMITED, True, 0.6411),
-        (LIMITED, False, 0.4851),
-        (COMMANDER, True, 0.7565),
-        (COMMANDER, False, 0.5587),
-    ):
-        got = arrivals(test_card("Argivian Restoration"), board, timed=timed)
-        assert _near(got.yours_noncreature.value, yours)
-        assert got.yours_creature.value == 0
-        assert got.presence.value == 0
-        assert NONCREATURE in got.yours_noncreature.why
+    to the battlefield"): the file's nonland-permanent supply is mostly creature
+    cards, measured for no noncreature type (the owner's standing rule: a figure
+    is used only for the kind of card it was measured on), so it reads 0 with
+    its word, never that supply (0.641 cards on limited before fix round 2)."""
+    card = test_card("Argivian Restoration")
+    assert {link_word(link) for link in card_enter_links(card)} == {NONCREATURE_PUT}
+    for board in (LIMITED, COMMANDER):
+        for timed in (True, False):
+            got = arrivals(card, board, timed=timed)
+            assert got.events() == Events()
+            assert (NONCREATURE_PUT, "Argivian Restoration|0") in got.left
 
 
 def test_a_stay_that_ends_with_the_turn_has_no_presence():
@@ -248,7 +247,7 @@ def test_a_bound_the_file_holds_stays_sized():
 # ── the switches (the owner's questions Q3 and Q4) ──────────────────────────────
 def test_timed_is_the_default_and_never_below_untimed():
     assert TIMED is True
-    for name in ("Reanimate", "Animate Dead", "Exhume", "Argivian Restoration"):
+    for name in ("Reanimate", "Animate Dead", "Exhume", "Ashen Powder"):
         card = test_card(name)
         default, untimed = (
             arrivals(card, COMMANDER),
@@ -260,13 +259,14 @@ def test_timed_is_the_default_and_never_below_untimed():
 
 def test_worth_reads_one_unit_never_both(monkeypatch):
     """Q3 (the design's B1, B5 item 6): the presence, else your events; with the
-    other reading (the presence alone) a noncreature arrival is worth 0."""
+    other reading (the presence alone) an arrival with no presence is worth 0
+    (Gruesome Encore's creature is exiled at the next end step)."""
     reanimate = arrivals(test_card("Reanimate"), LIMITED)
     assert reanimate.worth == reanimate.presence.value
-    restoration = arrivals(test_card("Argivian Restoration"), LIMITED)
-    assert restoration.worth == restoration.yours_noncreature.value
+    encore = arrivals(test_card("Gruesome Encore"), LIMITED)
+    assert encore.worth == encore.yours_creature.value > 0
     monkeypatch.setattr(arrivals_impact, "EVENTS_BESIDE_PRESENCE", False)
-    assert restoration.worth == 0
+    assert encore.worth == 0
     assert reanimate.worth == reanimate.presence.value
 
 

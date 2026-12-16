@@ -103,16 +103,15 @@ def test_a_one_shot_reanimation_is_sized_on_brawl():
     assert link["input"] == "stated"
 
 
-def test_a_noncreature_reanimation_is_sized_by_its_events():
-    """Argivian Restoration's put has no presence: its events (cards) on Brawl,
-    its input stated (the delivered share, ``general_inputs.json``)."""
+def test_a_noncreature_put_reads_0_with_its_word():
+    """Argivian Restoration's put (an artifact card): its type's supply is
+    unmeasured, so it reads 0 with the number's word, never covered."""
     row = _row("Argivian Restoration")
     (link,) = [
         lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"
     ]
-    assert link["state"] == "sized"
-    assert 0.65 < link["value"] < 0.67
-    assert link["input"] == "stated"
+    assert (link["state"], link["value"]) == ("unsized", 0)
+    assert link["why"] == "unsized: a noncreature put: its type's supply unmeasured"
 
 
 def test_a_counter_link_reads_0_with_its_word():
