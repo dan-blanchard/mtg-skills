@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import inspect
 import pathlib
+from dataclasses import replace
 
 import pytest
 
@@ -405,14 +406,17 @@ def test_nothing_on_the_tuners_path_reads_the_number():
 # tokens and rituals"; the design's 2.4 and 2.5) ──────────────────────────────────
 #: the builder's hand figures (``impact/mana-with-a-use-m2/hand_m2.py``: the inputs
 #: read straight from the data file, the stock and the pooled share by its own
-#: arithmetic), mana that had a use beside mana made, limited then Commander
+#: arithmetic), mana that had a use beside mana made, limited then Commander; the
+#: token makers' from the fix round's ``fix-round/hand_fix.py`` (G199: each cast's
+#: stock, the per-cast uses by the rate per copy out, a use's chance on the tokens
+#: put in, one made on an opponent's turn held in the games that reach the next)
 HAND_M2 = {
     "Dark Ritual": ((1.4609, 1.5616), (1.6054, 1.7210)),
     "Seething Song": ((1.4242, 1.5255), (1.5962, 1.7136)),
-    "Big Score": ((0.9040, 1.4761), (1.0868, 1.6832)),
-    "Smothering Tithe": ((0.7515, 1.5633), (3.1171, 7.1558)),
-    "Curse of Opulence": ((0.8430, 1.2624), (1.1361, 1.7920)),
-    "Treasure Map": ((0.9590, 1.1619), (1.0656, 1.2282)),
+    "Big Score": ((0.9541, 1.4761), (1.1388, 1.6832)),
+    "Smothering Tithe": ((0.6133, 1.5633), (3.1473, 7.1558)),
+    "Curse of Opulence": ((0.8427, 1.2624), (1.1354, 1.7920)),
+    "Treasure Map": ((0.9962, 1.1619), (1.1007, 1.2282)),
 }
 
 
@@ -474,6 +478,37 @@ def test_a_treasure_made_on_an_opponents_turn_is_held_from_the_next(monkeypatch)
     later = mu.mana_with_a_use(card, COMMANDER).yours
     monkeypatch.setattr(mi, "_opponents_turns", lambda _link, _board: 0.0)
     assert later < mu.mana_with_a_use(card, COMMANDER).yours
+
+
+def test_a_token_makers_casts_hold_every_use_of_the_maker():
+    """G199: the stock is read one cast at a time; the casts' uses, each weighted by
+    the share of games that cast the card then, are the card's uses over a game."""
+    card = _card("Smothering Tithe")
+    (link,) = mi.counted_links(card)
+    when, stays = mi.printed_value(card), mi._stays(card, link)
+    for board in (LIMITED, COMMANDER):
+        whole = dict(mi.uses(link, when, board, stays))
+        casts = board.arrival.turns(when, board.reaches, im.arrival_class(stays))
+        assert len(casts) > 1
+        summed: dict[int, float] = {}
+        for cast, share in casts:
+            for turn, count in mi.uses(
+                link, when, mi._cast_on(board, cast, when), stays
+            ):
+                summed[turn] = summed.get(turn, 0.0) + share * count
+        assert summed == pytest.approx(whole, rel=1e-9, abs=1e-12)
+
+
+def test_a_uses_chance_scales_the_tokens_put_in_not_the_stocks_output():
+    """G199: Smothering Tithe's "unless they pay" (the one condition value) is each
+    draw's own choice, so it thins the Treasures put in; the stock spends a held
+    token more surely when it holds fewer, so the reading is MORE than the condition
+    value times the reading with every Treasure made."""
+    card = _card("Smothering Tithe")
+    assert COMMANDER.conditional < 1
+    every = mu.mana_with_a_use(card, replace(COMMANDER, conditional=1.0)).yours
+    got = mu.mana_with_a_use(card, COMMANDER).yours
+    assert COMMANDER.conditional * every * 1.01 < got < every
 
 
 def test_tokens_held_at_once_spend_by_the_wider_rows():

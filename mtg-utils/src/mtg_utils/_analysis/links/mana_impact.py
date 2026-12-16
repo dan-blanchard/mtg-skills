@@ -49,18 +49,21 @@ template rows or the tuner.
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.deaths import EXERTED, ability_key
 from mtg_utils._analysis.links.impact import WEIGHED as REMOVAL_WEIGHED
 from mtg_utils._analysis.links.impact import (
+    Arrival,
     Board,
     Stays,
     arms_held,
+    arrival_class,
     cast_by,
     from_turn,
     leave_turns,
@@ -768,6 +771,74 @@ def _opponents_turns(link: ManaLink, board: Board) -> float:
     return 0.0
 
 
+@dataclass(frozen=True)
+class _CastOn(Arrival):
+    """The arrival of one cast: the copy comes out on own turn ``cast`` in every
+    game that reaches it, a use that waits for more mana than the card's
+    ``mana_value`` (an activation asking more, an Equipment's equip) on the later
+    of that turn and the first it can be paid (Dan's decision of 2026-11-29: "the
+    card cast on an earlier turn"). :func:`_held_by_cast` reads a token maker's
+    stock one cast at a time through it; the board's own table stays in ``rows``,
+    so every read that asks whether the board has one answers as before."""
+
+    cast: int = 1
+    mana_value: float = 0.0
+
+    def turns(
+        self, mana_value: float, reaches: tuple[float, ...], cls: str = ""
+    ) -> tuple[tuple[int, float], ...]:
+        turn = self.cast
+        if math.ceil(mana_value) > math.ceil(self.mana_value):
+            turn = max(turn, self.first(mana_value))
+        return ((turn, 1.0),) if turn < len(reaches) and reaches[turn] > 0 else ()
+
+    def mean_turn(
+        self, first: float, reaches: tuple[float, ...], cls: str = ""
+    ) -> float:
+        turns = self.turns(first, reaches, cls)
+        return float(turns[0][0]) if turns else first
+
+
+@functools.cache
+def _cast_on(board: Board, cast: int, mana_value: float) -> Board:
+    """``board`` with its card cast on own turn ``cast`` (:class:`_CastOn`)."""
+    pinned = _CastOn(
+        name=f"cast on {cast}",
+        rows=board.arrival.rows,
+        cast=cast,
+        mana_value=mana_value,
+    )
+    return replace(board, arrival=pinned)
+
+
+def _held_by_cast(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    when: float,
+    stays: Stays,
+    held: HeldShare,
+    deck: ManaDeck | None = None,
+    chance: float = 1.0,
+) -> float:
+    """A token that spends itself read PER CAST (the coordinator's G199 of
+    2026-12-16): under the stated hazard the expectation is the mean of the
+    stock's spending over the casts, never the spending of the mean stock, so
+    each cast turn of the card (``Board.arrival``, as :func:`uses` reads it) is
+    one stock holding every use of that cast (:func:`_held_tokens` on the board
+    of that cast, :func:`_cast_on`), weighted by the share of games that cast it
+    then; a card cast on one turn only (on curve) reads as before."""
+    total = 0.0
+    for cast, share in board.arrival.turns(when, board.reaches, arrival_class(stays)):
+        at = _cast_on(board, cast, when)
+        profile = tuple(
+            (turn, count) for turn, count in uses(link, when, at, stays) if count
+        )
+        if profile:
+            total += share * _held_tokens(link, card, at, profile, held, deck, chance)
+    return total
+
+
 def _held_tokens(
     link: ManaLink,
     card: dict,
@@ -775,15 +846,21 @@ def _held_tokens(
     profile: Sequence[tuple[int, float]],
     held: HeldShare,
     deck: ManaDeck | None = None,
+    chance: float = 1.0,
 ) -> float:
     """A token that spends itself in mana that had a use (the design's 2.4): the
     tokens each use makes (:func:`uses`' profile, the delivery machinery
     :func:`mana_made` reads), on the turn it makes them or, made on an
-    opponent's turn, from your next own turn (:func:`_opponents_turns`), held as
-    one stock (``held``), less the mana each use asks only as far as it would
-    have had a use (the owner's decision 24: the seam's forced share on the turn
-    it is paid, as a land put's). A use its controller chooses (:func:`chooses`)
-    whose own tokens are worth less than what it asks is declined: nothing, as
+    opponent's turn, from your next own turn (:func:`_opponents_turns`) in the
+    games that reach it, held as one stock (``held``), less the mana each use
+    asks only as far as it would have had a use (the owner's decision 24: the
+    seam's forced share on the turn it is paid, as a land put's). A use's
+    ``chance`` (the one condition value
+    for a condition or another player's choice, an outcome's chance) scales the
+    tokens PUT IN the stock, each use its own draw, never the stock's output
+    (G199: Smothering Tithe's "unless they pay"); what it asks is scaled the
+    same, as before. A use its controller chooses (:func:`chooses`) whose own
+    tokens are worth less than what it asks is declined: nothing, as
     :func:`_declined` reads a use in mana that had a use."""
     own_in = _own_mana_in(link, card)
     asked = activation_mana(link) + _land_drop(link, card)
@@ -792,10 +869,16 @@ def _held_tokens(
     paid = 0.0
     for turn, count in profile:
         mana = _amount(link, board, turn, card, deck) - own_in
-        cost = asked * tapped_price_on(turn, "use")
-        batch = [(turn, mana * (1 - later)), (turn + 1, mana * later)]
-        batch = [(at, got) for at, got in batch if got]
+        cost = chance * asked * tapped_price_on(turn, "use")
         reach = board.reaches[turn] if turn < len(board.reaches) else 0.0
+        nxt = board.reaches[turn + 1] if turn + 1 < len(board.reaches) else 0.0
+        # one made on an opponent's turn is held only in the games that reach
+        # your next turn, as the stock carried there is
+        batch = [
+            (turn, chance * mana * (1 - later)),
+            (turn + 1, chance * mana * later * (nxt / reach if reach > 0 else 0.0)),
+        ]
+        batch = [(at, got) for at, got in batch if got]
         if chooses(link) and (
             reach <= 0
             # the use's own tokens alone, in the games that reach its turn
@@ -1055,7 +1138,8 @@ def _route_reads(
 
     def made(read: ManaLink) -> float:
         # a second copy of the card to discard, as often as a game sees one
-        chance = board.second_copy() if read.needs_copy else 1.0
+        copy = board.second_copy() if read.needs_copy else 1.0
+        chance = 1.0
         if read.conditional or read.opponent_pays:
             # a condition, or another player's decision, at the one value
             # (the owner's ruling "one value for every condition": "another
@@ -1066,16 +1150,18 @@ def _route_reads(
         chance *= outcomes_chance(
             read, board, WEIGHED, reads_its_own_doing=read.opponent_pays
         )
+        if share is not None and held is not None and holds_itself(read):
+            # a token that spends itself: every use of a cast held as one stock
+            # (the design's 2.4), each use's chance on the tokens put in (G199)
+            return copy * _held_by_cast(
+                read, card, board, when, stays, held, deck, chance
+            )
         profile = uses(read, when, board, stays)
         if share is not None:
             # in mana that had a use, a turn of no use reads nothing (and notes
             # no input of the share's)
             profile = tuple((turn, count) for turn, count in profile if count)
-            if held is not None and holds_itself(read):
-                # a token that spends itself: the tokens of every use held as one
-                # stock (the design's 2.4)
-                return chance * _held_tokens(read, card, board, profile, held, deck)
-        return chance * sum(count * worth(turn) for turn, count in profile)
+        return copy * chance * sum(count * worth(turn) for turn, count in profile)
 
     def readings(route: ManaLink) -> tuple[float, float | None]:
         repeating = _at_its_rate(route, board, stays)
