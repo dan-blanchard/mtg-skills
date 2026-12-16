@@ -30,6 +30,7 @@ from mtg_utils._analysis.links.noncreature_impact import (
     NO_BATTLE,
     SPLIT,
     SWEEP_UNSIZED,
+    TIMED_FLOOR,
     UNREAD,
     Admitted,
     counted_links,
@@ -51,7 +52,7 @@ def _within(got: float, hand: float) -> None:
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature", "status"),
-    [(LIMITED, 0.14270, 0.06445, "measured"), (COMMANDER, 0.16161, 0.07105, "carried")],
+    [(LIMITED, 0.14270, 0.06445, "stated"), (COMMANDER, 0.16161, 0.07105, "stated")],
 )
 def test_abrade_artifact_mode(board, artifact, creature, status):
     """ "Choose one — • Abrade deals 3 damage to target creature. • Destroy
@@ -63,7 +64,11 @@ def test_abrade_artifact_mode(board, artifact, creature, status):
     _within(got.kinds.artifact, artifact)
     _within(got.creatures.artifact, creature)
     assert got.kinds.enchantment == got.kinds.land == 0
+    # a one-shot read at its ordinary cast turn, not held for a target: a
+    # stated floor (the owner's decision: a one-shot is timed; CR 601.2c, a
+    # spell's targets are announced as it is cast)
     assert got.status == status
+    assert TIMED_FLOOR in got.words
 
 
 def test_disenchant_splits_one_target_over_the_kinds():
@@ -282,14 +287,15 @@ def _worker():
 
 def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
     """The leave family's row: Abrade's artifact mode was "not counted"; this
-    number sizes it on the Brawl board (its input carried), and the creature
+    number sizes it on the Brawl board (its input stated: a one-shot read at
+    its cast turn is a floor), and the creature
     mode keeps the removal number's reading."""
     w = _worker()
     leave = next(f for f in w.FAMILIES if f.name == "leave")
     rows = w.link_rows(leave, test_card("Abrade"))
     theirs = {row["verb"]: row for _link, row in rows if row["side"] == "theirs"}
     assert theirs["Destroy"]["state"] == "sized"
-    assert theirs["Destroy"]["input"] == "carried"
+    assert theirs["Destroy"]["input"] == "stated"
     assert 0.20 < theirs["Destroy"]["value"] < 0.22
     assert theirs["DealDamage"]["state"] == "sized"
     assert theirs["DealDamage"]["value"] == pytest.approx(

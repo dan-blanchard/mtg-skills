@@ -104,6 +104,7 @@ from mtg_utils._analysis.links.impact import (
     side_share,
     spell_class,
     stays_as,
+    timed,
     uses_by_turn,
     wait_routes,
 )
@@ -212,6 +213,7 @@ NO_BATTLE = "carried: battles carry nothing"
 SPLIT = "stated: one target split over kinds the supply measures apart"
 AS_ONE = "stated: more than one target read as one (a floor)"
 CAPPED = "stated: a repeating use capped at the board's count at its last use"
+TIMED_FLOOR = "stated: a floor: read at its cast turn, not held for a target"
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
 #: Status ranks: the worst input wins.
@@ -617,6 +619,14 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
         )
         if read.repeatable and by_turn:
             take = _capped(take, got, side, by_turn, board, players)
+        if timed(read, board) and take.kinds.total + take.creatures.total:
+            # a one-shot its player times, read at its ordinary cast turn and
+            # not held for a target (the owner's decision: a one-shot is
+            # timed; the share of games a target has appeared by each turn is
+            # unmeasured): a stated floor
+            take = take._replace(
+                status=_worse(take.status, "stated"), words=take.words | {TIMED_FLOOR}
+            )
         if (
             best is None
             or take.kinds.total + take.creatures.total
