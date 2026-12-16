@@ -179,7 +179,7 @@ pass (`counter-number-c1/standing-checks-*.txt`).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-1. 25 of the 36 played narrowed counters (26 with Disdainful Stroke) are unsized until slice
+1. 26 of the 36 played narrowed counters are unsized until slice
    C4, which reads the run's stop shares by what the counter admits (`report.txt` section
    1h: creature only 0.970, noncreature 0.244, by mana value 0.714, a noncreature permanent
    type 0.854, mixed 0.744, measured a cast).
