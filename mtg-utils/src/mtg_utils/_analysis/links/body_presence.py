@@ -61,6 +61,8 @@ from typing import Any
 
 from mtg_utils._analysis.links.creature_body import (
     NOT_A_CREATURE,
+    SACRIFICED_AS_IT_ENTERS,
+    SACRIFICED_ON_ITS_ATTACK,
     SACRIFICES_ITSELF,
     CreatureBody,
     card_body,
@@ -373,6 +375,13 @@ SACRIFICED_MARK = (
     " presence unread"
 )
 LIFE_UNIT_MARK = "life points of one opponent, priced by the value layer"
+#: A body that only sacrifices itself whose attack stays unread (body slice
+#: 4b): the sacrifice comes as it enters (champion's trigger: kept by a choice
+#: the number does not read) or on its own attack.
+SACRIFICED_ON_ENTERING_WORD = (
+    "sacrifices itself as it enters unless a choice keeps it (champion): unread"
+)
+SACRIFICED_ON_ATTACK_WORD = "sacrifices itself on its own attack: unread"
 DASH_MARK = "dash: its haste is the grants family's, not read here"
 #: The arrival row the number reads, and where a cell's read came from.
 _ARRIVAL_ROW = "arrival"
@@ -448,16 +457,33 @@ def arrived(card: dict, board: Board) -> float:
 def attack_kind(body: CreatureBody) -> str | None:
     """The kind an attack is read for: the body's (:func:`kind_of`), or, where
     the body's only drawback is that it sacrifices itself (the family's word,
-    ``creature_body.SACRIFICES_ITSELF``: its forced sacrifice, an upkeep cost's,
-    champion's), the kind it would have with none (the attack is made before the
-    sacrifice: the combat phase comes before the ending phase, CR 500.1, whose
-    end step, CR 512.1, sets off an "at the beginning of the end step" trigger
-    as it begins, CR 603.2b; an upkeep cost's comes on a later turn; the
-    coordinator's G190); ``None`` for every other unread body."""
+    ``creature_body.SACRIFICES_ITSELF``: its forced sacrifice, an upkeep cost's)
+    and no such sacrifice comes as it enters or on its own attack
+    (``CreatureBody.sacrificed_when``, body slice 4b), the kind it would have
+    with none (the attack is made before the sacrifice: the combat phase comes
+    before the ending phase, CR 500.1, whose end step, CR 512.1, sets off an "at
+    the beginning of the end step" trigger as it begins, CR 603.2b; an upkeep
+    cost's comes on a later turn; the coordinator's G190); ``None`` for every
+    other unread body (:func:`attack_unread`)."""
     kind = kind_of(body)
-    if kind is None and body.drawbacks == (SACRIFICES_ITSELF,):
+    if kind is None and not attack_unread(body):
         return kind_of(replace(body, unread=""))
     return kind
+
+
+def attack_unread(body: CreatureBody) -> str:
+    """Why a body the family leaves unread makes no priced attack: its own
+    word, or for one that only sacrifices itself, the moment that comes before
+    or with the attack (champion's enters trigger: the body is kept by a choice
+    the number does not read; a sacrifice on its own attack); ``""`` where it
+    attacks first."""
+    if body.drawbacks != (SACRIFICES_ITSELF,):
+        return body.unread or NOT_A_CREATURE
+    if SACRIFICED_AS_IT_ENTERS in body.sacrificed_when:
+        return SACRIFICED_ON_ENTERING_WORD
+    if SACRIFICED_ON_ITS_ATTACK in body.sacrificed_when:
+        return SACRIFICED_ON_ATTACK_WORD
+    return ""
 
 
 def attack_blocked(kind: str, turn: int, body: CreatureBody) -> float:
@@ -502,7 +528,7 @@ def _arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
         return None
     kind = attack_kind(body)
     if kind is None:
-        return ArrivalAttack(0, UNREAD, reason=body.unread or NOT_A_CREATURE)
+        return ArrivalAttack(0, UNREAD, reason=attack_unread(body))
     defender = KEYWORD_COLUMNS[_DEFENDER]
     if defender in keyword_columns(body) and body.attacks_with_defender != (
         ATTACKS_ALWAYS

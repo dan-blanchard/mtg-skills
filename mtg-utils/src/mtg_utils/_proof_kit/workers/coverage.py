@@ -316,11 +316,18 @@ def _body_keywords(card: dict, body, got) -> dict:
             if attack is not None and attack.life > 0
             else {}
         )
-        return {
-            "keywords": {},
-            "keyword_reasons": {k: word for k in printed if k not in arrival},
-            "arrival": arrival,
-        }
+        reasons = {k: word for k in printed if k not in arrival}
+        # one whose attack its own sacrifice comes before or with (body slice
+        # 4b: champion's, one on its own attack) says so on its haste row
+        if attack is not None and attack.reason and attack.reason != got.unread:
+            reasons.update(
+                {
+                    k: f"{PRESENCE}: haste: {attack.reason}"
+                    for k in reasons
+                    if k == bp.HASTE
+                }
+            )
+        return {"keywords": {}, "keyword_reasons": reasons, "arrival": arrival}
     reasons = {k: f"{PRESENCE}: {bp.HASTE_MARK}" for k in printed if k in unread}
     haste: dict[str, str] = {}
     if attack is not None:

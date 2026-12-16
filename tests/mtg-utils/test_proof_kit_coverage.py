@@ -649,6 +649,24 @@ def test_a_keyword_on_an_unread_body_is_not_covered():
     assert haste.sub == cv.ARRIVAL_ON_UNREAD_BODY
 
 
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        (
+            "Changeling Berserker",
+            "sacrifices itself as it enters unless a choice keeps it (champion): unread",
+        ),
+        ("Liberty Prime, Recharged", "sacrifices itself on its own attack: unread"),
+    ],
+)
+def test_a_haste_whose_sacrifice_comes_first_says_why(name, word):
+    """Body slice 4b: a body that sacrifices itself as it enters or on its own
+    attack makes no priced attack; its Haste row is Z with that word."""
+    haste = _kw(name)["Haste"]
+    assert haste.cls == cv.Z
+    assert haste.reasons == (f"presence: haste: {word}",)
+
+
 def test_a_haste_on_a_body_that_cannot_attack_is_not_covered():
     """Hazoret the Fervent can't attack (a drawback besides any sacrifice): its
     Haste row keeps the body's word."""

@@ -41,9 +41,10 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links.deaths import DeathLink, leave_links
+from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
 from mtg_utils._analysis.links.supplies import entering_counters
 from mtg_utils._card_ir.crosswalk.reads import (
+    ENTERS_EVENTS,
     UPKEEP_COST_KEYWORDS,
     OwnHandicap,
     enters_tapped_itself,
@@ -104,6 +105,12 @@ class CreatureBody:
     #: whose only one is that it sacrifices itself still makes its arrival-turn
     #: attack (body slice 4's fix round, the coordinator's G190).
     drawbacks: tuple[str, ...] = ()
+    #: When each sacrifice of itself its own text forces comes
+    #: (:func:`own_sacrifice_moments`): ``enters`` (its own enters trigger,
+    #: champion's among them), ``attack`` (a trigger only its own attack or
+    #: block sets off), else ``later``; body slice 4b reads the first two as
+    #: no "attack first, then the sacrifice".
+    sacrificed_when: tuple[str, ...] = ()
 
     @property
     def size(self) -> int | None:
@@ -195,7 +202,12 @@ def card_body(card: dict) -> CreatureBody:
     body = replace(body, counters=counters, cant_block=_blocks_never(tree))
     drawbacks = own_drawbacks(tree)
     if drawbacks:
-        return replace(body, unread=drawbacks[0], drawbacks=drawbacks)
+        return replace(
+            body,
+            unread=drawbacks[0],
+            drawbacks=drawbacks,
+            sacrificed_when=own_sacrifice_moments(tree),
+        )
     return body
 
 
@@ -245,6 +257,39 @@ def _entering_put(link: DeathLink) -> bool:
     replacement's ``PutCounter``): its size, read by :func:`card_body`, not a
     drawback."""
     return link.delivery == "replacement" and link.verb == "PutCounter"
+
+
+#: When a forced sacrifice of itself comes (``CreatureBody.sacrificed_when``).
+SACRIFICED_AS_IT_ENTERS = "enters"
+SACRIFICED_ON_ITS_ATTACK = "attack"
+SACRIFICED_LATER = "later"
+
+
+def own_sacrifice_moments(tree: ConceptTree) -> tuple[str, ...]:
+    """When each sacrifice of itself the card's own text forces comes, one word
+    a link (:func:`_forced_on_itself`): as it enters (a trigger on an event in
+    ``reads.ENTERS_EVENTS``, the unit's or, for a keyword's own trigger with no
+    unit of its own, its delivery's: champion, CR 702.72a), on its own attack
+    (``deaths.needs_its_attack``: a trigger its attack or block alone sets off),
+    else later (an end step's, an upkeep's)."""
+    words = []
+    units = tree.units
+    for link in leave_links(tree):
+        if link.route != "sacrifice" or not _forced_on_itself(tree, link):
+            continue
+        unit = units[link.unit_index] if 0 <= link.unit_index < len(units) else None
+        event = (
+            unit.trigger_event
+            if unit is not None
+            else (link.delivery.removeprefix(_TRIGGERED))
+        )
+        if event in ENTERS_EVENTS:
+            words.append(SACRIFICED_AS_IT_ENTERS)
+        elif unit is not None and needs_its_attack(tree, unit):
+            words.append(SACRIFICED_ON_ITS_ATTACK)
+        else:
+            words.append(SACRIFICED_LATER)
+    return tuple(dict.fromkeys(words))
 
 
 def own_drawbacks(tree: ConceptTree) -> tuple[str, ...]:

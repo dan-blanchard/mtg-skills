@@ -27,6 +27,8 @@ from mtg_utils._analysis.links.body_presence import (
     NO_LIFE_INFECT,
     POOLED_MARK,
     SACRIFICED_MARK,
+    SACRIFICED_ON_ATTACK_WORD,
+    SACRIFICED_ON_ENTERING_WORD,
     STATED,
     TRAMPLE_MARK,
     UNREAD,
@@ -274,3 +276,30 @@ def test_a_thin_band_reads_its_kind_pooled():
     assert attack.blocked_row == "arrival: flying medium"
     assert POOLED_MARK in attack.marks
     assert attack.by_turn[0][2] == cell["read"]["attack"]
+
+
+@pytest.mark.parametrize(
+    ("name", "when", "word"),
+    [
+        # champion's own trigger as it enters (CR 702.72a): kept only by a choice
+        ("Changeling Berserker", ("enters",), SACRIFICED_ON_ENTERING_WORD),
+        # a sacrifice on its own attack or block
+        ("Liberty Prime, Recharged", ("attack",), SACRIFICED_ON_ATTACK_WORD),
+    ],
+)
+def test_a_sacrifice_before_or_with_the_attack_leaves_it_unread(name, when, word):
+    """Body slice 4b: a body that sacrifices itself as it enters or on its own
+    attack is no "attack first, then the sacrifice": its attack stays unread
+    with its word (the conservative reading of the coordinator's brief)."""
+    card = test_card(name)
+    body = card_body(card)
+    assert body.drawbacks == ("sacrifices itself",)
+    assert body.sacrificed_when == when
+    attack = arrival_attack(card, LIMITED)
+    assert attack is not None
+    assert (attack.life, attack.status, attack.reason) == (0, UNREAD, word)
+
+
+def test_an_end_step_sacrifice_comes_later():
+    """Ball Lightning's sacrifice is its end step's trigger: ``later``."""
+    assert card_body(test_card("Ball Lightning")).sacrificed_when == ("later",)
