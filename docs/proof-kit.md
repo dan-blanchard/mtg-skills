@@ -475,6 +475,18 @@ whose links carry `unit` and have no number yet; its number joins the row as `co
 key (the key's units, the one typing its verb first), a token link by the units' own token
 walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
 
+A family whose number reads the card as a whole is a row of `CARD_FAMILIES` (its name and
+a reader of the card). The first is the creature body (`body_presence.presence`, on the
+Brawl board): a printed creature's body has no ability unit, so the card row carries it as
+`body` (its face, its number, its status measured / carried / unread, its kind, why it is
+unread, whether the kind reads flying or reach), and the classification makes it ONE row
+of its own, kind `body`, per creature card (the front face: a vanilla creature is one
+covered row). A sized body is A, its input the number's status (`carried` off limited's
+board, printed apart as stated is); an unread body (a drawback, a star or X size, a
+Vehicle) is Z with its reason word. The body's kind reads flying and reach, so a Flying or
+Reach keyword row on the body's face is covered by the body where the body is sized; the
+other combat keywords stay uncovered until the body family reads them.
+
 **The classification** (`_proof_kit/coverage.py`, `classify`: a pure function of one
 card's rows) puts each ability in the first class that applies:
 - **R** a rule of the card's type, no ability of its text: a replacement putting the
