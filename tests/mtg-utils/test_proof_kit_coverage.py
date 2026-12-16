@@ -17,6 +17,7 @@ from functools import cache
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import enters, families
 from mtg_utils._proof_kit import coverage as cv
 from mtg_utils._proof_kit import dump as kit_dump
 
@@ -136,7 +137,10 @@ def test_a_counter_link_reads_0_with_its_word():
 
 
 def test_the_registry_is_one_row_a_family():
-    w = _worker()
+    """The registry is the neutral module's (``_analysis.links.families``), the one
+    the worker's ``card_row`` reads."""
+    w = families
+    assert _worker().card_row is families.card_row
     names = [f.name for f in w.FAMILIES]
     assert names == [
         "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "graveyard",
@@ -144,7 +148,7 @@ def test_the_registry_is_one_row_a_family():
     assert len(set(names)) == len(names)
     # a new family is one row: its link function alone gives "no number" links
     fam = w.Family(
-        "enters-again", built=lambda card, _side: w.en.card_enter_links(card)
+        "enters-again", built=lambda card, _side: enters.card_enter_links(card)
     )
     pairs = w.link_rows(fam, testkit.test_card("Glen Elendra Archmage"))
     assert pairs

@@ -1,0 +1,993 @@
+"""THE FAMILIES' REGISTRY: one declaration a number family, read by two readers.
+
+Each family of links (ADR-0070) and its number, if it has one, is one row of
+:data:`FAMILIES` (or of :data:`CARD_FAMILIES` for a number that reads the card as a
+whole, not a link of an ability): how its links are built, which its number counts,
+the number of one link with the status of what it read, the word it gives a link it
+counts 0, the ability unit a link names, its role, and the number's sides. The two
+readers:
+
+- THE COVERAGE ROWS (``proof-kit coverage``, ADR-0072 and ADR-0073): the proof kit's
+  coverage worker (its ``workers/coverage.py``) writes :func:`card_row` of every
+  card on the Brawl board (:data:`COVERAGE_BOARD`); the kit's query classes them
+  (``ability_classes``).
+- THE VALUE READOUT (``_analysis/value_readout.py``, ``deck-tune --values``): per card
+  of a deck, on the deck's own board, what every family's number says, each figure in
+  its own unit (:class:`Figure`), side by side, never added up or converted.
+
+A new family is ONE row here: its link readers and, once it has a number, its
+card-level ``read`` (the number's parts, each a :class:`Figure` in its unit). Nothing
+here gates anything: the tuner's swap loop reads none of it.
+
+A card row (:func:`card_row`; the coverage worker writes one JSON line per card):
+
+    {"name": ..., "land": bool, "trees": int, "units": [UNIT, ...],
+     "keywords": [{"face", "keyword", "dup", "links": [LINK, ...]}, ...],
+     "unplaced": [LINK, ...], "conditions_unplaced": int,
+     "casting_options": [[face, kind], ...] (phase's other ways to cast a face that no
+     keyword names: an alternative cost, a free cast, a flash permission),
+     "errors": {family: str}}
+
+AN ABILITY UNIT is one ``AbilityUnit`` of a ``ConceptTree`` (``trees_for``): one entry
+of phase's ``abilities`` (a spell's own instructions, or one mode of a modal spell; an
+activated ability), ``triggers``, ``static_abilities`` or ``replacements``, or a
+keyword's own effect payload (``origin`` ``keyword``). Its key is ``<tree name>|<index
+in tree.units>``, the key the card-draw, life, countering and enters links carry as
+``unit``. A made token's own tree is no ability of the card (``is_face`` false); its
+links go to the face unit that makes the token. A printed keyword
+(``ConceptTree.card_keywords``) is one more ability of its face, unless a unit phase
+built for it carries it (the classes decide that from ``cr``; ``ability_classes``).
+
+UNIT = {"face", "tree", "unit", "is_face", "origin", "kind", "event" (a trigger's
+derived event), "mode" (a static's or trigger's mode, a replacement's mode),
+"repl_event" (a replacement's event), "ability" (``deaths.ability_key``), "zone" (an
+activated ability's zone), "types" / "subtypes" (its face's card types and subtypes),
+"counters" (the counter kind of each ``PutCounter`` effect), "effects" / "statics" /
+"costs" (the role nodes' phase tags, in order), "deep" (every typed tag under the
+unit), "affected" (a static's affected filter's tag), "moves" ([origin, destination,
+target tag] of each ``ChangeZone`` effect), "cr" (phase's "CR 702.Nx" marker of a unit
+it built for a keyword, the rule number only; "" for none), "built" (the unit has no
+description: phase built it), "parked" ([name, description] of each ``Unimplemented``
+node), "conditions" (phase's ``unparsed_condition`` warnings placed on the unit: the
+warning's description holds the unit's own description, both phase's strings),
+"waits" ([event, whose] of ``deaths.unit_death_waits`` and ``unit_leave_waits``),
+"links": [LINK, ...]}
+
+LINK = {"family", "side" (the removal number's side, else null), "verb", "role"
+("cost" where the link reads a payment of the ability: a leave link's ``role`` "cost",
+a life link's payment ``surface``; else "effect", or a leave link's "static"), "value"
+(the family's number for the link on the board, null where the family has no number or
+does not count the link), "state" ("sized": a number not 0; "unsized": 0 or not
+counted; "no number": the family has none yet), "why" (an unsized link's word: "not
+counted", "0", or the family's own status word), "once" (the first count-once word,
+``unpriced``), "input" (measured / carried / stated: the worst input the family's own
+note says the number read; "" where the family notes none or has no per-link status)}
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, fields, replace
+from typing import Any
+
+from mtg_utils._analysis.links import bodies as bl
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import cost_changes as cc
+from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import counter_impact as cn
+from mtg_utils._analysis.links import countering as co
+from mtg_utils._analysis.links import deaths
+from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import enters as en
+from mtg_utils._analysis.links import graveyard_impact as gi
+from mtg_utils._analysis.links import graveyard_moves as gm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import life as li
+from mtg_utils._analysis.links import life_impact as lim
+from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links.cost_changes import CostLink
+from mtg_utils._analysis.links.countering import CounteringLink
+from mtg_utils._analysis.links.creature_body import CreatureBody
+from mtg_utils._analysis.links.deaths import DeathLink
+from mtg_utils._analysis.links.draws import DrawLink
+from mtg_utils._analysis.links.enters import EnterLink
+from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
+from mtg_utils._analysis.links.life import LifeLink
+from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
+from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
+from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
+
+Board = im.Board
+#: Notes the name of an input a link's number read.
+Note = Callable[[str], None]
+
+#: The coverage rows' board (the census's choice K2).
+COVERAGE_BOARD = im.BOARDS["brawl"]
+# a life payment as a cost of the ability (``LifeLink.surface``): an activation cost, an
+# additional or alternative cost, a keyword's cost. "resolution" / "unless" / "static"
+# are paid as the ability does its work.
+LIFE_COST_SURFACES = frozenset({"activation", "additional", "alternative", "keyword"})
+CR_MARK = re.compile(r"^CR (702\.\d+[a-z]?)")
+RANK = {"stated": 3, "carried": 2, "measured": 1}
+
+# ── the units: one string a figure (ADR-0073's amendment "the value readout") ──────
+#: The removal number's unit (``impact.impact``): creatures that leave, per side.
+CREATURES_REMOVED = "creatures removed"
+#: The mana number's unit for a rock or ramp (``mana_impact.mana_made`` less a
+#: tapped entry): mana MADE beyond the land drops, two to three times what players
+#: spent; never added to :data:`MANA_WITH_A_USE` (the owner's decision 3, 2026-12-16).
+MANA_MADE = "mana made"
+#: The mana family's unit (ADR-0073, "Mana that had a use"): a land's tapped entry.
+MANA_WITH_A_USE = "mana that had a use"
+#: The cost-change number's unit (``cost_impact.mana_saved``): mana its cost changes
+#: are worth on casts and uses, its own unit beside the two above, never added to them.
+MANA_SAVED = "mana saved"
+#: The card number's unit (``draw_impact.cards_gained``): cards gained, net.
+CARDS = "cards"
+#: The token count's unit (``impact.bodies``).
+CREATURE_TOKENS = "creature tokens"
+#: The life number's unit (``life_impact.life_moved``); and haste's arrival-turn
+#: attack (``body_presence.arrival_attack``), in ONE opponent's life points.
+LIFE_POINTS = "life points"
+#: The graveyard number's unit (``graveyard_impact.graveyard_cards_moved``).
+GRAVEYARD_CARDS = "cards moved from a graveyard"
+#: The counter number's unit (``counter_impact.spells_stopped``).
+SPELLS_STOPPED = "opposing spells stopped"
+#: The arrivals number's unit (events; the arriving card's worth kept beside, never
+#: summed: the owner's decision 6). No family reads it yet.
+ARRIVALS = "arrivals"
+#: The creature body's unit (``body_presence.presence``).
+WIN_POINTS = "points of win chance"
+
+#: A figure's status where its family records none for it (the removal, mana-made
+#: and token numbers: the backlog's "says for each input whether it is measured,
+#: carried or stated").
+UNRECORDED = "unrecorded"
+
+
+@dataclass(frozen=True)
+class Figure:
+    """One part of one family's number for one card, in its own unit: ``part``
+    whose or which part (``theirs``, ``yours``, ``everyone``, ``aimed``, ``made``,
+    ``tapped entry``, ...), ``status`` measured / carried / stated / unrecorded
+    (``None``: the readout takes the worst input the family's own links noted), and
+    the family's words for it."""
+
+    part: str
+    value: float
+    unit: str
+    status: str | None = None
+    words: tuple[str, ...] = ()
+
+
+#: A family's card-level reading: (card, board, the deck's card records or None) ->
+#: its figures. ``None`` in a row: the family has no number yet.
+Read = Callable[[dict, Board, Sequence[dict] | None], tuple[Figure, ...]]
+
+
+@dataclass(frozen=True)
+class Family:
+    """One family's row: how its links are built, counted, numbered and placed, and
+    how its number reads a whole card."""
+
+    name: str
+    #: the card's built links (``side`` is ``None`` for a family with no sides)
+    built: Callable[[dict, str | None], Sequence[Any]]
+    #: the subset its number counts, in the built order; ``None``: no number yet
+    counted: Callable[[dict, str | None], Sequence[Any]] | None = None
+    #: the number of one counted link: (card, link, side, board, note) -> float
+    value: (
+        Callable[[dict, Any, str | None, Board, Callable[[str], None]], float] | None
+    ) = None
+    #: an input's status for a link: (input name, link, board) -> measured /
+    #: carried / stated
+    status: Callable[[str, Any, Board], str] | None = None
+    #: the family's own word for a link it counts at 0 (``""`` for none)
+    why: Callable[[Any, Board], str] | None = None
+    #: the unit key a link names: "<face>|<index>", "<face>|kw:<keyword>", or ""
+    unit: Callable[[Any], str] = lambda link: str(getattr(link, "unit", "") or "")
+    #: "effect", or "cost" for a link that reads a payment of its ability
+    role: Callable[[Any], str] = lambda _link: "effect"
+    #: the sides its number reads (the removal number's two)
+    sides: tuple[str | None, ...] = (None,)
+    #: the number's reading of a whole card, part by part (``None``: no number)
+    read: Read | None = None
+
+
+def _leave_unit(link: DeathLink) -> str:
+    if link.unit_index >= 0:
+        return f"{link.card}|{link.unit_index}"
+    return _kw_key(link.ability)
+
+
+def _kw_key(ability: str) -> str:
+    face, _, rest = (ability or "").partition("|")
+    return f"{face}|{rest}" if rest.startswith("kw:") else ""
+
+
+def _own_unit(
+    link: DrawLink | LifeLink | CounteringLink | EnterLink | CostLink | GraveyardLink,
+) -> str:
+    return link.unit or _kw_key(link.ability)
+
+
+#: A mana link whose 0 is the mana number's definition, not an unsized reading: the
+#: mana number counts mana BEYOND the land drops (``mana_impact``: a land's own
+#: mana is what it adds past the one mana its land drop gives), so a land's own
+#: plain mana reads 0 by design. The family exposes no status for it
+#: (``mana_impact._land_drop`` is private): told by the link's own facts, a
+#: ``mana`` link of a face that is a land (``land_source``), not a back face
+#: reached by transforming; and a fetch land (the coordinator's G185): a ``land``
+#: link of a land face whose same use gives up a land (``lands_lost`` at least 1),
+#: the land found standing for the land given up ("less any land the same use gives
+#: up, so a fetch land is nothing"). Either only where its number reads 0: a search
+#: that nets a land beyond the drop is sized, as any link.
+LAND_DROP = "the land drop: zero by the mana number's definition"
+
+
+def _land_drop(link: ManaLink) -> bool:
+    if not link.land_source or link.back_face:
+        return False
+    return link.kind == "mana" or (link.kind == "land" and link.lands_lost >= 1)
+
+
+def _mana_value(
+    card: dict, link: ManaLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """The mana number's reading of one link; a land's tapped entry notes its
+    input's status (``mana_impact.tapped_entry_status``: the price measured on
+    limited and carried to Brawl, the chance measured, carried, stated or a
+    rule's)."""
+    if link.kind == TAPPED_ENTRY:
+        note(mi.tapped_entry_status(link, card, board))
+    return abs(mi.link_mana(link, card, board))
+
+
+def _mana_why(link: ManaLink, _board: Board) -> str:
+    """A mana link's word where its number reads 0: the land drop (a land's own
+    mana), or a tapped entry's own word (a shock land's: the owner's question 4;
+    a land a card's own text takes a land with as it enters: slice A4's)."""
+    if _land_drop(link):
+        return LAND_DROP
+    if link.kind == TAPPED_ENTRY and link.unpriced:
+        return str(link.unpriced[0])
+    return ""
+
+
+def _draw_value(
+    card: dict, link: DrawLink, _side: str | None, board: Board, note: Note
+) -> float:
+    got = di.link_draws(link, card, board, note=note)
+    return max(abs(got.worth), got.gained)
+
+
+def _life_value(
+    card: dict, link: LifeLink, _side: str | None, board: Board, note: Note
+) -> float:
+    return max(abs(x) for x in lim.link_moved(link, card, board, note=note))
+
+
+#: The cost number's statuses a part's input can have (``cost_impact.Part``).
+COST_STATUSES = frozenset({"measured", "carried", "stated"})
+
+
+def _cost_value(
+    card: dict, link: CostLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """The cost number's reading of one link (``cost_impact.link_parts``): the
+    largest of its parts in mana, each sized part's status noted (the part's own
+    ``Part.status``: measured on limited for a measured kind of spell, yours or
+    the opponents' (``data/own_cast_rates.json``), carried on Brawl and Commander
+    and for a colour's no-deck stand-in, stated for a narrowing no kind measures,
+    read on the carried cast-trigger groups).
+    A part it leaves at 0 (its own arrival, an ability's cost, an opponent's
+    part, a counted amount) gives its word by ``cost_impact.link_status``."""
+    parts = ci.link_parts(card, link, board)
+    for _name, part in parts:
+        if part.status in COST_STATUSES and part.value:
+            note(part.status)
+    return max((abs(part.value) for _name, part in parts), default=0.0)
+
+
+def _graveyard_value(
+    card: dict, link: GraveyardLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """The cards moved (theirs, yours); the one input it reads is the graveyard's,
+    measured for yours and carried for an opponent's (``graveyard_impact
+    .input_status``, the source of ``GraveyardMoved.status``)."""
+    note("graveyard")
+    return max(abs(x) for x in gi.link_moved(link, card, board))
+
+
+#: the counter number's curve statuses as the coverage input ranks
+COUNTER_INPUT = {cn.MEASURED_OWN: "measured", cn.CARRIED: "carried"}
+
+
+def _counter_value(
+    card: dict, link: CounteringLink, _side: str | None, board: Board, note: Note
+) -> float:
+    # the MEASURED stops (the number's term; the inferred term is a part apart,
+    # never this row's value); its input the curve's status
+    got = cn.link_measured(card, link, board)
+    if got.value:
+        note(COUNTER_INPUT.get(got.status, "stated"))
+    return got.value
+
+
+# ── each number's reading of a whole card, part by part (the value readout) ────────
+def _leave_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    return tuple(
+        Figure(side, im.impact(card, board, side)[0], CREATURES_REMOVED)
+        for side in ("theirs", "yours")
+    )
+
+
+def _draw_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    return (Figure("yours", di.cards_gained(card, board), CARDS),)
+
+
+def _mana_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """Two units never added (the owner's decision 3): a land's tapped entry in
+    mana that had a use (its price, negative, with its own status), the rest in mana
+    made (``mana_made`` less that price)."""
+    tapped = [link for link in mi.counted_links(card) if link.kind == TAPPED_ENTRY]
+    price = mi.tapped_entries_price(tapped, card, board) if tapped else 0.0
+    status = _worst_status(mi.tapped_entry_status(link, card, board) for link in tapped)
+    return (
+        Figure("made", mi.mana_made(card, board) - price, MANA_MADE, UNRECORDED),
+        Figure("tapped entry", price, MANA_WITH_A_USE, status),
+    )
+
+
+def _body_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    return (Figure("yours", im.bodies(card, board), CREATURE_TOKENS),)
+
+
+def _life_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """Kept apart (the owner's decision 11: a symmetric effect's parts): yours,
+    theirs (over the opponents a use reaches), everyone's (per player), aimed (an
+    "any target" use, the alternative of the removal number's reading)."""
+    got = lim.life_moved(card, board)
+    return tuple(
+        Figure(part, getattr(got, part), LIFE_POINTS)
+        for part in ("yours", "theirs", "everyone", "aimed")
+    )
+
+
+def _counter_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The measured stops, and the inferred term as a part apart (never added)."""
+    got = cn.spells_stopped(card, board)
+    return tuple(
+        Figure(
+            name,
+            part.value,
+            SPELLS_STOPPED,
+            None
+            if part.status == cn.UNSIZED
+            else COUNTER_INPUT.get(part.status, "stated"),
+            part.why,
+        )
+        for name, part in (("measured", got.measured), ("inferred", got.inferred))
+    )
+
+
+def _cost_read(
+    card: dict, board: Board, deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    got = ci.mana_saved(card, board, deck)
+    out = []
+    for f in fields(got):
+        part = getattr(got, f.name)
+        status = part.status if part.status in COST_STATUSES else None
+        out.append(Figure(f.name, part.value, MANA_SAVED, status, part.why))
+    return tuple(out)
+
+
+def _graveyard_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    got = gi.graveyard_cards_moved(card, board)
+    return tuple(
+        Figure(part, getattr(got, part), GRAVEYARD_CARDS, got.status or None)
+        for part in ("theirs", "yours")
+    )
+
+
+def _worst_status(statuses: Iterable[str]) -> str | None:
+    """The worst of ``statuses`` (stated, carried, measured), ``None`` with none."""
+    got = [s for s in statuses if s in RANK]
+    return max(got, key=lambda s: RANK[s]) if got else None
+
+
+def _sided(side: str | None) -> str:
+    """A side the removal number reads (its row's ``sides``: never ``None``)."""
+    if side is None:
+        raise ValueError("the removal number reads a side")
+    return side
+
+
+def _share(side: str | None) -> im.Share:
+    return im.side_share(_sided(side))
+
+
+FAMILIES: tuple[Family, ...] = (
+    Family(
+        "leave",
+        built=lambda card, side: deaths.card_leave_links(card, _share(side)),
+        counted=lambda card, side: im.counted_links(card, share=_share(side)),
+        value=lambda card, link, side, board, _note: abs(
+            im.card_link_impact(card, link, board, _sided(side))
+        ),
+        unit=_leave_unit,
+        role=lambda link: link.role,
+        sides=("theirs", "yours"),
+        read=_leave_read,
+    ),
+    Family(
+        "draw",
+        built=lambda card, _side: di.card_draw_links(card),
+        counted=lambda card, _side: di.counted_links(card),
+        value=_draw_value,
+        status=lambda name, link, board: di.input_status(name, board, link),
+        unit=_own_unit,
+        read=_draw_read,
+    ),
+    Family(
+        "mana",
+        built=lambda card, _side: mi.card_mana_links(card),
+        counted=lambda card, _side: mi.counted_links(card),
+        value=_mana_value,
+        # a noted name is the input's own status (a land's tapped entry only)
+        status=lambda name, _link, _board: name,
+        why=_mana_why,
+        unit=lambda _link: "",  # no unit: placed by its ability key (``_mana_units``)
+        read=_mana_read,
+    ),
+    Family(
+        "body",
+        built=lambda card, _side: bl.card_body_links(card),
+        counted=lambda card, _side: im.arms_held(
+            list(bl.card_body_links(card)), bl.body_arms_read(card)
+        ),
+        value=lambda card, link, _side, board, _note: abs(
+            im.body_worth(card, link, board)
+        ),
+        # no unit: placed by the units' token walk (``_body_units``)
+        unit=lambda _link: "",
+        read=_body_read,
+    ),
+    Family(
+        "life",
+        built=lambda card, _side: li.card_life_links(card),
+        counted=lambda card, _side: lim.counted_links(card),
+        value=_life_value,
+        status=lambda name, link, board: lim.input_status(name, board, link),
+        why=lambda link, _board: lim.link_status(link),
+        unit=_own_unit,
+        role=lambda link: "cost" if link.surface in LIFE_COST_SURFACES else "effect",
+        read=_life_read,
+    ),
+    Family(
+        "countering",
+        built=lambda card, _side: co.card_countering_links(card),
+        # every link is counted, each read 0 with its word where the number does
+        # not size it
+        counted=lambda card, _side: co.card_countering_links(card),
+        value=_counter_value,
+        status=lambda name, _link, _board: name,
+        why=cn.link_word_alone,
+        unit=_own_unit,
+        read=_counter_read,
+    ),
+    Family(
+        "enters",
+        built=lambda card, _side: en.card_enter_links(card),
+        unit=_own_unit,
+    ),
+    Family(
+        "cost",
+        built=lambda card, _side: cc.card_cost_links(card),
+        # every link is read: a card's own discount at 0 with its word, "its own
+        # arrival", and where that arrival is read (``links.cast_turn``,
+        # ``commander_cost``) or "unpriced"
+        counted=lambda card, _side: cc.card_cost_links(card),
+        value=_cost_value,
+        # a noted name is the part's own status
+        status=lambda name, _link, _board: name,
+        why=lambda link, _board: ci.link_status(link),
+        unit=_own_unit,
+        read=_cost_read,
+    ),
+    Family(
+        "graveyard",
+        built=lambda card, _side: gm.card_graveyard_links(card),
+        counted=lambda card, _side: gi.counted_links(card),
+        value=_graveyard_value,
+        status=lambda _name, link, _board: gi.input_status(link),
+        unit=_own_unit,
+        read=_graveyard_read,
+    ),
+)
+
+
+# ── the card numbers: a family whose number reads the card as a whole ─────────────
+#: The presence family's name in a reason word (the classes' ``PRESENCE``).
+PRESENCE = "presence"
+#: The input status of a measured keyword's rent that stands on a "no rate offered"
+#: band cell (its cautious end, the owner's decision 2): stated.
+_STATED = "stated"
+
+
+@dataclass(frozen=True)
+class CardFamily:
+    """A family whose number reads the card as a whole, not a link of a unit: its
+    coverage row (``row(card, board)`` -> the card's record or ``None``) and its
+    reading for the value readout."""
+
+    name: str
+    row: Callable[[dict, Board], dict | None]
+    read: Read
+
+
+def _body(card: dict, board: Board) -> dict | None:
+    """The creature body (``body_presence.presence``): a creature card's printed
+    body has no ability unit of its own, so the card row carries it as ``body`` (its
+    face, its number on the board, its status: measured / carried / unread, its kind,
+    why it is unread, its marks, and whether the kind reads flying or reach), and the
+    classes make it one row of kind "body"."""
+    got = bp.presence(card, board, "yours")
+    if got.unread == bp.NOT_A_CREATURE:
+        return None
+    body = bp.card_body(card)
+    face = str(card.get("name") or "").split(" // ")[0]
+    return {
+        "face": face,
+        "value": got.value,
+        "status": got.status,
+        "kind": got.kind or "",
+        "unread": got.unread,
+        "marks": list(got.marks),
+        "flying": bool(body.flying),
+        "reach": bool(body.reach),
+        **_body_keywords(card, body, got, board),
+    }
+
+
+def _body_keywords(
+    card: dict, body: CreatureBody, got: bp.Presence, board: Board
+) -> dict:
+    """The printed keywords the body number prices (body slice 2,
+    ``body_presence.keyword_columns``, the number's own set: never retyped here)
+    with each one's input: stated where a turn the copy can be out reads a stated
+    cell (the cautious end), else the body's own status (measured, or carried off
+    the board it was measured on); printed haste priced by its arrival-turn attack
+    (body slice 4, ``body_presence.arrival_attack``), with the attack's own status
+    (body slice 4b: measured on limited, carried elsewhere, stated for menace; 4c:
+    carried rates on the board's own arrival); and
+    the printed keywords it knows and does not read, each with its reason word: a
+    haste that attack prices at 0 or leaves unread (the rule's word), every one of
+    them on a body it leaves unread (the body's reason). A keyword a card only
+    names reads as printed (phase's keyword list is the record's; the tree cannot
+    tell them apart: the body slice 2 amendment's stop)."""
+    # the measured columns the number leaves unread (haste: the owner's decision 1),
+    # each named in the inputs file as the printed keyword it measures
+    columns = set(bp.body_presence_input()["keywords"]["yours"])
+    unread = columns - set(bp.KEYWORD_COLUMNS.values())
+    printed = [
+        k for k in sorted(body.keywords) if k in bp.KEYWORD_COLUMNS or k in unread
+    ]
+    # haste's arrival-turn attack (body slice 4): a priced attack covers the
+    # keyword (its input the attack's own status), one priced at 0 by a rule
+    # keeps that rule's word
+    attack = bp.arrival_attack(card, board)
+    if got.unread or got.status == "unread":
+        word = f"{PRESENCE}: {got.unread or '0'}"
+        # a body unread only because it sacrifices itself still makes its
+        # arrival-turn attack (the fix round's G190): its haste row is covered
+        # by that attack, the body and its other keywords stay unread
+        arrival = (
+            {k: attack.status for k in printed if k == bp.HASTE}
+            if attack is not None and attack.life > 0
+            else {}
+        )
+        reasons = {k: word for k in printed if k not in arrival}
+        # one whose attack its own sacrifice comes before or with (body slice
+        # 4b: champion's, one on its own attack) says so on its haste row
+        if attack is not None and attack.reason and attack.reason != got.unread:
+            reasons.update(
+                {
+                    k: f"{PRESENCE}: haste: {attack.reason}"
+                    for k in reasons
+                    if k == bp.HASTE
+                }
+            )
+        return {"keywords": {}, "keyword_reasons": reasons, "arrival": arrival}
+    reasons = {k: f"{PRESENCE}: {bp.HASTE_MARK}" for k in printed if k in unread}
+    haste: dict[str, str] = {}
+    if attack is not None:
+        for k in [k for k in printed if k == bp.HASTE]:
+            if attack.life > 0:
+                haste[k] = attack.status
+                reasons.pop(k, None)
+            elif attack.reason:
+                reasons[k] = f"{PRESENCE}: haste: {attack.reason}"
+    read = set(bp.keyword_columns(body))
+    turns = [t for t, w in bp.weights(card, bp.read_on(board)) if w > 0]
+    inputs = {}
+    for keyword in printed:
+        column = bp.KEYWORD_COLUMNS.get(keyword)
+        if column not in read:
+            continue
+        stated = any(bp.keyword_status("yours", column, t) == _STATED for t in turns)
+        inputs[keyword] = _STATED if stated else got.status
+    return {"keywords": {**inputs, **haste}, "keyword_reasons": reasons}
+
+
+def _presence_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The body's presence in points of win chance, and haste's arrival-turn attack
+    apart in one opponent's life points (never added: ``Presence.arrival_attack``)."""
+    got = bp.presence(card, board, "yours")
+    if got.unread == bp.NOT_A_CREATURE:
+        return ()
+    words = (f"unread: {got.unread}",) if got.unread else ()
+    status = got.status if got.status != bp.UNREAD else None
+    out = [Figure("yours", got.value, WIN_POINTS, status, words)]
+    attack = bp.arrival_attack(card, board)
+    if attack is not None:
+        out.append(
+            Figure(
+                "arrival attack (one opponent)",
+                attack.life,
+                LIFE_POINTS,
+                attack.status if attack.status in RANK else None,
+                (f"haste: {attack.reason}",) if attack.reason else (),
+            )
+        )
+    return tuple(out)
+
+
+CARD_FAMILIES: tuple[CardFamily, ...] = (
+    CardFamily("body", row=_body, read=_presence_read),
+)
+
+
+# ── the coverage rows ─────────────────────────────────────────────────────────────
+def positions(counted: Sequence[Any], built: Sequence[Any]) -> list[int]:
+    """Each counted link's position in the list it was counted from (``linkvals.py``'s
+    reading: as itself, as an equal, or as equal but for ``branch``)."""
+    out, j = [], 0
+    for link in counted:
+        while j < len(built) and not (
+            built[j] is link
+            or built[j] == link
+            or (
+                "branch" in {f.name for f in fields(built[j])}
+                and replace(built[j], branch=link.branch) == link
+            )
+        ):
+            j += 1
+        if j == len(built):
+            raise LookupError("a counted link not in the built list")
+        out.append(j)
+        j += 1
+    return out
+
+
+def link_rows(
+    fam: Family, card: dict, board: Board = COVERAGE_BOARD
+) -> list[tuple[Any, dict]]:
+    """Every built link of ``fam`` with its record (no unit yet), on ``board``."""
+    out = []
+    for side in fam.sides:
+        built = list(fam.built(card, side))
+        counted = {}
+        if fam.counted is not None:
+            got = list(fam.counted(card, side))
+            # a family that counts every link, each read again (the life number's
+            # ``counted_links``: a link held at once a round), keeps the built order
+            where = range(len(got)) if len(got) == len(built) else positions(got, built)
+            counted = dict(zip(where, got, strict=True))
+        for i, link in enumerate(built):
+            row = {
+                "family": fam.name,
+                "side": side,
+                "verb": str(getattr(link, "verb", "") or ""),
+                "role": fam.role(link),
+                "value": None,
+                "state": "no number",
+                "why": "",
+                "once": next(iter(getattr(link, "unpriced", ()) or ()), ""),
+                "input": "",
+            }
+            if fam.value is not None:
+                if i not in counted:
+                    row.update(state="unsized", why="not counted")
+                else:
+                    noted: list[str] = []
+                    value = fam.value(card, counted[i], side, board, noted.append)
+                    own = fam.why(counted[i], board) if fam.why is not None else ""
+                    row["value"] = value
+                    if value:
+                        row["state"] = "sized"
+                    else:
+                        row.update(state="unsized", why=own or "0")
+                    if fam.status is not None and noted:
+                        got_status = [fam.status(n, counted[i], board) for n in noted]
+                        row["input"] = max(
+                            got_status, key=lambda s: RANK.get(s, 0), default=""
+                        )
+            out.append((link, row))
+    return out
+
+
+def mode_name(m: object) -> str:
+    if m is None:
+        return ""
+    if isinstance(m, str):
+        return m
+    key = getattr(m, "key", None)
+    if key:
+        return str(key)
+    return str(tag_of(m) or type(m).__name__)
+
+
+def unit_row(
+    tree: ConceptTree, ti: int, idx: int, unit: AbilityUnit, *, is_face: bool
+) -> dict:
+    node = unit.node
+    desc = str(getattr(node, "description", "") or "")
+    mark = CR_MARK.match(desc)
+    aff = getattr(node, "affected", None)
+    moves = []
+    for c in unit.effects:
+        if tag_of(c.node) == "ChangeZone":
+            moves.append(
+                [
+                    str(getattr(c.node, "origin", None) or ""),
+                    str(getattr(c.node, "destination", None) or ""),
+                    str(tag_of(getattr(c.node, "target", None)) or ""),
+                ]
+            )
+    return {
+        "face": tree.name,
+        "tree": ti,
+        "unit": idx,
+        "is_face": is_face,
+        "origin": unit.origin,
+        "kind": unit.kind or "",
+        "event": unit.trigger_event or "",
+        "mode": mode_name(getattr(node, "mode", None)),
+        "repl_event": mode_name(getattr(node, "event", None))
+        if unit.origin == "replacement"
+        else "",
+        "ability": deaths.ability_key(tree, idx, unit),
+        "zone": str(getattr(node, "activation_zone", "") or ""),
+        "effects": [tag_of(c.node) or "" for c in unit.effects],
+        "statics": [tag_of(c.node) or "" for c in unit.statics],
+        "costs": [tag_of(c.node) or "" for c in unit.costs],
+        "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
+        "affected": str(tag_of(aff) or "") if aff is not None else "",
+        "types": list(tree.card_types),
+        "subtypes": list(tree.card_subtypes),
+        "counters": [
+            str(getattr(c.node, "counter_type", "") or "")
+            for c in unit.effects
+            if tag_of(c.node) == "PutCounter"
+        ],
+        "moves": moves,
+        "cr": mark.group(1) if mark else "",
+        "built": not desc,
+        "parked": [
+            [
+                str(getattr(n, "name", "") or ""),
+                str(getattr(n, "description", "") or "")[:120],
+            ]
+            for n in unit.iter_typed()
+            if tag_of(n) == "Unimplemented"
+        ],
+        "conditions": 0,
+        "waits": [
+            [w.event, w.whose]
+            for w in (
+                *deaths.unit_death_waits(tree, unit),
+                *deaths.unit_leave_waits(tree, unit),
+            )
+        ],
+        "links": [],
+        "_desc": desc,
+    }
+
+
+def _mana_units(
+    rows_by_key: dict[str, dict], units: list[dict], link: ManaLink, row: dict
+) -> str:
+    """A mana link names no unit, only its ability key, which several units of a face
+    share (every {T} ability keys ``tap``): the key's units, those typing the link's
+    verb first, taken in order as their links come (``mana._tree_links`` builds them
+    unit by unit)."""
+    ability = str(link.ability or "")
+    kw = _kw_key(ability)
+    if kw:
+        return kw
+    face, _, key = ability.partition("|")
+    key = key.removeprefix("alt:")
+    mine = [u for u in units if u["ability"] == f"{face}|{key}"]
+    if not mine:
+        return ""
+    typed = [u for u in mine if row["verb"] and row["verb"] in u["deep"]] or mine
+    seen = rows_by_key.setdefault(f"{ability}/{row['verb']}", {"n": -1})
+    seen["n"] += 1
+    u = typed[min(seen["n"], len(typed) - 1)]
+    return f"{u['face']}|{u['unit']}"
+
+
+def _guarded(
+    read: Callable[[dict, Board], dict | None],
+    card: dict,
+    board: Board,
+    errors: dict[str, str],
+    name: str,
+) -> dict | None:
+    try:
+        return read(card, board)
+    except Exception as exc:  # noqa: BLE001
+        errors[name] = f"ERR {type(exc).__name__}: {str(exc)[:160]}"
+        return None
+
+
+def card_row(card: dict, board: Board = COVERAGE_BOARD) -> dict:
+    """One card's coverage row (the module docstring's shape), every number read on
+    ``board``."""
+    oid = str(card.get("oracle_id") or "")
+    trees = trees_for(dict(card))
+    faces = {x.lower() for x in phase_face_names(oid)}
+    units: list[dict] = []
+    body_slots: list[str] = []  # the unit of each body link, in the built order
+    keywords: list[dict] = []
+    for ti, tree in enumerate(trees):
+        is_face = tree.name.lower() in faces or (not faces and ti == 0)
+        seen_kw: set[str] = set()
+        for idx, unit in enumerate(tree.units):
+            units.append(unit_row(tree, ti, idx, unit, is_face=is_face))
+            body_slots += [f"{tree.name}|{idx}"] * sum(
+                1
+                for _c, node in deaths.instructions(unit.effects)
+                if deaths.makes_creature_tokens(tree, unit, node)
+            )
+        if is_face:
+            for kw in tree.card_keywords:
+                norm = re.sub(r"[^a-z]", "", kw.lower())
+                # phase can list a keyword twice ("Escape" and "escape"): the second
+                # is marked, its links go to the first
+                keywords.append(
+                    {
+                        "face": tree.name,
+                        "keyword": kw,
+                        "dup": norm in seen_kw,
+                        "links": [],
+                    }
+                )
+                seen_kw.add(norm)
+    by_key = {f"{u['face']}|{u['unit']}": u for u in units}
+    face_trees = sum(
+        1
+        for i, t in enumerate(trees)
+        if t.name.lower() in faces or (not faces and i == 0)
+    )
+    # a made token's links go to the face unit that makes it (the census's U4)
+    maker = next(
+        (
+            u
+            for u in units
+            if u["is_face"] and {"Token", "CopyTokenOf"} & set(u["deep"])
+        ),
+        None,
+    )
+    errors: dict[str, str] = {}
+    unplaced: list[dict] = []
+    mana_seen: dict[str, dict] = {}
+    for fam in FAMILIES:
+        try:
+            pairs = link_rows(fam, card, board)
+        except LookupError as exc:
+            errors[fam.name] = f"LOOSE {type(exc).__name__}: {exc}"[:200]
+            continue
+        except Exception as exc:  # noqa: BLE001
+            errors[fam.name] = f"ERR {type(exc).__name__}: {str(exc)[:160]}"
+            continue
+        built_n = 0
+        for link, row in pairs:
+            if fam.name == "body":
+                key = body_slots[built_n] if built_n < len(body_slots) else ""
+                built_n += 1
+                if built_n == len(pairs) and len(pairs) != len(body_slots):
+                    errors["body"] = (
+                        f"UNALIGNED {len(pairs)} links, {len(body_slots)} slots"
+                    )
+            elif fam.name == "mana":
+                key = _mana_units(mana_seen, units, link, row)
+            else:
+                key = fam.unit(link)
+            face, _, rest = key.partition("|")
+            if rest.startswith("kw:"):
+                name = re.sub(r"[^a-z]", "", rest[3:].lower())
+                hit = next(
+                    (
+                        k
+                        for k in keywords
+                        if k["face"] == face
+                        and not k["dup"]
+                        and re.sub(r"[^a-z]", "", k["keyword"].lower()) == name
+                    ),
+                    None,
+                )
+                if hit is not None:
+                    hit["links"].append(row)
+                    continue
+                unplaced.append({**row, "key": key})
+                continue
+            u = by_key.get(key)
+            if u is not None and not u["is_face"]:
+                u = maker
+            if u is None:
+                unplaced.append({**row, "key": key})
+                continue
+            u["links"].append(row)
+    unplaced_conditions = 0
+    casting: list[list[str]] = []  # an other way to cast a face that no keyword names
+    for rec in phase_records_for(oid):
+        rec_name = str(rec.get("name") or "")
+        if rec_name.lower() in faces or not faces:
+            for opt in rec.get("casting_options") or ():
+                if isinstance(opt, dict):
+                    casting.append([rec_name, str(opt.get("kind") or "")])
+        for w in rec.get("parse_warnings") or ():
+            gap = (w.get("gap") or {}) if isinstance(w, dict) else {}
+            if gap.get("kind") != "unparsed_condition":
+                continue
+            text = str(w.get("description") or "")
+            hit = next(
+                (
+                    u
+                    for u in units
+                    if u["is_face"] and u["_desc"] and u["_desc"][:40] in text
+                ),
+                None,
+            )
+            if hit is None:
+                unplaced_conditions += 1
+            else:
+                hit["conditions"] += 1
+    for u in units:
+        del u["_desc"]
+    front = str(card.get("type_line") or "").partition(" // ")[0]
+    return {
+        "name": card["name"],
+        "land": "Land" in front.split(),
+        "trees": face_trees,
+        "units": units,
+        "keywords": keywords,
+        "unplaced": unplaced,
+        "conditions_unplaced": unplaced_conditions,
+        "casting_options": casting,
+        **{
+            fam.name: _guarded(fam.row, card, board, errors, fam.name)
+            for fam in CARD_FAMILIES
+        },
+        "errors": errors,
+    }

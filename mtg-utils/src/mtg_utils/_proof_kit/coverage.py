@@ -8,7 +8,9 @@ module makes it a query over any full dump:
 
 - THE ROWS (``workers/coverage.py``, the step ``add_rows``): one row per ability unit of
   every card, with the links each family builds from that unit's own instructions and
-  each link's number on the Brawl board. Written beside a full dump as
+  each link's number on the Brawl board. The row of a card and the registry of families
+  it reads are the TARGET tree's (``_analysis/links/families.py``, the neutral module
+  the value readout reads too), so its ``SRCHASH`` covers them. Written beside a full dump as
   ``coverage.jsonl.gz``, stamped ``COVERHASH`` (the worker's bytes). Neither is in
   ``KITHASH`` nor compared by the verdict: a readout, so a change to it invalidates no
   baseline (ADR-0072's amendment "coverage rows").
@@ -1630,7 +1632,8 @@ def report(
 # ── the step: the rows beside a full dump ──────────────────────────────────────
 def coverhash() -> str:
     """The coverage rows' stamp: the bytes of the worker that makes them (the kit
-    checkout's, which every dump runs)."""
+    checkout's, which every dump runs; the row of a card it writes is the target's
+    ``families.card_row``, covered by the dump's ``SRCHASH``)."""
     return kit_dump.sha1((kit_dump.WORKERS / WORKER).read_bytes())
 
 
