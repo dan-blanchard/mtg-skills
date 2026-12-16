@@ -303,3 +303,39 @@ on the land drop. The design's estimate was 133 cards (1.81% / 2.23%). "leave: n
 keeps 298 nonland cards (2.81%): blinks, self-exiles returned transformed, payments and
 the card's own stay (the design's A2 to A4), loyalty and defense damage, unread narrowings;
 one link reads "carried: battles carry nothing" (Final Act).
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-noncreature-removal.md`) with 48 hand cells from the
+  file, each equal to the code's (limited: Disenchant 0.1427 artifacts and 0.1226
+  enchantments; Abrade's artifact mode 0.1427 and 0.0645 artifact creatures; Farewell's
+  0.1889 and 0.1102, on Commander 0.5414 and 0.3215; Strip Mine 0.7511 lands; Oblivion Ring's
+  alternative 0.1433 and 0.1215), and its verification of the fix round, by a reviewer who
+  did not write the slice: NOT YET (Boseiju, Who Endures read any land; a sweep's count was
+  read on boards it does not carry to; a one-shot read at its cast turn was called
+  measured), then MERGE AFTER TEXT FIXES, the wording applied.
+- The owner's decisions of 2026-12-16: noncreature removal is counted as EVENTS now and gets
+  A STATED WORTH PER KIND later, counted apart; and the standing rule on borrowed figures.
+  The coordinator's G193: a one-shot is TIMED by the owner's decision on reanimation; until a
+  follow-up reads the measured "a target has appeared" share (measured since, and re-derived
+  equal: 0.562 of games reaching own turn 3: `impact/noncreature-supply/report.txt`, section
+  8), the cast-turn share stands as a STATED FLOOR.
+- The measurement behind the file (`impact/noncreature-supply/`): planned, its plan
+  independently checked, run (one known answer that stopped it was ruled on its own
+  population), and its figure re-derived blind and equal (0.319009 = 5,303,599 of
+  16,625,212).
+- The merge gate on `d3ce5def` (on main `4f5d2eff`, after a rebase whose one conflict, the
+  coverage registry's two new blocks, the coordinator resolved by keeping both): the whole
+  pool compared with main's baseline: no number, link value, lane or need page moved on any
+  of 35,447 cards (no scoring run); the link facts differ on 9,888 cards by the ONE new key
+  `arms_dropped` (the coordinator's whole-pool comparison with that key set aside: 0 rows
+  differ; the reviewer's sample of 440 links: 0); the source stamp equal; CI's checks
+  passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland cards covered by a number 34.5% to 35.6% of cards
+  (3,849 to 3,962) and 40.2% to 41.8% of play weight: 113 cards newly covered (Disenchant,
+  Abrade, Sheoldred's Edict), none leaving; unread 12.6% to 12.3%; 9 lands newly covered
+  (Boseiju, Field of Ruin, Ghost Quarter: the land-drop line 76.3% to 78.6% of played land
+  weight).
+- Nothing reads `permanents_removed` but the coverage row.
+
