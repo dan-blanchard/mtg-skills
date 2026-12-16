@@ -261,6 +261,44 @@ presence on Commander: Orcus, Prince of Undeath 16.38; Eerie Ultimatum, Return t
 Realms, Reunion of the House 16.18; Entreat the Dead, Pyrrhic Revival, Storm of Souls,
 Twilight's Call 15.82; Elemental Teachings 15.71 (the enter-link misread above).
 
+### Fix round 2 (the review's "Fix round 1 verification")
+
+1. A NONCREATURE PUT IS UNSIZED. The file's nonland-permanent supply is mostly creature
+   cards (at own turn 5, 0.469 of its 0.494 is the creature share), measured for no
+   noncreature type: by the owner's standing rule (a figure is used only for the kind of
+   card it was measured on) a put of a card that can't be a creature reads 0 with
+   "unsized: a noncreature put: its type's supply unmeasured", and the file's noncreature
+   cells stay in it as INFO, read by nothing. This takes the place of the design's B2.1
+   line "A noncreature put ("return target artifact card") reads the nonland-permanent
+   supply". THE 31 MOVERS (18 played; yours noncreature cards per seen copy before, limited
+   / Commander, timed; `noncreature-fix2-before.txt`): Abuelo's Awakening 0.473 / 0.717;
+   Agadeem's Awakening 1.479 / 1.837; Argivian Restoration 0.641 / 0.756; Bramble Familiar
+   // Fetch Quest 0.735 / 0.817; Brilliance Unleashed 0.407 / 0.505; Brilliant Restoration
+   1.345 / 1.956; Brotherhood Outcast 0.711 / 0.803; Campus Renovation 0.591 / 0.737;
+   Confront the Past 0.641 / 0.756; Desertion 0.442 / 0.543; Eiganjo Dynastorian //
+   Replenish 1.453 / 1.762; Grasping Tentacles 0.710 / 0.813; Gyruda, Doom of Depths 0.522 /
+   0.744; Kami of Industry 0.633 / 0.770; Random Encounter 1.494 / 1.890; Redress Fate 1.345
+   / 1.956; Refurbish 0.641 / 0.756; Rejoin the Fight 1.494 / 1.890; Relive the Past 0.473 /
+   0.717; Repair and Recharge 0.591 / 0.737; Replenish 1.487 / 1.846; Resurgent Belief 1.237
+   / 1.809; Roar of Reclamation 1.345 / 1.956 (theirs 6.024); Sharuum the Hegemon 0.522 /
+   0.744; Telemin Performance 0.632 / 0.776; The Cyber-Controller 1.285 / 1.825; Trash for
+   Treasure 0.658 / 0.769; Triumphant Reckoning 1.345 / 1.956; Tune Up 0.641 / 0.756;
+   Vastlands Scavenger // Bind to Life 0.711 / 0.803; Wake the Past 1.345 / 1.956. A
+   creature-OR-other-type put (11 cards: Beacon of Unrest) keeps its creature part, marked
+   "another card type offered: its creature part read on the creature supply, a floor (the
+   other type's supply unmeasured)". No creature part of any card moves.
+2. EACH INPUT'S STATUS STAYS ON THE PART. `Part.inputs` keeps each input with its own
+   status (the supply measured on limited and carried on Brawl and Commander; the delivered
+   share stated; each arrival's worth carried; the kind mix measured on limited and
+   stated, read low, elsewhere; the condition value carried; an X stated), the part's
+   status the worst; `arrivals_impact.input_line` words them, and the enters coverage row
+   carries them as `inputs`: "stated: the delivered share (0.95, the owner's G6); the
+   supply measured on limited, carried elsewhere".
+
+THE CENSUS AFTER ROUND 2 (`census-fix2/census.txt`): 190 cards sized (98 played, play
+weight 0.0076; 184 Commander-legal), 186 `reanimates` and 6 `each_player_puts` links; the
+31 noncreature puts read 0, no creature part moves (`movers-fix2.txt`).
+
 ### The hand values (`arrivals-number-a1/hand.py`, `hand-values.txt`, from the data files alone)
 
 Per seen copy, after the 0.95 (yours in cards; presence in points), timed (untimed):
@@ -271,7 +309,7 @@ Per seen copy, after the 0.95 (yours in cards; presence in points), timed (untim
 | Animate Dead (any) | 0.7631 (0.4655); 7.989 (4.715) | 0.8319 (0.5397); 8.875 (5.487) |
 | Exhume (each player) | yours 0.6571 (0.4135), 6.555 (4.054); theirs 0.6657 (0.4198) | yours 0.7645 (0.4809), 7.496 (4.613); theirs 2.3173 (1.4640) |
 | Ashen Powder (an opponent's) | 0.6368 (0.4759); 6.233 (4.622) | 0.7974 (0.7135); 7.945 (7.041) |
-| Argivian Restoration (an artifact) | 0.6411 (0.4851) noncreature | 0.7565 (0.5587) noncreature |
+| Argivian Restoration (an artifact) | 0 since fix round 2 (0.6411, 0.4851 before) | 0 (0.7565, 0.5587 before) |
 | Feed the Bog (mana value 3 or less) | 0.6016 (0.3702); 5.340 (3.230) | 0.7110 (0.4328); 6.157 (3.669) |
 
 The code reads every one inside its range (`test_links_arrivals_impact.py`). Q3's other
@@ -308,6 +346,15 @@ reading is the presence column alone.
   NUMBERS none moved, LINK FACTS 0, LANES 0, NEED PAGES 0 on both boards, "QUICK READING:
   nothing the tuner reads moved, as far as a quick dump can see" (`impact.py` unverified:
   the loader); the census re-run (`census-fix1/`) with its movers (`movers-fix1.txt`).
+- FIX ROUND 2: lint, format, `uvx ty check src/` clean; the arrivals and coverage tests
+  pass; three mutations, each caught (`mutations-fix2.txt`: a noncreature put sized, a
+  part's inputs dropped, the supply's own status left off); the whole mtg-utils suite
+  17,238 passed, 973 skipped, 1 failed, the only failure the known background-shell SIGINT
+  test (it passes alone: 3 passed); the whole deck-forge suite 3,023 passed; the quick
+  comparison against main dc6b44ce's baseline: NUMBERS none moved, LINK FACTS 0, LANES 0,
+  NEED PAGES 0 on both boards, "QUICK READING: nothing the tuner reads moved, as far as a
+  quick dump can see"; the census re-run (`census-fix2/`): the 31 noncreature puts read 0
+  and no creature part moves.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
@@ -360,9 +407,28 @@ reading is the presence column alone.
 - The absurd list above (its narrowing and every-graveyard cards now unsized); the backlog's enter-link misreads (the untyped "under its owner's
   control", the ten parked reanimations: Necromancy).
 - Feed the Bog's replicate copies are unread (one cast).
+- A narrowing that is nearly the whole supply (nonlegendary: Persist, Niambi; Non:Battle)
+  reads 0 by the strict rule; a stated reading chosen on purpose would restore it.
+- Elemental Teachings is still sized (12.34 points on limited, 15.71 on Commander) on a
+  misread link: its text puts "the rest" of the lands it searched its library for onto the
+  battlefield, but the link's `from_zone` reads "graveyard" (the walk takes the zone from
+  the earlier move of "the chosen cards into your graveyard", its destination) and its
+  `types` are none with `creature` True (the found lands' type is not carried to "the
+  rest"), so it is a reanimation of creature cards by the label; the fix belongs to the
+  enter link (a land-only put is the mana family's).
+- The noncreature puts (fix round 2) read 0 until a supply of their own type is measured.
 - A "permanent card" put reads the creature supply (a floor for its other types).
 
 ### Coverage
+
+AFTER FIX ROUND 2 (`arrivals-number-a1/coverage-summary-fix2.txt`, against main dc6b44ce's
+baseline, on this slice's own full `--noneeds` dump with its coverage rows): 63 played
+nonland cards change class (0.33% of play weight), covered +43 cards (+0.22% of play
+weight), none lost (28 unread to covered: Helping Hand, Zombify, Eerie Ultimatum; 15 partly
+to covered: Unearth, Nullpriest of Oblivion; 20 unread to partly: Feed the Bog). Nonland
+covered by a number 34.5% of cards (3,849) and 40.2% of play weight. The noncreature puts'
+word holds 22 played cards (0.19% of play weight). Every newly covered card is covered on a
+STATED input, its row's `inputs` naming each input's own status.
 
 AFTER FIX ROUND 1 (`arrivals-number-a1/coverage-summary-fix1.txt`): `proof-kit coverage
 --summary --against` main 91cee327's baseline, on this slice's own full `--noneeds` dump

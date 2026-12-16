@@ -283,7 +283,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   one: 67 cards, Faith's Reward, Haunting Voyage, Raise the Past), each needing a measure
   of its own population; "all" from every graveyard (Rise of the Dark Realms, Command the
   Dreadhorde: unsized, the design counts one graveyard), a sum over the players'
-  graveyards to design; Feed the Bog's replicate copies. Stopped on
+  graveyards to design; the 31 noncreature puts A1's fix round 2 left unsized (Argivian Restoration, Replenish:
+  their type's graveyard supply unmeasured; the file's nonland-permanent cells are mostly
+  creature cards); Feed the Bog's replicate copies. Stopped on
   in the fix slice, each with what blocks it in its amendment:
   - the untyped "under its owner's control" (Open the Vaults, Abduction, Gift of
     Immortality): phase's own form exists (`enters_under` `ParentTargetOwner`), but a
