@@ -374,6 +374,24 @@ def body_presence_input() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@functools.cache
+def counter_input() -> Mapping[str, Any]:
+    """The counterspell number's inputs (``data/counterspell_inputs.json``,
+    written by ``~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/
+    counter_inputs.py`` from the run's own output files, each named with its
+    sha256 in ``meta.sources``): by group, the per-cast stop shares in two
+    terms (measured, inferred), the cast curves per seen copy by own turn
+    (each measured card's own, each (group, mana value) cell's with its
+    support, the group's pooled), the inflow and by-own-turn pieces slice C2
+    reads, the opposing cast mix, and the floors and boards' flags (measured
+    on limited; lifted, stated, on Brawl and Commander)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/counterspell_inputs.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 #: Which side's table of :func:`power_kept_input` a side reads: your own
 #: creatures the caster's, an opponent's the non-casting player's.
 _POWER_KEPT_SIDE: dict[str, str] = {"yours": "caster", "theirs": "noncaster"}
