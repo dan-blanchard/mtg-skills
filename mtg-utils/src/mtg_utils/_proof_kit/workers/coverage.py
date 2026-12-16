@@ -132,12 +132,18 @@ def _kw_key(ability: str) -> str:
 #: plain mana reads 0 by design. The family exposes no status for it
 #: (``mana_impact._land_drop`` is private): told by the link's own facts, a
 #: ``mana`` link of a face that is a land (``land_source``), not a back face
-#: reached by transforming.
+#: reached by transforming; and a fetch land (the coordinator's G185): a ``land``
+#: link of a land face whose same use gives up a land (``lands_lost`` at least 1),
+#: the land found standing for the land given up ("less any land the same use gives
+#: up, so a fetch land is nothing"). Either only where its number reads 0: a search
+#: that nets a land beyond the drop is sized, as any link.
 LAND_DROP = "the land drop: zero by the mana number's definition"
 
 
 def _land_drop(link) -> bool:
-    return link.kind == "mana" and link.land_source and not link.back_face
+    if not link.land_source or link.back_face:
+        return False
+    return link.kind == "mana" or (link.kind == "land" and link.lands_lost >= 1)
 
 
 def _draw_value(card, link, _side, note) -> float:
@@ -209,6 +215,19 @@ FAMILIES: tuple[Family, ...] = (
         unit=lambda link: link.unit or _kw_key(link.ability),
     ),
 )
+
+try:  # a family a target tree older than its merge does not have (main 33fbdbc9)
+    from mtg_utils._analysis.links import cost_changes as cc
+except ImportError:  # pragma: no cover - an older target
+    pass
+else:
+    FAMILIES += (
+        Family(
+            "cost",
+            built=lambda card, _side: cc.card_cost_links(card),
+            unit=lambda link: link.unit or _kw_key(link.ability),
+        ),
+    )
 
 try:  # a family a target tree older than its merge does not have (main d07f5675)
     from mtg_utils._analysis.links import graveyard_impact as gi
