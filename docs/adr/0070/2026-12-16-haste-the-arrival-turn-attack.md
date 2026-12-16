@@ -203,15 +203,18 @@ attack").
   and counting any later attack again is a double count.
 - What is stated: the product itself; a blocked attack reading 0 (no trample excess, no
   blocked-damage model); double strike on its kind's blocked row; a flier with menace on
-  the smaller of its two rows (fix round 1); the starting-life scale. What is carried: on
+  the smaller of its two rows (fix round 1: it changes nothing today, since every flying
+  row, 0.065, 0.102 and 0.137, is at or under menace's 0.1372); the starting-life scale. What is carried: on
   Brawl and Commander the whole attack, limited's (fix round 1; as first built, the
   attack rate and the blocked shares only).
-- The attack rate is E20's pooled 0.42 over all creatures and turns, so the arrival-turn
-  attack of a card played to attack at once is LIKELY UNDERSTATED (a measurement of the
-  arrival-turn attack and block rates of haste creatures from the replays is being
-  planned). The attack rate on a haste creature's arrival turn, and the blocked share
-  then, are unmeasured (E20 pools every turn and every creature): a query of the replay
-  facts (`casts` at the cast turn of a haste creature, `events`) measures both.
+- The attack rate and the blocked share are E20's pooled 0.42 and the kind's all-turn
+  blocked row, and the arrival turn is now MEASURED otherwise
+  (`impact/haste-arrival-attack/report.txt`, re-derived equal): printed-haste creatures
+  attack on the turn they are cast at about 0.65 to 0.68 (ground bodies) and 0.76 to 0.79
+  (fliers), 0.85 on own turns 1 to 3 for a small ground body (945,592 of 1,112,046 casts),
+  and are blocked about half as often as on later turns (small ground 0.120 against
+  0.213), so the number as built is UNDERSTATED on both factors until the follow-up slice
+  reads those rows.
 - (As first built; settled in fix round 1, the coordinator's G190.) Ball Lightning's
   class (an end-step exit after the arrival attack) reads 0 by the drawback rule; the
   owner's call.
@@ -222,6 +225,10 @@ attack").
 
 ### What stays known wrong
 
+- Changeling Berserker (champion's enters sacrifice) and Liberty Prime, Recharged (an
+  attack-trigger sacrifice unless energy is paid) are priced an arrival attack they may
+  not make. The follow-up slice excludes, by structure, a sacrifice delivered by the
+  card's own enters trigger or its own attack trigger from "only sacrifices itself".
 - A keyword the card only names reads as printed (the body slice 2 amendment's stop):
   Odric, Blood-Cursed reads haste and double strike it does not print (1.414 on
   limited, the reach row).
@@ -382,3 +389,22 @@ to 1e-9: Goblin Guide 0.579208 on each board; Broadside Bombardiers 0.83723 x 0.
   34.2% of nonland cards (3,807) and 40.0% of play weight covered, +78 cards (0.65%)
   against main, all stated. The sacrificing bodies' Haste rows are now covered, but
   their bodies stay unread, so no card changes class.
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-body-slice-4.md`) with hand recomputations
+  (Goblin Guide, Adeliz, the Cinder Wind, Samut, Voice of Dissent, Thundermaw Hellkite: each
+  equal to the code's; Ball Lightning 1.428748) and its verification of the fix round, by a
+  reviewer who did not write the slice: MERGE AFTER TEXT FIXES both times, the wording
+  applied. Three of the review's recommendations were taken as code (the coordinator's
+  G190: menace's own measured blocked share; Brawl and Commander carry limited's total; a
+  body that only sacrifices itself still makes its arrival-turn attack, its presence
+  unread: the reviewer called the last the owner's call).
+- The merge gate (its head and lines are in `impact/review-body-slice-4/`): the whole pool
+  compared with main's baseline: no number, link fact, link value, lane or need page moved
+  on any of 35,447 cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): 78 played cards newly covered by a number (0.65% of play weight),
+  all on stated inputs: 39.4% to 40.0% of played nonland weight.
+- Nothing reads `arrival_attack`.
+
