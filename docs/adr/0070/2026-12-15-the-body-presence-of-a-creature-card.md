@@ -212,6 +212,13 @@ at turn 6: r = 20.867118 = sum rho(u) s(u | 6).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
+- **THE TOP OF THIS RANKING IS WRONG.** All ten largest values on limited (16.6 to 18.2:
+  Sleep-Cursed Faerie, Guardian of the Great Door, Benevolent River Spirit, Wall of Denial,
+  Skaab Ruinator, Razor Demon, Rage Nimbus, Plumeveil, Master of the Feast, Indentured Djinn)
+  are undercosted bodies whose price is in text no rule here reads (stun counters: the counters
+  family; additional casting costs: the cost family; defender: slice 2; an opponent's gain).
+  Nothing may rank creatures by this number or read its largest values until those are read.
+
 - The other text's double count (decision 4): subtract each kind's average
   other-text own value before a creature with text is valued as body plus text.
 - Slices 2 to 7 (keywords, evasion, haste, tokens' bodies, blocked shares, Vehicles
@@ -442,3 +449,32 @@ cumulative upkeep paid other than in mana 5, size 1).
   slice), gifts to opponents, "doesn't untap", "must attack", "can't attack or block
   alone".
 
+## The reviews, the owner's decisions, the merge gate and the merge (the coordinator, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-body-slice-1.md`)
+  re-derived three of the file's cells from the measurements' own files with its own code (a
+  kind rate on all three routes, a stay cell, the rents they solve to: equal), recomputed six
+  creatures by hand on both boards (equal to 2e-15), read the conversion as counting the game's
+  length once, and judged whether the numbers are sensible (its section E). That section went to
+  the owner.
+- THE OWNER'S DECISIONS (2026-12-15, by picker; the rulings digest, "THE FIRST BODY NUMBER:
+  THREE DECISIONS" and its refinement): the early turns stay AS MEASURED ("Keep as measured": a
+  1/1 for one mana reads above Shivan Dragon on limited until the refit; the coordinator had
+  recommended holding turns 1 to 3 at turn 4's rate); Commander and Brawl CARRY EACH BODY'S
+  LIMITED TOTAL ("Carry each body's total"); a DRAWBACK BODY is UNREAD until its drawback is
+  read; a creature that ONLY can't block KEEPS its value, marked ("Keep its value, marked").
+  Earlier the same day (the design's questions): rents built gross and netted later; haste
+  priced as the arrival-turn attack; disputed cells at the cautious end, stated; printed
+  lifelink at its measured figure alone.
+- Two fix rounds built those decisions; the same reviewer, not the fixer, verified each (MERGE
+  AFTER TEXT FIXES both times: the first item of "BEFORE ANYTHING READS THIS NUMBER" above is
+  its wording). Still known wrong beside the lists above: Varchild, Betrayer of Kjeldor carries
+  the "can't block" mark for a restriction on its opponents' Survivors (a phase misparse to
+  confirm; its value is right).
+- The merge gate on `479b73c1` (fix round 2's head, on main `d07f5675`): the whole pool compared
+  with main's baseline: no number, link fact, link value, lane or need page moved on any of
+  35,447 cards (so the shared `own_static_handicaps` walk left the lanes as they were; no
+  scoring run); the source stamp equal; CI's checks passed.
+- Nothing reads `presence`. The measurements behind the file: `impact/body-presence/`,
+  `impact/body-followup/`, `impact/body-stay/` (each with its plan, its independent check and
+  an independent re-derivation of one figure: +14.5417, +3.2003 and 0.239245).
