@@ -94,9 +94,21 @@ OWN_ARRIVAL_UNPRICED = "its own arrival: unpriced"
 #: generic mana allows (CR 118.7a).
 CEILING = "stated: the amount is a ceiling (the touched spells' generic mana unread)"
 
+#: Why a floor on a cost is unsized: what it adds to a spell is the floor less
+#: the spell's own cost, and the touched spells' costs are unread.
+MINIMUM = "unsized: a floor on a cost: the touched spells' costs unread"
+
+#: Why every sized YOURS and TAX_YOURS value is stated: the cast groups are the
+#: cast TRIGGERS' (mostly rare filters; the broad group five card-sets), read
+#: for a different population, your casts of the spells a reducer names.
+RATE_POPULATION = "stated: the cast groups are cast triggers' (a different population)"
+
 #: Narrowings no cast group can place: spells that target something, cards an
 #: effect hands a discount to, the spells a casting permission allows.
 _UNPLACED: frozenset[str] = frozenset({"Targets", "Granted", "CastThisWay"})
+
+#: The "what" of another spell's or ability's cost (the views' own).
+_OTHERS: tuple[str, ...] = ("spells", "abilities", "ability:", "action:")
 
 #: The "what" of an ability's cost (not a spell's).
 _ABILITIES: tuple[str, ...] = ("abilities", "ability:", "action:", "its_ability")
@@ -167,6 +179,14 @@ def _amount(link: CostLink) -> float | None:
     return total or None
 
 
+def _words(link: CostLink, which: str) -> tuple[str, ...]:
+    """A sized part's reason words: its cast group, the group's population
+    (STATED: cast triggers', read for a reducer's casts), and for a reduction the
+    ceiling (CR 118.7a; a raise applies in full)."""
+    words = (f"cast_trigger/{which}", RATE_POPULATION)
+    return (*words, CEILING) if link.direction == "reduce" else words
+
+
 def _casts(card: dict, board: Board, which: str) -> tuple[float, str]:
     """Your casts of a group's spells over the card's stay: the group's
     measured rate each own turn it is out and on the turn a copy arrives
@@ -209,8 +229,18 @@ def _static_value(card: dict, link: CostLink, board: Board) -> Part:
     return Part(
         value=amount * casts * held,
         status=_weakest((status, held_status, "stated")),
-        why=(f"cast_trigger/{which}", CEILING),
+        why=_words(link, which),
     )
+
+
+def _tax_on_you(card: dict, link: CostLink, board: Board) -> Part:
+    """A raise on your own spells, negative: the amount on each of your matching
+    casts. A floor ("costs at least three", ``minimum``) raises each spell by what
+    it lacks of the floor: the touched spells' costs are unread, unsized."""
+    if link.direction == "minimum":
+        return Part(status="unsized", why=(MINIMUM,))
+    found = _static_value(card, link, board)
+    return Part(-found.value, found.status, found.why)
 
 
 def _vehicle(card: dict, link: CostLink) -> GraveyardLink:
@@ -274,7 +304,7 @@ def _one_shot_value(card: dict, link: CostLink, board: Board) -> Part:
     return Part(
         value=amount * spells * used * chance(read),
         status=_weakest(("carried" if status == "measured" else status, "stated")),
-        why=(f"cast_trigger/{which}", CEILING),
+        why=_words(link, which),
     )
 
 
@@ -361,7 +391,12 @@ def link_status(link: CostLink) -> str:
     if link.what.startswith(_ABILITIES):
         return ABILITIES_UNREAD
     if taxes_opponents(link) and not taxes_you(link):
-        return NO_OPPOSING_CASTS
+        if link.symmetric and link.what.startswith(_OTHERS):
+            # its own part on your spells, sized below as a tax on you
+            if link.direction == "minimum":
+                return MINIMUM
+        else:
+            return NO_OPPOSING_CASTS
     if link.direction == "reduce" and link.whose not in ("yours", "each"):
         return NO_GROUP
     if _amount(link) is None:
@@ -414,10 +449,15 @@ def _link_parts(
             ("theirs", Part(status="unsized", why=(NO_OPPOSING_CASTS,))),
         ]
     if taxes_you(link):
-        found = _static_value(card, link, board)
-        return [("tax_yours", Part(-found.value, found.status, found.why))]
+        return [("tax_yours", _tax_on_you(card, link, board))]
     if taxes_opponents(link):
-        return [("tax_theirs", Part(status="unsized", why=(NO_OPPOSING_CASTS,)))]
+        theirs = ("tax_theirs", Part(status="unsized", why=(NO_OPPOSING_CASTS,)))
+        if link.symmetric and link.what.startswith(_OTHERS):
+            # a tax on every player's spells costs you too: your own matching
+            # casts, as a tax on you alone (the coordinator's G188), the
+            # opponents' share apart
+            return [("tax_yours", _tax_on_you(card, link, board)), theirs]
+        return [theirs]
     return [("yours", Part(status="unsized", why=(NO_GROUP,)))]
 
 
@@ -425,11 +465,13 @@ __all__ = [
     "ABILITIES_UNREAD",
     "CEILING",
     "COUNTED",
+    "MINIMUM",
     "NO_GROUP",
     "NO_OPPOSING_CASTS",
     "OWN_ARRIVAL_CAST_TURN",
     "OWN_ARRIVAL_COMMANDER",
     "OWN_ARRIVAL_UNPRICED",
+    "RATE_POPULATION",
     "ManaSaved",
     "Part",
     "group",

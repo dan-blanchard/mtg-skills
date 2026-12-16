@@ -16,11 +16,13 @@ from mtg_utils._analysis.links.cost_impact import (
     ABILITIES_UNREAD,
     CEILING,
     COUNTED,
+    MINIMUM,
     NO_GROUP,
     NO_OPPOSING_CASTS,
     OWN_ARRIVAL_CAST_TURN,
     OWN_ARRIVAL_COMMANDER,
     OWN_ARRIVAL_UNPRICED,
+    RATE_POPULATION,
     group,
     link_status,
     mana_saved,
@@ -115,10 +117,28 @@ def test_a_tax_on_your_own_spells_is_negative():
 
 
 def test_a_tax_on_opponents_is_unsized():
-    got = mana_saved(test_card("Thalia, Guardian of Thraben"), COMMANDER)
+    got = mana_saved(test_card("Aura of Silence"), COMMANDER)
     assert got.tax_theirs.status == "unsized"
     assert got.tax_theirs.why == (NO_OPPOSING_CASTS,)
     assert got.yours.status == ""
+    assert got.tax_yours.status == ""
+
+
+def test_a_symmetric_tax_costs_you_too():
+    # "Noncreature spells cost {1} more to cast": every player's, so your own
+    # noncreature casts pay it as a tax on you (the coordinator's G188); the
+    # opponents' share stays unsized
+    got = mana_saved(test_card("Thalia, Guardian of Thraben"), COMMANDER)
+    mine = -_casts("Thalia, Guardian of Thraben", "broad", COMMANDER)
+    assert got.tax_yours.value == pytest.approx(mine)
+    assert got.tax_yours.value < 0
+    assert CEILING not in got.tax_yours.why
+    assert RATE_POPULATION in got.tax_yours.why
+    assert got.tax_theirs.why == (NO_OPPOSING_CASTS,)
+    # a floor ("costs at least three mana") needs the spells' own costs
+    floor = mana_saved(test_card("Trinisphere"), COMMANDER).tax_yours
+    assert floor.status == "unsized"
+    assert floor.why == (MINIMUM,)
 
 
 def test_an_ability_reducer_is_unsized_and_counts_the_decks_abilities():
@@ -183,7 +203,8 @@ def test_the_module_holds_no_number_but_zero_and_one():
         ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
         ("Frogmite", OWN_ARRIVAL_UNPRICED),
         ("Training Grounds", ABILITIES_UNREAD),
-        ("Thalia, Guardian of Thraben", NO_OPPOSING_CASTS),
+        ("Aura of Silence", NO_OPPOSING_CASTS),
+        ("Thalia, Guardian of Thraben", ""),
         ("Animar, Soul of Elements", COUNTED),
     ],
 )

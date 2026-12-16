@@ -632,7 +632,7 @@ def test_the_cost_number_sizes_a_reduction_and_names_its_stated_input():
     [
         ("Blasphemous Act", "its own arrival: read by links.cast_turn"),
         ("Frogmite", "its own arrival: unpriced"),
-        ("Thalia, Guardian of Thraben", "unsized: no opposing cast rate on the board"),
+        ("Aura of Silence", "unsized: no opposing cast rate on the board"),
     ],
 )
 def test_a_cost_link_its_number_leaves_at_zero_gives_its_word(name, word):
