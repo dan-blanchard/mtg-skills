@@ -124,6 +124,9 @@ EXILED_FIRST = "unsized: cards a move took to exile first (their graveyard unrea
 OTHER_ZONE = "unsized: a graveyard or another zone (the other zone's supply unread)"
 NO_SIDE = "unsized: a graveyard the link names no side for"
 NO_VIEW = "unsized: in no enters view"
+#: "All" or "any number of" cards from any graveyard: every graveyard's cards,
+#: which the design's B2 gives no reading for (its count is one graveyard's).
+ALL_GRAVEYARDS = "unsized: every graveyard's cards (the design counts one graveyard)"
 #: A narrowing the supply does not read (the coordinator's G192: a figure is
 #: applied only inside the population it was measured on): the link's word is
 #: this, a colon and the first such token.
@@ -141,6 +144,7 @@ WORDS = (
     EXILED_FIRST,
     OTHER_ZONE,
     NO_SIDE,
+    ALL_GRAVEYARDS,
     NARROWING_UNREAD,
 )
 
@@ -188,6 +192,8 @@ _NO_NARROWING: frozenset[str] = frozenset({"Non:Land"})
 _MV = "Cmc"
 _AT_MOST, _BELOW = "LE", "LT"
 _X = "X"
+#: The counts that take every card the filter names, not a number of them.
+_EVERY: frozenset[str] = frozenset({"all", "any_number"})
 _CREATURE = "Creature"
 _HASTE = "Haste"
 
@@ -535,6 +541,8 @@ def link_word(link: EnterLink) -> str:
         return NO_SIDE
     if not each and link.zone_whose not in _ZONE_SIDES:
         return NO_SIDE
+    if not each and _ZONE_SIDES[link.zone_whose] == _ANY and link.count in _EVERY:
+        return ALL_GRAVEYARDS
     _, unread, _ = _bound(link)
     return f"{NARROWING_UNREAD}: {unread}" if unread else ""
 

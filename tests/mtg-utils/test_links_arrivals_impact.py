@@ -20,6 +20,7 @@ import pytest
 
 from mtg_utils._analysis.links import arrivals_impact
 from mtg_utils._analysis.links.arrivals_impact import (
+    ALL_GRAVEYARDS,
     BEGINS,
     EXILED_FIRST,
     HAND,
@@ -186,6 +187,11 @@ def test_animate_dead_reads_the_stock_and_marks_its_aura():
         ("Natural Order", LIBRARY),
         ("Gisa, Glorious Resurrector", OWN_EXILE),
         ("Leyline of the Void", BEGINS),
+        # "all creature and planeswalker cards from all graveyards", "all
+        # artifact and enchantment cards from all graveyards": every graveyard's
+        # cards, which the design's B2 counts as one graveyard's
+        ("Breach the Multiverse", ALL_GRAVEYARDS),
+        ("Open the Vaults", ALL_GRAVEYARDS),
     ],
 )
 def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word):
