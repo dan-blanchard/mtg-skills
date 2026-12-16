@@ -283,6 +283,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-15: [the body presence of a creature card](0070/2026-12-15-the-body-presence-of-a-creature-card.md)
 - 2026-12-10: [record fixes, part seven: a recovered discard, a keyrune's animation, a Goblin given up, and the facts logged known wrong](0070/2026-12-10-record-fixes-part-seven.md)
 - 2026-12-16: [the cost links: the review's faults fixed at their cause](0070/2026-12-16-the-cost-links-the-reviews-faults.md)
+- 2026-12-16: [the measured keywords of a creature's body](0070/2026-12-16-the-measured-keywords-of-a-creature-body.md)
 
 ## Consequences
 

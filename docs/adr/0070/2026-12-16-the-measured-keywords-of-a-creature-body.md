@@ -297,3 +297,22 @@ covered (all from partly), 2.69% of play weight, of which 380 cards (2.48%) rest
 stated input (the cautious-end bands), 12 on an `unknown` one from another family and 9
 carried (`body-slice-2/coverage-gain.txt`: Sheoldred, the Apocalypse; Fury; Primeval
 Titan; Baleful Strix). No card left the covered class.
+
+## Merged (2026-12-16)
+
+- The independent review (`drafts/review-body-slice-2.md`) and its two verifications (fix
+  round 1; the coverage registry round), by a reviewer who did not write the slice: MERGE
+  AFTER TEXT FIXES each time, the wording applied. The band figures, the conditional
+  defender and the hand values equal the reviewer's own; the stop on keywords a card only
+  names is honest (a per-card correction row each: the backlog).
+- The merge gate on `1c1cc000` (on main `85873c53`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447
+  cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit, since the slice changes the kit's worker: a gate run from main's
+  kit showed "+0"): played nonland cards covered by a number 29.2% to 32.8% of cards
+  (3,256 to 3,657) and 35.5% to 38.2% of play weight; 401 cards from partly to covered,
+  none leaving; of the covered weight 21.2 points now rest on a stated input (18.7
+  before), 16.7 on an unknown one, 0.3 carried. Lands unchanged. Haste stays uncounted
+  (257 played cards, 1.99% of play weight: slice 4).
+- Nothing reads `presence`.
