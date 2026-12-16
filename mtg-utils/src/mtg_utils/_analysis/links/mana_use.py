@@ -65,8 +65,16 @@ FOURTH = "unmeasured: the fourth extra mana and beyond"
 ARRIVAL = "unmeasured: an untapped land's mana on the turn it arrives"
 #: A Treasure, Gold, a Powerstone or another mana token: slice M2's hazard.
 TOKEN = "a mana token: slice M2's"
-#: A ritual, or another use that adds mana once (Lotus Petal): slice M2's.
-RITUAL = "a ritual or other one-shot mana: slice M2's"
+#: A part of a sized link: a ritual's mana read at its measured share, pooled over
+#: adjacent turns to 2,000 turns (the owner's decision 21 of 2026-12-16).
+POOLED = "measured, pooled over turns"
+#: A ritual whose mana a stated condition gates (Cabal Ritual's threshold): the
+#: run's ritual share is of every ritual cast, never of a condition met.
+RITUAL_CONDITION = "unsized: a ritual's mana under a condition: not in the table"
+#: Mana a permanent or an ability adds once (Lotus Petal, a Treasure's granted
+#: "Sacrifice: add two"): the run's rituals are spells only (cast as an instant or
+#: a sorcery), and its table counts no such source.
+ONE_SHOT = "unsized: one-shot mana a permanent adds: not in the table"
 #: An extra land play, or a land put from your hand: slice M3's, at the seam.
 LAND_PLAY = "an extra land play or a land from the hand: slice M3's"
 #: A source whose mana every player gets (Mana Flare): two parts, slice M4's.
@@ -139,7 +147,11 @@ def link_word(link: ManaLink) -> str:
     if link.x or link.open_count or (link.amount is None and not link.counted):
         return X_AMOUNT
     if link.kind == "mana" and not link.repeatable:
-        return RITUAL
+        # a ritual (the design's 2.5): a one-shot mana link a spell delivers, as
+        # the run held its turns out
+        if link.delivery != "spell":
+            return ONE_SHOT
+        return RITUAL_CONDITION if link.conditional else ""
     if link.kind == "land" and link.temporary:
         return ONE_TURN
     if (
@@ -201,6 +213,59 @@ class _Shares:
         return sum(self._cell(turn, k)["shares"][:k])
 
 
+class _RitualShares:
+    """A ritual's measured share (the owner's decision 21: ``tokens_and_rituals``'
+    ``rituals``, pooled over adjacent turns to 2,000 turns), read for one board,
+    noting every input it reads. A call is the mana of a ritual's ``net`` on own
+    turn ``turn`` that had a use: the net times the share of the turns with a ritual
+    and no other extra mana on which the whole net was spent (the design's 2.5). A
+    net below nothing keeps its sign, as ``mana_made`` keeps it: a spell's own cost
+    is no use its controller chooses (``mana_impact.chooses``)."""
+
+    def __init__(self, board: Board) -> None:
+        data = mana_use_input()
+        self.cells: Mapping[str, Mapping[str, Any]] = data["tokens_and_rituals"][
+            "rituals"
+        ]["cells"]
+        self.turns = sorted(int(t) for t in self.cells)
+        self.board = str(data["meta"]["boards"][board.name])
+        self.statuses: set[str] = set()
+
+    def __call__(self, turn: int, extra: float) -> float:
+        if not extra:
+            return 0.0
+        first, last = self.turns[0], self.turns[-1]
+        at = min(max(turn, first), last)
+        if at != turn:
+            # past the table's last turn its last (stated)
+            self.statuses.add(STATED)
+        self.statuses.add(self.board)
+        return extra * float(self.cells[str(at)]["share"])
+
+
+def is_ritual(link: ManaLink) -> bool:
+    """A ritual the number reads (the design's 2.5): a one-shot mana link a spell
+    delivers, its word empty (no condition, no X)."""
+    return (
+        link.kind == "mana"
+        and not link.repeatable
+        and link.delivery == "spell"
+        and not link_word(link)
+    )
+
+
+def _share_of(link: ManaLink, board: Board) -> _Shares | _RitualShares:
+    """The share a link reads: a ritual its own pooled share, any other link the
+    table's (:class:`_Shares`)."""
+    return _RitualShares(board) if is_ritual(link) else _Shares(board)
+
+
+def _counted_status(link: ManaLink) -> set[str]:
+    """A ritual's amount counted off the board (Jeska's Will's cards in a hand):
+    the count is ``mana_impact.count_on``'s reading, stated (as a counted k)."""
+    return {STATED} if is_ritual(link) and link.counted else set()
+
+
 def _arrives_untapped(link: ManaLink) -> bool:
     """A land put onto the battlefield untapped: its arrival turn reads nothing
     (:data:`ARRIVAL`)."""
@@ -225,13 +290,15 @@ def link_used(
     word = link_word(link)
     if word:
         return 0.0, word
-    shares = _Shares(board)
+    shares = _share_of(link, board)
     got = mi.link_mana(link, card, board, share=shares)
     if note is not None and got:
-        for status in shares.statuses | _asked_status(link):
+        for status in shares.statuses | _asked_status(link) | _counted_status(link):
             note(status)
-    if shares.beyond and got:
+    if isinstance(shares, _Shares) and shares.beyond and got:
         return got, FOURTH
+    if got and is_ritual(link):
+        return got, POOLED
     if got and _arrives_untapped(link):
         return got, ARRIVAL
     return got, ""
@@ -265,23 +332,30 @@ def mana_with_a_use(
         else:
             read.append(link)
     shares = _Shares(board)
+    rituals = _RitualShares(board)
+
+    def share(link: ManaLink) -> _Shares | _RitualShares:
+        return rituals if is_ritual(link) else shares
+
     yours = 0.0
     if read:
         _scored, total = mi.links_combined(
             read,
-            lambda link: mi.link_mana(link, card, board, deck=deck, share=shares),
+            lambda link: mi.link_mana(link, card, board, deck=deck, share=share(link)),
             lambda link: mi.link_once_and_again(
-                link, card, board, deck=deck, share=shares
+                link, card, board, deck=deck, share=share(link)
             ),
             board,
         )
         yours = max(0.0, total)
     if yours:
-        statuses |= shares.statuses
+        statuses |= shares.statuses | rituals.statuses
         for link in read:
-            statuses |= _asked_status(link)
+            statuses |= _asked_status(link) | _counted_status(link)
         if shares.beyond:
             left.append((FOURTH, ""))
+        if rituals.statuses:
+            left.append((POOLED, ""))
         if any(_arrives_untapped(link) for link in read):
             left.append((ARRIVAL, ""))
     return ManaUsed(

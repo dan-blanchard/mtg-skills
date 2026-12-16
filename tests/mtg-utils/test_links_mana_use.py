@@ -332,8 +332,7 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
     [
         ("Big Score", mu.TOKEN),
         ("Smothering Tithe", mu.TOKEN),
-        ("Dark Ritual", mu.RITUAL),
-        ("Lotus Petal", mu.RITUAL),
+        ("Lotus Petal", mu.ONE_SHOT),
         ("Eldrazi Temple", mu.LAND_EXTRA),
         ("Beastcaller Savant", mu.RESTRICTED),
         ("Mana Flare", mu.SYMMETRIC),
