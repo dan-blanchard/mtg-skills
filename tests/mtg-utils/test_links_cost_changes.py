@@ -26,8 +26,10 @@ from mtg_utils._analysis.links.cost_changes import (
 from mtg_utils._analysis.links.labels import (
     discounts_itself,
     pays_instead,
+    reduces_everyones_costs,
     reduces_your_costs,
     taxes_opponents,
+    taxes_you,
 )
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils.testkit import test_card
@@ -78,10 +80,14 @@ def test_a_typed_reducer_names_its_spell_types():
     assert reduces_your_costs(link)
 
 
-def test_a_symmetric_reducer_lowers_yours_too():
+def test_a_symmetric_reducer_is_a_view_of_its_own():
+    # "Spells cost {1} less to cast": every player's alike, not a reduction of
+    # your own as a player reads it (the coordinator's G184)
     link = _one("Helm of Awakening")
     assert link.whose == "each"
-    assert reduces_your_costs(link)
+    assert link.symmetric
+    assert reduces_everyones_costs(link)
+    assert not reduces_your_costs(link)
     assert not taxes_opponents(link)
 
 
@@ -237,3 +243,34 @@ def test_phases_catch_all_static_modes_are_unread():
     # a cost change can hide in a static phase does not type
     assert {"Other", "Unknown"} <= set(UNREAD_COST_STATIC_MODES)
     assert not {"Other", "Unknown"} & NO_COST_STATIC_MODES
+
+
+def test_a_symmetric_tax_stays_a_tax_on_opponents():
+    link = _one("Thalia, Guardian of Thraben")
+    assert link.symmetric
+    assert taxes_opponents(link)
+
+
+def test_a_raise_on_your_own_spells_is_a_tax_on_you():
+    link = _one("Jade Leech")
+    assert (link.whose, link.direction) == ("yours", "raise")
+    assert taxes_you(link)
+    assert not taxes_opponents(link)
+
+
+def test_a_permitted_raise_on_an_opponents_card_taxes_them():
+    # "its owner may play it. A spell cast this way costs {2} more": the card
+    # came from target opponent's hand
+    link = _one("Elite Spellbinder")
+    assert (link.whose, link.permitted_side) == ("permitted", "theirs")
+    assert taxes_opponents(link)
+    own = _one("Urianger Augurelt")
+    assert own.permitted_side == ""
+    assert not taxes_opponents(own)
+
+
+@pytest.mark.parametrize("name", ["Ghostly Prison", "Smothering Tithe"])
+def test_a_cost_to_attack_and_a_punisher_are_no_cost_change(name):
+    # a cost to attack (CR 508.1h) and "that player may pay {2}. If the player
+    # doesn't, …" (CR 118.12) change no spell's or ability's cost
+    assert _links(name) == ()

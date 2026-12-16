@@ -61,7 +61,9 @@ from mtg_utils._analysis.links.deaths import _narrowing, ability_key, host_side
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._card_ir.crosswalk.reads import (
+    OPPONENT_ACTOR_TAGS,
     added_static_mode,
+    effect_owner_player_scope,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
@@ -676,6 +678,14 @@ class CostLink:
     what: str
     whose: str
     direction: str
+    #: Whether it changes every player's spells or abilities alike (``whose``
+    #: ``each``: Helm of Awakening, Thalia, Guardian of Thraben; the
+    #: coordinator's G184).
+    symmetric: bool = False
+    #: For a casting permission's change (``whose`` ``permitted``), the side of
+    #: the player the permission names, where the ability reads it: ``theirs``
+    #: for the owner of cards it took from an opponent (Elite Spellbinder).
+    permitted_side: str = ""
     #: Generic mana a unit (``None`` with none).
     amount: int | None = None
     shards: tuple[str, ...] = ()
@@ -923,7 +933,33 @@ def _extra_cost(cost: object) -> str:
     return f"{kind}:{amount}" if isinstance(amount, int) else kind
 
 
-def _modifier_link(node: object, modifier: object, base: dict[str, Any]) -> CostLink:
+def _permitted_side(root: object, node: object) -> str:
+    """The side of the player a casting permission names (its ``grantee``): the
+    owner of cards the same ability took from an opponent (a player target an
+    opponent's, or an instruction under an opponent scope) is ``theirs``; else
+    unread (``""``)."""
+    if tag_of(getattr(node, "grantee", None)) not in _OWNER_GRANTEES:
+        return ""
+    for other in iter_typed_nodes(root):
+        if effect_owner_player_scope(root, other) in OPPONENT_ACTOR_TAGS:
+            return "theirs"
+        target = getattr(other, "target", None)
+        if (
+            tag_of(target) == "Typed"
+            and filter_controller(target) == "Opponent"
+            and not list_field(target, "type_filters")
+        ):
+            return "theirs"
+    return ""
+
+
+#: A permission's grantee naming the owner of the cards it lets be played.
+_OWNER_GRANTEES: frozenset[str] = frozenset({"ObjectOwner"})
+
+
+def _modifier_link(
+    node: object, modifier: object, base: dict[str, Any], root: object
+) -> CostLink:
     """A casting permission's own cost change ("Spells you cast this way cost {2}
     less" — a ``cast_cost_modifier``)."""
     generic, shards = _mana(getattr(modifier, "amount", None))
@@ -938,6 +974,7 @@ def _modifier_link(node: object, modifier: object, base: dict[str, Any]) -> Cost
         shards=shards,
         narrowed=("CastThisWay",),
         lasts="cast_this_way",
+        permitted_side=_permitted_side(root, node),
     )
 
 
@@ -1029,7 +1066,9 @@ def _unit_links(tree: ConceptTree, unit: AbilityUnit) -> list[CostLink]:
         modifier = _cast_cost_modifier(node)
         if tag in EFFECT_READS and modifier is not None:
             out.append(
-                _modifier_link(node, modifier, {**common, **_record_facts(tree, node)})
+                _modifier_link(
+                    node, modifier, {**common, **_record_facts(tree, node)}, unit.node
+                )
             )
     reduction = getattr(unit.node, "cost_reduction", MISSING)
     if unit.origin == "ability" and reduction not in (MISSING, None):
@@ -1053,7 +1092,12 @@ def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
     for index, unit in enumerate(tree.units):
         key = ability_key(tree, index, unit)
         out.extend(
-            replace(link, ability=key, unit=f"{tree.name}|{index}")
+            replace(
+                link,
+                ability=key,
+                unit=f"{tree.name}|{index}",
+                symmetric=link.whose == "each",
+            )
             for link in _unit_links(tree, unit)
         )
     return tuple(out)
