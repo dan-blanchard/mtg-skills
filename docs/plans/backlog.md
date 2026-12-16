@@ -68,6 +68,32 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   settled (the coordinator's G163; the first built in fix round 1). A payoff reader
   reaches a trigger's watched creatures only through `LifeLink.unit` (the review's
   Blood Artist note: a `wait` fact on the link would save that step).
+- **The graveyard-moves family: what its slice left (ADR-0070's amendment "the
+  graveyard-moves family: its links and its number").** Built and read by nothing:
+  `links/graveyard_moves.py`, the views `hates_graveyards`, `exiles_own_graveyard`,
+  `refills_library`, and the number `links/graveyard_impact.py`, `graveyard_cards_moved`,
+  in cards. Its worth is STATED and counted apart (the owner's decision of 2026-12-15).
+
+  BEFORE ANYTHING READS THE NUMBER:
+  - one graveyard exiled whole twice reads its full size each time (Death in Heaven);
+  - repeated exiles are not depleted against the flow (Séance, an upper bound);
+  - an opponent's own optional exile reads as hate (Web of Inertia);
+  - phase drops a replacement's colour or creature (Sanctifier en-Vec; Anafenza, the
+    Foremost);
+  - a leyline's opening-hand arrival is unread (Leyline of the Void);
+  - the opponents' graveyard flow is carried from yours;
+  - the five odd offers wait for a decision (a target player's graveyard read as an
+    opponent's; Rest in Peace's EVERYONE'S part; a replacement as this family; Web of
+    Inertia; the summing rule dropping Relic of Progenitus' {T} exile).
+
+  No link:
+  - Erebos's Intervention and Ashiok, Nightmare Weaver's −10 (phase misparses);
+  - Clear, the Mind, Archival Whorl, Eradicate and Endless Detour (shapes unread);
+  - replacements of a narrowed kind unsized (Kalitas, Traitor of Ghet; The Darkness
+    Crystal).
+
+  Next: the card family's `play` route for G2/G3's plays. Also open: the enters family's
+  Back for Seconds still reads from the hand.
 - **The enters family's links: what is left (ADR-0070's amendments "the enters family's
   From the fix slice's verification: Back for Seconds reads "from hand, up to two" (worse than before: one card from your graveyard); Kamahl's Druidic Vow's `types` Land alone; `exiled_if_it_leaves` only for unearth (Whip of Erebos, Gruesome Encore); no test pins a dig into `puts_from_library` (Collected Company); the untyped "under its owner's control" class (about 45 cards, 14 in `reanimates`: Open the Vaults, Abduction) and Necromancy / Can't Stay Away need a typed row that changes the recursion lanes or the leave family's tree: a SCORED slice.
   links" and "the enter links: the review's faults fixed at their cause").** Built and
