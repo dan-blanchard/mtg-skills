@@ -17,6 +17,8 @@ moved between two dumps. See ``docs/proof-kit.md``.
     proof-kit cleanup <dir in the root>... [--baseline <tree>]... [--delete]
     proof-kit card "<name>" ...                 # oracle text and rulings (see below)
     proof-kit kithash
+    proof-kit coverage <dump> [--pool P] [--against <dump>] [--attribute]  # coverage
+    proof-kit coverage-rows <source> <dump>     # add the coverage rows to a finished dump
 
 The work root is ``--root``, else ``$MTG_SKILLS_PROOF_KIT_DIR``, else
 ``~/mtg-skills-work/proof-kit``: its private cache and its baselines. The dump lock is
@@ -40,6 +42,7 @@ from pathlib import Path
 from mtg_utils._proof_kit import adopt as kit_adopt
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import cleanup as kit_cleanup
+from mtg_utils._proof_kit import coverage as kit_coverage
 from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils._proof_kit.cmp import cmp
 from mtg_utils._proof_kit.dump import dump, kithash
@@ -123,7 +126,39 @@ def cmd_dump(args: argparse.Namespace, root: Path) -> int:
     with _locked(args, root, f"dump {args.source} -> {args.out}"):
         cache = _cache(root)
         with Source(args.source, checkout(), root / "tmp") as src:
-            return dump(src, Path(args.out), cache, "noneeds" if args.noneeds else "")
+            rc = dump(src, Path(args.out), cache, "noneeds" if args.noneeds else "")
+            if rc == 0:  # the coverage rows, a readout beside a finished dump
+                rc = kit_coverage.add_rows(src, Path(args.out), cache)
+            return rc
+
+
+def cmd_coverage_rows(args: argparse.Namespace, root: Path) -> int:
+    _refuse_in_the_real_cache(args.dump, "the dump")
+    with _locked(args, root, f"coverage rows {args.source} -> {args.dump}"):
+        cache = _cache(root)
+        with Source(args.source, checkout(), root / "tmp") as src:
+            return kit_coverage.add_rows(src, Path(args.dump), cache)
+
+
+def cmd_coverage(args: argparse.Namespace, _root: Path) -> int:
+    rows = kit_coverage.read_rows(Path(args.dump))
+    pool, old = kit_coverage.read_pool(Path(args.pool)) if args.pool else (None, {})
+    against = None
+    if args.against:
+        against = kit_coverage.read_rows(Path(args.against))
+        note = kit_coverage.stamps_differ(Path(args.against), Path(args.dump))
+        if note:
+            print(note)
+    for line in kit_coverage.report(rows, pool, against):
+        print(line)
+    if args.attribute:
+        print()
+        print("## The census's headline beside this one, every difference attributed")
+        for line in kit_coverage.attribute(
+            rows, pool or kit_coverage.whole_bulk(rows), old or None
+        ):
+            print(line)
+    return 0
 
 
 def cmd_quick(args: argparse.Namespace, root: Path) -> int:
@@ -314,6 +349,29 @@ def parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_card)
     s = sub.add_parser("kithash", help="this kit's KITHASH")
     s.set_defaults(func=cmd_kithash)
+    s = sub.add_parser(
+        "coverage", help="which abilities a family's number reads (the finish line)"
+    )
+    s.add_argument("dump", help="a full dump holding coverage.jsonl.gz")
+    s.add_argument(
+        "--pool",
+        help="the played pool (.parquet, .jsonl or .csv: name, play_weight, is_land); "
+        "default the whole bulk",
+    )
+    s.add_argument("--against", help="another dump: which cards changed class")
+    s.add_argument(
+        "--attribute",
+        action="store_true",
+        help="the census's rules beside the corrected ones, every difference "
+        "attributed (the pool's card_class column, where present, is the census's own)",
+    )
+    s.set_defaults(func=cmd_coverage)
+    s = sub.add_parser(
+        "coverage-rows", help="add the coverage rows to a finished dump of <source>"
+    )
+    s.add_argument("source")
+    s.add_argument("dump")
+    s.set_defaults(func=cmd_coverage_rows)
     return p
 
 

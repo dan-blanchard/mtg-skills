@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from mtg_utils._proof_kit import coverage
 from mtg_utils._proof_kit.dump import (
     FAILED,
     REFUSED,
@@ -128,12 +129,19 @@ def baseline(repo: Path, rev: str, root: Path, cache: Path) -> int:
         if not (out / "COMMIT").exists():
             (out / "COMMIT").write_text(full + "\n")
         _say(f"baseline exists: {out}")
-        return 0
+        if stamp(out, coverage.STAMP) == coverage.coverhash():
+            return 0
+        # a baseline made before the coverage rows (or by another coverage worker):
+        # the rows are added, nothing the verdict compares is touched
+        with Source(full, repo, root / "tmp") as src:
+            return coverage.add_rows(src, out, cache)
     out.mkdir(parents=True, exist_ok=True)
     rc = FAILED
     try:
         with Source(full, repo, root / "tmp") as src:
             rc = dump(src, out, cache)
+            if rc == 0:
+                rc = coverage.add_rows(src, out, cache)
     finally:
         if (out / "SRCHASH").exists():
             (out / "COMMIT").write_text(full + "\n")

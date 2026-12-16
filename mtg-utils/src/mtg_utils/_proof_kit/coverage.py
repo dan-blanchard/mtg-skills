@@ -1,0 +1,1073 @@
+"""COVERAGE as a standing query: which abilities of which cards a family's number reads.
+
+The finish line (the owner's decisions of 2026-12-15): every ability of every PLAYED
+card is COVERED, that is it has a link with a number in some family, or it is on the
+short reviewed no-value list; a stated number counts, counted apart. A one-off census
+measured it once (``~/mtg/tuner-work/cause-graph/drafts/coverage-census.md``); this
+module makes it a query over any full dump:
+
+- THE ROWS (``workers/coverage.py``, the step ``add_rows``): one row per ability unit of
+  every card, with the links each family builds from that unit's own instructions and
+  each link's number on the Brawl board. Written beside a full dump as
+  ``coverage.jsonl.gz``, stamped ``COVERHASH`` (the worker's bytes). Neither is in
+  ``KITHASH`` nor compared by the verdict: a readout, so a change to it invalidates no
+  baseline (ADR-0072's amendment "coverage rows").
+- THE CLASSIFICATION (``classify``): a pure function of one card's rows and ``Rules``.
+  The default rules are the census's with its independent check's corrections and the
+  owner's no-value list; ``Rules.census()`` is the census's own definitions, read off the
+  same rows, so the two headlines can be put side by side and every difference
+  attributed (``attribute``).
+- THE QUERY (``proof-kit coverage``, ``report`` / ``diff``): the headline, the work list
+  by class with its "alone" counts, the parser's share, and a diff against another dump.
+
+No card name and no card text is read here: the classes are phase's structure (tags,
+modes, the affected filter, a ChangeZone's zones and target), and a keyword's own unit is
+told by phase's "CR 702.N" marker against CR 702's section names
+(``KEYWORD_SECTIONS``, the Comprehensive Rules of 2026-11-06).
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import re
+import sys
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from mtg_utils._proof_kit import dump as kit_dump
+
+ROWS = "coverage.jsonl.gz"
+STAMP = "COVERHASH"
+WORKER = kit_dump.WORKERS / "coverage.py"
+
+# ── CR 702's section names (comprehensive-rules-20261106.txt, "702.N. <Name>") ─────
+# A keyword's name as CR 702 heads its section: phase's "CR 702.Nx: ..." marker on a
+# unit it built for a keyword names the keyword by this number.
+KEYWORD_SECTIONS: dict[str, str] = {
+    "702.2": "Deathtouch",
+    "702.3": "Defender",
+    "702.4": "Double Strike",
+    "702.5": "Enchant",
+    "702.6": "Equip",
+    "702.7": "First Strike",
+    "702.8": "Flash",
+    "702.9": "Flying",
+    "702.10": "Haste",
+    "702.11": "Hexproof",
+    "702.12": "Indestructible",
+    "702.13": "Intimidate",
+    "702.14": "Landwalk",
+    "702.15": "Lifelink",
+    "702.16": "Protection",
+    "702.17": "Reach",
+    "702.18": "Shroud",
+    "702.19": "Trample",
+    "702.20": "Vigilance",
+    "702.21": "Ward",
+    "702.22": "Banding",
+    "702.23": "Rampage",
+    "702.24": "Cumulative Upkeep",
+    "702.25": "Flanking",
+    "702.26": "Phasing",
+    "702.27": "Buyback",
+    "702.28": "Shadow",
+    "702.29": "Cycling",
+    "702.30": "Echo",
+    "702.31": "Horsemanship",
+    "702.32": "Fading",
+    "702.33": "Kicker",
+    "702.34": "Flashback",
+    "702.35": "Madness",
+    "702.36": "Fear",
+    "702.37": "Morph",
+    "702.38": "Amplify",
+    "702.39": "Provoke",
+    "702.40": "Storm",
+    "702.41": "Affinity",
+    "702.42": "Entwine",
+    "702.43": "Modular",
+    "702.44": "Sunburst",
+    "702.45": "Bushido",
+    "702.46": "Soulshift",
+    "702.47": "Splice",
+    "702.48": "Offering",
+    "702.49": "Ninjutsu",
+    "702.50": "Epic",
+    "702.51": "Convoke",
+    "702.52": "Dredge",
+    "702.53": "Transmute",
+    "702.54": "Bloodthirst",
+    "702.55": "Haunt",
+    "702.56": "Replicate",
+    "702.57": "Forecast",
+    "702.58": "Graft",
+    "702.59": "Recover",
+    "702.60": "Ripple",
+    "702.61": "Split Second",
+    "702.62": "Suspend",
+    "702.63": "Vanishing",
+    "702.64": "Absorb",
+    "702.65": "Aura Swap",
+    "702.66": "Delve",
+    "702.67": "Fortify",
+    "702.68": "Frenzy",
+    "702.69": "Gravestorm",
+    "702.70": "Poisonous",
+    "702.71": "Transfigure",
+    "702.72": "Champion",
+    "702.73": "Changeling",
+    "702.74": "Evoke",
+    "702.75": "Hideaway",
+    "702.76": "Prowl",
+    "702.77": "Reinforce",
+    "702.78": "Conspire",
+    "702.79": "Persist",
+    "702.80": "Wither",
+    "702.81": "Retrace",
+    "702.82": "Devour",
+    "702.83": "Exalted",
+    "702.84": "Unearth",
+    "702.85": "Cascade",
+    "702.86": "Annihilator",
+    "702.87": "Level Up",
+    "702.88": "Rebound",
+    "702.89": "Umbra Armor",
+    "702.90": "Infect",
+    "702.91": "Battle Cry",
+    "702.92": "Living Weapon",
+    "702.93": "Undying",
+    "702.94": "Miracle",
+    "702.95": "Soulbond",
+    "702.96": "Overload",
+    "702.97": "Scavenge",
+    "702.98": "Unleash",
+    "702.99": "Cipher",
+    "702.100": "Evolve",
+    "702.101": "Extort",
+    "702.102": "Fuse",
+    "702.103": "Bestow",
+    "702.104": "Tribute",
+    "702.105": "Dethrone",
+    "702.106": "Hidden Agenda",
+    "702.107": "Outlast",
+    "702.108": "Prowess",
+    "702.109": "Dash",
+    "702.110": "Exploit",
+    "702.111": "Menace",
+    "702.112": "Renown",
+    "702.113": "Awaken",
+    "702.114": "Devoid",
+    "702.115": "Ingest",
+    "702.116": "Myriad",
+    "702.117": "Surge",
+    "702.118": "Skulk",
+    "702.119": "Emerge",
+    "702.120": "Escalate",
+    "702.121": "Melee",
+    "702.122": "Crew",
+    "702.123": "Fabricate",
+    "702.124": "Partner",
+    "702.125": "Undaunted",
+    "702.126": "Improvise",
+    "702.127": "Aftermath",
+    "702.128": "Embalm",
+    "702.129": "Eternalize",
+    "702.130": "Afflict",
+    "702.131": "Ascend",
+    "702.132": "Assist",
+    "702.133": "Jump-Start",
+    "702.134": "Mentor",
+    "702.135": "Afterlife",
+    "702.136": "Riot",
+    "702.137": "Spectacle",
+    "702.138": "Escape",
+    "702.139": "Companion",
+    "702.140": "Mutate",
+    "702.141": "Encore",
+    "702.142": "Boast",
+    "702.143": "Foretell",
+    "702.144": "Demonstrate",
+    "702.145": "Daybound and Nightbound",
+    "702.146": "Disturb",
+    "702.147": "Decayed",
+    "702.148": "Cleave",
+    "702.149": "Training",
+    "702.150": "Compleated",
+    "702.151": "Reconfigure",
+    "702.152": "Blitz",
+    "702.153": "Casualty",
+    "702.154": "Enlist",
+    "702.155": "Read Ahead",
+    "702.156": "Ravenous",
+    "702.157": "Squad",
+    "702.158": "Space Sculptor",
+    "702.159": "Visit",
+    "702.160": "Prototype",
+    "702.161": "Living Metal",
+    "702.162": "More Than Meets the Eye",
+    "702.163": "For Mirrodin!",
+    "702.164": "Toxic",
+    "702.165": "Backup",
+    "702.166": "Bargain",
+    "702.167": "Craft",
+    "702.168": "Disguise",
+    "702.169": "Solved",
+    "702.170": "Plot",
+    "702.171": "Saddle",
+    "702.172": "Spree",
+    "702.173": "Freerunning",
+    "702.174": "Gift",
+    "702.175": "Offspring",
+    "702.176": "Impending",
+    "702.177": "Exhaust",
+    "702.178": "Max Speed",
+    "702.179": "Start Your Engines!",
+    "702.180": "Harmonize",
+    "702.181": "Mobilize",
+    "702.182": "Job Select",
+    "702.183": "Tiered",
+    "702.184": "Station",
+    "702.185": "Warp",
+    "702.186": "∞ (Infinity)",
+    "702.187": "Mayhem",
+    "702.188": "Web-slinging",
+    "702.189": "Firebending",
+    "702.190": "Sneak",
+    "702.191": "Increment",
+    "702.192": "Paradigm",
+    "702.193": "Power-up",
+    "702.194": "Teamwork",
+    "702.195": "Storied",
+    "702.196": "Beam me up",
+}
+# phase's keyword names that are not CR 702's heading: a renamed keyword, a subrule's
+# variant, a two-named section (phase's name -> CR 702's)
+KEYWORD_ALIASES: dict[str, str] = {
+    "totemarmor": "umbraarmor",
+    "hexprooffrom": "hexproof",
+    "typecycling": "cycling",
+    "landcycling": "cycling",
+    "daybound": "dayboundandnightbound",
+    "nightbound": "dayboundandnightbound",
+    "partnerwith": "partner",
+    "trampleoverplaneswalkers": "trample",
+    "multikicker": "kicker",
+}
+
+
+def norm(name: str) -> str:
+    """A keyword's name, letters only, lower case (phase writes "LevelUp", CR "Level
+    Up"; phase can write one keyword twice in two cases)."""
+    n = re.sub(r"[^a-z]", "", name.lower())
+    return KEYWORD_ALIASES.get(n, n)
+
+
+_SECTION_OF = {norm(v): k for k, v in KEYWORD_SECTIONS.items()}
+
+
+def section(cr: str) -> str:
+    """``702.35a`` -> ``702.35``."""
+    return re.sub(r"[a-z]$", "", cr)
+
+
+# ── the classes ──────────────────────────────────────────────────────────────────
+A, L, B, D, N, U, E, V, X = "A", "L", "B", "D", "N", "U", "E", "V", "X"
+GLUE = frozenset({"TargetOnly", "Shuffle", ""})
+# the census's plain keywords (its choice U2): a keyword row whatever its face holds
+PLAIN_KEYWORDS = frozenset(
+    norm(k)
+    for k in (
+        "Flying",
+        "Vigilance",
+        "Trample",
+        "Haste",
+        "Reach",
+        "Deathtouch",
+        "Lifelink",
+        "FirstStrike",
+        "DoubleStrike",
+        "Menace",
+        "Hexproof",
+        "Indestructible",
+        "Defender",
+        "Flash",
+        "Shroud",
+        "Ward",
+        "Protection",
+        "Intimidate",
+        "Fear",
+        "Skulk",
+        "Shadow",
+        "Horsemanship",
+        "Landwalk",
+        "Changeling",
+        "Prowess",
+        "Infect",
+        "Wither",
+        "Toxic",
+        "Flanking",
+        "Banding",
+        "Devoid",
+        "SplitSecond",
+    )
+)
+RESTRICTION = re.compile(
+    r"^(Cant|Must)(Attack|Block)"
+)  # not "CantBeBlocked...": evasion
+TAP_ONLY = frozenset({"Tap", "SetTapped", "TapAll", "SetTapState"})
+# the families the census read (its baseline dump had no life number, no countering or
+# enters links)
+CENSUS_FAMILIES = frozenset({"leave", "draw", "mana", "body"})
+
+# THE NO-VALUE LIST as the owner left it (2026-12-15: "AFTER THE COVERAGE CENSUS" (3)
+# and "THE ZONE MOVES" (2)), and the four candidates still UNDECIDED (uncovered, apart)
+NO_VALUE = {
+    "N1": "restriction on the card itself",
+    "N2": "kicker or additional-cost line",
+    "N3": "a spell's own exile line",
+    "N4": "madness's discard replacement",
+}
+UNDECIDED = {
+    "U1": "an Aura's Enchant line",
+    "U2": "as it enters, choose",
+    "U3": "changeling",
+    "U4": "can't be countered",
+}
+
+
+@dataclass(frozen=True)
+class Rules:
+    """How abilities are classed. The default is the corrected reading; ``census()``
+    the census's own definitions over the same rows."""
+
+    #: the families whose links count
+    families: frozenset[str] | None = None
+    #: class A needs a link reading the ability's own effect (not a payment of it)
+    own_effect: bool = True
+    #: a link stays on the unit it names (the census moved one whose verb another unit
+    #: types: its U3)
+    own_unit: bool = True
+    #: a family with links and no number puts an ability in its own class L, not A
+    numbers: bool = True
+    #: a wait on the card's own death or leaving is no payoff wait
+    self_wait_is_effect: bool = True
+    #: the owner's no-value list (else the census's proposed C1 to C3)
+    owner_list: bool = True
+    #: a keyword counted once: phase's duplicate dropped, and a keyword its own unit
+    #: carries told by CR 702's number (else the census's U2)
+    keyword_once: bool = True
+
+    @classmethod
+    def census(cls) -> Rules:
+        return cls(
+            families=CENSUS_FAMILIES,
+            own_effect=False,
+            own_unit=False,
+            numbers=False,
+            self_wait_is_effect=False,
+            owner_list=False,
+            keyword_once=False,
+        )
+
+
+@dataclass(frozen=True)
+class Ability:
+    """One classed ability of a card."""
+
+    face: str
+    unit: int  # -1 for a keyword row or a card-level row
+    cls: str  # A / L / B / D / N / U / E / V / X
+    sub: str
+    group: str
+    families: str = ""
+    number: float | None = None
+    input: str = ""  # the A ability's best input: measured / carried / stated / unknown
+    parked: bool = False  # a parked clause sits in it, whatever its class
+
+
+def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
+    fams = rules.families
+    return [lk for lk in links if fams is None or lk["family"] in fams]
+
+
+def _a_class(
+    links: list[dict], rules: Rules
+) -> tuple[str, str, str, float, str] | None:
+    """(cls, sub, families, number, input) for a unit's links, or ``None``."""
+    if not links:
+        return None
+    reading = (
+        [lk for lk in links if lk["role"] == "effect"] if rules.own_effect else links
+    )
+    if not reading:
+        return None
+    numbered = (
+        [lk for lk in reading if lk["state"] != "no number"]
+        if rules.numbers
+        else reading
+    )
+    fams = ",".join(sorted({lk["family"] for lk in reading}))
+    if not numbered:
+        return L, f"L {fams} link (no number)", fams, 0.0, ""
+    total = sum(lk["value"] or 0.0 for lk in numbered)
+    sized = [lk for lk in numbered if lk["state"] == "sized"]
+    inputs = {lk["input"] or "unknown" for lk in sized}
+    best = next(
+        (s for s in ("measured", "carried", "stated") if s in inputs), "unknown"
+    )
+    if not sized:
+        why = sorted({lk["why"] or "0" for lk in numbered})[0]
+        return A, f"A-zero: {why}", fams, total, best
+    if all(lk["once"] for lk in sized):
+        return A, f"A-zero: once: {sized[0]['once']}", fams, total, best
+    return A, "A", fams, total, best
+
+
+def _e_group(u: dict) -> str:
+    """The census's E groups, by phase's names."""
+    eff = [t for t in u["effects"] if t not in GLUE]
+    if u["origin"] == "static":
+        st = [t for t in u["statics"] if t]
+        return "static:" + (u["mode"] or "?") + ("/" + st[0] if st else "")
+    if u["origin"] == "replacement":
+        return "replacement:" + (
+            eff[0] if eff else (u["repl_event"] or u["mode"] or "?")
+        )
+    if eff:
+        if eff[0] == "GenericEffect" and u["statics"]:
+            return "effect:GenericEffect/" + u["statics"][0]
+        return "effect:" + eff[0]
+    if u["statics"]:
+        return "effect:-/" + u["statics"][0]
+    if u["mode"]:
+        return ("trigger-mode:" if u["origin"] == "trigger" else "mode:") + u["mode"]
+    return "other:" + u["origin"]
+
+
+def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
+    """(class, sub) of a unit on the no-value list or among the undecided, by
+    structure."""
+    eff = [t for t in u["effects"] if t not in GLUE]
+    if not u["effects"] and not u["statics"] and u["costs"]:
+        if rules.owner_list:
+            return N, "N2 " + NO_VALUE["N2"]
+        return "C", "C3 cost only"
+    self_static = u["origin"] == "static" and u["affected"] == "SelfRef"
+    if self_static and not u["statics"] and RESTRICTION.match(u["mode"] or ""):
+        return (
+            (N, "N1 " + NO_VALUE["N1"])
+            if rules.owner_list
+            else ("C", "C2 restriction on itself")
+        )
+    if not rules.owner_list:
+        if (
+            u["origin"] == "static"
+            and "Flash" in (u["mode"] or "")
+            and not u["statics"]
+        ):
+            return "C", "C1 timing permission"
+        if (
+            u["origin"] == "static"
+            and (u["mode"] or "").startswith("CantBeBlocked")
+            and u["affected"] == "SelfRef"
+        ):
+            return (
+                "C",
+                "C2 restriction on itself",
+            )  # the census's regex took evasion too
+        if (
+            u["origin"] == "replacement"
+            and eff
+            and set(eff) <= TAP_ONLY
+            and "SelfRef" in u["deep"]
+        ):
+            return "C", "C2 restriction on itself (enters tapped)"
+        return None
+    selfexile = [m for m in u["moves"] if m[1] == "Exile" and m[2] == "SelfRef"]
+    if (
+        u["origin"] == "ability"
+        and u["kind"] == "Spell"
+        and eff == ["ChangeZone"]
+        and selfexile
+        and set(u["deep"]) <= {"ChangeZone", "SelfRef"}
+    ):
+        return N, "N3 " + NO_VALUE["N3"]
+    if (
+        u["origin"] == "replacement"
+        and u["repl_event"] == "Discard"
+        and eff == ["ChangeZone"]
+        and selfexile
+        and KEYWORD_SECTIONS.get(section(u["cr"])) == "Madness"
+    ):
+        return N, "N4 " + NO_VALUE["N4"]
+    if u["origin"] == "replacement" and eff == ["Choose"]:
+        return U, "U2 " + UNDECIDED["U2"]
+    if self_static and u["statics"] == ["AddAllCreatureTypes"]:
+        return U, "U3 " + UNDECIDED["U3"]
+    if self_static and u["mode"] == "CantBeCountered":
+        return U, "U4 " + UNDECIDED["U4"]
+    return None
+
+
+def _place(card: dict, rules: Rules) -> dict[tuple[str, int], list[dict]]:
+    """Each face unit's links. With ``own_unit`` a link stays where its family put it;
+    without, the census's U3: a link whose verb its unit does not type goes to the first
+    unit of the face that types it."""
+    face_units = [u for u in card["units"] if u["is_face"]]
+    out: dict[tuple[str, int], list[dict]] = {
+        (u["face"], u["unit"]): _links(u["links"], rules) for u in face_units
+    }
+    if rules.own_unit:
+        return out
+    moved: dict[tuple[str, int], list[dict]] = defaultdict(list)
+    for u in face_units:
+        for lk in out[(u["face"], u["unit"])]:
+            verb = lk["verb"]
+            dest = u
+            if verb and verb not in u["deep"]:
+                dest = next(
+                    (
+                        o
+                        for o in face_units
+                        if o["face"] == u["face"] and verb in o["deep"]
+                    ),
+                    u,
+                )
+            moved[(dest["face"], dest["unit"])].append(lk)
+    return {k: moved.get(k, []) for k in out}
+
+
+def classify(card: dict, rules: Rules = Rules()) -> list[Ability]:  # noqa: B008
+    """One card's abilities, each classed: the first that applies of A (a link with a
+    number), L (a link of a family with no number yet), B (a payoff wait with no link),
+    D (the parser: parked clause, unparsed quantity or condition, empty unit, no trees),
+    N (the no-value list), U (undecided no-value candidates: uncovered), E (the rest, by
+    phase's names); V a card with no ability at all; X a card the rows could not read."""
+    if card.get("error"):
+        return [Ability("", -1, X, "X error", "X error")]
+    if not card["trees"] and not card["units"]:
+        return [Ability("", -1, D, "D3 no trees", "D3 no trees")]
+    placed = _place(card, rules)
+    out: list[Ability] = []
+    face_units = [u for u in card["units"] if u["is_face"]]
+    carried: set[tuple[str, str]] = set()  # (face, normalized keyword) a unit carries
+    for u in face_units:
+        name = KEYWORD_SECTIONS.get(section(u["cr"])) if u["cr"] else None
+        if name:
+            carried.add((u["face"], norm(name)))
+        if (
+            u["origin"] == "static"
+            and u["affected"] == "SelfRef"
+            and u["statics"] == ["AddAllCreatureTypes"]
+        ):
+            carried.add((u["face"], norm("Changeling")))
+        if not u["effects"] and not u["statics"] and u["costs"]:
+            # a kicker's cost line, typed as a unit of costs alone
+            carried.add((u["face"], norm("Kicker")))
+    for u in face_units:
+        parked_any = any(p[0] != "unparsed_quantity" for p in u["parked"])
+        links = placed[(u["face"], u["unit"])]
+        a = _a_class(links, rules)
+        if a is not None:
+            cls, sub, fams, total, best = a
+            out.append(
+                Ability(
+                    u["face"],
+                    u["unit"],
+                    cls,
+                    sub,
+                    sub if cls == L else cls,
+                    fams,
+                    total,
+                    best,
+                    parked_any,
+                )
+            )
+            continue
+        own_waits = [
+            w for w in u["waits"] if not (rules.self_wait_is_effect and w[1] == "self")
+        ]
+        life = [lk for lk in _links(u["links"], Rules()) if lk["family"] == "life"]
+        if not rules.numbers and life:  # the census: a life link is B1 (no number then)
+            out.append(
+                Ability(
+                    u["face"],
+                    u["unit"],
+                    B,
+                    "B1 life link",
+                    "B1 life link (no number)",
+                    parked=parked_any,
+                )
+            )
+            continue
+        if own_waits:
+            ev = "/".join(sorted({w[0] for w in own_waits}))
+            out.append(
+                Ability(
+                    u["face"],
+                    u["unit"],
+                    B,
+                    "B2 wait",
+                    f"B2 wait: {ev}",
+                    parked=parked_any,
+                )
+            )
+            continue
+        if u["parked"]:
+            sub = "D1 parked clause" if parked_any else "D2 unparsed quantity"
+            out.append(Ability(u["face"], u["unit"], D, sub, sub, parked=parked_any))
+            continue
+        if u["conditions"]:
+            out.append(
+                Ability(
+                    u["face"],
+                    u["unit"],
+                    D,
+                    "D2 unparsed condition",
+                    "D2 unparsed condition",
+                )
+            )
+            continue
+        if not (
+            u["effects"]
+            or u["statics"]
+            or u["costs"]
+            or u["mode"]
+            or set(u["deep"]) - {"", "SelfRef"}
+        ):
+            out.append(
+                Ability(
+                    u["face"],
+                    u["unit"],
+                    D,
+                    "D4 empty unit",
+                    "D4 empty unit (no typed node)",
+                )
+            )
+            continue
+        nv = _no_value(u, rules)
+        if nv is not None:
+            out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
+            continue
+        out.append(Ability(u["face"], u["unit"], E, "E", _e_group(u)))
+    built_faces = {
+        u["face"]
+        for u in face_units
+        if u["origin"] == "keyword" or u["built"] or u["cr"]
+    }
+    for k in card["keywords"]:
+        kw, face = k["keyword"], k["face"]
+        if rules.keyword_once:
+            if k["dup"] or (face, norm(kw)) in carried:
+                continue
+        elif norm(kw) not in PLAIN_KEYWORDS and face in built_faces and not k["links"]:
+            continue  # the census's U2: the face's keyword unit carries it
+        a = _a_class(_links(k["links"], rules), rules)
+        if a is not None:
+            cls, sub, fams, total, best = a
+            out.append(
+                Ability(face, -1, cls, sub, sub if cls == L else cls, fams, total, best)
+            )
+            continue
+        n = norm(kw)
+        if not rules.numbers and any(lk["family"] == "life" for lk in k["links"]):
+            out.append(Ability(face, -1, B, "B1 life link", "B1 life link (no number)"))
+        elif n == "defender":
+            sub = (
+                "N1 " + NO_VALUE["N1"]
+                if rules.owner_list
+                else "C2 restriction on itself"
+            )
+            out.append(Ability(face, -1, N if rules.owner_list else "C", sub, sub))
+        elif not rules.owner_list and n == "flash":
+            out.append(
+                Ability(face, -1, "C", "C1 timing permission", "C1 timing permission")
+            )
+        elif rules.owner_list and n == "kicker":
+            out.append(
+                Ability(face, -1, N, "N2 " + NO_VALUE["N2"], "N2 " + NO_VALUE["N2"])
+            )
+        elif rules.owner_list and n == "enchant":
+            out.append(
+                Ability(face, -1, U, "U1 " + UNDECIDED["U1"], "U1 " + UNDECIDED["U1"])
+            )
+        elif rules.owner_list and n == "changeling":
+            out.append(
+                Ability(face, -1, U, "U3 " + UNDECIDED["U3"], "U3 " + UNDECIDED["U3"])
+            )
+        else:
+            out.append(Ability(face, -1, E, "E", f"keyword:{kw}"))
+    if not out:
+        return [Ability("", -1, V, "V no abilities", "V no abilities (vanilla)")]
+    if not rules.owner_list:  # the census's C is the corrected reading's N
+        out = [replace(a, cls=N) if a.cls == "C" else a for a in out]
+    return out
+
+
+def card_class(abilities: list[Ability]) -> str:
+    """K1: COVERED when every ability is A or on the no-value list and one is A;
+    PARTLY with some A; UNREAD with none."""
+    cl = [a.cls for a in abilities]
+    if cl == [V]:
+        return "vanilla"
+    if X in cl:
+        return "error"
+    if all(c in (A, N) for c in cl):
+        return "covered" if A in cl else "covered (no-value only)"
+    return "partly" if A in cl else "unread"
+
+
+def covered_input(abilities: list[Ability]) -> str:
+    """A covered card's weakest number: ``stated`` where one of its A abilities' best
+    input is stated, else carried, else measured; ``unknown`` where a family notes no
+    per-link input (the removal, mana and token numbers)."""
+    ins = {a.input for a in abilities if a.cls == A}
+    for s in ("stated", "unknown", "carried", "measured"):
+        if s in ins:
+            return s
+    return "unknown"
+
+
+# ── the dump's rows and the pool ────────────────────────────────────────────────
+def read_rows(dump_dir: Path) -> dict[str, dict]:
+    p = Path(dump_dir) / ROWS
+    if not p.is_file():
+        raise FileNotFoundError(
+            f"{p} does not exist: dump the tree with this kit (`proof-kit dump`), or add "
+            f"the rows to a finished dump (`proof-kit coverage-rows <source> <dump>`)"
+        )
+    with gzip.open(p, "rt") as fh:
+        return {(r := json.loads(line))["name"]: r for line in fh if line.strip()}
+
+
+@dataclass(frozen=True)
+class PoolCard:
+    weight: float
+    land: bool
+
+
+def read_pool(path: Path) -> tuple[dict[str, PoolCard], dict[str, str]]:
+    """The played pool: ``name``, ``play_weight`` (or ``weight``) and ``is_land`` per
+    card, from .parquet (needs pyarrow or duckdb importable: ``uv run --with pyarrow
+    proof-kit coverage ...``), .jsonl or .csv; and, where the file carries it, each
+    card's ``card_class`` as an earlier census put it (its known answer)."""
+    path = Path(path)
+    rows: list[dict]
+    if path.suffix == ".parquet":
+        try:
+            import pyarrow.parquet as pq  # ty: ignore[unresolved-import]
+
+            rows = pq.read_table(path).to_pylist()
+        except ImportError:
+            try:
+                import duckdb  # ty: ignore[unresolved-import]
+            except ImportError as exc:
+                raise SystemExit(
+                    "a .parquet pool needs pyarrow or duckdb: run `uv run --with pyarrow "
+                    "proof-kit coverage ...`, or pass the pool as .jsonl or .csv"
+                ) from exc
+            rel = duckdb.sql(f"SELECT * FROM read_parquet('{path}')")
+            rows = [dict(zip(rel.columns, r, strict=True)) for r in rel.fetchall()]
+    elif path.suffix == ".csv":
+        with path.open() as fh:
+            rows = list(csv.DictReader(fh))
+    else:
+        rows = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    out, old = {}, {}
+    for r in rows:
+        w = r.get("play_weight", r.get("weight"))
+        land = r.get("is_land")
+        if isinstance(land, str):
+            land = land.strip().lower() in ("1", "true", "yes")
+        out[str(r["name"])] = PoolCard(float(w or 0.0), bool(land))
+        if r.get("card_class"):
+            # the census called a card covered by its proposed C alone "covered (C
+            # only)"; its C is the no-value list here
+            old[str(r["name"])] = str(r["card_class"]).replace(
+                "covered (C only)", "covered (no-value only)"
+            )
+    return out, old
+
+
+def whole_bulk(rows: dict[str, dict]) -> dict[str, PoolCard]:
+    """No pool: every card of the dump, each its share of its side (lands apart)."""
+    lands = [n for n, r in rows.items() if r.get("land")]
+    rest = [n for n in rows if n not in set(lands)]
+    out = {n: PoolCard(1 / len(rest), False) for n in rest}
+    out.update({n: PoolCard(1 / len(lands), True) for n in lands})
+    return out
+
+
+# ── the query ────────────────────────────────────────────────────────────────────
+@dataclass
+class Census:
+    """Every pool card's abilities and class under one set of rules."""
+
+    abilities: dict[str, list[Ability]]
+    classes: dict[str, str]
+    pool: dict[str, PoolCard]
+
+    @classmethod
+    def of(
+        cls, rows: dict[str, dict], pool: dict[str, PoolCard], rules: Rules = Rules()
+    ) -> Census:
+        abil = {
+            n: classify(rows[n], rules)
+            if n in rows
+            else [Ability("", -1, X, "X not in the dump", "X not in the dump")]
+            for n in pool
+        }
+        return cls(abil, {n: card_class(a) for n, a in abil.items()}, pool)
+
+
+HEAD = ("covered", "partly", "unread", "other")
+
+
+def _bucket(c: str) -> str:
+    return c if c in ("covered", "partly", "unread") else "other"
+
+
+def headline(cen: Census) -> list[str]:
+    lines = ["| pool | covered | partly | unread | other |", "|---|---|---|---|---|"]
+    for land in (False, True):
+        names = [n for n, p in cen.pool.items() if p.land == land]
+        tot_w = sum(cen.pool[n].weight for n in names) or 1.0
+        cards = Counter(_bucket(cen.classes[n]) for n in names)
+        wts: Counter[str] = Counter()
+        for n in names:
+            wts[_bucket(cen.classes[n])] += cen.pool[n].weight
+        kind = "lands" if land else "nonland"
+        lines.append(
+            f"| {kind}, cards ({len(names):,}) | "
+            + " | ".join(
+                f"{cards[h] / max(len(names), 1):.1%} ({cards[h]:,})" for h in HEAD
+            )
+            + " |"
+        )
+        lines.append(
+            f"| {kind}, play-weighted | "
+            + " | ".join(f"{wts[h] / tot_w:.1%}" for h in HEAD)
+            + " |"
+        )
+    names = [
+        n for n, p in cen.pool.items() if not p.land and cen.classes[n] == "covered"
+    ]
+    by_in = Counter(covered_input(cen.abilities[n]) for n in names)
+    w_in: Counter[str] = Counter()
+    for n in names:
+        w_in[covered_input(cen.abilities[n])] += cen.pool[n].weight
+    tot = sum(p.weight for p in cen.pool.values() if not p.land) or 1.0
+    lines.append("")
+    lines.append(
+        "Covered nonland cards by their weakest number's input (stated counted apart; "
+        "`unknown`: the removal, mana and token numbers note no per-link input): "
+        + ", ".join(
+            f"{s} {by_in[s]:,} ({w_in[s] / tot:.1%} wt)"
+            for s in ("measured", "carried", "stated", "unknown")
+        )
+    )
+    other = Counter(
+        cen.classes[n]
+        for n, p in cen.pool.items()
+        if not p.land and _bucket(cen.classes[n]) == "other"
+    )
+    if other:
+        lines.append(
+            "Other (nonland): "
+            + ", ".join(f"{k} {v:,}" for k, v in sorted(other.items()))
+        )
+    return lines
+
+
+def worklist(cen: Census, land: bool = False, top: int = 40) -> list[str]:
+    """The census's table 3: each class (group) of the abilities that are not covered,
+    with the play weight of the cards holding it and of the cards it ALONE keeps from
+    being covered."""
+    abil = Counter()
+    cards: dict[str, set[str]] = defaultdict(set)
+    alone: dict[str, set[str]] = defaultdict(set)
+    for n, p in cen.pool.items():
+        if p.land != land:
+            continue
+        open_ = [a for a in cen.abilities[n] if a.cls not in (A, N, V)]
+        for a in open_:
+            abil[a.group] += 1
+            cards[a.group].add(n)
+        groups = {a.group for a in open_}
+        if len(groups) == 1:
+            alone[next(iter(groups))].add(n)
+    w = lambda s: sum(cen.pool[n].weight for n in s)  # noqa: E731
+    order = sorted(cards, key=lambda g: (-w(cards[g]), g))
+    lines = [
+        "| # | class | abil. | cards | play wt | alone cards (wt) |",
+        "|---|---|---|---|---|---|",
+    ]
+    for i, g in enumerate(order[:top], 1):
+        lines.append(
+            f"| {i} | {g} | {abil[g]:,} | {len(cards[g]):,} | {w(cards[g]):.3f} | {len(alone[g]):,} ({w(alone[g]):.3f}) |"
+        )
+    return lines
+
+
+def parser_share(cen: Census) -> list[str]:
+    """The parser's side of the gap (D: a parked clause counted WHEREVER it sits, an
+    unparsed quantity or condition, an empty unit, no trees) against the links' side
+    (every other uncovered class)."""
+    nl = {n: p for n, p in cen.pool.items() if not p.land}
+    parked = {n for n in nl if any(a.parked for a in cen.abilities[n])}
+    d = {n for n in nl if any(a.cls == D for a in cen.abilities[n])}
+    links = {n for n in nl if any(a.cls in (B, L, U, E) for a in cen.abilities[n])}
+    w = lambda s: sum(nl[n].weight for n in s)  # noqa: E731
+    return [
+        f"parked clause wherever it sits: {len(parked):,} cards, {w(parked):.4f} of play weight",
+        f"parser (D, or a parked clause anywhere): {len(d | parked):,} cards, {w(d | parked):.4f}",
+        f"links' side (B, L, U, E): {len(links):,} cards, {w(links):.4f}",
+    ]
+
+
+def class_counts(cen: Census) -> Counter[str]:
+    return Counter(
+        a.sub for n, p in cen.pool.items() if not p.land for a in cen.abilities[n]
+    )
+
+
+def diff(a: Census, b: Census, top: int = 40) -> list[str]:
+    """Which pool cards changed class between two censuses, and how much play weight."""
+    moves: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for n in a.pool:
+        x, y = a.classes.get(n, "absent"), b.classes.get(n, "absent")
+        if x != y:
+            moves[(x, y)].append(n)
+    lines = [
+        "| from | to | cards | play wt (nonland) | top cards |",
+        "|---|---|---|---|---|",
+    ]
+    for (x, y), ns in sorted(
+        moves.items(),
+        key=lambda kv: -sum(a.pool[n].weight for n in kv[1] if not a.pool[n].land),
+    ):
+        ns.sort(key=lambda n: -a.pool[n].weight)
+        wt = sum(a.pool[n].weight for n in ns if not a.pool[n].land)
+        lines.append(f"| {x} | {y} | {len(ns):,} | {wt:.4f} | {'; '.join(ns[:5])} |")
+    if not moves:
+        lines.append("| (no card changed class) | | | | |")
+    return lines
+
+
+# ── the old census's own rows, for the known answer ─────────────────────────────
+def attribute(
+    rows: dict[str, dict], pool: dict[str, PoolCard], old: dict[str, str] | None = None
+) -> list[str]:
+    """The census's headline beside the corrected one, every difference attributed:
+    (c) OTHER, the census's own rules on these rows against the census's own classes
+    (``old``: name -> card class, from its ``pool.parquet``) — the links changed since its
+    baseline, and what its text tests read that these structural ones do not; (a) the
+    check's CORRECTIONS (the corrected rules on the census's families); (b) the FAMILIES
+    landed since (life's number, the countering and enters links)."""
+    legacy = Census.of(rows, pool, Rules.census())
+    corrected = Census.of(rows, pool, replace(Rules(), families=CENSUS_FAMILIES))
+    now = Census.of(rows, pool, Rules())
+    out = []
+    if old is not None:
+        census = Census(legacy.abilities, {n: old.get(n, "absent") for n in pool}, pool)
+        out += ["### the census as published (its own classes)", *headline(census), ""]
+        out += [
+            "### (c) other: the census's rules on these rows, against its own classes",
+            *diff(census, legacy),
+            "",
+        ]
+    out += ["### the census's rules on these rows", *headline(legacy), ""]
+    out += [
+        "### (a) the check's corrections and the owner's no-value list",
+        *diff(legacy, corrected),
+        "",
+    ]
+    out += [
+        "### (b) the families landed since (life's number; countering and enters links)",
+        *diff(corrected, now),
+        "",
+    ]
+    out += ["### now", *headline(now)]
+    return out
+
+
+def report(
+    rows: dict[str, dict],
+    pool: dict[str, PoolCard] | None,
+    against: dict[str, dict] | None = None,
+) -> Iterator[str]:
+    whole = pool is None
+    pool = pool if pool is not None else whole_bulk(rows)
+    cen = Census.of(rows, pool)
+    yield f"## Coverage ({'the whole bulk, each card weighted alike' if whole else 'the played pool'}: {len(pool):,} cards)"
+    yield from headline(cen)
+    yield ""
+    yield "## The work list (nonland; alone = the cards this class alone keeps from covered)"
+    yield from worklist(cen)
+    yield ""
+    yield "## Lands"
+    yield from worklist(cen, land=True, top=12)
+    yield ""
+    yield "## The parser's share (nonland)"
+    yield from parser_share(cen)
+    yield ""
+    yield "## Abilities by class (nonland)"
+    for k, v in sorted(class_counts(cen).items(), key=lambda kv: -kv[1]):
+        yield f"- {k}: {v:,}"
+    unplaced = Counter(
+        lk["family"] for n in pool if n in rows for lk in rows[n].get("unplaced") or ()
+    )
+    errs = Counter(f for n in pool if n in rows for f in rows[n].get("errors") or {})
+    yield ""
+    yield f"Links on no unit (listed, not classed): {dict(unplaced)}; a family's read failed: {dict(errs)}"
+    if against is not None:
+        yield ""
+        yield "## Against the other dump (which cards changed class)"
+        yield from diff(Census.of(against, pool), cen)
+
+
+# ── the step: the rows beside a full dump ──────────────────────────────────────
+def coverhash() -> str:
+    return kit_dump.sha1(WORKER.read_bytes())
+
+
+def add_rows(source: Path, out: Path, cache: Path) -> int:
+    """Run the coverage worker on ``source`` into ``out`` (a finished dump of that
+    source: ``SRCHASH`` equal), stamped ``COVERHASH`` and recorded in ``MADE``; rows of
+    another worker are made again. 0 made, 1 failed, 2 refused."""
+    out, source = Path(out), Path(source)
+    if not (out / "DONE").exists() or kit_dump.stamp(
+        out, "SRCHASH"
+    ) != kit_dump.srchash(source):
+        print(f"REFUSED: {out} is no finished dump of {source}", file=sys.stderr)
+        return kit_dump.REFUSED
+    have = kit_dump.stamp(out, STAMP)
+    run = kit_dump._Run(source, out, cache)
+    if have == coverhash() and run.made(ROWS):
+        return 0
+    (out / ROWS).unlink(missing_ok=True)
+    run.tmp.mkdir(exist_ok=True)
+    try:
+        ok = run.step((ROWS,), "coverage.py", str(run.tmp / ROWS))
+    finally:
+        import shutil
+
+        shutil.rmtree(run.tmp, ignore_errors=True)
+    if not ok:
+        return kit_dump.FAILED
+    (out / STAMP).write_text(coverhash() + "\n")
+    log = out / "coverage.log"
+    lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+    print((lines[-1] if lines else "")[:120], flush=True)
+    return 0
+
+
+def stamps_differ(a: Path, b: Path) -> str | None:
+    x, y = kit_dump.stamp(Path(a), STAMP), kit_dump.stamp(Path(b), STAMP)
+    if x != y:
+        return f"NOTE: the two dumps' rows were made by different coverage workers ({x} / {y}): a class change may be the worker's"
+    return None
