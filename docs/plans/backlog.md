@@ -51,27 +51,30 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (keyword lifelink covered, other life text not). Evasion (slice 3), protection
   keywords (slice 8) next; haste is built (below).
 
-- **Haste, the arrival-turn attack: what body slice 4 left (ADR-0070's amendment of
-  that name, with its fix round 1).** `body_presence.arrival_attack` prices printed haste
-  as the attack on the arrival turn, in one opponent's life points
-  (`Presence.arrival_attack`, never in the win-chance value), limited's total carried to
-  Brawl and Commander with `life_scale` (20/25, 20/40) offered for the value layer; a
-  menace body on the measured menace row; a body that only sacrifices itself makes its
-  attack (Ball Lightning) while its presence stays unread; read by nothing. BEFORE
-  ANYTHING READS IT: the unit (a life point is priced by the value layer first); later
-  turns' attacks are in the kind's rent already; the attack rate is E20's pooled 0.42, so
-  an arrival-turn attack is LIKELY UNDERSTATED (a replay measurement of haste creatures'
-  arrival-turn attack and block rates is being planned); stated: the product, a blocked
-  attack as 0 (trample's excess unread), a flier with menace on the smaller row, the
-  starting-life scale; infect unread (poison, not life). Known wrong: named keywords
-  read as printed (Odric, now on the menace row too); a body that leaves at the end step
-  reads its attack and a full presence (Viashino Sandsprinter); Ichorid reads a cast
-  arrival; power that grows as it attacks (Rubblebelt Rioters) and forced attacks (Zurgo
-  Helmsmasher) read as printed and at 0.42; blockers the card hands the opponent as it
-  enters (Hunted Dragon, Clackbridge Troll); flash haste creatures (Deathleaper, Samut)
-  counted as cast in their own turn; arrival-turn lifelink and combat-damage triggers;
-  the inputs file's `blocked` status string still says "held for slice 6"; dash and
-  granted haste are the grants family's; Commander damage is unread.
+- **Haste, the arrival-turn attack: what body slices 4 and 4b left (ADR-0070's
+  amendments "haste, the arrival-turn attack", with its fix round 1, and "haste reads its
+  measured arrival rates").** `body_presence.arrival_attack` prices printed haste as the
+  attack on the arrival turn, in one opponent's life points (`Presence.arrival_attack`,
+  never in the win-chance value): over the cast turns, the measured arrival A and B of
+  printed-haste creatures by kind and own-turn band (`data/haste_arrival.json`), limited's
+  total carried to Brawl and Commander with `life_scale` offered; a body that only
+  sacrifices itself after the attack makes it (not champion's or one on its own attack);
+  read by nothing. BEFORE ANYTHING READS IT: the unit (a life point is priced by the value
+  layer first); later turns' attacks are in the kind's rent already; the rates are of
+  haste creatures as played by the decks that run them (mostly fast aggressive decks);
+  stated: that an unblocked attack's damage reaches a player (planeswalkers and battles
+  not separable), a blocked attack as 0 (trample's excess), a menace body's B (the smaller
+  of its arrival cell and the all-turn menace row), the starting-life scale; infect unread.
+  Odd offers: a thin cell's reading (kind pooled, built, against the run's merge with 4-6),
+  champion and a sacrifice on its own attack (unread, built), menace's B. Known wrong:
+  named keywords read as printed (Odric); a body that leaves at the end step reads its
+  attack and a full presence (Viashino Sandsprinter); Ichorid reads a cast arrival; power
+  that grows as it attacks (Rubblebelt Rioters) and forced attacks (Zurgo Helmsmasher);
+  blockers the card hands the opponent as it enters (Hunted Dragon, Clackbridge Troll);
+  flash haste creatures (Deathleaper, Samut) counted as cast in their own turn;
+  arrival-turn lifelink and combat-damage triggers; the body file's `blocked` status
+  string still says "held for slice 6"; dash and granted haste are the grants family's;
+  Commander damage is unread.
 
 - **The body presence: what its slice left (ADR-0070's amendment "the body presence of
   a creature card", with its fix rounds 1 and 2).** `links/body_presence.py`,
