@@ -128,8 +128,13 @@ On limited, measured + inferred: Counterspell (own) 0.460885 + 0.146789; Essence
 `test_links_counter_inputs.py`, `test_links_counter_impact.py`, the flash test in
 `test_links_countering.py`, two coverage tests changed (the countering family now has a
 number); sixteen mutations, each failing its test (`counter-number-c1/mutations.txt`). The
-quick comparison against the baseline `c6f919ed`: the link facts gain the `flash` key
-alone, nothing the tuner reads moves (`counter-number-c1/quick-verdict.txt`).
+quick comparison against the baseline `c6f919ed` (`counter-number-c1/quick-verdict.txt`):
+nothing the tuner reads moves (numbers, lanes, need pages; LINK FACTS 0 cards, since the
+kit's facts worker dumps the leave, draw, mana and token links, not the counter links).
+The counter links' own facts, every field of every link on the whole bulk, main
+`85873c53` against this branch (`counter-number-c1/linkfacts-compare.txt`): 816 links on
+780 cards, no link added or lost, the `flash` key the only one that moves (true on 25
+links of 25 cards). The standing checks pass (`standing-checks-fcb5535b.txt`).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
