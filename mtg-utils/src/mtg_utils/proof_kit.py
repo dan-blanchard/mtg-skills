@@ -17,8 +17,8 @@ moved between two dumps. See ``docs/proof-kit.md``.
     proof-kit cleanup <dir in the root>... [--baseline <tree>]... [--delete]
     proof-kit card "<name>" ...                 # oracle text and rulings (see below)
     proof-kit kithash
-    proof-kit coverage <dump> [--pool P] [--against <dump>] [--attribute]  # coverage
-    proof-kit coverage-rows <source> <dump>     # add the coverage rows to a finished dump
+    proof-kit coverage <dump> [--pool P] [--against <dump>] [--attribute]
+    proof-kit coverage-rows <source> <dump>     # the coverage rows of a finished dump
 
 The work root is ``--root``, else ``$MTG_SKILLS_PROOF_KIT_DIR``, else
 ``~/mtg-skills-work/proof-kit``: its private cache and its baselines. The dump lock is

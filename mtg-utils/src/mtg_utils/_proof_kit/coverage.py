@@ -14,15 +14,15 @@ module makes it a query over any full dump:
   baseline (ADR-0072's amendment "coverage rows").
 - THE CLASSIFICATION (``classify``): a pure function of one card's rows and ``Rules``.
   The default rules are the census's with its independent check's corrections and the
-  owner's no-value list; ``Rules.census()`` is the census's own definitions, read off the
-  same rows, so the two headlines can be put side by side and every difference
+  owner's no-value list; ``Rules.census()`` is the census's own definitions, read off
+  the same rows, so the two headlines can be put side by side and every difference
   attributed (``attribute``).
 - THE QUERY (``proof-kit coverage``, ``report`` / ``diff``): the headline, the work list
   by class with its "alone" counts, the parser's share, and a diff against another dump.
 
 No card name and no card text is read here: the classes are phase's structure (tags,
-modes, the affected filter, a ChangeZone's zones and target), and a keyword's own unit is
-told by phase's "CR 702.N" marker against CR 702's section names
+modes, the affected filter, a ChangeZone's zones and target), and a keyword's own unit
+is told by phase's "CR 702.N" marker against CR 702's section names
 (``KEYWORD_SECTIONS``, the Comprehensive Rules of 2026-11-06).
 """
 
@@ -32,6 +32,7 @@ import csv
 import gzip
 import json
 import re
+import shutil
 import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
@@ -42,7 +43,7 @@ from mtg_utils._proof_kit import dump as kit_dump
 
 ROWS = "coverage.jsonl.gz"
 STAMP = "COVERHASH"
-WORKER = kit_dump.WORKERS / "coverage.py"
+WORKER = "coverage.py"  # in ``dump.WORKERS``
 
 # ── CR 702's section names (comprehensive-rules-20261106.txt, "702.N. <Name>") ─────
 # A keyword's name as CR 702 heads its section: phase's "CR 702.Nx: ..." marker on a
@@ -374,6 +375,9 @@ class Rules:
         )
 
 
+DEFAULT = Rules()
+
+
 @dataclass(frozen=True)
 class Ability:
     """One classed ability of a card."""
@@ -420,7 +424,7 @@ def _a_class(
         (s for s in ("measured", "carried", "stated") if s in inputs), "unknown"
     )
     if not sized:
-        why = sorted({lk["why"] or "0" for lk in numbered})[0]
+        why = min(lk["why"] or "0" for lk in numbered)
         return A, f"A-zero: {why}", fams, total, best
     if all(lk["once"] for lk in sized):
         return A, f"A-zero: once: {sized[0]['once']}", fams, total, best
@@ -541,12 +545,13 @@ def _place(card: dict, rules: Rules) -> dict[tuple[str, int], list[dict]]:
     return {k: moved.get(k, []) for k in out}
 
 
-def classify(card: dict, rules: Rules = Rules()) -> list[Ability]:  # noqa: B008
+def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
     D (the parser: parked clause, unparsed quantity or condition, empty unit, no trees),
     N (the no-value list), U (undecided no-value candidates: uncovered), E (the rest, by
-    phase's names); V a card with no ability at all; X a card the rows could not read."""
+    phase's names); V a card with no ability at all; X a card the rows could not
+    read."""
     if card.get("error"):
         return [Ability("", -1, X, "X error", "X error")]
     if not card["trees"] and not card["units"]:
@@ -737,7 +742,8 @@ def read_rows(dump_dir: Path) -> dict[str, dict]:
     p = Path(dump_dir) / ROWS
     if not p.is_file():
         raise FileNotFoundError(
-            f"{p} does not exist: dump the tree with this kit (`proof-kit dump`), or add "
+            f"{p} does not exist: dump the tree with this kit (`proof-kit dump`), or "
+            "add "
             f"the rows to a finished dump (`proof-kit coverage-rows <source> <dump>`)"
         )
     with gzip.open(p, "rt") as fh:
@@ -759,15 +765,16 @@ def read_pool(path: Path) -> tuple[dict[str, PoolCard], dict[str, str]]:
     rows: list[dict]
     if path.suffix == ".parquet":
         try:
-            import pyarrow.parquet as pq  # ty: ignore[unresolved-import]
+            import pyarrow.parquet as pq  # ty: ignore[import-not-found]
 
             rows = pq.read_table(path).to_pylist()
         except ImportError:
             try:
-                import duckdb  # ty: ignore[unresolved-import]
+                import duckdb  # ty: ignore[import-not-found]
             except ImportError as exc:
                 raise SystemExit(
-                    "a .parquet pool needs pyarrow or duckdb: run `uv run --with pyarrow "
+                    "a .parquet pool needs pyarrow or duckdb: run `uv run --with "
+                    "pyarrow "
                     "proof-kit coverage ...`, or pass the pool as .jsonl or .csv"
                 ) from exc
             rel = duckdb.sql(f"SELECT * FROM read_parquet('{path}')")
@@ -797,8 +804,8 @@ def whole_bulk(rows: dict[str, dict]) -> dict[str, PoolCard]:
     """No pool: every card of the dump, each its share of its side (lands apart)."""
     lands = [n for n, r in rows.items() if r.get("land")]
     rest = [n for n in rows if n not in set(lands)]
-    out = {n: PoolCard(1 / len(rest), False) for n in rest}
-    out.update({n: PoolCard(1 / len(lands), True) for n in lands})
+    out = {n: PoolCard(1 / len(rest), land=False) for n in rest}
+    out.update({n: PoolCard(1 / len(lands), land=True) for n in lands})
     return out
 
 
@@ -813,7 +820,7 @@ class Census:
 
     @classmethod
     def of(
-        cls, rows: dict[str, dict], pool: dict[str, PoolCard], rules: Rules = Rules()
+        cls, rows: dict[str, dict], pool: dict[str, PoolCard], rules: Rules = DEFAULT
     ) -> Census:
         abil = {
             n: classify(rows[n], rules)
@@ -837,7 +844,7 @@ def headline(cen: Census) -> list[str]:
         names = [n for n, p in cen.pool.items() if p.land == land]
         tot_w = sum(cen.pool[n].weight for n in names) or 1.0
         cards = Counter(_bucket(cen.classes[n]) for n in names)
-        wts: Counter[str] = Counter()
+        wts: defaultdict[str, float] = defaultdict(float)
         for n in names:
             wts[_bucket(cen.classes[n])] += cen.pool[n].weight
         kind = "lands" if land else "nonland"
@@ -857,7 +864,7 @@ def headline(cen: Census) -> list[str]:
         n for n, p in cen.pool.items() if not p.land and cen.classes[n] == "covered"
     ]
     by_in = Counter(covered_input(cen.abilities[n]) for n in names)
-    w_in: Counter[str] = Counter()
+    w_in: defaultdict[str, float] = defaultdict(float)
     for n in names:
         w_in[covered_input(cen.abilities[n])] += cen.pool[n].weight
     tot = sum(p.weight for p in cen.pool.values() if not p.land) or 1.0
@@ -883,7 +890,7 @@ def headline(cen: Census) -> list[str]:
     return lines
 
 
-def worklist(cen: Census, land: bool = False, top: int = 40) -> list[str]:
+def worklist(cen: Census, *, land: bool = False, top: int = 40) -> list[str]:
     """The census's table 3: each class (group) of the abilities that are not covered,
     with the play weight of the cards holding it and of the cards it ALONE keeps from
     being covered."""
@@ -908,7 +915,8 @@ def worklist(cen: Census, land: bool = False, top: int = 40) -> list[str]:
     ]
     for i, g in enumerate(order[:top], 1):
         lines.append(
-            f"| {i} | {g} | {abil[g]:,} | {len(cards[g]):,} | {w(cards[g]):.3f} | {len(alone[g]):,} ({w(alone[g]):.3f}) |"
+            f"| {i} | {g} | {abil[g]:,} | {len(cards[g]):,} | {w(cards[g]):.3f} "
+            f"| {len(alone[g]):,} ({w(alone[g]):.3f}) |"
         )
     return lines
 
@@ -923,8 +931,14 @@ def parser_share(cen: Census) -> list[str]:
     links = {n for n in nl if any(a.cls in (B, L, U, E) for a in cen.abilities[n])}
     w = lambda s: sum(nl[n].weight for n in s)  # noqa: E731
     return [
-        f"parked clause wherever it sits: {len(parked):,} cards, {w(parked):.4f} of play weight",
-        f"parser (D, or a parked clause anywhere): {len(d | parked):,} cards, {w(d | parked):.4f}",
+        (
+            f"parked clause wherever it sits: {len(parked):,} cards, "
+            f"{w(parked):.4f} of play weight"
+        ),
+        (
+            f"parser (D, or a parked clause anywhere): {len(d | parked):,} cards, "
+            f"{w(d | parked):.4f}"
+        ),
         f"links' side (B, L, U, E): {len(links):,} cards, {w(links):.4f}",
     ]
 
@@ -935,7 +949,7 @@ def class_counts(cen: Census) -> Counter[str]:
     )
 
 
-def diff(a: Census, b: Census, top: int = 40) -> list[str]:
+def diff(a: Census, b: Census) -> list[str]:
     """Which pool cards changed class between two censuses, and how much play weight."""
     moves: dict[tuple[str, str], list[str]] = defaultdict(list)
     for n in a.pool:
@@ -964,10 +978,10 @@ def attribute(
 ) -> list[str]:
     """The census's headline beside the corrected one, every difference attributed:
     (c) OTHER, the census's own rules on these rows against the census's own classes
-    (``old``: name -> card class, from its ``pool.parquet``) — the links changed since its
-    baseline, and what its text tests read that these structural ones do not; (a) the
-    check's CORRECTIONS (the corrected rules on the census's families); (b) the FAMILIES
-    landed since (life's number, the countering and enters links)."""
+    (``old``: name -> card class, from its ``pool.parquet``) — the links changed since
+    its baseline, and what its text tests read that these structural ones do not; (a)
+    the check's CORRECTIONS (the corrected rules on the census's families); (b) the
+    FAMILIES landed since (life's number, the countering and enters links)."""
     legacy = Census.of(rows, pool, Rules.census())
     corrected = Census.of(rows, pool, replace(Rules(), families=CENSUS_FAMILIES))
     now = Census.of(rows, pool, Rules())
@@ -987,7 +1001,7 @@ def attribute(
         "",
     ]
     out += [
-        "### (b) the families landed since (life's number; countering and enters links)",
+        "### (b) the families landed since (life's number; countering, enters)",
         *diff(corrected, now),
         "",
     ]
@@ -1003,10 +1017,14 @@ def report(
     whole = pool is None
     pool = pool if pool is not None else whole_bulk(rows)
     cen = Census.of(rows, pool)
-    yield f"## Coverage ({'the whole bulk, each card weighted alike' if whole else 'the played pool'}: {len(pool):,} cards)"
+    what = "the whole bulk, each card weighted alike" if whole else "the played pool"
+    yield f"## Coverage ({what}: {len(pool):,} cards)"
     yield from headline(cen)
     yield ""
-    yield "## The work list (nonland; alone = the cards this class alone keeps from covered)"
+    yield (
+        "## The work list (nonland; alone = the cards this class alone keeps from "
+        "covered)"
+    )
     yield from worklist(cen)
     yield ""
     yield "## Lands"
@@ -1023,7 +1041,10 @@ def report(
     )
     errs = Counter(f for n in pool if n in rows for f in rows[n].get("errors") or {})
     yield ""
-    yield f"Links on no unit (listed, not classed): {dict(unplaced)}; a family's read failed: {dict(errs)}"
+    yield (
+        f"Links on no unit (listed, not classed): {dict(unplaced)}; a family's read "
+        f"failed: {dict(errs)}"
+    )
     if against is not None:
         yield ""
         yield "## Against the other dump (which cards changed class)"
@@ -1032,7 +1053,9 @@ def report(
 
 # ── the step: the rows beside a full dump ──────────────────────────────────────
 def coverhash() -> str:
-    return kit_dump.sha1(WORKER.read_bytes())
+    """The coverage rows' stamp: the bytes of the worker that makes them (the kit
+    checkout's, which every dump runs)."""
+    return kit_dump.sha1((kit_dump.WORKERS / WORKER).read_bytes())
 
 
 def add_rows(source: Path, out: Path, cache: Path) -> int:
@@ -1045,22 +1068,32 @@ def add_rows(source: Path, out: Path, cache: Path) -> int:
     ) != kit_dump.srchash(source):
         print(f"REFUSED: {out} is no finished dump of {source}", file=sys.stderr)
         return kit_dump.REFUSED
-    have = kit_dump.stamp(out, STAMP)
-    run = kit_dump._Run(source, out, cache)
-    if have == coverhash() and run.made(ROWS):
+    made = out / "MADE"
+    rows = out / ROWS
+    recorded = made.read_text().splitlines() if made.exists() else []
+    if (
+        kit_dump.stamp(out, STAMP) == coverhash()
+        and rows.is_file()
+        and f"{ROWS} {kit_dump.sha256_file(rows)}" in recorded
+    ):
         return 0
-    (out / ROWS).unlink(missing_ok=True)
-    run.tmp.mkdir(exist_ok=True)
-    try:
-        ok = run.step((ROWS,), "coverage.py", str(run.tmp / ROWS))
-    finally:
-        import shutil
-
-        shutil.rmtree(run.tmp, ignore_errors=True)
-    if not ok:
-        return kit_dump.FAILED
-    (out / STAMP).write_text(coverhash() + "\n")
+    rows.unlink(missing_ok=True)
+    (out / STAMP).unlink(missing_ok=True)
+    tmp = out / ".tmp"
+    tmp.mkdir(exist_ok=True)
     log = out / "coverage.log"
+    try:
+        rc = kit_dump.run_worker(source, WORKER, [str(tmp / ROWS)], log, cache)
+        made_now = tmp / ROWS
+        if rc != 0 or not (made_now.is_file() and made_now.stat().st_size):
+            print(f"FAILED: the coverage rows (see {log})", file=sys.stderr)
+            return kit_dump.FAILED
+        made_now.replace(rows)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    with made.open("a") as fh:
+        fh.write(f"{ROWS} {kit_dump.sha256_file(rows)}\n")
+    (out / STAMP).write_text(coverhash() + "\n")
     lines = log.read_text(errors="replace").splitlines() if log.exists() else []
     print((lines[-1] if lines else "")[:120], flush=True)
     return 0
@@ -1069,5 +1102,8 @@ def add_rows(source: Path, out: Path, cache: Path) -> int:
 def stamps_differ(a: Path, b: Path) -> str | None:
     x, y = kit_dump.stamp(Path(a), STAMP), kit_dump.stamp(Path(b), STAMP)
     if x != y:
-        return f"NOTE: the two dumps' rows were made by different coverage workers ({x} / {y}): a class change may be the worker's"
+        return (
+            f"NOTE: the two dumps' rows were made by different coverage workers ({x} / "
+            f"{y}): a class change may be the worker's"
+        )
     return None

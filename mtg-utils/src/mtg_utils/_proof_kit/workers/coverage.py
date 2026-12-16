@@ -106,7 +106,7 @@ class Family:
     #: the unit key a link names: "<face>|<index>", "<face>|kw:<keyword>", or ""
     unit: Callable[[object], str] = lambda link: str(getattr(link, "unit", "") or "")
     #: "effect", or "cost" for a link that reads a payment of its ability
-    role: Callable[[object], str] = lambda link: "effect"
+    role: Callable[[object], str] = lambda _link: "effect"
     #: the sides its number reads (the removal number's two)
     sides: tuple[str | None, ...] = (None,)
 
@@ -156,7 +156,7 @@ FAMILIES: tuple[Family, ...] = (
         built=lambda card, _side: mi.card_mana_links(card),
         counted=lambda card, _side: mi.counted_links(card),
         value=lambda card, link, _side, _note: abs(mi.link_mana(link, card, BOARD)),
-        unit=lambda link: "",  # no unit: placed by its ability key (``_mana_units``)
+        unit=lambda _link: "",  # no unit: placed by its ability key (``_mana_units``)
     ),
     Family(
         "body",
@@ -165,7 +165,7 @@ FAMILIES: tuple[Family, ...] = (
             list(bl.card_body_links(card)), bl.body_arms_read(card)
         ),
         value=lambda card, link, _side, _note: abs(im.body_worth(card, link, BOARD)),
-        unit=lambda link: (
+        unit=lambda _link: (
             ""
         ),  # no unit: placed by the units' token walk (``_body_units``)
     ),
@@ -221,7 +221,10 @@ def link_rows(fam: Family, card: dict) -> list[tuple[object, dict]]:
         counted = {}
         if fam.counted is not None:
             got = list(fam.counted(card, side))
-            counted = dict(zip(positions(got, built), got, strict=True))
+            # a family that counts every link, each read again (the life number's
+            # ``counted_links``: a link held at once a round), keeps the built order
+            where = range(len(got)) if len(got) == len(built) else positions(got, built)
+            counted = dict(zip(where, got, strict=True))
         for i, link in enumerate(built):
             row = {
                 "family": fam.name,
@@ -266,7 +269,7 @@ def mode_name(m) -> str:
     return str(tag_of(m) or type(m).__name__)
 
 
-def unit_row(tree, ti: int, idx: int, unit, is_face: bool) -> dict:
+def unit_row(tree, ti: int, idx: int, unit, *, is_face: bool) -> dict:
     node = unit.node
     desc = str(getattr(node, "description", "") or "")
     mark = CR_MARK.match(desc)
@@ -356,7 +359,7 @@ def card_row(card: dict) -> dict:
         is_face = tree.name.lower() in faces or (not faces and ti == 0)
         seen_kw: set[str] = set()
         for idx, unit in enumerate(tree.units):
-            units.append(unit_row(tree, ti, idx, unit, is_face))
+            units.append(unit_row(tree, ti, idx, unit, is_face=is_face))
             body_slots += [f"{tree.name}|{idx}"] * sum(
                 1
                 for _c, node in deaths.instructions(unit.effects)
