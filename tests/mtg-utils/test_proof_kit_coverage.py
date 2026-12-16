@@ -17,6 +17,7 @@ from functools import cache
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import enters, families
 from mtg_utils._proof_kit import coverage as cv
 from mtg_utils._proof_kit import dump as kit_dump
@@ -45,7 +46,7 @@ def _abilities(name: str, rules: cv.Rules = cv.Rules()) -> list[cv.Ability]:  # 
 
 def _kw_rows(ab: list[cv.Ability]) -> list[cv.Ability]:
     """The keyword rows (the body's own row apart)."""
-    return [a for a in ab if a.unit == -1 and a.keyword != cv.BODY]
+    return [a for a in ab if a.unit == -1 and a.keyword != ac.BODY]
 
 
 def _subs(name: str, rules: cv.Rules = cv.Rules()) -> list[str]:  # noqa: B008
@@ -158,7 +159,7 @@ def test_the_registry_is_one_row_a_family():
 # ── the classification ──────────────────────────────────────────────────────────
 def test_a_card_whose_every_ability_has_a_number_is_covered():
     ab = _abilities("Llanowar Elves")
-    assert [(a.cls, a.families) for a in ab] == [(cv.A, "mana"), (cv.A, cv.PRESENCE)]
+    assert [(a.cls, a.families) for a in ab] == [(cv.A, "mana"), (cv.A, ac.PRESENCE)]
     assert cv.card_class(ab) == "covered"
 
 
@@ -417,9 +418,9 @@ def test_rows_are_read_from_a_dump(tmp_path):
 
 
 def test_the_keyword_sections_name_every_keyword_once():
-    names = [cv.norm(v) for v in cv.KEYWORD_SECTIONS.values()]
+    names = [cv.norm(v) for v in ac.KEYWORD_SECTIONS.values()]
     assert len(names) == len(set(names))
-    assert cv.KEYWORD_SECTIONS[cv.section("702.79a")] == "Persist"
+    assert ac.KEYWORD_SECTIONS[ac.section("702.79a")] == "Persist"
 
 
 def test_a_link_reading_a_keyword_covers_its_row():
@@ -510,7 +511,7 @@ def test_a_land_s_own_mana_is_the_land_drop_its_own_class():
     assert {a.cls for a in ab if a.unit in (0, 1)} == {cv.G}
     row = _row("Hallowed Fountain")
     tap_units = [u for u in row["units"] if u["origin"] != "replacement"]
-    assert {lk["why"] for u in tap_units for lk in u["links"]} == {cv.LAND_DROP}
+    assert {lk["why"] for u in tap_units for lk in u["links"]} == {ac.LAND_DROP}
 
 
 def test_a_saga_s_lore_counter_is_its_type_s_rule():
@@ -595,7 +596,7 @@ def test_a_creature_s_body_is_a_row_of_its_own():
     number; its input is the number's status (carried off limited)."""
     ab = _abilities("Grizzly Bears")
     assert [(a.cls, a.families, a.input) for a in ab] == [
-        (cv.A, cv.PRESENCE, "carried")
+        (cv.A, ac.PRESENCE, "carried")
     ]
     assert cv.card_class(ab) == "covered"
 
@@ -604,7 +605,7 @@ def test_the_body_reads_flying_and_reach():
     """Serra Angel's Flying row is read by the body's kind (slice 1)."""
     rows = {a.keyword: a for a in _abilities("Serra Angel") if a.unit == -1}
     assert rows["Flying"].cls == cv.A
-    assert rows["Flying"].families == cv.PRESENCE
+    assert rows["Flying"].families == ac.PRESENCE
     assert {a.keyword: a for a in _abilities("Giant Spider")}["Reach"].cls == cv.A
 
 
@@ -620,10 +621,10 @@ def test_a_measured_keyword_is_covered_by_the_body_number():
     trample = _kw("Colossal Dreadmaw")["Trample"]
     assert (trample.cls, trample.families, trample.input) == (
         cv.A,
-        cv.PRESENCE,
+        ac.PRESENCE,
         "stated",
     )
-    assert _kw("Serra Angel")["Vigilance"].families == cv.PRESENCE
+    assert _kw("Serra Angel")["Vigilance"].families == ac.PRESENCE
     assert cv.card_class(_abilities("Colossal Dreadmaw")) == "covered"
 
 
@@ -636,12 +637,12 @@ def test_printed_lifelink_is_the_body_number_s_and_a_granted_one_is_not():
     lifelink = _kw("Vampire Nighthawk")["Lifelink"]
     assert (lifelink.cls, lifelink.families, lifelink.input) == (
         cv.A,
-        cv.PRESENCE,
+        ac.PRESENCE,
         "carried",
     )
     mage = _abilities("Alabaster Mage")
     assert "Lifelink" not in {a.keyword for a in mage}
-    assert all(a.families != cv.PRESENCE for a in mage if a.unit >= 0)
+    assert all(a.families != ac.PRESENCE for a in mage if a.unit >= 0)
 
 
 def test_defender_is_priced_by_the_body_number_not_a_no_value_line():
@@ -649,7 +650,7 @@ def test_defender_is_priced_by_the_body_number_not_a_no_value_line():
     Defender row is the body number's (the coordinator's registry round), no longer
     the no-value list's "restriction on the card itself"."""
     defender = _kw("Wall of Omens")["Defender"]
-    assert (defender.cls, defender.families) == (cv.A, cv.PRESENCE)
+    assert (defender.cls, defender.families) == (cv.A, ac.PRESENCE)
 
 
 def test_haste_is_covered_by_its_arrival_turn_attack():
@@ -659,7 +660,7 @@ def test_haste_is_covered_by_its_arrival_turn_attack():
     card is covered. A menace body's input is stated (its blocked share a rule
     over two measured rows: Broadside Bombardiers)."""
     haste = _kw("Goblin Guide")["Haste"]
-    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "carried")
+    assert (haste.cls, haste.families, haste.input) == (cv.A, ac.PRESENCE, "carried")
     assert cv.card_class(_abilities("Goblin Guide")) == "covered"
     menace = _kw("Broadside Bombardiers")["Haste"]
     assert (menace.cls, menace.input) == (cv.A, "stated")
@@ -693,8 +694,8 @@ def test_a_keyword_on_an_unread_body_is_not_covered():
     assert rows["Trample"].cls == cv.Z
     assert rows["Trample"].reasons == ("presence: sacrifices itself",)
     haste = rows["Haste"]
-    assert (haste.cls, haste.families, haste.input) == (cv.A, cv.PRESENCE, "carried")
-    assert haste.sub == cv.ARRIVAL_ON_UNREAD_BODY
+    assert (haste.cls, haste.families, haste.input) == (cv.A, ac.PRESENCE, "carried")
+    assert haste.sub == ac.ARRIVAL_ON_UNREAD_BODY
 
 
 @pytest.mark.parametrize(
@@ -726,10 +727,10 @@ def test_a_haste_on_a_body_that_cannot_attack_is_not_covered():
 def test_an_unread_body_is_a_link_no_number_counts():
     """Tarmogoyf's star size and Smuggler's Copter's Vehicle: the body number has no
     reading, Z with its reason word."""
-    goyf = [a for a in _abilities("Tarmogoyf") if a.keyword == cv.BODY]
+    goyf = [a for a in _abilities("Tarmogoyf") if a.keyword == ac.BODY]
     assert [a.cls for a in goyf] == [cv.Z]
     assert goyf[0].reasons[0].startswith("presence: ")
-    copter = [a for a in _abilities("Smuggler's Copter") if a.keyword == cv.BODY]
+    copter = [a for a in _abilities("Smuggler's Copter") if a.keyword == ac.BODY]
     assert copter[0].reasons == ("presence: vehicle",)
 
 
