@@ -6,7 +6,13 @@
   "impact/tapped-land-price/report.txt": "b85c419037a58f2c6923ff2aa2f39d5d4fb6a5e8174c28c29309d07a2c9e3166",
   "impact/rederive-tapped-land-price/answer.txt": "d486700bc40172bd8518d488dba500d6f3db484b432a7dac01e1415736f86294",
   "impact/tapped-land-price/conditional_played.csv": "bb265d20eccc1d106dd21c79b694f79f07f170caf08ca2311463400d5665e7b5",
-  "impact/rederive-tapped-conditional/answer.txt": "8cf33b0fafa0392cebe726793aa84bb16d60466da70ad0e38b721902f99579f0"
+  "impact/rederive-tapped-conditional/answer.txt": "8cf33b0fafa0392cebe726793aa84bb16d60466da70ad0e38b721902f99579f0",
+  "impact/tapped-land-price/tapped_land_inputs.py": "819d6d39b6a233b8bb3d7523fa459b8b639bd736b93aae40362f0be5025c1d14",
+  "impact/turn1-tapped-land/turn1.json": "356c83d3eb01f747e9bdd8a92a1da06c7f9da1dbbca3f468a9fcbc3833123a69",
+  "impact/turn1-tapped-land/turn1.csv": "5ab0ef14981f2192791b18b8ab0c9bdb5d6d5b5ec093bf5fff3b192a2de1bd87",
+  "impact/turn1-tapped-land/report.txt": "20efb8fa0d060f923ee21d26f93e1ecd69bc4ab647ca6a11d4ed1dccd167415b",
+  "impact/turn1-tapped-land/land_colours.parquet": "77e68c05c4cc2acc2bc460555790b1aa7e6c91b965edda64de83c6f880f3797e",
+  "impact/rederive-turn1-tapped-land/answer.txt": "e8da04b13503e5d5cc8e3b15abeb5e0dad5789360270e298b24666e28e6d1a8f"
  },
  "statuses": {
   "measured": "measured on limited and re-derived by a second agent",
@@ -228,6 +234,18 @@
    "18": 5204,
    "19": 3241,
    "20": 2018
+  },
+  "as_played_turn1": {
+   "pooled": 0.118565,
+   "play": 0.107653,
+   "draw": 0.128848,
+   "drops": 2926695,
+   "status": "carried",
+   "parts": {
+    "hand_mix": "measured",
+    "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+   },
+   "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)"
   }
  },
  "tapped_drop_share": {
@@ -769,9 +787,15 @@
     "1": {
      "tapped_drops": 4115,
      "r": 0.921819,
-     "a": null,
+     "a": 0.074065,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 4115
     },
     "2": {
      "tapped_drops": 256,
@@ -823,9 +847,15 @@
     "1": {
      "tapped_drops": 2433,
      "r": 0.481782,
-     "a": null,
+     "a": 0.069882,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 2433
     },
     "2": {
      "tapped_drops": 283,
@@ -1099,9 +1129,15 @@
     "1": {
      "tapped_drops": 17985,
      "r": 0.506734,
-     "a": null,
+     "a": 0.229009,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 17985
     },
     "2": {
      "tapped_drops": 2416,
@@ -1251,9 +1287,15 @@
     "1": {
      "tapped_drops": 150988,
      "r": 0.526852,
-     "a": null,
+     "a": 0.152133,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 150988
     },
     "2": {
      "tapped_drops": 22274,
@@ -1403,9 +1445,15 @@
     "1": {
      "tapped_drops": 31165,
      "r": 0.441969,
-     "a": null,
+     "a": 0.130137,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 31165
     },
     "2": {
      "tapped_drops": 6047,
@@ -1555,9 +1603,15 @@
     "1": {
      "tapped_drops": 13208,
      "r": 0.920932,
-     "a": null,
+     "a": 0.097353,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 13208
     },
     "2": {
      "tapped_drops": 1127,
@@ -1747,9 +1801,15 @@
     "1": {
      "tapped_drops": 16451,
      "r": 0.448183,
-     "a": null,
+     "a": 0.215288,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 5550
     },
     "2": {
      "tapped_drops": 1158,
@@ -1899,9 +1959,15 @@
     "1": {
      "tapped_drops": 12691,
      "r": 0.685222,
-     "a": null,
+     "a": 0.093603,
      "a_raw": 1.0,
-     "mark": "turn 1: by construction; the number reads use(1)"
+     "mark": "turn 1: hand-weighted (plan-turn1-tapped-land.md)",
+     "status": "carried",
+     "parts": {
+      "hand_mix": "measured",
+      "rate": "carried (basic drops, same set, seat and hand stratum; an upper reading in the main; one counter-direction, sized beside)"
+     },
+     "hand_drops": 12692
     },
     "2": {
      "tapped_drops": 2036,
@@ -2032,7 +2098,18 @@
    "turns": 13707856,
    "status": "re-derived equal by a second agent (rederive-tapped-land-price/answer.txt)"
   },
-  "run": "report.txt section 2: KNOWN ANSWERS: ALL PASS AS RULED (check.txt's turns and reaches; E25's _YOUR_LANDS on its own population; turn 1's bound; the text read per set and per land)"
+  "run": "report.txt section 2: KNOWN ANSWERS: ALL PASS AS RULED (check.txt's turns and reaches; E25's _YOUR_LANDS on its own population; turn 1's bound; the text read per set and per land)",
+  "as_played_turn1_K1": {
+   "value": 0.118171378,
+   "numerator": 345851.5803,
+   "drops": 2926695,
+   "play": 0.107254099,
+   "draw": 0.12845907,
+   "pooled": 0.118565,
+   "what": "as_played(1) for K1 WITHOUT the thin-cell pooling (CUT B, 25 sets with hands): the share of turn-1 always-tapped land drops that cost a mana with a use; the number reads the pooled figure beside it",
+   "status": "re-derived equal by a second agent to nine places (rederive-turn1-tapped-land/answer.txt, after the reconciliation's rulings)"
+  }
  },
- "tempo": "outside a mana price: a turn the land costs can delay a whole spell; that is not in use(t) (stated)"
+ "tempo": "outside a mana price: a turn the land costs can delay a whole spell; that is not in use(t) (stated)",
+ "as_played_turn1_note": "OWN TURN 1, AS PLAYED (the owner's decision 23; plan-turn1-tapped-land.md): price.as_played_turn1 (an unconditional tapped land) and each conditional kind's by_turn '1' a: of turn-1 tapped drops, the share that cost a mana with a use, each on its own hand mix (the hands players held), the spend rate from basic drops with the same kind of hand. CARRIED (hand mix measured; rate carried from basic drops: an upper reading in the main). It replaces use(1), the forced ceiling, on own turn 1 of the as-played price; the texts above that say turn 1 reads use(1) are kept byte for byte and are superseded here. use(1) itself is unchanged (the forced price; a shock land's turn-1 life reads it). 97.8% of K1's turn-1 tapped drops had another land in hand that would have entered untapped: the figure prices tapped lands as players timed them, a choice, not a deck forced to lead with one. The two-strata reading (0.154009 for K1, turn1.json's two_stratum) is printed beside, never read."
 }

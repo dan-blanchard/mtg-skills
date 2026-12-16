@@ -63,13 +63,14 @@ from mtg_utils.testkit import test_card
 
 def test_the_data_file_is_the_scripts_byte_for_byte():
     """``data/tapped_land_price.json`` is the output of
-    ``impact/tapped-land-price/tapped_land_inputs.py`` (its output in
-    ``impact/tapped-land-number-2/``) over that folder's
-    ``price.csv`` and ``conditional.csv``, copied unchanged: its digest is
-    pinned."""
+    ``impact/tapped-turn1-measured/tapped_land_inputs.py``: the saved script of
+    ``impact/tapped-land-price/`` run unchanged over that folder's ``price.csv``
+    and ``conditional.csv``, extended by the turn-1 run's ``turn1.json``
+    (``impact/turn1-tapped-land/``) and its re-derivation, copied unchanged:
+    its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/tapped_land_price.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "9a6d26e28f5fa03c9ef0305934bfb3f14851da98db89d8122eed35b410a205c9"
+        "465e935f211c124be6176cb455a65859fac36d4576ba09e906c3808dd6acd53f"
     )
 
 
