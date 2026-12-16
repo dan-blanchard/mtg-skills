@@ -78,6 +78,8 @@ def test_abrade_artifact_mode(board, artifact, creature, status):
         # instants: the instant window
         ("Disenchant", LIMITED, "theirs", 0.24160, 0.20466),
         ("Disenchant", COMMANDER, "theirs", 0.58055, 0.21787),
+        ("Disenchant", LIMITED, "yours", 0.23212, 0.18908),
+        ("Disenchant", COMMANDER, "yours", 0.25718, 0.20988),
         ("Naturalize", LIMITED, "theirs", 0.24160, 0.20466),
         # a sorcery: the start of own turn
         ("Containment Breach", LIMITED, "theirs", 0.22957, 0.19543),
