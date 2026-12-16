@@ -69,7 +69,7 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     pinned."""
     raw = files("mtg_utils").joinpath("data/tapped_land_price.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "bd10c47ba7dcb9c6761dd1adae707bd2a2b28986e259fc445f27319d86bd216f"
+        "1fdfff261dd052dccc0e2cb7a7b24ed1c876211cc6868b504cd1ad849c56d9c4"
     )
 
 
@@ -82,6 +82,11 @@ def test_the_input_holds_the_re_derived_figure():
     assert known["spent"] == 7427724
     assert known["turns"] == data["price"]["basic_drops"]["4"] == 12121275
     assert data["read"] == "as_played"
+    # the conditional kinds' re-derived figure (rederive-tapped-conditional)
+    life = data["known_answers"]["a_k_4_life_le"]
+    assert (life["spent"], life["turns"]) == (15514, 29648)
+    cell = data["conditional_as_played"]["life_le"]["by_turn"]["4"]
+    assert (cell["tapped_drops"], cell["a"]) == (29648, 0.523273)
     assert data["boards"] == {
         "limited": "measured",
         "brawl": "carried",
@@ -259,19 +264,20 @@ def test_a_rock_that_enters_tapped_already_waits_its_arrival_turn():
 
 
 #: The hand values (``impact/tapped-land-number-2/hand-values.txt``: by hand from
-#: the file and the boards' ``land_drop`` and ``reaches``, not the number's code),
-#: mana a game, limited / Brawl / Commander. AS PLAYED, the number's (the owner's
-#: decision 1): ``-sum_t q(t) x as_played(t)``, ``use(1)`` at own turn 1, for a land
-#: that always enters tapped; 0 for one with a condition (the owner's decision 13).
+#: the file and the run's own rows, not the number's code), mana a game, limited /
+#: Brawl / Commander. AS PLAYED, the number's (the owner's decision 1): a land that
+#: always enters tapped ``-sum_t q(t) x as_played(t)``; a conditional kind
+#: ``-T_k x sum_t r_k(t) x a_k(t)`` on its own rows (decision 13); ``use(1)`` at
+#: own turn 1 for every kind (stated).
 AS_PLAYED = -0.339692
 HAND_AS_PLAYED = {
     "Azorius Guildgate": (AS_PLAYED,) * 3,
     "Raging Ravine": (AS_PLAYED,) * 3,
-    "Glacial Fortress": (0.0,) * 3,
-    "Spirebluff Canal": (0.0,) * 3,
-    "Deserted Beach": (0.0,) * 3,
-    "Port Town": (0.0,) * 3,
-    "Den of the Bugbear": (0.0,) * 3,
+    "Glacial Fortress": (-0.077615,) * 3,
+    "Spirebluff Canal": (-0.138540,) * 3,
+    "Deserted Beach": (-0.074775,) * 3,
+    "Port Town": (-0.193847,) * 3,
+    "Den of the Bugbear": (-0.207629,) * 3,
 }
 #: FORCED (``use``), the ceiling printed beside:
 #: ``-sum_t P(played on t) x (1 - u(t)) x use(t)``.
@@ -314,15 +320,43 @@ def test_the_read_is_as_played_by_default():
 
 @pytest.mark.parametrize(
     "name",
-    ["Glacial Fortress", "Spirebluff Canal", "Deserted Beach", "Port Town"],
+    [
+        "Canopy Vista",
+        "Spectator Seating",
+        "Starting Town",
+        "Desert Cenote",
+        "Taiga Stadium",
+    ],
 )
-def test_a_conditional_land_is_unsized_as_played_with_its_word(name):
-    """The as-played price is measured only for a land that always enters
-    tapped (the owner's decision 13: a figure is used only for the kind of card
-    it was measured on): a land with a condition reads 0 with its word."""
+def test_a_kind_with_no_measured_row_is_unsized_as_played_with_its_word(name):
+    """A figure is used only for the kind of card it was measured on (the
+    owner's decision 13): a battle, bond or starting-player land, Starting Town
+    and a condition read nowhere have no as-played row: 0 with the word."""
     (link,) = _tapped(name)
     assert link.unpriced == (AS_PLAYED_WORD,)
     assert link_mana(link, test_card(name), BRAWL) == 0.0
+
+
+def test_a_conditional_kind_reads_its_own_rows_never_the_chance_twice():
+    """``-T_k x sum_t r_k(t) x a_k(t)``: r_k is the turn mix of the kind's
+    TAPPED drops, so the chance of entering tapped is in it already and is
+    never multiplied in again; own turn 1 reads use(1); a thin cell reads the
+    kind's share pooled over its turns 2..20 (a slow land's turn 2)."""
+    row = tapped_land_price()["conditional_as_played"]["other_ge"]
+    assert row["by_turn"]["2"]["mark"].startswith("thin")
+    assert row["by_turn"]["2"]["a"] == row["later_turns_pooled_a"]
+    use1 = tapped_land_price()["price"]["use"]["1"]
+    want = -row["tapped_share"] * sum(
+        cell["r"] * (use1 if turn == "1" else cell["a"])
+        for turn, cell in row["by_turn"].items()
+    )
+    card = test_card("Deserted Beach")
+    assert tapped_entries_price(_tapped("Deserted Beach"), card, BRAWL) == (
+        pytest.approx(want)
+    )
+    assert sum(cell["r"] for cell in row["by_turn"].values()) == pytest.approx(
+        1.0, abs=1e-5
+    )
 
 
 def test_a_shock_land_loses_no_mana_and_pays_its_life():
@@ -429,3 +463,6 @@ def test_status_as_played_is_the_prices_and_forced_the_worse_of_two():
     assert tapped_entry_status(stated, vista, LIMITED, "use") == "stated"
     # as played, the price reads no chance: the file's status alone
     assert tapped_entry_status(stated, vista, LIMITED) == "measured"
+    (check,) = _tapped("Glacial Fortress")
+    glacial = test_card("Glacial Fortress")
+    assert tapped_entry_status(check, glacial, BRAWL) == "carried"

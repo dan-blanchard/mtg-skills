@@ -3,8 +3,10 @@
  "provenance": {
   "impact/tapped-land-price/price.csv": "2e867acc629f21c88592f87371de208945874d4cc431518b7dbc74bc876d6956",
   "impact/tapped-land-price/conditional.csv": "8e206f24639b113d73739c3e50dcb81cb0492137148288335ce541b38c815c57",
-  "impact/tapped-land-price/report.txt": "5d09dc2ae4d6d5ef7194c31fade38bb7600ea4dd42da8bbddad6cadac1d2e810",
-  "impact/rederive-tapped-land-price/answer.txt": "d486700bc40172bd8518d488dba500d6f3db484b432a7dac01e1415736f86294"
+  "impact/tapped-land-price/report.txt": "9c5d66a2107f475fd67859d091ec8c0d9d24749e72f18204f8f6438697268647",
+  "impact/rederive-tapped-land-price/answer.txt": "d486700bc40172bd8518d488dba500d6f3db484b432a7dac01e1415736f86294",
+  "impact/tapped-land-price/conditional_played.csv": "bb265d20eccc1d106dd21c79b694f79f07f170caf08ca2311463400d5665e7b5",
+  "impact/rederive-tapped-conditional/answer.txt": "8cf33b0fafa0392cebe726793aa84bb16d60466da70ad0e38b721902f99579f0"
  },
  "statuses": {
   "measured": "measured on limited and re-derived by a second agent",
@@ -753,8 +755,1271 @@
    "drops": 69257
   }
  },
+ "conditional_as_played": {
+  "basic_any": {
+   "kind": "UnlessControlsMatching",
+   "tapped_drops": 4464,
+   "drops": 46815,
+   "tapped_share": 0.095354,
+   "status": "measured",
+   "later_turns_tapped_drops": 349,
+   "later_turns_pooled_a": 0.323782,
+   "later_turns_pooled_thin": true,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 4115,
+     "r": 0.921819,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 256,
+     "r": 0.057348,
+     "a": 0.323782,
+     "a_raw": 0.183594,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "3": {
+     "tapped_drops": 71,
+     "r": 0.015905,
+     "a": 0.323782,
+     "a_raw": 0.690141,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "4": {
+     "tapped_drops": 16,
+     "r": 0.003584,
+     "a": 0.323782,
+     "a_raw": 0.75,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "5": {
+     "tapped_drops": 5,
+     "r": 0.00112,
+     "a": 0.323782,
+     "a_raw": 0.8,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "7": {
+     "tapped_drops": 1,
+     "r": 0.000224,
+     "a": 0.323782,
+     "a_raw": 1.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "equip": {
+   "kind": "UnlessControlsMatching",
+   "tapped_drops": 5050,
+   "drops": 7497,
+   "tapped_share": 0.673603,
+   "status": "measured",
+   "later_turns_tapped_drops": 2617,
+   "later_turns_pooled_a": 0.530378,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 2433,
+     "r": 0.481782,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 283,
+     "r": 0.05604,
+     "a": 0.530378,
+     "a_raw": 0.187279,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "3": {
+     "tapped_drops": 544,
+     "r": 0.107723,
+     "a": 0.530378,
+     "a_raw": 0.727941,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "4": {
+     "tapped_drops": 524,
+     "r": 0.103762,
+     "a": 0.530378,
+     "a_raw": 0.671756,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "5": {
+     "tapped_drops": 442,
+     "r": 0.087525,
+     "a": 0.530378,
+     "a_raw": 0.608597,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "6": {
+     "tapped_drops": 294,
+     "r": 0.058218,
+     "a": 0.530378,
+     "a_raw": 0.47619,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "7": {
+     "tapped_drops": 191,
+     "r": 0.037822,
+     "a": 0.530378,
+     "a_raw": 0.408377,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "8": {
+     "tapped_drops": 133,
+     "r": 0.026337,
+     "a": 0.530378,
+     "a_raw": 0.413534,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "9": {
+     "tapped_drops": 82,
+     "r": 0.016238,
+     "a": 0.530378,
+     "a_raw": 0.280488,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 50,
+     "r": 0.009901,
+     "a": 0.530378,
+     "a_raw": 0.16,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 32,
+     "r": 0.006337,
+     "a": 0.530378,
+     "a_raw": 0.15625,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 14,
+     "r": 0.002772,
+     "a": 0.530378,
+     "a_raw": 0.214286,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 14,
+     "r": 0.002772,
+     "a": 0.530378,
+     "a_raw": 0.214286,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 4,
+     "r": 0.000792,
+     "a": 0.530378,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 5,
+     "r": 0.00099,
+     "a": 0.530378,
+     "a_raw": 0.4,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "16": {
+     "tapped_drops": 2,
+     "r": 0.000396,
+     "a": 0.530378,
+     "a_raw": 0.5,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "17": {
+     "tapped_drops": 2,
+     "r": 0.000396,
+     "a": 0.530378,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "18": {
+     "tapped_drops": 1,
+     "r": 0.000198,
+     "a": 0.530378,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "if_other_ge": {
+   "kind": "IfControlsMatching",
+   "tapped_drops": 7962,
+   "drops": 16202,
+   "tapped_share": 0.491421,
+   "status": "measured",
+   "later_turns_tapped_drops": 7962,
+   "later_turns_pooled_a": 0.422507,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "3": {
+     "tapped_drops": 681,
+     "r": 0.085531,
+     "a": 0.422507,
+     "a_raw": 0.549192,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "4": {
+     "tapped_drops": 1205,
+     "r": 0.151344,
+     "a": 0.422507,
+     "a_raw": 0.571784,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "5": {
+     "tapped_drops": 1289,
+     "r": 0.161894,
+     "a": 0.422507,
+     "a_raw": 0.501164,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "6": {
+     "tapped_drops": 1293,
+     "r": 0.162396,
+     "a": 0.422507,
+     "a_raw": 0.446249,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "7": {
+     "tapped_drops": 1032,
+     "r": 0.129616,
+     "a": 0.422507,
+     "a_raw": 0.379845,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "8": {
+     "tapped_drops": 746,
+     "r": 0.093695,
+     "a": 0.422507,
+     "a_raw": 0.365952,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "9": {
+     "tapped_drops": 580,
+     "r": 0.072846,
+     "a": 0.422507,
+     "a_raw": 0.298276,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 402,
+     "r": 0.05049,
+     "a": 0.422507,
+     "a_raw": 0.278607,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 248,
+     "r": 0.031148,
+     "a": 0.422507,
+     "a_raw": 0.169355,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 181,
+     "r": 0.022733,
+     "a": 0.422507,
+     "a_raw": 0.19337,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 110,
+     "r": 0.013816,
+     "a": 0.422507,
+     "a_raw": 0.209091,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 72,
+     "r": 0.009043,
+     "a": 0.422507,
+     "a_raw": 0.152778,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 40,
+     "r": 0.005024,
+     "a": 0.422507,
+     "a_raw": 0.1,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "16": {
+     "tapped_drops": 33,
+     "r": 0.004145,
+     "a": 0.422507,
+     "a_raw": 0.272727,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "17": {
+     "tapped_drops": 26,
+     "r": 0.003266,
+     "a": 0.422507,
+     "a_raw": 0.038462,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "18": {
+     "tapped_drops": 13,
+     "r": 0.001633,
+     "a": 0.422507,
+     "a_raw": 0.076923,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "19": {
+     "tapped_drops": 6,
+     "r": 0.000754,
+     "a": 0.422507,
+     "a_raw": 0.333333,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "20": {
+     "tapped_drops": 5,
+     "r": 0.000628,
+     "a": 0.422507,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "leg_cre": {
+   "kind": "UnlessControlsMatching",
+   "tapped_drops": 35492,
+   "drops": 44749,
+   "tapped_share": 0.793135,
+   "status": "measured",
+   "later_turns_tapped_drops": 17507,
+   "later_turns_pooled_a": 0.464728,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 17985,
+     "r": 0.506734,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 2416,
+     "r": 0.068072,
+     "a": 0.17798,
+     "a_raw": 0.17798,
+     "mark": "measured"
+    },
+    "3": {
+     "tapped_drops": 2606,
+     "r": 0.073425,
+     "a": 0.500767,
+     "a_raw": 0.500767,
+     "mark": "measured"
+    },
+    "4": {
+     "tapped_drops": 2787,
+     "r": 0.078525,
+     "a": 0.583423,
+     "a_raw": 0.583423,
+     "mark": "measured"
+    },
+    "5": {
+     "tapped_drops": 2775,
+     "r": 0.078187,
+     "a": 0.602523,
+     "a_raw": 0.602523,
+     "mark": "measured"
+    },
+    "6": {
+     "tapped_drops": 2132,
+     "r": 0.06007,
+     "a": 0.562383,
+     "a_raw": 0.562383,
+     "mark": "measured"
+    },
+    "7": {
+     "tapped_drops": 1645,
+     "r": 0.046348,
+     "a": 0.464728,
+     "a_raw": 0.484498,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "8": {
+     "tapped_drops": 1152,
+     "r": 0.032458,
+     "a": 0.464728,
+     "a_raw": 0.427951,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "9": {
+     "tapped_drops": 772,
+     "r": 0.021751,
+     "a": 0.464728,
+     "a_raw": 0.357513,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 498,
+     "r": 0.014031,
+     "a": 0.464728,
+     "a_raw": 0.351406,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 289,
+     "r": 0.008143,
+     "a": 0.464728,
+     "a_raw": 0.287197,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 196,
+     "r": 0.005522,
+     "a": 0.464728,
+     "a_raw": 0.244898,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 104,
+     "r": 0.00293,
+     "a": 0.464728,
+     "a_raw": 0.144231,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 56,
+     "r": 0.001578,
+     "a": 0.464728,
+     "a_raw": 0.107143,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 40,
+     "r": 0.001127,
+     "a": 0.464728,
+     "a_raw": 0.225,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "16": {
+     "tapped_drops": 20,
+     "r": 0.000564,
+     "a": 0.464728,
+     "a_raw": 0.1,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "17": {
+     "tapped_drops": 7,
+     "r": 0.000197,
+     "a": 0.464728,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "18": {
+     "tapped_drops": 6,
+     "r": 0.000169,
+     "a": 0.464728,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "19": {
+     "tapped_drops": 2,
+     "r": 5.6e-05,
+     "a": 0.464728,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "20": {
+     "tapped_drops": 4,
+     "r": 0.000113,
+     "a": 0.464728,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "life_le": {
+   "kind": "UnlessPlayerLifeAtMost",
+   "tapped_drops": 286585,
+   "drops": 365192,
+   "tapped_share": 0.784752,
+   "status": "measured",
+   "later_turns_tapped_drops": 135597,
+   "later_turns_pooled_a": 0.441883,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 150988,
+     "r": 0.526852,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 22274,
+     "r": 0.077722,
+     "a": 0.18434,
+     "a_raw": 0.18434,
+     "mark": "measured"
+    },
+    "3": {
+     "tapped_drops": 29142,
+     "r": 0.101687,
+     "a": 0.628131,
+     "a_raw": 0.628131,
+     "mark": "measured"
+    },
+    "4": {
+     "tapped_drops": 29648,
+     "r": 0.103453,
+     "a": 0.523273,
+     "a_raw": 0.523273,
+     "mark": "measured"
+    },
+    "5": {
+     "tapped_drops": 23750,
+     "r": 0.082872,
+     "a": 0.449011,
+     "a_raw": 0.449011,
+     "mark": "measured"
+    },
+    "6": {
+     "tapped_drops": 15137,
+     "r": 0.052819,
+     "a": 0.414349,
+     "a_raw": 0.414349,
+     "mark": "measured"
+    },
+    "7": {
+     "tapped_drops": 8099,
+     "r": 0.02826,
+     "a": 0.355229,
+     "a_raw": 0.355229,
+     "mark": "measured"
+    },
+    "8": {
+     "tapped_drops": 3903,
+     "r": 0.013619,
+     "a": 0.32411,
+     "a_raw": 0.32411,
+     "mark": "measured"
+    },
+    "9": {
+     "tapped_drops": 1837,
+     "r": 0.00641,
+     "a": 0.441883,
+     "a_raw": 0.280893,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 910,
+     "r": 0.003175,
+     "a": 0.441883,
+     "a_raw": 0.249451,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 446,
+     "r": 0.001556,
+     "a": 0.441883,
+     "a_raw": 0.213004,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 238,
+     "r": 0.00083,
+     "a": 0.441883,
+     "a_raw": 0.184874,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 121,
+     "r": 0.000422,
+     "a": 0.441883,
+     "a_raw": 0.173554,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 44,
+     "r": 0.000154,
+     "a": 0.441883,
+     "a_raw": 0.181818,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 17,
+     "r": 5.9e-05,
+     "a": 0.441883,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "16": {
+     "tapped_drops": 8,
+     "r": 2.8e-05,
+     "a": 0.441883,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "17": {
+     "tapped_drops": 10,
+     "r": 3.5e-05,
+     "a": 0.441883,
+     "a_raw": 0.2,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "18": {
+     "tapped_drops": 5,
+     "r": 1.7e-05,
+     "a": 0.441883,
+     "a_raw": 0.2,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "19": {
+     "tapped_drops": 5,
+     "r": 1.7e-05,
+     "a": 0.441883,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "20": {
+     "tapped_drops": 3,
+     "r": 1e-05,
+     "a": 0.441883,
+     "a_raw": 0.333333,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "mount_vehicle": {
+   "kind": "UnlessControlsMatching",
+   "tapped_drops": 70514,
+   "drops": 89443,
+   "tapped_share": 0.788368,
+   "status": "measured",
+   "later_turns_tapped_drops": 39349,
+   "later_turns_pooled_a": 0.442832,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 31165,
+     "r": 0.441969,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 6047,
+     "r": 0.085756,
+     "a": 0.253514,
+     "a_raw": 0.253514,
+     "mark": "measured"
+    },
+    "3": {
+     "tapped_drops": 6539,
+     "r": 0.092733,
+     "a": 0.603609,
+     "a_raw": 0.603609,
+     "mark": "measured"
+    },
+    "4": {
+     "tapped_drops": 6462,
+     "r": 0.091641,
+     "a": 0.563912,
+     "a_raw": 0.563912,
+     "mark": "measured"
+    },
+    "5": {
+     "tapped_drops": 5599,
+     "r": 0.079403,
+     "a": 0.511699,
+     "a_raw": 0.511699,
+     "mark": "measured"
+    },
+    "6": {
+     "tapped_drops": 4434,
+     "r": 0.062881,
+     "a": 0.496166,
+     "a_raw": 0.496166,
+     "mark": "measured"
+    },
+    "7": {
+     "tapped_drops": 3219,
+     "r": 0.045651,
+     "a": 0.414414,
+     "a_raw": 0.414414,
+     "mark": "measured"
+    },
+    "8": {
+     "tapped_drops": 2247,
+     "r": 0.031866,
+     "a": 0.340899,
+     "a_raw": 0.340899,
+     "mark": "measured"
+    },
+    "9": {
+     "tapped_drops": 1565,
+     "r": 0.022194,
+     "a": 0.442832,
+     "a_raw": 0.311821,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 1099,
+     "r": 0.015586,
+     "a": 0.442832,
+     "a_raw": 0.250227,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 730,
+     "r": 0.010353,
+     "a": 0.442832,
+     "a_raw": 0.220548,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 497,
+     "r": 0.007048,
+     "a": 0.442832,
+     "a_raw": 0.195171,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 336,
+     "r": 0.004765,
+     "a": 0.442832,
+     "a_raw": 0.145833,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 226,
+     "r": 0.003205,
+     "a": 0.442832,
+     "a_raw": 0.106195,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 148,
+     "r": 0.002099,
+     "a": 0.442832,
+     "a_raw": 0.128378,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "16": {
+     "tapped_drops": 88,
+     "r": 0.001248,
+     "a": 0.442832,
+     "a_raw": 0.102273,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "17": {
+     "tapped_drops": 53,
+     "r": 0.000752,
+     "a": 0.442832,
+     "a_raw": 0.188679,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "18": {
+     "tapped_drops": 28,
+     "r": 0.000397,
+     "a": 0.442832,
+     "a_raw": 0.107143,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "19": {
+     "tapped_drops": 17,
+     "r": 0.000241,
+     "a": 0.442832,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "20": {
+     "tapped_drops": 15,
+     "r": 0.000213,
+     "a": 0.442832,
+     "a_raw": 0.066667,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "other_ge": {
+   "kind": "UnlessControlsCountMatching",
+   "tapped_drops": 14342,
+   "drops": 45166,
+   "tapped_share": 0.31754,
+   "status": "measured",
+   "later_turns_tapped_drops": 1134,
+   "later_turns_pooled_a": 0.164021,
+   "later_turns_pooled_thin": true,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 13208,
+     "r": 0.920932,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 1127,
+     "r": 0.07858,
+     "a": 0.164021,
+     "a_raw": 0.162378,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "3": {
+     "tapped_drops": 3,
+     "r": 0.000209,
+     "a": 0.164021,
+     "a_raw": 0.333333,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "7": {
+     "tapped_drops": 1,
+     "r": 7e-05,
+     "a": 0.164021,
+     "a_raw": 1.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "8": {
+     "tapped_drops": 1,
+     "r": 7e-05,
+     "a": 0.164021,
+     "a_raw": 1.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "9": {
+     "tapped_drops": 1,
+     "r": 7e-05,
+     "a": 0.164021,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 1,
+     "r": 7e-05,
+     "a": 0.164021,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "other_le": {
+   "kind": "UnlessControlsOtherLeq",
+   "tapped_drops": 23477,
+   "drops": 62776,
+   "tapped_share": 0.373981,
+   "status": "measured",
+   "later_turns_tapped_drops": 23477,
+   "later_turns_pooled_a": 0.335051,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "4": {
+     "tapped_drops": 3398,
+     "r": 0.144737,
+     "a": 0.477634,
+     "a_raw": 0.477634,
+     "mark": "measured"
+    },
+    "5": {
+     "tapped_drops": 4222,
+     "r": 0.179836,
+     "a": 0.393889,
+     "a_raw": 0.393889,
+     "mark": "measured"
+    },
+    "6": {
+     "tapped_drops": 4280,
+     "r": 0.182306,
+     "a": 0.406075,
+     "a_raw": 0.406075,
+     "mark": "measured"
+    },
+    "7": {
+     "tapped_drops": 3446,
+     "r": 0.146782,
+     "a": 0.33314,
+     "a_raw": 0.33314,
+     "mark": "measured"
+    },
+    "8": {
+     "tapped_drops": 2693,
+     "r": 0.114708,
+     "a": 0.261047,
+     "a_raw": 0.261047,
+     "mark": "measured"
+    },
+    "9": {
+     "tapped_drops": 1891,
+     "r": 0.080547,
+     "a": 0.335051,
+     "a_raw": 0.240613,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 1257,
+     "r": 0.053542,
+     "a": 0.335051,
+     "a_raw": 0.1965,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 827,
+     "r": 0.035226,
+     "a": 0.335051,
+     "a_raw": 0.157195,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 531,
+     "r": 0.022618,
+     "a": 0.335051,
+     "a_raw": 0.13371,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 386,
+     "r": 0.016442,
+     "a": 0.335051,
+     "a_raw": 0.108808,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 197,
+     "r": 0.008391,
+     "a": 0.335051,
+     "a_raw": 0.13198,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 142,
+     "r": 0.006048,
+     "a": 0.335051,
+     "a_raw": 0.077465,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "16": {
+     "tapped_drops": 96,
+     "r": 0.004089,
+     "a": 0.335051,
+     "a_raw": 0.0625,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "17": {
+     "tapped_drops": 42,
+     "r": 0.001789,
+     "a": 0.335051,
+     "a_raw": 0.02381,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "18": {
+     "tapped_drops": 29,
+     "r": 0.001235,
+     "a": 0.335051,
+     "a_raw": 0.034483,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "19": {
+     "tapped_drops": 22,
+     "r": 0.000937,
+     "a": 0.335051,
+     "a_raw": 0.045455,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "20": {
+     "tapped_drops": 18,
+     "r": 0.000767,
+     "a": 0.335051,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "reveal": {
+   "kind": "K4",
+   "tapped_drops": 36706,
+   "drops": 66473,
+   "tapped_share": 0.552194,
+   "status": "measured",
+   "later_turns_tapped_drops": 20255,
+   "later_turns_pooled_a": 0.406566,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 16451,
+     "r": 0.448183,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 1158,
+     "r": 0.031548,
+     "a": 0.406566,
+     "a_raw": 0.183074,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "3": {
+     "tapped_drops": 1647,
+     "r": 0.04487,
+     "a": 0.406566,
+     "a_raw": 0.599879,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "4": {
+     "tapped_drops": 2592,
+     "r": 0.070615,
+     "a": 0.560957,
+     "a_raw": 0.560957,
+     "mark": "measured"
+    },
+    "5": {
+     "tapped_drops": 2929,
+     "r": 0.079796,
+     "a": 0.482417,
+     "a_raw": 0.482417,
+     "mark": "measured"
+    },
+    "6": {
+     "tapped_drops": 3016,
+     "r": 0.082166,
+     "a": 0.441645,
+     "a_raw": 0.441645,
+     "mark": "measured"
+    },
+    "7": {
+     "tapped_drops": 2709,
+     "r": 0.073803,
+     "a": 0.387228,
+     "a_raw": 0.387228,
+     "mark": "measured"
+    },
+    "8": {
+     "tapped_drops": 1941,
+     "r": 0.05288,
+     "a": 0.406566,
+     "a_raw": 0.334879,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "9": {
+     "tapped_drops": 1425,
+     "r": 0.038822,
+     "a": 0.406566,
+     "a_raw": 0.331228,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 1032,
+     "r": 0.028115,
+     "a": 0.406566,
+     "a_raw": 0.286822,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 690,
+     "r": 0.018798,
+     "a": 0.406566,
+     "a_raw": 0.221739,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 440,
+     "r": 0.011987,
+     "a": 0.406566,
+     "a_raw": 0.227273,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 263,
+     "r": 0.007165,
+     "a": 0.406566,
+     "a_raw": 0.209125,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 165,
+     "r": 0.004495,
+     "a": 0.406566,
+     "a_raw": 0.187879,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 94,
+     "r": 0.002561,
+     "a": 0.406566,
+     "a_raw": 0.159574,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "16": {
+     "tapped_drops": 63,
+     "r": 0.001716,
+     "a": 0.406566,
+     "a_raw": 0.126984,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "17": {
+     "tapped_drops": 39,
+     "r": 0.001062,
+     "a": 0.406566,
+     "a_raw": 0.076923,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "18": {
+     "tapped_drops": 25,
+     "r": 0.000681,
+     "a": 0.406566,
+     "a_raw": 0.08,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "19": {
+     "tapped_drops": 15,
+     "r": 0.000409,
+     "a": 0.406566,
+     "a_raw": 0.066667,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "20": {
+     "tapped_drops": 12,
+     "r": 0.000327,
+     "a": 0.406566,
+     "a_raw": 0.083333,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  },
+  "sub_any": {
+   "kind": "UnlessControlsSubtype",
+   "tapped_drops": 18521,
+   "drops": 62637,
+   "tapped_share": 0.295688,
+   "status": "measured",
+   "later_turns_tapped_drops": 5830,
+   "later_turns_pooled_a": 0.385935,
+   "later_turns_pooled_thin": false,
+   "by_turn": {
+    "1": {
+     "tapped_drops": 12691,
+     "r": 0.685222,
+     "a": null,
+     "a_raw": 1.0,
+     "mark": "turn 1: by construction; the number reads use(1)"
+    },
+    "2": {
+     "tapped_drops": 2036,
+     "r": 0.109929,
+     "a": 0.162574,
+     "a_raw": 0.162574,
+     "mark": "measured"
+    },
+    "3": {
+     "tapped_drops": 1529,
+     "r": 0.082555,
+     "a": 0.385935,
+     "a_raw": 0.596468,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "4": {
+     "tapped_drops": 967,
+     "r": 0.052211,
+     "a": 0.385935,
+     "a_raw": 0.498449,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "5": {
+     "tapped_drops": 564,
+     "r": 0.030452,
+     "a": 0.385935,
+     "a_raw": 0.450355,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "6": {
+     "tapped_drops": 321,
+     "r": 0.017332,
+     "a": 0.385935,
+     "a_raw": 0.429907,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "7": {
+     "tapped_drops": 187,
+     "r": 0.010097,
+     "a": 0.385935,
+     "a_raw": 0.352941,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "8": {
+     "tapped_drops": 100,
+     "r": 0.005399,
+     "a": 0.385935,
+     "a_raw": 0.38,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "9": {
+     "tapped_drops": 67,
+     "r": 0.003618,
+     "a": 0.385935,
+     "a_raw": 0.253731,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "10": {
+     "tapped_drops": 30,
+     "r": 0.00162,
+     "a": 0.385935,
+     "a_raw": 0.133333,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "11": {
+     "tapped_drops": 14,
+     "r": 0.000756,
+     "a": 0.385935,
+     "a_raw": 0.357143,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "12": {
+     "tapped_drops": 7,
+     "r": 0.000378,
+     "a": 0.385935,
+     "a_raw": 0.142857,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "13": {
+     "tapped_drops": 4,
+     "r": 0.000216,
+     "a": 0.385935,
+     "a_raw": 0.5,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "14": {
+     "tapped_drops": 1,
+     "r": 5.4e-05,
+     "a": 0.385935,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "15": {
+     "tapped_drops": 1,
+     "r": 5.4e-05,
+     "a": 0.385935,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    },
+    "19": {
+     "tapped_drops": 2,
+     "r": 0.000108,
+     "a": 0.385935,
+     "a_raw": 0.0,
+     "mark": "thin: the kind's a_k pooled over its turns 2..20"
+    }
+   }
+  }
+ },
+ "conditional_as_played_note": "per conditional kind (report section 8, conditional_played.csv, the ruled cut): tapped_share T_k, and by own turn r (the turn mix of its TAPPED drops: the chance of entering tapped is already in it) and a (the as-played share on those drops); the number reads -T_k x sum_t r(t) x a(t), use(1) at own turn 1; NEVER r x (1 - u), which counts entering tapped twice",
  "conditional_note": "the share of drops of the kind whose condition was met (the land entered untapped) by the state before the drop, by own turn, as played (report section 1b); an unmet drop carries K1's price (stated); the turn's own earlier arrivals missed",
  "known_answers": {
+  "a_k_4_life_le": {
+   "value": 0.523273,
+   "spent": 15514,
+   "turns": 29648,
+   "status": "re-derived equal by a second agent (rederive-tapped-conditional/answer.txt)"
+  },
   "use_4_held_out": {
    "value": 0.612784,
    "spent": 7427724,

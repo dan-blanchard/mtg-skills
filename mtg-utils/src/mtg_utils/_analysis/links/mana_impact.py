@@ -92,6 +92,8 @@ from mtg_utils._analysis.links.mana import (
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import (
+    ALWAYS,
+    as_played_row,
     tapped_entries,
     tapped_land_price,
     untapped_key,
@@ -1063,12 +1065,18 @@ def tapped_entries_price(
 ) -> float:
     """The mana ``card``'s tapped entries cost over a game, negative.
 
-    AS PLAYED (:data:`TAPPED_PRICE_READ`, the owner's decision 1):
-    ``-sum_t q(t) x as_played(t)`` (:func:`tapped_drop_turns`,
-    :func:`tapped_price_on`), for a land that always enters tapped (a link
-    with no word: ``card_classify.ALWAYS``), the one kind it was measured on;
-    a link whose tapped entry has a condition or a rule carries
-    ``mana.AS_PLAYED_WORD`` and prices nothing (the owner's decision 13).
+    AS PLAYED (:data:`TAPPED_PRICE_READ`, the owner's decision 1), each kind
+    on its own measured rows (the owner's decision 13): a land that always
+    enters tapped (``card_classify.ALWAYS``) ``-sum_t q(t) x as_played(t)``
+    (:func:`tapped_drop_turns`, :func:`tapped_price_on`); a conditional kind
+    (``card_classify.as_played_row``) ``-T_k x sum_t r_k(t) x a_k(t)``: T_k
+    its share of drops that entered tapped, r_k(t) the turn mix of those
+    TAPPED drops (the chance of entering tapped is already in it, so it is
+    never multiplied by ``1 - u(t)`` again), a_k(t) the as-played share on
+    them (a thin turn cell the kind's share pooled over its turns 2..20, the
+    file's own reading); own turn 1 reads ``use(1)`` for every kind (the
+    as-played share is 1 by construction there: stated). A link whose kind
+    has no row carries ``mana.AS_PLAYED_WORD`` and prices nothing.
 
     FORCED (``use``, the ceiling): on each own turn ``t`` the land is played on
     (:func:`land_drop_turns`), the chance it enters tapped, ``1 - u(t)``,
@@ -1079,13 +1087,26 @@ def tapped_entries_price(
     A link with a word of ``mana.NO_PRICE_WORDS`` (a shock land's, another
     paid skip, a land a card's own text takes a land with) prices nothing
     under either read."""
-    if _read(read) == "as_played":
-        if not any(not link.unpriced for link in links):
-            return 0.0
-        return -sum(
-            q * tapped_price_on(turn, "as_played") for turn, q in tapped_drop_turns()
-        )
     keys = _entry_keys(card)
+    if _read(read) == "as_played":
+        sized = [keys.get(link.ability, "") for link in links if not link.unpriced]
+        if not sized:
+            return 0.0
+        if ALWAYS in sized:
+            return -sum(
+                q * tapped_price_on(turn, "as_played")
+                for turn, q in tapped_drop_turns()
+            )
+        # a conditional kind's own measured rows (the land's one entry: no card
+        # of the bulk has two)
+        row = as_played_row(sized[0])
+        if row is None:
+            return 0.0
+        return -float(row["tapped_share"]) * sum(
+            float(cell["r"])
+            * (tapped_price_on(1, "use") if turn == "1" else float(cell["a"]))
+            for turn, cell in row["by_turn"].items()
+        )
     read_keys = [
         keys.get(link.ability, "")
         for link in links

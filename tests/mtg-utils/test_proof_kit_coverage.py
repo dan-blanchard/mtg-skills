@@ -831,7 +831,13 @@ def test_a_shock_lands_replacement_is_covered_by_the_life_it_pays():
     assert cv.card_class(_abilities("Hallowed Fountain")) == "covered (the land drop)"
 
 
-def test_a_conditional_lands_tapped_entry_is_unsized_as_played():
+def test_a_conditional_lands_tapped_entry_is_sized_as_played():
     (link,) = _repl("Glacial Fortress")["links"]
+    assert link["state"] == "sized"
+    assert link["input"] == "carried"
+
+
+def test_a_kind_with_no_row_is_unsized_as_played():
+    (link,) = _repl("Canopy Vista")["links"]
     assert link["state"] == "unsized"
-    assert link["why"].startswith("as played: measured only")
+    assert link["why"].startswith("as played: no measured row")

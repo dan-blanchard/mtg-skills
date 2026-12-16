@@ -1950,6 +1950,18 @@ def untapped_on(key: str, turn: int, *, opponents: int) -> float:
     return _by_turn(measured["untapped_by_turn"], turn)
 
 
+def as_played_row(key: str) -> Mapping[str, Any] | None:
+    """The measured as-played row of the conditional kind read as ``key``
+    (:func:`untapped_key`; the file's ``conditional_as_played``: its tapped
+    share and, by own turn, the turn mix of its tapped drops and the as-played
+    share on them), ``None`` where the run measured none or the kind is too
+    thin: a battle land, a bond land, Starting Town, the starting player, a
+    condition read nowhere (the owner's decision 13 of 2026-12-16: a figure is
+    used only for the kind of card it was measured on)."""
+    row = tapped_land_price()["conditional_as_played"].get(key)
+    return row if row is not None and row["status"] == "measured" else None
+
+
 def untapped_status(key: str, board: str) -> str:
     """How :func:`untapped_on`'s chance for ``key`` stands on the board named
     ``board``: ``measured`` / ``carried`` (a measured key: the file's

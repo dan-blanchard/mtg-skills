@@ -131,6 +131,7 @@ from mtg_utils.card_classify import (
     ALWAYS,
     CHOICE,
     UNTAPPED,
+    as_played_row,
     land_drop_faces,
     tapped_entries,
     untapped_key,
@@ -182,17 +183,15 @@ SHOCK_WORD = (
 #: life (Theorist's Sanctum's "you may behold a Jace"): no mana lost, the cost
 #: unread.
 CHOICE_WORD = "a cost that is no life skips its tapped entry: no mana lost, unread"
-#: The word of a tapped-entry link whose chance of entering tapped depends on a
-#: condition or a rule (a check, fast, slow, reveal or bond land, Starting
-#: Town, the starting player, a condition read nowhere): the as-played price
-#: is measured only for a land that always enters tapped, and a figure is
-#: used only for the kind of card it was measured on (the owner's decision 13
-#: of 2026-12-16), so it reads 0 under the as-played read; the forced price
+#: The word of a tapped-entry link whose kind has no measured as-played row
+#: (``card_classify.as_played_row``: a battle land, a bond land, Starting
+#: Town, the starting player, a condition read nowhere): a figure is used only
+#: for the kind of card it was measured on (the owner's decision 13 of
+#: 2026-12-16), so it reads 0 under the as-played read; the forced price
 #: (``mana_impact.tapped_entries_price``'s ``use``) still sizes it, the
 #: ceiling.
 AS_PLAYED_WORD = (
-    "as played: measured only for a land that always enters tapped (the "
-    "owner's decision 13): unsized"
+    "as played: no measured row for its kind (the owner's decision 13): unsized"
 )
 #: The word of a tapped-entry link of a land whose own text takes a land as it
 #: enters (``mana.card_land_costs``' ``enters``: a bounce land's returned
@@ -3523,9 +3522,9 @@ def _tapped_entry_links(tree: ConceptTree, word: str = "") -> tuple[ManaLink, ..
     ``mana_impact.tapped_entry_price``. A shock land's link carries
     :data:`SHOCK_WORD` (another paid skip :data:`CHOICE_WORD`), a land a
     card's own text takes a land with as it enters ``word``
-    (:data:`BOUNCE_WORD`): each read at 0; a land whose tapped entry has a
-    condition or a rule carries :data:`AS_PLAYED_WORD`: 0 under the as-played
-    read, the forced price still sizing it. A face reached only by
+    (:data:`BOUNCE_WORD`): each read at 0; a land whose tapped entry's kind
+    has no measured as-played row carries :data:`AS_PLAYED_WORD`: 0 under the
+    as-played read, the forced price still sizing it. A face reached only by
     transforming is never a land drop, nor a token's tree
     (``card_classify.land_drop_faces``)."""
     out = []
@@ -3538,7 +3537,7 @@ def _tapped_entry_links(tree: ConceptTree, word: str = "") -> tuple[ManaLink, ..
             words: tuple[str, ...] = (SHOCK_WORD if life else CHOICE_WORD,)
         elif word:
             words = (word,)
-        elif key != ALWAYS:
+        elif key != ALWAYS and as_played_row(key) is None:
             words = (AS_PLAYED_WORD,)
         else:
             words = ()
