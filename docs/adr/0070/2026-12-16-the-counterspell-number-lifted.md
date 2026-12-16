@@ -243,3 +243,28 @@ tests: the lower end on Counterspell and Essence Scatter through `spells_stopped
 figure on Commander, the figure on Brawl, none on limited), the readout's lower-end parts
 and the coverage row's value, Three Steps Ahead at its whole cost on Brawl and Commander and
 unchanged on limited. Six mutations, each failing its test (`fix-round/mutations.txt`).
+
+### Merged (2026-12-16)
+
+- The owner's decisions built: counterspells are lifted to Brawl and Commander for the
+  kinds the model fits (4); the lift keeps the board's opponents as independent, marked
+  stated, with the one-opponent reading shown beside it as the lower end (26: Counterspell
+  on Commander 0.602 measured, lower end 0.506); counters on permanents and cost-feature
+  cards stay unsized with their words (13).
+- The independent review (`drafts/review-counter-number-c2.md`), by a reviewer who did not
+  write the slice: four hand values equal the code's to six places; lambda rebuilt
+  (0.853987 / 0.653825 = 1.306); MERGE AFTER TEXT FIXES with one finding (a spree card
+  lifted at its base cost), fixed with the lower end by a third agent and verified by the
+  reviewer: MERGE (Three Steps Ahead reads its counter mode's whole cost from the tree).
+- The merge gate on `aebf05f8` (on main `3e3c2242`): the whole pool compared with main's
+  baseline: no number the tuner reads, link fact, lane or need page moved on any of 35,447
+  cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland by a number 39.1% -> 40.7% of play weight (81 cards
+  enter, 1.62%: Counterspell, Mana Leak, Strix Serenade, Spell Pierce, Three Steps Ahead,
+  Mystic Confluence; none leave); the covered cards' stated input 23.7% -> 25.3%.
+- On the measurement list (the owner's decision 26): the share of opposing spells worth
+  countering in multiplayer. Backlog: counterspells with a cost reduction (10 cards, their
+  own slice); Pact of Negation reads HARD's pool.
+- Nothing reads `spells_stopped` but the coverage row and the readout.
+
