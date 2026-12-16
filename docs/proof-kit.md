@@ -481,7 +481,8 @@ card's rows) puts each ability in the first class that applies:
   counter its type's own rule gives on the card itself (CR 715.3a, "Each Saga without read
   ahead has the intrinsic ability 'This Saga enters with a lore counter on it.'"; 306.5b, a
   planeswalker's loyalty; 310.4b, a battle's defense). Excused; the chapters are the
-  abilities. An Aura's Enchant line is not here: it is one of the owner's undecided four.
+  abilities. An Aura's Enchant line is not here: it is an ability of the card's text, on
+  the no-value list (N5).
 - **A** a sized link reading the ability's own effect (not a payment of it); a count-once
   number counts (`A-once`). Its input is the WORST of the sized links it rests on.
 - **G** the land drop: the ability's only links are a land's own mana, which reads 0 by
@@ -498,12 +499,14 @@ card's rows) puts each ability in the first class that applies:
   is no payoff wait).
 - **D** the parser: a parked clause, an unparsed quantity or condition, an empty unit, no
   trees.
-- **N** the no-value list as the owner left it: a restriction on the card itself
-  (`CantAttack` / `MustBlock` and the like on a permanent itself, and defender; never
-  evasion, never a spell's rule for the game); a kicker or additional-cost line; a spell's
-  own exile line; madness's discard replacement.
-- **U** the four undecided candidates, uncovered in a class of their own: an Aura's Enchant
-  line, "as it enters, choose", changeling, can't be countered.
+- **N** the no-value list, six entries as the owner left it (2026-12-15; N5 and N6 by his
+  picker of 2026-12-16): N1 a restriction on the card itself (`CantAttack` / `MustBlock`
+  and the like on a permanent itself, and defender; never evasion, never a spell's rule
+  for the game); N2 a kicker or additional-cost line; N3 a spell's own "Exile this card"
+  line; N4 madness's discard-replacement half; N5 an Aura's "Enchant ..." line (its keyword
+  row); N6 "As it enters, choose ..." (a replacement whose one instruction is a choice).
+- **U** needs a reading, uncovered in a class of its own: changeling (U3, waits on a
+  plan-value reading) and "can't be countered" (U4, waits on a small stated number).
 - **E** the rest, by phase's names; and one row for each other way to cast a face that no
   keyword names (phase's `casting_options`: Force of Negation's pitch cost), uncovered until
   a family reads it.

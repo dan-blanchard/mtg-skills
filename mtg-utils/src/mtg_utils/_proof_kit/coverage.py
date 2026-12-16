@@ -334,7 +334,7 @@ PLAIN_KEYWORDS = frozenset(
     )
 )
 # keywords that stay a row of their own whatever unit their face holds: an Aura's
-# Enchant line is one of the owner's undecided no-value candidates
+# Enchant line is on the owner's no-value list as a row of its own (N5)
 KEPT_ROWS = frozenset({norm("Enchant")})
 RESTRICTION = re.compile(
     r"^(Cant|Must)(Attack|Block)"
@@ -345,18 +345,19 @@ TAP_ONLY = frozenset({"Tap", "SetTapped", "TapAll", "SetTapState"})
 CENSUS_FAMILIES = frozenset({"leave", "draw", "mana", "body"})
 
 # THE NO-VALUE LIST as the owner left it (2026-12-15: "AFTER THE COVERAGE CENSUS" (3)
-# and "THE ZONE MOVES" (2)), and the four candidates still UNDECIDED (uncovered, apart)
+# and "THE ZONE MOVES" (2); 2026-12-16, by picker: an Aura's Enchant line and "as it
+# enters, choose" join it), and the two that stay uncovered, each for what it waits on
 NO_VALUE = {
     "N1": "restriction on the card itself",
     "N2": "kicker or additional-cost line",
     "N3": "a spell's own exile line",
     "N4": "madness's discard replacement",
+    "N5": "an Aura's Enchant line",
+    "N6": "as it enters, choose",
 }
-UNDECIDED = {
-    "U1": "an Aura's Enchant line",
-    "U2": "as it enters, choose",
-    "U3": "changeling",
-    "U4": "can't be countered",
+NEEDS_READING = {
+    "U3": "changeling: needs a plan-value reading",
+    "U4": "can't be countered: needs a small stated number",
 }
 
 
@@ -520,7 +521,7 @@ def _e_group(u: dict) -> str:
 
 
 def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
-    """(class, sub) of a unit on the no-value list or among the undecided, by
+    """(class, sub) of a unit on the no-value list or one that needs a reading, by
     structure."""
     eff = [t for t in u["effects"] if t not in GLUE]
     if not u["effects"] and not u["statics"] and u["costs"]:
@@ -581,11 +582,11 @@ def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
     ):
         return N, "N4 " + NO_VALUE["N4"]
     if u["origin"] == "replacement" and eff == ["Choose"]:
-        return U, "U2 " + UNDECIDED["U2"]
+        return N, "N6 " + NO_VALUE["N6"]
     if self_static and u["statics"] == ["AddAllCreatureTypes"]:
-        return U, "U3 " + UNDECIDED["U3"]
+        return U, "U3 " + NEEDS_READING["U3"]
     if self_static and u["mode"] == "CantBeCountered":
-        return U, "U4 " + UNDECIDED["U4"]
+        return U, "U4 " + NEEDS_READING["U4"]
     return None
 
 
@@ -748,7 +749,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
     D (the parser: parked clause, unparsed quantity or condition, empty unit, no trees),
-    N (the no-value list), U (undecided no-value candidates: uncovered), E (the rest, by
+    N (the no-value list), U (needs a reading: changeling, can't be countered;
+    uncovered), E (the rest, by
     phase's names); V a card with no ability at all; X a card the rows could not
     read."""
     if card.get("error"):
@@ -890,11 +892,17 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             )
         elif rules.owner_list and n == "enchant":
             out.append(
-                Ability(face, -1, U, "U1 " + UNDECIDED["U1"], "U1 " + UNDECIDED["U1"])
+                Ability(face, -1, N, "N5 " + NO_VALUE["N5"], "N5 " + NO_VALUE["N5"])
             )
         elif rules.owner_list and n == "changeling":
             out.append(
-                Ability(face, -1, U, "U3 " + UNDECIDED["U3"], "U3 " + UNDECIDED["U3"])
+                Ability(
+                    face,
+                    -1,
+                    U,
+                    "U3 " + NEEDS_READING["U3"],
+                    "U3 " + NEEDS_READING["U3"],
+                )
             )
         else:
             out.append(Ability(face, -1, E, "E", f"keyword:{kw}"))

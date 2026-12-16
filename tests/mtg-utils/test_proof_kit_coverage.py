@@ -143,7 +143,10 @@ def test_a_keyword_its_own_unit_carries_is_counted_once():
     ab = _abilities("Glen Elendra Archmage")
     assert [a.group for a in ab if a.unit == -1] == ["keyword:Flying"]
     # changeling: the static phase built for it is the one ability
-    assert _subs("Changeling Outcast").count("U3 changeling") == 1
+    assert (
+        _subs("Changeling Outcast").count("U3 changeling: needs a plan-value reading")
+        == 1
+    )
     # kicker: its cost line is the one ability
     assert _subs("Aether Figment").count("N2 kicker or additional-cost line") == 1
 
@@ -158,13 +161,14 @@ def test_a_keyword_phase_lists_twice_is_one_ability():
 @pytest.mark.parametrize(
     ("name", "sub"),
     [
-        ("Pacifism", "U1 an Aura's Enchant line"),
-        ("Cavern of Souls", "U2 as it enters, choose"),
-        ("Changeling Outcast", "U3 changeling"),
-        ("Toski, Bearer of Secrets", "U4 can't be countered"),
+        ("Changeling Outcast", "U3 changeling: needs a plan-value reading"),
+        (
+            "Toski, Bearer of Secrets",
+            "U4 can't be countered: needs a small stated number",
+        ),
     ],
 )
-def test_an_undecided_no_value_line_is_uncovered_in_a_class_of_its_own(name, sub):
+def test_a_line_that_needs_a_reading_is_uncovered_in_a_class_of_its_own(name, sub):
     ab = _abilities(name)
     assert sub in [a.sub for a in ab]
     assert all(a.cls == cv.U for a in ab if a.sub == sub)
@@ -179,9 +183,12 @@ def test_an_undecided_no_value_line_is_uncovered_in_a_class_of_its_own(name, sub
         ("Aether Figment", "N2 kicker or additional-cost line"),
         ("Teferi's Protection", "N3 a spell's own exile line"),
         ("Fiery Temper", "N4 madness's discard replacement"),
+        ("Pacifism", "N5 an Aura's Enchant line"),
+        ("Cavern of Souls", "N6 as it enters, choose"),
     ],
 )
 def test_a_no_value_line(name, sub):
+    """The owner's six (2026-12-15 and, the last two, 2026-12-16)."""
     assert sub in _subs(name)
 
 
