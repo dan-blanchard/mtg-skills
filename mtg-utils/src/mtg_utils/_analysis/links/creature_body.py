@@ -8,11 +8,23 @@ toughness as integers (``ConceptTree.power`` / ``toughness``: ``None`` for a
 ``*`` or X size), and flying and reach among its printed keywords
 (``ConceptTree.card_keywords``, compared by ``reads.normalised_keyword_name``).
 A star or X size, a printed toughness of 0 (the counters family's), a Vehicle
-(slice 7: its rent times the share of its own turns it is crewed) and a front
-face that is no creature (slice 7) have no presence, and say why
-(:attr:`CreatureBody.unread`). Facts, never a verdict; the number is
-``links.body_presence``. A made token's body is not read here (slice 5: the
-token count's ``BodyLink``)."""
+(slice 7: its rent times the share of its own turns it is crewed), a front
+face that is no creature (slice 7) and a DRAWBACK BODY have no presence, and
+say why (:attr:`CreatureBody.unread`). A drawback body (the owner's decision of
+2026-12-15, "Unread until its drawback is read") is one whose own text, by
+structure: sacrifices it (a leave link of its own front face, ``whose``
+``self``, by the sacrifice route, an effect its own trigger, delayed trigger,
+replacement or static makes and no option of its controller's: an enters or
+upkeep sacrifice, "unless you pay", cumulative upkeep's and echo's, CR 702.24a,
+702.30a, champion's, 702.72a; never an activation cost, a sacrifice only on a
+cast its controller chooses, evoke's or blitz's, CR 702.74a, 702.152a);
+shrinks it (a leave link of the toughness route on itself, a -1/-1 counter it
+enters with included, or a static negative power or toughness change on itself,
+``reads.own_static_handicaps``); or keeps it from attacking or blocking (a
+combat restriction static on itself, unconditional or under a condition, CR
+508.1c, 509.1b). Defender is a measured keyword (slice 2), not a drawback
+here. Facts, never a verdict; the number is ``links.body_presence``. A made
+token's body is not read here (slice 5: the token count's ``BodyLink``)."""
 
 from __future__ import annotations
 
@@ -20,7 +32,11 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._card_ir.crosswalk.reads import normalised_keyword_name
+from mtg_utils._analysis.links.deaths import DeathLink, leave_links
+from mtg_utils._card_ir.crosswalk.reads import (
+    normalised_keyword_name,
+    own_static_handicaps,
+)
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -63,6 +79,21 @@ STAR_SIZE = "star or X size"
 TOUGHNESS_ZERO = "toughness 0"
 #: No phase tree for the card.
 NO_TREES = "no trees"
+#: A drawback body: its own text sacrifices it.
+SACRIFICES_ITSELF = "sacrifices itself"
+#: A drawback body: its own text lowers its power or toughness.
+SHRINKS_ITSELF = "shrinks itself"
+#: A drawback body: its own text keeps it from attacking or blocking.
+CANT_ATTACK_OR_BLOCK = "can't attack or block"
+#: The drawback reasons, in the order a card is tested for them.
+DRAWBACKS = (SACRIFICES_ITSELF, SHRINKS_ITSELF, CANT_ATTACK_OR_BLOCK)
+
+#: The deliveries of an instruction the card's own text forces on its body:
+#: its triggers (``triggered:<event>``), a delayed trigger, a replacement as it
+#: enters, a static. Not an activation (its controller's choice to use) and
+#: not an ability it hands another object (``granted:…``).
+_FORCED_DELIVERIES = ("delayed", "replacement", "static")
+_TRIGGERED = "triggered:"
 
 
 def _front_tree(card: dict) -> ConceptTree | None:
@@ -102,4 +133,49 @@ def card_body(card: dict) -> CreatureBody:
         return replace(body, unread=STAR_SIZE)
     if body.toughness == 0:
         return replace(body, unread=TOUGHNESS_ZERO)
+    drawback = own_drawback(tree)
+    if drawback:
+        return replace(body, unread=drawback)
     return body
+
+
+def _forced_on_itself(tree: ConceptTree, link: DeathLink) -> bool:
+    """Whether ``link`` is an instruction the card's own text forces on its own
+    body: ``whose`` ``self``, an effect or static (never a cost), delivered by
+    its own trigger, delayed trigger, replacement or static, no option of its
+    controller's (the trigger's own "you may"), and no condition its controller
+    meets by their own choice (``DeathLink.own_condition``: evoke's "if its
+    evoke cost was paid") nor a keyword of a cast its controller chooses
+    (blitz: one of the card's alternative costs, ``card_alt_costs``)."""
+    if link.whose != "self" or link.role == "cost" or link.own_condition:
+        return False
+    if not (
+        link.delivery.startswith(_TRIGGERED) or link.delivery in _FORCED_DELIVERIES
+    ):
+        return False
+    units = tree.units
+    if 0 <= link.unit_index < len(units) and (
+        getattr(units[link.unit_index].node, "optional", False) is True
+    ):
+        return False
+    cast_ways = {normalised_keyword_name(alt.kind) for alt in tree.card_alt_costs}
+    return normalised_keyword_name(link.verb) not in cast_ways
+
+
+def own_drawback(tree: ConceptTree) -> str:
+    """The drawback the card's front face puts on its own body
+    (:data:`DRAWBACKS`), ``""`` with none: a sacrifice of itself its own text
+    forces (:func:`_forced_on_itself` over its leave links), a shrink of itself
+    (a leave link of the toughness route, or a static negative power or
+    toughness change on itself), a combat restriction on itself."""
+    forced = [link for link in leave_links(tree) if _forced_on_itself(tree, link)]
+    handicaps = own_static_handicaps(tree)
+    if any(link.route == "sacrifice" for link in forced):
+        return SACRIFICES_ITSELF
+    if any(link.route == "shrink" for link in forced) or any(
+        h.kind == "shrink" for h in handicaps
+    ):
+        return SHRINKS_ITSELF
+    if any(h.kind == "combat" for h in handicaps):
+        return CANT_ATTACK_OR_BLOCK
+    return ""

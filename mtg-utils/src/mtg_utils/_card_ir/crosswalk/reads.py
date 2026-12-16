@@ -19584,6 +19584,40 @@ def _loses_you_the_game(root: object) -> bool:
 _UPKEEP_COST_KEYWORDS: frozenset[str] = frozenset({"CumulativeUpkeep", "Champion"})
 
 
+class OwnHandicap(NamedTuple):
+    """One static ability a permanent holds its own body back with
+    (:func:`own_static_handicaps`)."""
+
+    #: ``combat``: a restriction on its own attacking or blocking (CR 508.1c,
+    #: 509.1b: "can't attack", "can't block", or either "unless some condition
+    #: is met"); ``shrink``: a negative power or toughness change on itself.
+    kind: str
+    #: Whether a condition gates it ("as long as …", "unless …").
+    conditional: bool
+
+
+def own_static_handicaps(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
+    """The statics on ``tree`` that apply to the card itself (``SelfRef``) and
+    hold its body back: a combat restriction mode
+    (:data:`COMBAT_RESTRICTION_MODES`) or a negative power or toughness change
+    (:func:`pt_mod_signs`), each with whether a condition gates it. Defender is
+    a keyword (CR 702.3b), not a static here. Read by :func:`self_drawbacks`
+    and the creature-body facts (``_analysis/links/creature_body.py``)."""
+    out: list[OwnHandicap] = []
+    for unit in tree.units:
+        node = unit.node
+        if unit.origin != "static" or tag_of(getattr(node, "affected", None)) != (
+            "SelfRef"
+        ):
+            continue
+        conditional = _present(getattr(node, "condition", MISSING))
+        if static_mode_tag(node) in COMBAT_RESTRICTION_MODES:
+            out.append(OwnHandicap("combat", conditional))
+        if min(pt_mod_signs(node)) < 0:
+            out.append(OwnHandicap("shrink", conditional))
+    return tuple(out)
+
+
 class SelfDrawbacks(NamedTuple):
     """The drawbacks a permanent puts on itself or its controller."""
 
@@ -19654,6 +19688,10 @@ def self_drawbacks(tree: ConceptTree) -> SelfDrawbacks:
     # Cumulative upkeep (CR 702.24a) and champion (CR 702.72a: sacrifice it
     # unless you exile another) — keyword costs phase may type only as a keyword.
     restriction = bool(_UPKEEP_COST_KEYWORDS & set(tree.card_keywords))
+    # a combat restriction on itself only under a condition; any shrink
+    restriction = restriction or any(
+        h.kind == "shrink" or h.conditional for h in own_static_handicaps(tree)
+    )
     enters_only = False  # a restriction found only in its own enters trigger
     harm = False
     mill_is_fuel = cache(partial(_reads_a_graveyard, tree))
@@ -19661,14 +19699,6 @@ def self_drawbacks(tree: ConceptTree) -> SelfDrawbacks:
         node = unit.node
         if unit.origin == "static":
             affected = getattr(node, "affected", None)
-            if (
-                tag_of(affected) == "SelfRef"
-                and static_mode_tag(node) in COMBAT_RESTRICTION_MODES
-                and _present(getattr(node, "condition", MISSING))
-            ):
-                restriction = True
-            if tag_of(affected) == "SelfRef" and min(pt_mod_signs(node)) < 0:
-                restriction = True
             if static_mode_tag(node) == "CantWinTheGame" and (
                 filter_controller(affected) == "You"
             ):

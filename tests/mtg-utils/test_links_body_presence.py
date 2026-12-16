@@ -26,7 +26,10 @@ from mtg_utils._analysis.links.body_presence import (
     rent,
 )
 from mtg_utils._analysis.links.creature_body import (
+    CANT_ATTACK_OR_BLOCK,
     NOT_A_CREATURE,
+    SACRIFICES_ITSELF,
+    SHRINKS_ITSELF,
     STAR_SIZE,
     TOUGHNESS_ZERO,
     VEHICLE,
@@ -181,6 +184,64 @@ def test_a_size_past_the_measured_ones_reads_large_marked_carried():
     assert kind_of(body) == "neither large"
     assert out_of_population(body)
     assert not out_of_population(CreatureBody(creature=True, power=6, toughness=4))
+
+
+# ── Drawback bodies are unread (the owner's decision of 2026-12-15) ───────────
+
+
+@pytest.mark.parametrize(
+    ("name", "reason"),
+    [
+        # "When this creature enters, sacrifice it unless you sacrifice any
+        # number of creatures with total power 12 or greater."
+        ("Phyrexian Dreadnought", SACRIFICES_ITSELF),
+        # "When this creature enters, sacrifice it unless you discard a card
+        # at random."
+        ("Balduvian Horde", SACRIFICES_ITSELF),
+        # "At the beginning of the end step, sacrifice this creature."
+        ("Ball Lightning", SACRIFICES_ITSELF),
+        # cumulative upkeep: "If you don't, sacrifice it" (CR 702.24a)
+        ("Vexing Sphinx", SACRIFICES_ITSELF),
+        # "This creature gets -X/-X, where X is your life total."
+        ("Death's Shadow", SHRINKS_ITSELF),
+        # "This creature enters with two -1/-1 counters on it."
+        ("Gnarlbark Elm", SHRINKS_ITSELF),
+        # "This creature can't block."
+        ("Bloodghast", CANT_ATTACK_OR_BLOCK),
+        # "can't attack or block unless it has five or more +1/+1 counters"
+        ("Slumbering Dragon", CANT_ATTACK_OR_BLOCK),
+    ],
+)
+def test_a_drawback_body_is_unread(name, reason):
+    card = test_card(name)
+    assert card_body(card).unread == reason
+    reading = presence(card, LIMITED)
+    assert reading.status == "unread"
+    assert reading.value == 0
+    assert reading.unread == reason
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # evoke's sacrifice happens only on the cast its controller chooses
+        "Mulldrifter",
+        # blitz: the same, a delayed sacrifice of a blitzed cast
+        "Tenacious Underdog",
+        # "you may sacrifice another creature": an option, of another body
+        "Ziatora, the Incinerator",
+        # "Sacrifice this creature: …": an activation cost
+        "Sakura-Tribe Elder",
+        # "{1}{G}: This creature gets -0/-1 and gains flying": an activation
+        "Leaping Lizard",
+        # defender is a measured keyword (slice 2), not a drawback here
+        "Wall of Omens",
+    ],
+)
+def test_no_drawback_of_its_own_keeps_its_presence(name):
+    card = test_card(name)
+    assert not card_body(card).unread
+    assert presence(card, LIMITED).value > 0
 
 
 # ── The code holds no number of its own, and nothing reads the number ─────────
