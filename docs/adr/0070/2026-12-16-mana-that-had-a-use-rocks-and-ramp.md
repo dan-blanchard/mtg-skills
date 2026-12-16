@@ -350,3 +350,33 @@ The readout (`deck-tune --values`) shows the mana family as three figures, never
   the fourth mana not noted (now on Reshape the Earth); the asked mana in full, none, at
   the as-played price, not stated; a source's asked mana not netted (Prophetic Prism); no
   arrival word; the arrival word on tapped puts.
+
+### Merged (2026-12-16)
+
+- The owner's decisions built or recorded here: the mana family's unit is mana that had a
+  use (3), measured by turn and amount (17); the coverage row switches now and the headline
+  drops (19); mana an ability asks for counts against its gain only as far as it would have
+  had a use (24). Decided, for the next slices: restricted mana stated at the share times
+  the kind's cast share (20); rituals at their measured pooled share (21); a bounce land's
+  second mana only on missed land drops (22); a status ignores inputs under 1% of the value
+  (25, its own slice).
+- The independent review (`drafts/review-mana-with-a-use-m1.md`), by a reviewer who did not
+  write the slice: six hand values equal the code's to three places (Sol Ring 2.834 / 3.206
+  on limited / Commander against 8.504 / 10.346 made); NOT YET for mana a combat trigger
+  adds (now combat-only, by the trigger's own mode: the coordinator's G197), fixed with the
+  asked-mana decision by a third agent and verified by the reviewer: MERGE (Burnished Hart
+  0.893 / 1.432, the reviewer's hand value equal; a filter's net 0).
+- The merge gate on `3a13f901` (on main `ab7d2a24`): the whole pool compared with main's
+  baseline: no number the tuner reads, no lane and no need page moved; the mana link facts
+  on 4 cards (the combat links); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland by a number 41.8% -> 39.1% of play weight (191
+  cards leave, 2.63%: none enter): rituals, restricted mana, Treasure and other tokens,
+  extra land plays (Delighted Halfling, Dark Ritual, Exploration, Smothering Tithe), each
+  unsized with its slice's word until slices M2 to M5; lands 84.4% -> 82.4% on the land-drop
+  line (18 leave, 2.06%: Nykthos, Phyrexian Tower, Cabal Stronghold). The mana rows now
+  record how their inputs stand: covered cards with an unrecorded input 16.7% -> 9.5% of
+  play weight, carried 0.9% -> 5.9%.
+- `mana_made` is unchanged on every card and stays beside the new number, never added.
+- Nothing reads `mana_with_a_use` but the coverage row and the readout.
+
