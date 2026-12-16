@@ -102,10 +102,11 @@ seen copy:
 | Shivan Dragon (5/5 flier, 6) | 10.839 | 19.109 | 18.446 |
 | Charging Rhino (4/4, 5) | 10.612 | 15.755 | 16.004 |
 
-Under the second reading a dear body's rent is collected over a longer game (the flat tail
-past limited's turn 12 at limited's rate), so Shivan Dragon nearly doubles and passes Goblin
-Guide on Commander; the rents past turn 12 are limited's stated tail, so most of that gain
-rests on a stated input.
+Under the second reading the board's own arrival AND its stay are read; Commander has no
+measured stay per copy (`stay_by_copy` is limited's alone), so its one creature-survival
+curve (`survives_creature`) holds a six-drop as long as a one-drop. That, more than the
+stated tail past turn 12 (about 8% of Shivan's 19.1), is why a dear body nearly doubles. A
+third reading: Commander's own arrival with limited's stay per copy.
 
 ### Coverage
 
