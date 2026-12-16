@@ -306,3 +306,47 @@ The readout (`deck-tune --values`) shows the mana family as three figures, never
 - "tapped entry" in mana that had a use, with its own status;
 - "made" in mana made, INFO.
 
+### The fix round (the independent review, `drafts/review-mana-with-a-use-m1.md`)
+
+- **G197, the review's fault.** Mana an attack trigger adds was read at the table's share:
+  phase types its length "step" (and leaves "Until end of combat, you don't lose this
+  mana" untyped), so the `lasts == "combat"` test fired only on firebending. The length is
+  now read where it is read, by the trigger that delivers the mana (`mana._lasts`, over the
+  shared `reads.trigger_fires_in_combat`: an attack, CR 508.3a; an attacker unblocked, a
+  block, being blocked; an exert; combat damage dealt or received): it empties in the
+  combat phase (CR 106.4, 506.1), so the link lasts "combat" and reads 0 with the combat
+  word, unless a static of the card's own keeps unspent mana (`StepEndUnspentMana`:
+  Fangorn, Tree Shepherd). A parked add keeps "step": when it is added is its clause's
+  (Conduit of Storms, Pygmy Hippo: "at the beginning of your next main phase").
+  Of every trigger-fired mana link of the 3,420 cards (`fix-round/trig_census.py`), four
+  move, none played: Avatar Roku, Firebender (0.640 / 0.929 to 0), Fire Lord Ozai (0.135 /
+  0.220 to 0), Tesak, Judith's Hellhound (0.185 / 0.220 to 0), and Radha, Heir to Keld,
+  whose attack trigger takes the word while its figure stays its {T}: Add {G}'s (the
+  combination keeps the larger). The other attack triggers already last the turn
+  (Grand Warlord Radha, Savage Ventmaw, Brazen Collector) or carry another word.
+- **The asked mana (decision 24)**: above, in the formula. Burnished Hart 0.893 / 1.432;
+  the census's 25 cards move up (16 played, 0.0019 of play weight), the largest Burnished
+  Hart, Skyserpent Seeker (0.008 / 0.131 to 0.292 / 0.742), Krosan Verge and Myriad
+  Landscape (0 / 0.157 to 0.482 / 0.757), Diligent Farmhand (0.085 / 0.181 to 0.297 /
+  0.481). Greater Tanuki reads 2.7e-5 / 1.5e-4 and Altanak, the Thrice-Called 0.008 /
+  0.009: one land's gain past the turn a channel or a graveyard return is used is about
+  its asked mana at the seam's share on every turn, so the floor keeps them near 0.
+- **G196**: X stays 0 with its word; an untapped land put's arrival turn reads nothing
+  with its word (49 cards carry it); both above.
+- **`mana_made` is unmoved** on all 3,420 cards and three boards (`fix-round/census_moves.txt`),
+  and the quick comparison against main `122fef1c`'s baseline reads "NUMBERS: 35447 cards,
+  850728 cells; cards moved per value: none", LINK FACTS 4 (the four `lasts` above), LANES
+  and both boards' NEED PAGES 0 changed, "QUICK READING: nothing the tuner reads moved, as
+  far as a quick dump can see" (`fix-round/quick-verdict.txt`).
+- **The census** (`fix-round/census_moves.py`, the first builder's `census.py` at the
+  slice, after item 1 and at the round's head): item 1 moves 3 cards to unsized (9
+  card-boards, none played; Radha's figure stays), item 2 moves 25 up (70 card-boards, 16
+  played, 0.0019 of play weight), item 3 moves no number and puts the arrival word on 49
+  cards.
+- **Coverage after the round**: 191 nonland leavers (2.63% of play weight) and 18 lands
+  (2.06%) against main's baseline, none entering (`fix-round/coverage-summary.txt`).
+- **Tests and mutations** (`fix-round/mutations.txt`, twelve, each CAUGHT): no combat read;
+  a retaining static ignored; attacks not a combat event; the unit's trigger not passed;
+  the fourth mana not noted (now on Reshape the Earth); the asked mana in full, none, at
+  the as-played price, not stated; a source's asked mana not netted (Prophetic Prism); no
+  arrival word; the arrival word on tapped puts.
