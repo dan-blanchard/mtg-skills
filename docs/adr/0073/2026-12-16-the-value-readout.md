@@ -48,12 +48,14 @@ family's row now also holds its card-level `read` (the number's parts, each a `F
 its unit) and its readout label, and every reader takes the board (the coverage rows stay
 on Brawl's). A new family is ONE row. The worker is the loop over the pool, reading the
 TARGET tree's `families.card_row`; a target older than the registry is refused (its own
-checkout's kit makes its rows).
+checkout's kit makes its rows). The row records each unit's phase description and parked
+clauses through `_card_ir/unit_text.py`, so no code under `_analysis/links` reads a
+clause's text (the tree guard).
 
 **The proof.**
 - Coverage rows: a clone of the baseline dump `bd63a37f` (main `dc6b44ce`), its rows
   remade by the moved registry (`proof-kit coverage-rows`): 35,447 rows, byte for byte the
-  baseline's once decompressed (sha256 `40383549…563a` both), the `COVERHASH` stamp alone
+  baseline's once decompressed (sha256 `40383549…563a` both; again on the final commit), the `COVERHASH` stamp alone
   changed (the worker's bytes). The coverage query over those rows (`--pool`, `--against`
   the baseline), main's kit and this branch's (classifier moved), with
   `PYTHONHASHSEED=0`: identical (main's kit alone prints one example list in another order
