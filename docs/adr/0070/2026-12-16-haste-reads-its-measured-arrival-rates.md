@@ -249,3 +249,23 @@ their word; their bodies were unread, so no card changes class. (A full `--nonee
 `6fb254df` by this kit, its `SRCHASH` `9046c3cf…` the source's own; `coverage-rows` a
 no-op; `body-slice-4b/coverage.txt`, the baseline alone `coverage-baseline-cfb40dba.txt`;
 the dump deleted.)
+
+### Merged (2026-12-16)
+
+- The independent review (`drafts/review-body-slice-4b.md`), by a reviewer who did not write
+  the slice: MERGE AFTER TEXT FIXES with no code change, the wording applied. Six hand
+  values from the file equal the code's on every board (Goblin Guide 1.092613; Stormbreath
+  Dragon 2.119012; Zurgo Helmsmasher 2.603355; Broadside Bombardiers 0.933703; Ball
+  Lightning 2.676133; Lightning Runner 1.193283); the inputs script re-run writes the
+  committed file byte for byte.
+- The measurement behind the file (`impact/haste-arrival-attack/`): planned, its plan
+  independently checked, run (two known answers that stopped it were ruled by the check's
+  author), and its figure re-derived blind and equal (0.850317 = 945,592 of 1,112,046).
+- The merge gate on `97af2672` (on main `8774b7af`): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page moved on any of 35,447
+  cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): no card changes class (40.0% of played nonland weight covered by a
+  number); of it, on a stated input 2,470 to 2,444 cards, carried 59 to 66.
+- Nothing reads `arrival_attack`.
+
