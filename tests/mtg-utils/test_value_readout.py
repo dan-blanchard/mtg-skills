@@ -97,6 +97,31 @@ def test_a_mana_rock_reads_mana_that_had_a_use_and_mana_made_apart(board, status
 
 
 @pytest.mark.parametrize(
+    ("name", "word", "status"),
+    [
+        ("Dark Ritual", mu.POOLED, "measured"),
+        ("Big Score", mu.HELD, "stated"),
+    ],
+)
+def test_a_ritual_and_a_treasure_read_mana_that_had_a_use_with_their_marks(
+    name, word, status
+):
+    """Slice M2 (ADR-0070's amendment "mana that had a use: tokens and rituals"): a
+    ritual's figure carries the pooled share's mark and its status (measured on
+    limited); a Treasure maker's the stock's, stated. Mana made beside, INFO, more."""
+    card = testkit.test_card(name)
+    used, made = _family(_read(name, LIMITED), "mana").figures
+    assert (used.part, used.unit, used.status) == (
+        "had a use",
+        fm.MANA_WITH_A_USE,
+        status,
+    )
+    assert word in used.words
+    assert used.value == mu.mana_with_a_use(card, LIMITED).yours > 0
+    assert made.value == mi.mana_made(card, LIMITED) > used.value
+
+
+@pytest.mark.parametrize(
     ("name", "board", "status"),
     [
         ("Azorius Guildgate", COMMANDER, "carried"),

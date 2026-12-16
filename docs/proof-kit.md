@@ -462,7 +462,11 @@ unit's own instructions, each with its role (`cost` where it reads a payment of 
 ability, else `effect` or a static's `static`), its number on the Brawl board, `state` (`sized`, `unsized` with the
 family's word, `no number`), its first count-once word, and `input` (the worst input the
 family's own note says the number read: card draw and life note theirs; the mana number
-notes a land's tapped entry's, below; the removal and token numbers note none, so their
+notes the inputs of mana that had a use (`mana_use.link_used`: the use share measured on
+limited and so `carried` on the Brawl board, `stated` at an edge; a ritual's share pooled
+over adjacent turns to 2,000 turns, carried; a token that spends itself `stated`, its stock
+and the hazard's independence being stated; ADR-0070's amendment "mana that had a use:
+tokens and rituals") and a land's tapped entry's, below; the removal and token numbers note none, so their
 `input` is empty). A printed keyword is one more
 ability of its face; a made token's links go to the unit that makes it; a link that names
 no unit (a granted keyword's, a rule's) is listed as `unplaced`.

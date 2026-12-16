@@ -128,8 +128,8 @@ MANA_MADE = "mana made"
 #: The word on the readout's mana-made figure: INFO beside mana that had a use.
 MADE_INFO = "INFO: mana made, never added to mana that had a use"
 #: The mana family's unit (ADR-0073, "Mana that had a use"; ``mana_use``): the extra
-#: mana a rock, a mana creature or a land put onto the battlefield makes that had a
-#: use, and a land's tapped entry, two parts never added.
+#: mana a rock, a mana creature, a land put onto the battlefield, a ritual or a mana
+#: token makes that had a use, and a land's tapped entry, two parts never added.
 MANA_WITH_A_USE = "mana that had a use"
 #: The cost-change number's unit (``cost_impact.mana_saved``, its own name), each part
 #: signed from your side: + saves you mana or costs the opponents (a tax on them), -
@@ -306,8 +306,10 @@ def _mana_value(
 def _mana_why(link: ManaLink, _board: Board) -> str:
     """A mana link's word where its number reads 0: the slice's word of a link mana
     that had a use does not read yet (``mana_use.link_word``: restricted, combat-only
-    or opponent-turn mana unsized; a token or a ritual slice M2's, an extra land play
-    M3's, a symmetric source M4's, a land's own extra mana M5's), the land drop (a
+    or opponent-turn mana unsized, and since slice M2 a ritual under a condition,
+    one-shot mana a permanent adds, a creature token sacrificed for mana, a Lander
+    and a mana token that gives lands up; an extra land play M3's, a symmetric
+    source M4's, a land's own extra mana M5's), the land drop (a
     land's own mana), or a tapped entry's own word (a shock land's: the owner's
     question 4; a land a card's own text takes a land with as it enters: slice
     A4's)."""
@@ -580,7 +582,7 @@ def _mana_read(
     card_words = tuple(
         word
         for word, _verb in got.left
-        if word in (mu.LAND_TAKEN, mu.FOURTH, mu.ARRIVAL)
+        if word in (mu.LAND_TAKEN, mu.FOURTH, mu.ARRIVAL, mu.POOLED, mu.HELD)
     )
     return (
         Figure("had a use", got.yours, MANA_WITH_A_USE, got.status, card_words),
