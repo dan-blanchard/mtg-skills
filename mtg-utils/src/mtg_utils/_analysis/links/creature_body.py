@@ -46,6 +46,7 @@ from mtg_utils._analysis.links.supplies import entering_counters
 from mtg_utils._card_ir.crosswalk.reads import (
     UPKEEP_COST_KEYWORDS,
     OwnHandicap,
+    lets_itself_attack,
     normalised_keyword_name,
     own_static_handicaps,
 )
@@ -84,6 +85,13 @@ class CreatureBody:
     #: alone: the owner's decision of 2026-12-15, "Keep its value, marked"):
     #: it keeps its presence, its blocking loss unread.
     cant_block: bool = False
+    #: Its front face's printed keywords, folded
+    #: (``reads.normalised_keyword_name``): the body slices read the measured
+    #: ones (``links.body_presence``).
+    keywords: frozenset[str] = frozenset()
+    #: Its own text lets it attack though it has defender
+    #: (``reads.lets_itself_attack``: Backstreet Bruiser, Wall of Wonder).
+    attacks_with_defender: bool = False
 
     @property
     def size(self) -> int | None:
@@ -161,6 +169,8 @@ def card_body(card: dict) -> CreatureBody:
         toughness=tree.toughness,
         flying=_FLYING in keywords,
         reach=_REACH in keywords,
+        keywords=frozenset(keywords),
+        attacks_with_defender=lets_itself_attack(tree),
     )
     if body.size is None:
         return replace(body, unread=STAR_SIZE)

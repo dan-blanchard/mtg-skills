@@ -20505,6 +20505,23 @@ def suspends_own_card(unit: AbilityUnit) -> bool:
     return False
 
 
+def _defender_attack_grants(unit: AbilityUnit) -> Iterator[object]:
+    """The ``affected`` filter of every "can attack as though it didn't have
+    defender" in ``unit`` (CR 702.3b: "A creature with defender can't
+    attack"): a ``CanAttackWithDefender`` static, or the mode a grant adds
+    (``AddStaticMode``). Read by :func:`lets_defenders_attack` (the others it
+    lets attack) and :func:`lets_itself_attack` (the card itself)."""
+    for sdef in iter_static_defs(unit.node, granted=True):
+        if static_mode_tag(sdef) == "CanAttackWithDefender":
+            yield getattr(sdef, "affected", None)
+    for sdef, mod in iter_mod_sites(unit.node, deep=True):
+        if (
+            added_static_mode(mod) is not None
+            and static_mode_tag(mod) == "CanAttackWithDefender"
+        ):
+            yield getattr(sdef, "affected", None)
+
+
 def lets_defenders_attack(unit: AbilityUnit) -> bool:
     """Whether ``unit`` lets creatures that aren't an opponent's attack as though
     they didn't have defender — a payoff for creatures with defender (CR 702.3b:
@@ -20514,25 +20531,35 @@ def lets_defenders_attack(unit: AbilityUnit) -> bool:
     target, Teyo, Aegis Adept's perpetual one). A creature letting only itself
     attack (Backstreet Bruiser, "as long as it's enchanted or equipped")
     rewards no population."""
-
-    def others(sdef: object) -> bool:
-        affected = getattr(sdef, "affected", None)
-        return (
-            tag_of(affected) != "SelfRef"
-            and filter_controller_side(affected) != "opponents"
-        )
-
-    if any(
-        static_mode_tag(sdef) == "CanAttackWithDefender" and others(sdef)
-        for sdef in iter_static_defs(unit.node, granted=True)
-    ):
-        return True
     return any(
-        added_static_mode(mod) is not None
-        and static_mode_tag(mod) == "CanAttackWithDefender"
-        and others(sdef)
-        for sdef, mod in iter_mod_sites(unit.node, deep=True)
+        tag_of(affected) != "SelfRef"
+        and filter_controller_side(affected) != "opponents"
+        for affected in _defender_attack_grants(unit)
     )
+
+
+def lets_itself_attack(tree: ConceptTree) -> bool:
+    """Whether a card's own text lets it attack though it has defender: a
+    "can attack as though it didn't have defender" of its own on itself
+    (:func:`_defender_attack_grants` with ``affected`` ``SelfRef``: Backstreet
+    Bruiser's static, Wall of Wonder's activated ability), or a loss of its
+    own defender (a ``RemoveKeyword`` of ``Defender`` on itself: Torpid
+    Moloch)."""
+    for unit in tree.units:
+        if any(tag_of(a) == "SelfRef" for a in _defender_attack_grants(unit)):
+            return True
+        if any(
+            tag_of(mod) == "RemoveKeyword"
+            and normalised_keyword_name(str(getattr(mod, "keyword", ""))) == _DEFENDER
+            and tag_of(getattr(sdef, "affected", None)) == "SelfRef"
+            for sdef, mod in iter_mod_sites(unit.node, deep=True)
+        ):
+            return True
+    return False
+
+
+#: The defender keyword, folded (:func:`normalised_keyword_name`).
+_DEFENDER = "defender"
 
 
 #: The keyword a keyword ability confers on the permanent it puts onto the
