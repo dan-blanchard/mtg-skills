@@ -124,6 +124,10 @@ EXILED_FIRST = "unsized: cards a move took to exile first (their graveyard unrea
 OTHER_ZONE = "unsized: a graveyard or another zone (the other zone's supply unread)"
 NO_SIDE = "unsized: a graveyard the link names no side for"
 NO_VIEW = "unsized: in no enters view"
+#: A narrowing the supply does not read (the coordinator's G192: a figure is
+#: applied only inside the population it was measured on): the link's word is
+#: this, a colon and the first such token.
+NARROWING_UNREAD = "unsized: a narrowing the supply does not read"
 #: The words in the order a link is tried.
 WORDS = (
     BEGINS,
@@ -137,6 +141,7 @@ WORDS = (
     EXILED_FIRST,
     OTHER_ZONE,
     NO_SIDE,
+    NARROWING_UNREAD,
 )
 
 # ── the marks a sized link carries ─────────────────────────────────────────────
@@ -146,16 +151,11 @@ TAPPED = "tapped: its first blocking round unread"
 ATTACKING = "attacking: its arrival-turn combat unread"
 LEAVES_WITH_IT = "its stay also ends with the card that put it (stated)"
 LASTS = "its stay ends with the turn: presence 0"
-NARROWED = "a narrowing read as the whole supply (stated, a ceiling)"
 X_BOUND = "a mana value bound by X read at the stated X_COST_VALUE"
 OTHER_TYPES = "another card type offered: the creature supply read (a floor)"
 NONCREATURE_SUPPLY = (
     "the nonland-permanent supply read for any noncreature type (stated, a ceiling)"
 )
-BOUND_NEAREST = (
-    "a mana value bound the supply holds no cell for: the nearest read (stated)"
-)
-COUNT_FROM_ALL = "the count read from every creature card, not the bound's (stated)"
 HASTE = "haste: the arrival-turn attack unread (the body family's)"
 ENTERS_WITH = "counters and grants: the boosts family's"
 INDEPENDENT = "graveyards taken as independent (stated)"
@@ -302,14 +302,8 @@ def _bound_keys() -> tuple[int, ...]:
 
 def _bounded(bound: int | None) -> str | None:
     """The key of a mana value bound in the supply's ``share_le`` / ``kind_le``
-    (the nearest the file holds: a bound above its largest reads the whole
-    supply, one below its smallest the smallest; both marked, stated)."""
-    if bound is None:
-        return None
-    keys = _bound_keys()
-    if bound > keys[-1]:
-        return None
-    return str(max(bound, keys[0]))
+    (:func:`_bound` reads only a bound the file holds a cell for)."""
+    return None if bound is None else str(bound)
 
 
 def _share(cell: Mapping[str, Any], bound: int | None, *, creature: bool) -> float:
@@ -409,9 +403,18 @@ def _read(
     return _Graveyard(held, count, worth)
 
 
-def _bound(link: EnterLink) -> tuple[int | None, tuple[str, ...]]:
-    """The link's mana value bound (``Cmc:LE:N``, ``Cmc:LT:N``, an X at
-    ``costs.X_COST_VALUE``) and the marks of what else narrows it."""
+def _bound(link: EnterLink) -> tuple[int | None, str, tuple[str, ...]]:
+    """The link's mana value bound the supply reads (``Cmc:LE:N`` / ``Cmc:LT:N``
+    at a bound the file holds a cell for, the design's B2.1 "A mana-value bound
+    reads ``share_le[N]`` and ``kind_le[N]``"; an X at ``costs.X_COST_VALUE``,
+    its "A bound by X reads the stated ``X_COST_VALUE``"), the first narrowing
+    token the supply does not read (``""`` for none) and the marks. Not read
+    (the coordinator's G192, which takes the place of the design's "Any other
+    narrowing … reads share and kind, marked stated, as a ceiling"): every other
+    token (a "this turn" window, a subtype, a name, a power or parity bound, a
+    supertype, a counter), a mana value bound the file holds no cell for, and a
+    bound beside a count above one (the count's distribution is every creature
+    card's, not the bound's)."""
     bound: int | None = None
     marks: list[str] = []
     for token in link.narrowed:
@@ -419,24 +422,20 @@ def _bound(link: EnterLink) -> tuple[int | None, tuple[str, ...]]:
             continue
         kind, _, rest = token.partition(":")
         comparator, _, number = rest.partition(":")
-        if kind == _MV and comparator in (_AT_MOST, _BELOW):
-            if number == _X:
-                value = int(X_COST_VALUE)
-                marks.append(X_BOUND)
-            elif number.isdigit():
-                value = int(number)
-            else:
-                marks.append(NARROWED)
-                continue
-            value -= comparator == _BELOW
-            bound = value if bound is None else min(bound, value)
-            continue
-        marks.append(NARROWED)
-    if bound is not None and bound not in _bound_keys():
-        marks.append(BOUND_NEAREST)
-    if bound is not None and link.count != "one":
-        marks.append(COUNT_FROM_ALL)
-    return bound, tuple(dict.fromkeys(marks))
+        if kind != _MV or comparator not in (_AT_MOST, _BELOW):
+            return None, token, ()
+        if number == _X:
+            value = int(X_COST_VALUE)
+            marks.append(X_BOUND)
+        elif number.isdigit():
+            value = int(number)
+        else:
+            return None, token, ()
+        value -= comparator == _BELOW
+        if value not in _bound_keys() or link.count != "one":
+            return None, token, ()
+        bound = value if bound is None else min(bound, value)
+    return bound, "", tuple(dict.fromkeys(marks))
 
 
 # ── the timing ─────────────────────────────────────────────────────────────────
@@ -532,9 +531,12 @@ def link_word(link: EnterLink) -> str:
         return EXILED_FIRST
     if zones != {"graveyard"}:
         return OTHER_ZONE
-    if each:
-        return "" if link.zone_whose == "each" else NO_SIDE
-    return "" if link.zone_whose in _ZONE_SIDES else NO_SIDE
+    if each and link.zone_whose != "each":
+        return NO_SIDE
+    if not each and link.zone_whose not in _ZONE_SIDES:
+        return NO_SIDE
+    _, unread, _ = _bound(link)
+    return f"{NARROWING_UNREAD}: {unread}" if unread else ""
 
 
 def _as_life(link: EnterLink) -> LifeLink:
@@ -594,7 +596,7 @@ def link_arrivals(
     not size (:func:`link_word`) reads 0 and no status."""
     if link_word(link):
         return LinkArrived(Events())
-    bound, narrowing = _bound(link)
+    bound, _, narrowing = _bound(link)
     status = STATED if narrowing else board_status(board)
     rows = arrival_rows(card, board)
     share = chance(_as_life(link))

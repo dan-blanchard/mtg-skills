@@ -28,6 +28,7 @@ from mtg_utils._analysis.links.arrivals_impact import (
     LEAVES_WITH_IT,
     LIBRARY,
     MIX_STATED,
+    NARROWING_UNREAD,
     NONCREATURE,
     OPPOSING_BODIES,
     OWN_EXILE,
@@ -192,6 +193,42 @@ def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word
         if not any(not link_word(link) for link in card_enter_links(card)):
             assert got.events() == Events()
             assert got.supply_status == ""
+
+
+@pytest.mark.parametrize(
+    ("name", "token"),
+    [
+        # "permanent cards in your graveyard that were put there from the
+        # battlefield this turn": a window the supply does not read
+        ("Faith's Reward", "ZoneChangedThisTurn"),
+        ("Brought Back", "ZoneChangedThisTurn"),
+        # "X target outlaw creature cards": a subtype
+        ("Back in Town", "Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock"),
+    ],
+)
+def test_a_narrowing_the_supply_does_not_read_is_unsized(name, token):
+    """The coordinator's G192: a figure is applied only inside the population it
+    was measured on; the supply holds "a graveyard holds a creature card" and
+    the average creature card, so a narrowing it does not read is 0 with its
+    word, never the whole supply."""
+    card = test_card(name)
+    assert f"{NARROWING_UNREAD}: {token}" in {
+        link_word(lk) for lk in card_enter_links(card)
+    }
+    for board in (LIMITED, COMMANDER):
+        got = arrivals(card, board)
+        assert got.events() == Events()
+        assert f"{NARROWING_UNREAD}: {token}" in {w for w, _unit in got.left}
+
+
+def test_a_bound_the_file_holds_stays_sized():
+    """The design's B2.1: "A mana-value bound reads share_le[N] and kind_le[N]":
+    Feed the Bog's "mana value 3 or less" (one card) is sized; Claim // Fame's
+    "mana value 2 or less" too."""
+    for name in ("Feed the Bog", "Claim // Fame"):
+        got = arrivals(test_card(name), LIMITED)
+        assert got.yours_creature.value > 0
+        assert not [w for w, _u in got.left if w.startswith(NARROWING_UNREAD)]
 
 
 # ── the switches (the owner's questions Q3 and Q4) ──────────────────────────────
