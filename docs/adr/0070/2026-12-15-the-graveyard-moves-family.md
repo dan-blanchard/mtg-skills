@@ -468,3 +468,28 @@ counted past its exile, at most 2.29 cards on Commander.
 - Relic of Progenitus' {T} uses past its exile;
 - the Frostwielder class unsized (a flow of creatures one source damaged,
   unmeasured).
+
+## The reviews, the merge gate and the merge (the coordinator, 2026-12-15)
+
+- The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-graveyard-moves.md`) said
+  NOT YET twice and MERGE on the third reading. First: an exile of each opponent's graveyard
+  counted one opponent on Commander (Soul-Guide Lantern 4.5 against a hand range of 8.7 to 19.4):
+  fix round 1. Then, exposed by that round's every-graveyard rule: a move from ONE player's
+  graveyard typed `all` and counted four times (Cranial Extraction 18.0 + 6.0): fix round 2. The
+  reviewer's own hand ranges on Commander beside the code at the end: Faerie Macabre 1.62 to 1.81
+  (1.712), Withered Wretch 0.55 to 1.05 (0.880), Ravenous Trap 4.15 to 6.6 (5.992), Dauthi
+  Voidwalker 7.2 to 10.0 (8.875), Rest in Peace 19.5 to 29.1 theirs (27.01), Farewell 4.7 to 7.1
+  (6.295), Soul-Guide Lantern 8.7 to 19.4 (14.31), Dauntless Scrapbot 8.1 to 16.3 (15.40), Cranial
+  Extraction 3.3 to 6.6 (5.99), Counterbore 4.0 to 6.5 (6.13), Crypt Incursion 2.5 to 6.7 (5.81).
+- The owner's decision behind the number (2026-12-15): graveyard hate counts the cards removed
+  from an opponent's graveyard, its worth STATED later and counted apart: no worth is in this
+  number. The coordinator's readings G181 on the five odd offers are built (fix round 1).
+- Added to what stays known wrong: Drafna's Restoration's "any number" reads about one card
+  (0.82). Relic of Progenitus' {T} uses past its own exile (at most 2.29 cards on Commander).
+- The merge gate on `fd56895c` (fix round 2's head): the whole pool compared with main's
+  baseline: no number, link fact, link value, lane or need page of any other family moved on any
+  of 35,447 cards (no scoring run); the source stamp equal; CI's checks passed. The family's own
+  links and number are not in the kit's dump: their proof is the builder's census and the
+  reviews.
+- Nothing reads `graveyard_cards_moved`. "BEFORE ANYTHING READS THIS NUMBER" above is the list a
+  reader's slice must clear first.
