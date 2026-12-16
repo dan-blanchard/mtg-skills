@@ -799,12 +799,13 @@ def test_the_link_families_read_the_record():
     """In slices 2 to 5 the card-draw, mana, leave and body links read the
     record (``links.draws``, ``links.mana``, ``links.deaths`` and
     ``links.bodies``, each through ``links.legacy``), and the life and
-    counter and enter links (``links.life``, ``links.countering``,
-    ``links.enters``) read it as it is,
+    counter, enter and graveyard links (``links.life``,
+    ``links.countering``, ``links.enters``, ``links.graveyard_moves``) read it
+    as it is,
     with no departure table; no other module imports it. By the import graph
     (module-level and lazy imports, type-checking ones too), the numbers
     (``impact``, ``mana_impact``, ``draw_impact``) and ``labels`` reach
-    ``terms`` and ``legacy`` only through those seven, and so does everything that reads a leave or body
+    ``terms`` and ``legacy`` only through those eight, and so does everything that reads a leave or body
     link (``need_reads``, the lanes over ``labels``, the card reads). The
     tree store's key (``_card_ir.trees``' import closure) holds none of
     it."""
@@ -828,6 +829,7 @@ def test_the_link_families_read_the_record():
         "_analysis/links/deaths.py",
         "_analysis/links/draws.py",
         "_analysis/links/enters.py",
+        "_analysis/links/graveyard_moves.py",
         "_analysis/links/legacy.py",
         "_analysis/links/life.py",
         "_analysis/links/mana.py",
@@ -844,6 +846,7 @@ def test_the_link_families_read_the_record():
             "life",
             "countering",
             "enters",
+            "graveyard_moves",
         )
     }
 
@@ -892,6 +895,7 @@ def test_the_record_imports_no_link_module():
         "life",
         "countering",
         "enters",
+        "graveyard_moves",
         "impact",
         "draw_impact",
         "mana_impact",

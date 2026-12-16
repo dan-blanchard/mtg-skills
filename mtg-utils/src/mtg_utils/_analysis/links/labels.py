@@ -29,6 +29,11 @@ where a count or an offer is made.
 * :func:`makes_mana` / :func:`ramp_links` — the ways a card's own text makes
   mana or a land available to its controller (the mana family). Nothing reads
   them yet.
+* :func:`hates_graveyards`, :func:`exiles_own_graveyard` and
+  :func:`refills_library` — the ways a card's own text removes cards from an
+  opponent's graveyard or keeps them from one, exiles cards from your own
+  graveyard, and puts your graveyard's cards back into your library (the
+  graveyard-moves family). Nothing reads them yet.
 * :func:`gains_cards` / :func:`gain_links`,
   :func:`gains_cards_by_own_target` / :func:`own_target_gain_links` and
   :func:`selects_cards` / :func:`select_links` — the ways a card's own text
@@ -85,6 +90,7 @@ from mtg_utils._analysis.links.deaths import (
 from mtg_utils._analysis.links.draws import YOURS as CARDS_YOURS
 from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
 from mtg_utils._analysis.links.enters import EnterLink
+from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.impact import (
     Board,
     _unrated_trigger,
@@ -722,6 +728,39 @@ def begins_in_play(link: EnterLink) -> bool:
     """Whether the card may begin the game on the battlefield (CR 103.6a: a
     leyline)."""
     return link.delivery == "begin_game"
+
+
+#: Whose graveyard a link can take an opponent's cards from: an opponent's, a
+#: player its controller picks, any graveyard, each player's, all of them.
+_REACHES_THEIRS: frozenset[str] = frozenset(
+    {"theirs", "target_player", "any", "each", "all"}
+)
+#: Whose graveyard a link can put your own cards back from.
+_REACHES_YOURS: frozenset[str] = frozenset({"yours", "target_player", "each", "all"})
+
+
+def hates_graveyards(link: GraveyardLink) -> bool:
+    """Whether a graveyard link can remove an opponent's graveyard cards, by an
+    effect (every link is one: a cost is the record's payment, no link): cards
+    moved out of a graveyard an opponent's can be, or kept from one by a
+    replacement (CR 614.6: Rest in Peace, Leyline of the Void)."""
+    return link.zone_whose in _REACHES_THEIRS
+
+
+def exiles_own_graveyard(link: GraveyardLink) -> bool:
+    """Whether a graveyard link exiles cards from your own graveyard by an effect
+    (Mizzix's Mastery, Necropotence's discarded card)."""
+    return link.event == "leaves" and link.to == "exile" and link.zone_whose == "yours"
+
+
+def refills_library(link: GraveyardLink) -> bool:
+    """Whether a graveyard link can put your own graveyard's cards back into your
+    library (Gaea's Blessing, Feldon's Cane, Emrakul, the Aeons Torn's shuffle)."""
+    return (
+        link.event == "leaves"
+        and link.to.startswith("library")
+        and link.zone_whose in _REACHES_YOURS
+    )
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:
