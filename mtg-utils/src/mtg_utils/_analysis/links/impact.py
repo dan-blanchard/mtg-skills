@@ -375,6 +375,27 @@ def body_presence_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def graveyard_supply_input() -> Mapping[str, Any]:
+    """The measured graveyard supply (``data/graveyard_supply.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/graveyard-supply/arrivals_inputs.py``
+    from the graveyard-supply run's own files, each named with its sha256 in
+    ``meta.sources``): by side (``yours`` / ``theirs``), moment (``start`` /
+    ``end`` of the user's own turn) and own turn 1..20, the share of states
+    whose graveyard holds at least one creature card (``share``; at a mana value
+    bound, ``share_le``), the count's distribution and mean, the AVERAGE
+    creature card's kind mix (``avg``: what the arrivals number reads; the
+    best card's is ``best_INFO``, never read), the refill a round and the
+    nonland-permanent supply. "NEITHER A FLOOR NOR A CEILING"; measured on
+    limited, carried to Brawl and Commander (the card's kind there STATED, read
+    low): ``meta.boards`` and ``meta.statuses``."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/graveyard_supply.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def counter_input() -> Mapping[str, Any]:
     """The counterspell number's inputs (``data/counterspell_inputs.json``,
     written by ``~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/
