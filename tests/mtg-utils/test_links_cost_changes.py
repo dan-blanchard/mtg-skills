@@ -148,7 +148,9 @@ def test_an_ability_cost_reducer_with_a_floor():
 
 
 def test_a_named_ability_and_an_abilitys_own_discount():
-    assert _one("Fluctuator").what == "ability:cycling"
+    # "Cycling abilities you activate cost {2} less": the activator is you
+    cycling = _one("Fluctuator")
+    assert (cycling.what, cycling.whose) == ("ability:cycling", "yours")
     own = _one("Boseiju, Who Endures")
     assert (own.what, own.amount_kind) == ("its_ability", "counted")
     assert own.counts.endswith("HasSupertype:Legendary")
