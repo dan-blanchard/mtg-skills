@@ -783,7 +783,6 @@ def reduces_your_costs(link: CostLink) -> bool:
     return (
         link.direction == "reduce"
         and link.whose == "yours"
-        and not link.symmetric
         and link.what.startswith(_OTHERS)
         and (link.delivery == "static" or link.repeatable)
     )

@@ -72,6 +72,7 @@ def test_a_medallion_reduces_your_spells_of_one_colour():
     assert link.delivery == "static"
     assert reduces_your_costs(link)
     assert not discounts_itself(link)
+    assert not reduces_everyones_costs(link)
 
 
 def test_a_typed_reducer_names_its_spell_types():
