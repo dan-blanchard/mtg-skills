@@ -152,11 +152,52 @@ def test_the_status_is_the_worst_input(name, board, status):
 
 
 def test_the_fourth_extra_mana_is_unmeasured():
-    """Avatar Roku, Firebender's six: its first three read at the k = 3+ row, the rest
+    """Reshape the Earth's ten lands: the first three read at the k = 3+ row, the rest
     unsized with its word (the owner's decision 13)."""
-    got = mu.mana_with_a_use(_card("Avatar Roku, Firebender"), COMMANDER)
+    got = mu.mana_with_a_use(_card("Reshape the Earth"), COMMANDER)
     assert got.yours > 0
     assert (mu.FOURTH, "") in got.left
+
+
+@pytest.mark.parametrize(
+    ("name", "kept"),
+    [
+        # "Whenever a player attacks, add six {R}. Until end of combat, you don't
+        # lose this mana as steps end." (phase leaves the expiry untyped)
+        ("Avatar Roku, Firebender", 0),
+        # "Whenever Radha attacks, you may add {R}{R}." beside "{T}: Add {G}."
+        ("Radha, Heir to Keld", 1),
+    ],
+)
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+def test_mana_a_combat_trigger_adds_is_combat_only(name, kept, board):
+    """Mana an attack trigger adds empties in the combat phase (CR 106.4, CR 506.1):
+    unsized with the combat word (G197), read by the trigger, not by the length phase
+    types ("step"); a mana ability of the same card is read as before."""
+    card = _card(name)
+    links = [lk for lk in mi.counted_links(card) if lk.kind == "mana"]
+    attack = [lk for lk in links if lk.delivery == "triggered:attacks"]
+    assert attack
+    assert {lk.lasts for lk in attack} == {"combat"}
+    got = mu.mana_with_a_use(card, board)
+    assert (mu.COMBAT, "Mana") in got.left
+    others = [lk for lk in links if lk not in attack]
+    assert len(others) == kept
+    assert got.yours == sum(mu.link_used(lk, card, board)[0] for lk in others)
+
+
+def test_mana_a_card_keeps_outlasts_its_combat_trigger():
+    """Fangorn, Tree Shepherd: "Whenever one or more Treefolk you control attack, add
+    twice that much {G}. You don't lose unspent green mana as steps and phases end."
+    Its own ``StepEndUnspentMana`` static keeps the mana: not combat-only."""
+    (link,) = [
+        lk
+        for lk in mi.counted_links(_card("Fangorn, Tree Shepherd"))
+        if lk.kind == "mana"
+    ]
+    assert link.delivery == "triggered:attacks"
+    assert link.lasts == "step"
+    assert mu.link_word(link) != mu.COMBAT
 
 
 def test_the_boards_stop_at_the_tables_last_turn():

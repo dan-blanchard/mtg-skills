@@ -1787,6 +1787,40 @@ def trigger_def_event(trig: TypedMirrorNode) -> str:
     }.get(mode, mode.lower())
 
 
+#: The trigger events (:func:`trigger_def_event`'s spelling) that happen in the
+#: combat phase (CR 506.1): an attack (CR 508.3a: as the creature is declared an
+#: attacker), an attacker left unblocked, a block, being blocked, either, an exert as
+#: it attacks.
+COMBAT_PHASE_EVENTS: frozenset[str] = frozenset(
+    {
+        "attacks",
+        "attackerunblocked",
+        "attacksorblocks",
+        "blocks",
+        "becomes_blocked",
+        "blocksorbecomesblocked",
+        "exerted",
+    }
+)
+
+
+def trigger_fires_in_combat(trig: object) -> bool:
+    """Whether a trigger DEFINITION fires in the combat phase (CR 506.1): an event of
+    :data:`COMBAT_PHASE_EVENTS`, or combat damage dealt or received (a damage mode
+    whose ``damage_kind`` is ``CombatOnly``, :func:`trigger_damage_kind`). What it
+    does resolves in that step, so mana it adds empties there (CR 106.4) unless
+    something keeps it."""
+    if not isinstance(trig, TypedMirrorNode):
+        return False
+    event = trigger_def_event(trig)
+    if event in COMBAT_PHASE_EVENTS:
+        return True
+    return (
+        event in ("deals_damage", "damage_received")
+        and trigger_damage_kind(trig) == "CombatOnly"
+    )
+
+
 def trigger_zone_changes(trig: object) -> tuple[tuple[str | None, str | None], ...]:
     """The ``(origin, destination)`` of each zone change a ``ChangesZone`` trigger
     watches. Phase v0.104.0 folds "whenever a creature dies or a creature card is

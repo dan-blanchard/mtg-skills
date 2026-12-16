@@ -119,6 +119,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     target_some_games_hold,
     token_creator_side,
     trigger_def_event,
+    trigger_fires_in_combat,
     unit_land_search,
     unit_own_mana,
     unit_repeats,
@@ -978,11 +979,22 @@ def _restricted(node: TypedMirrorNode) -> str:
     return "+".join(mana_restriction_kinds(node))
 
 
-def _lasts(node: object) -> str:
+def _lasts(tree: ConceptTree, node: object, trigger: object = None) -> str:
     """How long a ``Mana`` effect's mana stays: ``turn`` for an ``EndOfTurn``
     expiry ("Until end of turn, you don't lose this mana as steps and phases
-    end" — Klauth, Unrivaled Ancient), else ``step`` (CR 106.4)."""
-    return "turn" if getattr(node, "expiry", None) == "EndOfTurn" else "step"
+    end" — Klauth, Unrivaled Ancient); ``combat`` for mana the trigger that
+    delivers it adds in the combat phase (``reads.trigger_fires_in_combat``),
+    which empties there (CR 106.4, CR 506.1: Radha, Heir to Keld's attack
+    trigger; phase leaves "Until end of combat, you don't lose this mana" untyped:
+    Avatar Roku, Firebender), unless a static of the card's own keeps unspent mana
+    (``StepEndUnspentMana``: Fangorn, Tree Shepherd); else ``step`` (CR 106.4)."""
+    if getattr(node, "expiry", None) == "EndOfTurn":
+        return "turn"
+    if trigger_fires_in_combat(trigger) and not tree.has_static_mode(
+        "StepEndUnspentMana"
+    ):
+        return "combat"
+    return "step"
 
 
 def _colors(node: object) -> int | None:
@@ -1093,11 +1105,15 @@ def _mana_link(
     way: _Way,
     *,
     whose: str,
+    trigger: object = None,
 ) -> ManaLink:
-    """The link of one ``Mana`` effect, delivered ``way``; of a parked add the
-    recovery stage marked (:func:`_parked_add`), the amount its clause states
-    (counted where it states none), with no restriction and no colours read
-    (its "Spend this mana only …" rider is a clause of its own)."""
+    """The link of one ``Mana`` effect, delivered ``way`` (by ``trigger``, the
+    trigger definition that delivers it, how long its mana lasts: :func:`_lasts`);
+    of a parked add the recovery stage marked (:func:`_parked_add`), the amount its
+    clause states (counted where it states none), with no restriction, no colours
+    and no length read (its "Spend this mana only …" rider is a clause of its own,
+    and when it is added is its clause's: "at the beginning of your next main
+    phase", Conduit of Storms)."""
     parked = _parked_add(tree, node)
     got = (
         produced_amount(node)
@@ -1123,7 +1139,7 @@ def _mana_link(
         tap=paid.tap,
         spends_itself=paid.spends_itself,
         restricted="" if parked else _restricted(node),
-        lasts="step" if parked else _lasts(node),
+        lasts="step" if parked else _lasts(tree, node, trigger),
         colors=None if parked else _colors(node),
         verb="Unimplemented" if parked else "Mana",
         land_source=tree.is_type("Land"),
@@ -2319,8 +2335,13 @@ def _unit_links(
         else:
             own = way
         whose, chosen = _recipient(tree, unit, node, own.watch)
+        # the unit's own trigger delivers it (not a delayed one it creates)
+        trigger = root if own is way and unit.origin == "trigger" else None
         yield _Built(
-            replace(_mana_link(tree, node, own, whose=whose), chosen=chosen),
+            replace(
+                _mana_link(tree, node, own, whose=whose, trigger=trigger),
+                chosen=chosen,
+            ),
             node,
             ability,
             own.ability,
@@ -2608,6 +2629,7 @@ def _grant_links(
                 node,
                 body_way,
                 whose=holder_whose if recipient == "yours" else recipient,
+                trigger=trigger,
             )
             enchanted = _enchanted(tree, holder)
             land = set(
