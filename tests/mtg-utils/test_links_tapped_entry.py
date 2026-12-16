@@ -427,3 +427,5 @@ def test_status_as_played_is_the_prices_and_forced_the_worse_of_two():
     vista = test_card("Canopy Vista")
     (stated,) = _tapped("Canopy Vista")
     assert tapped_entry_status(stated, vista, LIMITED, "use") == "stated"
+    # as played, the price reads no chance: the file's status alone
+    assert tapped_entry_status(stated, vista, LIMITED) == "measured"
