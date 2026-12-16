@@ -410,10 +410,13 @@ class EnterLink:
     #: ``command``, ``+``-joined where the text offers more than one ("your library
     #: and/or graveyard"), ``unread`` where the tree says none.
     from_zone: str
-    #: Whose that zone is: ``yours``, ``theirs`` (an opponent's), ``any`` (a
-    #: graveyard of any player: "from a graveyard"), ``each`` (each player's own:
-    #: Living Death), by the shared filter reads (``reads.graveyard_recursion``'s
-    #: ``whose`` for a graveyard).
+    #: Whose that zone is: ``yours``, ``theirs`` (an opponent's), ``one`` (one
+    #: opponent's own, the player a combat trigger of yours names: "that
+    #: player's graveyard" — Ink-Eyes, Servant of Oni; "defending player's
+    #: graveyard" — Chorale of the Void), ``any`` (a graveyard of any player:
+    #: "from a graveyard"), ``each`` (each player's own: Living Death), by the
+    #: shared filter reads (``reads.graveyard_recursion``'s ``whose`` for a
+    #: graveyard).
     zone_whose: str
     #: Whose control it enters under: ``you``, ``each`` (each player puts their own:
     #: CR 110.2a), ``other`` (another player: "under its owner's control" of a card
@@ -856,7 +859,7 @@ def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
         if player in _YOU_PLAYERS:
             return "yours"
         return "theirs" if player in _OPPONENT_PLAYERS else "any"
-    hit = graveyard_recursion(node, whoever=True)
+    hit = graveyard_recursion(node, whoever=True, trigger=read.trigger)
     if hit is not None and hit.whose:
         return hit.whose
     if found.named_by == "trigger" and read.trigger is read.unit.node:

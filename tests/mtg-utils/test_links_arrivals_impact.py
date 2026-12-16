@@ -331,6 +331,63 @@ def test_any_graveyard_pools_yours_and_each_opponents():
     assert alone < limited
 
 
+#: hand-values-item1.txt of the A2 fix round (the review's hand.py with the side
+#: ``one``): (board) -> your arrivals, after the delivered share.
+_SIDE_HAND = {
+    # "Whenever ~ deals combat damage to a player, you may put target creature
+    # card from that player's graveyard onto the battlefield under your
+    # control": one opponent's own graveyard (the coordinator's G205), read
+    # as any graveyard before (0.2068 / 0.4177)
+    "Ink-Eyes, Servant of Oni": ("one", {"limited": 0.1872, "commander": 0.3717}),
+    # "choose target permanent card in your graveyard … return the chosen card
+    # from your graveyard to the battlefield": yours, read as any graveyard
+    # before (0.4053 / 0.5361)
+    "Spirit-Sister's Call": ("yours", {"limited": 0.3324, "commander": 0.3982}),
+}
+
+
+@pytest.mark.parametrize(
+    ("name", "board"),
+    [(name, b) for name, (_side, rows) in _SIDE_HAND.items() for b in rows],
+)
+def test_whose_graveyard_a_repeating_reanimation_reads(name, board):
+    """G205: "that player's graveyard" on a combat damage trigger of yours is ONE
+    opponent's own (its share and its cap one opponent's graveyard, not yours
+    and each opponent's pooled); "your graveyard" behind a chosen card is
+    yours. The link's side fact at its cause, the number at the hand value."""
+    side, rows = _SIDE_HAND[name]
+    card = test_card(name)
+    (link,) = (link for link in card_enter_links(card) if not link_word(link))
+    assert link.zone_whose == side
+    got = arrivals(card, _BOARDS[board])
+    assert _near(got.yours_creature.value, rows[board])
+    assert got.theirs_creature.value == 0
+
+
+def test_defending_players_graveyard_is_one_opponents():
+    """Chorale of the Void's "put target creature card from defending player's
+    graveyard" on its enchanted creature's attack: the defending player is an
+    opponent of the attacking creature's controller (CR 506.2, 802.2)."""
+    (link,) = (
+        link
+        for link in card_enter_links(test_card("Chorale of the Void"))
+        if link.from_zone == "graveyard"
+    )
+    assert link.zone_whose == "one"
+
+
+def test_from_a_graveyard_on_a_combat_damage_trigger_stays_any():
+    """Teneb, the Harvester's "put target creature card from a graveyard" on the
+    same trigger is any graveyard: the misparsed-shapes row's description
+    check keeps it out."""
+    (link,) = (
+        link
+        for link in card_enter_links(test_card("Teneb, the Harvester"))
+        if link.from_zone == "graveyard"
+    )
+    assert link.zone_whose == "any"
+
+
 def _lifted(monkeypatch):
     """The cap lifted: every graveyard holds more than any use takes."""
     real = arrivals_impact._cap

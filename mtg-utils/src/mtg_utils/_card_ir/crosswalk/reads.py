@@ -3083,9 +3083,11 @@ def manifests_for_you(node: object) -> bool:
 class RecursionHit(NamedTuple):
     """A :func:`graveyard_recursion`: where the card goes (``"battlefield"``,
     ``"hand"``, ``"library"``) and the moved filter; asked ``whoever``, also
-    whose graveyard it comes from (``yours``, ``theirs``, ``any``) and whether
-    a card put onto the battlefield enters under your control (``under_you``;
-    always ``True`` for a hit read without ``whoever``)."""
+    whose graveyard it comes from (``yours``, ``theirs``: an opponent's the
+    caster picks, ``one``: one opponent's own, the player a combat trigger
+    names, ``any``) and whether a card put onto the battlefield enters under
+    your control (``under_you``; always ``True`` for a hit read without
+    ``whoever``)."""
 
     dest: str
     filter: object
@@ -3093,7 +3095,33 @@ class RecursionHit(NamedTuple):
     under_you: bool = True
 
 
-def graveyard_recursion(node: object, *, whoever: bool = False) -> RecursionHit | None:
+def _combat_opponents_graveyard(owners: list[str | None], trigger: object) -> bool:
+    """Whether a graveyard filter's owners name the one opponent a combat
+    trigger of yours names: "defending player's graveyard" (``DefendingPlayer``)
+    on a trigger watching a creature of yours (:func:`trigger_watched`: the card
+    itself, your creature, the creature its Aura or Equipment is attached to,
+    read as the caster's own as :func:`combat_damage_hits_opponent` reads it),
+    which attacks on your turn, the defending players its controller's
+    opponents (CR 506.2, 802.2); "that player's graveyard"
+    (``TriggeringPlayer``) on a combat damage trigger of yours
+    (:func:`combat_damage_hits_opponent`)."""
+    if not owners or trigger is None:
+        return False
+    if all(o == "DefendingPlayer" for o in owners):
+        watched = trigger_watched(trigger)
+        return (
+            tag_of(watched) in ("SelfRef", "AttachedTo")
+            or filter_controller(watched) == "You"
+            or names_attached_object(watched)
+        )
+    if all(o == "TriggeringPlayer" for o in owners):
+        return combat_damage_hits_opponent(trigger)
+    return False
+
+
+def graveyard_recursion(
+    node: object, *, whoever: bool = False, trigger: object = None
+) -> RecursionHit | None:
     """The :class:`RecursionHit` of an effect that returns a card from a
     graveyard, or ``None``. The shared walk the recursion lanes type-gate
     (``creature_recursion``'s creature cards, ``permanent_recast``'s permanent
@@ -3118,7 +3146,14 @@ def graveyard_recursion(node: object, *, whoever: bool = False) -> RecursionHit 
     creature card from a graveyard onto the battlefield under your control" —
     Reanimate), and a put under another player's control, each hit saying
     whose graveyard (``whose``) and whose control (``under_you``). Every other
-    caller reads it without, as before."""
+    caller reads it without, as before. Whose: the owners an ``And``'s arms
+    name (a card meets every arm, so an arm naming none, a ``ParentTarget``
+    back-reference, does not widen it: Spirit-Sister's Call's "the chosen
+    card" of "target permanent card in your graveyard" is yours), and, given
+    the ``trigger`` the effect runs for, the one opponent a combat trigger of
+    yours names (:func:`_combat_opponents_graveyard`: Ink-Eyes, Servant of
+    Oni's "that player's graveyard", Chorale of the Void's "defending
+    player's graveyard")."""
     if not isinstance(node, TypedMirrorNode):
         return None
     sub = effect_filter(node)
@@ -3153,12 +3188,21 @@ def graveyard_recursion(node: object, *, whoever: bool = False) -> RecursionHit 
             theirs = True
     if not whoever:
         return RecursionHit(str(dest).lower(), sub)
-    if owners and all(o == "Opponent" for o in owners):
+    named = [o for o in owners if o is not None] if tag_of(sub) == "And" else owners
+    if named and all(o == "Opponent" for o in named):
         theirs = True
     yours = filter_controller(sub) == "You" or (
-        bool(owners) and all(o == "You" for o in owners)
+        bool(named) and all(o == "You" for o in named)
     )
-    whose = "theirs" if theirs else "yours" if yours else "any"
+    whose = (
+        "theirs"
+        if theirs
+        else "yours"
+        if yours
+        else "one"
+        if _combat_opponents_graveyard(named, trigger)
+        else "any"
+    )
     return RecursionHit(str(dest).lower(), sub, whose, under_you)
 
 

@@ -3242,6 +3242,36 @@ def test_dropped_owned_target_canary():
         assert correct_misparsed_shapes(other) is other, name
 
 
+@pytest.mark.retirement_canary
+def test_that_players_graveyard_canary():
+    """Ink-Eyes, Servant of Oni's "Whenever ~ deals combat damage to a player,
+    you may put target creature card from that player's graveyard onto the
+    battlefield under your control": phase types the put's ``Typed`` creature
+    card ``InZone`` the graveyard with no owner, any graveyard. The stage adds
+    phase's ``Owned`` of ``TriggeringPlayer`` (Wrexial, the Risen Deep's
+    "target instant or sorcery card from that player's graveyard"); Teneb, the
+    Harvester's "from a graveyard" on the same trigger is left alone."""
+    (rec,) = test_phase_records("Ink-Eyes, Servant of Oni")
+
+    def put(face: dict) -> dict:
+        (trig,) = [
+            t for t in face.get("triggers") or () if t.get("mode") == "DamageDone"
+        ]
+        return trig["execute"]["effect"]["target"]
+
+    assert put(rec)["properties"] == [{"type": "InZone", "zone": "Graveyard"}], (
+        "misparsed_shapes that player's graveyard: RETIRE-READY — phase types "
+        "Ink-Eyes's owner. Delete _that_players_graveyard_puts and this canary."
+    )
+    assert put(correct_misparsed_shapes(rec))["properties"] == [
+        {"type": "InZone", "zone": "Graveyard"},
+        {"type": "Owned", "controller": "TriggeringPlayer"},
+    ]
+    assert put(rec)["properties"] == [{"type": "InZone", "zone": "Graveyard"}]
+    (teneb,) = test_phase_records("Teneb, the Harvester")
+    assert correct_misparsed_shapes(teneb) is teneb
+
+
 @pytest.mark.parametrize(
     ("text", "phrases"),
     [
