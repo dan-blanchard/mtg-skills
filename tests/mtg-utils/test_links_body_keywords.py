@@ -1,0 +1,135 @@
+"""The measured keywords of a creature's body (ADR-0070's amendment of that
+name; body slice 2; the design ``drafts/design-body-slices.md`` section 4.2):
+each keyword a printed creature card prints that the measurement has a column
+for adds its rent, on its carrier kind's stay, to the kind's. Real cards only
+(``mtg_utils.testkit``); every number through the public ``presence`` on the
+real boards, inside a two-sided range around a value computed by hand
+(``~/mtg/tuner-work/cause-graph/impact/body-slice-2/hand-recomputation.txt``:
+each term a file cell named by kind, column and turn, times ``w(t)``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import body_presence
+from mtg_utils._analysis.links.body_presence import (
+    DEFENDER_ATTACKS_MARK,
+    HASTE_MARK,
+    KIND_SOURCE,
+    keyword_columns,
+    keyword_status,
+    presence,
+)
+from mtg_utils._analysis.links.creature_body import CreatureBody, card_body
+from mtg_utils._analysis.links.impact import COMMANDER, LIMITED
+from mtg_utils.testkit import test_card
+
+_HAND = {
+    # "Flying, deathtouch, lifelink" 2/3: flying medium
+    "Vampire Nighthawk": {
+        KIND_SOURCE: 11.959903,
+        "deathtouch": 1.783977,
+        "lifelink": 0.876628,
+    },
+    # "Trample" 6/6
+    "Colossal Dreadmaw": {KIND_SOURCE: 8.303456, "trample": 0.837300},
+    # "Flying, vigilance" 4/4
+    "Serra Angel": {KIND_SOURCE: 13.702217, "vigilance": 1.184727},
+    # "Double strike" 1/1
+    "Fencing Ace": {KIND_SOURCE: 8.853464, "double_strike": 3.881368},
+    # "First strike, protection from black" 2/2: first strike yours is "no
+    # rate offered" in every band, so its rent stands on the cautious end
+    "White Knight": {KIND_SOURCE: 8.853464, "first_strike_only": 1.719089},
+    # "Defender" 0/4
+    "Wall of Omens": {KIND_SOURCE: 8.853464, "defender": -2.018571},
+}
+
+
+@pytest.mark.parametrize("name", sorted(_HAND))
+def test_each_keyword_by_hand(name):
+    reading = presence(test_card(name), LIMITED)
+    assert set(reading.sources) == set(_HAND[name])
+    for source, hand in _HAND[name].items():
+        assert hand - 1e-5 < reading.sources[source] < hand + 1e-5, source
+    total = sum(_HAND[name].values())
+    assert total - 1e-5 < reading.value < total + 1e-5
+    assert body_presence.KEYWORD_STAY_MARK in reading.marks
+
+
+@pytest.mark.parametrize("name", sorted(_HAND))
+def test_commander_carries_the_keywords_too(name):
+    card = test_card(name)
+    assert presence(card, COMMANDER).sources == presence(card, LIMITED).sources
+
+
+def test_a_first_strike_cell_with_no_rate_offered_reads_the_cautious_end():
+    """The owner's decision 2: first strike yours is "no rate offered" in its
+    bands; each turn reads the smallest in magnitude of route B, A and A' when
+    the three share a sign, else 0, status stated."""
+    assert all(
+        keyword_status("yours", "first_strike_only", turn) == "stated"
+        for turn in range(1, 13)
+    )
+    reading = presence(test_card("White Knight"), LIMITED)
+    assert reading.parts["stated"] > 0
+
+
+def test_double_strike_reads_its_own_column_alone():
+    """Machinery only (a body, not a card): a card printing both first strike
+    and double strike reads the double-strike column, never first strike's
+    beside it; first strike alone reads ``first_strike_only``."""
+    both = CreatureBody(
+        creature=True,
+        power=2,
+        toughness=2,
+        keywords=frozenset({"firststrike", "doublestrike"}),
+    )
+    alone = CreatureBody(
+        creature=True, power=2, toughness=2, keywords=frozenset({"firststrike"})
+    )
+    assert keyword_columns(both) == ("double_strike",)
+    assert keyword_columns(alone) == ("first_strike_only",)
+    assert keyword_columns(card_body(test_card("Fencing Ace"))) == ("double_strike",)
+
+
+def test_a_lifelinker_reads_its_measured_rent_alone():
+    """The owner's decision 3: a printed lifelinker's own value is its
+    measured keyword rent; nothing from the life number is added here."""
+    reading = presence(test_card("Vampire Nighthawk"), LIMITED)
+    assert reading.value == pytest.approx(sum(reading.sources.values()), abs=1e-12)
+    assert set(reading.sources) == {KIND_SOURCE, "deathtouch", "lifelink"}
+
+
+def test_a_defender_reads_its_negative_rent_and_is_no_drawback_body():
+    """Slice 1 kept a defender's presence (defender is a keyword, not a
+    "can't attack" drawback); slice 2 reads its measured (negative) rent once."""
+    body = card_body(test_card("Wall of Omens"))
+    assert not body.unread
+    reading = presence(test_card("Wall of Omens"), LIMITED)
+    assert reading.sources["defender"] < 0
+    assert reading.value < reading.sources[KIND_SOURCE]
+
+
+def test_a_defender_that_attacks_reads_no_defender_rent():
+    """The design's 4.2: a defender whose own text lets it attack ("As long as
+    ~ is enchanted or equipped, it can attack as though it didn't have
+    defender") reads 0 there, marked."""
+    card = test_card("Novice Knight")
+    assert card_body(card).attacks_with_defender
+    reading = presence(card, LIMITED)
+    assert reading.sources["defender"] == 0
+    assert DEFENDER_ATTACKS_MARK in reading.marks
+    assert reading.value == reading.sources[KIND_SOURCE]
+
+
+def test_haste_is_not_read():
+    """The owner's decision 1: haste is the arrival-turn attack (slice 4)."""
+    reading = presence(test_card("Goblin Guide"), LIMITED)
+    assert set(reading.sources) == {KIND_SOURCE}
+    assert HASTE_MARK in reading.marks
+
+
+def test_a_keyword_with_no_column_is_not_read():
+    """Flying is the kind's; protection has no column (a later slice)."""
+    columns = keyword_columns(card_body(test_card("White Knight")))
+    assert columns == ("first_strike_only",)

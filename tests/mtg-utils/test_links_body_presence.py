@@ -128,7 +128,9 @@ def test_a_card_with_no_presence_says_why(name, unread):
 )
 def test_presence_by_hand(name, limited):
     reading = presence(test_card(name), LIMITED)
-    assert limited - 1e-5 < reading.value < limited + 1e-5
+    # the kind's own rent (body slice 2 adds the measured keywords beside it)
+    kind = reading.sources[body_presence.KIND_SOURCE]
+    assert limited - 1e-5 < kind < limited + 1e-5
     assert reading.status == "measured"
 
 

@@ -11,6 +11,21 @@ size above the size line (``meta.size_line``: the largest printed P+T whose
 creatures had at least the measurement's thin floor of creature-turns) reads
 large, marked ``carried size``.
 
+THE MEASURED KEYWORDS (body slice 2, ADR-0070's amendment "the measured
+keywords of a creature's body"; the design's 4.2): each keyword the card prints
+that the measurement has a column for (:data:`KEYWORD_COLUMNS`: menace,
+deathtouch, trample, vigilance, lifelink, first strike, double strike, defender)
+adds its rent, ``sum_t rho_{j|kind}(t) * w(t)``: what one more creature printing
+it adds to a creature of its kind (the follow-up's model L, "the rate of the
+cards that print it"), solved on the carrier kind's stay (stated); its cell's
+status is its turn band's label (a "no rate offered" band reads the cautious end,
+the owner's decision 2). A printed lifelinker's value is its measured rent alone
+(the owner's decision 3: the life number's combat lifelink feeds plan value
+only). A defender whose own text lets it attack reads 0 there, marked. Haste is
+not read (slice 4); a keyword with no column (indestructible, hexproof, ward,
+the evasions) is a later slice's. :attr:`Presence.sources` keeps the kind's rent
+and each keyword's apart.
+
 THE NUMBER (:func:`presence`): points of a percent of the chance of winning per
 seen copy: the sum over own turns ``t`` of the kind's rent ``rho(t)`` (the
 inputs file's ``rent``, past turn 12 the turn-12 rent, STATED) times ``w(t)``,
@@ -65,6 +80,38 @@ _MEASURED = "measured"
 #: The mark of a body that can't block and keeps its presence (fix round 2).
 CANT_BLOCK_MARK = "can't block: its blocking loss unread"
 
+#: The printed keywords the measurement has a column for (body slice 2; the
+#: follow-up's model L), folded (``reads.normalised_keyword_name``) -> the
+#: inputs file's column. First strike's column is ``first_strike_only`` ("first
+#: strike and no double strike"): a card printing double strike reads double
+#: strike's column alone (CR 702.4b: a creature with double strike assigns
+#: combat damage in the first combat damage step and again in the second, so
+#: first strike adds nothing beside it), never first strike's too.
+KEYWORD_COLUMNS: dict[str, str] = {
+    "menace": "menace",
+    "deathtouch": "deathtouch",
+    "trample": "trample",
+    "vigilance": "vigilance",
+    "lifelink": "lifelink",
+    "firststrike": "first_strike_only",
+    "doublestrike": "double_strike",
+    "defender": "defender",
+}
+_DOUBLE_STRIKE = "doublestrike"
+_FIRST_STRIKE = "firststrike"
+_DEFENDER = "defender"
+#: Haste has a column but is not read (the owner's decision 1 of 2026-12-15:
+#: haste is the arrival-turn attack, body slice 4).
+_HASTE = "haste"
+HASTE_MARK = "haste: not read (its arrival-turn attack is slice 4)"
+#: A defender whose own text lets it attack reads no defender rent (the
+#: design's 4.2: "defenders that attack", 0, marked).
+DEFENDER_ATTACKS_MARK = "defender that attacks: its defender rent read as 0"
+#: The keyword rents' stay is their carrier kind's (stated: M-S is by kind).
+KEYWORD_STAY_MARK = "keyword rents on the carrier kind's stay (stated)"
+#: The breakdown's key for the kind's own rent.
+KIND_SOURCE = "kind"
+
 
 def band(size: int) -> str:
     """The size band of a printed P+T, by the inputs file's edges
@@ -110,6 +157,38 @@ def rent(side: str, kind: str, turn: int) -> float:
     return float(
         body_presence_input()["rent"][side][kind][str(min(turn, rated_turns()))]
     )
+
+
+def keyword_columns(body: CreatureBody) -> tuple[str, ...]:
+    """The inputs file's keyword columns ``body`` reads: each measured keyword
+    it prints (:data:`KEYWORD_COLUMNS`), first strike only without double
+    strike; haste never (:data:`HASTE_MARK`)."""
+    printed = set(body.keywords)
+    if _DOUBLE_STRIKE in printed:
+        printed.discard(_FIRST_STRIKE)
+    return tuple(
+        column for keyword, column in KEYWORD_COLUMNS.items() if keyword in printed
+    )
+
+
+def keyword_rent(side: str, column: str, kind: str, turn: int) -> float:
+    """A measured keyword's rent per own turn on the battlefield, on its
+    carrier kind's stay (the inputs file's ``keyword_rent``: what one more
+    creature printing it adds to a creature of its kind, solved as the kind's
+    rent is; turn 12's past it, stated)."""
+    cells = body_presence_input()["keyword_rent"][side][column][kind]
+    return float(cells[str(min(turn, rated_turns()))])
+
+
+def keyword_status(side: str, column: str, turn: int) -> str:
+    """The status of the keyword cell a turn's rent stands on (its band's
+    label, the coordinator's G182): ``held``, ``thin``, ``stated`` (the
+    cautious end, the owner's decision 2), ``not identified``; ``stated tail``
+    past the last rated turn."""
+    if turn > rated_turns():
+        return "stated tail"
+    cells = body_presence_input()["keywords"][side][column]["turns"]
+    return str(cells[str(turn)]["status"])
 
 
 def rate_status(side: str, kind: str, turn: int) -> str:
@@ -170,6 +249,9 @@ class Presence:
     parts: Mapping[str, float] | None = None
     marks: tuple[str, ...] = ()
     unread: str = ""
+    #: The value by source: the kind's rent (:data:`KIND_SOURCE`) and each
+    #: measured keyword's column (body slice 2).
+    sources: Mapping[str, float] | None = None
 
 
 #: The status of a card with no presence.
@@ -196,12 +278,31 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
     kind = kind_of(body)
     if kind is None:
         return Presence(0, UNREAD, unread=body.unread or NOT_A_CREATURE)
+    columns = keyword_columns(body)
+    zeroed = body.attacks_with_defender and KEYWORD_COLUMNS[_DEFENDER] in columns
     parts: dict[str, float] = {}
+    sources: dict[str, float] = {KIND_SOURCE: 0}
     for turn, weight in weights(card, read_on(board)):
         part = rate_status(side, kind, turn)
-        parts[part] = parts.get(part, 0) + rent(side, kind, turn) * weight
+        share = rent(side, kind, turn) * weight
+        parts[part] = parts.get(part, 0) + share
+        sources[KIND_SOURCE] += share
+        for column in columns:
+            if zeroed and column == KEYWORD_COLUMNS[_DEFENDER]:
+                sources[column] = 0
+                continue
+            part = keyword_status(side, column, turn)
+            share = keyword_rent(side, column, kind, turn) * weight
+            parts[part] = parts.get(part, 0) + share
+            sources[column] = sources.get(column, 0) + share
     meta = body_presence_input()["meta"]
     marks = [str(meta["label"]), "gross"]
+    if columns:
+        marks.append(KEYWORD_STAY_MARK)
+    if zeroed:
+        marks.append(DEFENDER_ATTACKS_MARK)
+    if _HASTE in body.keywords:
+        marks.append(HASTE_MARK)
     if out_of_population(body):
         marks.append("carried size")
     if read_on(board) is not board:
@@ -214,4 +315,5 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
         kind=kind,
         parts=parts,
         marks=tuple(marks),
+        sources=sources,
     )

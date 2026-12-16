@@ -56,7 +56,11 @@ number"):
   opponent's (the owner's ruling G12: a free choice reads the outcome best for
   the thing counted);
 * life that waits on combat damage (lifelink, a trigger on combat damage) is
-  not sized here (:data:`COMBAT`): such a link counts 0 and is listed;
+  not sized here (:data:`COMBAT`): such a link counts 0 and is listed; a
+  printed lifelinker's own value is the body number's measured lifelink rent
+  (body slice 2's ``body_presence.presence``), and this number's combat lifelink,
+  once sized, feeds plan value only (lifegain payoffs: the owner's decision 3
+  of 2026-12-15, "Yes: measured figure alone");
 * doubling your own life total gains your life on that turn
   (``Board.your_life``), setting it moves the difference; setting, doubling
   or exchanging another player's life total, and any exchange, are left
