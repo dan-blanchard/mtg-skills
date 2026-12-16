@@ -6,7 +6,10 @@ verdict does not compare it. One JSON line per card, so two trees compare line b
 
     {"name": ..., "land": bool, "trees": int, "units": [UNIT, ...],
      "keywords": [{"face", "keyword", "dup", "links": [LINK, ...]}, ...],
-     "unplaced": [LINK, ...], "conditions_unplaced": int, "errors": {family: str}}
+     "unplaced": [LINK, ...], "conditions_unplaced": int,
+     "casting_options": [[face, kind], ...] (phase's other ways to cast a face that no
+     keyword names: an alternative cost, a free cast, a flash permission),
+     "errors": {family: str}}
 
 AN ABILITY UNIT is one ``AbilityUnit`` of a ``ConceptTree`` (``trees_for``): one entry of
 phase's ``abilities`` (a spell's own instructions, or one mode of a modal spell; an
@@ -21,7 +24,8 @@ built for it carries it (the kit decides that from ``cr``; ``_proof_kit/coverage
 UNIT = {"face", "tree", "unit", "is_face", "origin", "kind", "event" (a trigger's
 derived event), "mode" (a static's or trigger's mode, a replacement's mode),
 "repl_event" (a replacement's event), "ability" (``deaths.ability_key``), "zone" (an
-activated ability's zone), "types" (its face's card types), "effects" / "statics" / "costs" (the role nodes' phase tags,
+activated ability's zone), "types" / "subtypes" (its face's card types and subtypes),
+"counters" (the counter kind of each ``PutCounter`` effect), "effects" / "statics" / "costs" (the role nodes' phase tags,
 in order), "deep" (every typed tag under the unit), "affected" (a static's affected
 filter's tag), "moves" ([origin, destination, target tag] of each ``ChangeZone``
 effect), "cr" (phase's "CR 702.Nx" marker of a unit it built for a keyword, the rule
@@ -122,6 +126,20 @@ def _kw_key(ability: str) -> str:
     return f"{face}|{rest}" if rest.startswith("kw:") else ""
 
 
+#: A mana link whose 0 is the mana number's definition, not an unsized reading: the
+#: mana number counts mana BEYOND the land drops (``mana_impact``: a land's own
+#: mana is what it adds past the one mana its land drop gives), so a land's own
+#: plain mana reads 0 by design. The family exposes no status for it
+#: (``mana_impact._land_drop`` is private): told by the link's own facts, a
+#: ``mana`` link of a face that is a land (``land_source``), not a back face
+#: reached by transforming.
+LAND_DROP = "the land drop: zero by the mana number's definition"
+
+
+def _land_drop(link) -> bool:
+    return link.kind == "mana" and link.land_source and not link.back_face
+
+
 def _draw_value(card, link, _side, note) -> float:
     got = di.link_draws(link, card, BOARD, note=note)
     return max(abs(got.worth), got.gained)
@@ -156,6 +174,7 @@ FAMILIES: tuple[Family, ...] = (
         built=lambda card, _side: mi.card_mana_links(card),
         counted=lambda card, _side: mi.counted_links(card),
         value=lambda card, link, _side, _note: abs(mi.link_mana(link, card, BOARD)),
+        why=lambda link: LAND_DROP if _land_drop(link) else "",
         unit=lambda _link: "",  # no unit: placed by its ability key (``_mana_units``)
     ),
     Family(
@@ -328,6 +347,12 @@ def unit_row(tree, ti: int, idx: int, unit, *, is_face: bool) -> dict:
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
         "affected": str(tag_of(aff) or "") if aff is not None else "",
         "types": list(tree.card_types),
+        "subtypes": list(tree.card_subtypes),
+        "counters": [
+            str(getattr(c.node, "counter_type", "") or "")
+            for c in unit.effects
+            if tag_of(c.node) == "PutCounter"
+        ],
         "moves": moves,
         "cr": mark.group(1) if mark else "",
         "built": not desc,
@@ -470,7 +495,13 @@ def card_row(card: dict) -> dict:
                 continue
             u["links"].append(row)
     unplaced_conditions = 0
+    casting: list[list[str]] = []  # an other way to cast a face that no keyword names
     for rec in phase_records_for(oid):
+        rec_name = str(rec.get("name") or "")
+        if rec_name.lower() in faces or not faces:
+            for opt in rec.get("casting_options") or ():
+                if isinstance(opt, dict):
+                    casting.append([rec_name, str(opt.get("kind") or "")])
         for w in rec.get("parse_warnings") or ():
             gap = (w.get("gap") or {}) if isinstance(w, dict) else {}
             if gap.get("kind") != "unparsed_condition":
@@ -499,6 +530,7 @@ def card_row(card: dict) -> dict:
         "keywords": keywords,
         "unplaced": unplaced,
         "conditions_unplaced": unplaced_conditions,
+        "casting_options": casting,
         "errors": errors,
     }
 
