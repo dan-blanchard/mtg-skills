@@ -638,6 +638,66 @@ def mana_spell_types(node: TypedMirrorNode, *, any_of: bool = False) -> tuple[st
     return ()
 
 
+#: An alternative of a spend restriction (:func:`mana_spend_alternatives`):
+#: activating an ability ("Spend this mana only to activate abilities").
+SPEND_ABILITY = "ability"
+#: An alternative of a spend restriction: casting a spell, its spell type after
+#: the prefix (``"spell:Creature"``), any spell with none (``"spell:"``:
+#: "Spend this mana only to cast spells").
+SPEND_SPELL = "spell:"
+
+
+def _restriction_key(r: object) -> str:
+    """A restriction's own key: a string restriction itself, a variant's key."""
+    return r if isinstance(r, str) else str(getattr(r, "key", "") or tag_of(r) or "")
+
+
+def _spend_alternatives(r: object) -> tuple[str, ...]:
+    """One restriction's alternatives (:func:`mana_spend_alternatives`)."""
+    if r == "SpellOnly":
+        return (SPEND_SPELL,)
+    if r == "ActivateOnly":
+        return (SPEND_ABILITY,)
+    if isinstance(r, MirrorVariant) and r.key == "Any" and isinstance(r.inner, list):
+        return tuple(alt for one in r.inner for alt in _spend_alternatives(one))
+    if isinstance(r, MirrorVariant) and r.key in (
+        "SpellType",
+        "SpellTypeOrAbilityActivation",
+    ):
+        spell_type = (
+            r.inner if r.key == "SpellType" else getattr(r.inner, "spell_type", None)
+        )
+        if not (isinstance(spell_type, str) and spell_type):
+            return (r.key,)
+        spells = tuple(
+            f"{SPEND_SPELL}{one.strip()}" for one in spell_type.split(" or ")
+        )
+        return spells if r.key == "SpellType" else (*spells, SPEND_ABILITY)
+    return (_restriction_key(r),)
+
+
+def mana_spend_alternatives(node: TypedMirrorNode) -> tuple[str, ...]:
+    """What a ``Mana`` effect's restricted mana may be spent on (CR 106.6), one
+    entry an alternative, any one sufficing: ``"spell:<type>"`` for each spell
+    type a ``SpellType`` or ``SpellTypeOrAbilityActivation`` names (its string
+    split at its "or", as :func:`mana_spell_types` splits it: ``"spell:Creature"``
+    for Herd Heirloom), :data:`SPEND_SPELL` alone for any spell (``SpellOnly``),
+    :data:`SPEND_ABILITY` for activating an ability (``ActivateOnly``; a
+    ``SpellTypeOrAbilityActivation``'s ability arm: Gwenna, Eyes of Gaea's
+    "creature spells or activate abilities of creature sources"), each choice of
+    an ``Any`` list (Automated Artificer's "to activate an ability or cast an
+    artifact spell"), and any other restriction as its own key
+    (``ChosenCreatureType``, ``XCostOnly``, ``SpellWithManaValue`` …). Of more
+    than one restriction together (each must hold) every one's key, none an
+    alternative. Empty when unrestricted."""
+    rs = getattr(node, "restrictions", MISSING)
+    if not (_present(rs) and isinstance(rs, (list, tuple)) and rs):
+        return ()
+    if len(rs) > 1:
+        return tuple(_restriction_key(r) for r in rs)
+    return _spend_alternatives(rs[0])
+
+
 def mana_spend_criteria(node: TypedMirrorNode) -> tuple[str, ...]:
     """The bare criteria of a ``Mana`` effect's ``SpellMatchingCostCriteria``
     restriction (CR 106.6): the spells its mana may be spent on, any one

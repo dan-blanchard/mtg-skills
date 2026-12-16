@@ -70,6 +70,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_WRAPPER_ACTORS,
     SEARCH_COUNT_CAP,
     SELF_LEAVE_EVENTS,
+    SPEND_ABILITY,
+    SPEND_SPELL,
     YOUR_ACTORS,
     AbilityCost,
     ProducedAmount,
@@ -100,6 +102,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mana_recipient_side,
     mana_replacement_multiplier,
     mana_restriction_kinds,
+    mana_spend_alternatives,
     memo_on,
     mod_keyword_name,
     object_controller_side,
@@ -220,6 +223,8 @@ class TokenAbility:
     #: them ("This mana can't be spent to cast a nonartifact spell" is
     #: ``SpellTypeOrAbilityActivation`` on The Mightstone and Weakstone).
     restricted: str = ""
+    #: What its restricted mana may be spent on, as ``ManaLink.spend_on``.
+    spend_on: tuple[str, ...] = ()
 
 
 #: The predefined tokens whose own ability makes mana or a land (CR 111.10).
@@ -257,6 +262,8 @@ MANA_TOKENS: dict[str, TokenAbility] = {
         spends_itself=False,
         colors=0,
         restricted="SpellTypeOrAbilityActivation",
+        # an artifact spell or any ability (CR 111.10h / 111.10w)
+        spend_on=(f"{SPEND_SPELL}Artifact", SPEND_ABILITY),
     ),
     # 111.10w: "with indestructible and '{T}: Add {C}. This mana can't be spent
     # to cast a nonartifact spell.'"
@@ -269,6 +276,8 @@ MANA_TOKENS: dict[str, TokenAbility] = {
         spends_itself=False,
         colors=0,
         restricted="SpellTypeOrAbilityActivation",
+        # an artifact spell or any ability (CR 111.10h / 111.10w)
+        spend_on=(f"{SPEND_SPELL}Artifact", SPEND_ABILITY),
     ),
     # 111.10u: "'{2}, {T}, Sacrifice this token: Search your library for a basic
     # land card, put it onto the battlefield tapped, then shuffle.'"
@@ -971,6 +980,13 @@ class ManaLink:
     #: battlefield, sacrifice a Powerstone" — Horned Stoneseeker), so it lasts
     #: no longer than the card.
     leaves_with_maker: bool = False
+    #: What its restricted mana may be spent on (``reads.mana_spend_alternatives``,
+    #: CR 106.6), one entry an alternative: ``"spell:<type>"`` a spell type,
+    #: ``"spell:"`` any spell, ``"ability"`` activating an ability, any other
+    #: restriction its own key; a predefined token's from its rule (a Powerstone's
+    #: artifact spell or ability, CR 111.10h). Empty for mana that can be spent on
+    #: anything.
+    spend_on: tuple[str, ...] = ()
 
 
 def _restricted(node: TypedMirrorNode) -> str:
@@ -1139,6 +1155,7 @@ def _mana_link(
         tap=paid.tap,
         spends_itself=paid.spends_itself,
         restricted="" if parked else _restricted(node),
+        spend_on=() if parked else mana_spend_alternatives(node),
         lasts="step" if parked else _lasts(tree, node, trigger),
         colors=None if parked else _colors(node),
         verb="Unimplemented" if parked else "Mana",
@@ -1531,6 +1548,7 @@ def _token_links(
             )
             colors: int | None = known.colors
             restricted, rule = known.restricted, f"{known.rule} + 111.2"
+            spend_on = known.spend_on
             counted = made is None
         else:
             # the token's own mana ability (``known`` is None, so it has one)
@@ -1544,6 +1562,7 @@ def _token_links(
                 paid.spends_itself,
             )
             colors, restricted = _colors(node), _restricted(node)
+            spend_on = mana_spend_alternatives(node)
             rule = "CR 111.2 + 106.3"
             counted = made is None or got.counted
         link = _token_link(
@@ -1556,6 +1575,7 @@ def _token_links(
             spends=spends,
             colors=colors,
             restricted=restricted,
+            spend_on=spend_on,
             rule=rule,
             counted=counted,
             lander=known is not None and known.makes == "land",
@@ -1585,6 +1605,7 @@ def _token_link(
     colors: int | None,
     restricted: str,
     rule: str,
+    spend_on: tuple[str, ...] = (),
     counted: bool,
     lander: bool,
     whose: str,
@@ -1617,6 +1638,7 @@ def _token_link(
         tap=tap,
         spends_itself=spends,
         restricted=restricted,
+        spend_on=spend_on,
         lasts="" if lander else "step",
         colors=colors,
         verb=verb,
@@ -1660,6 +1682,7 @@ def _parked_token_link(
         spends=known.spends_itself,
         colors=known.colors,
         restricted=known.restricted,
+        spend_on=known.spend_on,
         rule=f"{known.rule} + 111.2",
         counted=read.count is None,
         lander=known.makes == "land",
@@ -2562,6 +2585,7 @@ def _replacement_token_links(tree: ConceptTree, unit: AbilityUnit) -> Iterator[_
                 tap=known.tap,
                 spends_itself=known.spends_itself,
                 restricted=known.restricted,
+                spend_on=known.spend_on,
                 lasts="" if lander else "step",
                 colors=known.colors,
                 verb=name,
