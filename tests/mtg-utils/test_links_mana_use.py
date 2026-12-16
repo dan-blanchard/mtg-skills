@@ -330,8 +330,8 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Big Score", mu.TOKEN),
-        ("Smothering Tithe", mu.TOKEN),
+        ("Dauntless Scrapbot", mu.LANDER),
+        ("Thran Spider", mu.RESTRICTED),
         ("Lotus Petal", mu.ONE_SHOT),
         ("Eldrazi Temple", mu.LAND_EXTRA),
         ("Beastcaller Savant", mu.RESTRICTED),

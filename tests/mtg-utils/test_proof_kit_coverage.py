@@ -885,7 +885,10 @@ def test_a_rock_or_ramp_link_is_sized_in_mana_that_had_a_use(name, status):
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Big Score", "a mana token: slice M2's"),
+        (
+            "Dauntless Scrapbot",
+            "unsized: a token that puts a land (a Lander): not in this slice",
+        ),
         ("Lotus Petal", "unsized: one-shot mana a permanent adds: not in the table"),
         ("Exploration", "an extra land play or a land from the hand: slice M3's"),
         ("Delighted Halfling", "unsized: restricted mana: not in the table"),

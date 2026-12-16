@@ -50,7 +50,7 @@ template rows or the tuner.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -111,6 +111,13 @@ if TYPE_CHECKING:
 #: take in place of counting every mana made. ``None`` everywhere is
 #: :func:`mana_made`'s own path, unchanged.
 UseShare = Callable[[int, float], float]
+
+#: The mana tokens that spend themselves (a Treasure, Gold) made on each of your
+#: own turns, ``(turn, mana)`` per game, read as a stock held from turn to turn:
+#: the mana of them that had a use (``mana_use``'s reading of the design's 2.4,
+#: ADR-0070's amendment "mana that had a use: tokens and rituals"). ``None``
+#: everywhere is :func:`mana_made`'s own path, unchanged.
+HeldShare = Callable[[Sequence[tuple[int, float]]], float]
 
 #: Stated, not measured: the amount taken for a count the board does not
 #: carry (another player's permanents — Dockside Extortionist; a creature type
@@ -626,7 +633,7 @@ def _each_use(
             return lambda turn: share(turn, net(turn))
         return net
     if share is not None:
-        return _had_a_use(link, board, share, asked)
+        return _had_a_use(link, board, share, asked, card, deck)
     if link.kind == "land_play":
         plays = None if link.open_count else int(_amount(link, board))
         return lambda turn: _early_land(turn, board, plays) - taken(turn)
@@ -669,13 +676,7 @@ def _each_use(
         return lambda turn: (
             _amount(link, board, turn, card, deck) - own_in - asked - taken(turn)
         )
-    wait = 1 if link.tapped or (link.creature and link.tap) else 0
-    stay: Stays = "mana_creature" if link.creature else "other"
-    maker: float | None = None
-    if link.leaves_with_maker:
-        # the card's own text removes the token as it leaves: the token lasts
-        # as long as the card, read from the turn it is made
-        stay, maker = stays_as(card), printed_value(card)
+    wait, stay, maker = _token_stay(link, card)
     return lambda turn: (
         (_amount(link, board, turn, card, deck) - own_in)
         * _lasting(turn, board, wait, stay, mana_value=maker)
@@ -684,8 +685,28 @@ def _each_use(
     )
 
 
+def _token_stay(link: ManaLink, card: dict) -> tuple[int, Stays, float | None]:
+    """How a token that stays is there to be tapped: ``(wait, stays,
+    mana_value)`` for :func:`_lasting`: a turn later where it is made tapped or
+    is a creature whose mana asks its {T} (CR 302.6); a mana creature token on
+    the mana-creature curve, any other on the general one; one the card's own
+    text removes as it leaves lasts as long as the card, read from the turn it
+    is made."""
+    wait = 1 if link.tapped or (link.creature and link.tap) else 0
+    stay: Stays = "mana_creature" if link.creature else "other"
+    maker: float | None = None
+    if link.leaves_with_maker:
+        stay, maker = stays_as(card), printed_value(card)
+    return wait, stay, maker
+
+
 def _had_a_use(
-    link: ManaLink, board: Board, share: UseShare, asked: float
+    link: ManaLink,
+    board: Board,
+    share: UseShare,
+    asked: float,
+    card: dict | None = None,
+    deck: ManaDeck | None = None,
 ) -> Callable[[int], float]:
     """:func:`_each_use` in mana that had a use for a kind other than mana (a
     source of mana is its net at the turn's share, in :func:`_each_use`
@@ -696,15 +717,94 @@ def _had_a_use(
     only as far as it would have had a use (the owner's decision 24 of
     2026-12-16: never in full, never nothing): each asked mana at the seam's
     forced share on the turn it is paid (:func:`tapped_price_on`'s ``use``, the
-    price of a mana a tapped land withholds; stated: Burnished Hart's {3}). Any
-    other kind reads nothing here (``mana_use`` gives it its slice's word)."""
+    price of a mana a tapped land withholds; stated: Burnished Hart's {3}). A
+    mana token that stays (the design's 2.4: a Meteorite, a mana creature token)
+    reads as a source of mana (2.1): each turn it is there, its mana at that
+    turn's share, less the mana the use asks as a land put's; a token that spends
+    itself is read as a stock by :func:`_held_tokens`, not here. Any other kind
+    reads nothing here (``mana_use`` gives it its slice's word)."""
     if link.kind == "land" and link.from_zone != "Hand":
         kept = _amount(link, board) - link.lands_lost
         return lambda turn: (
             _lasting(turn, board, 1, "land", per_turn=lambda at: share(at, kept))
             - asked * tapped_price_on(turn, "use")
         )
+    if link.kind == "token" and not link.spends_itself and card is not None:
+        own_in = _own_mana_in(link, card)
+        asked += _land_drop(link, card)
+        wait, stay, maker = _token_stay(link, card)
+
+        def stays(turn: int) -> float:
+            mana = _amount(link, board, turn, card, deck) - own_in
+            return _lasting(
+                turn,
+                board,
+                wait,
+                stay,
+                mana_value=maker,
+                per_turn=lambda at: share(at, mana),
+            )
+
+        return lambda turn: stays(turn) - asked * tapped_price_on(turn, "use")
     return lambda _turn: 0.0
+
+
+def holds_itself(link: ManaLink) -> bool:
+    """A mana token that spends itself (a Treasure, Gold; CR 111.10a): read in
+    mana that had a use as a stock held from turn to turn (:func:`_held_tokens`)."""
+    return link.kind == "token" and link.spends_itself
+
+
+def _opponents_turns(link: ManaLink, board: Board) -> float:
+    """The share of a link's uses made on an opponent's turn, where the rules
+    give its rate by a player's draw (``ManaLink.rated_by``; CR 504.1: the
+    active player draws in each draw step): an opponent's draw, every use
+    (Smothering Tithe); each player's, all but yours. A token made then is held
+    from your next own turn (the design's 2.4)."""
+    if link.rated_by == "draws:opponents":
+        return 1.0
+    if link.rated_by == "draws:each":
+        return board.opponents / (board.opponents + 1)
+    return 0.0
+
+
+def _held_tokens(
+    link: ManaLink,
+    card: dict,
+    board: Board,
+    profile: Sequence[tuple[int, float]],
+    held: HeldShare,
+    deck: ManaDeck | None = None,
+) -> float:
+    """A token that spends itself in mana that had a use (the design's 2.4): the
+    tokens each use makes (:func:`uses`' profile, the delivery machinery
+    :func:`mana_made` reads), on the turn it makes them or, made on an
+    opponent's turn, from your next own turn (:func:`_opponents_turns`), held as
+    one stock (``held``), less the mana each use asks only as far as it would
+    have had a use (the owner's decision 24: the seam's forced share on the turn
+    it is paid, as a land put's). A use its controller chooses (:func:`chooses`)
+    whose own tokens are worth less than what it asks is declined: nothing, as
+    :func:`_declined` reads a use in mana that had a use."""
+    own_in = _own_mana_in(link, card)
+    asked = activation_mana(link) + _land_drop(link, card)
+    later = _opponents_turns(link, board)
+    made: list[tuple[int, float]] = []
+    paid = 0.0
+    for turn, count in profile:
+        mana = _amount(link, board, turn, card, deck) - own_in
+        cost = asked * tapped_price_on(turn, "use")
+        batch = [(turn, mana * (1 - later)), (turn + 1, mana * later)]
+        batch = [(at, got) for at, got in batch if got]
+        reach = board.reaches[turn] if turn < len(board.reaches) else 0.0
+        if chooses(link) and (
+            reach <= 0
+            # the use's own tokens alone, in the games that reach its turn
+            or held([(at, got * reach) for at, got in batch]) < cost * reach
+        ):
+            continue
+        made += [(at, count * got) for at, got in batch]
+        paid += count * cost
+    return held(made) - paid
 
 
 def _front_is_land(card: dict) -> bool:
@@ -847,6 +947,7 @@ def link_mana(
     gross: bool = False,
     deck: ManaDeck | None = None,
     share: UseShare | None = None,
+    held: HeldShare | None = None,
 ) -> float:
     """The extra mana ``link`` is expected to give ``card``'s controller over
     a game: each use (:func:`uses`) at what it is worth from its turn on (no
@@ -867,14 +968,22 @@ def link_mana(
     value's, and ``gross`` leaves the mana a use asks on (both for a
     measurement: casts on later turns, every mana spent counted); ``deck``
     what is known of the deck the card is in (:class:`ManaDeck`); ``share``
-    reads it in mana that had a use (:data:`UseShare`; ``mana_use``)."""
+    reads it in mana that had a use (:data:`UseShare`; ``mana_use``), and
+    ``held`` a token that spends itself there as a stock (:data:`HeldShare`)."""
     if _is_tapped_entry(link):
         return tapped_entry_price(link, card, board)
     return (
         sum(
             weight * (once if again is None else min(once, again))
             for weight, once, again in _route_reads(
-                link, card, board, cast_on=cast_on, gross=gross, deck=deck, share=share
+                link,
+                card,
+                board,
+                cast_on=cast_on,
+                gross=gross,
+                deck=deck,
+                share=share,
+                held=held,
             )
         )
         or 0.0
@@ -888,6 +997,7 @@ def link_once_and_again(
     *,
     deck: ManaDeck | None = None,
     share: UseShare | None = None,
+    held: HeldShare | None = None,
 ) -> tuple[float, float | None]:
     """:func:`link_mana`'s two readings of ``link``, before the count-once
     ceiling takes the smaller: counted once, and repeating at its own rate
@@ -896,7 +1006,9 @@ def link_once_and_again(
     adds from them (the owner's ruling G57)."""
     once = again = 0.0
     rated = True
-    for weight, one, more in _route_reads(link, card, board, deck=deck, share=share):
+    for weight, one, more in _route_reads(
+        link, card, board, deck=deck, share=share, held=held
+    ):
         once += weight * one
         if more is None:
             rated = False
@@ -914,6 +1026,7 @@ def _route_reads(
     gross: bool = False,
     deck: ManaDeck | None = None,
     share: UseShare | None = None,
+    held: HeldShare | None = None,
 ) -> list[tuple[float, float, float | None]]:
     """Each route of a use of ``link`` (``impact.wait_routes``): its weight,
     its mana counted once and repeating at its own rate (``None`` where it has
@@ -958,6 +1071,10 @@ def _route_reads(
             # in mana that had a use, a turn of no use reads nothing (and notes
             # no input of the share's)
             profile = tuple((turn, count) for turn, count in profile if count)
+            if held is not None and holds_itself(read):
+                # a token that spends itself: the tokens of every use held as one
+                # stock (the design's 2.4)
+                return chance * _held_tokens(read, card, board, profile, held, deck)
         return chance * sum(count * worth(turn) for turn, count in profile)
 
     def readings(route: ManaLink) -> tuple[float, float | None]:

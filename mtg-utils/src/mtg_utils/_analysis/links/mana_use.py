@@ -38,7 +38,8 @@ its word (:data:`X_AMOUNT`; G196).
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import math
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 from mtg_utils._analysis.links import mana_impact as mi
@@ -63,8 +64,20 @@ FOURTH = "unmeasured: the fourth extra mana and beyond"
 #: nothing (G196): the run counts out the lands that arrived that turn, so the table
 #: has no cell for it (Nature's Lore).
 ARRIVAL = "unmeasured: an untapped land's mana on the turn it arrives"
-#: A Treasure, Gold, a Powerstone or another mana token: slice M2's hazard.
-TOKEN = "a mana token: slice M2's"
+#: A part of a sized link: mana tokens that spend themselves (a Treasure, Gold),
+#: read as a stock held from turn to turn (the design's 2.4): stated (a held
+#: token's turns independent in the hazard; the expected held count read between
+#: the two whole rows of the table).
+HELD = "stated: mana tokens held as one stock"
+#: A creature token sacrificed for mana (an Eldrazi Spawn or Scion): the run counts
+#: a Treasure or Gold token as extra mana, never such a body (the owner's decision
+#: 13: no borrowed share).
+CREATURE_TOKEN = "unsized: a creature token sacrificed for mana: not in the table"
+#: A token that puts a land onto the battlefield (a Lander, CR 111.10u): a land
+#: put, not mana; no slice reads it yet.
+LANDER = "unsized: a token that puts a land (a Lander): not in this slice"
+#: A mana token whose use gives lands up: its net in lands is no slice's yet.
+TOKEN_LANDS = "unsized: a mana token that gives lands up: not in this slice"
 #: A part of a sized link: a ritual's mana read at its measured share, pooled over
 #: adjacent turns to 2,000 turns (the owner's decision 21 of 2026-12-16).
 POOLED = "measured, pooled over turns"
@@ -126,8 +139,6 @@ def link_word(link: ManaLink) -> str:
     own plain mana, the land drop, which reads 0 by the definition)."""
     if link.kind == TAPPED_ENTRY:
         return ""
-    if link.kind == "token":
-        return TOKEN
     if link.kind == "land_play" or (link.kind == "land" and link.from_zone == "Hand"):
         return LAND_PLAY
     if link.kind == "mana" and link.land_source and not link.back_face:
@@ -146,6 +157,17 @@ def link_word(link: ManaLink) -> str:
         return OPPONENT_TURN
     if link.x or link.open_count or (link.amount is None and not link.counted):
         return X_AMOUNT
+    if link.kind == "token":
+        # a mana token (the design's 2.4): one that spends itself held as a stock,
+        # one that stays a source of mana; restricted, symmetric, combat-only and
+        # X tokens keep the words above
+        if link.net is None and link.basic:
+            return LANDER
+        if link.creature and link.spends_itself:
+            return CREATURE_TOKEN
+        if link.lands_lost:
+            return TOKEN_LANDS
+        return ""
     if link.kind == "mana" and not link.repeatable:
         # a ritual (the design's 2.5): a one-shot mana link a spell delivers, as
         # the run held its turns out
@@ -180,8 +202,10 @@ class _Shares:
             for cell in cells.values()
         )
         self.board = str(data["meta"]["boards"][board.name])
+        self.reaches = board.reaches
         self.statuses: set[str] = set()
         self.beyond = False
+        self.stock = False
 
     def _cell(self, turn: int, k: int) -> Mapping[str, Any]:
         """The cell of own turn ``turn`` for ``k`` extra: the row whose shares run
@@ -211,6 +235,50 @@ class _Shares:
             self.statuses.add(STATED)
         self.statuses.add(self.board)
         return sum(self._cell(turn, k)["shares"][:k])
+
+    def _spent(self, turn: int, held: float) -> float:
+        """Of ``held`` extra mana held on own turn ``turn``, the mana spent: the
+        whole rows' ``sum over j = 1..n of share_j(turn, k = n)`` for n = min(held,
+        3), a fractional held read between the two whole rows (stated); past the
+        widest row the rest is held, unspent that turn (the fourth extra mana and
+        beyond, unmeasured)."""
+        if held <= 0:
+            return 0.0
+        if held > self.widest:
+            self.beyond = True
+            held = float(self.widest)
+        low = math.floor(held)
+        below = self(turn, low) if low else 0.0
+        if low == held:
+            return below
+        return below + (held - low) * (self(turn, low + 1) - below)
+
+    def held(self, made: Sequence[tuple[int, float]]) -> float:
+        """Mana tokens that spend themselves (the design's 2.4): ``made`` the mana
+        in them made on each own turn, per game; each is spent on the first turn
+        its mana has a use. The expected held mana carried from turn to turn (in
+        the games that reach the next turn, ``Board.reaches``) spends
+        :meth:`_spent` on each turn; what had a use is that spending, in every
+        game. Stated: the held turns are independent, and the stock is the
+        expected held count."""
+        adds: dict[int, float] = {}
+        for turn, mana in made:
+            adds[turn] = adds.get(turn, 0.0) + mana
+        if not adds:
+            return 0.0
+        self.stock = True
+        self.statuses.add(STATED)
+        used = carried = 0.0
+        for turn in range(min(adds), len(self.reaches)):
+            reach = self.reaches[turn]
+            if reach <= 0:
+                break
+            stock = carried + adds.get(turn, 0.0)
+            spent = reach * self._spent(turn, stock / reach)
+            used += spent
+            after = self.reaches[turn + 1] if turn + 1 < len(self.reaches) else 0.0
+            carried = (stock - spent) * after / reach
+        return used
 
 
 class _RitualShares:
@@ -291,7 +359,8 @@ def link_used(
     if word:
         return 0.0, word
     shares = _share_of(link, board)
-    got = mi.link_mana(link, card, board, share=shares)
+    held = shares.held if isinstance(shares, _Shares) else None
+    got = mi.link_mana(link, card, board, share=shares, held=held)
     if note is not None and got:
         for status in shares.statuses | _asked_status(link) | _counted_status(link):
             note(status)
@@ -299,6 +368,8 @@ def link_used(
         return got, FOURTH
     if got and is_ritual(link):
         return got, POOLED
+    if got and isinstance(shares, _Shares) and shares.stock:
+        return got, HELD
     if got and _arrives_untapped(link):
         return got, ARRIVAL
     return got, ""
@@ -341,9 +412,11 @@ def mana_with_a_use(
     if read:
         _scored, total = mi.links_combined(
             read,
-            lambda link: mi.link_mana(link, card, board, deck=deck, share=share(link)),
+            lambda link: mi.link_mana(
+                link, card, board, deck=deck, share=share(link), held=shares.held
+            ),
             lambda link: mi.link_once_and_again(
-                link, card, board, deck=deck, share=share(link)
+                link, card, board, deck=deck, share=share(link), held=shares.held
             ),
             board,
         )
@@ -356,6 +429,8 @@ def mana_with_a_use(
             left.append((FOURTH, ""))
         if rituals.statuses:
             left.append((POOLED, ""))
+        if shares.stock:
+            left.append((HELD, ""))
         if any(_arrives_untapped(link) for link in read):
             left.append((ARRIVAL, ""))
     return ManaUsed(
