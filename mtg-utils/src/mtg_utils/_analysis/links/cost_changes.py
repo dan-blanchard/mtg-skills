@@ -420,22 +420,222 @@ NO_COST_EFFECTS: frozenset[str] = frozenset(
 )
 
 #: The cost keywords read here, each by its own rule: what it does to the cost.
+#: Offering and emerge reduce a total cost by a sacrificed permanent's mana value
+#: (the coordinator's G184 on odd offer 4): a reduction, with what it sacrifices.
 KEYWORD_READS: dict[str, tuple[str, str]] = {
     "Affinity": ("reduce", "702.41a"),
     "Undaunted": ("reduce", "702.125a"),
+    "Offering": ("reduce", "702.48a"),
+    "Emerge": ("reduce", "702.119a"),
     "Convoke": ("pay_instead", "702.51a"),
     "Delve": ("pay_instead", "702.66a"),
     "Improvise": ("pay_instead", "702.126a"),
 }
 
-#: The cost keywords left with a reason.
+#: The keywords that bear on a cost but change no cost of this family, each with
+#: why: an alternative cost (CR 118.9), an additional cost (CR 118.8), and three
+#: others.
 UNREAD_COST_KEYWORDS: dict[str, str] = {
-    "Emerge": "an alternative cost whose total is reduced (CR 702.119a): "
-    "with card_alt_costs",
+    "Bestow": "an alternative cost (CR 118.9)",
+    "Blitz": "an alternative cost (CR 118.9)",
+    "Cleave": "an alternative cost (CR 118.9)",
+    "CommanderNinjutsu": "an alternative cost (CR 118.9)",
+    "Dash": "an alternative cost (CR 118.9)",
+    "Disguise": "an alternative cost (CR 118.9)",
+    "Disturb": "an alternative cost (CR 118.9)",
+    "Escape": "an alternative cost (CR 118.9)",
+    "Evoke": "an alternative cost (CR 118.9)",
+    "Flashback": "an alternative cost (CR 118.9)",
+    "Foretell": "an alternative cost (CR 118.9)",
+    "Freerunning": "an alternative cost (CR 118.9)",
+    "Harmonize": "an alternative cost (CR 118.9)",
+    "Impending": "an alternative cost (CR 118.9)",
+    "JumpStart": "an alternative cost (CR 118.9)",
+    "Madness": "an alternative cost (CR 118.9)",
+    "Mayhem": "an alternative cost (CR 118.9)",
+    "Megamorph": "an alternative cost (CR 118.9)",
+    "Miracle": "an alternative cost (CR 118.9)",
+    "Morph": "an alternative cost (CR 118.9)",
+    "Mutate": "an alternative cost (CR 118.9)",
+    "Ninjutsu": "an alternative cost (CR 118.9)",
+    "Overload": "an alternative cost (CR 118.9)",
+    "Plot": "an alternative cost (CR 118.9)",
+    "Prototype": "an alternative cost (CR 118.9)",
+    "Prowl": "an alternative cost (CR 118.9)",
+    "Retrace": "an alternative cost (CR 118.9)",
+    "Sneak": "an alternative cost (CR 118.9)",
+    "Spectacle": "an alternative cost (CR 118.9)",
+    "Surge": "an alternative cost (CR 118.9)",
+    "Suspend": "an alternative cost (CR 118.9)",
+    "Warp": "an alternative cost (CR 118.9)",
+    "WebSlinging": "an alternative cost (CR 118.9)",
+    "Bargain": "an additional cost (CR 118.8)",
+    "Buyback": "an additional cost (CR 118.8)",
+    "Casualty": "an additional cost (CR 118.8)",
+    "Conspire": "an additional cost (CR 118.8)",
+    "Entwine": "an additional cost (CR 118.8)",
+    "Escalate": "an additional cost (CR 118.8)",
+    "Kicker": "an additional cost (CR 118.8)",
+    "Offspring": "an additional cost (CR 118.8)",
+    "Replicate": "an additional cost (CR 118.8)",
+    "Splice": "an additional cost (CR 118.8)",
+    "Spree": "an additional cost (CR 118.8)",
+    "Squad": "an additional cost (CR 118.8)",
+    "Tiered": "an additional cost (CR 118.8)",
     "Assist": "another player pays part of the cost (CR 702.132a): no change",
+    "Fuse": "casting both halves pays both mana costs: no change of either",
+    "Waterbend": "a cost part of which may be paid by tapping, by its own rule",
 }
 
-#: What a "rather than pay that mana" keyword spends, from its rule.
+#: The keywords that change no cost: every other keyword phase's card data and
+#: schema name (the roster gate: a new keyword fails until it is classified).
+NO_COST_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "Absorb",
+        "Afflict",
+        "Afterlife",
+        "Amplify",
+        "Annihilator",
+        "Ascend",
+        "Augment",
+        "Awaken",
+        "Backup",
+        "Banding",
+        "BandsWithOther",
+        "Battlecry",
+        "Bloodthirst",
+        "Bushido",
+        "Cascade",
+        "Champion",
+        "Changeling",
+        "Cipher",
+        "Companion",
+        "Compleated",
+        "Craft",
+        "Crew",
+        "CumulativeUpkeep",
+        "Cycling",
+        "Daybound",
+        "Deathtouch",
+        "Decayed",
+        "Defender",
+        "Demonstrate",
+        "Dethrone",
+        "Devoid",
+        "Devour",
+        "DoubleStrike",
+        "DoubleTeam",
+        "Dredge",
+        "Echo",
+        "Embalm",
+        "Enchant",
+        "Encore",
+        "Enlist",
+        "Epic",
+        "Equip",
+        "Eternalize",
+        "Evolve",
+        "Exalted",
+        "Exploit",
+        "Explore",
+        "Extort",
+        "Fabricate",
+        "Fading",
+        "Fear",
+        "Firebending",
+        "FirstStrike",
+        "Flanking",
+        "Flash",
+        "Flying",
+        "ForMirrodin",
+        "Fortify",
+        "Frenzy",
+        "Gift",
+        "Graft",
+        "Gravestorm",
+        "Haste",
+        "Haunt",
+        "Hexproof",
+        "HexproofFrom",
+        "Hideaway",
+        "Horsemanship",
+        "Increment",
+        "Indestructible",
+        "Infect",
+        "Ingest",
+        "Intimidate",
+        "JobSelect",
+        "Landwalk",
+        "LevelUp",
+        "Lifelink",
+        "LivingMetal",
+        "LivingWeapon",
+        "Melee",
+        "Menace",
+        "Mentor",
+        "Mobilize",
+        "Modular",
+        "MoreThanMeetsTheEye",
+        "Myriad",
+        "Nightbound",
+        "Outlast",
+        "Paradigm",
+        "Partner",
+        "Persist",
+        "Phasing",
+        "Poisonous",
+        "Protection",
+        "Provoke",
+        "Prowess",
+        "Rampage",
+        "Ravenous",
+        "Reach",
+        "ReadAhead",
+        "Rebound",
+        "Reconfigure",
+        "Recover",
+        "Reinforce",
+        "Renown",
+        "Riot",
+        "Ripple",
+        "Saddle",
+        "Scavenge",
+        "Shadow",
+        "Shroud",
+        "Skulk",
+        "Soulbond",
+        "Soulshift",
+        "Specialize",
+        "SplitSecond",
+        "StartYourEngines",
+        "StartingIntensity",
+        "Station",
+        "Storied",
+        "Storm",
+        "Sunburst",
+        "Teamwork",
+        "TotemArmor",
+        "Toxic",
+        "Training",
+        "Trample",
+        "TrampleOverPlaneswalkers",
+        "Transfigure",
+        "Transmute",
+        "Tribute",
+        "Typecycling",
+        "Undying",
+        "Unearth",
+        "Unknown",
+        "Unleash",
+        "Vanishing",
+        "Vigilance",
+        "Ward",
+        "Wither",
+    }
+)
+
+#: What a "rather than pay that mana" keyword spends, from its rule, and what an
+#: offering or emerge sacrifices.
 KEYWORD_SPENDS: dict[str, str] = {
     "Convoke": "untapped_creature",
     "Delve": "graveyard_card",
@@ -473,7 +673,8 @@ class CostLink:
     #: Generic mana a unit (``None`` with none).
     amount: int | None = None
     shards: tuple[str, ...] = ()
-    #: ``fixed``, ``counted`` ("for each"), ``spent`` (a keyword's things paid).
+    #: ``fixed``, ``counted`` ("for each"), ``spent`` (a keyword's things paid),
+    #: ``sacrificed`` (a sacrificed permanent's mana value: offering, emerge).
     amount_kind: str = "fixed"
     counts: str = ""
     floor: int | None = None
@@ -868,14 +1069,23 @@ def _keyword_links(card: dict) -> tuple[CostLink, ...]:
             if key not in KEYWORD_READS:
                 continue
             direction, rule = KEYWORD_READS[key]
-            counts = ""
+            counts, kind, spends = "", "counted", KEYWORD_SPENDS.get(str(key), "")
             if key == "Affinity" and isinstance(data, dict):
-                kinds = [
-                    w for w in data.get("type_filters") or () if isinstance(w, str)
-                ]
-                counts = f"ObjectCount:You:{'+'.join(kinds) or 'any'}"
+                counts = f"ObjectCount:You:{_record_kinds(data)}"
             elif key == "Undaunted":
                 counts = "Opponents"
+            elif key in _SACRIFICED:
+                # "As an additional cost … you may sacrifice a [quality]
+                # permanent … reduced by the sacrificed permanent's mana cost"
+                # (CR 702.48a); emerge's "reduced by … the sacrificed
+                # creature's mana value" (CR 702.119a)
+                kind, counts = "sacrificed", "SacrificedManaValue"
+                quality = (
+                    _record_kinds(data.get("sacrifice_filter") or {})
+                    if isinstance(data, dict)
+                    else str(data or "any")
+                )
+                spends = f"sacrifice:{quality}"
             out.append(
                 CostLink(
                     card=str(record.get("name") or name),
@@ -884,15 +1094,58 @@ def _keyword_links(card: dict) -> tuple[CostLink, ...]:
                     what="itself",
                     whose="yours",
                     direction=direction,
-                    amount=1 if direction == "reduce" else None,
-                    amount_kind="counted" if direction == "reduce" else "spent",
+                    amount=1 if kind == "counted" and direction == "reduce" else None,
+                    amount_kind=kind if direction == "reduce" else "spent",
                     counts=counts,
-                    spends=KEYWORD_SPENDS.get(str(key), ""),
+                    spends=spends,
+                    optional=key in _SACRIFICED,
+                    narrowed=("AlternativeCost:Emerge",) if key == "Emerge" else (),
                     lasts="keyword",
                     delivery="keyword",
                 )
             )
+        strive = _strive_link(record, name)
+        if strive is not None:
+            out.append(strive)
     return tuple(out)
+
+
+#: The keywords that reduce a total cost by a sacrificed permanent's mana value.
+_SACRIFICED: frozenset[str] = frozenset({"Offering", "Emerge"})
+
+
+def _record_kinds(data: dict) -> str:
+    """A phase record's keyword filter's card types and subtypes, joined."""
+    words = [
+        w if isinstance(w, str) else str(next(iter(w.values())))
+        for w in data.get("type_filters") or ()
+        if isinstance(w, str | dict) and w
+    ]
+    return "+".join(words) or "any"
+
+
+def _strive_link(record: dict, name: str) -> CostLink | None:
+    """Strive (an ability word, CR 207.2c): "This spell costs [cost] more to cast
+    for each target beyond the first", the phase record's ``strive_cost`` — a
+    raise of the card's own spell (CR 601.2f), counted by its extra targets."""
+    cost = record.get("strive_cost")
+    if not isinstance(cost, dict):
+        return None
+    generic = cost.get("generic")
+    return CostLink(
+        card=str(record.get("name") or name),
+        rule="601.2f",
+        verb="Strive",
+        what="itself",
+        whose="yours",
+        direction="raise",
+        amount=generic if isinstance(generic, int) else None,
+        shards=tuple(str(s) for s in cost.get("shards") or ()),
+        amount_kind="counted",
+        counts="TargetsBeyondFirst",
+        lasts="its_cast",
+        delivery="static",
+    )
 
 
 @card_read("cost_links")

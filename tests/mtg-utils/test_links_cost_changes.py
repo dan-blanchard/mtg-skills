@@ -12,10 +12,13 @@ import pytest
 from mtg_utils import commander_cost
 from mtg_utils._analysis.links.cost_changes import (
     EFFECT_READS,
+    KEYWORD_READS,
     NO_COST_EFFECTS,
+    NO_COST_KEYWORDS,
     NO_COST_STATIC_MODES,
     STATIC_READS,
     UNREAD_COST_EFFECTS,
+    UNREAD_COST_KEYWORDS,
     UNREAD_COST_STATIC_MODES,
     CostLink,
     card_cost_links,
@@ -29,7 +32,8 @@ from mtg_utils._analysis.links.labels import (
 from mtg_utils._card_ir.mirror import EFFECT_VARIANTS
 from mtg_utils.testkit import test_card
 
-_SCHEMA = Path(__file__).parents[1] / "fixtures" / "phase_mirror_schema.json"
+_FIXTURES = Path(__file__).parents[1] / "fixtures"
+_SCHEMA = _FIXTURES / "phase_mirror_schema.json"
 
 
 def _links(name: str) -> tuple[CostLink, ...]:
@@ -175,3 +179,46 @@ def test_the_zone_a_spell_is_cast_from_narrows_it():
     # "Spells you cast from your graveyard cost {1} less to cast"
     link = next(x for x in _links("Gravebreaker Lamia") if x.what == "spells")
     assert "From:Graveyard" in link.narrowed
+
+
+def test_every_keyword_is_classified():
+    # the keyword roster is a gate: every keyword phase's schema names and every
+    # keyword on a snapshot card's phase record is read, unread with a reason,
+    # or no cost change, so a new cost keyword fails until it is classified
+    read, unread = set(KEYWORD_READS), set(UNREAD_COST_KEYWORDS)
+    assert not read & unread
+    assert not read & NO_COST_KEYWORDS
+    assert not unread & NO_COST_KEYWORDS
+    schema = json.loads(_SCHEMA.read_text())["variants"]
+    named = set(schema["keywords"]) | set(schema["keyword"])
+    cards = json.loads((_FIXTURES / "card_snapshot.json").read_text())["cards"]
+    for entry in cards.values():
+        for record in entry.get("phase_records") or ():
+            for keyword in record.get("keywords") or ():
+                named.add(next(iter(keyword)) if isinstance(keyword, dict) else keyword)
+    assert named <= read | unread | NO_COST_KEYWORDS
+
+
+@pytest.mark.parametrize(
+    ("name", "verb", "spends"),
+    [
+        ("Patron of the Kitsune", "Offering", "sacrifice:Fox"),
+        ("Elder Deep-Fiend", "Emerge", "sacrifice:Creature"),
+    ],
+)
+def test_a_sacrifice_reduces_the_total_cost(name, verb, spends):
+    # offering (CR 702.48a) and emerge (CR 702.119a): the total cost reduced by
+    # the sacrificed permanent's mana value (the coordinator's G184)
+    link = _one(name)
+    assert (link.verb, link.what, link.direction) == (verb, "itself", "reduce")
+    assert (link.amount_kind, link.counts) == ("sacrificed", "SacrificedManaValue")
+    assert link.spends == spends
+    assert discounts_itself(link)
+
+
+def test_strive_raises_its_own_cost_per_extra_target():
+    link = _one("Ajani's Presence")
+    assert (link.verb, link.what, link.direction) == ("Strive", "itself", "raise")
+    assert (link.amount, link.shards) == (2, ("White",))
+    assert link.counts == "TargetsBeyondFirst"
+    assert not discounts_itself(link)
