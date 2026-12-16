@@ -34,6 +34,11 @@ where a count or an offer is made.
   opponent's graveyard or keeps them from one, exiles cards from your own
   graveyard, and puts your graveyard's cards back into your library (the
   graveyard-moves family). Nothing reads them yet.
+* :func:`reduces_your_costs`, :func:`discounts_itself`, :func:`taxes_opponents`
+  and :func:`pays_instead` — the ways a card's own text lowers what your other
+  spells or abilities cost, lowers its own cost, raises what an opponent's cost,
+  and lets a cost be paid by tapping or exiling things (the cost-change family).
+  Nothing reads them yet.
 * :func:`gains_cards` / :func:`gain_links`,
   :func:`gains_cards_by_own_target` / :func:`own_target_gain_links` and
   :func:`selects_cards` / :func:`select_links` — the ways a card's own text
@@ -73,6 +78,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection
 from typing import TYPE_CHECKING
 
+from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
 from mtg_utils._analysis.links.deaths import (
     SACRIFICE_EVENTS,
@@ -757,6 +763,42 @@ def refills_library(link: GraveyardLink) -> bool:
     library (``may_refill_yours``: Gaea's Blessing, Feldon's Cane, Emrakul, the
     Aeons Torn's shuffle)."""
     return link.event == "leaves" and link.may_refill_yours
+
+
+#: What a cost link changes for spells or abilities other than the card's own.
+_OTHERS: tuple[str, ...] = ("spells", "abilities", "ability:", "action:")
+
+
+def reduces_your_costs(link: CostLink) -> bool:
+    """Whether a cost link lowers what your OTHER spells or abilities cost, by a
+    static while the card is out or an effect that can repeat: yours alone, or
+    every player's, yours among them (Ruby Medallion, Goblin Electromancer,
+    Training Grounds; Helm of Awakening; Hardened Berserker's attack)."""
+    return (
+        link.direction == "reduce"
+        and link.whose in ("yours", "each")
+        and link.what.startswith(_OTHERS)
+        and (link.delivery == "static" or link.repeatable)
+    )
+
+
+def discounts_itself(link: CostLink) -> bool:
+    """Whether a cost link lowers the card's own spell or its own ability's
+    activation (Blasphemous Act, affinity, undaunted; Boseiju's channel)."""
+    return link.direction == "reduce" and link.what in ("itself", "its_ability")
+
+
+def taxes_opponents(link: CostLink) -> bool:
+    """Whether a cost link raises what an opponent's spells or abilities cost, or
+    sets a floor on them: theirs alone, or every player's (Aura of Silence;
+    Thalia, Guardian of Thraben; Trinisphere)."""
+    return link.direction in ("raise", "minimum") and link.whose in ("theirs", "each")
+
+
+def pays_instead(link: CostLink) -> bool:
+    """Whether a cost link lets part of a spell's total cost be paid by tapping or
+    exiling things rather than mana (convoke, delve, improvise)."""
+    return link.direction == "pay_instead"
 
 
 def pays_off_your_sacrifice(wait: DeathWait) -> bool:
