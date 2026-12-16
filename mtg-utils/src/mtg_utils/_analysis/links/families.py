@@ -95,6 +95,7 @@ from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
+from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
@@ -775,7 +776,7 @@ def unit_row(
     tree: ConceptTree, ti: int, idx: int, unit: AbilityUnit, *, is_face: bool
 ) -> dict:
     node = unit.node
-    desc = str(getattr(node, "description", "") or "")
+    desc = unit_text.phase_description(node)
     mark = CR_MARK.match(desc)
     aff = getattr(node, "affected", None)
     moves = []
@@ -817,14 +818,7 @@ def unit_row(
         "moves": moves,
         "cr": mark.group(1) if mark else "",
         "built": not desc,
-        "parked": [
-            [
-                str(getattr(n, "name", "") or ""),
-                str(getattr(n, "description", "") or "")[:120],
-            ]
-            for n in unit.iter_typed()
-            if tag_of(n) == "Unimplemented"
-        ],
+        "parked": unit_text.parked_clauses(unit),
         "conditions": 0,
         "waits": [
             [w.event, w.whose]
