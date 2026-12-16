@@ -146,14 +146,34 @@ def test_a_board_with_no_measured_stay_carries_each_bodys_total(name, board):
     assert "carried total" in reading.marks
 
 
-def test_a_measured_stay_switches_a_boards_own_reading_on_by_data():
-    """The switch is the board's data, not its name: Commander given limited's
-    stay per copy reads its own arrival and reach, no longer limited's total."""
+def test_another_familys_stay_does_not_switch_the_carry():
+    """Fix round 2: the switch is this number's inputs file, not
+    ``Board.stay_by_copy`` (other families own it): Commander given limited's
+    stay per copy still carries limited's total."""
     card = test_card("Shivan Dragon")
     measured = dataclasses.replace(COMMANDER, stay_by_copy=LIMITED.stay_by_copy)
     reading = presence(card, measured)
+    assert reading.value == presence(card, LIMITED).value
+    assert "carried total" in reading.marks
+
+
+def test_a_body_stay_written_into_the_file_switches_a_boards_reading_on(
+    monkeypatch,
+):
+    """With the inputs file marking Commander measured, Commander reads its own
+    arrival and reach, no longer limited's total."""
+    data = body_presence_input()
+    meta = {
+        **data["meta"],
+        "boards": {**data["meta"]["boards"], "commander": "measured"},
+    }
+    monkeypatch.setattr(
+        body_presence, "body_presence_input", lambda: {**data, "meta": meta}
+    )
+    card = test_card("Shivan Dragon")
+    reading = presence(card, COMMANDER)
     assert reading.value != presence(card, LIMITED).value
-    assert reading.status == "carried"
+    assert reading.status == "measured"
     assert "carried total" not in reading.marks
 
 

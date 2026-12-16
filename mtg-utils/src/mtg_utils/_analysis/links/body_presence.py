@@ -20,13 +20,13 @@ the copy's chance of being out at the end of own turn ``t``
 times the share of games that reach ``t``). The game's length is counted ONCE,
 in ``w``: the rent is solved with the stay ``s`` alone (the file's README).
 GROSS of the creature's other text (the owner's decision 4); an association,
-deck and pilot held (never a cause); measured on limited. On a board with no
-measured stay per copy (:func:`has_measured_stay`: Brawl and Commander today)
-the value is the measured board's, marked ``carried`` (the owner's decision of
-2026-12-15, "Carry each body's total"); a measured stay there switches its own
-reading on by data. Its parts by the status of the rate cell each turn reads
-(:attr:`Presence.parts`: held, thin, stated, and the stated tail past turn 12)
-are kept apart.
+deck and pilot held (never a cause); measured on limited. On a board this
+number's inputs file does not mark measured (:func:`has_measured_stay`: Brawl
+and Commander today) the value is the measured board's, marked ``carried``
+(the owner's decision of 2026-12-15, "Carry each body's total"); a body stay
+measured there, written into the file, switches its own reading on. Its parts
+by the status of the rate cell each turn reads (:attr:`Presence.parts`: held,
+thin, stated, and the stated tail past turn 12) are kept apart.
 
 Read by nothing: no lane, number, need page or swap reads it. The token count's
 tokens are not bodies here: a made token's presence is slice 5's, through its
@@ -60,6 +60,8 @@ _NEITHER = "neither"
 _REACH = "reach"
 #: The side a card's own body is read on, and the opposing side (one FEWER).
 SIDES = ("yours", "theirs")
+#: The inputs file's status of a board whose bodies it measured.
+_MEASURED = "measured"
 #: The mark of a body that can't block and keeps its presence (fix round 2).
 CANT_BLOCK_MARK = "can't block: its blocking loss unread"
 
@@ -126,25 +128,28 @@ def board_status(board: Board) -> str:
 
 
 def has_measured_stay(board: Board) -> bool:
-    """Whether ``board`` carries a measured stay per seen copy
-    (``Board.stay_by_copy``: by class, mana value and cast turn): a fact of the
-    board's data, never of its name. A board with one reads a body on its own
-    arrival and stay; one without carries the measured board's total
+    """Whether this number's own inputs measure bodies on ``board``: the inputs
+    file's ``meta.boards`` entry for it is ``measured`` (fix round 2: the switch
+    is this file's, not ``Board.stay_by_copy``, which other families own, so a
+    stay per copy measured on Commander for another number does not bring back
+    the per-turn rents the owner declined). A board measured here reads a body
+    on its own arrival and stay; any other carries the measured board's total
     (:func:`read_on`)."""
-    return bool(board.stay_by_copy)
+    return board_status(board) == _MEASURED
 
 
 def measured_board() -> Board:
     """The board the rates were measured on (``meta.boards``' ``measured``
     entry, one of ``impact.BOARDS``)."""
     boards = body_presence_input()["meta"]["boards"]
-    (name,) = (name for name, status in boards.items() if status == "measured")
+    (name,) = (name for name, status in boards.items() if status == _MEASURED)
     return BOARDS[name]
 
 
 def read_on(board: Board) -> Board:
-    """The board a body's presence is computed on: ``board`` itself where it
-    has a measured stay per copy (:func:`has_measured_stay`); else the measured
+    """The board a body's presence is computed on: ``board`` itself where this
+    number's inputs measure bodies on it (:func:`has_measured_stay`); else the
+    measured
     board, so a body carries its whole measured total there (the owner's
     decision of 2026-12-15, "Carry each body's total": on Brawl and Commander
     a body is worth what it is worth on limited, computed on limited's arrival
