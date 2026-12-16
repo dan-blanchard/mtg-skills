@@ -37,8 +37,16 @@ apart, marked inferred: the number gives both parts the curve's status, which th
 registry's read first carried onto the inferred term, showing it as measured on limited:
 the review's D, fixed in the read);
 points of win chance (`body_presence.presence`), with haste's arrival-turn attack apart in
-one opponent's life points. Arrivals (the arrivals number, another branch) has its unit
-string and no row yet. Each family's row names its units (`Family.units`), pinned by a test
+one opponent's life points; arrivals (`arrivals_impact.arrivals`: events, creatures and
+noncreatures, yours and theirs apart), with the arriving creatures' presence beside them
+in points of win chance, never added (the owner's decision 6); permanents removed
+(noncreature) (`noncreature_impact.permanents_removed`: by side and kind, events), in the
+removal row beside its creatures, with the artifact and enchantment creatures those
+links take in creatures removed and the removal number's own links' noncreature reading
+as parts labelled "alternative to its creature", never added to its creature (the
+removal number's own figures keep `unrecorded`: the count's statuses are its own). The
+two numbers merged to main while this slice was open, their rows in the kit's worker;
+the rebase ported them to the registry, one declaration each. Each family's row names its units (`Family.units`), pinned by a test
 one family at a time.
 
 **What it does NOT do.** It adds nothing up and converts nothing: no record has a field
@@ -61,6 +69,12 @@ clauses through `_card_ir/unit_text.py`, so no code under `_analysis/links` read
 clause's text (the tree guard).
 
 **The proof.**
+- After the rebase over main `21bbbfe5` (the two numbers' rows ported): a clone of main's new
+  baseline `b89d7829` (its rows made by main's kit at `21bbbfe5`), its rows remade by this
+  branch's kit: 35,447 rows, byte for byte main's once decompressed (sha256 `1daa7d01…2608`
+  both); `deck-tune` of main `21bbbfe5` and of this branch on the same three precons: the
+  JSON identical (8 swaps each), and with `--values` the result is the same but the
+  `values` block (arrivals and noncreature removals among its columns).
 - Coverage rows: a clone of the baseline dump `bd63a37f` (main `dc6b44ce`), its rows
   remade by the moved registry (`proof-kit coverage-rows`): 35,447 rows, byte for byte the
   baseline's once decompressed (sha256 `40383549…563a` both; again on the final commit),

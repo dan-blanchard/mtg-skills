@@ -142,13 +142,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 - **The value readout: what slice R1 left (ADR-0073's amendment "the value readout").**
   `deck-tune --values` prints each family's number in its own unit, gating nothing. Left:
-  the arrivals number and the count of noncreature removals (two other branches) each join
-  as ONE `Family` row with its `read` in `_analysis/links/families.py`; the mana and card
+  the mana and card
   numbers read the board's stated deck, not the deck's own lands (`ManaDeck`, `DrawDeck`);
   the removal, mana-made and token numbers record no status (`unrecorded`, the entry
   above); the table cell of a family with links and no figure (an unsized counterspell, the
   enters family) is blank: show its word or "—"; a removal card whose own side mixes a
-  picked target and a real loss (a kill with a sacrifice) reads plain "yours"; the
+  picked target and a real loss (a kill with a sacrifice) reads plain "yours"; a kill of
+  any permanent (Vindicate) shows ten noncreature parts labelled an alternative (five kinds
+  on each side), a long table cell: a compact form is the table's to choose; the
   readout runs `card_row` and every family's number per card, nothing persisted (Abzan
   Armor's tune took 76 s with `--values` and 81 s without, each on a cleared write-back
   cache: no cost seen yet); deck-forge shows none of it yet. The coverage
