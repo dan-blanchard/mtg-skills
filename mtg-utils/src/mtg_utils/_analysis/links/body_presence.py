@@ -352,7 +352,10 @@ NO_LIFE_INFECT = (
 )
 #: The marks of an arrival-turn attack.
 TRAMPLE_MARK = "trample: a blocked attack read as no damage (stated)"
-MENACE_MARK = "menace: its kind's blocked share (stated)"
+MENACE_MARK = "menace: its own measured blocked row"
+FLYING_MENACE_MARK = (
+    "flying and menace: the smaller of its two measured blocked rows (stated rule)"
+)
 LIFE_UNIT_MARK = "life points of one opponent, priced by the value layer"
 DASH_MARK = "dash: its haste is the grants family's, not read here"
 #: A kind's first word in the file's blocked rows: a body of neither flying nor
@@ -397,6 +400,21 @@ def arrived(card: dict, board: Board) -> float:
     )
 
 
+def attack_row(kind: str, body: CreatureBody) -> tuple[str, tuple[str, ...]]:
+    """The inputs file's blocked row an attacker reads, and its marks: its
+    kind's (:func:`blocked_row`), or with printed menace the file's own measured
+    menace row; a flier with menace reads the smaller of the two shares (a rule
+    stated by the coordinator's G190, the more evasive row)."""
+    row = blocked_row(kind)
+    if _MENACE not in body.keywords:
+        return row, ()
+    if not body.flying:
+        return _MENACE, (MENACE_MARK,)
+    rows = body_presence_input()["blocked"]["rows"]
+    smaller = min((row, _MENACE), key=lambda r: float(rows[r]["share"]))
+    return smaller, (FLYING_MENACE_MARK,)
+
+
 def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     """Haste's arrival-turn attack of ``card`` on ``board`` (:class:`ArrivalAttack`),
     or ``None`` where its body prints no haste (a granted or dashed haste is the
@@ -419,17 +437,15 @@ def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     power = (body.power or 0) - body.counters
     if power <= 0:
         return ArrivalAttack(0, STATED_FROM_MEASURED, reason=NO_ATTACK_POWER)
-    row = blocked_row(kind)
+    row, row_marks = attack_row(kind, body)
     blocked = float(body_presence_input()["blocked"]["rows"][row]["share"])
     strikes = 1 + (_DOUBLE in body.keywords)
     share = arrived(card, board)
-    marks = [LIFE_UNIT_MARK]
+    marks = [LIFE_UNIT_MARK, *row_marks]
     if board_status(board) != _MEASURED:
         marks.append("carried")
     if _TRAMPLE in body.keywords:
         marks.append(TRAMPLE_MARK)
-    if _MENACE in body.keywords:
-        marks.append(MENACE_MARK)
     return ArrivalAttack(
         life=share * board.attack_rate * (1 - blocked) * power * strikes,
         status=STATED_FROM_MEASURED,

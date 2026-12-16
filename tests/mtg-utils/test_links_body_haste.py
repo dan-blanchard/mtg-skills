@@ -17,6 +17,7 @@ import pytest
 from mtg_utils._analysis.links import body_presence
 from mtg_utils._analysis.links.body_presence import (
     DASH_MARK,
+    FLYING_MENACE_MARK,
     KIND_SOURCE,
     LIFE_UNIT_MARK,
     MENACE_MARK,
@@ -107,12 +108,23 @@ def test_trample_is_marked_not_raised():
     assert 0.886015 - _NEAR < attack.life < 0.886015 + _NEAR
 
 
-def test_menace_reads_its_kind_marked():
-    """A menace attacker reads its kind's blocked share, marked stated."""
+def test_menace_reads_its_own_measured_row():
+    """A menace attacker reads the file's measured menace row (0.137), not its
+    kind's (plain small 0.235): 0.83723 x 0.42 x (1 - 0.13723) x 2."""
     attack = arrival_attack(test_card("Broadside Bombardiers"), LIMITED)
     assert attack is not None
     assert MENACE_MARK in attack.marks
-    assert attack.blocked_row == "plain small"
+    assert attack.blocked_row == "menace"
+    assert 0.606763 - _NEAR < attack.life < 0.606763 + _NEAR
+
+
+def test_a_flier_with_menace_reads_the_smaller_row():
+    """Two-Headed Hellkite (5/5 flying, menace, haste): the smaller of its
+    kind's flying large share (0.1366) and the menace row's (0.1372)."""
+    attack = arrival_attack(test_card("Two-Headed Hellkite"), LIMITED)
+    assert attack is not None
+    assert FLYING_MENACE_MARK in attack.marks
+    assert attack.blocked_row == "flying large"
 
 
 def test_a_defender_does_not_attack():
