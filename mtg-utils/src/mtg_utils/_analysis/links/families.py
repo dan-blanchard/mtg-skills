@@ -121,10 +121,12 @@ CREATURES_REMOVED = "creatures removed"
 MANA_MADE = "mana made"
 #: The mana family's unit (ADR-0073, "Mana that had a use"): a land's tapped entry.
 MANA_WITH_A_USE = "mana that had a use"
-#: The cost-change number's unit (``cost_impact.mana_saved``): mana in the costs of
-#: spells and abilities cast, by part (saved on yours; paid by opponents under a tax;
-#: a raise on yours, negative), its own unit beside the two above, never added to them.
-MANA_IN_COSTS = "mana in costs"
+#: The cost-change number's unit (``cost_impact.mana_saved``, its own name), each part
+#: signed from your side: + saves you mana or costs the opponents (a tax on them), -
+#: saves the opponents mana or costs you (a tax on you). Its parts stay apart (what
+#: opponents save or pay is a part of its own), and it is never added to mana made or
+#: mana that had a use.
+MANA_SAVED = "mana saved (from your side)"
 #: The card number's unit (``draw_impact.cards_gained``): cards gained, net.
 CARDS = "cards"
 #: The token count's unit (``impact.bodies``).
@@ -147,7 +149,7 @@ UNITS: tuple[str, ...] = (
     CREATURES_REMOVED,
     MANA_MADE,
     MANA_WITH_A_USE,
-    MANA_IN_COSTS,
+    MANA_SAVED,
     CARDS,
     CREATURE_TOKENS,
     LIFE_POINTS,
@@ -436,7 +438,7 @@ def _cost_read(
     for f in fields(got):
         part = getattr(got, f.name)
         status = part.status if part.status in COST_STATUSES else None
-        out.append(Figure(f.name, part.value, MANA_IN_COSTS, status, part.why))
+        out.append(Figure(f.name, part.value, MANA_SAVED, status, part.why))
     return tuple(out)
 
 
@@ -553,7 +555,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "cost",
-        units=(MANA_IN_COSTS,),
+        units=(MANA_SAVED,),
         label="cost changes",
         built=lambda card, _side: cc.card_cost_links(card),
         # every link is read: a card's own discount at 0 with its word, "its own

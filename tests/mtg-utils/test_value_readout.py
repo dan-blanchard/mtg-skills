@@ -164,7 +164,7 @@ def test_each_family_declares_its_units():
     assert units["tokens"] == ("creature tokens",)
     assert units["life"] == ("life points",)
     assert units["counterspells"] == ("opposing spells stopped",)
-    assert units["cost changes"] == (fm.MANA_IN_COSTS,)
+    assert units["cost changes"] == ("mana saved (from your side)",)
     assert units["graveyard"] == ("cards moved from a graveyard",)
     assert units["creature body"] == ("points of win chance", "life points")
     assert units["enters"] == ()  # no number yet
@@ -200,6 +200,12 @@ def test_a_counterspells_inferred_stops_are_marked_inferred():
     assert parts["measured"].status == "measured"
     assert parts["inferred"].status == fm.INFERRED
     assert vr.MARKS[fm.INFERRED] in vr.LEGEND[1]
+
+
+def test_the_legend_explains_the_cost_numbers_sign():
+    assert any(
+        fm.MANA_SAVED in line and "+ saves you mana" in line for line in vr.LEGEND
+    )
 
 
 # ── nothing adds across units ────────────────────────────────────────────────────

@@ -199,6 +199,11 @@ LEGEND = (
         "number yet); no mark: measured."
     ),
     (
+        "mana saved (from your side), the cost changes: + saves you mana or costs the "
+        "opponents; - saves the opponents mana or costs you; each part apart (yours, "
+        "theirs, a tax on them, a tax on you)."
+    ),
+    (
         "not read: the card's abilities no number reads (the coverage query's "
         "classes); the JSON lists each with its words, and each family's words for "
         "what it leaves at 0."
