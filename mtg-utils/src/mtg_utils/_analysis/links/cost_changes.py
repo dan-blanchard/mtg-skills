@@ -1163,6 +1163,9 @@ def _keyword_links(card: dict) -> tuple[CostLink, ...]:
                     narrowed=("AlternativeCost:Emerge",) if key == "Emerge" else (),
                     lasts="keyword",
                     delivery="keyword",
+                    # the keyword's own key, as the other families name a
+                    # keyword's link (``deaths``: "<face>|kw:<keyword>")
+                    ability=f"{record.get('name') or name}|kw:{key}",
                 )
             )
         strive = _strive_link(record, name)

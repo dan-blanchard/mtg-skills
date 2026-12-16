@@ -22,6 +22,7 @@ from mtg_utils._analysis.links.cost_impact import (
     OWN_ARRIVAL_COMMANDER,
     OWN_ARRIVAL_UNPRICED,
     group,
+    link_status,
     mana_saved,
 )
 from mtg_utils._analysis.links.impact import (
@@ -172,3 +173,28 @@ def test_the_module_holds_no_number_but_zero_and_one():
         and not isinstance(node.value, bool)
     }
     assert numbers <= {0, 1}
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Ruby Medallion", ""),
+        ("Blasphemous Act", OWN_ARRIVAL_CAST_TURN),
+        ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
+        ("Frogmite", OWN_ARRIVAL_UNPRICED),
+        ("Training Grounds", ABILITIES_UNREAD),
+        ("Thalia, Guardian of Thraben", NO_OPPOSING_CASTS),
+        ("Animar, Soul of Elements", COUNTED),
+    ],
+)
+def test_a_links_status_word_is_read_off_its_facts(name, word):
+    # the word the coverage rows give a link the number leaves at 0
+    first = next(
+        x for x in card_cost_links(test_card(name)) if x.verb != "AbilityCostReduction"
+    )
+    assert link_status(first) == word
+
+
+def test_a_keyword_link_names_its_keyword():
+    (link,) = card_cost_links(test_card("Frogmite"))
+    assert link.ability == "Frogmite|kw:Affinity"

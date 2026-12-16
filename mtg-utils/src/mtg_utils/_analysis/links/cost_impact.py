@@ -351,6 +351,35 @@ def mana_saved(
     return ManaSaved(**{name: _sum(found) for name, found in best.items()})
 
 
+def link_status(link: CostLink) -> str:
+    """The word a link's number gives where it sizes the link at 0, read off the
+    link's facts alone (as ``life_impact.link_status``): its own arrival and where
+    that arrival is read; an ability's cost; an opponent's part; a counted amount;
+    a narrowing no cast group places; ``""`` for a link the number sizes."""
+    if link.what == "itself":
+        return _own_arrival(link).why[0]
+    if link.what.startswith(_ABILITIES):
+        return ABILITIES_UNREAD
+    if taxes_opponents(link) and not taxes_you(link):
+        return NO_OPPOSING_CASTS
+    if link.direction == "reduce" and link.whose not in ("yours", "each"):
+        return NO_GROUP
+    if _amount(link) is None:
+        return COUNTED if link.counts else NO_AMOUNT
+    if not group(link):
+        return NO_GROUP
+    return ""
+
+
+def link_parts(
+    card: dict, link: CostLink, board: Board, deck: Iterable[dict] | None = None
+) -> list[tuple[str, Part]]:
+    """One link's parts (:class:`ManaSaved`'s names) and their values on
+    ``board``: the per-link reading :func:`mana_saved` adds up, and the coverage
+    rows read."""
+    return _link_parts(card, link, board, list(deck) if deck is not None else None)
+
+
 def _link_parts(
     card: dict, link: CostLink, board: Board, deck: list[dict] | None
 ) -> list[tuple[str, Part]]:
@@ -404,5 +433,7 @@ __all__ = [
     "ManaSaved",
     "Part",
     "group",
+    "link_parts",
+    "link_status",
     "mana_saved",
 ]
