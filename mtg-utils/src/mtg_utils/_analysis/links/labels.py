@@ -43,11 +43,13 @@ where a count or an offer is made.
   card's own text counters another player's spell, does so outright and for
   good, counters an activated or triggered ability, and counters what targets
   a permanent or player of yours (the counter family). Nothing reads them yet.
-* :func:`reanimates`, :func:`returns_itself`, :func:`cheats_in` and
-  :func:`begins_in_play` — the ways a card's own text puts a card from a
-  graveyard onto the battlefield under your control, puts itself back from a
-  graveyard or exile, puts a card from your hand or library onto the
-  battlefield, and starts the game on it (the enters family). Nothing reads
+* :func:`reanimates`, :func:`returns_itself`, :func:`cheats_in`,
+  :func:`puts_from_library`, :func:`each_player_returns`,
+  :func:`returns_its_exile` and :func:`begins_in_play` — the ways a card's own
+  text puts a card from a graveyard onto the battlefield under your control,
+  puts itself back from a graveyard or exile, puts a card from your hand or
+  library onto the battlefield, has each player return cards, returns what its
+  own exile took, and starts the game on it (the enters family). Nothing reads
   them yet.
 * :func:`blinks` / :func:`card_blink_links`, :func:`blinks_others` and
   :func:`blinks_itself` (:data:`BLINK_KEY_VIEWS`) — the exiles that come
@@ -673,15 +675,47 @@ def returns_itself(link: EnterLink) -> bool:
 
 
 def cheats_in(link: EnterLink) -> bool:
-    """Whether an enter link puts a card other than this one from your hand or
-    library onto the battlefield under your control without casting it (CR 601.2:
-    Ghalta, Stampede Tyrant; Natural Order)."""
+    """Whether an enter link puts a card other than this one from your hand onto
+    the battlefield under your control without casting it (CR 601.2: Ghalta,
+    Stampede Tyrant; Sneak Attack). A put from your library is
+    :func:`puts_from_library` (the coordinator's G179)."""
     return (
-        bool({"hand", "library"} & set(link.from_zone.split("+")))
+        "hand" in link.from_zone.split("+")
         and link.zone_whose == "yours"
         and link.under == "you"
         and not link.itself
     )
+
+
+def puts_from_library(link: EnterLink) -> bool:
+    """Whether an enter link puts a card other than this one from your library
+    onto the battlefield under your control, by a search, a dig or a reveal
+    (Natural Order, Collected Company, Birthing Pod): it needs no card in hand
+    (the coordinator's G179: a view of its own)."""
+    return (
+        "library" in link.from_zone.split("+")
+        and link.zone_whose == "yours"
+        and link.under == "you"
+        and not link.itself
+    )
+
+
+def each_player_returns(link: EnterLink) -> bool:
+    """Whether an enter link has each player put cards onto the battlefield
+    under their own control (``under`` ``each``: Living Death, Exhume; CR
+    110.2a): you among them (the coordinator's G179: a view of its own, not
+    :func:`reanimates`)."""
+    return link.under == "each"
+
+
+def returns_its_exile(link: EnterLink) -> bool:
+    """Whether an enter link puts onto the battlefield under your control the
+    cards the card's own exile took (``named_by`` ``linked``: CR 607.2a, and for
+    a replacement's exile 607.2b and 614.14: Gisa, Glorious Resurrector; The
+    Darkness Crystal; Underworld Sentinel). Their own view: the cards never
+    reach a graveyard (the replacement exiles them instead, CR 614.1a), so they
+    are no reanimation by :func:`reanimates`' zone."""
+    return link.named_by == "linked" and link.under == "you"
 
 
 def begins_in_play(link: EnterLink) -> bool:
