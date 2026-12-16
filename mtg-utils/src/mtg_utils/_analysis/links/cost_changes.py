@@ -710,7 +710,11 @@ class CostLink:
     delivery: str = ""
     repeatable: bool = False
     #: The card's own discount as ``commander_cost.discount_from_node`` prices it
-    #: (``count:<types>`` / ``sum:<property>``, else its status).
+    #: (``count:<types>`` / ``sum:<property>``), else its status: ``unmodelled
+    #: (…)`` says only that ``commander_cost`` does not price this discount
+    #: (a condition, a fixed amount, a quantity it has no read for). The link
+    #: still carries its own ``amount``, ``counts`` and ``condition`` (Avatar of
+    #: Woe's conditional 6; Bedlam Reveler's ``ZoneCardCount``).
     self_read: str = ""
     conditional: bool = False
     own_condition: bool = False
