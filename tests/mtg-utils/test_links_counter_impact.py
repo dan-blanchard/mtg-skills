@@ -204,11 +204,12 @@ def test_an_unless_of_the_countered_spells_controller_is_no_condition():
 
 
 def test_a_condition_reads_the_one_condition_value_and_a_cast_elsewhere_none():
-    """Mechanics only: Counterspell's own link turned conditional, or cast
-    elsewhere."""
-    card = test_card("Counterspell")
+    """Mechanics only: Absorb (not measured; HARD mv 3's cell, carried) with its
+    link turned conditional, or cast elsewhere."""
+    card = test_card("Absorb")
     (link,) = card_countering_links(card)
-    curve = counter_impact.curve_of(card, "HARD", 2)
+    curve = counter_impact.curve_of(card, "HARD", 3)
+    assert curve.kind == "cell"
     plain, _ = link_parts(link, curve, "HARD", LIMITED)
     held, _ = link_parts(
         dataclasses.replace(link, conditional=True), curve, "HARD", LIMITED
@@ -219,6 +220,34 @@ def test_a_condition_reads_the_one_condition_value_and_a_cast_elsewhere_none():
     assert held.value == pytest.approx(plain.value * LIMITED.conditional)
     assert held.status == CARRIED
     assert gone.value == 0
+
+
+def test_a_conditional_counter_on_its_own_curve_takes_no_condition_value():
+    """The review of C1, G: "Counter target spell unless its controller pays
+    {2}. If a Dragon was beheld, counter that spell unless its controller pays
+    {4} instead." The "instead" link is conditional;
+    on the card's own curve its casts already hold how often the condition
+    held, so it reads its curve times the share, no 0.70 (0.483905 by hand)."""
+    card = test_card("Dispelling Exhale")
+    links = [link for link in card_countering_links(card) if link.conditional]
+    assert links
+    curve = counter_impact.curve_of(card, "SOFT", 2)
+    assert curve.kind == "own"
+    for link in links:
+        measured, _ = link_parts(link, curve, "SOFT", LIMITED)
+        assert 0.483905 - _TOL < measured.value < 0.483905 + _TOL
+        assert "the one condition value" not in measured.why
+
+
+def test_a_conditional_counter_on_the_pool_takes_the_condition_value():
+    """ "Choose one — • Counter target spell if it's blue. …": a conditional
+    counter mode, not measured, on MODAL's pooled curve: the pool's
+    opponent-turn casts 0.539380 x 0.554307 x the one condition value 0.70 =
+    0.209288 by hand."""
+    got = spells_stopped(test_card("Pyroblast"), LIMITED)
+    assert got.curve == "pooled"
+    assert 0.209288 - _TOL < got.measured.value < 0.209288 + _TOL
+    assert "the one condition value" in got.measured.why
 
 
 # ── the code holds no number of its own, and nothing reads the number ─────────

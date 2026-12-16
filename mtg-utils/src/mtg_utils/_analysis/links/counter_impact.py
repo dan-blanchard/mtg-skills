@@ -28,9 +28,10 @@ inferred share plus the own-turn casts times the own-turn inferred share. NO
 delivered share on top (the shares are per cast and hold the casts that
 failed); none for a cast elsewhere; the one condition value (``Board.conditional``)
 for a condition of the link's own or another player's decision that is no
-"unless" of the countered spell's controller (the measured shares hold the
-payments made, CR 118.12a). One cast stops at most one spell: a card reads its
-best counted link.
+"unless" of the countered spell's controller (the measured term is an outcome:
+a payment made is already a non-stop, CR 118.12a), on a carried curve only (a
+card's own curve holds how often its condition held). One cast stops at most
+one spell: a card reads its best counted link.
 
 COUNTED (in C1): a counter of another player's spell cast from the hand
 (HARD, SOFT, MODAL, and NARROWED where it is a creature counter,
@@ -255,7 +256,7 @@ def curve_of(card: dict, group: str, value: int) -> Curve:
     if own is not None:
         measured_as, found = own
         marks = () if measured_as == group else (f"measured as {measured_as}",)
-        return Curve(found["opp_casts"], found["own_casts"], "own", MEASURED_OWN, marks)
+        return Curve(found["opp_casts"], found["own_casts"], _OWN, MEASURED_OWN, marks)
     marks: tuple[str, ...] = ()
     if card.get("layout") in _TWO_FACED_LAYOUTS:
         marks = (TWO_FACED,)
@@ -330,17 +331,27 @@ _CREATURE = "Creature"
 _MANA_VALUE_FLOOR = "Cmc:GE:"
 
 
-def _chance(link: CounteringLink, board: Board) -> tuple[float, tuple[str, ...]]:
-    """None for a cast elsewhere; the one condition value for a condition of
-    its own or another player's decision that is not the "unless" the
-    countered spell's controller decides (its payments are in the measured
-    shares, CR 118.12a); else one, and no delivered share (A2.1)."""
+def _chance(
+    link: CounteringLink, curve: Curve, board: Board
+) -> tuple[float, tuple[str, ...]]:
+    """None for a cast elsewhere. An "unless" of the countered spell's
+    controller is no condition (CR 118.12a): the MEASURED term is an outcome,
+    an opposing permanent spell that never arrived, so a payment made is
+    already a non-stop and a condition value on top would count it twice. A
+    condition of the link's own, or another player's decision, takes the one
+    condition value on a carried curve (a cell's or the pool's casts are other
+    cards'), and none on the card's own curve, whose casts already hold how often
+    its condition held (the review of C1, G). No delivered share (A2.1)."""
     if link.cast_elsewhere:
         return 0, ("cast elsewhere",)
     decided = link.opponent_decides and not link.unless_cost
-    if link.conditional or decided:
+    if (link.conditional or decided) and curve.kind != _OWN:
         return board.conditional, ("the one condition value",)
     return 1, ()
+
+
+#: The curve kind of a card's own measured curve.
+_OWN = "own"
 
 
 def link_parts(
@@ -348,7 +359,7 @@ def link_parts(
 ) -> tuple[Part, Part]:
     """(MEASURED, INFERRED) of one counted link over ``curve``."""
     share = counter_input()["groups"][group]["stop_share_per_cast"]
-    chance, marks = _chance(link, board)
+    chance, marks = _chance(link, curve, board)
     opp = sum(curve.opp.values())
     own = sum(curve.own.values())
     status = CARRIED if marks else curve.status
