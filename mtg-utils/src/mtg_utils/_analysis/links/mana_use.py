@@ -95,9 +95,9 @@ RITUAL_CONDITION = "unsized: a ritual's mana under a condition: not in the table
 #: Mana a permanent or an ability adds once in any shape but a Treasure's own
 #: ability (a trigger, a granted or loyalty ability, a creature that spends
 #: itself, more than one mana, mana asked: Goldspan Dragon's granted "Sacrifice:
-#: add two"): the run's rituals are spells only (cast as an instant or a sorcery)
-#: and it counted a Treasure or Gold token, never a nontoken permanent that
-#: spends itself for mana. A permanent whose own ability is a Treasure's (Lotus
+#: add two"): the run's rituals are spells only (cast as an instant or a sorcery),
+#: and the run counted a Treasure, never a nontoken permanent that sacrifices itself
+#: for mana. A permanent whose own ability is a Treasure's (Lotus
 #: Petal) is read by the Treasure's stock (``mana_impact.spent_as_a_treasure``,
 #: G200), stated.
 ONE_SHOT = "unsized: one-shot mana a permanent adds: not in the table"

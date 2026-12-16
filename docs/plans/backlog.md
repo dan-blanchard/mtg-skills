@@ -87,16 +87,18 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `mana_use.mana_with_a_use` reads a repeatable source's net and a land put (from the next
   turn) at the measured `share_j(t, k = m)`, a ritual's net at its share pooled over
   adjacent turns to 2,000 turns, and Treasure and Gold makers' tokens as one held stock
-  (stated); read by the coverage row and the readout only. M2's known wrong: the stock is
-  the expected held count over every game (each use its own stock would read Big Score
-  0.954 / 1.139 against 0.904 / 1.087, Smothering Tithe 0.717 / 3.407 against 0.752 /
-  3.117: the owner's call); a ritual's share is all-or-nothing on its whole net; only an
-  opponent's draw is placed on their turn (an attack trigger on another player's turn is
-  held from your own); a creature token sacrificed for mana (31 played cards, 0.122%) and
-  one-shot mana a permanent adds (53, 0.516%) read 0 with their words (read by the stock:
-  Malevolent Rumble 0.529 / 0.599, Lotus Petal 0.531 / 0.681); a Lander (17) and a token
-  giving lands up (1) are no slice's yet; Cabal Ritual reads its plain arm only at its
-  outcome chance (0.219 limited), its threshold arm keeping its word.
+  (stated), one stock a cast with a use's chance on the tokens put in (G199), a
+  permanent with a Treasure's own ability (Lotus Petal) by the same stock (G200); read by
+  the coverage row and the readout only. M2's known wrong after its fix round: a ritual's
+  share is all-or-nothing on its whole net, and its third net mana and beyond is
+  unmeasured (G202: the share was measured on net 2; split by net once cells allow);
+  only an opponent's draw is placed on their turn (an attack trigger on another player's
+  turn is held from your own); a creature token sacrificed for mana (31 played cards,
+  0.122%) and one-shot mana a permanent adds in any other shape (51, 0.514%: a face
+  reached by transforming 16, a trigger 16, a filter 7, a creature 4, more than one mana
+  3, granted 2, other 3) read 0 with their words (read by the stock: Malevolent Rumble
+  0.529 / 0.599); a Lander (17) and a token giving lands up (1) are no slice's yet; Cabal
+  Ritual's threshold extra (+2) keeps its word, its plain arm read on every cast (G201).
   Slices to come, each link reading 0 with its word until then (the design's section 7):
   M3 extra
   land plays and lands from the hand at the seam use(t); M4 restricted mana (decision 20:
