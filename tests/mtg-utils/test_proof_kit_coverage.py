@@ -726,13 +726,16 @@ def test_the_cost_number_sizes_a_tax_on_opponents():
                 "(costs.cast_costs)"
             ),
         ),
-        ("Aura of Silence", "unsized: no opposing cast rate on the board"),
+        (
+            "Aura of Silence",
+            "unsized: the opponents' casts of this kind are unmeasured",
+        ),
     ],
 )
 def test_a_cost_link_its_number_leaves_at_zero_gives_its_word(name, word):
     # a card's own discount is its arrival (read by links.cast_turn or
     # commander_cost, or unpriced), no mana its number counts; a tax on
-    # opponents has no opposing cast rate: each a Z with its word
+    # opponents of two kinds at once has no measured kind: each a Z with its word
     links = _cost_links(name)
     assert [(lk["state"], lk["why"]) for lk in links] == [("unsized", word)]
     assert f"cost: {word}" in {r for a in _abilities(name) for r in a.reasons}

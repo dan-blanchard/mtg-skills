@@ -183,15 +183,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   round reads one opponent's turn of your casts and three opponents on two-player rates;
   odd offer 3 (net or apart) open. Dropped filters read as every spell, now on the
   opponents' side too (Defense Grid, pinned known wrong: phase has no condition on the
-  casting player's turn; The Five Stages of Grief's chapter duration; Monastery Siege's
-  and Kaervek's Torch's "target"; Captain Eberhart, Fortune Teller's Talent, Advanced
+  casting player's turn; The Five Stages of Grief's chapter duration and noncreature
+  narrowing and Monastery Siege's "that target you or a permanent you control", each a
+  tree-row slice; Captain Eberhart, Fortune Teller's Talent, Advanced
   Reconstruction, Council of the Absolute, The Countering Runner, Chatzuk); narrowings
   no kind measures (a creature type, the Nth spell, a zone, two kinds) stay on the
   carried cast-trigger groups, stated (128 cards); ABILITIES unsized; counted amounts
   and an amount above 4 unsized; Blood Funnel's drawback unread; 286 self-discount
   links whose arrival no number prices (offering, strive, conditional and counted
   discounts; the curve cap prices affinity, convoke, delve, emerge, improvise and
-  undaunted).
+  undaunted). Tithe Taker's abilities link reads whose "each" where its text says "your
+  opponents" (abilities unsized: no number moves). A static line of an instant or sorcery
+  is held unsized (Kaervek's Torch; the misread "next spell" one-shots of Sparks Ablaze and
+  Warning Tremor wait for a links fix).
 - **The cost-change family's links: what its slice left (ADR-0070's amendments "the
   From the fix slice's verification: offering reduces by the sacrificed permanent's mana COST, colour included (the link counts its mana value); Strong Back's reductions read as every equip ability; a `whose` `attached` link sits in no view; no test pins emerge's narrowing.
   cost-change family's links" and "the cost links: the review's faults fixed at their

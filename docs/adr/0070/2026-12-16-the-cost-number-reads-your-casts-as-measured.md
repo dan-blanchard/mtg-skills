@@ -6,8 +6,10 @@ groups' rates, carried to a population they were not measured on, and left THEIR
 TAX_THEIRS unsized with no opposing cast rate. This slice reads a measurement of the
 casts themselves, yours and the opponents', by kind of spell. It closes the first item of
 that amendment's "BEFORE ANYTHING READS THIS NUMBER". Nothing reads the number, so the
-slice is not scored. Commits `d76b27cd` (the inputs file), `6eece768` (the number),
-`f17ccf59` (coverage), `45b6aeb1` (a rule number) and this one.
+slice is not scored. Commits `f74e9bb6` (the inputs file), `b75826c4` (the number),
+`6beb678a` (coverage), `db035553` (a rule number) and this amendment's; after the review,
+`71f6afb5` (the deck's colour share), `5d870d86` (a static line of an instant or
+sorcery) and the review's wording (below, "After the review").
 
 ### The measurement and its re-derivation
 
@@ -138,9 +140,19 @@ reduction or a tax), each with its word:
   `CostLink.names_a_card`), and the link holds no name narrowing (`NAMED_CARD`):
   Disruptor Flute, Anointed Peacekeeper, Curse of Silence.
 - **(b) An Aura on a player.** The card is an Aura that enchants a player (its enchant
-  filter is a player, CR 303.4e; the new `CostLink.on_a_player`), so the change falls on
-  the enchanted player (`ON_A_PLAYER`): Curse of Silence; Accursed Witch // Infectious
-  Curse.
+  filter is a player; CR 702.5d: "Auras that can enchant a player can target and be
+  attached to players"; the new `CostLink.on_a_player`), so the change's spells are those
+  cast by, or targeting, the enchanted player (`ON_A_PLAYER`): Curse of Silence (spells
+  the enchanted player casts); Accursed Witch // Infectious Curse (spells you cast that
+  target the enchanted player: nothing is taxed there).
+- **(c) A static line of an instant or sorcery** (after the review, `5d870d86`). An
+  instant's or sorcery's abilities "usually function only while that object is on the
+  stack" (CR 113.6), so no permanent's stay reads them. The new `CostLink.on_a_spell` (the
+  face's own card types) holds such a static change unsized (`ON_A_SPELL`): Kaervek's
+  Torch (TAX_THEIRS 14.53 and TAX_YOURS −3.82 on Commander before), Sparks Ablaze (YOURS
+  2.616) and Stonehide Ancient // Warning Tremor (YOURS 2.336, its sorcery Omen face).
+  The last two are "the next … spell you cast costs less" one-shots the links misread as
+  statics. Those three cards, and no other, move (`compare-round.txt`).
 
 The holds reach the opponents' parts too, because those are now sized and the same text
 is unplaced there. Membership in every view is unchanged by the three new facts (the
@@ -158,7 +170,7 @@ turn"):
 
 So no tree row types it as phase types a like card. It stays known wrong, pinned by
 `test_defense_grid_is_known_wrong`, which fails once the link carries a window:
-TAX_YOURS −10.717 and TAX_THEIRS 38.456 on Commander.
+on Commander TAX_THEIRS 38.456 (the reviewer's 38.5) and TAX_YOURS −10.717.
 
 ### Carry marks
 
@@ -167,7 +179,8 @@ board marks). The carry words are:
 - `KIND_MIX`: a type kind off limited reads limited's creature-heavy mix.
 - `ONE_OPPONENT_TURN`: on Commander, YOURS reads one opponent's turn of your casts a
   round. Your mana untaps once a round, so three opponents' turns do not triple your
-  off-turn casts; carried, likely low.
+  off-turn casts; carried, likely low. It is not given on the colour stand-in, which
+  reads no opponent's turn at all (`COLOUR_STAND_IN` says it is a floor).
 - `OPPONENTS_CARRIED`: THEIRS times three opponents.
 - `THEIRS_FLOOR`.
 
@@ -190,10 +203,10 @@ ranges.
 | Helm of Awakening, YOURS | 2.772 | 3.069 | 2.3 to 2.8 | generic on about 85% of spells; measured save1 of all about 0.93 a turn on own turn 5, plus the opponent's turn |
 | Helm of Awakening, THEIRS | unsized | −11.014 | (none) | three opponents' saves, kept apart |
 | Grand Arbiter Augustin IV, TAX_THEIRS | unsized | 8.436 (Brawl 2.985) | (none) | three opponents (one on Brawl), their own casts |
-| Grand Arbiter Augustin IV, YOURS | 1.423* | 1.423 | (none) | white and blue stand-ins |
+| Grand Arbiter Augustin IV, YOURS | 1.387* | 1.423 | (none) | white and blue stand-ins |
 | Racers' Scoreboard, YOURS (conditional) | 2.55 | 1.785 (limited 1.122, measured) | (none) | every spell's save1 × the condition value 0.70 |
 
-\* GAA's YOURS before was the carried narrow group.
+\* GAA's YOURS before was the carried narrow group (stated).
 
 Limited, measured:
 
@@ -285,12 +298,14 @@ Without the opponent's turn: Sphere −3.122, Lodestone −1.566, Thalia −0.72
 2. Commander's round: YOURS reads one opponent's turn of your casts a round, carried
    from limited (`ONE_OPPONENT_TURN`, likely low). THEIRS is three opponents on limited's
    two-player rates (`OPPONENTS_CARRIED`), and a floor on your turn (`THEIRS_FLOOR`).
-3. Settle odd offer 3 (net or apart): both are printed (Helm YOURS 3.069, THEIRS
-   −11.014).
+3. Settle odd offer 3 (net or apart). As built, apart: Helm YOURS 3.069, THEIRS −11.014
+   on Commander. The other reading, the reviewer's net per opponent (YOURS − THEIRS /
+   opponents): −0.60 on Commander (3.069 − 3.671), −0.60 on Brawl (2.659 − 3.255) and
+   −0.56 on limited (2.343 − 2.903). A plain sum (−7.9 on Commander) treats three
+   opponents' mana as one player's.
 4. The dropped filters read as every spell, now on the opponents' side as well:
    - Defense Grid (pinned);
-   - The Five Stages of Grief (chapter duration);
-   - Monastery Siege and Kaervek's Torch ("target");
+   - The Five Stages of Grief and Monastery Siege (each a tree-row slice later; below);
    - Captain Eberhart, Fortune Teller's Talent, Advanced Reconstruction, Council of the
      Absolute, The Countering Runner, Chatzuk.
 5. The narrowings no kind measures stay on the carried cast-trigger groups, STATED: a
@@ -301,11 +316,61 @@ Without the opponent's turn: Sphere −3.122, Lodestone −1.566, Thalia −0.72
 
 ### What stays known wrong
 
-- Everything in list item 4 above.
+- Defense Grid: its "except during its controller's turn" dropped; pinned. TAX_THEIRS
+  38.456 on Commander (the reviewer's 38.5), TAX_YOURS −10.717.
+- The Five Stages of Grief, TAX_THEIRS 20.881 (TAX_YOURS −5.502). Its text: "I Denial —
+  Until your next turn, noncreature spells cost {2} more to cast." Phase gives chapter I as
+  a static with no "until your next turn" duration and no noncreature narrowing, so the
+  link reads every spell on every turn the Saga is out. A `misparsed_shapes` row, a slice
+  later.
+- Monastery Siege, TAX_THEIRS 17.192. Its text: "Dragons — Spells your opponents cast that
+  target you or a permanent you control cost {2} more to cast." The "that target you or a
+  permanent you control" narrowing is dropped (phase has a `Targets` form: Accursed Witch's
+  link carries one), so every spell, at the mode's condition value. A tree row, a slice
+  later.
+- Tithe Taker's abilities link reads whose "each" (symmetric), where its text says "your
+  opponents": from an older slice. Abilities are unsized, so no number moves.
+- The other dropped filters in list item 4 above.
 - Blood Funnel's drawback.
 - Aang's five shards (now unsized).
 - The colour stand-in's other-turn casts are unread (a floor).
 - `this_turn` and `next_spell` one-shots keep their earlier reading.
+
+### The list for the owner (the review's wording)
+
+- With no deck, a noncreature tax reads low and a creature reducer high, because the kind
+  mix is limited's. Thalia −0.995 on Commander; Goblin Electromancer 1.799 → 0.574.
+- Ruby Medallion reads 1.26 with no deck (the stand-in is a two-colour deck's red, your own
+  turns only). With a mono-red deck it reads 3.07.
+- Helm gives three opponents 11.0 mana against your 3.07: about −0.6 per opponent.
+- Absurd until fixed:
+  - Defense Grid TAX_THEIRS 38.5 (pinned as known wrong);
+  - The Five Stages of Grief 20.9 (a one-turn chapter read as static, with no
+    noncreature narrowing);
+  - Monastery Siege 17.2 ("that target you" dropped);
+  - Kaervek's Torch 14.5 (a sorcery read as a permanent; held since `5d870d86`);
+  - Sparks Ablaze YOURS 2.62 ("the next planeswalker spell" read as every spell, every
+    turn; also held since `5d870d86`).
+- Before the deck fix (`71f6afb5`), a transform card in your deck was no colour for Ruby
+  Medallion and its kin. The deck's colour share now asks `card_colours.card_colours`.
+
+### After the review (the review of slice 2, `drafts/review-cost-number-2.md`)
+
+- **The deck's colour share** (`71f6afb5`): it read a record's own `colors`, so a transform
+  card was no colour (ten Kruin Outlaw gave Ruby Medallion 0.0 where ten Shock gave
+  3.069). It now asks the shared `card_colours.card_colours` (a double-faced card's front
+  face). A test with Kruin Outlaw in the deck fails under the old read. No census card
+  moves (the census reads no deck).
+- **A static line of an instant or sorcery** (`5d870d86`): the hold (c) above; three cards
+  move, each to unsized.
+- **Words:**
+  - `ON_A_PLAYER` now says "the change's spells are those cast by, or targeting, the
+    enchanted player" (Infectious Curse taxes nothing);
+  - `NO_OPPOSING_CASTS` now says "unsized: the opponents' casts of this kind are
+    unmeasured" (there is an opposing rate; what is missing is the kind);
+  - `ONE_OPPONENT_TURN` is dropped on the colour stand-in, which reads no opponent turn;
+  - `CostLink.on_a_player`, its test and this text cite CR 702.5d.
+- 4 more mutations, each failing its test (`mutations-round.txt`).
 
 ### Coverage
 

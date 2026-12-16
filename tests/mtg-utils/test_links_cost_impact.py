@@ -464,6 +464,10 @@ def test_the_carry_marks():
     assert KIND_MIX not in mana_saved(thalia, LIMITED).tax_yours.why
     helm = mana_saved(test_card("Helm of Awakening"), BRAWL).yours
     assert KIND_MIX not in helm.why
+    # the colour stand-in reads your own turns alone: no opponent turn to carry
+    ruby = mana_saved(test_card("Ruby Medallion"), COMMANDER).yours
+    assert COLOUR_STAND_IN in ruby.why
+    assert ONE_OPPONENT_TURN not in ruby.why
 
 
 @pytest.mark.parametrize(

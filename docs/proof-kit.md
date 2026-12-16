@@ -615,7 +615,8 @@ of spell (yours, and the opponents' for a tax on them or a symmetric reducer's g
 own-cast file (`data/own_cast_rates.json`, measured on limited, so CARRIED on Brawl), a colour's
 no-deck stand-in carried, a narrowing no kind measures the cast-trigger groups (stated); a link
 it leaves at 0 gives `cost_impact.link_status`'s word (its own arrival, an ability's cost, a
-card-name choice or an Aura on a player held, two kinds at once on the opponents). The Z and L lines overlap each other and sit inside partly and unread: never add
+card-name choice, an Aura on a player or a static line of an instant or sorcery held, a
+kind the opponents' casts are not measured for). The Z and L lines overlap each other and sit inside partly and unread: never add
 them to the table (the headline and `--summary` say so, with the overlap's count).
 `--attribute` also breaks down the lands the
 census's rules call covered and the corrected ones do not, by cause, ten lands each.

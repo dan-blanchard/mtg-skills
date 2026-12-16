@@ -96,7 +96,7 @@ def own_cast_rates_input() -> Mapping[str, Any]:
 _ORDER: tuple[str, ...] = ("measured", "carried", "stated")
 
 #: Why a part is unsized.
-NO_OPPOSING_CASTS = "unsized: no opposing cast rate on the board"
+NO_OPPOSING_CASTS = "unsized: the opponents' casts of this kind are unmeasured"
 NO_GROUP = "unsized: a narrowing the cast groups cannot place"
 COUNTED = "unsized: a counted amount the board count is not read for"
 NO_AMOUNT = "unsized: no mana amount"
@@ -358,7 +358,10 @@ NO_OPPOSING_COLOUR = "unsized: an opponent's colour share unread"
 NAMED_CARD = (
     "unsized: a card the card names (a card-name choice the link does not carry)"
 )
-ON_A_PLAYER = "unsized: an Aura on a player: the enchanted player is taxed"
+ON_A_PLAYER = (
+    "unsized: an Aura on a player: the change's spells are those cast by, or "
+    "targeting, the enchanted player"
+)
 ON_A_SPELL = (
     "unsized: a static line of an instant or sorcery: it works while the spell "
     "is on the stack (CR 113.6), not over a permanent's stay"
@@ -526,6 +529,8 @@ def _measured_part(
     status = _board_status(board)
     words: list[str] = [MEASURED_CASTS]
     field = f"save:{a}" if reduce else "mean"
+    # the colour stand-in reads your own turns alone (a floor): no opponent turn
+    reads_their_turn = True
     if which.startswith("colour:"):
         letter = which.removeprefix("colour:")
         if side == "theirs":
@@ -539,6 +544,7 @@ def _measured_part(
                 card, board, letter, a, reduce=reduce, window=link.turns
             )
             words.append(COLOUR_STAND_IN)
+            reads_their_turn = False
             if reduce:
                 words.append(COLOUR_SAVE_CARRIED)
                 status = _weakest((status, "carried"))
@@ -546,7 +552,12 @@ def _measured_part(
         value = _measured(card, board, side, which, field, link.turns)
         if which != "all" and status != "measured":
             words.append(KIND_MIX)
-    if side == "yours" and board.opponents > 1 and link.turns != "own":
+    if (
+        side == "yours"
+        and reads_their_turn
+        and board.opponents > 1
+        and link.turns != "own"
+    ):
         words.append(ONE_OPPONENT_TURN)
         status = _weakest((status, "carried"))
     if not reduce:
