@@ -59,7 +59,10 @@ A land that always enters tapped is the same form with T = 1 and r = q.
 **Turn 1 is a stated reading.** The as-played share there is 1 by construction, so the number
 reads the forced use(1). The other reading, 0 at turn 1, gives -0.2469 for an unconditional
 land (against -0.3397). q(1) is 0.38 of the unconditional tapped drops, and r_k(1) is 0.92
-of a slow land's and 0.69 of a check land's, so turn 1 weighs heavily.
+of a slow land's and 0.69 of a check land's, so turn 1 weighs heavily. Turn 1 makes 27% of
+an unconditional land's price, 63% of a check land's, 94% of a slow land's and 90% of a
+basic-land land's; the fast and creature-land kinds have no tapped drop on turn 1. Their
+status is stated (`tapped_entry_status`).
 
 **A thin turn cell** (under 2,000 tapped drops, the run's line) reads the kind's a_k pooled
 over its own turns 2..20 (marked "thin" in the file). The run's own merge rule, its pooled

@@ -9907,7 +9907,7 @@ def life_to_enter_untapped(unit: AbilityUnit) -> int | None:
     player pays life only with the life to pay): a ``MayCost`` replacement
     (:func:`taps_itself_entering` with ``declinable``) whose cost is a
     ``PayLife`` of a fixed amount, read from the tree. ``None`` for any other
-    (a behold, a sacrifice; Multiversal Passage's choice before it)."""
+    (a behold, a sacrifice)."""
     mode = getattr(unit.node, "mode", None)
     if tag_of(mode) != "MayCost" or not taps_itself_entering(unit, declinable=True):
         return None
