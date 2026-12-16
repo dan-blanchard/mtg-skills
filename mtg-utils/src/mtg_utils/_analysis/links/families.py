@@ -291,9 +291,10 @@ def _mana_value(
     """The mana number's reading of one link, in mana that had a use
     (``mana_use.link_used``: the measured share, measured on limited and carried
     to Brawl, stated at an edge, each input noted); a land's tapped entry, its price,
-    notes its input's status (``mana_impact.tapped_entry_status``: as played, stated
-    where the price reads own turn 1's use(1), else measured on limited and carried
-    to Brawl; forced, the worse of that and the chance's). A link the new unit
+    notes its input's status (``mana_impact.tapped_entry_status``: as played,
+    carried where the price reads own turn 1's measured cell, on limited too, stated
+    where it reads use(1), else measured on limited and carried to Brawl; forced, the
+    worse of that and the chance's). A link the new unit
     leaves unsized reads 0 with its word (:func:`_mana_why`), whatever mana it
     makes."""
     if link.kind == TAPPED_ENTRY:

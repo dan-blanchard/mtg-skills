@@ -468,15 +468,17 @@ def test_the_as_played_weights_are_the_turns_tapped_lands_were_played():
     assert turns[0] == (1, pytest.approx(0.383838))
 
 
-def test_status_as_played_is_stated_where_turn_one_reads_use_one():
-    """As played, own turn 1 reads the stated ``use(1)``: a kind with a tapped
-    drop on turn 1 (an unconditional tapped land, a check land) is ``stated``
-    on every board; the fast land has none (no turn-1 cell in its row) and
-    keeps the file's status, measured on limited, carried elsewhere."""
+def test_status_as_played_is_carried_where_turn_one_reads_the_measured_cell():
+    """As played, own turn 1 reads the kind's measured turn-1 cell (carried: the
+    hand mix measured, the rate carried from basic drops): a kind with a tapped
+    drop on turn 1 (an unconditional tapped land, a check land) is ``carried``
+    on every board, limited included; the fast land has none (no turn-1 cell
+    in its row) and keeps the file's status, measured on limited, carried
+    elsewhere."""
     for name in ("Azorius Guildgate", "Glacial Fortress"):
         (link,) = _tapped(name)
         for board in (LIMITED, BRAWL):
-            assert tapped_entry_status(link, test_card(name), board) == "stated"
+            assert tapped_entry_status(link, test_card(name), board) == "carried"
     (fast,) = _tapped("Spirebluff Canal")
     canal = test_card("Spirebluff Canal")
     assert tapped_entry_status(fast, canal, LIMITED) == "measured"

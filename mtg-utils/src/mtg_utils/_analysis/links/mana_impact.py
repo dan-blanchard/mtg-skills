@@ -1232,42 +1232,53 @@ def _turn_one_price(cell: Mapping[str, Any]) -> float:
     return float(cell["a"])
 
 
-def _reads_turn_one(key: str) -> bool:
-    """Whether the as-played price of a tapped entry read as ``key``
-    (:func:`tapped_entries_price`) weighs own turn 1, where it reads the
-    stated ``use(1)``: an unconditional tapped land by its turn-1 share of
-    tapped drops (:func:`tapped_drop_turns`), a conditional kind by its own
+def _turn_one_status(key: str) -> str | None:
+    """How the as-played price of a tapped entry read as ``key``
+    (:func:`tapped_entries_price`) stands on own turn 1, ``None`` where it
+    does not weigh turn 1: an unconditional tapped land by its turn-1 share
+    of tapped drops (:func:`tapped_drop_turns`), a conditional kind by its own
     row's turn-1 mix (``card_classify.as_played_row``; a kind with no row
-    prices nothing)."""
+    prices nothing). Where it does, the file's turn-1 cell's own status
+    (carried) when the price reads a measured cell, else ``stated`` (it reads
+    the ceiling ``use(1)``)."""
     if key == ALWAYS:
-        return any(turn == 1 and q > 0 for turn, q in tapped_drop_turns())
+        if not any(turn == 1 and q > 0 for turn, q in tapped_drop_turns()):
+            return None
+        first = tapped_land_price()["price"].get("as_played_turn1")
+        return "stated" if first is None else str(first["status"])
     row = as_played_row(key)
     if row is None:
-        return False
+        return None
     cell = row["by_turn"].get("1")
-    return cell is not None and float(cell["r"]) > 0
+    if cell is None or float(cell["r"]) <= 0:
+        return None
+    return "stated" if cell["a"] is None else str(cell["status"])
 
 
 def tapped_entry_status(
     link: ManaLink, card: dict, board: Board, read: str | None = None
 ) -> str:
-    """How one tapped-entry link's price stands on ``board``: as played,
-    ``stated`` where the price reads own turn 1's ``use(1)`` (a kind with a
-    tapped drop on turn 1: :func:`_reads_turn_one`), else the price's
-    (``data/tapped_land_price.json``'s ``boards``: measured on limited,
-    carried to Brawl and Commander); forced, the worse of that and its
-    chance's (``card_classify.untapped_status``: measured, carried, stated,
-    or a rule's, which adds none)."""
+    """How one tapped-entry link's price stands on ``board``: as played, the
+    worse of the price's (``data/tapped_land_price.json``'s ``boards``:
+    measured on limited, carried to Brawl and Commander) and its own turn 1's
+    where it weighs turn 1 (:func:`_turn_one_status`: carried where it reads
+    the measured turn-1 cell, so carried on limited too; stated where it reads
+    ``use(1)``); forced, the worse of the price's and its chance's
+    (``card_classify.untapped_status``: measured, carried, stated, or a
+    rule's, which adds none)."""
     price = str(tapped_land_price()["boards"][board.name])
+    key = _entry_keys(card).get(link.ability, "")
     if _read(read) == "as_played":
         # the as-played price reads no chance: q(t) and as_played(t) are the
         # file's, measured on limited and carried to the other boards; its
-        # turn 1 is use(1), stated (the ceiling)
-        if not link.unpriced and _reads_turn_one(
-            _entry_keys(card).get(link.ability, "")
-        ):
-            return "stated"
-        return price
-    chance = untapped_status(_entry_keys(card).get(link.ability, ""), board.name)
+        # turn 1 is the measured cell (carried) or use(1) (stated)
+        first = None if link.unpriced else _turn_one_status(key)
+        return price if first is None else _worse(price, first)
+    return _worse(price, untapped_status(key, board.name))
+
+
+def _worse(a: str, b: str) -> str:
+    """The worse of two statuses (stated, carried, measured; a rule's, which
+    adds none, last)."""
     rank = ("stated", "carried", "measured")
-    return min((price, chance), key=lambda s: rank.index(s) if s in rank else 3)
+    return min((a, b), key=lambda s: rank.index(s) if s in rank else 3)

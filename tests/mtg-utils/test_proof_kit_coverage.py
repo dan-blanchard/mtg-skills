@@ -801,8 +801,9 @@ def _repl(name: str) -> dict:
 
 def test_a_lands_tapped_entry_is_a_number_of_its_replacement():
     """The replacement that taps the land as it enters carries a sized mana link
-    (its price, negative, read as its size), its input stated (as played, own
-    turn 1 reads the stated use(1): ``mana_impact.tapped_entry_status``); the
+    (its price, negative, read as its size), its input carried (as played, own
+    turn 1 reads the measured turn-1 cell, carried:
+    ``mana_impact.tapped_entry_status``); the
     land's {T} ability stays the land drop, so the card is covered resting on
     the land drop."""
     (link,) = _repl("Azorius Guildgate")["links"]
@@ -812,7 +813,7 @@ def test_a_lands_tapped_entry_is_a_number_of_its_replacement():
         "sized",
     )
     assert link["value"] > 0
-    assert link["input"] == "stated"
+    assert link["input"] == "carried"
     classes = sorted(a.cls for a in _abilities("Azorius Guildgate"))
     assert classes == [cv.A, cv.G]
     assert cv.card_class(_abilities("Azorius Guildgate")) == "covered (the land drop)"
@@ -835,8 +836,9 @@ def test_a_shock_lands_replacement_is_covered_by_the_life_it_pays():
 def test_a_conditional_lands_tapped_entry_is_sized_as_played():
     (link,) = _repl("Glacial Fortress")["links"]
     assert link["state"] == "sized"
-    # a check land has tapped drops on own turn 1, which read use(1): stated
-    assert link["input"] == "stated"
+    # a check land has tapped drops on own turn 1, which read its measured
+    # turn-1 cell: carried
+    assert link["input"] == "carried"
 
 
 def test_a_kind_with_no_row_is_unsized_as_played():

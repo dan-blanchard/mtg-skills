@@ -99,16 +99,16 @@ def test_a_mana_rock_reads_mana_that_had_a_use_and_mana_made_apart(board, status
 @pytest.mark.parametrize(
     ("name", "board", "status"),
     [
-        ("Azorius Guildgate", COMMANDER, "stated"),
-        ("Azorius Guildgate", LIMITED, "stated"),
+        ("Azorius Guildgate", COMMANDER, "carried"),
+        ("Azorius Guildgate", LIMITED, "carried"),
         ("Spirebluff Canal", COMMANDER, "carried"),
         ("Spirebluff Canal", LIMITED, "measured"),
     ],
 )
 def test_a_tapped_land_reads_mana_that_had_a_use_negative(name, board, status):
     """A tapped entry's price as played, negative, in mana that had a use, with the
-    price's own status: Azorius Guildgate's is stated on every board (its turn 1
-    reads the stated use(1)); Spirebluff Canal, a fast land with no tapped drop on
+    price's own status: Azorius Guildgate's is carried on every board (its turn 1
+    reads the measured turn-1 cell, carried); Spirebluff Canal, a fast land with no tapped drop on
     turn 1, keeps the price's (measured on limited, carried to Commander). No mana
     made (a land's own mana is the land drop, zero by the mana number's definition)."""
     card = testkit.test_card(name)

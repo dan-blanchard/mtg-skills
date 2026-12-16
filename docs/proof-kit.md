@@ -489,9 +489,10 @@ include each land-drop face's `tapped_entry` link, keyed to the replacement that
 land as it enters (its ability key, so the worker places it on that unit). Its number is
 the AS-PLAYED price of one mana less than the land drop (negative; its size the row's
 `value`), sized only for a land that always enters tapped, and the row notes its input
-(`mana_impact.tapped_entry_status`: `stated` where the price reads own turn 1's stated
-use(1), a kind with a tapped drop on turn 1; else measured on limited and so `carried` on
-the Brawl board), so that replacement is A. A land whose tapped entry has a condition or a rule (a
+(`mana_impact.tapped_entry_status`: `carried` where the price reads own turn 1's measured
+cell, a kind with a tapped drop on turn 1 (ADR-0070's amendment "a tapped land's turn one
+is measured"), `stated` where it would read use(1); else measured on limited and so
+`carried` on the Brawl board), so that replacement is A. A land whose tapped entry has a condition or a rule (a
 check, fast, slow, reveal or bond land) reads 0 with the word "as played: measured only for
 a land that always enters tapped", a land whose own text takes a land as it enters (a
 bounce land: slice A4's) and a behold land with theirs: each such replacement is Z. A shock
