@@ -75,13 +75,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (keyword lifelink covered, other life text not). Evasion (slice 3), protection
   keywords (slice 8) next; haste is built (below).
 
-- **Haste, the arrival-turn attack: what body slices 4 and 4b left (ADR-0070's
-  amendments "haste, the arrival-turn attack", with its fix round 1, and "haste reads its
-  measured arrival rates").** `body_presence.arrival_attack` prices printed haste as the
+- **Haste, the arrival-turn attack: what body slices 4, 4b and 4c left (ADR-0070's
+  amendments "haste, the arrival-turn attack", with its fix round 1, "haste reads its
+  measured arrival rates" and "haste on Brawl and Commander: own timing, carried worth").** `body_presence.arrival_attack` prices printed haste as the
   attack on the arrival turn, in one opponent's life points (`Presence.arrival_attack`,
   never in the win-chance value): over the cast turns, the measured arrival A and B of
-  printed-haste creatures by kind and own-turn band (`data/haste_arrival.json`), limited's
-  total carried to Brawl and Commander with `life_scale` offered; a body that only
+  printed-haste creatures by kind and own-turn band (`data/haste_arrival.json`), on Brawl
+  and Commander the board's own arrival with limited's A and B carried (the owner's "own
+  timing, carried worth"; a late Commander turn reads limited's 10+ cell), `life_scale`
+  offered; a body that only
   sacrifices itself after the attack makes it (not champion's or one on its own attack);
   read by nothing. BEFORE ANYTHING READS IT: the unit (a life point is priced by the value
   layer first); later turns' attacks are in the kind's rent already; the rates are of
@@ -99,6 +101,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   arrival-turn lifelink and combat-damage triggers; the body file's `blocked` status
   string still says "held for slice 6"; dash and granted haste are the grants family's;
   Commander damage is unread.
+  For the owner (the 4c amendment's question): the body's presence still carries each
+  body's whole limited total on Brawl and Commander; under "own timing, carried worth" it
+  would read the board's own arrival and stay with limited's rents (Shivan Dragon 10.839 to
+  19.109 on Commander, Goblin Guide 11.310 to 9.743).
 
 - **The body presence: what its slice left (ADR-0070's amendment "the body presence of
   a creature card", with its fix rounds 1 and 2).** `links/body_presence.py`,
