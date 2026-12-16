@@ -375,6 +375,11 @@ SACRIFICED_MARK = (
     " presence unread"
 )
 LIFE_UNIT_MARK = "life points of one opponent, priced by the value layer"
+#: On a board the inputs do not measure: the board's own arrival, limited's A and
+#: B (the owner's decision 14 of 2026-12-16, "own timing, carried worth").
+OWN_TIMING_MARK = (
+    "carried worth: limited's attack and blocked shares on this board's own arrival"
+)
 #: A body that only sacrifices itself whose attack stays unread (body slice
 #: 4b): the sacrifice comes as it enters (champion's trigger: kept by a choice
 #: the number does not read) or on its own attack.
@@ -502,23 +507,20 @@ def attack_blocked(kind: str, turn: int, body: CreatureBody) -> float:
 def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     """Haste's arrival-turn attack of ``card`` on ``board`` (:class:`ArrivalAttack`),
     or ``None`` where its body prints no haste (a granted or dashed haste is the
-    grants family's). On a board the inputs file does not mark measured
-    (``meta.boards``, :func:`read_on`), the body's measured-board total, marked
-    carried, as :func:`presence` carries the body's (the owner's "Carry each
-    body's total"; the coordinator's G190): ``life_scale`` is the board's own,
-    offered beside it."""
-    on = read_on(board)
-    attack = _arrival_attack(card, on)
-    if attack is None or on is board:
+    grants family's). On every board its OWN timing (``Board.arrival``: the
+    share of seen copies cast on each own turn) and the measured board's worth
+    of each event (limited's A and B for the kind and the band of each cast
+    turn, ``data/haste_arrival.json``): the owner's decision 14 of 2026-12-16,
+    "own timing, carried worth", which overturns the coordinator's G190 (2) (the
+    body's whole limited total carried). On a board the inputs file does not
+    mark measured (``meta.boards``) the status is ``carried`` (the rates),
+    marked :data:`OWN_TIMING_MARK`; ``life_scale`` is the board's own, offered
+    beside it. The bands are limited's own turns: a Commander turn reads the band
+    it falls in, and the last band (``10+``) holds every later turn."""
+    attack = _arrival_attack(card, board)
+    if attack is None or not attack.life or board_status(board) == _MEASURED:
         return attack
-    carried = board_status(board)
-    return replace(
-        attack,
-        status=carried if attack.status == _MEASURED else attack.status,
-        attack_status=carried if attack.life else attack.attack_status,
-        life_scale=life_scale(board),
-        marks=(*attack.marks, carried) if attack.life else attack.marks,
-    )
+    return replace(attack, marks=(*attack.marks, OWN_TIMING_MARK))
 
 
 def _arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:

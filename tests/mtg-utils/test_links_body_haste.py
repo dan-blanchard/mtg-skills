@@ -25,6 +25,7 @@ from mtg_utils._analysis.links.body_presence import (
     NO_ATTACK_POWER,
     NO_ATTACK_TAPPED,
     NO_LIFE_INFECT,
+    OWN_TIMING_MARK,
     POOLED_MARK,
     SACRIFICED_MARK,
     SACRIFICED_ON_ATTACK_WORD,
@@ -225,21 +226,54 @@ def test_entering_tapped_does_not_attack(monkeypatch):
     assert (attack.life, attack.reason) == (0, NO_ATTACK_TAPPED)
 
 
-@pytest.mark.parametrize(("board", "scale"), [(BRAWL, 0.8), (COMMANDER, 0.5)])
-def test_the_carried_boards(board, scale):
-    """On Brawl and Commander the body's limited total, carried (the owner's
-    "Carry each body's total", as the presence beside it; the coordinator's
-    G190), with the starting-life scale the value layer applies offered beside
-    it: 20/25 on Brawl (CR 103.4d), 20/40 on Commander (CR 903.7)."""
-    hand = 1.092613
-    attack = arrival_attack(test_card("Goblin Guide"), board)
+#: name -> (Brawl, Commander): the board's own arrival, limited's A and B by the
+#: band of each cast turn (``body-slice-4c/hand-values.txt``); limited unchanged
+_OWN_TIMING = {
+    "Goblin Guide": (1.138821, 1.113161),
+    "Stormbreath Dragon": (2.361520, 2.507020),
+    "Ball Lightning": (2.860713, 2.873452),
+    "Broadside Bombardiers": (0.999310, 1.012213),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_OWN_TIMING))
+@pytest.mark.parametrize(
+    ("index", "board", "scale"), [(0, BRAWL, 0.8), (1, COMMANDER, 0.5)]
+)
+def test_own_timing_carried_worth(name, index, board, scale):
+    """The owner's decision 14 of 2026-12-16 ("own timing, carried worth"), which
+    overturns the coordinator's G190 (2): on Brawl and Commander the board's own
+    arrival (how often a copy is cast each turn) times limited's measured A and B
+    for the kind and the band of each cast turn (the worth of each event,
+    carried), with the starting-life scale offered beside it: 20/25 on Brawl (CR
+    103.4d), 20/40 on Commander (CR 903.7)."""
+    hand = _OWN_TIMING[name][index]
+    card = test_card(name)
+    attack = arrival_attack(card, board)
     assert attack is not None
     assert hand - _NEAR < attack.life < hand + _NEAR
-    assert attack.arrived == arrival_attack(test_card("Goblin Guide"), LIMITED).arrived
+    assert attack.arrived != arrival_attack(card, LIMITED).arrived
     assert attack.life_scale == pytest.approx(scale)
     assert attack.in_limited_life == pytest.approx(hand * scale, abs=_NEAR)
-    assert attack.status == attack.attack_status == "carried"
-    assert "carried" in attack.marks
+    assert attack.attack_status == "carried"
+    assert attack.status == ("stated" if name == "Broadside Bombardiers" else "carried")
+    assert OWN_TIMING_MARK in attack.marks
+
+
+def test_a_late_turn_reads_the_last_band():
+    """The bands are limited's own turns: a Commander turn past 9 reads ``10+``."""
+    attack = arrival_attack(test_card("Goblin Guide"), COMMANDER)
+    assert attack is not None
+    late = [(t, a, b) for t, _s, a, b in attack.by_turn if t >= 10]
+    cell = arrival_cell("neither small", 10)["read"]
+    assert late
+    assert all((a, b) == (cell["attack"], cell["blocked"]) for _t, a, b in late)
+
+
+def test_limited_has_no_carried_mark():
+    attack = arrival_attack(test_card("Goblin Guide"), LIMITED)
+    assert attack is not None
+    assert OWN_TIMING_MARK not in attack.marks
 
 
 @pytest.mark.parametrize(
