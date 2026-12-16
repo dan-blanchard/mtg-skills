@@ -283,7 +283,8 @@ def admitted(link: DeathLink) -> Admitted | str:
     kind the number reads (the owner's rule: a figure only for the kind it was
     measured on): its kinds are left out (:attr:`Admitted.dropped`), the other
     arms' kept where the link names the dropped arm's core types; an arm of no
-    core type, or one of every type, leaves the whole link unread."""
+    core type, or one of every type, leaves the whole link unread; a creature
+    arm is no kind of this number's and changes nothing here."""
     if link.rider:
         return RIDER
     kinds: list[str] = []
@@ -315,6 +316,9 @@ def admitted(link: DeathLink) -> Admitted | str:
         return NO_TYPE
     dropped: list[str] = []
     for arm in link.arms_dropped:
+        if arm == "Creature":
+            # a creature arm's narrowing is the removal number's: no kind here
+            continue
         arm_kinds = _TYPE_KINDS.get(arm, ())
         if not arm_kinds or arm == "Permanent":
             return ARM_DROPPED

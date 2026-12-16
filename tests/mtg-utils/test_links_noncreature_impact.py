@@ -153,6 +153,13 @@ def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
     assert got.kinds.land == 0
     assert 0.12 < got.kinds.artifact < 0.14
     assert ARM_DROPPED in got.words
+    # a dropped creature arm is the removal number's: its artifact and
+    # enchantment arms stay read (Banishing Slash)
+    slash = test_card("Banishing Slash")
+    assert any(
+        lk.arms_dropped == ("Creature",) for lk in card_leave_links(slash, "another")
+    )
+    assert permanents_removed(slash, LIMITED).theirs.alternative.artifact > 0.1
     # a link with no dropped arm keeps every kind it names
     assert not any(
         lk.arms_dropped for lk in card_leave_links(test_card("Disenchant"), "another")
