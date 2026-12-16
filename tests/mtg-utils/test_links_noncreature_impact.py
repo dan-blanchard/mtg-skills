@@ -52,14 +52,16 @@ def _within(got: float, hand: float) -> None:
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature", "status"),
-    [(LIMITED, 0.14270, 0.06445, "stated"), (COMMANDER, 0.16161, 0.07105, "stated")],
+    [(LIMITED, 0.14270, 0.06445, "stated"), (COMMANDER, 0.39030, 0.12391, "stated")],
 )
 def test_abrade_artifact_mode(board, artifact, creature, status):
     """ "Choose one — • Abrade deals 3 damage to target creature. • Destroy
     target artifact.": the artifact mode, a link the removal number does not
     count, takes the share with an opposing nontoken artifact at each cast
     turn, and the artifact creature past it (the run's union), which no
-    other number counts."""
+    other number counts. On Commander one target is aimed among the three
+    opponents' boards: each share ``s`` read as ``1 - (1 - s)^3``, as the
+    removal number reads a timed kill over several opponents."""
     got = permanents_removed(test_card("Abrade"), board).theirs
     _within(got.kinds.artifact, artifact)
     _within(got.creatures.artifact, creature)
@@ -164,7 +166,7 @@ def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
     ("board", "walkers", "battles", "artifact", "enchantment"),
     [
         (LIMITED, 0.00315, 0.01059, 0.14329, 0.12145),
-        (COMMANDER, 0.00329, 0.0, 0.14918, 0.12634),
+        (COMMANDER, 0.00981, 0.0, 0.36136, 0.18743),
     ],
 )
 def test_a_target_nonland_permanent_is_the_removal_numbers(

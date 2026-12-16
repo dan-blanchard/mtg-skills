@@ -213,6 +213,7 @@ NO_BATTLE = "carried: battles carry nothing"
 SPLIT = "stated: one target split over kinds the supply measures apart"
 AS_ONE = "stated: more than one target read as one (a floor)"
 CAPPED = "stated: a repeating use capped at the board's count at its last use"
+ONE_AMONG = "carried: one target among the opponents' boards, 1 - (1 - s)^opponents"
 TIMED_FLOOR = "stated: a floor: read at its cast turn, not held for a target"
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
@@ -441,10 +442,18 @@ def _worse(a: str, b: str) -> str:
 
 
 def one_board(
-    link: DeathLink, got: Admitted, side: str, turn: float | None, board: Board
+    link: DeathLink,
+    got: Admitted,
+    side: str,
+    turn: float | None,
+    board: Board,
+    boards: int = 1,
 ) -> _Take:
-    """What one use of ``link`` takes of ONE player's board on ``side`` at your
-    own turn ``turn`` (the module's "ONE USE TAKES")."""
+    """What one use of ``link`` takes on ``side`` at your own turn ``turn``
+    (the module's "ONE USE TAKES"): of ONE player's board, or, for one target
+    its controller aims among ``boards`` opponents' boards, of any of them: a
+    share ``s`` read as ``1 - (1 - s)^boards``, as the removal number reads a
+    timed kill over several opponents (``Board.narrowing_basis``)."""
     carried = _board_status(board) != "measured"
     words: set[str] = set()
     status = "carried" if carried else "measured"
@@ -471,7 +480,13 @@ def one_board(
         )
     if link.targets * link.mode_times > 1:
         words.add(AS_ONE)
-    share = {k: _at(side, "share", c, turn) for k, c in kinds.items()}
+    if boards > 1:
+        words.add(ONE_AMONG)
+
+    def at(column: str) -> float:
+        return 1 - (1 - _at(side, "share", column, turn)) ** boards
+
+    share = {k: at(c) for k, c in kinds.items()}
     # the groups a player aims at in order; each group's share and its split
     # where the supply measures the group whole
     groups: list[tuple[str, dict[str, float]]] = []
@@ -484,7 +499,7 @@ def one_board(
         and kinds["artifact"] == "art"
         and kinds["enchantment"] == "ench"
     ):
-        union = _at(side, "share", "ae", turn)
+        union = at("ae")
         groups.append(
             (
                 "",
@@ -498,7 +513,7 @@ def one_board(
         for k in art_ench:
             groups.append(("", {k: share[k]}))
     if creatures:
-        cre = {k: _at(side, "share", c, turn) for k, c in creatures.items()}
+        cre = {k: at(c) for k, c in creatures.items()}
         if (
             list(cre) == ["artifact"]
             and "artifact" in share
@@ -506,7 +521,7 @@ def one_board(
         ):
             # the run's union of an artifact, creature or not: the creature
             # share past a noncreature artifact, measured, joined to its group
-            union = _at(side, "share", "art_incl_cre", turn)
+            union = at("art_incl_cre")
             for i, (_g, parts) in enumerate(groups):
                 if "artifact" in parts:
                     groups[i] = ("", {**parts, "~artifact": union - share["artifact"]})
@@ -557,6 +572,15 @@ def _players(link: DeathLink, side: str, board: Board) -> int:
     return board.opponents if every else 1
 
 
+def _boards(link: DeathLink, side: str, board: Board) -> int:
+    """The opponents' boards one target its controller aims is chosen among:
+    every opponent's for a use that takes one permanent of one of them (a
+    target, an edict of one target player's), else one."""
+    if side == "yours" or link.reach == "all" or _players(link, side, board) > 1:
+        return 1
+    return board.opponents
+
+
 def _uses(
     card: dict, link: DeathLink, board: Board, side: Side
 ) -> list[tuple[float, tuple[tuple[float, float], ...], DeathLink, bool]]:
@@ -592,11 +616,12 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
     best: _Take | None = None
     for count, by_turn, read, known in _uses(card, link, board, side):
         players = _players(read, side, board)
+        boards = _boards(read, side, board)
         if count <= 0:
             take = _Take(Kinds(), Kinds(), "", frozenset())
         elif known and by_turn:
             parts = [
-                (used, one_board(read, got, side, turn, board))
+                (used, one_board(read, got, side, turn, board, boards))
                 for turn, used in by_turn
             ]
             take = _Take(
@@ -606,7 +631,7 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
                 frozenset().union(*(p.words for _u, p in parts)),
             )
         else:
-            one = one_board(read, got, side, None, board)
+            one = one_board(read, got, side, None, board, boards)
             take = _Take(
                 one.kinds.times(count),
                 one.creatures.times(count),
@@ -618,7 +643,7 @@ def _reading(card: dict, link: DeathLink, board: Board, side: Side) -> _Take:
             kinds=take.kinds.times(chance), creatures=take.creatures.times(chance)
         )
         if read.repeatable and by_turn:
-            take = _capped(take, got, side, by_turn, board, players)
+            take = _capped(take, got, side, by_turn, board, players, boards)
         if timed(read, board) and take.kinds.total + take.creatures.total:
             # a one-shot its player times, read at its ordinary cast turn and
             # not held for a target (the owner's decision: a one-shot is
@@ -643,16 +668,21 @@ def _capped(
     by_turn: tuple[tuple[float, float], ...],
     board: Board,
     players: int,
+    boards: int,
 ) -> _Take:
     """A repeating use takes no more of a kind than the board holds at its
-    last turn of use (the mean count; the share where counts do not carry)."""
+    last turn of use (the mean count; the share where counts do not carry, of
+    any of ``boards`` boards for one target aimed among them)."""
     last = max(turn for turn, _used in by_turn)
-    table = "mean" if _board_status(board) == "measured" else "share"
-    there = Kinds(**{k: players * _at(side, table, c, last) for k, c in got.kinds})
-    there_c = Kinds(
-        **{k: players * _at(side, table, c, last) for k, c in got.creatures}
-    )
-    kinds = Kinds(*(min(a, b) for a, b in zip(take.kinds, there, strict=True)))
+
+    def there(column: str) -> float:
+        if _board_status(board) == "measured":
+            return players * _at(side, "mean", column, last)
+        return players * (1 - (1 - _at(side, "share", column, last)) ** boards)
+
+    there_k = Kinds(**{k: there(c) for k, c in got.kinds})
+    there_c = Kinds(**{k: there(c) for k, c in got.creatures})
+    kinds = Kinds(*(min(a, b) for a, b in zip(take.kinds, there_k, strict=True)))
     creatures = Kinds(
         *(min(a, b) for a, b in zip(take.creatures, there_c, strict=True))
     )
