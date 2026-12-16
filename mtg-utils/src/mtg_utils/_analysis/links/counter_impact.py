@@ -33,7 +33,9 @@ payments made, CR 118.12a). One cast stops at most one spell: a card reads its
 best counted link.
 
 COUNTED (in C1): a counter of another player's spell cast from the hand
-(HARD, NARROWED, SOFT, MODAL), and in the PERMANENT group a counter that goes off
+(HARD, SOFT, MODAL, and NARROWED where it is a creature counter,
+:func:`counters_creature_spells`: the population the group's stop share was
+measured on), and in the PERMANENT group a counter that goes off
 once, as a flash permanent is cast or enters (``CounteringLink.flash`` and the
 link's delivery). Every other link reads 0 with its word (:data:`WORDS`), and on
 a board the inputs file does not mark measured (Brawl, Commander) every link
@@ -48,7 +50,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from mtg_utils._analysis.links.countering import CounteringLink, card_countering_links
+from mtg_utils._analysis.links.countering import (
+    CounterArm,
+    CounteringLink,
+    card_countering_links,
+)
 from mtg_utils._analysis.links.impact import counter_input, printed_value
 from mtg_utils._analysis.links.labels import counters_a_spell, counters_hard
 from mtg_utils._card_ir.trees import trees_for
@@ -74,8 +80,21 @@ ABILITIES = "unsized: an ability counter (C3)"
 RETURNING = "unsized: a counter that returns the spell (C3)"
 #: Every link on a board the inputs file does not mark measured.
 LIFTED = "unsized: lifted boards wait on slice C2"
+#: A NARROWED counter whose arms are not a creature counter's: the group's
+#: measured stop share is its creature counters' (the review of C1, D), so it
+#: waits on slice C4 (narrowed arms), own curve or not.
+NARROWED_ARMS = "unsized: narrowed arms (C4)"
 #: The words in the order a link is tried.
-WORDS = (PROTECTION, NO_VALUE, UNREAD, ABILITIES, RETURNING, LATER, LIFTED)
+WORDS = (
+    PROTECTION,
+    NO_VALUE,
+    UNREAD,
+    ABILITIES,
+    RETURNING,
+    LATER,
+    NARROWED_ARMS,
+    LIFTED,
+)
 
 #: A mark on a card that holds its counter on one face of an adventure, omen or
 #: split card and reads no curve of its own (the design's word, A2.1b).
@@ -268,9 +287,47 @@ def link_word(link: CounteringLink, group: str, board: Board) -> str:
         return LATER
     if group != PERMANENT and link.delivery != _SPELL:
         return LATER
+    if group == NARROWED and not counters_creature_spells(link):
+        return NARROWED_ARMS
     if not _measured_board(board):
         return LIFTED
     return ""
+
+
+def counters_creature_spells(link: CounteringLink) -> bool:
+    """Whether a counter link is a creature counter, the population the NARROWED
+    group's stop share was measured on (about 89% of its seen copies: the review
+    of C1, D): one of its spell arms (``CounteringLink.arms``; the whole target
+    where the tree names no ``Or``) names Creature among its card types
+    (Essence Scatter; Strix Serenade's "artifact, creature, or planeswalker";
+    Stern Scolding's creature with its power or toughness bound), or names no
+    card type and asks only a mana value floor (``Cmc:GE:N``: Disdainful
+    Stroke's "mana value 4 or greater", mostly creatures in limited). Not an
+    arm asking no type and nothing else (Highly Illogical's kicked "counter
+    target spell": a hard counter's population), a mana value ceiling or an
+    exact value (Spell Snare's ``Cmc:EQ:2``, Minor Misstep's ``Cmc:LE:1``), a
+    "non-" type (Negate's ``Non:Creature``, Faerie Trickery's
+    ``Non:Faerie``), a target it asks of the spell (Keep Safe's
+    ``Targets``), or other card types (Dispel's Instant, Annul's)."""
+    arms = link.arms or (CounterArm(link.what, link.types, link.narrowed),)
+    return any(
+        _SPELL in arm.what
+        and (
+            _CREATURE in arm.types
+            or (
+                not arm.types
+                and bool(arm.narrowed)
+                and all(t.startswith(_MANA_VALUE_FLOOR) for t in arm.narrowed)
+            )
+        )
+        for arm in arms
+    )
+
+
+#: The card type a creature counter's arm names, and a mana value floor's
+#: narrowing token (``deaths._narrowing``'s ``Cmc:GE:N``).
+_CREATURE = "Creature"
+_MANA_VALUE_FLOOR = "Cmc:GE:"
 
 
 def _chance(link: CounteringLink, board: Board) -> tuple[float, tuple[str, ...]]:
@@ -375,6 +432,7 @@ __all__ = [
     "ABILITIES",
     "LATER",
     "LIFTED",
+    "NARROWED_ARMS",
     "NO_VALUE",
     "PROTECTION",
     "RETURNING",
@@ -384,6 +442,7 @@ __all__ = [
     "Curve",
     "Part",
     "counter_group",
+    "counters_creature_spells",
     "curve_of",
     "face_value",
     "group_of_links",

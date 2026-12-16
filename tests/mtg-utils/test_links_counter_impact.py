@@ -24,10 +24,12 @@ from mtg_utils._analysis.links.counter_impact import (
     LATER,
     LIFTED,
     MEASURED_OWN,
+    NARROWED_ARMS,
     NO_VALUE,
     PROTECTION,
     RETURNING,
     counter_group,
+    counters_creature_spells,
     link_parts,
     spells_stopped,
 )
@@ -118,6 +120,49 @@ def test_a_lifted_board_waits_on_slice_c2(name, board):
     got = spells_stopped(test_card(name), board)
     assert got.measured.value == got.inferred.value == 0
     assert got.stated.why == (LIFTED,)
+
+
+# ── NARROWED: only its creature counters are the measured population ──────────
+
+
+@pytest.mark.parametrize(
+    ("name", "curve", "measured"),
+    [
+        # "Counter target creature spell.": its own curve
+        ("Essence Scatter", "own", 0.657901),
+        # "Counter target spell with mana value 4 or greater.": a mana value
+        # floor, its own curve (opp-turn casts 0.527138 x 0.910349)
+        ("Disdainful Stroke", "own", 0.479879),
+    ],
+)
+def test_a_creature_counter_reads_the_narrowed_group(name, curve, measured):
+    got = spells_stopped(test_card(name), LIMITED)
+    assert got.curve == curve
+    assert measured - _TOL < got.measured.value < measured + _TOL
+    assert all(
+        counters_creature_spells(link)
+        for link in card_countering_links(test_card(name))
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "Counter target instant spell.": no creature arm, the pool before
+        "Dispel",
+        # "Counter target noncreature spell.": its OWN curve before (0.377),
+        # read on the group's creature counters' share
+        "Negate",
+    ],
+)
+def test_a_narrowed_counter_of_no_creature_spell_waits_on_c4(name):
+    """The review of C1, D: the NARROWED group's stop share is its creature
+    counters'; a counter whose arms admit no creature spell reads nothing,
+    own curve or not."""
+    got = spells_stopped(test_card(name), LIMITED)
+    assert got.group == "NARROWED"
+    assert got.measured.value == got.inferred.value == 0
+    assert got.stated.why == (NARROWED_ARMS,)
 
 
 # ── the group (the run's roll-up, a card's) ────────────────────────────────────
