@@ -41,7 +41,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 WORKER_SCRIPTS = (
     "poolall.py", "facts.py", "lanesall.py", "tablescan.py", "linkvals.py", "poolx.py",
-    "needs.py", "needs_merge.py", "needs_quick.py",
+    "needs.py", "needs_merge.py", "needs_quick.py", "coverage.py",
 )  # fmt: skip
 FAIL_FAST = (
     'import sys\nsys.exit("FAIL-FAST: a test reached a worker without asking for the '
@@ -841,6 +841,7 @@ def fake_kit(tmp_path, monkeypatch):
         "poolx.py",
         "needs.py",
         "needs_merge.py",
+        "coverage.py",
     ):
         (workers / f).write_text(FAKE_WORKER)
     (workers / "needs_quick.py").write_text(FAKE_NEEDS_QUICK)
@@ -1455,6 +1456,24 @@ def test_baseline_refuses_a_folder_of_another_kit(fake_kit, tmp_path, capsys):
     assert "was dumped by another kit" in capsys.readouterr().err
     assert (out / "MADE").read_text() == before
     assert not (out / "COMMIT").exists()
+
+
+def test_the_coverage_rows_are_added_beside_a_finished_dump(fake_kit, tmp_path):
+    """Outside KITHASH: the dump's stamps and files are what they were, the rows and
+    their own stamp beside them."""
+    from mtg_utils._proof_kit import coverage as kit_coverage
+
+    source, cache = fake_kit
+    out = tmp_path / "out"
+    assert kit_coverage.add_rows(source, out, cache) == kit_dump.REFUSED  # no dump yet
+    assert kit_dump.dump(source, out, cache) == 0
+    kithash = (out / "KITHASH").read_text()
+    assert kit_coverage.add_rows(source, out, cache) == 0
+    assert (out / kit_coverage.ROWS).read_text().startswith("coverage.py ")
+    assert (out / kit_coverage.STAMP).read_text().strip() == kit_coverage.coverhash()
+    assert f"{kit_coverage.ROWS} " in (out / "MADE").read_text()
+    assert (out / "KITHASH").read_text() == kithash
+    assert not (out / ".tmp").exists()
 
 
 def test_baseline_of_a_commit_dumps_it_once(fake_kit, tmp_path, capsys):

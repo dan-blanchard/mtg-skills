@@ -1,0 +1,376 @@
+"""The coverage rows and their classification (``proof-kit coverage``, ADR-0072).
+
+The rows are the coverage worker's (``_proof_kit/workers/coverage.py``), built here on
+real cards from the testkit's snapshot, the same per-card function the worker runs over
+the whole pool; the classification and the query are the kit's pure functions
+(``_proof_kit/coverage.py``).
+"""
+
+from __future__ import annotations
+
+import gzip
+import importlib.util
+import json
+import sys
+from functools import cache
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._proof_kit import coverage as cv
+from mtg_utils._proof_kit import dump as kit_dump
+
+
+@cache
+def _worker():
+    """The coverage worker as a module (its guard runs only as a script)."""
+    path = kit_dump.HERE / "workers" / "coverage.py"
+    spec = importlib.util.spec_from_file_location("proof_kit_coverage_worker", path)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _row(name: str) -> dict:
+    return _worker().card_row(testkit.test_card(name))
+
+
+def _abilities(name: str, rules: cv.Rules = cv.Rules()) -> list[cv.Ability]:  # noqa: B008
+    return cv.classify(_row(name), rules)
+
+
+def _subs(name: str, rules: cv.Rules = cv.Rules()) -> list[str]:  # noqa: B008
+    return sorted(a.sub for a in _abilities(name, rules))
+
+
+# ── the rows ─────────────────────────────────────────────────────────────────────
+def test_a_unit_row_carries_its_own_links_and_their_numbers():
+    row = _row("Llanowar Elves")
+    (unit,) = row["units"]
+    assert unit["face"] == "Llanowar Elves"
+    assert (unit["origin"], unit["effects"], unit["costs"]) == (
+        "ability",
+        ["Mana"],
+        ["Tap"],
+    )
+    (link,) = unit["links"]
+    assert link["family"] == "mana"
+    assert link["role"] == "effect"
+    assert link["state"] == "sized"
+    assert link["value"] > 0
+
+
+def test_a_family_with_no_number_says_so():
+    row = _row("Glen Elendra Archmage")
+    counter = [
+        lk for u in row["units"] for lk in u["links"] if lk["family"] == "countering"
+    ]
+    assert counter
+    assert {lk["state"] for lk in counter} == {"no number"}
+    assert all(lk["value"] is None for lk in counter)
+
+
+def test_the_registry_is_one_row_a_family():
+    w = _worker()
+    names = [f.name for f in w.FAMILIES]
+    assert names == ["leave", "draw", "mana", "body", "life", "countering", "enters"]
+    assert len(set(names)) == len(names)
+    # a new family is one row: its link function alone gives "no number" links
+    fam = w.Family(
+        "enters-again", built=lambda card, _side: w.en.card_enter_links(card)
+    )
+    pairs = w.link_rows(fam, testkit.test_card("Glen Elendra Archmage"))
+    assert pairs
+    assert {row["state"] for _link, row in pairs} == {"no number"}
+
+
+# ── the classification ──────────────────────────────────────────────────────────
+def test_a_card_whose_every_ability_has_a_number_is_covered():
+    ab = _abilities("Llanowar Elves")
+    assert [a.cls for a in ab] == [cv.A]
+    assert cv.card_class(ab) == "covered"
+
+
+def test_a_parked_clause_is_counted_wherever_it_sits():
+    """Academy Loremaster's draw link and a parked clause share one unit: the unit is
+    A, and the parser's share still counts the clause (the check's pattern 2)."""
+    ab = _abilities("Academy Loremaster")
+    assert any(a.cls == cv.A and a.parked for a in ab)
+    cen = cv.Census(
+        {"x": ab}, {"x": cv.card_class(ab)}, {"x": cv.PoolCard(1.0, land=False)}
+    )
+    assert cv.parser_share(cen)[0].startswith("parked clause wherever it sits: 1 cards")
+
+
+def test_a_link_covers_only_the_unit_it_was_built_from():
+    """Fiery Temper's damage link is its spell's; the madness cast trigger has none
+    of its own, so the card is partly covered, never covered by a link elsewhere."""
+    ab = _abilities("Fiery Temper")
+    by_unit = {a.unit: a for a in ab}
+    assert by_unit[0].cls == cv.A
+    assert by_unit[1].cls == cv.E
+    assert cv.card_class(ab) == "partly"
+
+
+def test_a_payment_link_is_no_reading_of_the_effect():
+    """Glen Elendra Archmage's leave link is its cost (sacrifice it): class A needs a
+    link reading the ability's own effect (the check's pattern 1). The census's rules
+    took any link on the unit."""
+    ours = {a.unit: a for a in _abilities("Glen Elendra Archmage")}
+    theirs = {a.unit: a for a in _abilities("Glen Elendra Archmage", cv.Rules.census())}
+    assert ours[0].cls == cv.L  # its countering link, no number yet
+    assert theirs[0].cls == cv.A
+
+
+def test_a_wait_on_the_card_itself_is_no_payoff_wait():
+    """Persist's return is the card's own effect, not a plan wait (the check's
+    pattern 4)."""
+    census = {a.unit: a for a in _abilities("Glen Elendra Archmage", cv.Rules.census())}
+    assert census[1].sub == "B2 wait"
+    ours = {a.unit: a for a in _abilities("Glen Elendra Archmage")}
+    assert ours[1].cls == cv.L  # its enters link, no number yet
+
+
+def test_a_keyword_its_own_unit_carries_is_counted_once():
+    """Persist's unit (phase's "CR 702.79a") carries the keyword: no keyword row."""
+    ab = _abilities("Glen Elendra Archmage")
+    assert [a.group for a in ab if a.unit == -1] == ["keyword:Flying"]
+    # changeling: the static phase built for it is the one ability
+    assert _subs("Changeling Outcast").count("U3 changeling") == 1
+    # kicker: its cost line is the one ability
+    assert _subs("Aether Figment").count("N2 kicker or additional-cost line") == 1
+
+
+def test_a_keyword_phase_lists_twice_is_one_ability():
+    row = _row("Akroma, Angel of Fury")
+    assert any(k["dup"] for k in row["keywords"])
+    groups = [a.group for a in cv.classify(row) if a.unit == -1]
+    assert len(groups) == len(set(groups))
+
+
+@pytest.mark.parametrize(
+    ("name", "sub"),
+    [
+        ("Pacifism", "U1 an Aura's Enchant line"),
+        ("Cavern of Souls", "U2 as it enters, choose"),
+        ("Changeling Outcast", "U3 changeling"),
+        ("Toski, Bearer of Secrets", "U4 can't be countered"),
+    ],
+)
+def test_an_undecided_no_value_line_is_uncovered_in_a_class_of_its_own(name, sub):
+    ab = _abilities(name)
+    assert sub in [a.sub for a in ab]
+    assert all(a.cls == cv.U for a in ab if a.sub == sub)
+    assert cv.card_class(ab) != "covered"
+
+
+@pytest.mark.parametrize(
+    ("name", "sub"),
+    [
+        ("Wall of Omens", "N1 restriction on the card itself"),
+        ("Toski, Bearer of Secrets", "N1 restriction on the card itself"),
+        ("Aether Figment", "N2 kicker or additional-cost line"),
+        ("Teferi's Protection", "N3 a spell's own exile line"),
+        ("Fiery Temper", "N4 madness's discard replacement"),
+    ],
+)
+def test_a_no_value_line(name, sub):
+    assert sub in _subs(name)
+
+
+def test_a_no_value_line_leaves_the_card_covered():
+    """Wall of Omens: its draw is numbered, its defender on the no-value list."""
+    assert cv.card_class(_abilities("Wall of Omens")) == "covered"
+
+
+def test_evasion_is_no_restriction_on_the_card():
+    """ "Can't be blocked" is evasion (the check's pattern 5), whatever its words."""
+    subs = _subs("Changeling Outcast")
+    assert "N1 restriction on the card itself" in subs  # can't block
+    assert "E" in subs  # can't be blocked
+
+
+def test_flash_and_enters_tapped_are_no_longer_no_value():
+    """The owner: timing permissions and "enters tapped" need numbers (2026-12-15)."""
+    row = {
+        "name": "t",
+        "trees": 1,
+        "units": [],
+        "keywords": [{"face": "t", "keyword": "Flash", "dup": False, "links": []}],
+    }
+    assert [a.cls for a in cv.classify(row)] == [cv.E]
+    assert [a.cls for a in cv.classify(row, cv.Rules.census())] == [cv.N]
+
+
+# ── the query ────────────────────────────────────────────────────────────────────
+def _synthetic_unit(face: str, i: int, links: list[dict], **kw) -> dict:
+    base = {
+        "face": face, "tree": 0, "unit": i, "is_face": True, "origin": "ability",
+        "kind": "Spell", "event": "", "mode": "", "repl_event": "", "ability": "",
+        "zone": "", "effects": ["Draw"], "statics": [], "costs": [], "deep": ["Draw"],
+        "affected": "", "moves": [], "cr": "", "built": False, "parked": [],
+        "conditions": 0, "waits": [], "links": links,
+    }  # fmt: skip
+    return {**base, **kw}
+
+
+def _link(family: str, value: float | None, role: str = "effect") -> dict:
+    state = "no number" if value is None else ("sized" if value else "unsized")
+    return {
+        "family": family, "side": None, "verb": "Draw", "role": role, "value": value,
+        "state": state, "why": "" if value else "0", "once": "", "input": "",
+    }  # fmt: skip
+
+
+def _card(name: str, *units: dict, land: bool = False) -> dict:
+    return {
+        "name": name, "land": land, "trees": 1, "units": list(units), "keywords": [],
+        "unplaced": [], "conditions_unplaced": 0, "errors": {},
+    }  # fmt: skip
+
+
+def _rows() -> dict[str, dict]:
+    return {
+        "covered": _card(
+            "covered", _synthetic_unit("covered", 0, [_link("draw", 1.0)])
+        ),
+        "partly": _card(
+            "partly",
+            _synthetic_unit("partly", 0, [_link("draw", 1.0)]),
+            _synthetic_unit("partly", 1, [], effects=["Pump"], deep=["Pump"]),
+        ),
+        "unread": _card(
+            "unread", _synthetic_unit("unread", 0, [], effects=["Pump"], deep=["Pump"])
+        ),
+        "land": _card(
+            "land", _synthetic_unit("land", 0, [_link("mana", 1.0)]), land=True
+        ),
+    }
+
+
+def test_the_headline_weighs_the_pool():
+    pool = {
+        "covered": cv.PoolCard(0.5, land=False),
+        "partly": cv.PoolCard(0.3, land=False),
+        "unread": cv.PoolCard(0.2, land=False),
+        "land": cv.PoolCard(1.0, land=True),
+    }
+    lines = "\n".join(cv.report(_rows(), pool))
+    assert (
+        "| nonland, cards (3) | 33.3% (1) | 33.3% (1) | 33.3% (1) | 0.0% (0) |" in lines
+    )
+    assert "| nonland, play-weighted | 50.0% | 30.0% | 20.0% | 0.0% |" in lines
+    assert "| lands, cards (1) | 100.0% (1)" in lines
+    # the work list: Pump keeps both cards from covered, each alone
+    assert "| 1 | effect:Pump | 2 | 2 | 0.500 | 2 (0.500) |" in lines
+
+
+def test_with_no_pool_it_reports_the_whole_bulk():
+    lines = "\n".join(cv.report(_rows(), None))
+    assert "the whole bulk" in lines
+    assert "| nonland, cards (3) |" in lines
+
+
+def test_a_diff_names_the_cards_that_changed_class():
+    rows = _rows()
+    pool = cv.whole_bulk(rows)
+    later = json.loads(json.dumps(rows))
+    later["unread"]["units"][0]["links"] = [_link("draw", 2.0)]
+    lines = "\n".join(cv.diff(cv.Census.of(rows, pool), cv.Census.of(later, pool)))
+    assert "| unread | covered | 1 |" in lines
+
+
+def test_a_stated_number_is_counted_apart():
+    rows = {
+        "c": _card(
+            "c", _synthetic_unit("c", 0, [{**_link("draw", 1.0), "input": "stated"}])
+        )
+    }
+    pool = cv.whole_bulk(rows)
+    lines = "\n".join(cv.headline(cv.Census.of(rows, pool)))
+    assert "stated 1 (100.0% wt)" in lines
+
+
+def test_the_attribution_splits_corrections_from_families():
+    rows = _rows()
+    # a countering link alone: no number, so the corrected reading leaves it L
+    rows["partly"]["units"][1]["links"] = [_link("countering", None)]
+    out = "\n".join(cv.attribute(rows, cv.whole_bulk(rows), {"covered": "covered"}))
+    assert "### (a) the check's corrections" in out
+    assert "### (b) the families landed since" in out
+
+
+@pytest.mark.parametrize("suffix", [".jsonl", ".csv"])
+def test_the_pool_is_read_from_jsonl_or_csv(tmp_path, suffix):
+    p = tmp_path / f"pool{suffix}"
+    if suffix == ".jsonl":
+        p.write_text(
+            json.dumps(
+                {
+                    "name": "x",
+                    "play_weight": 0.25,
+                    "is_land": False,
+                    "card_class": "covered (C only)",
+                }
+            )
+            + "\n"
+        )
+    else:
+        p.write_text(
+            "name,play_weight,is_land,card_class\nx,0.25,false,covered (C only)\n"
+        )
+    pool, old = cv.read_pool(p)
+    assert pool == {"x": cv.PoolCard(0.25, land=False)}
+    assert old == {"x": "covered (no-value only)"}
+
+
+def test_rows_are_read_from_a_dump(tmp_path):
+    with gzip.open(tmp_path / cv.ROWS, "wt") as fh:
+        fh.write(json.dumps(_rows()["covered"]) + "\n")
+    assert list(cv.read_rows(tmp_path)) == ["covered"]
+    with pytest.raises(FileNotFoundError, match="coverage-rows"):
+        cv.read_rows(tmp_path / "nothing")
+
+
+def test_the_keyword_sections_name_every_keyword_once():
+    names = [cv.norm(v) for v in cv.KEYWORD_SECTIONS.values()]
+    assert len(names) == len(set(names))
+    assert cv.KEYWORD_SECTIONS[cv.section("702.79a")] == "Persist"
+
+
+def test_a_link_reading_a_keyword_covers_its_row():
+    """Cyclonic Rift's overload links (CR 702.96a: the spell with "each" for
+    "target") read the Overload keyword as well as the spell."""
+    ab = _abilities("Cyclonic Rift")
+    assert [a.cls for a in ab if a.unit == -1] == [cv.A]
+    assert cv.card_class(ab) == "covered"
+
+
+def test_a_keyword_whose_unit_is_its_one_instruction_is_counted_once():
+    """Amphin Mutineer's encore: its unit's one instruction is the keyword, and the
+    keyword's links go to that unit."""
+    ab = _abilities("Amphin Mutineer")
+    assert not [a for a in ab if a.unit == -1]
+    assert {a.unit: a for a in ab}[0].cls == cv.A
+
+
+def test_four_printed_cascades_are_one_ability():
+    assert [a.group for a in _abilities("Apex Devastator") if a.unit == -1].count(
+        "A"
+    ) == 1
+
+
+def test_an_additional_cost_link_reads_no_effect():
+    """Natural Order's sacrifice is its additional cost: no reading of its search."""
+    ours = {a.unit: a for a in _abilities("Natural Order")}
+    theirs = {a.unit: a for a in _abilities("Natural Order", cv.Rules.census())}
+    assert ours[0].cls != cv.A
+    assert theirs[0].cls == cv.A
+
+
+def test_a_spell_sets_no_restriction_on_itself():
+    """An instant's "can't attack" static is a rule it sets for the game."""
+    assert not [a for a in _abilities("Illusionist's Gambit") if a.cls == cv.N]
