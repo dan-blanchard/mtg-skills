@@ -102,6 +102,7 @@ RULE_KEYWORD_COUNTER = "CR 122.1b"
 RULE_PT = "CR 613.4c"
 RULE_KEYWORD = "CR 613.1f"
 RULE_ATTACH = "CR 701.3a"
+RULE_TOKEN = "CR 111.10"  # a predefined token's characteristics (a Role: 111.10m)
 
 #: How a boost is held (:attr:`BoostLink.held`).
 COUNTER = "counter"  # stays with the creature (CR 122.1a)
@@ -279,6 +280,11 @@ class BoostLink:
     ability: str = ""
     #: On a face the card reaches only by transforming.
     back_face: bool = False
+    #: The card makes an Aura or Equipment token (a Role: CR 111.10m's Royal Role,
+    #: "Enchanted creature gets +1/+1 and has ward {1}") whose OWN text does what it
+    #: does to the creature it is attached to: unread (the known-tokens data is a
+    #: later slice), so no number sizes it.
+    token_unread: bool = False
 
 
 @dataclass(frozen=True)
@@ -931,6 +937,17 @@ def _unit_links(
                 _pump_link(tree, unit, c, base, out, gone)
         elif tag == "Attach":
             _attach_link(tree, unit, c, base, out, gone)
+        elif tag == "Token" and _ATTACHERS & set(getattr(c.node, "types", None) or ()):
+            out.append(
+                replace(
+                    base,
+                    rule=RULE_TOKEN,
+                    verb=tag,
+                    held=ATTACHED,
+                    who="bearer",
+                    token_unread=True,
+                )
+            )
         elif tag in _DOUBLE_PT or tag == _MULTIPLY_COUNTER:
             if c.recovered_by:
                 out.append(_parked_link(base, c))
@@ -1016,6 +1033,7 @@ PROTECTION_WORD = "protection: its own slice"
 HASTE_WORD = "haste (the arrival attack)"
 ONE_TURN_WORD = "one turn (unsized until measured)"
 HELD_UNREAD_WORD = "held unread (no number sizes it)"
+TOKEN_WORD = "a token's, unread"
 ENTERS_WORD = "enters with counters (its own body)"
 COUNTERS_WORD = "counters"
 ATTACHED_WORD = "attached"
@@ -1052,6 +1070,8 @@ def link_word(link: BoostLink) -> str:
     }
     if link.parked:
         return PARKED_WORD
+    if link.token_unread:
+        return TOKEN_WORD
     if link.side == "theirs" and _lowers(link):
         return SHRINK_WORD
     if not _raises(link) and kws:
