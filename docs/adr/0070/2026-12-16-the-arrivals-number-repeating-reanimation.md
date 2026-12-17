@@ -245,7 +245,7 @@ Scripts and outputs: `impact/arrivals-number-a2/fix-round/`.
    Meanwhile the link's side is `owner_unread` by a structural test on the tree as it is
    (`enters._owner_unread`: a player reference as owner, an `And` partly naming an owner,
    or no owner on a combat damage trigger of yours), read 0 with "unsized: the graveyard's
-   owner unread". 24 cards' facts move (`item1-fallback-facts.txt`): played Ink-Eyes,
+   owner unread". 23 cards' facts move (`item1-fallback-facts.txt`): played Ink-Eyes,
    Scion of Darkness, Shark Shredder, Chorale of the Void, Spirit-Sister's Call, Jolted
    Awake, Lich-Knights' Conquest, Tomakul Phoenix, The Rise of Sozin // Fire Lord Sozin,
    Ancient Brass Dragon; unplayed Fire Nation Salvagers, Rakshasa Debaser, Zareth San,
