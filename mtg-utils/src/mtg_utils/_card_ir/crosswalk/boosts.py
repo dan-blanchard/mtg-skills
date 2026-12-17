@@ -531,19 +531,21 @@ def boost_recipient(unit: AbilityUnit, c: ConceptNode) -> BoostRecipient:
 
 
 def generic_effect_boosts(
-    unit: AbilityUnit,
+    unit: AbilityUnit, *, raises_only: bool = True
 ) -> Iterator[tuple[BoostRecipient, object, object]]:
     """Each timed P/T raise a ``GenericEffect`` of ``unit`` confers ("target
     creature gets +2/+2 and gains indestructible until end of turn" —
     Aethershield Artificer; "~ gets +1/+0 for each …"), as ``(recipient,
     GenericEffect, static)``: a static on ``SelfRef`` is the card, one on
     ``ParentTarget`` the effect's own target (or, with none, what the "it" names:
-    :func:`object_recipient`), a filter its side."""
+    :func:`object_recipient`), a filter its side. ``raises_only=False`` yields
+    every static the effect confers, a keyword grant or a shrink alike (the boost
+    links, ``links.boosts``, read the modifications themselves)."""
     for node in iter_typed_nodes(unit.node):
         if tag_of(node) != "GenericEffect":
             continue
         for st in _listed(node, "static_abilities"):
-            if max(pt_mod_signs(st)) <= 0:
+            if raises_only and max(pt_mod_signs(st)) <= 0:
                 continue
             affected = getattr(st, "affected", None)
             tag = tag_of(affected)
@@ -613,6 +615,19 @@ def counter_raises(kind: str) -> bool:
     return (m.group(1) == "P" and int(m.group(2)) > 0) or (
         m.group(3) == "P" and int(m.group(4)) > 0
     )
+
+
+def counter_pt(kind: str) -> tuple[int, int]:
+    """What ONE counter of ``kind`` adds to power and toughness (CR 122.1a: "A
+    +X/+Y counter ... adds X to that object's power and Y to that object's
+    toughness. Similarly, -X/-Y counters subtract"): ``P1P1`` (1, 1), ``M1M1``
+    (-1, -1), ``P1P0`` (1, 0); (0, 0) for any other kind."""
+    m = _PT_COUNTER_RX.match(kind.upper())
+    if m is None:
+        return 0, 0
+    power = int(m.group(2)) * (1 if m.group(1) == "P" else -1)
+    toughness = int(m.group(4)) * (1 if m.group(3) == "P" else -1)
+    return power, toughness
 
 
 def raises_with_counters(c: ConceptNode) -> bool:

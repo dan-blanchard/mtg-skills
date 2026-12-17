@@ -1,0 +1,918 @@
+"""The boost family: every way a card's own text changes a creature's body, as FACTS.
+
+CR 122.1a: "A +X/+Y counter on a creature ... adds X to that object's power and Y to
+that object's toughness. Similarly, -X/-Y counters subtract from power and
+toughness." CR 122.1b: "A keyword counter on a permanent ... causes that object to
+gain that keyword." CR 613.4c (layer 7c): "Effects and counters that modify power
+and/or toughness (but don't set power and/or toughness to a specific number or
+value) are applied." CR 613.1f (layer 6): "Ability-adding effects, keyword counters
+... are applied." CR 611.2a: a continuous effect from a resolving spell or ability
+"lasts as long as stated by the spell or ability creating it (such as 'until end of
+turn')". CR 701.3a: to attach an Aura or Equipment "means to take it from where it
+currently is and put it onto that object"; CR 702.6a: "Equip [cost]" means "[Cost]:
+Attach this permanent to target creature you control. Activate only as a sorcery."
+CR 614.1c: "[This permanent] enters with ..." is a replacement effect.
+
+* :func:`boost_links` — one :class:`BoostLink` per instruction or static of one tree
+  that changes a creature's power or toughness or grants it a keyword: WHAT (the
+  amounts, fixed, X or counted; the counter kind and count; the keywords), HOW IT
+  IS HELD (a counter, while the source stays, while attached, until end of turn,
+  perpetual), WHO (the card, one creature it chooses, a group, the creature it is
+  attached to, and whose: yours, theirs, each side's, either), and how it is
+  DELIVERED (the vocabulary the other families use: ``deaths.unit_delivery``).
+* :func:`left_out` — what is near a boost and is NOT one, each with its reason: a
+  counter that changes no power or toughness, counters on a token the same ability
+  makes, a granted mana ability, an Aura on a land.
+* :func:`card_boost_links` / :func:`card_left_out` — the same over every face.
+
+Facts, never a verdict (ADR-0070): no number reads these links yet, and no lane is
+switched to them; the boost lanes (``lanes/boosts.py``) read the same shared walks
+(``crosswalk.boosts``). A clause phase leaves unparsed is a link with
+:attr:`BoostLink.parked` and no other fact: it is closed in the tree, never here.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links.deaths import (
+    _narrowing,
+    ability_key,
+    host_side,
+    unit_delivery,
+)
+from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
+from mtg_utils._card_ir.crosswalk.boosts import (
+    MADE_TOKEN,
+    boost_recipient,
+    chosen_target,
+    controller_reach,
+    counter_pt,
+    counter_raises,
+    feeds_own_static,
+    generic_effect_boosts,
+    named_object,
+)
+from mtg_utils._card_ir.crosswalk.reads import (
+    ABILITY_GRANT_MOD_TAGS,
+    OBJECT_FILTER_TAGS,
+    PROTECTIVE_KEYWORDS,
+    ability_cost,
+    acts_on_a_group,
+    chosen_x_sign,
+    counter_keyword,
+    counter_kind,
+    earthbend_effects,
+    effect_owner_duration,
+    effect_owner_rebinds_kind,
+    effect_wrapper_field,
+    filter_can_name_creature,
+    filter_controller,
+    filter_core_types,
+    filter_inzone_zones,
+    filter_predicates,
+    iter_static_defs,
+    iter_typed_nodes,
+    memo_on,
+    mod_keyword_name,
+    names_attached_object,
+    node_duration,
+    normalised_keyword_name,
+    tag_of,
+)
+from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from mtg_utils._card_ir.crosswalk.core import (
+        AbilityUnit,
+        ConceptNode,
+        ConceptTree,
+    )
+    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+
+#: The rules a link rests on (looked up with ``rules-lookup``).
+RULE_COUNTER = "CR 122.1a"
+RULE_KEYWORD_COUNTER = "CR 122.1b"
+RULE_PT = "CR 613.4c"
+RULE_KEYWORD = "CR 613.1f"
+RULE_ATTACH = "CR 701.3a"
+
+#: How a boost is held (:attr:`BoostLink.held`).
+COUNTER = "counter"  # stays with the creature (CR 122.1a)
+STATIC = "static"  # while the source stays (a static; "for as long as")
+ATTACHED = "attached"  # while the Aura or Equipment is attached
+TURN = "turn"  # until end of turn (CR 514.2)
+NEXT_TURN = "next turn"  # until your next turn, or the next turn
+PERPETUAL = "perpetual"  # a digital-only perpetual change
+LASTING = "lasting"  # a resolving effect with no stated duration (CR 611.2a)
+#: phase's durations (``reads.node_duration``'s tags), by how the boost is held:
+#: the turn (CR 514.2), by the next turn or step, while its source stays ("for as
+#: long as"), or no end (CR 611.2a: "If no duration is stated, it lasts until the
+#: end of the game"). Any other tag is kept as phase writes it.
+_DURATIONS: dict[str, str] = {
+    "UntilEndOfTurn": TURN,
+    "UntilYourNextTurn": NEXT_TURN,
+    "UntilNextTurn": NEXT_TURN,
+    "UntilNextTurnOf": NEXT_TURN,
+    "UntilControllersNextTurn": NEXT_TURN,
+    "UntilEndOfNextTurnOf": NEXT_TURN,
+    "UntilNextStepOf": NEXT_TURN,
+    "UntilHostLeavesPlay": STATIC,
+    "WhileHostOnBattlefield": STATIC,
+    "WhileControllingHost": STATIC,
+    "Permanent": LASTING,
+}
+ONE_TURN: frozenset[str] = frozenset({TURN, NEXT_TURN})
+
+#: The P/T modifications (phase's tags) and the stat each changes.
+_PT_MODS: dict[str, str] = {
+    "AddPower": "power",
+    "AddToughness": "toughness",
+    "AddDynamicPower": "power",
+    "AddDynamicToughness": "toughness",
+}
+#: The counter placements a boost link reads (``place_counter`` concepts).
+_PLACEMENTS: frozenset[str] = frozenset(
+    {"PutCounter", "PutCounterAll", "MoveCounters", "AddPendingETBCounters"}
+)
+_PUMPS: frozenset[str] = frozenset({"Pump", "PumpAll"})
+_IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
+
+# ── what is left out, and why (each pinned by a test) ─────────────────────────────
+#: A counter that changes neither power nor toughness nor grants a keyword (charge,
+#: loyalty, quest, time, stun ...): CR 122.1a covers +X/+Y counters only.
+NOT_A_BODY_COUNTER = "a counter that changes no power or toughness (CR 122.1a)"
+#: Counters on a token the same ability makes: the token's arrival size, the token
+#: count's (``impact.bodies``), never a boost (the design's section 5.2).
+TOKEN_COUNTERS = "counters on a token the same ability makes: the token count's"
+#: A -1/-1 counter that can land on a creature of yours: the leave family's kill
+#: (``deaths._shrinks``) or a drawback, never a boost.
+MINUS_COUNTER = "a -1/-1 counter that can land on yours: the leave family's"
+#: Earthbend's counters, on the land it animates (Dan's ruling, 2026-11-27).
+EARTHBEND = "earthbend's counters, on the land it animates"
+#: A placement of each kind already there (Quarry Hauler): no kind of its own.
+EACH_KIND = "a counter of each kind already there: no kind of its own"
+#: A mana ability granted to a creature or a land: the mana family's.
+MANA_GRANT = "a mana ability granted: the mana family's"
+#: A change or grant that lands on no creature: a card in a graveyard, a spell, a
+#: noncreature, a player (``_no_creature``).
+NO_CREATURE = "lands on no creature (a card, a spell, a noncreature, a player)"
+#: An Aura whose enchant restriction is a land (Utopia Sprawl): the mana family's.
+LAND_AURA = "an Aura on a land: the mana family's"
+
+
+@dataclass(frozen=True)
+class BoostLink:
+    """One way a card's text changes a creature's power or toughness, or grants it a
+    keyword. Facts, never a verdict."""
+
+    card: str
+    rule: str
+    #: phase's tag of the instruction or modification site: ``PutCounter``,
+    #: ``PutCounterAll``, ``MoveCounters``, ``AddPendingETBCounters``, ``Pump``,
+    #: ``PumpAll``, ``GenericEffect``, ``Continuous`` (a static ability),
+    #: ``Attach``, or a granted ability's (``GrantTrigger`` / ``GrantAbility``).
+    verb: str
+    #: The change to power and toughness: for a counter, what ONE counter adds
+    #: (CR 122.1a); else the change itself. ``None`` where it is X or counted.
+    power: int | None = 0
+    toughness: int | None = 0
+    #: How the amount (the counters' count, or the P/T change) is given: ``fixed``,
+    #: ``x`` (the X its spell or ability was cast or activated with), ``counted``
+    #: (a count of something), ``""`` for none (a keyword grant alone).
+    amount: str = ""
+    #: The counter kind in phase's spelling (``P1P1``, ``Flying``), ``""`` for none.
+    counter: str = ""
+    #: How many counters, where :attr:`amount` is ``fixed``; else ``None``.
+    count: int | None = None
+    #: The keywords granted (folded: ``reads.normalised_keyword_name``), a keyword
+    #: counter's included (CR 122.1b).
+    keywords: tuple[str, ...] = ()
+    #: How it is held: :data:`COUNTER`, :data:`STATIC`, :data:`ATTACHED`,
+    #: :data:`TURN`, :data:`NEXT_TURN`, :data:`PERPETUAL`, :data:`LASTING`.
+    held: str = ""
+    #: phase's duration tag, ``""`` for none.
+    duration: str = ""
+    #: Who receives it: ``self`` (the card), ``one`` (one creature it names or
+    #: chooses), ``group`` (each creature a filter names), ``bearer`` (the creature
+    #: the Aura or Equipment is attached to), ``unknown`` (the tree names none).
+    who: str = ""
+    #: Whose: ``yours``, ``theirs`` (only an opponent's: a shrink or a gift),
+    #: ``each`` (a group of both sides: Bad Moon; its parts kept apart),
+    #: ``either`` (one creature of either side, its controller's pick),
+    #: ``""`` unknown.
+    side: str = ""
+    #: What else the filter asks (``deaths._narrowing``'s tokens: ``Another``,
+    #: ``Subtype:Human``, ``Token`` ...), as the tree gives it.
+    narrowed: tuple[str, ...] = ()
+    #: Whether the group leaves the card itself out ("Other creatures you control":
+    #: phase's ``Another``; ``deaths._narrowing`` drops it).
+    others: bool = False
+    #: Whether the one creature is chosen as a TARGET as the ability is put on the
+    #: stack (``crosswalk.chosen_target``: never a choice made on resolution, an
+    #: attached object, or an opponent's creature only); the owner's decision 32:
+    #: a counter on "target creature you control" goes on an average creature.
+    targeted: bool = False
+    #: spell | activated | loyalty | triggered:<event> | static | replacement |
+    #: on_resolution | keyword | granted:trigger | granted:ability
+    #: (``deaths.unit_delivery``, the other families' vocabulary).
+    delivery: str = ""
+    #: Whether the ability can be used again (``life._unit_way``).
+    repeatable: bool = False
+    #: A replacement "enters with" counters (CR 614.1c): on the card itself, its
+    #: OWN body's size (the body family's printed size never holds it).
+    enters_with: bool = False
+    #: An ability the card hands out does it (Sunbond's "Enchanted creature has
+    #: 'Whenever you gain life, put that many +1/+1 counters on this creature'").
+    granted: bool = False
+    #: For an ``Attach``: ``itself`` (the card attaches itself: equip; its bearer
+    #: boosts are copied onto this link from the card's own statics) or
+    #: ``another`` (another Aura or Equipment, whose boosts are not this card's).
+    moves: str = ""
+    #: A static's condition, or a wrapper's ("as long as", an intervening if).
+    conditional: bool = False
+    #: The mana an activated ability's cost asks each use (an equip's).
+    mana_in: int = 0
+    #: A clause phase left unparsed (a recovered node): no other fact is read.
+    parked: bool = False
+    #: The ability unit (``<tree name>|<index>``) and its ability key
+    #: (``deaths.ability_key``).
+    unit: str = ""
+    ability: str = ""
+    #: On a face the card reaches only by transforming.
+    back_face: bool = False
+
+
+@dataclass(frozen=True)
+class LeftOut:
+    """A near-boost the family leaves out, with its reason."""
+
+    card: str
+    unit: str
+    verb: str
+    reason: str
+
+
+# ── the facts ──────────────────────────────────────────────────────────────────────
+
+
+def _quantity(q: object) -> tuple[int | None, str]:
+    """(value, how) of a phase quantity: a plain int or ``Fixed`` is ``fixed``; a
+    named X or the X paid is ``x``; anything else present is ``counted``."""
+    if isinstance(q, bool) or q is None or q is MISSING:
+        return 0, ""
+    if isinstance(q, int):
+        return q, "fixed"
+    value = getattr(q, "value", None)
+    if tag_of(q) == "Fixed" and isinstance(value, int):
+        return value, "fixed"
+    inner = getattr(q, "qty", None) if tag_of(q) == "Ref" else None
+    if tag_of(inner) == "CostXPaid" or (
+        tag_of(q) == "Variable" and getattr(q, "value", None) in ("X", "-X")
+    ):
+        return None, "x"
+    if tag_of(inner) == "Variable" and getattr(inner, "name", None) == "X":
+        return None, "x"
+    return None, "counted"
+
+
+def _worst_how(*hows: str) -> str:
+    for how in ("counted", "x", "fixed"):
+        if how in hows:
+            return how
+    return ""
+
+
+def _held(duration: str | None, *, perpetual: bool = False) -> str:
+    if perpetual:
+        return PERPETUAL
+    if not duration:
+        return LASTING
+    return _DURATIONS.get(duration, duration)
+
+
+def _side_of(filt: object, *, group: bool) -> str:
+    """Whose creatures a filter names: an uncontrolled group is each side's, an
+    uncontrolled one creature either side's (``crosswalk.controller_reach`` for a
+    controlled one)."""
+    ctl = filter_controller(filt)
+    if ctl is None:
+        return "each" if group else "either"
+    return "theirs" if controller_reach(ctl) == "opponents" else "yours"
+
+
+def _whom(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    node: object,
+    obj: object,
+    recipient: str,
+    *,
+    group: bool,
+) -> dict | None:
+    """who / side / narrowed / targeted / enters_with of a boost on ``obj``;
+    ``None`` where it lands on no creature (:func:`_no_creature`). A replacement's
+    ``SelfRef`` that watches creatures ENTER over a filter is each entering one
+    ("Nontoken creatures you control have riot": Rhythm of the Wild's ``Moved``
+    event; ``crosswalk.object_recipient`` reads only the ``ChangeZone`` one)."""
+    watched = getattr(unit.node, "valid_card", None)
+    if (
+        unit.origin == "replacement"
+        and recipient == "self"
+        and getattr(unit.node, "destination_zone", None) == "Battlefield"
+        and tag_of(watched) in OBJECT_FILTER_TAGS
+        and tag_of(watched) != "SelfRef"
+    ):
+        obj, recipient, group = watched, "yours", False
+    if recipient != "self" and _no_creature(obj):
+        return None
+    if recipient == "self":
+        return {"who": "self", "side": "yours"}
+    if names_attached_object(obj):
+        return {"who": "bearer", "side": _bearer_side(tree, obj)}
+    if recipient == "unknown" or tag_of(obj) not in OBJECT_FILTER_TAGS:
+        side = {"yours": "yours", "opponents": "theirs"}.get(recipient, "")
+        return {"who": "unknown" if recipient == "unknown" else "one", "side": side}
+    target = getattr(node, "target", None)
+    return {
+        "who": "group" if group else "one",
+        "side": _side_of(obj, group=group),
+        "narrowed": tuple(_narrowing(obj)),
+        "others": "Another" in filter_predicates(obj),
+        "targeted": not group and chosen_target(unit, node, target) is not None,
+    }
+
+
+def _no_creature(obj: object) -> bool:
+    """Whether a filter can name no creature on the battlefield: a card in a
+    graveyard, hand or library ("target instant or sorcery card in your
+    graveyard gains flashback" — Snapcaster Mage), a noncreature or a player
+    ("you gain protection from everything" — The One Ring;
+    ``reads.filter_can_name_creature``)."""
+    if obj is None or names_attached_object(obj) or tag_of(obj) == "SelfRef":
+        return False
+    if set(filter_inzone_zones(obj)) - {"Battlefield"}:
+        return True
+    return filter_can_name_creature(obj, self_is_creature=True) is False
+
+
+def _bearer_side(tree: ConceptTree, obj: object) -> str:
+    """An Equipment's creature is yours (CR 702.6a); an Aura's is the side its
+    enchant restriction names (``deaths.host_side``), else either side's."""
+    side = host_side(tree, obj)
+    return side or "either"
+
+
+def _object(unit: AbilityUnit, node: object) -> object:
+    """The filter an effect acts on: its target, or what its "it" names."""
+    target = getattr(node, "target", None)
+    if tag_of(target) in _IT:
+        return named_object(unit, node)
+    return target
+
+
+def _pt_of_mods(mods: list) -> tuple[int | None, int | None, str]:
+    """(power, toughness, how) of a static's P/T modifications."""
+    got: dict[str, int | None] = {"power": 0, "toughness": 0}
+    hows: list[str] = []
+    for mod in mods:
+        stat = _PT_MODS.get(tag_of(mod) or "")
+        if stat is None:
+            continue
+        value, how = _quantity(getattr(mod, "value", MISSING))
+        hows.append(how)
+        prev = got[stat]
+        got[stat] = None if value is None or prev is None else prev + value
+    return got["power"], got["toughness"], _worst_how(*hows)
+
+
+def _keywords_of_mods(mods: list) -> tuple[str, ...]:
+    return tuple(
+        dict.fromkeys(
+            normalised_keyword_name(mod_keyword_name(mod) or "")
+            for mod in mods
+            if tag_of(mod) == "AddKeyword" and mod_keyword_name(mod)
+        )
+    )
+
+
+def _has_mana(node: object) -> bool:
+    return any(tag_of(n) == "Mana" for n in iter_typed_nodes(node))
+
+
+def _granted_growth(mod: object) -> Iterator[TypedMirrorNode]:
+    """A granted ability's own P/T-raising counter placement or pump on the creature
+    that has it (``SelfRef`` inside the grant is its holder)."""
+    for n in iter_typed_nodes(mod):
+        if tag_of(getattr(n, "target", None)) != "SelfRef":
+            continue
+        tag = tag_of(n)
+        if tag in _PUMPS or (tag == "PutCounter" and counter_raises(counter_kind(n))):
+            yield n
+
+
+def _arms(filt: object) -> tuple[object, ...]:
+    if tag_of(filt) == "Or":
+        arms = getattr(filt, "filters", None)
+        return tuple(arms) if isinstance(arms, list) else ()
+    return (filt,)
+
+
+def _static_links(
+    tree: ConceptTree, unit: AbilityUnit, base: BoostLink, out: list, gone: list
+) -> None:
+    """A static ability's P/T changes and keyword grants, per arm of its
+    ``affected`` filter, and the growth it hands out."""
+    for sdef in iter_static_defs(unit.node):
+        if getattr(sdef, "characteristic_defining", None) is True:
+            continue  # a characteristic-defining ability SETS (CR 613.4b)
+        mods = list(getattr(sdef, "modifications", None) or ())
+        power, toughness, how = _pt_of_mods(mods)
+        keywords = _keywords_of_mods(mods)
+        conditional = getattr(sdef, "condition", None) not in (None, MISSING)
+        affected = getattr(sdef, "affected", None)
+        for mod in mods:
+            if tag_of(mod) in ABILITY_GRANT_MOD_TAGS and _has_mana(mod):
+                gone.append(
+                    LeftOut(base.card, base.unit, tag_of(mod) or "", MANA_GRANT)
+                )
+        for arm in _arms(affected):
+            whom = _arm_whom(tree, arm)
+            if whom is None:
+                gone.append(LeftOut(base.card, base.unit, "Continuous", NO_CREATURE))
+                continue
+            if power or toughness or how in ("x", "counted") or keywords:
+                held = ATTACHED if whom["who"] == "bearer" else STATIC
+                out.append(
+                    replace(
+                        base,
+                        rule=RULE_PT if (power or toughness or how) else RULE_KEYWORD,
+                        verb="Continuous",
+                        power=power,
+                        toughness=toughness,
+                        amount=how,
+                        keywords=keywords,
+                        held=held,
+                        conditional=conditional,
+                        **whom,
+                    )
+                )
+            for mod in mods:
+                if tag_of(mod) not in ABILITY_GRANT_MOD_TAGS:
+                    continue
+                for n in _granted_growth(mod):
+                    out.append(
+                        _granted_link(base, mod, n, whom, conditional=conditional)
+                    )
+
+
+def _arm_whom(tree: ConceptTree, arm: object) -> dict | None:
+    if _no_creature(arm):
+        return None
+    if tag_of(arm) == "SelfRef":
+        return {"who": "self", "side": "yours"}
+    if names_attached_object(arm) or tag_of(arm) == "AttachedTo":
+        return {"who": "bearer", "side": _bearer_side(tree, arm)}
+    if tag_of(arm) in OBJECT_FILTER_TAGS:
+        return {
+            "who": "group",
+            "side": _side_of(arm, group=True),
+            "narrowed": tuple(_narrowing(arm)),
+            "others": "Another" in filter_predicates(arm),
+        }
+    return {"who": "unknown", "side": ""}
+
+
+def _granted_link(
+    base: BoostLink, mod: object, n: TypedMirrorNode, whom: dict, *, conditional: bool
+) -> BoostLink:
+    """A growth an ability the card hands out makes on its holder."""
+    if tag_of(n) == "PutCounter":
+        kind = counter_kind(n)
+        count, how = _quantity(getattr(n, "count", MISSING))
+        power, toughness = counter_pt(kind)
+        return replace(
+            base,
+            rule=RULE_COUNTER,
+            verb=tag_of(n) or "",
+            power=power,
+            toughness=toughness,
+            amount=how,
+            counter=kind,
+            count=count,
+            held=COUNTER,
+            granted=True,
+            delivery=_granted_delivery(mod),
+            conditional=conditional,
+            **whom,
+        )
+    power, toughness, how = _pump_pt(n)
+    return replace(
+        base,
+        rule=RULE_PT,
+        verb=tag_of(n) or "",
+        power=power,
+        toughness=toughness,
+        amount=how,
+        held=_held(node_duration(n)),
+        duration=node_duration(n) or "",
+        granted=True,
+        delivery=_granted_delivery(mod),
+        conditional=conditional,
+        **whom,
+    )
+
+
+def _granted_delivery(mod: object) -> str:
+    return "granted:trigger" if "Trigger" in (tag_of(mod) or "") else "granted:ability"
+
+
+def _pump_pt(node: TypedMirrorNode) -> tuple[int | None, int | None, str]:
+    out: list[int | None] = []
+    hows: list[str] = []
+    for field in ("power", "toughness"):
+        q = getattr(node, field, MISSING)
+        sign = chosen_x_sign(node, field) if q is not MISSING else None
+        if sign is not None:
+            out.append(None)
+            hows.append("x")
+            continue
+        value, how = _quantity(q)
+        out.append(value)
+        hows.append(how)
+    return out[0], out[1], _worst_how(*hows)
+
+
+def _placement_link(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    c: ConceptNode,
+    base: BoostLink,
+    out: list,
+    gone: list,
+) -> None:
+    node = c.node
+    tag = tag_of(node) or ""
+    kind = counter_kind(node)
+
+    def leave(reason: str) -> None:
+        gone.append(LeftOut(base.card, base.unit, tag, reason))
+
+    if id(node) in earthbend_effects(unit):
+        leave(EARTHBEND)
+        return
+    if tag != "MoveCounters" and effect_owner_rebinds_kind(unit.node, node):
+        leave(EACH_KIND)
+        return
+    target = getattr(node, "target", None)
+    if tag_of(target) == "LastCreated" or named_object(unit, node) is MADE_TOKEN:
+        leave(TOKEN_COUNTERS)
+        return
+    keyword = counter_keyword(kind)
+    power, toughness = counter_pt(kind)
+    recipient = boost_recipient(unit, c)
+    if not (power > 0 or toughness > 0 or keyword):
+        if power < 0 or toughness < 0:
+            if recipient != "opponents":
+                leave(MINUS_COUNTER)
+                return
+        elif not feeds_own_static(unit, tree, c):
+            leave(NOT_A_BODY_COUNTER)
+            return
+            # a counter its own static turns into P/T (Rose Tyler): a body change
+            # through that static, read as the counter it is
+    count, how = _quantity(getattr(node, "count", MISSING))
+    enters = unit.origin == "replacement"
+    obj = _object(unit, node)
+    if enters and recipient != "self":
+        # "each other creature you control enters with an additional +1/+1
+        # counter" (Metallic Mimic): each entering creature the replacement watches
+        obj = getattr(unit.node, "valid_card", None)
+    whom = _whom(tree, unit, node, obj, recipient, group=acts_on_a_group(node, unit))
+    if whom is None:
+        leave(NO_CREATURE)
+        return
+    out.append(
+        replace(
+            base,
+            rule=RULE_KEYWORD_COUNTER if keyword else RULE_COUNTER,
+            verb=tag,
+            power=power,
+            toughness=toughness,
+            amount=how or ("fixed" if tag == "MoveCounters" else ""),
+            counter=kind,
+            count=count,
+            keywords=(normalised_keyword_name(keyword),) if keyword else (),
+            held=COUNTER,
+            enters_with=enters,
+            conditional=_conditional(unit, node),
+            **whom,
+        )
+    )
+
+
+def _conditional(unit: AbilityUnit, node: object) -> bool:
+    """Whether the wrapper that owns ``node``, or the trigger, states a condition."""
+    return effect_wrapper_field(unit.node, node, "condition") is not None or getattr(
+        unit.node, "condition", None
+    ) not in (None, MISSING)
+
+
+def _pump_link(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    c: ConceptNode,
+    base: BoostLink,
+    out: list,
+    gone: list,
+) -> None:
+    node = c.node
+    power, toughness, how = _pump_pt(node)
+    duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
+    recipient = boost_recipient(unit, c)
+    whom = _whom(
+        tree,
+        unit,
+        node,
+        _object(unit, node),
+        recipient,
+        group=acts_on_a_group(node, unit),
+    )
+    if whom is None:
+        gone.append(LeftOut(base.card, base.unit, tag_of(node) or "", NO_CREATURE))
+        return
+    out.append(
+        replace(
+            base,
+            rule=RULE_PT,
+            verb=tag_of(node) or "",
+            power=power,
+            toughness=toughness,
+            amount=how,
+            held=_held(duration, perpetual=c.perpetual),
+            duration=duration,
+            conditional=_conditional(unit, node),
+            **whom,
+        )
+    )
+
+
+def _generic_links(
+    tree: ConceptTree, unit: AbilityUnit, base: BoostLink, out: list, gone: list
+) -> None:
+    """The statics a resolving ``GenericEffect`` confers: P/T and keywords, for
+    its duration (``crosswalk.generic_effect_boosts`` with every static)."""
+    for recipient, node, st in generic_effect_boosts(unit, raises_only=False):
+        mods = list(getattr(st, "modifications", None) or ())
+        power, toughness, how = _pt_of_mods(mods)
+        keywords = _keywords_of_mods(mods)
+        if not (power or toughness or how in ("x", "counted") or keywords):
+            continue
+        affected = getattr(st, "affected", None)
+        own = getattr(node, "target", None)
+        if tag_of(affected) in _IT:
+            obj = own if own is not None and tag_of(own) not in _IT else None
+            obj = obj if obj is not None else named_object(unit, node)
+            group = False
+        else:
+            obj, group = affected, tag_of(affected) != "SelfRef"
+        duration = node_duration(node) or ""
+        whom = _whom(tree, unit, node, obj, recipient, group=group)
+        if whom is None:
+            gone.append(LeftOut(base.card, base.unit, "GenericEffect", NO_CREATURE))
+            continue
+        out.append(
+            replace(
+                base,
+                rule=RULE_PT if (power or toughness or how) else RULE_KEYWORD,
+                verb="GenericEffect",
+                power=power,
+                toughness=toughness,
+                amount=how,
+                keywords=keywords,
+                held=_held(duration),
+                duration=duration,
+                conditional=_conditional(unit, node),
+                **whom,
+            )
+        )
+
+
+def _attach_link(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    c: ConceptNode,
+    base: BoostLink,
+    out: list,
+    gone: list,
+) -> None:
+    node = c.node
+    target = getattr(node, "target", None)
+    itself = getattr(node, "attachment", MISSING) in (MISSING, None) or (
+        tag_of(getattr(node, "attachment", None)) == "SelfRef"
+    )
+    recipient = "yours" if tag_of(target) in OBJECT_FILTER_TAGS else "unknown"
+    whom = _whom(tree, unit, node, target, recipient, group=False)
+    if whom is None:
+        gone.append(LeftOut(base.card, base.unit, "Attach", NO_CREATURE))
+        return
+    out.append(
+        replace(
+            base,
+            rule=RULE_ATTACH,
+            verb="Attach",
+            held=ATTACHED,
+            moves="itself" if itself else "another",
+            **whom,
+        )
+    )
+
+
+def _parked_link(base: BoostLink, c: ConceptNode) -> BoostLink:
+    return replace(base, verb=tag_of(c.node) or c.concept, parked=True, who="unknown")
+
+
+def _unit_links(
+    tree: ConceptTree, index: int, unit: AbilityUnit
+) -> tuple[list[BoostLink], list[LeftOut]]:
+    way = _unit_way(tree, unit)
+    paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
+    base = BoostLink(
+        card=tree.name,
+        rule="",
+        verb="",
+        delivery=unit_delivery(unit, tree)
+        if unit.origin != "replacement"
+        else "replacement",
+        repeatable=way.repeatable,
+        mana_in=paid.mana if paid else 0,
+        unit=f"{tree.name}|{index}",
+        ability=ability_key(tree, index, unit),
+    )
+    out: list[BoostLink] = []
+    gone: list[LeftOut] = []
+    if unit.origin == "static":
+        _static_links(tree, unit, base, out, gone)
+        return out, gone
+    for c in unit.effects:
+        tag = tag_of(c.node) or ""
+        if c.concept == "place_counter":
+            if c.recovered_by:
+                out.append(_parked_link(base, c))
+            elif tag in _PLACEMENTS:
+                _placement_link(tree, unit, c, base, out, gone)
+        elif c.concept == "pump" and tag in _PUMPS | {"ApplyPerpetual"}:
+            if c.recovered_by:
+                out.append(_parked_link(base, c))
+            else:
+                _pump_link(tree, unit, c, base, out, gone)
+        elif tag == "Attach":
+            _attach_link(tree, unit, c, base, out, gone)
+    _generic_links(tree, unit, base, out, gone)
+    return out, gone
+
+
+def _bearer_copy(links: list[BoostLink]) -> list[BoostLink]:
+    """An equip's link carries the card's own bearer boosts (what attaching it
+    moves), copied from its statics' links: the same facts, never a second boost
+    (:attr:`BoostLink.moves`)."""
+    bearer = [lk for lk in links if lk.who == "bearer" and lk.verb == "Continuous"]
+    if not bearer:
+        return links
+    power = sum(lk.power or 0 for lk in bearer)
+    toughness = sum(lk.toughness or 0 for lk in bearer)
+    how = _worst_how(*(lk.amount for lk in bearer))
+    keywords = tuple(dict.fromkeys(k for lk in bearer for k in lk.keywords))
+    return [
+        replace(lk, power=power, toughness=toughness, amount=how, keywords=keywords)
+        if lk.verb == "Attach" and lk.moves == "itself"
+        else lk
+        for lk in links
+    ]
+
+
+def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut, ...]]:
+    links: list[BoostLink] = []
+    gone: list[LeftOut] = []
+    for index, unit in enumerate(tree.units):
+        got, left = _unit_links(tree, index, unit)
+        links += got
+        gone += left
+    if "Land" in filter_core_types(tree.card_enchant_filter):
+        gone += [
+            LeftOut(tree.name, f"{tree.name}|{i}", "Enchant", LAND_AURA)
+            for i, _unit in enumerate(tree.units)
+            if not any(lk.unit == f"{tree.name}|{i}" for lk in links)
+        ]
+    return tuple(_bearer_copy(links)), tuple(gone)
+
+
+def _read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut, ...]]:
+    return memo_on(tree, "_xw_boost_links", _tree_read)
+
+
+def boost_links(tree: ConceptTree) -> tuple[BoostLink, ...]:
+    """Every boost one tree's text makes. Walked once a tree (``reads.memo_on``)."""
+    return _read(tree)[0]
+
+
+def left_out(tree: ConceptTree) -> tuple[LeftOut, ...]:
+    """What one tree's text does near a boost that is no boost, each with its
+    reason."""
+    return _read(tree)[1]
+
+
+@card_read("boost_links")
+def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
+    """:func:`boost_links` over every face's tree of ``card``; a link on a face the
+    card reaches only by transforming says so (``back_face``)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    return tuple(
+        replace(link, back_face=True) if turned and tree.name != front else link
+        for tree in trees_for(dict(card))
+        for link in boost_links(tree)
+    )
+
+
+def card_left_out(card: dict) -> tuple[LeftOut, ...]:
+    """:func:`left_out` over every face's tree of ``card``."""
+    return tuple(g for tree in trees_for(dict(card)) for g in left_out(tree))
+
+
+# ── the coverage word of a link (the family has no number) ────────────────────────
+#: The family's words by kind; a coverage row reads "boost: <word>".
+PARKED_WORD = "parked clause"
+SHRINK_WORD = "a shrink (opposing bodies are read by nothing yet)"
+PROTECTION_WORD = "protection: its own slice"
+HASTE_WORD = "haste (the arrival attack)"
+ONE_TURN_WORD = "one turn (unsized until measured)"
+ENTERS_WORD = "enters with counters (its own body)"
+COUNTERS_WORD = "counters"
+ATTACHED_WORD = "attached"
+KEYWORD_WORD = "keyword"
+ANTHEM_WORD = "anthem"
+SELF_STATIC_WORD = "a static on itself"
+PERPETUAL_WORD = "perpetual"
+OTHER_WORD = "other"
+
+
+def _lowers(link: BoostLink) -> bool:
+    return (link.power or 0) < 0 or (link.toughness or 0) < 0
+
+
+def _raises(link: BoostLink) -> bool:
+    return (
+        (link.power or 0) > 0
+        or (link.toughness or 0) > 0
+        or (link.amount in ("x", "counted") and not link.counter)
+        or (bool(link.counter) and not _lowers(link) and not link.keywords)
+    )
+
+
+def link_word(link: BoostLink) -> str:
+    """The family's word for a link, by kind (the coverage rows' ``why``): the
+    family has no number yet, so every link reads its kind."""
+    kws = {k for k in link.keywords if not k.startswith("hexproof")} | {
+        "hexproof" for k in link.keywords if k.startswith("hexproof")
+    }
+    if link.parked:
+        return PARKED_WORD
+    if link.side == "theirs" and _lowers(link):
+        return SHRINK_WORD
+    if not _raises(link) and kws:
+        if kws <= PROTECTIVE_KEYWORDS:
+            return PROTECTION_WORD
+        if "haste" in kws and kws <= PROTECTIVE_KEYWORDS | {"haste"}:
+            return HASTE_WORD
+    if link.held in ONE_TURN:
+        return ONE_TURN_WORD
+    if link.held == COUNTER:
+        return ENTERS_WORD if link.enters_with and link.who == "self" else COUNTERS_WORD
+    if link.who == "bearer" or link.verb == "Attach":
+        return ATTACHED_WORD
+    if not _raises(link) and kws:
+        return KEYWORD_WORD
+    if link.held == STATIC and link.who == "group":
+        return ANTHEM_WORD
+    if link.held == STATIC and link.who == "self":
+        return SELF_STATIC_WORD
+    if link.held == PERPETUAL:
+        return PERPETUAL_WORD
+    return OTHER_WORD
+
+
+__all__ = [
+    "BoostLink",
+    "LeftOut",
+    "boost_links",
+    "card_boost_links",
+    "card_left_out",
+    "left_out",
+    "link_word",
+]
