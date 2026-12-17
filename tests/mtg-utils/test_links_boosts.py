@@ -242,3 +242,173 @@ def test_a_unit_with_only_boost_links_is_l_with_its_word(name, word):
     assert got
     assert {a.cls for a in got} == {ac.L}
     assert word in {r for a in got for r in a.reasons}
+
+
+# ── the fix round (the B0 review's faults, G208) ──────────────────────────────────
+def test_a_shrink_by_x_keeps_its_sign():
+    """Toxic Deluge: "As an additional cost to cast this spell, pay X life. All
+    creatures get -X/-X until end of turn." A shrink by X is a shrink: X's sign is
+    kept (the review's fix 1), so the link neither raises nor reads as +X/+X."""
+    (lk,) = _links("Toxic Deluge")
+    assert (lk.verb, lk.amount, lk.x_signs) == ("PumpAll", "x", (-1, -1))
+    assert (lk.who, lk.side, lk.held) == ("group", "each", "turn")
+    assert bo._lowers(lk)
+    assert not bo._raises(lk)
+
+
+def test_doubling_counters_is_a_link_with_its_factor():
+    """Mossborn Hydra: "Landfall — Whenever a land you control enters, double the
+    number of +1/+1 counters on this creature." CR 701.10e: doubling counters gives
+    as many again; the amount is what is there, multiplied by 2."""
+    lk = _one("Mossborn Hydra", verb="MultiplyCounter")
+    assert (lk.rule, lk.amount, lk.factor, lk.counter) == (
+        "CR 701.10e",
+        bo.MULTIPLIED,
+        2,
+        "P1P1",
+    )
+    assert (lk.power, lk.toughness, lk.count) == (1, 1, None)
+    assert (lk.held, lk.who, lk.side) == ("counter", "self", "yours")
+    assert bo.link_word(lk) == bo.COUNTERS_WORD
+
+
+def test_doubling_power_and_toughness_is_a_one_turn_link():
+    """Unnatural Growth: "At the beginning of each combat, double the power and
+    toughness of each creature you control until end of turn." CR 701.10b: each
+    gets +X/+Y, X its power and Y its toughness; no fixed amount."""
+    (lk,) = _links("Unnatural Growth")
+    assert (lk.verb, lk.rule, lk.amount, lk.factor) == (
+        "DoublePTAll",
+        "CR 701.10b",
+        bo.MULTIPLIED,
+        2,
+    )
+    assert (lk.power, lk.toughness) == (None, None)
+    assert (lk.held, lk.who, lk.side) == ("turn", "group", "yours")
+
+
+def test_a_delayed_triggers_effect_is_held_unread():
+    """Massacre Girl: "When Massacre Girl enters, each other creature gets -1/-1
+    until end of turn. Whenever a creature dies this turn, each creature other than
+    Massacre Girl gets -1/-1 until end of turn." The delayed trigger's pump carries
+    no duration in the tree (its "this turn" is the delayed trigger's): held
+    unread, so no number sizes it (G208). Both groups leave the card out ("other"):
+    the effect path's ``others`` (the review's mutation R2)."""
+    first, later = (lk for lk in _links("Massacre Girl") if lk.verb == "PumpAll")
+    assert (first.held, later.held) == ("turn", bo.UNREAD)
+    assert (first.who, first.side, first.others) == ("group", "each", True)
+    assert later.others
+    assert bo.link_word(later) == bo.HELD_UNREAD_WORD
+
+
+def test_a_delayed_triggers_grant_is_held_unread():
+    """The Last Ronin: "III — Whenever a creature you control attacks alone this
+    turn, put three +1/+1 counters on it. It gains trample, lifelink, and
+    indestructible until end of turn." The grant is the delayed trigger's effect,
+    its "until end of turn" not in the tree: held unread, never lasting (G208)."""
+    lk = _one("The Last Ronin", verb="GenericEffect")
+    assert set(lk.keywords) == {"trample", "lifelink", "indestructible"}
+    assert (lk.held, lk.duration) == (bo.UNREAD, "")
+
+
+def test_enlists_pump_with_no_duration_is_held_unread():
+    """Guardian of New Benalia's enlist (CR 702.154a: "this creature gets +X/+0 until
+    end of turn"): phase writes the pump with no duration, so it is held unread,
+    never lasting."""
+    lk = _one("Guardian of New Benalia", verb="Pump")
+    assert (lk.held, lk.duration, lk.who) == (bo.UNREAD, "", "self")
+
+
+def test_a_granted_pumps_duration_is_on_its_wrapper():
+    """Nurturing Presence: "Enchanted creature has 'Whenever a creature you control
+    enters, this creature gets +1/+1 until end of turn.'" The duration sits on the
+    granted trigger's ``execute``: one turn, read from the tree."""
+    (lk,) = _links("Nurturing Presence")
+    assert (lk.granted, lk.held, lk.duration) == (True, "turn", "UntilEndOfTurn")
+
+
+def test_an_equipment_its_own_trigger_attaches_moves_itself():
+    """Mithril Coat: "Flash / Indestructible / When Mithril Coat enters, attach it to
+    target legendary creature you control. / Equipped creature has indestructible. /
+    Equip {3}" (G208): the enters trigger moves the Coat itself and carries its
+    bearer's grant, as equip does."""
+    lk = _one("Mithril Coat", verb="Attach", delivery="triggered:enters")
+    assert (lk.moves, lk.keywords, lk.held) == (
+        "itself",
+        ("indestructible",),
+        "attached",
+    )
+
+
+def test_a_role_tokens_boost_is_a_link_unread():
+    """Royal Treatment: "Target creature you control gains hexproof until end of
+    turn. Create a Royal Role token attached to that creature." The Role's own text
+    (CR 111.10m: "+1/+1 and has ward {1}") is unread: a link with its word, never
+    silence (G208)."""
+    lk = _one("Royal Treatment", verb="Token")
+    assert (lk.token_unread, lk.held, lk.who) == (True, "attached", "bearer")
+    assert bo.link_word(lk) == bo.TOKEN_WORD
+
+
+def test_a_removal_aura_on_a_land_is_no_creatures_body():
+    """Ossification: "Enchant basic land you control / When this Aura enters, exile
+    target creature or planeswalker an opponent controls until this Aura leaves the
+    battlefield." The reason says no creature's body, the leave family's too."""
+    assert _links("Ossification") == ()
+    assert _reasons("Ossification") == {bo.LAND_AURA}
+    assert "no creature's body" in bo.LAND_AURA
+
+
+def test_counters_on_a_creature_attacking_you_are_a_shrink():
+    """Tasha, Unholy Archmage: "+1: Until your next turn, whenever a creature attacks
+    you or Tasha, Unholy Archmage, put a -1/-1 counter on that creature." The attacker is the attacking player's (CR
+    506.2), another player's: a shrink, never "can land on yours"."""
+    lk = _one("Tasha, Unholy Archmage", verb="PutCounter")
+    assert (lk.counter, lk.side, lk.who) == ("M1M1", "theirs", "one")
+    assert bo.link_word(lk) == bo.SHRINK_WORD
+    assert bo.MINUS_COUNTER not in _reasons("Tasha, Unholy Archmage")
+
+
+def test_those_creatures_after_a_group_placement_are_that_group():
+    """Elspeth, Storm Slayer: "0: Put a +1/+1 counter on each creature you control.
+    Those creatures gain flying until your next turn." """
+    lk = _one("Elspeth, Storm Slayer", verb="GenericEffect")
+    assert (lk.who, lk.side, lk.held, lk.keywords) == (
+        "group",
+        "yours",
+        "next turn",
+        ("flying",),
+    )
+
+
+def test_an_it_naming_an_earlier_target_is_targeted():
+    """Basri Ket: "+1: Put a +1/+1 counter on up to one target creature. It gains
+    indestructible until end of turn." The "it" is the target."""
+    lk = _one("Basri Ket", verb="GenericEffect")
+    assert (lk.who, lk.targeted) == ("one", True)
+
+
+def test_a_target_an_opponent_controls_is_targeted():
+    """Shambling Ghast: "When this creature dies, choose one — Target creature an
+    opponent controls gets -1/-1 until end of turn; or Create a Treasure token." """
+    lk = _one("Shambling Ghast", verb="Pump")
+    assert (lk.side, lk.targeted) == ("theirs", True)
+
+
+def test_a_noncreatures_counter_its_static_counts_is_the_statics():
+    """Banner of Kinship: "As this artifact enters, choose a creature type. This
+    artifact enters with a fellowship counter on it for each creature you control of
+    the chosen type. / Creatures you control of the chosen type get +1/+1 for each
+    fellowship counter on this artifact." The counter is no creature's body: the
+    static's link holds the boost."""
+    assert bo.COUNTED_BY_ITS_STATIC in _reasons("Banner of Kinship")
+    (lk,) = _links("Banner of Kinship")
+    assert (lk.verb, lk.who, lk.amount) == ("Continuous", "group", "counted")
+
+
+def test_counters_on_a_land_the_ability_animates_are_left_out():
+    """Nissa, Who Shakes the World: "+1: Put three +1/+1 counters on up to one target
+    noncreature land you control. Untap it. It becomes a 0/0 Elemental creature with
+    vigilance and haste that's still a land." Earthbend's reason, widened."""
+    assert _links("Nissa, Who Shakes the World") == ()
+    assert _reasons("Nissa, Who Shakes the World") == {bo.EARTHBEND}
