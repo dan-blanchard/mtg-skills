@@ -213,3 +213,29 @@ Processor, Resonating Lute, Somberwald Sage, Food Chain, Menagerie Curator, Auto
 Artificer, Inga and Esika, Thran Spider, Hydraulic Helper, Cormela, Glamour Thief, Oaken
 Siren, Repair and Recharge, Galazeth Prismari, Leyline Immersion, Purple Dragon Punks,
 Abstract Paintmage, La Forge, Perceptive Engineer, Renowned Weaponsmith.
+
+### Merged (2026-12-17)
+
+- The owner's decision 20 is built: restricted mana reads the unrestricted use share times
+  the share of your casts the restriction allows, marked STATED, counted apart; a
+  restriction to abilities, or to a kind the cast-rate file has no row for, stays unsized.
+- The independent review (`drafts/review-mana-m4-restricted.md`), by a reviewer who did not
+  write the slice: MERGE AFTER TEXT FIXES, applied by the coordinator. Four hand values
+  equal the code's to four places (Herd Heirloom 0.7007 / 0.8324 on limited / Commander;
+  Gwenna, Eyes of Gaea 0.9221 / 1.1467); the new `spend_on` field is read off phase's typed
+  restrictions and nothing in the source reads it; three mutations fail named tests. Listed
+  for the owner and in the backlog: the product errs low on turns with two or more casts
+  and high by ability spending (a later "turns with a cast of the kind" reading); Ashling,
+  Rimebound's mana value row is unread; Commander reads limited's mix of kinds.
+- The merge gate on `17a9546ac` (on main `ef512960d`): the whole pool compared with main's
+  baseline: no number the tuner reads, lane or need page moved; the mana link facts differ
+  on 3,445 cards, by the new field alone (no scoring run); the source stamp equal; CI's
+  checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland by a number 42.0% -> 42.3% of play weight (22 cards
+  enter, 0.24%, all stated: The Mightstone and Weakstone, Herd Heirloom, Isolinear
+  Processor; none leave). Delighted Halfling stays partly covered (its legendary-only mana
+  has no row).
+- `mana_made` is unchanged on every card; none of the 2,187 links slices M1 and M2 sized
+  moved.
+
