@@ -57,8 +57,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   replacement (Cho-Manno) is not in the self arm; a "you cast" caster property reads as
   everyone's (Domri, Anarch of Bolas's "creature spells you cast this turn"); 8 links sit
   on a unit holding a parked clause (word "parked clause"), and 3 census cards build no
-  link for a parked clause (Dauntless Bodyguard, Sarkhan, the Dragonspeaker, Akiri,
-  Fearless Voyager); a parked prevention phase reads as a save (Gideon of the Trials's
+  link for a parked clause (Dauntless Bodyguard, Akiri, Fearless Voyager; Sarkhan, the
+  Dragonspeaker builds one since the fix round); a blink's save (decision 9: slice P3's
+  stated save) and a dies-then-return trigger (Kaya's Ghostform, Feign Death) build no
+  protection link in this slice; a parked prevention phase reads as a save (Gideon of the Trials's
   "+1: prevent all damage target permanent would deal") is a pacifier, kept as
   `protective_saves` reads it.
   The fix round's faults by card (the amendment's "BEFORE ANYTHING READS THIS NUMBER"):

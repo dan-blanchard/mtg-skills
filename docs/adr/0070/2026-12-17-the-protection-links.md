@@ -3,8 +3,8 @@
 Slice P0 of `drafts/design-protection.md` (section 7): a new link family,
 `_analysis/links/protection.py`, that says for each card what its own text protects, from
 which answers, for how long and at what cost, as FACTS. No number, no lane switched,
-nothing the tuner reads moved. 758 played nonland cards (8.41% of played nonland weight)
-carry a protection link.
+nothing the tuner reads moved. 764 played nonland cards (8.41% of played nonland weight)
+carry a protection link (758 before the fix round).
 
 ### The owner's decisions it builds
 
@@ -41,13 +41,13 @@ ability holds a clause phase left unread), `ability`, `unit`, `back_face`.
 |---|---|---|
 | hexproof | every aimed answer an opponent controls (you: 702.11c) | 702.11b |
 | shroud | every aimed answer, anyone's | 702.18a |
-| ward | an opponent's aimed answer unless its tax is paid; never one that can't be countered (`passes`) | 702.21a, 101.2 |
+| ward | an opponent's aimed answer unless its tax is paid; never one that can't be countered (101.2) | 702.21a, 101.2 |
 | untargetable | a "can't be the target" shield's aimed answers | 101.2 |
-| counter_on_target | an aimed answer, countered as it targets; never one that can't be countered (`passes`) | 701.6a, 101.2 |
+| counter_on_target | an aimed answer, countered as it targets; never one that can't be countered (101.2) | 701.6a, 101.2 |
 | protection | aimed answers of the quality, anyone's; damage of the quality (a sweep's, combat's); blocking by a creature of the quality | 702.16b, 702.16e, 702.16f |
 | indestructible | destroy and lethal damage, combat's too; not exile, bounce, sacrifice (701.21a) or -X/-X (704.5f) | 702.12b |
 | umbra armor | as indestructible, once (the Aura goes instead) | 702.89a |
-| regenerate | as indestructible, the next one this turn (701.19a; a static one each time, 701.19b, not `once`); never a destruction that says it can't be regenerated (701.19c, `passes`) | 701.19a, 701.19b, 701.19c |
+| regenerate | as indestructible, the next one this turn (701.19a; a static one each time, 701.19b); never a destruction that says it can't be regenerated (701.19c) | 701.19a, 701.19b, 701.19c |
 | phase_out | everything this turn ("treated as though it does not exist") | 702.26b |
 | prevent_damage | damage: aimed, a sweep's, combat's; to you. Combat's alone where it says combat damage; an untargeted one (a Fog) a group link, everyone's, and a you link apart | 615.1 |
 | life_floor | damage to you below 1 life | 614.1a |
@@ -106,39 +106,60 @@ number") is gone: that static is a protection link, class Z with its word. The c
 family's ward and becomes-target word is now "protection: the protection family's" (was
 "protection: the body family's (M-D)"); its link facts are unchanged.
 
-### The census (played nonland pool; `impact/protection-links-p0/census.txt`)
+### The census (played nonland pool; `impact/protection-links-p0/fix-round/census.txt`)
 
-The design's census reads (main's) find 758 cards, 8.41% (the design: 754, 8.41%); 745
-build a link, the 13 that do not each carry a named reason (10 a keyword grant only an
-opponent's objects take or that comes with animating: Wrenn and Realmbreaker, Darksteel
-Mutation; 3 a parked clause: Dauntless Bodyguard, Sarkhan, the Dragonspeaker, Akiri);
-none has no link and no reason. 13 cards outside the census build one (the self arm's
-saves and shields: Species 8472, Fiendslayer Paladin, Skithiryx).
+The design's census reads (main's) find 758 cards, 8.41% (the design: 754, 8.41%); after
+the fix round 751 build a link (745 before), and the 7 that do not each carry a named
+reason (5 a keyword grant that comes with animating ANOTHER permanent: Wrenn and
+Realmbreaker, Sparkshaper Visionary, Kamahl, Heart of Krosa, Darksteel Mutation, Bello,
+Bard of the Brambles; 2 a parked clause: Dauntless Bodyguard, Akiri, Fearless Voyager);
+none has no link and no reason (0 before and after). Kaito, Bane of Nightmares, Grand
+Master of Flowers, Arlinn, the Moon's Fury, Sarkhan, the Dragonspeaker and The Last Ronin
+build a link now, Gylwain, Casting Director too. 13 cards outside the census build one (the
+self arm's saves and shields: Species 8472, Fiendslayer Paladin, Skithiryx). Links on a
+parked unit: 8, unchanged.
 
-| what is protected | cards | play wt | the design |
+| what is protected | cards (before the fix round) | play wt (before) | the design |
 |---|---|---|---|
-| the card itself | 343 | 3.58% | 339, 3.61% |
-| all of yours or a group | 154 | 1.73% | 211, 2.47% |
-| another permanent, chosen | 148 | 1.47% | 118, 1.33% |
-| a spell (can't be countered) | 64 | 1.29% | 64, 1.29% |
-| the bearer | 63 | 1.00% | 59, 1.02% |
-| you | 39 | 0.68% | 39, 0.68% |
+| the card itself | 348 (343) | 3.60% (3.58%) | 339, 3.61% |
+| all of yours or a group | 167 (154) | 1.78% (1.73%) | 211, 2.47% |
+| another permanent, chosen | 135 (148) | 1.40% (1.47%) | 118, 1.33% |
+| a spell (can't be countered) | 64 (64) | 1.29% (1.29%) | 64, 1.29% |
+| the bearer | 65 (63) | 1.03% (1.00%) | 59, 1.02% |
+| you | 56 (39) | 0.81% (0.68%) | 39, 0.68% |
 
 The cells that differ are definitions: the design's probe read saves without their filter
-(`protective_saves` names only "permanent"), so a regeneration or phase-out of a CHOSEN
-creature sat in its group row; our chosen grants alone are 119, 1.35% (the design's 118,
-1.33%). The bearer row holds printed umbra armor (the enchanted permanent, CR 702.89a),
-which the design did not: without it 59, 0.99%. The group row: with the group "can't be
-countered" (12, 0.51%) and every save not of the card or you it is 194, 2.18%; the rest
-(about 17 cards, 0.29%) is not reproduced: the design's probe was not saved.
+(`protective_saves` names only "permanent"), so a phase-out of a chosen permanent sat in
+its group row (10 cards); 13 fogs read `chosen` by a fault fixed in this round (and Surge
+of Salvation's prevention). The bearer row holds printed umbra armor (the enchanted
+permanent, CR 702.89a), which the design did not, and since the fix round an Aura token's
+grant (the Royal Role's ward). The you row gains a fog's damage-to-you part and "You and
+permanents you control gain hexproof". The rest of the group row's gap (about 17 cards,
+0.29% before the round) is not reproduced: the design's probe was not saved.
+
+### What the fix round changed (G209)
+
+The review (NOT YET, three code faults) and the coordinator's readings, G209 in the
+rulings digest: a fog (an untargeted prevention of all damage, phase's `Any`) is `group`,
+`everyone`, stopping combat damage only where it says combat damage, with a
+damage-to-you part of its own (17 played cards move, the 13 fogs among them); a
+turn-bound or conditional self grant that comes with animating the card is a link marked
+`conditional` with its condition's words (Kaito; 9 played cards move with the Gideons and
+The Last Ronin's delayed trigger); the rules table above (`passes`, a static regeneration
+not `once`, 702.16f, 113.6g); an Aura token's grant and "you and permanents you control"
+(6 played cards). Kira, Great Glass-Spinner was the review's third fault: the card pool
+prints "Creatures you control have ...", so `whose` = yours is right and stays. Non-mana
+costs and a `spells` link's scope get fields LATER, with the slice that sizes them (G209).
 
 ### Left out (each a word or a backlog line)
 
 Perpetual protection (no read); a prevention shield of the card itself typed as a
 replacement (Cho-Manno: not the self arm); a "you cast" caster property reads as
 everyone's (Domri, Anarch of Bolas); the redirected removal (decision 38: a later part);
-a noncreature's protected stay, you, and a fog's combat half (unsized, their words). No
-number is built: P1 (lasting protection of the card's own body) waits on M-P1.
+a noncreature's protected stay, you, and a fog's combat half (unsized, their words). A
+blink's save (decision 9: P3's stated save) and a dies-then-return trigger (Kaya's
+Ghostform, Feign Death) build no protection link. No number is built: P1 (lasting
+protection of the card's own body) waits on M-P1.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
