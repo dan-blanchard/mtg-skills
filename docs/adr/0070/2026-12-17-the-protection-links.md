@@ -24,10 +24,12 @@ spells stopped.
 symmetric grant: decision 11 keeps the parts apart later), `stops` (one entry per KIND OF
 ANSWER: aimed destroy, aimed damage, aimed exile, aimed bounce, aimed -X/-X, a sweep's
 destroy, damage or other, an edict, a combat death, countered, aimed at you, damage to
-you), `aimed_by` (`opponents` / `anyone` / none), `quality` (protection's or a shield's,
+you, combat damage to you), `passes` (the answers that pass it though of a kind it stops:
+one that can't be countered passes ward and a becomes-target counter, a destruction that
+says it can't be regenerated passes a regeneration), `aimed_by` (`opponents` / `anyone` / none), `quality` (protection's or a shield's,
 as phase writes it), `lasting` (`printed` / `static` / `one_shot` / `activated` /
 `triggered`), `delivery` and `repeatable` (the other families' words, `life._unit_way`),
-`once` (umbra armor, regeneration), `conditional` and `condition` (the terms record's
+`once` (umbra armor, a resolved regeneration shield; never a static one), `conditional` and `condition` (the terms record's
 open conditions, else the static's condition tag), `mana` and `tap` (an activation's,
 for decision 24 later), `tax` and `tax_mana` (ward's or a becomes-target counter's
 "unless", the OPPONENT's), `countering` (the countering link it cites), `parked` (its
@@ -39,18 +41,18 @@ ability holds a clause phase left unread), `ability`, `unit`, `back_face`.
 |---|---|---|
 | hexproof | every aimed answer an opponent controls (you: 702.11c) | 702.11b |
 | shroud | every aimed answer, anyone's | 702.18a |
-| ward | an opponent's aimed answer unless its tax is paid | 702.21a |
+| ward | an opponent's aimed answer unless its tax is paid; never one that can't be countered (`passes`) | 702.21a, 101.2 |
 | untargetable | a "can't be the target" shield's aimed answers | 101.2 |
-| counter_on_target | an aimed answer, countered as it targets | 701.6a |
-| protection | aimed answers of the quality, anyone's; damage of the quality (a sweep's, combat's) | 702.16b, 702.16e |
+| counter_on_target | an aimed answer, countered as it targets; never one that can't be countered (`passes`) | 701.6a, 101.2 |
+| protection | aimed answers of the quality, anyone's; damage of the quality (a sweep's, combat's); blocking by a creature of the quality | 702.16b, 702.16e, 702.16f |
 | indestructible | destroy and lethal damage, combat's too; not exile, bounce, sacrifice (701.21a) or -X/-X (704.5f) | 702.12b |
 | umbra armor | as indestructible, once (the Aura goes instead) | 702.89a |
-| regenerate | as indestructible, the next one this turn | 701.19a |
+| regenerate | as indestructible, the next one this turn (701.19a; a static one each time, 701.19b, not `once`); never a destruction that says it can't be regenerated (701.19c, `passes`) | 701.19a, 701.19b, 701.19c |
 | phase_out | everything this turn ("treated as though it does not exist") | 702.26b |
-| prevent_damage | damage: aimed, a sweep's, combat's; to you | 615.1 |
+| prevent_damage | damage: aimed, a sweep's, combat's; to you. Combat's alone where it says combat damage; an untargeted one (a Fog) a group link, everyone's, and a you link apart | 615.1 |
 | life_floor | damage to you below 1 life | 614.1a |
 | return | a move to the graveyard from the battlefield (destroy, damage, -X/-X, sacrifice) | 614.1a |
-| cant_be_countered | being countered ("can't" wins) | 101.2 |
+| cant_be_countered | being countered ("can't" wins; the ability works on the stack) | 101.2, 113.6g |
 
 ### Built from the shared reads, extended, never cloned
 

@@ -32,14 +32,19 @@ verb                stops                                                   rule
 ==================  ======================================================  ==========
 hexproof            every aimed answer an opponent controls                 702.11b/c
 shroud              every aimed answer, anyone's                            702.18a
-ward                an opponent's aimed answer unless its tax is paid       702.21a
+ward                an opponent's aimed answer unless its tax is paid;      702.21a,
+                    never one that can't be countered                       101.2
 untargetable        aimed answers the shield names ("can't be the target")  101.2
-counter_on_target   an aimed answer, countered as it targets                701.6a
-protection          aimed answers of the quality; its damage, any source    702.16b/e
+counter_on_target   an aimed answer, countered as it targets; never one     701.6a,
+                    that can't be countered                                 101.2
+protection          aimed answers of the quality; its damage, any source;   702.16b/e/f
+                    blocking by a creature of the quality
 indestructible      destroy and lethal damage, combat's too (not exile,     702.12b
                     bounce, sacrifice: 701.21a, or -X/-X: 704.5f)
 umbra armor         as indestructible, once (the Aura is destroyed)         702.89a
-regenerate          as indestructible, the next one this turn              701.19a
+regenerate          as indestructible, the next one this turn (a static     701.19a/b/c
+                    one each time); never a destruction that says it
+                    can't be regenerated
 phase_out           everything this turn                                    702.26b
 prevent_damage      damage (aimed, a sweep's, combat's; to you); combat's   615.1
                     alone where it says combat damage; an untargeted one
@@ -47,7 +52,7 @@ prevent_damage      damage (aimed, a sweep's, combat's; to you); combat's   615.
                     and a you link apart
 life_floor          damage to you below 1 life                              614.1a
 return              a move to the graveyard (destroy, damage, sacrifice)    614.1a
-cant_be_countered   being countered                                         101.2
+cant_be_countered   being countered                                         101.2, 113.6g
 ==================  ======================================================  ==========
 
 Nothing here rules a card in or out (ADR-0070), and nothing reads these links yet
@@ -140,21 +145,34 @@ TO_THE_GRAVEYARD: tuple[str, ...] = (
     COMBAT,
 )
 
+#: The answers that pass a protection though they are of a kind it stops
+#: (:attr:`ProtectionLink.passes`): one that can't be countered passes ward and a
+#: becomes-target counter (CR 101.2: the "can't" wins; Long Goodbye's ruling: "This
+#: includes by the ward ability"); a destruction that says it can't be regenerated
+#: passes a regeneration shield (CR 701.19c).
+UNCOUNTERABLE = "an answer that can't be countered"
+UNREGENERABLE = "a destruction that says it can't be regenerated"
+PASSES: dict[str, tuple[str, ...]] = {
+    "ward": (UNCOUNTERABLE,),
+    "counter_on_target": (UNCOUNTERABLE,),
+    "regenerate": (UNREGENERABLE,),
+}
+
 #: verb -> (answers stopped for a permanent, answers stopped for you, rule).
 STOPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "hexproof": (AIMED, (AIMED_AT_YOU,), "CR 702.11b"),
     "shroud": (AIMED, (AIMED_AT_YOU,), "CR 702.18a"),
-    "ward": (AIMED, (AIMED_AT_YOU,), "CR 702.21a"),
+    "ward": (AIMED, (AIMED_AT_YOU,), "CR 702.21a, 101.2"),
     "untargetable": (AIMED, (AIMED_AT_YOU,), "CR 101.2"),
-    "counter_on_target": (AIMED, (AIMED_AT_YOU,), "CR 701.6a"),
+    "counter_on_target": (AIMED, (AIMED_AT_YOU,), "CR 701.6a, 101.2"),
     "protection": (
         (*AIMED, SWEEP_DAMAGE, COMBAT),
         (AIMED_AT_YOU, DAMAGE_TO_YOU),
-        "CR 702.16b, 702.16e",
+        "CR 702.16b, 702.16e, 702.16f",
     ),
     "indestructible": (DESTRUCTION, (), "CR 702.12b"),
     "umbra armor": (DESTRUCTION, (), "CR 702.89a"),
-    "regenerate": (DESTRUCTION, (), "CR 701.19a"),
+    "regenerate": (DESTRUCTION, (), "CR 701.19a, 701.19c"),
     "phase_out": (
         (*AIMED, SWEEP_DESTROY, SWEEP_DAMAGE, SWEEP_OTHER, EDICT, COMBAT),
         (AIMED_AT_YOU, DAMAGE_TO_YOU),
@@ -167,7 +185,7 @@ STOPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
         (),
         "CR 614.1a",
     ),
-    "cant_be_countered": ((COUNTERED,), (), "CR 101.2"),
+    "cant_be_countered": ((COUNTERED,), (), "CR 101.2, 113.6g"),
 }
 #: Whose aimed answers a verb stops (``""`` for a verb that stops none by aim).
 AIMED_BY: dict[str, str] = {
@@ -180,7 +198,9 @@ AIMED_BY: dict[str, str] = {
     "phase_out": "anyone",
 }
 #: The verbs that stop one answer and are gone (the Aura goes instead, CR
-#: 702.89a; a regeneration shield is used, 701.19a).
+#: 702.89a; a regeneration shield is used, 701.19a), except a regeneration a
+#: replacement of the card's own makes each time (CR 701.19b: "If ~ would be
+#: destroyed, regenerate it" — Mossbridge Troll).
 ONCE: frozenset[str] = frozenset({"umbra armor", "regenerate"})
 
 #: The printed keywords a link is built for, by their folded name
@@ -244,6 +264,8 @@ class ProtectionLink:
     repeatable: bool
     #: whether it ends after stopping one answer (:data:`ONCE`)
     once: bool = False
+    #: the answers that pass it though they are of a kind it stops (:data:`PASSES`)
+    passes: tuple[str, ...] = ()
     #: whether a condition gates it, and the condition's words (``terms``' leaves,
     #: else phase's condition tag)
     conditional: bool = False
@@ -371,20 +393,26 @@ def _base(
     return facts
 
 
+#: The rule of a regeneration a static ability makes (each time, CR 701.19b).
+STATIC_REGENERATION = "CR 701.19b, 701.19c"
+
 #: The rule a verb's player form has where it is its own subrule.
 YOU_RULES: dict[str, str] = {"hexproof": "CR 702.11c"}
 
 
 def _link(verb: str, protects: str, whose: str, **facts: Any) -> ProtectionLink:  # noqa: ANN401 — the link's own fields
     rule = YOU_RULES.get(verb, "") if protects == "you" else ""
+    # a replacement's own regeneration acts each time (CR 701.19b)
+    each_time = verb == "regenerate" and facts.get("delivery") == "replacement"
     return ProtectionLink(
         verb=verb,
-        rule=rule or STOPS[verb][2],
+        rule=rule or (STATIC_REGENERATION if each_time else STOPS[verb][2]),
         protects=protects,
         whose=whose,
         stops=_stops(verb, protects),
         aimed_by=AIMED_BY.get(verb, ""),
-        once=verb in ONCE,
+        once=verb in ONCE and not each_time,
+        passes=PASSES.get(verb, ()),
         **facts,
     )
 

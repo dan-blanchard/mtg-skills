@@ -125,15 +125,16 @@ def test_a_one_shot_protects_your_permanents_from_aimed_answers_and_destruction(
 
 
 def test_a_spell_that_cant_be_countered_protects_itself_on_the_stack():
-    """Supreme Verdict: "This spell can't be countered." (CR 101.2: "can't" wins);
-    its "Destroy all creatures" protects nothing."""
+    """Supreme Verdict: "This spell can't be countered." (CR 101.2: "can't" wins;
+    113.6g: the ability works on the stack); its "Destroy all creatures" protects
+    nothing."""
     (link,) = _links("Supreme Verdict")
     assert (link.verb, link.protects, link.stops) == (
         "cant_be_countered",
         "spell",
         (pr.COUNTERED,),
     )
-    assert link.rule == "CR 101.2"
+    assert link.rule == "CR 101.2, 113.6g"
 
 
 def test_protection_from_a_colour_names_its_quality():
@@ -248,3 +249,25 @@ def test_a_granted_counter_on_target_reaches_the_creatures_its_text_names():
     "Creatures have ...": the fix round found the pool's text names yours.)"""
     link = _one("Kira, Great Glass-Spinner", "counter_on_target")
     assert (link.protects, link.whose, link.aimed_by) == ("group", "yours", "anyone")
+
+
+def test_ward_is_passed_by_an_answer_that_cant_be_countered():
+    """Tolarian Terror: "Ward {2}" is a trigger that counters (CR 702.21a); an
+    answer that can't be countered passes it (CR 101.2: the "can't" wins), a fact
+    on the link a number can read."""
+    link = _one("Tolarian Terror", "ward")
+    assert link.passes == (pr.UNCOUNTERABLE,)
+    assert link.rule == "CR 702.21a, 101.2"
+    assert set(link.stops) == set(pr.AIMED)
+
+
+def test_a_static_regeneration_acts_each_time_and_never_beats_cant_be_regenerated():
+    """Mossbridge Troll: "If Mossbridge Troll would be destroyed, regenerate it."
+    A static ability's regeneration replaces each destruction (CR 701.19b), so it
+    is not used up; "can't be regenerated" still passes it (701.19c). Thrun, the
+    Last Troll's activated shield is used once (701.19a)."""
+    link = _one("Mossbridge Troll", "regenerate")
+    assert (link.protects, link.once) == ("self", False)
+    assert link.rule == "CR 701.19b, 701.19c"
+    assert link.passes == (pr.UNREGENERABLE,)
+    assert _one("Thrun, the Last Troll", "regenerate").once

@@ -742,6 +742,17 @@ def _held_phased_out(root: object) -> bool:
 TO_SELF = "ToSelf"
 
 
+def _watches_itself(unit: AbilityUnit, target: object) -> bool:
+    """Whether ``target`` is an "it" that names the card itself: a back-reference
+    in the card's own replacement watching the card ("If Mossbridge Troll would
+    be destroyed, regenerate it": CR 701.19b, a static ability's regeneration)."""
+    return (
+        tag_of(target) in BACK_REFERENCE_TARGETS
+        and unit.origin == "replacement"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+    )
+
+
 class SaveSite(NamedTuple):
     """One save (:func:`protective_save_sites`): its unit, the node that
     performs or creates it, its kind, who it reaches, and the filter naming
@@ -863,7 +874,7 @@ def protective_save_sites(
                 yield SaveSite(unit, n, kind, who, filt)
             elif (
                 self_arm
-                and tag_of(target) == "SelfRef"
+                and (tag_of(target) == "SelfRef" or _watches_itself(unit, target))
                 and id(n) not in granted
                 and not is_spell_card(tree)
             ):
