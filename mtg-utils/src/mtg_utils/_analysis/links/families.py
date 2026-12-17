@@ -77,6 +77,7 @@ from typing import Any
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
@@ -165,6 +166,10 @@ WIN_POINTS = "points of win chance"
 #: stopped, beside its points of win chance and never added to them (the owner's
 #: decision 40). No figure yet: every protection number is unsized (decision 37).
 ANSWERS_STOPPED = "answers stopped"
+#: The boost number's events beside its points: counters placed over a game, INFO
+#: (``boost_impact.Boosted.events``), never added to the points.
+COUNTERS_PLACED = "counters placed"
+PLACED_INFO = "INFO: counters placed, never added to the points"
 
 #: Every unit a figure can be in; a figure of one is never added to one of another.
 UNITS: tuple[str, ...] = (
@@ -181,6 +186,7 @@ UNITS: tuple[str, ...] = (
     ARRIVALS,
     WIN_POINTS,
     ANSWERS_STOPPED,
+    COUNTERS_PLACED,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -443,6 +449,24 @@ def _arrivals_inputs(card: dict, link: EnterLink, board: Board) -> str:
     return ar.input_line(got.presence_inputs if got.events.presence else got.inputs)
 
 
+def _boost_value(
+    card: dict, link: BoostLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A counter link's points (``boost_impact.link_boosted``), its status noted
+    (stated: the band difference, the owner's decision 29); 0 where unsized."""
+    got = bi.link_boosted(link, card, board)
+    if got.value:
+        note(got.status)
+    return got.value
+
+
+def _boost_inputs(card: dict, link: BoostLink, board: Board) -> str:
+    """A sized counter link's inputs, each with its own status, the worst first."""
+    got = bi.link_boosted(link, card, board)
+    rows = sorted(got.inputs, key=lambda r: -RANK.get(r[1], 0))
+    return "; ".join(f"{status}: {name}" for name, status in rows)
+
+
 def _arrivals_value(
     card: dict, link: EnterLink, _side: str | None, board: Board, note: Note
 ) -> float:
@@ -577,6 +601,21 @@ def _arrivals_read(
             part.why,
         )
         for name, part, unit in parts
+    )
+
+
+def _boost_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The +1/+1 counters' points (stated, the owner's decision 29), the unsized
+    links' words beside, and the counters placed, INFO, in their own unit, never
+    added."""
+    got = bi.boosted(card, board)
+    return (
+        Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
+        Figure(
+            "counters placed", got.events, COUNTERS_PLACED, UNRECORDED, (PLACED_INFO,)
+        ),
     )
 
 
@@ -831,12 +870,19 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "boost",
+        units=(WIN_POINTS, COUNTERS_PLACED),
         label="boosts",
-        # facts, no number yet (slice B0): every link reads "no number" with its
-        # word by kind (``boosts.link_word``)
         built=lambda card, _side: bo.card_boost_links(card),
-        why=lambda _card, link, _board: bo.link_word(link),
+        # every link is counted (slice B1): +1/+1 counters sized, each other link
+        # read 0 with its word (``boost_impact.unsized_word``: by kind,
+        # ``boosts.link_word``, for a link held otherwise than by a counter)
+        counted=lambda card, _side: bi.counter_links(card),
+        value=_boost_value,
+        status=lambda name, _link, _board: name,
+        why=lambda card, link, _board: bi.unsized_word(link, card) or bi.NO_USE,
+        note=_boost_inputs,
         unit=_own_unit,
+        read=_boost_read,
     ),
     Family(
         "graveyard",

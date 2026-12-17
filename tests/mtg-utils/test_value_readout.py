@@ -14,6 +14,7 @@ from mtg_utils import combo_search, testkit
 from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import impact as im
@@ -232,12 +233,30 @@ def test_an_ability_no_number_sizes_is_listed():
     assert any("a card returning itself" in n.why for n in r.not_read)
 
 
-def test_a_family_with_facts_and_no_number_shows_no_figure():
-    """Glorious Anthem's boost link: the boosts family has no number yet (slice
-    B0), so the readout shows it with no figure and its word."""
+def test_a_boost_the_number_does_not_size_shows_no_figure_and_its_word():
+    """Glorious Anthem's boost link: the boosts number sizes +1/+1 counters only
+    (slice B1), so an anthem shows no figure and its word by kind."""
     assert _family(_read("Glorious Anthem"), "boosts") == vr.FamilyReadout(
-        "boosts", (), (vr.NO_NUMBER,)
+        "boosts", (), ("anthem",)
     )
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER])
+def test_a_counter_maker_reads_points_stated_and_counters_placed_beside(board):
+    """Luminarch Aspirant: its counters' points of win chance, STATED (the band
+    difference, the owner's decision 29), and the counters placed beside, INFO, in
+    their own unit, never added."""
+    card = testkit.test_card("Luminarch Aspirant")
+    got = bi.boosted(card, board)
+    points, placed = _family(_read("Luminarch Aspirant", board), "boosts").figures
+    assert (points.part, points.unit, points.status) == (
+        "yours",
+        fm.WIN_POINTS,
+        "stated",
+    )
+    assert points.value == got.yours > 0
+    assert (placed.unit, placed.words) == (fm.COUNTERS_PLACED, (fm.PLACED_INFO,))
+    assert placed.value == got.events > 0
 
 
 def test_a_reanimation_reads_arrivals_and_their_presence_apart():
@@ -314,7 +333,7 @@ def test_each_family_declares_its_units():
     assert units["graveyard"] == ("cards moved from a graveyard",)
     assert units["creature body"] == ("points of win chance", "life points")
     assert units["arrivals"] == ("arrivals", "points of win chance")
-    assert units["boosts"] == ()  # facts, no number yet (slice B0)
+    assert units["boosts"] == ("points of win chance", "counters placed")
     assert units["protection"] == ("answers stopped", "points of win chance")
 
 
@@ -338,6 +357,7 @@ _SIZED = {
     "cost changes": "Thalia, Guardian of Thraben",
     "graveyard": "Rest in Peace",
     "creature body": "Goblin Guide",
+    "boosts": "Luminarch Aspirant",
 }
 
 

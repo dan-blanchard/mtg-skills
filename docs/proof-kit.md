@@ -499,17 +499,24 @@ units are answers stopped and points of win chance, never added. Ward and the
 becomes-target counters keep their countering links, read 0 with the word "protection: the
 protection family's".
 
-**The boost family** (ADR-0070's amendment "the boost links", slice B0) is the first row
-with facts and no number: `Family("boost", built=..., why=boosts.link_word)`, no
-`counted`, `value` or `read`. Each of its links reads `state` "no number" with a `why` by
-kind (`link_rows` fills `why` from the row's `why` when the family has no number):
-counters, enters with counters (its own body), anthem, attached, keyword, one turn
-(unsized until measured), protection: its own slice, haste (the arrival attack), a static
-on itself, a shrink, perpetual, parked clause, held unread, a token's (unread), other. A unit whose only links are boost
-links is class L, and its reasons ("boost: counters") are listed with class Z's in "A link
-no number counts, by family and status word" (`coverage.uncounted`). No card changes
-class: an L ability is no coverage, as the E it was. The readout shows the family with no
-figure and the word "no number yet".
+**The boost family** (ADR-0070's amendments "the boost links", slice B0, and "the boost
+number: +1/+1 counters", slice B1) has a number for +1/+1 counters:
+`Family("boost", units=(WIN_POINTS, COUNTERS_PLACED), counted=boost_impact.counter_links,
+value=..., why=boost_impact.unsized_word, note=..., read=...)`. Every boost link is counted:
+a counter link the number sizes (`boost_impact.link_boosted`: a counter on another creature
+of yours, on each of a group, on itself, entering with them) reads `state` "sized" with its
+points of win chance and its input "stated" (the band difference, the owner's decision 29),
+the inputs line each with its own status; every other link reads 0, `state` "unsized", with
+its word: a counter link the number leaves unsized its own (`boost_impact.WORDS`: an X, a
+counted or doubled amount, a keyword counter, a shrink, a move, a narrowed pick, a thin or
+cell-less narrowing, a conditional placement, an Aura's or Equipment's bearer, a granted
+ability's, each creature entering, an unread body, no creature, the top band, reach, no
+band crossed), any other its word by kind (`boosts.link_word`: anthem, attached, keyword,
+one turn (unsized until measured), protection, haste, a static on itself, a shrink,
+perpetual, parked clause, held unread, a token's, other). A unit whose only links are
+unsized boost links is class Z, its reasons ("boost: anthem") listed in "A link no number
+counts, by family and status word". The readout shows the points (stated) and the
+counters placed beside, INFO (`COUNTERS_PLACED`), never added.
 
 **A land's tapped entry** (ADR-0070's amendments "the price of a land entering tapped" and
 "a tapped land is priced as played, and a shock land pays its life"): the mana row's links

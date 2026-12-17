@@ -215,15 +215,14 @@ def test_a_granted_growth_is_the_bearers():
 
 
 # ── the registry and the coverage rows ────────────────────────────────────────────
-def test_the_family_has_no_number_and_a_word_a_link():
+def test_the_family_counts_every_link_counters_sized_the_rest_by_word():
+    """Slice B1: the boost number sizes +1/+1 counters (``boost_impact``); every
+    other link is counted at 0 with its word by kind."""
     fam = next(f for f in families.FAMILIES if f.name == "boost")
-    assert fam.counted is None
-    assert fam.value is None
-    assert fam.read is None
     rows = families.link_rows(fam, test_card("Luminarch Aspirant"))
-    assert [(r["state"], r["why"]) for _lk, r in rows] == [
-        ("no number", bo.COUNTERS_WORD)
-    ]
+    assert [(r["state"], r["input"]) for _lk, r in rows] == [("sized", "stated")]
+    rows = families.link_rows(fam, test_card("Glorious Anthem"))
+    assert [(r["state"], r["why"]) for _lk, r in rows] == [("unsized", bo.ANTHEM_WORD)]
 
 
 @pytest.mark.parametrize(
@@ -234,13 +233,15 @@ def test_the_family_has_no_number_and_a_word_a_link():
         ("Rancor", "boost: attached"),
     ],
 )
-def test_a_unit_with_only_boost_links_is_l_with_its_word(name, word):
+def test_a_unit_with_only_unsized_boost_links_is_z_with_its_word(name, word):
+    """The family has a number (slice B1): a link it does not size is one no number
+    counts (Z), with its word by kind."""
     from mtg_utils._analysis.links import ability_classes as ac
 
     row = families.card_row(test_card(name))
     got = [a for a in ac.classify(row) if "boost" in a.families.split(",")]
     assert got
-    assert {a.cls for a in got} == {ac.L}
+    assert {a.cls for a in got} == {ac.Z}
     assert word in {r for a in got for r in a.reasons}
 
 
