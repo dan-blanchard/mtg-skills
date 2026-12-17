@@ -1,0 +1,621 @@
+"""The boost number for +1/+1 COUNTERS: what the counters a card's text puts on
+creatures of yours are worth, over a game, per seen copy (``links.boosts``; ADR-0070's
+amendment "the boost number: +1/+1 counters"; the design
+``drafts/design-boosts.md`` sections 1, 2.1, 2.2 and 7's B1).
+
+CR 122.1a: "A +X/+Y counter on a creature ... adds X to that object's power and Y to
+that object's toughness." CR 613.4c (layer 7c): counters that modify power and
+toughness are applied. CR 122.2: counters on an object "cease to exist" when it
+changes zones, so a counter stays with its creature for the creature's stay.
+
+THE UNIT: points of win chance (``links.body_presence``' unit): the change in the
+body family's worth of the creature a counter lands on. The body file's STOCK
+``r_k(t)`` (``data/body_presence.json``' ``kinds.yours``, route B; read through
+``arrivals_impact.stock``: past the last rated turn that turn's, stated) is what one
+more creature of kind ``k`` at the end of own turn ``t`` is worth, its future
+included; a counter that lands on own turn ``t`` and moves a body of printed P+T
+``s`` to ``s + d`` is worth the BAND DIFFERENCE ``r_{k(s+d)}(t) - r_{k(s)}(t)``
+(the owner's decision 29: a printed kind's rate read for a grown body, STATED,
+counted apart). ``d`` is one use's P+T change: (power + toughness) of one counter
+times the counters (CR 122.1a). A flier stays a flier; reach is one kind across
+sizes and the top band holds every size above its edge, so a counter on either gains
+nothing (said, never hidden: :data:`TOP_BAND`, :data:`REACH`).
+
+THE FOUR KINDS (:class:`Part`'s ``kind``), each over the uses the shared machinery
+gives (``life_impact.reading`` with the count-once ceiling, ``life_impact.uses``:
+``q(t)``, the expected uses on own turn ``t`` per seen copy, the card's turns out
+inside), times ``life_impact.chance`` (the delivered share, the owner's G6):
+
+* ANOTHER (one creature of yours, chosen: the owner's decision 32, each counter on a
+  fresh AVERAGE creature of yours): ``sum_t q(t) c(t) sum_{s,f} MIXb_t(s,f) Dr``, the
+  BOARD-weighted mix (one creature picked); ``c(t)`` the chance there is one: 1 for a
+  creature's own ability (it can target itself), ``P(N >= 2 | N >= 1)`` where it says
+  "another", ``P(N >= 1)`` for a spell, a noncreature or a use from the hand.
+* A GROUP (each creature of yours a filter names): ``sum_t q(t) E(t) sum MIXe_t Dr``,
+  the ENTRY-weighted mix; ``E(t)`` the creatures it reaches: ``E[N | N >= 1]`` for a
+  creature's own ability, ``E[N - 1 | N >= 1]`` where it says "other", ``P(N >= 1)
+  E[N | N >= 1]`` otherwise; a narrowed group (a type, colourless, tokens) times its
+  share, its own mix.
+* ITSELF: the card's own printed body moved up its bands, ``sum_t q(t) E_j[r(t; s0 +
+  d(j+1)) - r(t; s0 + d j)]``, ``j`` the placements before ``t``: an exact sum over a
+  copy's own arrival (``impact.arrival_profiles``) with each own turn's uses taken as
+  independent (stated), its whole part and one more at its fraction; a link counted
+  once (not repeatable, or held back by the conservative rule) places once, ``j = 0``.
+* ENTERS WITH counters (CR 614.1c, its own replacement): ``sum_a A(a) Dr(a; s0 ->
+  s0 + d)``, ``A(a)`` the copy's arrival (``arrivals_impact.arrival_rows``); a
+  replacement on its own arrival is delivered with it (no chance).
+
+THE BODY IS NEVER COUNTED TWICE (the design's section 5): ``body_presence.presence``
+prices the PRINTED body (its kind's rents over the copy's own turns out); this number
+prices only the difference between the grown kind's stock and the printed kind's,
+from the turn a counter lands; their sum is the grown body. The kinds' rates are
+GROSS: a band's rate already holds its self-growers' average growth (a partial double
+count, stated, printed beside, netted at the refit).
+
+BOARDS (decisions 14, 18): limited reads the mix run's counts and mix (measured);
+Brawl and Commander read their OWN uses, turns out, arrival and creature count
+(``Board.spread``: rough), the mix and every stock CARRIED from limited.
+
+UNSIZED (0, each with its word, :data:`WORDS`): an X, counted or doubled amount; a
+keyword counter; a counter on an opponent's creature or a -1/-1 counter; a move of
+counters; a narrowed pick, or a narrowing the mix has no cell for, or a thin one; a
+conditional placement; a link on the creature an Aura or Equipment is attached to,
+or a granted ability's; each creature entering with counters (your arrivals); a body
+the body family leaves unread (0/0, */*), or no creature; one in the top band or of
+reach. Read by nothing. This module holds no number but 0 and 1: every value comes
+from ``data/boost_inputs.json``, ``data/body_presence.json``, the shared machinery's
+files and the board.
+"""
+
+from __future__ import annotations
+
+import functools
+import math
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, cast
+
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
+from mtg_utils._analysis.links.boosts import (
+    COUNTER,
+    MULTIPLIED,
+    PARKED_WORD,
+    BoostLink,
+    card_boost_links,
+    link_word,
+)
+from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.impact import (
+    arrival_profiles,
+    printed_value,
+    stays_as,
+    sum_by_ability,
+    turn_weights,
+)
+from mtg_utils._analysis.links.life_impact import (
+    chance,
+    held_back,
+    input_status,
+    reading,
+    uses,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from mtg_utils._analysis.links.creature_body import CreatureBody
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
+
+#: The unit (``families.WIN_POINTS``).
+UNIT = "points of win chance"
+
+# ── the kinds a counter link is read as ────────────────────────────────────────
+ANOTHER = "another"
+GROUP = "group"
+ITSELF = "itself"
+ENTERS = "enters with"
+
+# ── the statuses ───────────────────────────────────────────────────────────────
+MEASURED = "measured"
+CARRIED = "carried"
+STATED = "stated"
+
+# ── the inputs a sized part names, each with its own status ───────────────────
+BAND = "the band difference (a printed kind's stock read for a grown body)"
+STOCKS = "the kinds' stocks"
+MIX = "your creatures' P+T mix"
+COUNT = "your creature count"
+TAIL = "past the last rated turn, that turn's"
+INDEPENDENT = "each own turn's uses independent"
+
+# ── the words: a link the number leaves unsized (0) ───────────────────────────
+NOT_COUNTERS = "not +1/+1 counters: a later boost slice"
+X_WORD = "an X amount: X unread"
+COUNTED_WORD = "a counted boost: its count unread"
+DOUBLING = "a doubling: the counters already there unread"
+KEYWORD_COUNTER = "a keyword counter: the keyword grants' slice"
+SHRINK = "a counter on an opponent's creature or a -1/-1 counter: the shrinks' slice"
+MOVE = "a move of counters: what it takes from unread"
+WHOM_UNREAD = "whom unread: the tree names no creature"
+BEARER = "on the creature an Aura or Equipment is attached to: the attached slice"
+GRANTED = "a granted ability's: its holder unread"
+ARRIVING = "each creature of yours entering with counters: your arrivals unread"
+NARROWED_PICK = "a narrowed pick: the mix has no board-weighted cell for it"
+NO_CELL = "a narrowing the mix has no cell for"
+THIN = "a narrowed group: thin"
+CONDITIONAL = "a conditional placement: its condition unread"
+UNREAD_BODY = "an unread body (0/0, */* or none): the body family's unread kind"
+NO_CREATURE = "no creature body of its own (a counter on a noncreature)"
+TOP_BAND = "a body in the top band: a counter gains it nothing more"
+REACH = "a reach body: one kind across sizes, a counter gains it nothing"
+NO_USE = "no use over a game"
+NO_CROSSING = "crosses no band: the band reading gains it nothing (a step)"
+WORDS: tuple[str, ...] = (
+    NOT_COUNTERS,
+    X_WORD,
+    COUNTED_WORD,
+    DOUBLING,
+    KEYWORD_COUNTER,
+    SHRINK,
+    MOVE,
+    WHOM_UNREAD,
+    BEARER,
+    GRANTED,
+    ARRIVING,
+    NARROWED_PICK,
+    NO_CELL,
+    THIN,
+    CONDITIONAL,
+    UNREAD_BODY,
+    NO_CREATURE,
+    TOP_BAND,
+    REACH,
+    NO_USE,
+    NO_CROSSING,
+)
+
+# ── the marks: what a sized part states or leaves out ─────────────────────────
+GROSS = "a self-grower's band rate already holds some of its growth (gross, stated)"
+THEIRS = "theirs: a counter on an opponent's creature read by nothing yet"
+EITHER = "either side's: read as aimed at your own"
+PAST_TOP = "past the top band a counter gains nothing more"
+REACH_SHARE = "a reach or unread creature in the mix gains nothing"
+
+
+@functools.cache
+def boost_inputs() -> Mapping[str, Any]:
+    """The counter formulas' inputs (``data/boost_inputs.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/boost-number-b1/boost_inputs.py`` from
+    the creature-mix run M-B0, each source named with its sha256): your creatures'
+    P+T x fly mix by own turn, entry- and board-weighted, the creature count's
+    figures, the narrowed cells the played counter links name; measured on
+    limited, carried to Brawl and Commander."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/boost_inputs.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@dataclass(frozen=True)
+class Part:
+    """One counter link's reading: its kind, its unit key, its worth (points,
+    :data:`UNIT`; 0 where unsized), the counters it places (INFO, never added),
+    its status (stated, decision 29; ``""`` where unsized), its inputs each with
+    its own status, its marks, and its word where unsized."""
+
+    kind: str
+    unit: str
+    ability: str
+    value: float = 0.0
+    events: float = 0.0
+    status: str = ""
+    inputs: tuple[tuple[str, str], ...] = ()
+    marks: tuple[str, ...] = ()
+    word: str = ""
+
+
+@dataclass(frozen=True)
+class Boosted:
+    """A card's boost number for +1/+1 counters: ``yours`` (points of win chance,
+    the sized parts over its abilities: added over separate abilities, the best
+    within one, ``impact.sum_by_ability``), every counter link's :class:`Part`,
+    ``events`` (counters placed over a game, INFO, never added to the points),
+    the unsized parts' words and the status (stated where anything is sized)."""
+
+    yours: float
+    parts: tuple[Part, ...]
+    events: float
+    words: tuple[str, ...]
+    status: str
+    unit: str = UNIT
+
+
+# ── the reads of the inputs ─────────────────────────────────────────────────────
+
+
+def _turn_key(turn: int) -> str:
+    """The inputs' own turn for ``turn``: past the last, the last (stated)."""
+    turns = boost_inputs()["count"]
+    return str(min(turn, max(int(t) for t in turns)))
+
+
+def _measured(board: Board) -> bool:
+    return boost_inputs()["meta"]["boards"].get(board.name) == MEASURED
+
+
+def _top_band() -> str:
+    return list(bp.body_presence_input()["meta"]["bands"])[-1]
+
+
+def _kind(size: int, fly: str) -> str:
+    """The body file's kind of a printed P+T ``size`` of fly class ``fly``."""
+    return f"{fly} {bp.band(size)}"
+
+
+def _size_of(key: str) -> int:
+    """A mix cell's P+T (its pooled top key ``"<lo>+"`` reads its edge)."""
+    return int(key.rstrip("+"))
+
+
+def average_gain(cell: Mapping[str, Any], turn: int, gain: int) -> float:
+    """``sum_{s,f} MIX(s,f) Dr(t; s -> s + gain)``: one use's worth on the
+    average creature a mix cell holds (flying and neither by band; reach, its
+    one kind, and the unread share gain 0)."""
+    total = 0.0
+    for fly in ("flying", "neither"):
+        for key, share in cell[fly].items():
+            if share:
+                size = _size_of(key)
+                total += float(share) * (
+                    stock(_kind(size + gain, fly), turn) - stock(_kind(size, fly), turn)
+                )
+    return total
+
+
+def _count(board: Board, turn: int) -> Mapping[str, float]:
+    """Your creature count's figures at the end of own turn ``turn``: the mix
+    run's on the board it measured; else the board's own (``Board.spread``)."""
+    if _measured(board):
+        return boost_inputs()["count"][_turn_key(turn)]
+    out = board.spread("yours", turn, out=True)
+    given = sum(c * share for c, share in out)
+    return {
+        "p_at_least_1": board.at_least("yours", 1, turn),
+        "e_n_given_1": given,
+        "e_others_given_1": max(0.0, given - 1),
+        "p_others_given_1": sum(share for c, share in out if c > 1),
+    }
+
+
+def _narrow_cells(link: BoostLink) -> tuple[Mapping[str, Any] | None, str]:
+    """A group's narrowed cells by turn and the word where it has none: no
+    narrowing reads the general mix (``None``, ``""``)."""
+    if not link.narrowed:
+        return None, ""
+    names = boost_inputs()["names"]
+    if len(link.narrowed) != 1 or link.narrowed[0] not in names:
+        return None, NO_CELL
+    group, name = names[link.narrowed[0]]
+    cells = boost_inputs()["narrow"][group][name]
+    if any(cell is None for cell in cells.values()):
+        return None, THIN
+    return cells, ""
+
+
+# ── the word of a link the number leaves unsized ─────────────────────────────────
+
+
+def _body_word(body: CreatureBody, gain_p: int, gain_t: int) -> str:
+    if not body.creature:
+        return NO_CREATURE
+    kind = bp.kind_of(body)
+    if kind is None:
+        return UNREAD_BODY
+    if body.reach and not body.flying:
+        return REACH
+    grown = replace(
+        body,
+        power=cast("int", body.power) + gain_p,
+        toughness=cast("int", body.toughness) + gain_t,
+    )
+    if bp.band(cast("int", body.size)) == _top_band() and bp.kind_of(grown) == kind:
+        return TOP_BAND
+    return ""
+
+
+def unsized_word(link: BoostLink, card: dict) -> str:
+    """Why a boost link reads 0, ``""`` where the number sizes it."""
+    if link.parked:
+        return PARKED_WORD
+    if link.held != COUNTER:
+        return link_word(link)
+    word = ""
+    gain = (link.power or 0) + (link.toughness or 0)
+    if link.verb == "MoveCounters":
+        word = MOVE
+    elif link.amount == MULTIPLIED:
+        word = DOUBLING
+    elif link.amount == "x":
+        word = X_WORD
+    elif link.amount != "fixed" or not link.count:
+        word = COUNTED_WORD
+    elif link.side == "theirs" or (link.power or 0) < 0 or (link.toughness or 0) < 0:
+        word = SHRINK
+    elif link.keywords or gain <= 0:
+        word = KEYWORD_COUNTER
+    elif link.granted or link.delivery.startswith("granted"):
+        word = GRANTED
+    elif link.who == "bearer":
+        word = BEARER
+    elif link.who == "unknown" or not link.who:
+        word = WHOM_UNREAD
+    elif link.enters_with and link.who != "self":
+        word = ARRIVING
+    elif link.conditional:
+        word = CONDITIONAL
+    elif link.who == "one" and link.narrowed:
+        word = NARROWED_PICK
+    elif link.who == "group":
+        word = _narrow_cells(link)[1]
+    elif link.who == "self":
+        count = cast("int", link.count)
+        word = _body_word(
+            card_body(card), (link.power or 0) * count, (link.toughness or 0) * count
+        )
+    return word
+
+
+# ── the four kinds ──────────────────────────────────────────────────────────────
+
+
+def _kind_of_link(link: BoostLink) -> str:
+    if link.who == "self":
+        return ENTERS if link.enters_with else ITSELF
+    return GROUP if link.who == "group" else ANOTHER
+
+
+def _own_creature(link: BoostLink, card: dict) -> bool:
+    """Whether the link is a creature card's own ability on the battlefield
+    (the creature itself counts among yours)."""
+    return stays_as(card) == "creature" and not link.from_hand and not link.cast
+
+
+def _as_life(link: BoostLink) -> LifeLink:
+    """``link`` as the shared use machinery reads a link: the record and use
+    facts every family's link carries, by name."""
+    return cast("LifeLink", link)
+
+
+def _profile(
+    link: BoostLink, card: dict, board: Board, noted: list[str]
+) -> tuple[tuple[tuple[int, float], ...], bool]:
+    """``q(t)`` by own turn by the shared machinery, and whether it is counted
+    once (not repeatable, or held back by the conservative rule)."""
+    read = cast("BoostLink", reading(_as_life(link), card, board))
+    profile = uses(
+        _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
+    )
+    once = not read.repeatable or bool(held_back(_as_life(read), board))
+    return profile, once
+
+
+def _stock_gain(
+    body: CreatureBody, turn: int, before: int, after: int, d: tuple[int, int]
+) -> float:
+    """``r(t; s0 + d after) - r(t; s0 + d before)``: the card's own body grown
+    by ``after`` uses less by ``before`` (each use ``d`` = (power, toughness))."""
+
+    def worth(n: int) -> float:
+        grown = replace(
+            body,
+            power=cast("int", body.power) + d[0] * n,
+            toughness=cast("int", body.toughness) + d[1] * n,
+        )
+        return stock(cast("str", bp.kind_of(grown)), turn)
+
+    return worth(after) - worth(before)
+
+
+def _itself(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    profile: tuple[tuple[int, float], ...],
+    *,
+    once: bool,
+) -> float:
+    """The card's own body grown by its own counters over a game (the design's
+    2.2): counted once, each use at ``j = 0``; repeating, an exact sum over each
+    arrival's placements before each turn, a turn's uses its whole part and one
+    more at its fraction, independent (stated)."""
+    body = card_body(card)
+    count = cast("int", link.count)
+    d = ((link.power or 0) * count, (link.toughness or 0) * count)
+    if once:
+        return sum(q * _stock_gain(body, t, 0, 1, d) for t, q in profile)
+    mv, stays = printed_value(card), stays_as(card)
+    out = dict(turn_weights(mv, board, stays))
+    rate = {t: q / out[t] for t, q in profile if out.get(t)}
+    total = 0.0
+    for _cast, weights in arrival_profiles(mv, board, stays):
+        held = {0: 1.0}
+        for turn, weight in weights:
+            p = rate.get(turn, 0.0)
+            if not p:
+                continue
+            whole, frac = math.floor(p), p - math.floor(p)
+            steps = ((whole, 1 - frac), (whole + 1, frac))
+            nxt: dict[int, float] = {}
+            for j, pj in held.items():
+                for k, pk in steps:
+                    if pk and k:
+                        total += weight * pj * pk * _stock_gain(body, turn, j, j + k, d)
+                    if pk:
+                        nxt[j + k] = nxt.get(j + k, 0.0) + pj * pk
+            held = nxt
+    return total
+
+
+def _enters(link: BoostLink, card: dict, board: Board) -> float:
+    """``sum_a A(a) Dr(a; s0 -> s0 + d)``: the counters it enters with, at each
+    arrival turn's stock."""
+    body = card_body(card)
+    count = cast("int", link.count)
+    d = ((link.power or 0) * count, (link.toughness or 0) * count)
+    return sum(
+        share * _stock_gain(body, a, 0, 1, d) for a, share in arrival_rows(card, board)
+    )
+
+
+def _on_others(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    profile: tuple[tuple[int, float], ...],
+) -> tuple[float, float]:
+    """(worth, creatures reached) over a game for a counter on another creature
+    of yours (board-weighted) or on each of a group (entry-weighted, a narrowed
+    one at its share and own mix)."""
+    gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
+    own = _own_creature(link, card)
+    group = link.who == GROUP
+    cells, _word = _narrow_cells(link) if group else (None, "")
+    worth = reached = 0.0
+    for turn, q in profile:
+        key = _turn_key(turn)
+        count = _count(board, turn)
+        if group:
+            if own:
+                n = count["e_others_given_1" if link.others else "e_n_given_1"]
+            else:
+                n = count["p_at_least_1"] * count["e_n_given_1"]
+            cell = boost_inputs()["mix"]["entry"][key]
+            if cells is not None:
+                n *= cells[key]["share"]
+                cell = cells[key]["mix"]
+        else:
+            if own:
+                n = count["p_others_given_1"] if link.others else 1.0
+            else:
+                n = count["p_at_least_1"]
+            cell = boost_inputs()["mix"]["board"][key]
+        worth += q * n * average_gain(cell, turn, gain)
+        reached += q * n
+    return worth, reached
+
+
+# ── one link, one card ───────────────────────────────────────────────────────────
+
+
+def _inputs(
+    board: Board,
+    kind: str,
+    profile: tuple[tuple[int, float], ...],
+    noted: list[str],
+    link: BoostLink,
+    *,
+    once: bool,
+) -> tuple[tuple[str, str], ...]:
+    """A sized part's inputs, each with its own status."""
+    here = MEASURED if _measured(board) else CARRIED
+    rows: list[tuple[str, str]] = [(BAND, STATED), (STOCKS, here)]
+    last = bp.rated_turns()
+    if any(t > last for t, _q in profile) or kind == ENTERS:
+        rows.append((TAIL, STATED))
+    if kind in (ANOTHER, GROUP):
+        rows += [(MIX, here), (COUNT, MEASURED if _measured(board) else STATED)]
+    if kind == ITSELF and not once:
+        rows.append((INDEPENDENT, STATED))
+    rows += [
+        (name, input_status(name, board, _as_life(link)) or STATED)
+        for name in dict.fromkeys(noted)
+    ]
+    return tuple(dict.fromkeys(rows))
+
+
+def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
+    """One boost link's :class:`Part` on ``board``: 0 with its word where the
+    number leaves it unsized (:func:`unsized_word`)."""
+    kind = _kind_of_link(link)
+    word = unsized_word(link, card)
+    if word:
+        return Part(kind, link.unit, link.ability, word=word)
+    noted: list[str] = []
+    count = cast("int", link.count)
+    marks: list[str] = []
+    once = True
+    if kind == ENTERS:
+        value = _enters(link, card, board)
+        events = sum(share for _a, share in arrival_rows(card, board)) * count
+        profile: tuple[tuple[int, float], ...] = ()
+    else:
+        profile, once = _profile(link, card, board, noted)
+        share = chance(_as_life(link), note=noted.append)
+        if kind == ITSELF:
+            value = _itself(link, card, board, profile, once=once) * share
+            events = sum(q for _t, q in profile) * count * share
+            marks.append(GROSS)
+        else:
+            worth, reached = _on_others(link, card, board, profile)
+            value, events = worth * share, reached * count * share
+            marks.append(REACH_SHARE)
+            if link.side == "each":
+                marks.append(THEIRS)
+            elif link.side == "either":
+                marks.append(EITHER)
+    if kind in (ITSELF, ENTERS):
+        marks.append(PAST_TOP)
+    if not value:
+        word = NO_CROSSING if events else NO_USE
+        return Part(kind, link.unit, link.ability, events=events, word=word)
+    return Part(
+        kind,
+        link.unit,
+        link.ability,
+        value=value,
+        events=events,
+        status=STATED,
+        inputs=_inputs(board, kind, profile, noted, link, once=once),
+        marks=tuple(marks),
+    )
+
+
+def counter_links(card: dict) -> tuple[BoostLink, ...]:
+    """The card's boost links the number counts: every one (``links.boosts``),
+    each a :class:`Part`, those it leaves unsized at 0 with their word."""
+    return card_boost_links(card)
+
+
+def boosted(card: dict, board: Board) -> Boosted:
+    """``card``'s boost number for +1/+1 counters on ``board``: every boost
+    link's :class:`Part`, the sized ones' points added over separate abilities
+    (the best within one), the counters placed beside (INFO)."""
+    links = counter_links(card)
+    parts = tuple(link_boosted(link, card, board) for link in links)
+    sized = [(p.value, link) for p, link in zip(parts, links, strict=True) if p.value]
+    return Boosted(
+        yours=sum_by_ability(sized) if sized else 0.0,
+        parts=parts,
+        events=sum(p.events for p in parts if p.value),
+        words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
+        status=STATED if sized else "",
+    )
+
+
+#: The words a reader may meet, the shared ones included.
+ALL_WORDS: tuple[str, ...] = (*WORDS, PARKED_WORD)
+
+__all__ = [
+    "ALL_WORDS",
+    "UNIT",
+    "Boosted",
+    "Part",
+    "average_gain",
+    "boost_inputs",
+    "boosted",
+    "counter_links",
+    "link_boosted",
+    "unsized_word",
+]

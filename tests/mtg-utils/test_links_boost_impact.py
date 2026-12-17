@@ -1,0 +1,114 @@
+"""The boost number for +1/+1 counters (``links.boost_impact``; ADR-0070's amendment
+"the boost number: +1/+1 counters"): each kind on a real card through the public
+entry, inside a two-sided range around the hand value
+(``~/mtg/tuner-work/cause-graph/impact/boost-number-b1/hand.py`` -> ``hand.txt``:
+the formulas recomputed from ``data/boost_inputs.json`` and
+``data/body_presence.json``, the delivered share 0.95, the uses and turns out from
+the shared machinery); and three links left unsized, each with its word."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links.impact import BOARDS
+
+LIMITED, COMMANDER = BOARDS["limited"], BOARDS["commander"]
+
+
+def _between(value: float, hand: float) -> bool:
+    """Inside 1% either side of the hand value."""
+    return hand * 0.99 < value < hand * 1.01
+
+
+def _sized(name: str, board) -> bi.Part:
+    (part,) = [p for p in bi.boosted(testkit.test_card(name), board).parts if p.value]
+    return part
+
+
+@pytest.mark.parametrize(
+    ("board", "hand", "events"),
+    [(LIMITED, 5.8824, 2.6323), (COMMANDER, 5.8575, 2.7022)],
+)
+def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
+    board, hand, events
+):
+    """Luminarch Aspirant: one counter at each of your combats on a fresh average
+    creature of yours (the owner's decision 32): the board-weighted mix's band
+    difference, times 1 (it can target itself), its uses, the delivered share;
+    stated (decision 29); the counters placed beside, INFO."""
+    got = bi.boosted(testkit.test_card("Luminarch Aspirant"), board)
+    assert _between(got.yours, hand)
+    assert _between(got.events, events)
+    assert got.status == bi.STATED
+    (part,) = got.parts
+    assert part.kind == bi.ANOTHER
+    assert (bi.BAND, bi.STATED) in part.inputs
+    assert (bi.MIX, bi.MEASURED if board is LIMITED else bi.CARRIED) in part.inputs
+
+
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 3.7967), (COMMANDER, 3.8699)])
+def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mix(
+    board, hand
+):
+    """Basri's Solidarity: a sorcery, so P(N >= 1) E[N | N >= 1] creatures, each at
+    the entry-weighted mix's band difference."""
+    part = _sized("Basri's Solidarity", board)
+    assert part.kind == bi.GROUP
+    assert _between(part.value, hand)
+
+
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 4.8355), (COMMANDER, 6.8071)])
+def test_a_creature_entering_with_counters_moves_its_own_body_up_its_bands(board, hand):
+    """Triskelion: a 1/1 entering with three +1/+1 counters, P+T 2 -> 8, small to
+    large at each arrival turn's stocks; its own replacement, no delivered share."""
+    part = _sized("Triskelion", board)
+    assert part.kind == bi.ENTERS
+    assert _between(part.value, hand)
+
+
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 5.4012), (COMMANDER, 6.1038)])
+def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
+    """Warden of the Grove: a 2/2 with a counter at each of your end steps: the
+    first crosses small to medium, the second medium to large, the rest nothing
+    (the step), over each arrival's placements."""
+    part = _sized("Warden of the Grove", board)
+    assert part.kind == bi.ITSELF
+    assert _between(part.value, hand)
+    assert bi.PAST_TOP in part.marks
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Kalonian Hydra", bi.DOUBLING),
+        ("Kalonian Hydra", bi.UNREAD_BODY),
+        ("Korvold, Fae-Cursed King", bi.TOP_BAND),
+        ("Experiment One", bi.CONDITIONAL),
+    ],
+)
+def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word):
+    """A doubling (the counters already there unread); a 0/0 body (the body
+    family's unread kind); a body in the top band (a counter gains it nothing
+    more); a conditional placement (its condition unread)."""
+    got = bi.boosted(testkit.test_card(name), LIMITED)
+    assert word in got.words
+    assert all(not p.value for p in got.parts if p.word == word)
+
+
+def test_the_code_holds_no_input_number_of_its_own():
+    """Every number the boost number reads comes from the data files or the
+    ``Board``: the module's only numeric literals are 0 and 1."""
+    tree = ast.parse(inspect.getsource(bi))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}
