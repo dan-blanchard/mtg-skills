@@ -15,9 +15,23 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   ("that player's" / "the defending player's" graveyard is one opponent's; "your graveyard"
   yours) moves the need lists of Ink-Eyes, Shark Shredder and Fire Lord Sozin as commanders:
   a SCORED slice; until it lands 23 cards read 0 with "the graveyard's owner unread".
+- **The boost number for +1/+1 counters: what slice B1 left (ADR-0070's amendment "the
+  boost number: +1/+1 counters").** `links/boost_impact.py` sizes 614 played cards (4.92% of
+  nonland play weight), every part STATED (the band difference, decision 29) until M-G.
+  Unsized by word (`impact/boost-number-b1/census.txt`): a conditional placement 179 cards
+  (1.17%: the one condition value is not read for a placement; a scored choice), a counted
+  boost 120 (0.79%), no band crossed 73 (0.55%: the step), a keyword counter 38 (0.41%: the
+  keyword grants' slice), a doubling 22 (0.36%), X 45 (0.33%), an unread body 39 (0.28%: the
+  body family's 0/0 kind), a narrowed pick 36 (0.18%: no board-weighted narrowed cell), a
+  narrowing with no cell 17 (0.13%: artifacts, attacking, several types at once), each
+  creature of yours entering with counters 13 (0.12%: your arrivals unread). Odd offers put
+  to the owner in the amendment: the delivered share on a placement; the mix's unread share
+  read 0; riot read as its counter; a counter on the creature a trigger watched read on the
+  board's average creature.
+
 - **The boost links: what slice B0 left (ADR-0070's amendment "the boost links").**
-  `links/boosts.py` gives the five boost classes facts and no number; next B1 (counters),
-  gated on M-B0. Left: PARKED BOOSTS, 35 played cards (0.19% of nonland play weight; 2 in
+  `links/boosts.py` gives the five boost classes facts; B1 numbers +1/+1 counters (the
+  entry below), anthems, keyword grants, Auras and Equipment wait for B2 and B3. Left: PARKED BOOSTS, 35 played cards (0.19% of nonland play weight; 2 in
   the five classes: Ecstatic Beauty, Shivan Sand-Mage) read "boost: parked clause": each
   wants a `misparsed_shapes` row or a recovery mark, never a text read. `crosswalk
   .object_recipient` reads a replacement's `SelfRef` as the entering object only for the
