@@ -209,3 +209,32 @@ def test_a_fog_shields_every_side_from_combat_damage_with_a_part_for_you():
         ("you", "everyone", (pr.COMBAT_TO_YOU,)),
     ]
     assert {x.lasting for x in links} == {"one_shot"}
+
+
+def test_a_turn_bound_self_grant_with_animation_is_a_conditional_link():
+    """Kaito, Bane of Nightmares: "During your turn, as long as Kaito has one or
+    more loyalty counters on him, he's a 3/4 Ninja creature and has hexproof."
+    The keyword comes with animating the card ITSELF: a self link marked
+    conditional with its condition's words (G209), never left out as an
+    animation of another permanent."""
+    link = _one("Kaito, Bane of Nightmares", "hexproof")
+    assert (link.protects, link.lasting, link.aimed_by) == (
+        "self",
+        "static",
+        "opponents",
+    )
+    assert link.conditional
+    assert "DuringYourTurn" in link.condition
+
+
+def test_a_delayed_triggers_it_is_the_object_it_watches():
+    """The Last Ronin's chapter III: "Whenever a creature you control attacks alone
+    this turn, put three +1/+1 counters on it. It gains trample, lifelink, and
+    indestructible until end of turn." (a delayed trigger, CR 603.7): the "it" is
+    the creature of yours that trigger watches."""
+    link = _one("The Last Ronin", "indestructible")
+    assert (link.protects, link.whose, link.lasting) == (
+        "chosen",
+        "yours",
+        "triggered",
+    )

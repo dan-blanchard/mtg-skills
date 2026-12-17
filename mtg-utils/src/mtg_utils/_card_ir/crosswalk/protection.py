@@ -39,6 +39,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     _variant_field,
     animates,
     controller_side,
+    delayed_trigger_conditions,
     drawback_outcome_node_ids,
     filter_controller,
     filter_controller_side,
@@ -454,6 +455,20 @@ def _shield_grants(
             )
 
 
+def _delayed_trigger_recipient(
+    tree: ConceptTree, unit: AbilityUnit, node: object
+) -> ProtectionRecipient | None:
+    """Who a ``TriggeringSource`` inside a delayed trigger ``unit`` creates names
+    (CR 603.7): the object that trigger's own definition watches
+    (``reads.delayed_trigger_conditions``), read as :func:`_filter_recipient`
+    reads a recipient; ``None`` where ``node`` is in no delayed trigger."""
+    condition = delayed_trigger_conditions(unit.node).get(id(node))
+    watched = getattr(getattr(condition, "trigger", None), "valid_card", MISSING)
+    if not _present(watched):
+        return None
+    return _filter_recipient(tree, watched)
+
+
 def untargeted_prevention(node: object) -> bool:
     """Whether a prevention names no object to shield: a prevention of ALL damage
     whose recipient phase writes as ``Any`` ("Prevent all combat damage that
@@ -474,8 +489,11 @@ def protective_grant_sites(
     (:class:`GrantSite`). With ``self_arm``, a grant to the card itself as well
     ("~ has hexproof as long as it's untapped" — Dragonlord Ojutai; "Sacrifice
     another creature: ~ gains indestructible" — Yahenni), its recipient
-    :data:`SELF`: what the protection links read. Without it (the board
-    protection lane's and ``roles.protects``' reading) the walk is unchanged."""
+    :data:`SELF`: what the protection links read; and the links' wider reading
+    of two shapes: a keyword that comes with animating the card itself (Kaito,
+    Bane of Nightmares) and the object a created delayed trigger watches (The
+    Last Ronin). Without it (the board protection lane's and
+    ``roles.protects``' reading) the walk is unchanged."""
     card_is_aura = "Aura" in tree.card_subtypes
     spell = is_spell_card(tree)
     for unit in tree.units:
@@ -518,8 +536,26 @@ def protective_grant_sites(
                 continue
             resolved = threaded.get(id(mod))
             if animates(sdef, unit.node):
+                # the links' reading: a keyword that comes with animating the
+                # card ITSELF protects the card ("he's a 3/4 Ninja creature and
+                # has hexproof" — Kaito, Bane of Nightmares); animating another
+                # permanent stays out (Avalanche Caller's land, Darksteel
+                # Mutation's Insect)
+                if (
+                    self_arm
+                    and not spell
+                    and tag_of(affected) == "SelfRef"
+                    and id(sdef) not in granted
+                ):
+                    yield GrantSite(unit, sdef, mod, kw, SELF, affected, chosen=False)
                 continue
             who = _self_or_granted(tree, unit, sdef, affected, granted, resolved)
+            if who is None and self_arm and tag_of(affected) == "TriggeringSource":
+                # the links' reading: the "it" of a delayed trigger the unit
+                # creates is the object THAT trigger watches ("Whenever a
+                # creature you control attacks alone this turn, ... It gains
+                # ... indestructible" — The Last Ronin's chapter III)
+                who = _delayed_trigger_recipient(tree, unit, sdef)
             chosen = id(mod) in threaded
             if who is not None:
                 yield GrantSite(unit, sdef, mod, kw, who, affected, chosen=chosen)
