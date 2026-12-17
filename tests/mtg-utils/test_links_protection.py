@@ -271,3 +271,19 @@ def test_a_static_regeneration_acts_each_time_and_never_beats_cant_be_regenerate
     assert link.rule == "CR 701.19b, 701.19c"
     assert link.passes == (pr.UNREGENERABLE,)
     assert _one("Thrun, the Last Troll", "regenerate").once
+
+
+def test_the_exports_self_columns_tell_hexproof_from_from_plain_and_a_back_face():
+    """The stay-ends export reads an unconditional self hexproof only with an empty
+    ``quality``: Thrun, Breaker of Silence's "can't be the target of nongreen
+    spells your opponents control ..." is a hexproof FROM nongreen, never plain
+    hexproof. A printed ward on a back face says so (Brutal Cathar // Moonrage
+    Brute: "Ward—Pay 3 life"), set at the public entry for every link."""
+    thrun = _one("Thrun, Breaker of Silence", "hexproof")
+    assert (thrun.protects, thrun.quality, thrun.conditional) == (
+        "self",
+        "nongreen",
+        False,
+    )
+    ward = _one("Brutal Cathar // Moonrage Brute", "ward")
+    assert (ward.back_face, ward.tax, ward.lasting) == (True, "PayLife", "printed")

@@ -71,6 +71,28 @@ ability holds a clause phase left unread), `ability`, `unit`, `back_face`.
 - `countering.ward_cost` (public now): ward's tax; a printed ward's protection link cites
   its countering link, which STAYS in the countering family as a fact.
 
+### The export's columns (`drafts/plan-stay-ends.md` section 8)
+
+What the stay-ends measurement's export copies, by script over the played nonland pool
+(`impact/protection-links-p0/fix-round/export.py`, `item5-export-table.txt`; after the fix
+round). "Unconditional self" is `protects = self`, `lasting` printed or static,
+`conditional` false, `back_face` false; a printed self hexproof is plain hexproof ONLY with
+an empty `quality` (a hexproof FROM a quality is not: Thrun, Breaker of Silence's
+"nongreen", Knight of Grace's black). `back_face` is set at the public entry
+(`card_protection_links`) for every link, a printed ward's included (Brutal Cathar //
+Moonrage Brute).
+
+| column | fields read | cards | play wt |
+|---|---|---|---|
+| `self_hexproof` | `verb`, `protects`, `lasting`, `conditional`, `back_face`, `quality` = "" | 21 | 0.09% |
+| (a self hexproof-from, left out of it) | the same, `quality` set | 11 | 0.05% |
+| `self_indestructible` | `verb`, `protects`, `lasting`, `conditional`, `back_face` | 69 | 1.54% |
+| `self_shroud` | the same | 1 | 0.00% |
+| `protection_from` | the same, and `quality` (its values) | 30 | 0.28% |
+| `ward_cost` / `ward_mana` / `ward_links` | the same, and `tax`, `tax_mana` (the smallest) | 123 | 1.07% |
+| `self_protection_conditional` | `verb`, `protects`, `conditional` | 31 | 0.22% |
+| null (a parked link) | `parked` | 8 | 0.03% |
+
 ### The registry and the coverage words
 
 `Family("protection")` counts every link and reads it 0 with its kind's word
