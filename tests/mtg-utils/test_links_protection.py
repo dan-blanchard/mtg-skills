@@ -287,3 +287,25 @@ def test_the_exports_self_columns_tell_hexproof_from_from_plain_and_a_back_face(
     )
     ward = _one("Brutal Cathar // Moonrage Brute", "ward")
     assert (ward.back_face, ward.tax, ward.lasting) == (True, "PayLife", "printed")
+
+
+def test_an_aura_tokens_ward_reaches_the_creature_it_enchants():
+    """Royal Treatment: "Target creature you control gains hexproof until end of
+    turn. Create a Royal Role token attached to that creature." The Royal Role
+    ("Enchanted creature gets +1/+1 and has ward {1}") is an Aura token: its ward
+    protects the creature it enchants, with its tax."""
+    link = _one("Royal Treatment", "ward")
+    assert (link.protects, link.tax, link.tax_mana) == ("attached", "Mana", 1)
+
+
+def test_you_and_your_permanents_gain_hexproof_is_two_links():
+    """Lazotep Plating: "Amass Zombies 1. You and permanents you control gain
+    hexproof until end of turn." A group link of yours and a you link apart (CR
+    702.11b / c)."""
+    links = [x for x in _links("Lazotep Plating") if x.verb == "hexproof"]
+    assert {(x.protects, x.whose) for x in links} >= {
+        ("group", "yours"),
+        ("you", "yours"),
+    }
+    (you,) = [x for x in links if x.protects == "you"]
+    assert (you.stops, you.rule) == ((pr.AIMED_AT_YOU,), "CR 702.11c")

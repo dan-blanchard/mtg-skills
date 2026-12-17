@@ -143,3 +143,23 @@ number is built: P1 (lasting protection of the card's own body) waits on M-P1.
 ### BEFORE ANYTHING READS THIS NUMBER
 
 There is no number. Every protection link is unsized (decision 37).
+
+Faults a reader must know, by card and field (the review's section B, the fix round, G209):
+
+- **Surge of Salvation**, its prevention: phase's tree drops "black and/or red sources"
+  and "to creatures you control" (no source filter, recipient `Any`), so the link reads a
+  fog's shape: `quality` empty (should name black and/or red), `whose` everyone (should be
+  yours) and a damage-to-you part the card does not have.
+- **Pack Leader**: the tree drops "to Dogs you control": `whose` everyone (should be
+  yours) and a combat-damage-to-you part it does not have. Moonmist's "by creatures other
+  than Werewolves and Wolves" is dropped the same way (it stops every creature's combat
+  damage).
+- **Allosaurus Shepherd** ("Green spells you control can't be countered"), **Frenzied
+  Baloth** ("Creature spells you control can't be countered"): a `spells` link's scope is
+  in no field (G209: a field later, with the slice that sizes it).
+- **Koma, Cosmos Serpent**: "Sacrifice another Serpent: Koma gains indestructible" reads
+  `mana` 0; a non-mana cost has no field (G209: later).
+- **Kogla, the Titan Ape**: "{1}{G}: Return target Human you control to its owner's hand.
+  Kogla gains indestructible until end of turn" needs a Human to target; `conditional`
+  is false (a required target is a condition the links do not read).
+

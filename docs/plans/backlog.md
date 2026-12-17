@@ -61,6 +61,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Fearless Voyager); a parked prevention phase reads as a save (Gideon of the Trials's
   "+1: prevent all damage target permanent would deal") is a pacifier, kept as
   `protective_saves` reads it.
+  The fix round's faults by card (the amendment's "BEFORE ANYTHING READS THIS NUMBER"):
+  phase drops a prevention's recipient or source (Surge of Salvation: "black and/or red
+  sources ... to creatures you control"; Pack Leader: "to Dogs you control"; Moonmist:
+  "by creatures other than Werewolves and Wolves"), each a `misparsed_shapes` row to
+  write; a `spells` link's scope (Allosaurus Shepherd, Frenzied Baloth) and a non-mana
+  activation cost (Koma, Cosmos Serpent) get fields with the slice that sizes them
+  (G209); a required target as a condition (Kogla, the Titan Ape) is unread.
 
 - **The count of noncreature removals: what its slice left (ADR-0070's amendment "the
   count of noncreature removals", with its fix round 1).** `noncreature_impact.permanents_removed`

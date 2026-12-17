@@ -52,7 +52,8 @@ prevent_damage      damage (aimed, a sweep's, combat's; to you); combat's   615.
                     and a you link apart
 life_floor          damage to you below 1 life                              614.1a
 return              a move to the graveyard (destroy, damage, sacrifice)    614.1a
-cant_be_countered   being countered                                         101.2, 113.6g
+cant_be_countered   being countered (the ability works on the stack)        101.2,
+                                                                            113.6g
 ==================  ======================================================  ==========
 
 Nothing here rules a card in or out (ADR-0070), and nothing reads these links yet
@@ -77,6 +78,7 @@ from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.protection import (
     SELF,
+    names_you_too,
     protective_grant_sites,
     protective_save_sites,
     untargeted_prevention,
@@ -484,6 +486,11 @@ def _grant_links(tree: ConceptTree) -> list[ProtectionLink]:
             **facts,
         )
         out.append(replace(link, aimed_by=aimed_by) if link.stops else link)
+        if protects == "group" and names_you_too(tree, site.affected):
+            # "You and permanents you control gain hexproof" (Surge of
+            # Salvation): you are protected too, a part of its own
+            you = _link(site.keyword, "you", "yours", quality=q, **facts)
+            out.append(replace(you, aimed_by=aimed_by) if you.stops else you)
     return out
 
 

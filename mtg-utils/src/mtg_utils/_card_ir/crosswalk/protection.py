@@ -469,6 +469,15 @@ def _delayed_trigger_recipient(
     return _filter_recipient(tree, watched)
 
 
+def names_you_too(tree: ConceptTree, filt: object) -> bool:
+    """Whether a grant's ``Or`` recipient names you beside permanents ("You and
+    permanents you control gain hexproof" — Surge of Salvation: ``Or[Controller,
+    your permanents]``), so the grant protects you as well as them; the walk's
+    own recipient for it stays ``"permanent"``."""
+    arms = getattr(filt, "filters", None) if tag_of(filt) == "Or" else None
+    return bool(arms) and any(_filter_recipient(tree, a) == "player" for a in arms)
+
+
 def untargeted_prevention(node: object) -> bool:
     """Whether a prevention names no object to shield: a prevention of ALL damage
     whose recipient phase writes as ``Any`` ("Prevent all combat damage that
@@ -490,9 +499,10 @@ def protective_grant_sites(
     ("~ has hexproof as long as it's untapped" — Dragonlord Ojutai; "Sacrifice
     another creature: ~ gains indestructible" — Yahenni), its recipient
     :data:`SELF`: what the protection links read; and the links' wider reading
-    of two shapes: a keyword that comes with animating the card itself (Kaito,
-    Bane of Nightmares) and the object a created delayed trigger watches (The
-    Last Ronin). Without it (the board protection lane's and
+    of three shapes: a keyword that comes with animating the card itself (Kaito,
+    Bane of Nightmares), an Aura token's grant to the permanent it enchants
+    (Royal Treatment's Royal Role) and the object a created delayed trigger
+    watches (The Last Ronin). Without it (the board protection lane's and
     ``roles.protects``' reading) the walk is unchanged."""
     card_is_aura = "Aura" in tree.card_subtypes
     spell = is_spell_card(tree)
@@ -532,7 +542,20 @@ def protective_grant_sites(
                 )
                 continue
             kw = protective_keyword(mod)
-            if kw is None or id(sdef) in in_token:
+            if kw is None:
+                continue
+            if id(sdef) in in_token:
+                # the links' reading: an Aura token's grant reaches the permanent
+                # it enchants (the Royal Role's "Enchanted creature ... has ward
+                # {1}" — Royal Treatment); any other token's keyword is its own
+                if (
+                    self_arm
+                    and id(sdef) in in_aura_token
+                    and _filter_recipient(tree, affected) == "permanent"
+                ):
+                    yield GrantSite(
+                        unit, sdef, mod, kw, "permanent", affected, chosen=False
+                    )
                 continue
             resolved = threaded.get(id(mod))
             if animates(sdef, unit.node):
