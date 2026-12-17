@@ -157,6 +157,9 @@ _DOUBLE_PT: frozenset[str] = frozenset({"DoublePT", "DoublePTAll"})
 _MULTIPLY_COUNTER = "MultiplyCounter"
 RULE_DOUBLE_PT = "CR 701.10b"
 RULE_DOUBLE_COUNTERS = "CR 701.10e"
+#: A permanent of these subtypes can attach itself to a creature (CR 301.5: an
+#: Equipment; CR 303.4: an Aura).
+_ATTACHERS: frozenset[str] = frozenset({"Equipment", "Aura"})
 #: How an amount is given where it multiplies what is there (:attr:`BoostLink.amount`).
 MULTIPLIED = "multiplied"
 _IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
@@ -259,7 +262,8 @@ class BoostLink:
     #: An ability the card hands out does it (Sunbond's "Enchanted creature has
     #: 'Whenever you gain life, put that many +1/+1 counters on this creature'").
     granted: bool = False
-    #: For an ``Attach``: ``itself`` (the card attaches itself: equip; its bearer
+    #: For an ``Attach``: ``itself`` (the card attaches itself: equip, or its own
+    #: trigger's "attach it to" — Embercleave, :func:`_attaches_itself`; its bearer
     #: boosts are copied onto this link from the card's own statics) or
     #: ``another`` (another Aura or Equipment, whose boosts are not this card's).
     moves: str = ""
@@ -783,6 +787,8 @@ def _attach_link(
     itself = getattr(node, "attachment", MISSING) in (MISSING, None) or (
         tag_of(getattr(node, "attachment", None)) == "SelfRef"
     )
+    if not itself and _attaches_itself(tree, unit, node):
+        itself = True
     recipient = "yours" if tag_of(target) in OBJECT_FILTER_TAGS else "unknown"
     whom = _whom(tree, unit, node, target, recipient, group=False)
     if whom is None:
@@ -797,6 +803,22 @@ def _attach_link(
             moves="itself" if itself else "another",
             **whom,
         )
+    )
+
+
+def _attaches_itself(tree: ConceptTree, unit: AbilityUnit, node: object) -> bool:
+    """Whether an ``Attach`` whose attachment is an "it" attaches the card itself:
+    an Equipment or Aura (CR 301.5, 303.4) whose trigger watches the card itself
+    and opens with the attach, so no earlier object names the "it" ("When
+    Embercleave enters, attach it to target creature you control"; Concealed
+    Weapon's "When this Equipment is turned face up")."""
+    return (
+        tag_of(getattr(node, "attachment", None)) in _IT | {"TriggeringSource"}
+        and bool(_ATTACHERS & set(tree.card_subtypes))
+        and unit.origin == "trigger"
+        and tag_of(getattr(unit.node, "valid_card", None)) == "SelfRef"
+        and bool(unit.effects)
+        and unit.effects[0].node is node
     )
 
 
