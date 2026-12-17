@@ -301,6 +301,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-16: [mana that had a use: tokens and rituals](0070/2026-12-16-mana-that-had-a-use-tokens-and-rituals.md)
 - 2026-12-17: [mana that had a use: restricted mana](0070/2026-12-16-mana-that-had-a-use-restricted-mana.md)
 - 2026-12-17: [the arrivals number: repeating reanimation](0070/2026-12-16-the-arrivals-number-repeating-reanimation.md)
+- 2026-12-17: [the boost links](0070/2026-12-17-the-boost-links.md)
 
 ## Consequences
 

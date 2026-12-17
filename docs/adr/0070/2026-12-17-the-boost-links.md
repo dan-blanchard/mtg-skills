@@ -208,3 +208,28 @@ unchanged (704, 542, 437, 287, 286; union 1,974, 14.35%); `effect:PutCounter` un
 link / 123 reason before, 575 / 132 after; cards with no link and no reason 0; parked 35
 (0.19%).
 
+### Merged (2026-12-17)
+
+- The owner's decisions the facts serve (2026-12-16, 29 to 32): a size boost reads the body
+  file's band difference, stated; a granted keyword its printed rent, stated; a one-turn
+  boost is unsized until measured; a counter on "target creature you control" goes on an
+  average creature. No number is built here.
+- The independent review (`drafts/review-boosts-b0.md`), by a reviewer who did not write the
+  slice, read forty played cards from their text: 26 right at first, NOT YET for three code
+  faults (the sign of X; doubling built no link; "each other" pinned by no test), to which
+  the coordinator added two a later number would have sized wrongly (G208: one-turn boosts
+  read as lasting; an Equipment or Aura attaching itself). A third agent fixed them; the
+  reviewer verified: 39 of the forty read right, the fortieth (Thieving Skydiver, a phase
+  misparse) listed by card with the other open faults above.
+- The merge gate on `b82ae0502` (on main `b0cca9305`): the whole pool compared with main's
+  baseline: no number, link fact of another family, lane or need page moved on any of
+  35,447 cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): no card changes class (42.5% of played nonland weight by a
+  number). 2,860 played nonland cards (18.5% of play weight) now carry a boost link with no
+  number; 1,688 of them (10.8%) are fully covered once it has one. By word: counters 6.32%
+  of play weight; one turn (unsized until measured) 4.15%; attached 2.49%; protection
+  (its own slice) 2.46%; an anthem 2.00%; a keyword 1.93%; haste (the arrival attack)
+  1.26%.
+- The lanes (`effect_boost`, `self_boost`, `boosts_others`) are NOT switched.
+
