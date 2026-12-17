@@ -236,14 +236,12 @@ _ORDER = ("", MEASURED, CARRIED, STATED)
 #: run's readme: the START of the own turn for a sorcery-speed use).
 _MOMENT = "start"
 #: The graveyards a link's ``zone_whose`` names, read as a reanimation's, and one
-#: opponent's own (an each-player put's, per opponent; the one opponent a combat
-#: trigger names, ``one``: the coordinator's G205).
+#: opponent's own (an each-player put's, per opponent).
 _YOURS, _THEIRS, _ANY, _ONE = "yours", "theirs", "any", "one"
 _ZONE_SIDES: dict[str, str] = {
     "yours": _YOURS,
     "theirs": _THEIRS,
     "target_player": _THEIRS,
-    "one": _ONE,
     "any": _ANY,
 }
 #: A narrowing token the supply reads as no narrowing: a nonland card is what a
@@ -682,13 +680,8 @@ def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat
     )
     for turn, index, count in steps:
         plan, link = plans[index], links[index]
-        # an each-player put's opponents each put from their own graveyard: one
-        # opponent's, read for ``theirs``; the link's own side is yours to take
-        sides = [
-            (plan.side, False),
-            *(((_ONE, True),) if each_player_puts(link) else ()),
-        ]
-        for on, opponents_own in sides:
+        sides = [plan.side, *((_ONE,) if each_player_puts(link) else ())]
+        for on in sides:
             key = (on, plan.moment)
             if key not in caps:
                 caps[key] = _cap(card, board, on, plan.moment)
@@ -701,7 +694,7 @@ def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat
                 else 0.0
             )
             taken[key] = taken.get(key, 0.0) + got
-            if opponents_own:
+            if on == _ONE:
                 plan.theirs += got
             else:
                 plan.cards += got

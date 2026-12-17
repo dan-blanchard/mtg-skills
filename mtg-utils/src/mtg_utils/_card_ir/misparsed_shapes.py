@@ -890,28 +890,6 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``test_dropped_owned_target_canary`` fails
   once phase types the owner.
 
-* **"That player's graveyard" with the owner dropped.** "Whenever ~ deals
-  combat damage to a player, you may put target creature card from that
-  player's graveyard onto the battlefield under your control" (Ink-Eyes,
-  Servant of Oni) is parsed as a ``ChangeZone`` of a ``Typed`` creature card
-  ``InZone`` the graveyard with no owner: any graveyard, yours included. The
-  card comes from the graveyard of the player the trigger's creature dealt
-  damage to; the target's arms are given phase's ``Owned`` of
-  ``TriggeringPlayer``, its form for the same words on the same trigger
-  ("you may cast target instant or sorcery card from that player's
-  graveyard" — Wrexial, the Risen Deep; Tinybones, the Pickpocket). Gate: a
-  ``DamageDone`` / ``DamageDoneOnceByController`` trigger whose
-  ``valid_target`` is ``Player``, a graveyard-to-battlefield ``ChangeZone``
-  in its chain whose ``Typed`` arms (one, or an ``Or``'s) name no controller
-  and no owner, and a description saying "from that player's graveyard".
-  The description keeps the look-alikes out: census at v0.133.0 of the
-  graveyard-to-battlefield puts on such triggers naming no owner, six say
-  "that player's" (Ink-Eyes, Scion of Darkness, Shark Shredder, Killer
-  Clone, Zareth San, the Trickster, Fire Lord Sozin, Fire Nation
-  Salvagers), and two say "from a graveyard", any graveyard (Teneb, the
-  Harvester; Bilbo, Unexpected Adventurer). ``test_that_players_graveyard_
-  canary`` fails once phase types the owner.
-
 * **Damage to a spell's controller typed as damage to the spell.** "Whenever
   a red creature or spell deals damage, ~ deals that much damage to that
   creature's or spell's controller" (Justice) is typed as a ``DealDamage`` of
@@ -1453,59 +1431,6 @@ _LESS_POWER_THAN_SOURCE = {
     "comparator": "LT",
     "value": {"type": "Ref", "qty": {"type": "Power", "scope": {"type": "Source"}}},
 }
-
-#: A combat damage trigger's put "from that player's graveyard" (Ink-Eyes,
-#: Servant of Oni), whose owner phase v0.133.0 drops from the target.
-_THAT_PLAYERS_GRAVEYARD_RX = re.compile(r"\bfrom that player's graveyard\b")
-#: The damage-to-a-player trigger modes such a put rides on.
-_DAMAGE_TO_A_PLAYER_MODES = frozenset({"DamageDone", "DamageDoneOnceByController"})
-#: Phase's ``Owned`` for "that player's graveyard" on a combat damage trigger
-#: ("you may cast target instant or sorcery card from that player's
-#: graveyard" — Wrexial, the Risen Deep; Tinybones, the Pickpocket).
-_OWNED_BY_THE_TRIGGERING_PLAYER = {"type": "Owned", "controller": "TriggeringPlayer"}
-
-
-def _ownerless_graveyard_arm(filt: object) -> bool:
-    """A ``Typed`` filter of cards in a graveyard naming no controller and no
-    owner."""
-    if not isinstance(filt, dict) or filt.get("type") != "Typed":
-        return False
-    props = [p for p in filt.get("properties") or () if isinstance(p, dict)]
-    return (
-        filt.get("controller") is None
-        and any(
-            p.get("type") == "InZone" and p.get("zone") == "Graveyard" for p in props
-        )
-        and not any(p.get("type") == "Owned" for p in props)
-    )
-
-
-def _that_players_graveyard_puts(rec: dict) -> list[dict]:
-    """The ``Typed`` arms of the target of each graveyard-to-battlefield
-    ``ChangeZone`` a damage-to-a-player trigger runs whose arms name no owner
-    though the trigger's description says "from that player's graveyard":
-    phase dropped the owner (Ink-Eyes, Servant of Oni)."""
-    out: list[dict] = []
-    for body, description, trig, _earlier in _described_bodies(rec):
-        if (
-            trig is None
-            or str(trig.get("mode")) not in _DAMAGE_TO_A_PLAYER_MODES
-            or (trig.get("valid_target") or {}).get("type") != "Player"
-            or not _THAT_PLAYERS_GRAVEYARD_RX.search(description)
-        ):
-            continue
-        effect = body.get("effect") or {}
-        if (
-            effect.get("type") != "ChangeZone"
-            or effect.get("origin") != "Graveyard"
-            or effect.get("destination") != "Battlefield"
-        ):
-            continue
-        target = effect.get("target") or {}
-        arms = (target.get("filters") or []) if target.get("type") == "Or" else [target]
-        if arms and all(_ownerless_graveyard_arm(arm) for arm in arms):
-            out.extend(arms)
-    return out
 
 
 def _countered_graveyard_exile(body: dict) -> dict | None:
@@ -4222,7 +4147,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     dug_exiles = _dug_card_exiles(rec)
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
-    that_players = _that_players_graveyard_puts(rec)
     spell_sources = _spell_sources_damaged(rec)
     fallback_players = _fallback_players_damaged(rec)
     rests = _rest_destroyed(rec)
@@ -4243,7 +4167,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         fallback_players,
         attached_controllers,
         dropped_owned,
-        that_players,
         milled_puts,
         dug_exiles,
         made_with_it,
@@ -4383,13 +4306,6 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target["properties"] = [
             *(target.get("properties") or ()),
             copy.deepcopy(_OWNED_BY_YOU),
-        ]
-    for filt in that_players:
-        target = memo[id(filt)]
-        assert isinstance(target, dict)
-        target["properties"] = [
-            *(target.get("properties") or ()),
-            copy.deepcopy(_OWNED_BY_THE_TRIGGERING_PLAYER),
         ]
     for effect in milled_puts:
         target = memo[id(effect)]
