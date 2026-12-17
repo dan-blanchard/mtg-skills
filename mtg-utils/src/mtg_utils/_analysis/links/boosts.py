@@ -184,8 +184,9 @@ MANA_GRANT = "a mana ability granted: the mana family's"
 #: A change or grant that lands on no creature: a card in a graveyard, a spell, a
 #: noncreature, a player (``_no_creature``).
 NO_CREATURE = "lands on no creature (a card, a spell, a noncreature, a player)"
-#: An Aura whose enchant restriction is a land (Utopia Sprawl): the mana family's.
-LAND_AURA = "an Aura on a land: the mana family's"
+#: An Aura whose enchant restriction is a land (Utopia Sprawl's mana, Ossification's
+#: exile): no creature's body.
+LAND_AURA = "an Aura on a land: no creature's body (the mana or the leave family's)"
 
 
 @dataclass(frozen=True)

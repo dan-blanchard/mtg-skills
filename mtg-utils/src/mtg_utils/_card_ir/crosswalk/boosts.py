@@ -329,6 +329,13 @@ def _event_object(unit: AbilityUnit, node: object) -> BoostRecipient:
         # "Whenever you attack with …, those creatures …": your attackers (CR
         # 508.1a: the active player declares attackers).
         return "yours"
+    if mode == "Attacks" and tag_of(getattr(trig, "valid_target", None)) == (
+        "Controller"
+    ):
+        # "Whenever a creature attacks you …, put a -1/-1 counter on it" (Tasha,
+        # Unholy Archmage): the attacker is the attacking player's, another
+        # player's (CR 506.2: "the active player is the attacking player"; 508.1a).
+        return "opponents"
     # The watched object: the card or a filter; a damage trigger names its
     # source on ``valid_source`` ("Whenever a Vampire you control deals combat
     # damage to a player, put a +1/+1 counter on it" — Rakish Heir).
