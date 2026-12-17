@@ -195,3 +195,17 @@ def test_the_registry_reads_every_link_at_zero_with_its_word():
         ("unsized", 0.0, pr.OWN_BODY),
         ("unsized", 0.0, pr.A_GRANT),
     }
+
+
+def test_a_fog_shields_every_side_from_combat_damage_with_a_part_for_you():
+    """Fog: "Prevent all combat damage that would be dealt this turn." (CR 615.1:
+    a shield around whatever it affects; it names no object, so every player's
+    creatures and every player): a group link, everyone's, stopping combat damage
+    only, and a damage-to-you part of its own (parts apart; G209). Never a chosen
+    permanent of yours."""
+    links = [x for x in _links("Fog") if x.verb == "prevent_damage"]
+    assert sorted((x.protects, x.whose, x.stops) for x in links) == [
+        ("group", "everyone", (pr.COMBAT,)),
+        ("you", "everyone", (pr.COMBAT_TO_YOU,)),
+    ]
+    assert {x.lasting for x in links} == {"one_shot"}

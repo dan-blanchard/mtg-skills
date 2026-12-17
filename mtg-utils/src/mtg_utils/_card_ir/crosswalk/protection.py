@@ -454,6 +454,19 @@ def _shield_grants(
             )
 
 
+def untargeted_prevention(node: object) -> bool:
+    """Whether a prevention names no object to shield: a prevention of ALL damage
+    whose recipient phase writes as ``Any`` ("Prevent all combat damage that
+    would be dealt this turn" — Fog, Darkness, Moonmist), so it shields every
+    player and every permanent (CR 615.1). A chosen "any target" shield prevents
+    the NEXT so much damage (Samite Healer, Healing Salve: amount ``Next``)."""
+    return (
+        tag_of(node) == "PreventDamage"
+        and getattr(node, "amount", None) == "All"
+        and tag_of(getattr(node, "target", None)) == "Any"
+    )
+
+
 def protective_grant_sites(
     tree: ConceptTree, *, self_arm: bool = False
 ) -> Iterator[GrantSite]:
@@ -805,7 +818,8 @@ def protective_save_sites(
             if kind == "prevent_damage" and _hostile_damage_source(n):
                 yield SaveSite(unit, n, kind, "player", None)
                 continue
-            filt = target
+            # an untargeted prevention names nothing: no filter (a Fog)
+            filt = None if untargeted_prevention(n) else target
             if tag_of(target) == "SelfRef" and id(n) in granted:
                 filt = granted[id(n)][1]
             who = _self_or_granted(tree, unit, n, target, recipients)

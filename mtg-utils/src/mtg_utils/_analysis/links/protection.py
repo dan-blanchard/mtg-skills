@@ -41,7 +41,10 @@ indestructible      destroy and lethal damage, combat's too (not exile,     702.
 umbra armor         as indestructible, once (the Aura is destroyed)         702.89a
 regenerate          as indestructible, the next one this turn              701.19a
 phase_out           everything this turn                                    702.26b
-prevent_damage      damage (aimed, a sweep's, combat's; to you)             615.1
+prevent_damage      damage (aimed, a sweep's, combat's; to you); combat's   615.1
+                    alone where it says combat damage; an untargeted one
+                    (a Fog) shields every side: a group link, everyone's,
+                    and a you link apart
 life_floor          damage to you below 1 life                              614.1a
 return              a move to the graveyard (destroy, damage, sacrifice)    614.1a
 cant_be_countered   being countered                                         101.2
@@ -71,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.protection import (
     SELF,
     protective_grant_sites,
     protective_save_sites,
+    untargeted_prevention,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
@@ -103,6 +107,7 @@ COMBAT = "combat death"
 COUNTERED = "countered"
 AIMED_AT_YOU = "aimed at you"
 DAMAGE_TO_YOU = "damage to you"
+COMBAT_TO_YOU = "combat damage to you"
 
 #: Every answer aimed at one permanent (CR 115.1: a targeted spell or ability).
 AIMED: tuple[str, ...] = (
@@ -468,16 +473,30 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
             site.unit.node, site.node, site.unit
         )
         protects = _protects(site.who, site.filt, chosen=chosen)
-        out.append(
-            _link(
-                site.kind,
-                protects,
-                _whose(site.filt, protects),
-                quality="",
-                **_base(tree, i, site.unit, site.node),
-            )
+        facts = _base(tree, i, site.unit, site.node)
+        link = _link(
+            site.kind, protects, _whose(site.filt, protects), quality="", **facts
         )
+        out.append(_combat_only(link, site.node))
+        if protects == "group" and untargeted_prevention(site.node):
+            # a Fog shields every player too: its damage-to-you part, apart
+            # (a symmetric effect keeps its parts apart: whose ``everyone``)
+            you = _link(site.kind, "you", "everyone", quality="", **facts)
+            out.append(_combat_only(you, site.node))
     return out
+
+
+def _combat_only(link: ProtectionLink, node: object) -> ProtectionLink:
+    """A prevention of COMBAT damage only (phase's ``scope`` ``CombatDamage``:
+    "Prevent all combat damage that would be dealt this turn" — Fog) stops
+    combat's damage alone, to a permanent or to you."""
+    if link.verb != "prevent_damage" or getattr(node, "scope", None) != (
+        "CombatDamage"
+    ):
+        return link
+    return replace(
+        link, stops=(COMBAT_TO_YOU,) if link.protects == "you" else (COMBAT,)
+    )
 
 
 def cant_be_countered_sites(
