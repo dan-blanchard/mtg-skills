@@ -17,7 +17,7 @@ three classes are inert strings under ``from __future__ import annotations``
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import fields
 from functools import cache, partial
 from types import MappingProxyType
@@ -3095,7 +3095,7 @@ class RecursionHit(NamedTuple):
     under_you: bool = True
 
 
-def _combat_opponents_graveyard(owners: list[str | None], trigger: object) -> bool:
+def _combat_opponents_graveyard(owners: Sequence[str | None], trigger: object) -> bool:
     """Whether a graveyard filter's owners name the one opponent a combat
     trigger of yours names: "defending player's graveyard" (``DefendingPlayer``)
     on a trigger watching a creature of yours (:func:`trigger_watched`: the card
