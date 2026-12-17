@@ -799,13 +799,14 @@ def test_the_link_families_read_the_record():
     """In slices 2 to 5 the card-draw, mana, leave and body links read the
     record (``links.draws``, ``links.mana``, ``links.deaths`` and
     ``links.bodies``, each through ``links.legacy``), and the life and
-    counter, enter, graveyard and cost links (``links.life``,
+    counter, enter, graveyard, cost and protection links (``links.life``,
     ``links.countering``, ``links.enters``, ``links.graveyard_moves``,
-    ``links.cost_changes``) read it as it is,
+    ``links.cost_changes``, ``links.protection``: a protection's open
+    conditions) read it as it is,
     with no departure table; no other module imports it. By the import graph
     (module-level and lazy imports, type-checking ones too), the numbers
     (``impact``, ``mana_impact``, ``draw_impact``) and ``labels`` reach
-    ``terms`` and ``legacy`` only through those nine, and so does everything that reads a leave or body
+    ``terms`` and ``legacy`` only through those ten, and so does everything that reads a leave or body
     link (``need_reads``, the lanes over ``labels``, the card reads). The
     tree store's key (``_card_ir.trees``' import closure) holds none of
     it."""
@@ -834,6 +835,7 @@ def test_the_link_families_read_the_record():
         "_analysis/links/legacy.py",
         "_analysis/links/life.py",
         "_analysis/links/mana.py",
+        "_analysis/links/protection.py",
     }
 
     links = "mtg_utils._analysis.links"
@@ -849,6 +851,7 @@ def test_the_link_families_read_the_record():
             "enters",
             "graveyard_moves",
             "cost_changes",
+            "protection",
         )
     }
 
