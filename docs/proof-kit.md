@@ -496,7 +496,7 @@ with facts and no number: `Family("boost", built=..., why=boosts.link_word)`, no
 kind (`link_rows` fills `why` from the row's `why` when the family has no number):
 counters, enters with counters (its own body), anthem, attached, keyword, one turn
 (unsized until measured), protection: its own slice, haste (the arrival attack), a static
-on itself, a shrink, perpetual, parked clause, other. A unit whose only links are boost
+on itself, a shrink, perpetual, parked clause, held unread, a token's (unread), other. A unit whose only links are boost
 links is class L, and its reasons ("boost: counters") are listed with class Z's in "A link
 no number counts, by family and status word" (`coverage.uncounted`). No card changes
 class: an L ability is no coverage, as the E it was. The readout shows the family with no

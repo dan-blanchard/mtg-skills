@@ -15,14 +15,16 @@ CR 614.1c: "[This permanent] enters with ..." is a replacement effect.
 
 * :func:`boost_links` — one :class:`BoostLink` per instruction or static of one tree
   that changes a creature's power or toughness or grants it a keyword: WHAT (the
-  amounts, fixed, X or counted; the counter kind and count; the keywords), HOW IT
+  amounts, fixed, X with its sign, counted, or multiplied by a doubling, CR 701.10b /
+  701.10e; the counter kind and count; the keywords), HOW IT
   IS HELD (a counter, while the source stays, while attached, until end of turn,
   perpetual), WHO (the card, one creature it chooses, a group, the creature it is
   attached to, and whose: yours, theirs, each side's, either), and how it is
   DELIVERED (the vocabulary the other families use: ``deaths.unit_delivery``).
 * :func:`left_out` — what is near a boost and is NOT one, each with its reason: a
   counter that changes no power or toughness, counters on a token the same ability
-  makes, a granted mana ability, an Aura on a land.
+  makes, counters on a land the same ability animates, a noncreature's counter its own
+  static counts, a granted mana ability, an Aura on a land.
 * :func:`card_boost_links` / :func:`card_left_out` — the same over every face.
 
 Facts, never a verdict (ADR-0070): no number reads these links yet, and no lane is

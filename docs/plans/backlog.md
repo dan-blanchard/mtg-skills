@@ -24,11 +24,27 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `ChangeZone` event; a `Moved` one over a filter (Rhythm of the Wild's riot) reads
   "self": the link reads it locally; the shared fix moves the lanes' reads (a scored
   slice). `deaths._narrowing` drops `Another` (the link's `others` carries it). A granted
-  ability's growth is read for `PutCounter` and `Pump` on its holder only; a keyword
-  granted to Auras or other noncreatures (Rashel, Fist of Torm's exalted) and Nissa, Who
-  Shakes the World's counters on a land it animates read "lands on no creature". Shared
-  reads extended here: `crosswalk.generic_effect_boosts(raises_only=False)`,
-  `crosswalk.counter_pt`.
+  ability's growth is read for `PutCounter` and `Pump` on its holder only. RASHEL, Fist of
+  Torm's exalted granted to Auras still boosts your lone attacker (CR 702.83a): it wants a
+  one-turn keyword link (`who=group`, the Auras), not "lands on no creature" (weight about
+  0). The parked cards worth a tree fix by weight: Turntimber Symbiosis (0.054%) and, as
+  one shape, the Adversary cycle's "pay any number of times" (Intrepid, Bloodthirsty and
+  Primal, 0.033% together). Shared reads extended here:
+  `crosswalk.generic_effect_boosts(raises_only=False)`, `crosswalk.counter_pt`; the fix
+  round's `crosswalk.in_delayed_trigger` and `crosswalk.chosen_target(any_side=True)`; a
+  creature attacking you is read as another player's in the links only (`boosts._recipient`):
+  in `crosswalk._event_object` it moves Crown of Doom's lane and the death family's facts on
+  7 cards (Circle of Flame, Barbed Foliage), a scored slice. Open after
+  the fix round (the amendment's "Before anything reads this number"): A TOKEN'S BOOST, 26
+  played cards (0.15%) read "boost: a token's, unread" until the token's text is read from
+  the known-tokens data (Royal Treatment, Monstrous Rage, Blacksmith's Talent); HELD: 6
+  perpetual cards read `lasting` (Unbreakable Remnant: `Permanent` beside an
+  `Unimplemented` perpetual marker) and about 10 cards whose text states a duration still
+  hold a `lasting` link, by card (`impact/boost-links-b0/fix-round/residual-lasting.txt`);
+  WHO: Thieving Skydiver's "attach it to this creature" (phase's `Attach` target
+  `ParentTarget`: a `misparsed_shapes` row), Bristly Bill, Spine Sower's doubling on each
+  creature you control read as one creature; LEFT OUT: Broadcast Takeover's haste on
+  artifacts reads "lands on no creature" (`reads.filter_can_name_creature`).
 
 - **The count of noncreature removals: what its slice left (ADR-0070's amendment "the
   count of noncreature removals", with its fix round 1).** `noncreature_impact.permanents_removed`

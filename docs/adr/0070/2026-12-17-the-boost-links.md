@@ -62,8 +62,13 @@ creature, `who` `one` with the filter's narrowing (Rhythm of the Wild's riot: ph
   (the design's section 5.2);
 - a -1/-1 counter that can land on yours: the leave family's kill or a drawback (a -1/-1
   counter only an opponent's creature takes is a link, a shrink);
-- earthbend's counters, on the land it animates (Dan's ruling, 2026-11-27);
-- a mana ability granted, and an Aura on a land: the mana family's;
+- counters on a land the same ability animates, earthbend's included (Dan's ruling,
+  2026-11-27; widened by the fix round to the same shape written out: Nissa, Who Shakes
+  the World);
+- a counter on a noncreature that its own static counts (Comforting Counsel, Banner of
+  Kinship): the static's link holds the boost (the fix round);
+- a mana ability granted: the mana family's;
+- an Aura on a land: no creature's body (the mana or the leave family's);
 - a change or grant that lands on no creature: a card in a graveyard ("target instant or
   sorcery card in your graveyard gains flashback", Snapcaster Mage), a noncreature, a
   player ("you gain protection from everything", The One Ring).
@@ -79,7 +84,7 @@ fills a no-number family's `why` from its row (`boosts.link_word`), the words by
 counters, enters with counters (its own body), anthem, attached, keyword, one turn
 (unsized until measured), protection: its own slice, haste (the arrival attack), a static
 on itself, a shrink (opposing bodies are read by nothing yet), perpetual, parked clause,
-other. A unit whose only links are boost links is class L; `ability_classes` gives an L
+held unread (no number sizes it), a token's, unread, other. A unit whose only links are boost links is class L; `ability_classes` gives an L
 ability its reasons ("boost: counters"), and the coverage report lists them with class Z's
 in "A link no number counts, by family and status word". No card changes class. The value
 readout shows "boosts" with no figure and "no number yet".
@@ -87,8 +92,7 @@ readout shows "boosts" with no figure and "no number yet".
 ### The census (played pool, nonland; `impact/boost-links-b0/census.py`, `census.txt`)
 
 The five classes' rows match the design's exactly (704, 542, 437, 287, 286 cards); their
-union is 1,974 cards, 14.35% of nonland play weight (1,997 with lands; the design's 2,065,
-15.25% is its own union reading, not reproduced). EVERY unit of the five classes builds a
+union is 1,974 cards, 14.35% of nonland play weight (1,997 with lands; the design's 2,065 is not a set of cards: the same five rows give 1,974, the review's `e.py`). EVERY unit of the five classes builds a
 boost link or carries a named reason: no card is left bare.
 
 The design's section-0 kinds, over the five classes and the four beside them (2,579 cards,
@@ -117,7 +121,11 @@ replacement "enters with" bodies. Within the five classes the words are: counter
 ### The lanes are not switched
 
 No lane, label view, need page or other family's link reads `BoostLink`. The quick
-comparison against main `d486fcfe7` moved nothing the tuner reads.
+comparison against main `d486fcfe7` moved nothing the tuner reads. The fix round's quick
+comparison (`fix-round/quick-verdict.txt`): numbers none, link facts 0, lanes 0, need pages
+0 on both boards; its first run, with the attacker rule in the shared walk, moved Crown of
+Doom's lane and 7 cards' death and leave facts (`quick-verdict-1-shared-walk.txt`), so the
+rule is the links' own.
 
 ### Before anything reads this number
 
@@ -126,4 +134,71 @@ by turn). Known: `deaths._narrowing` drops `Another` (the link's `others` carrie
 granted ability's growth is read only for `PutCounter` and `Pump` on its holder; a granted
 keyword to Auras or other noncreatures (Rashel's exalted) reads "lands on no creature";
 Nissa, Who Shakes the World's counters on a noncreature land it animates read "lands on no
-creature" (an odd offer, both readings in the slice's hand-back).
+creature" (an odd offer, both readings in the slice's hand-back; the fix round leaves them
+out under earthbend's reason, widened).
+
+The review's list (2026-12-17), each part since closed or narrowed by the fix round below:
+"`held` reads `lasting` where phase drops the duration of a delayed trigger's or a keyword's
+one-turn effect (enlist, CR 702.154a; Garruk, Curse Breaker; Jace, Reality Sculptor; about
+40 cards, 0.24%) and of 7 perpetual cards; an enters trigger's 'attach it to' reads
+`moves=another` (Embercleave, Mithril Coat; about 30 cards); a Role token's static (CR
+111.10m) is unread (Royal Treatment); 'those creatures' after a group placement reads
+who=unknown (Elspeth, Storm Slayer); a counter a noncreature's own static reads is a
+'counters' link on itself at 0/0 (Comforting Counsel, Banner of Kinship: 17 cards)."
+
+Still open after the fix round, by card and field:
+- `held`: 6 perpetual cards read `lasting` (Unbreakable Remnant, Coalition Construct: phase
+  writes `Permanent` beside an `Unimplemented` perpetual marker), and about 10 cards whose
+  text states a duration somewhere still hold a `lasting` link (`fix-round/residual-lasting.txt`:
+  Liliana, Waker of the Dead; Rionya, Fire Dancer; Clamor Shaman), each to read by card; a
+  delayed trigger's lasting grant reads `unread` too (Solar Array's sunburst on a spell).
+- `who`: Thieving Skydiver's "attach it to this creature" reads who=unknown (phase writes the
+  `Attach` target as `ParentTarget`, not `SelfRef`: a `misparsed_shapes` row); Bristly Bill,
+  Spine Sower's "double the number of +1/+1 counters on each creature you control" reads
+  who=one (phase types the group as one object chosen on resolution).
+- left out: Broadcast Takeover's "they gain haste" on artifacts reads "lands on no creature"
+  (`reads.filter_can_name_creature` on an artifact filter).
+- a token's boost: 26 played cards (0.15%) read "boost: a token's, unread" until the token's
+  text is read from the known-tokens data.
+
+### The fix round (G208; the review of 2026-12-17)
+
+The review read forty played cards (26 right, 3 minor, 11 wrong or missing) and said NOT
+YET; the coordinator's G208 added the held and self-attach faults and the token word. Each
+fix keys on phase's nodes (`impact/boost-links-b0/fix-round/`: `diff.py` → `diff.txt`
+against the review's `alllinks.jsonl`):
+1. X's sign: a boost by X keeps it (`BoostLink.x_signs`, `reads.chosen_x_sign`): -X/-X is a
+   shrink (9 played cards, 0.29%: Toxic Deluge, Black Sun's Twilight, Exude Toxin).
+2. Doubling: `DoublePT` / `DoublePTAll` (CR 701.10b) and `MultiplyCounter` (CR 701.10e) build
+   links, amount `multiplied` with its `factor` (43 played cards, 0.53%; 14 had no link:
+   Tifa Lockhart, Unnatural Growth, Bulk Up); a doubling of a counter that changes no body
+   is left out (The Millennium Calendar).
+3. Held: a granted pump's duration is read on its wrapper (6 cards, lasting to turn:
+   Nurturing Presence); an effect of a delayed triggered ability (CR 603.7) and a pump or
+   doubling with no duration in the tree are held `unread`, word "held unread (no number
+   sizes it)" (26 cards, 0.16%, lasting to unread: Garruk, Curse Breaker; Jace, Reality
+   Sculptor; Massacre Girl; enlist). `crosswalk.in_delayed_trigger` is new.
+4. Self-attach: an Equipment or Aura whose own trigger opens with "attach it" moves itself
+   and carries its bearer's boost (29 cards, 0.16%: Embercleave, Mithril Coat).
+5. A token's boost: an Aura or Equipment token the card makes is a link with
+   `token_unread` (26 cards, 0.15%: Royal Treatment, Monstrous Rage, Blacksmith's Talent).
+6. The two reason words: `LAND_AURA` now says no creature's body (21 cards:
+   Ossification); a creature that attacks you is another player's (CR 506.2, 508.1a; read
+   in the links' `_recipient`: the shared `crosswalk._event_object` moved a lane, Crown of
+   Doom, and the death family's facts on 7 cards, so it stays as it was), so Tasha, Unholy Archmage's -1/-1 counters are a shrink (4
+   cards move to `theirs`: Tamiyo, Inquisitive Student; Jace, Reality Sculptor).
+7. Section A by shape: "those creatures" after a group read through
+   `reads.group_grant_statics` (12 cards: Elspeth, Storm Slayer; Mob Rule); `targeted` holds
+   for a target of either side (`crosswalk.chosen_target(any_side=True)`, the lanes'
+   default unchanged) and for an "it" that names an earlier target (108 cards, 0.82%: Basri
+   Ket, Gaea's Gift, Shambling Ghast, The Wandering Emperor); a noncreature's counter its own
+   static counts is left out (12 cards: Comforting Counsel, Banner of Kinship, Door of
+   Destinies); counters on a land the same ability animates join earthbend's reason (3
+   cards: Nissa, Who Shakes the World; Roaring Earth; Argothian Uprooting). Thieving Skydiver
+   is listed above, by card.
+
+The census again (`fix-round/census-after/census.txt`): the five classes' rows are
+unchanged (704, 542, 437, 287, 286; union 1,974, 14.35%); `effect:PutCounter` units 584
+link / 123 reason before, 575 / 132 after; cards with no link and no reason 0; parked 35
+(0.19%).
+
