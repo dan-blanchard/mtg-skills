@@ -74,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_inzone_zones,
     filter_predicates,
+    group_grant_statics,
     iter_static_defs,
     iter_typed_nodes,
     memo_on,
@@ -175,8 +176,18 @@ TOKEN_COUNTERS = "counters on a token the same ability makes: the token count's"
 #: A -1/-1 counter that can land on a creature of yours: the leave family's kill
 #: (``deaths._shrinks``) or a drawback, never a boost.
 MINUS_COUNTER = "a -1/-1 counter that can land on yours: the leave family's"
-#: Earthbend's counters, on the land it animates (Dan's ruling, 2026-11-27).
-EARTHBEND = "earthbend's counters, on the land it animates"
+#: Counters on a land the same ability animates: earthbend's (Dan's ruling,
+#: 2026-11-27), and the same shape written out (Nissa, Who Shakes the World's "Put
+#: three +1/+1 counters on up to one target noncreature land you control … It
+#: becomes a 0/0 Elemental creature"): the land's body is the counters
+#: (:func:`_animated_land`).
+EARTHBEND = "counters on a land the same ability animates (earthbend's included)"
+#: A counter on a noncreature card that its own static counts or is conditioned on
+#: (Comforting Counsel's growth counters, Banner of Kinship's fellowship counters):
+#: the static's link holds the boost; the counter changes no creature's body.
+COUNTED_BY_ITS_STATIC = (
+    "a counter on a noncreature that its own static counts: the static's link"
+)
 #: A placement of each kind already there (Quarry Hauler): no kind of its own.
 EACH_KIND = "a counter of each kind already there: no kind of its own"
 #: A mana ability granted to a creature or a land: the mana family's.
@@ -400,8 +411,61 @@ def _whom(
         "side": _side_of(obj, group=group),
         "narrowed": tuple(_narrowing(obj)),
         "others": "Another" in filter_predicates(obj),
-        "targeted": not group and chosen_target(unit, node, target) is not None,
+        "targeted": not group and _targeted(unit, node, target),
     }
+
+
+def _targeted(unit: AbilityUnit, node: object, target: object) -> bool:
+    """Whether the one creature is a target chosen as the ability is put on the
+    stack, of either side (``crosswalk.chosen_target`` with ``any_side``), an "it"
+    included that names the target of an earlier effect of the chain ("Put a
+    +1/+1 counter on up to one target creature. It gains indestructible until end
+    of turn" — Basri Ket), never a delayed trigger's "it"."""
+    if chosen_target(unit, node, target, any_side=True) is not None:
+        return True
+    if tag_of(target) not in _IT or in_delayed_trigger(unit, node):
+        return False
+    named = named_object(unit, node)
+    if named is None:
+        return False
+    earlier = next(
+        (
+            e
+            for e in iter_typed_nodes(unit.node)
+            if e is not node and getattr(e, "target", None) is named
+        ),
+        None,
+    )
+    return (
+        earlier is not None
+        and chosen_target(unit, earlier, named, any_side=True) is not None
+    )
+
+
+def _animated_land(unit: AbilityUnit) -> frozenset[int]:
+    """The ids of a unit's counter placements on a land and its effects that make
+    a land a creature, when it has both: the counters are the animated land's
+    body (:data:`EARTHBEND`; ``reads.earthbend_effects`` is the keyword action's
+    own shape)."""
+    placed = [
+        c.node
+        for c in unit.effects
+        if tag_of(c.node) in _PLACEMENTS
+        and "Land" in filter_core_types(getattr(c.node, "target", None))
+    ]
+    animated = [
+        n
+        for n in iter_typed_nodes(unit.node)
+        if tag_of(n) == "GenericEffect"
+        and any(
+            tag_of(m) == "AddType" and getattr(m, "core_type", None) == "Creature"
+            for st in getattr(n, "static_abilities", None) or ()
+            for m in getattr(st, "modifications", None) or ()
+        )
+    ]
+    if not (placed and animated):
+        return frozenset()
+    return frozenset(id(n) for n in placed + animated)
 
 
 def _no_creature(obj: object) -> bool:
@@ -639,7 +703,7 @@ def _placement_link(
     def leave(reason: str) -> None:
         gone.append(LeftOut(base.card, base.unit, tag, reason))
 
-    if id(node) in earthbend_effects(unit):
+    if id(node) in earthbend_effects(unit) | _animated_land(unit):
         leave(EARTHBEND)
         return
     if tag != "MoveCounters" and effect_owner_rebinds_kind(unit.node, node):
@@ -659,6 +723,9 @@ def _placement_link(
                 return
         elif not feeds_own_static(unit, tree, c):
             leave(NOT_A_BODY_COUNTER)
+            return
+        elif recipient == "self" and "Creature" not in tree.card_types:
+            leave(COUNTED_BY_ITS_STATIC)
             return
             # a counter its own static turns into P/T (Rose Tyler): a body change
             # through that static, read as the counter it is
@@ -750,16 +817,25 @@ def _generic_links(
         keywords = _keywords_of_mods(mods)
         if not (power or toughness or how in ("x", "counted") or keywords):
             continue
+        if id(node) in _animated_land(unit):
+            gone.append(LeftOut(base.card, base.unit, "GenericEffect", EARTHBEND))
+            continue
         affected = getattr(st, "affected", None)
         own = getattr(node, "target", None)
-        if tag_of(affected) in _IT:
+        tracked = group_grant_statics(unit.node, unit).get(id(st))
+        reach = recipient
+        if tag_of(tracked) in OBJECT_FILTER_TAGS:
+            # "those creatures gain flying" after a placement on each creature you
+            # control (Elspeth, Storm Slayer): that group, its side the filter's
+            obj, group, reach = tracked, True, "group"
+        elif tag_of(affected) in _IT:
             obj = own if own is not None and tag_of(own) not in _IT else None
             obj = obj if obj is not None else named_object(unit, node)
             group = False
         else:
             obj, group = affected, tag_of(affected) != "SelfRef"
         duration = node_duration(node) or ""
-        whom = _whom(tree, unit, node, obj, recipient, group=group)
+        whom = _whom(tree, unit, node, obj, reach, group=group)
         if whom is None:
             gone.append(LeftOut(base.card, base.unit, "GenericEffect", NO_CREATURE))
             continue

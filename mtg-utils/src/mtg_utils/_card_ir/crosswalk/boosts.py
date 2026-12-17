@@ -589,7 +589,12 @@ def named_object(unit: AbilityUnit, node: object) -> object | None:
 
 
 def chosen_target(
-    unit: AbilityUnit, node: object, target: object, owner: object = None
+    unit: AbilityUnit,
+    node: object,
+    target: object,
+    owner: object = None,
+    *,
+    any_side: bool = False,
 ) -> object | None:
     """The one creature filter an effect ``node`` of ``unit`` targets with
     ``target`` (its own, or what its "it" names through the chain's thread), or
@@ -597,8 +602,10 @@ def chosen_target(
     Equipment is attached to (CR 115.10a: affected is not targeted), a choice
     made on resolution ("each player may put two +1/+1 counters on a creature
     they control" — Agitator Ant; phase's ``target_choice_timing:
-    Resolution``), or an opponent's creature only. ``owner`` is the effect
-    whose wrapper says when it chooses, when ``node`` is a static inside it."""
+    Resolution``), or an opponent's creature only (``any_side`` keeps it: the
+    boost links' ``BoostLink.targeted``, whose side is a fact of its own). ``owner`` is
+    the effect whose wrapper says when it chooses, when ``node`` is a static
+    inside it."""
     found = _anaphora(unit)
     if tag_of(target) in ("ParentTarget", "ParentTargetSlot"):
         # A delayed trigger's "it" is no target of the ability that made it
@@ -613,7 +620,7 @@ def chosen_target(
     # Defy Death: the returned card, not a targeted creature).
     if set(filter_inzone_zones(target)) - {"Battlefield"}:
         return None
-    if _filter_side(target) != "yours":
+    if not any_side and _filter_side(target) != "yours":
         return None
     if effect_chosen_on_resolution(unit.node, owner if owner is not None else node):
         return None
