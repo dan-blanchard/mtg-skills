@@ -560,6 +560,14 @@ def generic_effect_boosts(
                 yield object_recipient(unit, affected, st), node, st
 
 
+def in_delayed_trigger(unit: AbilityUnit, node: object) -> bool:
+    """Whether effect ``node`` of ``unit`` is done by a delayed triggered ability
+    the unit creates (CR 603.7: "Until your next turn, whenever a creature
+    attacks you, …"; "Whenever an Elf you control attacks this turn, …"): the
+    delayed trigger's own life is not its effect's duration."""
+    return id(node) in _anaphora(unit).delayed
+
+
 def named_object(unit: AbilityUnit, node: object) -> object | None:
     """The object effect ``node`` of ``unit`` acts on: its own ``target``, or —
     for an "it" (``ParentTarget``) — the filter the chain's target thread or the

@@ -53,6 +53,7 @@ from mtg_utils._card_ir.crosswalk.boosts import (
     counter_raises,
     feeds_own_static,
     generic_effect_boosts,
+    in_delayed_trigger,
     named_object,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -110,6 +111,13 @@ TURN = "turn"  # until end of turn (CR 514.2)
 NEXT_TURN = "next turn"  # until your next turn, or the next turn
 PERPETUAL = "perpetual"  # a digital-only perpetual change
 LASTING = "lasting"  # a resolving effect with no stated duration (CR 611.2a)
+#: The tree gives no duration where one belongs: an effect a delayed triggered
+#: ability does (CR 603.7: the delayed trigger's own life — "until your next turn,
+#: whenever …" — is not its effect's; Harald Unites the Elves' "-1/-1 until end of
+#: turn"), or a pump or doubling phase writes with none (enlist's "+X/+0 until end of
+#: turn", CR 702.154a; phase writes a lasting change as ``Permanent``). No number
+#: sizes it.
+UNREAD = "unread"
 #: phase's durations (``reads.node_duration``'s tags), by how the boost is held:
 #: the turn (CR 514.2), by the next turn or step, while its source stays ("for as
 #: long as"), or no end (CR 611.2a: "If no duration is stated, it lasts until the
@@ -214,7 +222,8 @@ class BoostLink:
     #: counter's included (CR 122.1b).
     keywords: tuple[str, ...] = ()
     #: How it is held: :data:`COUNTER`, :data:`STATIC`, :data:`ATTACHED`,
-    #: :data:`TURN`, :data:`NEXT_TURN`, :data:`PERPETUAL`, :data:`LASTING`.
+    #: :data:`TURN`, :data:`NEXT_TURN`, :data:`PERPETUAL`, :data:`LASTING`,
+    #: :data:`UNREAD` (the tree gives none where one belongs: no number sizes it).
     held: str = ""
     #: phase's duration tag, ``""`` for none.
     duration: str = ""
@@ -314,6 +323,22 @@ def _held(duration: str | None, *, perpetual: bool = False) -> str:
     if not duration:
         return LASTING
     return _DURATIONS.get(duration, duration)
+
+
+def _held_of(
+    unit: AbilityUnit,
+    node: object,
+    duration: str,
+    *,
+    perpetual: bool = False,
+    timed: bool = False,
+) -> str:
+    """How an effect's change is held, :data:`UNREAD` where the tree gives no
+    duration on a shape that states one: an effect of a delayed triggered ability
+    (``crosswalk.in_delayed_trigger``), or a ``timed`` verb (a pump, a doubling)."""
+    if not perpetual and not duration and (timed or in_delayed_trigger(unit, node)):
+        return UNREAD
+    return _held(duration, perpetual=perpetual)
 
 
 def _side_of(filt: object, *, group: bool) -> str:
@@ -540,6 +565,12 @@ def _granted_link(
             **whom,
         )
     power, toughness, how, x_signs = _pump_pt(n)
+    # the duration on the wrapper whose ``effect`` the pump is (Nurturing
+    # Presence's granted trigger's ``execute``: "it gets +1/+1 until end of turn")
+    owner = next(
+        (w for w in iter_typed_nodes(mod) if getattr(w, "effect", None) is n), None
+    )
+    duration = node_duration(n) or node_duration(owner) or ""
     return replace(
         base,
         rule=RULE_PT,
@@ -548,8 +579,8 @@ def _granted_link(
         toughness=toughness,
         amount=how,
         x_signs=x_signs,
-        held=_held(node_duration(n)),
-        duration=node_duration(n) or "",
+        held=UNREAD if not duration else _held(duration),
+        duration=duration,
         granted=True,
         delivery=_granted_delivery(mod),
         conditional=conditional,
@@ -689,7 +720,7 @@ def _pump_link(
             toughness=toughness,
             amount=how,
             x_signs=x_signs,
-            held=_held(duration, perpetual=c.perpetual),
+            held=_held_of(unit, node, duration, perpetual=c.perpetual, timed=True),
             duration=duration,
             conditional=_conditional(unit, node),
             **whom,
@@ -731,7 +762,7 @@ def _generic_links(
                 amount=how,
                 x_signs=x_signs,
                 keywords=keywords,
-                held=_held(duration),
+                held=_held_of(unit, node, duration),
                 duration=duration,
                 conditional=_conditional(unit, node),
                 **whom,
@@ -806,7 +837,8 @@ def _double_link(
         toughness = None if "Toughness" in mode else 0
         factor = getattr(node, "factor", None)
         duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
-        rule, held = RULE_DOUBLE_PT, _held(duration, perpetual=c.perpetual)
+        held = _held_of(unit, node, duration, perpetual=c.perpetual, timed=True)
+        rule = RULE_DOUBLE_PT
     whom = _whom(
         tree,
         unit,
@@ -961,6 +993,7 @@ SHRINK_WORD = "a shrink (opposing bodies are read by nothing yet)"
 PROTECTION_WORD = "protection: its own slice"
 HASTE_WORD = "haste (the arrival attack)"
 ONE_TURN_WORD = "one turn (unsized until measured)"
+HELD_UNREAD_WORD = "held unread (no number sizes it)"
 ENTERS_WORD = "enters with counters (its own body)"
 COUNTERS_WORD = "counters"
 ATTACHED_WORD = "attached"
@@ -1004,6 +1037,8 @@ def link_word(link: BoostLink) -> str:
             return PROTECTION_WORD
         if "haste" in kws and kws <= PROTECTIVE_KEYWORDS | {"haste"}:
             return HASTE_WORD
+    if link.held == UNREAD:
+        return HELD_UNREAD_WORD
     if link.held in ONE_TURN:
         return ONE_TURN_WORD
     if link.held == COUNTER:
