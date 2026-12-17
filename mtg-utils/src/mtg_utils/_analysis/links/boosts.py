@@ -188,6 +188,11 @@ class BoostLink:
     amount: str = ""
     #: The counter kind in phase's spelling (``P1P1``, ``Flying``), ``""`` for none.
     counter: str = ""
+    #: The sign of X in power and in toughness where the change is the X its spell
+    #: or ability was cast or activated with (``reads.chosen_x_sign``): ``(-1, -1)``
+    #: for "-X/-X" (Toxic Deluge), ``(1, 0)`` for "+X/+0"; ``0`` where that stat is
+    #: no X. A shrink by X is a shrink.
+    x_signs: tuple[int, int] = (0, 0)
     #: How many counters, where :attr:`amount` is ``fixed``; else ``None``.
     count: int | None = None
     #: The keywords granted (folded: ``reads.normalised_keyword_name``), a keyword
@@ -376,9 +381,10 @@ def _object(unit: AbilityUnit, node: object) -> object:
     return target
 
 
-def _pt_of_mods(mods: list) -> tuple[int | None, int | None, str]:
-    """(power, toughness, how) of a static's P/T modifications."""
+def _pt_of_mods(mods: list) -> tuple[int | None, int | None, str, tuple[int, int]]:
+    """(power, toughness, how, X's signs) of a static's P/T modifications."""
     got: dict[str, int | None] = {"power": 0, "toughness": 0}
+    signs: dict[str, int] = {"power": 0, "toughness": 0}
     hows: list[str] = []
     for mod in mods:
         stat = _PT_MODS.get(tag_of(mod) or "")
@@ -386,9 +392,15 @@ def _pt_of_mods(mods: list) -> tuple[int | None, int | None, str]:
             continue
         value, how = _quantity(getattr(mod, "value", MISSING))
         hows.append(how)
+        signs[stat] = chosen_x_sign(mod, "value") or signs[stat]
         prev = got[stat]
         got[stat] = None if value is None or prev is None else prev + value
-    return got["power"], got["toughness"], _worst_how(*hows)
+    return (
+        got["power"],
+        got["toughness"],
+        _worst_how(*hows),
+        (signs["power"], signs["toughness"]),
+    )
 
 
 def _keywords_of_mods(mods: list) -> tuple[str, ...]:
@@ -432,7 +444,7 @@ def _static_links(
         if getattr(sdef, "characteristic_defining", None) is True:
             continue  # a characteristic-defining ability SETS (CR 613.4b)
         mods = list(getattr(sdef, "modifications", None) or ())
-        power, toughness, how = _pt_of_mods(mods)
+        power, toughness, how, x_signs = _pt_of_mods(mods)
         keywords = _keywords_of_mods(mods)
         conditional = getattr(sdef, "condition", None) not in (None, MISSING)
         affected = getattr(sdef, "affected", None)
@@ -456,6 +468,7 @@ def _static_links(
                         power=power,
                         toughness=toughness,
                         amount=how,
+                        x_signs=x_signs,
                         keywords=keywords,
                         held=held,
                         conditional=conditional,
@@ -511,7 +524,7 @@ def _granted_link(
             conditional=conditional,
             **whom,
         )
-    power, toughness, how = _pump_pt(n)
+    power, toughness, how, x_signs = _pump_pt(n)
     return replace(
         base,
         rule=RULE_PT,
@@ -519,6 +532,7 @@ def _granted_link(
         power=power,
         toughness=toughness,
         amount=how,
+        x_signs=x_signs,
         held=_held(node_duration(n)),
         duration=node_duration(n) or "",
         granted=True,
@@ -532,12 +546,17 @@ def _granted_delivery(mod: object) -> str:
     return "granted:trigger" if "Trigger" in (tag_of(mod) or "") else "granted:ability"
 
 
-def _pump_pt(node: TypedMirrorNode) -> tuple[int | None, int | None, str]:
+def _pump_pt(
+    node: TypedMirrorNode,
+) -> tuple[int | None, int | None, str, tuple[int, int]]:
+    """(power, toughness, how, X's signs) of a pump: "-X/-X" keeps its sign."""
     out: list[int | None] = []
     hows: list[str] = []
+    signs: list[int] = []
     for field in ("power", "toughness"):
         q = getattr(node, field, MISSING)
         sign = chosen_x_sign(node, field) if q is not MISSING else None
+        signs.append(sign or 0)
         if sign is not None:
             out.append(None)
             hows.append("x")
@@ -545,7 +564,7 @@ def _pump_pt(node: TypedMirrorNode) -> tuple[int | None, int | None, str]:
         value, how = _quantity(q)
         out.append(value)
         hows.append(how)
-    return out[0], out[1], _worst_how(*hows)
+    return out[0], out[1], _worst_how(*hows), (signs[0], signs[1])
 
 
 def _placement_link(
@@ -632,7 +651,7 @@ def _pump_link(
     gone: list,
 ) -> None:
     node = c.node
-    power, toughness, how = _pump_pt(node)
+    power, toughness, how, x_signs = _pump_pt(node)
     duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
     recipient = boost_recipient(unit, c)
     whom = _whom(
@@ -654,6 +673,7 @@ def _pump_link(
             power=power,
             toughness=toughness,
             amount=how,
+            x_signs=x_signs,
             held=_held(duration, perpetual=c.perpetual),
             duration=duration,
             conditional=_conditional(unit, node),
@@ -669,7 +689,7 @@ def _generic_links(
     its duration (``crosswalk.generic_effect_boosts`` with every static)."""
     for recipient, node, st in generic_effect_boosts(unit, raises_only=False):
         mods = list(getattr(st, "modifications", None) or ())
-        power, toughness, how = _pt_of_mods(mods)
+        power, toughness, how, x_signs = _pt_of_mods(mods)
         keywords = _keywords_of_mods(mods)
         if not (power or toughness or how in ("x", "counted") or keywords):
             continue
@@ -694,6 +714,7 @@ def _generic_links(
                 power=power,
                 toughness=toughness,
                 amount=how,
+                x_signs=x_signs,
                 keywords=keywords,
                 held=_held(duration),
                 duration=duration,
@@ -863,14 +884,15 @@ OTHER_WORD = "other"
 
 
 def _lowers(link: BoostLink) -> bool:
-    return (link.power or 0) < 0 or (link.toughness or 0) < 0
+    return (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0
 
 
 def _raises(link: BoostLink) -> bool:
+    x_down = min(link.x_signs) < 0 and max(link.x_signs) <= 0
     return (
         (link.power or 0) > 0
         or (link.toughness or 0) > 0
-        or (link.amount in ("x", "counted") and not link.counter)
+        or (link.amount in ("x", "counted") and not link.counter and not x_down)
         or (bool(link.counter) and not _lowers(link) and not link.keywords)
     )
 
