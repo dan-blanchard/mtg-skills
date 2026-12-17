@@ -35,17 +35,26 @@ switched to them; the boost lanes (``lanes/boosts.py``) read the same shared wal
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.deaths import (
+    USE_FACTS,
     _narrowing,
+    ability_blockers,
     ability_key,
+    card_blockers,
+    delivery_blockers,
     host_side,
     unit_delivery,
+    unit_use_facts,
 )
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
+from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.boosts import (
     MADE_TOKEN,
     boost_recipient,
@@ -85,6 +94,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     node_duration,
     normalised_keyword_name,
     tag_of,
+    triggers_once_an_object,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.trees import trees_for
@@ -299,6 +309,54 @@ class BoostLink:
     #: does to the creature it is attached to: unread (the known-tokens data is a
     #: later slice), so no number sizes it.
     token_unread: bool = False
+    # ── the use facts (slice B1): what the shared use machinery reads of the
+    # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
+    # ``paced``), by name, as the enter and graveyard links carry them: the
+    # unit's (``deaths.unit_use_facts``) on a link its own unit delivers, the
+    # placement's record facts (``links.terms``, on the controller's share) and
+    # the conservative rule's words (``unpriced``).
+    route: str = "boost"
+    amount_kind: str = "fixed"
+    board_count: str = ""
+    rated_by: str = ""
+    surface: str = ""
+    whose: str = ""
+    per_player: bool = False
+    own_condition: bool = False
+    cast_elsewhere: bool = False
+    optional: bool = False
+    opponent_decides: bool = False
+    branch: tuple[Branch, ...] = ()
+    tap: bool = False
+    spends_itself: bool = False
+    from_hand: bool = False
+    mode: int | None = None
+    cast: bool = False
+    unpriced: tuple[str, ...] = ()
+    step: str = ""
+    turns: str = ""
+    combat: str = ""
+    watched: tuple[str, ...] = ()
+    hosted: int | None = None
+    landfall: bool = False
+    rate_event: str = ""
+    use_kind: str = ""
+    sick: bool = False
+    animation: tuple[int, str] | None = None
+    own_death: bool = False
+    own_moment: bool = False
+    graveyard: bool = False
+    loyalty: int | None = None
+    loyalty_wait: int | None = 0
+    x: int = 0
+    attacked: bool = False
+    sacrifices: int = 0
+    spends: tuple[tuple[str, int], ...] = ()
+    counter_uses: Uses | None = None
+    untapped_by: str = ""
+    needs_copy: bool = False
+    random_modes: int = 0
+    chapter: int = 0
 
 
 @dataclass(frozen=True)
@@ -785,8 +843,30 @@ def _placement_link(
             enters_with=enters,
             conditional=_conditional(unit, node),
             **whom,
+            **_record_facts(tree, node),
         )
     )
+
+
+def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
+    """A placement's record facts (``links.terms``' views, on the controller's
+    share), as the enter and graveyard links read them; none where the
+    instruction has no record (a replacement's "enters with")."""
+    found = terms.site(tree, node)
+    if found is None:
+        return {}
+    rec = terms.resolved(found.record, "you")
+    site = found if rec is found.record else dataclasses.replace(found, record=rec)
+    return {
+        "own_condition": terms.own_condition(site),
+        "cast_elsewhere": terms.cast_elsewhere(site),
+        "optional": terms.optional(site),
+        "opponent_decides": terms.decided(site),
+        "sacrifices": terms.creatures_given(site),
+        "spends": terms.supplies_given(site),
+        "counter_uses": terms.counters_given(site),
+        "branch": legacy.branches(site),
+    }
 
 
 def _conditional(unit: AbilityUnit, node: object) -> bool:
@@ -1083,12 +1163,66 @@ def _bearer_copy(links: list[BoostLink]) -> list[BoostLink]:
     ]
 
 
+_USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
+
+
+def _with_use_facts(
+    tree: ConceptTree, unit: AbilityUnit, links: list[BoostLink]
+) -> list[BoostLink]:
+    """Each link of one unit with its unit's use facts where its own unit
+    delivers it, and the conservative rule's words, as the enter and graveyard
+    links carry them (``enters._tree_links``)."""
+    own = _unit_way(tree, unit).delivery
+    blockers = list(ability_blockers(tree, unit))
+    facts = {k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS}
+    once = triggers_once_an_object(unit, own_moves=True)
+    held = set(card_blockers(tree))
+    out: list[BoostLink] = []
+    for link in links:
+        delivery = "activated" if link.delivery == "loyalty" else link.delivery
+        words = list(delivery_blockers(delivery, repeatable=link.repeatable))
+        if link.delivery == own:
+            words = [*blockers, *words]
+            used = facts
+            if "sacrifices" in facts:
+                used = {
+                    **facts,
+                    "sacrifices": cast("int", facts["sacrifices"]) + link.sacrifices,
+                    "spends": add_spends(
+                        cast("tuple[tuple[str, int], ...]", facts["spends"]),
+                        link.spends,
+                    ),
+                    "counter_uses": fewer_uses(
+                        cast("Uses | None", facts["counter_uses"]),
+                        link.counter_uses,
+                    ),
+                }
+            link = replace(link, **used)  # type: ignore[arg-type]  # noqa: PLW2901
+        if link.conditional:
+            words.append(legacy.A_CONDITION)
+        repeatable = link.repeatable and not link.spends_itself
+        if (once and link.delivery == own) or (
+            repeatable and held - {"it asks an upkeep cost", "it needs crew"}
+        ):
+            repeatable = False
+        out.append(
+            replace(
+                link,
+                repeatable=repeatable,
+                cast=unit.origin == "ability" and unit.kind == "Spell",
+                from_hand="|hand:" in link.ability,
+                unpriced=tuple(dict.fromkeys(words)),
+            )
+        )
+    return out
+
+
 def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut, ...]]:
     links: list[BoostLink] = []
     gone: list[LeftOut] = []
     for index, unit in enumerate(tree.units):
         got, left = _unit_links(tree, index, unit)
-        links += got
+        links += _with_use_facts(tree, unit, got)
         gone += left
     if "Land" in filter_core_types(tree.card_enchant_filter):
         gone += [
@@ -1121,7 +1255,13 @@ def card_boost_links(card: dict) -> tuple[BoostLink, ...]:
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
     return tuple(
-        replace(link, back_face=True) if turned and tree.name != front else link
+        replace(
+            link,
+            back_face=True,
+            unpriced=tuple(dict.fromkeys((*link.unpriced, "it transforms first"))),
+        )
+        if turned and tree.name != front
+        else link
         for tree in trees_for(dict(card))
         for link in boost_links(tree)
     )
