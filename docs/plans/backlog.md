@@ -407,15 +407,38 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   count-once ceiling, 20 played cards: Meren of Clan Nel Toth, The Soul Stone; or
   repeating at its rate times the condition value; or unsized) and its known wrong: the
   card a trigger watched returned (52 links, 29 played cards: Tergrid, Abduction) reads 0
-  until the event's card is read; a mana value bound's cap reads every creature card;
-  one cap a (graveyard side, moment), not one a graveyard: links reading one graveyard at
-  two moments, or as yours and any, or one opponent's beside an each-player put's
-  opponents, would hold two caps (no card does today: 83 cards hold a cap, 0 hold two over
-  one graveyard, `arrivals-number-a2/fix-round/cap-keys.txt`; one cap a graveyard means
-  splitting an "any" take between yours and the opponents' accounts, no small change);
-  four repeating misreads sized as read (Captain N'ghathrod's "put there from their
-  library this turn", "The Ignoble Serpent"'s sea monster, Bloodbond March's same name,
-  Dawnbreak Reclaimer's two chosen cards read as "all" from yours); and A1's known wrong: Living Death, Living End and Scrap
+  until the event's card is read; a repeating reanimation bounded by mana value reads 0
+  (its cap would need the supply's mean and refill by mana value, which the file does not
+  hold: Sun Titan, Ajani, Adversary of Tyrants, 18 links; the fix round, G204); Nethroi,
+  Apex of Death's "total power 10 or less" is in no tree (phase v0.133.0 has no typed form)
+  and reads the whole mean, sized (0.717 / 0.953): a recovery mark on a typed node to build;
+  the cap keeps what games that ended or lost the card gathered and did not take (a
+  ceiling: an exit-aware cap reads Dawn of the Dead 0.848 against 0.920 on limited, 1.604
+  against 1.645 on Commander); Chainer, Dementia Master's 3 life a use is not priced; one
+  cap a (graveyard side, moment), not one a graveyard: links reading one graveyard at two
+  moments, or as yours and any, or one opponent's beside an each-player put's opponents,
+  would hold two caps (no card does today: 67 cards hold a cap, 0 hold two over one
+  graveyard, `arrivals-number-a2/fix-round/cap-keys.txt`; one cap a graveyard means
+  splitting an "any" take between yours and the opponents' accounts, no small change); on Brawl and Commander the
+  supply and refill are limited's, carried (the owner's decision 28, until those boards
+  have their own graveyard data: "a Commander graveyard supply" is on the measurement
+  list); THE SIDE MISREAD as its own scored slice (G205): "that player's" / "defending
+  player's" graveyard (one opponent's own) and a chosen card's "your graveyard" read 0
+  meanwhile ("the graveyard's owner unread", 24 cards: Ink-Eyes, Chorale of the Void,
+  Spirit-Sister's Call; Teneb and Bilbo caught by the structure too); the fix built in the
+  A2 fix round (a misparsed_shapes row writing Owned TriggeringPlayer, graveyard_recursion
+  reading the combat trigger's one opponent and an And's named arms; reverted `c00237e27`)
+  moved the commanders' need lists of Ink-Eyes, Shark Shredder and Fire Lord Sozin, so it
+  needs a scoring run; its cap would pool one opponent's graveyard (a floor where hits
+  spread over opponents); THE FOUR UNPLAYED MISREADS sized as read
+  (G206; older link-fact faults, unplayed, so nothing wrong is counted in coverage; put
+  their tokens on the link so "narrowing unread" catches them): Captain N'ghathrod (an
+  opponent's graveyard, "put there from their library this turn": read as any graveyard,
+  the whole supply), "The Ignoble Serpent" (a sea monster creature card: read as any
+  creature card), Bloodbond March (cards with the same name as that spell: read as all
+  creature cards, each player, every creature spell), Dawnbreak Reclaimer (one card from
+  an opponent's graveyard and one an opponent picks from yours, under their owners'
+  control: read as "all" from yours, under you); and A1's known wrong: Living Death, Living End and Scrap
   Mastery read 0 (their put names cards an earlier move exiled from the graveyards; the
   enter link needs a fact for the zone they came from); Elemental Teachings' land search read as "all
   cards from your graveyard" (a creature put with no type) and Ghouls' Night Out's link

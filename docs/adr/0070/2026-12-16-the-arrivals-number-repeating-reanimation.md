@@ -126,10 +126,19 @@ creature card ... put there from their library this turn": no narrowing on the l
 cards with the same name as that spell": no name), Dawnbreak Reclaimer (one card from an
 opponent's graveyard and one an opponent picks from yours, "under their owners' control":
 read as "all" from yours, under you; the cap holds it to 1.27 of 5.14).
+And a SIDE misread: "that player's" and "defending player's" graveyard (one opponent's
+own) and Spirit-Sister's Call's "your graveyard" are read as any graveyard, yours and n
+opponents' pooled in the share and the cap (an over-read). Played: Ink-Eyes, Servant of
+Oni; Scion of Darkness (newly covered on it); Shark Shredder, Killer Clone; Chorale of the
+Void; Spirit-Sister's Call. Unplayed: Fire Nation Salvagers, Rakshasa Debaser, Zareth San.
+Nethroi, Apex of Death's "total power 10 or less" carries no token and reads the whole
+mean. (THE FIX ROUND unsized the side misread, below: its fix moved the commanders' need
+lists, so it is a scored slice of its own; Nethroi stays as read.)
 
 ### Odd offers (for the owner; nothing decided here)
 
-1. **A repeating use the conservative rule holds back** (40 links, 20 played cards, 0.29%
+1. **A repeating use the conservative rule holds back** (DECIDED, the coordinator's G203:
+   (a), counted once) (40 links, 20 played cards, 0.29%
    of play weight; Meren's "if that card's mana value is less than or equal to the number
    of experience counters", The Soul Stone's harness). (a) AS BUILT, the design's B2.2:
    the count-once ceiling, once. (b) Repeating at its own rate times the condition value
@@ -141,6 +150,7 @@ read as "all" from yours, under you; the cap holds it to 1.27 of 5.14).
    unread").
 2. **The cap of a mana value bound** (Sun Titan's "mana value 3 or less") pools every
    creature card's `mean` and `refill` (a ceiling, marked): the file holds no bounded mean.
+   (DECIDED, the coordinator's G204 under the owner's rule 13: unsized, the fix round.)
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
@@ -150,13 +160,30 @@ read), and:
 
 1. The cap's refill is the supply's gross inflow; the graveyard's other outflows between
    uses (exiles, the opponents' own returns) are in its `mean` only as each copy arrives
-   (stated).
+   (stated); and the cap keeps what games that ended or lost the card gathered and did not
+   take (a ceiling: an exit-aware cap reads Dawn of the Dead 0.848 against 0.920 on
+   limited, 1.604 against 1.645 on Commander).
 2. "Any graveyard" and an opponent's graveyard pool `n` opponents' graveyards in the cap
    (stated, as the one-shot's independence).
 3. A use at no upkeep or end step reads the supply at its turn's START (stated).
-4. A held-back use counts once (odd offer 1).
-5. A mana value bound's cap is every creature card's (odd offer 2).
-6. The four misreads above are sized as read.
+4. A held-back use counts once (odd offer 1; G203).
+5. A repeating reanimation bounded by mana value is unsized (G204; the fix round).
+6. The misreads above (the four, and the side misread) are sized as read. Captain
+   N'ghathrod is the case decision 13 names ("cards put there this turn" read on the whole
+   graveyard); it is unplayed, and the owner decides. (The fix round fixed the side
+   misread is unsized meanwhile; the four are on the backlog, G206.)
+7. On Brawl and Commander, the cap's mean and refill are limited's, carried. The refill is a
+   rate of deaths a round, a "how often" that decision 14 reads on the board's own timing;
+   it binds on 8 played cards there. The owner's decision 28: reanimation on Brawl and
+   Commander KEEPS limited's graveyard supply and refill, marked carried, one-shot and
+   repeating alike, until those boards have their own graveyard data.
+8. One cap a (graveyard side, moment). Links reading one graveyard at two moments, or as
+   yours and any, would hold two caps (no card today: 67 cards hold a cap, 0 hold two over
+   one graveyard after the fix round; a fix of the side misread adds one opponent's own
+   graveyard as a side, and with it another way to hold two).
+9. Chainer, Dementia Master's 3 life a use is not priced.
+10. Nethroi, Apex of Death's "total power 10 or less" is in no tree and reads the whole
+    mean (the fix round could not build it: below).
 
 ### Coverage
 
@@ -198,3 +225,74 @@ input (the delivered share).
   quick dump can see" (`quick-verdict.txt`).
 - The standing checks (`standing-checks-667f188e6-dirty.txt`, the docs uncommitted): a/b
   PASS (40), c PASS.
+
+### The fix round (the review's verdict MERGE AFTER TEXT FIXES; the coordinator's G203 to G206)
+
+Scripts and outputs: `impact/arrivals-number-a2/fix-round/`.
+
+1. **Whose graveyard (G205): built, reverted, unsized meanwhile.** Built first at its
+   cause: a `misparsed_shapes` row giving a combat damage trigger's put "from that
+   player's graveyard" (owner dropped by phase v0.133.0) phase's `Owned`
+   `TriggeringPlayer`, and `reads.graveyard_recursion` reading the defending player or
+   "that player" of a combat trigger of yours as ONE opponent's own and an `And`'s named
+   arms (Spirit-Sister's Call: yours). It changed 19 cards' `zone_whose`
+   (`item1-facts.txt`) and its hand values matched the code (Ink-Eyes 0.1872 / 0.3717,
+   Shark Shredder 0.2790 / 0.3982, Spirit-Sister's Call 0.3324 / 0.3982;
+   `hand-values-item1.txt`). THE QUICK COMPARISON showed the commanders' need lists
+   differing for Ink-Eyes, Servant of Oni, Shark Shredder, Killer Clone and The Rise of
+   Sozin // Fire Lord Sozin on both boards (their trees changed; `need-movers.txt`), so by
+   the brief's rule it was reverted (`c00237e27`) and is a scored slice of its own.
+   Meanwhile the link's side is `owner_unread` by a structural test on the tree as it is
+   (`enters._owner_unread`: a player reference as owner, an `And` partly naming an owner,
+   or no owner on a combat damage trigger of yours), read 0 with "unsized: the graveyard's
+   owner unread". 24 cards' facts move (`item1-fallback-facts.txt`): played Ink-Eyes,
+   Scion of Darkness, Shark Shredder, Chorale of the Void, Spirit-Sister's Call, Jolted
+   Awake, Lich-Knights' Conquest, Tomakul Phoenix, The Rise of Sozin // Fire Lord Sozin,
+   Ancient Brass Dragon; unplayed Fire Nation Salvagers, Rakshasa Debaser, Zareth San,
+   Aether Rift, Stitch Together, Infernal Offering, the five Karlach, Tiefling cards, and
+   Teneb, the Harvester and Bilbo, Unexpected Adventurer, whose "from a graveyard" the
+   structure cannot tell from a dropped "that player's" (unsized with them). Ink-Eyes
+   0.2068 / 0.4177 and Spirit-Sister's Call 0.4053 / 0.5361 now read 0.
+2. **Narrowed supplies (G204).** `graveyard_supply.json` holds by mana value only
+   `share_le` and `avg.kind_le` (bounds 2 to 6); `mean`, `count_dist` and `refill` are
+   every creature card's. A one-shot bound reads `share_le` / `kind_le` as before; a
+   REPEATING reanimation bounded by mana value is unsized ("a mana value bound's cap (the
+   supply holds no mean or refill by mana value)"): Sun Titan 0.4425 / 0.7854 to 0. A rule
+   over the targets together is read off the tree (`reads.effect_target_constraints`):
+   "total mana value N or less" is a narrowing the supply does not read (Patch Up, Scout
+   for Survivors, Call of the Death-Dweller, Lively Dirge); "from a single graveyard" is
+   what one graveyard's count reads. `item2-narrowed.txt`: 69 sized links narrowed beyond
+   a nonland card, 24 unsized after (14 played). NOT BUILT: Nethroi, Apex of Death's
+   "total power 10 or less" is in no tree (phase has no typed form; a recovery mark on a
+   typed node is new work): sized as read, 0.717 / 0.953 (unsized it would read 0).
+3. **The cap's key (review F):** one cap a (graveyard side, moment) stays; no card holds
+   two over one graveyard (`cap-keys.txt`: 67 cards hold a cap); the backlog says so.
+4. **Text:** the review's section I above; the owner's decision 28 (Brawl and Commander
+   keep limited's supply and refill, carried); the backlog's A2 row.
+5. **Census** (`census_fix.py`, `census-fix.txt`): of the 1,504 one-shot cards, 10 differ
+   from main, each this round's: Jolted Awake, Lich-Knights' Conquest, Stitch Together
+   and Infernal Offering's second link (owner unread, item 1); Call of the Death-Dweller,
+   Lively Dirge, Patch Up, Scout for Survivors, Lae'zel, Callous Warrior, Orcus, Prince of
+   Undeath (a total mana value, item 2). Sized links 192 one-shot and 103 repeating
+   before, 182 and 69 after (248 cards); played cards with a sized repeating link 53 to 35.
+6. **Coverage** (`proof-kit coverage --summary --against` main `f565b7bbf`'s baseline on this
+   round's own full `--noneeds` dump, coverage rows by this round's kit;
+   `fix-round/coverage-summary.txt`, `entering.txt`, `leavers.txt`): played nonland cards
+   covered by a number 34.6% (3,860) and 40.9% of play weight (the slice before the round:
+   34.7%, 3,870, 41.0%); against main 24 nonland cards change class, covered +13 (0.23%)
+   and -4 (0.01%). Leaving covered in this round: Sun Titan, Teshar, Ancestor's Apostle,
+   Reaping Willow, Order of Whiteclay, Redemption Choir (a mana value bound's cap) and Scion
+   of Darkness (owner unread), back to partly as on main; Call of the Death-Dweller, Patch
+   Up, Scout for Survivors (covered to unread: a total mana value) and Jolted Awake (covered
+   to partly: owner unread), against main. Ajani, Adversary of Tyrants, Tyvar, Jubilant
+   Brawler and Chorale of the Void fall back to unread; Lively Dirge goes partly to unread.
+7. **The proof:** lint, format and `uvx ty check src/` clean; the targeted files
+   (arrivals, enters, graveyard, coverage, readout, crosswalk, misparsed shapes) 3,231
+   passed under an empty HOME and cache; the new tests each fail with their condition
+   removed (`mutations-item1.txt` for the reverted build, `mutations-item1-fallback.txt`,
+   `mutations-item2.txt`). The one quick comparison (`quick-verdict.txt`, on the item 1
+   build): NUMBERS none moved; CARD BASICS 0; LINK FACTS 0; LANES 0 changed; NEED PAGES 0
+   in order, 0 in values, 0 needs on one side only, but the commanders' need lists differ
+   on both boards (3 dirty commanders): "QUICK READING: tuner-read values moved", which
+   reverted item 1. The fallback changes no tree and no quick comparison was taken of it.
+
