@@ -1,0 +1,121 @@
+## Amendment, 2026-12-17: the protection links
+
+Slice P0 of `drafts/design-protection.md` (section 7): a new link family,
+`_analysis/links/protection.py`, that says for each card what its own text protects, from
+which answers, for how long and at what cost, as FACTS. No number, no lane switched,
+nothing the tuner reads moved. 758 played nonland cards (8.41% of played nonland weight)
+carry a protection link.
+
+### The owner's decisions it builds
+
+The rulings digest, "THE OWNER'S DECISIONS 37 TO 40" (2026-12-17): 37, protection reads
+NOTHING until the measurement of how a creature's stay ends by cause (M-P1) lands, so
+**nothing is sized: every link reads 0 with its word**; 38, the redirected removal is its
+own part later, so each link says whether it stops AIMED answers and whose (`aimed_by`);
+40, the unit is points of win chance with answers stopped beside, never added (the
+registry's units). And "THE OWNER'S THIRTEEN DECISIONS", items 5 and 16: ward, the
+"becomes the target" counters and "can't be countered" are protection, never opposing
+spells stopped.
+
+### The facts (`ProtectionLink`)
+
+`verb` (the keyword or save), `rule`, `protects` (`self` / `chosen` / `group` /
+`attached` / `spell` / `spells` / `you`), `whose` (`yours`, or `everyone` for a
+symmetric grant: decision 11 keeps the parts apart later), `stops` (one entry per KIND OF
+ANSWER: aimed destroy, aimed damage, aimed exile, aimed bounce, aimed -X/-X, a sweep's
+destroy, damage or other, an edict, a combat death, countered, aimed at you, damage to
+you), `aimed_by` (`opponents` / `anyone` / none), `quality` (protection's or a shield's,
+as phase writes it), `lasting` (`printed` / `static` / `one_shot` / `activated` /
+`triggered`), `delivery` and `repeatable` (the other families' words, `life._unit_way`),
+`once` (umbra armor, regeneration), `conditional` and `condition` (the terms record's
+open conditions, else the static's condition tag), `mana` and `tap` (an activation's,
+for decision 24 later), `tax` and `tax_mana` (ward's or a becomes-target counter's
+"unless", the OPPONENT's), `countering` (the countering link it cites), `parked` (its
+ability holds a clause phase left unread), `ability`, `unit`, `back_face`.
+
+### Which answers each keyword stops (every line from `rules-lookup`)
+
+| verb | stops | rule |
+|---|---|---|
+| hexproof | every aimed answer an opponent controls (you: 702.11c) | 702.11b |
+| shroud | every aimed answer, anyone's | 702.18a |
+| ward | an opponent's aimed answer unless its tax is paid | 702.21a |
+| untargetable | a "can't be the target" shield's aimed answers | 101.2 |
+| counter_on_target | an aimed answer, countered as it targets | 701.6a |
+| protection | aimed answers of the quality, anyone's; damage of the quality (a sweep's, combat's) | 702.16b, 702.16e |
+| indestructible | destroy and lethal damage, combat's too; not exile, bounce, sacrifice (701.21a) or -X/-X (704.5f) | 702.12b |
+| umbra armor | as indestructible, once (the Aura goes instead) | 702.89a |
+| regenerate | as indestructible, the next one this turn | 701.19a |
+| phase_out | everything this turn ("treated as though it does not exist") | 702.26b |
+| prevent_damage | damage: aimed, a sweep's, combat's; to you | 615.1 |
+| life_floor | damage to you below 1 life | 614.1a |
+| return | a move to the graveyard from the battlefield (destroy, damage, -X/-X, sacrifice) | 614.1a |
+| cant_be_countered | being countered ("can't" wins) | 101.2 |
+
+### Built from the shared reads, extended, never cloned
+
+- `crosswalk.protection`: the grant and save walks as sites (`protective_grant_sites`,
+  `protective_save_sites`, NamedTuples `GrantSite` / `SaveSite` with the unit, the node and
+  the filter) with a SELF ARM (`self_arm=True`: a grant to or a save of the card itself:
+  Dragonlord Ojutai, Yahenni, Thrun's regeneration, a shield of the card alone). The old
+  reads (`protective_grant_recipients`, `protective_team_grants`, `protective_saves`) are
+  projections of the sites without the arm: the board-protection lane and
+  `roles.protects` read exactly what they read before (pinned by
+  `test_the_template_role_reads_are_unchanged_without_the_self_arm`; the quick
+  comparison: no lane moved). A targeting shield's quality, whose and condition travel on
+  the site, so link code never binds the clause grammar.
+- `ConceptTree.card_protections`: a printed protection-from or hexproof-from keyword's
+  quality (the keyword's parameter, as `card_ward_costs` keeps ward's cost).
+- `countering.ward_cost` (public now): ward's tax; a printed ward's protection link cites
+  its countering link, which STAYS in the countering family as a fact.
+
+### The registry and the coverage words
+
+`Family("protection")` counts every link and reads it 0 with its kind's word
+(`protection.link_word`): "lasting, its own body: unsized until M-P1 (decision 37)", "a
+grant: unsized until M-P1 (decision 37)", "one shot: unsized until measured (M-P3)",
+"can't be countered: unsized until M-U", "you: what aims at a player is unread",
+"parked clause: its ability holds a clause phase left unread". It has no `read`: the
+value readout shows the family with no figure ("no number yet"). Its units: answers
+stopped, points of win chance. The census's U4 ("can't be countered: needs a small stated
+number") is gone: that static is a protection link, class Z with its word. The countering
+family's ward and becomes-target word is now "protection: the protection family's" (was
+"protection: the body family's (M-D)"); its link facts are unchanged.
+
+### The census (played nonland pool; `impact/protection-links-p0/census.txt`)
+
+The design's census reads (main's) find 758 cards, 8.41% (the design: 754, 8.41%); 745
+build a link, the 13 that do not each carry a named reason (10 a keyword grant only an
+opponent's objects take or that comes with animating: Wrenn and Realmbreaker, Darksteel
+Mutation; 3 a parked clause: Dauntless Bodyguard, Sarkhan, the Dragonspeaker, Akiri);
+none has no link and no reason. 13 cards outside the census build one (the self arm's
+saves and shields: Species 8472, Fiendslayer Paladin, Skithiryx).
+
+| what is protected | cards | play wt | the design |
+|---|---|---|---|
+| the card itself | 343 | 3.58% | 339, 3.61% |
+| all of yours or a group | 154 | 1.73% | 211, 2.47% |
+| another permanent, chosen | 148 | 1.47% | 118, 1.33% |
+| a spell (can't be countered) | 64 | 1.29% | 64, 1.29% |
+| the bearer | 63 | 1.00% | 59, 1.02% |
+| you | 39 | 0.68% | 39, 0.68% |
+
+The cells that differ are definitions: the design's probe read saves without their filter
+(`protective_saves` names only "permanent"), so a regeneration or phase-out of a CHOSEN
+creature sat in its group row; our chosen grants alone are 119, 1.35% (the design's 118,
+1.33%). The bearer row holds printed umbra armor (the enchanted permanent, CR 702.89a),
+which the design did not: without it 59, 0.99%. The group row: with the group "can't be
+countered" (12, 0.51%) and every save not of the card or you it is 194, 2.18%; the rest
+(about 17 cards, 0.29%) is not reproduced: the design's probe was not saved.
+
+### Left out (each a word or a backlog line)
+
+Perpetual protection (no read); a prevention shield of the card itself typed as a
+replacement (Cho-Manno: not the self arm); a "you cast" caster property reads as
+everyone's (Domri, Anarch of Bolas); the redirected removal (decision 38: a later part);
+a noncreature's protected stay, you, and a fog's combat half (unsized, their words). No
+number is built: P1 (lasting protection of the card's own body) waits on M-P1.
+
+### BEFORE ANYTHING READS THIS NUMBER
+
+There is no number. Every protection link is unsized (decision 37).

@@ -45,6 +45,22 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `ParentTarget`: a `misparsed_shapes` row), Bristly Bill, Spine Sower's doubling on each
   creature you control read as one creature; LEFT OUT: Broadcast Takeover's haste on
   artifacts reads "lands on no creature" (`reads.filter_can_name_creature`).
+- **The protection links: what slice P0 left (ADR-0070's amendment "the protection
+  links").** `links.protection.card_protection_links` gives the facts, read by nothing but
+  the coverage rows and the readout (no figure). Next: M-P1 (how a creature's stay ends by
+  cause, ward's paid share inside it) then P1 (lasting protection of the card's own body),
+  P2 (grants), P3 (one-shots, after M-P3), P4 (can't be countered, after M-U). Left: the
+  protection keywords a boost grants are routed here from the boosts family (its slice is
+  in review on another branch; nothing of it is on this base): a test there must pin that
+  each (card, unit, keyword) is priced by one family; the redirected removal (decision
+  38); perpetual protection (no read); a prevention shield of the card itself typed as a
+  replacement (Cho-Manno) is not in the self arm; a "you cast" caster property reads as
+  everyone's (Domri, Anarch of Bolas's "creature spells you cast this turn"); 8 links sit
+  on a unit holding a parked clause (word "parked clause"), and 3 census cards build no
+  link for a parked clause (Dauntless Bodyguard, Sarkhan, the Dragonspeaker, Akiri,
+  Fearless Voyager); a parked prevention phase reads as a save (Gideon of the Trials's
+  "+1: prevent all damage target permanent would deal") is a pacifier, kept as
+  `protective_saves` reads it.
 
 - **The count of noncreature removals: what its slice left (ADR-0070's amendment "the
   count of noncreature removals", with its fix round 1).** `noncreature_impact.permanents_removed`
