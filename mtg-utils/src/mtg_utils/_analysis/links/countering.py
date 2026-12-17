@@ -970,7 +970,7 @@ _FLASH = "flash"
 OVERLOAD = "Overload"
 
 
-def _ward_cost(cost: object) -> tuple[str, int | None]:
+def ward_cost(cost: object) -> tuple[str, int | None]:
     """A ward cost's tag and the generic mana it asks: phase writes the
     keyword's parameter ``{Mana: {data: <cost>}}`` (or ``PayLife`` …)."""
     tag = tag_of(cost) or ""
@@ -992,7 +992,7 @@ def _ward_link(
     delivery: str,
     targeting: str,
 ) -> CounteringLink:
-    unless_cost, unless_mana = _ward_cost(cost)
+    unless_cost, unless_mana = ward_cost(cost)
     every = ("activated", "spell", "triggered")
     return CounteringLink(
         card=tree.name,

@@ -770,6 +770,12 @@ class ConceptTree:
     # ``root.keywords`` order ("Ward {2}": a ``Mana`` node over its cost; "Ward—
     # Pay 3 life": ``PayLife``; CR 702.21a). ``card_keywords`` keeps only the name.
     card_ward_costs: tuple[object, ...] = ()
+    # Each printed protection-from or hexproof-from keyword's quality, as
+    # ``(keyword, parameter)`` in ``root.keywords`` order: "Protection from
+    # black" → ``("Protection", {Color: Black})`` (CR 702.16a), "hexproof from
+    # artifacts" → ``("HexproofFrom", ...)`` (702.11d). ``card_keywords`` keeps
+    # only the name.
+    card_protections: tuple[tuple[str, object], ...] = ()
     # A planeswalker's printed starting loyalty (CR 306.5b), ``None`` for
     # every other card and for a variable one: a loyalty ability costing more
     # than it is an ultimate (``reads.is_ultimate``).
@@ -1316,6 +1322,12 @@ def _cost_concepts(ability: TypedMirrorNode) -> tuple[ConceptNode, ...]:
 # [quality] permanent you control") or revealing a card of one, whose filter
 # names what the spell asks you to have.
 _QUALITY_COST_TAGS = frozenset({"Behold", "Reveal"})
+
+
+#: The printed keywords whose parameter is a quality the protection links read
+#: (``ConceptTree.card_protections``): protection from (CR 702.16a) and
+#: hexproof from (702.11d).
+_QUALITY_KEYWORDS: frozenset[str] = frozenset({"Protection", "HexproofFrom"})
 
 
 #: The card types a keyword's bare parameter can name, besides a creature type.
@@ -1941,6 +1953,7 @@ def build_concept_tree(
     card_keyword_types: list[tuple[str, tuple[str, ...]]] = []
     card_keyword_amounts: list[tuple[str, int]] = []
     card_ward_costs: list[object] = []
+    card_protections: list[tuple[str, object]] = []
     kw_list = kws_root if isinstance(kws_root, list) else []
     kw_keys = [kw.key for kw in kw_list if isinstance(kw, MirrorVariant)]
     for kw in kw_list:
@@ -1953,6 +1966,8 @@ def build_concept_tree(
         present_keywords.add(name)
         if isinstance(kw, MirrorVariant) and kw.key == "Ward":
             card_ward_costs.append(kw.inner)
+        if isinstance(kw, MirrorVariant) and kw.key in _QUALITY_KEYWORDS:
+            card_protections.append((name, kw.inner))
         card_keywords.append(name)
         if (
             isinstance(kw, MirrorVariant)
@@ -2260,6 +2275,7 @@ def build_concept_tree(
         card_keyword_types=tuple(card_keyword_types),
         card_keyword_amounts=tuple(card_keyword_amounts),
         card_ward_costs=tuple(card_ward_costs),
+        card_protections=tuple(card_protections),
         card_loyalty=card_loyalty,
     )
     # ADR-0038 — substrate-wide Unimplemented recovery runs INSIDE the tree

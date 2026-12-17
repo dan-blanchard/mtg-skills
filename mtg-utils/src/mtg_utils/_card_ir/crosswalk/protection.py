@@ -28,7 +28,7 @@ a concept tree.
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 
 from mtg_utils._card_ir.crosswalk.reads import (
     _GRANTED_ABILITY_TAGS,
@@ -281,25 +281,33 @@ def _token_nodes(root: object) -> tuple[set[int], set[int]]:
     return inside, inside_aura
 
 
-def _granted_recipients(
+def _granted_sites(
     tree: ConceptTree, unit: AbilityUnit
-) -> dict[int, ProtectionRecipient | None]:
-    """``id(node) -> recipient`` for every node inside a granted ability ("Other
-    Zombie creatures have '{B}: Regenerate this permanent'" — Zombie Master;
-    "Equipped creature … has 'This creature has hexproof as long as it's
-    untapped'" — Giant's Amulet): a granted ability's "this" is the permanent
-    it is granted to, so its recipient is the granting effect's ``affected`` (the
-    read's own decision)."""
-    out: dict[int, ProtectionRecipient | None] = {}
+) -> dict[int, tuple[ProtectionRecipient | None, object]]:
+    """``id(node) -> (recipient, affected)`` for every node inside a granted
+    ability ("Other Zombie creatures have '{B}: Regenerate this permanent'" —
+    Zombie Master; "Equipped creature … has 'This creature has hexproof as long
+    as it's untapped'" — Giant's Amulet): a granted ability's "this" is the
+    permanent it is granted to, so its recipient is the granting effect's
+    ``affected`` (the read's own decision), returned beside it."""
+    out: dict[int, tuple[ProtectionRecipient | None, object]] = {}
     for sdef, mod in iter_mod_sites(unit.node, deep=True):
         if tag_of(mod) not in _GRANT_TAGS or not _present(
             getattr(sdef, "affected", MISSING)
         ):
             continue
-        who = _recipient(tree, unit, getattr(sdef, "affected", None))
+        affected = getattr(sdef, "affected", None)
+        who = _recipient(tree, unit, affected)
         for inner in iter_typed_nodes(mod):
-            out.setdefault(id(inner), who)
+            out.setdefault(id(inner), (who, affected))
     return out
+
+
+def _granted_recipients(
+    tree: ConceptTree, unit: AbilityUnit
+) -> dict[int, ProtectionRecipient | None]:
+    """``id(node) -> recipient`` of :func:`_granted_sites`."""
+    return {k: who for k, (who, _aff) in _granted_sites(tree, unit).items()}
 
 
 def _self_or_granted(
@@ -387,30 +395,78 @@ def protective_team_grants(tree: ConceptTree) -> Iterator[str]:
             yield kw
 
 
+#: The recipient the self arm of the grant and save reads adds
+#: (:func:`protective_grant_sites`, :func:`protective_save_sites`): the card
+#: itself.
+SELF = "self"
+
+
+class GrantSite(NamedTuple):
+    """One protective grant (:func:`protective_grant_sites`): its unit, the
+    static def or node that holds it, the modification (``None`` for a
+    player's own protective mode; the shield for a targeting shield), the
+    keyword, who it reaches, the ``affected`` filter it names and whether that
+    filter is a target the unit chose (a threaded "target creature gains")."""
+
+    unit: AbilityUnit
+    node: object
+    mod: object
+    keyword: str
+    who: str
+    affected: object
+    chosen: bool
+    #: a targeting shield's own facts (``reads.targeting_shields``): the quality it
+    #: names, whose aimed answers it stops (``opponents`` / ``anyone``; ``""`` for a
+    #: keyword grant) and whether it holds only "unless" a condition is met
+    quality: str = ""
+    aimed_by: str = ""
+    conditional: bool = False
+
+
 def _shield_grants(
-    tree: ConceptTree, unit: AbilityUnit
-) -> Iterator[tuple[str, ProtectionRecipient, object]]:
+    tree: ConceptTree, unit: AbilityUnit, *, self_arm: bool = False
+) -> Iterator[GrantSite]:
     """The targeting shields of ``unit`` (``reads.targeting_shields``) on something
     other than the card itself, as grants: the enchanted creature (Anti-Magic
     Aura, Spectral Shield, Artifact Ward), your creatures (Spellbane Centaur),
-    every creature (Dense Foliage: yours among them)."""
+    every creature (Dense Foliage: yours among them). With ``self_arm``, a
+    shield of the card itself too (Fiendslayer Paladin), its recipient
+    :data:`SELF`."""
     for at, sdef, shield in targeting_shields(tree):
-        if at is not unit or shield.subject == "self":
+        if at is not unit:
             continue
         affected = getattr(sdef, "affected", None)
-        who = _recipient(tree, unit, affected)
+        who: str | None = SELF if self_arm else None
+        if shield.subject != "self":
+            who = _recipient(tree, unit, affected)
         if who is not None:
-            yield shield_kind(shield), who, affected
+            yield GrantSite(
+                unit,
+                sdef,
+                shield,
+                shield_kind(shield),
+                who,
+                affected,
+                chosen=False,
+                quality=shield.spell_quality or shield.source_quality,
+                aimed_by="opponents" if shield.opponents else "anyone",
+                conditional=shield.conditional,
+            )
 
 
-def _protective_grants(
-    tree: ConceptTree,
-) -> Iterator[tuple[str, ProtectionRecipient, object]]:
-    """:func:`protective_grant_recipients`' grants, each with the ``affected``
-    filter it names (``None`` for a player's own protective mode)."""
+def protective_grant_sites(
+    tree: ConceptTree, *, self_arm: bool = False
+) -> Iterator[GrantSite]:
+    """:func:`protective_grant_recipients`' grants as sites
+    (:class:`GrantSite`). With ``self_arm``, a grant to the card itself as well
+    ("~ has hexproof as long as it's untapped" — Dragonlord Ojutai; "Sacrifice
+    another creature: ~ gains indestructible" — Yahenni), its recipient
+    :data:`SELF`: what the protection links read. Without it (the board
+    protection lane's and ``roles.protects``' reading) the walk is unchanged."""
     card_is_aura = "Aura" in tree.card_subtypes
+    spell = is_spell_card(tree)
     for unit in tree.units:
-        yield from _shield_grants(tree, unit)
+        yield from _shield_grants(tree, unit, self_arm=self_arm)
         threaded: dict[int, object] = {}
         for tgt, mod in unit_keyword_grants(unit):
             threaded.setdefault(id(mod), tgt)
@@ -423,7 +479,15 @@ def _protective_grants(
                 and id(n) not in in_token
                 and _filter_recipient(tree, getattr(n, "affected", None)) == "player"
             ):
-                yield _PLAYER_PROTECTION_MODES[mode], "player", None
+                yield GrantSite(
+                    unit,
+                    n,
+                    None,
+                    _PLAYER_PROTECTION_MODES[mode],
+                    "player",
+                    None,
+                    chosen=False,
+                )
         for sdef, mod in iter_mod_sites(unit.node, deep=True):
             affected = getattr(sdef, "affected", MISSING)
             if not _present(affected):
@@ -432,7 +496,9 @@ def _protective_grants(
                 card_is_aura and id(sdef) not in in_token
             )
             if _umbra_armored_aura(sdef, mod, aura=aura):
-                yield "umbra armor", "permanent", affected
+                yield GrantSite(
+                    unit, sdef, mod, "umbra armor", "permanent", affected, chosen=False
+                )
                 continue
             kw = protective_keyword(mod)
             if kw is None or id(sdef) in in_token:
@@ -441,8 +507,25 @@ def _protective_grants(
             if animates(sdef, unit.node):
                 continue
             who = _self_or_granted(tree, unit, sdef, affected, granted, resolved)
+            chosen = id(mod) in threaded
             if who is not None:
-                yield kw, who, affected
+                yield GrantSite(unit, sdef, mod, kw, who, affected, chosen=chosen)
+            elif (
+                self_arm
+                and not spell
+                and tag_of(affected) == "SelfRef"
+                and id(sdef) not in granted
+            ):
+                yield GrantSite(unit, sdef, mod, kw, SELF, affected, chosen=False)
+
+
+def _protective_grants(
+    tree: ConceptTree,
+) -> Iterator[tuple[str, ProtectionRecipient, object]]:
+    """:func:`protective_grant_recipients`' grants, each with the ``affected``
+    filter it names (``None`` for a player's own protective mode)."""
+    for site in protective_grant_sites(tree):
+        yield site.keyword, cast("ProtectionRecipient", site.who), site.affected
 
 
 # ── Saves ───────────────────────────────────────────────────────────────────────
@@ -610,6 +693,19 @@ def _held_phased_out(root: object) -> bool:
 TO_SELF = "ToSelf"
 
 
+class SaveSite(NamedTuple):
+    """One save (:func:`protective_save_sites`): its unit, the node that
+    performs or creates it, its kind, who it reaches, and the filter naming
+    what it saves (the effect's target, a granted ability's ``affected``, a
+    replacement's watched object; ``None`` where none is named)."""
+
+    unit: AbilityUnit
+    node: object
+    kind: str
+    who: str
+    filt: object
+
+
 def protective_saves(tree: ConceptTree) -> Iterator[tuple[str, ProtectionRecipient]]:
     """``(kind, recipient)`` for every save the card performs or grants for
     something other than itself: ``"regenerate"`` (CR 701.19a — Regenerate,
@@ -636,6 +732,17 @@ def protective_saves(tree: ConceptTree) -> Iterator[tuple[str, ProtectionRecipie
     Dropped too: a save of the card itself ("{1}{G}: Regenerate ~" — Thrun, the
     Last Troll; Frenetic Efreet's coin-flip phase-out), and a pacifying
     prevention (:func:`_prevention_shield_recipient`)."""
+    for site in protective_save_sites(tree):
+        yield site.kind, cast("ProtectionRecipient", site.who)
+
+
+def protective_save_sites(
+    tree: ConceptTree, *, self_arm: bool = False
+) -> Iterator[SaveSite]:
+    """:func:`protective_saves` as sites (:class:`SaveSite`). With
+    ``self_arm``, a save of the card itself too ("{1}{G}: Regenerate ~" —
+    Thrun, the Last Troll; a parked shield of the card alone — Wall of
+    Shadows), its recipient :data:`SELF`: what the protection links read."""
     for unit in tree.units:
         # the parked preventions' readings, decorated by the recovery seam: the
         # node's first recovered concept, the prevention's own; a later
@@ -645,7 +752,8 @@ def protective_saves(tree: ConceptTree) -> Iterator[tuple[str, ProtectionRecipie
         for c in unit.iter_concepts():
             if parked_prevention(c.node) and c.recovered_by:
                 parked_reading.setdefault(id(c.node), c.subject)
-        granted = _granted_recipients(tree, unit)
+        granted = _granted_sites(tree, unit)
+        recipients = {k: who for k, (who, _aff) in granted.items()}
         in_token, _ = _token_nodes(unit.node)
         # a coin flip's losing outcome against you is no save (Desperate Gambit)
         drawbacks = drawback_outcome_node_ids(unit.node)
@@ -660,22 +768,31 @@ def protective_saves(tree: ConceptTree) -> Iterator[tuple[str, ProtectionRecipie
             )
             who = _prevention_shield_recipient(tree, n, static=static)
             if who is not None:
-                yield "prevent_damage", who
+                yield SaveSite(
+                    unit, n, "prevent_damage", who, getattr(n, "valid_card", None)
+                )
             elif _replaces_damage_to_you(n):
-                yield "prevent_damage", "player"
+                yield SaveSite(unit, n, "prevent_damage", "player", None)
             parked = parked_prevention(n)
             # a shield of the card alone ("dealt to ~ by creatures it's blocking"
             # — Wall of Shadows) is a save of itself
-            if parked is not None and TO_SELF not in parked_reading.get(id(n), ()):
+            if parked is not None and TO_SELF in parked_reading.get(id(n), ()):
+                if self_arm:
+                    yield SaveSite(unit, n, "prevent_damage", SELF, None)
+            elif parked is not None:
                 # Read off the residue's name (reads.PARKED_PREVENTION_RESIDUES):
                 # a two-way shield names an opponent's permanent (Dovin, Kiora),
                 # the source-role preventions neutralise an attacker or blocker.
                 both = parked == "bidirectional_prevent_declared_target"
-                yield "prevent_damage", "player" if both else "permanent"
+                yield SaveSite(
+                    unit, n, "prevent_damage", "player" if both else "permanent", None
+                )
             if _life_floor_for_you(n):
-                yield "life_floor", "player"
+                yield SaveSite(unit, n, "life_floor", "player", None)
             if _returning_death_shield(n):
-                yield "return", "permanent"
+                yield SaveSite(
+                    unit, n, "return", "permanent", getattr(n, "valid_card", None)
+                )
             kind = _SAVE_TAGS.get(tag_of(n) or "")
             target = getattr(n, "target", MISSING)
             if kind is None or not _present(target):
@@ -686,11 +803,21 @@ def protective_saves(tree: ConceptTree) -> Iterator[tuple[str, ProtectionRecipie
                 if held:
                     continue  # held phased out: removal (Oubliette), not a save
             if kind == "prevent_damage" and _hostile_damage_source(n):
-                yield kind, "player"
+                yield SaveSite(unit, n, kind, "player", None)
                 continue
-            who = _self_or_granted(tree, unit, n, target, granted)
+            filt = target
+            if tag_of(target) == "SelfRef" and id(n) in granted:
+                filt = granted[id(n)][1]
+            who = _self_or_granted(tree, unit, n, target, recipients)
             if who is not None:
-                yield kind, who
+                yield SaveSite(unit, n, kind, who, filt)
+            elif (
+                self_arm
+                and tag_of(target) == "SelfRef"
+                and id(n) not in granted
+                and not is_spell_card(tree)
+            ):
+                yield SaveSite(unit, n, kind, SELF, target)
 
 
 # ── Attack deterrents ───────────────────────────────────────────────────────────
