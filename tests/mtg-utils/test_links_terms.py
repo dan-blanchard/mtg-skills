@@ -799,10 +799,10 @@ def test_the_link_families_read_the_record():
     """In slices 2 to 5 the card-draw, mana, leave and body links read the
     record (``links.draws``, ``links.mana``, ``links.deaths`` and
     ``links.bodies``, each through ``links.legacy``), and the life and
-    counter, enter, graveyard, cost and protection links (``links.life``,
+    counter, enter, graveyard, cost, protection and boost links (``links.life``,
     ``links.countering``, ``links.enters``, ``links.graveyard_moves``,
     ``links.cost_changes``, ``links.protection``: a protection's open
-    conditions) read it as it is,
+    conditions; ``links.boosts``: a placement's record facts) read it as it is,
     with no departure table; no other module imports it. By the import graph
     (module-level and lazy imports, type-checking ones too), the numbers
     (``impact``, ``mana_impact``, ``draw_impact``) and ``labels`` reach
@@ -826,6 +826,7 @@ def test_the_link_families_read_the_record():
     }
     assert readers == {
         "_analysis/links/bodies.py",
+        "_analysis/links/boosts.py",
         "_analysis/links/cost_changes.py",
         "_analysis/links/countering.py",
         "_analysis/links/deaths.py",
@@ -852,6 +853,7 @@ def test_the_link_families_read_the_record():
             "graveyard_moves",
             "cost_changes",
             "protection",
+            "boosts",
         )
     }
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import pathlib
 
 import pytest
 
@@ -112,3 +113,16 @@ def test_the_code_holds_no_input_number_of_its_own():
         and not isinstance(node.value, bool)
     }
     assert numbers <= {0, 1}
+
+
+def test_nothing_reads_the_number():
+    """Read by nothing on the swap loop's path: the families registry reads it for
+    the proof kit's coverage rows and the value readout (``deck-tune --values``)."""
+    root = pathlib.Path(inspect.getfile(bi)).parents[2]
+    readers = sorted(
+        str(path.relative_to(root))
+        for path in root.rglob("*.py")
+        if path.name != "boost_impact.py"
+        and ("boost_impact" in path.read_text(encoding="utf-8"))
+    )
+    assert readers == ["_analysis/links/families.py"]

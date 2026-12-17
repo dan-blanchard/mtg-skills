@@ -543,4 +543,10 @@ def test_nothing_reads_the_number():
             or "graveyard_supply_input" in text
         )
     )
-    assert readers == ["_analysis/links/families.py", "_analysis/links/impact.py"]
+    # the boost number reads its stock and its arrival rows (itself read by nothing
+    # on that path)
+    assert readers == [
+        "_analysis/links/boost_impact.py",
+        "_analysis/links/families.py",
+        "_analysis/links/impact.py",
+    ]

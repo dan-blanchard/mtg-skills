@@ -365,10 +365,12 @@ def test_nothing_reads_the_number():
     # the families registry reads it for the proof kit's coverage rows and the
     # value readout (``deck-tune --values``), neither on the swap loop's path;
     # the arrivals number reads the body file's stock r_k(t) for an arriving
-    # creature (itself read by nothing on that path)
+    # creature (itself read by nothing on that path); the boost number reads the
+    # bands and the card's printed body (itself read by nothing on that path)
     assert readers == [
         "_analysis/card_reads.py",
         "_analysis/links/arrivals_impact.py",
+        "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
     ]
