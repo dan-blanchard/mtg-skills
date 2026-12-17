@@ -315,6 +315,15 @@ def test_each_family_declares_its_units():
     assert units["creature body"] == ("points of win chance", "life points")
     assert units["arrivals"] == ("arrivals", "points of win chance")
     assert units["boosts"] == ()  # facts, no number yet (slice B0)
+    assert units["protection"] == ("answers stopped", "points of win chance")
+
+
+def test_the_protection_family_shows_no_figure():
+    """Slice P0: the protection family has links and no number (the owner's decision
+    37): its row in the readout holds no figure and the word "no number yet"."""
+    fam = _family(_read("Swiftfoot Boots", LIMITED), "protection")
+    assert fam.figures == ()
+    assert fam.left == (vr.NO_NUMBER,)
 
 
 #: A card a family's number sizes, for each family with a number.

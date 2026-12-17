@@ -336,8 +336,9 @@ NO_VALUE = {
 }
 NEEDS_READING = {
     "U3": "changeling: needs a plan-value reading",
-    "U4": "can't be countered: needs a small stated number",
 }
+# (U4, "can't be countered", is the protection family's link since slice P0: a link
+# no number counts, with its word)
 
 
 @dataclass(frozen=True)
@@ -676,8 +677,6 @@ def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
         return N, "N6 " + NO_VALUE["N6"]
     if self_static and u["statics"] == ["AddAllCreatureTypes"]:
         return U, "U3 " + NEEDS_READING["U3"]
-    if self_static and u["mode"] == "CantBeCountered":
-        return U, "U4 " + NEEDS_READING["U4"]
     return None
 
 
@@ -840,7 +839,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
     D (the parser: parked clause, unparsed quantity or condition, empty unit, no trees),
-    N (the no-value list), U (needs a reading: changeling, can't be countered;
+    N (the no-value list), U (needs a reading: changeling;
     uncovered), E (the rest, by
     phase's names); V a card with no ability at all; X a card the rows could not
     read."""

@@ -93,6 +93,7 @@ from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
@@ -103,6 +104,7 @@ from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
+from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
@@ -159,6 +161,10 @@ ARRIVALS = "arrivals"
 NONCREATURE_REMOVED = "permanents removed (noncreature)"
 #: The creature body's unit (``body_presence.presence``).
 WIN_POINTS = "points of win chance"
+#: The protection family's events (``links.protection``): the answers a protection
+#: stopped, beside its points of win chance and never added to them (the owner's
+#: decision 40). No figure yet: every protection number is unsized (decision 37).
+ANSWERS_STOPPED = "answers stopped"
 
 #: Every unit a figure can be in; a figure of one is never added to one of another.
 UNITS: tuple[str, ...] = (
@@ -174,6 +180,7 @@ UNITS: tuple[str, ...] = (
     SPELLS_STOPPED,
     ARRIVALS,
     WIN_POINTS,
+    ANSWERS_STOPPED,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -268,7 +275,8 @@ def _own_unit(
     | EnterLink
     | CostLink
     | GraveyardLink
-    | BoostLink,
+    | BoostLink
+    | ProtectionLink,
 ) -> str:
     return link.unit or _kw_key(link.ability)
 
@@ -839,6 +847,18 @@ FAMILIES: tuple[Family, ...] = (
         status=lambda _name, link, _board: gi.input_status(link),
         unit=_own_unit,
         read=_graveyard_read,
+    ),
+    Family(
+        "protection",
+        units=(ANSWERS_STOPPED, WIN_POINTS),
+        built=lambda card, _side: pr.card_protection_links(card),
+        # no number (``read`` is None): every link is read 0 with its kind's word,
+        # unsized until the measurement of how a stay ends by cause lands (the
+        # owner's decision 37), so the coverage rows list each by its word
+        counted=lambda card, _side: pr.card_protection_links(card),
+        value=lambda _card, _link, _side, _board, _note: 0.0,
+        why=lambda _card, link, _board: pr.link_word(link),
+        unit=_own_unit,
     ),
 )
 

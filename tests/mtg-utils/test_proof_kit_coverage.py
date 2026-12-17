@@ -147,7 +147,7 @@ def test_the_registry_is_one_row_a_family():
     names = [f.name for f in w.FAMILIES]
     assert names == [
         "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "boost",
-        "graveyard",
+        "graveyard", "protection",
     ]  # fmt: skip
     assert len(set(names)) == len(names)
     # a new family is one row: its link function alone gives "no number" links
@@ -232,15 +232,21 @@ def test_a_keyword_phase_lists_twice_is_one_ability():
     assert len(names) == len(set(names))
 
 
+def test_cant_be_countered_is_a_protection_link_no_number_counts():
+    """Slice P0: "This spell can't be countered" (Toski's static, U4 before) is the
+    protection family's link, class Z with its word; the card stays uncovered."""
+    from mtg_utils._analysis.links import protection as pr
+
+    ab = _abilities("Toski, Bearer of Secrets")
+    word = f"protection: {pr.CANT_BE_COUNTERED}"
+    assert [a.cls for a in ab if word in a.reasons] == [cv.Z]
+    assert not any(a.sub.startswith("U4") for a in ab)
+    assert cv.card_class(ab) != "covered"
+
+
 @pytest.mark.parametrize(
     ("name", "sub"),
-    [
-        ("Changeling Outcast", "U3 changeling: needs a plan-value reading"),
-        (
-            "Toski, Bearer of Secrets",
-            "U4 can't be countered: needs a small stated number",
-        ),
-    ],
+    [("Changeling Outcast", "U3 changeling: needs a plan-value reading")],
 )
 def test_a_line_that_needs_a_reading_is_uncovered_in_a_class_of_its_own(name, sub):
     ab = _abilities(name)

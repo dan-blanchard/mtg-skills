@@ -489,6 +489,15 @@ family whose links carry `unit` and have no number yet; its number joins the row
 `counted=`, `value=` and `read=`. Two families name no unit, so the row places them: a mana link by its ability
 key (the key's units, the one typing its verb first), a token link by the units' own token
 walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
+The protection family (`links.protection`, ADR-0070's amendment "the protection links",
+slice P0) has links and NO number (`read` is None: the value readout shows it with no
+figure, "no number yet"): its row counts every link and reads it 0 with its kind's word
+(`protection.link_word`: "lasting, its own body", "a grant", "one shot", "can't be
+countered", "you", "parked clause"), each unsized until the measurement of how a stay ends
+by cause (the owner's decision 37), so the uncounted-link table lists them by word; its
+units are answers stopped and points of win chance, never added. Ward and the
+becomes-target counters keep their countering links, read 0 with the word "protection: the
+protection family's".
 
 **The boost family** (ADR-0070's amendment "the boost links", slice B0) is the first row
 with facts and no number: `Family("boost", built=..., why=boosts.link_word)`, no
@@ -599,7 +608,8 @@ card's rows) puts each ability in the first class that applies:
   line; N4 madness's discard-replacement half; N5 an Aura's "Enchant ..." line (its keyword
   row); N6 "As it enters, choose ..." (a replacement that types nothing but the choice).
 - **U** needs a reading, uncovered in a class of its own: changeling (U3, waits on a
-  plan-value reading) and "can't be countered" (U4, waits on a small stated number).
+  plan-value reading). ("Can't be countered", U4 until slice P0, is a protection link
+  now: class Z with its word.)
 - **E** the rest, by phase's names; and one row for each other way to cast a face that no
   keyword names (phase's `casting_options`: Force of Negation's pitch cost), uncovered until
   a family reads it.

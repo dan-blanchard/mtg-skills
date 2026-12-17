@@ -90,8 +90,9 @@ if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
 
 # ── the words a link counted 0 carries ─────────────────────────────────────────
-#: Ward and the becomes-target triggers: protection, counted by the body family.
-PROTECTION = "protection: the body family's (M-D)"
+#: Ward and the becomes-target triggers: protection, the protection family's links
+#: (``links.protection``; the owner's decision 5), never opposing spells stopped.
+PROTECTION = "protection: the protection family's"
 #: A counter of the card's own spell, or of its controller's own only.
 NO_VALUE = "no value: a restriction on the card itself"
 #: A link whose tree names nothing on the stack.
