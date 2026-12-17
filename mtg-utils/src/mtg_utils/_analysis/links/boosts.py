@@ -141,6 +141,16 @@ _PLACEMENTS: frozenset[str] = frozenset(
     {"PutCounter", "PutCounterAll", "MoveCounters", "AddPendingETBCounters"}
 )
 _PUMPS: frozenset[str] = frozenset({"Pump", "PumpAll"})
+#: Doubling power and toughness (CR 701.10b: "Doubling a creature's power and
+#: toughness gives it +X/+Y, where X is its power and Y is its toughness"), and
+#: doubling counters (CR 701.10e: "give that player or permanent as many of those
+#: counters as that player or permanent already has").
+_DOUBLE_PT: frozenset[str] = frozenset({"DoublePT", "DoublePTAll"})
+_MULTIPLY_COUNTER = "MultiplyCounter"
+RULE_DOUBLE_PT = "CR 701.10b"
+RULE_DOUBLE_COUNTERS = "CR 701.10e"
+#: How an amount is given where it multiplies what is there (:attr:`BoostLink.amount`).
+MULTIPLIED = "multiplied"
 _IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
 
 # ── what is left out, and why (each pinned by a test) ─────────────────────────────
@@ -184,8 +194,13 @@ class BoostLink:
     toughness: int | None = 0
     #: How the amount (the counters' count, or the P/T change) is given: ``fixed``,
     #: ``x`` (the X its spell or ability was cast or activated with), ``counted``
-    #: (a count of something), ``""`` for none (a keyword grant alone).
+    #: (a count of something), :data:`MULTIPLIED` (what is there, doubled or more:
+    #: :attr:`factor`), ``""`` for none (a keyword grant alone).
     amount: str = ""
+    #: Where :attr:`amount` is :data:`MULTIPLIED`: the factor (2 for a doubling, CR
+    #: 701.10b / 701.10e); a doubled power gains its power (+X/+0), doubled counters
+    #: as many again. ``0`` otherwise.
+    factor: int = 0
     #: The counter kind in phase's spelling (``P1P1``, ``Flying``), ``""`` for none.
     counter: str = ""
     #: The sign of X in power and in toughness where the change is the X its spell
@@ -754,6 +769,74 @@ def _attach_link(
     )
 
 
+def _double_link(
+    tree: ConceptTree,
+    unit: AbilityUnit,
+    c: ConceptNode,
+    base: BoostLink,
+    out: list,
+    gone: list,
+) -> None:
+    """A doubling: of power and / or toughness (``DoublePT`` / ``DoublePTAll``, its
+    ``mode``; CR 701.10b: "that creature gets +X/+0, where X is that creature's
+    power"), held as a pump is; or of the counters of one kind on a permanent
+    (``MultiplyCounter``; CR 701.10e), held as counters. The amount is what is
+    there, multiplied (:data:`MULTIPLIED`, :attr:`BoostLink.factor`)."""
+    node = c.node
+    tag = tag_of(node) or ""
+    recipient = boost_recipient(unit, c)
+    kind = keyword = ""
+    if tag == _MULTIPLY_COUNTER:
+        kind = counter_kind(node)
+        keyword = counter_keyword(kind) or ""
+        power, toughness = counter_pt(kind)
+        reason = ""
+        if not (power or toughness or keyword):
+            reason = NOT_A_BODY_COUNTER
+        elif (power < 0 or toughness < 0) and recipient != "opponents":
+            reason = MINUS_COUNTER
+        if reason:
+            gone.append(LeftOut(base.card, base.unit, tag, reason))
+            return
+        factor = getattr(node, "multiplier", None)
+        rule, held, duration = RULE_DOUBLE_COUNTERS, COUNTER, ""
+    else:
+        mode = str(getattr(node, "mode", "") or "")
+        power = None if "Power" in mode else 0
+        toughness = None if "Toughness" in mode else 0
+        factor = getattr(node, "factor", None)
+        duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
+        rule, held = RULE_DOUBLE_PT, _held(duration, perpetual=c.perpetual)
+    whom = _whom(
+        tree,
+        unit,
+        node,
+        _object(unit, node),
+        recipient,
+        group=acts_on_a_group(node, unit),
+    )
+    if whom is None:
+        gone.append(LeftOut(base.card, base.unit, tag, NO_CREATURE))
+        return
+    out.append(
+        replace(
+            base,
+            rule=rule,
+            verb=tag,
+            power=power,
+            toughness=toughness,
+            amount=MULTIPLIED,
+            factor=factor if isinstance(factor, int) else 0,
+            counter=kind,
+            keywords=(normalised_keyword_name(keyword),) if keyword else (),
+            held=held,
+            duration=duration,
+            conditional=_conditional(unit, node),
+            **whom,
+        )
+    )
+
+
 def _parked_link(base: BoostLink, c: ConceptNode) -> BoostLink:
     return replace(base, verb=tag_of(c.node) or c.concept, parked=True, who="unknown")
 
@@ -794,6 +877,11 @@ def _unit_links(
                 _pump_link(tree, unit, c, base, out, gone)
         elif tag == "Attach":
             _attach_link(tree, unit, c, base, out, gone)
+        elif tag in _DOUBLE_PT or tag == _MULTIPLY_COUNTER:
+            if c.recovered_by:
+                out.append(_parked_link(base, c))
+            else:
+                _double_link(tree, unit, c, base, out, gone)
     _generic_links(tree, unit, base, out, gone)
     return out, gone
 
@@ -892,7 +980,11 @@ def _raises(link: BoostLink) -> bool:
     return (
         (link.power or 0) > 0
         or (link.toughness or 0) > 0
-        or (link.amount in ("x", "counted") and not link.counter and not x_down)
+        or (
+            link.amount in ("x", "counted", MULTIPLIED)
+            and not link.counter
+            and not x_down
+        )
         or (bool(link.counter) and not _lowers(link) and not link.keywords)
     )
 
