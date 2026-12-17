@@ -408,6 +408,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   repeating at its rate times the condition value; or unsized) and its known wrong: the
   card a trigger watched returned (52 links, 29 played cards: Tergrid, Abduction) reads 0
   until the event's card is read; a mana value bound's cap reads every creature card;
+  one cap a (graveyard side, moment), not one a graveyard: links reading one graveyard at
+  two moments, or as yours and any, or one opponent's beside an each-player put's
+  opponents, would hold two caps (no card does today: 83 cards hold a cap, 0 hold two over
+  one graveyard, `arrivals-number-a2/fix-round/cap-keys.txt`; one cap a graveyard means
+  splitting an "any" take between yours and the opponents' accounts, no small change);
   four repeating misreads sized as read (Captain N'ghathrod's "put there from their
   library this turn", "The Ignoble Serpent"'s sea monster, Bloodbond March's same name,
   Dawnbreak Reclaimer's two chosen cards read as "all" from yours); and A1's known wrong: Living Death, Living End and Scrap
