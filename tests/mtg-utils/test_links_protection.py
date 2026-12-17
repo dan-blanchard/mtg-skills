@@ -1,0 +1,197 @@
+"""The protection family's links (ADR-0070's amendment "the protection links", slice
+P0): one :class:`ProtectionLink` per keyword or save of a card's own text, with what it
+protects, the answers it stops, how long and at what cost, read on real cards from the
+testkit. Facts only: nothing is sized (the owner's decision 37)."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import protection as pr
+from mtg_utils._analysis.links.protection import ProtectionLink, card_protection_links
+from mtg_utils.testkit import test_card
+
+
+def _links(name: str) -> tuple[ProtectionLink, ...]:
+    return card_protection_links(test_card(name))
+
+
+def _one(name: str, verb: str) -> ProtectionLink:
+    (link,) = [x for x in _links(name) if x.verb == verb]
+    return link
+
+
+def test_an_indestructible_creature_protects_itself_from_destruction():
+    """Darksteel Myr: "Indestructible" (CR 702.12b: not destroyed, lethal damage
+    included; exile, bounce, sacrifice and -X/-X are not stopped)."""
+    link = _one("Darksteel Myr", "indestructible")
+    assert (link.protects, link.lasting, link.delivery) == (
+        "self",
+        "printed",
+        "keyword",
+    )
+    assert link.rule == "CR 702.12b"
+    assert set(link.stops) == {
+        pr.AIMED_DESTROY,
+        pr.AIMED_DAMAGE,
+        pr.SWEEP_DESTROY,
+        pr.SWEEP_DAMAGE,
+        pr.COMBAT,
+    }
+    assert not {pr.AIMED_EXILE, pr.AIMED_BOUNCE, pr.EDICT} & set(link.stops)
+    assert link.aimed_by == ""
+    assert pr.link_word(link) == pr.OWN_BODY
+
+
+def test_a_ward_creature_carries_its_mana_tax():
+    """Roaming Throne: "Ward {2}" (CR 702.21a: an opponent's aimed answer, countered
+    unless that player pays), the tax the OPPONENT pays, cited from its countering
+    link."""
+    link = _one("Roaming Throne", "ward")
+    assert (link.protects, link.aimed_by) == ("self", "opponents")
+    assert (link.tax, link.tax_mana) == ("Mana", 2)
+    assert set(link.stops) == set(pr.AIMED)
+    assert link.countering == "Roaming Throne|kw:Ward"
+    assert link.unit == "Roaming Throne|kw:Ward"
+
+
+def test_a_ward_with_a_life_tax_and_its_grant_and_cant_be_countered():
+    """Hexing Squelcher: "This spell can't be countered. Ward—Pay 2 life. Spells you
+    control can't be countered. Other creatures you control have 'Ward—Pay 2
+    life.'": its own ward, the granted ward of a group, and two "can't be
+    countered" (the card, your other spells)."""
+    links = _links("Hexing Squelcher")
+    wards = sorted((x.protects, x.tax, x.tax_mana) for x in links if x.verb == "ward")
+    assert wards == [("group", "PayLife", None), ("self", "PayLife", None)]
+    uncounterable = sorted(
+        (x.protects, x.whose) for x in links if x.verb == "cant_be_countered"
+    )
+    assert uncounterable == [("spell", "yours"), ("spells", "yours")]
+    assert {pr.link_word(x) for x in links if x.verb == "cant_be_countered"} == {
+        pr.CANT_BE_COUNTERED
+    }
+
+
+def test_a_printed_hexproof_creature_stops_its_opponents_aimed_answers():
+    """Sylvan Caryatid: "Defender, hexproof" (CR 702.11b: opponents' spells and
+    abilities only)."""
+    (link,) = _links("Sylvan Caryatid")
+    assert (link.verb, link.protects, link.aimed_by) == (
+        "hexproof",
+        "self",
+        "opponents",
+    )
+    assert set(link.stops) == set(pr.AIMED)
+    assert link.rule == "CR 702.11b"
+
+
+def test_an_equipment_protects_its_bearer_while_attached():
+    """Swiftfoot Boots: "Equipped creature has hexproof and haste": hexproof for the
+    bearer (the haste is the boosts family's), lasting, a grant."""
+    (link,) = _links("Swiftfoot Boots")
+    assert (link.verb, link.protects, link.lasting) == (
+        "hexproof",
+        "attached",
+        "static",
+    )
+    assert link.repeatable
+    assert pr.link_word(link) == pr.A_GRANT
+
+
+def test_a_group_grant_and_the_card_itself_are_two_links():
+    """Avacyn, Angel of Hope: "Flying, vigilance, indestructible. Other permanents you
+    control have indestructible.": her own keyword and a lasting grant to yours."""
+    got = sorted(
+        (x.verb, x.protects, x.whose, x.lasting)
+        for x in _links("Avacyn, Angel of Hope")
+    )
+    assert got == [
+        ("indestructible", "group", "yours", "static"),
+        ("indestructible", "self", "yours", "printed"),
+    ]
+
+
+def test_a_one_shot_protects_your_permanents_from_aimed_answers_and_destruction():
+    """Heroic Intervention: "Permanents you control gain hexproof and indestructible
+    until end of turn": a one-shot of a group, two kinds of answer stopped."""
+    links = _links("Heroic Intervention")
+    assert sorted(x.verb for x in links) == ["hexproof", "indestructible"]
+    assert {(x.protects, x.whose, x.lasting, x.delivery) for x in links} == {
+        ("group", "yours", "one_shot", "spell")
+    }
+    assert not any(x.repeatable for x in links)
+    assert {pr.link_word(x) for x in links} == {pr.ONE_SHOT}
+
+
+def test_a_spell_that_cant_be_countered_protects_itself_on_the_stack():
+    """Supreme Verdict: "This spell can't be countered." (CR 101.2: "can't" wins);
+    its "Destroy all creatures" protects nothing."""
+    (link,) = _links("Supreme Verdict")
+    assert (link.verb, link.protects, link.stops) == (
+        "cant_be_countered",
+        "spell",
+        (pr.COUNTERED,),
+    )
+    assert link.rule == "CR 101.2"
+
+
+def test_protection_from_a_colour_names_its_quality():
+    """White Knight: "Protection from black" (CR 702.16b: no target of a black spell
+    or a black source's ability; 702.16e: a black source's damage prevented)."""
+    (link,) = _links("White Knight")
+    assert (link.verb, link.protects, link.quality) == ("protection", "self", "Black")
+    assert {pr.AIMED_DESTROY, pr.SWEEP_DAMAGE, pr.COMBAT} <= set(link.stops)
+    assert pr.SWEEP_DESTROY not in link.stops
+    assert link.aimed_by == "anyone"
+
+
+def test_a_regenerate_ability_is_a_save_of_the_card_itself_for_mana():
+    """Thrun, the Last Troll: "This spell can't be countered. Hexproof. {1}{G}:
+    Regenerate Thrun." (CR 701.19a: the next destruction this turn): the self arm
+    of the save reads, its activation's mana."""
+    link = _one("Thrun, the Last Troll", "regenerate")
+    assert (link.protects, link.lasting, link.delivery) == (
+        "self",
+        "activated",
+        "activated",
+    )
+    assert (link.mana, link.tap, link.once) == (2, False, True)
+    assert {x.verb for x in _links("Thrun, the Last Troll")} == {
+        "hexproof",
+        "regenerate",
+        "cant_be_countered",
+    }
+
+
+@pytest.mark.parametrize("name", ["Counterspell", "Standing Troops"])
+def test_a_counterspell_and_a_vigilance_creature_protect_nothing(name):
+    """Counterspell ("Counter target spell.") stops an opposing spell: a counter,
+    never protection; Standing Troops ("Vigilance") has no protection."""
+    assert _links(name) == ()
+
+
+def test_the_template_role_reads_are_unchanged_without_the_self_arm():
+    """The board-protection reads (``roles.protects``) take no self arm: Thrun's own
+    regeneration and Dragonlord Ojutai's own hexproof are not board protection."""
+    from mtg_utils._card_ir.crosswalk import protection as cp
+    from mtg_utils._card_ir.trees import trees_for
+
+    for name in ("Thrun, the Last Troll", "Dragonlord Ojutai"):
+        (tree,) = trees_for(test_card(name))
+        assert list(cp.protective_grant_recipients(tree)) == []
+        assert list(cp.protective_saves(tree)) == []
+        assert any(x.protects == "self" for x in _links(name))
+
+
+def test_the_registry_reads_every_link_at_zero_with_its_word():
+    """The protection row has no number (no ``read``) and reads each link 0 with its
+    kind's word, so the coverage rows list it by word (decision 37)."""
+    (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
+    assert fam.read is None
+    assert fam.units == (fm.ANSWERS_STOPPED, fm.WIN_POINTS)
+    rows = fm.link_rows(fam, test_card("Avacyn, Angel of Hope"))
+    assert {(r["state"], r["value"], r["why"]) for _l, r in rows} == {
+        ("unsized", 0.0, pr.OWN_BODY),
+        ("unsized", 0.0, pr.A_GRANT),
+    }
