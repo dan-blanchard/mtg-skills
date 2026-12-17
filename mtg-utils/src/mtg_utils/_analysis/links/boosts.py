@@ -363,6 +363,34 @@ def _held_of(
     return _held(duration, perpetual=perpetual)
 
 
+def _recipient(unit: AbilityUnit, c: ConceptNode) -> str:
+    """``crosswalk.boost_recipient``, but a creature that attacks you is another
+    player's (CR 506.2: "the active player is the attacking player"; 508.1a):
+    "Until your next turn, whenever a creature attacks you or Tasha, Unholy
+    Archmage, put a -1/-1 counter on that creature". Read here, not in the shared
+    walk, whose lanes read a raise to such an attacker (Crown of Doom) and whose
+    death family reads the same object (Circle of Flame)."""
+    found = boost_recipient(unit, c)
+    target = tag_of(getattr(c.node, "target", None))
+    if found in ("self", "opponents") or target not in _IT | {"TriggeringSource"}:
+        return found
+    trig = next(
+        (
+            getattr(getattr(d, "condition", None), "trigger", None)
+            for d in iter_typed_nodes(unit.node)
+            if tag_of(d) == "CreateDelayedTrigger"
+            and any(n is c.node for n in iter_typed_nodes(getattr(d, "effect", None)))
+        ),
+        unit.node if unit.origin == "trigger" else None,
+    )
+    if (
+        getattr(trig, "mode", None) == "Attacks"
+        and tag_of(getattr(trig, "valid_target", None)) == "Controller"
+    ):
+        return "opponents"
+    return found
+
+
 def _side_of(filt: object, *, group: bool) -> str:
     """Whose creatures a filter names: an uncontrolled group is each side's, an
     uncontrolled one creature either side's (``crosswalk.controller_reach`` for a
@@ -715,7 +743,7 @@ def _placement_link(
         return
     keyword = counter_keyword(kind)
     power, toughness = counter_pt(kind)
-    recipient = boost_recipient(unit, c)
+    recipient = _recipient(unit, c)
     if not (power > 0 or toughness > 0 or keyword):
         if power < 0 or toughness < 0:
             if recipient != "opponents":
@@ -777,7 +805,7 @@ def _pump_link(
     node = c.node
     power, toughness, how, x_signs = _pump_pt(node)
     duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
-    recipient = boost_recipient(unit, c)
+    recipient = _recipient(unit, c)
     whom = _whom(
         tree,
         unit,
@@ -920,7 +948,7 @@ def _double_link(
     there, multiplied (:data:`MULTIPLIED`, :attr:`BoostLink.factor`)."""
     node = c.node
     tag = tag_of(node) or ""
-    recipient = boost_recipient(unit, c)
+    recipient = _recipient(unit, c)
     kind = keyword = ""
     if tag == _MULTIPLY_COUNTER:
         kind = counter_kind(node)
