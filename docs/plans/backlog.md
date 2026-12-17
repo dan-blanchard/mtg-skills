@@ -6,6 +6,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **Nethroi, Apex of Death is sized on the whole creature supply (the arrivals number; the
+  coordinator's G207, for the owner).** Its "total power 10 or less" bound has no typed form
+  in phase's tree, so `arrivals` cannot refuse it without reading card text and it reads
+  0.717 / 0.953 (limited / Commander), knowingly against the owner's rule that a narrowed
+  supply the file does not measure is unsized. Fix: a recovery mark for the bound in the
+  tree (its own slice; the card is played). Beside it: the whose-graveyard facts fix
+  ("that player's" / "the defending player's" graveyard is one opponent's; "your graveyard"
+  yours) moves the need lists of Ink-Eyes, Shark Shredder and Fire Lord Sozin as commanders:
+  a SCORED slice; until it lands 23 cards read 0 with "the graveyard's owner unread".
 - **The count of noncreature removals: what its slice left (ADR-0070's amendment "the
   count of noncreature removals", with its fix round 1).** `noncreature_impact.permanents_removed`
   counts the opposing artifacts, enchantments, planeswalkers, battles and lands a card

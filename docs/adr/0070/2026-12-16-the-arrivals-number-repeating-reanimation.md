@@ -170,8 +170,9 @@ read), and:
 5. A repeating reanimation bounded by mana value is unsized (G204; the fix round).
 6. The misreads above (the four, and the side misread) are sized as read. Captain
    N'ghathrod is the case decision 13 names ("cards put there this turn" read on the whole
-   graveyard); it is unplayed, and the owner decides. (The fix round fixed the side
-   misread is unsized meanwhile; the four are on the backlog, G206.)
+   graveyard); it is unplayed, and the owner decides. (The fix round: the side
+   misread is unsized meanwhile, its fix a scored slice of its own; the four are on the
+   backlog, G206.)
 7. On Brawl and Commander, the cap's mean and refill are limited's, carried. The refill is a
    rate of deaths a round, a "how often" that decision 14 reads on the board's own timing;
    it binds on 8 played cards there. The owner's decision 28: reanimation on Brawl and
