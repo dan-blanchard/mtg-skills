@@ -300,6 +300,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-16: [a tapped land's turn one is measured](0070/2026-12-16-a-tapped-lands-turn-one-is-measured.md)
 - 2026-12-16: [mana that had a use: tokens and rituals](0070/2026-12-16-mana-that-had-a-use-tokens-and-rituals.md)
 - 2026-12-17: [mana that had a use: restricted mana](0070/2026-12-16-mana-that-had-a-use-restricted-mana.md)
+- 2026-12-17: [the arrivals number: repeating reanimation](0070/2026-12-16-the-arrivals-number-repeating-reanimation.md)
 
 ## Consequences
 

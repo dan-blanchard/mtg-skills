@@ -297,3 +297,29 @@ Scripts and outputs: `impact/arrivals-number-a2/fix-round/`.
    on both boards (3 dirty commanders): "QUICK READING: tuner-read values moved", which
    reverted item 1. The fallback changes no tree and no quick comparison was taken of it.
 
+### Merged (2026-12-17)
+
+- The owner's decision 28 is recorded: reanimation on Brawl and Commander keeps limited's
+  graveyard supply and refill, marked carried, until those boards have their own data.
+- The independent review (`drafts/review-arrivals-number-a2.md`), by a reviewer who did not
+  write the slice: five hand values equal the code's to four places (Portal to Phyrexia
+  0.7903 / 1.7911 creatures a seen copy on limited / Commander); MERGE AFTER TEXT FIXES with
+  readings the coordinator decided (G203 a held-back repeater counted once; G204 a narrowed
+  supply the file does not measure is unsized; G205 whose graveyard; G206 the four unplayed
+  misreads), fixed by a third agent and verified by the reviewer.
+- What the fix round left for its own slices (G207, the backlog): the whose-graveyard FACTS
+  fix moves three commanders' need lists, so it is a scored slice: until it lands 23 cards
+  read 0 with "the graveyard's owner unread"; Nethroi, Apex of Death is still sized on the
+  whole creature supply (its total-power bound is in no tree), knowingly.
+- The merge gate on `c3a5b2b4d` (on main `d486fcfe7`): the whole pool compared with main's
+  baseline: no number the tuner reads, link fact, lane or need page moved on any of 35,447
+  cards; the commanders' need lists equal (no scoring run); the source stamp equal; CI's
+  checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): played nonland by a number 42.3% -> 42.5% of play weight (13 cards
+  enter, 0.23%: Portal to Phyrexia, Virtue of Persistence, Liliana, Waker of the Dead,
+  Cauldron of Essence; 4 leave, 0.01%: Scout for Survivors, Call of the Death-Dweller,
+  Patch Up, Jolted Awake: one-shot returns bounded in a way the supply does not measure,
+  or of "your graveyard" misread as any).
+- Nothing reads `arrivals` but the coverage row and the readout.
+
