@@ -15,6 +15,21 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   ("that player's" / "the defending player's" graveyard is one opponent's; "your graveyard"
   yours) moves the need lists of Ink-Eyes, Shark Shredder and Fire Lord Sozin as commanders:
   a SCORED slice; until it lands 23 cards read 0 with "the graveyard's owner unread".
+- **The boost links: what slice B0 left (ADR-0070's amendment "the boost links").**
+  `links/boosts.py` gives the five boost classes facts and no number; next B1 (counters),
+  gated on M-B0. Left: PARKED BOOSTS, 35 played cards (0.19% of nonland play weight; 2 in
+  the five classes: Ecstatic Beauty, Shivan Sand-Mage) read "boost: parked clause": each
+  wants a `misparsed_shapes` row or a recovery mark, never a text read. `crosswalk
+  .object_recipient` reads a replacement's `SelfRef` as the entering object only for the
+  `ChangeZone` event; a `Moved` one over a filter (Rhythm of the Wild's riot) reads
+  "self": the link reads it locally; the shared fix moves the lanes' reads (a scored
+  slice). `deaths._narrowing` drops `Another` (the link's `others` carries it). A granted
+  ability's growth is read for `PutCounter` and `Pump` on its holder only; a keyword
+  granted to Auras or other noncreatures (Rashel, Fist of Torm's exalted) and Nissa, Who
+  Shakes the World's counters on a land it animates read "lands on no creature". Shared
+  reads extended here: `crosswalk.generic_effect_boosts(raises_only=False)`,
+  `crosswalk.counter_pt`.
+
 - **The count of noncreature removals: what its slice left (ADR-0070's amendment "the
   count of noncreature removals", with its fix round 1).** `noncreature_impact.permanents_removed`
   counts the opposing artifacts, enchantments, planeswalkers, battles and lands a card
