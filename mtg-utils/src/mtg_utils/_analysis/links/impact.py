@@ -736,6 +736,28 @@ def _load_arrival() -> dict:
 _ARRIVAL_DATA: dict = _load_arrival()
 
 
+def _load_board_length() -> dict:
+    """The boards' game lengths set from data (``data/board_length.json``,
+    ``impact/brawl-length/brawl_length.py``; ADR-0070's amendment "Brawl's
+    game length from the data")."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/board_length.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+_BOARD_LENGTH: dict = _load_board_length()
+
+
+def board_length(board: str) -> dict:
+    """One board's game length as the data file holds it, by board name:
+    ``reaches`` (the share of games lasting at least t own turns, index 0
+    is 1), ``turns`` (their sum), ``cards_seen`` and each one's ``status``.
+    Empty for a board whose length is still written in this module."""
+    return dict(_BOARD_LENGTH["boards"].get(board) or {})
+
+
 def _arrival_of(board: str, name: str) -> Arrival:
     rows = (_ARRIVAL_DATA.get("arrival") or {}).get(board) or {}
     return Arrival(
@@ -2122,24 +2144,30 @@ LIMITED = Board(
     removal_floor=2.0,
 )
 
-#: Brawl, two players. Measured from 216 two-player games of phase's engine
-#: between nine Competitive Brawl ladder lists under its Historic Brawl rules
-#: (E17): game length, each side's creatures at the end of each of your
-#: turns, the creatures a player puts onto the battlefield in a turn, the
-#: share that are tokens and the creatures' current toughness (to 20,
+#: Brawl, two players. Its game length is set from Untapped's Arena data
+#: (``data/board_length.json``, slice L of 2026-12-17): the cards a Historic
+#: Brawl game shows, measured, and the own turns they allow with no extra
+#: draws, an UPPER BOUND (stated; the owner's decision 43), the engine's
+#: game-end shape squeezed in time to it. Standard Brawl reads Historic
+#: Brawl's figures, carried. The rest is measured from 216 two-player games of
+#: phase's engine between nine Competitive Brawl ladder lists under its
+#: Historic Brawl rules (E17): each side's creatures at the end of each of
+#: your turns, the creatures a player puts onto the battlefield in a turn,
+#: the share that are tokens and the creatures' current toughness (to 20,
 #: ``impact/toughness_tail.py``). The pilot is weak and favours creature
-#: lists, and eleven of the twenty lists could not be played. The cards a
-#: game sees are scaled from limited's draws, and the lines and the floor are
-#: limited's, the other two-player board.
+#: lists, and eleven of the twenty lists could not be played. The lines and
+#: the floor are limited's, the other two-player board.
+_BRAWL_LENGTH = board_length("brawl")
+
 BRAWL = Board(
     name="brawl",
-    # E29 v1.1, modelled: limited's hold carried, stated (the band, no hold
-    # to twice the hold, in ADR-0070)
-    arrival=_arrival_of("brawl", "modelled: limited's hold (stated)"),
-    reaches=(
-        *(1.0, 1.0, 1.0, 1.0, 0.995, 0.97, 0.9, 0.751, 0.605, 0.495, 0.391),
-        *(0.3, 0.216, 0.147, 0.13, 0.067, 0.053, 0.037, 0.028, 0.016, 0.014),
+    # E29 v1.1's model re-run at Untapped's length (``brawl_length.py``):
+    # limited's hold carried, stated (the band, no hold to twice the hold,
+    # in ADR-0070)
+    arrival=_arrival_of(
+        "brawl", "modelled at Untapped's length: limited's hold (stated)"
     ),
+    reaches=tuple(float(x) for x in _BRAWL_LENGTH["reaches"]),
     survives_creature=_BRAWL_SURVIVES_CREATURE,
     survives_other=_SURVIVES_OTHER,
     opponents=1,
@@ -2180,7 +2208,8 @@ BRAWL = Board(
     # E24 (fit): own creatures dying and leaving per round
     your_deaths=(0.202,),
     your_leaves=(0.307,),
-    cards_seen=16.8,
+    # Measured: Untapped's Historic Brawl cards seen a game
+    cards_seen=float(_BRAWL_LENGTH["cards_seen"]),
     # E24 (fit): cards to your graveyard a round; your lands by own turn
     graveyard_per_turn=(1.09,),
     your_lands=(
