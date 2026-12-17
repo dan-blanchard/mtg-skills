@@ -77,6 +77,7 @@ from typing import Any
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
@@ -92,6 +93,7 @@ from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
 from mtg_utils._analysis.links.creature_body import CreatureBody
@@ -260,7 +262,13 @@ def _kw_key(ability: str) -> str:
 
 
 def _own_unit(
-    link: DrawLink | LifeLink | CounteringLink | EnterLink | CostLink | GraveyardLink,
+    link: DrawLink
+    | LifeLink
+    | CounteringLink
+    | EnterLink
+    | CostLink
+    | GraveyardLink
+    | BoostLink,
 ) -> str:
     return link.unit or _kw_key(link.ability)
 
@@ -814,6 +822,15 @@ FAMILIES: tuple[Family, ...] = (
         read=_cost_read,
     ),
     Family(
+        "boost",
+        label="boosts",
+        # facts, no number yet (slice B0): every link reads "no number" with its
+        # word by kind (``boosts.link_word``)
+        built=lambda card, _side: bo.card_boost_links(card),
+        why=lambda _card, link, _board: bo.link_word(link),
+        unit=_own_unit,
+    ),
+    Family(
         "graveyard",
         units=(GRAVEYARD_CARDS,),
         built=lambda card, _side: gm.card_graveyard_links(card),
@@ -1027,6 +1044,9 @@ def link_rows(
                 "once": next(iter(getattr(link, "unpriced", ()) or ()), ""),
                 "input": "",
             }
+            if fam.value is None and fam.why is not None:
+                # a family with facts and no number: its word by kind (the boosts')
+                row["why"] = fam.why(card, link, board)
             if fam.value is not None:
                 if i not in counted:
                     row.update(state="unsized", why="not counted")

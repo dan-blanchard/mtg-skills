@@ -392,7 +392,7 @@ class Ability:
     input: str = ""  # the A ability's best input: measured / carried / stated / unknown
     parked: bool = False  # a parked clause sits in it, whatever its class
     keyword: str = ""  # a keyword row's keyword
-    #: a Z ability's "<family>: <status word>" of each link its number does not count
+    #: a Z or L ability's "<family>: <status word>" of each link no number counts
     reasons: tuple[str, ...] = ()
 
 
@@ -567,14 +567,20 @@ def _type_rule(u: dict) -> bool:
 
 
 def _z_reasons(links: list[dict], rules: Rules) -> tuple[str, ...]:
-    """A Z ability's links, each as "<family>: <the word its number gives>" (not
-    counted, 0, a family's status word)."""
+    """A Z or L ability's links no number counts, each as "<family>: <word>": the
+    word its number gives (not counted, 0, a family's status word), or, for a family
+    with facts and no number, the word its registry row gives a link by kind (the
+    boosts': "boost: counters")."""
     return tuple(
         sorted(
             {
                 f"{lk['family']}: {lk['why'] or '0'}"
                 for lk in _links(links, rules)
-                if lk["role"] != "cost" and lk["state"] == "unsized"
+                if lk["role"] != "cost"
+                and (
+                    lk["state"] == "unsized"
+                    or (lk["state"] == "no number" and lk["why"])
+                )
             }
         )
     )
@@ -867,7 +873,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     total,
                     best,
                     parked_any,
-                    reasons=_z_reasons(links, rules) if cls == Z else (),
+                    reasons=_z_reasons(links, rules) if cls in (Z, L) else (),
                 )
             )
             continue
@@ -958,7 +964,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     total,
                     best,
                     keyword=kw,
-                    reasons=_z_reasons(links, rules) if cls == Z else (),
+                    reasons=_z_reasons(links, rules) if cls in (Z, L) else (),
                 )
             )
             continue

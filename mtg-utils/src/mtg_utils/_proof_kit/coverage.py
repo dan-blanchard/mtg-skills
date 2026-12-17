@@ -449,15 +449,17 @@ def lands_lost(legacy: Census, now: Census, top: int = 10) -> list[str]:
 
 
 def uncounted(cen: Census, *, land: bool = False, top: int = 5) -> list[str]:
-    """Class Z by family and status word: for each "<family>: <word>" the cards
-    holding an ability whose link that family's number does not count for that
-    reason, their play weight, and the top cards by play weight."""
+    """Classes Z and L by family and status word: for each "<family>: <word>" the
+    cards holding an ability whose link no number counts for that reason (Z: its
+    family's number does not count it; L: its family has facts and no number yet,
+    with the word its registry row gives by kind: "boost: counters"), their play
+    weight, and the top cards by play weight."""
     by: dict[str, set[str]] = defaultdict(set)
     for n, p in cen.pool.items():
         if p.land != land:
             continue
         for a in cen.abilities[n]:
-            if a.cls == Z:
+            if a.cls in (Z, L):
                 for r in a.reasons:
                     by[r].add(n)
     tot = sum(p.weight for p in cen.pool.values() if p.land == land) or 1.0

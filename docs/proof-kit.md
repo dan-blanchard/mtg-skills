@@ -490,6 +490,18 @@ family whose links carry `unit` and have no number yet; its number joins the row
 key (the key's units, the one typing its verb first), a token link by the units' own token
 walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
 
+**The boost family** (ADR-0070's amendment "the boost links", slice B0) is the first row
+with facts and no number: `Family("boost", built=..., why=boosts.link_word)`, no
+`counted`, `value` or `read`. Each of its links reads `state` "no number" with a `why` by
+kind (`link_rows` fills `why` from the row's `why` when the family has no number):
+counters, enters with counters (its own body), anthem, attached, keyword, one turn
+(unsized until measured), protection: its own slice, haste (the arrival attack), a static
+on itself, a shrink, perpetual, parked clause, other. A unit whose only links are boost
+links is class L, and its reasons ("boost: counters") are listed with class Z's in "A link
+no number counts, by family and status word" (`coverage.uncounted`). No card changes
+class: an L ability is no coverage, as the E it was. The readout shows the family with no
+figure and the word "no number yet".
+
 **A land's tapped entry** (ADR-0070's amendments "the price of a land entering tapped" and
 "a tapped land is priced as played, and a shock land pays its life"): the mana row's links
 include each land-drop face's `tapped_entry` link, keyed to the replacement that taps the

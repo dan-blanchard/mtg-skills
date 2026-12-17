@@ -232,6 +232,14 @@ def test_an_ability_no_number_sizes_is_listed():
     assert any("a card returning itself" in n.why for n in r.not_read)
 
 
+def test_a_family_with_facts_and_no_number_shows_no_figure():
+    """Glorious Anthem's boost link: the boosts family has no number yet (slice
+    B0), so the readout shows it with no figure and its word."""
+    assert _family(_read("Glorious Anthem"), "boosts") == vr.FamilyReadout(
+        "boosts", (), (vr.NO_NUMBER,)
+    )
+
+
 def test_a_reanimation_reads_arrivals_and_their_presence_apart():
     """Reanimate on limited: one arrival of yours in events, and the arriving
     creature's presence beside it in points of win chance, never added (the owner's
@@ -306,6 +314,7 @@ def test_each_family_declares_its_units():
     assert units["graveyard"] == ("cards moved from a graveyard",)
     assert units["creature body"] == ("points of win chance", "life points")
     assert units["arrivals"] == ("arrivals", "points of win chance")
+    assert units["boosts"] == ()  # facts, no number yet (slice B0)
 
 
 #: A card a family's number sizes, for each family with a number.
