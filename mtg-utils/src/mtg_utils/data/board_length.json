@@ -1,0 +1,63 @@
+{
+ "source": "~/mtg/tuner-work/cause-graph/impact/brawl-length/brawl_length.py (slice L, 2026-12-17; design drafts/design-brawl-length-and-hold.md 1.1; the owner's decisions 41 and 43)",
+ "inputs": {
+  "brawl-seen-cast/brawl_seen_cast.json": "ff65052e8463e34dc0158cac2e496159a98fd4875c3aa01cd0dc368078bfb3a6",
+  "e29-boards.json": "23acf73783a9a6e20f58b964f53c3fb73d93e2e114dd81d684a5ac75e0076714",
+  "e29_pool.py": "cb677cf46d00a07d99af1564d2b6c11b282a0f4461407a6c4a086875c3463470",
+  "e29_board_tables.py": "7bb881bd24c259843d4c46eebc267cd1063865ef146b2fffb7d8a98b0abbcb76",
+  "impact.py at main 3270b5642": "0077c3b2d659c7fd638cf00a376d230111658c2ea231258dbec0194b2f7f8775",
+  "arrival.json at main 3270b5642": "9ca2dd244c0deab0f930f68733b7e8927ef1d2b252de0101665e84d6fc23ef65"
+ },
+ "README": [
+  "A board's game length: reaches[t] is the share of games lasting at least t own turns (index 0 is 1); turns is its sum over t >= 1; cards_seen is the opening hand and every card drawn or tutored in a game.",
+  "brawl: cards_seen is Untapped's Historic Brawl (Play_Brawl_Historic) pooled cards seen a game (per-copy seen x 99), measured. Over T own turns with no extra draws a game shows 7 + T - 0.5 cards on the play/draw average, so T <= cards_seen - 6.5: the data's UPPER BOUND (decision 43).",
+  "The shape is the engine's game-end curve (E17) squeezed in time: reaches[t] = R(t / k), R today's curve read linearly between whole turns and falling to 0 at turn 21, k by bisection so the sum is the bound. Stored at 6 places.",
+  "info.competitive_brawl: Untapped's Brawl_Ladder figures the same way; INFO, no board reads them."
+ ],
+ "boards": {
+  "brawl": {
+   "reaches": [
+    1.0,
+    1.0,
+    1.0,
+    0.998484,
+    0.984893,
+    0.934625,
+    0.809642,
+    0.647705,
+    0.516057,
+    0.400397,
+    0.2991,
+    0.208287,
+    0.143381,
+    0.110223,
+    0.06119,
+    0.044743,
+    0.031446,
+    0.019381,
+    0.014361,
+    0.001115,
+    0.0
+   ],
+   "turns": 8.22503,
+   "cards_seen": 14.725031,
+   "time_scale": 0.908206,
+   "status": {
+    "cards_seen": "measured: Untapped Historic Brawl, pooled seen_99 (re-derived 14.7259)",
+    "reaches": "stated: an upper bound from Untapped's cards seen, no extra draws read; the engine's shape squeezed in time",
+    "turns": "stated: the bound (cards_seen - 6.5), the sum of reaches"
+   },
+   "carried_to": "brawl (60-card Standard Brawl) reads Historic Brawl's figures, carried (stated)"
+  }
+ },
+ "info": {
+  "competitive_brawl": {
+   "seen_99": 15.503446,
+   "opening_99": 6.794307,
+   "turns_bound": 9.003446,
+   "time_scale": 0.987909,
+   "status": "INFO: Competitive Brawl has no board"
+  },
+  "historic_opening_99": 6.935456
+ }
+}
