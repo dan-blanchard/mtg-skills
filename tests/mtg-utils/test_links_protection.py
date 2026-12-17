@@ -238,3 +238,13 @@ def test_a_delayed_triggers_it_is_the_object_it_watches():
         "yours",
         "triggered",
     )
+
+
+def test_a_granted_counter_on_target_reaches_the_creatures_its_text_names():
+    """Kira, Great Glass-Spinner, as the card pool prints it today: "Creatures you
+    control have 'Whenever this creature becomes the target of a spell or ability
+    for the first time each turn, counter that spell or ability.'" A group of
+    YOUR creatures, against anyone's aimed answer. (The review read the older
+    "Creatures have ...": the fix round found the pool's text names yours.)"""
+    link = _one("Kira, Great Glass-Spinner", "counter_on_target")
+    assert (link.protects, link.whose, link.aimed_by) == ("group", "yours", "anyone")
