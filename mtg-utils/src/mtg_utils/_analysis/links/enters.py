@@ -67,6 +67,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
     SELF_LEAVE_EVENTS,
     ability_cost,
+    combat_damage_hits_opponent,
     effect_owner_player_scope,
     effect_target_constraints,
     effect_targets,
@@ -414,8 +415,8 @@ class EnterLink:
     from_zone: str
     #: Whose that zone is: ``yours``, ``theirs`` (an opponent's), ``any`` (a
     #: graveyard of any player: "from a graveyard"), ``each`` (each player's own:
-    #: Living Death), by the shared filter reads (``reads.graveyard_recursion``'s
-    #: ``whose`` for a graveyard).
+    #: Living Death), ``owner_unread`` (:data:`OWNER_UNREAD`), by the shared
+    #: filter reads (``reads.graveyard_recursion``'s ``whose`` for a graveyard).
     zone_whose: str
     #: Whose control it enters under: ``you``, ``each`` (each player puts their own:
     #: CR 110.2a), ``other`` (another player: "under its owner's control" of a card
@@ -824,6 +825,29 @@ _OPPONENT_PLAYERS: frozenset[str] = frozenset({"Opponent", "TargetOpponent"})
 _YOU_PLAYERS: frozenset[object] = frozenset({None, "Controller", "You"})
 
 
+#: ``zone_whose`` where the graveyard's owner is not read (the coordinator's
+#: G205: the fix that reads it moved the commanders' need lists, so it is a
+#: scored slice of its own; until then the side is no fact).
+OWNER_UNREAD = "owner_unread"
+
+
+def _owner_unread(read: _Read, filt: object) -> bool:
+    """Whether a graveyard filter read as any graveyard names an owner the read
+    does not resolve: a player reference ("defending player's graveyard" —
+    Chorale of the Void: ``DefendingPlayer``), an ``And`` some of whose arms
+    name an owner (Spirit-Sister's Call's chosen card "in your graveyard"
+    beside its ``ParentTarget``), or none at all on a combat damage trigger of
+    yours, whose "that player's graveyard" phase v0.133.0 drops (Ink-Eyes,
+    Servant of Oni; ``reads.combat_damage_hits_opponent``; Teneb, the
+    Harvester's "from a graveyard" is caught too: the structure cannot tell
+    them apart)."""
+    owners = filter_owners(filt)
+    named = [o for o in owners if o is not None]
+    if named:
+        return bool(set(named) - {"You", "Opponent"}) or len(named) < len(owners)
+    return read.trigger is not None and combat_damage_hits_opponent(read.trigger)
+
+
 def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
     """Whose zone the card comes from."""
     if found.named_by in ("self", "linked", "holder"):
@@ -861,6 +885,8 @@ def _zone_whose(read: _Read, node: TypedMirrorNode, found: _Found) -> str:
         return "theirs" if player in _OPPONENT_PLAYERS else "any"
     hit = graveyard_recursion(node, whoever=True)
     if hit is not None and hit.whose:
+        if hit.whose == "any" and _owner_unread(read, hit.filter):
+            return OWNER_UNREAD
         return hit.whose
     if found.named_by == "trigger" and read.trigger is read.unit.node:
         # the card a trigger watched, by the shared read of the trigger's player

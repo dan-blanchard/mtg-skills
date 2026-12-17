@@ -91,6 +91,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
 from mtg_utils._analysis.links.enters import EnterLink, card_enter_links
 from mtg_utils._analysis.links.graveyard_impact import _held
 from mtg_utils._analysis.links.impact import (
@@ -150,6 +151,10 @@ NOT_AT_ARRIVAL = "unsized: a one-shot used at another moment than its card's arr
 EXILED_FIRST = "unsized: cards a move took to exile first (their graveyard unread)"
 OTHER_ZONE = "unsized: a graveyard or another zone (the other zone's supply unread)"
 NO_SIDE = "unsized: a graveyard the link names no side for"
+#: A graveyard whose owner the link facts do not read (``enters.OWNER_UNREAD``:
+#: "that player's", "defending player's", a chosen card "in your graveyard";
+#: the coordinator's G205, the fix a scored slice of its own).
+OWNER_UNREAD = "unsized: the graveyard's owner unread"
 NO_VIEW = "unsized: in no enters view"
 #: "All" or "any number of" cards from any graveyard: every graveyard's cards,
 #: which the design's B2 gives no reading for (its count is one graveyard's).
@@ -184,6 +189,7 @@ WORDS = (
     NOT_AT_ARRIVAL,
     EXILED_FIRST,
     OTHER_ZONE,
+    OWNER_UNREAD,
     NO_SIDE,
     ALL_GRAVEYARDS,
     NONCREATURE_PUT,
@@ -752,6 +758,8 @@ def link_word(link: EnterLink) -> str:
         return EXILED_FIRST
     if zones != {"graveyard"}:
         return OTHER_ZONE
+    if link.zone_whose == UNREAD_OWNER:
+        return OWNER_UNREAD
     if each and link.zone_whose != "each":
         return NO_SIDE
     if not each and link.zone_whose not in _ZONE_SIDES:

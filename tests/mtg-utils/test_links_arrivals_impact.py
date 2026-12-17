@@ -36,6 +36,7 @@ from mtg_utils._analysis.links.arrivals_impact import (
     NARROWING_UNREAD,
     NONCREATURE_PUT,
     ONCE,
+    OWNER_UNREAD,
     OPPOSING_BODIES,
     OWN_EXILE,
     TIMED,
@@ -353,6 +354,32 @@ def test_any_graveyard_pools_yours_and_each_opponents():
     limited = arrivals_impact._cap(card, LIMITED, "any", "start")(turn)[0]
     alone = arrivals_impact._cap(card, LIMITED, "yours", "start")(turn)[0]
     assert alone < limited
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "put target creature card from that player's graveyard" on a combat
+        # damage trigger (phase drops the owner): 0.2068 / 0.4177 as any before
+        "Ink-Eyes, Servant of Oni",
+        # "choose target permanent card in your graveyard": an And beside a
+        # ParentTarget, 0.4053 / 0.5361 as any before
+        "Spirit-Sister's Call",
+        # "put target creature card from defending player's graveyard"
+        "Chorale of the Void",
+    ],
+)
+def test_a_graveyard_whose_owner_is_unread_is_unsized(name):
+    """G205: "that player's", "defending player's" and a chosen card's "your"
+    graveyard were read as any graveyard; the fix that reads the owner moved
+    the commanders' need lists (a scored slice of its own), so until then the
+    link is 0 with its word, never every graveyard pooled."""
+    card = test_card(name)
+    assert OWNER_UNREAD in {link_word(lk) for lk in card_enter_links(card)}
+    for board in (LIMITED, COMMANDER):
+        got = arrivals(card, board)
+        assert got.events() == Events()
+        assert OWNER_UNREAD in {w for w, _unit in got.left}
 
 
 def _lifted(monkeypatch):
