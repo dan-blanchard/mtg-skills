@@ -155,7 +155,13 @@ Still open after the fix round, by card and field:
 - `who`: Thieving Skydiver's "attach it to this creature" reads who=unknown (phase writes the
   `Attach` target as `ParentTarget`, not `SelfRef`: a `misparsed_shapes` row); Bristly Bill,
   Spine Sower's "double the number of +1/+1 counters on each creature you control" reads
-  who=one (phase types the group as one object chosen on resolution).
+  who=one (phase types the group as one object chosen on resolution); Kalonian Hydra, Court
+  of Garenbrig and Hulk, Strongest There Is read one creature for their groups the same way.
+- the word against the fact: `link_word` gives a shrink, a protection grant and haste their
+  own word before "held unread" (Harald Unites the Elves; Jace, Reality Sculptor): a number
+  reads `held`, never the word.
+- `whose`: Tasha, Unholy Archmage's -2 ward on the creature put under your control reads
+  side=theirs, targeted.
 - left out: Broadcast Takeover's "they gain haste" on artifacts reads "lands on no creature"
   (`reads.filter_can_name_creature` on an artifact filter).
 - a token's boost: 26 played cards (0.15%) read "boost: a token's, unread" until the token's
