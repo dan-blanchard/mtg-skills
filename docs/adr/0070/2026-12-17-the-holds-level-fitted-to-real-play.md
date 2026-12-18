@@ -192,3 +192,25 @@ Brawl's 380, as slice L).
 - Scored by the coordinator, with slice L: the precon audit (held-out 20, Commander), the Brawl
   tune diffs and a Competitive Brawl tune (need pages); the removal floor question returns to
   the owner with the combined swaps (decision 46).
+
+## The Commander floor re-derived (the owner's decision 58)
+
+The owner's decision 58 (2026-12-18): re-set Commander's removal floor, keep Brawl's. The
+Commander floor (`COMMANDER.removal_floor`) is a stopgap DEFINED by the printed precons: the
+midpoint of the 22nd and the 23rd lowest of the 55 printed Commander precons' expected removals
+a game (unrounded removals x cards seen, the interaction row's own events), to two decimals, so
+that 22 of the 55 sit under it. It was 3.76 (2026-12-03, at 6449f81b). The hold lowers every
+removal figure to about 0.78 of what it was, which would have left 41 of 55 under 3.76.
+
+Re-derived by that same definition on this branch (39e8606be) with the saved script
+(`~/mtg/tuner-work/cause-graph/impact/floor-stopgap/hold-h/f1_floor_rows.py`, `rows-39e8606be.json`,
+`sorted-39e8606be.txt`): the 22nd lowest is Sliver Swarm (2.858129), the 23rd Sultai Arisen
+(2.876281), the midpoint 2.8672, so **2.87**; 22 of the 55 printed precons sit under it (the
+next lower and higher one-decimal values, 2.8 and 2.9, would leave 18 and 23 under). Known answer
+first: the same script on main's code (e810947ba) counts 25 of 55 under 3.76 (the 22nd and 23rd
+lowest there are Sliver Swarm 3.623762 and Desert Bloom 3.642095; `sorted-e810947ba-main.txt`):
+the count drifted from 22 at 6449f81b because other slices moved removal numbers since.
+
+The Brawl floor stays 2 (limited's, carried): its old numbers overstated what decks do.
+Tests that pinned the old floor or a deck's "cards short" of it moved to what the code now gives
+(`~/mtg/tuner-work/cause-graph/impact/brawl-hold/floor-reset.md`).

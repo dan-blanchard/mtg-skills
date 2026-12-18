@@ -4977,11 +4977,11 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
   and Omnath, Locus of Rage 0.66 against 1.19. That is the arithmetic of a six- or seven-drop
   with few turns left and a hand low on lands, not a fault; lands other cards put in are not
   counted, which understates landfall in a ramp deck.
-- **The Commander removal floor, re-derived** (2026-12-03, ADR-0070's amendment "the Commander
-  floor's stopgap"; `~/mtg/tuner-work/cause-graph/impact/floor-stopgap/`). `COMMANDER.removal_floor`
-  is 3.76, a stated stopgap: the level 22 of the 55 printed precons sit under on the removal
-  number at 6449f81b, as 22 sat under 5 when the floor was set. Re-derive it once the misread
-  slices settle: limited's win-rate curve re-read at its knee on the corrected number
+- **The Commander removal floor, still a stopgap** (2026-12-03; re-derived 2026-12-18 by its
+  own definition after the hold's level, 3.76 -> 2.87: ADR-0070's amendment "the hold's level
+  fitted to real play"; `~/mtg/tuner-work/cause-graph/impact/floor-stopgap/`).
+  `COMMANDER.removal_floor` stays a stated stopgap, the level 22 of the 55 printed precons sit
+  under. Still open: limited's win-rate curve re-read at its knee on the corrected number
   (`target_refit.py`), what the precons hold then, and the row's line (half a plain kill spell,
   `Board.removal_fraction`) re-read with it; the ten real-removal cards the count-once ceiling
   took out of the row are its test cards (General Kudro of Drannith, Skirsdag Flayer, Kiku,

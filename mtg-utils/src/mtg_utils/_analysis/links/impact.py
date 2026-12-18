@@ -2356,19 +2356,18 @@ COMMANDER = Board(
     ),
     your_greatest_power=(4.42,),
     all_greatest_power=(5.47,),
-    # STATED, a stopgap of 2026-12-03 (Dan's ruling: the floor goes back
-    # where it sat among the printed precons). It is anchored to 22 of the
-    # 55 printed Commander precons sitting under it on the removal number at
-    # 6449f81b, as 22 sat under 5 when the floor was set on 2026-11-28: the
-    # midpoint of the 22nd (Sultai Arisen, 3.753968) and the 23rd (Blood
-    # Rites, 3.760028) lowest, to two decimals (3.7 would leave 21 under,
-    # 3.8 would leave 23). Script and output:
-    # ~/mtg/tuner-work/cause-graph/impact/floor-stopgap/f1_floor_rows.py,
-    # rows-6449f81b.json and sorted-6449f81b.txt. Due to be re-derived once
-    # the misread slices settle (ADR-0070, "the Commander floor's stopgap";
-    # the backlog). Until 2026-12-03: 5, scaled (two for each of three
-    # opponents is six; the printed precons then held a median of about 5.6).
-    removal_floor=3.76,
+    # STATED, a stopgap DEFINED by the printed precons, re-derived on
+    # 2026-12-18 by its own definition after the hold's level (the owner's
+    # decision 58): 22 of the 55 printed Commander precons sit under it on the
+    # removal number at 39e8606be, the midpoint of the 22nd (Sliver Swarm,
+    # 2.858129) and the 23rd (Sultai Arisen, 2.876281) lowest, to two
+    # decimals (2.8 would leave 18 under, 2.9 would leave 23). Script and
+    # output: ~/mtg/tuner-work/cause-graph/impact/floor-stopgap/hold-h/
+    # (f1_floor_rows.py, rows-39e8606be.json, sorted-39e8606be.txt). History:
+    # 3.76 from 2026-12-03 (6449f81b: Sultai Arisen 3.753968 / Blood Rites
+    # 3.760028); until then 5, scaled (two for each of three opponents is
+    # six; the printed precons then held a median of about 5.6).
+    removal_floor=2.87,
 )
 
 #: The plain kill spell a removal line is a share of (:func:`plain_kill`):

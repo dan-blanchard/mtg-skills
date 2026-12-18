@@ -166,19 +166,21 @@ ONE_EACH = (
     "Beast Within",
 )
 
-# Four sweepers, Murder, Tragic Slip and Terminate: on Commander's board just at the
-# floor, by less than one removal card's worth (the row's card room is one). Before
-# the hold's level (slice H) three sweepers, Murder and Tragic Slip did that (3.76 to
-# 3.79 events); they now read 2.78, so Toxic Deluge and Terminate were added
-# (3.7676 events, seven cards, the row's minimum seven).
-AT_FLOOR = (  # LOGIC CHANGED: hold's level (slice H)
+# Two sweepers, Cyclonic Rift, Murder, Tragic Slip, Terminate, Doom Blade and Infernal
+# Grasp: on Commander's board just at the floor, by less than a Murder-for-Shock swap's
+# worth (0.016) and less than one removal card's worth (the row's card room is one). At
+# the Commander floor of 3.76 four sweepers, Murder, Tragic Slip, Toxic Deluge and
+# Terminate did that (3.7676 events, seven cards); with the floor re-derived (2.87, the
+# owner's decision 58) this set does (2.878 events, eight cards).
+AT_FLOOR = (  # LOGIC CHANGED: the Commander floor re-derived (decision 58)
     "Damn",
     "Wrath of God",
-    "Day of Judgment",
+    "Cyclonic Rift",
     "Murder",
     "Tragic Slip",
-    "Toxic Deluge",
     "Terminate",
+    "Doom Blade",
+    "Infernal Grasp",
 )
 
 
@@ -351,11 +353,10 @@ def test_an_over_full_wipe_row_trims_no_sweeper_under_the_floor(monkeypatch):
             "Shock",
             "Boseiju, Who Endures",
             "Otawara, Soaring City",
-            # LOGIC CHANGED: hold's level (slice H): the eighteen read twenty
-            # cards short of the row's minimum (min 20, 18 held), so Terminate and
-            # Cyclonic Rift were added (min 18, 20 held, 3.408 events without Damn)
-            "Terminate",
-            "Cyclonic Rift",
+            # LOGIC CHANGED: the Commander floor re-derived (decision 58): with
+            # the floor at 2.87, Terminate and Cyclonic Rift (added after the
+            # hold's level) are dropped again: the eighteen cards read 3.545
+            # events, 2.694 without Damn, under the floor, and over the row's minimum
         )
     ]
     budgets = _rows(classes)

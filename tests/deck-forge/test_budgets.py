@@ -635,9 +635,9 @@ def test_on_commanders_board_the_interaction_row_is_a_floor_in_events():
 
 
 def test_a_printed_precon_against_the_stopgap_and_five():
-    """The Commander floor's stopgap (Dan's ruling, 2026-12-03; ADR-0070): the
-    floor sits where 22 of the 55 printed precons fall under it, as 22 fell
-    under five when it was set. Abzan Armor's removal expected about 4.2
+    """The Commander floor's stopgap (Dan's ruling, 2026-12-03; ADR-0070; re-derived
+    2026-12-18, decision 58): the floor sits where 22 of the 55 printed precons
+    fall under it, as 22 fell under five when it was set. Abzan Armor's removal expected about 4.2
     removals a game (its ten removal cards' 22.41 times the 0.188 of a
     100-card deck a game sees, by hand at 6449f81b), past the stopgap with one
     to spare. Since Slaughter the Strong reads what real players lost to it
@@ -686,14 +686,14 @@ def test_a_printed_precon_against_the_stopgap_and_five():
         / 100
     )
     assert now["events"] == int(events * 10) / 10
-    # LOGIC CHANGED: hold's level (slice H): the ten read 15.77, about 2.96
-    # removals a game (19.75 and 3.71 before), no longer just under the stopgap
-    # but five cards short of it (it was one), and eleven short of the old five
-    # (it was seven)
-    assert 2.95 < events < COMMANDER.removal_floor
+    # LOGIC CHANGED: the Commander floor re-derived (decision 58): the ten read
+    # 15.77, about 2.96 removals a game, which the floor of 2.87 now puts just
+    # past (it was five cards short of 3.76): at the floor, no card short
+    # (deviation -5 and min current + 5 before), and eleven short of the old five
+    assert COMMANDER.removal_floor < events < 3.0
     assert now["current"] == len(suite)
-    assert now["deviation"] == -5
-    assert now["min"] == now["current"] + 5
+    assert now["deviation"] == 0
+    assert now["min"] == now["current"]
     # Under the old floor of five the same deck is shorter still.
     before = row(replace(COMMANDER, removal_floor=5.0))
     assert before["deviation"] == -11
