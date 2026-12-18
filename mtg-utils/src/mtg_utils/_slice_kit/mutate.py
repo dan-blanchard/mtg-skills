@@ -68,6 +68,11 @@ def mutate(
     if not tests or not (patch or (sed and file)):
         say("need --tests and (--patch | --sed with --file)")
         return SETUP_FAILED
+    if file is not None and (
+        Path(file).is_absolute() or ".." in Path(file).parts or not str(file).strip()
+    ):
+        say(f"REFUSED: --file {file} must be a path inside the repo (relative, no ..)")
+        return SETUP_FAILED
     if gitutil.is_worktree(src) or Path(src).is_dir():
         git_repo, ref = Path(src), "HEAD"
     else:
@@ -93,6 +98,9 @@ def mutate(
                 return SETUP_FAILED
         else:
             target = s / str(file)
+            if not target.resolve().is_relative_to(s.resolve()):
+                say(f"REFUSED: --file {file} resolves outside the scratch copy")
+                return SETUP_FAILED
             if not target.is_file():
                 say(f"no {file} in the tree")
                 return SETUP_FAILED

@@ -30,10 +30,14 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   seeded random 10. `census --dumps <A> <B>` does it over two proof-kit dumps, from the
   `family_values` table of a dump of the kit from 2026-12-17 (and the five-family `cells`).
 - `mutate <src> (--patch F.diff | --sed EXPR --file PATH) --tests "..."`: applies a change in
-  a scratch copy and runs the tests: FAILED tests, or `SURVIVED`.
+  a scratch copy and runs the tests: FAILED tests, or `SURVIVED`. `--file` is relative to the
+  repo root; an absolute path, a `..` or a path resolving outside the scratch copy is refused
+  (exit 2), and only the scratch copy is ever changed.
 - `pre-review <head> <base> --slice slice.toml`: the mechanical pre-review; see below.
 - `repin <worktree> --marker "..."`: rewrites failing tests' expected values from the code's
-  real values, keeping each test's form; lists what it cannot; `--dry-run`, `--rounds N`.
+  real values, keeping each test's form; lists what it cannot; `--dry-run`, `--rounds N`. It
+  runs the WORKTREE's own code (`<worktree>/mtg-utils/src` first on the path), never that of
+  the checkout the kit runs from.
 - `tune-diff <A> <B> <deck.json>`: the tuner's swaps on one deck at two commits, by the
   scoring kit's machinery (its lock, its private cache); about five minutes; never run in a test.
 - `rebase <worktree> [pattern]`: replays a slice on main, keeping both sides of a conflict in

@@ -467,6 +467,32 @@ def test_a_test_failing_unmutated_is_marked_and_a_bad_request_is_refused(tmp_pat
         assert said
 
 
+def test_mutate_refuses_a_file_outside_the_scratch_copy_and_leaves_it_alone(tmp_path):
+    repo = make_repo(tmp_path / "repo", TINY)
+    outside = tmp_path / "escape" / "x.txt"
+    outside.parent.mkdir()
+    outside.write_text("ORIGINAL\n")
+    before = outside.read_bytes()
+    real = repo / "mtg-utils/src/tiny.py"
+    real_before = real.read_bytes()
+    for bad in (str(outside), "../../escape/x.txt", "mtg-utils/../../../escape/x.txt"):
+        said: list[str] = []
+        rc = mutate.mutate(
+            tmp_path / "root",
+            REPO,
+            str(repo),
+            tests="test_tiny.py",
+            sed="s/ORIGINAL/MUTATED/",
+            file=bad,
+            say=said.append,
+        )
+        assert rc == 2
+        assert len(said) == 1
+        assert "REFUSED" in said[0]
+        assert outside.read_bytes() == before
+        assert real.read_bytes() == real_before
+
+
 # ------------------------------------------------------------------ repin
 REPIN_TESTS = """
 import pytest
