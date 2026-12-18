@@ -186,3 +186,20 @@ def test_an_attached_link_the_number_does_not_size_reads_nothing_with_its_word(
     got = bi.boosted(testkit.test_card(name), board)
     assert text in got.words
     assert all(not p.value for p in got.parts if p.word == text)
+
+
+@pytest.mark.parametrize(
+    ("board", "bonesplitter_asked"),
+    [(LIMITED, 0.5553), (COMMANDER, 0.5130)],
+)
+def test_the_equips_mana_prices_the_cheapest_equip_of_several(
+    board, bonesplitter_asked
+):
+    """Commander's Plate prints "Equip commander {3}" and "Equip {5}": the cheapest
+    is taken, {3}. The asked mana is the same sum over the equips' turns as
+    Bonesplitter's "Equip {1}" with its cost tripled: 3 x 0.5553 = 1.6659 on
+    limited, 3 x 0.5130 = 1.5390 on Commander. Excludes: the dearest equip ({5},
+    5 x Bonesplitter's) 2.7765 / 2.5650; the two equips summed ({8}) 4.4424 /
+    4.1040."""
+    got = bi.boosted(testkit.test_card("Commander's Plate"), board)
+    assert _between(got.asked, 3 * bonesplitter_asked)
