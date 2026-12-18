@@ -10,6 +10,7 @@ merge proof. It reads private data and never runs in CI on real data.
     slice-kit census <A> <B> [--family F] [--board B]       # what moved between two trees
     slice-kit census --dumps <A> <B> [--family F] [--played]  # ... between two proof-kit dumps
     slice-kit mutate <src> (--patch F | --sed EXPR --file PATH) --tests "..."
+    slice-kit pre-review <head> <base> --slice slice.toml   # exit 3: SEND BACK
     slice-kit repin <worktree> --marker "..."               # test values after a board input moved
     slice-kit tune-diff <A> <B> <deck.json>                 # the tuner's swaps on one deck, two commits
     slice-kit rebase <worktree> [pattern] | keep-both <file>
@@ -36,6 +37,7 @@ from mtg_utils._slice_kit import (
     declaration,
     gitutil,
     mutate,
+    prereview,
     rebase,
     roots,
     values,
@@ -147,6 +149,34 @@ def cmd_mutate(a: argparse.Namespace) -> int:
         patch=Path(a.patch).resolve() if a.patch else None,
         sed=a.sed,
         file=a.file,
+    )
+
+
+def cmd_pre_review(a: argparse.Namespace) -> int:
+    root = _root(a)
+    slice_file = (
+        Path(a.slice) if a.slice else (Path(a.out) / "slice.toml" if a.out else None)
+    )
+    if slice_file is None or not slice_file.is_file():
+        raise KitError(
+            "REFUSED: no declaration: give --slice <slice.toml> (slice-kit init writes one)"
+        )
+    decl = declaration.load(slice_file)
+    pool_file = None
+    with contextlib.suppress(KitError):  # no pool: the census is NOT CHECKED, said so
+        pool_file = _pool(a)
+    return prereview.run(
+        gitutil.checkout(),
+        root,
+        a.head,
+        a.base,
+        decl,
+        family=a.family,
+        board=a.board,
+        pool=pool_file,
+        sample=a.sample,
+        seed=a.seed,
+        out=a.out,
     )
 
 
@@ -280,6 +310,20 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--tests", required=True)
     _common(p)
     p.set_defaults(func=cmd_mutate)
+
+    p = sub.add_parser(
+        "pre-review", help="the mechanical pre-review (exit 3: SEND BACK)"
+    )
+    p.add_argument("head", help="a worktree directory or a commit")
+    p.add_argument("base")
+    p.add_argument("--slice", help="the declaration (default <out>/slice.toml)")
+    p.add_argument("--family")
+    p.add_argument("--board")
+    p.add_argument("--sample", type=int, default=0)
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--out")
+    _common(p, pool=True)
+    p.set_defaults(func=cmd_pre_review)
 
     p = sub.add_parser(
         "repin", help="bring failing test values up to date, keeping each form"
