@@ -94,3 +94,19 @@ def test_x_targets_read_as_one_with_their_word():
         assert got.tapped == pytest.approx(want, abs=TOL)
         assert ta.X_TARGETS in got.words
         assert got.tapped_status == "stated"
+
+
+def test_a_condition_the_tap_waits_on_is_read_from_the_terms_record():
+    """Aetherstorm Roc: "you may pay {E}{E}. If you do, ... tap up to one target
+    creature defending player controls": the tap is conditional (``terms.conditional``,
+    an "if you do" after a payment), so its use is held to one (the count-once
+    ceiling takes the reading with fewer uses), at the board's condition value, and
+    the limited figure is STATED, not measured. Hand values:
+    ``fix-round/hand_fix.py`` (every opponent's board: fix 6 reads one)."""
+    (link,) = _links("Aetherstorm Roc")
+    assert link.conditional
+    for board, want in zip(BOARDS, (0.2776, 0.1828, 0.2968), strict=True):
+        got = _parts("Aetherstorm Roc", board)
+        assert got.tapped == pytest.approx(want, abs=TOL)
+        assert got.tapped_status == "stated"
+        assert f"{ta.COUNTED_ONCE}: a condition" in got.words

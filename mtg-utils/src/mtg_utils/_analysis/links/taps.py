@@ -46,7 +46,6 @@ from mtg_utils._analysis.links import terms
 from mtg_utils._analysis.links.boosts import (
     BoostLink,
     _bearer_side,
-    _conditional,
     _object,
     _record_facts,
     _with_use_facts,
@@ -190,7 +189,7 @@ class TapLink:
     #: The bearer it taps is one the same card takes control of (a
     #: ``ChangeController`` modification on the attached object).
     stolen: bool = False
-    #: The tap's ability states a condition (``boosts._conditional``).
+    #: The tap's ability states a condition (:func:`_stated_condition`).
     conditional: bool = False
     #: The ability unit (``<tree name>|<index>``) and its ability key
     #: (``deaths.ability_key``).
@@ -411,7 +410,7 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
                 and effect_targets_object(unit.node, node, unit, obj),
                 granted=id(node) in granted,
                 stolen=stolen and facts["who"] == "bearer",
-                conditional=_conditional(unit, node),
+                conditional=_stated_condition(tree, node),
                 **facts,
                 **{
                     **_record_facts(tree, node),
@@ -420,6 +419,19 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
             )
         )
     return out
+
+
+def _stated_condition(tree: ConceptTree, node: object) -> bool:
+    """Whether a condition gates the tap, on the tap's own terms record
+    (``terms.conditional``, as the other families read it): an open condition, or
+    an "if you do" after an option or a payment ("you may pay {E}{E}. If you do,
+    tap ...", Aetherstorm Roc)."""
+    found = terms.site(tree, node)
+    if found is None:
+        return False
+    rec = terms.resolved(found.record, "you")
+    site = found if rec is found.record else replace(found, record=rec)
+    return terms.conditional(site)
 
 
 def _decided(tree: ConceptTree, node: object) -> bool:
