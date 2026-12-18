@@ -137,10 +137,12 @@ slice declares it moves; empty means none); `scored` (a scoring run is needed); 
   declaration's `moves` does not name.
 - (c) a changed file under `mtg_utils/data/` whose sha256 no test pins.
 - (d) the slice reads files git does not track: files in the head WORKTREE that are
-  untracked or ignored and sit under a directory the diff touches, or are named by a path
+  untracked or ignored and sit DIRECTLY in a directory the diff touches (not below it), or are named by a path
   string in an added line (a test's `Path("...")`, a `SHA256SUMS` line), build artefacts
   aside (`__pycache__`, `.venv`, `*.egg-info`, `.ruff_cache`, `.pytest_cache`,
-  `node_modules`). The repo ignores `*.json` and `.claude/`, so a test can pass on the
+  `node_modules`, and files ending `.lock`, `.pkl`, `.pyc`). A file in a touched directory that
+  is older than the base commit and that no added line names is a `LOOK` pointer (a leftover),
+  not a hard finding; one an added line names is hard whatever its age. The repo ignores `*.json` and `.claude/`, so a test can pass on the
   builder's disk and fail in a clean checkout. A head given as a commit has no disk: the
   section says `NOT CHECKED`.
 

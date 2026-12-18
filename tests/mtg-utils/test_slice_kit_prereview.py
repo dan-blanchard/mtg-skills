@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -75,6 +76,9 @@ def scenario(tmp_path: Path, head_files: dict[str, str], **run_kw):
     for rel, text in disk.items():  # present on the builder's disk, git's rules decide
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(text)
+    for rel, secs in run_kw.pop("age", {}).items():  # older than the base commit
+        t = (repo / rel).stat().st_mtime - secs
+        os.utime(repo / rel, (t, t))
     if run_kw.pop("track_disk", False):
         git(repo, "add", "-f", *disk)
         git(repo, "commit", "-q", "--amend", "--no-edit")
@@ -488,3 +492,53 @@ def test_finding_d_a_head_given_as_a_commit_says_not_checked(tmp_path):
     assert "NOT CHECKED: the head is a commit, not a worktree" in report
     assert "(d) untracked files: the head is a commit" in report
     assert not first.startswith("SEND BACK")
+
+
+def test_finding_c_lock_pkl_and_pyc_files_beside_a_touched_file_are_artefacts(tmp_path):
+    code, _first, report, _ = untracked_scenario(
+        tmp_path,
+        disk={
+            "tests/mtg-utils/card_snapshot.json.lock": "x",
+            "tests/mtg-utils/rules.pkl": "x",
+            "tests/mtg-utils/mod.pyc": "x",
+        },
+    )
+    assert code == 0
+    assert "none: every file" in report
+
+
+def test_finding_c_only_files_directly_in_a_touched_directory_are_scanned(tmp_path):
+    code, _first, report, _ = untracked_scenario(
+        tmp_path, disk={"tests/mtg-utils/deeper/case.json": "{}\n"}
+    )
+    assert code == 0
+    assert "none: every file" in report
+
+
+def test_finding_c_an_old_leftover_in_a_touched_directory_is_a_look_not_hard(tmp_path):
+    # aged past the base commit's date by the scenario's hook
+    code, first, report, _ = untracked_scenario(
+        tmp_path,
+        disk={"tests/mtg-utils/leftover.txt": "x\n"},
+        age={"tests/mtg-utils/leftover.txt": 10**7},
+    )
+    assert code == 0
+    assert not first.startswith("SEND BACK")
+    assert "leftover.txt (under a touched directory, older than the base" in report
+    assert "LOOK: 1 untracked file(s) older than the base" in report
+    assert "LOOK" in report
+
+
+def test_finding_c_a_path_a_new_test_names_is_hard_even_when_old(tmp_path):
+    named = {
+        TEST: BASE_TEST
+        + "\n\ndef test_reads():\n    assert Path('data/z.json').read_text()\n"
+    }
+    code, _first, report, _ = untracked_scenario(
+        tmp_path,
+        named,
+        disk={"data/z.json": "{}\n"},
+        age={"data/z.json": 10**7},
+    )
+    assert code == 3
+    assert "data/z.json (named in tests/mtg-utils/test_fake.py)" in report

@@ -15,8 +15,10 @@ reads first:
 (c) a changed file under ``mtg_utils/data/`` whose sha256 no test pins.
 (d) the slice reads files git does not track: files of the head WORKTREE (not a bare
     commit: then the section says NOT CHECKED) that are untracked or ignored and sit under
-    a directory the diff touches, or that a path string in an added line names (a test's
-    ``Path("...")``, a ``SHA256SUMS`` line), build artefacts aside. The repo ignores
+    a directory the diff touches (directly in it, not below), or that a path string in an added
+    line names (a test's ``Path("...")``, a ``SHA256SUMS`` line), build artefacts aside (a
+    cache, ``*.lock``, ``*.pkl``, ``*.pyc``). One older than the base commit that no added
+    line names is a LOOK pointer, not a hard finding. The repo ignores
     ``*.json`` and ``.claude/``; a test can pass on the builder's disk and fail in a clean
     checkout.
 
@@ -905,6 +907,9 @@ def sec6(base, head, files, numstat):
 ARTEFACTS = re.compile(
     r"(^|/)(__pycache__|\.venv|[^/]*\.egg-info|\.ruff_cache|\.pytest_cache|node_modules|\.DS_Store|\.mypy_cache|\.coverage)(/|$)"
 )
+# build leftovers of a touched directory's own files (a lock, a pickle, bytecode); a path an
+# added line names is still read whatever its suffix
+ARTEFACT_FILES = re.compile(r"\.(lock|pkl|pyc)$")
 READ_SUFFIXES = (".py", ".sh", ".toml", ".txt", ".md", ".yml", ".yaml", ".cfg")
 QUOTED_PATH = re.compile(r"""["']([^"'\s{}]+\.[A-Za-z0-9]{1,8})["']""")
 SUMS_LINE = re.compile(r"^[0-9a-fA-F]{32,}\s+\*?(\S+)\s*$")
@@ -916,24 +921,19 @@ def _wt_git(wt, *a):
     return r.stdout
 
 
-def _files_in(wt, entry):
-    """The files an untracked or ignored entry stands for (a collapsed directory walked)."""
-    p = wt / entry
-    if entry.endswith("/"):
-        return [
-            str(q.relative_to(wt))
-            for q in sorted(p.rglob("*"))
-            if q.is_file() and not ARTEFACTS.search(str(q.relative_to(wt)))
-        ]
-    return [entry]
+def _glob_escape(d):
+    return "".join("\\" + c if c in "*?[\\" else c for c in d)
 
 
 def untracked_files(wt, base, head, files):
     """Files of the head WORKTREE that git does not track and the slice reads: those
-    under a directory the diff touches, and those a path string in an added line names."""
+    directly in a directory the diff touches (not below it), and those a path string in an
+    added line names. -> path -> (why, hard): a file in a touched directory that is older
+    than the base commit and that no added line names is a leftover, a LOOK pointer."""
     wt = Path(wt)
     dirs = sorted({str(Path(f).parent) for f in files if str(Path(f).parent) != "."})
     found = {}
+    base_date = int(_wt_git(wt, "log", "-1", "--format=%ct", base).strip() or 0)
     if dirs:
         for flag in ("--others", "--others --ignored"):
             out = _wt_git(
@@ -941,15 +941,26 @@ def untracked_files(wt, base, head, files):
                 "ls-files",
                 "-z",
                 "--exclude-standard",
-                "--directory",
                 *flag.split(),
                 "--",
-                *dirs,
+                *(f":(glob){_glob_escape(d)}/*" for d in dirs),
             )
             for e in out.split("\0"):
-                if e and not ARTEFACTS.search(e):
-                    for f in _files_in(wt, e):
-                        found.setdefault(f, "under a touched directory")
+                if not e or ARTEFACTS.search(e) or ARTEFACT_FILES.search(e):
+                    continue
+                try:
+                    old = (wt / e).stat().st_mtime < base_date
+                except OSError:
+                    continue
+                found.setdefault(
+                    e,
+                    (
+                        "under a touched directory, older than the base commit"
+                        if old
+                        else "under a touched directory",
+                        not old,
+                    ),
+                )
     named = {}
     for f in files:
         if not f.endswith(READ_SUFFIXES) and "SUMS" not in Path(f).name:
@@ -973,7 +984,7 @@ def untracked_files(wt, base, head, files):
         )
         for cand, why in named.items():
             if cand not in tracked and not ARTEFACTS.search(cand):
-                found.setdefault(cand, why)
+                found[cand] = (why, True)
     tracked_now = (
         set(_wt_git(wt, "ls-files", "-z", "--cached", "--", *found).split("\0"))
         if found
@@ -992,23 +1003,30 @@ def sec7(base, head, files, out, wt):
             "NOT CHECKED: files git does not track",
         ]
         return L, "NOT CHECKED", "the head is a commit"
-    miss = untracked_files(wt, base, head, files)
-    if not miss:
+    found = untracked_files(wt, base, head, files)
+    miss = {k: why for k, (why, hard) in found.items() if hard}
+    old = {k: why for k, (why, hard) in found.items() if not hard}
+    if not found:
         L += [
-            "none: every file under a touched directory or named by an added line is tracked",
+            "none: every file directly in a touched directory or named by an added line is tracked",
             "",
             "PASS: nothing the slice reads is untracked",
         ]
         return L, "PASS", ""
     (out / "untracked.txt").write_text(
-        "\n".join(f"{k}\t{v}" for k, v in miss.items()) + "\n"
+        "\n".join(f"{k}\t{why}" for k, (why, _hard) in found.items()) + "\n"
     )
     L += [
-        f"{len(miss)} file(s) present in the worktree, not tracked by git (untracked.txt):"
+        f"{len(found)} file(s) present in the worktree, not tracked by git (untracked.txt):"
     ]
-    L += [f"- {k} ({v})" for k, v in list(miss.items())[:UNTRACKED_SHOWN]]
-    if len(miss) > UNTRACKED_SHOWN:
-        L.append(f"- ... and {len(miss) - UNTRACKED_SHOWN} more")
+    shown = [(k, v) for k, v in {**miss, **old}.items()]
+    L += [f"- {k} ({v})" for k, v in shown[:UNTRACKED_SHOWN]]
+    if len(shown) > UNTRACKED_SHOWN:
+        L.append(f"- ... and {len(shown) - UNTRACKED_SHOWN} more")
+    if not miss:
+        msg = f"{len(old)} untracked file(s) older than the base commit sit in a touched directory (leftovers?)"
+        L += ["", f"LOOK: {msg}"]
+        return L, "LOOK", msg
     HARD.append(
         f"(d) the slice reads files git does not track: {len(miss)} ("
         + ", ".join(list(miss)[:3])
@@ -1017,7 +1035,8 @@ def sec7(base, head, files, out, wt):
     )
     L += [
         "",
-        f"HARD: {len(miss)} untracked or ignored file(s) a clean checkout would lack",
+        f"HARD: {len(miss)} untracked or ignored file(s) a clean checkout would lack"
+        + (f"; {len(old)} older leftover(s) listed too" if old else ""),
     ]
     return L, "HARD", f"{len(miss)} untracked files"
 
