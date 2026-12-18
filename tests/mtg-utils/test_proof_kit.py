@@ -41,7 +41,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 WORKER_SCRIPTS = (
     "poolall.py", "facts.py", "lanesall.py", "tablescan.py", "linkvals.py", "poolx.py",
-    "needs.py", "needs_merge.py", "needs_quick.py", "coverage.py",
+    "needs.py", "needs_merge.py", "needs_quick.py", "coverage.py", "values.py",
 )  # fmt: skip
 FAIL_FAST = (
     'import sys\nsys.exit("FAIL-FAST: a test reached a worker without asking for the '
@@ -193,6 +193,11 @@ def make_dump(
     done: bool = True,
     srchash: str = "S1",
     tier_b: bool = True,
+    family_values: dict[str, list] | None = None,
+    with_values: bool = True,
+    registry_facts: bool = True,
+    boost_link: dict | None = None,
+    values_errors: dict[str, list] | None = None,
 ) -> Path:
     """A finished full dump of the kit's shapes, three fictional cards."""
     d.mkdir(parents=True, exist_ok=True)
@@ -214,11 +219,34 @@ def make_dump(
                 "body": [],
                 "waits": [],
                 "labels": [bool(vals[n]), False, False, [], []],
+                **(
+                    {
+                        "boost": [boost_link] if boost_link and vals[n] else [],
+                        "protection": [],
+                    }
+                    if registry_facts
+                    else {}
+                ),
             }
         )
     with gzip.open(d / "facts.jsonl.gz", "wt") as fh:
         for r in facts:
             fh.write(json.dumps(r, sort_keys=True) + "\n")
+    if with_values:
+        with gzip.open(d / "values.jsonl.gz", "wt") as fh:
+            for n in CARDS:
+                rows = (family_values or {}).get(n, [])
+                fh.write(
+                    json.dumps(
+                        {
+                            "name": n,
+                            "rows": rows,
+                            "errors": (values_errors or {}).get(n, []),
+                        },
+                        sort_keys=True,
+                    )
+                    + "\n"
+                )
     lanes = {
         n: {
             "signals": ["removal|theirs||high|destroy"] if vals[n] else [],
@@ -331,6 +359,210 @@ def test_verdict_a_moved_value_is_tuner_read(tmp_path):
     assert "theirs on 1 cards" in out[-1]
     assert "events on 1 cards" in out[-1]
     assert "need pages (Commander board): 0 in order, 1 in values" in out[-1]
+
+
+# ------------------------------------------------------------------ the family values (values.jsonl.gz)
+
+
+def _fig(family: str, part: str, value: float, **kw) -> list:
+    """One ROW of ``workers/values.py``: [board, family, part, unit, value, status, info,
+    words]."""
+    return [
+        kw.get("board", "limited"),
+        family,
+        part,
+        kw.get("unit", "mana"),
+        value,
+        kw.get("status", "measured"),
+        kw.get("info", False),
+        kw.get("words", ""),
+    ]
+
+
+def _word(family: str, word: str, board: str = "limited") -> list:
+    return [board, family, "", "", None, "", False, word]
+
+
+def _fv_line(out: list[str]) -> str:
+    (line,) = (x for x in out if x.startswith("FAMILY VALUES"))
+    return line
+
+
+def test_family_values_nothing_moved_prints_none(tmp_path):
+    rows = {CARDS[0]: [_fig("mana", "made", 1.0), _word("boosts", "no number yet")]}
+    a = make_dump(tmp_path / "a", family_values=rows)
+    b = make_dump(tmp_path / "b", family_values=rows)
+    out = run_verdict(a, b)
+    assert "FAMILY VALUES: cards differing 0; none;" in _fv_line(out)
+    assert out[-1] == "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+
+
+@pytest.mark.parametrize(
+    ("after", "counted"),
+    [
+        ([_fig("mana", "made", 2.0)], "moved 1"),
+        ([_fig("mana", "made", 1.0), _fig("mana", "extra", 3.0)], "gained a figure 1"),
+        ([], "lost a figure 1"),
+        ([_fig("mana", "made", 1.0, status="stated")], "changed status 1"),
+        ([_fig("mana", "made", 1.0, words="a word")], "changed word 1"),
+    ],
+)
+def test_family_values_each_kind_of_move_is_counted_and_never_tuner_read(
+    tmp_path, after, counted
+):
+    a = make_dump(tmp_path / "a", family_values={CARDS[0]: [_fig("mana", "made", 1.0)]})
+    b = make_dump(tmp_path / "b", family_values={CARDS[0]: after})
+    out = run_verdict(a, b)
+    line = _fv_line(out)
+    assert "cards differing 1; mana 1 cards" in line
+    assert counted in line
+    assert "printed, not counted again" in line
+    # the VERDICT line's rule is unchanged: nothing here is a number the tuner reads
+    assert out[-1] == "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+
+
+def test_family_values_a_changed_unsized_word_is_a_changed_word(tmp_path):
+    a = make_dump(tmp_path / "a", family_values={CARDS[1]: [_word("boosts", "x")]})
+    b = make_dump(tmp_path / "b", family_values={CARDS[1]: [_word("boosts", "y")]})
+    assert "boosts 1 cards, 0 cells (changed word 1)" in _fv_line(run_verdict(a, b))
+
+
+def test_family_values_a_dump_without_the_file_is_not_compared(tmp_path):
+    a = make_dump(tmp_path / "a", with_values=False)
+    b = make_dump(tmp_path / "b")
+    out = run_verdict(a, b)
+    assert "not in base (a dump made before kit v2): not compared" in _fv_line(out)
+    assert out[-1] == "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+    c = make_dump(tmp_path / "c", with_values=False)
+    both = run_verdict(a, c)
+    assert "NOT CHECKED" in _fv_line(both)
+    assert "family values" in both[-1].split("NOT CHECKED")[-1]
+
+
+def test_family_values_a_raising_readout_is_counted_not_invalid(tmp_path):
+    a = make_dump(tmp_path / "a")
+    b = make_dump(tmp_path / "b", values_errors={CARDS[2]: ["limited: ERR boom"]})
+    out = run_verdict(a, b)
+    assert "cards whose readout raised: base 0, head 1" in _fv_line(out)
+    assert not out[-1].startswith("VERDICT: PROOF NOT VALID")
+
+
+def test_family_values_different_card_lists_are_not_valid(tmp_path):
+    a = make_dump(tmp_path / "a")
+    b = make_dump(tmp_path / "b")
+    with gzip.open(b / "values.jsonl.gz", "wt") as fh:
+        fh.write(json.dumps({"name": "Other", "rows": [], "errors": []}) + "\n")
+    assert "family values card lists differ" in run_verdict(a, b)[-1]
+
+
+def test_a_boost_link_fact_is_printed_and_never_tuner_read(tmp_path):
+    link = {"kind": "'counter'", "held": "True"}
+    a = make_dump(tmp_path / "a", boost_link=link)
+    b = make_dump(tmp_path / "b", boost_link={**link, "held": "False"})
+    out = run_verdict(a, b)
+    (facts,) = (x for x in out if x.startswith("LINK FACTS"))
+    assert "boost 1" in facts
+    assert out[-1] == "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+
+
+def test_cmp_facts_lists_a_moved_boost_field(tmp_path, capsys):
+    from mtg_utils._proof_kit.cmp import cmp
+
+    link = {"kind": "'counter'", "held": "True"}
+    a = make_dump(tmp_path / "a", boost_link=link)
+    b = make_dump(tmp_path / "b", boost_link={**link, "held": "False"})
+    cmp("facts", str(a / "facts.jsonl.gz"), str(b / "facts.jsonl.gz"))
+    out = capsys.readouterr().out
+    assert "FIELD boost.held: 1 cards" in out
+    old = make_dump(tmp_path / "c", registry_facts=False)
+    cmp("facts", str(old / "facts.jsonl.gz"), str(b / "facts.jsonl.gz"))  # no KeyError
+
+
+def test_a_registry_fact_one_side_lacks_is_not_compared_not_invalid(tmp_path):
+    a = make_dump(tmp_path / "a", registry_facts=False)
+    b = make_dump(tmp_path / "b", boost_link={"kind": "'counter'"})
+    out = run_verdict(a, b)
+    (facts,) = (x for x in out if x.startswith("LINK FACTS"))
+    assert "not compared (held on one side only): boost, protection" in facts
+    assert out[-1] == "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+
+
+def test_a_fact_row_with_a_key_nobody_knows_is_not_valid(tmp_path):
+    a, b = make_dump(tmp_path / "a"), make_dump(tmp_path / "b")
+    for d in (a, b):
+        with gzip.open(d / "facts.jsonl.gz", "rt") as fh:
+            rows = [json.loads(x) for x in fh]
+        with gzip.open(d / "facts.jsonl.gz", "wt") as fh:
+            for r in rows:
+                fh.write(json.dumps({**r, "zzz": []}, sort_keys=True) + "\n")
+    assert "facts: 6 rows" in run_verdict(a, b)[-1]
+
+
+def test_the_values_worker_rows_and_a_family_added_to_the_registry(monkeypatch):
+    """The worker's rows are the readout's, one per figure, and a family declared in the
+    registry appears with no change to the worker (a fake one is added here)."""
+    import importlib.util
+
+    from mtg_utils import testkit
+    from mtg_utils._analysis.links import families as fm
+    from mtg_utils._analysis.links.impact import BOARDS as IM_BOARDS
+
+    path = kit_dump.HERE / "workers" / "values.py"
+    spec = importlib.util.spec_from_file_location("proof_kit_values_worker", path)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    card = testkit.test_card("Llanowar Elves")
+    row = mod.card_row(card, IM_BOARDS)
+    assert row["errors"] == []
+    assert {r[0] for r in row["rows"]} == set(IM_BOARDS)
+    mana = [r for r in row["rows"] if r[1] == "mana" and r[4] is not None]
+    assert mana
+    assert all(len(r) == 8 and type(r[4]) is float and r[5] for r in mana)
+    assert json.loads(json.dumps(row, sort_keys=True)) == row
+    # a family the registry gains: one figure and one word, rows with no kit change
+    fake = fm.Family(
+        "zzfake",
+        label="fake family",
+        built=lambda _card, _side: [types.SimpleNamespace(unit="")],
+        counted=lambda _card, _side: [],
+        read=lambda _c, _b, _d: (
+            fm.Figure("only", 2.5, "fake units", "measured", ("INFO: shown only",)),
+        ),
+        units=("fake units",),
+    )
+    monkeypatch.setattr(fm, "FAMILIES", (*fm.FAMILIES, fake))
+    got = mod.card_row(card, {"limited": IM_BOARDS["limited"]})
+    fakes = [r for r in got["rows"] if r[1] == "fake family"]
+    assert fakes == [
+        ["limited", "fake family", "only", "fake units", 2.5, "measured", True,
+         "INFO: shown only"]
+    ]  # fmt: skip
+
+
+def test_the_values_worker_writes_a_word_row_for_a_family_with_no_figure():
+    import importlib.util
+
+    from mtg_utils._analysis import value_readout as vr
+
+    path = kit_dump.HERE / "workers" / "values.py"
+    spec = importlib.util.spec_from_file_location("proof_kit_values_worker2", path)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    readout = vr.CardReadout(
+        "X",
+        "limited",
+        (vr.FamilyReadout("boosts", (), ("w1", "w2")),),
+        "c",
+        (),
+    )
+    assert mod.figure_rows(readout) == [
+        ["limited", "boosts", "", "", None, "", False, "w1"],
+        ["limited", "boosts", "", "", None, "", False, "w2"],
+    ]
 
 
 @pytest.mark.parametrize(
@@ -839,6 +1071,7 @@ def fake_kit(tmp_path, monkeypatch):
         "tablescan.py",
         "linkvals.py",
         "poolx.py",
+        "values.py",
         "needs.py",
         "needs_merge.py",
         "coverage.py",
@@ -859,6 +1092,7 @@ FULL = (
     "scan.json",
     "linkvals.jsonl.gz",
     "poolx.json",
+    "values.jsonl.gz",
     "needs.json.gz",
     "needs-brawl.json.gz",
 )
@@ -907,6 +1141,7 @@ def test_a_quick_mode_dump_never_writes_done(fake_kit, tmp_path):
     assert kit_dump.dump(source, out, cache, "quick") == 0
     assert not (out / "DONE").exists()
     assert not (out / "poolx.json").exists()
+    assert (out / "values.jsonl.gz").exists()  # the values are in a quick dump too
     assert not (out / "needs.json.gz").exists()
 
 
@@ -918,6 +1153,19 @@ def test_a_failed_step_writes_no_done(fake_kit, tmp_path, monkeypatch):
     assert not (out / "DONE").exists()
     assert not (out / "facts.jsonl.gz").exists()
     assert (out / "poolx.json").exists()  # the next step of its track still ran
+
+
+def test_a_failed_values_step_writes_no_done_in_a_full_or_quick_dump(
+    fake_kit, tmp_path, monkeypatch
+):
+    source, cache = fake_kit
+    monkeypatch.setenv("FAKE_FAIL", "values.py")
+    for mode in ("", "quick"):
+        out = tmp_path / f"out{mode}"
+        assert kit_dump.dump(source, out, cache, mode) == kit_dump.FAILED
+        assert not (out / "DONE").exists()
+        assert not (out / "values.jsonl.gz").exists()
+        assert (out / "facts.jsonl.gz").exists()  # the steps before it ran
 
 
 def test_the_dump_refusals(fake_kit, tmp_path, capsys):
@@ -1198,6 +1446,73 @@ def test_duck_build_and_its_round_trip_proof(tmp_path):
     )
     assert q.returncode == 0, q.stderr
     assert "9" in q.stdout  # three cards on three boards
+
+
+@pytest.mark.skipif(
+    importlib.util.find_spec("duckdb") is None
+    or importlib.util.find_spec("pyarrow") is None,
+    reason="duckdb and pyarrow are not this package's dependencies (ADR-0072)",
+)
+def test_duck_holds_the_family_values_and_the_registry_facts(tmp_path):
+    """The table of figures and the boost facts come back byte for byte (the round-trip
+    proof), and one example query over the table answers."""
+    rows = {
+        CARDS[0]: [
+            _fig("mana", "made", 1.5, info=True, words="INFO: made"),
+            _fig("removal", "theirs", 0.25, status="stated"),
+            _word("boosts", "no number yet"),
+        ],
+        CARDS[1]: [],
+    }
+    d = make_dump(
+        tmp_path / "dump",
+        family_values=rows,
+        boost_link={"kind": "'counter'", "held": "True", "count": "3"},
+        values_errors={CARDS[2]: ["limited: ERR boom", "brawl: ERR bang"]},
+    )
+    duck = REPO / "mtg-utils" / "src" / "mtg_utils" / "_proof_kit" / "duck"
+    env = {**os.environ}
+    for script in ("duck_build.py", "duck_proof.py"):
+        done = subprocess.run(
+            [sys.executable, str(duck / script), str(d)],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+    q = subprocess.run(
+        [
+            sys.executable,
+            str(duck / "duck_query.py"),
+            str(d),
+            (
+                "SELECT family, count(*) AS n, sum(value) AS total FROM "
+                "family_values WHERE NOT info GROUP BY family ORDER BY family"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert q.returncode == 0, q.stderr
+    assert "removal" in q.stdout
+    assert "mana" not in q.stdout  # its only row is INFO: the query leaves it out
+    links = subprocess.run(
+        [
+            sys.executable,
+            str(duck / "duck_query.py"),
+            str(d),
+            "SELECT count(*) AS n FROM links WHERE family = 'boost'",
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert links.returncode == 0, links.stderr
+    assert "1" in links.stdout
 
 
 def test_the_quick_dump_refusals(fake_kit, tmp_path, capsys):
@@ -1551,7 +1866,8 @@ def test_kithash_covers_what_can_change_a_dumps_bytes_only():
     names = [p.name for p in kit_dump.STAMPED]
     assert names == [
         "poolall.py", "facts.py", "lanesall.py", "tablescan.py", "linkvals.py",
-        "poolx.py", "needs.py", "needs_merge.py", "needs_quick.py", "dump.py",
+        "poolx.py", "needs.py", "needs_merge.py", "needs_quick.py", "values.py",
+        "dump.py",
         "quick.py",
     ]  # fmt: skip
     for safety in ("_kit_guard.py", "cache.py", "lock.py", "cleanup.py", "adopt.py"):
@@ -2170,3 +2486,360 @@ def test_baseline_refuses_a_root_holding_the_real_cache(fake_kit, tmp_path, caps
     assert baseline(repo, sha, home, cache) == kit_dump.REFUSED
     assert "holds the real cache" in capsys.readouterr().err
     assert _listing(home) == before
+
+
+# ------------------------------------------------------------------ the gate and the land
+COVERAGE_TEXT = """## Coverage (the played pool: 100 cards)
+| pool | covered | the land drop | partly | unread | other |
+|---|---|---|---|---|---|
+| nonland, cards (80) | 29.2% (23) | 0.0% (0) | 10.0% (8) | 60.8% (49) | 0.0% (0) |
+| nonland, play-weighted | 35.5% | 0.0% | 9.0% | 55.5% | 0.0% |
+
+## Against the other dump
+covered +1
+"""
+CI_TEXT = "All checks passed!\n" + "".join(
+    f"1200 passed in 9s\n== {s} done\n" for s in kit_score.SUITES
+)
+
+
+class FakeMachine:
+    """Hooks for a gate that touches nothing: records every call in order."""
+
+    def __init__(self, tmp_path: Path, **kw) -> None:
+        from mtg_utils._proof_kit import gate as kit_gate
+
+        self.calls: list = []
+        self.kw = kw
+        self.dump_attempts = 0
+        self.slept: list[float] = []
+        self.hooks = kit_gate.Hooks(
+            freeze=self.freeze,
+            dump=self.dump,
+            run=self.run,
+            ci=self.ci,
+            sleep=self.slept.append,
+            now=lambda: "NOW",
+            free=lambda: "30Gi",
+            tree_hash=lambda _w: kw.get("tree", "S1"),
+            main_short=lambda _repo: "deadbee",
+        )
+        self.plan = kit_gate.Plan(
+            head="abc123",
+            outputs=tmp_path / "out",
+            baseline=make_dump(tmp_path / "base"),
+            repo=tmp_path / "repo",
+            review_copy=tmp_path / "review",
+            pool=tmp_path / "pool.csv",
+            **kw.get("plan", {}),
+        )
+
+    def freeze(self, copy, head):
+        self.calls.append(("freeze", copy.name, head))
+        return self.kw.get("freeze", True)
+
+    def dump(self, head, out):
+        self.calls.append(("dump", head))
+        self.dump_attempts += 1
+        fail = self.kw.get("dump_fail", 0)
+        if self.dump_attempts <= self.kw.get("locked", 0):
+            raise kit_lock.LockTimeout("held by another run")
+        if self.dump_attempts <= fail:
+            make_dump(out, done=False)
+            return 1
+        make_dump(out, **self.kw.get("dump_args", {}))
+        return 0
+
+    def run(self, cmd, cwd, log, env=None):
+        which = cmd[3] if cmd[2] == "proof-kit" else cmd[2]
+        self.calls.append(
+            ("run", which, cwd.parts[-2:], (env or {}).get("PYTHONHASHSEED"))
+        )
+        log.write_text(COVERAGE_TEXT if which == "coverage" else "done\n")
+        return self.kw.get("run_rc", {}).get(which, 0)
+
+    def ci(self, tree, log):
+        self.calls.append(("ci", tree.name))
+        log.write_text(self.kw.get("ci_text", CI_TEXT))
+
+
+def test_the_gate_runs_every_step_in_order_and_saves_text_and_json(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, plan={"score": ("N1", "N0")})
+    said: list[str] = []
+    assert kit_gate.gate(m.plan, m.hooks, said.append) == 0
+    assert [c[:2] for c in m.calls] == [
+        ("freeze", "review"),
+        ("dump", "abc123"),
+        ("run", "coverage-rows"),
+        ("run", "coverage"),
+        ("ci", "review"),
+        ("run", "precon-score"),
+    ]
+    # the slice's own kit, in the frozen copy's mtg-utils, for the coverage steps
+    assert m.calls[2][2] == ("review", "mtg-utils")
+    assert m.calls[3][3] == "0"  # PYTHONHASHSEED, as the script ran it
+    out = tmp_path / "out"
+    text = (out / "coordinator-gate-abc123.txt").read_text().splitlines()
+    assert text[0].startswith("# coordinator's merge gate for abc123 on main deadbee")
+    assert text[-1] == "## done NOW"
+    assert "dump rc=0 (tries 1)" in text
+    assert "verdict rc=0" in text
+    assert any(
+        x.endswith("VERDICT: nothing the tuner reads moved (no scoring run needed)")
+        for x in text
+    )
+    assert any(x.startswith("FAMILY VALUES") or ":FAMILY VALUES" in x for x in text)
+    assert "dump SRCHASH S1" in text
+    assert "coverage-rows rc=0" in text
+    assert "ci rc=0" in text
+    for f in ("verdict-abc123.txt", "coverage-abc123.txt", "ci-abc123.log",
+              "coverage-rows-abc123.log", "precon-quick-N1.log"):  # fmt: skip
+        assert (out / f).exists(), f
+    doc = json.loads((out / "gate-abc123.json").read_text())
+    assert set(doc) >= {"head", "ok", "exit", "failed_step", "baseline", "steps",
+                        "verdict", "coverage", "ci", "source_stamp", "main"}  # fmt: skip
+    assert doc["ok"] is True
+    assert doc["failed_step"] is None
+    assert [s["name"] for s in doc["steps"]] == [
+        "dump", "verdict", "source stamp", "coverage rows", "coverage", "ci",
+        "precon-score",
+    ]  # fmt: skip
+    assert all(set(s) == {"name", "rc", "seconds", "lines"} for s in doc["steps"])
+    v = doc["verdict"]
+    assert v["proof_valid"] is True
+    assert v["nothing_the_tuner_reads_moved"] is True
+    assert v["tuner_read_moved"] is False
+    assert v["verdict_line"].startswith("VERDICT: nothing the tuner reads moved")
+    assert v["family_values"][0].startswith("FAMILY VALUES: cards differing 0")
+    assert doc["coverage"]["headline"]["nonland, play-weighted"]["covered"] == "35.5%"
+    assert doc["coverage"]["headline"]["nonland, cards (80)"]["covered"] == "29.2% (23)"
+    assert doc["ci"]["passed"] == [1200] * len(kit_score.SUITES)
+    assert doc["ci"]["failed"] == []
+    assert doc["source_stamp"]["same"] is True
+    assert any(s.startswith("dump rc=0") for s in said)
+
+
+def test_the_gate_refuses_a_copy_it_cannot_freeze_and_a_missing_baseline(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, freeze=False)
+    said: list[str] = []
+    assert kit_gate.gate(m.plan, m.hooks, said.append) == kit_gate.REFUSED
+    assert said == [f"cannot freeze {m.plan.review_copy} at abc123"]
+    assert [c[0] for c in m.calls] == ["freeze"]
+    assert not (tmp_path / "out").exists()
+    m2 = FakeMachine(tmp_path / "two")
+    m2.plan.baseline = tmp_path / "no-such-baseline"
+    assert kit_gate.gate(m2.plan, m2.hooks, said.append) == kit_gate.REFUSED
+    assert m2.calls == []  # nothing frozen, nothing dumped
+
+
+def test_the_gate_waits_out_a_held_lock_and_says_so(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, locked=2)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == 0
+    assert m.slept == [kit_gate.RETRY_SLEEP, kit_gate.RETRY_SLEEP]
+    text = (tmp_path / "out" / "coordinator-gate-abc123.txt").read_text()
+    assert "dump try 1 lock: held by another run" in text
+    assert "dump try 2 lock: held by another run" in text
+    assert "dump rc=0 (tries 3)" in text
+
+
+def test_the_gate_gives_up_after_its_tries(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, locked=99, plan={"tries": 3})
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == kit_gate.FAILED
+    assert m.dump_attempts == 3
+    doc = json.loads((tmp_path / "out" / "gate-abc123.json").read_text())
+    assert doc["failed_step"] == "dump"
+    assert doc["ok"] is False
+    assert [c[0] for c in m.calls] == ["freeze", "dump", "dump", "dump"]
+
+
+def test_a_dump_that_failed_after_stamping_is_not_retried_and_stops_the_gate(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, dump_fail=1)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == kit_gate.FAILED
+    assert m.dump_attempts == 1
+    assert m.slept == []
+    out = tmp_path / "out"
+    text = (out / "coordinator-gate-abc123.txt").read_text().splitlines()
+    assert "dump rc=1 (tries 1)" in text
+    assert "## FAILED at step dump: the gate stopped" in text
+    assert text[-1] == "## done NOW"  # the file still ends as a finished gate's does
+    assert not (out / "verdict-abc123.txt").exists()  # no later step ran
+    assert [c[0] for c in m.calls] == ["freeze", "dump"]
+
+
+@pytest.mark.parametrize(
+    ("kw", "failed"),
+    [
+        ({"tree": "OTHER"}, "source stamp"),
+        ({"run_rc": {"coverage-rows": 1}}, "coverage rows"),
+        ({"run_rc": {"coverage": 2}}, "coverage"),
+        ({"ci_text": "1 failed, 3 passed in 2s\n"}, "ci"),
+        ({"ci_text": CI_TEXT + "Would reformat: a.py\n"}, "ci"),
+        ({"run_rc": {"precon-score": 1}, "plan": {"score": ("N1", "N0")}}, "precon-score"),
+    ],
+)  # fmt: skip
+def test_a_failed_step_stops_the_gate_and_names_itself(tmp_path, kw, failed):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, **kw)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == kit_gate.FAILED
+    out = tmp_path / "out"
+    doc = json.loads((out / "gate-abc123.json").read_text())
+    assert doc["failed_step"] == failed
+    assert doc["steps"][-1]["name"] == failed  # nothing ran after it
+    text = (out / "coordinator-gate-abc123.txt").read_text().splitlines()
+    assert f"## FAILED at step {failed}: the gate stopped" in text
+    assert text[-1] == "## done NOW"
+
+
+def test_a_verdict_that_reads_proof_not_valid_ends_the_gate_with_three(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, dump_args={"kithash": "K2"})
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == kit_gate.NOT_VALID
+    doc = json.loads((tmp_path / "out" / "gate-abc123.json").read_text())
+    assert doc["verdict"]["proof_valid"] is False
+    assert [s["name"] for s in doc["steps"]][-1] == "ci"  # every step ran
+    assert doc["failed_step"] is None
+
+
+def test_a_tuner_read_move_is_a_field_not_a_failure(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, dump_args={"values": {CARDS[0]: 2.0}})
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == 0
+    v = json.loads((tmp_path / "out" / "gate-abc123.json").read_text())["verdict"]
+    assert v["tuner_read_moved"] is True
+    assert v["proof_valid"] is True
+
+
+class FakeLand:
+    def __init__(self, tmp_path: Path, trees=None, **kw) -> None:
+        from mtg_utils._proof_kit import gate as kit_gate
+
+        self.calls: list = []
+        self.kw = kw
+        self.root = tmp_path / "root"
+        (self.root / "baselines" / "old-tree").mkdir(parents=True)
+        self.out = tmp_path / "out"
+        make_dump(self.out / "gate-dump-abc123")
+        (self.out / "coverage-abc123.txt").write_text(COVERAGE_TEXT)
+        self.kept = tmp_path / "kept"
+        self.trees = trees or {"HEAD": "T1", "abc123": "T1"}
+        self.hooks = kit_gate.LandHooks(
+            tree_of=lambda _repo, rev: self.trees.get(rev, ""),
+            clone=self.clone,
+            sync=lambda _repo: self.call("sync", 0),
+            register=lambda: self.call("register", self.kw.get("register", 0)),
+            duck_build=lambda p: self.call("duck", self.kw.get("duck", 0), p.name),
+            remove=lambda t: self.call("remove", 0, t),
+            say=lambda _s: None,
+        )
+
+    def call(self, name, rc, *arg):
+        self.calls.append((name, *arg))
+        return rc
+
+    def clone(self, src, dst):
+        self.calls.append(("clone", src.name, dst.name))
+        shutil.copytree(src, dst)
+
+    def land(self, **kw):
+        from mtg_utils._proof_kit import gate as kit_gate
+
+        return kit_gate.land(
+            "abc123",
+            self.out,
+            repo=self.out,
+            root=self.root,
+            coverage_kept=self.kept,
+            hooks=self.hooks,
+            **kw,
+        )
+
+
+def test_land_refuses_unless_main_holds_the_gated_trees_source(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    ld = FakeLand(tmp_path, trees={"HEAD": "T2", "abc123": "T1"})
+    assert ld.land() == kit_gate.REFUSED
+    assert ld.calls == []  # nothing copied, registered or removed
+    assert (ld.out / "gate-dump-abc123").is_dir()
+    assert not (ld.root / "baselines" / "T2").exists()
+    gone = FakeLand(tmp_path / "x", trees={"HEAD": "", "abc123": ""})
+    assert gone.land() == kit_gate.REFUSED
+
+
+def test_land_refuses_a_baseline_that_exists_and_a_missing_dump(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    ld = FakeLand(tmp_path)
+    (ld.root / "baselines" / "T1").mkdir()
+    assert ld.land() == kit_gate.REFUSED
+    assert ld.calls == []
+    nodump = FakeLand(tmp_path / "y")
+    shutil.rmtree(nodump.out / "gate-dump-abc123")
+    assert nodump.land() == kit_gate.REFUSED
+
+
+def test_land_copies_registers_builds_and_removes_only_what_it_is_told(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    ld = FakeLand(tmp_path)
+    (ld.root / "baselines" / "keep-me").mkdir()
+    assert ld.land(remove=["old-tree"]) == kit_gate.OK
+    assert [c[0] for c in ld.calls] == ["clone", "sync", "register", "duck", "remove"]
+    assert ld.calls[-1] == ("remove", "old-tree")
+    assert ld.calls[3] == ("duck", "T1")
+    assert (ld.root / "baselines" / "T1" / "DONE").exists()  # the dump is the baseline
+    assert not (ld.out / "gate-dump-abc123").exists()  # moved, not copied twice
+    assert (ld.kept / "coverage-T1.txt").read_text() == COVERAGE_TEXT
+    assert (ld.root / "baselines" / "keep-me").is_dir()  # never named: never touched
+
+
+def test_land_names_a_baseline_by_its_folder_too(tmp_path):
+    ld = FakeLand(tmp_path)
+    assert ld.land(remove=[str(ld.root / "baselines" / "old-tree")]) == 0
+    assert ld.calls[-1] == ("remove", "old-tree")
+
+
+@pytest.mark.parametrize(
+    ("kw", "stops_before"),
+    [({"register": 1}, "duck"), ({"duck": 1}, "remove")],
+)
+def test_land_stops_at_a_failed_step_and_removes_nothing(tmp_path, kw, stops_before):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    ld = FakeLand(tmp_path, **kw)
+    assert ld.land(remove=["old-tree"]) == kit_gate.FAILED
+    assert stops_before not in [c[0] for c in ld.calls]
+    assert "remove" not in [c[0] for c in ld.calls]
+
+
+def test_the_cli_takes_the_gate_and_the_land():
+    from mtg_utils.proof_kit import parser
+
+    a = parser().parse_args(
+        ["gate", "abc", "/o", "/b", "--score", "N2", "N1", "--review-copy", "/r"]
+    )
+    assert (a.head, a.outputs, a.baseline, a.score, a.review_copy) == (
+        "abc", "/o", "/b", ["N2", "N1"], "/r",
+    )  # fmt: skip
+    b = parser().parse_args(["land", "abc", "/o", "--remove", "x", "--remove", "y"])
+    assert (b.head, b.outputs, b.remove) == ("abc", "/o", ["x", "y"])
+
+
+def test_every_heavy_gate_command_runs_the_slices_own_kit_for_coverage():
+    """The coverage steps are the frozen copy's own ``proof-kit`` (its registry rows)."""
+    text = (kit_dump.HERE / "gate.py").read_text()
+    assert '"coverage-rows"' in text
+    assert "mu,\n" in text  # run in the copy's mtg-utils

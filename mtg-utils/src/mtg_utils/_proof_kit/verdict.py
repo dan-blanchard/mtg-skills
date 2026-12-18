@@ -71,6 +71,70 @@ FACT_KEYS = {
     "mana",
     "waits",
 }
+# facts the registry gives (``workers/facts.py``): a side may hold them or not (a tree
+# without the family, or a dump of an older kit); a key held on one side only is
+# "not compared", never a difference and never invalid
+OPTIONAL_FACT_KEYS = {"boost", "protection"}
+VALUES_FILE = "values.jsonl.gz"
+
+
+def _figure_cells(rows):
+    """One card's rows of one family: ``{(board, part, unit, n): (value, status, info,
+    words)}`` for the figures (``n``: the figure's place among equals, so a repeated
+    part still compares) and the set of ``(board, word)`` the family leaves at 0."""
+    seen = collections.Counter()
+    cells, left = {}, set()
+    for board, _fam, part, unit, value, status, info, words in rows:
+        if value is None:
+            left.add((board, words))
+            continue
+        key = (board, part, unit)
+        cells[(*key, seen[key])] = (value, status, info, words)
+        seen[key] += 1
+    return cells, left
+
+
+def family_values(ra, rb):
+    """The FAMILY VALUES comparison of two dumps' ``values.jsonl.gz`` rows (lists of the
+    per-card lines, same cards in the same order): per family, the cards that moved, the
+    cells that moved, the figures gained or lost, the statuses and the words that changed,
+    and the cards whose readout raised on either side."""
+    per = collections.defaultdict(lambda: collections.defaultdict(set))
+    cells_moved = collections.Counter()
+    errors = {"base": set(), "head": set()}
+    for x, y in zip(ra, rb, strict=True):
+        n = x["name"]
+        for side, row in (("base", x), ("head", y)):
+            if row["errors"]:
+                errors[side].add(n)
+        by = {}
+        for side, row in (("a", x), ("b", y)):
+            fams = collections.defaultdict(list)
+            for r in row["rows"]:
+                fams[r[1]].append(r)
+            by[side] = fams
+        for fam in sorted(set(by["a"]) | set(by["b"])):
+            ca, la = _figure_cells(by["a"].get(fam, ()))
+            cb, lb = _figure_cells(by["b"].get(fam, ()))
+            for key in set(ca) | set(cb):
+                if key not in cb:
+                    per[fam]["lost a figure"].add(n)
+                    cells_moved[fam] += 1
+                elif key not in ca:
+                    per[fam]["gained a figure"].add(n)
+                    cells_moved[fam] += 1
+                else:
+                    (va, sa, _ia, wa), (vb, sb, _ib, wb) = ca[key], cb[key]
+                    if va != vb:
+                        per[fam]["moved"].add(n)
+                        cells_moved[fam] += 1
+                    if sa != sb:
+                        per[fam]["changed status"].add(n)
+                    if wa != wb:
+                        per[fam]["changed word"].add(n)
+            if la != lb:
+                per[fam]["changed word"].add(n)
+    return per, cells_moved, errors
 
 
 def verdict(base: str, head: str) -> None:
@@ -185,18 +249,20 @@ def verdict(base: str, head: str) -> None:
     rb = [json.loads(l) for l in gzip.open(f"{B}/facts.jsonl.gz", "rt")]
     if [r["name"] for r in ra] != [r["name"] for r in rb]:
         invalid.append("facts card lists differ")
-    short = sum(set(r) != FACT_KEYS for r in ra + rb)
+    short = sum(set(r) - OPTIONAL_FACT_KEYS != FACT_KEYS for r in ra + rb)
     if short:
         invalid.append(
             f"facts: {short} rows (both sides counted) lack a field this script expects, or carry one it does not know"
         )
     fam = collections.defaultdict(set)
     bad = collections.Counter()
+    not_compared = set()  # optional fact keys one side holds and the other does not
     for x, y in zip(ra, rb):
-        if set(x) != set(y):
+        if set(x) - OPTIONAL_FACT_KEYS != set(y) - OPTIONAL_FACT_KEYS:
             invalid.append(
                 f"facts keys differ on {x['name']}: {sorted(set(x) ^ set(y))}"
             )
+        not_compared |= (set(x) ^ set(y)) & OPTIONAL_FACT_KEYS
         for side, row in (("base", x), ("head", y)):
             for k, v in row.items():
                 if (
@@ -205,7 +271,7 @@ def verdict(base: str, head: str) -> None:
                     and v[:5] in ("LOOSE", "ERR ")
                 ):
                     bad[(side, k)] += 1
-        for k in set(x) & set(y):
+        for k in set(x) & set(y):  # a key on one side only is not compared
             if k in ("name", "legal"):
                 if x[k] != y[k]:
                     invalid.append(f"{k} differs on {x['name']}")
@@ -225,6 +291,11 @@ def verdict(base: str, head: str) -> None:
         f"LINK FACTS: cards differing {len(allc)}; "
         + (", ".join(f"{k} {len(v)}" for k, v in sorted(fam.items())) or "none")
         + f"; loose or errored: {dict(bad) or 0}"
+        + (
+            f"; not compared (held on one side only): {', '.join(sorted(not_compared))}"
+            if not_compared
+            else ""
+        )
     )
     if bad:
         invalid.append(f"loose or errored links: {dict(bad)}")
@@ -324,6 +395,48 @@ def verdict(base: str, head: str) -> None:
         if lbad:
             invalid.append(f"loose or errored link values: {dict(lbad)}")
         del la, lb
+
+    # the value readout's rows (values.py): every family's figures, one row per figure
+    def values_rows(side):
+        return [json.loads(l) for l in gzip.open(f"{side}/{VALUES_FILE}", "rt")]
+
+    if on_both(VALUES_FILE):
+        print(f"FAMILY VALUES: not in {missing(VALUES_FILE)}: NOT CHECKED")
+        not_checked.append(
+            f"family values ({VALUES_FILE}, dumps of the kit from kit v3)"
+        )
+    elif missing(VALUES_FILE):
+        print(
+            f"FAMILY VALUES: not in {missing(VALUES_FILE)}: not compared (no difference)"
+        )
+    else:
+        va_rows, vb_rows = values_rows(A), values_rows(B)
+        if [r["name"] for r in va_rows] != [r["name"] for r in vb_rows]:
+            invalid.append("family values card lists differ")
+            va_rows = vb_rows = []
+        fper, fcells, ferrs = family_values(va_rows, vb_rows)
+        allf = (
+            set().union(*(s for d in fper.values() for s in d.values()))
+            if fper
+            else set()
+        )
+        parts = []
+        for fam in sorted(fper):
+            moved = set().union(*fper[fam].values())
+            what = ", ".join(f"{k} {len(v)}" for k, v in sorted(fper[fam].items()))
+            parts.append(f"{fam} {len(moved)} cards, {fcells[fam]} cells ({what})")
+        print(
+            f"FAMILY VALUES: cards differing {len(allf)}; "
+            + ("; ".join(parts) or "none")
+            + f"; cards whose readout raised: base {len(ferrs['base'])}, head "
+            f"{len(ferrs['head'])} (every family's figures, the five families the "
+            "lines above count among them: printed, not counted again; the tuner "
+            "never reads the readout)"
+        )
+        for fam in sorted(fper):
+            moved = sorted(set().union(*fper[fam].values()))
+            print(f"  {fam}: {moved[:25]}{' ...' if len(moved) > 25 else ''}")
+        del va_rows, vb_rows
 
     a, b = json.load(open(f"{A}/lanes.json")), json.load(open(f"{B}/lanes.json"))
     if set(a) != set(b):

@@ -57,7 +57,15 @@ def cmp(mode: str, A: str, B: str) -> None:  # noqa: N803 - the script's names
                 for k, v in row.items():
                     if isinstance(v, str) and v[:5] in ("LOOSE", "ERR "):
                         loose[(side, k)] += 1
-            for fam in ("leave", "death", "draw", "mana", "body"):
+            for fam in (
+                "leave",
+                "death",
+                "draw",
+                "mana",
+                "body",
+                # the registry's families (facts.py): compared where both dumps hold them
+                *(k for k in ("boost", "protection") if k in x and k in y),
+            ):
                 p, q = x[fam], y[fam]
                 if p == q:
                     continue

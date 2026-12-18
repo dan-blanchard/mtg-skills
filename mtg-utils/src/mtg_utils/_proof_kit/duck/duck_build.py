@@ -50,6 +50,7 @@ DUMP_FILES = (
     "needs-brawl.json.gz",
     "linkvals.jsonl.gz",
     "poolx.json",
+    "values.jsonl.gz",
     "MADE",
 ) + STAMPS
 NEED_FILES = {"commander": "needs.json.gz", "historic_brawl": "needs-brawl.json.gz"}
@@ -115,6 +116,9 @@ FACT_ROW_KEYS = {
     "labels",
 }
 FAMILIES = ("leave", "death", "draw", "mana", "body")
+# the registry's families (``workers/facts.py``): a dump made before them has no such key
+OPTIONAL_FACT_FAMILIES = ("boost", "protection")
+VALUES_ROW_KEYS = {"name", "rows", "errors"}
 LEAVE_LABELS = ("removes", "sweeps", "makes_you_sacrifice")
 CARD_LABELS = ("is_removal", "is_sweep", "is_sacrifice_outlet")
 LANE_KEYS = {"signals", "cc", "tuner"}
@@ -550,15 +554,17 @@ def build(d, out):
 
     # facts.jsonl.gz -> links, waits, labels, labels_outlet_links, labels_payoff_waits
     link_recs, wait_recs, out_recs, pay_recs, label_rows = [], [], [], [], []
+    fact_registry: set[str] = set()
     for line_no, line in enumerate(gzip.open(f"{d}/facts.jsonl.gz", "rt")):
         r = json.loads(line)
-        if set(r) != FACT_ROW_KEYS:
+        if set(r) - set(OPTIONAL_FACT_FAMILIES) != FACT_ROW_KEYS:
             stop(f"facts: line {line_no} holds keys {sorted(r)}")
         n = r["name"]
         c = cards.setdefault(n, {"name": n})
         c["facts_line"] = line_no
         c["facts_legal"] = r["legal"]
-        for fam in FAMILIES:
+        fact_registry |= set(r) & set(OPTIONAL_FACT_FAMILIES)
+        for fam in FAMILIES + tuple(k for k in OPTIONAL_FACT_FAMILIES if k in r):
             v = r[fam]
             if isinstance(v, str):
                 errors.append(
@@ -691,6 +697,13 @@ def build(d, out):
             pa.field("n_present", pa.int64()),
             pa.field("n_none", pa.int64()),
         ],
+    )
+    meta.append(
+        {
+            "name": "facts.registry",
+            "value": json.dumps(sorted(fact_registry)),
+            "raw": None,
+        }
     )
     meta.append(
         {
@@ -912,6 +925,98 @@ def build(d, out):
     del lv
     say("link_values")
 
+    # the value readout (values.py): values.jsonl.gz -> family_values (one row per figure or
+    # per word a family leaves at 0, in the card's order), errors -> dump_errors
+    fv = {
+        c: []
+        for c in (
+            "name",
+            "ord",
+            "board",
+            "family",
+            "part",
+            "unit",
+            "value",
+            "status",
+            "info",
+            "words",
+        )
+    }
+    if os.path.exists(f"{d}/values.jsonl.gz"):
+        for line_no, line in enumerate(gzip.open(f"{d}/values.jsonl.gz", "rt")):
+            r = json.loads(line)
+            if set(r) != VALUES_ROW_KEYS:
+                stop(f"values: line {line_no} holds keys {sorted(r)}")
+            n = r["name"]
+            c = cards.setdefault(n, {"name": n})
+            c["values_line"] = line_no
+            for i, x in enumerate(r["rows"]):
+                if not (
+                    isinstance(x, list)
+                    and len(x) == 8
+                    and all(type(y) is str for y in (*x[:4], x[5], x[7]))
+                    and type(x[6]) is bool
+                    and (x[4] is None or type(x[4]) is float)
+                ):
+                    stop(f"values: {n} row {i} {x!r:.80}")
+                for col, val in zip(
+                    (
+                        "board",
+                        "family",
+                        "part",
+                        "unit",
+                        "value",
+                        "status",
+                        "info",
+                        "words",
+                    ),
+                    x,
+                    strict=True,
+                ):
+                    fv[col].append(val)
+                fv["name"].append(n)
+                fv["ord"].append(i)
+            for i, e in enumerate(r["errors"]):
+                if type(e) is not str:
+                    stop(f"values: {n} error {i} is not a string")
+                errors.append(
+                    {
+                        "name": n,
+                        "file": "values.jsonl.gz",
+                        "field": str(i),
+                        "message": e,
+                    }
+                )
+        meta.append(
+            {
+                "name": "values.lines",
+                "value": str(sum(1 for c in cards.values() if "values_line" in c)),
+                "raw": None,
+            }
+        )
+        meta.append({"name": "values", "value": "dumped", "raw": None})
+    else:
+        meta.append({"name": "values", "value": "not dumped", "raw": None})
+    create(
+        con,
+        "family_values",
+        fv,
+        [
+            pa.field("name", s_),
+            pa.field("ord", pa.int32()),
+            pa.field("board", s_),
+            pa.field("family", s_),
+            pa.field("part", s_),
+            pa.field("unit", s_),
+            pa.field("value", pa.float64()),
+            pa.field("status", s_),
+            pa.field("info", pa.bool_()),
+            pa.field("words", s_),
+        ],
+    )
+    del fv
+    say("family_values")
+
     # cards
     schema = [
         pa.field("name", pa.string()),
@@ -940,6 +1045,7 @@ def build(d, out):
         pa.field("legal_in", pa.list_(pa.string())),
         pa.field("restricted_in", pa.list_(pa.string())),
         pa.field("linkvals_line", pa.int64()),
+        pa.field("values_line", pa.int64()),
     ]
     for c in cards.values():
         c.setdefault("in_pool", False)

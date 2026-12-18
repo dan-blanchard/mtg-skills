@@ -84,6 +84,7 @@ STAMPED = (
             "needs.py",
             "needs_merge.py",
             "needs_quick.py",
+            "values.py",
         )
     ),
     HERE / "dump.py",
@@ -98,6 +99,7 @@ FILES = (
     "scan.json",
     "linkvals.jsonl.gz",
     "poolx.json",
+    "values.jsonl.gz",
     "needs.json.gz",
     "needs-brawl.json.gz",
     "needs.part0.json.gz",
@@ -435,19 +437,23 @@ def dump(source: Path, out: Path, cache: Path, mode: str = "") -> int:
     scan = (("scan.txt", "scan.json"), "tablescan.py", (f"{t}/scan",))
     pool = (("pool.json",), "poolall.py", (f"{t}/pool.json",))
     facts = (("facts.jsonl.gz",), "facts.py", (f"{t}/facts.jsonl.gz",))
+    # every family's figures (the value readout over the registry), full and quick alike
+    values = (("values.jsonl.gz",), "values.py", (f"{t}/values.jsonl.gz",))
     t_quick = time.monotonic()
     if mode == "quick":
-        # tier a only, two tracks: lanes -> scan | pool -> facts
+        # tier a only, two tracks: lanes -> scan | pool -> facts -> values
         _side_by_side(
-            lambda: run.track((lanes, scan)), lambda: run.track((pool, facts))
+            lambda: run.track((lanes, scan)),
+            lambda: run.track((pool, facts, values)),
         )
     else:
         # tier a and tier b: lanes -> scan -> link values | pool -> facts -> poolx
+        # -> values
         linkvals = (("linkvals.jsonl.gz",), "linkvals.py", (f"{t}/linkvals.jsonl.gz",))
         poolx = (("poolx.json",), "poolx.py", (f"{t}/poolx.json",))
         _side_by_side(
             lambda: run.track((lanes, scan, linkvals)),
-            lambda: run.track((pool, facts, poolx)),
+            lambda: run.track((pool, facts, poolx, values)),
         )
     _say(f"quick phase ({mode or 'full'}): {round(time.monotonic() - t_quick)} s")
     t_needs = time.monotonic()
@@ -489,7 +495,14 @@ def dump(source: Path, out: Path, cache: Path, mode: str = "") -> int:
         else:
             brawl()
         _say(f"need-page phase: {round(time.monotonic() - t_needs)} s")
-    need = ["pool.json", "facts.jsonl.gz", "lanes.json", "scan.txt", "scan.json"]
+    need = [
+        "pool.json",
+        "facts.jsonl.gz",
+        "lanes.json",
+        "scan.txt",
+        "scan.json",
+        "values.jsonl.gz",
+    ]
     if mode != "quick":
         need += ["linkvals.jsonl.gz", "poolx.json"]
     if mode == "":
@@ -509,6 +522,7 @@ def dump(source: Path, out: Path, cache: Path, mode: str = "") -> int:
         "scan",
         "linkvals",
         "poolx",
+        "values",
         "needs",
         "needs-brawl",
     ):

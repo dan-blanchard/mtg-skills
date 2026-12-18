@@ -1,7 +1,8 @@
 """Reviewer (terms slice 4), nothing moves + loose links: for EVERY card the
 bulk's ``by_name`` holds (one per oracle_id, Commander-legal or not), every
 field of every link of the four families (leave links AND death links, card
-draw, mana, bodies), every death / leave wait, the labels over them
+draw, mana, bodies, and the boost and protection links, read through the registry),
+every death / leave wait, the labels over them
 (removes, sweeps, makes_you_sacrifice per link; pays_off_your_sacrifice per
 wait; is_removal, is_sweep, is_sacrifice_outlet, outlet links, payoff waits
 per card), with any exception per family recorded (a LookupError is a loose
@@ -34,6 +35,17 @@ _kit_guard.check_target(mtg_utils)  # the target tree's mtg_utils, not the kit's
 write_back.detach_all()
 pool = CardPool.load(None)
 fmt = get_format("commander")
+# the families whose links this dump holds beyond the four above, each read through the
+# registry's own entry for its built links (``links/families.py``: a family's ``built``)
+# (a tree with no registry, or without a family, holds no such key: the verdict reports
+# those as not compared, never as a difference)
+try:
+    from mtg_utils._analysis.links import families as fm
+
+    _BY_NAME = {f.name: f for f in fm.FAMILIES}
+except ImportError:
+    _BY_NAME = {}
+REGISTRY_FACTS = tuple(k for k in ("boost", "protection") if k in _BY_NAME)
 cards = sorted(
     {r["oracle_id"]: r for r in pool.by_name.values()}.values(), key=lambda r: r["name"]
 )
@@ -111,6 +123,10 @@ with gzip.open(sys.argv[1], "wt") as fh:
             "body": guard(lambda: [norm(l) for l in bodies.card_body_links(card)]),
             "waits": guard(lambda: waits_row(card)),
             "labels": guard(lambda: card_labels(card)),
+            **{
+                k: guard(lambda k=k: [norm(l) for l in _BY_NAME[k].built(card, None)])
+                for k in REGISTRY_FACTS
+            },
         }
         for k, v in row.items():
             if isinstance(v, str) and v.startswith("LOOSE"):

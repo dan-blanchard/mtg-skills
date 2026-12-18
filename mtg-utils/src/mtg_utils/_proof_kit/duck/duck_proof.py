@@ -194,6 +194,10 @@ errs = {
     (r["name"], r["field"]): r["message"]
     for r in rows("SELECT * FROM dump_errors WHERE file = 'facts.jsonl.gz'")
 }
+# the registry's families the dump's facts hold (a dump made before them holds none)
+FACT_FAMILIES = ("leave", "death", "draw", "mana", "body") + tuple(
+    json.loads(meta.get("facts.registry", {}).get("value") or "[]")
+)
 lines = []
 for c in sorted(
     (c for c in cards if c["facts_line"] is not None), key=lambda c: c["facts_line"]
@@ -203,7 +207,7 @@ for c in sorted(
     fams = defaultdict(list)
     for r in links.get(n, []):
         fams[r["family"]].append(r)
-    for fam in ("leave", "death", "draw", "mana", "body"):
+    for fam in FACT_FAMILIES:
         if (n, fam) in errs:
             row[fam] = errs[(n, fam)]
             continue
@@ -243,7 +247,7 @@ for c in sorted(
     lines.append(json.dumps(row, sort_keys=True) + "\n")
 orig = same("facts.jsonl.gz", "".join(lines).encode(), f"{d}/facts.jsonl.gz", gz=True)
 src = [json.loads(x) for x in orig.decode().splitlines()]
-for fam in ("leave", "death", "draw", "mana", "body"):
+for fam in FACT_FAMILIES:
     count(
         f"links {fam}",
         con.execute(f"SELECT count(*) FROM links WHERE family = '{fam}'").fetchone()[0],
@@ -407,6 +411,63 @@ else:
         "linkvals.jsonl.gz not in the dump;",
         "meta says",
         meta.get("linkvals", {}).get("value"),
+    )
+
+# ------------------------------------------------------------------ values.jsonl.gz (the value readout)
+if os.path.exists(f"{d}/values.jsonl.gz"):
+    print("values.jsonl.gz")
+    fvr = defaultdict(list)
+    for r in rows("SELECT * FROM family_values ORDER BY name, ord"):
+        fvr[r["name"]].append(r)
+    verrs = defaultdict(list)
+    for r in rows("SELECT * FROM dump_errors WHERE file = 'values.jsonl.gz'"):
+        verrs[r["name"]].append(r)
+    lines = []
+    for c in sorted(
+        (c for c in cards if c["values_line"] is not None),
+        key=lambda c: c["values_line"],
+    ):
+        n = c["name"]
+        mine = fvr.get(n, [])
+        if [r["ord"] for r in mine] != list(range(len(mine))):
+            fails.append(f"family_values ord gap {n}")
+        row = {
+            "name": n,
+            "rows": [
+                [
+                    r["board"],
+                    r["family"],
+                    r["part"],
+                    r["unit"],
+                    r["value"],
+                    r["status"],
+                    r["info"],
+                    r["words"],
+                ]
+                for r in mine
+            ],
+            "errors": [
+                e["message"]
+                for e in sorted(verrs.get(n, []), key=lambda e: int(e["field"]))
+            ],
+        }
+        lines.append(json.dumps(row, sort_keys=True) + "\n")
+    orig = same(
+        "values.jsonl.gz", "".join(lines).encode(), f"{d}/values.jsonl.gz", gz=True
+    )
+    src = [json.loads(x) for x in orig.decode().splitlines()]
+    count(
+        "family_values (one row per figure or word)",
+        con.execute("SELECT count(*) FROM family_values").fetchone()[0],
+        sum(len(r["rows"]) for r in src),
+    )
+    count("cards in values", len(lines), len(src))
+    del fvr, lines, src, orig
+else:
+    print(
+        "values.jsonl.gz not in the dump;",
+        "meta says",
+        meta.get("values", {}).get("value"),
     )
 
 # ------------------------------------------------------------------ needs

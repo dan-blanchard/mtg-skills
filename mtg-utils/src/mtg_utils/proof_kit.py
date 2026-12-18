@@ -13,6 +13,8 @@ moved between two dumps. See ``docs/proof-kit.md``.
     proof-kit quick-verdict <baseline> <quick>  # the verdict over a quick dump
     proof-kit cmp pool|facts|lanes|needs <a> <b>   # one dump file against another
     proof-kit duck-build|duck-diff|duck-query|duck-proof ...  # DuckDB tables
+    proof-kit gate <head> <outputs> <baseline> [--score RUN BASE]   # the merge gate
+    proof-kit land <gated head> <outputs> [--remove <old baseline>]  # after the merge
     proof-kit adopt --prove <old dump> <new dump> | adopt <old baseline>...
     proof-kit cleanup <dir in the root>... [--baseline <tree>]... [--delete]
     proof-kit card "<name>" ...                 # oracle text and rulings (see below)
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -44,6 +47,7 @@ from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import cleanup as kit_cleanup
 from mtg_utils._proof_kit import coverage as kit_coverage
 from mtg_utils._proof_kit import dump as kit_dump
+from mtg_utils._proof_kit import gate as kit_gate
 from mtg_utils._proof_kit.cmp import cmp
 from mtg_utils._proof_kit.dump import dump, kithash
 from mtg_utils._proof_kit.lock import DUMP_LOCK, LockTimeout, held, lock_path
@@ -240,6 +244,60 @@ def cmd_cleanup(args: argparse.Namespace, root: Path) -> int:
         )
 
 
+def cmd_gate(args: argparse.Namespace, root: Path) -> int:
+    """The merge gate (``gate.sh``, ported): ``_proof_kit/gate.py``."""
+    _refuse_in_the_real_cache(args.outputs, "the outputs folder")
+
+    def dump_head(head: str, out: Path) -> int:  # the kit's dump, under its lock
+        ns = argparse.Namespace(
+            source=head, out=str(out), noneeds=False, wait=args.wait
+        )
+        return cmd_dump(ns, root)
+
+    plan = kit_gate.Plan(
+        head=args.head,
+        outputs=Path(args.outputs).expanduser().resolve(),
+        baseline=Path(args.baseline).expanduser().resolve(),
+        repo=checkout(),
+        review_copy=Path(
+            args.review_copy
+            or os.environ.get(kit_gate.REVIEW_COPY_ENV)
+            or kit_gate.DEFAULT_REVIEW_COPY
+        ).expanduser(),
+        pool=Path(args.pool).expanduser(),
+        score=tuple(args.score) if args.score else None,  # type: ignore[arg-type]
+    )
+    return kit_gate.gate(plan, kit_gate.Hooks(dump=dump_head))
+
+
+def cmd_land(args: argparse.Namespace, root: Path) -> int:
+    """The step after a merge (``adopt.sh``, ported): ``_proof_kit/gate.py``."""
+    repo = checkout()
+
+    def register() -> int:
+        return cmd_baseline(argparse.Namespace(commit="main", wait=args.wait), root)
+
+    def duck_build(path: Path) -> int:
+        return cmd_duck(
+            argparse.Namespace(command="duck-build", rest=[str(path)]), root
+        )
+
+    def remove(tree: str) -> int:
+        with _locked(args, root, f"cleanup {tree}"):
+            return kit_cleanup.cleanup(root, [], baselines=[tree], delete=True)
+
+    return kit_gate.land(
+        args.head,
+        Path(args.outputs).expanduser().resolve(),
+        repo=repo,
+        root=root,
+        remove=args.remove,
+        hooks=kit_gate.LandHooks(
+            register=register, duck_build=duck_build, remove=remove
+        ),
+    )
+
+
 def cmd_card(args: argparse.Namespace, _root: Path) -> int:
     """The installed ``card.sh``: per name, oracle text and rulings
     (``scryfall-lookup``, ``rulings-lookup``), read from the local card data first; a
@@ -341,6 +399,41 @@ def parser() -> argparse.ArgumentParser:
     )
     s.add_argument("--delete", action="store_true", help="remove (default: list)")
     s.set_defaults(func=cmd_cleanup)
+    s = sub.add_parser(
+        "gate",
+        help="the merge gate: a frozen copy, a whole-pool dump, the verdict, the "
+        "coverage, CI and an optional scoring run, saved under <outputs>",
+    )
+    s.add_argument("head", help="the slice's head commit")
+    s.add_argument("outputs", help="the slice's outputs folder")
+    s.add_argument("baseline", help="the baseline dump to compare with")
+    s.add_argument(
+        "--score",
+        nargs=2,
+        metavar=("RUN", "BASE_RUN"),
+        help="a quick precon-score run and the run it is compared with",
+    )
+    s.add_argument(
+        "--review-copy",
+        help="the worktree frozen at <head> (else $GATE_REVIEW_COPY, else "
+        "~/repos/mtg-skills-review-b)",
+    )
+    s.add_argument("--pool", default=str(kit_gate.DEFAULT_POOL), help="the played pool")
+    s.set_defaults(func=cmd_gate)
+    s = sub.add_parser(
+        "land",
+        help="after the merge and the push: the gate's dump becomes main's baseline",
+    )
+    s.add_argument("head", help="the gated head")
+    s.add_argument("outputs", help="the folder the gate wrote to")
+    s.add_argument(
+        "--remove",
+        action="append",
+        default=[],
+        metavar="BASELINE",
+        help="an old baseline (tree name or folder) to remove, named one by one",
+    )
+    s.set_defaults(func=cmd_land)
     s = sub.add_parser(
         "card",
         help="oracle text and rulings of several cards (local data first, then "

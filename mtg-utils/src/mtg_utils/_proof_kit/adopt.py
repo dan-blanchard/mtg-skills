@@ -70,6 +70,26 @@ def scan_text_core(data: bytes) -> bytes:
     )
 
 
+# what a later kit's dump holds beyond an older kit's, and an older kit's baseline
+# lacks: the registry's facts (``workers/facts.py``); the family values file is in no
+# comparison (``COMPARED`` names the files both kits write). The
+# older kit's baseline is adopted without them: the verdict says "not compared" for a
+# side that lacks them.
+LATER_FACT_KEYS = ("boost", "protection")
+
+
+def facts_without_later_keys(data: bytes) -> bytes:
+    """``facts.jsonl.gz`` (decompressed) with the later kit's registry keys taken off
+    every line, in the bytes the older kit's worker wrote."""
+    out = []
+    for line in data.decode().splitlines():
+        row = json.loads(line)
+        for k in LATER_FACT_KEYS:
+            row.pop(k, None)
+        out.append(json.dumps(row, sort_keys=True) + "\n")
+    return "".join(out).encode()
+
+
 def compare(old: Path, new: Path, say=print) -> bool:  # noqa: ANN001
     ok = True
 
@@ -89,7 +109,13 @@ def compare(old: Path, new: Path, say=print) -> bool:  # noqa: ANN001
 
     for f in COMPARED:
         a, b = old / f, new / f
-        line(f, _read(a) if a.exists() else None, _read(b) if b.exists() else None)
+        x = _read(a) if a.exists() else None
+        y = _read(b) if b.exists() else None
+        if f == "facts.jsonl.gz" and x is not None and y is not None:
+            first = x.split(b"\n", 1)[0]
+            if not (first and set(json.loads(first)) & set(LATER_FACT_KEYS)):
+                y = facts_without_later_keys(y)
+        line(f, x, y)
     a, b = old / "scan.txt", new / "scan.txt"
     line(
         "scan.txt (but its first line and its 'done Ns' line)",
