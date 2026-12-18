@@ -254,6 +254,21 @@ def test_a_chosen_grant_and_a_bearer_with_no_static_read_their_words():
     assert pi.grant_word(unpaired, card) == bi.WHOM_UNREAD
 
 
+def test_a_living_weapons_grant_reads_the_own_bearer_word_and_no_figure():
+    """Kaldra Compleat makes its own Germ and attaches to it: the creature its
+    attached grants reach is the token it makes, which the tree names no filter for
+    (CR 702.92a), so each attached protection link reads ``OWN_BEARER`` and no
+    figure, never a sized average creature (the routing through ``bearer_word``)."""
+    card = test_card("Kaldra Compleat")
+    links = [x for x in _grants("Kaldra Compleat") if x.protects == "attached"]
+    assert links
+    for link in links:
+        part = pi.link_protected(link, card, LIMITED)
+        assert (part.value, part.word) == (0, bi.OWN_BEARER)
+        assert pi.grant_word(link, card) == bi.OWN_BEARER
+    assert pi.protected(card, LIMITED).asked == 0
+
+
 # ── what must not move ──────────────────────────────────────────────────────────
 # invariant: the boost family's figures of Swiftfoot Boots do not move (P2 reads
 # the boost statics, it changes none of their numbers)
