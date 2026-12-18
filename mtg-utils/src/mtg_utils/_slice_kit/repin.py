@@ -33,7 +33,11 @@ PROBES = isolation.PROBES
 def run_tests(W, repo, targets, out):
     tmp = tempfile.mkdtemp(prefix="repin-home-")
     env = isolation.env(Path(tmp), Path(tmp) / "cache")
-    env.update(PYTHONPATH=str(PROBES), REPIN_OUT=out)
+    # the worktree's OWN code first: its tests must import its modules, never those of the
+    # checkout the kit runs from
+    env.update(
+        PYTHONPATH=os.pathsep.join([f"{W}/mtg-utils/src", str(PROBES)]), REPIN_OUT=out
+    )
     for x in (out, out + ".counts"):
         if os.path.exists(x):
             os.remove(x)

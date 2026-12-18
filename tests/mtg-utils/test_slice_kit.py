@@ -594,6 +594,38 @@ def test_repin_dry_run_writes_no_test_file(tmp_path):
     assert (wt / "tests/mtg-utils/test_vals.py").read_text() == REPIN_TESTS
 
 
+def test_repin_runs_the_worktrees_own_code_not_the_kits(tmp_path):
+    """Two tiny fake repos whose code returns different values: the repinned value is the
+    worktree's, whichever checkout the kit runs from."""
+    vals = '''
+from mtg_utils.fake_probe_value import V
+
+
+def test_v():
+    assert V == 1
+'''
+    table = tmp_path / "t.tsv"
+    for tag, v in (("a", 7), ("b", 9)):
+        wt = tmp_path / tag
+        write(
+            wt,
+            {
+                "mtg-utils/src/mtg_utils/__init__.py": "",
+                "mtg-utils/src/mtg_utils/fake_probe_value.py": f"V = {v}\n",
+                "tests/mtg-utils/test_own.py": vals,
+            },
+        )
+        repin.repin(
+            REPO,
+            str(wt),
+            "m",
+            only=("test_own.py",),
+            table=str(table),
+            say=lambda _m: None,
+        )
+        assert f"assert V == {v}" in (wt / "tests/mtg-utils/test_own.py").read_text()
+
+
 # ------------------------------------------------------------------ tokens
 def transcript(
     path: Path, first: str, usages: list[tuple[str, int, int, int, int]]
