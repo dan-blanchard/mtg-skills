@@ -277,6 +277,7 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Ajani, Sleeper Agent", ab.MULTI_TARGET),
         ("Dreadhorde Invasion", ab.NONCREATURE),
         ("Inferno of the Star Mounts", ab.MIXED),
+        ("Body Dropper", ab.MIXED),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
         ("Reyav, Master Smith", bi.NARROWED_PICK),
         ("Castle Embereth", ab.LAND),
@@ -296,6 +297,18 @@ def test_a_one_turn_ability_link_the_run_left_out_reads_nothing_with_its_word(
         BOOST.value(card, lk, None, LIMITED, lambda _s: None) == 0.0 for lk in links
     )
     assert _read(name, LIMITED).yours == 0.0
+
+
+def test_mixed_sees_a_leave_link_on_the_pumps_own_unit():
+    """Fault 1 of the review: a sacrifice cost on the pump's ability is a leave link
+    whose unit the registry reads from its index (``fam.unit``), not from a ``unit``
+    field; Body Dropper (a sacrifice cost on its pump: one unit, two
+    families) is MIXED and sized nothing, a plain pump still sizes."""
+    card = testkit.test_card("Body Dropper")
+    link = next(lk for lk in bo.card_boost_links(card) if tr.one_turn(lk))
+    assert "leave" in tr.other_families(card, frozenset({link.card}), link.unit)
+    assert _read("Body Dropper", LIMITED).yours == 0.0
+    assert _read("Knight of Dusk's Shadow", LIMITED).yours > 0.0
 
 
 # ── must not ───────────────────────────────────────────────────────────────────────

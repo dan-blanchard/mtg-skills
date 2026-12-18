@@ -234,7 +234,8 @@ def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozens
     """The families other than the boosts with a link on the faces (the run's
     ``other_links``: every family of the registry, each of its sides); with
     ``unit``, only a link of that ability unit (the ability-boost run's
-    ``mixed``, slice B5)."""
+    ``mixed``, slice B5), read through the registry's own unit read (``fam.unit``: a
+    leave link holds its unit as an index, not as a ``unit`` field)."""
     # the registry imports this module: read it at call time
     from mtg_utils._analysis.links import families
 
@@ -245,7 +246,7 @@ def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozens
         for side in fam.sides
         if any(
             getattr(lk, "card", None) in faces
-            and (not unit or getattr(lk, "unit", None) == unit)
+            and (not unit or fam.unit(lk) == unit)
             for lk in fam.built(card, side)
         )
     )
