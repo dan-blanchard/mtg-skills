@@ -575,9 +575,11 @@ class Arrival:
         mv = min(7, max(0, math.ceil(mana_value)))
         rows = dict(self.rows)
         # an adventure spell face of a mana value E29 has no row for reads
-        # an instant or sorcery's
+        # an instant or sorcery's; a land on a board with no land row of its
+        # own (limited) reads another permanent's
+        fallback = {"adventure": "instant or sorcery", "land": "other permanent"}
         return rows.get(f"{cls}|{mv}") or (
-            rows.get(f"instant or sorcery|{mv}") if cls == "adventure" else None
+            rows.get(f"{fallback[cls]}|{mv}") if cls in fallback else None
         )
 
     def turns(
@@ -695,6 +697,7 @@ _ARRIVAL_CLASSES: frozenset[str] = frozenset(
         "other permanent",
         "instant or sorcery",
         "adventure",
+        "land",
         "removal",
         "sweep",
     }
@@ -705,7 +708,11 @@ def arrival_class(stays: str) -> str:
     """The arrival class of a card by what it is while out: a creature
     (``creature``, ``mana_creature``), another permanent (``other``,
     ``rock``, ``planeswalker``), an instant or sorcery (``spell``, ``""``); a land
-    (``land``) is played, not cast: no class (on curve)."""
+    with a stay (``other_land``, :func:`stays_as`: its front face's type line
+    holds Land) its own ``land`` rows where a board has them (Brawl's and
+    Commander's: the model's level unfitted, a land is played, not cast;
+    G214), else another permanent's; a land with no stay (``land``) is played,
+    not cast: no class (on curve)."""
     if stays == "adventure":
         return "adventure"
     if stays == "removal_spell":
@@ -714,7 +721,9 @@ def arrival_class(stays: str) -> str:
         return "sweep"
     if stays in ("creature", "mana_creature"):
         return "creature"
-    if stays in ("other", "other_land", "rock", "planeswalker"):
+    if stays == "other_land":
+        return "land"
+    if stays in ("other", "rock", "planeswalker"):
         return "other permanent"
     if stays in ("", "spell"):
         return "instant or sorcery"
@@ -4074,7 +4083,13 @@ def on_its_leaving(
     leaves, in every number; the removal number keeps its older reading of an
     own-leave trigger (:func:`uses_by_turn`)."""
     return link.own_death or (
-        link.graveyard and arrival_class(stays) in ("creature", "other permanent")
+        link.graveyard
+        and arrival_class(stays)
+        in (
+            "creature",
+            "other permanent",
+            "land",
+        )
     )
 
 

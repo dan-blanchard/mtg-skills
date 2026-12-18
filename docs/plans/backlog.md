@@ -31,9 +31,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Commander arrival row is slice L's times one factor per kind and mana value
   (`data/arrival.json`'s `level` block). Open: (a) the existing Brawl and Commander test values
   it moves are repinned by the coordinator (decision 45;
-  `~/mtg/tuner-work/cause-graph/impact/brawl-hold/failing-tests.tsv`); (b) LANDS read the other
-  permanent 0 row and rise by its factor 1.052, measured on non-land permanents (214 played
-  lands): the owner's, as built or a land row at factor 1; (c) the factors mix a wrong hold,
+  `~/mtg/tuner-work/cause-graph/impact/brawl-hold/failing-tests.tsv`); (b) lands keep factor 1 (G214:
+  their own rows, unfitted) until a land's own share is measured; (c) the factors mix a wrong hold,
   tutored copies and concessions (the level is likely high), and Commander's are a proxy
   (decision 33) until M4 re-models its rows at Playgroup's length and multiplies by the same
   stored factors; (d) the removal floor (2 a game) returns to the owner with the combined tune

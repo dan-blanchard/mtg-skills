@@ -19,6 +19,7 @@ from importlib.resources import files
 import pytest
 
 from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.graveyard_impact import graveyard_cards_moved
 from mtg_utils._analysis.links.impact import (
     BRAWL,
     COMMANDER,
@@ -38,7 +39,7 @@ def test_the_arrival_file_is_the_scripts_byte_for_byte():
     digest = hashlib.sha256(
         files("mtg_utils").joinpath("data/arrival.json").read_bytes()
     ).hexdigest()
-    assert digest == "ab37b7ddaa4397a7854d91429300f1710bbc82170cfd8ecfded7264bdb146dce"
+    assert digest == "0c844b1aad996f17e69b9d8fed00b4c8ec142df7edd989d7172d5a93a57d5aa4"
 
 
 def test_the_level_says_what_it_is():
@@ -176,3 +177,20 @@ def test_no_turns_share_is_above_one(board):
         cls, mv = key.split("|")
         for _turn, share in board.arrival.turns(int(mv), board.reaches, cls):
             assert 0 < share <= 1, key
+
+
+@pytest.mark.parametrize(
+    ("board", "before"),
+    [(BRAWL, 3.73627039), (COMMANDER, 4.488276519999999)],
+    ids=["brawl", "commander"],
+)
+def test_a_played_land_keeps_slice_ls_level(board, before):
+    """A land is played, not cast (G214): its own ``land`` rows are slice L's
+    other-permanent rows at factor 1, never the other-permanent 0 factor 1.052
+    measured on nonland cards. Bojuka Bog's cards moved from a graveyard equal
+    slice L's (the same entry at ``cde526c20``: 3.73627039 and 4.48827652)."""
+    got = graveyard_cards_moved(test_card("Bojuka Bog"), board).theirs
+    assert got == pytest.approx(before, abs=1e-9)
+    cells = _level()
+    assert cells["land|0"]["c"] == 1
+    assert cells["land|0"]["status"].startswith("not fitted: a land is played")

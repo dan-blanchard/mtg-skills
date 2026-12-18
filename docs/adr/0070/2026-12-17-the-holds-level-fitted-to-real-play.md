@@ -28,7 +28,8 @@ scoring is the coordinator's.
   from slice L's file and `impact/brawl-seen-cast/brawl_seen_cast.json` (ff65052e..., the
   re-derived run; `cells.Play_Brawl_Historic`), each input's sha256 recorded
   (`inputs_brawl_hold`) and the file's digest pinned (`test_links_brawl_hold.py`):
-  - the 46 Brawl rows and the 46 Commander rows multiplied by their cell's factor, stored at
+  - the 46 Brawl rows and the 46 Commander rows multiplied by their cell's factor (and 8 land
+    rows each at factor 1, below), stored at
     12 places (5-place rows cannot keep the design's shape check of 1e-9);
   - a `level` block: per cell the factor c, the measured share with its cast and seen counts,
     the model's share, Commander's share before and after, and the status;
@@ -36,7 +37,7 @@ scoring is the coordinator's.
     (asserted; limited's block byte-equal in the file).
   - KNOWN ANSWER FIRST: the same multiply, rounding and serialisation with every factor forced
     to 1 reproduces slice L's `arrival.json` byte for byte (58,890 bytes).
-- `impact.py`: only the two arrival names. BRAWL: "fitted: end share measured on Historic
+- `impact.py`: the two arrival names, and a land's own arrival class `land` (G214, below). BRAWL: "fitted: end share measured on Historic
   Brawl, limited's shape carried". COMMANDER: "fitted: Historic Brawl's level carried (decision
   33), limited's shape, the engine's length". No factor is in code. No family, number or
   registry row changes: an input of every number on the two boards moves.
@@ -46,7 +47,7 @@ scoring is the coordinator's.
   two removal lines; the shape (mean cast turn and share cast by turn 3 equal to slice L's to
   1e-6, both boards); no turn's share above 1. Each range excludes slice L's value (the shape's
   must not move); each test fails under a named mutation (`impact/brawl-hold/mutations.txt`:
-  the level dropped, a row's shape swapped, removal rows left at the model, a turn above 1,
+  the level dropped, a row's shape swapped, removal rows left at the model, a turn above 1, the land rows removed,
   Commander reading Brawl's rows, the name reverted).
 
 ### The level, and why a level and not a shape
@@ -110,16 +111,17 @@ card), so the line falls by that cell's factor, 0.789, as Murder falls by 0.795.
 
 `census_any.sh` over every family: LIMITED 0 of 31,362 cells moved. On BRAWL and COMMANDER
 every family moves, alike on both boards (the factors are one table). Median new / old over the
-moved cells: arrivals 0.731 (127 cards), boosts 0.760 (605), card draw 0.774 (3,056), cost
-changes 0.781 (141), creature body 0.735 (254: the haste arrival attack only; body presence
-carries limited's total and does not move), graveyard 0.774 (253), life 0.787 (1,707), mana
-0.789 (1,086), removal 0.774 (2,775), tokens 0.760 (1,407). The largest falls are the mana
+moved cells: arrivals 0.731 (126 cards), boosts 0.760 (598), card draw 0.774 (2,930), cost
+changes 0.774 (140), creature body 0.735 (254: the haste arrival attack only; body presence
+carries limited's total and does not move), graveyard 0.767 (238), life 0.774 (1,611), mana
+0.789 (1,086), removal 0.774 (2,741), tokens 0.760 (1,378). The largest falls are the mana
 value 7+ creatures' (0.551: Craterhoof Behemoth's arrival attack, Old Gnawbone's mana, Sunderflock's
 removal); Vat of Rebirth's arrivals fall further (0.540) through its creature supply.
 
-Rises: 499 cells on 214 played cards are LANDS rising by 1.052 (below, "BEFORE ANYTHING READS
-THIS"); 7 cells on 3 cards else (Hopeful Initiate's per-kind split on Commander, Starlit
-Sanctum, Scavenger Grounds; weight 0.0008).
+Lands: 0 cells move, but for the removal arm of Midgar, City of Mako // Reactor Raid, a cast
+spell face (the removal 3 factor). Rises: 32 cells on 11 cards are nonland permanents of mana
+value 0 (other permanent 0's measured factor 1.052: Mox Opal, Everflowing Chalice, Mishra's
+Bauble ...), 2 cells are Hopeful Initiate's per-kind split on Commander.
 
 The rows the tuner reads (slice L's gate dump against this slice's quick dump, `crossings.txt`):
 - `removal_line`, BRAWL: 12 played cards cross. Out: Vilis, Broker of Blood; Clive, Ifrit's
@@ -155,15 +157,14 @@ Brawl's 380, as slice L).
 - Mana value 7+ cells hold cost-reduced cards, which the model reads at their printed cost.
   Untapped's "played" counts a copy put into play by any means: the measurement's definition,
   not checked here.
-- LANDS DO MOVE, against the design's "lands read on curve, unchanged": a land is read as
-  another permanent (`stays_as` gives `other_land`, `arrival_class` the other-permanent row),
-  so every land number that reads an arrival takes the other permanent 0 factor, 1.052,
-  measured on NON-land permanents of mana value 0. 214 played lands (play weight 0.195) rise
-  5.2% on both boards (Bojuka Bog's graveyard number, Library of Alexandria's draws, Mana
-  Confluence's life paid, Strip Mine's removal). Two readings for the owner: as built (the
-  factor carried onto lands, a figure for another kind); or lands keep slice L's row (factor 1),
-  which needs a land row or class the design does not name. Untapped's `land|0` cell (0.826,
-  played given available) is another measure, INFO.
+- A LAND KEEPS FACTOR 1 (G214): a land is played, not cast, and the other-permanent factors
+  were measured on nonland cards, so on a land they would be a borrowed figure (the owner's
+  decision 13). A land with a stay (`stays_as` gives `other_land`: its front face's type line
+  holds Land) has its own arrival class, `land` (`arrival_class`), and Brawl and Commander
+  their own `land|0..7` rows, slice L's other-permanent rows unfitted, named in the `level`
+  block "not fitted: a land is played, not cast"; limited has none, and a land there reads
+  another permanent's row as before. Untapped's `land|0` cell (0.826, played given available)
+  is another measure, INFO. Tested: Bojuka Bog on both boards equals slice L's value.
 - The existing Brawl and Commander test values this moves are NOT recomputed here: the
   coordinator repins them (decision 45). At this slice's head the whole mtg-utils suite fails
   1,008 tests in 66 files (by the board in the test's id or traceback: Brawl 276, Commander
