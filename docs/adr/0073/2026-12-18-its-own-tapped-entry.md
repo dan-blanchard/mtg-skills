@@ -87,3 +87,26 @@ such a link and a tapped-entry unit, on the three boards, is equal figure for fi
 2. The copy carries the {T} unit's value; a reader summing row values across units would
    count it twice (no reader does: `coverage.py`, `ability_classes.py` and
    `value_readout.py` were checked).
+
+### Merged (2026-12-18)
+
+- The merge gate on `31c75cdf9` (on main `ba791790e`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 0; none; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 0; none; cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (273c171e7736)
+- CI's checks (run the way CI sees the machine): 9 suites done, 21760 tests passed (18282, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 41.7% (4,647), the land drop 0.3% (29), partly 48.7% (5,422), unread 9.4% (1,044), other 0.0% (0)
+  - nonland, play-weighted: covered 47.9%, the land drop 1.7%, partly 41.7%, unread 8.7%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 65.2% (473), partly 29.9% (217), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 83.0%, partly 14.0%, unread 2.1%, other 0.0%
+  - nonland: 9 cards changed class (0.44% of play weight); covered +9 (0.44%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- Built from a split work order (two Opus planners, a Sonnet builder), pre-reviewed, reviewed by an independent Opus reviewer (one latent wrong placement: an entry that is not what makes the wait; fixed by the coordinator, verified by the reviewer).
