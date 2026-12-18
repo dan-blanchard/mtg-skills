@@ -26,7 +26,9 @@ had a use (`families.MANA_WITH_A_USE`). Notation: `u`, `t` an own turn; `key(t) 
 12))`; side `yours`; `MIXb_t` the BOARD-weighted P+T x fly mix (one creature picked, as B1's
 "another"); `P1(t)` your chance of at least one creature.
 
-An Equipment stays when its creature leaves (CR 704.5n) and is equipped again: rents while it
+An Equipment stays when its creature leaves (CR 301.5c: an Equipment that equips an illegal or
+nonexistent permanent becomes unattached but remains on the battlefield; the state-based action,
+CR 704.5n) and is equipped again: rents while it
 is out.
 
     E     = share * sum_u w(u) * P1(u) * G_rent(u)
@@ -80,7 +82,7 @@ opponents. No new number is typed (`board.survives_creature[1]` is the only inde
 |---|---|
 | 301.5 | Some artifacts have the subtype "Equipment." An Equipment can be attached to a creature. It can't legally be attached to anything that isn't a creature. |
 | 301.5a | The creature an Equipment is attached to is called the "equipped creature." The Equipment is attached to, or "equips," that creature. |
-| 301.5c | An Equipment that's also a creature can't equip a creature unless that Equipment has reconfigure (see rule 702.151). |
+| 301.5c | An Equipment that's also a creature can't equip a creature unless that Equipment has reconfigure (see rule 702.151, "Reconfigure"). An Equipment that loses the subtype "Equipment" can't equip a creature. An Equipment can't equip itself. An Equipment that equips an illegal or nonexistent permanent becomes unattached from that permanent but remains on the battlefield. (This is a state-based action. See rule 704.) An Equipment can't equip more than one creature. If a spell or ability would cause an Equipment to equip more than one creature, the Equipment's controller chooses which creature it equips. |
 | 704.5n | If an Equipment or Fortification is attached to an illegal permanent or to a player, it becomes unattached from that permanent or player. It remains on the battlefield. |
 | 303.4 | An Aura enters the battlefield attached to an object or player; what it can be attached to is defined by its enchant keyword ability (702.5). |
 | 303.4a | An Aura spell requires a target, which is defined by its enchant ability. |
@@ -147,18 +149,26 @@ attached to an opponent's creature 2 (0.005%).
    carriers (an Equipment on its best attacker) are plan value, later.
 2. The equips are stated (M-E): a first equip on the turn it arrives when a creature is there,
    one more for each turn's first-turn creature hazard; the seam's forced share of each mana
-   (decision 24). The cheapest equip only. Never added to the points.
+   (decision 24). The cheapest equip only. Never added to the points. A copy that arrives with no creature of
+   yours pays no first equip, though its later turns with a creature are counted: an
+   under-charge (about a fifth of a 1-drop's limited arrivals).
 3. An Equipment's and its equip's links each read the same worth: summing link values across
    an Equipment's units counts it twice; read `boosted` (the card) for its total.
 4. An Aura's stock carries its creature's future (it goes with its creature, CR 704.5m);
    removal aimed at the Aura alone is not read; a returning Aura's later casts (Rancor,
-   Angelic Destiny) are read by nothing (the return is no boost link: the backlog).
+   Angelic Destiny) are read by nothing (the return is no boost link: the backlog). An Aura cast on a turn
+   with no creature of yours reads nothing (`P1(t)`; it cannot be cast without a target, CR
+   303.4a, and is held): 24% of a 1-mana Aura's casts on limited, 40% on Commander (7% and 23%
+   at 3 mana); the held copy's later cast is not read: an under-read.
 5. "Enchant creature" Auras that raise are read as aimed at your own (B1's `EITHER`).
 6. An Aura's keyword stock is the keyword's one figure on its own kind mix (not by kind),
    times your mix's share without it (offer 5).
 7. Separate statics of one card add (`sum_by_ability`); the band is a step on P+T and cannot
    tell +2/+0 from +1/+1 (the design's 8.2).
 8. Brawl and Commander carry every worth and the mix; their creature counts are rough.
+9. An equip's mana is its printed cost: a reduction it carries (Dragonfire Blade) is unread, and
+   an "Equip commander" (Commander's Plate, the cheapest taken) is read on your average
+   creature.
 
 ### Odd offers, as the coordinator decided them (G216)
 
