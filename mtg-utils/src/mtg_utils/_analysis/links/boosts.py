@@ -1326,8 +1326,9 @@ def _raises(link: BoostLink) -> bool:
 
 
 def link_word(link: BoostLink) -> str:
-    """The family's word for a link, by kind (the coverage rows' ``why``): the
-    family has no number yet, so every link reads its kind."""
+    """The family's word for a link, by kind (the coverage rows' ``why``): a
+    link the number does not size reads its kind (a counter link the number
+    leaves unsized reads the number's own word)."""
     kws = {k for k in link.keywords if not k.startswith("hexproof")} | {
         "hexproof" for k in link.keywords if k.startswith("hexproof")
     }

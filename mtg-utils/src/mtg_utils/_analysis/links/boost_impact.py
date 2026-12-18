@@ -590,8 +590,9 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
 
 
 def counter_links(card: dict) -> tuple[BoostLink, ...]:
-    """The card's boost links the number counts: every one (``links.boosts``),
-    each a :class:`Part`, those it leaves unsized at 0 with their word."""
+    """EVERY boost link of the card, not only its counter links (the name says
+    less than it does): the number counts every one (``links.boosts``), each a
+    :class:`Part`, those it leaves unsized at 0 with their word."""
     return card_boost_links(card)
 
 

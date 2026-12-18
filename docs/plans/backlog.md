@@ -24,10 +24,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   keyword grants' slice), a doubling 22 (0.36%), X 45 (0.33%), an unread body 39 (0.28%: the
   body family's 0/0 kind), a narrowed pick 36 (0.18%: no board-weighted narrowed cell), a
   narrowing with no cell 17 (0.13%: artifacts, attacking, several types at once), each
-  creature of yours entering with counters 13 (0.12%: your arrivals unread). Odd offers put
-  to the owner in the amendment: the delivered share on a placement; the mix's unread share
-  read 0; riot read as its counter; a counter on the creature a trigger watched read on the
-  board's average creature.
+  creature of yours entering with counters 13 (0.12%: your arrivals unread); a card that
+  spends the counters it puts on itself 9 more (0.0095%, G210: the fix round). The odd
+  offers were decided (G210: the amendment's list). Open: (a) a counter on the creature a
+  trigger watched ("put a +1/+1 counter on it": The Great Henge) is decided at `c = 1`, but
+  no link fact names the watched object, so `boost_impact._on_others` still reads `P(N >=
+  1)` (6 to 16% under); (b) for the owner, a cross-family input: a creature's own "another"
+  and group counts read the count GIVEN ONE OR MORE, a board known to hold the source is
+  larger (size-biased), 15 to 50% under early (the review's section D, its own slice).
 - **The proof kit's facts dump holds no boost or protection link (G210; the B1 review's
   LIST 4).** `_proof_kit/workers/facts.py` dumps leave, death, draw, mana, body, waits and
   labels only, so a quick or gate verdict's "LINK FACTS: cards differing 0" cannot see a

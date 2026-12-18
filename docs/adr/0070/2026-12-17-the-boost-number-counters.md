@@ -37,7 +37,9 @@ turns out inside); every kind but the last is times the delivered share
 - ANOTHER (one creature of yours): `sum_t q(t) c(t) sum_{s,f} MIXb_t(s,f) Dr`, the
   BOARD-weighted mix (one creature picked); `c(t)`: 1 for a creature's own ability (it can
   target itself), `P(N >= 2 | N >= 1)` where it says another, `P(N >= 1)` for a spell, a
-  noncreature or a use from the hand. A link of either side is read aimed at your own.
+  noncreature or a use from the hand. A link of either side is read aimed at your own. A
+  watched entering creature ("it") reads `P(N >= 1)`, though its trigger guarantees it (an
+  under-read of 6 to 16%).
 - A GROUP (each creature of yours): `sum_t q(t) E(t) sum MIXe_t Dr`, the ENTRY-weighted mix;
   `E(t)` = `E[N | N >= 1]` for a creature's own ability, `E[N - 1 | N >= 1]` for "other",
   `P(N >= 1) E[N | N >= 1]` otherwise; a narrowed group (a creature type, colourless,
@@ -54,8 +56,12 @@ The card: the sized links' points added over separate abilities, the best within
 (`impact.sum_by_ability`).
 
 To read the uses, a boost link now carries its ability's use facts, as the enter and
-graveyard links do (`boosts._with_use_facts`: `deaths.unit_use_facts`, a placement's terms
-record facts, the conservative rule's words `unpriced`). No other link fact moved.
+graveyard links do (`boosts._with_use_facts`). Its `repeatable` now takes the shared
+conservative rule (`card_blockers`, an object's one-shot trigger): on the played counter
+cards, 52 links of 31 cards moved from repeatable to not (Agonasaur Rex's cycling, Forum
+Familiar's turning face up, the transforming cards). A back face's links say "it transforms
+first". The proof kit's facts dump holds no boost link, so its "link facts 0" does not
+cover this; nothing but `families.py` and this number reads a boost link.
 
 ### The body is never counted twice
 
@@ -91,7 +97,8 @@ type whose own printed creatures are under the floor on any own turn); a conditi
 placement; the creature an Aura or Equipment is attached to; a granted ability's; each
 creature of yours entering with counters; an unread body (0/0, */*); no creature body; a
 body in the top band or of reach (a counter gains it nothing: said, not hidden); a counter
-that crosses no band (the step).
+that crosses no band (the step); a counter on a card that spends the counters it puts on
+itself (`boost_impact.SPENT`, G210: below).
 
 ### The census (played pool, nonland; `impact/boost-number-b1/census.py`, `census.txt`)
 
@@ -100,7 +107,10 @@ on limited (4.92%): another 311 cards (2.55%), itself 212 (1.55%), a group 89 (0
 enters with 9 (0.03%). Unsized by word, the heaviest: a conditional placement 179 (1.17%), a
 counted boost 120 (0.79%), no band crossed 73 (0.55%), a keyword counter 38 (0.41%), a
 doubling 22 (0.36%), X 45 (0.33%), an unread body 39 (0.28%), a narrowed pick 36 (0.18%), the
-top band 26 (0.10%).
+top band 26 (0.10%). Coverage against the baseline (`coverage-summary.txt`): nonland, 312
+cards changed class (2.16% of play weight), covered +274 (1.71%); and 6 lands (0.45% of
+land weight), covered +6. The fix round's spent counters take 9 sized cards back to 0
+(0.0095%: below).
 
 ### The hand examples (`impact/boost-number-b1/hand.py`, `hand.txt`; limited, Commander)
 
@@ -122,21 +132,53 @@ Basri's Solidarity 3.80 (3.87); Triskelion 4.84 (6.81); Warden of the Grove 5.40
 4. The END of own turn: a main-phase placement lands between the start (1.644 creatures at
    own turn 5) and the end (2.340): the count and size are read high for it.
 5. The band reading is a step: +2/+0 and +1/+1 read alike; a 1/1's first counter reads 0;
-   a large body gains nothing more.
+   a large body gains nothing more. From the mix, a counter crosses a band on 0.58 / 0.51 /
+   0.46 of your creatures at own turns 3 / 5 / 8 (board-weighted), worth a gap of about 4.2
+   to 4.7 points each. A 1/1 or a 3/2 reads 0, a 2/1, 2/2 or 3/3 a full gap.
 6. Brawl and Commander carry the mix and the stocks; Commander's bodies are bigger, so its
    crossings into medium are over-read and into large under-read; its creature counts are
    rough engine figures.
 7. The unread share of the mix (0/0s grown by counters, mostly tokens) reads 0.
 8. Riot (a counter or haste, its controller's pick) is read as the counter.
+9. A creature's own ability reads your creature count GIVEN ONE OR MORE (the merged
+   `Board.spread(out=True)`). A board that holds the source is larger (size-biased):
+   another creature exists 0.485 against 0.675 at own turn 3 (0.776 against 0.910 at 5),
+   and "each other creature" reads 0.58 against 0.88 (1.48 against 2.06). It under-reads
+   "another" and groups by 15 to 50% early, stated (G210: for the owner, a cross-family
+   input, its own slice).
+10. A card that spends the counters it puts on itself (Triskelion's ping, read by the
+    removal and life numbers) is UNSIZED with a word (G210): kept here for its whole stay
+    they would be an over-read; netting them against their uses is not done.
 
-### Odd offers (both readings; none decided here)
+### Odd offers, as the coordinator decided them (G210)
 
-- The delivered share on a placement (G6's "every effect that is not removal") against the
-  design's formula without it: Luminarch Aspirant 5.88 against 6.19.
-- The unread share of the mix read 0 (the arrivals number's rule) against renormalised over
-  the read entries: Luminarch Aspirant 5.88 against 6.12.
-- Riot read as its counter (Gruul Spellbreaker, Spider-Punk: sized) against unsized as a
-  choice.
+- The delivered share on a placement (G6's "every effect that is not removal") is KEPT:
+  every family applies it (Luminarch Aspirant 5.88; 6.19 without it).
+- The unread share of the mix gains 0, KEPT (the arrivals number's rule; renormalising over
+  the read entries, 6.12, would borrow a figure).
+- Riot is read as its counter (Gruul Spellbreaker, Spider-Punk: sized). Nothing reads its
+  haste arm (`presence(...).arrival_attack` is None on both), so nothing is counted twice.
 - A counter on the creature a trigger watched ("put a +1/+1 counter on it": The Great
-  Henge) read on the board's average creature against the arriving creatures' own mix (not
-  in the inputs).
+  Henge) reads the board's average creature, with `c = 1` decided; the code still reads
+  `P(N >= 1)` (the ANOTHER line above: an under-read of 6 to 16%) until a link fact names
+  the watched object (backlog). The arriving creatures' own mix is M-G's.
+
+### What the fix round changed (G210)
+
+- Tests (`tests/mtg-utils/test_links_boost_impact.py`, `test_links_boosts.py`): "another
+  target creature" (Will Riker, Assuming Command: `P(N >= 2 | N >= 1)`; the review's M2,
+  read as any, now fails it), a narrowed group at its own cell's share and mix (Thalia's
+  Lieutenant), and `_with_use_facts` (from the hand, an object's one-shot trigger, cast, a
+  back face); hand values `impact/boost-number-b1/fix-round/hand2.py`, the mutations in
+  `fix-round/mutations.txt`, each failing.
+- A card that spends the counters it puts on itself: a cost or an effect of its own that
+  removes counters of that kind (or of any kind) from itself (`deaths.removes_own_counters`,
+  over the cost leaves `deaths._spent_counter` read, and `RemoveCounter` effects on itself)
+  marks its counter links on itself (`BoostLink.spends_own_counters`); the number reads
+  them 0 with `boost_impact.SPENT`, after the body's own words. 35 played cards are marked
+  (0.16% of nonland play weight); 9 that were sized read 0 (0.0095%): Slogurk, Undergrowth
+  Champion (an effect), Brigone, Barkhide Troll, Ghost-Spider, Triskelion, Purestrain
+  Genestealer (an effect), Haruspex, Crystalline Crawler (`fix-round/spent_census.txt`).
+  The enters-with test is Gruul Spellbreaker's (riot).
+- The proof kit's facts dump does not yet hold the boost or protection links: more than a
+  small change (`verdict.FACT_KEYS`, `KITHASH`), so it is a backlog entry of its own.
