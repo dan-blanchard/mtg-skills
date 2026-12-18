@@ -229,6 +229,29 @@ EFFECT_READS: dict[str, str] = {
     "Discard": "takes",
     "DiscardCard": "takes",
     "ChooseDrawnThisTurnPayOrTopdeck": "takes",
+    # Digital-only instructions, read where the card goes into a hand
+    # (:data:`DIGITAL_TO_HAND`).
+    "Seek": "to_hand",
+    "Conjure": "to_hand",
+    "DraftFromSpellbook": "to_hand",
+}
+
+#: The digital-only instructions read as cards put into a hand: tag -> (the
+#: rule it rests on, :attr:`DrawLink.from_zone`). The owner's decision 70 of
+#: 2026-12-18: a card put into YOUR OWN hand by a seek, a conjure or a draft
+#: from a spellbook is one card gained, stated, as a draw is (none is a draw by
+#: the rules, CR 121.1). The rules file's digital supplement defines them (the
+#: Comprehensive Rules have no such rules): DD3.1 seek "chooses, at random, a
+#: card matching the specified criteria from the seeking player's library and
+#: puts it into that player's hand" (a move without the word "draw", CR
+#: 121.5); DD2.1 conjure "creates one or more actual cards that were not in the
+#: player's deck or sideboard"; DD5.1 a spellbook's cards "exist outside the
+#: game" and "are accessed by the conjure or draft keyword actions". A heist
+#: (an opponent's library) stays out, the decision's own exclusion.
+DIGITAL_TO_HAND: dict[str, tuple[str, str]] = {
+    "Seek": ("CR 121.5 + DD3.1", "Library"),
+    "Conjure": ("DD2.1", "Created"),
+    "DraftFromSpellbook": ("DD5.1", "Outside"),
 }
 
 _COPY = "a copy of an object, with whatever card-drawing ability that object has"
@@ -270,10 +293,8 @@ UNREAD_DRAW_EFFECTS: dict[str, str] = {
     # cascade keyword is read off the card, :data:`KEYWORD_ROUTES`).
     "Cascade": "a cast from exile, free (the keyword is read: KEYWORD_ROUTES)",
     "Ripple": "a cast of revealed cards with the same name, free",
-    # Digital-only instructions, defined outside the Comprehensive Rules.
-    "Seek": "a card sought from a library into a hand (digital-only)",
-    "Conjure": "a conjured card into a hand (digital-only)",
-    "DraftFromSpellbook": "a card drafted into a hand (digital-only)",
+    # Digital-only instructions, defined outside the Comprehensive Rules (a
+    # seek, a conjure and a draft are read: :data:`DIGITAL_TO_HAND`).
     "CreateCardCopyByName": "a card made by name in a zone (digital-only)",
     "Heist": "a card stolen from an opponent's library to cast (digital-only)",
     "HeistExile": "a card stolen from an opponent's library to cast (digital-only)",
@@ -639,7 +660,9 @@ class DrawLink:
     #: returning it (``ChooseDrawnThisTurnPayOrTopdeck``).
     keep_for_life: int | None = None
     #: Where the cards come from: Library, Graveyard, Exile, Outside (outside
-    #: the game, CR 108.3b), Battlefield never; ``""`` where the read can't say.
+    #: the game, CR 108.3b; a spellbook's cards, DD5.1), Created (a conjured
+    #: card, made by the instruction: DD2.1), Battlefield never; ``""`` where
+    #: the read can't say.
     from_zone: str = "Library"
     #: Whose library or graveyard the cards come from where it is another
     #: player's: ``theirs`` (Ragavan, Nimble Pilferer; Gonti, Lord of Luxury),
@@ -1893,6 +1916,10 @@ def _step_links(
             window="resolving",
             **facts,
         )
+    elif tag in DIGITAL_TO_HAND:
+        link = _digital_link(read, at, hands)
+        if link is not None:
+            yield link
     elif tag == "Learn":
         facts = _base(read, step, "to_hand", tag, "CR 121.5 + 701.48a", "yours")
         facts["from_zone"] = "Outside"
@@ -2392,6 +2419,82 @@ _ASIDE_TARGETS: frozenset[str] = frozenset(
         "TriggeringSource",
     }
 )
+
+#: What a put after a digital instruction names when it moves the cards that
+#: instruction put into the hand: the cards set aside (:data:`_ASIDE_TARGETS`)
+#: or the card it made ("draft a card from ~'s spellbook, then exile it":
+#: ``LastCreated``).
+_DIGITAL_PUT_TARGETS: frozenset[str] = _ASIDE_TARGETS | {"LastCreated"}
+
+
+def _conjured(node: object) -> tuple[int | None, str, str]:
+    """``(amount, amount_kind, counts)`` of a conjure: its ``cards`` entries
+    added (DD2.1: "creates one or more actual cards"; "conjure two cards named
+    Forest" is one entry of two), a fixed total where every entry is fixed,
+    else the first unfixed entry's reading."""
+    reads = [count_amount(getattr(e, "count", None)) for e in list_field(node, "cards")]
+    if len(reads) == 1:
+        return reads[0]
+    total = 0
+    for amount, kind, counts in reads:
+        if amount is None:
+            return amount, kind, counts
+        total += amount
+    return total, "fixed", ""
+
+
+def _digital_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
+    """A digital-only instruction that puts cards into a hand
+    (:data:`DIGITAL_TO_HAND`): its cards gained, read as a draw's (the owner's
+    decision 70), the hand facts of its ability beside them (a discard before
+    or after it in the same ability: "discard a card, then seek a nonland
+    card", a rummage; "seek two nonland cards, then discard a card", a loot;
+    :func:`_gain_facts`). A seek's count is its own; a conjure's the cards of
+    its entries (:func:`_conjured`); a draft's one (phase's draft carries no
+    count: "draft a card from ~'s spellbook"). ``None`` where it puts the cards
+    elsewhere than a hand (a conjure into a library, a graveyard or onto the
+    battlefield; a draft onto the battlefield), or where a later put of its
+    body moves the cards an instruction set aside elsewhere than a hand ("seek
+    a land card and put it onto the battlefield tapped", an arrival; "draft a
+    card ..., then exile it. Until end of turn, you may play that card"), the
+    puts read as a search's are (:func:`_search_puts`). Which of several
+    instructions' cards such a put moves is not in the parse: each
+    instruction it follows is read as moved ("Seek a Mountain card, a Forest
+    card, and a non-Mountain, non-Forest land card. Put one of them onto the
+    battlefield and put one of them into your graveyard": none gained, one
+    by the text; the conservative reading).
+    Who gains is the instruction's player (:func:`_whose`: "the exiled card's
+    owner seeks", Cackling Observer, is another player's)."""
+    step = read.steps[at]
+    node = step.node
+    tag = tag_of(node) or ""
+    if getattr(node, "destination", None) != "Hand":
+        return None
+    for put in _search_puts(read.steps, at):
+        if (
+            tag_of(getattr(put, "target", None)) in _DIGITAL_PUT_TARGETS
+            and getattr(put, "destination", None) != "Hand"
+        ):
+            return None
+    rule, zone = DIGITAL_TO_HAND[tag]
+    if tag == "Conjure":
+        amount, kind, counts = _conjured(node)
+    elif tag == "Seek":
+        amount, kind, counts = count_amount(getattr(node, "count", None))
+    else:
+        amount, kind, counts = 1, "fixed", ""
+    whose = _whose(read.tree, read.unit, read.root, node, None)
+    facts = _base(read, step, "to_hand", tag, rule, whose)
+    facts.update(_gain_facts(read, at, whose, hands))
+    facts["from_zone"] = zone
+    return DrawLink(
+        whose=whose,
+        amount=amount,
+        amount_kind=kind,
+        counts=counts,
+        up_to=kind == "up_to",
+        **facts,
+    )
 
 
 def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:

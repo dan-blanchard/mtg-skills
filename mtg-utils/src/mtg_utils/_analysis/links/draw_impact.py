@@ -61,7 +61,11 @@ from typing import Any, NamedTuple
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
-from mtg_utils._analysis.links.draws import DrawLink, card_draw_links
+from mtg_utils._analysis.links.draws import (
+    DIGITAL_TO_HAND,
+    DrawLink,
+    card_draw_links,
+)
 from mtg_utils._analysis.links.impact import (
     Board,
     Stays,
@@ -155,19 +159,25 @@ def _measured_on(name: str, link: DrawLink) -> bool:
     return True
 
 
+#: The reading of a card a digital-only instruction puts into your hand (a
+#: seek, a conjure, a draft: ``draws.DIGITAL_TO_HAND``) as one card gained, as
+#: a draw's: the owner's decision 70 of 2026-12-18, stated.
+DIGITAL_CARD = "a digital card gained"
+
 #: The inputs read from outside the file, each stated: an X in a cost
 #: (``costs.X_COST_VALUE``, Dan's decision, 2026-11-29), an amount counted off
 #: what no board carries (``mana_impact.UNCOUNTED``), the share of your mana an
-#: ability with no measured use rate takes (``Board.spare_mana``), and the
+#: ability with no measured use rate takes (``Board.spare_mana``), the
 #: smaller of exclusive outcomes no chance is read for (a vote, nothing
 #: measuring votes; a die with a modifier, more than one die or flip: the
 #: owner's ruling R13 of 2026-12-02 for the vote, the conservative reading for
-#: the rest).
+#: the rest), and a digital card read as a card gained (:data:`DIGITAL_CARD`).
 _ELSEWHERE: dict[str, str] = {
     "X_COST_VALUE": "stated",
     "UNCOUNTED": "stated",
     "Board.spare_mana": "stated",
     "the smaller outcome": "stated",
+    DIGITAL_CARD: "stated",
 }
 
 #: Notes what a link reads (:func:`input_status` names), or ``None``.
@@ -360,6 +370,10 @@ def link_cards(
     elif link.route == "play":
         gained = _amount(link, turn, note) * _window_share(link, note)
     else:
+        if link.verb in DIGITAL_TO_HAND:
+            # a seek, a conjure or a draft into your hand: a card gained, as
+            # a draw's (the owner's decision 70, stated)
+            _note(note, DIGITAL_CARD)
         gained = _amount(link, turn, note)
     if link.discarded_later:
         # the hand drawn is discarded at the next end step (Memory Jar): this

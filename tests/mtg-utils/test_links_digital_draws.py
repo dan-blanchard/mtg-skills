@@ -1,0 +1,214 @@
+"""The card-draw number reads a seek, a conjure or a draft into your own hand as
+one card gained, stated (the owner's decision 70 of 2026-12-18; ADR-0070's
+amendment "the digital draws"). None is a draw (CR 121.1); the rules file's
+digital supplement defines them: DD3.1 a seek puts a card "from the seeking
+player's library ... into that player's hand", DD2.1 a conjure "creates one or
+more actual cards", DD5.1 a spellbook's cards "are accessed by the conjure or
+draft keyword actions". The hand values are worked from the data file and the
+board (``impact/digital-draws/plan/hand.py``), never from the number's code."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import draw_impact, draws, families
+from mtg_utils._analysis.links.draw_impact import (
+    cards_gained,
+    counted_links,
+    input_status,
+    link_draws,
+)
+from mtg_utils._analysis.links.draws import (
+    EFFECT_READS,
+    UNREAD_DRAW_EFFECTS,
+    card_draw_links,
+)
+from mtg_utils._analysis.links.impact import (
+    BRAWL,
+    COMMANDER,
+    LIMITED,
+    arrival_class,
+    arrival_profiles,
+    inputs,
+)
+from mtg_utils.testkit import test_card
+
+ALL = [LIMITED, BRAWL, COMMANDER]
+
+#: A two-sided range around a value worked by hand.
+WITHIN = 0.005
+
+DELIVERED = inputs()["delivered_share"]["value"]
+QUARTER = inputs()["stated"]["filtered_card"]["value"]
+DIGITAL = ("Seek", "Conjure", "DraftFromSpellbook")
+
+
+def _cast(mana_value: float, board, stays: str) -> float:
+    """The share of seen copies cast: each arrival turn's share times the share
+    of games that reach it (the board's own arrival, by the card's class)."""
+    return sum(
+        share * board.reaches[turn]
+        for turn, share in board.arrival.turns(
+            mana_value, board.reaches, arrival_class(stays)
+        )
+        if turn < len(board.reaches)
+    )
+
+
+def _tome(board) -> float:
+    """Tome of the Infinite's uses: the use-rate table's {T} ability with mana
+    at cost 1, by the mana left after paying it (the card's own 3 on its
+    arrival turn too), over an artifact's turns out, at the delivered share."""
+    uses = 0.0
+    for cast, weights in arrival_profiles(3, board, "other"):
+        for turn, weight in weights:
+            left = board.on_turn(board.your_mana, turn) - 1 - (3 if turn == cast else 0)
+            uses += weight * board.use_rate("mana_tap", 1, left)
+    return DELIVERED * uses
+
+
+def test_a_seek_a_conjure_and_a_draft_are_read_and_a_heist_is_not():
+    """The roster: phase's ``Seek``, ``Conjure`` and ``DraftFromSpellbook``
+    are read as a move to a hand, each on its own rule; ``Heist`` (an
+    opponent's library) stays a gap, the decision's own exclusion."""
+    for tag in DIGITAL:
+        assert EFFECT_READS[tag] == "to_hand"
+        assert tag not in UNREAD_DRAW_EFFECTS
+    rules = {tag: rule for tag, (rule, _zone) in draws.DIGITAL_TO_HAND.items()}
+    assert rules == {
+        "Seek": "CR 121.5 + DD3.1",
+        "Conjure": "DD2.1",
+        "DraftFromSpellbook": "DD5.1",
+    }
+    assert "Heist" in UNREAD_DRAW_EFFECTS
+    assert "Heist" not in EFFECT_READS
+
+
+@pytest.mark.parametrize(
+    ("name", "verb", "from_zone", "rule"),
+    [
+        # "When Brave Meadowguard enters, conjure a card named Might of the
+        # Meek into your hand."
+        ("Brave Meadowguard", "Conjure", "Created", "DD2.1"),
+        # "When this creature enters, draft a card from Ominous Traveler's
+        # spellbook."
+        ("Ominous Traveler", "DraftFromSpellbook", "Outside", "DD5.1"),
+        # "When this artifact enters, seek a creature card of the most
+        # prevalent creature type in your library."
+        ("Adherent's Heirloom", "Seek", "Library", "CR 121.5 + DD3.1"),
+    ],
+)
+def test_one_card_into_your_hand_as_it_enters(name, verb, from_zone, rule):
+    """One link a card, yours, one card, delivered as the card enters, once."""
+    (link,) = counted_links(test_card(name))
+    assert (link.route, link.verb, link.whose) == ("to_hand", verb, "yours")
+    assert (link.amount, link.amount_kind) == (1, "fixed")
+    assert (link.from_zone, link.rule) == (from_zone, rule)
+    assert link.delivery == "triggered:enters"
+    assert not link.repeatable
+
+
+def test_a_discard_then_a_seek_is_a_rummage():
+    """Chomping Mastasaur, "discard a card, then seek a nonland card": the
+    discard before it is the seek's own (a rummage: ``discard_when``
+    ``before``), one filtered card beside it (the owner's ruling 3), by the
+    path a draw's discard takes (``draws._gain_facts``)."""
+    (link,) = counted_links(test_card("Chomping Mastasaur"))
+    assert (link.verb, link.amount) == ("Seek", 1)
+    assert (link.discards, link.discard_when, link.filters) == (1, "before", 1)
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # 1 x 0.95 x cast(2, creature): 0.8277 on limited (a 2-card read
+        # 1.6555, an undelivered 0.8713 or a draw-only 0 are outside)
+        ("Brave Meadowguard", lambda b: DELIVERED * _cast(2, b, "creature")),
+        ("Ominous Traveler", lambda b: DELIVERED * _cast(2, b, "creature")),
+        # 1 x 0.95 x cast(3, other): 0.7654 on limited
+        ("Adherent's Heirloom", lambda b: DELIVERED * _cast(3, b, "other")),
+        # the better of two one-seek modes: 0.7431 on limited (both added
+        # 1.4862 is outside)
+        ("Surge of Acclaim", lambda b: DELIVERED * _cast(2, b, "spell")),
+        # "If you have no land cards in your hand, seek a land card and a
+        # nonland card. Otherwise, seek two nonland cards.": two cards in
+        # either arm, 2 x 0.95 x cast(3, spell) = 1.4492 on limited (one arm
+        # alone at the condition value 1.0144, or both arms added 2.8984,
+        # are outside)
+        ("Bounty of the Deep", lambda b: 2 * DELIVERED * _cast(3, b, "spell")),
+        # a rummage, once (no measured rate for "enters or attacks"):
+        # (1 - 1 + 0.25) x 0.95 x cast(6, creature) = 0.1410 on limited
+        # (the seek without its discard, 0.5639, is outside)
+        (
+            "Chomping Mastasaur",
+            lambda b: QUARTER * DELIVERED * _cast(6, b, "creature"),
+        ),
+        # "{U}, {T}: Conjure a random card from Tome of the Infinite's
+        # spellbook into your hand" (phase types it a draft): one card a use
+        # at the use-rate table, 0.8156 on limited
+        ("Tome of the Infinite", _tome),
+    ],
+)
+def test_a_card_put_into_your_hand_is_a_card_gained(name, hand, board):
+    """Each seek, conjure or draft into your hand: one card a use (its count
+    for a seek of two), at the one delivered share, by the number's existing
+    machinery for how often (a cast, an enters trigger, an activated
+    ability's use-rate table, a trigger with no measured rate once)."""
+    assert cards_gained(test_card(name), board) == pytest.approx(
+        hand(board), rel=WITHIN
+    )
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+def test_the_reading_is_stated(board):
+    """Decision 70: the card gained is a stated reading, whatever the status
+    of the delivered share beside it; the registry's row carries it."""
+    card = test_card("Brave Meadowguard")
+    (link,) = counted_links(card)
+    seen: list[str] = []
+    link_draws(link, card, board, note=seen.append)
+    assert draw_impact.DIGITAL_CARD in seen
+    assert input_status(draw_impact.DIGITAL_CARD, board) == "stated"
+    row = families.card_row(card, board)
+    drawn = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "draw"]
+    assert [(lk["state"], lk["input"]) for lk in drawn] == [("sized", "stated")]
+
+
+def test_another_players_seek_is_none_of_yours():
+    """Cackling Observer, "the exiled card's owner seeks a nonland card": the
+    seek is another player's (``whose`` theirs), a fact the number does not
+    count (decision 70: YOUR OWN hand)."""
+    card = test_card("Cackling Observer")
+    seeks = [link for link in card_draw_links(card) if link.verb == "Seek"]
+    assert [link.whose for link in seeks] == ["theirs"]
+    assert counted_links(card) == []
+    for board in ALL:
+        assert cards_gained(card, board) == 0.0
+
+
+# invariant: a conjure, draft or seek whose card goes elsewhere than your hand,
+# and a heist, gain no card; the base builds no link for them either, on purpose.
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "conjure a card named Flametongue Kavu into the top eight cards of
+        # your library at random": no card gained now
+        "Mine Security",
+        # "conjure a card named Blowfly Infestation onto the battlefield": an
+        # arrival, the enters family's
+        "Infestation",
+        # "seek two Forest cards and put them onto the battlefield": the
+        # later put moves the cards the seek set aside
+        "Wildgrove Summoner",
+        # "heist target opponent's library": left out by decision 70
+        "Grenzo, Crooked Jailer",
+    ],
+)
+def test_a_card_put_elsewhere_is_no_card_gained(name):
+    card = test_card(name)
+    assert not [
+        link for link in card_draw_links(card) if link.verb in (*DIGITAL, "Heist")
+    ]
+    for board in ALL:
+        assert cards_gained(card, board) == 0.0
