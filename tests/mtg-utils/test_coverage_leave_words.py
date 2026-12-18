@@ -151,7 +151,7 @@ def test_mobilize_carried_leaves_the_card_s_other_rows_alone():
 # ── (iii) a Siege's intrinsic exile ──────────────────────────────────────────────
 def test_a_siege_s_exile_is_its_type_s_rule():
     """CR 310.11b: the trigger on the last defense counter's removal is the Siege's
-    intrinsic ability, class R (as a Saga's lore counter, CR 715.3a)."""
+    intrinsic ability, class R (as a Saga's lore counter, CR 714.3a)."""
     got = _ability("Invasion of Alara // Awaken the Maelstrom", "Invasion of Alara", 1)
     assert got.cls == cv.R
 

@@ -687,7 +687,7 @@ tell them apart (the body slice 2 amendment's stop).
 **The classification** (`_proof_kit/coverage.py`, `classify`: a pure function of one
 card's rows) puts each ability in the first class that applies:
 - **R** a rule of the card's type, no ability of its text: a replacement putting the
-  counter its type's own rule gives on the card itself (CR 715.3a, "Each Saga without read
+  counter its type's own rule gives on the card itself (CR 714.3a, "Each Saga without read
   ahead has the intrinsic ability 'This Saga enters with a lore counter on it.'"; 306.5b, a
   planeswalker's loyalty; 310.4b, a battle's defense); and a Siege's exile (CR 310.11b,
   "Sieges have the intrinsic ability 'When the last defense counter is removed from this

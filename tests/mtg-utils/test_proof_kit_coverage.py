@@ -526,7 +526,7 @@ def test_a_land_s_own_mana_is_the_land_drop_its_own_class():
 
 
 def test_a_saga_s_lore_counter_is_its_type_s_rule():
-    """CR 715.3a: the lore counter a Saga enters with is the Saga's intrinsic ability,
+    """CR 714.3a: the lore counter a Saga enters with is the Saga's intrinsic ability,
     class R; its chapters are the abilities."""
     ab = _abilities("Fable of the Mirror-Breaker // Reflection of Kiki-Jiki")
     assert [a.cls for a in ab].count(cv.R) == 1

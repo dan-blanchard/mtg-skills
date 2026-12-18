@@ -20,7 +20,7 @@ family moves and nothing the tuner reads moves; the coverage rows and the classe
 - The list as the owner left it (2026-12-15 and 2026-12-16): restrictions on the card
   itself; kicker and additional-cost lines; a spell's own exile line; madness's discard
   half; an Aura's Enchant line; "as it enters, choose". A type's own rule is excused (a
-  Saga's lore counter, CR 715.3a).
+  Saga's lore counter, CR 714.3a).
 - The own-token cleanup boundary (ADR-0070's amendment "a card that only removes tokens it
   made itself removes nothing of anyone's"), and the coordinator's G122 (1): the transform
   line is no blink.
@@ -90,6 +90,11 @@ narrowing 11 / 0.15%; returned to hand 17 / 0.09%; own tokens' cleanup 22 / 0.04
 loyalty 3 / 0.03%; the transform line with a payoff in its unit 3 / 0.02%; the card's own
 end with a payoff in its unit 4 / 0.02%; takes nothing on this side 4 / 0.00%; "not
 counted" 1 (Stick Together).
+
+`proof-kit coverage --against` prints 12 nonland cards (0.27%) for this slice: it sorts the
+baseline's rows with this tree's code, and the Mobilize and Siege rules change only that sorting
+code, so both sides show those 13 cards as covered; against main's own classes the move is 25
+(0.35%). The "Merged" section below carries the tool's line as printed.
 
 ### Left out
 

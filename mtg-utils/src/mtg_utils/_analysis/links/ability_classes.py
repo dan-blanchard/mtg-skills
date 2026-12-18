@@ -262,7 +262,7 @@ A, L, B, D, N, U, E, V, X = "A", "L", "B", "D", "N", "U", "E", "V", "X"
 G, Z, R = "G", "Z", "R"
 LAND_DROP = "the land drop: zero by the mana number's definition"
 #: The intrinsic abilities the Comprehensive Rules give a card type (2026-11-06):
-#: CR 715.3a "Each Saga without read ahead has the intrinsic ability 'This Saga
+#: CR 714.3a "Each Saga without read ahead has the intrinsic ability 'This Saga
 #: enters with a lore counter on it.'"; 306.5b "A planeswalker has the intrinsic
 #: ability 'This permanent enters with a number of loyalty counters on it equal to
 #: its printed loyalty number.'"; 310.4b, a battle's defense counters likewise. A

@@ -6,6 +6,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **`proof-kit coverage --against` sorts both sides with the head's code** (found by the review of
+  the leave-words slice, 2026-12-18). `_proof_kit/coverage.py` classes the baseline's rows with
+  the tree it runs from, so a slice that changes only the classing code (a no-value rule, a
+  type rule, a keyword row joining its trigger) prints too few class moves: leave-words printed
+  12 nonland cards (0.27%) where the move against main's classes is 25 (0.35%); earlier merges
+  that changed only the classing may have under-printed too. Each side should be classed by its
+  own code (the baseline keeps its classes at dump time). Also: `_only_the_move`'s parked check
+  has no test (a mutation removing it survives; it affects 0 units today).
 - **The leave links no number counts, after the leave words (ADR-0073's amendment "the leave
   words"; the plan `~/mtg/tuner-work/cause-graph/drafts/plan-leave-uncounted.md`, its slices
   L4 to L7).** Each link now says what it is; what is left: blinks, 86 cards 0.94% (the
