@@ -1,0 +1,178 @@
+## Amendment, 2026-12-17: The hold's level fitted to real play
+
+Slice H of `drafts/design-brawl-length-and-hold.md` (sections 1.2, 2 and 5), built on slice L
+("Brawl's game length from the data", held unmerged by the owner's decision 46 until this
+slice exists: the two are scored together). On the BRAWL and COMMANDER boards each arrival
+row (the share of seen copies cast on each own turn) is multiplied by one factor per kind and
+mana value, so that on BRAWL the share cast by the game's end equals what Untapped measured on
+Historic Brawl. The row's shape by turn stays limited's model's. This CHANGES WHAT THE TUNER
+READS on `brawl`, `historic_brawl` and `commander` decks and on Competitive Brawl's need pages
+(which fall back to COMMANDER), on purpose (decisions 41, 42 and 44): a SCORED slice, and the
+scoring is the coordinator's.
+
+### The owner's decisions it builds
+
+- 33: Historic Brawl's figures about a player's own cards may stand in for Commander, marked a
+  proxy; never where three opponents change the answer.
+- 41: length first (slice L), then the hold's LEVEL fitted to the remaining gap by kind and mana
+  value, limited's shape kept; Commander reads the fitted model at its own length.
+- 44: removal spells, board wipes and adventure spell faces take the instant-or-sorcery cell's
+  factor at their mana value, stated.
+- 45: the existing Brawl and Commander test values this moves are repinned from the code, not
+  recomputed (the coordinator's, after this slice).
+- 46: slice L is held until this slice exists; the two are scored together.
+
+### What changed
+
+- `data/arrival.json`, written by `~/mtg/tuner-work/cause-graph/impact/brawl-hold/brawl_hold.py`
+  from slice L's file and `impact/brawl-seen-cast/brawl_seen_cast.json` (ff65052e..., the
+  re-derived run; `cells.Play_Brawl_Historic`), each input's sha256 recorded
+  (`inputs_brawl_hold`) and the file's digest pinned (`test_links_brawl_hold.py`):
+  - the 46 Brawl rows and the 46 Commander rows multiplied by their cell's factor, stored at
+    12 places (5-place rows cannot keep the design's shape check of 1e-9);
+  - a `level` block: per cell the factor c, the measured share with its cast and seen counts,
+    the model's share, Commander's share before and after, and the status;
+  - limited's rows, `stay_by_cast_turn`, `limited_mana`, `band` and `modelled_notes` equal
+    (asserted; limited's block byte-equal in the file).
+  - KNOWN ANSWER FIRST: the same multiply, rounding and serialisation with every factor forced
+    to 1 reproduces slice L's `arrival.json` byte for byte (58,890 bytes).
+- `impact.py`: only the two arrival names. BRAWL: "fitted: end share measured on Historic
+  Brawl, limited's shape carried". COMMANDER: "fitted: Historic Brawl's level carried (decision
+  33), limited's shape, the engine's length". No factor is in code. No family, number or
+  registry row changes: an input of every number on the two boards moves.
+- `tests/mtg-utils/test_links_brawl_hold.py`: the digest; the level's statuses; c for creature
+  3; the 24 measured cells' `cast_by` on BRAWL at the measured share +- 0.0005; COMMANDER
+  creature 3 at 0.685 +- 0.001; Gilded Lotus, Phyrexian Arena and Murder on both boards; the
+  two removal lines; the shape (mean cast turn and share cast by turn 3 equal to slice L's to
+  1e-6, both boards); no turn's share above 1. Each range excludes slice L's value (the shape's
+  must not move); each test fails under a named mutation (`impact/brawl-hold/mutations.txt`:
+  the level dropped, a row's shape swapped, removal rows left at the model, a turn above 1,
+  Commander reading Brawl's rows, the name reverted).
+
+### The level, and why a level and not a shape
+
+`c[kind|mv] = cast / seen (Untapped, Historic Brawl) / sum(row_L[1:21])`, the model's own
+end-of-game share at slice L's length on BRAWL; `row_H[t] = c x row_L[t]` for every turn. It
+reads: a share 1 - c of seen copies is never cast; the rest arrive on limited's timing.
+
+The model's own knob, its hazard scale, cannot do it: halving the hazard gives creature 1 0.723
+against 0.843 measured and creature 3 0.633 against 0.654, so each cell would need its own
+scale, and a scaled hazard pushes casts later, which changes limited's shape (the owner's "keep
+limited's shape" rules it out). The factor moves the level only: every row's
+`row[t] / sum(row)` equals slice L's to 2.7e-12 on both boards, and so does the mean cast turn
+(Brawl creature 3: 5.0496).
+
+| cell (BRAWL) | seen | measured | model at L | c | Commander before -> after |
+|---|---:|---:|---:|---:|---|
+| creature 1 | 1,772,013 | 0.8428 | 0.9250 | 0.911 | 0.938 -> 0.855 |
+| creature 2 | 2,896,242 | 0.7530 | 0.8953 | 0.841 | 0.919 -> 0.773 |
+| creature 3 | 2,628,345 | 0.6539 | 0.8601 | 0.760 | 0.901 -> 0.685 |
+| creature 5 | 935,676 | 0.5117 | 0.7554 | 0.677 | 0.860 -> 0.583 |
+| creature 7+ | 781,162 | 0.3343 | 0.6064 | 0.551 | 0.825 -> 0.455 |
+| other permanent 0 | 168,308 | 0.9099 | 0.8648 | 1.052 | 0.891 -> 0.937 |
+| other permanent 3 | 1,966,213 | 0.6724 | 0.8144 | 0.826 | 0.869 -> 0.718 |
+| other permanent 5 | 633,745 | 0.5121 | 0.7204 | 0.711 | 0.834 -> 0.593 |
+| instant or sorcery 1 | 2,554,142 | 0.6484 | 0.7676 | 0.845 | 0.861 -> 0.727 |
+| instant or sorcery 2 | 2,734,224 | 0.6132 | 0.7772 | 0.789 | 0.867 -> 0.684 |
+| instant or sorcery 3 | 1,422,787 | 0.5950 | 0.7479 | 0.795 | 0.857 -> 0.682 |
+
+All 24 cells are in the `level` block and in `impact/brawl-hold/brawl_hold.txt`; every fitted
+Brawl share equals the measured one to 3e-12. One factor is above 1 (other permanent 0,
+1.052); the largest share cast on one turn among the games reaching it is 0.2885 (Brawl
+creature 1, turn 1), so no turn's share passes 1.
+
+### Measured, carried, stated, per board
+
+- BRAWL: the end-of-game share is MEASURED (Untapped, Historic Brawl, pooled; cast / seen);
+  the shape by turn is limited's model's, carried; the length is slice L's bound. Removal,
+  sweep and adventure rows take the instant-or-sorcery factor: STATED (decision 44). Standard
+  Brawl reads Historic Brawl's figures, carried.
+- COMMANDER: the factors are CARRIED, Historic Brawl's level as a proxy (decision 33), on
+  Commander's own modelled rows at the engine's length (10.49 own turns); never Brawl's rows or
+  length. When Commander's length is set from Playgroup (M4) its script re-models the rows and
+  multiplies by the same stored factors.
+- LIMITED: unchanged, bit for bit.
+
+### What moves
+
+| read | BRAWL L -> H | COMMANDER before -> after |
+|---|---|---|
+| Gilded Lotus, mana made | 8.036 -> 5.713 | 11.445 -> 8.137 |
+| Phyrexian Arena, cards gained | 2.050 -> 1.693 | 2.785 -> 2.300 |
+| Murder, creatures removed | 0.687 -> 0.546 | 0.790 -> 0.628 |
+| `removal_line` | 0.16 (0.1554) -> 0.12 (0.1226) | 0.43 (0.4336) -> 0.34 (0.3421) |
+| `wipe_line` | 0.75 (a fixed count) | 2.0 (a fixed count) |
+
+The plain kill that sets `removal_line` reads the instant-or-sorcery 2 row (a link with no
+card), so the line falls by that cell's factor, 0.789, as Murder falls by 0.795.
+
+### The census (slice L `cde526c20` -> this slice, played cards; `impact/brawl-hold/`)
+
+`census_any.sh` over every family: LIMITED 0 of 31,362 cells moved. On BRAWL and COMMANDER
+every family moves, alike on both boards (the factors are one table). Median new / old over the
+moved cells: arrivals 0.731 (127 cards), boosts 0.760 (605), card draw 0.774 (3,056), cost
+changes 0.781 (141), creature body 0.735 (254: the haste arrival attack only; body presence
+carries limited's total and does not move), graveyard 0.774 (253), life 0.787 (1,707), mana
+0.789 (1,086), removal 0.774 (2,775), tokens 0.760 (1,407). The largest falls are the mana
+value 7+ creatures' (0.551: Craterhoof Behemoth's arrival attack, Old Gnawbone's mana, Sunderflock's
+removal); Vat of Rebirth's arrivals fall further (0.540) through its creature supply.
+
+Rises: 499 cells on 214 played cards are LANDS rising by 1.052 (below, "BEFORE ANYTHING READS
+THIS"); 7 cells on 3 cards else (Hopeful Initiate's per-kind split on Commander, Starlit
+Sanctum, Scavenger Grounds; weight 0.0008).
+
+The rows the tuner reads (slice L's gate dump against this slice's quick dump, `crossings.txt`):
+- `removal_line`, BRAWL: 12 played cards cross. Out: Vilis, Broker of Blood; Clive, Ifrit's
+  Dominant; Demon of Loathing; Winnowing; The Tarrasque; Raphael, Fiendish Savior; Old Man
+  Willow; Olivia's Attendants; Butcher of Malakir; Blaster Hulk; Aethersquall Ancient. In:
+  Penregon Besieged.
+- `removal_line`, COMMANDER: 28 cross. Out: Glorybringer; Drakuseth, Maw of Flames; Inferno of
+  the Star Mounts; Nova Hellkite; Omnath, Locus of Rage; Vilis, Broker of Blood; Niv-Mizzet,
+  Parun; Brash Taunter; Incinerator of the Guilty; Siege Dragon; Tovolar's Huntmaster; Emptiness;
+  Dahar Master; The Scorpion God; The Tarrasque; Together as One; Carnival // Carnage; Miasma
+  Demon; Olivia's Attendants; Necropolis Fiend; Grim Poppet; Endbringer; Blaster Hulk;
+  Apocalypse Hydra. In: Hapatra, Vizier of Poisons; Ruthless Sniper; Blazing Bomb; Glistening
+  Oil. The line falls by the 2-mana spell's factor (0.789) while a 5-to-7-mana creature's
+  removal falls by 0.55 to 0.68.
+- `wipe_line`: no card crosses on either board (a fixed count; the two wipe-row changes against
+  main, Ashling the Pilgrim and Olivia's Wrath, are slice L's).
+
+The quick comparison against main's baseline (slices L and H together, `quick-verdict.txt`):
+lanes 0, link facts 0; tuner-read values move on the removal row (203 cards over the whole
+pool), the wipe row (2) and the Commander need lists (638 needs on one side only; Historic
+Brawl's 380, as slice L).
+
+### BEFORE ANYTHING READS THIS NUMBER
+
+- Every figure is provisional until the slice's review re-derives it (c for creature 3:
+  0.653856 / 0.86009 = 0.760218; Commander creature 3: 0.90126 x 0.760218 = 0.685154; one
+  turn's per-turn share against `reaches`, Brawl creature 3 turn 6: 0.062034 / 0.809642 =
+  0.0766; Murder on Brawl 0.686982 x 0.795470 = 0.546474; `impact/brawl-hold/hand_values.txt`).
+- The factors mix a wrong hold, tutored copies counted as seen (nearly always cast) and
+  concessions; none is separable in Untapped's data, and the level is, if anything, high.
+- Commander's factors are a proxy (decision 33), never to be read where three opponents change
+  the answer.
+- Mana value 7+ cells hold cost-reduced cards, which the model reads at their printed cost.
+  Untapped's "played" counts a copy put into play by any means: the measurement's definition,
+  not checked here.
+- LANDS DO MOVE, against the design's "lands read on curve, unchanged": a land is read as
+  another permanent (`stays_as` gives `other_land`, `arrival_class` the other-permanent row),
+  so every land number that reads an arrival takes the other permanent 0 factor, 1.052,
+  measured on NON-land permanents of mana value 0. 214 played lands (play weight 0.195) rise
+  5.2% on both boards (Bojuka Bog's graveyard number, Library of Alexandria's draws, Mana
+  Confluence's life paid, Strip Mine's removal). Two readings for the owner: as built (the
+  factor carried onto lands, a figure for another kind); or lands keep slice L's row (factor 1),
+  which needs a land row or class the design does not name. Untapped's `land|0` cell (0.826,
+  played given available) is another measure, INFO.
+- The existing Brawl and Commander test values this moves are NOT recomputed here: the
+  coordinator repins them (decision 45). At this slice's head the whole mtg-utils suite fails
+  1,008 tests in 66 files (by the board in the test's id or traceback: Brawl 276, Commander
+  522, both 26, unnamed 184; `impact/brawl-hold/failing-tests.tsv`), every one an
+  AssertionError; ten drawn at random are each a plain value change by one cell's factor
+  (`failing-sample.txt`). deck-forge fails 1: Abzan Armor's expected removals a game on
+  COMMANDER, 3.71 -> 2.96, further under the Commander stopgap floor (its card-short asserts
+  move, not only a number). Slice L's arrival digest pin moved to `test_links_brawl_hold.py`
+  and its arrival-name check reads the fitted name; its other values are the repin's.
+- Scored by the coordinator, with slice L: the precon audit (held-out 20, Commander), the Brawl
+  tune diffs and a Competitive Brawl tune (need pages); the removal floor question returns to
+  the owner with the combined swaps (decision 46).

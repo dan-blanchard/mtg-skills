@@ -23,10 +23,21 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   an upper bound) and its arrival rows re-modelled at it. Open: (a) 355 existing Brawl pins
   in 51 test files moved and were not recomputed by hand in the slice
   (`~/mtg/tuner-work/cause-graph/impact/brawl-length/pins-table.tsv`, old pin beside the
-  code's value); (b) slice H, the hold's level fitted to Untapped's end-of-game share, moves
-  the Brawl rows again and carries the factors to Commander; (c) only a turn-level source
-  (the owner's logs, decision 36) can check the bound; (d) whether Competitive Brawl gets a
-  board of its own (its figures are INFO in `board_length.json`) is the owner's.
+  code's value); (b) only a turn-level source (the owner's logs, decision 36) can check the
+  bound; (c) whether Competitive Brawl gets a board of its own (its figures are INFO in
+  `board_length.json`) is the owner's.
+- **The hold's level is fitted, and its Brawl and Commander pins wait for the repin (ADR-0070's
+  amendment "The hold's level fitted to real play", slice H, built on slice L).** Each Brawl and
+  Commander arrival row is slice L's times one factor per kind and mana value
+  (`data/arrival.json`'s `level` block). Open: (a) the existing Brawl and Commander test values
+  it moves are repinned by the coordinator (decision 45;
+  `~/mtg/tuner-work/cause-graph/impact/brawl-hold/failing-tests.tsv`); (b) LANDS read the other
+  permanent 0 row and rise by its factor 1.052, measured on non-land permanents (214 played
+  lands): the owner's, as built or a land row at factor 1; (c) the factors mix a wrong hold,
+  tutored copies and concessions (the level is likely high), and Commander's are a proxy
+  (decision 33) until M4 re-models its rows at Playgroup's length and multiplies by the same
+  stored factors; (d) the removal floor (2 a game) returns to the owner with the combined tune
+  diffs of slices L and H (decision 46).
 
 - **Nethroi, Apex of Death is sized on the whole creature supply (the arrivals number; the
   coordinator's G207, for the owner).** Its "total power 10 or less" bound has no typed form
