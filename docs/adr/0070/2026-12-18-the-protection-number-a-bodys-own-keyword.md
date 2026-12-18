@@ -135,29 +135,29 @@ Excluded neighbours: token row kept (Toski 1.8339, Carnage 1.8250); combat not s
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-0. Combat deaths stopped by indestructible are a STATED step: M-P1's combat share is
+1. Combat deaths stopped by indestructible are a STATED step: M-P1's combat share is
    measured on creatures WITHOUT the keyword; that the indestructible creature would have been
    in those same combats and lived is stated. It is most of the number: Toski 2.31 with it,
    0.64 without (72%); a large flier about 44%.
-1. M-P1's attribution: single-cast turns; a death in combat with no removal cast is combat
+2. M-P1's attribution: single-cast turns; a death in combat with no removal cast is combat
    (read as lethal damage: a -X/-X trick there is counted stopped by indestructible, 704.5f
    says otherwise); busy turns split by a stated rule.
-2. Your side is seen WORSE (M-P1's report): an opponent's flash creature killing yours reads
+3. Your side is seen WORSE (M-P1's report): an opponent's flash creature killing yours reads
    "no candidate"; aimed shares lean LOW, the hexproof number under-reads.
-3. The shares are by kind and step, not mana value; the token row is left out of a kind cell,
+4. The shares are by kind and step, not mana value; the token row is left out of a kind cell,
    but tokens' attributed departures stay in it (offer 1).
-4. The body worth is GROSS: a printed-indestructible creature's kind rent holds its kind's
+5. The body worth is GROSS: a printed-indestructible creature's kind rent holds its kind's
    average protection (design 5.1): a partial double count, printed, never removed.
-5. The cast turn is never protected (no stint enters and leaves in one turn).
-6. Behaviour is held: a protected creature attacks and blocks as an unprotected one did.
-7. The redirected part's "same worth" is stated; its chance is your board's spread by turn
+6. The cast turn is never protected (no stint enters and leaves in one turn).
+7. Behaviour is held: a protected creature attacks and blocks as an unprotected one did.
+8. The redirected part's "same worth" is stated; its chance is your board's spread by turn
    (Commander's rough); it reads the split's aimed causes: the gain of the aimed causes
    stopped ON THE SPLIT READING (so it stands against yours + split). It states "same worth"
    for the answer that lands elsewhere: the pessimistic end (Carnage Tyrant +1.85 beside
    -1.73), never netted.
-8. Brawl and Commander carry limited's gain and shares (decision 39): three opponents are not
+9. Brawl and Commander carry limited's gain and shares (decision 39): three opponents are not
    three times the removal aimed at you.
-9. Unsized, 0 with a word: ward (provisional row), protection / hexproof from a quality,
+10. Unsized, 0 with a word: ward (provisional row), protection / hexproof from a quality,
    conditional self-grants, back faces (a face other than the front, a modal double-faced
    card's too), noncreatures, unread bodies, every grant, one-shot,
    can't be countered and you.
