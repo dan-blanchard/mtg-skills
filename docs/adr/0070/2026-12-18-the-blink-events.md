@@ -71,7 +71,7 @@ The leave `Family` gains units `BLINKS, REUSES` and figures `"yours: re-entered"
 `families.REENTERED`, `REUSED`. Words: `TEMPO` (an opponent's permanent returned), `NONCREATURE_UNREAD`,
 `NONCREATURE_FLOOR`, `AS_ONE` (any number read as one, a floor), `COUNTED_ONCE` (a sized link held to
 once, with its unpriced reason). Two coverage tests that used Cloudshift as the "not counted" example
-move to Stick Together; Cloudshift is now class A.
+move to Stick Together; Cloudshift is now class A. A link the count of blinks reads takes its word from that number (`OTHER_SIDE` on the side it does not read, `TEMPO` for an opponent's permanent alone); the leave words keep every other link, and on the played pool no link carries the leave words' blink or return-to-hand word any more.
 
 ### The census
 
