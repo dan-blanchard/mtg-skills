@@ -384,7 +384,9 @@ def test_fix_7_a_draw_with_its_own_removal_goes_off_once():
     # main's reading kept: one card, once, 0.577 on Commander (the number's own:
     # the share of games its first upkeep comes, times 0.95 delivered)
     got = cards_gained(test_card("Lim-Dûl's Paladin"), BOARDS["commander"])
-    assert 0.4096 * 0.995 < got < 0.5770 * 1.005  # repinned: hold's level (slice H)
+    assert (
+        0.4096 * 0.995 < got < 0.4096 * 1.005
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
 
 
 # ── fix 8: granting conditions a free pick or the counted event settles ────────

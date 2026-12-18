@@ -219,7 +219,9 @@ def test_fix_4_honored_hierarch_s_mana_reads_its_granting_condition():
     condition value, 0.70 x 0.7306 (the number's own one use on Commander) =
     0.5114, where it read 3.500 every turn before."""
     got = mana_made(test_card("Honored Hierarch"), BOARDS["commander"])
-    assert 0.4660 - WITHIN < got < 0.5114 + WITHIN  # repinned: hold's level (slice H)
+    assert (
+        0.4660 - WITHIN < got < 0.4660 + WITHIN
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
 
 
 def test_fix_5_an_opponents_pick_decides_the_parked_clause():

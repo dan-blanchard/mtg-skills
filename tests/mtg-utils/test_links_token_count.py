@@ -333,8 +333,8 @@ def test_a_flip_with_no_share_is_held(monkeypatch):
     outcome, and the lost flip makes nothing: 0."""
     got = impact.bodies(test_card("Mirror March"), impact.COMMANDER)
     assert (
-        1.0421 - TOLERANCE < got < 1.4195 + TOLERANCE
-    )  # repinned: hold's level (slice H)
+        1.0421 - TOLERANCE < got < 1.0421 + TOLERANCE
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
     loose = _bodies_without("Mirror March", frozenset({"L1pn"}), monkeypatch)
     assert loose == 0.0
 
@@ -352,8 +352,8 @@ def test_currency_converter_is_held_whole(monkeypatch):
     assert (link.conditional, link.branch) == (False, ())
     loose = _bodies_without("Currency Converter", frozenset({"L1cn"}), monkeypatch)
     assert (
-        0.4882 - TOLERANCE < loose < 0.5139 + TOLERANCE
-    )  # repinned: hold's level (slice H)
+        0.4882 - TOLERANCE < loose < 0.4882 + TOLERANCE
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
 
 
 def test_an_equipment_trigger_on_its_carrier_carries_the_word():
@@ -460,12 +460,12 @@ def test_an_instead_whose_check_l1z_reads_as_none_is_held(monkeypatch):
     name = "Runo Stromkirk // Krothuss, Lord of the Deep"
     got = impact.bodies(test_card(name), impact.COMMANDER)
     assert (
-        1.1624 - TOLERANCE < got < 1.5291 + TOLERANCE
-    )  # repinned: hold's level (slice H)
+        1.1624 - TOLERANCE < got < 1.1624 + TOLERANCE
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
     loose = _bodies_without(name, frozenset({"L1lz"}), monkeypatch)
     assert (
-        1.3368 - TOLERANCE < loose < 1.7585 + TOLERANCE
-    )  # repinned: hold's level (slice H)
+        1.3368 - TOLERANCE < loose < 1.3368 + TOLERANCE
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
 
 
 def test_a_group_whose_arm_holds_an_unparsed_clause_is_held(monkeypatch):
@@ -487,13 +487,13 @@ def test_a_group_whose_arm_holds_an_unparsed_clause_is_held(monkeypatch):
     card = test_card("Conquest Mission")
     got = impact.bodies(card, impact.COMMANDER)
     assert (
-        1.5691 - TOLERANCE < got < 1.9004 + TOLERANCE
-    )  # repinned: hold's level (slice H)
+        1.5691 - TOLERANCE < got < 1.5691 + TOLERANCE
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
     monkeypatch.setattr(impact, "arms_held", lambda links, _arms: links)
     loose = impact.bodies(card, impact.COMMANDER)
     assert (
-        0.4707 - TOLERANCE < loose < 0.5701 + TOLERANCE
-    )  # repinned: hold's level (slice H)
+        0.4707 - TOLERANCE < loose < 0.4707 + TOLERANCE
+    )  # repinned: hold's level (slice H): range tightened to exclude the value before
 
 
 def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):

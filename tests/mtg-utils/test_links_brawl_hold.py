@@ -159,6 +159,8 @@ _SHAPE = [
 ]
 
 
+# invariant: holds before and after the hold's level (a mutation proves it, not the old code)
+# (mutation m2-shape-swapped fails it: impact/brawl-hold/mutations.txt)
 @pytest.mark.parametrize(("board", "cls", "mv", "mean", "by_three"), _SHAPE)
 def test_the_shape_is_slice_ls(board, cls, mv, mean, by_three):
     arrival = board.arrival
@@ -169,6 +171,8 @@ def test_the_shape_is_slice_ls(board, cls, mv, mean, by_three):
     assert early == pytest.approx(by_three, abs=1e-6)
 
 
+# invariant: holds before and after the hold's level (a mutation proves it, not the old code)
+# (mutation m5-above-one fails it: impact/brawl-hold/mutations.txt)
 @pytest.mark.parametrize("board", [BRAWL, COMMANDER], ids=["brawl", "commander"])
 def test_no_turns_share_is_above_one(board):
     """Among the games reaching a turn, no more than all seen copies are cast
