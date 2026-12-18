@@ -3,6 +3,7 @@
 A developer command (ADR-0074, ``docs/slice-kit.md``) beside ``proof-kit``, which stays the
 merge proof. It reads private data and never runs in CI on real data.
 
+    slice-kit init <name> --base <commit> --outputs <dir>   # the slice's declaration
     slice-kit card <src> "<name>" ... [--board B] [--family F]
     slice-kit sample <src> (--word W | --family F) [--n N] [--seed S]
     slice-kit values <src> [--played | --all] [--out FILE]  # every family's figures, cached
@@ -32,6 +33,7 @@ from mtg_utils._slice_kit import (
     census as census_mod,
 )
 from mtg_utils._slice_kit import (
+    declaration,
     gitutil,
     mutate,
     rebase,
@@ -54,6 +56,11 @@ def _root(a: argparse.Namespace) -> Path:
 
 def _pool(a: argparse.Namespace) -> Path:
     return roots.played_pool(a.pool)
+
+
+def cmd_init(a: argparse.Namespace) -> int:
+    print(declaration.init(a.name, a.base, a.outputs))
+    return 0
 
 
 def cmd_card(a: argparse.Namespace) -> int:
@@ -211,6 +218,12 @@ def _common(p: argparse.ArgumentParser, *, pool: bool = False) -> None:
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="slice-kit", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("init", help="write a slice's declaration skeleton")
+    p.add_argument("name")
+    p.add_argument("--base", required=True)
+    p.add_argument("--outputs", required=True)
+    p.set_defaults(func=cmd_init)
 
     p = sub.add_parser("card", help="a card's text, every family's number, its links")
     p.add_argument("src", help="a worktree directory or a commit")
