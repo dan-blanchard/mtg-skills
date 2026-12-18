@@ -10,7 +10,6 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils.testkit import test_card
 
-
 BOARDS = (im.BOARDS["limited"], im.BOARDS["brawl"], im.BOARDS["commander"])
 #: the hand values' tolerance (the fix round's ``hand_fix.py``: four decimals)
 TOL = 0.0005
@@ -126,7 +125,7 @@ DEFENDING = (
 
 @pytest.mark.parametrize("name", DEFENDING)
 def test_a_defending_players_creature_is_one_players_board(name):
-    """"Defending player" refers to ONE specific defending player (CR 802.2a), the
+    """ "Defending player" refers to ONE specific defending player (CR 802.2a), the
     controller phase types ``DefendingPlayer``: the link says so and Commander reads
     one opponent's board, not three."""
     (link,) = [lk for lk in _links(name) if lk.verb == tp.TAP]
@@ -162,3 +161,15 @@ def test_a_stun_counter_on_a_target_that_is_already_tapped_is_unsized_with_that_
         assert (got.tapped, got.kept, got.entered) == (0.0, 0.0, 0.0)
         assert ta.TARGET_TAPPED in {word for word, _verb in got.left}
         assert ta.UNTAPPED_UNREAD not in {word for word, _verb in got.left}
+
+
+def test_the_arms_and_the_creature_read_are_the_shared_ones():
+    """No clone of ``reads.or_arms`` or ``reads.filter_can_name_creature`` in the
+    taps module, and an arm that names no creature (Nature's Will's lands) is not
+    read as a creature's."""
+    from mtg_utils._card_ir.crosswalk import reads
+
+    assert tp.or_arms is reads.or_arms
+    assert tp.filter_can_name_creature is reads.filter_can_name_creature
+    assert not hasattr(tp, "_arms")
+    assert not [lk for lk in _links("Nature's Will") if lk.creature]

@@ -7088,7 +7088,7 @@ def settap_state(node: TypedMirrorNode) -> str | None:
 def skipped_step(node: TypedMirrorNode) -> str | None:
     """The step or phase a ``SkipNextStep`` effect skips: the step's name for a
     ``Step`` (``Untap``, ``Draw``), else the phase's tag (``CombatPhase``), or
-    ``None``. CR 500.1 (a turn's phases and steps), 502.3 (the untap step's untapping)."""
+    ``None``. CR 500.1 (a turn's phases and steps), 502.3 (the untap step)."""
     step = getattr(node, "step", None)
     if tag_of(step) == "Step":
         return getattr(step, "data", None)

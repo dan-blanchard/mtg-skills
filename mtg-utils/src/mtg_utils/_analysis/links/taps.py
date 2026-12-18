@@ -65,6 +65,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_target_count,
     effect_targets_object,
     effect_targets_x,
+    filter_can_name_creature,
     filter_controller,
     filter_core_types,
     fixed_count,
@@ -74,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     names_attached_object,
     node_duration,
+    or_arms,
     replacement_event_tag,
     settap_state,
     skipped_step,
@@ -119,8 +121,6 @@ _IT: frozenset[str] = frozenset(
 )
 #: phase's counter kind of a stun counter (``reads.counter_kind``).
 _STUN_KIND = "stun"
-#: The card types a filter names a creature by.
-_CREATURE_TYPES: frozenset[str] = frozenset({"Creature", "Permanent"})
 #: The sides a filter's controller names (``reads.controller_side``).
 _SIDES: dict[str | None, str] = {
     "you": "yours",
@@ -268,19 +268,17 @@ class TapLink:
 
 
 # ── the object a tap or a replacement names ──────────────────────────────────────
-def _arms(filt: object) -> list[object]:
-    """An ``Or`` filter's arms, else the filter itself."""
-    if tag_of(filt) == "Or":
-        return list(getattr(filt, "filters", None) or ())
-    return [filt]
-
-
 def _names_creatures(arm: object) -> bool:
-    types = set(filter_core_types(arm))
-    return not types or bool(types & _CREATURE_TYPES)
+    """Whether an arm can name a creature (``reads.filter_can_name_creature``: a
+    "noncreature permanent" or an Equipment subtype does not); a filter the read
+    cannot place alone (``None``) is read as a creature's, as every arm of no type
+    was."""
+    return filter_can_name_creature(arm, self_is_creature=False) is not False
 
 
-def _side(arms: list[object], unit: AbilityUnit, *, group: bool) -> tuple[str, bool]:
+def _side(
+    arms: tuple[object, ...], unit: AbilityUnit, *, group: bool
+) -> tuple[str, bool]:
     """(side, one_player) of the arms' controllers: every arm's one side, else
     ``""``; no controller at all is either side's one permanent or each side's
     group."""
@@ -296,7 +294,7 @@ def _object_facts(
     tree: ConceptTree, unit: AbilityUnit, obj: object, *, group: bool
 ) -> dict[str, Any]:
     """who / side / one_player / types / creature / narrowed of a filter."""
-    arms = _arms(obj)
+    arms = or_arms(obj)
     creature_arms = [arm for arm in arms if _names_creatures(arm)]
     narrowed = tuple(
         dict.fromkeys(token for arm in creature_arms for token in _narrowing(arm))
@@ -463,7 +461,7 @@ def _entering_links(unit: AbilityUnit, base: TapLink) -> list[TapLink]:
     ]
     if not taps:
         return []
-    arms = _arms(watched)
+    arms = or_arms(watched)
     creature_arms = [arm for arm in arms if _names_creatures(arm)]
     side, one_player = _side(arms, unit, group=True)
     return [
