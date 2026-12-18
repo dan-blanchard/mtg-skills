@@ -41,7 +41,8 @@ later pooled); `kind` the body's kind (`body_presence.kind_of`).
 The stopped share of step `k`'s departures stays and from then on leaves at the copy's own
 later rates; the body earns its per-turn rents (kind and keyword columns) on those turns.
 GAME END is not a cause: `S` is conditional on the game going on, so M-P1's `e` and `d` are
-not read. A step where the table RISES (`r_k > 1`) has no departure and stops nothing.
+not read. A step where the table RISES (`r_k > 1`) has no departure and stops nothing; the kept stay rises with it by the same ratio (the
+design's product with h = 0 would hold it flat: 0.0005 on Toski).
 
 | input | what | read by | file / key | status (limited / Brawl, Commander) |
 |---|---|---|---|---|
@@ -104,7 +105,7 @@ The protection family's row gains a value, status, why, note and read: figures `
 ALONE; the card's figures are the union. Unsized words (links / cards / nonland play weight,
 `scope.txt`): ward or a becomes-target counter 124 / 123 / 1.066%; a noncreature's protected
 stay 19 / 19 / 0.969%; protection or hexproof from a quality 55 / 43 / 0.349%; an unread body
-31 / 31 / 0.223%; a conditional self-grant 31 / 29 / 0.207%; a face reached by transforming
+31 / 31 / 0.223%; a conditional self-grant 31 / 29 / 0.207%; a face other than the front
 9 / 9 / 0.116%; a self save with no stop share (`NOT_READ`) 0 played. P0's words kept: one
 shot 325 / 263 / 2.583%; a grant ("the grants' slice (P2)") 166 / 149 / 1.777%; can't be
 countered 69 / 64 / 1.293%; you 59 / 54 / 0.809%; parked clause 8 / 8 / 0.026%.
@@ -134,6 +135,10 @@ Excluded neighbours: token row kept (Toski 1.8339, Carnage 1.8250); combat not s
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
+0. Combat deaths stopped by indestructible are a STATED step: M-P1's combat share is
+   measured on creatures WITHOUT the keyword; that the indestructible creature would have been
+   in those same combats and lived is stated. It is most of the number: Toski 2.31 with it,
+   0.64 without (72%); a large flier about 44%.
 1. M-P1's attribution: single-cast turns; a death in combat with no removal cast is combat
    (read as lethal damage: a -X/-X trick there is counted stopped by indestructible, 704.5f
    says otherwise); busy turns split by a stated rule.
@@ -146,11 +151,15 @@ Excluded neighbours: token row kept (Toski 1.8339, Carnage 1.8250); combat not s
 5. The cast turn is never protected (no stint enters and leaves in one turn).
 6. Behaviour is held: a protected creature attacks and blocks as an unprotected one did.
 7. The redirected part's "same worth" is stated; its chance is your board's spread by turn
-   (Commander's rough); it reads the split's aimed causes.
+   (Commander's rough); it reads the split's aimed causes: the gain of the aimed causes
+   stopped ON THE SPLIT READING (so it stands against yours + split). It states "same worth"
+   for the answer that lands elsewhere: the pessimistic end (Carnage Tyrant +1.85 beside
+   -1.73), never netted.
 8. Brawl and Commander carry limited's gain and shares (decision 39): three opponents are not
    three times the removal aimed at you.
 9. Unsized, 0 with a word: ward (provisional row), protection / hexproof from a quality,
-   conditional self-grants, back faces, noncreatures, unread bodies, every grant, one-shot,
+   conditional self-grants, back faces (a face other than the front, a modal double-faced
+   card's too), noncreatures, unread bodies, every grant, one-shot,
    can't be countered and you.
 
 ### Odd offers, as the coordinator decided them (G213)

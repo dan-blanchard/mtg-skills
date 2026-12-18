@@ -7081,3 +7081,4 @@ from Open)**
   "AttachedTo on an Equipment" test is written four times in `deaths`; the literal "a
   condition" beside `legacy.A_CONDITION` there; the parked-ability drop repeats the `grants`
   block in `correct_misparsed_shapes`.
+- A creature Saga (Summon: Knights of Round) is sacrificed once its lore counters reach its final chapter number and no chapter ability it sourced is still on the stack (CR 714.4, as `rules-lookup --rule 714.4` returns it), so its stay ends by its own rule at about 4 own turns; the body number and the protection number both read the general creature stay past that point (1.98 points on the protection number).
