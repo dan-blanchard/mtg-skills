@@ -306,6 +306,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-17: [the boost number: +1/+1 counters](0070/2026-12-17-the-boost-number-counters.md)
 - 2026-12-17: [the boost number: anthems and lasting keyword grants](0070/2026-12-17-the-boost-number-anthems-and-keyword-grants.md)
 - 2026-12-18: [the protection number: a body's own keyword](0070/2026-12-18-the-protection-number-a-bodys-own-keyword.md)
+- 2026-12-18: [the boost number: Auras and Equipment](0070/2026-12-18-the-boost-number-auras-and-equipment.md)
 
 ## Consequences
 
