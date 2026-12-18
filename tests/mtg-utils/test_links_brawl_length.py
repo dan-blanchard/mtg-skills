@@ -38,10 +38,9 @@ def test_the_length_file_is_the_scripts_byte_for_byte():
     )
 
 
-def test_the_arrival_file_is_the_scripts_byte_for_byte():
-    assert _digest("data/arrival.json") == (
-        "07e0d681908a4d410c4267c69f95819e645874785e49ada383cc7dd19da097a5"
-    )
+# ``data/arrival.json`` is slice H's output since the hold's level was fitted
+# (``brawl_hold.py`` over this slice's file, 07e0d681...): its digest is pinned
+# in ``test_links_brawl_hold.py``.
 
 
 def test_brawls_length_is_the_bound():
@@ -68,7 +67,8 @@ def test_each_part_says_what_it_is():
     assert status["cards_seen"].startswith("measured")
     assert status["reaches"].startswith("stated")
     assert "upper bound" in status["reaches"]
-    assert "Untapped's length" in BRAWL.arrival.name
+    # the rows' level is slice H's since (``test_links_brawl_hold.py``)
+    assert BRAWL.arrival.name.startswith("fitted:")
     assert board_length("commander") == {}
 
 
