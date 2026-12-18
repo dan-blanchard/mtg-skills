@@ -211,3 +211,10 @@ def test_a_static_on_the_opponents_creatures_reads_the_opponent_side_word(board)
     parts = _anthems("Toxrill, the Corrosive", board)
     assert [p.word for p in parts] == [bo.SHRINK_WORD]
     assert all(not p.value for p in parts)
+
+
+def test_a_symmetric_static_marks_the_opposing_half_unread():
+    """Lord of Atlantis ("Other Merfolk get +1/+1 and have islandwalk"): sized on
+    your side and the opponents' half marked, never netted (G211.5; the review's
+    T1: dropping the mark survived every test)."""
+    assert bi.ANTHEM_THEIRS in _sized("Lord of Atlantis", LIMITED).marks
