@@ -17,6 +17,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   run CI and the coverage rows alone, saying so. Needs the set of paths a dump reads written
   down (the workers' imports) and a proof that the skip cannot hide a moved value; the
   coordinator's decision (ADR-0074).
+- **Brawl's game length is the data's upper bound, and the Brawl pins wait for their hand
+  recomputation (ADR-0070's amendment "Brawl's game length from the data", slice L).**
+  BRAWL reads 8.225 own turns (Historic Brawl's 14.725 cards seen less 6.5, no extra draws:
+  an upper bound) and its arrival rows re-modelled at it. Open: (a) 355 existing Brawl pins
+  in 51 test files moved and were not recomputed by hand in the slice
+  (`~/mtg/tuner-work/cause-graph/impact/brawl-length/pins-table.tsv`, old pin beside the
+  code's value); (b) slice H, the hold's level fitted to Untapped's end-of-game share, moves
+  the Brawl rows again and carries the factors to Commander; (c) only a turn-level source
+  (the owner's logs, decision 36) can check the bound; (d) whether Competitive Brawl gets a
+  board of its own (its figures are INFO in `board_length.json`) is the owner's.
+
 - **Nethroi, Apex of Death is sized on the whole creature supply (the arrivals number; the
   coordinator's G207, for the owner).** Its "total power 10 or less" bound has no typed form
   in phase's tree, so `arrivals` cannot refuse it without reading card text and it reads
