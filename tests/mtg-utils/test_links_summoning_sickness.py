@@ -335,7 +335,7 @@ HAND = [
         cards_gained,
         (0.5802, 0.549, 0.4846),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
-    # 0.95 x 0.42 x 0.75 x T3(1) (on Brawl once, 0.95 x 0.6582 = 0.6253,
+    # 0.95 x 0.42 x 0.75 x T3(1) (on Brawl once, 0.95 x 0.6582 = 0.6253, (before the hold's level; repinned after slice H)
     # until the table step's C13 took the count-once word off a free "may")
     (
         "Shadowmage Infiltrator",

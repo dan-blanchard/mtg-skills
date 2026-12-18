@@ -54,9 +54,9 @@ def test_its_keys_are_the_exile_removals_and_no_blink_makers(name):
         # by hand: KILL_LEVEL 0.915 (E31, a timed single-target removal of an
         # opposing creature) x the Commander board's arrival row "removal|3",
         # summed over own turns 1..20 (0.86307: E29, limited's hold carried)
-        # = 0.7897; the return's "if" gates no part of the exile
+        # = 0.7897; the return's "if" gates no part of the exile (before the hold's level; repinned after slice H)
         ("Vindictive Triumph", 0.624, 0.632),  # repinned: hold's level (slice H)
-        # the same at mana value 4: 0.915 x 0.84125 = 0.7697
+        # the same at mana value 4: 0.915 x 0.84125 = 0.7697 (before the hold's level; repinned after slice H)
         ("Housemeld", 0.559, 0.566),  # repinned: hold's level (slice H)
     ],
 )

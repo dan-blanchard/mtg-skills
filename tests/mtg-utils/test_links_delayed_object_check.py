@@ -39,7 +39,7 @@ def test_berserks_number_reads_an_attacking_creature():
     # Commander: an instant of mana value 1, single-target removal of a
     # creature, cast in 0.8558 of seen copies (the removal class's arrival
     # on Commander's reaches); held until an attack, its attacker is there
-    # (3 opponents x 1.64 creatures x 0.69 attacking = 3.39 >= 1), one taken,
+    # (3 opponents x 1.64 creatures x 0.69 attacking = 3.39 >= 1), one taken, (before the hold's level; repinned after slice H)
     # at the kill level 0.915: 0.8558 x 0.915 = 0.7830 (before the hold's level; repinned after slice H), as it read before the
     # narrowing. Brawl: one opponent's attackers are fewer than one on
     # average, so the share of the turns one is there lowers it (0.726 before).

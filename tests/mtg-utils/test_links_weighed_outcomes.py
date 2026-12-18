@@ -170,7 +170,7 @@ def test_a_dies_mana_rows_are_added_at_their_faces(monkeypatch):
         # "1—9 | Each player sacrifices a permanent of their choice. 10—19 |
         # Each opponent sacrifices a permanent of their choice. 20 | Each
         # opponent sacrifices two permanents of their choice": 0.450, 0.450
-        # and 0.723; 0.45 x 0.450 + 0.5 x 0.450 + 0.05 x 0.723 = 0.2025 +
+        # and 0.723; 0.45 x 0.450 + 0.5 x 0.450 + 0.05 x 0.723 = 0.2025 + (before the hold's level; repinned after slice H)
         # 0.225 + 0.036 = 0.464 (before the hold's level; repinned after slice H).
         ("Earth-Cult Elemental", 0.292, 0.01),  # repinned: hold's level (slice H)
         # "1—9 | Return it to its owner's hand. 10—19 | Its owner puts it on
@@ -193,7 +193,7 @@ def test_die_rows_in_the_removal_number(name, want, tol):
         ('"Name Sticker" Goblin', 2.398, 0.01),  # repinned: hold's level (slice H)
         # "Whenever this creature attacks, roll a d20. 1—9 | Create a Treasure
         # token. 10—19 | Create two Treasure tokens. 20 | Create three": 0.712,
-        # 1.424 and 2.135; 0.45 x 0.712 + 0.5 x 1.424 + 0.05 x 2.135 = 0.320 +
+        # 1.424 and 2.135; 0.45 x 0.712 + 0.5 x 1.424 + 0.05 x 2.135 = 0.320 + (before the hold's level; repinned after slice H)
         # 0.712 + 0.107 = 1.139 (before the hold's level; repinned after slice H).
         ("Hoarding Ogre", 0.808, 0.01),  # repinned: hold's level (slice H)
         # "1—9 | You may put a land card from among those cards onto the
@@ -667,7 +667,7 @@ def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
         # permanents." Its sweep read each turn it is out at its rate, 4.104
         # opposing creatures on Commander with no chance at all, now at one
         # half: 2.052 (before the hold's level; repinned after slice H). Before, the flip was a condition and the count-once
-        # ceiling read min(once, 0.70 x repeating) = 0.70 x 4.104 = 2.872 (its
+        # ceiling read min(once, 0.70 x repeating) = 0.70 x 4.104 = 2.872 (its (before the hold's level; repinned after slice H)
         # repeating reading the smaller); a flip's chance is no condition for
         # the ceiling, so the half multiplies the repeating reading.
         ("Boompile", "theirs", 1.587, 0.01),  # repinned: hold's level (slice H)
@@ -692,8 +692,8 @@ def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
         # Otherwise, this Equipment deals 1 damage to it": the loss parked
         # after the flip is the flip's other outcome since record fixes, part
         # four, fix 4 (``reads.parked_flip_otherwise``; row DEATH L5b held it
-        # before, the exile's 0.70 x 0.803 = 0.562): each side a half, added,
-        # the exile's 0.5 x 0.803 = 0.401 and the 1 damage's 0.5 x 0.508 =
+        # before, the exile's 0.70 x 0.803 = 0.562): each side a half, added, (before the hold's level; repinned after slice H)
+        # the exile's 0.5 x 0.803 = 0.401 and the 1 damage's 0.5 x 0.508 = (before the hold's level; repinned after slice H)
         # 0.254 (its reading the number's own), 0.656 (before the hold's level; repinned after slice H).
         ("Plasma Caster", "theirs", 0.611, 0.005),  # repinned: hold's level (slice H)
         # "Flip a coin. If you win the flip, Winter Sky deals 1 damage to each

@@ -121,20 +121,20 @@ def test_a_free_option_is_no_count_once_reason():
         ("Bringer of the Blue Dawn", 1.3678),  # repinned: hold's level (slice H)
         # "At the beginning of combat on each player's turn, that player may
         # draw a card." On your turn, your own "may" (the share's player);
-        # 3.4075 uses x 1 x 0.95 = 3.2371 (main: 0.7923)
+        # 3.4075 uses x 1 x 0.95 = 3.2371 (main: 0.7923) (before the hold's level; repinned after slice H)
         ("Peace in Our Time", 2.5046),  # repinned: hold's level (slice H)
         # "At the beginning of your upkeep, you may look at the top three cards
         # of your library, then put them back in any order." 3.3762 uses x 3
-        # filtered x 0.95 x 0.25 a filtered card = 2.4055 (main: 0.4859)
+        # filtered x 0.95 x 0.25 a filtered card = 2.4055 (main: 0.4859) (before the hold's level; repinned after slice H)
         ("Mirri's Guile", 2.2856),  # repinned: hold's level (slice H)
         # "Whenever you cast a noncreature spell, you may draw a card. If you
-        # do, discard a card." 2.6029 uses x 0.95 = 2.4728 drawn and as many
-        # discarded: 2.4728 filtered x 0.25 = 0.6182 (main: 0.2064)
+        # do, discard a card." 2.6029 uses x 0.95 = 2.4728 drawn and as many (before the hold's level; repinned after slice H)
+        # discarded: 2.4728 filtered x 0.25 = 0.6182 (main: 0.2064) (before the hold's level; repinned after slice H)
         ("Jeskai Ascendancy", 0.5104),  # repinned: hold's level (slice H)
         # "Whenever Hakbal attacks, you may put a land card from your hand onto
         # the battlefield. If you don't, draw a card." The free decline at its
-        # better arm: the draw, 0.7118 uses x 0.95 = 0.6762, plus its explores
-        # (unchanged) 0.8390 filtered x 0.25 = 0.2097: 0.8859 (main: 0.7868)
+        # better arm: the draw, 0.7118 uses x 0.95 = 0.6762, plus its explores (before the hold's level; repinned after slice H)
+        # (unchanged) 0.8390 filtered x 0.25 = 0.2097: 0.8859 (main: 0.7868) (before the hold's level; repinned after slice H)
         ("Hakbal of the Surging Soul", 0.6289),  # repinned: hold's level (slice H)
     ],
 )
@@ -339,13 +339,13 @@ def test_known_wrong_done_for_the_days_treasure_reads_no_option():
         # "Whenever equipped creature deals combat damage to a player, you may
         # draw two cards. If you do, discard a card." Commander: 1.0693 uses
         # at its combat rate (the use profile's sum, the number's own
-        # intermediate) x 0.95 x 0.70 = 0.7111 uses; each 2 drawn, 1
-        # discarded: 0.7111 cards + 0.7111 filtered x 0.25 = 0.8889, under
-        # once (0.8773 x 0.95 x 1.25 = 1.0418)
+        # intermediate) x 0.95 x 0.70 = 0.7111 uses; each 2 drawn, 1 (before the hold's level; repinned after slice H)
+        # discarded: 0.7111 cards + 0.7111 filtered x 0.25 = 0.8889, under (before the hold's level; repinned after slice H)
+        # once (0.8773 x 0.95 x 1.25 = 1.0418) (before the hold's level; repinned after slice H)
         ("Mask of Memory", 0.8279),  # repinned: hold's level (slice H)
         # "Whenever equipped creature deals combat damage to a player, you may
         # draw a card. If you do, discard a card." 0.7111 uses, each a loot:
-        # 0.7111 filtered x 0.25 = 0.1778, under once (0.2084)
+        # 0.7111 filtered x 0.25 = 0.1778, under once (0.2084) (before the hold's level; repinned after slice H)
         ("Skeleton Key", 0.1656),  # repinned: hold's level (slice H)
     ],
 )
@@ -433,7 +433,7 @@ def test_known_wrong_yennetts_cast_has_no_parity_constraint():
         # "Whenever equipped creature deals combat damage to a player, this
         # Equipment deals 2 damage to any target and you draw a card." Its draw
         # at its combat rate (1.0512 uses on Commander; 0.8553, 0.7296 on
-        # limited, Brawl) x 0.95 x 0.70, under once (0.8691 x 0.95 = 0.8256 on
+        # limited, Brawl) x 0.95 x 0.70, under once (0.8691 x 0.95 = 0.8256 on (before the hold's level; repinned after slice H)
         # Commander). Main read the rate with no condition: 0.8126 / 0.6932 /
         # 0.9986
         (

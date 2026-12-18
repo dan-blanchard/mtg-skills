@@ -498,7 +498,7 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
 #: (the card leaving, at 1) and the creature's (at the payer's chance): main
 #: U x (1 + 0.70), now U x (1 + 1), so main x 2 / 1.70: 0.7874 -> 0.9264;
 #: 0.8138 (before the hold's level; repinned after slice H) -> 0.9574; 1.0921 -> 1.2848 (``impact/table-b1-3/
-#: carrionette_split.txt``: each exile U = 0.4632 / 0.4787 / 0.6424).
+#: carrionette_split.txt``: each exile U = 0.4632 / 0.4787 / 0.6424). (before the hold's level; repinned after slice H)
 UNLESS_MOVERS = {
     "Crystal Shard": (
         (0.2793, 0.2655, 0.4363),
@@ -585,7 +585,7 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         # "1—9 | Each player sacrifices a permanent of their choice" is the one
         # row of its d20 that reaches your side: your pick, 0.8264 a use, in
         # 9 of 20 rolls since either/or outcomes' S4 weighs the rows, 0.45 x
-        # 0.8264 = 0.3719
+        # 0.8264 = 0.3719 (before the hold's level; repinned after slice H)
         ("Earth-Cult Elemental", 0.2066, 0.2344),  # repinned: hold's level (slice H)
         ("Essence Leak", 0.1149, 0.4365),  # repinned: hold's level (slice H)
         ("Hit // Run", 0.1366, 0.447),  # repinned: hold's level (slice H)
@@ -611,11 +611,11 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         ("World Queller", 0.1018, 1.0510),  # repinned: hold's level (slice H)
         # "choose up to one target nonland permanent. Its controller may sacrifice
         # it.": the target sacrifice (0.1095 on item 3) times 4, its blitz
-        # sacrifice of itself (0.9013) unchanged: 0.9013 + 0.4381 = 1.3394
+        # sacrifice of itself (0.9013) unchanged: 0.9013 + 0.4381 = 1.3394 (before the hold's level; repinned after slice H)
         # (``impact/table-b1-3/probe_item4.txt``); since record fixes, part two,
         # fix 6 the target's controller's "may" is your own option on your share
         # (no condition, no count-once word), the sacrifice at its attack
-        # trigger's uses, 0.7645: 0.9013 + 0.7645 = 1.6658
+        # trigger's uses, 0.7645: 0.9013 + 0.7645 = 1.6658 (before the hold's level; repinned after slice H)
         ("Star Athlete", 1.0108, 1.2664),  # repinned: hold's level (slice H)
     ],
 )

@@ -211,7 +211,7 @@ def _value(name: str, value: str, board: str) -> float:
         # creature. If you do, search your library for a card ..." keeps its
         # condition (the crime); once now, it no longer takes the repeating
         # reading where that is under once (Commander: main's 0.4033 is 0.70
-        # times 0.5762; once 0.6096 times 0.70 = 0.4267), as the mandatory form
+        # times 0.5762; once 0.6096 times 0.70 = 0.4267), as the mandatory form (before the hold's level; repinned after slice H)
         # (Standstill's "sacrifice this enchantment. If you do") is read
         (
             "Servant of the Stinger",
@@ -304,7 +304,7 @@ def test_item_3_its_use_ends_the_cards_stay():
         ),  # repinned: Brawl length 8.225 (slice L)
         # Quintorius, History Chaser: "[+1]: You may discard a card. If you do,
         # draw two cards, then mill a card." 2 drawn less 1 discarded and 1
-        # filtered at 0.25 = 1.25, x 0.95 = 1.1875 a use; uses: the spare cards
+        # filtered at 0.25 = 1.25, x 0.95 = 1.1875 a use; uses: the spare cards (before the hold's level; repinned after slice H)
         # over its turns out, 0.7680 / 0.7222 / 1.1131 (each under its turns
         # out, 1.95 / 1.89 / 2.79): 0.9120, 0.8576, 1.3218 (main: 0.5726, 0.6507,
         # 0.6933)

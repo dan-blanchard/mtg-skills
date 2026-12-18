@@ -130,7 +130,7 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # its two {T} abilities are alternatives, the better taken: main's
         # second, 2 - 1 + 0.25 = 1.25 a use (0.5180 / 0.7429 / 0.6392 (before the hold's level; repinned after slice H)), now
-        # 2 - 2 + 0.5 = 0.5, the better still
+        # 2 - 2 + 0.5 = 0.5, the better still (before the hold's level; repinned after slice H)
         ("Krovikan Sorcerer", "limited", 0.5180 * 0.5 / 1.25),
         (
             "Krovikan Sorcerer",

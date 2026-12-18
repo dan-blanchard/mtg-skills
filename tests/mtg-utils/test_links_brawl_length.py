@@ -84,7 +84,7 @@ def test_a_two_drop_creatures_cast_share():
     ("name", "read", "low", "high"),
     [
         # 3 mana a turn x the other|5 row's turns out from the cast turn, the
-        # rock's stay: 3 x 2.6786 = 8.0357 (it was 9.4203)
+        # rock's stay: 3 x 2.6786 = 8.0357 (it was 9.4203) (before the hold's level; repinned after slice H)
         ("Gilded Lotus", "mana", 5.65, 5.77),  # repinned: hold's level (slice H)
         # 0.95 x the other|3 row's turns out from the next turn: 2.0504 (2.3270)
         ("Phyrexian Arena", "draw", 1.67, 1.72),  # repinned: hold's level (slice H)

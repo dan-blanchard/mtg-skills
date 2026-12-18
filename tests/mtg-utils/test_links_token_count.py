@@ -206,7 +206,7 @@ def _bodies_without(
         # once: "Whenever equipped creature dies, if it was a Human, create a
         # 1/1 white Spirit creature token with flying." (Avacyn's Collar, an
         # artifact of mana value 1): every such death at the stated event
-        # rate, at the value once, not twice (0.70 x 0.70 x 2.1334 = 1.0454):
+        # rate, at the value once, not twice (0.70 x 0.70 x 2.1334 = 1.0454): (before the hold's level; repinned after slice H)
         # 0.70 x 2.1334 (the cap read 0.6234), 1.4934; since slice 5 at the
         # carried share weighted by its uses, 0.8020: 1.4934 x 0.8020
         ("Avacyn's Collar", 1.1380),  # repinned: hold's level (slice H)

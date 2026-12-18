@@ -60,7 +60,7 @@ def test_limited_keeps_the_stated_half():
     ("name", "board", "low", "high"),
     [
         # cast_by(4) 0.8416 x 3 x 1.64 x 0.29 token share x 0.80 with
-        # toughness 4 or less = 0.9606 (hand-recomputation.txt)
+        # toughness 4 or less = 0.9606 (hand-recomputation.txt) (before the hold's level; repinned after slice H)
         (
             "Homing Lightning",
             COMMANDER,
@@ -68,16 +68,16 @@ def test_limited_keeps_the_stated_half():
             0.724,
         ),  # repinned: hold's level (slice H)
         # cast_by(2) 0.86717 x 4.92 x 0.29 x 0.62 with toughness 3 or less
-        # = 0.7671
+        # = 0.7671 (before the hold's level; repinned after slice H)
         ("Bile Blight", COMMANDER, 0.585, 0.625),  # repinned: hold's level (slice H)
-        # cast_by(4) 0.76671 x 1 x 1.36 x 0.26 x 0.85 = 0.2304 (9.115 turns; repinned after slice L)
+        # cast_by(4) 0.76671 x 1 x 1.36 x 0.26 x 0.85 = 0.2304 (9.115 turns; repinned after slice L) (before the hold's level; repinned after slice H)
         (
             "Homing Lightning",
             BRAWL,
             0.151,  # repinned: hold's level (slice H)
             0.164,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        # cast_by(2) 0.81306 x 1.36 x 0.26 x 0.79 = 0.2271 (9.115 turns; repinned after slice L)
+        # cast_by(2) 0.81306 x 1.36 x 0.26 x 0.79 = 0.2271 (9.115 turns; repinned after slice L) (before the hold's level; repinned after slice H)
         ("Bile Blight", BRAWL, 0.164, 0.179),  # repinned: hold's level (slice H)
     ],
 )

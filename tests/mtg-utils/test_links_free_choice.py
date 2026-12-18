@@ -459,7 +459,7 @@ def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
         # given up, but it needs a Curse attached to you, which no input
         # measures, so it counts once (G84, G72's reason: row L2j). Main 0.808 =
         # 0.70 x 1.154 (before the hold's level; repinned after slice H) on Commander; free and once: 0.808 / 0.70 = 1.154
-        # (limited 0.608 / 0.70 = 0.868, Brawl 0.824 / 0.70 = 1.178)
+        # (limited 0.608 / 0.70 = 0.868, Brawl 0.824 / 0.70 = 1.178) (before the hold's level; repinned after slice H)
         (
             "Lynde, Cheerful Tormentor",
             "commander",

@@ -71,12 +71,12 @@ def test_a_distinct_from_alone_keeps_its_stated_half(board):
     ("name", "low", "high"),
     [
         # cast_by(3), an instant or sorcery, 0.8568 x 3 opponents x 1.64
-        # creatures x 0.29 token share x 1.0 (a destroy) = 1.2225
+        # creatures x 0.29 token share x 1.0 (a destroy) = 1.2225 (before the hold's level; repinned after slice H)
         # (hand-recomputation.txt); the second half kept read 0.611, under
         # the targeted half 0.790
         ("Maelstrom Pulse", 0.949, 0.996),  # repinned: hold's level (slice H)
         # cast_by(3), another permanent, 0.8691 x 3 x 1.64 x 0.29 x 1.0
-        # (an exile) = 1.2400; before 0.727, its targeted half
+        # (an exile) = 1.2400; before 0.727, its targeted half (before the hold's level; repinned after slice H)
         ("Detention Sphere", 0.999, 1.05),  # repinned: hold's level (slice H)
     ],
 )

@@ -81,25 +81,25 @@ def test_a_condition_on_the_found_card_is_not_taken():
     [
         # one basic land untapped on the cast reads 4.707 on Commander (the
         # number before S2); kicked, two lands, at the condition value:
-        # 0.70 x 2 x 4.707 = 6.590; since either/or outcomes' S8 the arms are
+        # 0.70 x 2 x 4.707 = 6.590; since either/or outcomes' S8 the arms are (before the hold's level; repinned after slice H)
         # weighed (R13), the one land at the rest: + 0.30 x 4.707 = 8.002 (before the hold's level; repinned after slice H)
         ("Grow from the Ashes", 6.366),  # repinned: hold's level (slice H)
         # the same two arms ("Kicker—Sacrifice a creature ... instead search
         # your library for up to two basic land cards"): 6.590 + 1.412
         ("Primal Growth", 6.366),  # repinned: hold's level (slice H)
         # one basic land tapped reads 3.851; threshold, up to three tapped:
-        # 0.70 x 3 x 3.851 = 8.087, and the one land at the rest, 1.155: 9.242
+        # 0.70 x 3 x 3.851 = 8.087, and the one land at the rest, 1.155: 9.242 (before the hold's level; repinned after slice H)
         ("Far Wanderings", 7.3514),  # repinned: hold's level (slice H)
         # one land tapped on its enters, 5.373 when it always arrived; it
-        # arrives only if you control a Dragon: 0.70 x 5.373 = 3.761
+        # arrives only if you control a Dragon: 0.70 x 5.373 = 3.761 (before the hold's level; repinned after slice H)
         ("Embermouth Sentinel", 3.163),  # repinned: hold's level (slice H)
         # "You may put that card onto the battlefield tapped if you control a
         # land named Wastes. Otherwise, put that card into your hand": one
-        # land tapped, 4.151 always, 0.70 x 4.151 = 2.906
+        # land tapped, 4.151 always, 0.70 x 4.151 = 2.906 (before the hold's level; repinned after slice H)
         ("Ruin in Their Wake", 2.293),  # repinned: hold's level (slice H)
         # "If an opponent controls more lands than you, put it onto the
         # battlefield tapped. Otherwise, put it into your hand": 4.298
-        # always, 0.70 x 4.298 = 3.009
+        # always, 0.70 x 4.298 = 3.009 (before the hold's level; repinned after slice H)
         ("Stoic Farmer", 2.136),  # repinned: hold's level (slice H)
     ],
 )
@@ -116,7 +116,7 @@ def test_a_search_arm_reads_on_commander(name, expected):
         # "Target creature gets -1/-1 until end of turn. Morbid — That
         # creature gets -13/-13 until end of turn instead if a creature died
         # this turn": the -1/-1 reads 0.496 a cast, the -13/-13 alone 0.782,
-        # at the condition 0.70 x 0.782 = 0.547; since either/or outcomes' S8
+        # at the condition 0.70 x 0.782 = 0.547; since either/or outcomes' S8 (before the hold's level; repinned after slice H)
         # the arms are weighed (R13), the -1/-1 at the rest: + 0.30 x 0.496 =
         # 0.696
         (
@@ -127,7 +127,7 @@ def test_a_search_arm_reads_on_commander(name, expected):
         ),  # repinned: hold's level (slice H)
         # "deals 1 damage to target creature. If that creature is white or
         # blue, ... deals 4 damage to it instead": 1 damage 0.503, 4 damage
-        # alone 0.768, 0.70 x 0.768 = 0.537, + 0.30 x 0.503 = 0.688
+        # alone 0.768, 0.70 x 0.768 = 0.537, + 0.30 x 0.503 = 0.688 (before the hold's level; repinned after slice H)
         (
             "Lightning Dart",
             "commander",
@@ -135,8 +135,8 @@ def test_a_search_arm_reads_on_commander(name, expected):
             0.543,
         ),  # repinned: hold's level (slice H)
         # "-4/-1 ... If that creature is white, it gets -4/-4 ... instead":
-        # -4/-1 0.496, -4/-4 alone 0.758, 0.70 x 0.758 = 0.530, + 0.30 x
-        # 0.496 = 0.679
+        # -4/-1 0.496, -4/-4 alone 0.758, 0.70 x 0.758 = 0.530, + 0.30 x (before the hold's level; repinned after slice H)
+        # 0.496 = 0.679 (before the hold's level; repinned after slice H)
         (
             "Ray of Enfeeblement",
             "commander",
@@ -145,7 +145,7 @@ def test_a_search_arm_reads_on_commander(name, expected):
         ),  # repinned: hold's level (slice H)
         # "target creature an opponent controls gets -1/-1 ... If a creature
         # died this turn, that creature gets -13/-13 ... instead": 0.498,
-        # 0.786 alone, 0.70 x 0.786 = 0.550, + 0.30 x 0.498 = 0.700
+        # 0.786 alone, 0.70 x 0.786 = 0.550, + 0.30 x 0.498 = 0.700 (before the hold's level; repinned after slice H)
         (
             "Tragic Banshee",
             "commander",
@@ -157,15 +157,15 @@ def test_a_search_arm_reads_on_commander(name, expected):
         # 0.30 x 0.344 = 0.617
         ("Festering Newt", "limited", "theirs", 0.617),
         # on your own creatures: -2/-2 0.594, -13/-13 at night alone 0.862,
-        # 0.70 x 0.862 = 0.604, + 0.30 x 0.594 = 0.782
+        # 0.70 x 0.862 = 0.604, + 0.30 x 0.594 = 0.782 (before the hold's level; repinned after slice H)
         (
             "Olivia's Midnight Ambush",
             "commander",
             "yours",
             0.617,
         ),  # repinned: hold's level (slice H)
-        # -2/-2 0.588, -10/-10 alone (void) 0.850, 0.70 x 0.850 = 0.595, +
-        # 0.30 x 0.588 = 0.772
+        # -2/-2 0.588, -10/-10 alone (void) 0.850, 0.70 x 0.850 = 0.595, + (before the hold's level; repinned after slice H)
+        # 0.30 x 0.588 = 0.772 (before the hold's level; repinned after slice H)
         (
             "Tragic Trajectory",
             "commander",

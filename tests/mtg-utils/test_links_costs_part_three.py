@@ -100,7 +100,7 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
         ("Ior Ruin Expedition", "cards", 0.44, 0.52),
         # down: the same, "Return up to two target creature cards from your graveyard
         # to your hand": main 1.692, 0.8905 uses, 1.9000 a use; delayed 0.2866 uses:
-        # 1.9000 x 0.2866 = 0.5445.
+        # 1.9000 x 0.2866 = 0.5445. (before the hold's level; repinned after slice H)
         ("Soul Stair Expedition", "cards", 0.50, 0.59),
         # down: main 0.522 (one use). The refill pays every third upkeep from the
         # third turn after it arrives, while it is out: 0.3774 uses; its own use rate
@@ -109,7 +109,7 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
         ("Thorn Thallid", "theirs", 0.128, 0.188),  # repinned: hold's level (slice H)
         # up: main 0.713 (one use); two energy as it enters, one a use: two uses a
         # copy, read as the counters a card enters with are, 2 x 0.9189 (the copies
-        # cast, by the share of games reaching their turn) = 1.8378 mana.
+        # cast, by the share of games reaching their turn) = 1.8378 mana. (before the hold's level; repinned after slice H)
         (
             "Servant of the Conduit",
             "mana",
@@ -273,7 +273,7 @@ def test_item_2_a_return_of_the_card_itself_is_priced_and_goes_off_once():
         ),  # repinned: hold's level (slice H)
         # "{T}, Exert this creature: It deals 1 damage to target creature." p is
         # the PLAIN tap ability's rate (a creature's tap, the exert left out of the
-        # use kind: G88, which rate), p / (1 + p): 0.5271 uses x 0.7164 = 0.3776;
+        # use kind: G88, which rate), p / (1 + p): 0.5271 uses x 0.7164 = 0.3776; (before the hold's level; repinned after slice H)
         # main 0.3627 (one use).
         (
             "Fervent Paincaster",
