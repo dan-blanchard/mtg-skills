@@ -48,7 +48,8 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   failing element), or one parameter under a constant factor (`3 * p`, `p / 2`: the
   parameter is set to actual / factor, and every other assert of the same helper on the same
   literal must still accept its actual or the test is LISTED). A literal that also feeds a
-  passing case is LISTED, never split; an expression of anything else, or an impure helper,
+  passing case is LISTED, never split, and so is a value in a module-level parametrize list that
+  another test function also reads ("parametrize list shared with another test"); an expression of anything else, or an impure helper,
   is LISTED as before. A plain assert `E * a < x < E * b` (the same E both sides: a literal,
   which is rewritten at both places, a parameter, or the element of a `for ... in zip(...)`
   over a parameter's tuple) is rewritten the same way.

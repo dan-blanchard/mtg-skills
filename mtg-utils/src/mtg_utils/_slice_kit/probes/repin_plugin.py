@@ -6,7 +6,8 @@ Forms: `x == pytest.approx(lit, rel=/abs=)`, `lo <= x <= hi` (two literals), `x 
 (exact), `E * a < x < E * b` (E a literal, a parameter or a zip element), `helper(x, expected)` where the module-level helper is a pure comparison of its
 two arguments (the expected side: a literal, a parameter, `hand[0]`, `3 * p`; or a helper
 that checks a tuple of such pairs). A literal may sit in the assert, or in the test's @pytest.mark.parametrize rows.
-A literal shared with a case that passes (or fails differently) is LISTED, never rewritten."""
+A literal shared with a case that passes (or fails differently), or in a parametrize list another
+test also reads, is LISTED, never rewritten."""
 
 import ast
 import collections
@@ -156,6 +157,16 @@ def _resolve(node, fnode, item, tree, env, cell_only=False):
                     raise Unread(
                         f"parametrize values {vals.id} not assigned in this file"
                     )
+                if (
+                    sum(
+                        isinstance(x, ast.Name)
+                        and x.id == vals.id
+                        and isinstance(x.ctx, ast.Load)
+                        for x in ast.walk(tree)
+                    )
+                    > 1
+                ):
+                    raise Unread("parametrize list shared with another test")
                 vals = tgt[-1].value
             if not isinstance(vals, (ast.List, ast.Tuple)):
                 raise Unread("parametrize values not a literal list")

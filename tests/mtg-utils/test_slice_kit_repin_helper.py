@@ -233,3 +233,35 @@ def test_a_range_scaled_around_one_value_rewrites_that_value(tmp_path):
     assert done["test_scaled_literal"] == ("2.5", "3.0")
     # the loop's failing element only (the passing first one stays)
     assert f'parametrize("hand", [(1.0, 2.5)])  # {MARK}' in new
+
+
+SMALL = """
+import pytest
+
+
+def _between(value: float, hand: float) -> bool:
+    return hand * 0.99 < value < hand * 1.01
+"""
+
+
+def test_a_parametrize_list_another_test_also_reads_is_listed_not_rewritten(tmp_path):
+    text = (
+        SMALL
+        + """
+CASES = [(1.0, 1.0), (2.0, 2.0)]
+
+
+@pytest.mark.parametrize(("got", "hand"), CASES)
+def test_a(got, hand):
+    assert _between({1.0: 5.0, 2.0: 2.0}[got], hand)
+
+
+@pytest.mark.parametrize(("got", "hand"), CASES)
+def test_b(got, hand):
+    assert _between(got, hand)
+"""
+    )
+    new, listed, done = _run(tmp_path, text)
+    assert "shared with another test" in listed["test_a[1.0-1.0]"]
+    assert new == text
+    assert not done
