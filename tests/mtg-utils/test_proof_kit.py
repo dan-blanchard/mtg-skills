@@ -1663,7 +1663,7 @@ def test_brawl_set_takes_the_scoring_lock_for_its_whole_run(
 
     built: list[Path] = []
     monkeypatch.setattr(
-        precon_score.kit_brawl, "build", lambda *a, **k: built.append(a[0]) or 0
+        precon_score.kit_brawl, "build", lambda *a, **_k: built.append(a[0]) or 0
     )
     argv = ["--root", str(tmp_path / "s"), "--wait", "0", "brawl-set", str(tmp_path)]
     with kit_lock.held(kit_lock.lock_path(kit_lock.SCORE_LOCK), "a scoring run"):

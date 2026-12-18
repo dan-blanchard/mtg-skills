@@ -109,7 +109,8 @@ def _main(args: argparse.Namespace) -> None:
             sys.exit(subprocess.run(cmd, check=False).returncode)
         root = precon_score_root(args.root)
         if args.command == "brawl-set":
-            with held(  # --replace deletes roots/brawl: never under a running scoring run
+            # --replace deletes roots/brawl: never under a running scoring run
+            with held(
                 lock_path(SCORE_LOCK),
                 f"brawl-set (root {root})",
                 wait=args.wait,

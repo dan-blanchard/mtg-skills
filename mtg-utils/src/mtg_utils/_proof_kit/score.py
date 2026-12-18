@@ -37,6 +37,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import IO
 
 from mtg_utils._proof_kit import brawl_set as kit_brawl
 from mtg_utils._proof_kit import cache as kit_cache
@@ -331,7 +332,7 @@ class Run:
             with log.open("w") as fh:
                 try:
                     rc = self._tune(s, fh, sroot, mu, env)
-                except Exception as exc:  # noqa: BLE001  # the Brawl set is no gate
+                except Exception as exc:  # the Brawl set is no gate
                     if s != BRAWL:
                         raise
                     fh.write(f"{type(exc).__name__}: {exc}\n")
@@ -409,7 +410,9 @@ class Run:
             self.say(ln)
         return 0
 
-    def _tune(self, s: str, fh, sroot: Path, mu: Path, env: dict[str, str]) -> int:
+    def _tune(
+        self, s: str, fh: IO[str], sroot: Path, mu: Path, env: dict[str, str]
+    ) -> int:
         """One set's tuning process (the shim over the commit's ``misses.py``)."""
         return subprocess.run(
             [
