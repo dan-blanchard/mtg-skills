@@ -6,6 +6,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **Two leave words no played card reaches** (2026-12-18, the blink events' integration).
+  Since the count of blinks reads every blink of your own permanents and every self-return to
+  hand, `families.A_BLINK` ("a blink (no number yet)") and `families.BACK_TO_HAND` carry 0 rows
+  on the played pool (`impact/blink-events/integration/count.txt`), and the leave-words plan's
+  mutation m1 (no blink word) no longer fails a test. Check the whole pool: delete the two
+  branches of `_leave_left` if nothing reaches them, or pin each with a card that does.
 - **`proof-kit coverage --against` sorts both sides with the head's code** (found by the review of
   the leave-words slice, 2026-12-18). `_proof_kit/coverage.py` classes the baseline's rows with
   the tree it runs from, so a slice that changes only the classing code (a no-value rule, a

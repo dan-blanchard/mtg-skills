@@ -86,9 +86,10 @@ if TYPE_CHECKING:
 # ── words ──────────────────────────────────────────────────────────────────────
 #: An either-side blink's opponents' side (G225 (1)).
 TEMPO = "unsized: an opponent's permanent blinked: tempo, no number (G122)"
-#: A link this number counts on the other side only (a blink or re-use of yours, on
-#: the opponents' side): nothing there, and nothing left uncounted.
-OTHER_SIDE = "counted on the other side: nothing on this side"
+#: A link this number reads on the other side only (a blink or re-use of yours, asked
+#: for on the opponents' side): nothing happens on this side; what the other side's
+#: row says (a figure, or the word it is unsized by) is the link's reading.
+OTHER_SIDE = "read on the other side by the count of blinks: nothing on this side"
 #: A blink whose link names no creature of yours (G225's floor, none read).
 NONCREATURE_UNREAD = (
     "unsized: a noncreature permanent of yours the board does not count"
