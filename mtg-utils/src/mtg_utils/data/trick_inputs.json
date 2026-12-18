@@ -1,0 +1,248 @@
+{
+ "known_answers": [
+  "PASS R1 per seen copy (0.093, 0.2014, 0.6624) (report (0.093, 0.2014, 0.6624))",
+  "PASS R2 per seen copy (0.1027, 0.2436, 0.6846) (report (0.1027, 0.2436, 0.6846))",
+  "PASS R3 per seen copy (0.0349, -0.0061, 0.4965) (report (0.0349, -0.0061, 0.4965))",
+  "INFO F1 (R1 own_attack kills per single cast) 0.087956 n 32925",
+  "INFO F2 (R1 oppo_attack saved per single cast) 0.365880 n 46938"
+ ],
+ "meta": {
+  "bias": "the control's remaining bias is not one-signed and nothing bounds the trick's own choice of fight; the placebo bounds only 'a spell was cast' (G215)",
+  "boards": {
+   "brawl": "carried",
+   "commander": "carried",
+   "limited": "measured"
+  },
+  "card_groups": {
+   "file": "0f7abcd6r2",
+   "sha256": "366542b777ac7644198674b77a5bd0738243c5f487d9c7be429b8b71e1378d3e"
+  },
+  "population": "plan section 1, check changes 1-11, ruling on step 0 R-a to R-g",
+  "sets": [
+   "AFR",
+   "BLB",
+   "DFT",
+   "DMU",
+   "DSK",
+   "EOE",
+   "FDN",
+   "FIN",
+   "HOB",
+   "KTK",
+   "LCI",
+   "LTR",
+   "MH3",
+   "MKM",
+   "MOM",
+   "MSH",
+   "OTJ",
+   "PIO",
+   "SIR",
+   "SNC",
+   "SOS",
+   "TDM",
+   "TLA",
+   "TMT",
+   "WOE"
+  ],
+  "sources": [
+   {
+    "name": "measure",
+    "path": "~/mtg/tuner-work/cause-graph/impact/trick-measure/run/out/trick_measure.json",
+    "sha256": "eb244cab4410bd9bd8cb82c2875b558274328df5b9d11d9338adf3e081abe40a"
+   },
+   {
+    "name": "report",
+    "path": "~/mtg/tuner-work/cause-graph/impact/trick-measure/run/out/report.txt",
+    "sha256": "491bb5b31230a44e87a1ca9a7a05b97b0b521c598a9ff6ef2df46cb3d59335c2"
+   },
+   {
+    "name": "members",
+    "path": "~/mtg/tuner-work/cause-graph/impact/trick-measure/run/mt_members.py",
+    "sha256": "c621b06415d640df8d7eba1b0d03945fc717c101fd7a8c9f4eb3242ca3b17abe"
+   },
+   {
+    "name": "script",
+    "path": "~/mtg/tuner-work/cause-graph/impact/boost-number-b4/trick_inputs.py",
+    "sha256": "2cc692a5dafc0bcc21eff0ac19ed3d9a10691578c5369c9aebc9f38234937f99"
+   }
+  ],
+  "statuses": {
+   "cast_share": "MEASURED on limited; Brawl and Commander read the board's own (Board.arrival)",
+   "per_cast": "MEASURED: the user's single casts with no ability logged (n_ab = 0) and a comparator",
+   "per_seen": "STATED: the single-cast figure carried to copies cast on multi-cast turns, busy turns or with no comparator (41 to 56% of casts)"
+  },
+  "thin_rule": "under 10,000 user single casts with a comparator, under 5 card-sets, or one card-set over 40%: a thin band or group reads its row pooled (plan section 7)",
+  "unit": {
+   "damage": "life points the opponent loses, per seen copy",
+   "kills": "opposing creatures killed (creatures removed), per seen copy",
+   "saved": "your creatures kept (events), per seen copy"
+  },
+  "what": "M-T, the trick measurement: what one cast of a one-creature, fixed-amount instant pump does AS PLAYED, less matched quiet turns, per seen copy of the user's (the plan drafts/plan-trick-measure.md, its check and the ruling on step 0's rules R-a to R-g, G215)",
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/boost-number-b4/trick_inputs.py"
+ },
+ "population": {
+  "cantrip": "Draw",
+  "cantrip_family": "draw",
+  "effects": [
+   "DoublePT",
+   "GenericEffect",
+   "Pump",
+   "PumpAll",
+   "Untap"
+  ],
+  "instant": "Instant",
+  "sorcery": "Sorcery",
+  "untap": "SetTapState"
+ },
+ "read": {
+  "R1": {
+   "2": "R1",
+   "3-4": "R1|3-4",
+   "5-6": "R1",
+   "7+": "R1"
+  },
+  "R2": {
+   "deathtouch": "R2",
+   "evasion": "R2|evasion",
+   "other": "R2|other",
+   "strike": "R2|strike"
+  },
+  "R3": "R3",
+  "bands": [
+   [
+    7,
+    "7+"
+   ],
+   [
+    5,
+    "5-6"
+   ],
+   [
+    3,
+    "3-4"
+   ],
+   [
+    2,
+    "2"
+   ]
+  ],
+  "groups": [
+   [
+    "strike",
+    [
+     "doublestrike",
+     "firststrike"
+    ]
+   ],
+   [
+    "evasion",
+    [
+     "flying",
+     "menace",
+     "trample"
+    ]
+   ],
+   [
+    "deathtouch",
+    [
+     "deathtouch"
+    ]
+   ]
+  ],
+  "other": "other"
+ },
+ "rows": {
+  "R1": {
+   "busy": 46871,
+   "card_sets": 23,
+   "cast": 233887,
+   "cast_share": 0.7149861977677985,
+   "damage": 0.6624247470305803,
+   "key": "R1|ALL|ALL",
+   "kills": 0.09301676448897149,
+   "multi": 110622,
+   "n_seen": 327121,
+   "saved": 0.20140932654673283,
+   "single_casts": 86921
+  },
+  "R1|3-4": {
+   "busy": 23730,
+   "card_sets": 5,
+   "cast": 111997,
+   "cast_share": 0.7223422575090134,
+   "damage": 0.3522585219770012,
+   "key": "R1|3-4|ALL",
+   "kills": 0.08784135284384118,
+   "multi": 55062,
+   "n_seen": 155047,
+   "saved": 0.18201549407842516,
+   "single_casts": 43184
+  },
+  "R2": {
+   "busy": 97958,
+   "card_sets": 25,
+   "cast": 465204,
+   "cast_share": 0.7177002932795629,
+   "damage": 0.6846265559354586,
+   "key": "R2|ALL|ALL",
+   "kills": 0.10266028468694516,
+   "multi": 190628,
+   "n_seen": 648187,
+   "saved": 0.24356048200076477,
+   "single_casts": 174283
+  },
+  "R2|evasion": {
+   "busy": 66448,
+   "card_sets": 12,
+   "cast": 323766,
+   "cast_share": 0.7165405912633951,
+   "damage": 0.8458662876318304,
+   "key": "R2|ALL|evasion",
+   "kills": 0.09652663109557966,
+   "multi": 134365,
+   "n_seen": 451846,
+   "saved": 0.2310301390749782,
+   "single_casts": 121328
+  },
+  "R2|other": {
+   "busy": 18627,
+   "card_sets": 7,
+   "cast": 92941,
+   "cast_share": 0.7438731571449152,
+   "damage": 0.15680768811636195,
+   "key": "R2|ALL|other",
+   "kills": 0.13347560428422334,
+   "multi": 34506,
+   "n_seen": 124942,
+   "saved": 0.2774549620530143,
+   "single_casts": 39537
+  },
+  "R2|strike": {
+   "busy": 12883,
+   "card_sets": 6,
+   "cast": 48497,
+   "cast_share": 0.6792392050308828,
+   "damage": 0.43664683214817707,
+   "key": "R2|ALL|strike",
+   "kills": 0.08892073591719778,
+   "multi": 21757,
+   "n_seen": 71399,
+   "saved": 0.27340474372156753,
+   "single_casts": 13418
+  },
+  "R3": {
+   "busy": 24379,
+   "card_sets": 6,
+   "cast": 102830,
+   "cast_share": 0.7618334975588433,
+   "damage": 0.496549494112012,
+   "key": "R3|ALL|ALL",
+   "kills": 0.03487145490612204,
+   "multi": 57978,
+   "n_seen": 134977,
+   "saved": -0.00614018089788201,
+   "single_casts": 20480
+  }
+ }
+}

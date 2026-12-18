@@ -96,6 +96,7 @@ from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
@@ -170,6 +171,10 @@ ANSWERS_STOPPED = "answers stopped"
 #: The boost number's events beside its points: counters placed over a game, INFO
 #: (``boost_impact.Boosted.events``), never added to the points.
 COUNTERS_PLACED = "counters placed"
+#: The trick number's kept creatures (``trick_impact.Tricks.kept``): your creatures
+#: a one-turn boost kept in the turn it was cast, as events, per seen copy; never
+#: added to :data:`WIN_POINTS` or :data:`CREATURES_REMOVED`.
+CREATURES_KEPT = "your creatures kept"
 PLACED_INFO = "INFO: counters placed, never added to the points"
 #: An Equipment's equips' mana that had a use (``boost_impact.Boosted.asked``,
 #: slice B3), in the mana family's unit and sign (spent: negative), never added
@@ -194,6 +199,7 @@ UNITS: tuple[str, ...] = (
     WIN_POINTS,
     ANSWERS_STOPPED,
     COUNTERS_PLACED,
+    CREATURES_KEPT,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -464,15 +470,34 @@ def _boost_value(
     its creature and an equip's mirror of it, slice B3), its status noted
     (stated: the band difference, the owner's decision 29; a granted keyword's
     printed rent, decision 30); 0 where unsized."""
+    if tr.one_turn(link):
+        # a one-turn boost (slice B4): its events in their own units; the row's
+        # value is the largest of them (the arrivals number's rule), never a sum
+        trick = tr.link_trick(link, card, board)
+        if trick.row:
+            note(trick.status)
+        return trick.cover
     got = bi.link_boosted(link, card, board)
     if got.value:
         note(got.status)
     return got.value
 
 
+def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
+    """A boost link's word where it reads 0: a one-turn boost's the trick
+    number's (slice B4), any other the boost number's."""
+    if tr.one_turn(link):
+        return tr.link_trick(link, card, board).word
+    return bi.link_boosted(link, card, board).word
+
+
 def _boost_inputs(card: dict, link: BoostLink, board: Board) -> str:
     """A sized boost link's inputs, each with its own status, the worst first."""
-    got = bi.link_boosted(link, card, board)
+    got = (
+        tr.link_trick(link, card, board)
+        if tr.one_turn(link)
+        else bi.link_boosted(link, card, board)
+    )
     rows = sorted(got.inputs, key=lambda r: -RANK.get(r[1], 0))
     return "; ".join(f"{status}: {name}" for name, status in rows)
 
@@ -623,8 +648,12 @@ def _boost_read(
     none), and an Equipment's equips' mana that had a use, spent (negative),
     stated, in the mana family's unit, never added (slice B3)."""
     got = bi.boosted(card, board)
+    trick = tr.tricks(card, board)
+    status = trick.status or None
+    # a one-turn link's word is the trick number's (slice B4), never the points'
+    words = tuple(w for w in got.words if w != bo.ONE_TURN_WORD)
     return (
-        Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
+        Figure("yours", got.yours, WIN_POINTS, got.status or None, words),
         Figure(
             "counters placed", got.events, COUNTERS_PLACED, UNRECORDED, (PLACED_INFO,)
         ),
@@ -635,6 +664,9 @@ def _boost_read(
             bi.STATED if got.asked else None,
             (EQUIPS_INFO,),
         ),
+        Figure("theirs, killed by a trick", trick.kills, CREATURES_REMOVED, status),
+        Figure("yours, kept by a trick", trick.kept, CREATURES_KEPT, status),
+        Figure("theirs, a trick's damage", trick.damage, LIFE_POINTS, status),
     )
 
 
@@ -932,7 +964,14 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "boost",
-        units=(WIN_POINTS, COUNTERS_PLACED, MANA_WITH_A_USE),
+        units=(
+            WIN_POINTS,
+            COUNTERS_PLACED,
+            MANA_WITH_A_USE,
+            CREATURES_REMOVED,
+            CREATURES_KEPT,
+            LIFE_POINTS,
+        ),
         label="boosts",
         built=lambda card, _side: bo.card_boost_links(card),
         # every link is counted (slices B1, B2, B3): +1/+1 counters, statics on a
@@ -944,7 +983,7 @@ FAMILIES: tuple[Family, ...] = (
         counted=lambda card, _side: bi.counter_links(card),
         value=_boost_value,
         status=lambda name, _link, _board: name,
-        why=lambda card, link, board: bi.link_boosted(link, card, board).word,
+        why=_boost_why,
         note=_boost_inputs,
         unit=_own_unit,
         read=_boost_read,

@@ -240,7 +240,7 @@ def test_the_family_counts_every_link_counters_sized_the_rest_by_word():
                 " their power and kind unmeasured"
             ),
         ),
-        ("Giant Growth", "boost: one turn (unsized until measured)"),
+        ("Overrun", "boost: a pump-all: M-T measured one creature (INFO)"),
         (
             "Swiftfoot Boots",
             (

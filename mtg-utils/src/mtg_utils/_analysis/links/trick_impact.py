@@ -1,0 +1,446 @@
+"""The boost number for a ONE-TURN BOOST OF ONE CREATURE (slice B4: a combat trick):
+what one seen copy of a fixed-amount instant pump does, over a game, read from the
+trick measurement M-T (``data/trick_inputs.json``; ADR-0070's amendment "the boost
+number: one-turn boosts"; the design ``drafts/design-boosts.md`` 2.7 and the owner's
+decision 31, now measured for these rows only).
+
+THE UNIT: three EVENTS a cast, each in its own unit and never added to one another
+(the house rule) or to the boost family's points of win chance: opposing creatures
+killed (:data:`KILLS_UNIT`, the removal family's unit, reported under the boosts),
+your creatures kept (:data:`KEPT_UNIT`, events; their worth is not read here) and the
+life the opponent loses (:data:`DAMAGE_UNIT`, the life family's unit). "Until end of
+turn" effects end in the cleanup step (CR 514.2): the figure is what one cast does
+AS PLAYED in the turn it is cast, less matched quiet turns (G215: the trick's own
+choice of fight is not bounded); a countered or fizzled cast is inside it, so no
+delivered share is taken.
+
+WHICH CARDS (the run's population, mt_members.py and the ruling on step 0's R-a to
+R-g, read from the card's own links): every one-turn link (``held`` ``turn`` or
+``next turn``) of the face is delivered by the spell, the face is an instant
+(a sorcery is R4: unsized, its attack is matched away), every boost link of the face
+is one-turn, none parked, all of one ability held by one unit, one creature it
+names (``who`` ``one``) of yours or either side's, no link lowering, every P/T link
+a fixed amount and their P+T above 0, no protective keyword and not haste alone among
+the unconditional keywords, at most one target (:attr:`BoostLink.targets`), the
+ability's effects within the measured tags (an untap's ``SetTapState`` admitted),
+and no other family's link on the face (R1, R2) or only a draw (R3, a cantrip:
+its draw is the draw family's own number). R1 (no keyword) reads its P+T band, R2
+(a keyword) its keyword group, each falling back to its row pooled where the band or
+group is thin; R3 is read pooled; a pump of P+T under 2 is in no band.
+
+PER SEEN COPY: on limited the run's per-seen-copy figure (a copy never cast counts
+0; the single-cast figure is carried to copies cast on multi-cast or busy turns:
+STATED). On Brawl and Commander (decision 14, G215): the row's per-cast events and
+their timing mix CARRIED from limited, times the board's own casts of a seen copy as
+a ratio to limited's for the same card (``life_impact.uses`` over each board's
+``Board.arrival``: class and mana value), so a trick keeps the cast share measured on
+tricks and moves with the board's timing; no board-own timing mix exists (the
+departure G215 records). Every part is STATED (decision 25: the carried casts hold
+far more than 1% of it). This module holds no number but 0 and 1: every value comes
+from ``data/trick_inputs.json`` and the shared machinery.
+"""
+
+from __future__ import annotations
+
+import functools
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, cast
+
+from mtg_utils._analysis.links.boosts import (
+    HASTE_WORD,
+    ONE_TURN,
+    ONE_TURN_WORD,
+    PARKED_WORD,
+    PROTECTION_WORD,
+    SHRINK_WORD,
+    TOKEN_WORD,
+    BoostLink,
+    card_boost_links,
+    folded_keywords,
+    link_word,
+)
+from mtg_utils._analysis.links.impact import LIMITED, printed_value, stays_as
+from mtg_utils._analysis.links.life_impact import input_status, reading, uses
+from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
+
+#: The units (``families.CREATURES_REMOVED``, ``families.CREATURES_KEPT``,
+#: ``families.LIFE_POINTS``).
+KILLS_UNIT = "creatures removed"
+KEPT_UNIT = "your creatures kept"
+DAMAGE_UNIT = "life points"
+
+MEASURED = "measured"
+CARRIED = "carried"
+STATED = "stated"
+
+# ── the inputs a sized part names ──────────────────────────────────────────────────
+PER_CAST = "a trick's events per single quiet cast (M-T)"
+CARRIED_CASTS = (
+    "the single-cast figure carried to copies cast on multi-cast or busy turns (M-T)"
+)
+TIMING_MIX = "the per-cast events at limited's timing mix (M-T; G215)"
+CASTS = (
+    "a seen copy's casts: the board's arrival over limited's, same class and mana"
+    " value (Board.arrival)"
+)
+
+# ── the words: why a one-turn link reads 0 ───────────────────────────────────────
+NOT_A_SPELL = (
+    "a one-turn boost an ability delivers (activated, triggered or granted):"
+    " not measured (decision 31)"
+)
+SORCERY = "a sorcery pump: its attack is matched away (M-T)"
+NOT_ALONE = (
+    "a one-turn boost beside another effect (a lasting boost, another link or"
+    " instruction): M-T measured pure tricks"
+)
+WITH_REMOVAL = (
+    "beside a leave link (a fight, a bite, a bounce, a shrink that kills): the"
+    " removal number reads what leaves"
+)
+MODAL = "a modal or chained spell's pump: M-T left it out"
+GROUP_PUMP = "a pump-all: M-T measured one creature (INFO)"
+NOT_ONE = "not one creature it names (itself, a bearer, unread): M-T measured one"
+SHRINK = "a one-turn shrink: M-T measured raises (INFO)"
+THEIRS = "on an opponent's creature only: M-T measured yours"
+KEYWORD_ONLY = "a one-turn keyword with no P/T: M-T (INFO)"
+UNREAD_AMOUNT = "an X, counted or unstated amount: M-T measured fixed pumps (INFO)"
+PROTECTIVE_RIDER = "a protective rider: the protection slice's (M-T left it out)"
+HASTE_RIDER = "a pump whose only keyword is haste: M-T left it out"
+MULTI_TARGET = "two or more target creatures: M-T measured one"
+NO_BAND = "a pump of P+T under 2: in no measured band (M-T)"
+WORDS: tuple[str, ...] = (
+    NOT_A_SPELL,
+    SORCERY,
+    NOT_ALONE,
+    WITH_REMOVAL,
+    MODAL,
+    GROUP_PUMP,
+    NOT_ONE,
+    SHRINK,
+    THEIRS,
+    KEYWORD_ONLY,
+    UNREAD_AMOUNT,
+    PROTECTIVE_RIDER,
+    HASTE_RIDER,
+    MULTI_TARGET,
+    NO_BAND,
+)
+
+# ── the marks: what a sized part states or leaves out ─────────────────────────────
+AS_PLAYED = (
+    "as played, less matched quiet turns: the trick's own choice of fight is not"
+    " bounded (G215)"
+)
+KEPT_UNPRICED = "your creatures kept: events, their worth unread"
+EITHER = "either side's: read as aimed at your own"
+POOLED = "its band or group is thin: its row pooled (M-T)"
+CONDITIONAL_RIDER = "a conditional part: in no band or group (M-T)"
+
+_SPELL = "spell"
+_ONE = "one"
+_GROUP = "group"
+_SIDES = frozenset({"yours", "either"})
+_FIXED = "fixed"
+_BOOST = "boost"
+_LEAVE = "leave"
+_SPLIT = "split"
+#: The pooled rows a band or group reads only where its own is thin.
+_POOLED_ROWS = frozenset({"R1", "R2"})
+
+
+@functools.cache
+def trick_inputs() -> Mapping[str, Any]:
+    """The trick figures (``data/trick_inputs.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/boost-number-b4/trick_inputs.py`` from
+    the trick run M-T, each source named with its sha256): per seen copy by row,
+    the rows' cast shares, the bands, groups and effect tags of the run's
+    population; measured on limited, carried to Brawl and Commander."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/trick_inputs.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@dataclass(frozen=True)
+class Trick:
+    """One one-turn link's reading: the row it reads (``""`` where unsized), its
+    unit key and ability, the three events per seen copy (each in its own unit),
+    its status (stated; ``""`` where unsized), its inputs each with its own
+    status, its marks, and its word where unsized."""
+
+    row: str
+    unit: str
+    ability: str
+    kills: float = 0.0
+    kept: float = 0.0
+    damage: float = 0.0
+    status: str = ""
+    inputs: tuple[tuple[str, str], ...] = ()
+    marks: tuple[str, ...] = ()
+    word: str = ""
+
+    @property
+    def cover(self) -> float:
+        """The coverage row's value (the arrivals number's rule: the largest
+        event part); never a sum across units."""
+        return max(self.kills, self.kept, self.damage)
+
+
+@dataclass(frozen=True)
+class Tricks:
+    """A card's trick number: the three events per seen copy (once an ability),
+    every one-turn link's :class:`Trick`, the unsized ones' words, the status."""
+
+    kills: float
+    kept: float
+    damage: float
+    parts: tuple[Trick, ...]
+    words: tuple[str, ...]
+    status: str
+
+
+def one_turn(link: BoostLink) -> bool:
+    """Whether the link is a one-turn boost (this module's to read)."""
+    return link.held in ONE_TURN
+
+
+def _measured(board: Board) -> bool:
+    return trick_inputs()["meta"]["boards"].get(board.name) == MEASURED
+
+
+def _as_life(link: BoostLink) -> LifeLink:
+    """``link`` as the shared use machinery reads a link (its use facts by
+    name)."""
+    return cast("LifeLink", link)
+
+
+def _face_types(card: dict, face: str) -> tuple[str, ...]:
+    """The card types of the face ``face`` (its own tree's)."""
+    return next(
+        (tuple(t.card_types) for t in trees_for(dict(card)) if t.name == face), ()
+    )
+
+
+def _other_families(card: dict, faces: frozenset[str]) -> frozenset[str]:
+    """The families other than the boosts with a link on the faces (the run's
+    ``other_links``: every family of the registry, each of its sides)."""
+    # the registry imports this module: read it at call time
+    from mtg_utils._analysis.links import families
+
+    return frozenset(
+        fam.name
+        for fam in families.FAMILIES
+        if fam.name != _BOOST
+        for side in fam.sides
+        if any(getattr(lk, "card", None) in faces for lk in fam.built(card, side))
+    )
+
+
+def _keyword_only(link: BoostLink) -> bool:
+    return (
+        not (link.power or 0)
+        and not (link.toughness or 0)
+        and link.amount == ""
+        and bool(folded_keywords(link))
+    )
+
+
+def _band(size: int) -> str:
+    """The run's size band of an unconditional P+T, ``""`` below the lowest."""
+    return next(
+        (band for lo, band in trick_inputs()["read"]["bands"] if size >= lo), ""
+    )
+
+
+def _group(keywords: frozenset[str]) -> str:
+    """The run's keyword group: the first whose keywords it holds, else other."""
+    read = trick_inputs()["read"]
+    return next(
+        (group for group, kws in read["groups"] if keywords & set(kws)),
+        read["other"],
+    )
+
+
+def _faces(card: dict, link: BoostLink) -> frozenset[str]:
+    """The faces whose links the run's face rule reads with the link's: its own,
+    or every half of a split card (one card, its halves' links on one id)."""
+    if card.get("layout") == _SPLIT:
+        return frozenset(t.name for t in trees_for(dict(card)))
+    return frozenset({link.card})
+
+
+def trick_row(link: BoostLink, card: dict) -> tuple[str, str]:
+    """(the inputs row a one-turn link reads, ``""`` with the word where it
+    reads none): the run's population rules on the link's face. A link the
+    family words by kind before its duration (parked, a token's, a shrink of
+    theirs, a protection or haste grant alone: ``boosts.link_word``) keeps that
+    word."""
+    kind = link_word(link)
+    if kind != ONE_TURN_WORD:
+        return "", kind
+    faces = _faces(card, link)
+    every = [lk for lk in card_boost_links(card) if lk.card in faces]
+    held = [lk for lk in every if one_turn(lk)]
+    pop = trick_inputs()["population"]
+    types = _face_types(card, link.card)
+    instant, sorcery = pop["instant"] in types, pop["sorcery"] in types
+    if any(lk.delivery != _SPELL for lk in held) or not (instant or sorcery):
+        return "", NOT_A_SPELL
+    if (
+        len(held) != len(every)
+        or any(lk.parked for lk in every)
+        or len({lk.ability for lk in held}) != 1
+    ):
+        return "", NOT_ALONE
+    if link.key_units > 1:
+        return "", MODAL
+    others = _other_families(card, faces)
+    if _LEAVE in others:
+        return "", WITH_REMOVAL
+    if any((lk.power or 0) < 0 or (lk.toughness or 0) < 0 for lk in held):
+        return "", SHRINK
+    who = {lk.who for lk in held}
+    if who != {_ONE}:
+        return "", GROUP_PUMP if _GROUP in who else NOT_ONE
+    if not {lk.side for lk in held} <= _SIDES:
+        return "", THEIRS
+    pts = [lk for lk in held if not _keyword_only(lk)]
+    if any(lk.amount != _FIXED for lk in pts):
+        return "", UNREAD_AMOUNT
+    if not pts or not sum((lk.power or 0) + (lk.toughness or 0) for lk in held) > 0:
+        return "", KEYWORD_ONLY
+    kws = frozenset(k for lk in held if not lk.conditional for k in folded_keywords(lk))
+    if kws & PROTECTIVE_KEYWORDS:
+        return "", PROTECTIVE_RIDER
+    if kws == {"haste"}:
+        return "", HASTE_RIDER
+    if link.targets > 1:
+        return "", MULTI_TARGET
+    allowed = set(pop["effects"]) | ({pop["untap"]} if link.untaps else set())
+    effects = set(link.unit_effects)
+    if not instant:
+        return "", SORCERY
+    if others or not effects <= allowed:
+        cantrip = effects <= allowed | {pop["cantrip"]} and others == {
+            pop["cantrip_family"]
+        }
+        return ("R3", "") if cantrip else ("", NOT_ALONE)
+    band = _band(
+        sum((lk.power or 0) + (lk.toughness or 0) for lk in held if not lk.conditional)
+    )
+    if not band:
+        return "", NO_BAND
+    read = trick_inputs()["read"]
+    return (read["R2"][_group(kws)] if kws else read["R1"][band]), ""
+
+
+def _marks(link: BoostLink, card: dict, row: str) -> tuple[str, ...]:
+    marks = [AS_PLAYED, KEPT_UNPRICED]
+    if link.side == "either":
+        marks.append(EITHER)
+    if row in _POOLED_ROWS:
+        marks.append(POOLED)
+    faces = _faces(card, link)
+    if any(lk.conditional for lk in card_boost_links(card) if lk.card in faces):
+        marks.append(CONDITIONAL_RIDER)
+    return tuple(marks)
+
+
+def _casts(link: BoostLink, card: dict, board: Board, noted: list[str]) -> float:
+    """A seen copy's expected casts over a game on ``board``: the shared use
+    machinery's (``life_impact.uses`` over ``Board.arrival``), one a cast."""
+    read = cast("BoostLink", reading(_as_life(link), card, board))
+    profile = uses(
+        _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
+    )
+    return sum(q for _t, q in profile)
+
+
+def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
+    """One one-turn link's :class:`Trick` on ``board``: 0 with its word where the
+    run's population leaves it out (:func:`trick_row`)."""
+    row, word = trick_row(link, card)
+    if not row:
+        return Trick("", link.unit, link.ability, word=word)
+    got = trick_inputs()["rows"][row]
+    events = (got["kills"], got["saved"], got["damage"])
+    inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
+    if not _measured(board):
+        noted: list[str] = []
+        here, there = _casts(link, card, board, noted), _casts(link, card, LIMITED, [])
+        events = tuple(e * here / there if there else 0.0 for e in events)
+        inputs = [
+            (PER_CAST, CARRIED),
+            (CARRIED_CASTS, STATED),
+            (TIMING_MIX, CARRIED),
+            (CASTS, STATED),
+        ]
+        inputs += [
+            (name, input_status(name, board, _as_life(link)) or STATED)
+            for name in dict.fromkeys(noted)
+        ]
+    kills, kept, damage = events
+    return Trick(
+        row,
+        link.unit,
+        link.ability,
+        kills=kills,
+        kept=kept,
+        damage=damage,
+        status=STATED,
+        inputs=tuple(dict.fromkeys(inputs)),
+        marks=_marks(link, card, row),
+    )
+
+
+def tricks(card: dict, board: Board) -> Tricks:
+    """``card``'s trick number on ``board``: every one-turn link's
+    :class:`Trick`; the sized ones' events counted once an ability (its links
+    read the same cast) and added over abilities."""
+    parts = tuple(
+        link_trick(lk, card, board) for lk in card_boost_links(card) if one_turn(lk)
+    )
+    once = {p.ability: p for p in reversed(parts) if p.row}
+    return Tricks(
+        kills=sum(p.kills for p in once.values()),
+        kept=sum(p.kept for p in once.values()),
+        damage=sum(p.damage for p in once.values()),
+        parts=parts,
+        words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
+        status=STATED if once else "",
+    )
+
+
+#: The words a reader may meet, the family's kind words a one-turn link keeps
+#: included.
+ALL_WORDS: tuple[str, ...] = (
+    *WORDS,
+    PARKED_WORD,
+    TOKEN_WORD,
+    SHRINK_WORD,
+    PROTECTION_WORD,
+    HASTE_WORD,
+)
+
+__all__ = [
+    "ALL_WORDS",
+    "DAMAGE_UNIT",
+    "KEPT_UNIT",
+    "KILLS_UNIT",
+    "Trick",
+    "Tricks",
+    "link_trick",
+    "one_turn",
+    "trick_inputs",
+    "trick_row",
+    "tricks",
+]

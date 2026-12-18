@@ -293,6 +293,34 @@ def test_a_counter_maker_reads_points_stated_and_counters_placed_beside(board):
     assert placed.value == got.events > 0
 
 
+@pytest.mark.parametrize(
+    ("board", "hand"),
+    [
+        (LIMITED, (0.093017, 0.201409, 0.662425)),
+        (COMMANDER, (0.102452, 0.221840, 0.729621)),
+    ],
+)
+def test_a_trick_reads_kills_kept_and_damage_apart(board, hand):
+    """Giant Growth (slice B4; ``test_links_trick_impact.py``'s hand values): what a
+    cast does, per seen copy, in three units never added (the removal family's,
+    your creatures kept, the life family's), each STATED (decision 25)."""
+    r = _read("Giant Growth", board)
+    parts = _parts(_family(r, "boosts"))
+    assert {p: (f.unit, f.status) for p, f in parts.items()} == {
+        "theirs, killed by a trick": (fm.CREATURES_REMOVED, "stated"),
+        "yours, kept by a trick": (fm.CREATURES_KEPT, "stated"),
+        "theirs, a trick's damage": (fm.LIFE_POINTS, "stated"),
+    }
+    names = (
+        "theirs, killed by a trick",
+        "yours, kept by a trick",
+        "theirs, a trick's damage",
+    )
+    for name, value in zip(names, hand, strict=True):
+        assert value * 0.995 < parts[name].value < value * 1.005
+    assert r.coverage == "covered"
+
+
 def test_a_reanimation_reads_arrivals_and_their_presence_apart():
     """Reanimate on limited: one arrival of yours in events, and the arriving
     creature's presence beside it in points of win chance, never added (the owner's
@@ -371,6 +399,9 @@ def test_each_family_declares_its_units():
         "points of win chance",
         "counters placed",
         "mana that had a use",
+        "creatures removed",
+        "your creatures kept",
+        "life points",
     )
     assert units["protection"] == ("answers stopped", "points of win chance")
 

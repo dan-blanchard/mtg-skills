@@ -80,13 +80,17 @@ from mtg_utils._card_ir.crosswalk.reads import (
     earthbend_effects,
     effect_owner_duration,
     effect_owner_rebinds_kind,
+    effect_target_count,
+    effect_targets,
     effect_wrapper_field,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
     filter_inzone_zones,
     filter_predicates,
+    find_owner_wrapper,
     group_grant_statics,
+    has_variable_target_count,
     iter_static_defs,
     iter_typed_nodes,
     memo_on,
@@ -177,6 +181,11 @@ RULE_DOUBLE_COUNTERS = "CR 701.10e"
 _ATTACHERS: frozenset[str] = frozenset({"Equipment", "Aura"})
 #: How an amount is given where it multiplies what is there (:attr:`BoostLink.amount`).
 MULTIPLIED = "multiplied"
+#: The target tags that name an object by a description of their own, as
+#: "target [something]" does (CR 115.1a), or "any target" (CR 115.4).
+_TARGET_DESCRIPTIONS: frozenset[str] = OBJECT_FILTER_TAGS | {"Any"}
+#: A variable number of targets is two or more (CR 601.2c's "up to two").
+_VARIABLE_TARGETS = 2
 _IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
 
 # ── what is left out, and why (each pinned by a test) ─────────────────────────────
@@ -316,6 +325,26 @@ class BoostLink:
     #: this creature: ..."): the same counters are spent and kept, so no number
     #: sizes their stay (G210).
     spends_own_counters: bool = False
+    # ── the ability's own facts (slice B4): what the units holding the link's
+    # ability key say, the same on every link of that ability ─────────────────────
+    #: The most creatures the ability targets: over each unit's effects whose
+    #: target is an object by a description of its own (a filter or "any target",
+    #: CR 115.1a, 115.4) and a target (``reads.effect_targets``), the count each
+    #: chooses (``reads.effect_target_count``), at least two where the owning
+    #: ability's count is variable (``reads.has_variable_target_count``: "up to
+    #: two target creatures", CR 601.2c); the largest over the units holding the
+    #: key; 0 where none targets.
+    targets: int = 0
+    #: The effect tags (phase's) of the units holding the ability key, in order,
+    #: once each: what else the ability does beside its boosts.
+    unit_effects: tuple[str, ...] = ()
+    #: How many of the tree's units hold the ability key: more than one for a
+    #: modal spell's modes or a chained spell (phase writes them as several
+    #: units under one key).
+    key_units: int = 0
+    #: Whether a ``SetTapState`` of the ability untaps: an ``Untap`` among the
+    #: typed tags of the units holding the key, and no ``Tap``.
+    untaps: bool = False
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -1224,6 +1253,39 @@ def _with_use_facts(
     return out
 
 
+def _unit_targets(unit: AbilityUnit) -> int:
+    """The creatures one unit targets (:attr:`BoostLink.targets`): its effects'
+    target counts added, each at least two where its ability's count is
+    variable."""
+    total = 0
+    for c in unit.effects:
+        target = getattr(c.node, "target", None)
+        if tag_of(target) not in _TARGET_DESCRIPTIONS or not effect_targets(
+            unit.node, c.node, unit
+        ):
+            continue
+        count = effect_target_count(unit.node, c.node)
+        if has_variable_target_count(find_owner_wrapper(unit.node, c.node)):
+            count = max(count, _VARIABLE_TARGETS)
+        total += count
+    return total
+
+
+def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
+    """The facts of the units holding the ability key ``key``
+    (:attr:`BoostLink.targets`, ``unit_effects``, ``key_units``, ``untaps``)."""
+    held = [u for u, k in zip(tree.units, keys, strict=True) if k == key]
+    tags = {t for u in held for n in u.iter_typed() if (t := tag_of(n))}
+    return {
+        "targets": max((_unit_targets(u) for u in held), default=0),
+        "unit_effects": tuple(
+            dict.fromkeys(tag_of(c.node) or "" for u in held for c in u.effects)
+        ),
+        "key_units": len(held),
+        "untaps": "Untap" in tags and "Tap" not in tags,
+    }
+
+
 def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut, ...]]:
     links: list[BoostLink] = []
     gone: list[LeftOut] = []
@@ -1231,6 +1293,12 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
         got, left = _unit_links(tree, index, unit)
         links += _with_use_facts(tree, unit, got)
         gone += left
+    keys = [ability_key(tree, i, u) for i, u in enumerate(tree.units)]
+    facts = {
+        key: _key_facts(tree, keys, key)
+        for key in dict.fromkeys(link.ability for link in links)
+    }
+    links = [replace(link, **facts[link.ability]) for link in links]
     links = [
         replace(link, spends_own_counters=True)
         if link.who == "self"
