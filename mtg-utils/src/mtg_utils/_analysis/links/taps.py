@@ -65,6 +65,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_takes_any_number,
     effect_target_count,
     effect_targets_object,
+    effect_targets_x,
     filter_controller,
     filter_core_types,
     fixed_count,
@@ -179,6 +180,9 @@ class TapLink:
     #: :attr:`any_number`.
     count: int = 1
     any_number: bool = False
+    #: "tap X target creatures": X targets (``reads.effect_targets_x``), read as one
+    #: (:attr:`count` stays 1).
+    x_targets: bool = False
     #: Whether the object is a target (``reads.effect_targets_object``).
     targeted: bool = False
     #: The tap is in an ability the card hands out (``reads.granted_target_taps``).
@@ -402,6 +406,7 @@ def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapL
                 kept_by=kept_by,
                 count=effect_target_count(unit.node, node),
                 any_number=effect_takes_any_number(unit.node, node),
+                x_targets=effect_targets_x(unit.node, node),
                 targeted=obj is not None
                 and effect_targets_object(unit.node, node, unit, obj),
                 granted=id(node) in granted,

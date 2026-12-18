@@ -81,3 +81,16 @@ def test_a_stun_counter_on_each_of_the_tapped_set_keeps_it_down(name, hand):
         assert got.tapped == pytest.approx(want, abs=TOL)
         assert got.kept == pytest.approx(want, abs=TOL)
         assert got.kept_status == "stated"
+
+
+def test_x_targets_read_as_one_with_their_word():
+    """Lost in the Maze taps X target creatures: one target (a floor), the word on
+    every board, the tapped part stated (``fix-round/hand_fix.py``: 0.6687 of one)."""
+    (link,) = [lk for lk in _links("Lost in the Maze") if lk.verb == tp.TAP]
+    assert (link.x_targets, link.count, link.any_number) == (True, 1, False)
+    assert not any(lk.x_targets for lk in _links("Hapatra, the Desert Frost"))
+    for board, want in zip(BOARDS, (0.6687, 0.5121, 0.5927), strict=True):
+        got = _parts("Lost in the Maze", board)
+        assert got.tapped == pytest.approx(want, abs=TOL)
+        assert ta.X_TARGETS in got.words
+        assert got.tapped_status == "stated"

@@ -37,6 +37,8 @@ share of creatures its narrowing names (``Board.names``):
   counters); an Aura's lock on the creature it taps, the Aura's own turns out after
   its cast (``impact.turns_out(..., wait=1)``, offer 2 (a)); a lock "for as long as
   you control" the card, one step (:data:`ONE_STEP_FLOOR`).
+* "tap X target creatures" (Lost in the Maze) is read as ONE target (:data:`X_TARGETS`,
+  a floor; STATED).
 * ENTERED TAPPED: ``P x Board.arrivals x nm x turns_out``, the board's opposing
   creature arrivals over the card's own turns out (the removal number's static
   reading, ``impact.link_impact``).
@@ -115,6 +117,9 @@ GRANTED = "unsized: a tap in an ability the card grants (its uses are not read)"
 # ── words: stated readings of a sized link ───────────────────────────────────────
 #: "Any number" read as one (a floor).
 AS_ONE = "stated: any number read as one (a floor)"
+#: "Tap X target creatures" read as one (a floor; the coordinator's G235 (3), as G227
+#: read Disorder in the Court).
+X_TARGETS = "stated: X targets read as one (a floor)"
 #: A mixed filter read on creatures alone (a floor).
 CREATURES_ALONE = "stated: read on creatures alone (a floor)"
 #: A target player's permanents read as an opponent's, one board (offer 1 (a)).
@@ -139,6 +144,7 @@ WORDS: tuple[str, ...] = (
     UNTAPPED_UNREAD,
     GRANTED,
     AS_ONE,
+    X_TARGETS,
     CREATURES_ALONE,
     TARGET_PLAYER,
     ONE_STEP_FLOOR,
@@ -242,6 +248,8 @@ def link_words(link: TapLink) -> frozenset[str]:
     out: set[str] = set()
     if link.any_number:
         out.add(AS_ONE)
+    if link.x_targets:
+        out.add(X_TARGETS)
     if any(t != "Creature" for t in link.types):
         out.add(CREATURES_ALONE)
     if link.side == "target_player":
@@ -318,6 +326,7 @@ def link_status(link: TapLink, board: Board, part: str) -> str:
     if (
         link.unpriced
         or link.any_number
+        or link.x_targets
         or link.side == "target_player"
         or _timed(link, board)
     ):
@@ -423,6 +432,7 @@ __all__ = [
     "UNTAPPED_UNREAD",
     "WORDS",
     "X_COUNT",
+    "X_TARGETS",
     "LinkTapped",
     "Tapped",
     "link_status",

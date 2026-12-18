@@ -8836,6 +8836,19 @@ def effect_takes_any_number(root: object, effect_node: object) -> bool:
     return isinstance(taken, TypedMirrorNode) and getattr(taken, "max", None) is None
 
 
+def effect_targets_x(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node``'s wrapper takes X targets ("tap X target
+    creatures": phase's ``multi_target`` max is a ``Ref`` of the X its
+    spell or ability was cast or activated with, ``CostXPaid`` or a named
+    ``Variable``; CR 107.3a, 601.2c). A count the controller chooses as they
+    cast it: :func:`effect_target_count` reads 1."""
+    most = getattr(_owner_multi_target(root, effect_node), "max", None)
+    return tag_of(most) == "Ref" and tag_of(getattr(most, "qty", None)) in (
+        "CostXPaid",
+        "Variable",
+    )
+
+
 def sacrifices_every_match(node: object) -> bool:
     """Whether a sacrifice takes EVERY permanent its filter matches ("Each
     player sacrifices all creatures they control" — Living Death, All Is Dust):
