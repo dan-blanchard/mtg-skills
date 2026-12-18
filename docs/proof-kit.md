@@ -585,7 +585,11 @@ e.g. `Family("graveyard", built=lambda card, _side: gm.card_graveyard_links(card
 family whose links carry `unit` and have no number yet; its number joins the row as
 `counted=`, `value=` and `read=`. Two families name no unit, so the row places them: a mana link by its ability
 key (the key's units, the one typing its verb first), a token link by the units' own token
-walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in).
+walk (`deaths.makes_creature_tokens`, the order `bodies.body_links` builds in). A mana link of
+an activated ability on a card that itself enters tapped (`enters_tapped`, the wait
+`mana_impact._wait` reads) is placed on its face's own unconditional tapped-entry
+replacement too (`families._own_tapped_entries`: the tap alone; never on a land face), a
+sized row with the word `OWN_ENTRY_WAIT` (ADR-0073's amendment "its own tapped entry").
 The protection family (`links.protection`, ADR-0070's amendment "the protection links",
 slice P0) has links and NO number (`read` is None: the value readout shows it with no
 figure, "no number yet"): its row counts every link and reads it 0 with its kind's word

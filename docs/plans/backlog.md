@@ -410,6 +410,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   read them; Dryad Arbor read as a cast creature. Odd offers in the amendment's fix
   round 1 (a payoff's own sacrifice, an option's "if you don't", a Saga creature's
   last chapter, which own triggers count).
+
+- **Tapped states: what slice TS1 left (ADR-0073's amendment "its own tapped entry";
+  `~/mtg/tuner-work/cause-graph/drafts/plan-tap-states.md`).** The mana number's wait is
+  the only reading of a card's own "enters tapped" outside a land. Open: (1) a creature
+  entering tapped (part 1's P1 C: Alley Assailant, Diregraf Ghoul): one turn of not
+  blocking, a body drawback beside the body presence's list above; (2) the wait of a card
+  whose other {T} ability waits a turn (P1 T/O: Spare Supplies, Renegade Map, Karn's
+  Sylex) is read only by mana and the body: a shared use fact; (3) a conditional tapped
+  entry, and one that also puts counters on the card (Arixmethes, Slumbering Isle); (4) the
+  plan's slices TS2 (tapping opposing permanents, keeping them down, having them enter
+  tapped: as events first), TS3 (untapping your lands as mana), TS4 (your lands entering
+  untapped), TS5 (a card untapping itself to use its {T} ability again), each with its
+  question to the owner in the plan.
 - **What the link families must expose for coverage (`proof-kit coverage`, ADR-0072's
   note "the coverage rows").** The coverage rows place every link on the ability unit it
   was built from and say how its number stands, but three things are not public and the
