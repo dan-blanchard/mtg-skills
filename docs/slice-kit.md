@@ -52,7 +52,13 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   another test function also reads ("parametrize list shared with another test"); an expression of anything else, or an impure helper,
   is LISTED as before. A plain assert `E * a < x < E * b` (the same E both sides: a literal,
   which is rewritten at both places, a parameter, or the element of a `for ... in zip(...)`
-  over a parameter's tuple) is rewritten the same way.
+  over a parameter's tuple) is rewritten the same way. A parametrized literal that a SECOND assert of
+  the same test also reads is rewritten only when that assert was checked in the same round (a
+  call of the same helper whose actual evaluated); when the test stopped at the first failure so
+  the second could not be evaluated, or it is another form (`== pytest.approx(unit)`), the row is
+  LISTED, "another assert on this value was not checked". `--rounds N` does not change that: a round
+  decides each row on what it evaluated, so only a sibling reached in the same round counts (a
+  value behind a failure on ANOTHER literal is reached in the next round, after that one is rewritten).
 - `merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...] [--main <checkout>]`:
   the guarded merge (it replaces `merge_guarded.sh`). It REFUSES (exit 2, one line,
   nothing changed) unless `<outputs-dir>/gate-<gated-head>.json` exists and says the merge

@@ -7,7 +7,8 @@ Forms: `x == pytest.approx(lit, rel=/abs=)`, `lo <= x <= hi` (two literals), `x 
 two arguments (the expected side: a literal, a parameter, `hand[0]`, `3 * p`; or a helper
 that checks a tuple of such pairs). A literal may sit in the assert, or in the test's @pytest.mark.parametrize rows.
 A literal shared with a case that passes (or fails differently), or in a parametrize list another
-test also reads, is LISTED, never rewritten."""
+test also reads, or whose parameter another assert of the test reads without being checked in the
+same round (`_unchecked`), is LISTED, never rewritten."""
 
 import ast
 import collections
@@ -695,7 +696,67 @@ def call_tb(call):
     return ent
 
 
+def _unchecked(st, fnode, item, tree, env, ev, edits):
+    """Raises Unread when a parametrized literal about to be rewritten is also read by
+    another assert of the test that this round did not check against the new value: one
+    that names the same literal but is not a call of the failing assert's own helper whose
+    actual evaluated here (the test stopped at the first failure, or the form is not read).
+    Asserts reading a different element of the same parameter are not readers."""
+    for site, _new, _tol in edits:
+        if site["key"][1] != "param":
+            continue
+        a = site["shared"][0]
+        for o in ast.walk(fnode):
+            if not isinstance(o, ast.Assert) or o is st:
+                continue
+            parent = {c: p for p in ast.walk(o.test) for c in ast.iter_child_nodes(p)}
+            for nm in ast.walk(o.test):
+                if not (isinstance(nm, ast.Name) and nm.id == a):
+                    continue
+                up = parent.get(nm)
+                expr = up if isinstance(up, ast.Subscript) and up.value is nm else nm
+                try:
+                    same = _resolve(expr, fnode, item, tree, env)["key"] == site["key"]
+                except Exception:
+                    same = True  # not placed: it may read this literal
+                if not same:
+                    continue
+                t, h = o.test, st.test
+                try:
+                    if not (
+                        isinstance(t, ast.Call)
+                        and isinstance(h, ast.Call)
+                        and isinstance(t.func, ast.Name)
+                        and isinstance(h.func, ast.Name)
+                        and t.func.id == h.func.id
+                        and len(t.args) == 2
+                        and not t.keywords
+                    ):
+                        raise Unread("other form")
+                    _num(ev(t.args[0]))
+                except Exception:
+                    raise Unread(
+                        "another assert on this value was not checked "
+                        f"(line {o.lineno}: it could not be evaluated or is a form not read)"
+                    ) from None
+
+
 def _analyse(item, call):
+    form = _analyse_form(item, call)
+    ent = call_tb(call)
+    _s, tree, _lines = _tree(str(ent.path))
+    st, fnode, edits = form[1], form[5], form[2]
+    env = dict(ent.frame.f_globals)
+    env.update(ent.frame.f_locals)
+
+    def ev(x):
+        return eval(compile(ast.Expression(x), "<repin>", "eval"), env)
+
+    _unchecked(st, fnode, item, tree, env, ev, edits)
+    return form
+
+
+def _analyse_form(item, call):
     ent = call_tb(call)
     if ent is None:
         raise Unread("no frame in tests/")

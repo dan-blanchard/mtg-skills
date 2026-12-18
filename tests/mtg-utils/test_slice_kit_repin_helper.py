@@ -265,3 +265,27 @@ def test_b(got, hand):
     assert "shared with another test" in listed["test_a[1.0-1.0]"]
     assert new == text
     assert not done
+
+
+def test_a_row_whose_value_feeds_an_assert_that_was_not_checked_is_listed(tmp_path):
+    text = (
+        SMALL
+        + """
+@pytest.mark.parametrize("unit", [2.0])
+def test_later_local(unit):
+    assert _between(2.5, unit)
+    later = 9.0
+    assert _between(later, 3 * unit)
+
+
+@pytest.mark.parametrize("unit", [2.0])
+def test_other_form(unit):
+    assert _between(2.5, unit)
+    assert unit == pytest.approx(2.0)
+"""
+    )
+    new, listed, done = _run(tmp_path, text)
+    assert new == text
+    assert not done
+    for name in ("test_later_local[2.0]", "test_other_form[2.0]"):
+        assert "another assert on this value was not checked" in listed[name]
