@@ -80,6 +80,11 @@ measured on nonland permanents; A2's measured sets held 3 land card-sets of 14, 
 - 514.2: "all 'until end of turn' and 'this turn' effects end" in cleanup: a one-turn boost
   lasts its turn. 611.2a: an effect lasts as long as stated.
 - 613.4c: "Effects and counters that modify power and/or toughness ... are applied": k uses stack.
+- 613.4b: "Layer 7b: Effects that set power and/or toughness to a specific number or value are
+  applied.": a unit that sets base power or toughness is an animation, not a boost (`ANIMATION`).
+- 602.5b: "If an activated ability has a restriction on its use (for example, "Activate only
+  once each turn"), the restriction continues to apply to that object even if its controller
+  changes.": the restriction is the ability's own: one use a turn (`once_a_turn`).
 - 602.5d: "Activate only as a sorcery" means the player must follow the timing rules for casting a
   sorcery spell: no use on an opponent's turn.
 - 606.3: a loyalty ability only in a main phase of your turn with an empty stack, one a turn.
@@ -90,7 +95,7 @@ measured on nonland permanents; A2's measured sets held 3 land card-sets of 14, 
 - The half round is the lane's own reading (G223), not a rule. Purphoros's rulings (2020-01-24)
   say a God's abilities function regardless of whether it is a creature.
 
-### Shared reads extended
+### Built from the shared reads, extended, never cloned
 
 `boost_impact.stock_gain` (was `_stock_gain`, a `to_kind` added) over `grown_body`;
 `pick_reach` (was inside `_on_others`); `trick_impact.face_types`, `other_families(unit=)`;
@@ -98,7 +103,7 @@ measured on nonland permanents; A2's measured sets held 3 land card-sets of 14, 
 `watch_narrowed`, from `reads.at_instant_speed`, `iter_cost_leaves`, `trigger_gates` and
 `deaths._narrowing`.
 
-### Registry and words
+### The registry and the coverage words
 
 The boost family dispatches an ability link to B5; "abilities' mana" is a new Figure after
 "equips"; `_boost_read` adds B5's `yours` to B1's.
@@ -128,8 +133,8 @@ out (MIXED): each keeps its B1 figure. The fix round against the first build
 board (Body Dropper 4.1845 -> 4.0743, Edgar 0.6871 -> 0.5738, Metalhead 0.1215 -> 0,
 Dross Hopper 0.0742 -> 0, Turtle-Duck 0.1694 -> 0, Werewolf Pack Leader 0.1115 -> 0, Reptil,
 Dinomorpher 0.2374 -> 0, Blazing Rootwalla 0.1277 -> 0, Snarling Wolf 0.4332 -> 0.2967;
-limited); 35 more cards already at no figure change their word only (the manlands to
-ANIMATION; others to MIXED). No trick (B4) card's figure moves.
+limited); 35 more cards already at no figure change their word only (21 to ANIMATION:
+fifteen manlands, four planeswalkers, Iron Suitcase, Nogi; 14 to MIXED). No trick (B4) card's figure moves.
 
 ### Hand examples (points / mana; largest term)
 
@@ -146,7 +151,7 @@ ANIMATION; others to MIXED). No trick (B4) card's figure moves.
 
 ### The coverage line
 
-`proof-kit coverage --summary --against <the base dump>` (the baseline folder named in the brief was gone when the line was run: a `--noneeds` dump of `6352bf709` was used): nonland, cards (11,142): covered 41.5% (4,629); play-weighted covered 47.3%; 56 cards changed class (0.34% of play weight); covered +54 (0.33%), -0. Lands: 0 changed. PROVISIONAL: re-stated from the merge gate's dump.
+`proof-kit coverage --summary --against <the base dump>` (the baseline folder named in the brief was gone when the line was run: a `--noneeds` dump of `6352bf709` was used): nonland, cards (11,142): covered 41.5% (4,629); play-weighted covered 47.3%; 56 cards changed class (0.34% of play weight); covered +54 (0.33%), -0. Lands: 0 changed. (run before the fix round) PROVISIONAL: re-stated from the merge gate's dump.
 
 ### What the fix round changed (the review, G233)
 
@@ -161,7 +166,7 @@ Reptil, Dinomorpher; (3) "Activate only once each turn" reads k = 1
 (`BoostLink.once_a_turn`, the unit's `OnlyOnceEachTurn` restriction): the use-turns', the
 arrival turn's and the mana's k shares are {1: 1} (Snarling Wolf, Blazing Rootwalla). A part
 that crosses no band carries no mana (the review's hand value for Rootwalla's mana, 0.2794,
-is not carried: reported). The K.trig row has its hand-valued test (Kagha).
+is not carried (G234: kept as the code has it). The K.trig row has its hand-valued test (Kagha).
 
 ### Left out
 
@@ -187,8 +192,8 @@ Festerleech and Dire Wolf Prowler, in A1's k shares).
 10. A God (Purphoros, God of the Forge; Heliod, Sun-Crowned) is read as a creature card's own
     ability; a God's devotion condition is unread by every number that counts its body.
 11. The lanes are not switched: nothing the tuner reads moves.
-12. One activation that carries a +1/+1 counter (B1) and a one-turn keyword (B5): Edgar,
-    Baylen and Sandstorm Salvager: is one event, its two parts' worth
+12. One activation that carries a +1/+1 counter (B1) and a one-turn keyword (B5): Baylen,
+    the Haymaker and Sandstorm Salvager: is one event, its two parts' worth
     added, each part at its own number's rate (G233.1; the coordinator's ruling: kept as
     built; the backlog holds the line to read the B1 part at the measured ability rate when B1
     is next opened).
@@ -198,3 +203,7 @@ Festerleech and Dire Wolf Prowler, in A1's k shares).
 14. T2.group's parts carry the `K_POOLED` mark although no wider pool exists for its opponent
     side (one use-turn): its k shares are then the cell's own, flagged all the same
     (harmless: that side's rate is 4e-6).
+15. The animation fact reads every unit of the ability key; a planeswalker's loyalty abilities
+    share one key, so Tezzeret the Schemer's -2 (+X/-X) reads ANIMATION from its -7 (unsized
+    anyway). A once-a-turn part prints `K_SHARES` measured though its k is the restriction's
+    {1: 1} (Snarling Wolf).
