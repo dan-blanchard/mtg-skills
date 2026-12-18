@@ -282,6 +282,18 @@ def test_finding_b_a_census_that_moved_nothing_is_not_a_finding(tmp_path, monkey
     assert "no cell moved" in report
 
 
+def test_a_census_that_fails_ends_the_pre_review_with_2_not_0(tmp_path, monkeypatch):
+    pool = with_a_census(monkeypatch, tmp_path, [])
+
+    def broken(script, _args, *, capture=False):  # noqa: ARG001
+        return subprocess.CompletedProcess([], 1, stdout="", stderr="boom")
+
+    monkeypatch.setattr(duckrun, "run", broken)
+    code, _first, report, _ = scenario(tmp_path, SLICE_FILES, pool=pool)
+    assert code == prereview.CENSUS_FAILED_CODE == 2
+    assert "NOT CHECKED: (b) the census" in report
+
+
 # ---- finding (c): a changed data file no test pins
 def test_finding_c_a_data_file_no_test_pins_sends_the_slice_back(tmp_path):
     code, first, report, _ = scenario(

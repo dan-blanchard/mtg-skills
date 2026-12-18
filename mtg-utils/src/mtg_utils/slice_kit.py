@@ -115,7 +115,7 @@ def cmd_census(a: argparse.Namespace) -> int:
     if a.dumps:
         from mtg_utils._proof_kit.roots import proof_kit_root
 
-        return census_mod.dumps_census(
+        rc = census_mod.dumps_census(
             a.a,
             a.b,
             bases=proof_kit_root(None) / "baselines",
@@ -125,6 +125,7 @@ def cmd_census(a: argparse.Namespace) -> int:
             played=a.played,
             top=a.top if a.top is not None else 5,
         )
+        return 2 if rc else 0
     root, repo = _root(a), gitutil.checkout()
     kind = "all" if a.all else "played"
     pool_file = _pool(a) if not (Path(a.a).is_file() and Path(a.b).is_file()) else None
@@ -133,8 +134,8 @@ def cmd_census(a: argparse.Namespace) -> int:
         pb = census_mod.side(root, repo, a.b, kind, pool_file, print)
     except KitError as exc:
         print(exc, file=sys.stderr)
-        return 0  # census_any.sh printed what failed and exited 0 always
-    return census_mod.values_census(
+        return 2
+    rc = census_mod.values_census(
         pa,
         pb,
         family=a.family,
@@ -142,6 +143,7 @@ def cmd_census(a: argparse.Namespace) -> int:
         top=a.top if a.top is not None else 15,
         seed=a.seed,
     )
+    return 2 if rc else 0
 
 
 def cmd_mutate(a: argparse.Namespace) -> int:

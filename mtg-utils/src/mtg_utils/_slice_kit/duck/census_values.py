@@ -82,7 +82,11 @@ else:
     if x.family:
         sel = """SELECT name, board, part, unit, av, bv, ast, bst, left(aw,30) aw, left(bw,30) bw, round(w,5) w FROM dd WHERE differs"""
         print(f"\ntop {x.top} movers by play weight")
-        show(f"{sel} ORDER BY w DESC NULLS LAST, name, board, family, part, unit LIMIT {x.top}")
+        show(
+            f"{sel} ORDER BY w DESC NULLS LAST, name, board, family, part, unit LIMIT {x.top}"
+        )
         print(f"\nrandom 10 (seed {x.seed})")
         con.execute(f"SELECT setseed({x.seed / 100.0})")
-        show(f"{sel} ORDER BY hash(name || board || part || '{x.seed}'), name, board, family, part, unit LIMIT 10")
+        show(
+            f"{sel} ORDER BY hash(name || board || part || '{x.seed}'), name, board, family, part, unit LIMIT 10"
+        )

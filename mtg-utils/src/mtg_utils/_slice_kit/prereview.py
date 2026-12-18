@@ -1,7 +1,7 @@
 """``slice-kit pre-review``: the mechanical pre-review of a slice, a check that can send it back.
 
 ``pre-review <head> <base> --slice slice.toml`` writes ``pre-review.md`` and its raw outputs,
-and ends with exit code 0, or with exit code 3 and a first line ``SEND BACK: ...`` on three
+and ends with exit code 0, 2 (the census failed to run: NOT CHECKED), or with exit code 3 and a first line ``SEND BACK: ...`` on three
 HARD findings (the owner's decision 52); everything else stays a LOOK pointer the reviewer
 reads first:
 
@@ -51,6 +51,8 @@ T0 = 0.0
 OUTD = Path(".")
 HARD: list[str] = []
 NOT_CHECKED: list[str] = []
+CENSUS_FAILED: list[str] = []  # the census ran and broke: exit 2, never a quiet 0
+CENSUS_FAILED_CODE = 2
 
 
 def git(*a, check=True):
@@ -538,6 +540,7 @@ def sec3(base, head, files, out, args):
         pb = values_parquet(args["root"], head, args["pool"])
     except KitError as exc:
         NOT_CHECKED.append(f"(b) the census: {exc}")
+        CENSUS_FAILED.append(str(exc))
         return (
             L
             + [
@@ -550,6 +553,9 @@ def sec3(base, head, files, out, args):
         )
     r = duckrun.run("census_values.py", [pa, pb], capture=True)
     (out / "census_any.txt").write_text(r.stdout + r.stderr)
+    if r.returncode:
+        CENSUS_FAILED.append("census_values.py")
+        NOT_CHECKED.append("(b) the census table failed (census_any.txt)")
     r = duckrun.run(
         "prereview_census.py",
         [pa, pb, args["family"] or "", str(args["seed"])],
@@ -557,6 +563,7 @@ def sec3(base, head, files, out, args):
     )
     if r.returncode:
         NOT_CHECKED.append("(b) the census failed")
+        CENSUS_FAILED.append("prereview_census.py")
         return (
             L
             + [
@@ -905,11 +912,13 @@ def run(
     min_free_gb=8.0,
     say=print,
 ):
-    """Write the pre-review and return its exit code: 0, or 3 on a hard finding."""
+    """Write the pre-review and return its exit code: 0; 3 on a hard finding; 2 when the
+    census itself failed (and no hard finding)."""
     global REPO, T0, OUTD
     REPO, T0 = Path(repo), time.time()
     HARD.clear()
     NOT_CHECKED.clear()
+    CENSUS_FAILED.clear()
     root.mkdir(parents=True, exist_ok=True)
     free = shutil.disk_usage(root).free / 2**30
     if free < min_free_gb:
@@ -980,4 +989,6 @@ def run(
     (OUTD / "pre-review.md").write_text(txt)
     wrote = f"wrote {OUTD / 'pre-review.md'} ({txt.count(chr(10))} lines, {time.time() - T0:.0f}s)"
     say("\n".join(hdr) + "\n" + wrote if HARD else wrote + "\n" + "\n".join(hdr[1:]))
-    return SEND_BACK_CODE if HARD else 0
+    if HARD:
+        return SEND_BACK_CODE
+    return CENSUS_FAILED_CODE if CENSUS_FAILED else 0

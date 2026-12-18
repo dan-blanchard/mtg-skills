@@ -624,13 +624,13 @@ def test_repin_dry_run_writes_no_test_file(tmp_path):
 def test_repin_runs_the_worktrees_own_code_not_the_kits(tmp_path):
     """Two tiny fake repos whose code returns different values: the repinned value is the
     worktree's, whichever checkout the kit runs from."""
-    vals = '''
+    vals = """
 from mtg_utils.fake_probe_value import V
 
 
 def test_v():
     assert V == 1
-'''
+"""
     table = tmp_path / "t.tsv"
     for tag, v in (("a", 7), ("b", 9)):
         wt = tmp_path / tag
@@ -1076,7 +1076,11 @@ def test_census_counts_what_a_figure_gained_lost_changed_status_and_word(
 
 @needs_duckdb
 def test_top_movers_with_tied_weights_print_in_one_total_order(tmp_path, capfd):
-    boards = ["limited", "commander", "brawl"]  # not alphabetical: a stable sort keeps this
+    boards = [
+        "limited",
+        "commander",
+        "brawl",
+    ]  # not alphabetical: a stable sort keeps this
     a = values_file(
         tmp_path / "a.parquet",
         [row("Card Tie", 1.0, board=b) for b in boards]
@@ -1096,6 +1100,32 @@ def test_top_movers_with_tied_weights_print_in_one_total_order(tmp_path, capfd):
     order = re.findall(r"(Card Tie(?: Two)?)\W+(brawl|commander|limited)\b", movers)
     assert len(order) == 6
     assert order == sorted(order)
+
+
+def test_census_exits_2_when_it_fails(tmp_path, monkeypatch, capsys):
+    """A failed census is never a quiet 0: a values build that raises, and a script that exits non-zero."""
+    pool = tmp_path / "pool.csv"
+    pool.write_text("name,play_weight\nFictional Card,0.1\n")
+    root = tmp_path / "root"
+    a = tmp_path / "a.parquet"
+    a.write_bytes(b"x")
+
+    def refuse(*_a, **_k):
+        raise KitError("REFUSED: fictional build failure")
+
+    monkeypatch.setattr(census.values, "build", refuse)
+    monkeypatch.setattr(slice_kit.gitutil, "checkout", lambda: REPO)
+    argv = ["census", "rev-a", "rev-b", "--root", str(root), "--pool", str(pool)]
+    with pytest.raises(SystemExit) as e:
+        slice_kit.main(argv)
+    assert e.value.code == 2
+    monkeypatch.setattr(
+        census.duckrun, "run", lambda *_a, **_k: subprocess.CompletedProcess([], 1)
+    )
+    monkeypatch.setattr(census, "side", lambda *_a, **_k: a)
+    with pytest.raises(SystemExit) as e:
+        slice_kit.main(argv)
+    assert e.value.code == 2
 
 
 @needs_duckdb
@@ -1138,15 +1168,19 @@ def test_twice_calls_a_script_deterministic_or_not(tmp_path, capsys):
         "duckdb.execute(f\"COPY (SELECT 1 AS a, 'x' AS b) TO '{out}/part.AAA.parquet' (FORMAT PARQUET)\")\n"
         "(out / 'report.txt').write_text('same\\n')\n"
     )
-    assert twice.twice(
-        str(good), "AAA", "1GB", tmp_path / "scratch", python=sys.executable
-    ) == 0
+    assert (
+        twice.twice(
+            str(good), "AAA", "1GB", tmp_path / "scratch", python=sys.executable
+        )
+        == 0
+    )
     assert "DETERMINISTIC" in capsys.readouterr().out
     bad = tmp_path / "bad.py"
     bad.write_text(good.read_text().replace("SELECT 1 AS a", "SELECT random() AS a"))
-    assert twice.twice(
-        str(bad), "AAA", "1GB", tmp_path / "scratch", python=sys.executable
-    ) == 1
+    assert (
+        twice.twice(str(bad), "AAA", "1GB", tmp_path / "scratch", python=sys.executable)
+        == 1
+    )
     assert "NOT DETERMINISTIC" in capsys.readouterr().out
     assert not list((tmp_path / "scratch").iterdir())
 

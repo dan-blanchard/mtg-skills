@@ -43,6 +43,7 @@ if fam:
     ).fetchall()
     con.execute(f"SELECT setseed({int(seed) / 100.0})")
     out["rand"] = con.execute(
-        sel + f" ORDER BY hash(name || board || part || '{seed}'), name, board, family, part, unit LIMIT 10"
+        sel
+        + f" ORDER BY hash(name || board || part || '{seed}'), name, board, family, part, unit LIMIT 10"
     ).fetchall()
 print(json.dumps(out, default=str))
