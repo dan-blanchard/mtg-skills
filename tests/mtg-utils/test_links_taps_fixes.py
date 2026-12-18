@@ -102,11 +102,44 @@ def test_a_condition_the_tap_waits_on_is_read_from_the_terms_record():
     an "if you do" after a payment), so its use is held to one (the count-once
     ceiling takes the reading with fewer uses), at the board's condition value, and
     the limited figure is STATED, not measured. Hand values:
-    ``fix-round/hand_fix.py`` (every opponent's board: fix 6 reads one)."""
+    ``fix-round/hand_fix.py`` (Commander reads ONE opponent's board: the defending
+    player's)."""
     (link,) = _links("Aetherstorm Roc")
     assert link.conditional
-    for board, want in zip(BOARDS, (0.2776, 0.1828, 0.2968), strict=True):
+    for board, want in zip(BOARDS, (0.2776, 0.1828, 0.2356), strict=True):
         got = _parts("Aetherstorm Roc", board)
         assert got.tapped == pytest.approx(want, abs=TOL)
         assert got.tapped_status == "stated"
         assert f"{ta.COUNTED_ONCE}: a condition" in got.words
+
+
+DEFENDING = (
+    "Aetherstorm Roc",
+    "Captain America's Shield",
+    "Elite Scaleguard",
+    "Karazikar, the Eye Tyrant",
+    "Strategic Intervention",
+    "The Wasp, Winsome Avenger",
+    "Thunder Lasso",
+)
+
+
+@pytest.mark.parametrize("name", DEFENDING)
+def test_a_defending_players_creature_is_one_players_board(name):
+    """"Defending player" refers to ONE specific defending player (CR 802.2a), the
+    controller phase types ``DefendingPlayer``: the link says so and Commander reads
+    one opponent's board, not three."""
+    (link,) = [lk for lk in _links(name) if lk.verb == tp.TAP]
+    assert (link.side, link.one_player) == ("theirs", True)
+    wide = tp.TapLink(**{**vars(link), "one_player": False})
+    board = BOARDS[2]
+    one = ta.link_tapped(test_card(name), link, board).tapped
+    every = ta.link_tapped(test_card(name), wide, board).tapped
+    assert 0.0 < one < every
+
+
+def test_a_defending_player_is_one_board_by_hand_on_commander():
+    """Aetherstorm Roc on Commander: ``fix-round/hand_fix.py`` 0.2356, the reading
+    over every opponent's board (0.2968) no longer."""
+    got = _parts("Aetherstorm Roc", BOARDS[2])
+    assert got.tapped == pytest.approx(0.2356, abs=TOL)

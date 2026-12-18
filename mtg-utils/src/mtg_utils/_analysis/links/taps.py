@@ -130,8 +130,12 @@ _SIDES: dict[str | None, str] = {
 #: The step a skipped-step effect names when it skips the untap step
 #: (``reads.skipped_step``; Empty City Ruse skips combat phases: no lock).
 _UNTAP_STEP = "Untap"
-#: A controller that is one player's board: a targeted player or opponent.
-_ONE_PLAYER: frozenset[str] = frozenset({"TargetPlayer", "TargetOpponent"})
+#: A controller that is one player's board: a targeted player or opponent, or the
+#: defending player ("refers to one specific defending player, not to all of the
+#: defending players": the player the creature is attacking, CR 802.2a).
+_ONE_PLAYER: frozenset[str] = frozenset(
+    {"TargetPlayer", "TargetOpponent", "DefendingPlayer"}
+)
 
 
 @dataclass(frozen=True)
@@ -164,8 +168,9 @@ class TapLink:
     #: ``chosen``), ``""`` (a controller this read cannot place: ``ScopedPlayer``,
     #: "enchanted player"); a bearer's by ``deaths.host_side``.
     side: str = ""
-    #: The permanents named are one player's board: a target player's or a target
-    #: opponent's (``TargetPlayer``, ``TargetOpponent``).
+    #: The permanents named are one player's board: a target player's, a target
+    #: opponent's or the defending player's (``TargetPlayer``, ``TargetOpponent``,
+    #: ``DefendingPlayer``).
     one_player: bool = False
     #: The card types the filter names, each arm of an ``Or``
     #: (``reads.filter_core_types``).
