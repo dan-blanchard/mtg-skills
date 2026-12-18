@@ -14,6 +14,7 @@ merge proof. It reads private data and never runs in CI on real data.
     slice-kit repin <worktree> --marker "..."               # test values after a board input moved
     slice-kit tune-diff <A> <B> <deck.json>                 # the tuner's swaps on one deck, two commits
     slice-kit rebase <worktree> [pattern] | keep-both <file>
+    slice-kit tokens <tasks dir> (--slice NAME | --match RE) [--log TSV] [--declaration F]
     slice-kit measure template OUT | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT
 
 The work root is ``--root`` or ``$MTG_SKILLS_SLICE_KIT_DIR`` (never defaulted; refused
@@ -40,6 +41,7 @@ from mtg_utils._slice_kit import (
     prereview,
     rebase,
     roots,
+    tokens,
     values,
 )
 from mtg_utils._slice_kit import repin as repin_mod
@@ -220,6 +222,17 @@ def cmd_keep_both(a: argparse.Namespace) -> int:
     return rebase.keep_both_file(a.file)
 
 
+def cmd_tokens(a: argparse.Namespace) -> int:
+    decl = declaration.load(a.declaration) if a.declaration else None
+    return tokens.run(
+        Path(a.tasks).expanduser(),
+        match=a.match,
+        slice_name=a.slice,
+        log=Path(a.log).expanduser() if a.log else None,
+        decl=decl,
+    )
+
+
 def cmd_measure(a: argparse.Namespace) -> int:
     if a.what == "template":
         out = Path(a.out).expanduser()
@@ -366,6 +379,16 @@ def parser() -> argparse.ArgumentParser:
     )
     p.add_argument("file")
     p.set_defaults(func=cmd_keep_both)
+
+    p = sub.add_parser(
+        "tokens", help="per agent of a slice: turns, context, token-reads"
+    )
+    p.add_argument("tasks", help="the tasks folder holding the agents' a*.output")
+    p.add_argument("--slice", help="agents whose first line says SLICE: <name>")
+    p.add_argument("--match", help="a regex on an agent's first prompt")
+    p.add_argument("--declaration", help="slice.toml: the budgets")
+    p.add_argument("--log", help="append one row an agent to this tsv")
+    p.set_defaults(func=cmd_tokens)
 
     p = sub.add_parser(
         "measure", help="the scaffold a replay-data measurement starts from"
