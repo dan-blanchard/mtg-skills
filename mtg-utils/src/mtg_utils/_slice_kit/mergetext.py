@@ -1,6 +1,7 @@
 """``slice-kit merge-text``: the amendment's "## Merged" section and the ADR index line.
 
-``merge-text <gate json> <slice.toml>`` PRINTS (it never writes into the repo) what the
+``merge-text <gate json> <slice.toml>`` PRINTS (it writes nothing unless ``--write`` is given: then it appends the section to the
+amendment and inserts the index line into the ADR, in ``--worktree``, and commits nothing) what the
 coordinator pastes at a merge: the merge gate's verdict lines, CI's counts and the coverage
 move, from ``gate-<head>.json`` (written by ``proof-kit gate``), and the line of the ADR's
 index for the declaration's amendment. A slice declared unscored whose gate says tuner-read
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 from pathlib import Path
 
 from mtg_utils._slice_kit.declaration import Declaration
@@ -40,7 +42,9 @@ def load_gate(path: str | Path) -> dict:
     return doc
 
 
-def merged_section(gate: dict, decl: Declaration, *, date: str) -> list[str]:
+def merged_section(
+    gate: dict, decl: Declaration, *, date: str, note: str | None = None
+) -> list[str]:
     head = gate["head"]
     verdict = gate["verdict"]
     lines = [f"### Merged ({date})", ""]
@@ -102,6 +106,8 @@ def merged_section(gate: dict, decl: Declaration, *, date: str) -> list[str]:
         lines.append(
             "- Unscored: nothing the tuner reads moved, so no scoring run was needed."
         )
+    if note:
+        lines.append(f"- {note}")
     return lines
 
 
@@ -117,13 +123,19 @@ def index_line(decl: Declaration, *, date: str) -> str:
     return f"- {date}: [{decl.adr_title}]({where})"
 
 
-def render(gate_path: str | Path, decl: Declaration, *, date: str | None = None) -> str:
+def render(
+    gate_path: str | Path,
+    decl: Declaration,
+    *,
+    date: str | None = None,
+    note: str | None = None,
+) -> str:
     when = date or datetime.datetime.now(tz=datetime.UTC).date().isoformat()
     gate = load_gate(gate_path)
     out = [
         "## The amendment's section (paste at its end)",
         "",
-        *merged_section(gate, decl, date=when),
+        *merged_section(gate, decl, date=when, note=note),
     ]
     out += [
         "",
@@ -132,3 +144,43 @@ def render(gate_path: str | Path, decl: Declaration, *, date: str | None = None)
         index_line(decl, date=when),
     ]
     return "\n".join(out) + "\n"
+
+
+ADR_FILE = "docs/adr/0070-card-fit-is-derived-from-causes-and-waits.md"
+INDEX_FORM = re.compile(r"^- \d{4}-\d{2}-\d{2}: \[")
+
+
+def write(
+    gate_path: str | Path,
+    decl: Declaration,
+    worktree: Path,
+    *,
+    date: str | None = None,
+    note: str | None = None,
+) -> list[str]:
+    """Append the Merged section to the amendment and the index line to the ADR."""
+    when = date or datetime.datetime.now(tz=datetime.UTC).date().isoformat()
+    gate = load_gate(gate_path)
+    line = index_line(decl, date=when)
+    amendment = worktree / decl.amendment
+    adr = worktree / ADR_FILE
+    for p in (amendment, adr):
+        if not p.is_file():
+            raise KitError(f"REFUSED: {p} does not exist")
+    body = amendment.read_text()
+    if re.search(r"^## Merged", body, re.MULTILINE):
+        raise KitError(f"REFUSED: {amendment} already holds a `## Merged` heading")
+    adr_lines = adr.read_text().split("\n")
+    if line in adr_lines:
+        raise KitError(f"REFUSED: the ADR's index already holds `{line}`")
+    last = max(
+        (i for i, ln in enumerate(adr_lines) if INDEX_FORM.match(ln)), default=None
+    )
+    if last is None:
+        raise KitError(f"REFUSED: {adr} has no index line of the form `- DATE: [`")
+    section = merged_section(gate, decl, date=when, note=note)
+    section[0] = f"## Merged ({when})"
+    amendment.write_text(body.rstrip("\n") + "\n\n" + "\n".join(section) + "\n")
+    adr_lines.insert(last + 1, line)
+    adr.write_text("\n".join(adr_lines))
+    return [f"appended to {amendment}", f"index line after line {last + 1} of {adr}"]

@@ -15,7 +15,8 @@ merge proof. It reads private data and never runs in CI on real data.
     slice-kit tune-diff <A> <B> <deck.json>                 # the tuner's swaps on one deck, two commits
     slice-kit rebase <worktree> [pattern] | keep-both <file>
     slice-kit tokens <tasks dir> (--slice NAME | --match RE) [--log TSV] [--declaration F]
-    slice-kit merge-text <gate json> <slice.toml>           # prints; writes nothing
+    slice-kit merge-text <gate json> <slice.toml> [--write --worktree W [--note T]]  # prints, or writes
+    slice-kit wait (--pid P | --file F [--contains T] | --gone F) [--timeout S] [--every S]
     slice-kit merge <gated-head> <outputs-dir> <branch> [--remove OLD ...] [--main CHECKOUT]
     slice-kit measure template OUT | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT
 
@@ -50,6 +51,7 @@ from mtg_utils._slice_kit import (
 )
 from mtg_utils._slice_kit import repin as repin_mod
 from mtg_utils._slice_kit import tune_diff as tune_diff_mod
+from mtg_utils._slice_kit import wait as wait_mod
 from mtg_utils._slice_kit.measure import compare as compare_mod
 from mtg_utils._slice_kit.measure import lint_sql as lint_mod
 from mtg_utils._slice_kit.measure import twice as twice_mod
@@ -240,10 +242,30 @@ def cmd_tokens(a: argparse.Namespace) -> int:
 
 
 def cmd_merge_text(a: argparse.Namespace) -> int:
-    print(
-        mergetext.render(a.gate, declaration.load(a.declaration), date=a.date), end=""
-    )
+    decl = declaration.load(a.declaration)
+    if a.write:
+        if not a.worktree:
+            raise KitError("REFUSED: --write needs --worktree")
+        for line in mergetext.write(
+            a.gate, decl, Path(a.worktree).expanduser(), date=a.date, note=a.note
+        ):
+            print(line)
+        return 0
+    if a.worktree:
+        raise KitError("REFUSED: --worktree goes with --write")
+    print(mergetext.render(a.gate, decl, date=a.date, note=a.note), end="")
     return 0
+
+
+def cmd_wait(a: argparse.Namespace) -> int:
+    return wait_mod.wait(
+        pid=a.pid,
+        file=a.file,
+        contains=a.contains,
+        gone=a.gone,
+        timeout=a.timeout,
+        every=a.every,
+    )
 
 
 def cmd_merge(a: argparse.Namespace) -> int:
@@ -424,7 +446,28 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("gate", help="gate-<head>.json")
     p.add_argument("declaration", help="slice.toml")
     p.add_argument("--date", help="YYYY-MM-DD (default today)")
+    p.add_argument(
+        "--write",
+        action="store_true",
+        help="append the section to the amendment and the index line to the ADR "
+        "(in --worktree); commits nothing",
+    )
+    p.add_argument("--worktree", help="the worktree --write changes")
+    p.add_argument("--note", help="one extra bullet for the Merged section")
     p.set_defaults(func=cmd_merge_text)
+
+    p = sub.add_parser(
+        "wait",
+        help="wait for a pid to end, a file to appear (or hold text), a path to go; "
+        "exit 0 done, 4 timeout, 2 bad arguments",
+    )
+    p.add_argument("--pid", type=int)
+    p.add_argument("--file")
+    p.add_argument("--contains", help="with --file: the file's tail holds this text")
+    p.add_argument("--gone", help="until this path no longer exists")
+    p.add_argument("--timeout", type=float, default=wait_mod.DEFAULT_TIMEOUT)
+    p.add_argument("--every", type=float, default=wait_mod.DEFAULT_EVERY)
+    p.set_defaults(func=cmd_wait)
 
     p = sub.add_parser(
         "merge",
