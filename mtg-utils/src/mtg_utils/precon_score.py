@@ -6,7 +6,7 @@ never run in CI. See ``docs/proof-kit.md`` ("The scoring runs").
     precon-score quick <run> <commit> <base run>        # tune + the changed-swap lists
     precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
     precon-score diff <a misses.json> <b misses.json> [--keys k1,k2]   # diffswaps.py
-    precon-score brawl-set <lists folder> [--replace]   # build roots/brawl/ (4th set)
+    precon-score brawl-set [<lists folder>] [--replace]   # build roots/brawl/ (4th set)
 
 A run tunes the optional Brawl set too when ``roots/brawl/decks/`` exists (Arena
 wildcards, the fixed purse of ``_proof_kit/brawl_set.py``); ``--sets 25,brawl`` runs
@@ -34,6 +34,10 @@ from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils._proof_kit.lock import SCORE_LOCK, LockTimeout, held, lock_path
 from mtg_utils._proof_kit.roots import RootError, checkout, precon_score_root
 from mtg_utils._proof_kit.score import Run
+
+#: the committed Brawl set, in the checkout the command runs from (as ``diffswaps.py``
+#: is), never the worktree of the commit being scored
+REPO_SET = "docs/plans/precon-audit/brawl-set"
 
 
 def parser() -> argparse.ArgumentParser:
@@ -66,7 +70,12 @@ def parser() -> argparse.ArgumentParser:
     s = sub.add_parser(
         "brawl-set", help="build the optional Brawl set from a lists folder"
     )
-    s.add_argument("folder", help="lists/<format>/*.json, own/*.json, SHA256SUMS")
+    s.add_argument(
+        "folder",
+        nargs="?",
+        help="lists/<format>/*.json, own/*.json, SHA256SUMS; default: the RUNNING "
+        f"checkout's {REPO_SET}",
+    )
     s.add_argument("--replace", action="store_true", help="rebuild an existing set")
     s = sub.add_parser("diff", help="the per-deck swap diff of two misses.json runs")
     s.add_argument("a")
@@ -118,7 +127,11 @@ def _main(args: argparse.Namespace) -> None:
                 sys.exit(
                     kit_brawl.build(
                         root,
-                        Path(args.folder).expanduser(),
+                        (
+                            Path(args.folder).expanduser()
+                            if args.folder
+                            else repo / REPO_SET
+                        ),
                         legality_violations,
                         repo=repo,
                         replace=args.replace,

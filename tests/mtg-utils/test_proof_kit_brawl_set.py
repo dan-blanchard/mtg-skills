@@ -489,3 +489,47 @@ def test_a_precon_diff_file_ends_with_the_floor_line(tmp_path):
     assert diff.read_text().splitlines()[-1] == (
         "decks under the removal floor (the decks as submitted, before their swaps): base run 0, this run 1 of 1"
     )
+
+
+# ------------------------------------------------------------------ the committed set
+
+
+def test_the_repos_brawl_set_is_forty_named_lists_of_about_99_cards():
+    """Pure files, no card data: the set committed under ``docs/plans/precon-audit/``."""
+    folder = REPO / "docs" / "plans" / "precon-audit" / "brawl-set"
+    lists = sorted(
+        p
+        for d in (folder / "own", *(folder / "lists").iterdir())
+        for p in d.glob("*.json")
+    )
+    assert len(lists) == 40
+    named = {}
+    for line in (folder / "SHA256SUMS").read_text().splitlines():
+        digest, _, rel = line.partition("  ")
+        named[rel] = digest
+    assert len(named) == 40
+    for p in lists:
+        rel = str(p.relative_to(folder))
+        assert named.get(rel) == hashlib.sha256(p.read_bytes()).hexdigest(), rel
+        deck = json.loads(p.read_text())
+        assert deck["format"] in ("historic_brawl", "competitive_brawl"), rel
+        assert deck["commanders"], rel
+        assert 97 <= sum(c.get("quantity", 1) for c in deck["cards"]) <= 100, rel
+        assert "owned_cards" not in deck, rel
+    assert kit_brawl._check_sums(folder, kit_brawl._sources(folder))
+
+
+def test_brawl_set_with_no_folder_builds_from_the_running_checkouts_set(
+    tmp_path, monkeypatch
+):
+    from mtg_utils import precon_score
+
+    seen: list[Path] = []
+    monkeypatch.setattr(
+        precon_score.kit_brawl, "build", lambda _r, f, *_a, **_k: seen.append(f) or 0
+    )
+    monkeypatch.setattr(precon_score, "checkout", lambda: Path("/the/checkout"))
+    with pytest.raises(SystemExit) as e:
+        precon_score.main(["--root", str(tmp_path / "s"), "brawl-set"])
+    assert e.value.code == 0
+    assert seen == [Path("/the/checkout/docs/plans/precon-audit/brawl-set")]

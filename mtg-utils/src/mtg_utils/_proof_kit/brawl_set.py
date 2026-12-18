@@ -1,6 +1,7 @@
 """The optional fourth scoring set: Brawl decks tuned on Arena wildcards.
 
-(The owner's decisions 53 and 54.) The decks are PRIVATE and stay in the scoring root:
+(The owner's decisions 53 and 54.) The lists are committed under ``docs/plans/precon-audit/brawl-set/``; the built set
+stays in the scoring root:
 ``roots/brawl/`` holds ``decks/<name>/deck.json`` (copies), empty ``articles/``
 (``misses.py`` reads one a deck, the set has no guide), ``budgets.json`` and
 ``manifest.json`` (each file's sha256, its group, and the digest of the source folder's

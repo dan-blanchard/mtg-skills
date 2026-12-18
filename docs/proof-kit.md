@@ -1216,9 +1216,9 @@ stay in the scoring root.
   A (-) and only in B (+), each add with the pages that held it.
 
 - THE BRAWL SET (optional; the owner's decisions 53 and 54): `precon-score brawl-set
-  <lists folder> [--replace]` builds `roots/brawl/` (`decks/<name>/deck.json` copies,
+  [<lists folder>] [--replace]` builds `roots/brawl/` (`decks/<name>/deck.json` copies,
   empty `articles/`, `manifest.json` with each file's sha256, its group and the digest of
-  the folder's `SHA256SUMS`) from `lists/historic_brawl/*.json`, `lists/competitive_brawl/
+  the folder's `SHA256SUMS`) from the folder's `lists/historic_brawl/*.json`, `lists/competitive_brawl/
   *.json` and `own/*.json`; it refuses a list the legality audit fails (naming it), a sum
   that does not match, an existing set without `--replace`, and a root inside the repo.
   A run tunes it when `roots/brawl/decks/` exists and says "no brawl set: skipped" when it
@@ -1236,6 +1236,15 @@ stay in the scoring root.
   target, events, events_floor), then `TOTAL {...}`, "decks with a changed swap: N of M
   (own k of n, historic h of n, competitive c of n: each group's real size)" and the floor line. A base run
   with no brawl file reads "no base: first run", never a refusal.
+- WHERE THE SET LIVES: the 40 lists (20 `historic_brawl`, 10 `competitive_brawl` from
+  Untapped.gg's public meta pages, and 10 of the owner's own) are COMMITTED under
+  `docs/plans/precon-audit/brawl-set/` (`lists/`, `own/`, `SET.md` which says how each was
+  chosen, `SHA256SUMS`); a test checks them. With no folder argument `brawl-set` builds
+  from the RUNNING checkout's copy (the checkout `precon-score` is run from, as
+  `diffswaps.py` is), never the worktree of the commit being scored; a folder argument
+  works as before. The set is refreshed only when the owner asks or a set changes the
+  format: re-fetch the lists, write the new `SHA256SUMS`, commit, then `brawl-set
+  --replace` and a first run (no base).
 - THE FLOOR LINE, in every set's diff file: "decks under the removal floor (the decks as
   submitted, before their swaps): base run X, this run Y of N", the decks whose
   interaction row is in events, the scorecard's `events` under its `events_floor`. The

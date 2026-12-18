@@ -188,8 +188,8 @@ dump's rows and compares no values file). Nothing under `_analysis/`, `_card_ir/
 
 **Amendment (2026-12-18): the Brawl scoring set.** The scoring runs measured the three
 precon sets only, so a change to the tuner said nothing about a Brawl deck. (1) `precon-score`
-gains `brawl-set <lists folder> [--replace]`, which builds an optional fourth set,
-`<root>/roots/brawl/`, from a private lists folder (never in the repo): every list must be
+gains `brawl-set [<lists folder>] [--replace]`, which builds an optional fourth set,
+`<root>/roots/brawl/`, from a lists folder (by default the 40 lists committed under `docs/plans/precon-audit/brawl-set/`: the owner's own and the published top lists of the most-played commanders): every list must be
 named by the folder's `SHA256SUMS` and match its digest, name a format and pass the legality
 audit, or the set is refused whole, before anything is written; it runs under the scoring
 lock. (2) A run tunes the set too when it exists (`--sets brawl` names it alone), each deck
