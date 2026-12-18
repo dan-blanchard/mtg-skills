@@ -28,6 +28,20 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   to the owner in the amendment: the delivered share on a placement; the mix's unread share
   read 0; riot read as its counter; a counter on the creature a trigger watched read on the
   board's average creature.
+- **The proof kit's facts dump holds no boost or protection link (G210; the B1 review's
+  LIST 4).** `_proof_kit/workers/facts.py` dumps leave, death, draw, mana, body, waits and
+  labels only, so a quick or gate verdict's "LINK FACTS: cards differing 0" cannot see a
+  change to a boost or protection link (B1's `repeatable` moved on 52 links of 31 played
+  cards unseen). Adding them is more than a small change, so the B1 fix round stopped on it:
+  `verdict.FACT_KEYS` demands the same keys on both sides (a baseline without the two
+  families reads INVALID on every row), `cmp.py`'s facts mode lists its families by name,
+  the protection module is on main only (`links/protection.card_protection_links`; a tree
+  without it needs the key omitted or a not-compared line), and any worker edit changes
+  `KITHASH`, so `proof-kit quick` refuses every baseline until a new one is adopted under
+  the new kit. Its own tooling slice: the two families in the worker (imported inside the
+  guard), FACT_KEYS with families new to one side reported "not compared" (never invalid,
+  never tuner-read: only `families.py` and the numbers read them), `cmp.py` facts mode over
+  them, `tests/mtg-utils/test_proof_kit*.py`, then the coordinator's baseline and adopt.
 
 - **The boost links: what slice B0 left (ADR-0070's amendment "the boost links").**
   `links/boosts.py` gives the five boost classes facts; B1 numbers +1/+1 counters (the
