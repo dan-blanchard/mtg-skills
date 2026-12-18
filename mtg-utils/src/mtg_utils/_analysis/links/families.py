@@ -976,7 +976,8 @@ FAMILIES: tuple[Family, ...] = (
         ),
         label="boosts",
         built=lambda card, _side: bo.card_boost_links(card),
-        # every link is counted (slices B1, B2, B3; B4: one-turn pumps sized by the trick number): +1/+1 counters, statics on a
+        # every link is counted (slices B1, B2, B3; B4: one-turn pumps sized by the
+        # trick number): +1/+1 counters, statics on a
         # group of yours and on an Aura's or Equipment's creature sized (an
         # equip reads its statics' worth, the card counting it once), each other
         # link read 0 with its word
