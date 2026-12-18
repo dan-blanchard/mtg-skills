@@ -38,7 +38,8 @@ turns out inside); every kind but the last is times the delivered share
   BOARD-weighted mix (one creature picked); `c(t)`: 1 for a creature's own ability (it can
   target itself), `P(N >= 2 | N >= 1)` where it says another, `P(N >= 1)` for a spell, a
   noncreature or a use from the hand. A link of either side is read aimed at your own. A
-  watched entering creature ("it") reads `P(N >= 1)`, though its trigger guarantees it (an
+  watched entering creature ("it") of a NONCREATURE's trigger (The Great Henge) reads
+  `P(N >= 1)`, though its trigger guarantees it; a creature's own trigger already reads 1 (an
   under-read of 6 to 16%).
 - A GROUP (each creature of yours): `sum_t q(t) E(t) sum MIXe_t Dr`, the ENTRY-weighted mix;
   `E(t)` = `E[N | N >= 1]` for a creature's own ability, `E[N - 1 | N >= 1]` for "other",
