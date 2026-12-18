@@ -177,3 +177,19 @@ Excluded neighbours: token row kept (Toski 1.8339, Carnage 1.8250); combat not s
 
 Ward (its own slice), qualities (needs the cause colours by cell), noncreature stays (design
 2.7), grants (P2), one-shots (P3), can't be countered (P4), you.
+
+## Merged (2026-12-18)
+
+- Built from a work order (`drafts/work-order-protection-p1.md`), reviewed independently
+  (one wrong card reading: a hexproof printed only on a back face was sized on the front;
+  one test gap; three of text), a fix round by a third agent (the link's own fact: a link
+  on any face but the front is a back-face link, whatever the layout), verified by the
+  reviewer. The merge gate on `c3a08d8c3` (`proof-kit gate`;
+  `impact/protection-number-p1/gate-c3a08d8c3.json`): against main `14b9e6f23`'s baseline
+  NUMBERS none, lanes 0, need pages 0: nothing the tuner reads moved, so no scoring run;
+  LINK FACTS differ on 13 cards (the back-face fact); FAMILY VALUES: protection alone, 139
+  cards of the whole pool gain a figure; CI's checks passed (17,851 and 3,023 tests).
+- COVERAGE: 17 played nonland cards change class, all to covered (+0.15% of play weight),
+  none from it; played nonland cards covered by a number 45.1% of play weight (45.0%
+  before), partly 42.6%, unread 10.6%. The other 25 sized cards each hold another unread
+  ability.
