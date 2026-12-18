@@ -83,7 +83,7 @@ class Setup:
         git(self.main, "checkout", "-q", "main")
         self.out = tmp / "out"
         self.out.mkdir()
-        passed = {"ok": True, "exit": 0}
+        passed = {"ok": True, "exit": 0, "head": self.head}
         (self.out / f"gate-{self.head}.json").write_text(
             json.dumps(passed if gate is None else gate)
         )
@@ -196,3 +196,19 @@ def test_the_command_exits_2_with_one_line_on_a_refusal(tmp_path, capsys):
     err = capsys.readouterr().err.strip().splitlines()
     assert len(err) == 1
     assert err[0].startswith("REFUSED: ")
+
+
+def test_a_gate_json_for_another_commit_under_the_right_name_is_refused(tmp_path):
+    s = Setup(tmp_path)
+    other = git(s.main, "rev-parse", "slice~2")
+    (s.out / f"gate-{s.head}.json").write_text(
+        json.dumps({"ok": True, "exit": 0, "head": other})
+    )
+    refused(s, "is for .*not for")
+    # no head field at all, and a short sha for the same commit, which is accepted
+    (s.out / f"gate-{s.head}.json").write_text(json.dumps({"ok": True, "exit": 0}))
+    refused(s, "is for .*not for")
+    (s.out / f"gate-{s.head}.json").write_text(
+        json.dumps({"ok": True, "exit": 0, "head": s.head[:10]})
+    )
+    assert s.run() == 0

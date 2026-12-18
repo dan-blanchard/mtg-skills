@@ -39,7 +39,13 @@ def _refuse(why: str) -> KitError:
     return KitError(f"REFUSED: {why}")
 
 
-def _passed(path: Path, head: str) -> None:
+def _sha(main: Path, rev: str) -> str | None:
+    """The full sha of ``rev`` as a commit in main's checkout, or ``None``."""
+    r = gitutil.run(main, "rev-parse", "--verify", "-q", f"{rev}^{{commit}}")
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _passed(path: Path, head: str, main: Path) -> None:
     if not path.is_file():
         raise _refuse(f"no {path}")
     try:
@@ -53,6 +59,11 @@ def _passed(path: Path, head: str) -> None:
         and not g.get("failed_step")
     ):
         raise _refuse(f"the merge gate did not pass for {head}")
+    # the file's own head, not only its name: another commit's JSON under this name
+    full = _sha(main, head)
+    said = g.get("head")
+    if full is None or not isinstance(said, str) or _sha(main, said) != full:
+        raise _refuse(f"{path} is for {said!r}, not for {head}")
 
 
 def _last_line(text: str) -> str:
@@ -71,7 +82,7 @@ def merge(
     sync_cmd: Sequence[str] = SYNC,
     say: Callable[[str], None] = print,
 ) -> int:
-    _passed(outputs / f"gate-{head}.json", head)
+    _passed(outputs / f"gate-{head}.json", head, main)
     cur = gitutil.run(main, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if cur != "main":
         raise _refuse(f"main's checkout is on {cur or 'no branch'}, not main")
