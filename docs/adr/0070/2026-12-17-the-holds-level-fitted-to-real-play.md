@@ -214,3 +214,21 @@ the count drifted from 22 at 6449f81b because other slices moved removal numbers
 The Brawl floor stays 2 (limited's, carried): its old numbers overstated what decks do.
 Tests that pinned the old floor or a deck's "cards short" of it moved to what the code now gives
 (`~/mtg/tuner-work/cause-graph/impact/brawl-hold/floor-reset.md`).
+
+## Merged (2026-12-18)
+
+- Reviewed independently (six faults: one test, five of text), fixed, verified; the
+  Commander floor re-derived (the owner's decision 58: 3.76 -> 2.87 by its own definition;
+  Brawl's stays 2). The merge gate on `f30e91283` (`proof-kit gate`;
+  `impact/brawl-hold/gate-f30e91283.json`): TUNER-READ VALUES MOVED, as meant (every
+  family's numbers on the Brawl and Commander boards; limited: none); CI's checks passed
+  (18,025 and 3,023 tests).
+- SCORED (N215 against N213, main's base run on all four sets): the 55 printed precons: 29
+  adds change (the 25: 22; the held-out 20: 5; the fresh 10: 2), changed pairs 84 / 21 /
+  19; decks under the Commander floor 25 -> 23 of 55; guide adds in the changed decks 89
+  -> 92 (reported, never a gate). The Brawl set (40 decks, Arena wildcards): 9 decks
+  change (the owner's own 2 of 10, Historic Brawl 7 of 20, Competitive Brawl 0 of 10), 15
+  adds; decks under Brawl's floor 9 -> 14 of 26; "upgrade the main theme" 36 -> 23,
+  interaction 3 -> 18. Shown to the owner before the merge (decision 59: merge both).
+- COVERAGE unchanged in class (an input changed, no number added).
+

@@ -70,3 +70,11 @@ Rises: the haste arrival attack (Goblin Guide 1.139 -> 1.182) and the tapped-ent
 - Slice H (the hold's level fitted to Untapped's end-of-game share) is next and moves these
   rows again; Commander takes its factors there, never Brawl's length.
 - Scored by the coordinator: the Brawl tune diff (Lord of the Eagles) and the precon run.
+
+## Merged (2026-12-18)
+
+- Merged together with "The hold's level fitted to real play" (the owner's decision 46:
+  the two Brawl changes scored as one; decisions 58 and 59 on the floors and the merge).
+  The merge gate, the scoring and the owner's decision are recorded in that amendment's
+  "Merged" section.
+
