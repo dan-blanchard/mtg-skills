@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     node_duration,
     replacement_event_tag,
     settap_state,
+    skipped_step,
     static_mode_tag,
     tag_of,
 )
@@ -124,6 +125,9 @@ _SIDES: dict[str | None, str] = {
     "opponents": "theirs",
     "chosen": "target_player",
 }
+#: The step a skipped-step effect names when it skips the untap step
+#: (``reads.skipped_step``; Empty City Ruse skips combat phases: no lock).
+_UNTAP_STEP = "Untap"
 #: A controller that is one player's board: a targeted player or opponent.
 _ONE_PLAYER: frozenset[str] = frozenset({"TargetPlayer", "TargetOpponent"})
 
@@ -506,7 +510,7 @@ def _kept_links(
                     who="one",
                 )
             )
-        elif tag == "SkipNextStep":
+        elif tag == "SkipNextStep" and skipped_step(node) == _UNTAP_STEP:
             out.append(
                 replace(
                     base,
