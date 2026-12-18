@@ -141,6 +141,13 @@ def test_an_entry_with_counters_stays_open():
 )
 def test_a_tapped_entry_no_mana_number_reads_stays_open(name, entry):
     u = _unit(_row(name), name, entry)
+    assert not _mana(u)
+    if name == "Authority of the Consuls":
+        # it holds the taps family's link (opposing creatures enter tapped), no mana
+        # link: the unit is covered by that number, not the mana number's
+        assert {lk["family"] for lk in u["links"]} == {"taps"}
+        assert _ability(name, name, entry).cls == cv.A
+        return
     assert not u["links"]
     assert _ability(name, name, entry).group == "replacement:SetTapState"
 
