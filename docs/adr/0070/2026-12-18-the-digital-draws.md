@@ -93,7 +93,12 @@ The census from the units (`impact/digital-draws/plan/predict.txt`, `cover_cmp.p
 board 106 played cards' card-draw figure moves (1.019% of nonland weight), 101 from 0, five
 changed (Cathartic Operation 1.2814 -> 2.5628, Nantuko Slicer 0.7491 -> 1.2735, Pirate's Landing
 0.2225 -> 0.7418, Pool Resources 0.4348 -> 1.4492, Excogitator Sphinx 0.5231 -> 0.5154), none
-lost; three kept cards' figures do not move (Emerald Collector, Scalesoul Gnome, Slayer's
+lost. The kit's census over the whole played pool (`impact/digital-draws/census.txt`) reads
+115 cards differing on each board, 108 gained, 0 lost, 2 word-only: the 106 nonland cards above
+plus 7 LANDS the plan's prediction did not count (Echoing Cavern, Gate of the Black Dragon, Gate
+to Manorborn, Gate to Seatower, Gate to Tumbledown, Gate to the Citadel: each 0 -> 0.6544 on
+limited, a seek on entering; Phyrexian Scrapyard 0 -> 0.218), and the 2 word-only cells are
+Cackling Observer and Darkstar Banisher (a new `not counted` row, no value). Three kept cards' figures do not move (Emerald Collector, Scalesoul Gnome, Slayer's
 Bounty: another draw of the same ability is as large, the best within one); every new sized
 link reads `stated`. Coverage: 30 cards partly -> covered (0.210%), 10
 unread -> covered (0.131%), 13 unread -> partly (0.097%).
