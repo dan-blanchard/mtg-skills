@@ -184,3 +184,27 @@ Faults a reader must know, by card and field (the review's section B, the fix ro
   Kogla gains indestructible until end of turn" needs a Human to target; `conditional`
   is false (a required target is a condition the links do not read).
 
+### Merged (2026-12-17)
+
+- The owner's decisions the facts serve (37 to 40): no protection number is sized until the
+  measurement of how a creature's stay ends by cause (M-P1) lands; the redirected removal is
+  its own part; lasting protection on Brawl and Commander is carried with the body's
+  presence; the unit is points of win chance with answers stopped beside. No number here.
+- The independent review (`drafts/review-protection-p0.md`), by a reviewer who did not write
+  the slice, read the rules table row by row and forty played cards from their text (32
+  right at first): NOT YET for three faults (a Fog read as one chosen permanent; a wrong
+  no-link reason; ward and regeneration stopping too much). A third agent fixed them on the
+  coordinator's G209; the reviewer verified: MERGE, 35 of the forty right, the other five
+  listed by card above; two of the reviewer's own findings (Kira, Great Glass-Spinner;
+  Bello, Bard of the Brambles) were withdrawn on the cards' text.
+- The merge gate on `fc888284e` (on main `3270b5642`): the whole pool compared with main's
+  baseline: no number, link fact of another family, lane or need page moved on any of
+  35,447 cards (no scoring run); the source stamp equal; CI's checks passed.
+- Coverage (`proof-kit coverage --summary --against` main's baseline, the rows made with
+  this slice's own kit): no card changes class (42.5% of played nonland weight by a
+  number). The words now carried, by play weight: lasting, its own body 3.34%; one shot
+  2.15%; a grant 1.77%; can't be countered 1.23%; the countering family's ward and
+  becomes-the-target links 1.11%; you 0.77%.
+- NEXT: the `card_groups` export the stay-ends plan specifies (`drafts/plan-stay-ends.md`,
+  its export section), built from these links at this commit; then that measurement.
+
