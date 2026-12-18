@@ -16,6 +16,7 @@ merge proof. It reads private data and never runs in CI on real data.
     slice-kit rebase <worktree> [pattern] | keep-both <file>
     slice-kit tokens <tasks dir> (--slice NAME | --match RE) [--log TSV] [--declaration F]
     slice-kit merge-text <gate json> <slice.toml>           # prints; writes nothing
+    slice-kit merge <gated-head> <outputs-dir> <branch> [--remove OLD ...] [--main CHECKOUT]
     slice-kit measure template OUT | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT
 
 The work root is ``--root`` or ``$MTG_SKILLS_SLICE_KIT_DIR`` (never defaulted; refused
@@ -38,6 +39,7 @@ from mtg_utils._slice_kit import (
 from mtg_utils._slice_kit import (
     declaration,
     gitutil,
+    merge,
     mergetext,
     mutate,
     prereview,
@@ -244,6 +246,17 @@ def cmd_merge_text(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_merge(a: argparse.Namespace) -> int:
+    main = (
+        Path(a.main).expanduser().resolve()
+        if a.main
+        else merge.main_checkout(gitutil.checkout())
+    )
+    return merge.merge(
+        a.head, Path(a.outputs).expanduser(), a.branch, a.remove, main=main
+    )
+
+
 def cmd_measure(a: argparse.Namespace) -> int:
     if a.what == "template":
         out = Path(a.out).expanduser()
@@ -412,6 +425,17 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("declaration", help="slice.toml")
     p.add_argument("--date", help="YYYY-MM-DD (default today)")
     p.set_defaults(func=cmd_merge_text)
+
+    p = sub.add_parser(
+        "merge",
+        help="the guarded merge: fast-forward main, push, land (only a passed gate)",
+    )
+    p.add_argument("head", help="the gated head")
+    p.add_argument("outputs", help="the folder holding gate-<head>.json")
+    p.add_argument("branch")
+    p.add_argument("--remove", action="append", default=[], help="an old baseline")
+    p.add_argument("--main", help="main's checkout (default: the repository's primary)")
+    p.set_defaults(func=cmd_merge)
 
     p = sub.add_parser(
         "measure", help="the scaffold a replay-data measurement starts from"

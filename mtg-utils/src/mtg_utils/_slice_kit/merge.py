@@ -1,0 +1,131 @@
+"""``slice-kit merge``: the guarded merge of a gated slice onto main.
+
+``merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...] [--main <checkout>]``
+REFUSES (exit 2, one line, nothing changed) unless ``<outputs-dir>/gate-<gated-head>.json``
+exists and says the merge gate passed (``ok`` true, ``exit`` 0, no ``failed_step``), main's
+checkout is on ``main`` and clean, ``<branch>`` contains the gated head, ``<branch>``'s
+tip differs from the gated head ONLY under ``docs/`` and in ``CLAUDE.md`` (the merge
+text), and main fast-forwards to it. Then, in order: fast-forward main, push ``origin
+main`` (never forced), ``proof-kit land`` with the ``--remove`` list. Each step's last
+line is printed; a step that fails AFTER the merge exits 1 naming the step and saying
+what state main is left in. It never deletes a branch.
+(2026-12-18: a slice whose gate had failed was pushed; this is the guard.)
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from mtg_utils._slice_kit import gitutil
+from mtg_utils._slice_kit.roots import KitError
+
+LAND = ("uv", "run", "proof-kit", "land")
+SYNC = ("uv", "sync", "-q")
+MERGE_TEXT = (":!docs", ":!CLAUDE.md")
+
+
+def main_checkout(start: Path) -> Path:
+    """The primary checkout of the repository ``start`` is in (never a linked worktree)."""
+    common = gitutil.out(
+        start, "rev-parse", "--path-format=absolute", "--git-common-dir"
+    )
+    return Path(common.strip()).parent
+
+
+def _refuse(why: str) -> KitError:
+    return KitError(f"REFUSED: {why}")
+
+
+def _passed(path: Path, head: str) -> None:
+    if not path.is_file():
+        raise _refuse(f"no {path}")
+    try:
+        g = json.loads(path.read_text())
+    except ValueError:
+        raise _refuse(f"{path} is not JSON") from None
+    if not (
+        isinstance(g, dict)
+        and g.get("ok") is True
+        and g.get("exit") == 0
+        and not g.get("failed_step")
+    ):
+        raise _refuse(f"the merge gate did not pass for {head}")
+
+
+def _last_line(text: str) -> str:
+    lines = [ln for ln in text.strip().splitlines() if ln.strip()]
+    return lines[-1][:160] if lines else ""
+
+
+def merge(
+    head: str,
+    outputs: Path,
+    branch: str,
+    remove: Sequence[str] = (),
+    *,
+    main: Path,
+    land_cmd: Sequence[str] = LAND,
+    sync_cmd: Sequence[str] = SYNC,
+    say: Callable[[str], None] = print,
+) -> int:
+    _passed(outputs / f"gate-{head}.json", head)
+    cur = gitutil.run(main, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    if cur != "main":
+        raise _refuse(f"main's checkout is on {cur or 'no branch'}, not main")
+    if gitutil.out(main, "status", "--short").strip():
+        raise _refuse("main's checkout is not clean")
+    if gitutil.run(
+        main, "rev-parse", "--verify", "-q", f"{branch}^{{commit}}"
+    ).returncode:
+        raise _refuse(f"{branch} is not a branch or commit")
+    if gitutil.run(main, "merge-base", "--is-ancestor", head, branch).returncode:
+        raise _refuse(f"{branch} does not contain the gated head {head}")
+    other = gitutil.out(
+        main, "diff", "--name-only", head, branch, "--", ".", *MERGE_TEXT
+    )
+    if other.strip():
+        first = ", ".join(other.split()[:5])
+        raise _refuse(
+            f"{branch} differs from the gated head outside docs and CLAUDE.md: {first}"
+        )
+    if gitutil.run(main, "merge-base", "--is-ancestor", "HEAD", branch).returncode:
+        raise _refuse(f"{branch} is not a fast-forward of main")
+
+    def step(name: str, argv: Sequence[str], cwd: Path, state: str) -> None:
+        r = subprocess.run(
+            list(argv), cwd=cwd, capture_output=True, text=True, check=False
+        )
+        say(f"{name}: {_last_line(r.stdout + chr(10) + r.stderr)}")
+        if r.returncode:
+            raise KitError(f"FAILED at {name} (exit {r.returncode}): {state}")
+
+    step(
+        "merge",
+        ["git", "merge", "--ff-only", branch],
+        main,
+        "main is unchanged",
+    )
+    say(gitutil.out(main, "log", "--oneline", "-1").strip()[:90])
+    step(
+        "push",
+        ["git", "push", "origin", "main"],
+        main,
+        "main IS merged locally but NOT pushed; push it by hand once the cause is fixed",
+    )
+    if sync_cmd:
+        step(
+            "sync",
+            sync_cmd,
+            main / "mtg-utils",
+            "main is merged and pushed; sync failed, so `proof-kit land` did not run",
+        )
+    step(
+        "land",
+        [*land_cmd, head, str(outputs), *remove],
+        main / "mtg-utils",
+        "main is merged and pushed; `proof-kit land` did not finish, run it by hand",
+    )
+    return 0

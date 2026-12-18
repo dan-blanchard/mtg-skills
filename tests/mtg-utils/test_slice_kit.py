@@ -217,6 +217,7 @@ def test_the_parser_takes_every_subcommand_it_documents():
         ["keep-both", "f"],
         ["tokens", "dir", "--slice", "s", "--log", "t.tsv"],
         ["merge-text", "g.json", "s.toml", "--date", "2026-12-18"],
+        ["merge", "H", "out", "slice/x", "--remove", "old", "--main", "m"],
         ["measure", "template", "o.py"],
         ["measure", "twice", "s.py", "--sets", "A,B"],
         ["measure", "compare", "a.json", "b.json", "--ignore", "k"],
