@@ -185,16 +185,17 @@ def test_the_template_role_reads_are_unchanged_without_the_self_arm():
         assert any(x.protects == "self" for x in _links(name))
 
 
-def test_the_registry_reads_every_link_at_zero_with_its_word():
-    """The protection row has no number (no ``read``) and reads each link 0 with its
-    kind's word, so the coverage rows list it by word (decision 37)."""
+def test_the_registry_sizes_a_bodys_own_keyword_and_words_the_rest():
+    """The protection row (slice P1): Avacyn's own indestructible is sized
+    (``links.protection_impact``), her grant to the others reads 0 with its word,
+    so the coverage rows list it by word."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
-    assert fam.read is None
+    assert fam.read is not None
     assert fam.units == (fm.ANSWERS_STOPPED, fm.WIN_POINTS)
     rows = fm.link_rows(fam, test_card("Avacyn, Angel of Hope"))
-    assert {(r["state"], r["value"], r["why"]) for _l, r in rows} == {
-        ("unsized", 0.0, pr.OWN_BODY),
-        ("unsized", 0.0, pr.A_GRANT),
+    assert {(r["state"], r["why"]) for _l, r in rows} == {
+        ("sized", ""),
+        ("unsized", pr.A_GRANT),
     }
 
 

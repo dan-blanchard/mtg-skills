@@ -217,10 +217,11 @@ PRINTED: dict[str, str] = {
     "umbraarmor": "umbra armor",
 }
 
-# ── the coverage words: nothing is sized (decision 37) ───────────────────────────
+# ── the coverage words (decision 37; slice P1 sizes a body's own lasting keyword:
+# the protection number, which reads :data:`OWN_BODY` as "to be sized") ───────────
 UNSIZED = "unsized until M-P1 (decision 37)"
 OWN_BODY = f"lasting, its own body: {UNSIZED}"
-A_GRANT = f"a grant: {UNSIZED}"
+A_GRANT = "a grant: the grants' slice (P2)"
 ONE_SHOT = "one shot: unsized until measured (M-P3)"
 CANT_BE_COUNTERED = "can't be countered: unsized until M-U"
 YOU = "you: what aims at a player is unread"

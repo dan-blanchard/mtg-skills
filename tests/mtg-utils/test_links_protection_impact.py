@@ -1,0 +1,269 @@
+"""The protection number, slice P1 (ADR-0070's amendment "the protection number: a
+body's own keyword"; ``links.protection_impact``): a lasting protective keyword on a
+creature card's own body is worth the body's presence on the stay it keeps, less its
+presence as built, on M-P1's cause shares (``data/protection_inputs.json``); the
+busy turns' split and the redirected answer apart, the answers stopped beside.
+
+Hand values: ``~/mtg/tuner-work/cause-graph/impact/protection-number-p1/plan/hand.py``
+(``hand.txt``), computed from ``stay_ends.json`` and ``body_presence.json`` with each
+card's facts typed from its text, not by this code. Ranges: 1% either side."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import inspect
+import pathlib
+from importlib.resources import files
+
+import pytest
+
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import protection as pr
+from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils.testkit import test_card
+
+LIMITED = im.BOARDS["limited"]
+BRAWL = im.BOARDS["brawl"]
+COMMANDER = im.BOARDS["commander"]
+
+
+def _between(value: float, hand: float) -> bool:
+    lo, hi = sorted((hand * 0.99, hand * 1.01))
+    return lo <= value <= hi
+
+
+def _link(name: str, verb: str) -> pr.ProtectionLink:
+    (got,) = [
+        x
+        for x in pr.card_protection_links(test_card(name))
+        if x.verb == verb and x.protects == "self"
+    ]
+    return got
+
+
+# ── the sized cards: (card, board) -> hand (yours, split, redirected, stops) ──────
+def test_an_indestructible_creature_keeps_its_destroyed_and_combat_departures():
+    """Toski, Bearer of Secrets ({3}{G} 1/1, "Indestructible"): CR 702.12b, destroy
+    and lethal damage, combat's included, stopped; exile, bounce, edicts and -X/-X
+    not. Neither small, mana value 4. Turn 5 on limited: rent 2.9584 x (kept 0.3323
+    - built 0.2848) = 0.1407. Excluded: the token row kept in the cell 1.8339,
+    combat not stopped 0.6435, the split read as the part 2.4286; the redirected
+    part on a pooled spread -0.4109."""
+    card = test_card("Toski, Bearer of Secrets")
+    hand = {
+        LIMITED: (2.3107, 0.1179, -0.5032, 0.3561, pi.MEASURED),
+        BRAWL: (2.3107, 0.1179, -0.3911, 0.3561, pi.CARRIED),
+        COMMANDER: (2.3107, 0.1179, -0.4697, 0.3561, pi.CARRIED),
+    }
+    for board, (yours, split, redirected, stops, status) in hand.items():
+        got = pi.protected(card, board)
+        assert _between(got.yours, yours)
+        assert _between(got.split, split)
+        assert _between(got.redirected, redirected)
+        assert _between(got.stops, stops)
+        assert got.status == status
+        assert pi.COMBAT_READ in got.marks
+        assert pi.TOKEN_OUT in got.marks
+    assert dict(pi.protected(card, LIMITED).inputs)[pi.SPLIT] == pi.STATED
+
+
+def test_a_hexproof_creature_keeps_its_aimed_departures():
+    """Carnage Tyrant ({4}{G}{G} 7/6, "Trample, hexproof"): CR 702.11b, every
+    answer an opponent aims at it stopped, no sweep, edict or combat. Neither large,
+    mana value 6; trample's rent rides on the kept stay. Excluded: the token row
+    kept 1.8250, the shares one step late 2.0354, one step early 1.4774."""
+    card = test_card("Carnage Tyrant")
+    for board, redirected in ((LIMITED, -1.7306), (COMMANDER, -1.6393)):
+        got = pi.protected(card, board)
+        assert _between(got.yours, 1.8504)
+        assert _between(got.split, 0.1763)
+        assert _between(got.redirected, redirected)
+        assert _between(got.stops, 0.1188)
+        assert pi.COMBAT_READ not in got.marks
+
+
+def test_a_bodys_keyword_rents_ride_on_the_protected_stay():
+    """Avacyn, Angel of Hope (8/8 flying, vigilance, indestructible; "Other
+    permanents you control have indestructible."): flying large, vigilance's rent
+    on the kept stay; her grant to the others is the grants' slice, 0 with its word.
+    Sylvan Caryatid (0/3 defender, hexproof): defender's rent kept."""
+    avacyn = test_card("Avacyn, Angel of Hope")
+    got = pi.protected(avacyn, LIMITED)
+    assert _between(got.yours, 3.2822)
+    assert _between(got.split, 0.2592)
+    assert _between(got.redirected, -1.6060)
+    assert _between(got.stops, 0.1636)
+    assert got.words == (pr.A_GRANT,)
+    by_word = {p.word: p.value for p in got.parts}
+    assert by_word[pr.A_GRANT] == 0
+    assert _between(by_word[""], 3.2822)
+    caryatid = pi.protected(test_card("Sylvan Caryatid"), LIMITED)
+    assert _between(caryatid.yours, 1.0052)
+    assert _between(caryatid.redirected, -0.9067)
+
+
+def test_shroud_reads_as_hexproof_with_its_cost_marked():
+    """Wall of Denial (0/8 defender, flying, shroud): CR 702.18a, every aimed
+    answer; M-P1's aimed answers are all an opponent's, so its shares are
+    hexproof's; that it blocks your own targets is a cost, unsized, marked."""
+    wall = test_card("Wall of Denial")
+    got = pi.protected(wall, LIMITED)
+    assert _between(got.yours, 5.8178)
+    assert _between(got.split, 0.6007)
+    assert _between(got.redirected, -5.3797)
+    assert pi.SHROUD_COST in got.marks
+    shroud = pi.shares((_link("Wall of Denial", "shroud"),), "flying large", "split")
+    hexproof = pi.shares(
+        (_link("Carnage Tyrant", "hexproof"),), "flying large", "split"
+    )
+    assert shroud == hexproof
+
+
+def test_two_keywords_take_the_union_of_their_causes_once():
+    """The design's 2.1: a body with hexproof and indestructible takes the union of
+    their causes, once (Carnage Tyrant's hexproof link and Toski's indestructible
+    link, on neither small): the shared aimed destroy and damage counted once."""
+    hexproof = _link("Carnage Tyrant", "hexproof")
+    indestructible = _link("Toski, Bearer of Secrets", "indestructible")
+    union = pi.shares((hexproof, indestructible), "neither small", "attributed")
+    hand = (0.793643, 0.778508, 0.777601, 0.772756, 0.768312, 0.766102, 0.762143)
+    assert union == pytest.approx(hand, abs=1e-6)
+    alone = [
+        pi.shares((x,), "neither small", "attributed")
+        for x in (hexproof, indestructible)
+    ]
+    assert all(u < h + i for u, h, i in zip(union, *alone, strict=True))
+
+
+def test_a_rising_step_of_the_stay_has_no_departure_to_stop():
+    """Where the stay table rises from one step to the next (its share is of the
+    games still going), there is no departure: nothing is stopped there. Toski on
+    limited with every departure stopped: 0.613162 answers stopped (hand.py's
+    RISING line); the unclamped reading 0.612911."""
+    got = pi.kept_stay(test_card("Toski, Bearer of Secrets"), LIMITED, (1.0,) * 7)
+    assert got.stops == pytest.approx(0.613162, rel=1e-6)
+
+
+def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
+    """An aimed answer of unknown verb (``aimed_mixed``) is stopped by an aim shield
+    and not by indestructible; combat by indestructible and not by hexproof; an
+    unattributed departure by nothing."""
+    causes = pi.protection_inputs()["causes"]
+    hexproof = (_link("Carnage Tyrant", "hexproof"),)
+    indestructible = (_link("Toski, Bearer of Secrets", "indestructible"),)
+    assert pi.stopped(hexproof, causes["aimed_mixed"])
+    assert not pi.stopped(indestructible, causes["aimed_mixed"])
+    assert pi.stopped(indestructible, causes["combat"])
+    assert not pi.stopped(hexproof, causes["combat"])
+    assert not pi.stopped((*hexproof, *indestructible), causes["unattr_all_aimed"])
+    assert not pi.stopped((*hexproof, *indestructible), causes["other_died"])
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Roaming Throne", pi.WARD),
+        ("Emrakul, the Aeons Torn", pi.QUALITY),
+        ("Paradise Druid", pi.CONDITIONAL),
+        ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),
+        ("The One Ring", pi.NONCREATURE),
+        ("Adanto Vanguard", pr.ONE_SHOT),
+        ("Swiftfoot Boots", pr.A_GRANT),
+    ],
+)
+def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word, board):
+    got = pi.protected(test_card(name), board)
+    assert got.yours == got.split == got.redirected == got.stops == 0
+    assert word in got.words
+
+
+def test_the_registry_reads_the_card_and_each_link_alone():
+    """The protection row: each link its points alone, the card's figures by part
+    (the redirected answer never netted into "yours")."""
+    (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
+    rows = fm.link_rows(fam, test_card("Toski, Bearer of Secrets"), LIMITED)
+    sized = [r for _l, r in rows if r["state"] == "sized"]
+    assert len(sized) == 1
+    assert _between(sized[0]["value"], 2.3107)
+    assert sized[0]["input"] == pi.MEASURED
+    assert fam.read is not None
+    figures = {
+        f.part: f
+        for f in fam.read(test_card("Toski, Bearer of Secrets"), LIMITED, None)
+    }
+    assert _between(figures["yours"].value, 2.3107)
+    assert _between(figures["redirected"].value, -0.5032)
+    assert figures["answers stopped"].unit == fm.ANSWERS_STOPPED
+
+
+# ── the inputs file ─────────────────────────────────────────────────────────────
+def test_the_data_file_is_the_scripts_byte_for_byte():
+    raw = files("mtg_utils").joinpath("data/protection_inputs.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "37d8750f152ff56d8782f08dc82b0e5f29096f6945b3858f9d513b0138b8960a"
+    )
+
+
+def test_the_input_says_what_it_is():
+    data = pi.protection_inputs()
+    meta = data["meta"]
+    assert meta["boards"] == {
+        "limited": "measured",
+        "brawl": "carried",
+        "commander": "carried",
+    }
+    assert meta["steps"] == ["1", "2", "3", "4", "5", "6", "7+"]
+    assert "provisional" in meta["ward"]
+    assert [s["path"].rsplit("/", 1)[-1] for s in meta["sources"]] == [
+        "stay_ends.json",
+        "report.txt",
+        "protection_inputs.py",
+    ]
+    assert meta["sources"][0]["sha256"] == (
+        "9aa5c7faf31ba60e04cf3fb7d2475a8e27ccac679743599997496d418d41d981"
+    )
+    kinds = {k for c in data["causes"].values() for k in c["kinds"]}
+    assert kinds <= {k for verb in pr.STOPS.values() for k in verb[0]}
+
+
+def test_three_cells_against_the_run_json():
+    """Each cell's share is the run's own over one less its token row (the run
+    json's ``pi`` / ``split_pi``, read by hand)."""
+    shares = pi.protection_inputs()["shares"]
+    got = shares["neither small"]["1"]["attributed"]["combat"]
+    assert got == pytest.approx(0.4430797946360557, abs=1e-12)
+    got = shares["flying large"]["3"]["split"]["aimed_damage"]
+    assert got == pytest.approx(0.1256405156978968, abs=1e-12)
+    got = shares["neither large"]["7+"]["token_left_out"]
+    assert got == pytest.approx(0.01966826581497189, abs=1e-12)
+
+
+# ── the house rules ─────────────────────────────────────────────────────────────
+def test_the_code_holds_no_input_number_of_its_own():
+    """Every number comes from the data files or the ``Board``: the module's only
+    numeric literals are 0 and 1."""
+    tree = ast.parse(inspect.getsource(pi))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}
+
+
+def test_nothing_reads_the_number():
+    """Read by nothing on the swap loop's path: the families registry reads it for
+    the proof kit's coverage rows and the value readout."""
+    root = pathlib.Path(inspect.getfile(pi)).parents[2]
+    readers = sorted(
+        str(path.relative_to(root))
+        for path in root.rglob("*.py")
+        if path.name != "protection_impact.py"
+        and "protection_impact" in path.read_text(encoding="utf-8")
+    )
+    assert readers == ["_analysis/links/families.py"]

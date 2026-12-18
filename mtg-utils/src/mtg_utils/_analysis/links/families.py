@@ -95,6 +95,7 @@ from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import protection as pr
+from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
@@ -621,6 +622,49 @@ def _boost_read(
     )
 
 
+def _protection_value(
+    card: dict, link: ProtectionLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A protection link's points alone (``protection_impact.link_protected``: the
+    attributed cause shares, measured on limited, carried elsewhere); 0 where
+    unsized."""
+    got = pi.link_protected(link, card, board)
+    if got.value:
+        note(got.status)
+    return got.value
+
+
+def _protection_inputs(card: dict, _link: ProtectionLink, board: Board) -> str:
+    """A sized protection link's inputs, each with its own status (the card's)."""
+    got = pi.protected(card, board)
+    rows = sorted(got.inputs, key=lambda r: -RANK.get(r[1], 0))
+    return "; ".join(f"{status}: {name}" for name, status in rows)
+
+
+def _protection_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The protected body's points (the card's sized links together), the busy
+    turns' split (stated) and the redirected answer (stated, at most 0) apart and
+    never netted (the owner's decision 38), and the answers stopped beside, in
+    their own unit, never added (decision 40)."""
+    got = pi.protected(card, board)
+    return (
+        Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
+        Figure("split", got.split, WIN_POINTS, pi.STATED, (pi.SPLIT_INFO,)),
+        Figure(
+            "redirected", got.redirected, WIN_POINTS, pi.STATED, (pi.REDIRECT_INFO,)
+        ),
+        Figure(
+            "answers stopped",
+            got.stops,
+            ANSWERS_STOPPED,
+            got.status or None,
+            (pi.STOPS_INFO,),
+        ),
+    )
+
+
 def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -901,13 +945,16 @@ FAMILIES: tuple[Family, ...] = (
         "protection",
         units=(ANSWERS_STOPPED, WIN_POINTS),
         built=lambda card, _side: pr.card_protection_links(card),
-        # no number (``read`` is None): every link is read 0 with its kind's word,
-        # unsized until the measurement of how a stay ends by cause lands (the
-        # owner's decision 37), so the coverage rows list each by its word
+        # every link is counted (slice P1): a lasting protective keyword on a
+        # creature card's own body sized on M-P1's cause shares, each other link
+        # read 0 with its word (``protection_impact.unsized_word``)
         counted=lambda card, _side: pr.card_protection_links(card),
-        value=lambda _card, _link, _side, _board, _note: 0.0,
-        why=lambda _card, link, _board: pr.link_word(link),
+        value=_protection_value,
+        status=lambda name, _link, _board: name,
+        why=lambda card, link, board: pi.link_protected(link, card, board).word,
+        note=_protection_inputs,
         unit=_own_unit,
+        read=_protection_read,
     ),
 )
 

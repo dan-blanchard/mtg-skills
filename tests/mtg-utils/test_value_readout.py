@@ -21,6 +21,7 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
@@ -353,12 +354,26 @@ def test_each_family_declares_its_units():
     assert units["protection"] == ("answers stopped", "points of win chance")
 
 
-def test_the_protection_family_shows_no_figure():
-    """Slice P0: the protection family has links and no number (the owner's decision
-    37): its row in the readout holds no figure and the word "no number yet"."""
+def test_a_protection_grant_reads_no_figure_with_its_word():
+    """Slice P1 sizes a body's own keyword only: Swiftfoot Boots' grant to its
+    bearer holds no figure and the grants' word."""
     fam = _family(_read("Swiftfoot Boots", LIMITED), "protection")
     assert fam.figures == ()
-    assert fam.left == (vr.NO_NUMBER,)
+    assert fam.left == (pr.A_GRANT,)
+
+
+def test_an_indestructible_creature_reads_its_kept_stay_by_part():
+    """Toski, Bearer of Secrets (slice P1): the kept stay's points, measured on
+    limited and carried on Commander, the split and the redirected answer apart
+    (stated), the answers stopped in their own unit."""
+    for board, status in ((LIMITED, "measured"), (COMMANDER, "carried")):
+        parts = _parts(_family(_read("Toski, Bearer of Secrets", board), "protection"))
+        assert set(parts) == {"yours", "split", "redirected", "answers stopped"}
+        assert 2.3107 * 0.99 < parts["yours"].value < 2.3107 * 1.01
+        assert parts["yours"].status == parts["answers stopped"].status == status
+        assert parts["split"].status == parts["redirected"].status == "stated"
+        assert parts["redirected"].value < 0
+        assert parts["answers stopped"].unit == fm.ANSWERS_STOPPED
 
 
 #: A card a family's number sizes, for each family with a number.
@@ -374,6 +389,7 @@ _SIZED = {
     "graveyard": "Rest in Peace",
     "creature body": "Goblin Guide",
     "boosts": "Luminarch Aspirant",
+    "protection": "Toski, Bearer of Secrets",
 }
 
 

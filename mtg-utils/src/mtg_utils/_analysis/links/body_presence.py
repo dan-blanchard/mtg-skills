@@ -55,7 +55,7 @@ number but 0 and 1: every value comes from ``data/body_presence.json``
 from __future__ import annotations
 
 import functools
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -594,13 +594,21 @@ def weights(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
     return turn_weights(printed_value(card), board, "creature")
 
 
-def presence(card: dict, board: Board, side: str = "yours") -> Presence:
+def presence(
+    card: dict,
+    board: Board,
+    side: str = "yours",
+    *,
+    turns_out: Sequence[tuple[int, float]] | None = None,
+) -> Presence:
     """The body presence of a printed creature card on ``board``: the sum over
     own turns of its kind's rent times the copy's chance of being out, both
     read on :func:`read_on`'s board (``side`` ``yours``: your own copy;
     ``theirs``: an opponent's, the rate of one FEWER, read by nothing); the
     status is ``board``'s own (``carried`` where the rates were not
-    measured)."""
+    measured). ``turns_out``: the copy's weights by own turn in place of
+    :func:`weights` (the protection number's protected stay); its haste attack
+    is then not read."""
     if side not in SIDES:
         raise ValueError(side)
     body = card_body(card)
@@ -619,7 +627,7 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
     held_share = 0 if held else (1 - on.conditional) if sometimes else 1
     parts: dict[str, float] = {}
     sources: dict[str, float] = {KIND_SOURCE: 0}
-    for turn, weight in weights(card, on):
+    for turn, weight in weights(card, on) if turns_out is None else turns_out:
         part = rate_status(side, kind, turn)
         share = rent(side, kind, turn) * weight
         parts[part] = parts.get(part, 0) + share
@@ -656,5 +664,9 @@ def presence(card: dict, board: Board, side: str = "yours") -> Presence:
         parts=parts,
         marks=tuple(marks),
         sources=sources,
-        arrival_attack=arrival_attack(card, board) if side == SIDES[0] else None,
+        arrival_attack=(
+            arrival_attack(card, board)
+            if side == SIDES[0] and turns_out is None
+            else None
+        ),
     )
