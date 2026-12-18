@@ -75,7 +75,8 @@ VERDICT_LINES = (
 OK, FAILED, REFUSED, NOT_VALID = 0, 1, 2, 3
 # a CI log line that says a check did not pass
 CI_BAD = re.compile(
-    r"\b\d+ failed\b|FAILED|\berror\b|Would reformat|Found \d+ diagnostic|^!!",
+    r"\b\d+ failed\b|FAILED|\berror\b|Would reformat|would be reformatted"
+    r"|Found \d+ (?:errors?|diagnostics?)|fixable with|^!!",
     re.IGNORECASE,
 )
 PASSED = re.compile(r"\b(\d+) passed\b")
@@ -254,7 +255,12 @@ def ci_fields(lines: list[str]) -> dict:
     """CI's pass counts: each suite's ``N passed`` and any ``N failed``."""
     return {
         "passed": [int(m.group(1)) for ln in lines for m in PASSED.finditer(ln)],
-        "failed": [int(m.group(1)) for ln in lines for m in FAILED_N.finditer(ln)],
+        # the commands that exited non-zero (``score.ci_checks`` writes ``!! <cmd> FAILED
+        # (exit N)`` for each), and apart the suites' own "N failed" counts
+        "failed": [ln[3:] for ln in lines if ln.startswith("!! ")],
+        "tests_failed": [
+            int(m.group(1)) for ln in lines for m in FAILED_N.finditer(ln)
+        ],
         "suites_done": sum(
             ln.startswith("== ") and ln.endswith(" done") for ln in lines
         ),

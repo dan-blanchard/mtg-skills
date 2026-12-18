@@ -71,6 +71,10 @@ def _tail(p: Path, n: int) -> str:
     return "\n".join(lines[-n:])
 
 
+#: the last lines of a failing check kept in the CI log (ruff's "Found N errors.")
+FAIL_TAIL = 12
+
+
 def ci_checks(tree: Path, log: Path) -> None:
     """CI's Python checks the way CI sees the machine (the installed ``tools/ci.sh``):
     ruff check and format, ty, then every suite under an empty HOME and cache, the real
@@ -96,7 +100,11 @@ def ci_checks(tree: Path, log: Path) -> None:
                 check=False,
             )
             lines = (out.stdout + out.stderr).splitlines()
-            fh.write("\n".join(lines[-n:]) + "\n")
+            if out.returncode == 0:
+                fh.write("\n".join(lines[-n:]) + "\n")
+            else:  # a failing command is said so, with more of its own last lines
+                fh.write("\n".join(lines[-max(n, FAIL_TAIL) :]) + "\n")
+                fh.write(f"!! {' '.join(cmd)} FAILED (exit {out.returncode})\n")
             fh.flush()
 
         mu = tree / "mtg-utils"

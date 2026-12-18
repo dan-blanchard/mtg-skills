@@ -2679,6 +2679,65 @@ def test_the_gate_runs_every_step_in_order_and_saves_text_and_json(tmp_path):
     assert any(s.startswith("dump rc=0") for s in said)
 
 
+RUFF_FAIL = (
+    "src/a.py:1:1: F401 unused import\nFound 3 errors.\n"
+    "[*] 3 fixable with the `--fix` option."
+)
+
+
+def _ci_log_with_a_failing_ruff(tmp_path, monkeypatch) -> Path:
+    """``score.ci_checks`` over a fake machine where only ``ruff check`` exits 1."""
+
+    def fake(cmd, *_a, **_kw):
+        if cmd[:3] == ["uv", "run", "ruff"] and cmd[3] == "check":
+            return subprocess.CompletedProcess(cmd, 1, RUFF_FAIL, "")
+        if cmd[3:5] == ["format", "--check"]:
+            return subprocess.CompletedProcess(cmd, 0, "9 files already formatted", "")
+        return subprocess.CompletedProcess(cmd, 0, "1200 passed in 9s", "")
+
+    monkeypatch.setattr(kit_score.subprocess, "run", fake)
+    log = tmp_path / "ci.log"
+    kit_score.ci_checks(tmp_path, log)
+    return log
+
+
+def test_ci_checks_says_a_failing_command_failed_and_keeps_its_last_lines(
+    tmp_path, monkeypatch
+):
+    text = _ci_log_with_a_failing_ruff(tmp_path, monkeypatch).read_text()
+    assert "!! uv run ruff check src/ ../tests/ FAILED (exit 1)" in text
+    assert "Found 3 errors." in text
+    assert "[*] 3 fixable with the `--fix` option." in text
+    assert text.count("!!") == 1  # only the one that failed
+    assert "9 files already formatted" in text  # a success prints as it did
+
+
+def test_the_gate_fails_its_ci_step_on_a_non_zero_exit_and_names_it(
+    tmp_path, monkeypatch
+):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    (tmp_path / "x").mkdir()
+    log = _ci_log_with_a_failing_ruff(tmp_path / "x", monkeypatch)
+    ci_text = log.read_text() + "".join(f"== {s} done\n" for s in kit_score.SUITES)
+    m = FakeMachine(tmp_path, ci_text=ci_text)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == kit_gate.FAILED
+    out = tmp_path / "out"
+    doc = json.loads((out / "gate-abc123.json").read_text())
+    assert doc["ok"] is False
+    assert doc["failed_step"] == "ci"
+    assert doc["ci"]["failed"] == [
+        "uv run ruff check src/ ../tests/ FAILED (exit 1)"
+    ]
+    text = (out / "coordinator-gate-abc123.txt").read_text()
+    assert "ci rc=1" in text
+    assert "Found 3 errors." in text
+    assert "would be reformatted" not in text
+    # ruff format's own failure line reads as bad too
+    assert kit_gate.CI_BAD.search("1 file would be reformatted")
+    assert [c[0] for c in m.calls][-1] == "ci"  # nothing ran after it
+
+
 def test_the_gate_refuses_a_copy_it_cannot_freeze_and_a_missing_baseline(tmp_path):
     from mtg_utils._proof_kit import gate as kit_gate
 
