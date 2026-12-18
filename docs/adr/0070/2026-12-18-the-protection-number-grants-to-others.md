@@ -130,5 +130,5 @@ narrowings without a cell, the redirect of a group (offer 4), Champion's Helm's 
 (offer 6b).
 
 Untested for lack of a snapshot card: `THEIRS_GRANT` (no played card), B2's `THIN` and
-`GRANTED`, B3's `OWN_BEARER`, `CREATURE_OR_ATTACHED`, `OPPONENTS_BEARER`, a token-unread static.
+`GRANTED`, B3's `CREATURE_OR_ATTACHED`, `OPPONENTS_BEARER`, a token-unread static.
 `CHOSEN_GRANT` and `WHOM_UNREAD` are tested by `dataclasses.replace` on Swiftfoot Boots' link.

@@ -124,7 +124,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   mark is set on every group, even "Creatures you control" (Asceticism). `_moves_on` belongs
   in `boosts.py`. Words
   with no snapshot card, untested: `THEIRS_GRANT`, B2's `THIN` and `GRANTED`, B3's
-  `OWN_BEARER`, `CREATURE_OR_ATTACHED`, `OPPONENTS_BEARER`, a token-unread static.
+  `CREATURE_OR_ATTACHED`, `OPPONENTS_BEARER`, a token-unread static. `stock` and
+  `arrival_rows` live in `arrivals_impact.py` and are read by `boost_impact.py` and
+  `protection_impact.py` (both on the arrivals guard's readers list): a shared home for the
+  two would let that list name only readers of the arrivals number.
 - **The protection number for a body's own keyword: what slice P1 left** (ADR-0070's
   amendment of that title). Unsized, with their words (links / cards / nonland play weight):
   ward or a becomes-target counter 124 / 123 / 1.066% (waits for ward's own re-reading of
