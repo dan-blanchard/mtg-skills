@@ -47,9 +47,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   never tuner-read: only `families.py` and the numbers read them), `cmp.py` facts mode over
   them, `tests/mtg-utils/test_proof_kit*.py`, then the coordinator's baseline and adopt.
 
+- **The boost number for anthems and lasting keyword grants: what slice B2 left (ADR-0070's amendment "the boost number: anthems and lasting keyword grants").** `links/boost_impact.py` sizes 183 played cards (1.190% of nonland play weight), every part STATED. Unsized by word (`impact/boost-number-b2/census_compare.txt`): no cell for the narrowing 154 cards (1.129%: `Type:Artifact`, `IsChosenCreatureType`, `HasSupertype:Legendary`, `Attacking`, `Counters:GE:1`; a measurement of your side's shares for these is M-B0's extension); a conditional static 47 (0.593%); a thin narrowed group 75 (0.294%); protection 20 (0.248%); a haste grant 22 (0.213%: the arrival attack needs the arriving creatures' power and kind, a measurement); a keyword with no column 25 (0.104%); a counted boost 26 (0.100%); an opponent's side 4 (0.057%); a lowering 5 (0.004%). Open: Toxrill, the Corrosive's opposing counted static reads `link_word`'s bare "anthem" (`boosts._lowers` misses a counted shrink with `power is None`); the anthems' creature-turns as `events` for plan value (none written).
 - **The boost links: what slice B0 left (ADR-0070's amendment "the boost links").**
   `links/boosts.py` gives the five boost classes facts; B1 numbers +1/+1 counters (the
-  entry below), anthems, keyword grants, Auras and Equipment wait for B2 and B3. Left: PARKED BOOSTS, 35 played cards (0.19% of nonland play weight; 2 in
+  entry below), Auras and Equipment wait for B3 (B2 numbers anthems and lasting keyword grants: the entry below). Left: PARKED BOOSTS, 35 played cards (0.19% of nonland play weight; 2 in
   the five classes: Ecstatic Beauty, Shivan Sand-Mage) read "boost: parked clause": each
   wants a `misparsed_shapes` row or a recovery mark, never a text read. `crosswalk
   .object_recipient` reads a replacement's `SelfRef` as the entering object only for the
