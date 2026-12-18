@@ -13,7 +13,7 @@ losses still needing a verdict, the RETIRE-READY rows, and every bridge row's co
 reach. How a person works the report is ``docs/phase-pin-bump.md``.
 
 Steps:
-  1 pin                 PHASE_TAG, CLAUDE.md's "currently" mentions, the pin test
+  1 pin                 PHASE_TAG, the docs' "currently" mentions, the pin test
                         (live sites only — dated history mentions are kept); first,
                         the old pin's tree coverage, kept as ``trees-<old>.json``
   2 variants            EFFECT_VARIANTS from phase's ``ability.rs`` at the tag
@@ -87,6 +87,7 @@ PIN_FILE = Path("mtg-utils/src/mtg_utils/_phase.py")
 VARIANTS_FILE = Path("mtg-utils/src/mtg_utils/_card_ir/mirror/variants.py")
 PIN_MENTION_FILES = (
     Path("CLAUDE.md"),
+    Path("docs/architecture.md"),
     Path("tests/mtg-utils/test_phase_wrapper.py"),
 )
 FIXTURES = Path("tests/fixtures")
@@ -228,7 +229,8 @@ def render_roster_counts(counts: RosterCounts, tag: str) -> str:
 
 # A LIVE pin site — the only tag mentions a bump rewrites — is the tag right
 # after ``PHASE_TAG: str = "`` (the pin), ``PHASE_TAG == "`` (the pin test), or
-# ``currently `` / ``currently ``\` (CLAUDE.md's "currently vX" mentions). Any
+# ``currently `` / ``currently ``\` (the "currently vX" mentions of CLAUDE.md
+# and docs/architecture.md). Any
 # other mention of the old tag is dated history ("the v0.66.0 pin bump found
 # …") and must survive the bump untouched; a blanket replace rewrote those into
 # falsehoods across three bumps.

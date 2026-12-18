@@ -473,6 +473,10 @@ def _fake_repo(tmp_path: Path) -> Path:
     (repo / "CLAUDE.md").write_text(
         "pin (currently v0.66.0); the v0.66.0 bump found a stale cache\n"
     )
+    (repo / "docs").mkdir()
+    (repo / "docs/architecture.md").write_text(
+        "the pin (currently `v0.66.0`) governs both\n"
+    )
     (repo / "tests/mtg-utils/test_phase_wrapper.py").write_text(
         'assert _phase.PHASE_TAG == "v0.66.0"\n'
     )
@@ -583,6 +587,9 @@ def test_dry_run_executes_every_step_in_order_and_writes_the_report(
     # …only at the live sites: the dated history mention survives
     assert (repo / "CLAUDE.md").read_text() == (
         "pin (currently v0.70.0); the v0.66.0 bump found a stale cache\n"
+    )
+    assert (repo / "docs/architecture.md").read_text() == (
+        "the pin (currently `v0.70.0`) governs both\n"
     )
     assert _phase.PHASE_TAG == "v0.70.0"
     # step 2: roster from ability.rs at the new tag
