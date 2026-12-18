@@ -74,6 +74,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, fields, replace
 from typing import Any
 
+from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
@@ -274,6 +275,13 @@ class Family:
     #: a sized link's inputs in words, each with its own status (the coverage row's
     #: ``inputs``): (card, link, board) -> str; ``None`` for a family with none
     note: Callable[[dict, Any, Board], str] | None = None
+    #: the family's word for a built link its number does not count, by the link's
+    #: own facts: (card, link, side) -> word; ``None``: :data:`NOT_COUNTED`
+    left: Callable[[dict, Any, str | None], str] | None = None
+
+
+#: The word of a built link its family's number does not count.
+NOT_COUNTED = "not counted"
 
 
 def _leave_unit(link: DeathLink) -> str:
@@ -438,6 +446,50 @@ def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
     placed = dict(zip(positions(removal, built), removal, strict=True))
     placed.update(zip(positions(mine, built), mine, strict=True))
     return [placed[i] for i in sorted(placed)]
+
+
+#: The leave family's words for a link neither the removal number nor the count of
+#: noncreature removals counts, by the link's own facts (the slice "the leave links say
+#: whose they are"; the no-value list's two, :data:`ac.TURNS_TO_ITS_OTHER_FACE` and
+#: :data:`ac.ITS_OWN_END`, are the classes'): the cleanup of the card's own tokens
+#: (``tokens_only``: mobilize's, a copy's; the token count's), a blink of a permanent of
+#: yours or either side's (``back`` blink, not ``deaths.kept_by_you``), the card
+#: returned to its owner's hand (``whose`` self, ``to`` hand), a permanent of yours
+#: given up (``whose`` yours), and on the yours side a link that takes only the
+#: opponents' (``whose`` theirs).
+OWN_TOKENS_CLEANED_UP = (
+    "not counted: the cleanup of the card's own tokens (the token count's)"
+)
+A_BLINK = "not counted: a blink (no number yet)"
+BACK_TO_HAND = "not counted: the card returned to its owner's hand"
+YOURS_GIVEN_UP = "not counted: a permanent of yours given up"
+NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
+
+
+def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
+    """The word of a leave link neither number counts, the first that holds: the count
+    of noncreature removals' own word for a link it reads and cannot size
+    (``nc.link_word``: a narrowing it cannot read, a planeswalker's loyalty, ...); then
+    by the link's facts (:data:`OWN_TOKENS_CLEANED_UP` .. :data:`NOTHING_ON_THIS_SIDE`);
+    else :data:`NOT_COUNTED`."""
+    sided = _sided(side)
+    if nc.reads_link(link, sided) and nc.link_word(link):
+        return nc.link_word(link)
+    if link.tokens_only:
+        return OWN_TOKENS_CLEANED_UP
+    if link.whose == "self" and link.transformed:
+        return ac.TURNS_TO_ITS_OTHER_FACE
+    if link.back == "blink" and not deaths.kept_by_you(link):
+        return A_BLINK
+    if link.whose == "self" and link.to == "hand":
+        return BACK_TO_HAND
+    if link.whose == "self":
+        return ac.ITS_OWN_END
+    if link.whose == "yours":
+        return YOURS_GIVEN_UP
+    if sided == "yours" and link.whose == "theirs":
+        return NOTHING_ON_THIS_SIDE
+    return NOT_COUNTED
 
 
 def _leave_value(
@@ -884,6 +936,7 @@ FAMILIES: tuple[Family, ...] = (
         role=lambda link: link.role,
         sides=("theirs", "yours"),
         read=_leave_read,
+        left=_leave_left,
     ),
     Family(
         "draw",
@@ -1244,7 +1297,8 @@ def link_rows(
                 row["why"] = fam.why(card, link, board)
             if fam.value is not None:
                 if i not in counted:
-                    row.update(state="unsized", why="not counted")
+                    word = fam.left(card, link, side) if fam.left else NOT_COUNTED
+                    row.update(state="unsized", why=word)
                 else:
                     noted: list[str] = []
                     value = fam.value(card, counted[i], side, board, noted.append)

@@ -1,0 +1,225 @@
+"""The leave links say whose they are, and the no-value list's two new lines (slice LW).
+
+The leave family's word for a built link neither the removal number nor the count of
+noncreature removals counts (``families._leave_left``, from the link's own facts), and
+the coverage classes that read the rows (``ability_classes``): the card turning to its
+other face (N7, the owner's decision 62) and the card ending its own stay (N1, a
+restriction on the card itself, decision 63) on the no-value list where the unit types
+nothing but that move; mobilize's keyword carried by its own attack trigger (CR
+702.181a); a Siege's intrinsic exile a rule of its type (CR 310.11b). Real cards from the
+testkit's snapshot, through the coverage row every full dump writes
+(``families.card_row``).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import families
+from mtg_utils._proof_kit import coverage as cv
+
+FABLE = "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"
+
+
+def _row(name: str) -> dict:
+    return families.card_row(testkit.test_card(name))
+
+
+def _holders(row: dict) -> list[dict]:
+    return [*row["units"], *row["keywords"]]
+
+
+def _leave_words(name: str, *, role: str = "effect") -> set[tuple[str, str, str]]:
+    """(the unit or keyword, side, word) of each unsized leave link of ``role``."""
+    return {
+        (str(h.get("unit", h.get("keyword"))), lk["side"], lk["why"])
+        for h in _holders(_row(name))
+        for lk in h["links"]
+        if lk["family"] == "leave" and lk["state"] == "unsized" and lk["role"] == role
+    }
+
+
+def _ability(name: str, face: str, unit: int) -> cv.Ability:
+    (got,) = [
+        a
+        for a in cv.classify(_row(name))
+        if a.face == face and a.unit == unit and not a.keyword
+    ]
+    return got
+
+
+# ── (i) the words, one per kind (each fails on the base: there every one read
+# "not counted") ──────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "unit", "side", "word"),
+    [
+        # nc reads the link and cannot size it: its own word (Cmc:LE:1)
+        (
+            "Molten Collapse",
+            "1",
+            "theirs",
+            "unsized: a narrowing the supply cannot read",
+        ),
+        # nc's route loyalty: damage to a planeswalker
+        (
+            "Mishra's Command",
+            "2",
+            "theirs",
+            (
+                "unsized: damage to a planeswalker or battle (loyalty and defense "
+                "are not recorded)"
+            ),
+        ),
+        # tokens_only: a copy token's end-step sacrifice (the token count's)
+        (
+            "Chrome Dome",
+            "0",
+            "yours",
+            "not counted: the cleanup of the card's own tokens (the token count's)",
+        ),
+        # whose self, transformed: chapter III (CR 712.14a)
+        (FABLE, "2", "yours", "not counted: the card turning to its other face"),
+        # back blink, not kept_by_you: exile and return now
+        ("Cloudshift", "0", "yours", "not counted: a blink (no number yet)"),
+        # whose self, to hand
+        (
+            "Angelic Destiny",
+            "0",
+            "yours",
+            "not counted: the card returned to its owner's hand",
+        ),
+        # whose self: the upkeep "sacrifice unless you pay"
+        ("Static Prison", "1", "yours", "not counted: the card's own end"),
+        # whose yours: the lands given up
+        ("Scapeshift", "0", "yours", "not counted: a permanent of yours given up"),
+        # whose theirs, on the yours side: Vandalblast's single-target mode
+        ("Vandalblast", "0", "yours", "not counted: takes nothing on this side"),
+    ],
+)
+def test_a_leave_link_no_number_counts_says_whose_it_is(name, unit, side, word):
+    assert (unit, side, word) in _leave_words(name)
+
+
+# invariant: the last resort's word is the base's on purpose (an either-side sacrifice
+# naming no type matches none of the kinds)
+def test_a_leave_link_of_no_kind_keeps_the_last_resort_word():
+    assert ("0", "yours", "not counted") in _leave_words("Stick Together")
+
+
+def test_every_leave_word_but_the_last_resort_names_its_kind():
+    """The registry's words keep the prefix the coverage table sorts under."""
+    words = (
+        families.OWN_TOKENS_CLEANED_UP,
+        families.A_BLINK,
+        families.BACK_TO_HAND,
+        families.YOURS_GIVEN_UP,
+        families.NOTHING_ON_THIS_SIDE,
+        ac.TURNS_TO_ITS_OTHER_FACE,
+        ac.ITS_OWN_END,
+    )
+    assert all(w.startswith(families.NOT_COUNTED + ": ") for w in words)
+    assert len(set(words)) == len(words)
+
+
+def test_the_uncounted_table_lists_a_blink_by_its_word():
+    rows = {"Cloudshift": _row("Cloudshift")}
+    pool = {"Cloudshift": cv.PoolCard(1.0, land=False)}
+    out = "\n".join(cv.uncounted(cv.Census.of(rows, pool)))
+    assert f"| leave: {families.A_BLINK} | 1 | 100.00% | Cloudshift |" in out
+
+
+# ── (ii) mobilize carried by its attack trigger ─────────────────────────────────
+@pytest.mark.parametrize("name", ["Zurgo Stormrender", "Dalkovan Packbeasts"])
+def test_mobilize_is_carried_by_its_attack_trigger(name):
+    """CR 702.181a: the trigger the token count sizes carries the keyword; no keyword
+    row of its own is left "not counted"."""
+    ab = cv.classify(_row(name))
+    assert "Mobilize" not in {a.keyword for a in ab}
+    assert cv.card_class(ab) == "covered"
+
+
+def test_mobilize_carried_leaves_the_card_s_other_rows_alone():
+    """Voice of Victory: the keyword row goes, its CantCastDuring static stays E."""
+    ab = cv.classify(_row("Voice of Victory"))
+    assert "Mobilize" not in {a.keyword for a in ab}
+    assert "static:CantCastDuring" in {a.group for a in ab if a.cls == cv.E}
+    assert cv.card_class(ab) == "partly"
+
+
+# ── (iii) a Siege's intrinsic exile ──────────────────────────────────────────────
+def test_a_siege_s_exile_is_its_type_s_rule():
+    """CR 310.11b: the trigger on the last defense counter's removal is the Siege's
+    intrinsic ability, class R (as a Saga's lore counter, CR 715.3a)."""
+    got = _ability("Invasion of Alara // Awaken the Maelstrom", "Invasion of Alara", 1)
+    assert got.cls == cv.R
+
+
+# ── L2: the card turning to its other face (N7) ──────────────────────────────────
+def test_the_transform_line_is_on_the_no_value_list():
+    """Fable's chapter III, "exile this Saga, then return it transformed": N7, and the
+    card is covered (its other chapters and the back face are read)."""
+    assert _ability(FABLE, "Fable of the Mirror-Breaker", 2).sub == (
+        "N7 " + ac.NO_VALUE["N7"]
+    )
+    assert cv.card_class(cv.classify(_row(FABLE))) == "covered"
+
+
+def test_a_blink_returning_the_card_untransformed_is_not_the_transform_line():
+    """Estrid's Invocation exiles itself and returns as itself (``back`` blink, not
+    ``transformed``): a blink, still open."""
+    got = _ability("Estrid's Invocation", "Estrid's Invocation", 0)
+    assert got.cls == cv.Z
+    assert got.reasons == (f"leave: {families.A_BLINK}",)
+
+
+def test_a_chapter_with_a_payoff_before_it_turns_stays_open():
+    """The Great Work's chapter III grants a casting permission and then turns: the
+    unit types more than the move, so its link keeps its word (Z), never N7."""
+    got = _ability("Urabrask // The Great Work", "The Great Work", 2)
+    assert got.cls == cv.Z
+    assert got.reasons == (f"leave: {ac.TURNS_TO_ITS_OTHER_FACE}",)
+
+
+def test_a_no_value_link_beside_another_is_no_reason():
+    """The True Scriptures' chapter III also returns creatures (an enters link no
+    number counts): the unit stays Z on that link alone; the turn is no reason."""
+    got = _ability("Sheoldred // The True Scriptures", "The True Scriptures", 2)
+    assert got.cls == cv.Z
+    assert got.reasons
+    assert not [r for r in got.reasons if ac.TURNS_TO_ITS_OTHER_FACE in r]
+
+
+# ── L3: the card's own end (N1) ──────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "unit", "card_class"),
+    [
+        ("Static Prison", 1, "covered"),  # upkeep: sacrifice unless you pay {E}
+        ("Mystic Remora", 1, "covered"),  # cumulative upkeep's age counter, 702.24a
+        ("Parallax Wave", 2, "partly"),  # fading's fade counter, 702.32a
+        ("Necromancy", 1, "unread"),  # the cleanup sacrifice, a delayed trigger
+        ("Gateway Plaza", 1, "covered (the land drop)"),  # sacrifice unless you pay
+    ],
+)
+def test_the_card_s_own_end_is_a_restriction_on_itself(name, unit, card_class):
+    face = name.split(" // ")[0]
+    assert _ability(name, face, unit).sub == "N1 " + ac.NO_VALUE["N1"]
+    assert cv.card_class(cv.classify(_row(name))) == card_class
+
+
+def test_an_own_sacrifice_with_a_payoff_in_its_unit_stays_open():
+    """Ominous Lockbox: "sacrifice Ominous Lockbox. If you do, copy that spell": the
+    copy is in the same unit, so the unit keeps its word (Z), never N1."""
+    got = _ability("Ominous Lockbox", "Ominous Lockbox", 1)
+    assert got.cls == cv.Z
+    assert got.reasons == (f"leave: {ac.ITS_OWN_END}",)
+
+
+def test_an_own_sacrifice_as_a_cost_never_excuses_its_ability():
+    """Ominous Lockbox's "{2}, Sacrifice Ominous Lockbox: Draw a card": the cost row
+    carries the word, and no class reads a cost (the ability is its draw's, A)."""
+    assert ("0", "yours", ac.ITS_OWN_END) in _leave_words(
+        "Ominous Lockbox", role="cost"
+    )
+    assert _ability("Ominous Lockbox", "Ominous Lockbox", 0).cls == cv.A

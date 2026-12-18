@@ -267,12 +267,23 @@ LAND_DROP = "the land drop: zero by the mana number's definition"
 #: ability 'This permanent enters with a number of loyalty counters on it equal to
 #: its printed loyalty number.'"; 310.4b, a battle's defense counters likewise. A
 #: replacement that puts that counter on the card itself, on a face of that type, is
-#: the rule, not an ability of the card's text.
+#: the rule, not an ability of the card's text. And CR 310.11b: "Sieges have the
+#: intrinsic ability 'When the last defense counter is removed from this permanent,
+#: exile it, then you may cast it transformed without paying its mana cost.'" (the
+#: trigger phase builds for it: :data:`SIEGE_EFFECTS`, ``_type_rule``).
 TYPE_RULE_COUNTERS: dict[str, tuple[str, str]] = {
     "lore": ("subtype", "Saga"),
     "loyalty": ("type", "Planeswalker"),
     "defense": ("type", "Battle"),
 }
+#: A Siege's intrinsic exile (CR 310.11b) as phase builds it: a trigger on the last
+#: defense counter's removal typing only the exile of the card itself and its cast.
+SIEGE_EFFECTS = frozenset({"ChangeZone", "CastFromZone"})
+#: Mobilize's own trigger (CR 702.181a: "Whenever this creature attacks, create N 1/1
+#: red Warrior creature tokens that are tapped and attacking. Sacrifice them at the
+#: beginning of the next end step."), which phase builds with no mark: an attack
+#: trigger making the tokens and the delayed sacrifice.
+MOBILIZE_TAGS = frozenset({"Token", "CreateDelayedTrigger", "Sacrifice"})
 GLUE = frozenset({"TargetOnly", "Shuffle", ""})
 # the census's plain keywords (its choice U2): a keyword row whatever its face holds
 PLAIN_KEYWORDS = frozenset(
@@ -325,7 +336,9 @@ CENSUS_FAMILIES = frozenset({"leave", "draw", "mana", "body"})
 
 # THE NO-VALUE LIST as the owner left it (2026-12-15: "AFTER THE COVERAGE CENSUS" (3)
 # and "THE ZONE MOVES" (2); 2026-12-16, by picker: an Aura's Enchant line and "as it
-# enters, choose" join it), and the two that stay uncovered, each for what it waits on
+# enters, choose" join it; 2026-12-18, decisions 62 and 63: the card turning to its
+# other face joins it, and a card ending its own stay is a restriction on the card
+# itself), and the two that stay uncovered, each for what it waits on
 NO_VALUE = {
     "N1": "restriction on the card itself",
     "N2": "kicker or additional-cost line",
@@ -333,7 +346,28 @@ NO_VALUE = {
     "N4": "madness's discard replacement",
     "N5": "an Aura's Enchant line",
     "N6": "as it enters, choose",
+    "N7": "the card turning to its other face",
 }
+#: The leave family's words (``families._leave_left``, from the link's own facts) for
+#: a link its number does not count that the no-value list holds: the card exiling
+#: itself to return transformed (``whose`` self, ``transformed``: CR 712.14a, it
+#: returns with its back face up), N7; the card ending its own stay (``whose`` self,
+#: not to its owner's hand, no blink: an end-step or upkeep sacrifice of itself,
+#: fading, cumulative upkeep, "exile it instead"), N1. A unit whose every link the
+#: number reads is one of them, and that types nothing but their move
+#: (:func:`_only_the_move`), is N; beside other links they are no reason of a Z.
+TURNS_TO_ITS_OTHER_FACE = "not counted: the card turning to its other face"
+ITS_OWN_END = "not counted: the card's own end"
+NO_VALUE_LINKS = {TURNS_TO_ITS_OTHER_FACE: "N7", ITS_OWN_END: "N1"}
+#: What a unit those links excuse may type beside their own verbs: the glue, and the
+#: wrappers whose contents phase lists beside them (a delayed trigger: Necromancy's
+#: cleanup sacrifice; an optional payment the move waits on, "you may pay {G}. If you
+#: do, exile it, then return it transformed")
+MOVE_WRAPPERS = frozenset({"CreateDelayedTrigger", "PayCost"}) | GLUE
+#: and, on a unit phase built for a keyword (its "CR 702.N" marker), the counter its
+#: own rule moves: CR 702.24a, cumulative upkeep's age counter; 702.32a, fading's
+#: fade counter
+KEYWORD_COUNTERS = frozenset({"PutCounter", "RemoveCounter"})
 NEEDS_READING = {
     "U3": "changeling: needs a plan-value reading",
 }
@@ -410,6 +444,29 @@ CHOICE_ONLY = frozenset({"Choose", "Mandatory", "SelfRef", "Random"})
 WORST = ("stated", "unknown", "carried", "measured")
 
 
+def _no_value_link(lk: dict, rules: Rules) -> bool:
+    """A link the owner's no-value list holds (:data:`NO_VALUE_LINKS`)."""
+    return rules.owner_list and lk["state"] == "unsized" and lk["why"] in NO_VALUE_LINKS
+
+
+def _only_the_move(
+    excused: list[dict], effects: list[str] | None, *, cr: str, parked: bool
+) -> bool:
+    """Whether a unit whose every link the number reads is on the no-value list types
+    nothing but their move (:data:`MOVE_WRAPPERS`, :data:`KEYWORD_COUNTERS`) and holds
+    no parked clause: a payoff in the same unit (Death to Our Enemies' damage after
+    its own sacrifice, The Great Work's chapter before it turns) keeps it open. A
+    keyword row (no effects of its own) is the keyword's links alone."""
+    if parked:
+        return False
+    if effects is None:
+        return True
+    allowed = {lk["verb"] for lk in excused} | MOVE_WRAPPERS
+    if cr and section(cr) in KEYWORD_SECTIONS:
+        allowed |= KEYWORD_COUNTERS
+    return set(effects) <= allowed
+
+
 def _worst(inputs: Iterable[str]) -> str:
     got = {i or "unknown" for i in inputs}
     return next((s for s in WORST if s in got), "unknown")
@@ -422,14 +479,20 @@ LAND_DROP_EFFECTS = frozenset({"Mana", "SearchLibrary", "ChangeZone", "Shuffle"}
 
 
 def _a_class(
-    links: list[dict], rules: Rules, effects: list[str] | None = None
+    links: list[dict],
+    rules: Rules,
+    effects: list[str] | None = None,
+    *,
+    cr: str = "",
+    parked: bool = False,
 ) -> tuple[str, str, str, float, str] | None:
     """(cls, sub, families, number, input) for a unit's links, or ``None``. A: a
     link reading the ability's own effect with a number that counts it (sized, a
     count-once reading included), the input the WORST of those links'; G: only a
     land's own mana, 0 by the mana number's definition; Z: links whose number does
     not count them (not counted, 0, or a status word); L: links of a family with no
-    number yet. The census's rules took any link as A."""
+    number yet; N: links the no-value list holds alone (:data:`NO_VALUE_LINKS`). The
+    census's rules took any link as A."""
     if not links:
         return None
     reading = (
@@ -437,6 +500,14 @@ def _a_class(
     )
     if not reading:
         return None
+    excused = [lk for lk in reading if _no_value_link(lk, rules)]
+    rest = [lk for lk in reading if not _no_value_link(lk, rules)]
+    if excused and rest:
+        reading = rest
+    elif excused and _only_the_move(excused, effects, cr=cr, parked=parked):
+        key = min(NO_VALUE_LINKS[lk["why"]] for lk in excused)
+        fams = ",".join(sorted({lk["family"] for lk in excused}))
+        return N, f"{key} {NO_VALUE[key]}", fams, 0.0, ""
     numbered = (
         [lk for lk in reading if lk["state"] != "no number"]
         if rules.numbers
@@ -554,7 +625,20 @@ def _body_keyword(
 
 def _type_rule(u: dict) -> bool:
     """A replacement that puts the counter a card type's own rule gives
-    (``TYPE_RULE_COUNTERS``) on the card itself, on a face of that type."""
+    (``TYPE_RULE_COUNTERS``) on the card itself, on a face of that type; or a Siege's
+    intrinsic exile (CR 310.11b): a trigger on a defense counter's removal, on a Siege
+    face, typing only the exile of the card itself and its cast
+    (:data:`SIEGE_EFFECTS`)."""
+    if (
+        u["origin"] == "trigger"
+        and u["mode"] == "CounterRemoved"
+        and "Battle" in (u.get("types") or ())
+        and "Siege" in (u.get("subtypes") or ())
+        and bool(u["moves"])
+        and all(m[1] == "Exile" and m[2] == "SelfRef" for m in u["moves"])
+        and set(u["effects"]) <= SIEGE_EFFECTS
+    ):
+        return True
     if u["origin"] != "replacement" or u["effects"] != ["PutCounter"]:
         return False
     if "SelfRef" not in u["deep"] or len(u.get("counters") or ()) != 1:
@@ -572,13 +656,16 @@ def _z_reasons(links: list[dict], rules: Rules) -> tuple[str, ...]:
     word its number gives (not counted, 0, a family's status word), or, for a family
     with facts and no number, the word its registry row gives a link by kind (the
     boosts': "boost: counters")."""
+    own = [lk for lk in _links(links, rules) if lk["role"] != "cost"]
+    # a no-value link is no reason beside another link; alone (its unit types more
+    # than its move: ``_only_the_move``) it keeps its word
+    own = [lk for lk in own if not _no_value_link(lk, rules)] or own
     return tuple(
         sorted(
             {
                 f"{lk['family']}: {lk['why'] or '0'}"
-                for lk in _links(links, rules)
-                if lk["role"] != "cost"
-                and (
+                for lk in own
+                if (
                     lk["state"] == "unsized"
                     or (lk["state"] == "no number" and lk["why"])
                 )
@@ -712,7 +799,8 @@ def _carriers(face_units: list[dict], keywords: set[tuple[str, str]]) -> dict:
     """(face, keyword) -> the unit key of the face unit phase built for that printed
     keyword: its "CR 702.N" marker names the keyword's section; the static that gives
     every creature type (changeling); a unit of costs alone (a kicker's cost line); a
-    unit whose one instruction is the keyword's own (encore)."""
+    unit whose one instruction is the keyword's own (encore); partner with's search and
+    mobilize's attack trigger, which phase writes with no mark."""
     out: dict[tuple[str, str], tuple[str, int]] = {}
     for u in face_units:
         key = (u["face"], u["unit"])
@@ -731,6 +819,14 @@ def _carriers(face_units: list[dict], keywords: set[tuple[str, str]]) -> dict:
             # partner with's own trigger (CR 702.124j: a search for the named partner
             # as the card enters), which phase writes with no mark
             names.append("Partner")
+        if (
+            u["origin"] == "trigger"
+            and u["event"] == "attacks"
+            and set(u["deep"]) >= MOBILIZE_TAGS
+        ):
+            # mobilize's own trigger (:data:`MOBILIZE_TAGS`), which phase writes with
+            # no mark
+            names.append("Mobilize")
         eff = [t for t in u["effects"] if t not in GLUE]
         if len(eff) == 1:
             names.append(eff[0])
@@ -858,7 +954,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             sub = "R a rule of the card's type (an intrinsic ability)"
             out.append(Ability(u["face"], u["unit"], R, sub, sub))
             continue
-        a = _a_class(links, rules, u["effects"])
+        a = _a_class(links, rules, u["effects"], cr=u["cr"], parked=parked_any)
         if a is not None:
             cls, sub, fams, total, best = a
             out.append(
@@ -867,7 +963,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     u["unit"],
                     cls,
                     sub,
-                    sub if cls in (L, Z, G) else cls,
+                    sub if cls in (L, Z, G, N) else cls,
                     fams,
                     total,
                     best,
@@ -958,7 +1054,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                     -1,
                     cls,
                     sub,
-                    sub if cls in (L, Z, G) else cls,
+                    sub if cls in (L, Z, G, N) else cls,
                     fams,
                     total,
                     best,

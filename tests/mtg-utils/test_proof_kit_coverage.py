@@ -572,11 +572,15 @@ def test_partner_with_is_counted_once():
 
 
 def test_the_uncounted_links_are_listed_by_family_and_word():
-    """Cloudshift's blink: the removal number does not count it."""
+    """Cloudshift's blink: the removal number does not count it, and the leave
+    family's word says what it is."""
     rows = {"Cloudshift": _row("Cloudshift")}
     pool = {"Cloudshift": cv.PoolCard(1.0, land=False)}
     out = "\n".join(cv.uncounted(cv.Census.of(rows, pool)))
-    assert "| leave: not counted | 1 | 100.00% | Cloudshift |" in out
+    assert (
+        "| leave: not counted: a blink (no number yet) | 1 | 100.00% | Cloudshift |"
+        in out
+    )
 
 
 def test_the_land_drop_is_only_an_ability_whose_every_link_is_it():
