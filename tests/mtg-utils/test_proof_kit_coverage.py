@@ -149,7 +149,7 @@ def test_the_registry_is_one_row_a_family():
     names = [f.name for f in w.FAMILIES]
     assert names == [
         "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "boost",
-        "graveyard", "protection",
+        "graveyard", "protection", "taps",
     ]  # fmt: skip
     assert len(set(names)) == len(names)
     # a new family is one row: its link function alone gives "no number" links
@@ -522,6 +522,14 @@ def test_a_blink_of_your_own_is_counted_by_the_count_of_blinks():
     count of blinks (ADR-0070, "the count of blinks"): the ability is A."""
     ab = _abilities("Cloudshift")
     assert [a.cls for a in ab] == [cv.A]
+
+
+def test_a_tap_of_an_opposing_creature_is_counted_by_the_count_of_taps():
+    """Gideon's Lawkeeper's "{W}, {T}: Tap target creature", read by no number
+    before, is sized by the count of taps (ADR-0070, "the count of taps"): the
+    ability is A, in the taps family."""
+    (tap,) = [a for a in _abilities("Gideon's Lawkeeper") if a.unit == 0]
+    assert (tap.cls, tap.families) == (cv.A, "taps")
 
 
 def test_a_land_s_own_mana_is_the_land_drop_its_own_class():

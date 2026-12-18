@@ -1,0 +1,434 @@
+"""The count of taps: what a card does to opposing permanents' tapped state over a
+game, per seen copy, as EVENTS in three units never added: opposing permanents
+TAPPED, untap steps an opposing permanent is KEPT DOWN, opposing permanents made to
+ENTER TAPPED. No worth yet.
+
+ADR-0070's amendment "the count of taps" (the owner's decision 67: events first, as
+decision 64 did for blinks; each board's own timing, decision 14; a borrowed figure
+is unsized, decision 13; a part's status its worst input, decision 25; the
+coordinator's G231: the design's odd offers all (a)). It reads the taps family's
+links (``links.taps``) alone; nothing the tuner reads reads it.
+
+A tapped creature can't be declared as an attacker (CR 508.1a) or a blocker (CR
+509.1a); a permanent that doesn't untap during its controller's untap step stays
+tapped through it (CR 502.3); a stun counter replaces its permanent's next untap (CR
+122.1d); a replacement can make a permanent enter the battlefield tapped (CR
+614.1d). This number counts those events and nothing they are worth.
+
+ONE LINK's uses over a game ``q(t)`` by own turn are the shared machinery's
+(``life_impact.uses`` on the reading the count-once ceiling takes,
+``life_impact.reading``): a one-shot's cast turns, an activated ability's turns out
+at the board's pooled use rate (``Board.use_rate``, G231), a loyalty ability's own
+route, a trigger at its event's rate or, on an event no board reads, once
+(:data:`COUNTED_ONCE`), times the one condition value (``Board.conditional``) for a
+condition the ability states. ``P`` is the opponents a use reaches
+(``Board.opponents``; one where the link names one player's board) and ``nm`` the
+share of creatures its narrowing names (``Board.names``):
+
+* TAPPED, a one-shot its player times (``impact.timed``: a spell, its own enters
+  trigger, an Aura's tap of its creature, an ability counted once): held for a
+  target, ``Board.timed_takes((("theirs", P),), nm, k)`` a use (``k`` its picks);
+  a repeating one: an opposing creature there on the turn,
+  ``1 - Board.none_named("theirs", nm, P, turn=t)`` (times ``timed_takes`` for
+  several picks); a group: ``P x Board.mean_on("theirs", t) x nm`` (empty boards
+  counted, never held: offer 6 (a)).
+* KEPT DOWN: a tap's riders, its TAPPED times the steps they keep
+  (:attr:`~taps.TapLink.kept`: one for "its controller's next untap step", N stun
+  counters); an Aura's lock on the creature it taps, the Aura's own turns out after
+  its cast (``impact.turns_out(..., wait=1)``, offer 2 (a)); a lock "for as long as
+  you control" the card, one step (:data:`ONE_STEP_FLOOR`).
+* ENTERED TAPPED: ``P x Board.arrivals x nm x turns_out``, the board's opposing
+  creature arrivals over the card's own turns out (the removal number's static
+  reading, ``impact.link_impact``).
+
+A mixed filter (an artifact, creature or land; a nonland permanent) is read on its
+creatures alone (:data:`CREATURES_ALONE`, a floor). An either side's tap is counted
+on the opponents' side; yours reads 0 with :data:`OWN_TAP` (offer 3 (a)); a target
+player's is read as an opponent's, one board (offer 1 (a), :data:`TARGET_PLAYER`).
+A card's links are summed as the other numbers sum them (``impact.sum_by_ability``:
+separate abilities added, the best within one, an ability's exclusive modes each read
+as if always chosen). Each part's status is the worst of its sized links': MEASURED on
+the limited board for a repeating, unconditional, unnarrowed, priced tap of
+creatures alone, and an unconditional "creatures enter tapped" static of creatures
+alone; STATED otherwise, KEPT DOWN always, and everything on Brawl and Commander.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.links.impact import (
+    LIMITED,
+    printed_value,
+    stays_as,
+    sum_by_ability,
+    timed,
+    turns_out,
+)
+from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.taps import (
+    ATTACHED,
+    ENTERS_TAPPED,
+    KEEPS_DOWN,
+    TAP,
+    WHILE_CONTROLLED,
+    TapLink,
+    card_tap_links,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from mtg_utils._analysis.links.deaths import DeathLink
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
+
+# ── words: unsized (a link counted 0) ─────────────────────────────────────────────
+#: A tap of your own permanent alone, or an either side's tap on your side (offer 3).
+OWN_TAP = "unsized: a permanent of yours tapped (no opposing event)"
+#: A tap naming no creature (an artifact, a land: offer 5).
+NONCREATURE_TAP = "unsized: a noncreature permanent tapped (the board counts none)"
+#: An Aura's bearer the same card takes control of (a control change no number reads).
+STOLEN = "unsized: the creature tapped is taken by the same card"
+#: X stun counters, or a count of something.
+X_COUNT = "unsized: the stun counters are X or counted"
+#: A controller this read cannot place ("enchanted player", a scoped player).
+UNREAD_SIDE = "unsized: whose permanents is not read"
+#: An "it" the tree names no object for (a parse gap: offer 4).
+UNREAD_OBJECT = "unsized: the object tapped is not read"
+#: A group of each side's (offer 4: a parse gap, Aurelia's Fury).
+SYMMETRIC = "unsized: each side's permanents tapped (a symmetric effect)"
+#: Another player decides whether the tap happens.
+OPPONENT_DECIDES = "unsized: another player decides whether it happens"
+#: A narrowing the board has no share for.
+NARROWING_UNREAD = "unsized: a narrowing the board does not read"
+#: Opposing noncreature arrivals (offer 7): no input.
+NO_ARRIVAL_INPUT = "unsized: opposing noncreature arrivals (no input)"
+#: A symmetric "permanents enter tapped": your own part, apart.
+OWN_ENTRY_TAPPED = "unsized: permanents of yours made to enter tapped"
+#: A stun counter or lock with no tap, a skipped step, a group's static.
+UNTAPPED_UNREAD = "unsized: whether the permanent is tapped is not recorded"
+#: A tap in an ability the card hands out (an Equipment's creature's).
+GRANTED = "unsized: a tap in an ability the card grants (its uses are not read)"
+
+# ── words: stated readings of a sized link ───────────────────────────────────────
+#: "Any number" read as one (a floor).
+AS_ONE = "stated: any number read as one (a floor)"
+#: A mixed filter read on creatures alone (a floor).
+CREATURES_ALONE = "stated: read on creatures alone (a floor)"
+#: A target player's permanents read as an opponent's, one board (offer 1 (a)).
+TARGET_PLAYER = "stated: a target player read as an opponent (one board)"
+#: A lock "for as long as you control" the card read as one untap step (a floor).
+ONE_STEP_FLOOR = "stated: a lock while you control the card read as one step"
+#: The conservative rule's once; the word names its reason.
+COUNTED_ONCE = "stated: counted once"
+
+WORDS: tuple[str, ...] = (
+    OWN_TAP,
+    NONCREATURE_TAP,
+    STOLEN,
+    X_COUNT,
+    UNREAD_SIDE,
+    UNREAD_OBJECT,
+    SYMMETRIC,
+    OPPONENT_DECIDES,
+    NARROWING_UNREAD,
+    NO_ARRIVAL_INPUT,
+    OWN_ENTRY_TAPPED,
+    UNTAPPED_UNREAD,
+    GRANTED,
+    AS_ONE,
+    CREATURES_ALONE,
+    TARGET_PLAYER,
+    ONE_STEP_FLOOR,
+    COUNTED_ONCE,
+)
+
+MEASURED = "measured"
+STATED = "stated"
+
+_THEIRS = "theirs"
+#: The sides this number counts as the opponents': theirs, either side's one
+#: permanent (offer 3), a target player's (offer 1), each side's entering ones.
+_COUNTED_SIDES: frozenset[str] = frozenset({_THEIRS, "either", "target_player"})
+
+
+@dataclass(frozen=True)
+class LinkTapped:
+    """One link's three events over a game on one board, per seen copy; ``word``
+    why it counts 0 (``""`` where sized), ``kept_word`` why its kept-down part
+    alone does."""
+
+    tapped: float = 0.0
+    kept: float = 0.0
+    entered: float = 0.0
+    word: str = ""
+    kept_word: str = ""
+    words: frozenset[str] = frozenset()
+
+
+def _profile(link: TapLink, card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """``q(t)``: the link's uses by own turn on the reading the count-once ceiling
+    takes (the shared machinery reads the use facts a tap link carries by name)."""
+    read = reading(cast("LifeLink", link), card, board)
+    return uses(read, printed_value(card), board, stays_as(card))
+
+
+def _chance(link: TapLink, board: Board) -> float:
+    """The one condition value for a condition the ability states; none for a use
+    gated on a cast from another zone than the hand."""
+    if link.cast_elsewhere:
+        return 0.0
+    return board.conditional if link.conditional else 1.0
+
+
+def _timed(link: TapLink, board: Board) -> bool:
+    """``impact.timed`` of the link: a loyalty ability is read under the removal
+    number's delivery name for it (``activated``, its ``loyalty`` beside), so a
+    minus ability is a one-shot its player times."""
+    if link.delivery == "loyalty":
+        link = replace(link, delivery="activated")
+    return timed(cast("DeathLink", link), board)
+
+
+def _players(link: TapLink, board: Board) -> int:
+    return 1 if link.one_player else board.opponents
+
+
+def _picks(link: TapLink) -> int:
+    return 1 if link.any_number else max(1, link.count)
+
+
+def zero_word(card: dict, link: TapLink, board: Board) -> str:
+    """Why this number counts ``link`` 0 by its own facts, or ``""``."""
+    if link.verb == KEEPS_DOWN:
+        if link.kept_by != ATTACHED:
+            return UNTAPPED_UNREAD
+        if link.stolen:
+            return STOLEN
+        return "" if _taps_its_bearer(card) else UNTAPPED_UNREAD
+    if link.granted:
+        return GRANTED
+    if link.who == "unknown":
+        return UNREAD_OBJECT
+    if link.stolen:
+        return STOLEN
+    if link.side == "yours":
+        return OWN_TAP
+    if link.side == "each" and link.verb == TAP:
+        return SYMMETRIC
+    if link.side not in (*_COUNTED_SIDES, "each"):
+        return UNREAD_SIDE
+    if link.opponent_decides:
+        return OPPONENT_DECIDES
+    if not link.creature:
+        return NONCREATURE_TAP if link.verb == TAP else NO_ARRIVAL_INPUT
+    if not board.reads(link.narrowed):
+        return NARROWING_UNREAD
+    return ""
+
+
+def _taps_its_bearer(card: dict) -> bool:
+    """Whether the card taps the creature it is attached to (an Aura lock's tap)."""
+    return any(
+        link.verb == TAP and link.who == "bearer" and not link.stolen
+        for link in card_tap_links(card)
+    )
+
+
+def link_words(link: TapLink) -> frozenset[str]:
+    """The stated readings a sized link carries."""
+    out: set[str] = set()
+    if link.any_number:
+        out.add(AS_ONE)
+    if any(t != "Creature" for t in link.types):
+        out.add(CREATURES_ALONE)
+    if link.side == "target_player":
+        out.add(TARGET_PLAYER)
+    if WHILE_CONTROLLED in link.kept_by.split("+"):
+        out.add(ONE_STEP_FLOOR)
+    if link.verb != ENTERS_TAPPED:
+        # a replacement reads its turns out, never the use machinery's once
+        out.update(f"{COUNTED_ONCE}: {why}" for why in link.unpriced)
+    return frozenset(out)
+
+
+def _tapped(link: TapLink, card: dict, board: Board) -> float:
+    """TAPPED over a game (the module docstring's three readings)."""
+    players = _players(link, board)
+    named = board.names(link.narrowed)
+    picks = _picks(link)
+    held = board.timed_takes(((_THEIRS, players),), named, picks)
+    if link.who == "group":
+
+        def per(turn: int) -> float:
+            return players * board.mean_on(_THEIRS, turn) * named
+
+    elif _timed(link, board):
+
+        def per(turn: int) -> float:  # noqa: ARG001
+            return held
+
+    else:
+
+        def per(turn: int) -> float:
+            there = 1 - board.none_named(_THEIRS, named, players, turn=turn)
+            return there * (held if picks > 1 else 1)
+
+    total = sum(q * per(turn) for turn, q in _profile(link, card, board))
+    return total * _chance(link, board)
+
+
+def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
+    """``link``'s three events over a game on ``board``, per seen copy: 0 with its
+    word where the number leaves it unsized (:func:`zero_word`)."""
+    word = zero_word(card, link, board)
+    if word:
+        return LinkTapped(word=word)
+    words = link_words(link)
+    mana_value, stays = printed_value(card), stays_as(card)
+    if link.verb == KEEPS_DOWN:
+        return LinkTapped(kept=turns_out(mana_value, board, stays, 1), words=words)
+    if link.verb == ENTERS_TAPPED:
+        entered = (
+            _players(link, board)
+            * board.arrivals
+            * board.names(link.narrowed)
+            * turns_out(mana_value, board, stays)
+            * _chance(link, board)
+        )
+        return LinkTapped(entered=entered, words=words)
+    tapped = _tapped(link, card, board)
+    if link.kept is None:
+        return LinkTapped(tapped=tapped, kept_word=X_COUNT, words=words)
+    return LinkTapped(tapped=tapped, kept=tapped * link.kept, words=words)
+
+
+def link_status(link: TapLink, board: Board, part: str) -> str:
+    """MEASURED on the limited board for a repeating, unconditional, unnarrowed,
+    priced tap of creatures alone (``part`` ``tapped``) and an unconditional "enter
+    tapped" of creatures alone (``entered``); else STATED (KEPT DOWN always)."""
+    if board.name != LIMITED.name or part == "kept" or link.conditional:
+        return STATED
+    if link.narrowed or any(t != "Creature" for t in link.types):
+        return STATED
+    if part == "entered":
+        return MEASURED if link.side == _THEIRS else STATED
+    if (
+        link.unpriced
+        or link.any_number
+        or link.side == "target_player"
+        or _timed(link, board)
+    ):
+        return STATED
+    return MEASURED
+
+
+@dataclass(frozen=True)
+class Tapped:
+    """A card's count of taps over a game on one board, per seen copy: three parts
+    in three units, never added (module docstring)."""
+
+    #: opposing permanents tapped
+    tapped: float = 0.0
+    #: untap steps an opposing permanent skipped
+    kept: float = 0.0
+    #: opposing permanents made to enter tapped
+    entered: float = 0.0
+    tapped_status: str = ""
+    kept_status: str = ""
+    entered_status: str = ""
+    #: the stated readings of the sized links
+    words: tuple[str, ...] = ()
+    #: (word, verb) of each link, or part, counted 0 with a word
+    left: tuple[tuple[str, str], ...] = ()
+
+
+def _worst(statuses: Iterable[str]) -> str:
+    got = set(statuses)
+    if STATED in got:
+        return STATED
+    return MEASURED if got else ""
+
+
+def permanents_tapped(card: dict, board: Board) -> Tapped:
+    """``card``'s opposing permanents tapped, untap steps kept down and permanents
+    made to enter tapped over a game on ``board``, per seen copy (:class:`Tapped`)."""
+    links = card_tap_links(card)
+    read = [(link, link_tapped(card, link, board)) for link in links]
+    totals: dict[str, float] = {}
+    statuses: dict[str, str] = {}
+    words: set[str] = set()
+    for part in ("tapped", "kept", "entered"):
+        scored = [(getattr(got, part), link) for link, got in read]
+        sized = [(value, link) for value, link in scored if value]
+        totals[part] = sum_by_ability(sized, event_rate=board.event_rate)
+        statuses[part] = _worst(link_status(link, board, part) for _v, link in sized)
+    for _link, got in read:
+        if got.tapped or got.kept or got.entered:
+            words |= got.words
+    left: list[tuple[str, str]] = []
+    for link, got in read:
+        if got.word:
+            left.append((got.word, link.verb))
+            continue
+        if got.kept_word:
+            left.append((got.kept_word, link.verb))
+        if link.side == "either" and link.verb == TAP:
+            left.append((OWN_TAP, link.verb))
+        if link.side == "each" and link.verb == ENTERS_TAPPED:
+            left.append((OWN_ENTRY_TAPPED, link.verb))
+        if link.verb == ENTERS_TAPPED and set(link.types) - {"Creature"}:
+            left.append((NO_ARRIVAL_INPUT, link.verb))
+    return Tapped(
+        tapped=totals["tapped"],
+        kept=totals["kept"],
+        entered=totals["entered"],
+        tapped_status=statuses["tapped"],
+        kept_status=statuses["kept"],
+        entered_status=statuses["entered"],
+        words=tuple(sorted(words)),
+        left=tuple(dict.fromkeys(left)),
+    )
+
+
+def link_value(card: dict, link: TapLink, board: Board) -> tuple[float, str]:
+    """One link's number for the coverage row, with its status: a tap's TAPPED,
+    a replacement's ENTERED TAPPED, a lock's KEPT DOWN (a tap's kept-down steps
+    are a multiple of its TAPPED, never a second figure of the link)."""
+    got = link_tapped(card, link, board)
+    part = {TAP: "tapped", KEEPS_DOWN: "kept", ENTERS_TAPPED: "entered"}[link.verb]
+    value = getattr(got, part)
+    return value, (link_status(link, board, part) if value else "")
+
+
+__all__ = [
+    "AS_ONE",
+    "COUNTED_ONCE",
+    "CREATURES_ALONE",
+    "GRANTED",
+    "NARROWING_UNREAD",
+    "NONCREATURE_TAP",
+    "NO_ARRIVAL_INPUT",
+    "ONE_STEP_FLOOR",
+    "OPPONENT_DECIDES",
+    "OWN_ENTRY_TAPPED",
+    "OWN_TAP",
+    "STOLEN",
+    "SYMMETRIC",
+    "TARGET_PLAYER",
+    "UNREAD_OBJECT",
+    "UNREAD_SIDE",
+    "UNTAPPED_UNREAD",
+    "WORDS",
+    "X_COUNT",
+    "LinkTapped",
+    "Tapped",
+    "link_status",
+    "link_tapped",
+    "link_value",
+    "link_words",
+    "permanents_tapped",
+    "zero_word",
+]

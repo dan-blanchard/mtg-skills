@@ -17,6 +17,10 @@ update this page in the commit that moves it.
 - Memo: `enter_links(tree)` (1245) = `memo_on(tree, "_xw_enter_links", fn)`
   (`_card_ir/crosswalk/reads.py:12832`); `card_enter_links(card)` (1252, `@card_read`,
   `_analysis/card_reads.py:76`) walks faces by `_card_ir/trees.py:1141 trees_for`.
+- A family on the shared use machinery (the newest, 2026-12-18): `links/taps.py` (`TapLink`,
+  `card_tap_links`) carries the use facts by name (`boosts.BoostLink`'s) and fills them by
+  `boosts._with_use_facts`, so `life_impact.uses` and `impact.timed` read the link as it is; its
+  events number `links/tap_impact.py` (`permanents_tapped`: three units never added).
 - RULE: link code reads the TREE, never a clause's text, `.raw` or `.description`. Guard:
   `tests/mtg-utils/test_links_read_the_tree_guard.py` (`test_the_links_read_no_clause_text`
   :187, `test_the_links_keep_the_rule` :195, `test_the_rest_only_shrinks` :229). A parse gap is

@@ -1,0 +1,286 @@
+"""The count of taps (``links/tap_impact.py``; ADR-0070's amendment "the count of
+taps", the owner's decision 67, the coordinator's G231): opposing permanents tapped,
+untap steps an opposing permanent skipped and opposing permanents made to enter
+tapped, per seen copy, as events in three units never added; read on real cards
+through the public entry, on the real boards.
+
+Hand values: ``~/mtg/tuner-work/cause-graph/impact/tap-events/plan/hand.py``
+(``hand.txt``): the share of seen copies cast (``Board.arrival``), the opposing
+creature counts by turn (``Board.spread``), a permanent's turns out
+(``impact.turn_weights``), an activated ability's uses (``impact.use_turns``);
+never the number's code."""
+
+from __future__ import annotations
+
+import ast
+import dataclasses
+import inspect
+import pathlib
+
+import pytest
+
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import tap_impact as ta
+from mtg_utils._analysis.links import taps as tp
+from mtg_utils.testkit import test_card
+
+LIMITED = im.BOARDS["limited"]
+BRAWL = im.BOARDS["brawl"]
+COMMANDER = im.BOARDS["commander"]
+BOARDS = (LIMITED, BRAWL, COMMANDER)
+
+
+def _between(value: float, hand: float) -> bool:
+    lo, hi = sorted((hand * 0.99, hand * 1.01))
+    return lo <= value <= hi
+
+
+def _parts(name: str, board: im.Board) -> ta.Tapped:
+    return ta.permanents_tapped(test_card(name), board)
+
+
+def _left(got: ta.Tapped) -> set[str]:
+    return {word for word, _verb in got.left}
+
+
+# ── TAPPED (the work order's section 2) ───────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        ("Dispatch", (0.7808, 0.6484, 0.7269)),
+        ("Floodpits Drowner", (0.8713, 0.7530, 0.7728)),
+        ("Dungeon Geists", (0.7885, 0.5785, 0.6269)),
+    ],
+)
+def test_a_one_shot_tap_is_held_for_a_target(name, hand):
+    """A spell or the card's own enters trigger: cast once in the share of seen
+    copies cast, held until an opposing creature is there (one tapped a cast,
+    ``Board.timed_takes``); stated (held). Read as untimed it would be about 0.70
+    of this on limited (``Board.at_least("theirs", 1)``)."""
+    for board, want in zip(BOARDS, hand, strict=True):
+        got = _parts(name, board)
+        assert _between(got.tapped, want)
+        assert got.tapped_status == "stated"
+        assert got.entered == 0.0
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        ("Cryptic Command", (1.5859, 0.8658, 3.8523)),
+        ("Sleep", (1.5859, 0.8658, 1.2841)),
+    ],
+)
+def test_a_group_tap_counts_the_opposing_creatures_there(name, hand):
+    """A one-shot "tap all": the cast turn's mean opposing creatures, empty boards
+    counted (offer 6 (a)); every opponent's for "creatures your opponents
+    control" (Commander: three boards), one board for "target player controls"
+    (offer 1 (a): Sleep reads 1.2841 on Commander, not 3.8523)."""
+    for board, want in zip(BOARDS, hand, strict=True):
+        got = _parts(name, board)
+        assert _between(got.tapped, want)
+        assert got.tapped_status == "stated"
+
+
+@pytest.mark.parametrize(
+    ("name", "hand", "limited_status", "words"),
+    [
+        ("Gideon's Lawkeeper", (0.6339, 0.4127, 0.5531), "measured", ()),
+        ("Icy Manipulator", (0.5572, 0.3747, 0.8185), "stated", (ta.CREATURES_ALONE,)),
+    ],
+)
+def test_a_repeating_tapper_counts_each_turn_a_creature_is_there(
+    name, hand, limited_status, words
+):
+    """An activated tapper: its uses each turn it is out at the board's pooled use
+    rate (``Board.use_rate``, G231), each a tap where an opposing creature is
+    there that turn (``1 - Board.none_named``). Measured on limited for a tap of
+    creatures alone; a mixed filter (an artifact, creature or land) is read on
+    creatures alone, stated; Brawl and Commander stated."""
+    for board, want in zip(BOARDS, hand, strict=True):
+        got = _parts(name, board)
+        assert _between(got.tapped, want)
+        assert got.tapped_status == (limited_status if board is LIMITED else "stated")
+        assert set(words) <= set(got.words)
+
+
+# ── KEPT DOWN ────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "steps", "word"),
+    [
+        ("Floodpits Drowner", 1, ""),
+        ("Sleep", 1, ta.TARGET_PLAYER),
+        ("Kaito, Bane of Nightmares", 2, ""),
+        ("Dungeon Geists", 1, ta.ONE_STEP_FLOOR),
+    ],
+)
+def test_a_tap_kept_down_counts_its_riders_steps(name, steps, word):
+    """A "doesn't untap during its controller's next untap step" keeps it down one
+    step (CR 502.3), each stun counter one (CR 122.1d), a lock "for as long as you
+    control" the card one (a floor); KEPT DOWN is the tap's TAPPED times them,
+    stated."""
+    for board in BOARDS:
+        got = _parts(name, board)
+        assert got.tapped > 0.0
+        assert _between(got.kept, got.tapped * steps)
+        assert got.kept_status == "stated"
+        if word:
+            assert word in got.words
+
+
+def test_an_aura_lock_counts_its_own_turns_out():
+    """Bind the Monster: the tap of the creature it is put on, held (an Aura's on
+    its host); its "doesn't untap" one untap step each own turn the Aura is out
+    after its cast (offer 2 (a); ``turns_out(1, other, wait=1)``)."""
+    hand = ((0.8806, 2.2362), (0.8217, 2.6125), (0.8461, 3.2078))
+    for board, (tapped, kept) in zip(BOARDS, hand, strict=True):
+        got = _parts("Bind the Monster", board)
+        assert _between(got.tapped, tapped)
+        assert _between(got.kept, kept)
+        assert (got.tapped_status, got.kept_status) == ("stated", "stated")
+
+
+# ── ENTERED TAPPED ───────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "hand", "limited_status"),
+    [
+        ("Authority of the Consuls", (1.6831, 2.4382, 13.3780), "measured"),
+        ("Imposing Sovereign", (1.5516, 1.8365, 7.8941), "measured"),
+        ("Thalia, Heretic Cathar", (1.2718, 1.5028, 6.8277), "stated"),
+    ],
+)
+def test_opposing_creatures_made_to_enter_tapped(name, hand, limited_status):
+    """Every opponent's creature arrivals (``Board.arrivals``, per player) over the
+    card's own turns out; measured on limited for creatures alone, stated for a
+    mixed filter (Thalia's lands apart: no input) and on Brawl and Commander."""
+    for board, want in zip(BOARDS, hand, strict=True):
+        got = _parts(name, board)
+        assert _between(got.entered, want)
+        assert got.entered_status == (limited_status if board is LIMITED else "stated")
+        assert (got.tapped, got.kept) == (0.0, 0.0)
+    if name == "Thalia, Heretic Cathar":
+        assert ta.NO_ARRIVAL_INPUT in _left(_parts(name, BRAWL))
+
+
+# ── the unsized words ────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Yotia Declares War", ta.OWN_TAP),
+        ("Nature's Will", ta.NONCREATURE_TAP),
+        ("Tractor Beam", ta.STOLEN),
+        ("Reservoir Kraken", ta.UNREAD_SIDE),
+        ("Snaremaster Sprite", ta.UNREAD_OBJECT),
+        ("Aurelia's Fury", ta.SYMMETRIC),
+        ("Charismatic Conqueror", ta.OPPONENT_DECIDES),
+        ("Archon of Emeria", ta.NO_ARRIVAL_INPUT),
+        ("Intruder Alarm", ta.UNTAPPED_UNREAD),
+        ("Web-Shooters", ta.GRANTED),
+    ],
+)
+def test_an_unsized_link_reads_nothing_with_its_word(name, word):
+    """Each word holds for its card: every part 0 on every board, the word left."""
+    for board in BOARDS:
+        got = _parts(name, board)
+        assert (got.tapped, got.kept, got.entered) == (0.0, 0.0, 0.0)
+        assert word in _left(got)
+
+
+def test_x_stun_counters_leave_the_kept_part_unsized():
+    """Chandra, Chill of Compliance's X stun counters: the tap sized, its kept-down
+    steps 0 with :data:`ta.X_COUNT`."""
+    for board in BOARDS:
+        got = _parts("Chandra, Chill of Compliance", board)
+        assert got.tapped > 0.0
+        assert got.kept == 0.0
+        assert ta.X_COUNT in _left(got)
+
+
+def test_a_symmetric_entry_keeps_your_part_apart():
+    """Phyrexian Censor's "non-Phyrexian creatures enter tapped": the opponents'
+    part sized, yours unsized with :data:`ta.OWN_ENTRY_TAPPED`, never netted."""
+    for board in BOARDS:
+        got = _parts("Phyrexian Censor", board)
+        assert got.entered > 0.0
+        assert ta.OWN_ENTRY_TAPPED in _left(got)
+
+
+def test_either_sides_tap_is_counted_on_theirs_and_yours_is_apart():
+    """Dispatch's "target creature": sized on the opponents' side, your own
+    creature's tap left with :data:`ta.OWN_TAP` (offer 3 (a))."""
+    assert ta.OWN_TAP in _left(_parts("Dispatch", LIMITED))
+
+
+def test_a_narrowing_the_board_does_not_read_is_unsized():
+    """Machinery: Dispatch's link with a narrowing no board has a share for."""
+    card = test_card("Dispatch")
+    (link,) = tp.card_tap_links(card)
+    odd = dataclasses.replace(link, narrowed=("NoSuchNarrowing",))
+    assert not LIMITED.reads(odd.narrowed)
+    got = ta.link_tapped(card, odd, LIMITED)
+    assert (got.tapped, got.word) == (0.0, ta.NARROWING_UNREAD)
+
+
+# ── the registry and the readout ─────────────────────────────────────────────────
+def test_the_taps_row_sizes_a_tap_and_words_the_rest():
+    """The coverage rows (Brawl board): a sized tap at this number's value, input
+    stated; an own tap unsized with :data:`ta.OWN_TAP`."""
+    taps = next(f for f in fm.FAMILIES if f.name == "taps")
+    assert taps.units == (fm.TAPPED, fm.KEPT_DOWN, fm.ENTERED_TAPPED)
+    ((_link, row),) = fm.link_rows(taps, test_card("Dispatch"))
+    assert (row["state"], row["input"]) == ("sized", "stated")
+    assert _between(row["value"], 0.6484)
+    ((_link, row),) = fm.link_rows(taps, test_card("Yotia Declares War"))
+    assert (row["state"], row["why"]) == ("unsized", ta.OWN_TAP)
+
+
+def test_the_readout_gives_each_part_its_own_unit():
+    """Bind the Monster on Commander: tapped and kept down in their own units,
+    never added."""
+    figures = {
+        f.part: f
+        for f in next(f for f in fm.FAMILIES if f.name == "taps").read(
+            test_card("Bind the Monster"), COMMANDER, None
+        )
+    }
+    assert figures["theirs: tapped"].unit == fm.TAPPED
+    assert _between(figures["theirs: tapped"].value, 0.8461)
+    assert figures["theirs: kept down"].unit == fm.KEPT_DOWN
+    assert _between(figures["theirs: kept down"].value, 3.2078)
+    assert figures["theirs: entered tapped"].unit == fm.ENTERED_TAPPED
+
+
+@pytest.mark.parametrize("module", [ta, tp])
+def test_the_code_holds_no_input_number_of_its_own(module):
+    tree = ast.parse(inspect.getsource(module))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}
+
+
+def test_nothing_reads_the_number():
+    """Read by nothing on the swap loop's path: the families registry reads the
+    number and the links for the proof kit's coverage row and the value readout
+    (``deck-tune --values``)."""
+    root = pathlib.Path(inspect.getfile(ta)).parents[2]
+
+    def readers(module: str) -> list[str]:
+        imports = (f"import {module} as ", f"links.{module} import")
+        return sorted(
+            str(path.relative_to(root))
+            for path in root.rglob("*.py")
+            if path.name != f"{module}.py"
+            and any(word in path.read_text(encoding="utf-8") for word in imports)
+        )
+
+    assert readers("tap_impact") == ["_analysis/links/families.py"]
+    assert readers("taps") == [
+        "_analysis/links/families.py",
+        "_analysis/links/tap_impact.py",
+    ]

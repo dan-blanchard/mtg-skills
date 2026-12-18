@@ -99,6 +99,8 @@ from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import tap_impact as ta
+from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
@@ -111,6 +113,7 @@ from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
 from mtg_utils._analysis.links.protection import ProtectionLink
+from mtg_utils._analysis.links.taps import TapLink
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import entry_condition, taps_itself_entering
@@ -186,6 +189,12 @@ COUNTERS_PLACED = "counters placed"
 #: added to :data:`WIN_POINTS` or :data:`CREATURES_REMOVED`.
 CREATURES_KEPT = "your creatures kept"
 PLACED_INFO = "INFO: counters placed, never added to the points"
+#: The count of taps' three units (``tap_impact.permanents_tapped``; the owner's
+#: decision 67): events per seen copy, never added to each other or to any other
+#: unit.
+TAPPED = "opposing permanents tapped"
+KEPT_DOWN = "untap steps an opposing permanent skipped"
+ENTERED_TAPPED = "opposing permanents made to enter tapped"
 #: An Equipment's equips' mana that had a use (``boost_impact.Boosted.asked``,
 #: slice B3), in the mana family's unit and sign (spent: negative), never added
 #: to the points.
@@ -219,6 +228,9 @@ UNITS: tuple[str, ...] = (
     ANSWERS_STOPPED,
     COUNTERS_PLACED,
     CREATURES_KEPT,
+    TAPPED,
+    KEPT_DOWN,
+    ENTERED_TAPPED,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -321,7 +333,8 @@ def _own_unit(
     | CostLink
     | GraveyardLink
     | BoostLink
-    | ProtectionLink,
+    | ProtectionLink
+    | TapLink,
 ) -> str:
     return link.unit or _kw_key(link.ability)
 
@@ -872,6 +885,44 @@ def _protection_read(
     )
 
 
+def _tap_value(
+    card: dict, link: TapLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A tap link's events alone (``tap_impact.link_value``: a tap's opposing
+    permanents tapped, a replacement's made to enter tapped, a lock's untap steps
+    kept down); 0 where unsized."""
+    value, status = ta.link_value(card, link, board)
+    if value:
+        note(status)
+    return value
+
+
+def _tap_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The count of taps' three parts, each in its own unit, never added (the
+    owner's decision 67): opposing permanents tapped, untap steps an opposing
+    permanent skipped, opposing permanents made to enter tapped."""
+    got = ta.permanents_tapped(card, board)
+    left = tuple(dict.fromkeys(word for word, _verb in got.left))
+    return (
+        Figure(
+            "theirs: tapped",
+            got.tapped,
+            TAPPED,
+            got.tapped_status or None,
+            (*got.words, *left),
+        ),
+        Figure("theirs: kept down", got.kept, KEPT_DOWN, got.kept_status or None),
+        Figure(
+            "theirs: entered tapped",
+            got.entered,
+            ENTERED_TAPPED,
+            got.entered_status or None,
+        ),
+    )
+
+
 def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -1177,6 +1228,21 @@ FAMILIES: tuple[Family, ...] = (
         note=_protection_inputs,
         unit=_own_unit,
         read=_protection_read,
+    ),
+    Family(
+        "taps",
+        units=(TAPPED, KEPT_DOWN, ENTERED_TAPPED),
+        built=lambda card, _side: tp.card_tap_links(card),
+        # every link is counted (decision 67): a tap of an opposing (or either
+        # side's) creature, its riders' untap steps, an Aura's lock on the
+        # creature it taps and "opposing creatures enter tapped" sized; each other
+        # link read 0 with its word (``tap_impact.zero_word``)
+        counted=lambda card, _side: tp.card_tap_links(card),
+        value=_tap_value,
+        status=lambda name, _link, _board: name,
+        why=ta.zero_word,
+        unit=_own_unit,
+        read=_tap_read,
     ),
 )
 

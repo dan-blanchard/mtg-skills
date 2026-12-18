@@ -413,6 +413,11 @@ def test_each_family_declares_its_units():
         "points of win chance",
         "mana that had a use",
     )
+    assert units["taps"] == (
+        "opposing permanents tapped",
+        "untap steps an opposing permanent skipped",
+        "opposing permanents made to enter tapped",
+    )
 
 
 def test_a_protection_grant_reads_its_figures_by_part():
@@ -455,6 +460,7 @@ _SIZED = {
     "creature body": "Goblin Guide",
     "boosts": "Luminarch Aspirant",
     "protection": "Toski, Bearer of Secrets",
+    "taps": "Dispatch",
 }
 
 

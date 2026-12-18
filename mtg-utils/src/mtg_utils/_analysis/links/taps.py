@@ -1,0 +1,583 @@
+"""The taps family: what a card's text does to an opposing permanent's tapped state,
+as FACTS (ADR-0070's amendment "the count of taps"; the owner's decision 67).
+
+A link says for one instruction of one ability: WHAT it does (:attr:`TapLink.verb`:
+it TAPS a permanent, it makes permanents ENTER TAPPED, or it KEEPS one DOWN through
+an untap step with no tap of its own), WHOM (one permanent, a group, the permanent
+an Aura is attached to, each entering one; whose side), how many, whether it is
+kept down after the tap and by what (a "doesn't untap during its controller's next
+untap step", stun counters, an Aura's lock), and how it is delivered, in the other
+families' words: the record and use facts every family's link carries, by name
+(``boosts.BoostLink``'s), so the shared use machinery reads it. Nothing here rules
+a card in or out (ADR-0070); its number is ``tap_impact.permanents_tapped``.
+
+The rules each verb carries in :attr:`TapLink.rule` (``rules-lookup``):
+
+=============  ==========================================================  ========
+verb           what the rules say it does                                  rule
+=============  ==========================================================  ========
+tap            to tap a permanent is to turn it sideways                   701.26a
+keeps_down     a permanent that doesn't untap during its controller's      502.3,
+               untap step; a stun counter replaces its next untap          122.1d
+enters_tapped  a replacement: the permanent enters the battlefield tapped  614.1d
+=============  ==========================================================  ========
+
+Built only from the shared reads: the tap instruction (``reads.settap_state``), its
+object (``boosts._object``: the target, or what an "it" names), whose (the
+filter's controller by ``reads.controller_side``; an Aura's creature by
+``deaths.host_side`` through ``boosts._bearer_side``), its count
+(``reads.effect_target_count``, ``effect_takes_any_number``), its narrowing
+(``deaths._narrowing``), a replacement's watched object (``valid_card``), the
+statics (``reads.iter_static_defs``, ``static_mode_tag``), a rider's duration
+(``reads.node_duration``) and the record facts (``boosts._record_facts``), the use
+facts (``boosts._with_use_facts``). It reads no clause text, no ``.raw`` and no
+``.description``; the lane that taps (``lanes.stax_and_tempo``) is neither cloned
+nor called. Out of the family: a tap as a cost (an ability's own payment), the
+card tapping itself, its own "enters tapped" (another slice), and every untap.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any, cast
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import terms
+from mtg_utils._analysis.links.boosts import (
+    BoostLink,
+    _bearer_side,
+    _conditional,
+    _object,
+    _record_facts,
+    _with_use_facts,
+)
+from mtg_utils._analysis.links.deaths import (
+    _narrowing,
+    ability_key,
+)
+from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
+from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.supplies import Uses
+from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
+    controller_side,
+    counter_kind,
+    effect_takes_any_number,
+    effect_target_count,
+    effect_targets_object,
+    filter_controller,
+    filter_core_types,
+    fixed_count,
+    granted_target_taps,
+    iter_static_defs,
+    iter_typed_nodes,
+    memo_on,
+    names_attached_object,
+    node_duration,
+    replacement_event_tag,
+    settap_state,
+    static_mode_tag,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+# ── the verbs and their rules ─────────────────────────────────────────────────────
+TAP = "tap"
+ENTERS_TAPPED = "enters_tapped"
+KEEPS_DOWN = "keeps_down"
+RULE_TAP = "701.26a"
+RULE_KEPT = "502.3"
+RULE_STUN = "122.1d"
+RULE_ENTERS = "614.1d"
+
+# ── how a tapped permanent is kept down (:attr:`TapLink.kept_by`) ─────────────────
+#: "doesn't untap during its controller's next untap step" (one step)
+NEXT_UNTAP = "next_untap"
+#: "... for as long as you control <this>" (phase's ``WhileControllingHost``)
+WHILE_CONTROLLED = "while_controlled"
+#: stun counters (CR 122.1d: each replaces one untap)
+STUN = "stun"
+#: an Aura's "enchanted permanent doesn't untap"
+ATTACHED = "attached"
+#: a static that keeps a group down ("Creatures with power 3 or greater don't untap")
+STATIC = "static"
+#: a skipped untap step
+SKIP = "skip"
+
+#: The phase durations of a "doesn't untap" rider, by :attr:`TapLink.kept_by`.
+_DURATIONS: dict[str, str] = {
+    "UntilNextStepOf": NEXT_UNTAP,
+    "WhileControllingHost": WHILE_CONTROLLED,
+}
+#: An "it" a rider acts on: the tapped object of the same ability.
+_IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot", "TrackedSet"})
+#: phase's counter kind of a stun counter (``reads.counter_kind``).
+_STUN_KIND = "stun"
+#: The card types a filter names a creature by.
+_CREATURE_TYPES: frozenset[str] = frozenset({"Creature", "Permanent"})
+#: The sides a filter's controller names (``reads.controller_side``).
+_SIDES: dict[str | None, str] = {
+    "you": "yours",
+    "opponents": "theirs",
+    "chosen": "target_player",
+}
+#: A controller that is one player's board: a targeted player or opponent.
+_ONE_PLAYER: frozenset[str] = frozenset({"TargetPlayer", "TargetOpponent"})
+
+
+@dataclass(frozen=True)
+class TapLink:
+    """One way a card's text taps an opposing permanent, keeps one down or makes
+    them enter tapped. Facts, never a verdict."""
+
+    card: str
+    #: The rule of the verb (the module docstring's table).
+    rule: str
+    #: :data:`TAP`, :data:`ENTERS_TAPPED` or :data:`KEEPS_DOWN`.
+    verb: str
+    #: The untap steps the permanent is kept down after this tap: 1 for a "next
+    #: untap step" rider or a "while you control" one, the stun counters' fixed
+    #: count, ``None`` where the count is X or counted, ``0`` for none.
+    kept: int | None = 0
+    #: :data:`NEXT_UNTAP`, :data:`WHILE_CONTROLLED`, :data:`STUN`,
+    #: :data:`ATTACHED`, :data:`STATIC`, :data:`SKIP` or ``""``; several joined by
+    #: ``+`` ("next_untap+stun").
+    kept_by: str = ""
+    #: ``one`` (one permanent it names), ``group`` (each a filter names: the
+    #: instruction's scope ``All``), ``bearer`` (the permanent an Aura is
+    #: attached to: ``reads.names_attached_object``), ``entering`` (each
+    #: permanent a replacement watches enter), ``unknown`` (an "it" the tree names
+    #: no object for: ``boosts._object`` gives none).
+    who: str = ""
+    #: ``theirs`` (an opponent's: Opponent / TargetOpponent / DefendingPlayer),
+    #: ``yours``, ``either`` (one permanent of either side), ``each`` (a group of
+    #: both sides), ``target_player`` (a target player's: ``reads.controller_side``
+    #: ``chosen``), ``""`` (a controller this read cannot place: ``ScopedPlayer``,
+    #: "enchanted player"); a bearer's by ``deaths.host_side``.
+    side: str = ""
+    #: The permanents named are one player's board: a target player's or a target
+    #: opponent's (``TargetPlayer``, ``TargetOpponent``).
+    one_player: bool = False
+    #: The card types the filter names, each arm of an ``Or``
+    #: (``reads.filter_core_types``).
+    types: tuple[str, ...] = ()
+    #: Whether an arm names creatures (a ``Creature`` or ``Permanent`` arm, or
+    #: one naming no card type).
+    creature: bool = False
+    #: What else the creature arms ask (``deaths._narrowing``'s tokens).
+    narrowed: tuple[str, ...] = ()
+    #: How many it targets (``reads.effect_target_count``); "any number" is
+    #: :attr:`any_number`.
+    count: int = 1
+    any_number: bool = False
+    #: Whether the object is a target (``reads.effect_targets_object``).
+    targeted: bool = False
+    #: The tap is in an ability the card hands out (``reads.granted_target_taps``).
+    granted: bool = False
+    #: The bearer it taps is one the same card takes control of (a
+    #: ``ChangeController`` modification on the attached object).
+    stolen: bool = False
+    #: The tap's ability states a condition (``boosts._conditional``).
+    conditional: bool = False
+    #: The ability unit (``<tree name>|<index>``) and its ability key
+    #: (``deaths.ability_key``).
+    unit: str = ""
+    ability: str = ""
+    #: On a face the card reaches only by transforming.
+    back_face: bool = False
+    #: spell | activated | loyalty | triggered:<event> | static | replacement
+    #: (``life._unit_way``, the other families' vocabulary).
+    delivery: str = ""
+    #: Whether the ability can be used again (``life._unit_way``).
+    repeatable: bool = False
+    #: The mana an activated ability's cost asks each use.
+    mana_in: int = 0
+    # ── the removal number's names for what ``impact.timed`` reads ──────────────
+    #: An Aura's tap of the creature it is put on (``who`` ``bearer``): timed,
+    #: as the removal number's ``DeathLink.on_host``.
+    on_host: bool = False
+    #: ``all`` for a group, ``one`` else (``DeathLink.reach``).
+    reach: str = "one"
+    #: Another delivery the instruction comes by (``DeathLink.via``): none here.
+    via: str = ""
+    #: An amount counted off the board (``DeathLink.counted_amount``): none here.
+    counted_amount: bool = False
+    #: A use's amount in the life family's name (``life_impact.held_back`` reads
+    #: it): one instruction a use, never counted off the board.
+    amount: int | None = 1
+    # ── the use facts (``boosts.BoostLink``'s, by name; ``boosts._with_use_facts``)
+    route: str = "tap"
+    amount_kind: str = "fixed"
+    board_count: str = ""
+    rated_by: str = ""
+    surface: str = ""
+    whose: str = ""
+    per_player: bool = False
+    own_condition: bool = False
+    cast_elsewhere: bool = False
+    optional: bool = False
+    opponent_decides: bool = False
+    branch: tuple[Branch, ...] = ()
+    tap: bool = False
+    spends_itself: bool = False
+    from_hand: bool = False
+    mode: int | None = None
+    cast: bool = False
+    unpriced: tuple[str, ...] = ()
+    step: str = ""
+    turns: str = ""
+    combat: str = ""
+    watched: tuple[str, ...] = ()
+    hosted: int | None = None
+    landfall: bool = False
+    rate_event: str = ""
+    use_kind: str = ""
+    sick: bool = False
+    animation: tuple[int, str] | None = None
+    own_death: bool = False
+    own_moment: bool = False
+    graveyard: bool = False
+    loyalty: int | None = None
+    loyalty_wait: int | None = 0
+    x: int = 0
+    attacked: bool = False
+    sacrifices: int = 0
+    spends: tuple[tuple[str, int], ...] = ()
+    counter_uses: Uses | None = None
+    untapped_by: str = ""
+    needs_copy: bool = False
+    random_modes: int = 0
+    chapter: int = 0
+
+
+# ── the object a tap or a replacement names ──────────────────────────────────────
+def _arms(filt: object) -> list[object]:
+    """An ``Or`` filter's arms, else the filter itself."""
+    if tag_of(filt) == "Or":
+        return list(getattr(filt, "filters", None) or ())
+    return [filt]
+
+
+def _names_creatures(arm: object) -> bool:
+    types = set(filter_core_types(arm))
+    return not types or bool(types & _CREATURE_TYPES)
+
+
+def _side(arms: list[object], unit: AbilityUnit, *, group: bool) -> tuple[str, bool]:
+    """(side, one_player) of the arms' controllers: every arm's one side, else
+    ``""``; no controller at all is either side's one permanent or each side's
+    group."""
+    tags = [filter_controller(arm, unit) for arm in arms]
+    if all(t is None for t in tags):
+        return ("each" if group else "either"), False
+    sides = {_SIDES.get(controller_side(t)) if t else None for t in tags}
+    side = next(iter(sides)) if len(sides) == 1 else None
+    return side or "", any(t in _ONE_PLAYER for t in tags)
+
+
+def _object_facts(
+    tree: ConceptTree, unit: AbilityUnit, obj: object, *, group: bool
+) -> dict[str, Any]:
+    """who / side / one_player / types / creature / narrowed of a filter."""
+    arms = _arms(obj)
+    creature_arms = [arm for arm in arms if _names_creatures(arm)]
+    narrowed = tuple(
+        dict.fromkeys(token for arm in creature_arms for token in _narrowing(arm))
+    )
+    types = tuple(dict.fromkeys(t for arm in arms for t in filter_core_types(arm)))
+    if names_attached_object(obj):
+        return {
+            "who": "bearer",
+            "side": _bearer_side(tree, obj),
+            "on_host": True,
+            "types": types,
+            "creature": bool(creature_arms),
+            "narrowed": tuple(t for t in narrowed if not t.startswith("EnchantedBy")),
+        }
+    side, one_player = _side(arms, unit, group=group)
+    return {
+        "who": "group" if group else "one",
+        "reach": "all" if group else "one",
+        "side": side,
+        "one_player": one_player,
+        "types": types,
+        "creature": bool(creature_arms),
+        "narrowed": narrowed,
+    }
+
+
+# ── what keeps a tapped permanent down ───────────────────────────────────────────
+def _riders(unit: AbilityUnit) -> tuple[int | None, str]:
+    """(kept, kept_by) of the riders on what this unit taps: a "doesn't untap"
+    sub-effect on the tapped object (one step, :data:`_DURATIONS`) and stun
+    counters put on it (their fixed count; ``None`` for X or a count)."""
+    kept: int | None = 0
+    by: list[str] = []
+    for node in iter_typed_nodes(unit.node):
+        tag = tag_of(node)
+        if tag == "GenericEffect":
+            for static in getattr(node, "static_abilities", None) or ():
+                if static_mode_tag(static) == "CantUntap" and (
+                    tag_of(getattr(static, "affected", None)) in _IT
+                ):
+                    how = _DURATIONS.get(node_duration(node) or "", "")
+                    by.append(how)
+                    kept = None if kept is None or not how else kept + 1
+        elif (
+            tag == "PutCounter"
+            and counter_kind(node) == _STUN_KIND
+            and tag_of(getattr(node, "target", None)) in _IT | {"Ref"}
+        ):
+            n = fixed_count(getattr(node, "count", None), up_to=False)
+            by.append(STUN)
+            kept = None if kept is None or n is None else kept + n
+    return kept, "+".join(dict.fromkeys(by))
+
+
+def _stolen(tree: ConceptTree) -> bool:
+    """Whether the card takes control of the permanent it is attached to (a
+    static's ``ChangeController`` on the attached object)."""
+    return any(
+        tag_of(mod) == "ChangeController"
+        and names_attached_object(getattr(static, "affected", None))
+        for unit in tree.units
+        for static in iter_static_defs(unit.node)
+        for mod in getattr(static, "modifications", None) or ()
+    )
+
+
+# ── one unit ─────────────────────────────────────────────────────────────────────
+def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> TapLink:
+    way = _unit_way(tree, unit)
+    paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
+    return TapLink(
+        card=tree.name,
+        rule="",
+        verb="",
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        mana_in=paid.mana if paid else 0,
+        unit=f"{tree.name}|{index}",
+        ability=ability_key(tree, index, unit),
+    )
+
+
+def _tap_links(tree: ConceptTree, unit: AbilityUnit, base: TapLink) -> list[TapLink]:
+    """The unit's taps of a permanent other than the card itself, each with the
+    riders that keep it down."""
+    granted = {id(node) for node in granted_target_taps(unit.node)}
+    kept, kept_by = _riders(unit)
+    stolen = _stolen(tree)
+    out: list[TapLink] = []
+    for node in iter_typed_nodes(unit.node):
+        if tag_of(node) != "SetTapState" or settap_state(node) != "Tap":
+            continue
+        target = getattr(node, "target", None)
+        if tag_of(target) == "SelfRef":
+            continue
+        obj = _object(unit, node)
+        group = tag_of(getattr(node, "scope", None)) == "All"
+        if obj is None:
+            if not kept_by:
+                continue  # "tap it" of the card itself (no object, no rider)
+            facts: dict[str, Any] = {"who": "unknown"}
+        else:
+            facts = _object_facts(tree, unit, obj, group=group)
+        out.append(
+            replace(
+                base,
+                rule=RULE_TAP,
+                verb=TAP,
+                kept=kept,
+                kept_by=kept_by,
+                count=effect_target_count(unit.node, node),
+                any_number=effect_takes_any_number(unit.node, node),
+                targeted=obj is not None
+                and effect_targets_object(unit.node, node, unit, obj),
+                granted=id(node) in granted,
+                stolen=stolen and facts["who"] == "bearer",
+                conditional=_conditional(unit, node),
+                **facts,
+                **{
+                    **_record_facts(tree, node),
+                    "opponent_decides": _decided(tree, node),
+                },
+            )
+        )
+    return out
+
+
+def _decided(tree: ConceptTree, node: object) -> bool:
+    """Whether another player decides whether the tap happens, on the tap's own
+    record read on no share (``terms.decided``): the record facts above are read on
+    the controller's share, where "they may tap that permanent" (a triggering
+    opponent's option) reads as no other player's."""
+    found = terms.site(tree, node)
+    return found is not None and terms.decided(found)
+
+
+def _entering_links(unit: AbilityUnit, base: TapLink) -> list[TapLink]:
+    """A replacement that makes permanents other than the card enter tapped: its
+    watched object (``valid_card``), executing a tap of the entering one."""
+    watched = getattr(unit.node, "valid_card", None)
+    if watched is None or tag_of(watched) == "SelfRef":
+        return []
+    if not replacement_event_tag(unit.node):
+        return []
+    taps = [
+        node
+        for node in iter_typed_nodes(unit.node)
+        if tag_of(node) == "SetTapState" and settap_state(node) == "Tap"
+    ]
+    if not taps:
+        return []
+    arms = _arms(watched)
+    creature_arms = [arm for arm in arms if _names_creatures(arm)]
+    side, one_player = _side(arms, unit, group=True)
+    return [
+        replace(
+            base,
+            rule=RULE_ENTERS,
+            verb=ENTERS_TAPPED,
+            who="entering",
+            reach="all",
+            side=side,
+            one_player=one_player,
+            types=tuple(
+                dict.fromkeys(t for arm in arms for t in filter_core_types(arm))
+            ),
+            creature=bool(creature_arms),
+            narrowed=tuple(
+                dict.fromkeys(t for arm in creature_arms for t in _narrowing(arm))
+            ),
+        )
+    ]
+
+
+def _kept_links(
+    tree: ConceptTree, unit: AbilityUnit, base: TapLink, taps: list[TapLink]
+) -> list[TapLink]:
+    """What keeps a permanent down with no tap of the unit's own: a top-level
+    "doesn't untap" static on another permanent (an Aura's on its creature,
+    :data:`ATTACHED`; else :data:`STATIC`), stun counters put on no tapped object,
+    a skipped untap step."""
+    out: list[TapLink] = []
+    for static in iter_static_defs(unit.node):
+        if static is not unit.node or static_mode_tag(static) != "CantUntap":
+            continue
+        affected = getattr(static, "affected", None)
+        if affected is None or tag_of(affected) == "SelfRef":
+            continue
+        attached = names_attached_object(affected)
+        facts = (
+            _object_facts(tree, unit, affected, group=False)
+            if attached
+            else _object_facts(tree, unit, affected, group=True)
+        )
+        out.append(
+            replace(
+                base,
+                rule=RULE_KEPT,
+                verb=KEEPS_DOWN,
+                kept=None,
+                kept_by=ATTACHED if attached else STATIC,
+                stolen=attached and _stolen(tree),
+                **facts,
+            )
+        )
+    if taps:
+        return out
+    for node in iter_typed_nodes(unit.node):
+        tag = tag_of(node)
+        stun = tag == "PutCounter" and counter_kind(node) == _STUN_KIND
+        target = tag_of(getattr(node, "target", None))
+        # a stun counter on the card itself is its own drawback (out)
+        if stun and target not in _IT | {"Ref", "SelfRef"}:
+            out.append(
+                replace(
+                    base,
+                    rule=RULE_STUN,
+                    verb=KEEPS_DOWN,
+                    kept=fixed_count(getattr(node, "count", None), up_to=False),
+                    kept_by=STUN,
+                    who="one",
+                )
+            )
+        elif tag == "SkipNextStep":
+            out.append(
+                replace(
+                    base,
+                    rule=RULE_KEPT,
+                    verb=KEEPS_DOWN,
+                    kept=1,
+                    kept_by=SKIP,
+                    who="one",
+                )
+            )
+    return out
+
+
+def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TapLink]:
+    base = _base(tree, index, unit)
+    if unit.origin == "replacement":
+        return _entering_links(unit, base)
+    taps = _tap_links(tree, unit, base)
+    return [*taps, *_kept_links(tree, unit, base, taps)]
+
+
+def _tree_links(tree: ConceptTree) -> tuple[TapLink, ...]:
+    links: list[TapLink] = []
+    for index, unit in enumerate(tree.units):
+        got = _unit_links(tree, index, unit)
+        # the use facts and the conservative rule's words, as the boost links
+        # carry them (one shared walk: ``boosts._with_use_facts`` reads the
+        # use-fact fields by name, which a tap link carries)
+        links += cast(
+            "list[TapLink]",
+            _with_use_facts(tree, unit, cast("list[BoostLink]", got)),
+        )
+    return tuple(links)
+
+
+def tap_links(tree: ConceptTree) -> tuple[TapLink, ...]:
+    """Every tap link one tree's text makes. Walked once a tree
+    (``reads.memo_on``)."""
+    return memo_on(tree, "_xw_tap_links", _tree_links)
+
+
+@card_read("tap_links")
+def card_tap_links(card: dict) -> tuple[TapLink, ...]:
+    """:func:`tap_links` over every face's tree of ``card``; a link on a face the
+    card reaches only by transforming says so (``back_face``, as the boost links)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    return tuple(
+        replace(
+            link,
+            back_face=True,
+            unpriced=tuple(dict.fromkeys((*link.unpriced, "it transforms first"))),
+        )
+        if turned and tree.name != front
+        else link
+        for tree in trees_for(dict(card))
+        for link in tap_links(tree)
+    )
+
+
+__all__ = [
+    "ATTACHED",
+    "ENTERS_TAPPED",
+    "KEEPS_DOWN",
+    "NEXT_UNTAP",
+    "SKIP",
+    "STATIC",
+    "STUN",
+    "TAP",
+    "WHILE_CONTROLLED",
+    "TapLink",
+    "card_tap_links",
+    "tap_links",
+]
