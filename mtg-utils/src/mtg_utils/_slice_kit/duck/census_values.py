@@ -5,6 +5,7 @@
 (``slice-kit census``; run by ``uv run --script``: duckdb is not this package's dependency)."""
 
 import argparse
+import sys
 
 import duckdb
 
@@ -43,9 +44,18 @@ if x.family:
 if x.board:
     flt += f" AND board = '{x.board.replace(chr(39), '')}'"
 for t, p in (("a", x.a), ("b", x.b)):
+    dup = con.execute(
+        f"SELECT name, board, family, coalesce(part,''), coalesce(unit,''), count(*) FROM read_parquet('{p}') "
+        f"WHERE {flt} GROUP BY ALL HAVING count(*) > 1 ORDER BY ALL LIMIT 1"
+    ).fetchall()
+    if dup:
+        sys.exit(
+            f"{p}: the values file holds the key (name, board, family, part, unit) {dup[0][:5]} "
+            f"{dup[0][5]} times: a broken values file; stop"
+        )
     con.execute(
-        f"CREATE TABLE {t} AS SELECT name, board, family, coalesce(part,'') AS part, coalesce(unit,'') AS unit, any_value(value) AS value, any_value(coalesce(status,'')) AS status, "
-        f"any_value(coalesce(words,'')) AS words, max(play_weight) AS w FROM read_parquet('{p}') WHERE {flt} GROUP BY ALL"
+        f"CREATE TABLE {t} AS SELECT name, board, family, coalesce(part,'') AS part, coalesce(unit,'') AS unit, value, coalesce(status,'') AS status, "
+        f"coalesce(words,'') AS words, play_weight AS w FROM read_parquet('{p}') WHERE {flt}"
     )
 con.execute("""CREATE TABLE j AS SELECT coalesce(a.name,b.name) name, coalesce(a.board,b.board) board, coalesce(a.family,b.family) family,
   coalesce(a.part,b.part) part, coalesce(a.unit,b.unit) unit, coalesce(b.w,a.w) w,
@@ -72,7 +82,7 @@ else:
     if x.family:
         sel = """SELECT name, board, part, unit, av, bv, ast, bst, left(aw,30) aw, left(bw,30) bw, round(w,5) w FROM dd WHERE differs"""
         print(f"\ntop {x.top} movers by play weight")
-        show(f"{sel} ORDER BY w DESC NULLS LAST, name LIMIT {x.top}")
+        show(f"{sel} ORDER BY w DESC NULLS LAST, name, board, family, part, unit LIMIT {x.top}")
         print(f"\nrandom 10 (seed {x.seed})")
         con.execute(f"SELECT setseed({x.seed / 100.0})")
-        show(f"{sel} ORDER BY hash(name || board || part || '{x.seed}') LIMIT 10")
+        show(f"{sel} ORDER BY hash(name || board || part || '{x.seed}'), name, board, family, part, unit LIMIT 10")

@@ -40,6 +40,7 @@ from mtg_utils._slice_kit.measure import compare, lint_sql, scaffold
 from mtg_utils._slice_kit.roots import KitError
 
 REPO = Path(__file__).resolve().parents[2]
+DUCKDIR = REPO / "mtg-utils/src/mtg_utils/_slice_kit/duck"
 HAS_DUCKDB = importlib.util.find_spec("duckdb") is not None
 needs_duckdb = pytest.mark.skipif(
     not HAS_DUCKDB,
@@ -1071,6 +1072,47 @@ def test_census_counts_what_a_figure_gained_lost_changed_status_and_word(
     assert "Card Moved" in out
     census.values_census(a, a)
     assert "no cell differs" in capfd.readouterr().out
+
+
+@needs_duckdb
+def test_top_movers_with_tied_weights_print_in_one_total_order(tmp_path, capfd):
+    boards = ["limited", "commander", "brawl"]  # not alphabetical: a stable sort keeps this
+    a = values_file(
+        tmp_path / "a.parquet",
+        [row("Card Tie", 1.0, board=b) for b in boards]
+        + [row("Card Tie Two", 1.0, board=b) for b in boards],
+    )
+    b = values_file(
+        tmp_path / "b.parquet",
+        [row("Card Tie", 2.0, board=bd) for bd in boards]
+        + [row("Card Tie Two", 2.0, board=bd) for bd in boards],
+    )
+    outs = []
+    for _ in range(2):
+        assert census.values_census(a, b, family="fictional") == 0
+        outs.append(capfd.readouterr().out)
+    assert outs[0] == outs[1]
+    movers = outs[0].split("top 15 movers by play weight")[1].split("random 10")[0]
+    order = re.findall(r"(Card Tie(?: Two)?)\W+(brawl|commander|limited)\b", movers)
+    assert len(order) == 6
+    assert order == sorted(order)
+
+
+@needs_duckdb
+def test_a_values_file_with_a_duplicate_key_is_refused_not_guessed(tmp_path):
+    dup = values_file(
+        tmp_path / "dup.parquet", [row("Card Dup", 1.0), row("Card Dup", 2.0)]
+    )
+    ok = values_file(tmp_path / "ok.parquet", [row("Card Dup", 1.0)])
+    for pair in ((dup, ok), (ok, dup)):
+        r = subprocess.run(
+            [sys.executable, str(DUCKDIR / "census_values.py"), *map(str, pair)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert r.returncode != 0
+        assert "broken values file" in r.stderr
 
 
 @needs_duckdb

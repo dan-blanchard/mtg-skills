@@ -118,7 +118,7 @@ for (fam, cell, bd), v in sorted(out.items()):
     to0 = sum(1 for n, o, w in mv if w == 0 and o != 0)
     fr0 = sum(1 for n, o, w in mv if o == 0 and w != 0)
     rt = [w / o for n, o, w in mv if o and w]
-    top = sorted(mv, key=lambda t: -abs(t[2] - t[1]))[: a.top]
+    top = sorted(mv, key=lambda t: (-abs(t[2] - t[1]), t[0], t[1], t[2]))[: a.top]
     rs = (
         f"{statistics.median(rt):9.3f} {min(rt):7.3f} {max(rt):7.3f}"
         if rt
@@ -165,7 +165,7 @@ if both_values:
         to0 = sum(1 for n, o, w in mv if w == 0 and o != 0)
         fr0 = sum(1 for n, o, w in mv if o == 0 and w != 0)
         rt = [w / o for n, o, w in mv if o and w]
-        top = sorted(mv, key=lambda t: -abs(t[2] - t[1]))[: a.top]
+        top = sorted(mv, key=lambda t: (-abs(t[2] - t[1]), t[0], t[1], t[2]))[: a.top]
         rs = f"{statistics.median(rt):9.3f}" if rt else f"{'-':>9}"
         print(
             f"{fam:14} {bd:9} {part[:22]:22} {unit[:26]:26} {len(v):6} {len(mv):6} {to0:5} {fr0:5} {rs}  "

@@ -12,8 +12,17 @@ import duckdb
 pa, pb, fam, seed = sys.argv[1:5]
 con = duckdb.connect()
 for t, p in (("a", pa), ("b", pb)):
+    dup = con.execute(
+        f"SELECT name, board, family, coalesce(part,''), coalesce(unit,''), count(*) FROM read_parquet('{p}') "
+        "GROUP BY ALL HAVING count(*) > 1 ORDER BY ALL LIMIT 1"
+    ).fetchall()
+    if dup:
+        sys.exit(
+            f"{p}: the values file holds the key (name, board, family, part, unit) {dup[0][:5]} "
+            f"{dup[0][5]} times: a broken values file; stop"
+        )
     con.execute(
-        f"CREATE TABLE {t} AS SELECT name, board, family, coalesce(part,'') part, coalesce(unit,'') unit, any_value(value) value, any_value(coalesce(status,'')) status, any_value(coalesce(words,'')) words, max(play_weight) w FROM read_parquet('{p}') GROUP BY ALL"
+        f"CREATE TABLE {t} AS SELECT name, board, family, coalesce(part,'') part, coalesce(unit,'') unit, value, coalesce(status,'') status, coalesce(words,'') words, play_weight w FROM read_parquet('{p}')"
     )
 con.execute("""CREATE TABLE d AS SELECT coalesce(a.name,b.name) name, coalesce(a.board,b.board) board, coalesce(a.family,b.family) family, coalesce(a.part,b.part) part, coalesce(a.unit,b.unit) unit, coalesce(b.w,a.w) w,
  a.value av, b.value bv, coalesce(a.status,'') ast, coalesce(b.status,'') bst, coalesce(a.words,'') aw, coalesce(b.words,'') bw
@@ -30,10 +39,10 @@ out["table"] = con.execute(
 if fam:
     sel = f"SELECT name, board, part, av, bv, ast, bst, aw, bw, round(w,5) w FROM dd WHERE differs AND family ILIKE '%{fam}%'"
     out["top"] = con.execute(
-        sel + " ORDER BY w DESC NULLS LAST, name LIMIT 10"
+        sel + " ORDER BY w DESC NULLS LAST, name, board, family, part, unit LIMIT 10"
     ).fetchall()
     con.execute(f"SELECT setseed({int(seed) / 100.0})")
     out["rand"] = con.execute(
-        sel + f" ORDER BY hash(name || board || part || '{seed}') LIMIT 10"
+        sel + f" ORDER BY hash(name || board || part || '{seed}'), name, board, family, part, unit LIMIT 10"
     ).fetchall()
 print(json.dumps(out, default=str))
