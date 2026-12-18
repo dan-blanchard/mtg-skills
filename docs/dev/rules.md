@@ -118,8 +118,10 @@ jobs, five in all (decision 50); the launch message says the count and the model
   index-seeded arm.
 - NEVER run `proof-kit baseline`, `adopt`, `land`, `gate` or `cleanup` (each is a heavy run on
   the shared kit, so it is the coordinator's). The kit takes its own lock: if another run
-  holds it, WAIT inside a tool call (poll for your result FILE with a time limit; never
-  `pgrep -f` of a name your own command line contains).
+  holds it, WAIT inside a tool call. To wait for a job, use `slice-kit wait --pid <pid>` or
+  `--file <result file>` inside a tool call; never a `pgrep -f` loop (it matches its own
+  command line and never ends); start a long job with `&`, note its pid from `$!`, and wait
+  on that.
 - A 36 GB Mac shared with other agents: one heavy process at a time, under 3 GB.
 - NO downloads of any kind; NO `uv cache` commands; no network.
 - Every rules claim and CR number from `rules-lookup --rule <n>` (or `--grep`; in a worktree

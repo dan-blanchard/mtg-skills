@@ -85,9 +85,14 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   declaration, a line a role against its budget (`review 12.4M of 15M`, `plan 28.2M of 20M:
   OVER`). The slice and role come from the FIRST LINE of an agent's launch prompt,
   `SLICE: <name>  ROLE: plan|build|review|fix|tool`; an agent without it is matched by `--match`.
-- `merge-text <gate json> <slice.toml>`: PRINTS the amendment's `### Merged` section (the merge
-  gate's verdict lines, CI's counts, the coverage move) and the ADR index line, for the
-  coordinator to paste. It writes nothing.
+- `merge-text <gate json> <slice.toml> [--note T]`: PRINTS the amendment's `### Merged` section (the
+  merge gate's verdict lines, CI's counts, the coverage move) and the ADR index line. With
+  `--write --worktree W` it appends the section to the declared amendment as `## Merged (<date>)`
+  (refused if the file holds a `## Merged` heading) and inserts the index line after the ADR's
+  last `- YYYY-MM-DD: [` line (refused if already there); it commits nothing. `--note` adds a bullet.
+- `wait (--pid P | --file F [--contains T] | --gone F) [--timeout 540] [--every 10]`: waits for
+  a pid to end, a file to appear (its tail holding T), or a path to go; one line, exit 0 done,
+  4 timeout, 2 bad arguments. No work root, no name matching.
 - `measure template OUT.py | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT`: the
   scaffold a replay-data measurement starts from. `template` copies the runnable skeleton
   (the plain kill's rate by set, a test of the scaffold); `twice` runs a script twice and
@@ -153,6 +158,6 @@ pointer the reviewer reads first. A check that could not run (no pool, no card d
 
 No network and no download. No CI run on real data (nothing here runs in CI but its tests).
 It does not run `proof-kit baseline`, `adopt`, `land`, `gate` or `cleanup`, the tuner, or a
-signals index. `merge-text` writes nothing into the repo, `mutate` and the probes change no
+signals index. `merge-text` writes only with `--write`, and never commits; `mutate` and the probes change no
 worktree, and scratch is removed. The proof kit does not import it and its hash does not
 stamp its files.

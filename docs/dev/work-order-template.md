@@ -76,6 +76,27 @@ line's title (the merger adds it). CLAUDE.md: no change, or what.
 Numbered; each with the cards it touches and their weight, (a) RECOMMENDED, (b) the other
 reading with what it changes.
 
+## For a plan written in two parts
+
+A first planner writes the scope, the formulas, the stop conditions, the amendment's outline
+and the odd offers; a second writes the diff, the tests with hand values, the builder's checks
+and the declaration. Measured cost: a single planner 28 to 44 million token-reads; a split 30
+million (7 + 23).
+
+THE HAND-OFF BLOCK the first part leaves for the second, as a checklist:
+
+- [ ] The test cards, and for EACH whether it is in the snapshot
+  (`tests/fixtures/card_snapshot.json`; check by name: `grep -c '"<Card name>"'` on it, or
+  `test_card("<name>")` in a throwaway run) or needs a `build-card-snapshot` run.
+- [ ] The helper functions to reuse, each with file:line.
+- [ ] The inputs files and their keys.
+- [ ] "The repo ignores `*.json` and `.claude/`: a scratch commit for `slice-kit mutate` needs
+  `git add -f`."
+- [ ] "A throwaway script cannot import `mtg_utils` under a bare `uv run`: use the tree's own
+  `.venv/bin/python` or `uv run python` from `mtg-utils/`."
+- [ ] Any two helpers that are the same thing under two names.
+- [ ] What the second part must NOT redo (every read, probe and decision already made).
+
 ## Appendix: the plan's files
 
 Each file of the plan's folder in one line: the scripts, the diff, the dry-run inputs, the
