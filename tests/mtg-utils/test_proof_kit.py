@@ -2515,6 +2515,7 @@ def test_a_scoring_run_hands_its_lock_to_every_process(tmp_path, monkeypatch):
         (root / "roots" / s / "decks").mkdir(parents=True)
         for f in (f"misses-{s}-N1.json", f"sb-{s}-N1.json"):
             (root / f).write_text("{}")
+    (root / "roots" / "brawl" / "decks").mkdir(parents=True)  # the optional fourth set
     lock = kit_lock.lock_path(kit_lock.SCORE_LOCK)
     real_run = subprocess.run
     seen: list[tuple[str, bool]] = []
@@ -2525,14 +2526,14 @@ def test_a_scoring_run_hands_its_lock_to_every_process(tmp_path, monkeypatch):
         inodes = {os.fstat(fd).st_ino for fd in kw.get("pass_fds", ())}
         seen.append((" ".join(map(str, cmd)), lock.stat().st_ino in inodes))
         if any(str(c).endswith("misses.py") for c in cmd):
-            Path(cmd[-1], "misses.json").write_text("{}")
+            Path(cmd[-3], "misses.json").write_text("{}")  # [.., shim, misses, root, ..]
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(kit_score.subprocess, "run", recorded)
     run = kit_score.Run(root, repo, "full", "K1", sha, "N1", say=lambda _m: None)
     with kit_lock.held(lock, "scoring"):
         assert run.go() == 0
-    assert len(seen) >= 3 + 3 + 3 + 3 + 1  # ci, index, misses, boards, diffs
+    assert len(seen) >= 3 + 3 + 3 + 3 + 1 + 1  # ci, index, misses (+ brawl), boards, diffs
     assert [c for c, has in seen if not has] == []
 
 

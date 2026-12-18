@@ -6,6 +6,11 @@ never run in CI. See ``docs/proof-kit.md`` ("The scoring runs").
     precon-score quick <run> <commit> <base run>        # tune + the changed-swap lists
     precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
     precon-score diff <a misses.json> <b misses.json> [--keys k1,k2]   # diffswaps.py
+    precon-score brawl-set <lists folder> [--replace]   # build roots/brawl/ (4th set)
+
+A run tunes the optional Brawl set too when ``roots/brawl/decks/`` exists (Arena
+wildcards, the fixed purse of ``_proof_kit/brawl_set.py``); ``--sets 25,brawl`` runs
+only the named sets.
 
 The scoring root is ``--root``, else ``$MTG_SKILLS_PRECON_SCORE_DIR``, else
 ``~/mtg-skills-work/precon-score``: ``roots/<set>/`` (the decks, articles, budgets),
@@ -17,9 +22,13 @@ this account (``precon-score.lock`` in the real mtg-skills cache root, or in
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
+from mtg_utils._proof_kit import brawl_set as kit_brawl
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils._proof_kit.lock import SCORE_LOCK, LockTimeout, held, lock_path
@@ -48,14 +57,39 @@ def parser() -> argparse.ArgumentParser:
         s.add_argument("run", help="this run's tag (e.g. N170)")
         s.add_argument("commit")
         s.add_argument("base", help="the base run's tag")
+        s.add_argument(
+            "--sets", help="only these sets, comma-separated (25, ho, fresh, brawl)"
+        )
         if kind == "full":
             s.add_argument("--sb-base", help="the last full run (default: the base)")
             s.add_argument("--no-ci", action="store_true", help="skip CI's checks")
+    s = sub.add_parser(
+        "brawl-set", help="build the optional Brawl set from a lists folder"
+    )
+    s.add_argument("folder", help="lists/<format>/*.json, own/*.json, SHA256SUMS")
+    s.add_argument("--replace", action="store_true", help="rebuild an existing set")
     s = sub.add_parser("diff", help="the per-deck swap diff of two misses.json runs")
     s.add_argument("a")
     s.add_argument("b")
     s.add_argument("--keys")
     return p
+
+
+def legality_violations(deck: Path) -> list[str]:
+    """The legality audit's findings for one list, read from a COPY (hydration writes a
+    sidecar beside the deck, and the folder it came from stays as it was)."""
+    from mtg_utils.deck_cli import acquire_for_cli
+    from mtg_utils.legality_audit import legality_audit
+
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / "deck.json"
+        shutil.copyfile(deck, copy)
+        result = legality_audit(acquire_for_cli(copy, None))
+    return [
+        f"{kind}: {v.get('reason', v)}"
+        for kind, found in result["violations"].items()
+        for v in found
+    ]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -74,6 +108,16 @@ def _main(args: argparse.Namespace) -> None:
                 cmd += ["--keys", args.keys]
             sys.exit(subprocess.run(cmd, check=False).returncode)
         root = precon_score_root(args.root)
+        if args.command == "brawl-set":
+            sys.exit(
+                kit_brawl.build(
+                    root,
+                    Path(args.folder).expanduser(),
+                    legality_violations,
+                    repo=repo,
+                    replace=args.replace,
+                )
+            )
         run = Run(
             root,
             repo,
@@ -83,6 +127,7 @@ def _main(args: argparse.Namespace) -> None:
             args.base,
             getattr(args, "sb_base", None),
             ci=not getattr(args, "no_ci", False),
+            only=tuple(args.sets.split(",")) if args.sets else None,
         )
         with held(
             lock_path(SCORE_LOCK),

@@ -27,6 +27,7 @@ run's output is never overwritten).
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -37,11 +38,15 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from mtg_utils._proof_kit import brawl_set as kit_brawl
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import lock as kit_lock
 from mtg_utils._proof_kit.dump import _side_by_side
 
 SETS = ("25", "ho", "fresh")
+#: the precon sets are required; the Brawl set runs when its folder exists
+BRAWL = kit_brawl.SET
+SHIM = Path(__file__).with_name("score_tune.py")
 CACHE = "cache-X"
 # every skill's test suite CI runs (.github/workflows/ci.yml)
 SUITES = (
@@ -145,6 +150,7 @@ class Run:
         *,
         ci: bool = True,
         say: Callable[[str], object] | None = None,
+        only: tuple[str, ...] | None = None,
     ) -> None:
         for t in (tag, base, *([sbbase] if sbbase else [])):
             if not TAG.match(t):
@@ -156,11 +162,26 @@ class Run:
         self.tree = root / "trees" / f"t-{tag}"
         self.cache = root / CACHE
         self.diffswaps = repo / "docs" / "plans" / "precon-audit" / "diffswaps.py"
+        every = (*SETS, BRAWL)
+        bad = [x for x in (only or ()) if x not in every]
+        if bad:
+            raise ValueError(f"no such set: {bad} (the sets are {every})")
+        #: the sets this run tunes: the precon sets, and the Brawl set when it is built
+        self.sets = tuple(
+            x
+            for x in every
+            if x in (only or every) and (x != BRAWL or kit_brawl.present(root))
+        )
+        if not self.sets:
+            raise ValueError("no brawl set: skipped (nothing to run)")
+        #: the sets whose base files are required (the Brawl set's base is optional)
+        self.required = tuple(x for x in self.sets if x != BRAWL)
 
     def outputs(self) -> list[Path]:
         names = [f"index-{self.tag}.log"]
-        for s in SETS:
+        for s in self.sets:
             names += [f"misses-{s}-{self.tag}.json", f"misses-{s}-{self.tag}.log"]
+            names += [f"scorecards-{s}-{self.tag}.json"]
             names += [f"diff-{s}-{self.base}-{self.tag}.txt"]
             if self.kind == "full":
                 names += [f"sb-{s}-{self.tag}.json", f"sb-{s}-{self.tag}.txt"]
@@ -175,7 +196,7 @@ class Run:
             )
         missing = [
             str(self.root / f"misses-{s}-{self.base}.json")
-            for s in SETS
+            for s in self.required
             if not (self.root / f"misses-{s}-{self.base}.json").exists()
         ]
         if missing:
@@ -183,7 +204,7 @@ class Run:
         if self.kind == "full":
             sb = [
                 s
-                for s in SETS
+                for s in self.required
                 if not (self.root / f"sb-{s}-{self.sbbase}.json").exists()
             ]
             if sb:
@@ -191,7 +212,9 @@ class Run:
                     f"REFUSED: the scoreboard base {self.sbbase} has no "
                     f"sb-<set>-{self.sbbase}.json for {sb}"
                 )
-        roots = [s for s in SETS if not (self.root / "roots" / s / "decks").is_dir()]
+        roots = [
+            s for s in self.sets if not (self.root / "roots" / s / "decks").is_dir()
+        ]
         if roots:
             return f"REFUSED: {self.root / 'roots'} lacks the sets {roots}"
         if not self.diffswaps.exists():
@@ -297,12 +320,27 @@ class Run:
             return 1
         self.say(f"### index done {_now()}")
         audit = "../docs/plans/precon-audit"
-        for s in SETS:
+        if BRAWL not in self.sets:
+            self.say("no brawl set: skipped")
+        for s in self.sets:
             sroot = self.root / "roots" / s
             log = self.root / f"misses-{s}-{self.tag}.log"
+            for stale in ("scorecards", "skipped"):  # a shim's files: this run's only
+                shutil.rmtree(sroot / stale, ignore_errors=True)
             with log.open("w") as fh:
                 rc = subprocess.run(
-                    ["uv", "run", "python", f"{audit}/misses.py", str(sroot)],
+                    [
+                        "uv",
+                        "run",
+                        "python",
+                        str(SHIM),
+                        str(
+                            self.tree / "docs" / "plans" / "precon-audit" / "misses.py"
+                        ),
+                        str(sroot),
+                        "brawl" if s == BRAWL else "precon",
+                        json.dumps(kit_brawl.PURSE),
+                    ],
                     cwd=mu,
                     env=env,
                     pass_fds=kit_lock.pass_fds(),
@@ -315,6 +353,9 @@ class Run:
                 return 1
             shutil.copy(
                 sroot / "misses.json", self.root / f"misses-{s}-{self.tag}.json"
+            )
+            (self.root / f"scorecards-{s}-{self.tag}.json").write_text(
+                json.dumps(kit_brawl.read_scorecards(sroot))
             )
             self.say(f"### misses {s} done {_now()}")
         if self.kind == "full":
@@ -347,30 +388,20 @@ class Run:
                         check=False,
                     )
 
-            _side_by_side(*(lambda s=s: board(s) for s in SETS))
+            _side_by_side(*(lambda s=s: board(s) for s in self.required))
             peaks = []
-            for s in SETS:
+            for s in self.required:
                 for ln in (
                     (self.root / f"sbtime-{s}-{self.tag}.txt").read_text().splitlines()
                 ):
                     if "maximum resident" in ln:
                         peaks.append(f"{int(ln.split()[0]) / 1073741824:.1f}")
             self.say(f"### scoreboards done {_now()}: peak GB {' '.join(peaks)}")
-        for s in SETS:
+        summary: list[str] = []
+        for s in self.sets:
             diff = self.root / f"diff-{s}-{self.base}-{self.tag}.txt"
-            with diff.open("w") as fh:
-                subprocess.run(
-                    [
-                        sys.executable,
-                        str(self.diffswaps),
-                        str(self.root / f"misses-{s}-{self.base}.json"),
-                        str(self.root / f"misses-{s}-{self.tag}.json"),
-                    ],
-                    stdout=fh,
-                    pass_fds=kit_lock.pass_fds(),
-                    check=False,
-                )
-            if self.kind == "full":
+            summary += self._diff(s, diff)
+            if self.kind == "full" and s in self.required:
                 sb = (self.root / f"sb-{s}-{self.tag}.txt").read_text().splitlines()
                 for i, ln in enumerate(sb, 1):
                     if ln.startswith("TOTAL"):
@@ -378,5 +409,59 @@ class Run:
                 for ln in sb:
                     if "PLAN  plan" in ln:
                         self.say(ln[:60])
-            self.say(f"{s}: {_tail(diff, 1)}")
+        for ln in summary:  # the last lines of the log: the gate tails them
+            self.say(ln)
         return 0
+
+    def _json(self, name: str) -> dict | None:
+        p = self.root / name
+        return json.loads(p.read_text()) if p.exists() else None
+
+    def _diff(self, s: str, diff: Path) -> list[str]:
+        """Write set ``s``'s diff file; return its summary lines (the TOTAL and the
+        floor lines, each beginning with the set)."""
+        run_cards = self._json(f"scorecards-{s}-{self.tag}.json") or {}
+        base_cards = self._json(f"scorecards-{s}-{self.base}.json")
+        if s == BRAWL:
+            sroot = self.root / "roots" / s
+            base = self._json(f"misses-{s}-{self.base}.json")
+            meta = kit_brawl.manifest(self.root)
+            skipped = {
+                p.stem: p.read_text() for p in sorted((sroot / "skipped").glob("*.txt"))
+            }
+            lines = kit_brawl.diff_lines(
+                self.repo,
+                base,
+                self._json(f"misses-{s}-{self.tag}.json") or {},
+                base_cards,
+                run_cards,
+                meta.get("decks") or {},
+                skipped,
+                meta.get("source_sums_sha256", "?"),
+            )
+            diff.write_text("\n".join(lines) + "\n")
+            keep = [
+                ln
+                for ln in lines
+                if ln.startswith(("TOTAL", "decks with a changed", "decks under"))
+            ]
+            if base is None:
+                keep.insert(0, "no base: first run")
+            return [f"{s}: {ln}" for ln in keep]
+        with diff.open("w") as fh:
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(self.diffswaps),
+                    str(self.root / f"misses-{s}-{self.base}.json"),
+                    str(self.root / f"misses-{s}-{self.tag}.json"),
+                ],
+                stdout=fh,
+                pass_fds=kit_lock.pass_fds(),
+                check=False,
+            )
+        floor = kit_brawl.floor_line(base_cards, run_cards)
+        with diff.open("a") as fh:
+            fh.write(floor + "\n")
+        total = [ln for ln in diff.read_text().splitlines() if ln.startswith("TOTAL")]
+        return [f"{s}: {ln}" for ln in (*total[-1:], floor)]
