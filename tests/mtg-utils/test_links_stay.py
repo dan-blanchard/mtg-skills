@@ -182,7 +182,7 @@ def test_what_keeps_its_own_stay_is_unchanged(name, number, board, hand):
     assert hand - 1e-9 < read(card, board) < hand + 1e-9
 
 
-def test_a_land_is_read_as_another_permanent_outside_the_table():
+def test_a_land_reads_its_own_land_rows_outside_limited():
     land = test_card("Kher Keep")
     assert stays_as(land) == "other_land"
     # LOGIC CHANGED: hold's level (slice H): a land is its own arrival class now

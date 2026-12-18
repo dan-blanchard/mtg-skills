@@ -174,7 +174,7 @@ _GRID = {
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
-def test_limited_and_commander_do_not_move(board):
+def test_limited_does_not_move_and_commanders_grid_is_pinned(board):
     for cls, cells in _GRID[board.name].items():
         for mv, hand in enumerate(cells):
             assert cast_by(mv, board, _STAYS[cls]) == pytest.approx(
