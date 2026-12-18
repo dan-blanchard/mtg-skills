@@ -4,7 +4,7 @@ the frame's real values, and writes one JSON line to $REPIN_OUT: either a rewrit
 literal sites and their new text) or a reason it cannot rewrite (the form it does not know).
 Forms: `x == pytest.approx(lit, rel=/abs=)`, `lo <= x <= hi` (two literals), `x == lit`
 (exact), `E * a < x < E * b` (E a literal, a parameter or a zip element), `helper(x, expected)` where the module-level helper is a pure comparison of its
-two arguments (the expected side: a literal, a parameter, `hand[0]`, `3 * p`; or a helper
+two arguments (the expected side, told from the helper's body: the argument its range is built around or `approx` is given; first or second: a literal, a parameter, `hand[0]`, `3 * p`; or a helper
 that checks a tuple of such pairs). A literal may sit in the assert, or in the test's @pytest.mark.parametrize rows.
 A literal shared with a case that passes (or fails differently), or in a parametrize list another
 test also reads, or whose parameter another assert of the test reads without being checked in the
@@ -366,6 +366,36 @@ def _pure_names(fd):
     return params if all(p in used for p in params) else None
 
 
+def _expected_index(fd):
+    """Which argument (0 or 1) of a pure two-argument comparison is the EXPECTED one, read
+    from its body: the one a range is built around (it meets a numeric literal in `*`, `/`,
+    `+` or `-`) or the one `approx` is given. ``None`` when the body does not say (neither
+    or both, a symmetric test like ``abs(a - b) < tol``)."""
+    params = [a.arg for a in fd.args.args]
+    found = set()
+    for x in ast.walk(fd):
+        if isinstance(x, ast.BinOp) and isinstance(
+            x.op, (ast.Mult, ast.Div, ast.Add, ast.Sub)
+        ):
+            for side, other in ((x.left, x.right), (x.right, x.left)):
+                if isinstance(side, ast.Name) and side.id in params and _lit(other):
+                    found.add(params.index(side.id))
+        elif (
+            isinstance(x, ast.Call)
+            and _fname(x) == "approx"
+            and x.args
+            and isinstance(x.args[0], ast.Name)
+            and x.args[0].id in params
+        ):
+            found.add(params.index(x.args[0].id))
+    return found.pop() if len(found) == 1 else None
+
+
+def _call(fn, ei, actual, expected):
+    """``fn`` called with its arguments in the helper's own order."""
+    return fn(actual, expected) if ei == 1 else fn(expected, actual)
+
+
 def _module_func(tree, name):
     found = [s for s in tree.body if isinstance(s, ast.FunctionDef) and s.name == name]
     return found[-1] if found else None
@@ -478,9 +508,15 @@ def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
         )
     fn = env[name]
     if _pure_names(fd) is not None:
-        base, factor = _factor(call.args[1])
+        ei = _expected_index(fd)
+        if ei is None:
+            raise Unread(
+                f"which argument of {name} is the expected one cannot be read from its body"
+            )
+        ai = 1 - ei
+        base, factor = _factor(call.args[ei])
         site = _resolve(base, fnode, item, tree, env)
-        actual = _num(ev(call.args[0]))
+        actual = _num(ev(call.args[ai]))
         cons = [(actual, factor)]
         for other in ast.walk(fnode):
             if (
@@ -493,10 +529,10 @@ def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
                 and not other.test.keywords
             ):
                 try:
-                    b2, f2 = _factor(other.test.args[1])
+                    b2, f2 = _factor(other.test.args[ei])
                     if _resolve(b2, fnode, item, tree, env)["key"] != site["key"]:
                         continue
-                    cons.append((_num(ev(other.test.args[0])), f2))
+                    cons.append((_num(ev(other.test.args[ai])), f2))
                 except Exception:
                     continue
         n = site["node"]
@@ -508,7 +544,9 @@ def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
         if not target and target != 0:
             raise Unread("zero factor")
         try:
-            text = _text_for(target, core, lambda x: all(fn(a, f * x) for a, f in cons))
+            text = _text_for(
+                target, core, lambda x: all(_call(fn, ei, a, f * x) for a, f in cons)
+            )
         except Unread:
             if len(cons) > 1:
                 raise Unread(
@@ -524,6 +562,11 @@ def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
         )
     p0, e_expr, hname = comp
     hfn = env[hname]
+    hei = _expected_index(_module_func(tree, hname))
+    if hei is None:
+        raise Unread(
+            f"which argument of {hname} is the expected one cannot be read from its body"
+        )
     env2 = dict(env)
     env2[p0] = ev(call.args[0])
     actuals = list(eval(compile(ast.Expression(e_expr), "<repin>", "eval"), env2))
@@ -542,7 +585,7 @@ def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
     edits = []
     for cell, raw in zip(cells, actuals, strict=True):
         act = _num(raw)
-        if hfn(act, ev(cell)):
+        if _call(hfn, hei, act, ev(cell)):
             continue
         lt = _lit(cell)
         if lt is None or cell.lineno != cell.end_lineno:
@@ -554,7 +597,7 @@ def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
             shared=shared,
         )
         core = _seg(lines, n).lstrip("+-")
-        text = _text_for(act, core, lambda x, act=act: hfn(act, x))
+        text = _text_for(act, core, lambda x, act=act: _call(hfn, hei, act, x))
         edits.append((site, act, text))
     if not edits:
         raise Unread("no element of the expected tuple fails")
@@ -733,7 +776,9 @@ def _unchecked(st, fnode, item, tree, env, ev, edits):
                         and not t.keywords
                     ):
                         raise Unread("other form")
-                    _num(ev(t.args[0]))
+                    fd = _module_func(tree, t.func.id)
+                    ei = _expected_index(fd) if fd is not None else None
+                    _num(ev(t.args[0 if ei is None else 1 - ei]))
                 except Exception:
                     raise Unread(
                         "another assert on this value was not checked "

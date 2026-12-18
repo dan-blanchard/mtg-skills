@@ -8,7 +8,9 @@ tolerance and gets enough digits; an exact ``== lit`` stays exact; ``lo <= v <= 
 its relative width around the new value (a centred ``c - w <= v <= c + w`` its width); the
 literal may sit in the assert or in the test's parametrize rows. Adds the marker as a
 trailing comment on each edited line. A literal shared with a case that passes, or that
-two cases want differently, a parametrize list another test function also reads, a helper's assert, a computed expected value, an unknown form:
+two cases want differently, a parametrize list another test function also reads, a row
+whose value a second assert reads that this round did not check, a helper whose body does
+not say which argument is the expected one, a computed expected value, an unknown form:
 LISTED (reason in the table), never guessed. ``--dry-run`` writes no test file.
 ``--rounds N`` re-runs the touched files to reach asserts behind a first failure. Run
 ``ruff format`` on the files afterwards. No network; an empty HOME and cache per run.

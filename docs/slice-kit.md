@@ -38,11 +38,14 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   real values, keeping each test's form; lists what it cannot; `--dry-run`, `--rounds N`. It
   runs the WORKTREE's own code (`<worktree>/mtg-utils/src` first on the path), never that of
   the checkout the kit runs from. It also reads `assert helper(actual, expected)` when the
-  helper is a module-level pure comparison of its two arguments (a range around the second,
-  `pytest.approx`, `math.isclose`), or a helper that applies one such to each pair of a
+  helper is a module-level pure comparison of its two arguments (a range built around one of them,
+  `pytest.approx`), or a helper that applies one such to each pair of a
   tuple (`all(h(v, e) for v, e in zip(...))`): the capture plugin re-evaluates the call's
   arguments in the failing frame (the test file is never edited to capture) and rewrites the
-  EXPECTED side, keeping the literal's decimals (more only if the helper's range then
+  EXPECTED side (which of the two arguments that is, first or second, is read from the helper's
+  body: the one its range is built around or `approx` is given; where the body does not say,
+  as in `abs(a - b) < tol`, the test is LISTED; an actual that is an inline literal is never
+  rewritten), keeping the literal's decimals (more only if the helper's range then
   rejects the actual): a literal in a parametrize row (a scalar, an element of a tuple by
   the subscript the call used, `hand[0]` or `hand[board]`, or, for a tuple helper, each
   failing element), or one parameter under a constant factor (`3 * p`, `p / 2`: the

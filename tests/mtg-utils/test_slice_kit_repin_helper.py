@@ -289,3 +289,39 @@ def test_other_form(unit):
     assert not done
     for name in ("test_later_local[2.0]", "test_other_form[2.0]"):
         assert "another assert on this value was not checked" in listed[name]
+
+
+def test_the_helpers_body_tells_which_argument_is_the_expected_one(tmp_path):
+    text = """
+import pytest
+
+
+def _rev(expected, got):
+    return expected * 0.99 < got < expected * 1.01
+
+
+def _same(a, b):
+    return abs(a - b) < 0.01
+
+
+@pytest.mark.parametrize("hand", [2.0])
+def test_first_is_expected(hand):
+    assert _rev(hand, 2.5)
+
+
+def test_inline_literals():
+    assert _rev(3.0, 2.5)
+
+
+def test_body_cannot_say():
+    assert _same(1.0, 2.0)
+"""
+    new, listed, _done = _run(tmp_path, text)
+    # the actual (second argument) is never rewritten; the expected one follows it
+    assert "assert _rev(hand, 2.5)" in new
+    assert f'parametrize("hand", [2.5])  # {MARK}' in new
+    assert f"assert _rev(2.5, 2.5)  # {MARK}" in new
+    assert (
+        "which argument of _same is the expected one" in listed["test_body_cannot_say"]
+    )
+    assert "assert _same(1.0, 2.0)" in new
