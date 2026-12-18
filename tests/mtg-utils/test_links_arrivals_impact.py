@@ -560,4 +560,5 @@ def test_nothing_reads_the_number():
         "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
+        "_analysis/links/protection_impact.py",
     ]
