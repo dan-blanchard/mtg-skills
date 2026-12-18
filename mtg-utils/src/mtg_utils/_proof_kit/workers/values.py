@@ -66,10 +66,11 @@ def figure_rows(readout) -> list[list]:
                     "; ".join(f.words),
                 ]
             )
-        if not fr.figures:
-            rows.extend(
-                [readout.board, fr.family, "", "", None, "", False, w] for w in fr.left
-            )
+        # the words the family leaves at 0, always (also beside a figure): a link that
+        # comes, goes or changes its word next to an unchanged figure must show
+        rows.extend(
+            [readout.board, fr.family, "", "", None, "", False, w] for w in fr.left
+        )
     return rows
 
 

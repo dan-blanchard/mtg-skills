@@ -566,6 +566,59 @@ def test_the_values_worker_writes_a_word_row_for_a_family_with_no_figure():
 
 
 @pytest.mark.parametrize(
+    ("name", "family", "word"),
+    [
+        # Arni Slays the Troll (the review's first) is not in the snapshot either:
+        # Ardent Electromancer shows the same one-shot-mana word beside a figure
+        ("Ardent Electromancer", "mana", "unsized: one-shot mana a permanent adds"),
+        ("Ice Out", "removal", "0"),
+        # Restless Cottage (the review's third) is not in the snapshot and
+        # build-card-snapshot needs the bulk and phase data: Abandoned Campground
+        # shows the same "the land drop" word beside a mana figure
+        ("Abandoned Campground", "mana", "the land drop"),
+    ],
+)
+def test_the_values_worker_keeps_a_left_at_0_word_beside_a_figure(name, family, word):
+    """The review's three cards: a family with a figure still writes its left-at-0
+    words (``FamilyReadout.left``), so a link that comes or goes beside an unchanged
+    figure shows in FAMILY VALUES."""
+    import importlib.util
+
+    from mtg_utils import testkit
+    from mtg_utils._analysis import value_readout as vr
+    from mtg_utils._analysis.links.impact import BOARDS as IM_BOARDS
+
+    path = kit_dump.HERE / "workers" / "values.py"
+    spec = importlib.util.spec_from_file_location("proof_kit_values_worker3", path)
+    assert spec is not None
+    assert spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    card = testkit.test_card(name)
+    seen = 0
+    for board in IM_BOARDS.values():
+        ro = vr.card_readout(card, board)
+        for fr in ro.families:
+            hit = [w for w in fr.left if w.startswith(word)]
+            if fr.family == family and hit and fr.figures:
+                seen += 1
+                rows = mod.figure_rows(ro)
+                assert [board.name, family, "", "", None, "", False, hit[0]] in [
+                    r for r in rows if r[1] == family
+                ]
+    assert seen, f"{name}: no board has a figure and the word {word!r} together"
+
+
+def test_family_values_a_word_that_comes_or_goes_beside_a_figure_is_a_change(tmp_path):
+    fig = _fig("mana", "made", 1.0)
+    a = make_dump(tmp_path / "a", family_values={CARDS[0]: [fig, _word("mana", "x")]})
+    b = make_dump(tmp_path / "b", family_values={CARDS[0]: [fig, _word("mana", "y")]})
+    c = make_dump(tmp_path / "c", family_values={CARDS[0]: [fig]})
+    assert "mana 1 cards, 0 cells (changed word 1)" in _fv_line(run_verdict(a, b))
+    assert "mana 1 cards, 0 cells (changed word 1)" in _fv_line(run_verdict(a, c))
+
+
+@pytest.mark.parametrize(
     ("change", "why"),
     [
         ({"done": False}, "b has no DONE (dump unfinished or failed)"),
