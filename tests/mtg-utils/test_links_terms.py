@@ -802,11 +802,11 @@ def test_the_link_families_read_the_record():
     counter, enter, graveyard, cost, protection and boost links (``links.life``,
     ``links.countering``, ``links.enters``, ``links.graveyard_moves``,
     ``links.cost_changes``, ``links.protection``: a protection's open
-    conditions; ``links.boosts``: a placement's record facts) read it as it is,
+    conditions; ``links.taps``: a tap's who-decides and conditions; ``links.boosts``: a placement's record facts) read it as it is,
     with no departure table; no other module imports it. By the import graph
     (module-level and lazy imports, type-checking ones too), the numbers
     (``impact``, ``mana_impact``, ``draw_impact``) and ``labels`` reach
-    ``terms`` and ``legacy`` only through those ten, and so does everything that reads a leave or body
+    ``terms`` and ``legacy`` only through those twelve (``legacy`` is the thirteenth reader), and so does everything that reads a leave or body
     link (``need_reads``, the lanes over ``labels``, the card reads). The
     tree store's key (``_card_ir.trees``' import closure) holds none of
     it."""
@@ -837,6 +837,7 @@ def test_the_link_families_read_the_record():
         "_analysis/links/life.py",
         "_analysis/links/mana.py",
         "_analysis/links/protection.py",
+        "_analysis/links/taps.py",
     }
 
     links = "mtg_utils._analysis.links"
