@@ -85,3 +85,20 @@ stays current at the cost of one line a moved name. The tools never run in CI on
 so their probes (`card`, `values`, `sample`, `tune-diff`, `measure template`) are proved by
 an argument-and-refusal test and by one run by hand against the real roots when they move.
 A merge gate fast path for a slice that touches nothing the dump reads is in the backlog.
+
+## Amendment (2026-12-18): narrow agent types, and the plan budget
+
+- **Agent types in the repo.** Measured: an agent with two tools starts at 55k tokens of
+  context; the general-purpose agent at 78k (tool and skill listings a builder never
+  uses). Three definitions live under `.claude/agents/` (`slice-builder` on Sonnet,
+  `slice-reviewer` and `slice-planner` on Opus), each with shell, read, edit and write
+  tools only and a few lines of standing instruction that point at `docs/dev/rules.md`.
+  `.gitignore` keeps ignoring the rest of `.claude/`. Agent types load when a session
+  starts, so a session begun before this change does not see them. The first agents
+  launched with them are measured and the floor reported.
+- **The plan budget.** A single work-order planner has cost 28 to 44 million token-reads
+  (112 to 150 turns at an average context of 250 to 294 thousand): the 20 million of the
+  decision above was not reachable for that job. The plan budget is 35 million until a
+  split (scope and formulas in one agent; the prototype and hand values in a second) has
+  been tried and measured against an estimate of 24 million.
+
