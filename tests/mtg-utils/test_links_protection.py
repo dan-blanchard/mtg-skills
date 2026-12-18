@@ -88,8 +88,9 @@ def test_a_printed_hexproof_creature_stops_its_opponents_aimed_answers():
 
 def test_an_equipment_protects_its_bearer_while_attached():
     """Swiftfoot Boots: "Equipped creature has hexproof and haste": hexproof for the
-    bearer (the haste is the boosts family's), lasting, a grant."""
-    (link,) = _links("Swiftfoot Boots")
+    bearer (the haste is the boosts family's), lasting, a grant; its equip (CR
+    702.6a) carries a mirror of it on the equip's unit (slice P2: ``mirrors``)."""
+    link, mirror = _links("Swiftfoot Boots")
     assert (link.verb, link.protects, link.lasting) == (
         "hexproof",
         "attached",
@@ -97,6 +98,11 @@ def test_an_equipment_protects_its_bearer_while_attached():
     )
     assert link.repeatable
     assert pr.link_word(link) == pr.A_GRANT
+    assert (mirror.mirrors, mirror.verb, mirror.delivery) == (
+        link.unit,
+        "hexproof",
+        "activated",
+    )
 
 
 def test_a_group_grant_and_the_card_itself_are_two_links():
@@ -186,17 +192,14 @@ def test_the_template_role_reads_are_unchanged_without_the_self_arm():
 
 
 def test_the_registry_sizes_a_bodys_own_keyword_and_words_the_rest():
-    """The protection row (slice P1): Avacyn's own indestructible is sized
-    (``links.protection_impact``), her grant to the others reads 0 with its word,
-    so the coverage rows list it by word."""
+    """The protection row (slices P1, P2): Avacyn's own indestructible and her
+    grant to the others are both sized (``links.protection_impact``); the mana
+    family's unit is the equips' INFO figure's."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
     assert fam.read is not None
-    assert fam.units == (fm.ANSWERS_STOPPED, fm.WIN_POINTS)
+    assert fam.units == (fm.ANSWERS_STOPPED, fm.WIN_POINTS, fm.MANA_WITH_A_USE)
     rows = fm.link_rows(fam, test_card("Avacyn, Angel of Hope"))
-    assert {(r["state"], r["why"]) for _l, r in rows} == {
-        ("sized", ""),
-        ("unsized", pr.A_GRANT),
-    }
+    assert [(r["state"], r["why"]) for _l, r in rows] == [("sized", "")] * 2
 
 
 def test_a_fog_shields_every_side_from_combat_damage_with_a_part_for_you():

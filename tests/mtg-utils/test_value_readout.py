@@ -21,7 +21,6 @@ from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import noncreature_impact as nc
-from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY
 from mtg_utils._tuner import TuneParams, tune
 from mtg_utils.hydrated_deck import HydratedDeck
@@ -404,15 +403,23 @@ def test_each_family_declares_its_units():
         "your creatures kept",
         "life points",
     )
-    assert units["protection"] == ("answers stopped", "points of win chance")
+    assert units["protection"] == (
+        "answers stopped",
+        "points of win chance",
+        "mana that had a use",
+    )
 
 
-def test_a_protection_grant_reads_no_figure_with_its_word():
-    """Slice P1 sizes a body's own keyword only: Swiftfoot Boots' grant to its
-    bearer holds no figure and the grants' word."""
+def test_a_protection_grant_reads_its_figures_by_part():
+    """Slice P2 sizes a grant to an Equipment's creature: Swiftfoot Boots' points
+    (stated), its second order and its equips' mana that had a use (INFO), no word
+    left."""
     fam = _family(_read("Swiftfoot Boots", LIMITED), "protection")
-    assert fam.figures == ()
-    assert fam.left == (pr.A_GRANT,)
+    parts = _parts(fam)
+    assert fam.left == ()
+    assert 1.5944 * 0.99 < parts["yours"].value < 1.5944 * 1.01
+    assert parts["yours"].status == "stated"
+    assert -0.6087 * 1.01 < parts["equips"].value < -0.6087 * 0.99
 
 
 def test_an_indestructible_creature_reads_its_kept_stay_by_part():

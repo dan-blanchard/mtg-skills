@@ -166,7 +166,7 @@ NONCREATURE_REMOVED = "permanents removed (noncreature)"
 WIN_POINTS = "points of win chance"
 #: The protection family's events (``links.protection``): the answers a protection
 #: stopped, beside its points of win chance and never added to them (the owner's
-#: decision 40). No figure yet: every protection number is unsized (decision 37).
+#: decision 40).
 ANSWERS_STOPPED = "answers stopped"
 #: The boost number's events beside its points: counters placed over a game, INFO
 #: (``boost_impact.Boosted.events``), never added to the points.
@@ -694,10 +694,13 @@ def _protection_inputs(card: dict, _link: ProtectionLink, board: Board) -> str:
 def _protection_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """The protected body's points (the card's sized links together), the busy
-    turns' split (stated) and the redirected answer (stated, at most 0) apart and
-    never netted (the owner's decision 38), and the answers stopped beside, in
-    their own unit, never added (decision 40)."""
+    """The protected body's points (the card's sized links together, its own
+    body's and its grants to others', slices P1 and P2), the busy turns' split
+    (stated) and the redirected answer (stated, at most 0) apart and never netted
+    (the owner's decision 38), the answers stopped beside, in their own unit,
+    never added (decision 40), and two INFO figures of the grants (slice P2): the
+    second order (stated, an upper end) and an Equipment's equips' mana that had a
+    use, spent (negative), where the boost number prices none."""
     got = pi.protected(card, board)
     return (
         Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
@@ -711,6 +714,20 @@ def _protection_read(
             ANSWERS_STOPPED,
             got.status or None,
             (pi.STOPS_INFO,),
+        ),
+        Figure(
+            "second order",
+            got.second,
+            WIN_POINTS,
+            pi.STATED if got.second else None,
+            (pi.SECOND_INFO,),
+        ),
+        Figure(
+            "equips",
+            -got.asked,
+            MANA_WITH_A_USE,
+            pi.STATED if got.asked else None,
+            (EQUIPS_INFO,),
         ),
     )
 
@@ -1003,11 +1020,13 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "protection",
-        units=(ANSWERS_STOPPED, WIN_POINTS),
+        units=(ANSWERS_STOPPED, WIN_POINTS, MANA_WITH_A_USE),
         built=lambda card, _side: pr.card_protection_links(card),
-        # every link is counted (slice P1): a lasting protective keyword on a
-        # creature card's own body sized on M-P1's cause shares, each other link
-        # read 0 with its word (``protection_impact.unsized_word``)
+        # every link is counted (slices P1, P2): a lasting protective keyword on
+        # a creature card's own body and a lasting grant to a group of yours, an
+        # Equipment's or an Aura's creature sized on M-P1's cause shares (an
+        # equip's mirror reads its static's worth, the card counting it once),
+        # each other link read 0 with its word (``protection_impact.unsized_word``)
         counted=lambda card, _side: pr.card_protection_links(card),
         value=_protection_value,
         status=lambda name, _link, _board: name,

@@ -899,9 +899,12 @@ def _attached_kind(card: dict) -> str:
     return EQUIPMENT if any(_moves_on(lk) for lk in card_boost_links(card)) else AURA
 
 
-def _attached_word(link: BoostLink, card: dict) -> str:
-    """Why an attached static or an attach reads 0, ``""`` where the number
-    sizes it (an attach: where it mirrors its card's statics)."""
+def bearer_word(link: BoostLink, card: dict) -> str:
+    """Why the creature an attached static or an attach reaches is unread
+    (a token's, another card's move, the card's own token, a creature that is
+    attached, no creature named, an opponent's), ``""`` where it is read: the
+    attached number's (slice B3) and the protection grants' (slice P2) one
+    test."""
     if link.token_unread:
         return link_word(link)
     if link.verb == _ATTACH_VERB and link.moves != _ITSELF:
@@ -915,6 +918,15 @@ def _attached_word(link: BoostLink, card: dict) -> str:
         return WHOM_UNREAD
     if link.side == "theirs":
         return OPPONENTS_BEARER
+    return ""
+
+
+def _attached_word(link: BoostLink, card: dict) -> str:
+    """Why an attached static or an attach reads 0, ``""`` where the number
+    sizes it (an attach: where it mirrors its card's statics)."""
+    word = bearer_word(link, card)
+    if word:
+        return word
     if link.verb == _ATTACH_VERB:
         return ""
     if _lowers(link) or _DEFENDER in folded_keywords(link):
@@ -1197,6 +1209,7 @@ __all__ = [
     "Boosted",
     "Part",
     "average_gain",
+    "bearer_word",
     "boost_inputs",
     "boosted",
     "cell_gain",

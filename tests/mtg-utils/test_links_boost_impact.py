@@ -201,4 +201,8 @@ def test_nothing_reads_the_number():
         if path.name != "boost_impact.py"
         and ("boost_impact" in path.read_text(encoding="utf-8"))
     )
-    assert readers == ["_analysis/links/families.py"]
+    assert readers == [
+        "_analysis/links/families.py",
+        "_analysis/links/protection.py",
+        "_analysis/links/protection_impact.py",
+    ]

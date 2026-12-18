@@ -67,6 +67,8 @@ from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import terms
+from mtg_utils._analysis.links.boost_impact import _moves_on
+from mtg_utils._analysis.links.boosts import boost_links
 from mtg_utils._analysis.links.countering import (
     WARD,
     CounteringLink,
@@ -291,6 +293,10 @@ class ProtectionLink:
     unit: str = ""
     #: printed on a face other than the card's front face
     back_face: bool = False
+    #: on an equip (CR 702.6a): the unit of the static whose grant to the creature
+    #: it is attached to this link copies (``boosts._bearer_copy``'s model: the
+    #: same facts on the equip's unit, counted once on the static); ``""`` otherwise
+    mirrors: str = ""
 
 
 # ── the facts one site gives ───────────────────────────────────────────────────
@@ -643,6 +649,35 @@ def _on_target(tree: ConceptTree, c: CounteringLink) -> ProtectionLink:
     return replace(link, aimed_by=aimed_by, lasting=lasting)
 
 
+def _equip_mirrors(
+    tree: ConceptTree, links: list[ProtectionLink]
+) -> list[ProtectionLink]:
+    """Each equip of the card itself (``boost_impact._moves_on``: an attach that
+    moves the card onto one creature of yours) carries every lasting grant of the
+    card to the creature it is attached to: a copy of the static's link on the
+    equip's ability and unit, its use facts the equip's (``mirrors``: the static's
+    unit; ``boosts._bearer_copy``'s model)."""
+    grants = [
+        lk for lk in links if lk.protects == "attached" and lk.lasting == "static"
+    ]
+    if not grants:
+        return []
+    return [
+        replace(
+            lk,
+            ability=eq.ability,
+            unit=eq.unit,
+            delivery=eq.delivery,
+            repeatable=eq.repeatable,
+            mana=eq.mana_in,
+            mirrors=lk.unit,
+        )
+        for eq in boost_links(tree)
+        if _moves_on(eq)
+        for lk in grants
+    ]
+
+
 def _tree_links(tree: ConceptTree) -> tuple[ProtectionLink, ...]:
     links = [
         *_keyword_links(tree),
@@ -651,7 +686,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ProtectionLink, ...]:
         *_save_links(tree),
         *_uncounterable_links(tree),
     ]
-    return tuple(links)
+    return (*links, *_equip_mirrors(tree, links))
 
 
 def protection_links(tree: ConceptTree) -> tuple[ProtectionLink, ...]:

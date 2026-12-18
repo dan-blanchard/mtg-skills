@@ -62,6 +62,36 @@ conditional self-grant, a face other than the front, a noncreature or an unread
 body, a save no cause share reads, and every kind ``links.protection`` already words
 (a grant, a one-shot, can't be countered, you, a parked clause).
 
+GRANTS TO OTHERS (slice P2, ADR-0070's amendment "the protection number: grants to
+others"; the owner's decisions 13, 14, 18, 24, 25, 32; G221): a lasting hexproof,
+shroud or indestructible grant (CR 702.11b, 702.18a, 702.12b) to a group of your
+creatures, to the creature an Equipment is attached to (CR 301.5c, 704.5n: it
+stays when its creature leaves) or to the creature an Aura enchants (CR 303.4c,
+704.5m: it leaves with it). Each is paired by unit with its boost static
+(``boosts``: who it reaches, its side, its narrowing). With ``s(k, j) = h(k, j)
+(1 - tau(k, j)) phi(k, j)`` the stopped departures per creature-turn at risk (the
+token row kept in the cell and never stopped, G221.2) and ``sbar(k)`` its at-risk
+weighted mean over the steps (pooled, stated):
+
+    group      sum_u w(u) n(u) g(u) E_mix[ sbar(k) stock(k, u+1) ]
+    Equipment  sum_u w(u) P1(u) g(u) E_board[ sbar(k) stock(k, u+1) ]
+    Aura       sum_a A(a) P1(a) E_board[ sum_j (S'_j - S_j) rent(k, a+j) R(a+j)/R(a) ]
+
+``w`` the source's turns out (the boost number's ``_profile``), ``n`` and the mix
+the group's reach (``boost_impact.group_reach``), ``P1`` one creature of yours out,
+``g(u) = R(u+1)/R(u)`` the game going on, ``S'`` the Aura's bearer's kept stay by
+the same step as the self part's (:func:`kept_step`, its steps from the Aura's
+cast); each times the static's delivered share (``life_impact.chance``). The first
+order: a kept creature is worth its unprotected future; the second order
+(``sbar phibar / (1 - phibar)``) is INFO, an upper end, never added. Split and
+stops as for the self part; the redirected answer on an Equipment's and an Aura's
+creature as for the self part (the board's spread), a group's unsized with its mark
+(G221.4). An equip carries a mirror link (``links.protection``), its value the
+static's, counted once; its equips' mana that had a use is INFO here only where the
+boost number prices none (G221.1). Brawl and Commander: own timing for the turns
+out, the count, the cast and the spread; the shares, mix, stocks and rents carried
+(G221.5). Every grant part is stated.
+
 Read by nothing: no lane, row, need page or swap reads it. This module holds no
 number but 0 and 1.
 """
@@ -70,13 +100,50 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import protection as pr
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
+from mtg_utils._analysis.links.boost_impact import (
+    _FLYING,
+    _NEITHER,
+    _REACH,
+    _STATIC_VERB,
+    _as_life,
+    _asked,
+    _attached_kind,
+    _count,
+    _kind,
+    _measured,
+    _moves_on,
+    _narrow_cells,
+    _profile,
+    _rent,
+    _size_of,
+    _turn_key,
+    bearer_word,
+    boost_inputs,
+    group_reach,
+)
+from mtg_utils._analysis.links.boosts import (
+    ATTACHED,
+    STATIC,
+    BoostLink,
+    card_boost_links,
+    folded_keywords,
+)
+from mtg_utils._analysis.links.boosts import link_word as boost_word
 from mtg_utils._analysis.links.creature_body import card_body
-from mtg_utils._analysis.links.impact import Board, arrival_profiles, printed_value
+from mtg_utils._analysis.links.impact import (
+    Board,
+    arrival_profiles,
+    printed_value,
+    stays_as,
+)
+from mtg_utils._analysis.links.life_impact import chance, input_status
 from mtg_utils._analysis.links.protection import ProtectionLink
 
 #: The number's units (``families.WIN_POINTS``, ``families.ANSWERS_STOPPED``).
@@ -94,6 +161,11 @@ STAY = "the copy's arrival and stay (the body family's)"
 RENTS = "the body's rents (the body family's)"
 SPREAD = "another creature of yours beside it, by turn (the board's spread)"
 SAME_WORTH = "the redirected answer takes a creature of the same worth"
+POOLED_STEPS = "the stopped share pooled over the creatures' steps (their ages)"
+FIRST_ORDER = "a kept creature is worth its unprotected future (first order)"
+EQUIPPED = "attached whenever a creature of yours is out (stated until M-E)"
+FRESH_BEARER = "the enchanted creature read as fresh at the Aura's cast"
+CAST = "the Aura's cast turns (the board's arrival)"
 
 # ── the words: why a link reads 0 ───────────────────────────────────────────────
 WARD = "ward or a becomes-target counter: ward's own slice (its row is provisional)"
@@ -103,6 +175,16 @@ BACK_FACE = "on a face other than the front: that face's body unread"
 NOT_READ = "a save on itself no measured cause share reads"
 NONCREATURE = "a noncreature's protected stay: unread"
 UNREAD_BODY = "an unread body: the body family's unread kind"
+GRANT_NOT_READ = (
+    "a grant no measured cause share reads: umbra armor, regeneration, a damage shield"
+)
+CONDITIONAL_GRANT = "a conditional grant: its condition unread"
+CHOSEN_GRANT = "a granted save on a chosen creature: the one-shots' slice (P3)"
+SPELL_GRANT = "a spell's grant: its set fixed as it resolves (CR 611.2c): P3's"
+NONCREATURE_GRANT = (
+    "a grant to noncreature permanents: a noncreature's protected stay: unread"
+)
+THEIRS_GRANT = "a grant to an opponent's creatures: theirs, unread"
 WORDS: tuple[str, ...] = (
     WARD,
     QUALITY,
@@ -111,6 +193,12 @@ WORDS: tuple[str, ...] = (
     NOT_READ,
     NONCREATURE,
     UNREAD_BODY,
+    GRANT_NOT_READ,
+    CONDITIONAL_GRANT,
+    CHOSEN_GRANT,
+    SPELL_GRANT,
+    NONCREATURE_GRANT,
+    THEIRS_GRANT,
 )
 
 # ── the marks ────────────────────────────────────────────────────────────────────
@@ -130,12 +218,31 @@ REDIRECT_INFO = (
     "stated: the redirected answer, its own part, never netted (decision 38)"
 )
 STOPS_INFO = "events: answers stopped, never added to the points"
+TOKENS_IN = (
+    "a grant reaches tokens: their departures with no candidate kept in the cell, "
+    "never stopped"
+)
+CREATURES_ONLY = "a group counts its creatures only: its noncreatures' stays unread"
+GROUP_REDIRECT = (
+    "the group's redirect: the creatures outside the group unread (unsized)"
+)
+EQUIPS_BOOSTS = "the equips' mana: the boost family's"
+UNDER_READ = (
+    "an Aura cast with no creature of yours out reads nothing for that cast (G217)"
+)
+SECOND_INFO = "stated: the second order, an upper end, never added to the points"
 
 #: The verbs whose stops the measured causes read.
 SIZED: frozenset[str] = frozenset(
     {"hexproof", "shroud", "untargetable", "indestructible"}
 )
 _WARDS: frozenset[str] = frozenset({"ward", "counter_on_target"})
+_TOKEN_OUT = {"attributed": "token_left_out", "split": "token_left_out_split"}
+_GROUP_WHO = "group"
+_BEARER_WHO = "bearer"
+_ATTACHED_GRANT = "attached"
+_SPELL = "spell"
+_INDESTRUCTIBLE = "indestructible"
 _SHROUD = "shroud"
 _ATTRIBUTED = "attributed"
 _SPLIT = "split"
@@ -183,6 +290,26 @@ class Protected:
     marks: tuple[str, ...] = ()
     inputs: tuple[tuple[str, str], ...] = ()
     unit: str = UNIT
+    #: the grants' second order (points, INFO, stated, never added)
+    second: float = 0.0
+    #: an Equipment's equips' mana that had a use, where the boost number prices
+    #: none (INFO, the mana family's unit, never added)
+    asked: float = 0.0
+
+
+@dataclass(frozen=True)
+class _Grant:
+    """One sized grant unit's parts (points, each apart), its answers stopped,
+    its second order and equips' mana (INFO), marks and inputs."""
+
+    yours: float
+    split: float
+    redirected: float
+    stops: float
+    second: float
+    asked: float
+    marks: tuple[str, ...]
+    inputs: tuple[tuple[str, str], ...]
 
 
 @dataclass(frozen=True)
@@ -198,6 +325,8 @@ class _Stay:
 def unsized_word(link: ProtectionLink, card: dict) -> str:
     """Why the number reads ``link`` at 0 (``""``: it is sized)."""
     word = pr.link_word(link)
+    if word == pr.A_GRANT:
+        return grant_word(link, card)
     if word != pr.OWN_BODY:
         return word
     if link.back_face:
@@ -213,6 +342,67 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
     body = card_body(card)
     if bp.kind_of(body) is None:
         return UNREAD_BODY if body.creature else NONCREATURE
+    return ""
+
+
+def _static_of(link: ProtectionLink) -> ProtectionLink:
+    """An equip's mirror read as the static it copies (its unit)."""
+    return replace(link, unit=link.mirrors, mirrors="")
+
+
+def _paired(link: ProtectionLink, card: dict) -> BoostLink | None:
+    """The card's boost static of the grant's unit that grants its keyword to a
+    group or to the creature it is attached to (who it reaches, its side, its
+    narrowing: the boost link's facts)."""
+    return next(
+        (
+            b
+            for b in card_boost_links(card)
+            if b.unit == link.unit
+            and b.verb == _STATIC_VERB
+            and b.held in (STATIC, ATTACHED)
+            and b.who in (_GROUP_WHO, _BEARER_WHO)
+            and link.verb in folded_keywords(b)
+        ),
+        None,
+    )
+
+
+def grant_word(link: ProtectionLink, card: dict) -> str:
+    """Why the number reads a lasting grant to another creature at 0 (``""``:
+    sized: a group of yours, an Equipment's or an Aura's creature)."""
+    if link.mirrors:
+        return grant_word(_static_of(link), card)
+    if link.back_face:
+        return BACK_FACE
+    if link.verb in _WARDS:
+        return WARD
+    if link.quality or link.verb == "protection":
+        return QUALITY
+    if link.verb not in SIZED or link.once:
+        return GRANT_NOT_READ
+    if link.conditional:
+        return CONDITIONAL_GRANT
+    if link.protects == "chosen":
+        return CHOSEN_GRANT
+    if stays_as(card) == _SPELL:
+        return SPELL_GRANT
+    b = _paired(link, card)
+    if b is None:
+        return bi.WHOM_UNREAD if link.protects == _ATTACHED_GRANT else NONCREATURE_GRANT
+    if link.protects == _ATTACHED_GRANT:
+        return bearer_word(b, card)
+    if b.side == "theirs":
+        return THEIRS_GRANT
+    if b.token_unread:
+        return boost_word(b)
+    narrowed = _narrow_cells(b)[1]
+    if narrowed:
+        return narrowed
+    if b.conditional:
+        return CONDITIONAL_GRANT
+    if b.granted:
+        return bi.GRANTED
     return ""
 
 
@@ -251,6 +441,15 @@ def shares(
     )
 
 
+def kept_step(
+    held: float, stays: float, leaves: float, kept: float
+) -> tuple[float, float]:
+    """One step of a protected stay: of ``held``, ``stays`` stays and ``leaves``
+    leaves, of which the share ``kept`` is stopped; (held after, saved)."""
+    saved = held * leaves * kept
+    return held * stays + saved, saved
+
+
 def kept_stay(card: dict, board: Board, phi: Sequence[float]) -> _Stay:
     """The copy's weights by own turn as built and on the protected stay (the
     module's formula), on the body family's board, and the answers stopped."""
@@ -268,9 +467,13 @@ def kept_stay(card: dict, board: Board, phi: Sequence[float]) -> _Stay:
                 held = out
             else:
                 ratio = out / before if before else 0.0
-                saved = held * max(0.0, 1 - ratio) * phi[min(turn - cast, len(phi)) - 1]
+                held, saved = kept_step(
+                    held,
+                    ratio,
+                    max(0.0, 1 - ratio),
+                    phi[min(turn - cast, len(phi)) - 1],
+                )
                 stops += saved * reach
-                held = held * ratio + saved
             before = out
             base[turn] = base.get(turn, 0.0) + weight
             kept[turn] = kept.get(turn, 0.0) + held * reach
@@ -300,18 +503,304 @@ def _redirected(card: dict, board: Board, stay: _Stay) -> float:
     )
 
 
-def _sized(card: dict) -> tuple[ProtectionLink, ...]:
-    return tuple(
-        link for link in pr.card_protection_links(card) if not unsized_word(link, card)
+# ── a grant to others (slice P2) ─────────────────────────────────────────────────
+def _rows(kind: str) -> tuple[Mapping[str, Any], ...]:
+    data = protection_inputs()
+    return tuple(data["shares"][kind][step] for step in data["meta"]["steps"])
+
+
+def _kinds() -> tuple[str, ...]:
+    return tuple(protection_inputs()["shares"])
+
+
+def _kept_shares(
+    links: Sequence[ProtectionLink], kind: str, reading: str, *, aimed: bool = False
+) -> tuple[float, ...]:
+    """``(1 - tau(k, j)) phi(k, j)`` by step: the stopped share of the whole cell,
+    the token row in it and never stopped (G221.2)."""
+    phi = shares(links, kind, reading, aimed=aimed)
+    tau = _TOKEN_OUT[reading]
+    return tuple((1 - row[tau]) * p for row, p in zip(_rows(kind), phi, strict=True))
+
+
+def _pooled(
+    links: Sequence[ProtectionLink], kind: str, reading: str, *, aimed: bool = False
+) -> float:
+    """``sbar(k)``: the stopped departures per creature-turn at risk, the steps
+    pooled by their at-risk creature-turns (stated: a group's creatures are of
+    every age)."""
+    rows = _rows(kind)
+    kept = _kept_shares(links, kind, reading, aimed=aimed)
+    return sum(
+        r["at_risk"] * r["h_dep"] * k for r, k in zip(rows, kept, strict=True)
+    ) / sum(r["at_risk"] for r in rows)
+
+
+def _second(links: Sequence[ProtectionLink], kind: str) -> float:
+    """``sbar phibar / (1 - phibar)``: the second order's factor, ``phibar`` the
+    stopped share of the departures pooled by departures (INFO)."""
+    rows = _rows(kind)
+    kept = _kept_shares(links, kind, _ATTRIBUTED)
+    phibar = sum(r["dep"] * k for r, k in zip(rows, kept, strict=True)) / sum(
+        r["dep"] for r in rows
+    )
+    if phibar >= 1:
+        return 0.0
+    return _pooled(links, kind, _ATTRIBUTED) * phibar / (1 - phibar)
+
+
+def _on_cell(cell: Mapping[str, Any], value: Mapping[str, float]) -> float:
+    """``E_cell[f]``: a mix cell's average of a value by body kind (flying and
+    neither by band, reach its one kind, the unread share 0)."""
+    total = 0.0
+    for fly in (_FLYING, _NEITHER):
+        for key, share in cell[fly].items():
+            if share:
+                total += float(share) * value[_kind(_size_of(key), fly)]
+    return total + float(cell[_REACH]) * value[_REACH]
+
+
+def _goes_on(board: Board, turn: int) -> float:
+    """``g(u)``: the share of games reaching own turn ``turn`` that reach the
+    next (0 past the board's last)."""
+    reaches = board.reaches
+    if turn + 1 >= len(reaches) or not reaches[turn]:
+        return 0.0
+    return reaches[turn + 1] / reaches[turn]
+
+
+def _first_order(
+    links: Sequence[ProtectionLink],
+    rows: Sequence[tuple[int, float, Mapping[str, Any], float]],
+) -> tuple[float, float, float, float, float]:
+    """(yours, split, redirected, stops, second) over ``rows`` of (own turn,
+    creatures protected that turn, their mix cell, the spread share): each kept
+    creature at its kind's stock from the next own turn."""
+    kinds = _kinds()
+    att = {k: _pooled(links, k, _ATTRIBUTED) for k in kinds}
+    spl = {k: _pooled(links, k, _SPLIT) for k in kinds}
+    aim = {k: _pooled(links, k, _SPLIT, aimed=True) for k in kinds}
+    sec = {k: _second(links, k) for k in kinds}
+    yours = split = redirected = stops = second = 0.0
+    for turn, x, cell, spread in rows:
+        worth = {k: stock(k, turn + 1) for k in kinds}
+        yours += x * _on_cell(cell, {k: att[k] * worth[k] for k in kinds})
+        split += x * _on_cell(cell, {k: spl[k] * worth[k] for k in kinds})
+        stops += x * _on_cell(cell, att)
+        second += x * _on_cell(cell, {k: sec[k] * worth[k] for k in kinds})
+        if spread:
+            redirected -= (
+                x * spread * _on_cell(cell, {k: aim[k] * worth[k] for k in kinds})
+            )
+    return yours, split - yours, redirected, stops, second
+
+
+def _bearer(
+    kind: str,
+    arrived: int,
+    kept: Sequence[float],
+    board: Board,
+    *,
+    spread: bool = False,
+) -> tuple[float, float]:
+    """An Aura's creature of ``kind`` from the Aura's cast on own turn ``arrived``:
+    (the rents its kept stay adds, the answers stopped), read as fresh, by the
+    self part's step (:func:`kept_step`) on M-P1's hazards; with ``spread``, each
+    turn times the share with another creature of yours (the redirect)."""
+    reaches = board.reaches
+    hazards = tuple(r["h_dep"] for r in _rows(kind))
+    held = base = 1.0
+    worth = stops = 0.0
+    for turn in range(arrived + 1, len(reaches)):
+        j = min(turn - arrived, len(kept)) - 1
+        h = hazards[j]
+        held, saved = kept_step(held, 1 - h, h, kept[j])
+        base, _saved = kept_step(base, 1 - h, h, 0.0)
+        share = reaches[turn] / reaches[arrived]
+        if spread:
+            share *= board.untapped_others(1, turn)
+        worth += (held - base) * _rent(kind, turn) * share
+        stops += saved * share
+    return worth, stops
+
+
+def _aura(
+    links: Sequence[ProtectionLink], card: dict, board: Board
+) -> tuple[float, float, float, float]:
+    """(yours, split, redirected, stops) of an Aura's grant: each arrived turn's
+    share (``arrival_rows``) with a creature of yours out, on the board-weighted
+    mix (G221.3)."""
+    kinds = _kinds()
+    att = {k: _kept_shares(links, k, _ATTRIBUTED) for k in kinds}
+    spl = {k: _kept_shares(links, k, _SPLIT) for k in kinds}
+    aim = {k: _kept_shares(links, k, _SPLIT, aimed=True) for k in kinds}
+    yours = split = redirected = stops = 0.0
+    for arrived, share in arrival_rows(card, board):
+        if not board.reaches[arrived]:
+            continue
+        x = share * _count(board, arrived)["p_at_least_1"]
+        cell = boost_inputs()["mix"]["board"][_turn_key(arrived)]
+        got = {k: _bearer(k, arrived, att[k], board) for k in kinds}
+        yours += x * _on_cell(cell, {k: got[k][0] for k in kinds})
+        stops += x * _on_cell(cell, {k: got[k][1] for k in kinds})
+        split += x * _on_cell(
+            cell, {k: _bearer(k, arrived, spl[k], board)[0] for k in kinds}
+        )
+        redirected -= x * _on_cell(
+            cell, {k: _bearer(k, arrived, aim[k], board, spread=True)[0] for k in kinds}
+        )
+    return yours, split - yours, redirected, stops
+
+
+def _equips_asked(
+    card: dict, board: Board, profile: tuple[tuple[int, float], ...]
+) -> float:
+    """The equips' mana that had a use (the boost number's ``_asked``, the
+    cheapest equip's): asked here only where the boost number prices none
+    (G221.1; :func:`_grant` marks which family counts it)."""
+    return min(
+        (
+            got
+            for e in card_boost_links(card)
+            if _moves_on(e) and (got := _asked(e, card, board, profile))
+        ),
+        default=0.0,
     )
 
 
-def link_protected(link: ProtectionLink, card: dict, board: Board) -> Part:
+def _grant(links: Sequence[ProtectionLink], card: dict, board: Board) -> _Grant:
+    """One sized grant unit's :class:`_Grant` on ``board`` (the module's grant
+    formulas)."""
+    b = _paired(links[0], card)
+    if b is None:  # never: a sized grant has its static (:func:`grant_word`)
+        return _Grant(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, (), ())
+    noted: list[str] = []
+    here = bp.board_status(board)
+    mix = MEASURED if _measured(board) else CARRIED
+    count = MEASURED if _measured(board) else STATED
+    shares_status = str(protection_inputs()["meta"]["boards"][board.name])
+    spread = here if here == MEASURED else STATED
+    marks = [TOKENS_IN, NEVER_STOPPED]
+    inputs: list[tuple[str, str]] = [(SHARES, shares_status)]
+    asked = second = 0.0
+    if links[0].protects == _ATTACHED_GRANT and _attached_kind(card) == bi.AURA:
+        yours, split, redirected, stops = _aura(links, card, board)
+        marks.append(UNDER_READ)
+        inputs += [
+            (CAST, spread),
+            (bi.COUNT, count),
+            (bi.MIX, mix),
+            (RENTS, here),
+            (bi.ON_AVERAGE, STATED),
+            (FRESH_BEARER, STATED),
+            (SPREAD, spread),
+            (SAME_WORTH, STATED),
+        ]
+    else:
+        profile, _once = _profile(b, card, board, noted)
+        if links[0].protects == _ATTACHED_GRANT:
+            rows = [
+                (
+                    turn,
+                    w * _count(board, turn)["p_at_least_1"] * _goes_on(board, turn),
+                    boost_inputs()["mix"]["board"][_turn_key(turn)],
+                    board.untapped_others(1, turn),
+                )
+                for turn, w in profile
+            ]
+            if bi.boosted(card, board).asked:
+                marks.append(EQUIPS_BOOSTS)
+            else:
+                asked = _equips_asked(card, board, profile)
+            if asked:
+                marks.append(bi.EQUIP_ASKED)
+            inputs += [
+                (bi.ON_AVERAGE, STATED),
+                (EQUIPPED, STATED),
+                (SPREAD, spread),
+                (SAME_WORTH, STATED),
+            ]
+            if asked:
+                inputs += [(bi.EQUIPS, STATED), (bi.EQUIP_PRICE, STATED)]
+        else:
+            rows = []
+            for turn, w in profile:
+                n, cell = group_reach(b, card, board, turn)
+                rows.append((turn, w * n * _goes_on(board, turn), cell, 0.0))
+            marks += [CREATURES_ONLY, GROUP_REDIRECT]
+        yours, split, redirected, stops, second = _first_order(links, rows)
+        inputs += [
+            (bi.COUNT, count),
+            (bi.MIX, mix),
+            (bi.STOCKS, here),
+            (POOLED_STEPS, STATED),
+            (FIRST_ORDER, STATED),
+        ]
+    share = chance(_as_life(b), note=noted.append)
+    if any(link.verb == _INDESTRUCTIBLE for link in links):
+        marks.append(COMBAT_READ)
+    if any(link.verb == _SHROUD for link in links):
+        marks.append(SHROUD_COST)
+    if b.side == "either":
+        marks.append(bi.EITHER)
+    if b.side == "each":
+        marks.append(bi.ANTHEM_THEIRS)
+    inputs += [(SPLIT, STATED)]
+    inputs += [
+        (name, input_status(name, board, _as_life(b)) or STATED)
+        for name in dict.fromkeys(noted)
+    ]
+    return _Grant(
+        yours=yours * share,
+        split=split * share,
+        redirected=redirected * share,
+        stops=stops * share,
+        second=second * share,
+        asked=asked,
+        marks=tuple(marks),
+        inputs=tuple(dict.fromkeys(inputs)),
+    )
+
+
+def _grant_units(card: dict) -> dict[str, tuple[ProtectionLink, ...]]:
+    """The card's sized grants by unit (an equip's mirror counted on its
+    static, never again)."""
+    units: dict[str, list[ProtectionLink]] = {}
+    for link in pr.card_protection_links(card):
+        if (
+            link.protects != "self"
+            and not link.mirrors
+            and not unsized_word(link, card)
+        ):
+            units.setdefault(link.unit, []).append(link)
+    return {unit: tuple(links) for unit, links in units.items()}
+
+
+def _sized(card: dict) -> tuple[ProtectionLink, ...]:
+    return tuple(
+        link
+        for link in pr.card_protection_links(card)
+        if link.protects == "self" and not unsized_word(link, card)
+    )
+
+
+def link_protected(
+    link: ProtectionLink,
+    card: dict,
+    board: Board,
+    grants: Mapping[str, _Grant] | None = None,
+) -> Part:
     """One link's :class:`Part` on ``board``: its points alone on the attributed
-    shares; 0 with its word where unsized."""
+    shares (a grant: its unit's, an equip's mirror its static's; ``grants`` the
+    card's sized grant units where already read); 0 with its word where
+    unsized."""
     word = unsized_word(link, card)
     if word:
         return Part(link.unit, link.ability, link.verb, word=word)
+    if link.protects != "self":
+        unit = link.mirrors or link.unit
+        got = (grants or {}).get(unit) or _grant(_grant_units(card)[unit], card, board)
+        return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
     kind = str(bp.kind_of(card_body(card)))
     stay = kept_stay(card, board, shares((link,), kind, _ATTRIBUTED))
     return Part(
@@ -328,8 +817,40 @@ def protected(card: dict, board: Board) -> Protected:
     links together, the split and redirected parts apart, the answers stopped
     beside, every link's :class:`Part`."""
     links = pr.card_protection_links(card)
-    parts = tuple(link_protected(link, card, board) for link in links)
+    grants = {
+        unit: _grant(unit_links, card, board)
+        for unit, unit_links in _grant_units(card).items()
+    }
+    parts = tuple(link_protected(link, card, board, grants) for link in links)
     words = tuple(dict.fromkeys(p.word for p in parts if p.word))
+    own = _protected_self(card, board, parts, words)
+    if not grants:
+        return own
+    return Protected(
+        yours=own.yours + sum(g.yours for g in grants.values()),
+        split=own.split + sum(g.split for g in grants.values()),
+        redirected=own.redirected + sum(g.redirected for g in grants.values()),
+        stops=own.stops + sum(g.stops for g in grants.values()),
+        status=STATED,
+        parts=parts,
+        words=words,
+        marks=tuple(
+            dict.fromkeys([*own.marks, *(m for g in grants.values() for m in g.marks)])
+        ),
+        inputs=tuple(
+            dict.fromkeys(
+                [*own.inputs, *(r for g in grants.values() for r in g.inputs)]
+            )
+        ),
+        second=sum(g.second for g in grants.values()),
+        asked=min((g.asked for g in grants.values() if g.asked), default=0.0),
+    )
+
+
+def _protected_self(
+    card: dict, board: Board, parts: tuple[Part, ...], words: tuple[str, ...]
+) -> Protected:
+    """The card's own body's part (slice P1): its sized links together."""
     sized = _sized(card)
     if not sized:
         return Protected(0.0, 0.0, 0.0, 0.0, "", parts, words)
@@ -369,7 +890,9 @@ __all__ = [
     "WORDS",
     "Part",
     "Protected",
+    "grant_word",
     "kept_stay",
+    "kept_step",
     "link_protected",
     "protected",
     "protection_inputs",

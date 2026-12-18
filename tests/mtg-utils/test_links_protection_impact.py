@@ -88,17 +88,19 @@ def test_a_bodys_keyword_rents_ride_on_the_protected_stay():
     """Avacyn, Angel of Hope (8/8 flying, vigilance, indestructible; "Other
     permanents you control have indestructible."): flying large, vigilance's rent
     on the kept stay; her grant to the others is the grants' slice, 0 with its word.
-    Sylvan Caryatid (0/3 defender, hexproof): defender's rent kept."""
+    Sylvan Caryatid (0/3 defender, hexproof): defender's rent kept. Her grant to
+    the others is its own part (slice P2, ``test_links_protection_grants.py``):
+    2.3247 on limited, added to hers."""
     avacyn = test_card("Avacyn, Angel of Hope")
     got = pi.protected(avacyn, LIMITED)
-    assert _between(got.yours, 3.2822)
-    assert _between(got.split, 0.2592)
+    assert _between(got.yours, 3.2822 + 2.3247)
+    assert _between(got.split, 0.2592 + 0.1003)
     assert _between(got.redirected, -1.6060)
-    assert _between(got.stops, 0.1636)
-    assert got.words == (pr.A_GRANT,)
-    by_word = {p.word: p.value for p in got.parts}
-    assert by_word[pr.A_GRANT] == 0
-    assert _between(by_word[""], 3.2822)
+    assert _between(got.stops, 0.1636 + 0.2535)
+    assert got.words == ()
+    by_unit = {p.unit.rpartition("|")[2]: p.value for p in got.parts}
+    assert _between(by_unit["kw:Indestructible"], 3.2822)
+    assert _between(by_unit["0"], 2.3247)
     caryatid = pi.protected(test_card("Sylvan Caryatid"), LIMITED)
     assert _between(caryatid.yours, 1.0052)
     assert _between(caryatid.redirected, -0.9067)
@@ -172,9 +174,10 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
         ("Monica Rambeau // Photon, Living Light", pi.BACK_FACE),
         ("The One Ring", pi.NONCREATURE),
         ("Adanto Vanguard", pr.ONE_SHOT),
-        ("Swiftfoot Boots", pr.A_GRANT),
     ],
 )
+# invariant: a body's own unsized links read 0 with their words as in slice P1 (the
+# grants' words are ``test_links_protection_grants.py``'s)
 def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word, board):
     got = pi.protected(test_card(name), board)
     assert got.yours == got.split == got.redirected == got.stops == 0
