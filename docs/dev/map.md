@@ -107,6 +107,12 @@ Shared machinery (each the ONE place):
 - `CardFamily(name, row, read, label, units)` :875 (whole-card number); `FAMILIES` :717,
   `CARD_FAMILIES` :1008; arrivals `_arrivals_value` :446, `_arrivals_read` :557; `card_row` :1203
   is the coverage row. A new number = ONE new row, same slice.
+- A card-level number is ONE `CardFamily` row (its `row` goes into `card_row` under its name; a
+  keyword row it answers is classed in `ability_classes`): `body` (`_body`, `_presence_read`) and
+  `ambush` (`_ambush` families.py:1334, `_ambush_read` :1351; the keyword row
+  `ability_classes._ambush_keyword` :632). The flash ambush `links/ambush_impact.py`:
+  `ambush(card, board)` :224, the population `ambush_row` :192, inputs `data/flash_ambush.json`
+  (`ambush_inputs` :123).
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.

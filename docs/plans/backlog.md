@@ -36,6 +36,19 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Fall from Favor, Tangle Kelp, Venarian Gold) is unsized (`CONDITIONAL_LOCK`) until an input says
   how often such a condition holds; the lock branch of `tap_impact.zero_word` never reads which side
   the bearer is on (Cocoon, an Aura for your own creature, reads 0 only by the condition's word).
+- **The flash line where a number already moves with it (G229.1)** (2026-12-18, the flash ambush).
+  Noncreature removal at instant speed and the counter as a flash creature enters (limited): at most
+  about 37 cards; a slice of its own (a census with `_at_instant_speed`'s flash arm and
+  `CounteringLink.flash` forced off, on limited and Brawl; TS1's placement on the Flash row). Until
+  then their Flash rows read the ambush's `NONCREATURE` / `COUNTED_KILL` / `COUNTER_LINK` words.
+- **The ambush's life kept overlaps a future one-shot protection or ability one-turn boost number**
+  (M-F check change 7: 13 / 30 MAIN card-sets): when either lands, read those cards' parts apart.
+- **Presence credits a flash creature that blocked and died the turn it arrived a stay it never had**
+  (M-F check change 10: generic arrival x stay; FDN 0.109 trap copies per seen): presence's slice.
+- **Two ambush corners no card tests**: `ambush_impact.STAR_BODY` (no legal flash creature has a star
+  body) and a back face's own Flash row (King T'Challa // Black Panther reads its front only): pin a
+  card when one appears, or delete the branch.
+
 - **Two leave words no played card reaches** (2026-12-18, the blink events' integration).
   Since the count of blinks reads every blink of your own permanents and every self-return to
   hand, `families.A_BLINK` ("a blink (no number yet)") and `families.BACK_TO_HAND` carry 0 rows
