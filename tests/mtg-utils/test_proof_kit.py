@@ -1434,6 +1434,7 @@ def test_a_scoring_run_refuses_to_overwrite_or_to_run_without_its_base(tmp_path)
         kit_score.Run(root, REPO, "quick", "../x", "HEAD", "N1")
 
 
+# invariant: the scan admits the slice kit and holds on the base; mutation: add `from mtg_utils import _proof_kit` to any production module and it fails
 def test_no_production_module_imports_the_kit():
     """The kit is audit-only: nothing but its two CLIs imports it."""
     src = REPO / "mtg-utils" / "src" / "mtg_utils"

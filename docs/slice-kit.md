@@ -89,7 +89,7 @@ slice declares it moves; empty means none); `scored` (a scoring run is needed); 
 
 ## The hard findings
 
-`pre-review` ends with exit 0, or with exit 3 and a first line `SEND BACK: ...` on:
+`pre-review` ends with exit 0 (2 when its census could not run), or with exit 3 and a first line `SEND BACK: ...` on:
 
 - (a) a new or changed test that still passes on the base's code. Changed means its parsed
   code differs (`ast.dump` of the function and of the module-level names it reads; comments,
