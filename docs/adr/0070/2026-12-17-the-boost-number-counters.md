@@ -183,3 +183,15 @@ Basri's Solidarity 3.80 (3.87); Triskelion 4.84 (6.81); Warden of the Grove 5.40
   The enters-with test is Gruul Spellbreaker's (riot).
 - The proof kit's facts dump does not yet hold the boost or protection links: more than a
   small change (`verdict.FACT_KEYS`, `KITHASH`), so it is a backlog entry of its own.
+
+## Merged (2026-12-17)
+
+- Reviewed independently, a fix round by a third agent, the round verified by the reviewer
+  ("merge after one text fix": applied). The coordinator's gate on `e48a6bc78`
+  (`impact/boost-number-b1/coordinator-gate-e48a6bc78.txt`): against main `5d69c7991`'s
+  baseline NUMBERS no card moved, LINK FACTS 0, need-read numbers none: nothing the tuner
+  reads moved, so no scoring run; CI's checks passed (17,723 and 3,023 tests).
+- COVERAGE (`proof-kit coverage --against` main's): 308 played nonland cards change class
+  (2.16% of play weight), 270 of them to covered (+1.71%), none from it; played nonland
+  cards covered by a number 44.1% of play weight (42.5% before), partly 43.5%, unread
+  10.7%. Every figure of this number is STATED.
