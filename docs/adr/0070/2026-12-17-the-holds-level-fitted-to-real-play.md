@@ -111,7 +111,7 @@ card), so the line falls by that cell's factor, 0.789, as Murder falls by 0.795.
 
 `census_any.sh` over every family: LIMITED 0 of 31,362 cells moved. On BRAWL and COMMANDER
 every family moves, alike on both boards (the factors are one table). Median new / old over the
-moved cells: arrivals 0.731 (126 cards), boosts 0.760 (598), card draw 0.774 (2,930), cost
+moved cells: arrivals 0.731 (126 cards), boosts 0.760 (598), card draw 0.774 (2,931 on Brawl, 2,932 on Commander), cost
 changes 0.774 (140), creature body 0.735 (254: the haste arrival attack only; body presence
 carries limited's total and does not move), graveyard 0.767 (238), life 0.774 (1,611), mana
 0.789 (1,086), removal 0.774 (2,741), tokens 0.760 (1,378). The largest falls are the mana
@@ -119,11 +119,17 @@ value 7+ creatures' (0.551: Craterhoof Behemoth's arrival attack, Old Gnawbone's
 removal); Vat of Rebirth's arrivals fall further (0.540) through its creature supply.
 
 Lands: 0 cells move, but for the removal arm of Midgar, City of Mako // Reactor Raid, a cast
-spell face (the removal 3 factor). Rises: 32 cells on 11 cards are nonland permanents of mana
+spell face (the removal 3 factor). Rises (|new| > |old|; 610 cells shrink toward 0 on negative values, life lost and taxes): 32 cells on 11 cards are nonland permanents of mana
 value 0 (other permanent 0's measured factor 1.052: Mox Opal, Everflowing Chalice, Mishra's
 Bauble ...), 2 cells are Hopeful Initiate's per-kind split on Commander.
+Hopeful Initiate on Commander: its "artifact creature" part rises x1.52 while its total falls
+x0.909 (on Brawl every part falls x0.760); one card read two ways suggests a reading switch, such
+as the count-once ceiling or a kind mix by turn. Not traced; a later slice should trace it.
 
-The rows the tuner reads (slice L's gate dump against this slice's quick dump, `crossings.txt`):
+The rows the tuner reads (slice L's gate dump against this slice's quick dump, `crossings.txt`).
+One line, set by the spell 2 cell, judges every class. Cheap creatures and permanents (c 0.84 to
+0.95) cross in, and five-to-seven-mana creatures (c 0.55 to 0.68) cross out. Hapatra joins at
+0.342 against the rounded 0.34.
 - `removal_line`, BRAWL: 12 played cards cross. Out: Vilis, Broker of Blood; Clive, Ifrit's
   Dominant; Demon of Loathing; Winnowing; The Tarrasque; Raphael, Fiendish Savior; Old Man
   Willow; Olivia's Attendants; Butcher of Malakir; Blaster Hulk; Aethersquall Ancient. In:
@@ -137,7 +143,9 @@ The rows the tuner reads (slice L's gate dump against this slice's quick dump, `
   Oil. The line falls by the 2-mana spell's factor (0.789) while a 5-to-7-mana creature's
   removal falls by 0.55 to 0.68.
 - `wipe_line`: no card crosses on either board (a fixed count; the two wipe-row changes against
-  main, Ashling the Pilgrim and Olivia's Wrath, are slice L's).
+  main, Ashling the Pilgrim and Olivia's Wrath, are slice L's). The over-full wipe row's test fixture counts Cyclonic Rift (0.596 events,
+overload a one-sided wipe) as a sweeper; a single-target kill would keep the fixture's sweeper
+count unchanged, so it is the fixture's taste, not a fault.
 
 The quick comparison against main's baseline (slices L and H together, `quick-verdict.txt`):
 lanes 0, link facts 0; tuner-read values move on the removal row (203 cards over the whole
@@ -146,7 +154,9 @@ Brawl's 380, as slice L).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-- Every figure is provisional until the slice's review re-derives it (c for creature 3:
+- Re-derived by the review (2026-12-18): c for creature 3, other 5 and spell 3; the Commander
+  multiply; Murder; both lines; 21 card values by hand; the script re-run to the same bytes
+  (c for creature 3:
   0.653856 / 0.86009 = 0.760218; Commander creature 3: 0.90126 x 0.760218 = 0.685154; one
   turn's per-turn share against `reaches`, Brawl creature 3 turn 6: 0.062034 / 0.809642 =
   0.0766; Murder on Brawl 0.686982 x 0.795470 = 0.546474; `impact/brawl-hold/hand_values.txt`).
@@ -154,6 +164,14 @@ Brawl's 380, as slice L).
   concessions; none is separable in Untapped's data, and the level is, if anything, high.
 - Commander's factors are a proxy (decision 33), never to be read where three opponents change
   the answer.
+- The factor is the measured share over the model's at BRAWL's length, applied to Commander's
+  longer row. It carries the never-cast share as a proportion, not the end share. Where Brawl's
+  gap is time (a slower hold a longer game relieves), Commander under-reads its level. Where it
+  is length-free (dead cards, tutored copies, concessions), the carry is neutral. The direction
+  is probably low on Commander, not sized.
+- The carry to Commander moves the never-cast share in proportion, not the end share: if part of
+  Brawl's gap to the model is TIME (a shorter game leaves less time to cast a seen card),
+  Commander's longer game closes some of it and these figures UNDER-read Commander.
 - Mana value 7+ cells hold cost-reduced cards, which the model reads at their printed cost.
   Untapped's "played" counts a copy put into play by any means: the measurement's definition,
   not checked here.
