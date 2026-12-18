@@ -77,7 +77,7 @@ Sized: Equipment 9 / 0.535% (Lightning Greaves 0.263, Swiftfoot Boots 0.195, Mit
 0.007), a narrowed group with a cell 2 (Knight Exemplar, Scion of Oona): 26 cards, 0.619%
 (Champion's Helm, 0.006%, is among them: offer 6). Coverage: Swiftfoot Boots and Lightning
 Greaves reach covered with the mirror; the other sized cards move unread to partly or stay
-partly (`coverage-summary.txt`).
+partly (the coverage move is the merge gate's, recorded in the "Merged" section).
 
 ### The hand examples
 
@@ -97,21 +97,30 @@ equal the prototype to 4 decimals (`proto_check.txt`: 90 rows, 0 differing); `ha
 4. The group's creatures are the entry-weighted mix, the bearer the board-weighted average
    creature (decision 32); a narrowing without a cell reads nothing.
 5. An Equipment is attached whenever a creature is out (stated until M-E); its equip mana is
-   counted in one family only.
+   counted in one family only. G217's F2 and F3 apply to the equips' mana P2 now prices
+   (an Equipment arriving with no creature pays no first equip; the printed equip cost);
+   Mithril Coat's own attach trigger is read as a free first equip though it targets only a
+   legendary creature.
 6. An Aura's bearer is read as fresh at its cast; G217's under-read (no creature out) applies.
 7. Tokens are protected and their unattributed departures never stopped (offer 2).
 8. The body worth is GROSS (P1's item 4); a group "other permanents" counts its creatures only,
    the noncreature part is the noncreature stay's word.
 9. Brawl and Commander: own timing, carried shares and worth (offer 5).
 10. Unsized with their words: the list above (ward on others waits for ward's own slice).
-11. Champion's Helm is sized though phase drops "as long as equipped creature is legendary"
-    (0.006%): read as unconditional; a misparsed-shape row is its own slice (backlog).
+11. Champion's Helm and Shield of the Oversoul are sized though phase drops their conditions
+    ("as long as equipped creature is legendary"; "as long as enchanted creature is green";
+    0.006% and under 0.001%): read as unconditional; a misparsed-shape row for each is its own
+    slice (backlog).
+12. Curator's Ward and Redemption Arc are read as protecting your own average creature.
+13. On Commander the source's own timing raises a grant that stays out (Swiftfoot Boots 1.76
+    against limited's 1.59; Asceticism 3.64 against 2.54) and lowers a late Aura (Alpha
+    Authority 1.08 against 1.17).
 
 ### Odd offers, as decided (G221)
 
 1a the equip's mirror link, counted once; 2a tokens kept in the cell, never stopped; 3a the
 Aura on P1's recursion from its cast; 4a a group's redirect unsized; 5a own timing, carried
-shares and worth; 6b Champion's Helm stays sized and disclosed (item 11), no `misparsed_shapes`
+shares and worth; 6b Champion's Helm (and Shield of the Oversoul) stays sized and disclosed (item 11), no `misparsed_shapes`
 row.
 
 ### Left out

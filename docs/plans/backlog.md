@@ -115,8 +115,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   7 / 6 / 0.056%; a grant no cause share reads (damage shields, umbra armor, regeneration)
   22 / 22 / 0.057%; a grant to noncreature permanents 5 / 5 / 0.033%; B2's `THIN` 6 / 6 /
   0.011%; B3's `OWN_BEARER` 1; a spell's grant 1; a chosen creature's grant 1. A group's
-  redirected answer is unbuilt. Champion's Helm is sized though phase drops "as long as
-  equipped creature is legendary" (0.006%): a `misparsed_shapes` row is its own slice. Words
+  redirected answer is unbuilt. Champion's Helm and Shield of the Oversoul are sized though
+  phase drops "as long as equipped creature is legendary" / "as long as enchanted creature is
+  green" (0.006%, under 0.001%): a `misparsed_shapes` row for each is its own slice. Padeem,
+  Consul of Innovation's word (`NONCREATURE_GRANT`, "a grant to noncreature permanents")
+  misnames "Artifacts you control", which reaches artifact creatures (the real reason: a type
+  group with no boost cell; Sterling Grove's "enchantments" likewise). The `CREATURES_ONLY`
+  mark is set on every group, even "Creatures you control" (Asceticism). `_moves_on` belongs
+  in `boosts.py`. Words
   with no snapshot card, untested: `THEIRS_GRANT`, B2's `THIN` and `GRANTED`, B3's
   `OWN_BEARER`, `CREATURE_OR_ATTACHED`, `OPPONENTS_BEARER`, a token-unread static.
 - **The protection number for a body's own keyword: what slice P1 left** (ADR-0070's
