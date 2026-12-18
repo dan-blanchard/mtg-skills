@@ -304,6 +304,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-17: [the boost links](0070/2026-12-17-the-boost-links.md)
 - 2026-12-17: [the protection links](0070/2026-12-17-the-protection-links.md)
 - 2026-12-17: [the boost number: +1/+1 counters](0070/2026-12-17-the-boost-number-counters.md)
+- 2026-12-17: [the boost number: anthems and lasting keyword grants](0070/2026-12-17-the-boost-number-anthems-and-keyword-grants.md)
 
 ## Consequences
 

@@ -144,3 +144,19 @@ Haste's arrival attack (offer 1), the opposing half, Auras and Equipment (B3), o
 
 1. A lasting reach grant is unsized with its own word, `REACH_GRANT`: granting reach moves every body into the single reach kind, whose rent covers all sizes, so the difference read size, not reach, a figure for something else (decision 13). Reach is no longer a kind `_grown_kind` moves a body to.
 2. A type lord's own value reads its type's share across all decks (see item 13 of BEFORE ANYTHING READS THIS NUMBER).
+
+## Merged (2026-12-17)
+
+- Built from a work order (`drafts/work-order-boosts-b2.md`: a planner's near-code and hand
+  values, a mechanical build), reviewed independently (nine faults: one formula, one card
+  reading, one test gap, six of text), a fix round by a third agent, verified by the
+  reviewer ("merge"). The coordinator's gate on `8913a8b67`
+  (`impact/boost-number-b2/coordinator-gate-8913a8b67.txt`): against main `659114e81`'s
+  baseline NUMBERS no card moved, LINK FACTS 0, lanes 0, need pages 0 on both boards:
+  nothing the tuner reads moved, so no scoring run; CI's checks passed (17,769 and 3,023
+  tests).
+- COVERAGE as the gate measured it, after the fix round (it supersedes the builder's
+  figures above): 116 played nonland cards change class (0.87% of play weight), 104 of
+  them to covered (+0.82%), none from it; played nonland cards covered by a number 45.0%
+  of play weight (44.1% before), partly 42.8%, unread 10.6%. Every figure of this number
+  is STATED.
