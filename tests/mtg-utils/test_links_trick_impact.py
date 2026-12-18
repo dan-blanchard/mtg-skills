@@ -167,6 +167,27 @@ def test_a_pump_with_a_keyword_reads_its_keyword_group(name, board, hand):
     assert _all_between(_read(name, board), hand)
 
 
+def test_a_conditional_rider_joins_no_band_sum():
+    """Groundswell (+2/+2, and +4/+4 more with a land entered this turn): the band
+    sums its unconditional links only (R-a): 2 + 2 = 4, band 3-4, so it reads R1|3-4
+    (0.087841 / 0.182015 / 0.352259 on limited, `data/trick_inputs.json`). Counting
+    the rider makes 4 + 8 = 12, band 7+ (thin), R1 pooled: damage 0.662425."""
+    got = _read("Groundswell", LIMITED)
+    assert _all_between(got, (0.087841, 0.182015, 0.352259))
+    assert {p.row for p in got.parts if p.row} == {"R1|3-4"}
+    assert all(tr.CONDITIONAL_RIDER in p.marks for p in got.parts if p.row)
+
+
+def test_a_conditional_keyword_joins_no_keyword_group():
+    """Built to Smash (+3/+3, trample only if the creature is an artifact): a
+    conditional keyword joins no group (R-a), so it reads R1 pooled: band 6 is 5-6,
+    thin (0.093017 / 0.201409 / 0.662425 on limited). Counting trample reads R2
+    evasion: damage 0.845866."""
+    assert _all_between(
+        _read("Built to Smash", LIMITED), (0.093017, 0.201409, 0.662425)
+    )
+
+
 @pytest.mark.parametrize(
     ("board", "hand"),
     [
