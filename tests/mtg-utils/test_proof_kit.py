@@ -1656,6 +1656,24 @@ def test_a_scoring_run_takes_the_one_scoring_lock(tmp_path, capsys):
         assert not _lock_is_held(kit_lock.lock_path(kit_lock.SCORE_LOCK))
 
 
+def test_brawl_set_takes_the_scoring_lock_for_its_whole_run(
+    tmp_path, capsys, monkeypatch
+):
+    from mtg_utils import precon_score
+
+    built: list[Path] = []
+    monkeypatch.setattr(
+        precon_score.kit_brawl, "build", lambda *a, **k: built.append(a[0]) or 0
+    )
+    argv = ["--root", str(tmp_path / "s"), "--wait", "0", "brawl-set", str(tmp_path)]
+    with kit_lock.held(kit_lock.lock_path(kit_lock.SCORE_LOCK), "a scoring run"):
+        assert _within(30, lambda: _cli(precon_score, argv)) == 2
+        assert "TIMED OUT" in capsys.readouterr().err
+    assert built == []  # nothing was built (or deleted) under the running run
+    assert _within(30, lambda: _cli(precon_score, argv)) == 0
+    assert len(built) == 1
+
+
 def test_the_lock_dir_is_the_accounts_real_cache_root(monkeypatch):
     monkeypatch.delenv(kit_lock.LOCK_DIR_ENV)
     assert kit_lock.lock_path("x").parent == _kit_guard.account_cache_root()

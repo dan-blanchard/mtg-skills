@@ -109,15 +109,20 @@ def _main(args: argparse.Namespace) -> None:
             sys.exit(subprocess.run(cmd, check=False).returncode)
         root = precon_score_root(args.root)
         if args.command == "brawl-set":
-            sys.exit(
-                kit_brawl.build(
-                    root,
-                    Path(args.folder).expanduser(),
-                    legality_violations,
-                    repo=repo,
-                    replace=args.replace,
+            with held(  # --replace deletes roots/brawl: never under a running scoring run
+                lock_path(SCORE_LOCK),
+                f"brawl-set (root {root})",
+                wait=args.wait,
+            ):
+                sys.exit(
+                    kit_brawl.build(
+                        root,
+                        Path(args.folder).expanduser(),
+                        legality_violations,
+                        repo=repo,
+                        replace=args.replace,
+                    )
                 )
-            )
         run = Run(
             root,
             repo,
