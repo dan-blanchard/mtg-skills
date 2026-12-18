@@ -1039,8 +1039,9 @@ class Board:
     timed_named: tuple[tuple[str, float], ...] = TIMED_NAMED
     timed_named_k: float = TIMED_NAMED_K
     #: When a card comes out (:class:`Arrival`): limited's measured table
-    #: (E29 v1.1), Brawl's and Commander's modelled ones (limited's hold
-    #: carried, stated; ``data/arrival.json``). On curve where none is set.
+    #: (E29 v1.1), Brawl's and Commander's modelled ones with their level
+    #: fitted to Historic Brawl's end-of-game share, limited's shape kept
+    #: (``data/arrival.json``). On curve where none is set.
     arrival: Arrival = ON_CURVE
     #: Limited's share of the COPIES of a creature (``creature|mv``) or of
     #: another permanent (``other|mv``), mana value 0..7 (7 for seven or
@@ -2161,11 +2162,13 @@ _BRAWL_LENGTH = board_length("brawl")
 
 BRAWL = Board(
     name="brawl",
-    # E29 v1.1's model re-run at Untapped's length (``brawl_length.py``):
-    # limited's hold carried, stated (the band, no hold to twice the hold,
-    # in ADR-0070)
+    # E29 v1.1's model re-run at Untapped's length (``brawl_length.py``),
+    # each row's level fitted to Untapped's Historic Brawl end-of-game
+    # share cast given seen (``brawl_hold.py``: one factor per kind and mana
+    # value, ``data/arrival.json``'s ``level`` block), limited's shape kept
     arrival=_arrival_of(
-        "brawl", "modelled at Untapped's length: limited's hold (stated)"
+        "brawl",
+        "fitted: end share measured on Historic Brawl, limited's shape carried",
     ),
     reaches=tuple(float(x) for x in _BRAWL_LENGTH["reaches"]),
     survives_creature=_BRAWL_SURVIVES_CREATURE,
@@ -2255,9 +2258,14 @@ BRAWL = Board(
 #: the decks are precons. The other narrowing shares are limited's.
 COMMANDER = Board(
     name="commander",
-    # E29 v1.1, modelled: limited's hold carried, stated (the band, no hold
-    # to twice the hold, in ADR-0070)
-    arrival=_arrival_of("commander", "modelled: limited's hold (stated)"),
+    # E29 v1.1, modelled at the engine's length, each row times Historic
+    # Brawl's fitted factor for its kind and mana value (``brawl_hold.py``):
+    # carried, the owner's decision 33's proxy; never Brawl's rows
+    arrival=_arrival_of(
+        "commander",
+        "fitted: Historic Brawl's level carried (decision 33), limited's shape,"
+        " the engine's length",
+    ),
     reaches=(
         *(1.0, 1.0, 1.0, 0.999, 0.999, 0.999, 0.978, 0.924, 0.835, 0.702, 0.588),
         *(0.459, 0.332, 0.229, 0.151, 0.102, 0.072, 0.052, 0.032, 0.022, 0.013),
