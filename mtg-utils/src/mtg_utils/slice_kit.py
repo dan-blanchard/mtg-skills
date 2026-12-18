@@ -53,7 +53,7 @@ from mtg_utils._slice_kit import tune_diff as tune_diff_mod
 from mtg_utils._slice_kit.measure import compare as compare_mod
 from mtg_utils._slice_kit.measure import lint_sql as lint_mod
 from mtg_utils._slice_kit.measure import twice as twice_mod
-from mtg_utils._slice_kit.roots import KitError
+from mtg_utils._slice_kit.roots import KitError, StepFailed
 
 TEMPLATE = Path(__file__).resolve().parent / "_slice_kit" / "measure" / "template.py"
 
@@ -428,7 +428,8 @@ def parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "merge",
-        help="the guarded merge: fast-forward main, push, land (only a passed gate)",
+        help="the guarded merge: fast-forward main, push, land (only a passed gate); "
+        "exit 0 done, 1 a step failed after main changed, 2 refused (nothing changed)",
     )
     p.add_argument("head", help="the gated head")
     p.add_argument("outputs", help="the folder holding gate-<head>.json")
@@ -467,7 +468,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
     try:
         code = args.func(args)
-    except KitError as exc:
+    except StepFailed as exc:  # a step failed after main was changed (merge)
+        print(exc, file=sys.stderr)
+        code = 1
+    except KitError as exc:  # a refusal: nothing was changed
         print(exc, file=sys.stderr)
         code = 2
     sys.exit(code)

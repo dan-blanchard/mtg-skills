@@ -27,6 +27,10 @@ class KitError(Exception):
     """A refusal or a missing input: the message is the one line printed."""
 
 
+class StepFailed(KitError):  # noqa: N818
+    """A step failed AFTER main was changed: the command exits 1, not 2 (a refusal)."""
+
+
 def need(given: str | Path | None, env: str, option: str, what: str) -> Path:
     """``given``, else ``$env``; else a one-line refusal naming both."""
     raw = given or os.environ.get(env)

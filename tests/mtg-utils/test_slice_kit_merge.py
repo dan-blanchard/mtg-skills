@@ -12,7 +12,7 @@ import pytest
 
 from mtg_utils import slice_kit
 from mtg_utils._slice_kit import merge
-from mtg_utils._slice_kit.roots import KitError
+from mtg_utils._slice_kit.roots import KitError, StepFailed
 
 FAKE_LAND = [
     sys.executable,
@@ -186,6 +186,7 @@ def test_a_failure_after_the_merge_exits_with_the_step_and_the_state(tmp_path):
     ):
         t.run()
     assert git(t.main, "rev-parse", "main") == t.tip
+    assert not (t.out / "land.txt").exists()
 
 
 def test_the_command_exits_2_with_one_line_on_a_refusal(tmp_path, capsys):
@@ -273,3 +274,24 @@ def test_the_tip_is_resolved_once_a_commit_made_mid_run_does_not_ride_in(
     assert moved
     assert git(s.main, "rev-parse", "main") == s.tip
     assert git(s.origin, "rev-parse", "main") == s.tip
+
+
+def test_the_command_exits_1_when_a_step_fails_after_the_merge_began(tmp_path, capsys):
+    s = Setup(tmp_path)
+    shutil.rmtree(s.origin)  # the push will fail, after main was fast-forwarded
+    with pytest.raises(SystemExit) as e:
+        slice_kit.main(["merge", s.head, str(s.out), "slice", "--main", str(s.main)])
+    assert e.value.code == 1
+    err = capsys.readouterr().err
+    assert "FAILED at push" in err
+    assert "merged locally but NOT pushed" in err
+    assert git(s.main, "rev-parse", "main") == s.tip
+
+
+def test_a_step_failure_is_its_own_error_and_a_refusal_is_not(tmp_path):
+    s = Setup(tmp_path)
+    with pytest.raises(StepFailed):
+        s.run(land=FAILING_LAND)
+    with pytest.raises(KitError) as e:
+        Setup(tmp_path / "two", gate={"ok": False}).run()
+    assert not isinstance(e.value, StepFailed)

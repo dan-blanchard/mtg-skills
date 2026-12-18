@@ -2,13 +2,16 @@
 
 ``merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...] [--main <checkout>]``
 REFUSES (exit 2, one line, nothing changed) unless ``<outputs-dir>/gate-<gated-head>.json``
-exists and says the merge gate passed (``ok`` true, ``exit`` 0, no ``failed_step``), main's
-checkout is on ``main`` and clean, ``<branch>`` contains the gated head, ``<branch>``'s
-tip differs from the gated head ONLY under ``docs/`` and in ``CLAUDE.md`` (the merge
-text), and main fast-forwards to it. Then, in order: fast-forward main, push ``origin
-main`` (never forced), ``proof-kit land`` with the ``--remove`` list. Each step's last
-line is printed; a step that fails AFTER the merge exits 1 naming the step and saying
-what state main is left in. It never deletes a branch.
+exists, names the same commit in its own ``head`` and says the merge gate passed (``ok``
+true, ``exit`` 0, no ``failed_step``); main's checkout is on ``main`` and clean;
+``<branch>`` (read to one sha, once) contains the gated head; the tip differs from the
+gated head ONLY in the file ``CLAUDE.md`` and in ``*.md`` files under ``docs/`` (the
+merge text; a rename counts as a delete and an add); and main fast-forwards to it. Then,
+in order: fast-forward main to that sha, push ``origin main`` (never forced), ``sync``,
+``proof-kit land`` with the ``--remove`` list. Each step's last line is printed. A step
+that fails AFTER the merge began raises ``StepFailed``: exit 1, naming the step and the
+state main is left in. Exit 0: done; 1: failed after main changed; 2: refused. It never
+deletes a branch.
 (2026-12-18: a slice whose gate had failed was pushed; this is the guard.)
 """
 
@@ -20,7 +23,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from mtg_utils._slice_kit import gitutil
-from mtg_utils._slice_kit.roots import KitError
+from mtg_utils._slice_kit.roots import KitError, StepFailed
 
 LAND = ("uv", "run", "proof-kit", "land")
 SYNC = ("uv", "sync", "-q")
@@ -120,7 +123,7 @@ def merge(
         )
         say(f"{name}: {_last_line(r.stdout + chr(10) + r.stderr)}")
         if r.returncode:
-            raise KitError(f"FAILED at {name} (exit {r.returncode}): {state}")
+            raise StepFailed(f"FAILED at {name} (exit {r.returncode}): {state}")
 
     step(
         "merge",
