@@ -1,0 +1,297 @@
+{
+  "commanders": [
+    {
+      "name": "The Lord of the Eagles",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Island",
+      "quantity": 30
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "quantity": 1
+    },
+    {
+      "name": "Mystic Sanctuary",
+      "quantity": 1
+    },
+    {
+      "name": "Agna Qel'a",
+      "quantity": 1
+    },
+    {
+      "name": "Faerie Seer",
+      "quantity": 1
+    },
+    {
+      "name": "Rescue, Pepper Potts",
+      "quantity": 1
+    },
+    {
+      "name": "Spectral Sailor",
+      "quantity": 1
+    },
+    {
+      "name": "Fear of Isolation",
+      "quantity": 1
+    },
+    {
+      "name": "Siren Stormtamer",
+      "quantity": 1
+    },
+    {
+      "name": "Illvoi Galeblade",
+      "quantity": 1
+    },
+    {
+      "name": "Stormchaser Drake",
+      "quantity": 1
+    },
+    {
+      "name": "Faerie Mastermind",
+      "quantity": 1
+    },
+    {
+      "name": "Sleep-Cursed Faerie",
+      "quantity": 1
+    },
+    {
+      "name": "Malcolm, Alluring Scoundrel",
+      "quantity": 1
+    },
+    {
+      "name": "Warkite Marauder",
+      "quantity": 1
+    },
+    {
+      "name": "Spectral Adversary",
+      "quantity": 1
+    },
+    {
+      "name": "Wan Shi Tong, Librarian",
+      "quantity": 1
+    },
+    {
+      "name": "The Wondrous Wasp",
+      "quantity": 1
+    },
+    {
+      "name": "Plumecreed Escort",
+      "quantity": 1
+    },
+    {
+      "name": "Mischievous Mystic",
+      "quantity": 1
+    },
+    {
+      "name": "Il Mheg Pixie",
+      "quantity": 1
+    },
+    {
+      "name": "Hypnotic Sprite",
+      "quantity": 1
+    },
+    {
+      "name": "Galathul Galecaller",
+      "quantity": 1
+    },
+    {
+      "name": "Brazen Borrower",
+      "quantity": 1
+    },
+    {
+      "name": "Tempest Djinn",
+      "quantity": 1
+    },
+    {
+      "name": "Kitesail Larcenist",
+      "quantity": 1
+    },
+    {
+      "name": "Warden of Evos Isle",
+      "quantity": 1
+    },
+    {
+      "name": "Glen Elendra Guardian",
+      "quantity": 1
+    },
+    {
+      "name": "Pestermite",
+      "quantity": 1
+    },
+    {
+      "name": "Skycoach Conductor",
+      "quantity": 1
+    },
+    {
+      "name": "Harbinger of the Seas",
+      "quantity": 1
+    },
+    {
+      "name": "Subtlety",
+      "quantity": 1
+    },
+    {
+      "name": "Threnody Singer",
+      "quantity": 1
+    },
+    {
+      "name": "Sphinx of Forgotten Lore",
+      "quantity": 1
+    },
+    {
+      "name": "High Fae Trickster",
+      "quantity": 1
+    },
+    {
+      "name": "Talion's Throneguard",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Will",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Negation",
+      "quantity": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "quantity": 1
+    },
+    {
+      "name": "Daze",
+      "quantity": 1
+    },
+    {
+      "name": "Force Spike",
+      "quantity": 1
+    },
+    {
+      "name": "Spell Pierce",
+      "quantity": 1
+    },
+    {
+      "name": "Spell Snare",
+      "quantity": 1
+    },
+    {
+      "name": "Stern Scolding",
+      "quantity": 1
+    },
+    {
+      "name": "Counterspell",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Drain",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Leak",
+      "quantity": 1
+    },
+    {
+      "name": "Lofty Denial",
+      "quantity": 1
+    },
+    {
+      "name": "Remand",
+      "quantity": 1
+    },
+    {
+      "name": "Jwari Disruption",
+      "quantity": 1
+    },
+    {
+      "name": "Wash Away",
+      "quantity": 1
+    },
+    {
+      "name": "Eaten by Piranhas",
+      "quantity": 1
+    },
+    {
+      "name": "Into the Flood Maw",
+      "quantity": 1
+    },
+    {
+      "name": "Fading Hope",
+      "quantity": 1
+    },
+    {
+      "name": "Sink into Stupor",
+      "quantity": 1
+    },
+    {
+      "name": "Cyclonic Rift",
+      "quantity": 1
+    },
+    {
+      "name": "Witness Protection",
+      "quantity": 1
+    },
+    {
+      "name": "Unable to Scream",
+      "quantity": 1
+    },
+    {
+      "name": "Slip Out the Back",
+      "quantity": 1
+    },
+    {
+      "name": "Consider",
+      "quantity": 1
+    },
+    {
+      "name": "Preordain",
+      "quantity": 1
+    },
+    {
+      "name": "Ponder",
+      "quantity": 1
+    },
+    {
+      "name": "Winged Words",
+      "quantity": 1
+    },
+    {
+      "name": "Curious Obsession",
+      "quantity": 1
+    },
+    {
+      "name": "Disruptor Flute",
+      "quantity": 1
+    },
+    {
+      "name": "L\u00f3rien Revealed",
+      "quantity": 1
+    },
+    {
+      "name": "Favorable Winds",
+      "quantity": 1
+    },
+    {
+      "name": "Chrome Mox",
+      "quantity": 1
+    },
+    {
+      "name": "Dive Down",
+      "quantity": 1
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0,
+  "format": "competitive_brawl",
+  "sideboard_size": 0,
+  "deck_size": 100
+}

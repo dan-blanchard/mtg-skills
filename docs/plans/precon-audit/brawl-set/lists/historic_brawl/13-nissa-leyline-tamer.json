@@ -1,0 +1,411 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Nissa, Leyline Tamer",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Crucible of Worlds",
+      "quantity": 1
+    },
+    {
+      "name": "Wrath of God",
+      "quantity": 1
+    },
+    {
+      "name": "Fatal Push",
+      "quantity": 1
+    },
+    {
+      "name": "Plains",
+      "quantity": 1
+    },
+    {
+      "name": "Island",
+      "quantity": 1
+    },
+    {
+      "name": "Swamp",
+      "quantity": 1
+    },
+    {
+      "name": "Counterspell",
+      "quantity": 1
+    },
+    {
+      "name": "Mountain",
+      "quantity": 1
+    },
+    {
+      "name": "Lightning Bolt",
+      "quantity": 1
+    },
+    {
+      "name": "Dragonskull Summit",
+      "quantity": 1
+    },
+    {
+      "name": "Day of Judgment",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Progress",
+      "quantity": 1
+    },
+    {
+      "name": "Damnation",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "quantity": 1
+    },
+    {
+      "name": "Brainstorm",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "quantity": 1
+    },
+    {
+      "name": "Dimir Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Boros Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Izzet Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Orzhov Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Rakdos Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Worn Powerstone",
+      "quantity": 1
+    },
+    {
+      "name": "Coalition Relic",
+      "quantity": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "quantity": 1
+    },
+    {
+      "name": "Azorius Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Blood Crypt",
+      "quantity": 1
+    },
+    {
+      "name": "Steam Vents",
+      "quantity": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "quantity": 1
+    },
+    {
+      "name": "Glacial Fortress",
+      "quantity": 1
+    },
+    {
+      "name": "Drowned Catacomb",
+      "quantity": 1
+    },
+    {
+      "name": "Go for the Throat",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Dominance",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Indulgence",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Elesh Norn, Grand Cenobite",
+      "quantity": 1
+    },
+    {
+      "name": "Jin-Gitaxias, Core Augur",
+      "quantity": 1
+    },
+    {
+      "name": "Watery Grave",
+      "quantity": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Isolated Chapel",
+      "quantity": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "quantity": 1
+    },
+    {
+      "name": "Sulfur Falls",
+      "quantity": 1
+    },
+    {
+      "name": "Avacyn, Angel of Hope",
+      "quantity": 1
+    },
+    {
+      "name": "Supreme Verdict",
+      "quantity": 1
+    },
+    {
+      "name": "Toxic Deluge",
+      "quantity": 1
+    },
+    {
+      "name": "Hedron Archive",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Ruinous Ultimatum",
+      "quantity": 1
+    },
+    {
+      "name": "Whirlwind of Thought",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Creativity",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Vista",
+      "quantity": 1
+    },
+    {
+      "name": "Serra's Emissary",
+      "quantity": 1
+    },
+    {
+      "name": "Damn",
+      "quantity": 1
+    },
+    {
+      "name": "Fateful Absence",
+      "quantity": 1
+    },
+    {
+      "name": "Memory Deluge",
+      "quantity": 1
+    },
+    {
+      "name": "Deserted Beach",
+      "quantity": 1
+    },
+    {
+      "name": "Haunted Ridge",
+      "quantity": 1
+    },
+    {
+      "name": "Shipwreck Marsh",
+      "quantity": 1
+    },
+    {
+      "name": "Shattered Sanctum",
+      "quantity": 1
+    },
+    {
+      "name": "Stormcarved Coast",
+      "quantity": 1
+    },
+    {
+      "name": "Sundown Pass",
+      "quantity": 1
+    },
+    {
+      "name": "Big Score",
+      "quantity": 1
+    },
+    {
+      "name": "Black Market Connections",
+      "quantity": 1
+    },
+    {
+      "name": "Sheoldred's Edict",
+      "quantity": 1
+    },
+    {
+      "name": "The One Ring",
+      "quantity": 1
+    },
+    {
+      "name": "Get Lost",
+      "quantity": 1
+    },
+    {
+      "name": "Bitter Triumph",
+      "quantity": 1
+    },
+    {
+      "name": "Valgavoth, Terror Eater",
+      "quantity": 1
+    },
+    {
+      "name": "Blazemire Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Floodfarm Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Gloomlake Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Stock Up",
+      "quantity": 1
+    },
+    {
+      "name": "Bleachbone Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Riverpyre Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Sunbillow Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Jeskai Revelation",
+      "quantity": 1
+    },
+    {
+      "name": "Summon: Bahamut",
+      "quantity": 1
+    },
+    {
+      "name": "White Auracite",
+      "quantity": 1
+    },
+    {
+      "name": "Absolute Virtue",
+      "quantity": 1
+    },
+    {
+      "name": "Weather Maker",
+      "quantity": 1
+    },
+    {
+      "name": "Improvisation Capstone",
+      "quantity": 1
+    },
+    {
+      "name": "Tablet of Discovery",
+      "quantity": 1
+    },
+    {
+      "name": "Relic of Sauron",
+      "quantity": 1
+    },
+    {
+      "name": "Call Forth the Tempest",
+      "quantity": 1
+    },
+    {
+      "name": "The Mind Stone",
+      "quantity": 1
+    },
+    {
+      "name": "Galactus, Devourer of Worlds",
+      "quantity": 1
+    },
+    {
+      "name": "Avacyn, Angel of Horror",
+      "quantity": 1
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

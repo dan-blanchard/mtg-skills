@@ -1,0 +1,421 @@
+{
+ "commanders": [
+  {
+   "name": "Namor the Sub-Mariner",
+   "quantity": 1,
+   "set": "msh",
+   "collector_number": "69"
+  }
+ ],
+ "cards": [
+  {
+   "name": "Island",
+   "quantity": 33,
+   "set": "fin",
+   "collector_number": "298"
+  },
+  {
+   "name": "Spell Pierce",
+   "quantity": 1,
+   "set": "soa",
+   "collector_number": "23"
+  },
+  {
+   "name": "Brainstorm",
+   "quantity": 1,
+   "set": "sta",
+   "collector_number": "13"
+  },
+  {
+   "name": "Cryoshatter",
+   "quantity": 1,
+   "set": "eoe",
+   "collector_number": "53"
+  },
+  {
+   "name": "Mox Amber",
+   "quantity": 1,
+   "set": "brr",
+   "collector_number": "35"
+  },
+  {
+   "name": "Commander's Plate",
+   "quantity": 1,
+   "set": "tmc",
+   "collector_number": "135"
+  },
+  {
+   "name": "Dawn-Blessed Pennant",
+   "quantity": 1,
+   "set": "ecl",
+   "collector_number": "254"
+  },
+  {
+   "name": "Cavern of Souls",
+   "quantity": 1,
+   "set": "lci",
+   "collector_number": "269"
+  },
+  {
+   "name": "Patchwork Banner",
+   "quantity": 1,
+   "set": "blb",
+   "collector_number": "247"
+  },
+  {
+   "name": "Harmonized Trio",
+   "quantity": 1,
+   "set": "sos",
+   "collector_number": "52"
+  },
+  {
+   "name": "Augur of Bolas",
+   "quantity": 1,
+   "set": "war",
+   "collector_number": "41"
+  },
+  {
+   "name": "Floodpits Drowner",
+   "quantity": 1,
+   "set": "dsk",
+   "collector_number": "59"
+  },
+  {
+   "name": "Hydro-Channeler",
+   "quantity": 1,
+   "set": "sos",
+   "collector_number": "54"
+  },
+  {
+   "name": "Attuma, Atlantean Warlord",
+   "quantity": 1,
+   "set": "msh",
+   "collector_number": "47"
+  },
+  {
+   "name": "Orysa, Tide Choreographer",
+   "quantity": 1,
+   "set": "sos",
+   "collector_number": "62"
+  },
+  {
+   "name": "Into the Flood Maw",
+   "quantity": 1,
+   "set": "blb",
+   "collector_number": "52"
+  },
+  {
+   "name": "Mystical Tutor",
+   "quantity": 1,
+   "set": "tle",
+   "collector_number": "308"
+  },
+  {
+   "name": "Octopus Form",
+   "quantity": 1,
+   "set": "tla",
+   "collector_number": "66"
+  },
+  {
+   "name": "Ponder",
+   "quantity": 1,
+   "set": "lrw",
+   "collector_number": "79"
+  },
+  {
+   "name": "Slip Out the Back",
+   "quantity": 1,
+   "set": "snc",
+   "collector_number": "62"
+  },
+  {
+   "name": "Stern Scolding",
+   "quantity": 1,
+   "set": "ltr",
+   "collector_number": "71"
+  },
+  {
+   "name": "Unable to Scream",
+   "quantity": 1,
+   "set": "dsk",
+   "collector_number": "78"
+  },
+  {
+   "name": "Tome of Gadwick",
+   "quantity": 1,
+   "set": "y24",
+   "collector_number": "6"
+  },
+  {
+   "name": "Super Intelligence",
+   "quantity": 1,
+   "set": "msh",
+   "collector_number": "77"
+  },
+  {
+   "name": "Witness Protection",
+   "quantity": 1,
+   "set": "fdn",
+   "collector_number": "168"
+  },
+  {
+   "name": "Counterspell",
+   "quantity": 1,
+   "set": "fca",
+   "collector_number": "4"
+  },
+  {
+   "name": "Disdainful Stroke",
+   "quantity": 1,
+   "set": "soa",
+   "collector_number": "17"
+  },
+  {
+   "name": "Daze",
+   "quantity": 1,
+   "set": "soa",
+   "collector_number": "15"
+  },
+  {
+   "name": "Arcane Epiphany",
+   "quantity": 1,
+   "set": "fdn",
+   "collector_number": "29"
+  },
+  {
+   "name": "Eaten by Piranhas",
+   "quantity": 1,
+   "set": "fdn",
+   "collector_number": "507"
+  },
+  {
+   "name": "Divert Disaster",
+   "quantity": 1,
+   "set": "eoe",
+   "collector_number": "55"
+  },
+  {
+   "name": "Essence Capture",
+   "quantity": 1,
+   "set": "otp",
+   "collector_number": "10"
+  },
+  {
+   "name": "Fresh Start",
+   "quantity": 1,
+   "set": "tdm",
+   "collector_number": "46"
+  },
+  {
+   "name": "It'll Quench Ya!",
+   "quantity": 1,
+   "set": "tla",
+   "collector_number": "58"
+  },
+  {
+   "name": "Mana Leak",
+   "quantity": 1,
+   "set": "sth",
+   "collector_number": "36"
+  },
+  {
+   "name": "Quench",
+   "quantity": 1,
+   "set": "rna",
+   "collector_number": "48"
+  },
+  {
+   "name": "Spider-Man No More",
+   "quantity": 1,
+   "set": "spm",
+   "collector_number": "45"
+  },
+  {
+   "name": "Imprisoned in the Moon",
+   "quantity": 1,
+   "set": "tle",
+   "collector_number": "14"
+  },
+  {
+   "name": "Rhystic Study",
+   "quantity": 1,
+   "set": "fca",
+   "collector_number": "31"
+  },
+  {
+   "name": "Aetherize",
+   "quantity": 1,
+   "set": "fdn",
+   "collector_number": "151"
+  },
+  {
+   "name": "Sleep",
+   "quantity": 1,
+   "set": "anb",
+   "collector_number": "33"
+  },
+  {
+   "name": "Wash Away",
+   "quantity": 1,
+   "set": "vow",
+   "collector_number": "87"
+  },
+  {
+   "name": "Subtlety",
+   "quantity": 1,
+   "set": "spg",
+   "collector_number": "45"
+  },
+  {
+   "name": "Secret of Bloodbending",
+   "quantity": 1,
+   "set": "tla",
+   "collector_number": "69"
+  },
+  {
+   "name": "Mistrise Village",
+   "quantity": 1,
+   "set": "tdm",
+   "collector_number": "261"
+  },
+  {
+   "name": "Force of Will",
+   "quantity": 1,
+   "set": "soa",
+   "collector_number": "19"
+  },
+  {
+   "name": "Force of Negation",
+   "quantity": 1,
+   "set": "tle",
+   "collector_number": "13"
+  },
+  {
+   "name": "Fierce Guardianship",
+   "quantity": 1,
+   "set": "tle",
+   "collector_number": "307"
+  },
+  {
+   "name": "Jwari Disruption",
+   "quantity": 1,
+   "set": "znr",
+   "collector_number": "64"
+  },
+  {
+   "name": "Sink into Stupor",
+   "quantity": 1,
+   "set": "mh3",
+   "collector_number": "241"
+  },
+  {
+   "name": "Sapphire Medallion",
+   "quantity": 1,
+   "set": "mh3",
+   "collector_number": "296"
+  },
+  {
+   "name": "Harmonized Crescendo",
+   "quantity": 1,
+   "set": "ecl",
+   "collector_number": "54"
+  },
+  {
+   "name": "Junk Winder",
+   "quantity": 1,
+   "set": "mh2",
+   "collector_number": "48"
+  },
+  {
+   "name": "Tolarian Terror",
+   "quantity": 1,
+   "set": "fdn",
+   "collector_number": "167"
+  },
+  {
+   "name": "Roaming Throne",
+   "quantity": 1,
+   "set": "lci",
+   "collector_number": "258"
+  },
+  {
+   "name": "Three Tree City",
+   "quantity": 1,
+   "set": "blb",
+   "collector_number": "260"
+  },
+  {
+   "name": "Agna Qel'a",
+   "quantity": 1,
+   "set": "tla",
+   "collector_number": "264"
+  },
+  {
+   "name": "Otawara, Soaring City",
+   "quantity": 1,
+   "set": "neo",
+   "collector_number": "271"
+  },
+  {
+   "name": "Glen Elendra's Answer",
+   "quantity": 1,
+   "set": "ecl",
+   "collector_number": "52"
+  },
+  {
+   "name": "Boomerang Basics",
+   "quantity": 1,
+   "set": "tla",
+   "collector_number": "46"
+  },
+  {
+   "name": "Cyclonic Rift",
+   "quantity": 1,
+   "set": "soa",
+   "collector_number": "14"
+  },
+  {
+   "name": "Lord of Atlantis",
+   "quantity": 1,
+   "set": "mar",
+   "collector_number": "56"
+  },
+  {
+   "name": "Mana Drain",
+   "quantity": 1,
+   "set": "otp",
+   "collector_number": "11"
+  },
+  {
+   "name": "Narset's Reversal",
+   "quantity": 1,
+   "set": "mar",
+   "collector_number": "58"
+  },
+  {
+   "name": "Temporal Manipulation",
+   "quantity": 1,
+   "set": "spg",
+   "collector_number": "0"
+  },
+  {
+   "name": "A-The One Ring",
+   "quantity": 1,
+   "set": "hoc",
+   "collector_number": "44"
+  },
+  {
+   "name": "Wanderwine Prophets",
+   "quantity": 1,
+   "set": "spg",
+   "collector_number": "0"
+  }
+ ],
+ "sideboard": [],
+ "companion": [],
+ "total_cards": 100,
+ "total_sideboard": 0,
+ "format": "competitive_brawl",
+ "sideboard_size": 0,
+ "deck_size": 100
+}

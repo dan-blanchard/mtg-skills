@@ -1,0 +1,303 @@
+{
+  "format": "competitive_brawl",
+  "commanders": [
+    {
+      "name": "Rofellos, Llanowar Emissary",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Green Sun's Zenith",
+      "quantity": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Primeval Titan",
+      "quantity": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "quantity": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Cultivate",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Aeons Torn",
+      "quantity": 1
+    },
+    {
+      "name": "Fierce Empath",
+      "quantity": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "quantity": 1
+    },
+    {
+      "name": "Into the North",
+      "quantity": 1
+    },
+    {
+      "name": "Harrow",
+      "quantity": 1
+    },
+    {
+      "name": "Utopia Sprawl",
+      "quantity": 1
+    },
+    {
+      "name": "Wirewood Symbiote",
+      "quantity": 1
+    },
+    {
+      "name": "Channel",
+      "quantity": 1
+    },
+    {
+      "name": "Worldly Tutor",
+      "quantity": 1
+    },
+    {
+      "name": "Chrome Mox",
+      "quantity": 1
+    },
+    {
+      "name": "Tooth and Nail",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Chord of Calling",
+      "quantity": 1
+    },
+    {
+      "name": "Ancient Tomb",
+      "quantity": 1
+    },
+    {
+      "name": "Defense of the Heart",
+      "quantity": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "quantity": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "quantity": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa's Pilgrimage",
+      "quantity": 1
+    },
+    {
+      "name": "Ulamog, the Ceaseless Hunger",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Promised End",
+      "quantity": 1
+    },
+    {
+      "name": "Paradox Engine",
+      "quantity": 1
+    },
+    {
+      "name": "Vizier of the Menagerie",
+      "quantity": 1
+    },
+    {
+      "name": "Finale of Devastation",
+      "quantity": 1
+    },
+    {
+      "name": "The Great Henge",
+      "quantity": 1
+    },
+    {
+      "name": "Nyxbloom Ancient",
+      "quantity": 1
+    },
+    {
+      "name": "Kogla, the Titan Ape",
+      "quantity": 1
+    },
+    {
+      "name": "Springbloom Druid",
+      "quantity": 1
+    },
+    {
+      "name": "Ashaya, Soul of the Wild",
+      "quantity": 1
+    },
+    {
+      "name": "Vorinclex, Monstrous Raider",
+      "quantity": 1
+    },
+    {
+      "name": "Tireless Provisioner",
+      "quantity": 1
+    },
+    {
+      "name": "Yavimaya, Cradle of Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Ecological Appreciation",
+      "quantity": 1
+    },
+    {
+      "name": "Saryth, the Viper's Fang",
+      "quantity": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "quantity": 1
+    },
+    {
+      "name": "Titan of Industry",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Rejuvenation",
+      "quantity": 1
+    },
+    {
+      "name": "Silverback Elder",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa, Ascended Animist",
+      "quantity": 1
+    },
+    {
+      "name": "Invasion of Ikoria",
+      "quantity": 1
+    },
+    {
+      "name": "Vorinclex",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Entish Restoration",
+      "quantity": 1
+    },
+    {
+      "name": "Last March of the Ents",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa, Resurgent Animist",
+      "quantity": 1
+    },
+    {
+      "name": "Surrak and Goreclaw",
+      "quantity": 1
+    },
+    {
+      "name": "Ghalta, Stampede Tyrant",
+      "quantity": 1
+    },
+    {
+      "name": "Ojer Kaslem, Deepest Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Vaultborn Tyrant",
+      "quantity": 1
+    },
+    {
+      "name": "Disciple of Freyalise",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the World Anew",
+      "quantity": 1
+    },
+    {
+      "name": "Fanatic of Rhonas",
+      "quantity": 1
+    },
+    {
+      "name": "Ugin, Eye of the Storms",
+      "quantity": 1
+    },
+    {
+      "name": "Bloomvine Regent",
+      "quantity": 1
+    },
+    {
+      "name": "Nature's Rhythm",
+      "quantity": 1
+    },
+    {
+      "name": "Summon: Bahamut",
+      "quantity": 1
+    },
+    {
+      "name": "Jumbo Cactuar",
+      "quantity": 1
+    },
+    {
+      "name": "Cycle of Renewal",
+      "quantity": 1
+    },
+    {
+      "name": "Shared Roots",
+      "quantity": 1
+    },
+    {
+      "name": "Formidable Speaker",
+      "quantity": 1
+    },
+    {
+      "name": "Environmental Scientist",
+      "quantity": 1
+    },
+    {
+      "name": "Studious First-Year",
+      "quantity": 1
+    },
+    {
+      "name": "The Ten Rings",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Exigent Doom",
+      "quantity": 1
+    },
+    {
+      "name": "Snow-Covered Forest",
+      "quantity": 28
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

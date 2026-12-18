@@ -1,0 +1,43 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Baral, Chief of Compliance",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Treasure Hunt",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Thassa's Oracle",
+      "quantity": 1
+    },
+    {
+      "name": "Bounty of the Deep",
+      "quantity": 1
+    },
+    {
+      "name": "Seek New Knowledge",
+      "quantity": 1
+    },
+    {
+      "name": "Pool Resources",
+      "quantity": 1
+    },
+    {
+      "name": "Island",
+      "quantity": 93
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

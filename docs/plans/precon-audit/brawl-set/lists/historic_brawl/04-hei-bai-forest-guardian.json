@@ -1,0 +1,351 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Hei Bai, Forest Guardian",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Cloudshift",
+      "quantity": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Progress",
+      "quantity": 1
+    },
+    {
+      "name": "Port Town",
+      "quantity": 1
+    },
+    {
+      "name": "Honden of Night's Reach",
+      "quantity": 1
+    },
+    {
+      "name": "Honden of Infinite Rage",
+      "quantity": 1
+    },
+    {
+      "name": "Honden of Seeing Winds",
+      "quantity": 1
+    },
+    {
+      "name": "Honden of Life's Web",
+      "quantity": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Utopia Sprawl",
+      "quantity": 1
+    },
+    {
+      "name": "Enlightened Tutor",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Impulse",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Unity",
+      "quantity": 1
+    },
+    {
+      "name": "Remand",
+      "quantity": 1
+    },
+    {
+      "name": "Farseek",
+      "quantity": 1
+    },
+    {
+      "name": "Momentary Blink",
+      "quantity": 1
+    },
+    {
+      "name": "Blossoming Sands",
+      "quantity": 1
+    },
+    {
+      "name": "Frontier Bivouac",
+      "quantity": 1
+    },
+    {
+      "name": "Mystic Monastery",
+      "quantity": 1
+    },
+    {
+      "name": "Opulent Palace",
+      "quantity": 1
+    },
+    {
+      "name": "Sandsteppe Citadel",
+      "quantity": 1
+    },
+    {
+      "name": "Thornwood Falls",
+      "quantity": 1
+    },
+    {
+      "name": "Tranquil Cove",
+      "quantity": 1
+    },
+    {
+      "name": "Essence Flux",
+      "quantity": 1
+    },
+    {
+      "name": "Fortified Village",
+      "quantity": 1
+    },
+    {
+      "name": "Field of Ruin",
+      "quantity": 1
+    },
+    {
+      "name": "Justiciar's Portal",
+      "quantity": 1
+    },
+    {
+      "name": "Paradise Druid",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Flicker of Fate",
+      "quantity": 1
+    },
+    {
+      "name": "Elspeth's Nightmare",
+      "quantity": 1
+    },
+    {
+      "name": "Destiny Spinner",
+      "quantity": 1
+    },
+    {
+      "name": "Nessian Wanderer",
+      "quantity": 1
+    },
+    {
+      "name": "Wolfwillow Haven",
+      "quantity": 1
+    },
+    {
+      "name": "Ephemerate",
+      "quantity": 1
+    },
+    {
+      "name": "Soulherder",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Curiosity",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Resilience",
+      "quantity": 1
+    },
+    {
+      "name": "Sanctum of Calm Waters",
+      "quantity": 1
+    },
+    {
+      "name": "Sanctum of Stone Fangs",
+      "quantity": 1
+    },
+    {
+      "name": "Sanctum of Fruitful Harvest",
+      "quantity": 1
+    },
+    {
+      "name": "Sanctum of All",
+      "quantity": 1
+    },
+    {
+      "name": "Binding the Old Gods",
+      "quantity": 1
+    },
+    {
+      "name": "Go-Shintai of Shared Purpose",
+      "quantity": 1
+    },
+    {
+      "name": "Touch the Spirit Realm",
+      "quantity": 1
+    },
+    {
+      "name": "Planar Incision",
+      "quantity": 1
+    },
+    {
+      "name": "Go-Shintai of Hidden Cruelty",
+      "quantity": 1
+    },
+    {
+      "name": "Jukai Naturalist",
+      "quantity": 1
+    },
+    {
+      "name": "Brokers Hideout",
+      "quantity": 1
+    },
+    {
+      "name": "Kami of Bamboo Groves",
+      "quantity": 1
+    },
+    {
+      "name": "Patriar's Humiliation",
+      "quantity": 1
+    },
+    {
+      "name": "Tear Asunder",
+      "quantity": 1
+    },
+    {
+      "name": "Radiant Grove",
+      "quantity": 1
+    },
+    {
+      "name": "Tangled Islet",
+      "quantity": 1
+    },
+    {
+      "name": "Haywire Mite",
+      "quantity": 1
+    },
+    {
+      "name": "Go-Shintai of Life's Origin",
+      "quantity": 1
+    },
+    {
+      "name": "Pull of the Mist Moon",
+      "quantity": 1
+    },
+    {
+      "name": "Bitter Triumph",
+      "quantity": 1
+    },
+    {
+      "name": "Spelunking",
+      "quantity": 1
+    },
+    {
+      "name": "Three Steps Ahead",
+      "quantity": 1
+    },
+    {
+      "name": "Creosote Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Witch Enchanter",
+      "quantity": 1
+    },
+    {
+      "name": "Revitalizing Repast",
+      "quantity": 1
+    },
+    {
+      "name": "Strength of the Harvest",
+      "quantity": 1
+    },
+    {
+      "name": "Utter Insignificance",
+      "quantity": 1
+    },
+    {
+      "name": "Splash Portal",
+      "quantity": 1
+    },
+    {
+      "name": "Unable to Scream",
+      "quantity": 1
+    },
+    {
+      "name": "Summon: Fenrir",
+      "quantity": 1
+    },
+    {
+      "name": "Aang's Journey",
+      "quantity": 1
+    },
+    {
+      "name": "Southern Air Temple",
+      "quantity": 1
+    },
+    {
+      "name": "The Spirit Oasis",
+      "quantity": 1
+    },
+    {
+      "name": "Northern Air Temple",
+      "quantity": 1
+    },
+    {
+      "name": "Crescent Island Temple",
+      "quantity": 1
+    },
+    {
+      "name": "Kyoshi Island Plaza",
+      "quantity": 1
+    },
+    {
+      "name": "Shared Roots",
+      "quantity": 1
+    },
+    {
+      "name": "White Lotus Hideout",
+      "quantity": 1
+    },
+    {
+      "name": "Swamp",
+      "quantity": 2
+    },
+    {
+      "name": "Mountain",
+      "quantity": 2
+    },
+    {
+      "name": "Island",
+      "quantity": 3
+    },
+    {
+      "name": "Plains",
+      "quantity": 4
+    },
+    {
+      "name": "Forest",
+      "quantity": 9
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

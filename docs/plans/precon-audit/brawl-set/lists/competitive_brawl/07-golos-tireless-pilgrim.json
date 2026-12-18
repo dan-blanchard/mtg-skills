@@ -1,0 +1,411 @@
+{
+  "format": "competitive_brawl",
+  "commanders": [
+    {
+      "name": "Golos, Tireless Pilgrim",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Forest",
+      "quantity": 1
+    },
+    {
+      "name": "Avacyn's Pilgrim",
+      "quantity": 1
+    },
+    {
+      "name": "Ulamog, the Infinite Gyre",
+      "quantity": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "quantity": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Progress",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Aeons Torn",
+      "quantity": 1
+    },
+    {
+      "name": "Reflecting Pool",
+      "quantity": 1
+    },
+    {
+      "name": "Brainstorm",
+      "quantity": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Noble Hierarch",
+      "quantity": 1
+    },
+    {
+      "name": "Demonic Tutor",
+      "quantity": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "quantity": 1
+    },
+    {
+      "name": "Blood Crypt",
+      "quantity": 1
+    },
+    {
+      "name": "Steam Vents",
+      "quantity": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "quantity": 1
+    },
+    {
+      "name": "Temporal Manipulation",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Drain",
+      "quantity": 1
+    },
+    {
+      "name": "Channel",
+      "quantity": 1
+    },
+    {
+      "name": "Mystical Tutor",
+      "quantity": 1
+    },
+    {
+      "name": "Worldly Tutor",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Dominance",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Indulgence",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Impulse",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Unity",
+      "quantity": 1
+    },
+    {
+      "name": "Chrome Mox",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Vampiric Tutor",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Watery Grave",
+      "quantity": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "quantity": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "quantity": 1
+    },
+    {
+      "name": "Temple Garden",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Opal",
+      "quantity": 1
+    },
+    {
+      "name": "Ancient Tomb",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "quantity": 1
+    },
+    {
+      "name": "Sylvan Caryatid",
+      "quantity": 1
+    },
+    {
+      "name": "Worst Fears",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Confluence",
+      "quantity": 1
+    },
+    {
+      "name": "Ugin, the Spirit Dragon",
+      "quantity": 1
+    },
+    {
+      "name": "Ulamog, the Ceaseless Hunger",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Promised End",
+      "quantity": 1
+    },
+    {
+      "name": "Paradise Druid",
+      "quantity": 1
+    },
+    {
+      "name": "Field of the Dead",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Drannith Magistrate",
+      "quantity": 1
+    },
+    {
+      "name": "Emergent Ultimatum",
+      "quantity": 1
+    },
+    {
+      "name": "Ruinous Ultimatum",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Creativity",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Curiosity",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Resilience",
+      "quantity": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "quantity": 1
+    },
+    {
+      "name": "Deadly Rollick",
+      "quantity": 1
+    },
+    {
+      "name": "The World Tree",
+      "quantity": 1
+    },
+    {
+      "name": "Ignoble Hierarch",
+      "quantity": 1
+    },
+    {
+      "name": "Wash Away",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Rejuvenation",
+      "quantity": 1
+    },
+    {
+      "name": "Leyline Binding",
+      "quantity": 1
+    },
+    {
+      "name": "One with the Multiverse",
+      "quantity": 1
+    },
+    {
+      "name": "Atraxa, Grand Unifier",
+      "quantity": 1
+    },
+    {
+      "name": "Etali, Primal Conqueror",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Commercial District",
+      "quantity": 1
+    },
+    {
+      "name": "Elegant Parlor",
+      "quantity": 1
+    },
+    {
+      "name": "Lush Portico",
+      "quantity": 1
+    },
+    {
+      "name": "Meticulous Archive",
+      "quantity": 1
+    },
+    {
+      "name": "Raucous Theater",
+      "quantity": 1
+    },
+    {
+      "name": "Undercity Sewers",
+      "quantity": 1
+    },
+    {
+      "name": "Underground Mortuary",
+      "quantity": 1
+    },
+    {
+      "name": "Disruptor Flute",
+      "quantity": 1
+    },
+    {
+      "name": "Expropriate",
+      "quantity": 1
+    },
+    {
+      "name": "Ugin, Eye of the Storms",
+      "quantity": 1
+    },
+    {
+      "name": "Mistrise Village",
+      "quantity": 1
+    },
+    {
+      "name": "Starting Town",
+      "quantity": 1
+    },
+    {
+      "name": "Fuel Tank Feaster",
+      "quantity": 1
+    },
+    {
+      "name": "Multiversal Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Hexing Squelcher",
+      "quantity": 1
+    },
+    {
+      "name": "Spider-Punk",
+      "quantity": 1
+    },
+    {
+      "name": "Improvisation Capstone",
+      "quantity": 1
+    },
+    {
+      "name": "Moment of Reckoning",
+      "quantity": 1
+    },
+    {
+      "name": "Jennifer Walters",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Exigent Doom",
+      "quantity": 1
+    },
+    {
+      "name": "Deep Space Scan",
+      "quantity": 1
+    },
+    {
+      "name": "Branching Timeline",
+      "quantity": 1
+    },
+    {
+      "name": "Deep Space 9",
+      "quantity": 1
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

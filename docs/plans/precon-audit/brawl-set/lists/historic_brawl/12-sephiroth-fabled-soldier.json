@@ -1,0 +1,307 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Sephiroth, Fabled SOLDIER",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Jet Medallion",
+      "quantity": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "quantity": 1
+    },
+    {
+      "name": "Reanimate",
+      "quantity": 1
+    },
+    {
+      "name": "Phyrexian Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Grave Pact",
+      "quantity": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "quantity": 1
+    },
+    {
+      "name": "Thoughtseize",
+      "quantity": 1
+    },
+    {
+      "name": "Massacre Wurm",
+      "quantity": 1
+    },
+    {
+      "name": "Bitterblossom",
+      "quantity": 1
+    },
+    {
+      "name": "Inquisition of Kozilek",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodghast",
+      "quantity": 1
+    },
+    {
+      "name": "Liliana of the Veil",
+      "quantity": 1
+    },
+    {
+      "name": "Blood Artist",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "quantity": 1
+    },
+    {
+      "name": "Liliana, Heretical Healer",
+      "quantity": 1
+    },
+    {
+      "name": "Field of Ruin",
+      "quantity": 1
+    },
+    {
+      "name": "Pitiless Plunderer",
+      "quantity": 1
+    },
+    {
+      "name": "Ravenous Chupacabra",
+      "quantity": 1
+    },
+    {
+      "name": "Burglar Rat",
+      "quantity": 1
+    },
+    {
+      "name": "Plaguecrafter",
+      "quantity": 1
+    },
+    {
+      "name": "Priest of Forgotten Gods",
+      "quantity": 1
+    },
+    {
+      "name": "Ayara, First of Locthwain",
+      "quantity": 1
+    },
+    {
+      "name": "Murderous Rider",
+      "quantity": 1
+    },
+    {
+      "name": "Rankle, Master of Pranks",
+      "quantity": 1
+    },
+    {
+      "name": "Castle Locthwain",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Woe Strider",
+      "quantity": 1
+    },
+    {
+      "name": "Yawgmoth, Thran Physician",
+      "quantity": 1
+    },
+    {
+      "name": "Agadeem's Awakening",
+      "quantity": 1
+    },
+    {
+      "name": "Demon's Disciple",
+      "quantity": 1
+    },
+    {
+      "name": "Malakir Rebirth",
+      "quantity": 1
+    },
+    {
+      "name": "Blood on the Snow",
+      "quantity": 1
+    },
+    {
+      "name": "Grief",
+      "quantity": 1
+    },
+    {
+      "name": "Bone Shards",
+      "quantity": 1
+    },
+    {
+      "name": "Shambling Ghast",
+      "quantity": 1
+    },
+    {
+      "name": "Hive of the Eye Tyrant",
+      "quantity": 1
+    },
+    {
+      "name": "Jadar, Ghoulcaller of Nephalia",
+      "quantity": 1
+    },
+    {
+      "name": "The Meathook Massacre",
+      "quantity": 1
+    },
+    {
+      "name": "Takenuma, Abandoned Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Kami of Mourning",
+      "quantity": 1
+    },
+    {
+      "name": "Black Market Connections",
+      "quantity": 1
+    },
+    {
+      "name": "Xander's Wake",
+      "quantity": 1
+    },
+    {
+      "name": "Cult Conscript",
+      "quantity": 1
+    },
+    {
+      "name": "Sheoldred, the Apocalypse",
+      "quantity": 1
+    },
+    {
+      "name": "Sheoldred's Edict",
+      "quantity": 1
+    },
+    {
+      "name": "Forgefire Automaton",
+      "quantity": 1
+    },
+    {
+      "name": "Sheoldred",
+      "quantity": 1
+    },
+    {
+      "name": "Lord Skitter, Sewer King",
+      "quantity": 1
+    },
+    {
+      "name": "Virtue of Persistence",
+      "quantity": 1
+    },
+    {
+      "name": "Bitter Triumph",
+      "quantity": 1
+    },
+    {
+      "name": "Greedy Freebooter",
+      "quantity": 1
+    },
+    {
+      "name": "Vein Ripper",
+      "quantity": 1
+    },
+    {
+      "name": "Forsaken Miner",
+      "quantity": 1
+    },
+    {
+      "name": "Fell the Profane",
+      "quantity": 1
+    },
+    {
+      "name": "Accursed Marauder",
+      "quantity": 1
+    },
+    {
+      "name": "Chthonian Nightmare",
+      "quantity": 1
+    },
+    {
+      "name": "Marionette Apprentice",
+      "quantity": 1
+    },
+    {
+      "name": "Warren Soultrader",
+      "quantity": 1
+    },
+    {
+      "name": "Spymaster's Vault",
+      "quantity": 1
+    },
+    {
+      "name": "Perforator Crocodile",
+      "quantity": 1
+    },
+    {
+      "name": "Fountainport",
+      "quantity": 1
+    },
+    {
+      "name": "Overlord of the Balemurk",
+      "quantity": 1
+    },
+    {
+      "name": "Unstoppable Slasher",
+      "quantity": 1
+    },
+    {
+      "name": "Infestation Sage",
+      "quantity": 1
+    },
+    {
+      "name": "Wriggling Grub",
+      "quantity": 1
+    },
+    {
+      "name": "Avenger of the Fallen",
+      "quantity": 1
+    },
+    {
+      "name": "Hecteyes",
+      "quantity": 1
+    },
+    {
+      "name": "Zenos yae Galvus",
+      "quantity": 1
+    },
+    {
+      "name": "Spectacle of Destruction",
+      "quantity": 1
+    },
+    {
+      "name": "Speedbrood Stalker",
+      "quantity": 1
+    },
+    {
+      "name": "Terrors of the Track",
+      "quantity": 1
+    },
+    {
+      "name": "Snow-Covered Swamp",
+      "quantity": 27
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

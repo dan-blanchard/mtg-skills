@@ -1,0 +1,331 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Raph & Mikey, Troublemakers",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Lightning Bolt",
+      "quantity": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Cultivate",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Aeons Torn",
+      "quantity": 1
+    },
+    {
+      "name": "Worldspine Wurm",
+      "quantity": 1
+    },
+    {
+      "name": "Karplusan Forest",
+      "quantity": 1
+    },
+    {
+      "name": "Seething Song",
+      "quantity": 1
+    },
+    {
+      "name": "Into the North",
+      "quantity": 1
+    },
+    {
+      "name": "Harrow",
+      "quantity": 1
+    },
+    {
+      "name": "Utopia Sprawl",
+      "quantity": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "quantity": 1
+    },
+    {
+      "name": "Rootbound Crag",
+      "quantity": 1
+    },
+    {
+      "name": "Chain Lightning",
+      "quantity": 1
+    },
+    {
+      "name": "Worldly Tutor",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Impulse",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Farseek",
+      "quantity": 1
+    },
+    {
+      "name": "Flame Slash",
+      "quantity": 1
+    },
+    {
+      "name": "Copperline Gorge",
+      "quantity": 1
+    },
+    {
+      "name": "Burgeoning",
+      "quantity": 1
+    },
+    {
+      "name": "Gemstone Caverns",
+      "quantity": 1
+    },
+    {
+      "name": "Exploration",
+      "quantity": 1
+    },
+    {
+      "name": "Explore",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "quantity": 1
+    },
+    {
+      "name": "Balefire Dragon",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Chandra, Torch of Defiance",
+      "quantity": 1
+    },
+    {
+      "name": "Sweltering Suns",
+      "quantity": 1
+    },
+    {
+      "name": "Abrade",
+      "quantity": 1
+    },
+    {
+      "name": "Irencrag Feat",
+      "quantity": 1
+    },
+    {
+      "name": "Castle Garenbrig",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Terror of Mount Velus",
+      "quantity": 1
+    },
+    {
+      "name": "Migration Path",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Vista",
+      "quantity": 1
+    },
+    {
+      "name": "Shatterskull Smashing",
+      "quantity": 1
+    },
+    {
+      "name": "Spikefield Hazard",
+      "quantity": 1
+    },
+    {
+      "name": "Turntimber Symbiosis",
+      "quantity": 1
+    },
+    {
+      "name": "Vastwood Surge",
+      "quantity": 1
+    },
+    {
+      "name": "Old Gnawbone",
+      "quantity": 1
+    },
+    {
+      "name": "Burn Down the House",
+      "quantity": 1
+    },
+    {
+      "name": "Rockfall Vale",
+      "quantity": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "quantity": 1
+    },
+    {
+      "name": "Sokenzan, Crucible of Defiance",
+      "quantity": 1
+    },
+    {
+      "name": "Titan of Industry",
+      "quantity": 1
+    },
+    {
+      "name": "Brotherhood's End",
+      "quantity": 1
+    },
+    {
+      "name": "Etali, Primal Conqueror",
+      "quantity": 1
+    },
+    {
+      "name": "Invasion of Zendikar",
+      "quantity": 1
+    },
+    {
+      "name": "Spiteful Banditry",
+      "quantity": 1
+    },
+    {
+      "name": "Open the Way",
+      "quantity": 1
+    },
+    {
+      "name": "Ghalta, Stampede Tyrant",
+      "quantity": 1
+    },
+    {
+      "name": "Spelunking",
+      "quantity": 1
+    },
+    {
+      "name": "Analyze the Pollen",
+      "quantity": 1
+    },
+    {
+      "name": "Archdruid's Charm",
+      "quantity": 1
+    },
+    {
+      "name": "Commercial District",
+      "quantity": 1
+    },
+    {
+      "name": "Map the Frontier",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Archway",
+      "quantity": 1
+    },
+    {
+      "name": "Vaultborn Tyrant",
+      "quantity": 1
+    },
+    {
+      "name": "Flare of Cultivation",
+      "quantity": 1
+    },
+    {
+      "name": "Arena of Glory",
+      "quantity": 1
+    },
+    {
+      "name": "Shifting Woodland",
+      "quantity": 1
+    },
+    {
+      "name": "Shove Aside",
+      "quantity": 1
+    },
+    {
+      "name": "Thornspire Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Encroaching Dragonstorm",
+      "quantity": 1
+    },
+    {
+      "name": "Summon: Bahamut",
+      "quantity": 1
+    },
+    {
+      "name": "Fire Magic",
+      "quantity": 1
+    },
+    {
+      "name": "Song of Seasons",
+      "quantity": 1
+    },
+    {
+      "name": "Shared Roots",
+      "quantity": 1
+    },
+    {
+      "name": "Sear",
+      "quantity": 1
+    },
+    {
+      "name": "New Generation's Technique",
+      "quantity": 1
+    },
+    {
+      "name": "Snow-Covered Forest",
+      "quantity": 2
+    },
+    {
+      "name": "Snow-Covered Mountain",
+      "quantity": 2
+    },
+    {
+      "name": "Forest",
+      "quantity": 11
+    },
+    {
+      "name": "Mountain",
+      "quantity": 9
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

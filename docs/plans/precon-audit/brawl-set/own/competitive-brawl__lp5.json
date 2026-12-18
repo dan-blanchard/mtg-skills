@@ -1,0 +1,409 @@
+{
+  "commanders": [
+    {
+      "name": "Light-Paws, Emperor's Voice",
+      "quantity": 1,
+      "set": "neo",
+      "collector_number": "25"
+    }
+  ],
+  "cards": [
+    {
+      "name": "Brave the Elements",
+      "quantity": 1,
+      "set": "m14",
+      "collector_number": "10"
+    },
+    {
+      "name": "Adanto Vanguard",
+      "quantity": 1,
+      "set": "xln",
+      "collector_number": "1"
+    },
+    {
+      "name": "Sheltering Light",
+      "quantity": 1,
+      "set": "xln",
+      "collector_number": "35"
+    },
+    {
+      "name": "Dauntless Bodyguard",
+      "quantity": 1,
+      "set": "dar",
+      "collector_number": "14"
+    },
+    {
+      "name": "Demotion",
+      "quantity": 1,
+      "set": "grn",
+      "collector_number": "9"
+    },
+    {
+      "name": "Sentinel's Mark",
+      "quantity": 1,
+      "set": "rna",
+      "collector_number": "20"
+    },
+    {
+      "name": "Gauntlets of Light",
+      "quantity": 1,
+      "set": "m20",
+      "collector_number": "17"
+    },
+    {
+      "name": "Glaring Aegis",
+      "quantity": 1,
+      "set": "m20",
+      "collector_number": "18"
+    },
+    {
+      "name": "Gods Willing",
+      "quantity": 1,
+      "set": "m20",
+      "collector_number": "19"
+    },
+    {
+      "name": "All That Glitters",
+      "quantity": 1,
+      "set": "eld",
+      "collector_number": "2"
+    },
+    {
+      "name": "Alseid of Life's Bounty",
+      "quantity": 1,
+      "set": "thb",
+      "collector_number": "1"
+    },
+    {
+      "name": "Heliod's Punishment",
+      "quantity": 1,
+      "set": "thb",
+      "collector_number": "21"
+    },
+    {
+      "name": "Sentinel's Eyes",
+      "quantity": 1,
+      "set": "thb",
+      "collector_number": "36"
+    },
+    {
+      "name": "Fight as One",
+      "quantity": 1,
+      "set": "iko",
+      "collector_number": "12"
+    },
+    {
+      "name": "Solid Footing",
+      "quantity": 1,
+      "set": "iko",
+      "collector_number": "31"
+    },
+    {
+      "name": "Reprobation",
+      "quantity": 1,
+      "set": "mh1",
+      "collector_number": "23"
+    },
+    {
+      "name": "Light of Promise",
+      "quantity": 1,
+      "set": "m21",
+      "collector_number": "25"
+    },
+    {
+      "name": "Seasoned Hallowblade",
+      "quantity": 1,
+      "set": "m21",
+      "collector_number": "34"
+    },
+    {
+      "name": "Selfless Savior",
+      "quantity": 1,
+      "set": "m21",
+      "collector_number": "36"
+    },
+    {
+      "name": "Face of Divinity",
+      "quantity": 1,
+      "set": "jmp",
+      "collector_number": "103"
+    },
+    {
+      "name": "Rune of Sustenance",
+      "quantity": 1,
+      "set": "khm",
+      "collector_number": "25"
+    },
+    {
+      "name": "Spectral Steel",
+      "quantity": 1,
+      "set": "khm",
+      "collector_number": "30"
+    },
+    {
+      "name": "Valor of the Worthy",
+      "quantity": 1,
+      "set": "khm",
+      "collector_number": "37"
+    },
+    {
+      "name": "Knight's Pledge",
+      "quantity": 1,
+      "set": "anb",
+      "collector_number": "12"
+    },
+    {
+      "name": "Conviction",
+      "quantity": 1,
+      "set": "klr",
+      "collector_number": "13"
+    },
+    {
+      "name": "Skyblade's Boon",
+      "quantity": 1,
+      "set": "mh2",
+      "collector_number": "31"
+    },
+    {
+      "name": "Detention Vortex",
+      "quantity": 1,
+      "set": "stx",
+      "collector_number": "13"
+    },
+    {
+      "name": "Nurturing Presence",
+      "quantity": 1,
+      "set": "vow",
+      "collector_number": "26"
+    },
+    {
+      "name": "Radiant Grace",
+      "quantity": 1,
+      "set": "vow",
+      "collector_number": "31"
+    },
+    {
+      "name": "Selfless Samurai",
+      "quantity": 1,
+      "set": "neo",
+      "collector_number": "35"
+    },
+    {
+      "name": "Boon of Safety",
+      "quantity": 1,
+      "set": "snc",
+      "collector_number": "4"
+    },
+    {
+      "name": "Illuminator Virtuoso",
+      "quantity": 1,
+      "set": "snc",
+      "collector_number": "17"
+    },
+    {
+      "name": "Raffine's Guidance",
+      "quantity": 1,
+      "set": "snc",
+      "collector_number": "25"
+    },
+    {
+      "name": "Patriar's Humiliation",
+      "quantity": 1,
+      "set": "hbg",
+      "collector_number": "25"
+    },
+    {
+      "name": "Portable Hole",
+      "quantity": 1,
+      "set": "hbg",
+      "collector_number": "98"
+    },
+    {
+      "name": "Lay Down Arms",
+      "quantity": 1,
+      "set": "bro",
+      "collector_number": "11"
+    },
+    {
+      "name": "Loran's Escape",
+      "quantity": 1,
+      "set": "bro",
+      "collector_number": "14"
+    },
+    {
+      "name": "Military Discipline",
+      "quantity": 1,
+      "set": "bro",
+      "collector_number": "17"
+    },
+    {
+      "name": "Mistveil Plains",
+      "quantity": 1,
+      "set": "uma",
+      "collector_number": "247"
+    },
+    {
+      "name": "Ossification",
+      "quantity": 1,
+      "set": "one",
+      "collector_number": "26"
+    },
+    {
+      "name": "Planar Disruption",
+      "quantity": 1,
+      "set": "one",
+      "collector_number": "28"
+    },
+    {
+      "name": "Zealot's Conviction",
+      "quantity": 1,
+      "set": "one",
+      "collector_number": "39"
+    },
+    {
+      "name": "Surge of Salvation",
+      "quantity": 1,
+      "set": "mom",
+      "collector_number": "41"
+    },
+    {
+      "name": "Lost to Legend",
+      "quantity": 1,
+      "set": "ltr",
+      "collector_number": "22"
+    },
+    {
+      "name": "Reprieve",
+      "quantity": 1,
+      "set": "ltr",
+      "collector_number": "26"
+    },
+    {
+      "name": "Gryff's Boon",
+      "quantity": 1,
+      "set": "sir",
+      "collector_number": "31"
+    },
+    {
+      "name": "Lunarch Mantle",
+      "quantity": 1,
+      "set": "sir",
+      "collector_number": "37"
+    },
+    {
+      "name": "Thraben Inspector",
+      "quantity": 1,
+      "set": "sir",
+      "collector_number": "51"
+    },
+    {
+      "name": "Petrify",
+      "quantity": 1,
+      "set": "lci",
+      "collector_number": "30"
+    },
+    {
+      "name": "Novice Inspector",
+      "quantity": 1,
+      "set": "mkm",
+      "collector_number": "29"
+    },
+    {
+      "name": "Journey to Nowhere",
+      "quantity": 1,
+      "set": "otp",
+      "collector_number": "3"
+    },
+    {
+      "name": "Witch Enchanter",
+      "quantity": 1,
+      "set": "mh3",
+      "collector_number": "239"
+    },
+    {
+      "name": "Dog Umbra",
+      "quantity": 1,
+      "set": "mh3",
+      "collector_number": "22"
+    },
+    {
+      "name": "Feather of Flight",
+      "quantity": 1,
+      "set": "blb",
+      "collector_number": "13"
+    },
+    {
+      "name": "Ethereal Armor",
+      "quantity": 1,
+      "set": "dsk",
+      "collector_number": "7"
+    },
+    {
+      "name": "Shardmage's Rescue",
+      "quantity": 1,
+      "set": "dsk",
+      "collector_number": "29"
+    },
+    {
+      "name": "Sheltered by Ghosts",
+      "quantity": 1,
+      "set": "dsk",
+      "collector_number": "30"
+    },
+    {
+      "name": "Unwanted Remake",
+      "quantity": 1,
+      "set": "dsk",
+      "collector_number": "39"
+    },
+    {
+      "name": "Angelic Gift",
+      "quantity": 1,
+      "set": "j25",
+      "collector_number": "165"
+    },
+    {
+      "name": "Cartouche of Solidarity",
+      "quantity": 1,
+      "set": "j25",
+      "collector_number": "178"
+    },
+    {
+      "name": "Indomitable Will",
+      "quantity": 1,
+      "set": "j25",
+      "collector_number": "210"
+    },
+    {
+      "name": "Inspiring Overseer",
+      "quantity": 1,
+      "set": "fdn",
+      "collector_number": "496"
+    },
+    {
+      "name": "Cathar Commando",
+      "quantity": 1,
+      "set": "fdn",
+      "collector_number": "139"
+    },
+    {
+      "name": "Springleaf Drum",
+      "quantity": 1,
+      "set": "ecl",
+      "collector_number": "260"
+    },
+    {
+      "name": "Plains",
+      "quantity": 35,
+      "set": "spm",
+      "collector_number": "189"
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0,
+  "format": "historic_brawl",
+  "sideboard_size": 0,
+  "deck_size": 100
+}

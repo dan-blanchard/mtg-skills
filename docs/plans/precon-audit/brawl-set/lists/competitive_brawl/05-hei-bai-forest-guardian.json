@@ -1,0 +1,411 @@
+{
+  "format": "competitive_brawl",
+  "commanders": [
+    {
+      "name": "Hei Bai, Forest Guardian",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Fatal Push",
+      "quantity": 1
+    },
+    {
+      "name": "Forest",
+      "quantity": 1
+    },
+    {
+      "name": "Plains",
+      "quantity": 1
+    },
+    {
+      "name": "Island",
+      "quantity": 1
+    },
+    {
+      "name": "Swamp",
+      "quantity": 1
+    },
+    {
+      "name": "Deathrite Shaman",
+      "quantity": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "quantity": 1
+    },
+    {
+      "name": "Reanimate",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Will",
+      "quantity": 1
+    },
+    {
+      "name": "Adarkar Wastes",
+      "quantity": 1
+    },
+    {
+      "name": "Pithing Needle",
+      "quantity": 1
+    },
+    {
+      "name": "Engineered Explosives",
+      "quantity": 1
+    },
+    {
+      "name": "Force Spike",
+      "quantity": 1
+    },
+    {
+      "name": "Honden of Night's Reach",
+      "quantity": 1
+    },
+    {
+      "name": "Honden of Seeing Winds",
+      "quantity": 1
+    },
+    {
+      "name": "Brainstorm",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Daze",
+      "quantity": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "quantity": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "quantity": 1
+    },
+    {
+      "name": "Blood Crypt",
+      "quantity": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "quantity": 1
+    },
+    {
+      "name": "Steam Vents",
+      "quantity": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "quantity": 1
+    },
+    {
+      "name": "Phantasmal Image",
+      "quantity": 1
+    },
+    {
+      "name": "Temporal Manipulation",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Drain",
+      "quantity": 1
+    },
+    {
+      "name": "Library of Alexandria",
+      "quantity": 1
+    },
+    {
+      "name": "Chrome Mox",
+      "quantity": 1
+    },
+    {
+      "name": "Dismember",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "quantity": 1
+    },
+    {
+      "name": "Natural Order",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Tithe",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Watery Grave",
+      "quantity": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "quantity": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "quantity": 1
+    },
+    {
+      "name": "Temple Garden",
+      "quantity": 1
+    },
+    {
+      "name": "Ancient Tomb",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Snapcaster Mage",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Confluence",
+      "quantity": 1
+    },
+    {
+      "name": "Toxic Deluge",
+      "quantity": 1
+    },
+    {
+      "name": "Tale's End",
+      "quantity": 1
+    },
+    {
+      "name": "Oko, Thief of Crowns",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Ephemerate",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Negation",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Vista",
+      "quantity": 1
+    },
+    {
+      "name": "Sanctum of Calm Waters",
+      "quantity": 1
+    },
+    {
+      "name": "Sanctum of All",
+      "quantity": 1
+    },
+    {
+      "name": "Solitude",
+      "quantity": 1
+    },
+    {
+      "name": "Damn",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Ending",
+      "quantity": 1
+    },
+    {
+      "name": "Croaking Counterpart",
+      "quantity": 1
+    },
+    {
+      "name": "Wash Away",
+      "quantity": 1
+    },
+    {
+      "name": "Touch the Spirit Realm",
+      "quantity": 1
+    },
+    {
+      "name": "Divine Purge",
+      "quantity": 1
+    },
+    {
+      "name": "Raffine's Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Molten Impact",
+      "quantity": 1
+    },
+    {
+      "name": "Patriar's Humiliation",
+      "quantity": 1
+    },
+    {
+      "name": "Menagerie Curator",
+      "quantity": 1
+    },
+    {
+      "name": "Leyline Binding",
+      "quantity": 1
+    },
+    {
+      "name": "Tear Asunder",
+      "quantity": 1
+    },
+    {
+      "name": "Atraxa, Grand Unifier",
+      "quantity": 1
+    },
+    {
+      "name": "Sunfall",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Hedge Maze",
+      "quantity": 1
+    },
+    {
+      "name": "Tamiyo, Inquisitive Student",
+      "quantity": 1
+    },
+    {
+      "name": "Phelia, Exuberant Shepherd",
+      "quantity": 1
+    },
+    {
+      "name": "Strix Serenade",
+      "quantity": 1
+    },
+    {
+      "name": "Springheart Nantuko",
+      "quantity": 1
+    },
+    {
+      "name": "Psychic Frog",
+      "quantity": 1
+    },
+    {
+      "name": "Disruptor Flute",
+      "quantity": 1
+    },
+    {
+      "name": "Jet Collector",
+      "quantity": 1
+    },
+    {
+      "name": "Unable to Scream",
+      "quantity": 1
+    },
+    {
+      "name": "Floodfarm Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Gloomlake Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Bleachbone Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Wastewood Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Willowrush Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Clarion Conqueror",
+      "quantity": 1
+    },
+    {
+      "name": "Starting Town",
+      "quantity": 1
+    },
+    {
+      "name": "Barrowgoyf",
+      "quantity": 1
+    },
+    {
+      "name": "Desert Cenote",
+      "quantity": 1
+    },
+    {
+      "name": "Multiversal Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Vv'viza, Orbital Overseer",
+      "quantity": 1
+    },
+    {
+      "name": "Vicious Rivalry",
+      "quantity": 1
+    },
+    {
+      "name": "Change the Narrative",
+      "quantity": 1
+    },
+    {
+      "name": "Potential Horizon",
+      "quantity": 1
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

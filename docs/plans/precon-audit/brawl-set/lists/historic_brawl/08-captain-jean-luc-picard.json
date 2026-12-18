@@ -1,0 +1,315 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Captain Jean-Luc Picard",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Thalia, Guardian of Thraben",
+      "quantity": 1
+    },
+    {
+      "name": "Mutavault",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Mother of Runes",
+      "quantity": 1
+    },
+    {
+      "name": "Knight of the White Orchid",
+      "quantity": 1
+    },
+    {
+      "name": "Isamaru, Hound of Konda",
+      "quantity": 1
+    },
+    {
+      "name": "Grand Abolisher",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Tithe",
+      "quantity": 1
+    },
+    {
+      "name": "Gemstone Caverns",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "quantity": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "quantity": 1
+    },
+    {
+      "name": "Mikaeus, the Lunarch",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "quantity": 1
+    },
+    {
+      "name": "Thraben Inspector",
+      "quantity": 1
+    },
+    {
+      "name": "Field of Ruin",
+      "quantity": 1
+    },
+    {
+      "name": "The Immortal Sun",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Amber",
+      "quantity": 1
+    },
+    {
+      "name": "Giant Killer",
+      "quantity": 1
+    },
+    {
+      "name": "Castle Ardenvale",
+      "quantity": 1
+    },
+    {
+      "name": "Giver of Runes",
+      "quantity": 1
+    },
+    {
+      "name": "Selfless Savior",
+      "quantity": 1
+    },
+    {
+      "name": "Emeria's Call",
+      "quantity": 1
+    },
+    {
+      "name": "Luminarch Aspirant",
+      "quantity": 1
+    },
+    {
+      "name": "Skyclave Apparition",
+      "quantity": 1
+    },
+    {
+      "name": "Solitude",
+      "quantity": 1
+    },
+    {
+      "name": "Esper Sentinel",
+      "quantity": 1
+    },
+    {
+      "name": "Adeline, Resplendent Cathar",
+      "quantity": 1
+    },
+    {
+      "name": "Intrepid Adversary",
+      "quantity": 1
+    },
+    {
+      "name": "Welcoming Vampire",
+      "quantity": 1
+    },
+    {
+      "name": "Eiganjo, Seat of the Empire",
+      "quantity": 1
+    },
+    {
+      "name": "Captain Eberhart",
+      "quantity": 1
+    },
+    {
+      "name": "Patriar's Humiliation",
+      "quantity": 1
+    },
+    {
+      "name": "Serra Paragon",
+      "quantity": 1
+    },
+    {
+      "name": "Mondrak, Glory Dominus",
+      "quantity": 1
+    },
+    {
+      "name": "Skrelv, Defector Mite",
+      "quantity": 1
+    },
+    {
+      "name": "Knight-Errant of Eos",
+      "quantity": 1
+    },
+    {
+      "name": "Boromir, Warden of the Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Flowering of the White Tree",
+      "quantity": 1
+    },
+    {
+      "name": "Reprieve",
+      "quantity": 1
+    },
+    {
+      "name": "Coppercoat Vanguard",
+      "quantity": 1
+    },
+    {
+      "name": "Recruiter of the Guard",
+      "quantity": 1
+    },
+    {
+      "name": "Get Lost",
+      "quantity": 1
+    },
+    {
+      "name": "Helping Hand",
+      "quantity": 1
+    },
+    {
+      "name": "Warden of the Inner Sky",
+      "quantity": 1
+    },
+    {
+      "name": "Razorgrass Ambush",
+      "quantity": 1
+    },
+    {
+      "name": "Witch Enchanter",
+      "quantity": 1
+    },
+    {
+      "name": "Guide of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Ocelot Pride",
+      "quantity": 1
+    },
+    {
+      "name": "Phelia, Exuberant Shepherd",
+      "quantity": 1
+    },
+    {
+      "name": "Prairie Survivalist",
+      "quantity": 1
+    },
+    {
+      "name": "Fountainport",
+      "quantity": 1
+    },
+    {
+      "name": "Enduring Innocence",
+      "quantity": 1
+    },
+    {
+      "name": "Veteran Survivor",
+      "quantity": 1
+    },
+    {
+      "name": "Staff of the Storyteller",
+      "quantity": 1
+    },
+    {
+      "name": "Skyknight Squire",
+      "quantity": 1
+    },
+    {
+      "name": "Basri, Tomorrow's Champion",
+      "quantity": 1
+    },
+    {
+      "name": "Elspeth, Storm Slayer",
+      "quantity": 1
+    },
+    {
+      "name": "Voice of Victory",
+      "quantity": 1
+    },
+    {
+      "name": "Cosmogrand Zenith",
+      "quantity": 1
+    },
+    {
+      "name": "Haliya, Guided by Light",
+      "quantity": 1
+    },
+    {
+      "name": "Lumen-Class Frigate",
+      "quantity": 1
+    },
+    {
+      "name": "Thunderbond Vanguard",
+      "quantity": 1
+    },
+    {
+      "name": "Suki, Courageous Rescuer",
+      "quantity": 1
+    },
+    {
+      "name": "Abandoned Air Temple",
+      "quantity": 1
+    },
+    {
+      "name": "Candela, Aegis of Adagia",
+      "quantity": 1
+    },
+    {
+      "name": "Erode",
+      "quantity": 1
+    },
+    {
+      "name": "Belladonna Took",
+      "quantity": 1
+    },
+    {
+      "name": "The Queen of Dale",
+      "quantity": 1
+    },
+    {
+      "name": "Brad Boimler, Eager Ensign",
+      "quantity": 1
+    },
+    {
+      "name": "Deanna Troi, Psychic Counsel",
+      "quantity": 1
+    },
+    {
+      "name": "Deep Space 9",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Enterprise-D, Galaxy-Class",
+      "quantity": 1
+    },
+    {
+      "name": "Plains",
+      "quantity": 25
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

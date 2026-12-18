@@ -1,0 +1,303 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Ajani Resolute",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Wrath of God",
+      "quantity": 1
+    },
+    {
+      "name": "Archangel of Thune",
+      "quantity": 1
+    },
+    {
+      "name": "Fumigate",
+      "quantity": 1
+    },
+    {
+      "name": "Aetherflux Reservoir",
+      "quantity": 1
+    },
+    {
+      "name": "Day of Judgment",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Soul Warden",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Tithe",
+      "quantity": 1
+    },
+    {
+      "name": "Pearl Medallion",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "quantity": 1
+    },
+    {
+      "name": "Radiant Fountain",
+      "quantity": 1
+    },
+    {
+      "name": "Authority of the Consuls",
+      "quantity": 1
+    },
+    {
+      "name": "Field of Ruin",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Amber",
+      "quantity": 1
+    },
+    {
+      "name": "Fountain of Renewal",
+      "quantity": 1
+    },
+    {
+      "name": "Interplanar Beacon",
+      "quantity": 1
+    },
+    {
+      "name": "Karn's Bastion",
+      "quantity": 1
+    },
+    {
+      "name": "Ajani, Strength of the Pride",
+      "quantity": 1
+    },
+    {
+      "name": "Elspeth Conquers Death",
+      "quantity": 1
+    },
+    {
+      "name": "Emeria's Call",
+      "quantity": 1
+    },
+    {
+      "name": "Skyclave Apparition",
+      "quantity": 1
+    },
+    {
+      "name": "Solitude",
+      "quantity": 1
+    },
+    {
+      "name": "Esper Sentinel",
+      "quantity": 1
+    },
+    {
+      "name": "Cave of the Frost Dragon",
+      "quantity": 1
+    },
+    {
+      "name": "Curse of Silence",
+      "quantity": 1
+    },
+    {
+      "name": "Fateful Absence",
+      "quantity": 1
+    },
+    {
+      "name": "Lunarch Veteran",
+      "quantity": 1
+    },
+    {
+      "name": "Voice of the Blessed",
+      "quantity": 1
+    },
+    {
+      "name": "Farewell",
+      "quantity": 1
+    },
+    {
+      "name": "The Wandering Emperor",
+      "quantity": 1
+    },
+    {
+      "name": "Eiganjo, Seat of the Empire",
+      "quantity": 1
+    },
+    {
+      "name": "Luxior, Giada's Gift",
+      "quantity": 1
+    },
+    {
+      "name": "Fragment Reality",
+      "quantity": 1
+    },
+    {
+      "name": "Patriar's Humiliation",
+      "quantity": 1
+    },
+    {
+      "name": "Archivist of Oghma",
+      "quantity": 1
+    },
+    {
+      "name": "Serra Paragon",
+      "quantity": 1
+    },
+    {
+      "name": "The Eternal Wanderer",
+      "quantity": 1
+    },
+    {
+      "name": "Ossification",
+      "quantity": 1
+    },
+    {
+      "name": "Archangel Elspeth",
+      "quantity": 1
+    },
+    {
+      "name": "Sunfall",
+      "quantity": 1
+    },
+    {
+      "name": "Reprieve",
+      "quantity": 1
+    },
+    {
+      "name": "The One Ring",
+      "quantity": 1
+    },
+    {
+      "name": "Get Lost",
+      "quantity": 1
+    },
+    {
+      "name": "Razorgrass Ambush",
+      "quantity": 1
+    },
+    {
+      "name": "Witch Enchanter",
+      "quantity": 1
+    },
+    {
+      "name": "Guide of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Ocelot Pride",
+      "quantity": 1
+    },
+    {
+      "name": "Static Prison",
+      "quantity": 1
+    },
+    {
+      "name": "Sevinne's Reclamation",
+      "quantity": 1
+    },
+    {
+      "name": "Essence Channeler",
+      "quantity": 1
+    },
+    {
+      "name": "Hinterland Sanctifier",
+      "quantity": 1
+    },
+    {
+      "name": "Cat Collector",
+      "quantity": 1
+    },
+    {
+      "name": "Exemplar of Light",
+      "quantity": 1
+    },
+    {
+      "name": "Ugin, Eye of the Storms",
+      "quantity": 1
+    },
+    {
+      "name": "Elspeth, Storm Slayer",
+      "quantity": 1
+    },
+    {
+      "name": "Voice of Victory",
+      "quantity": 1
+    },
+    {
+      "name": "Aerith Gainsborough",
+      "quantity": 1
+    },
+    {
+      "name": "Restoration Magic",
+      "quantity": 1
+    },
+    {
+      "name": "Adventurer's Inn",
+      "quantity": 1
+    },
+    {
+      "name": "Haliya, Guided by Light",
+      "quantity": 1
+    },
+    {
+      "name": "Seam Rip",
+      "quantity": 1
+    },
+    {
+      "name": "Abandoned Air Temple",
+      "quantity": 1
+    },
+    {
+      "name": "Ajani, Outland Chaperone",
+      "quantity": 1
+    },
+    {
+      "name": "Leonardo, Cutting Edge",
+      "quantity": 1
+    },
+    {
+      "name": "The Ooze",
+      "quantity": 1
+    },
+    {
+      "name": "Echoing Cavern",
+      "quantity": 1
+    },
+    {
+      "name": "The Mind Stone",
+      "quantity": 1
+    },
+    {
+      "name": "Enlightened Confidant",
+      "quantity": 1
+    },
+    {
+      "name": "Liliana the Faultless",
+      "quantity": 1
+    },
+    {
+      "name": "Way of the Mentor",
+      "quantity": 1
+    },
+    {
+      "name": "Plains",
+      "quantity": 28
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

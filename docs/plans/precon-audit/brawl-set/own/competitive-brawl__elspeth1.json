@@ -1,0 +1,31 @@
+{
+  "commanders": [
+    {
+      "name": "Elspeth, Storm Slayer",
+      "quantity": 1,
+      "set": "tdm",
+      "collector_number": "11"
+    }
+  ],
+  "cards": [
+    {
+      "name": "Hare Apparent",
+      "quantity": 49,
+      "set": "fdn",
+      "collector_number": "15"
+    },
+    {
+      "name": "Plains",
+      "quantity": 50,
+      "set": "spm",
+      "collector_number": "189"
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0,
+  "format": "historic_brawl",
+  "sideboard_size": 0,
+  "deck_size": 100
+}

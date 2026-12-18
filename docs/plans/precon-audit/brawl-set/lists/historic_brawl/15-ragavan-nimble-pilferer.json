@@ -1,0 +1,171 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Ragavan, Nimble Pilferer",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Raging Goblin",
+      "quantity": 1
+    },
+    {
+      "name": "Goblin Gaveleer",
+      "quantity": 1
+    },
+    {
+      "name": "Akroan Crusader",
+      "quantity": 1
+    },
+    {
+      "name": "Satyr Hoplite",
+      "quantity": 1
+    },
+    {
+      "name": "Monastery Swiftspear",
+      "quantity": 1
+    },
+    {
+      "name": "Village Messenger",
+      "quantity": 1
+    },
+    {
+      "name": "Inventor's Apprentice",
+      "quantity": 1
+    },
+    {
+      "name": "Flameblade Adept",
+      "quantity": 1
+    },
+    {
+      "name": "Soul-Scar Mage",
+      "quantity": 1
+    },
+    {
+      "name": "Rigging Runner",
+      "quantity": 1
+    },
+    {
+      "name": "Ghitu Lavarunner",
+      "quantity": 1
+    },
+    {
+      "name": "Grim Initiate",
+      "quantity": 1
+    },
+    {
+      "name": "Scorch Spitter",
+      "quantity": 1
+    },
+    {
+      "name": "Fervent Champion",
+      "quantity": 1
+    },
+    {
+      "name": "Akoum Hellhound",
+      "quantity": 1
+    },
+    {
+      "name": "Fireblade Charger",
+      "quantity": 1
+    },
+    {
+      "name": "Hall Monitor",
+      "quantity": 1
+    },
+    {
+      "name": "Dragon's Rage Channeler",
+      "quantity": 1
+    },
+    {
+      "name": "Barbarian Class",
+      "quantity": 1
+    },
+    {
+      "name": "Goblin Javelineer",
+      "quantity": 1
+    },
+    {
+      "name": "Kumano Faces Kakkazan",
+      "quantity": 1
+    },
+    {
+      "name": "Goblin Trapfinder",
+      "quantity": 1
+    },
+    {
+      "name": "Tiefling Outcasts",
+      "quantity": 1
+    },
+    {
+      "name": "Phoenix Chick",
+      "quantity": 1
+    },
+    {
+      "name": "Goblin Blast-Runner",
+      "quantity": 1
+    },
+    {
+      "name": "Rohirrim Lancer",
+      "quantity": 1
+    },
+    {
+      "name": "Harried Spearguard",
+      "quantity": 1
+    },
+    {
+      "name": "Rotisserie Elemental",
+      "quantity": 1
+    },
+    {
+      "name": "Goblin Tomb Raider",
+      "quantity": 1
+    },
+    {
+      "name": "Goblin Maskmaker",
+      "quantity": 1
+    },
+    {
+      "name": "Blacksmith's Talent",
+      "quantity": 1
+    },
+    {
+      "name": "Heartfire Hero",
+      "quantity": 1
+    },
+    {
+      "name": "Norin, Swift Survivalist",
+      "quantity": 1
+    },
+    {
+      "name": "Dynamite Diver",
+      "quantity": 1
+    },
+    {
+      "name": "Freya Crescent",
+      "quantity": 1
+    },
+    {
+      "name": "Spinneret and Spiderling",
+      "quantity": 1
+    },
+    {
+      "name": "Dwarven Mauler",
+      "quantity": 1
+    },
+    {
+      "name": "Happy Hogan, Dauntless Driver",
+      "quantity": 1
+    },
+    {
+      "name": "Mountain",
+      "quantity": 61
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

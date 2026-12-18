@@ -1,0 +1,355 @@
+{
+  "format": "competitive_brawl",
+  "commanders": [
+    {
+      "name": "Emry, Lurker of the Loch",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Fabricate",
+      "quantity": 1
+    },
+    {
+      "name": "Hope of Ghirapur",
+      "quantity": 1
+    },
+    {
+      "name": "Darksteel Citadel",
+      "quantity": 1
+    },
+    {
+      "name": "Arcbound Ravager",
+      "quantity": 1
+    },
+    {
+      "name": "Stifle",
+      "quantity": 1
+    },
+    {
+      "name": "Springleaf Drum",
+      "quantity": 1
+    },
+    {
+      "name": "Tormod's Crypt",
+      "quantity": 1
+    },
+    {
+      "name": "Ornithopter",
+      "quantity": 1
+    },
+    {
+      "name": "Seat of the Synod",
+      "quantity": 1
+    },
+    {
+      "name": "Frogmite",
+      "quantity": 1
+    },
+    {
+      "name": "Phyrexian Metamorph",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Will",
+      "quantity": 1
+    },
+    {
+      "name": "Chromatic Star",
+      "quantity": 1
+    },
+    {
+      "name": "Force Spike",
+      "quantity": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "quantity": 1
+    },
+    {
+      "name": "Mishra's Bauble",
+      "quantity": 1
+    },
+    {
+      "name": "Daze",
+      "quantity": 1
+    },
+    {
+      "name": "Aether Spellbomb",
+      "quantity": 1
+    },
+    {
+      "name": "Thousand-Year Elixir",
+      "quantity": 1
+    },
+    {
+      "name": "Urza's Bauble",
+      "quantity": 1
+    },
+    {
+      "name": "Zuran Orb",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Drain",
+      "quantity": 1
+    },
+    {
+      "name": "Chrome Mox",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "quantity": 1
+    },
+    {
+      "name": "Painter's Servant",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Opal",
+      "quantity": 1
+    },
+    {
+      "name": "Grindstone",
+      "quantity": 1
+    },
+    {
+      "name": "Ancient Tomb",
+      "quantity": 1
+    },
+    {
+      "name": "Gemstone Caverns",
+      "quantity": 1
+    },
+    {
+      "name": "Spell Pierce",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Expedition Map",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Dig Through Time",
+      "quantity": 1
+    },
+    {
+      "name": "Inventors' Fair",
+      "quantity": 1
+    },
+    {
+      "name": "Whir of Invention",
+      "quantity": 1
+    },
+    {
+      "name": "Paradox Engine",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Amber",
+      "quantity": 1
+    },
+    {
+      "name": "Blast Zone",
+      "quantity": 1
+    },
+    {
+      "name": "Witch's Oven",
+      "quantity": 1
+    },
+    {
+      "name": "Mystic Sanctuary",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Soul-Guide Lantern",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Negation",
+      "quantity": 1
+    },
+    {
+      "name": "Urza, Lord High Artificer",
+      "quantity": 1
+    },
+    {
+      "name": "Sea Gate Restoration",
+      "quantity": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "quantity": 1
+    },
+    {
+      "name": "Subtlety",
+      "quantity": 1
+    },
+    {
+      "name": "Thought Monitor",
+      "quantity": 1
+    },
+    {
+      "name": "Nettlecyst",
+      "quantity": 1
+    },
+    {
+      "name": "Treasure Vault",
+      "quantity": 1
+    },
+    {
+      "name": "Wash Away",
+      "quantity": 1
+    },
+    {
+      "name": "Moonsnare Prototype",
+      "quantity": 1
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "quantity": 1
+    },
+    {
+      "name": "Retrofitter Foundry",
+      "quantity": 1
+    },
+    {
+      "name": "Kappa Cannoneer",
+      "quantity": 1
+    },
+    {
+      "name": "L\u00f3rien Revealed",
+      "quantity": 1
+    },
+    {
+      "name": "The One Ring",
+      "quantity": 1
+    },
+    {
+      "name": "The Enigma Jewel",
+      "quantity": 1
+    },
+    {
+      "name": "Landlore Navigator",
+      "quantity": 1
+    },
+    {
+      "name": "Lavaspur Boots",
+      "quantity": 1
+    },
+    {
+      "name": "Fomori Vault",
+      "quantity": 1
+    },
+    {
+      "name": "Sink into Stupor",
+      "quantity": 1
+    },
+    {
+      "name": "Disruptor Flute",
+      "quantity": 1
+    },
+    {
+      "name": "Winter Moon",
+      "quantity": 1
+    },
+    {
+      "name": "Into the Flood Maw",
+      "quantity": 1
+    },
+    {
+      "name": "Unable to Scream",
+      "quantity": 1
+    },
+    {
+      "name": "Marvin, Murderous Mimic",
+      "quantity": 1
+    },
+    {
+      "name": "Repurposing Bay",
+      "quantity": 1
+    },
+    {
+      "name": "Stock Up",
+      "quantity": 1
+    },
+    {
+      "name": "Transit Mage",
+      "quantity": 1
+    },
+    {
+      "name": "Sleep Magic",
+      "quantity": 1
+    },
+    {
+      "name": "Tezzeret, Cruel Captain",
+      "quantity": 1
+    },
+    {
+      "name": "Drix Interlacer",
+      "quantity": 1
+    },
+    {
+      "name": "Krang, Master Mind",
+      "quantity": 1
+    },
+    {
+      "name": "Sewer-veillance Cam",
+      "quantity": 1
+    },
+    {
+      "name": "The Ooze",
+      "quantity": 1
+    },
+    {
+      "name": "Skateboard",
+      "quantity": 1
+    },
+    {
+      "name": "Preponderant Pearl",
+      "quantity": 1
+    },
+    {
+      "name": "Echoing Cavern",
+      "quantity": 1
+    },
+    {
+      "name": "Petrified Hamlet",
+      "quantity": 1
+    },
+    {
+      "name": "Ironheart, Clever Champion",
+      "quantity": 1
+    },
+    {
+      "name": "Island",
+      "quantity": 15
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

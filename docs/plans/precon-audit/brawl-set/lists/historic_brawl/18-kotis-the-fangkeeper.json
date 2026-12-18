@@ -1,0 +1,395 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Kotis, the Fangkeeper",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Fatal Push",
+      "quantity": 1
+    },
+    {
+      "name": "Counterspell",
+      "quantity": 1
+    },
+    {
+      "name": "Eidolon of Blossoms",
+      "quantity": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Leak",
+      "quantity": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "quantity": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "quantity": 1
+    },
+    {
+      "name": "Rancor",
+      "quantity": 1
+    },
+    {
+      "name": "Urborg, Tomb of Yawgmoth",
+      "quantity": 1
+    },
+    {
+      "name": "Damnation",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Cultivate",
+      "quantity": 1
+    },
+    {
+      "name": "Reanimate",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "quantity": 1
+    },
+    {
+      "name": "Bloom Tender",
+      "quantity": 1
+    },
+    {
+      "name": "Thoughtseize",
+      "quantity": 1
+    },
+    {
+      "name": "Drowned Catacomb",
+      "quantity": 1
+    },
+    {
+      "name": "Ancestral Mask",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Enchantress's Presence",
+      "quantity": 1
+    },
+    {
+      "name": "Rhystic Study",
+      "quantity": 1
+    },
+    {
+      "name": "Watery Grave",
+      "quantity": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "quantity": 1
+    },
+    {
+      "name": "Exploration",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Woodland Cemetery",
+      "quantity": 1
+    },
+    {
+      "name": "Hinterland Harbor",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Cyclonic Rift",
+      "quantity": 1
+    },
+    {
+      "name": "Rogue's Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "quantity": 1
+    },
+    {
+      "name": "Aqueous Form",
+      "quantity": 1
+    },
+    {
+      "name": "Swan Song",
+      "quantity": 1
+    },
+    {
+      "name": "Hardened Scales",
+      "quantity": 1
+    },
+    {
+      "name": "Bontu's Last Reckoning",
+      "quantity": 1
+    },
+    {
+      "name": "River's Rebuke",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Amber",
+      "quantity": 1
+    },
+    {
+      "name": "Kaya's Ghostform",
+      "quantity": 1
+    },
+    {
+      "name": "Season of Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Hydra's Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Shadowspear",
+      "quantity": 1
+    },
+    {
+      "name": "Gemrazer",
+      "quantity": 1
+    },
+    {
+      "name": "Migratory Greathorn",
+      "quantity": 1
+    },
+    {
+      "name": "The Ozolith",
+      "quantity": 1
+    },
+    {
+      "name": "Zagoth Triome",
+      "quantity": 1
+    },
+    {
+      "name": "Sawtusk Demolisher",
+      "quantity": 1
+    },
+    {
+      "name": "Toski, Bearer of Secrets",
+      "quantity": 1
+    },
+    {
+      "name": "Sanctum Weaver",
+      "quantity": 1
+    },
+    {
+      "name": "Yavimaya, Cradle of Growth",
+      "quantity": 1
+    },
+    {
+      "name": "The Reality Chip",
+      "quantity": 1
+    },
+    {
+      "name": "Tamiyo's Safekeeping",
+      "quantity": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "quantity": 1
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "quantity": 1
+    },
+    {
+      "name": "Slip Out the Back",
+      "quantity": 1
+    },
+    {
+      "name": "Tear Asunder",
+      "quantity": 1
+    },
+    {
+      "name": "Tyvar's Stand",
+      "quantity": 1
+    },
+    {
+      "name": "Unnatural Restoration",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Lord Skitter's Blessing",
+      "quantity": 1
+    },
+    {
+      "name": "Agatha's Soul Cauldron",
+      "quantity": 1
+    },
+    {
+      "name": "Bitter Triumph",
+      "quantity": 1
+    },
+    {
+      "name": "Tarrian's Soulcleaver",
+      "quantity": 1
+    },
+    {
+      "name": "Hedge Maze",
+      "quantity": 1
+    },
+    {
+      "name": "Undercity Sewers",
+      "quantity": 1
+    },
+    {
+      "name": "Underground Mortuary",
+      "quantity": 1
+    },
+    {
+      "name": "Three Steps Ahead",
+      "quantity": 1
+    },
+    {
+      "name": "Bristly Bill, Spine Sower",
+      "quantity": 1
+    },
+    {
+      "name": "Fanatic of Rhonas",
+      "quantity": 1
+    },
+    {
+      "name": "Flare of Cultivation",
+      "quantity": 1
+    },
+    {
+      "name": "Lion Umbra",
+      "quantity": 1
+    },
+    {
+      "name": "Shifting Woodland",
+      "quantity": 1
+    },
+    {
+      "name": "Innkeeper's Talent",
+      "quantity": 1
+    },
+    {
+      "name": "Unable to Scream",
+      "quantity": 1
+    },
+    {
+      "name": "Walk-In Closet // Forgotten Cellar",
+      "quantity": 1
+    },
+    {
+      "name": "Gloomlake Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Defend the Rider",
+      "quantity": 1
+    },
+    {
+      "name": "Wastewood Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Willowrush Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Wingspan Stride",
+      "quantity": 1
+    },
+    {
+      "name": "Auroral Procession",
+      "quantity": 1
+    },
+    {
+      "name": "Hollowmurk Siege",
+      "quantity": 1
+    },
+    {
+      "name": "Mistrise Village",
+      "quantity": 1
+    },
+    {
+      "name": "Badgermole Cub",
+      "quantity": 1
+    },
+    {
+      "name": "Beorn's Hospitality",
+      "quantity": 1
+    },
+    {
+      "name": "Forest",
+      "quantity": 2
+    },
+    {
+      "name": "Swamp",
+      "quantity": 2
+    },
+    {
+      "name": "Island",
+      "quantity": 3
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

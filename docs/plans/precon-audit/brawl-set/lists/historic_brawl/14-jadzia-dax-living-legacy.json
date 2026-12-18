@@ -1,0 +1,323 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Jadzia Dax, Living Legacy",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Green Sun's Zenith",
+      "quantity": 1
+    },
+    {
+      "name": "Ba Sing Se",
+      "quantity": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "quantity": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Sylvan Safekeeper",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Gemstone Caverns",
+      "quantity": 1
+    },
+    {
+      "name": "Exploration",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "quantity": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "quantity": 1
+    },
+    {
+      "name": "Hardened Scales",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Amber",
+      "quantity": 1
+    },
+    {
+      "name": "Incubation Druid",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa, Who Shakes the World",
+      "quantity": 1
+    },
+    {
+      "name": "Voracious Hydra",
+      "quantity": 1
+    },
+    {
+      "name": "The Great Henge",
+      "quantity": 1
+    },
+    {
+      "name": "Castle Garenbrig",
+      "quantity": 1
+    },
+    {
+      "name": "Fabled Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Kogla, the Titan Ape",
+      "quantity": 1
+    },
+    {
+      "name": "The Ozolith",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Vista",
+      "quantity": 1
+    },
+    {
+      "name": "Wildwood Scourge",
+      "quantity": 1
+    },
+    {
+      "name": "Allosaurus Shepherd",
+      "quantity": 1
+    },
+    {
+      "name": "Nesting Grounds",
+      "quantity": 1
+    },
+    {
+      "name": "Snakeskin Veil",
+      "quantity": 1
+    },
+    {
+      "name": "Toski, Bearer of Secrets",
+      "quantity": 1
+    },
+    {
+      "name": "Tyrite Sanctum",
+      "quantity": 1
+    },
+    {
+      "name": "Lair of the Hydra",
+      "quantity": 1
+    },
+    {
+      "name": "Kodama of the West Tree",
+      "quantity": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "quantity": 1
+    },
+    {
+      "name": "Tenacious Pup",
+      "quantity": 1
+    },
+    {
+      "name": "Kami of Bamboo Groves",
+      "quantity": 1
+    },
+    {
+      "name": "Defiler of Vigor",
+      "quantity": 1
+    },
+    {
+      "name": "Pest Infestation",
+      "quantity": 1
+    },
+    {
+      "name": "Silkguard",
+      "quantity": 1
+    },
+    {
+      "name": "Kami of Whispered Hopes",
+      "quantity": 1
+    },
+    {
+      "name": "Ozolith, the Shattered Spire",
+      "quantity": 1
+    },
+    {
+      "name": "Tribute to the World Tree",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Agatha's Soul Cauldron",
+      "quantity": 1
+    },
+    {
+      "name": "Archdruid's Charm",
+      "quantity": 1
+    },
+    {
+      "name": "Bristly Bill, Spine Sower",
+      "quantity": 1
+    },
+    {
+      "name": "Goldvein Hydra",
+      "quantity": 1
+    },
+    {
+      "name": "Ornery Tumblewagg",
+      "quantity": 1
+    },
+    {
+      "name": "Bridgeworks Battle",
+      "quantity": 1
+    },
+    {
+      "name": "Disciple of Freyalise",
+      "quantity": 1
+    },
+    {
+      "name": "Evolution Witness",
+      "quantity": 1
+    },
+    {
+      "name": "Fanatic of Rhonas",
+      "quantity": 1
+    },
+    {
+      "name": "Gift of the Viper",
+      "quantity": 1
+    },
+    {
+      "name": "Springheart Nantuko",
+      "quantity": 1
+    },
+    {
+      "name": "Innkeeper's Talent",
+      "quantity": 1
+    },
+    {
+      "name": "Pawpatch Recruit",
+      "quantity": 1
+    },
+    {
+      "name": "Mossborn Hydra",
+      "quantity": 1
+    },
+    {
+      "name": "Scythecat Cub",
+      "quantity": 1
+    },
+    {
+      "name": "District Mascot",
+      "quantity": 1
+    },
+    {
+      "name": "Nature's Rhythm",
+      "quantity": 1
+    },
+    {
+      "name": "Sazh's Chocobo",
+      "quantity": 1
+    },
+    {
+      "name": "Frenzied Baloth",
+      "quantity": 1
+    },
+    {
+      "name": "Icetill Explorer",
+      "quantity": 1
+    },
+    {
+      "name": "Ouroboroid",
+      "quantity": 1
+    },
+    {
+      "name": "Terrasymbiosis",
+      "quantity": 1
+    },
+    {
+      "name": "Hardened Bonds",
+      "quantity": 1
+    },
+    {
+      "name": "Badgermole Cub",
+      "quantity": 1
+    },
+    {
+      "name": "Earthbender Ascension",
+      "quantity": 1
+    },
+    {
+      "name": "Michelangelo, Weirdness to 11",
+      "quantity": 1
+    },
+    {
+      "name": "Mutagen Man, Living Ooze",
+      "quantity": 1
+    },
+    {
+      "name": "The Ooze",
+      "quantity": 1
+    },
+    {
+      "name": "Michelangelo, the Heart",
+      "quantity": 1
+    },
+    {
+      "name": "Elven Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Necklace of Girion",
+      "quantity": 1
+    },
+    {
+      "name": "Mole Man, Moloid Master",
+      "quantity": 1
+    },
+    {
+      "name": "Forest",
+      "quantity": 23
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

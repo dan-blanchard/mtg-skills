@@ -1,0 +1,383 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "The Borg Queen",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Counterspell",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Progress",
+      "quantity": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "quantity": 1
+    },
+    {
+      "name": "Reanimate",
+      "quantity": 1
+    },
+    {
+      "name": "Adarkar Wastes",
+      "quantity": 1
+    },
+    {
+      "name": "Underground River",
+      "quantity": 1
+    },
+    {
+      "name": "Caves of Koilos",
+      "quantity": 1
+    },
+    {
+      "name": "Memory Lapse",
+      "quantity": 1
+    },
+    {
+      "name": "Brainstorm",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "quantity": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "quantity": 1
+    },
+    {
+      "name": "Worn Powerstone",
+      "quantity": 1
+    },
+    {
+      "name": "Coalition Relic",
+      "quantity": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "quantity": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "quantity": 1
+    },
+    {
+      "name": "Thoughtseize",
+      "quantity": 1
+    },
+    {
+      "name": "Cryptic Command",
+      "quantity": 1
+    },
+    {
+      "name": "Library of Alexandria",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Dominance",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Baleful Strix",
+      "quantity": 1
+    },
+    {
+      "name": "Watery Grave",
+      "quantity": 1
+    },
+    {
+      "name": "Inquisition of Kozilek",
+      "quantity": 1
+    },
+    {
+      "name": "Gemstone Caverns",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Cyclonic Rift",
+      "quantity": 1
+    },
+    {
+      "name": "Supreme Verdict",
+      "quantity": 1
+    },
+    {
+      "name": "Chromatic Lantern",
+      "quantity": 1
+    },
+    {
+      "name": "Authority of the Consuls",
+      "quantity": 1
+    },
+    {
+      "name": "Foundry Inspector",
+      "quantity": 1
+    },
+    {
+      "name": "Tale's End",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Vista",
+      "quantity": 1
+    },
+    {
+      "name": "Skyclave Relic",
+      "quantity": 1
+    },
+    {
+      "name": "Esper Sentinel",
+      "quantity": 1
+    },
+    {
+      "name": "Fateful Absence",
+      "quantity": 1
+    },
+    {
+      "name": "Deserted Beach",
+      "quantity": 1
+    },
+    {
+      "name": "Shipwreck Marsh",
+      "quantity": 1
+    },
+    {
+      "name": "Shattered Sanctum",
+      "quantity": 1
+    },
+    {
+      "name": "Eiganjo, Seat of the Empire",
+      "quantity": 1
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "quantity": 1
+    },
+    {
+      "name": "Key to the Archive",
+      "quantity": 1
+    },
+    {
+      "name": "Void Rend",
+      "quantity": 1
+    },
+    {
+      "name": "Fragment Reality",
+      "quantity": 1
+    },
+    {
+      "name": "The Mightstone and Weakstone",
+      "quantity": 1
+    },
+    {
+      "name": "Sheoldred's Edict",
+      "quantity": 1
+    },
+    {
+      "name": "Rusko, Clockmaker",
+      "quantity": 1
+    },
+    {
+      "name": "Sunfall",
+      "quantity": 1
+    },
+    {
+      "name": "Reprieve",
+      "quantity": 1
+    },
+    {
+      "name": "The One Ring",
+      "quantity": 1
+    },
+    {
+      "name": "Fractured Identity",
+      "quantity": 1
+    },
+    {
+      "name": "Surgical Metamorph",
+      "quantity": 1
+    },
+    {
+      "name": "Get Lost",
+      "quantity": 1
+    },
+    {
+      "name": "Bitter Triumph",
+      "quantity": 1
+    },
+    {
+      "name": "No More Lies",
+      "quantity": 1
+    },
+    {
+      "name": "Meticulous Archive",
+      "quantity": 1
+    },
+    {
+      "name": "Shadowy Backstreet",
+      "quantity": 1
+    },
+    {
+      "name": "Undercity Sewers",
+      "quantity": 1
+    },
+    {
+      "name": "Three Steps Ahead",
+      "quantity": 1
+    },
+    {
+      "name": "Simulacrum Synthesizer",
+      "quantity": 1
+    },
+    {
+      "name": "Witch Enchanter",
+      "quantity": 1
+    },
+    {
+      "name": "Sink into Stupor",
+      "quantity": 1
+    },
+    {
+      "name": "Fell the Profane",
+      "quantity": 1
+    },
+    {
+      "name": "Strix Serenade",
+      "quantity": 1
+    },
+    {
+      "name": "Abstruse Appropriation",
+      "quantity": 1
+    },
+    {
+      "name": "Psychic Frog",
+      "quantity": 1
+    },
+    {
+      "name": "Runecarved Obelisk",
+      "quantity": 1
+    },
+    {
+      "name": "Unable to Scream",
+      "quantity": 1
+    },
+    {
+      "name": "Ghost Vacuum",
+      "quantity": 1
+    },
+    {
+      "name": "Floodfarm Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Gloomlake Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Riptide Gearhulk",
+      "quantity": 1
+    },
+    {
+      "name": "Bleachbone Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Ugin, Eye of the Storms",
+      "quantity": 1
+    },
+    {
+      "name": "White Auracite",
+      "quantity": 1
+    },
+    {
+      "name": "Spirited Simulacrum",
+      "quantity": 1
+    },
+    {
+      "name": "The Soul Stone",
+      "quantity": 1
+    },
+    {
+      "name": "The Mind Stone",
+      "quantity": 1
+    },
+    {
+      "name": "Malfunctioning Holodeck",
+      "quantity": 1
+    },
+    {
+      "name": "Zero, Incorporeal Sensate",
+      "quantity": 1
+    },
+    {
+      "name": "Plains",
+      "quantity": 3
+    },
+    {
+      "name": "Swamp",
+      "quantity": 3
+    },
+    {
+      "name": "Island",
+      "quantity": 4
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

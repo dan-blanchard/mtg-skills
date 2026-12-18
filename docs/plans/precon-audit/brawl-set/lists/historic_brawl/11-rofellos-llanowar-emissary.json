@@ -1,0 +1,267 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Rofellos, Llanowar Emissary",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Green Sun's Zenith",
+      "quantity": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Primeval Titan",
+      "quantity": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "quantity": 1
+    },
+    {
+      "name": "Cultivate",
+      "quantity": 1
+    },
+    {
+      "name": "Fierce Empath",
+      "quantity": 1
+    },
+    {
+      "name": "Into the North",
+      "quantity": 1
+    },
+    {
+      "name": "Utopia Sprawl",
+      "quantity": 1
+    },
+    {
+      "name": "Primal Command",
+      "quantity": 1
+    },
+    {
+      "name": "Tooth and Nail",
+      "quantity": 1
+    },
+    {
+      "name": "Vorinclex, Voice of Hunger",
+      "quantity": 1
+    },
+    {
+      "name": "Oracle of Mul Daya",
+      "quantity": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "quantity": 1
+    },
+    {
+      "name": "Sylvan Primordial",
+      "quantity": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa's Pilgrimage",
+      "quantity": 1
+    },
+    {
+      "name": "Ulamog, the Ceaseless Hunger",
+      "quantity": 1
+    },
+    {
+      "name": "World Breaker",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the Promised End",
+      "quantity": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "quantity": 1
+    },
+    {
+      "name": "Rishkar's Expertise",
+      "quantity": 1
+    },
+    {
+      "name": "Vivien Reid",
+      "quantity": 1
+    },
+    {
+      "name": "Guardian Project",
+      "quantity": 1
+    },
+    {
+      "name": "Finale of Devastation",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa, Who Shakes the World",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa's Triumph",
+      "quantity": 1
+    },
+    {
+      "name": "The Great Henge",
+      "quantity": 1
+    },
+    {
+      "name": "Return of the Wildspeaker",
+      "quantity": 1
+    },
+    {
+      "name": "Castle Garenbrig",
+      "quantity": 1
+    },
+    {
+      "name": "Thorn Mammoth",
+      "quantity": 1
+    },
+    {
+      "name": "Kogla, the Titan Ape",
+      "quantity": 1
+    },
+    {
+      "name": "Allosaurus Shepherd",
+      "quantity": 1
+    },
+    {
+      "name": "Vorinclex, Monstrous Raider",
+      "quantity": 1
+    },
+    {
+      "name": "Abundant Harvest",
+      "quantity": 1
+    },
+    {
+      "name": "Emergent Sequence",
+      "quantity": 1
+    },
+    {
+      "name": "Old Gnawbone",
+      "quantity": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "quantity": 1
+    },
+    {
+      "name": "Titan of Industry",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Rejuvenation",
+      "quantity": 1
+    },
+    {
+      "name": "The World Spell",
+      "quantity": 1
+    },
+    {
+      "name": "Portal to Phyrexia",
+      "quantity": 1
+    },
+    {
+      "name": "Nissa, Ascended Animist",
+      "quantity": 1
+    },
+    {
+      "name": "Tribute to the World Tree",
+      "quantity": 1
+    },
+    {
+      "name": "Vorinclex",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Generous Ent",
+      "quantity": 1
+    },
+    {
+      "name": "Last March of the Ents",
+      "quantity": 1
+    },
+    {
+      "name": "Up the Beanstalk",
+      "quantity": 1
+    },
+    {
+      "name": "Glimpse the Core",
+      "quantity": 1
+    },
+    {
+      "name": "Ojer Kaslem, Deepest Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Archdruid's Charm",
+      "quantity": 1
+    },
+    {
+      "name": "Vaultborn Tyrant",
+      "quantity": 1
+    },
+    {
+      "name": "Emrakul, the World Anew",
+      "quantity": 1
+    },
+    {
+      "name": "Ulamog, the Defiler",
+      "quantity": 1
+    },
+    {
+      "name": "Eladamri, Korvecdal",
+      "quantity": 1
+    },
+    {
+      "name": "Fanatic of Rhonas",
+      "quantity": 1
+    },
+    {
+      "name": "Flare of Cultivation",
+      "quantity": 1
+    },
+    {
+      "name": "Malevolent Rumble",
+      "quantity": 1
+    },
+    {
+      "name": "Sire of Seven Deaths",
+      "quantity": 1
+    },
+    {
+      "name": "Ugin, Eye of the Storms",
+      "quantity": 1
+    },
+    {
+      "name": "Bloomvine Regent",
+      "quantity": 1
+    },
+    {
+      "name": "Summon: Bahamut",
+      "quantity": 1
+    },
+    {
+      "name": "Snow-Covered Forest",
+      "quantity": 37
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

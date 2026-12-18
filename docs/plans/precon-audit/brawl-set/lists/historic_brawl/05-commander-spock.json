@@ -1,0 +1,391 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Commander Spock",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Omniscience",
+      "quantity": 1
+    },
+    {
+      "name": "Botanical Sanctum",
+      "quantity": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Pacifism",
+      "quantity": 1
+    },
+    {
+      "name": "Cultivate",
+      "quantity": 1
+    },
+    {
+      "name": "Reflecting Pool",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "quantity": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "quantity": 1
+    },
+    {
+      "name": "Glacial Fortress",
+      "quantity": 1
+    },
+    {
+      "name": "Sunpetal Grove",
+      "quantity": 1
+    },
+    {
+      "name": "Temple Garden",
+      "quantity": 1
+    },
+    {
+      "name": "Seachrome Coast",
+      "quantity": 1
+    },
+    {
+      "name": "Razorverge Thicket",
+      "quantity": 1
+    },
+    {
+      "name": "Hinterland Harbor",
+      "quantity": 1
+    },
+    {
+      "name": "Cleansing Nova",
+      "quantity": 1
+    },
+    {
+      "name": "Lotus Field",
+      "quantity": 1
+    },
+    {
+      "name": "Fabled Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Thriving Grove",
+      "quantity": 1
+    },
+    {
+      "name": "Deserted Beach",
+      "quantity": 1
+    },
+    {
+      "name": "Overgrown Farmland",
+      "quantity": 1
+    },
+    {
+      "name": "Dreamroot Cascade",
+      "quantity": 1
+    },
+    {
+      "name": "Brokers Hideout",
+      "quantity": 1
+    },
+    {
+      "name": "Tranquil Landscape",
+      "quantity": 1
+    },
+    {
+      "name": "Beyond the Quiet",
+      "quantity": 1
+    },
+    {
+      "name": "70,000 Light-Years from Home",
+      "quantity": 1
+    },
+    {
+      "name": "Command Decision",
+      "quantity": 1
+    },
+    {
+      "name": "Dr. McCoy, Surly Surgeon",
+      "quantity": 1
+    },
+    {
+      "name": "Excalbian Gamemaster",
+      "quantity": 1
+    },
+    {
+      "name": "Ghost of Illyria",
+      "quantity": 1
+    },
+    {
+      "name": "Malfunctioning Holodeck",
+      "quantity": 1
+    },
+    {
+      "name": "The Needs of the Many",
+      "quantity": 1
+    },
+    {
+      "name": "Oberth-Class Starship",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Enterprise-A, Free Spirit",
+      "quantity": 1
+    },
+    {
+      "name": "Anthropological Mission",
+      "quantity": 1
+    },
+    {
+      "name": "Deep Space Scan",
+      "quantity": 1
+    },
+    {
+      "name": "Energize",
+      "quantity": 1
+    },
+    {
+      "name": "Ensign Pavel Chekov",
+      "quantity": 1
+    },
+    {
+      "name": "Guidance Failure",
+      "quantity": 1
+    },
+    {
+      "name": "Highly Illogical",
+      "quantity": 1
+    },
+    {
+      "name": "H.M.S. Bounty, Unlikely Timeship",
+      "quantity": 1
+    },
+    {
+      "name": "Humpback Whales",
+      "quantity": 1
+    },
+    {
+      "name": "Mr. Spock, Science Officer",
+      "quantity": 1
+    },
+    {
+      "name": "Nyota Uhura, Communications",
+      "quantity": 1
+    },
+    {
+      "name": "Test of Priorities",
+      "quantity": 1
+    },
+    {
+      "name": "V'Ger, the Intruder",
+      "quantity": 1
+    },
+    {
+      "name": "Zefram Cochrane, Warp Pioneer",
+      "quantity": 1
+    },
+    {
+      "name": "Amok Time",
+      "quantity": 1
+    },
+    {
+      "name": "Branching Timeline",
+      "quantity": 1
+    },
+    {
+      "name": "Captain Kathryn Janeway",
+      "quantity": 1
+    },
+    {
+      "name": "Captain Pike, Fullness of Time",
+      "quantity": 1
+    },
+    {
+      "name": "David and Carol Marcus, Creators",
+      "quantity": 1
+    },
+    {
+      "name": "Final Frontier",
+      "quantity": 1
+    },
+    {
+      "name": "Genesis Device",
+      "quantity": 1
+    },
+    {
+      "name": "Jadzia Dax, Living Legacy",
+      "quantity": 1
+    },
+    {
+      "name": "Jake Sisko, War Correspondent",
+      "quantity": 1
+    },
+    {
+      "name": "Mugato",
+      "quantity": 1
+    },
+    {
+      "name": "Rok-Tahk, Budding Scientist",
+      "quantity": 1
+    },
+    {
+      "name": "Species 8472",
+      "quantity": 1
+    },
+    {
+      "name": "Stable Wormhole",
+      "quantity": 1
+    },
+    {
+      "name": "Temporal Conqueror",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Discovery, at Black Alert",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Voyager, Lone Wanderer",
+      "quantity": 1
+    },
+    {
+      "name": "Warp Speed",
+      "quantity": 1
+    },
+    {
+      "name": "Xenobotanist",
+      "quantity": 1
+    },
+    {
+      "name": "Xindi Surveyors",
+      "quantity": 1
+    },
+    {
+      "name": "Live Long and Prosper",
+      "quantity": 1
+    },
+    {
+      "name": "Sarek, Federation Ambassador",
+      "quantity": 1
+    },
+    {
+      "name": "The Traveler",
+      "quantity": 1
+    },
+    {
+      "name": "Class-F Shuttlecraft",
+      "quantity": 1
+    },
+    {
+      "name": "Combadge",
+      "quantity": 1
+    },
+    {
+      "name": "Deep Space 9",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Enterprise-D, Galaxy-Class",
+      "quantity": 1
+    },
+    {
+      "name": "Warp Core",
+      "quantity": 1
+    },
+    {
+      "name": "Earth, Sector 001",
+      "quantity": 1
+    },
+    {
+      "name": "Federation Outpost",
+      "quantity": 1
+    },
+    {
+      "name": "Gaseous Anomaly",
+      "quantity": 1
+    },
+    {
+      "name": "Ni'Var Science Academy",
+      "quantity": 1
+    },
+    {
+      "name": "Q Continuum",
+      "quantity": 1
+    },
+    {
+      "name": "Risa",
+      "quantity": 1
+    },
+    {
+      "name": "Starfleet Academy",
+      "quantity": 1
+    },
+    {
+      "name": "Subspace Anomaly",
+      "quantity": 1
+    },
+    {
+      "name": "Temporal Anomaly",
+      "quantity": 1
+    },
+    {
+      "name": "Unexplored Territory",
+      "quantity": 1
+    },
+    {
+      "name": "Vulcan",
+      "quantity": 1
+    },
+    {
+      "name": "Captain Kirk, Boldly Going",
+      "quantity": 1
+    },
+    {
+      "name": "McCoy, Not a Bricklayer",
+      "quantity": 1
+    },
+    {
+      "name": "Starship Enterprise",
+      "quantity": 1
+    },
+    {
+      "name": "Gumato",
+      "quantity": 1
+    },
+    {
+      "name": "Potential Horizon",
+      "quantity": 1
+    },
+    {
+      "name": "Plains",
+      "quantity": 2
+    },
+    {
+      "name": "Forest",
+      "quantity": 3
+    },
+    {
+      "name": "Island",
+      "quantity": 3
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

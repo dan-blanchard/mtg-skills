@@ -1,0 +1,347 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Aerid Konstrari",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Lightning Bolt",
+      "quantity": 1
+    },
+    {
+      "name": "Ba Sing Se",
+      "quantity": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "quantity": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Karplusan Forest",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "quantity": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "quantity": 1
+    },
+    {
+      "name": "Rootbound Crag",
+      "quantity": 1
+    },
+    {
+      "name": "Chain Lightning",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "quantity": 1
+    },
+    {
+      "name": "Farseek",
+      "quantity": 1
+    },
+    {
+      "name": "Exploration",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Mox Amber",
+      "quantity": 1
+    },
+    {
+      "name": "Bonecrusher Giant",
+      "quantity": 1
+    },
+    {
+      "name": "The Great Henge",
+      "quantity": 1
+    },
+    {
+      "name": "Castle Garenbrig",
+      "quantity": 1
+    },
+    {
+      "name": "Kogla, the Titan Ape",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Vista",
+      "quantity": 1
+    },
+    {
+      "name": "Spikefield Hazard",
+      "quantity": 1
+    },
+    {
+      "name": "Fury",
+      "quantity": 1
+    },
+    {
+      "name": "Ragavan, Nimble Pilferer",
+      "quantity": 1
+    },
+    {
+      "name": "Tireless Provisioner",
+      "quantity": 1
+    },
+    {
+      "name": "Goblin Anarchomancer",
+      "quantity": 1
+    },
+    {
+      "name": "Lair of the Hydra",
+      "quantity": 1
+    },
+    {
+      "name": "Rockfall Vale",
+      "quantity": 1
+    },
+    {
+      "name": "Fable of the Mirror-Breaker",
+      "quantity": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "quantity": 1
+    },
+    {
+      "name": "Titan of Industry",
+      "quantity": 1
+    },
+    {
+      "name": "Kami of Bamboo Groves",
+      "quantity": 1
+    },
+    {
+      "name": "Cabaretti Revels",
+      "quantity": 1
+    },
+    {
+      "name": "Haywire Mite",
+      "quantity": 1
+    },
+    {
+      "name": "Jarsyl, Dark Age Scion",
+      "quantity": 1
+    },
+    {
+      "name": "Etali, Primal Conqueror",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Spawning Pod",
+      "quantity": 1
+    },
+    {
+      "name": "Roaming Throne",
+      "quantity": 1
+    },
+    {
+      "name": "Commercial District",
+      "quantity": 1
+    },
+    {
+      "name": "Goldvein Hydra",
+      "quantity": 1
+    },
+    {
+      "name": "Outcaster Trailblazer",
+      "quantity": 1
+    },
+    {
+      "name": "Roxanne, Starfall Savant",
+      "quantity": 1
+    },
+    {
+      "name": "Vaultborn Tyrant",
+      "quantity": 1
+    },
+    {
+      "name": "Bridgeworks Battle",
+      "quantity": 1
+    },
+    {
+      "name": "Disciple of Freyalise",
+      "quantity": 1
+    },
+    {
+      "name": "Stump Stomp",
+      "quantity": 1
+    },
+    {
+      "name": "Fanatic of Rhonas",
+      "quantity": 1
+    },
+    {
+      "name": "Springheart Nantuko",
+      "quantity": 1
+    },
+    {
+      "name": "Arena of Glory",
+      "quantity": 1
+    },
+    {
+      "name": "Fear of Missing Out",
+      "quantity": 1
+    },
+    {
+      "name": "Screaming Nemesis",
+      "quantity": 1
+    },
+    {
+      "name": "Thornspire Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Broadside Bombardiers",
+      "quantity": 1
+    },
+    {
+      "name": "Resourceful Collector",
+      "quantity": 1
+    },
+    {
+      "name": "Lumbering Worldwagon",
+      "quantity": 1
+    },
+    {
+      "name": "Pyrewood Gearhulk",
+      "quantity": 1
+    },
+    {
+      "name": "Wary Zone Guard",
+      "quantity": 1
+    },
+    {
+      "name": "Cori-Steel Cutter",
+      "quantity": 1
+    },
+    {
+      "name": "Herd Heirloom",
+      "quantity": 1
+    },
+    {
+      "name": "Nature's Rhythm",
+      "quantity": 1
+    },
+    {
+      "name": "Ancient Adamantoise",
+      "quantity": 1
+    },
+    {
+      "name": "Pyrogoyf",
+      "quantity": 1
+    },
+    {
+      "name": "Icetill Explorer",
+      "quantity": 1
+    },
+    {
+      "name": "Song of Seasons",
+      "quantity": 1
+    },
+    {
+      "name": "Badgermole Cub",
+      "quantity": 1
+    },
+    {
+      "name": "Hexing Squelcher",
+      "quantity": 1
+    },
+    {
+      "name": "Chomping Changeling",
+      "quantity": 1
+    },
+    {
+      "name": "Formidable Speaker",
+      "quantity": 1
+    },
+    {
+      "name": "Vibrance",
+      "quantity": 1
+    },
+    {
+      "name": "The Ooze",
+      "quantity": 1
+    },
+    {
+      "name": "Pep, Raucous Raider",
+      "quantity": 1
+    },
+    {
+      "name": "Heartwood Crafter",
+      "quantity": 1
+    },
+    {
+      "name": "Tenured Tethermage",
+      "quantity": 1
+    },
+    {
+      "name": "Samut, Hazoret's Champion",
+      "quantity": 1
+    },
+    {
+      "name": "Forest",
+      "quantity": 8
+    },
+    {
+      "name": "Mountain",
+      "quantity": 10
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

@@ -1,0 +1,385 @@
+{
+  "commanders": [
+    {
+      "name": "Fynn, the Fangbearer",
+      "quantity": 1,
+      "set": "fdn",
+      "collector_number": "637"
+    }
+  ],
+  "cards": [
+    {
+      "name": "Ambush Viper",
+      "quantity": 1,
+      "set": "isd",
+      "collector_number": "169"
+    },
+    {
+      "name": "Sedge Scorpion",
+      "quantity": 1,
+      "set": "m20",
+      "collector_number": "192"
+    },
+    {
+      "name": "Moss Viper",
+      "quantity": 1,
+      "set": "thb",
+      "collector_number": "179"
+    },
+    {
+      "name": "Tajuru Blightblade",
+      "quantity": 1,
+      "set": "znr",
+      "collector_number": "208"
+    },
+    {
+      "name": "Narnam Renegade",
+      "quantity": 1,
+      "set": "klr",
+      "collector_number": "170"
+    },
+    {
+      "name": "Toxic Scorpion",
+      "quantity": 1,
+      "set": "vow",
+      "collector_number": "224"
+    },
+    {
+      "name": "Fang of Shigeki",
+      "quantity": 1,
+      "set": "neo",
+      "collector_number": "183"
+    },
+    {
+      "name": "Kappa Tech-Wrecker",
+      "quantity": 1,
+      "set": "neo",
+      "collector_number": "198"
+    },
+    {
+      "name": "Master's Rebuke",
+      "quantity": 1,
+      "set": "neo",
+      "collector_number": "202"
+    },
+    {
+      "name": "Tamiyo's Safekeeping",
+      "quantity": 1,
+      "set": "neo",
+      "collector_number": "211"
+    },
+    {
+      "name": "Gaea's Gift",
+      "quantity": 1,
+      "set": "bro",
+      "collector_number": "182"
+    },
+    {
+      "name": "Ichorspit Basilisk",
+      "quantity": 1,
+      "set": "one",
+      "collector_number": "170"
+    },
+    {
+      "name": "Infectious Bite",
+      "quantity": 1,
+      "set": "one",
+      "collector_number": "172"
+    },
+    {
+      "name": "Tyvar's Stand",
+      "quantity": 1,
+      "set": "one",
+      "collector_number": "190"
+    },
+    {
+      "name": "Sylvan Smite",
+      "quantity": 1,
+      "set": "y23",
+      "collector_number": "15"
+    },
+    {
+      "name": "Cosmic Hunger",
+      "quantity": 1,
+      "set": "mom",
+      "collector_number": "182"
+    },
+    {
+      "name": "Mirkwood Spider",
+      "quantity": 1,
+      "set": "ltr",
+      "collector_number": "178"
+    },
+    {
+      "name": "Gnarlwood Dryad",
+      "quantity": 1,
+      "set": "sir",
+      "collector_number": "196"
+    },
+    {
+      "name": "Royal Treatment",
+      "quantity": 1,
+      "set": "woe",
+      "collector_number": "183"
+    },
+    {
+      "name": "Hard-Hitting Question",
+      "quantity": 1,
+      "set": "mkm",
+      "collector_number": "164"
+    },
+    {
+      "name": "Ankle Biter",
+      "quantity": 1,
+      "set": "otj",
+      "collector_number": "153"
+    },
+    {
+      "name": "Collective Resistance",
+      "quantity": 1,
+      "set": "mh3",
+      "collector_number": "147"
+    },
+    {
+      "name": "Nightshade Dryad",
+      "quantity": 1,
+      "set": "mh3",
+      "collector_number": "163"
+    },
+    {
+      "name": "Hunter's Talent",
+      "quantity": 1,
+      "set": "blb",
+      "collector_number": "179"
+    },
+    {
+      "name": "Overprotect",
+      "quantity": 1,
+      "set": "blb",
+      "collector_number": "185"
+    },
+    {
+      "name": "Flesh Burrower",
+      "quantity": 1,
+      "set": "dsk",
+      "collector_number": "178"
+    },
+    {
+      "name": "Thornweald Archer",
+      "quantity": 1,
+      "set": "fdn",
+      "collector_number": "559"
+    },
+    {
+      "name": "Bite Down",
+      "quantity": 1,
+      "set": "fdn",
+      "collector_number": "212"
+    },
+    {
+      "name": "Defend the Rider",
+      "quantity": 1,
+      "set": "dft",
+      "collector_number": "157"
+    },
+    {
+      "name": "Venomsac Lagac",
+      "quantity": 1,
+      "set": "dft",
+      "collector_number": "185"
+    },
+    {
+      "name": "Dragon Sniper",
+      "quantity": 1,
+      "set": "tdm",
+      "collector_number": "139"
+    },
+    {
+      "name": "Heritage Reclamation",
+      "quantity": 1,
+      "set": "tdm",
+      "collector_number": "145"
+    },
+    {
+      "name": "Snakeskin Veil",
+      "quantity": 1,
+      "set": "tdm",
+      "collector_number": "159"
+    },
+    {
+      "name": "Gran Pulse Ochu",
+      "quantity": 1,
+      "set": "fin",
+      "collector_number": "189"
+    },
+    {
+      "name": "Nature's Claim",
+      "quantity": 1,
+      "set": "fca",
+      "collector_number": "47"
+    },
+    {
+      "name": "Blooming Stinger",
+      "quantity": 1,
+      "set": "eoe",
+      "collector_number": "174"
+    },
+    {
+      "name": "Origin of Metalbending",
+      "quantity": 1,
+      "set": "tla",
+      "collector_number": "187"
+    },
+    {
+      "name": "Rocky Rebuke",
+      "quantity": 1,
+      "set": "tla",
+      "collector_number": "193"
+    },
+    {
+      "name": "Virulent Emissary",
+      "quantity": 1,
+      "set": "ecl",
+      "collector_number": "202"
+    },
+    {
+      "name": "Mutable Pupa",
+      "quantity": 1,
+      "set": "y25",
+      "collector_number": "20"
+    },
+    {
+      "name": "Tenderize",
+      "quantity": 1,
+      "set": "tmt",
+      "collector_number": "133"
+    },
+    {
+      "name": "Gilt-Leaf Alchemist",
+      "quantity": 1,
+      "set": "y26",
+      "collector_number": "14"
+    },
+    {
+      "name": "Noxious Newt",
+      "quantity": 1,
+      "set": "sos",
+      "collector_number": "155"
+    },
+    {
+      "name": "Serpent Specialist",
+      "quantity": 1,
+      "set": "msh",
+      "collector_number": "186"
+    },
+    {
+      "name": "Forest",
+      "quantity": 31,
+      "set": "spm",
+      "collector_number": "193"
+    },
+    {
+      "name": "Radioactive Spider",
+      "quantity": 1
+    },
+    {
+      "name": "Pampered Loamfrill",
+      "quantity": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "quantity": 1
+    },
+    {
+      "name": "Veil of Summer",
+      "quantity": 1
+    },
+    {
+      "name": "Season of Growth",
+      "quantity": 1
+    },
+    {
+      "name": "Blossoming Defense",
+      "quantity": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "quantity": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "quantity": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "quantity": 1
+    },
+    {
+      "name": "Key to the Side-Door",
+      "quantity": 1
+    },
+    {
+      "name": "Bushmaster, Coiled Henchman",
+      "quantity": 1
+    },
+    {
+      "name": "Glimpse of Nature",
+      "quantity": 1
+    },
+    {
+      "name": "Attercop",
+      "quantity": 1
+    },
+    {
+      "name": "Underdark Basilisk",
+      "quantity": 1
+    },
+    {
+      "name": "Heir of the Wilds",
+      "quantity": 1
+    },
+    {
+      "name": "Frog Butler",
+      "quantity": 1
+    },
+    {
+      "name": "Ranger's Guile",
+      "quantity": 1
+    },
+    {
+      "name": "Biosynthic Burst",
+      "quantity": 1
+    },
+    {
+      "name": "Saved by the Shell",
+      "quantity": 1
+    },
+    {
+      "name": "Warg Tactics",
+      "quantity": 1
+    },
+    {
+      "name": "Charge Through",
+      "quantity": 1
+    },
+    {
+      "name": "Bombadil's Song",
+      "quantity": 1
+    },
+    {
+      "name": "Access Tunnel",
+      "quantity": 1
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0,
+  "format": "historic_brawl",
+  "sideboard_size": 0,
+  "deck_size": 100
+}

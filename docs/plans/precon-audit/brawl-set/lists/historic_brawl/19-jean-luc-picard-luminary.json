@@ -1,0 +1,367 @@
+{
+  "format": "historic_brawl",
+  "commanders": [
+    {
+      "name": "Jean-Luc Picard, Luminary",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Mechan Navigator",
+      "quantity": 1
+    },
+    {
+      "name": "Tractor Beam",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Progress",
+      "quantity": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "quantity": 1
+    },
+    {
+      "name": "Steam Vents",
+      "quantity": 1
+    },
+    {
+      "name": "Glacial Fortress",
+      "quantity": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "quantity": 1
+    },
+    {
+      "name": "Seachrome Coast",
+      "quantity": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "quantity": 1
+    },
+    {
+      "name": "Sulfur Falls",
+      "quantity": 1
+    },
+    {
+      "name": "Chromatic Lantern",
+      "quantity": 1
+    },
+    {
+      "name": "Mystic Monastery",
+      "quantity": 1
+    },
+    {
+      "name": "Inspiring Vantage",
+      "quantity": 1
+    },
+    {
+      "name": "Spirebluff Canal",
+      "quantity": 1
+    },
+    {
+      "name": "Fabled Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "quantity": 1
+    },
+    {
+      "name": "Talisman of Creativity",
+      "quantity": 1
+    },
+    {
+      "name": "Thriving Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Deserted Beach",
+      "quantity": 1
+    },
+    {
+      "name": "Stormcarved Coast",
+      "quantity": 1
+    },
+    {
+      "name": "Sundown Pass",
+      "quantity": 1
+    },
+    {
+      "name": "Fragment Reality",
+      "quantity": 1
+    },
+    {
+      "name": "Angel of the Ruins",
+      "quantity": 1
+    },
+    {
+      "name": "Perilous Landscape",
+      "quantity": 1
+    },
+    {
+      "name": "Repurposing Bay",
+      "quantity": 1
+    },
+    {
+      "name": "Beyond the Quiet",
+      "quantity": 1
+    },
+    {
+      "name": "Hardlight Containment",
+      "quantity": 1
+    },
+    {
+      "name": "Pinnacle Starcage",
+      "quantity": 1
+    },
+    {
+      "name": "Rescue Skiff",
+      "quantity": 1
+    },
+    {
+      "name": "Consult the Star Charts",
+      "quantity": 1
+    },
+    {
+      "name": "Scour for Scrap",
+      "quantity": 1
+    },
+    {
+      "name": "Starfield Vocalist",
+      "quantity": 1
+    },
+    {
+      "name": "Synthesizer Labship",
+      "quantity": 1
+    },
+    {
+      "name": "Drill Too Deep",
+      "quantity": 1
+    },
+    {
+      "name": "Invasive Maneuvers",
+      "quantity": 1
+    },
+    {
+      "name": "Squadron Carrier",
+      "quantity": 1
+    },
+    {
+      "name": "70,000 Light-Years from Home",
+      "quantity": 1
+    },
+    {
+      "name": "Brad Boimler, Eager Ensign",
+      "quantity": 1
+    },
+    {
+      "name": "Captain Jean-Luc Picard",
+      "quantity": 1
+    },
+    {
+      "name": "Command Decision",
+      "quantity": 1
+    },
+    {
+      "name": "Dr. McCoy, Surly Surgeon",
+      "quantity": 1
+    },
+    {
+      "name": "Federation Resupply",
+      "quantity": 1
+    },
+    {
+      "name": "Free Borg Revolutionaries",
+      "quantity": 1
+    },
+    {
+      "name": "Malfunctioning Holodeck",
+      "quantity": 1
+    },
+    {
+      "name": "Oberth-Class Starship",
+      "quantity": 1
+    },
+    {
+      "name": "Primary Unimatrix Adjunct",
+      "quantity": 1
+    },
+    {
+      "name": "Rutherford, Upgraded Ensign",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Enterprise-A, Free Spirit",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Excelsior, Cutting Edge",
+      "quantity": 1
+    },
+    {
+      "name": "Anthropological Mission",
+      "quantity": 1
+    },
+    {
+      "name": "Data, New Life",
+      "quantity": 1
+    },
+    {
+      "name": "Jett Reno, Problem Solver",
+      "quantity": 1
+    },
+    {
+      "name": "Lieutenant Commander Data",
+      "quantity": 1
+    },
+    {
+      "name": "Lt. Cmdr. Geordi La Forge",
+      "quantity": 1
+    },
+    {
+      "name": "Marooned",
+      "quantity": 1
+    },
+    {
+      "name": "Suurok-Class Science Vessel",
+      "quantity": 1
+    },
+    {
+      "name": "Wesley Crusher, Starfleet Cadet",
+      "quantity": 1
+    },
+    {
+      "name": "Zefram Cochrane, Warp Pioneer",
+      "quantity": 1
+    },
+    {
+      "name": "Erica Ortegas, Plucky Pilot",
+      "quantity": 1
+    },
+    {
+      "name": "Exploratory Mission",
+      "quantity": 1
+    },
+    {
+      "name": "Lwaxana Troi, Charming Guest",
+      "quantity": 1
+    },
+    {
+      "name": "Plasma Cascade",
+      "quantity": 1
+    },
+    {
+      "name": "Q, Stacking the Deck",
+      "quantity": 1
+    },
+    {
+      "name": "Transporter Malfunction",
+      "quantity": 1
+    },
+    {
+      "name": "Hemmer, Fixing What Is Broken",
+      "quantity": 1
+    },
+    {
+      "name": "Kirk, Commanding Officer",
+      "quantity": 1
+    },
+    {
+      "name": "Year of Hell",
+      "quantity": 1
+    },
+    {
+      "name": "Class-F Shuttlecraft",
+      "quantity": 1
+    },
+    {
+      "name": "Combadge",
+      "quantity": 1
+    },
+    {
+      "name": "U.S.S. Enterprise-D, Galaxy-Class",
+      "quantity": 1
+    },
+    {
+      "name": "Andoria",
+      "quantity": 1
+    },
+    {
+      "name": "Bajor",
+      "quantity": 1
+    },
+    {
+      "name": "Federation Outpost",
+      "quantity": 1
+    },
+    {
+      "name": "Ni'Var Science Academy",
+      "quantity": 1
+    },
+    {
+      "name": "Quark's Bar",
+      "quantity": 1
+    },
+    {
+      "name": "Unexplored Territory",
+      "quantity": 1
+    },
+    {
+      "name": "Vulcan",
+      "quantity": 1
+    },
+    {
+      "name": "Data, Exploring Humanity",
+      "quantity": 1
+    },
+    {
+      "name": "Captain Janeway, Endgame",
+      "quantity": 1
+    },
+    {
+      "name": "Commander William Riker",
+      "quantity": 1
+    },
+    {
+      "name": "Starship Enterprise",
+      "quantity": 1
+    },
+    {
+      "name": "Pelia, Immortal Innovator",
+      "quantity": 1
+    },
+    {
+      "name": "Mountain",
+      "quantity": 4
+    },
+    {
+      "name": "Plains",
+      "quantity": 5
+    },
+    {
+      "name": "Island",
+      "quantity": 5
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

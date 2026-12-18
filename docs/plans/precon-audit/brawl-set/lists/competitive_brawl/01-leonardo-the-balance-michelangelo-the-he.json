@@ -1,0 +1,399 @@
+{
+  "format": "competitive_brawl",
+  "commanders": [
+    {
+      "name": "Leonardo, the Balance",
+      "quantity": 1
+    },
+    {
+      "name": "Michelangelo, the Heart",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Voice of Resurgence",
+      "quantity": 1
+    },
+    {
+      "name": "Deathrite Shaman",
+      "quantity": 1
+    },
+    {
+      "name": "Botanical Sanctum",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Leak",
+      "quantity": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "quantity": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Will",
+      "quantity": 1
+    },
+    {
+      "name": "Adarkar Wastes",
+      "quantity": 1
+    },
+    {
+      "name": "Brushland",
+      "quantity": 1
+    },
+    {
+      "name": "Yavimaya Coast",
+      "quantity": 1
+    },
+    {
+      "name": "Force Spike",
+      "quantity": 1
+    },
+    {
+      "name": "Brainstorm",
+      "quantity": 1
+    },
+    {
+      "name": "Command Tower",
+      "quantity": 1
+    },
+    {
+      "name": "Daze",
+      "quantity": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "quantity": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "quantity": 1
+    },
+    {
+      "name": "Glacial Fortress",
+      "quantity": 1
+    },
+    {
+      "name": "Sunpetal Grove",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Drain",
+      "quantity": 1
+    },
+    {
+      "name": "Strip Mine",
+      "quantity": 1
+    },
+    {
+      "name": "Dismember",
+      "quantity": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "quantity": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "quantity": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "quantity": 1
+    },
+    {
+      "name": "Parallax Wave",
+      "quantity": 1
+    },
+    {
+      "name": "Temple Garden",
+      "quantity": 1
+    },
+    {
+      "name": "Seachrome Coast",
+      "quantity": 1
+    },
+    {
+      "name": "Razorverge Thicket",
+      "quantity": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "quantity": 1
+    },
+    {
+      "name": "Spell Pierce",
+      "quantity": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "quantity": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "quantity": 1
+    },
+    {
+      "name": "Marsh Flats",
+      "quantity": 1
+    },
+    {
+      "name": "Verdant Catacombs",
+      "quantity": 1
+    },
+    {
+      "name": "Hinterland Harbor",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Confluence",
+      "quantity": 1
+    },
+    {
+      "name": "Reflector Mage",
+      "quantity": 1
+    },
+    {
+      "name": "Mausoleum Wanderer",
+      "quantity": 1
+    },
+    {
+      "name": "Smuggler's Copter",
+      "quantity": 1
+    },
+    {
+      "name": "Metallic Rebuke",
+      "quantity": 1
+    },
+    {
+      "name": "Teferi, Time Raveler",
+      "quantity": 1
+    },
+    {
+      "name": "Gilded Goose",
+      "quantity": 1
+    },
+    {
+      "name": "Wicked Wolf",
+      "quantity": 1
+    },
+    {
+      "name": "Oko, Thief of Crowns",
+      "quantity": 1
+    },
+    {
+      "name": "Drannith Magistrate",
+      "quantity": 1
+    },
+    {
+      "name": "Force of Negation",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Vista",
+      "quantity": 1
+    },
+    {
+      "name": "Skyclave Apparition",
+      "quantity": 1
+    },
+    {
+      "name": "Flawless Maneuver",
+      "quantity": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "quantity": 1
+    },
+    {
+      "name": "Deadly Rollick",
+      "quantity": 1
+    },
+    {
+      "name": "Deflecting Swat",
+      "quantity": 1
+    },
+    {
+      "name": "Solitude",
+      "quantity": 1
+    },
+    {
+      "name": "Subtlety",
+      "quantity": 1
+    },
+    {
+      "name": "Esper Sentinel",
+      "quantity": 1
+    },
+    {
+      "name": "Prismatic Ending",
+      "quantity": 1
+    },
+    {
+      "name": "Portable Hole",
+      "quantity": 1
+    },
+    {
+      "name": "Brutal Cathar",
+      "quantity": 1
+    },
+    {
+      "name": "Wash Away",
+      "quantity": 1
+    },
+    {
+      "name": "Patriar's Humiliation",
+      "quantity": 1
+    },
+    {
+      "name": "L\u00f3rien Revealed",
+      "quantity": 1
+    },
+    {
+      "name": "Thousand Moons Smithy",
+      "quantity": 1
+    },
+    {
+      "name": "Warden of the Inner Sky",
+      "quantity": 1
+    },
+    {
+      "name": "Malcolm, Alluring Scoundrel",
+      "quantity": 1
+    },
+    {
+      "name": "Hedge Maze",
+      "quantity": 1
+    },
+    {
+      "name": "Meticulous Archive",
+      "quantity": 1
+    },
+    {
+      "name": "Talion's Throneguard",
+      "quantity": 1
+    },
+    {
+      "name": "Tome of Gadwick",
+      "quantity": 1
+    },
+    {
+      "name": "Tamiyo, Inquisitive Student",
+      "quantity": 1
+    },
+    {
+      "name": "Guide of Souls",
+      "quantity": 1
+    },
+    {
+      "name": "Ocelot Pride",
+      "quantity": 1
+    },
+    {
+      "name": "Phelia, Exuberant Shepherd",
+      "quantity": 1
+    },
+    {
+      "name": "Nadu, Winged Wisdom",
+      "quantity": 1
+    },
+    {
+      "name": "Disruptor Flute",
+      "quantity": 1
+    },
+    {
+      "name": "Unable to Scream",
+      "quantity": 1
+    },
+    {
+      "name": "Floodfarm Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Hushwood Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Willowrush Verge",
+      "quantity": 1
+    },
+    {
+      "name": "Wary Zone Guard",
+      "quantity": 1
+    },
+    {
+      "name": "Voice of Victory",
+      "quantity": 1
+    },
+    {
+      "name": "Zack Fair",
+      "quantity": 1
+    },
+    {
+      "name": "Starting Town",
+      "quantity": 1
+    },
+    {
+      "name": "Aang, Swift Savior",
+      "quantity": 1
+    },
+    {
+      "name": "Multiversal Passage",
+      "quantity": 1
+    },
+    {
+      "name": "Hydroponics Architect",
+      "quantity": 1
+    },
+    {
+      "name": "Vv'viza, Orbital Overseer",
+      "quantity": 1
+    },
+    {
+      "name": "The Ooze",
+      "quantity": 1
+    },
+    {
+      "name": "The Wondrous Wasp",
+      "quantity": 1
+    },
+    {
+      "name": "Carnivorous Cultivator",
+      "quantity": 1
+    },
+    {
+      "name": "Captain Jean-Luc Picard",
+      "quantity": 1
+    },
+    {
+      "name": "Jadzia Dax, Living Legacy",
+      "quantity": 1
+    },
+    {
+      "name": "MACO Strike Team",
+      "quantity": 1
+    },
+    {
+      "name": "Forest",
+      "quantity": 2
+    },
+    {
+      "name": "Plains",
+      "quantity": 2
+    },
+    {
+      "name": "Island",
+      "quantity": 2
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}

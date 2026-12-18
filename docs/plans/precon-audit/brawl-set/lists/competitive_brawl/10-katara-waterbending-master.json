@@ -1,0 +1,255 @@
+{
+  "format": "competitive_brawl",
+  "commanders": [
+    {
+      "name": "Katara, Waterbending Master",
+      "quantity": 1
+    }
+  ],
+  "cards": [
+    {
+      "name": "Jace, Cunning Castaway",
+      "quantity": 1
+    },
+    {
+      "name": "Counterspell",
+      "quantity": 1
+    },
+    {
+      "name": "Disdainful Stroke",
+      "quantity": 1
+    },
+    {
+      "name": "Negate",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Leak",
+      "quantity": 1
+    },
+    {
+      "name": "Essence Scatter",
+      "quantity": 1
+    },
+    {
+      "name": "Opt",
+      "quantity": 1
+    },
+    {
+      "name": "Miscalculation",
+      "quantity": 1
+    },
+    {
+      "name": "Spell Pierce",
+      "quantity": 1
+    },
+    {
+      "name": "Aetherize",
+      "quantity": 1
+    },
+    {
+      "name": "Jhessian Thief",
+      "quantity": 1
+    },
+    {
+      "name": "As Foretold",
+      "quantity": 1
+    },
+    {
+      "name": "Aven Wind Mage",
+      "quantity": 1
+    },
+    {
+      "name": "Psychic Corrosion",
+      "quantity": 1
+    },
+    {
+      "name": "Devious Cover-Up",
+      "quantity": 1
+    },
+    {
+      "name": "Essence Capture",
+      "quantity": 1
+    },
+    {
+      "name": "Brineborn Cutthroat",
+      "quantity": 1
+    },
+    {
+      "name": "Cloudkin Seer",
+      "quantity": 1
+    },
+    {
+      "name": "Lofty Denial",
+      "quantity": 1
+    },
+    {
+      "name": "Anticognition",
+      "quantity": 1
+    },
+    {
+      "name": "Jwari Disruption",
+      "quantity": 1
+    },
+    {
+      "name": "Ruin Crab",
+      "quantity": 1
+    },
+    {
+      "name": "Reject",
+      "quantity": 1
+    },
+    {
+      "name": "Bar the Gate",
+      "quantity": 1
+    },
+    {
+      "name": "Disruption Protocol",
+      "quantity": 1
+    },
+    {
+      "name": "Make Disappear",
+      "quantity": 1
+    },
+    {
+      "name": "Scatter Ray",
+      "quantity": 1
+    },
+    {
+      "name": "Teferi, Temporal Pilgrim",
+      "quantity": 1
+    },
+    {
+      "name": "Minor Misstep",
+      "quantity": 1
+    },
+    {
+      "name": "Reject Imperfection",
+      "quantity": 1
+    },
+    {
+      "name": "Assimilate Essence",
+      "quantity": 1
+    },
+    {
+      "name": "Faerie Mastermind",
+      "quantity": 1
+    },
+    {
+      "name": "Glorious Gale",
+      "quantity": 1
+    },
+    {
+      "name": "Grey Havens Navigator",
+      "quantity": 1
+    },
+    {
+      "name": "Ithilien Kingfisher",
+      "quantity": 1
+    },
+    {
+      "name": "Saruman's Trickery",
+      "quantity": 1
+    },
+    {
+      "name": "Stern Scolding",
+      "quantity": 1
+    },
+    {
+      "name": "Confounding Riddle",
+      "quantity": 1
+    },
+    {
+      "name": "Out of Air",
+      "quantity": 1
+    },
+    {
+      "name": "Deduce",
+      "quantity": 1
+    },
+    {
+      "name": "Phantom Interference",
+      "quantity": 1
+    },
+    {
+      "name": "Three Steps Ahead",
+      "quantity": 1
+    },
+    {
+      "name": "Dazzling Denial",
+      "quantity": 1
+    },
+    {
+      "name": "Spectral Interference",
+      "quantity": 1
+    },
+    {
+      "name": "Swallowed by Leviathan",
+      "quantity": 1
+    },
+    {
+      "name": "Divert Disaster",
+      "quantity": 1
+    },
+    {
+      "name": "It'll Quench Ya!",
+      "quantity": 1
+    },
+    {
+      "name": "Knowledge Seeker",
+      "quantity": 1
+    },
+    {
+      "name": "Octopus Form",
+      "quantity": 1
+    },
+    {
+      "name": "Sokka's Haiku",
+      "quantity": 1
+    },
+    {
+      "name": "Amazing Acrobatics",
+      "quantity": 1
+    },
+    {
+      "name": "School Daze",
+      "quantity": 1
+    },
+    {
+      "name": "Glamermite",
+      "quantity": 1
+    },
+    {
+      "name": "Wild Unraveling",
+      "quantity": 1
+    },
+    {
+      "name": "Spider-Sense",
+      "quantity": 1
+    },
+    {
+      "name": "Ooze Spill",
+      "quantity": 1
+    },
+    {
+      "name": "Chase Inspiration",
+      "quantity": 1
+    },
+    {
+      "name": "Mana Sculpt",
+      "quantity": 1
+    },
+    {
+      "name": "We Say Thee Nay!",
+      "quantity": 1
+    },
+    {
+      "name": "Island",
+      "quantity": 40
+    }
+  ],
+  "sideboard": [],
+  "companion": [],
+  "total_cards": 100,
+  "total_sideboard": 0
+}
