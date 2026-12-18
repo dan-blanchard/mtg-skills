@@ -6018,6 +6018,9 @@ headroom and parked items.
 - B5: a loyalty use rate (L is thin), T1's rate (thin, a floor), phase triggers' step fact, enter / cast fires (INFO in M-T2): each unsized in B5.
 - B5: a God's devotion condition (a creature only at devotion N) is unread by every number that counts its body (B5's Purphoros, the body presence).
 - B5: a land's activated one-turn boost (Castle Embereth, manlands) has no rate of its own (the rate was measured on nonland permanents): the word `LAND`, unsized.
+- B5: one activation that carries a +1/+1 counter (B1) and a one-turn keyword (B5: Edgar, Baylen, Sandstorm Salvager) reads its uses at two rates, each part its own number's (G233.1: kept as built, disclosed): when B1 is next opened, read the B1 part at the measured ability rate (one activation, one rate).
+- B5: an ability that sets base power or toughness (an animation: manlands, Turtle-Duck, Werewolf Pack Leader, Reptil) and an ability beside another family's effect on the same unit (MIXED: a sacrifice cost, a token) are left out of B5, as the measurement left them out: each reads 0 with its word, no number yet.
+- B5: "Activate only once each turn" reads k = 1 (`BoostLink.once_a_turn`); a part that crosses no band carries no mana, so Blazing Rootwalla's asked mana (the review's hand value 0.2794) is not reported: decide whether a no-crossing part keeps its mana.
 
 ## Settled: don't re-suggest
 

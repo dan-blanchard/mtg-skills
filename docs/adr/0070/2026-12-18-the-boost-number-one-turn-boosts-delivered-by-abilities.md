@@ -1,15 +1,15 @@
-# The boost number: one-turn boosts delivered by abilities (slice B5)
+## Amendment, 2026-12-18: The boost number: one-turn boosts delivered by abilities (slice B5)
 
 A one-turn boost that an activated, loyalty or attack-triggered ability delivers reads its
 measured use rate (M-T2) times half a round of its lasting reading. A spell's one-turn boost
 keeps the trick number (B4). Read by nothing the tuner uses (`test_nothing_reads_the_number`);
 not scored.
 
-## Builds on
+### The owner's decisions it builds
 
 Decisions 13, 14, 18, 24, 25, 29, 30, 32, 61, 65; G220, G223, G224; the ruling on KA7b.
 
-## The unit and the formula
+### The unit and the formula
 
 Unit: points of win chance per seen copy (`WIN_POINTS`); every sized part STATED.
 `w(u)` = `impact.turn_weights(printed_value(card), board, stays_as(card))`; `A(a)` =
@@ -43,7 +43,7 @@ Unit: points of win chance per seen copy (`WIN_POINTS`); every sized part STATED
 - A card: each ability unit once (two links of one unit read one worth: Shifting Ceratops),
   `sum_by_ability` over units, `asked` summed.
 
-### The inputs (statuses as each part's `inputs` prints them)
+#### The inputs (statuses as each part's `inputs` prints them)
 
 | input | read by | file / key | limited | Brawl, Commander |
 |---|---|---|---|---|
@@ -60,7 +60,7 @@ The inputs file `data/ability_boost_rates.json` (34 cells, 13 thin; sha256
 `make_inputs.py` from the re-derived run; `meta.lower_bound_rows` = T1 and T2.group (KA6; the
 ruling on KA7b).
 
-## Scope
+### Scope
 
 Sized: a `BoostLink` held one turn whose trick word is `NOT_A_SPELL`, delivered by an activated
 ability, a loyalty ability or `triggered:attacks`, aimed at your own creatures, fixed amount,
@@ -75,7 +75,7 @@ measured on nonland permanents; A2's measured sets held 3 land card-sets of 14, 
 16, T2.group 1 of 11), and a few more. Reyav, Master Smith and Duskana read B2's
 `NARROWED_PICK` (a filtered attack watch: offer 12 (b)).
 
-## Rules (as `rules-lookup --rules-file comprehensive-rules-20260619.txt` returns them)
+### Rules (as `rules-lookup --rules-file comprehensive-rules-20260619.txt` returns them)
 
 - 514.2: "all 'until end of turn' and 'this turn' effects end" in cleanup: a one-turn boost
   lasts its turn. 611.2a: an effect lasts as long as stated.
@@ -90,7 +90,7 @@ measured on nonland permanents; A2's measured sets held 3 land card-sets of 14, 
 - The half round is the lane's own reading (G223), not a rule. Purphoros's rulings (2020-01-24)
   say a God's abilities function regardless of whether it is a creature.
 
-## Shared reads extended
+### Shared reads extended
 
 `boost_impact.stock_gain` (was `_stock_gain`, a `to_kind` added) over `grown_body`;
 `pick_reach` (was inside `_on_others`); `trick_impact.face_types`, `other_families(unit=)`;
@@ -98,14 +98,14 @@ measured on nonland permanents; A2's measured sets held 3 land card-sets of 14, 
 `watch_narrowed`, from `reads.at_instant_speed`, `iter_cost_leaves`, `trigger_gates` and
 `deaths._narrowing`.
 
-## Registry and words
+### Registry and words
 
 The boost family dispatches an ability link to B5; "abilities' mana" is a new Figure after
 "equips"; `_boost_read` adds B5's `yours` to B1's.
 
-## The odd offers as decided
+### The odd offers as decided
 
-1 (a) a B1 counter part and a B5 part of one card ADDED (9 cards' `yours` change); 2 (a) a
+1 (a) a B1 counter part and a B5 part of one card ADDED (7 cards' `yours` change after the fix round, 9 before); 2 (a) a
 thin band reads its row over bands, marked; 3 (a) A2's k uses stacked on one creature; 4 (a) a
 new module and the Figure; 5 (a) phase triggers unsized `PHASE`; 7 a `sorcery_speed` fact;
 9 (a) the arrival-turn uses added at the row's per-arrival rate; 10 (a) T2.group a lower bound,
@@ -114,13 +114,24 @@ unsized with `NARROWED_PICK`; 13 (b) a land's activated boost unsized, `LAND`. L
 unsized word above, enter / cast fires (G223: INFO), loyalty (thin), phase triggers (a step
 fact later).
 
-## The census
+### The census
 
 `slice-kit census 6352bf709 <head> --played`, only the boosts family moving, on each of
-brawl, commander and limited: `cells 4647  differ 878  cards 728  gained 150  lost 0
-status_chg 0  word_chg 806`. 9 cards' `yours` change (their B1 part plus their B5 part).
+brawl, commander and limited: `cells 4634  differ 865  cards 728  gained 137  lost 0
+status_chg 0  word_chg 800` (the first build read `differ 878  gained 150  word_chg 806`).
+7 cards' `yours` change on each board (their B1 part plus their B5 part: Psychic Frog, Heliod,
+Hardened Academic, Leonardo the Balance, Valiant Knight; and Baylen and Sandstorm Salvager,
+whose one activation carries both a counter and a keyword); 72 cards gain a `yours` on
+limited (78 before the fix round). Edgar, Ancient Bloodlord's and Body Dropper's B5 part is
+out (MIXED): each keeps its B1 figure. The fix round against the first build
+(`impact/boost-number-b5/fix-round/changed-cards.txt`): nine cards' figures change on each
+board (Body Dropper 4.1845 -> 4.0743, Edgar 0.6871 -> 0.5738, Metalhead 0.1215 -> 0,
+Dross Hopper 0.0742 -> 0, Turtle-Duck 0.1694 -> 0, Werewolf Pack Leader 0.1115 -> 0, Reptil,
+Dinomorpher 0.2374 -> 0, Blazing Rootwalla 0.1277 -> 0, Snarling Wolf 0.4332 -> 0.2967;
+limited); 35 more cards already at no figure change their word only (the manlands to
+ANIMATION; others to MIXED). No trick (B4) card's figure moves.
 
-## Hand examples (points / mana; largest term)
+### Hand examples (points / mana; largest term)
 
 - Knight of Dusk's Shadow: limited 0.450954 / 0.729701 (own turn 5, 0.0791); Brawl 0.405726 /
   0.695183; Commander 0.383923 / 0.608381.
@@ -128,12 +139,39 @@ status_chg 0  word_chg 806`. 9 cards' `yours` change (their B1 part plus their B
   0.171048 / 0.305024; Commander 0.191922 / 0.304284.
 - Dauntless Veteran: limited 1.220457 (own turn 6, 0.1743); Brawl 1.038282; Commander
   1.081133.
+- Kagha, Shadow Archdruid (K.trig on itself, 1/4: deathtouch's measured rent on the kind
+  neither medium): limited 0.328658; Brawl 0.282827; Commander 0.298721 (the reviewer's hand
+  values, pinned in `test_an_attack_trigger_reads_its_fire_rate`).
+- Snarling Wolf (once a turn, k = 1): limited 0.296680 / 0.616187 (`hand_once.txt`).
 
-## The coverage line
+### The coverage line
 
-`proof-kit coverage --summary --against <the base dump>` (the baseline folder named in the brief was gone when the line was run: a `--noneeds` dump of `6352bf709` was used): nonland, cards (11,142): covered 41.5% (4,629); play-weighted covered 47.3%; 56 cards changed class (0.34% of play weight); covered +54 (0.33%), -0. Lands: 0 changed.
+`proof-kit coverage --summary --against <the base dump>` (the baseline folder named in the brief was gone when the line was run: a `--noneeds` dump of `6352bf709` was used): nonland, cards (11,142): covered 41.5% (4,629); play-weighted covered 47.3%; 56 cards changed class (0.34% of play weight); covered +54 (0.33%), -0. Lands: 0 changed. PROVISIONAL: re-stated from the merge gate's dump.
 
-## BEFORE ANYTHING READS THIS NUMBER
+### What the fix round changed (the review, G233)
+
+Three population faults, each its own commit with a test and a mutation that fails it: (1)
+`trick_impact.other_families` compares a link's unit through the registry's own unit read
+(`fam.unit`), so a sacrifice cost on the pump's ability (a leave link, whose unit is an
+index) reads MIXED (Body Dropper, Edgar, Metalhead, Dross Hopper); the function is shared with
+the trick number, whose figures do not move; (2) an ability that sets base power or
+toughness is an animation (`BoostLink.sets_base`, from the unit's `SetPower` /
+`SetToughness` tags; CR 613.4b sets, 613.4c modifies): Turtle-Duck, Werewolf Pack Leader,
+Reptil, Dinomorpher; (3) "Activate only once each turn" reads k = 1
+(`BoostLink.once_a_turn`, the unit's `OnlyOnceEachTurn` restriction): the use-turns', the
+arrival turn's and the mana's k shares are {1: 1} (Snarling Wolf, Blazing Rootwalla). A part
+that crosses no band carries no mana (the review's hand value for Rootwalla's mana, 0.2794,
+is not carried: reported). The K.trig row has its hand-valued test (Kagha).
+
+### Left out
+
+Every unsized word above; enter / cast fires (G223: INFO); loyalty (thin); phase triggers (a
+step fact later); an ability beside another family's effect on the same unit (MIXED: a
+sacrifice or other leave link, a token, mana); an ability that sets base power or toughness
+(ANIMATION: the manlands, Turtle-Duck); a once-a-turn ability's stacked uses (now k = 1; the measurement run held such units, Mindful Biomancer,
+Festerleech and Dire Wolf Prowler, in A1's k shares).
+
+### BEFORE ANYTHING READS THIS NUMBER
 
 1. Every part is STATED (a stated lasting reading times a rate; half a round is a reading).
 2. Rates are pooled over game turns and the row's cards, by mana band and speed; a card's own
@@ -146,5 +184,17 @@ status_chg 0  word_chg 806`. 9 cards' `yours` change (their B1 part plus their B
 7. The arrival term reads its row's rate pooled over bands and speeds.
 8. A self-grower's band rate holds some of its own growth (gross, marked).
 9. Haste a pump grants is the arrival attack (unread, marked).
-10. Purphoros (a God) is read as a creature card's own ability; a God's devotion condition is
-    unread by every number that counts its body.
+10. A God (Purphoros, God of the Forge; Heliod, Sun-Crowned) is read as a creature card's own
+    ability; a God's devotion condition is unread by every number that counts its body.
+11. The lanes are not switched: nothing the tuner reads moves.
+12. One activation that carries a +1/+1 counter (B1) and a one-turn keyword (B5): Edgar,
+    Baylen and Sandstorm Salvager: is one event, its two parts' worth
+    added, each part at its own number's rate (G233.1; the coordinator's ruling: kept as
+    built; the backlog holds the line to read the B1 part at the measured ability rate when B1
+    is next opened).
+13. The ceiling with the arrival term (decision 61): a use on every turn may read above half
+    the lasting reading by the arrival turn's measured half, since B2's lasting reading does not
+    count that turn (G233.2: accepted).
+14. T2.group's parts carry the `K_POOLED` mark although no wider pool exists for its opponent
+    side (one use-turn): its k shares are then the cell's own, flagged all the same
+    (harmless: that side's rate is 4e-6).
