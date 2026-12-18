@@ -248,8 +248,7 @@ def test_the_family_counts_every_link_counters_sized_the_rest_by_word():
 # ``test_links_protection_grants.py``)
 def test_a_unit_with_only_unsized_boost_links_is_z_with_its_word(name, word):
     """The family has a number (slice B1): a link it does not size is one no number
-    counts (Z), with its word by kind, or the number's own (slices B2, B3: an
-    Equipment's haste grant)."""
+    counts (Z), with its word by kind, or the number's own."""
     from mtg_utils._analysis.links import ability_classes as ac
 
     row = families.card_row(test_card(name))
