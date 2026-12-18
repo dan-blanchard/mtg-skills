@@ -97,6 +97,16 @@ def test_composite(hand):
     assert _all_between({"kills": 0.6, "kept": 0.25}, hand)
 
 
+def test_scaled_literal():
+    assert 2.5 * 0.99 < 3.0 < 2.5 * 1.01
+
+
+@pytest.mark.parametrize("hand", [(1.0, 2.0)])
+def test_scaled_loop_element(hand):
+    for name, value in zip(("a", "b"), hand, strict=True):
+        assert value * 0.995 < {"a": 1.0, "b": 2.5}[name] < value * 1.005
+
+
 def test_expression_is_listed():
     assert _between(9.0, _hand())
 
@@ -214,3 +224,12 @@ def test_dry_run_writes_nothing(tmp_path):
     new, _listed, done = _run(tmp_path, dry_run=True)
     assert new == HELPER_TESTS
     assert done
+
+
+def test_a_range_scaled_around_one_value_rewrites_that_value(tmp_path):
+    new, _listed, done = _run(tmp_path)
+    # both occurrences of the shared literal, one decimal kept
+    assert f"assert 3.0 * 0.99 < 3.0 < 3.0 * 1.01  # {MARK}" in new
+    assert done["test_scaled_literal"] == ("2.5", "3.0")
+    # the loop's failing element only (the passing first one stays)
+    assert f'parametrize("hand", [(1.0, 2.5)])  # {MARK}' in new

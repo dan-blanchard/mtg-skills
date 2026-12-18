@@ -3,7 +3,7 @@ that fails on an assertion in a tests/ file, reads the failing `assert` statemen
 the frame's real values, and writes one JSON line to $REPIN_OUT: either a rewrite plan (the
 literal sites and their new text) or a reason it cannot rewrite (the form it does not know).
 Forms: `x == pytest.approx(lit, rel=/abs=)`, `lo <= x <= hi` (two literals), `x == lit`
-(exact), `helper(x, expected)` where the module-level helper is a pure comparison of its
+(exact), `E * a < x < E * b` (E a literal, a parameter or a zip element), `helper(x, expected)` where the module-level helper is a pure comparison of its
 two arguments (the expected side: a literal, a parameter, `hand[0]`, `3 * p`; or a helper
 that checks a tuple of such pairs). A literal may sit in the assert, or in the test's @pytest.mark.parametrize rows.
 A literal shared with a case that passes (or fails differently) is LISTED, never rewritten."""
@@ -549,6 +549,132 @@ def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
     return "helper", st, edits, path, lines, fnode, edits[0][1]
 
 
+def _loop_element(st, fnode, env, tree, item, name):
+    """`for ..., name, ... in zip(A, B, ...)`: the tuple-cell element of the iteration the
+    failing assert sits in, when that argument is a parameter's tuple (or a tuple
+    literal): the site dict, else raises Unread."""
+    for loop in ast.walk(fnode):
+        if not (
+            isinstance(loop, ast.For)
+            and loop.lineno <= st.lineno <= loop.end_lineno
+            and isinstance(loop.target, ast.Tuple)
+            and all(isinstance(e, ast.Name) for e in loop.target.elts)
+            and name in [e.id for e in loop.target.elts]
+            and isinstance(loop.iter, ast.Call)
+            and isinstance(loop.iter.func, ast.Name)
+            and loop.iter.func.id == "zip"
+            and len(loop.iter.args) == len(loop.target.elts)
+        ):
+            continue
+        names = [e.id for e in loop.target.elts]
+        lists = [
+            list(eval(compile(ast.Expression(a), "<repin>", "eval"), env))
+            for a in loop.iter.args
+        ]
+        now = [env[n] for n in names]
+        idx = next(
+            (i for i, row in enumerate(zip(*lists, strict=False)) if list(row) == now),
+            None,
+        )
+        if idx is None:
+            raise Unread("the loop's current pair is not in its zip")
+        arg = loop.iter.args[names.index(name)]
+        if isinstance(arg, (ast.Tuple, ast.List)):
+            cells, kind, shared = arg.elts, "body", ("*", "")
+        elif isinstance(arg, ast.Name):
+            got = _resolve(arg, fnode, item, tree, env, cell_only=True)
+            if not isinstance(got["cell"], (ast.Tuple, ast.List)):
+                raise Unread("loop values are not a literal tuple in their row")
+            cells, kind, shared = got["cell"].elts, "param", got["shared"]
+        else:
+            raise Unread("loop values are not a parameter or a tuple literal")
+        lt = _lit(cells[idx]) if idx < len(cells) else None
+        if lt is None:
+            raise Unread("loop element is not a numeric literal")
+        n, _ = lt
+        return dict(
+            node=n, key=(str(item.path), kind, n.lineno, n.col_offset), shared=shared
+        )
+    raise Unread(f"{name} is not a name this form can place")
+
+
+def _scaled(n):
+    """(base, factor) of `base * 0.99` / `0.99 * base`, else None."""
+    if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Mult):
+        left, right = _lit(n.left), _lit(n.right)
+        if left is not None and right is None:
+            return n.right, left[1]
+        if right is not None and left is None:
+            return n.left, right[1]
+    return None
+
+
+def _scaled_pair(lo_n, hi_n):
+    """((lo_base, lo_factor), (hi_base, hi_factor)) of `E * a` and `E * b` with the same
+    E; when both sides are two literals (`2.31 * 0.99 < x < 2.31 * 1.01`) E is the one
+    value they share."""
+    a, b = _scaled(lo_n), _scaled(hi_n)
+    if a and b and ast.dump(a[0]) == ast.dump(b[0]):
+        return a, b
+    if all(
+        isinstance(n, ast.BinOp)
+        and isinstance(n.op, ast.Mult)
+        and _lit(n.left)
+        and _lit(n.right)
+        for n in (lo_n, hi_n)
+    ):
+        lo_sides = [(lo_n.left, lo_n.right), (lo_n.right, lo_n.left)]
+        hi_sides = [(hi_n.left, hi_n.right), (hi_n.right, hi_n.left)]
+        found = [
+            ((lb, _lit(lf)[1]), (hb, _lit(hf)[1]))
+            for lb, lf in lo_sides
+            for hb, hf in hi_sides
+            if _lit(lb)[1] == _lit(hb)[1]
+        ]
+        if len(found) == 1:
+            return found[0]
+    return None
+
+
+def _analyse_scaled(st, lo_n, v_n, hi_n, fnode, item, tree, env, path, lines, ev):
+    """`E * a < v < E * b` with the same E on both sides: E is a literal (both
+    occurrences rewritten), a parameter, or the loop element of a zip."""
+    (lo_b, lo_f), (hi_b, hi_f) = _scaled_pair(lo_n, hi_n)
+    new = _num(ev(v_n))
+
+    def ok(x):
+        return min(lo_f * x, hi_f * x) < new < max(lo_f * x, hi_f * x)
+
+    if _lit(lo_b) is not None:
+        sites = []
+        for b in (lo_b, hi_b):
+            n, _ = _lit(b)
+            if n.lineno != n.end_lineno:
+                raise Unread("literal spans lines")
+            sites.append(
+                dict(
+                    node=n,
+                    key=(str(item.path), "body", n.lineno, n.col_offset),
+                    shared=("*", ""),
+                )
+            )
+    elif isinstance(lo_b, ast.Name) and not (
+        getattr(item, "callspec", None) and lo_b.id in item.callspec.params
+    ):
+        sites = [_loop_element(st, fnode, env, tree, item, lo_b.id)]
+    else:
+        sites = [_resolve(lo_b, fnode, item, tree, env)]
+    edits = []
+    for site in sites:
+        n = site["node"]
+        core = _seg(lines, n)
+        if core is None:
+            raise Unread("literal spans lines")
+        core = core.lstrip("+-")
+        edits.append((site, new, _text_for(new, core, ok)))
+    return "scaled", st, edits, path, lines, fnode, new
+
+
 def call_tb(call):
     ent = None
     for e in call.excinfo.traceback:
@@ -645,6 +771,10 @@ def _analyse(item, call):
                 raise Unread("actual is not a number")
             width = min(abs(ev(lo_n.right)), abs(ev(hi_n.right)))
             return "centred", st, [(site, float(new), width)], path, lines, fnode, new
+        if _scaled_pair(lo_n, hi_n) is not None:
+            return _analyse_scaled(
+                st, lo_n, v_n, hi_n, fnode, item, tree, env, path, lines, ev
+            )
         lo = _resolve(lo_n, fnode, item, tree, env)
         hi = _resolve(hi_n, fnode, item, tree, env)
         new = ev(v_n)
@@ -684,7 +814,7 @@ def pytest_runtest_makereport(item, call):
             if txt is None:
                 raise Unread("literal spans lines")
             core = txt.lstrip("+-")
-            if form == "helper":
+            if form in ("helper", "scaled"):
                 text = tol
             else:
                 text = _fmt(abs(new), core, tol) if form != "range" else None

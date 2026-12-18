@@ -49,7 +49,9 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   parameter is set to actual / factor, and every other assert of the same helper on the same
   literal must still accept its actual or the test is LISTED). A literal that also feeds a
   passing case is LISTED, never split; an expression of anything else, or an impure helper,
-  is LISTED as before.
+  is LISTED as before. A plain assert `E * a < x < E * b` (the same E both sides: a literal,
+  which is rewritten at both places, a parameter, or the element of a `for ... in zip(...)`
+  over a parameter's tuple) is rewritten the same way.
 - `merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...] [--main <checkout>]`:
   the guarded merge (it replaces `merge_guarded.sh`). It REFUSES (exit 2, one line,
   nothing changed) unless `<outputs-dir>/gate-<gated-head>.json` exists and says the merge
