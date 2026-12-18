@@ -202,3 +202,17 @@ def test_an_aura_that_makes_its_creature_unable_to_untap_is_a_lock(name, hand):
 def test_only_an_untap_replacement_with_nothing_instead_is_a_lock():
     """Blossombind's second replacement (no counters) is no tap link."""
     assert len([lk for lk in _links("Blossombind") if lk.verb == tp.KEEPS_DOWN]) == 1
+
+
+def test_a_narrowed_entry_is_priced_by_the_boards_share_of_what_it_names():
+    """Phyrexian Censor ("Non-Phyrexian creatures enter tapped"): every opponent's
+    creature arrivals x the share the narrowing names (``Board.names``: one minus the
+    board's one-creature-type share) x the card's turns out. The reviewer's mutation
+    that read the share as 1 survived a test of ``> 0``: the hand values
+    (``fix-round/hand_fix.py``) pin it. Statuses: STATED (a narrowing) on every
+    board."""
+    for board, want in zip(BOARDS, (1.2082, 1.4276, 6.4864), strict=True):
+        got = _parts("Phyrexian Censor", board)
+        assert got.entered == pytest.approx(want, abs=TOL)
+        assert got.entered_status == "stated"
+        assert (got.tapped, got.kept) == (0.0, 0.0)
