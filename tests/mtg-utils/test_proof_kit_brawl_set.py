@@ -415,7 +415,10 @@ def test_the_brawl_diff_has_its_header_and_three_summary_lines():
         "competitive 0 of 1)"
     )
     # events against the floor: A had o and h under (1.0 < 2.0), B only o
-    assert lines[-1] == "decks under the removal floor: before 2, after 1 of 3"
+    assert (
+        lines[-1]
+        == "decks under the removal floor (the decks as submitted, before their swaps): base run 2, this run 1 of 3"
+    )
 
 
 def test_the_brawl_diff_of_a_first_run_is_no_refusal():
@@ -426,17 +429,18 @@ def test_the_brawl_diff_of_a_first_run_is_no_refusal():
     assert "no base: first run (the base run kept no brawl file)" in lines
     assert lines[-2].startswith("decks with a changed swap: 0 of 1")
     assert (
-        lines[-1] == "decks under the removal floor: before not recorded, after 1 of 1"
+        lines[-1]
+        == "decks under the removal floor (the decks as submitted, before their swaps): base run not recorded, this run 1 of 1"
     )
 
 
 def test_the_floor_line_counts_only_decks_with_a_measured_row():
     after = {"a": _rows(1.0), "b": {"interaction": {"measure": "cards"}}, "c": _rows(5)}
     assert kit_brawl.floor_line({"a": _rows(3.0), "c": _rows(1)}, after) == (
-        "decks under the removal floor: before 1, after 1 of 2"
+        "decks under the removal floor (the decks as submitted, before their swaps): base run 1, this run 1 of 2"
     )
     assert kit_brawl.floor_line(None, after) == (
-        "decks under the removal floor: before not recorded, after 1 of 2"
+        "decks under the removal floor (the decks as submitted, before their swaps): base run not recorded, this run 1 of 2"
     )
 
 
@@ -453,7 +457,8 @@ def test_a_precon_diff_file_ends_with_the_floor_line(tmp_path):
     summary = run._diff("25", diff)
     lines = diff.read_text().splitlines()
     assert (
-        lines[-1] == "decks under the removal floor: before not recorded, after 1 of 1"
+        lines[-1]
+        == "decks under the removal floor (the decks as submitted, before their swaps): base run not recorded, this run 1 of 1"
     )
     assert lines[-2].startswith("TOTAL")
     assert summary == [f"25: {lines[-2]}", f"25: {lines[-1]}"]
@@ -461,5 +466,5 @@ def test_a_precon_diff_file_ends_with_the_floor_line(tmp_path):
     diff.unlink()
     run._diff("25", diff)
     assert diff.read_text().splitlines()[-1] == (
-        "decks under the removal floor: before 0, after 1 of 1"
+        "decks under the removal floor (the decks as submitted, before their swaps): base run 0, this run 1 of 1"
     )

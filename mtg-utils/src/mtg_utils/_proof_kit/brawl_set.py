@@ -164,16 +164,21 @@ def under_floor(rows: Mapping | None) -> bool | None:
 
 
 def floor_line(before: Mapping | None, after: Mapping) -> str:
-    """``decks under the removal floor: before X, after Y of N`` over the decks whose
-    row is in events at ``after``; ``before`` is the base run's scorecards, or ``None``
-    (an older base run recorded none: ``before: not recorded``)."""
+    """``decks under the removal floor (the decks as submitted, before their swaps):
+    base run X, this run Y of N`` over the decks whose row is in events at ``after``.
+    Both counts read the deck AS SUBMITTED (the scorecard is built before the swaps),
+    each at its own commit; ``before`` is the base run's scorecards, or ``None`` (an
+    older base run recorded none: ``base run not recorded``)."""
     decks = [d for d, rows in after.items() if under_floor(rows) is not None]
     y = sum(1 for d in decks if under_floor(after[d]))
     if before is None:
-        x = "not recorded"
+        x = "base run not recorded"
     else:
-        x = str(sum(1 for d in decks if under_floor(before.get(d))))
-    return f"decks under the removal floor: before {x}, after {y} of {len(decks)}"
+        x = f"base run {sum(1 for d in decks if under_floor(before.get(d)))}"
+    return (
+        "decks under the removal floor (the decks as submitted, before their swaps): "
+        f"{x}, this run {y} of {len(decks)}"
+    )
 
 
 def read_scorecards(sroot: Path) -> dict:

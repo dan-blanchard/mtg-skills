@@ -1234,14 +1234,27 @@ stay in the scoring root.
   skipped, a Competitive Brawl deck's "no role-row swaps by design"), per deck the swaps
   in A, in B and unchanged, each changed swap, the template rows that moved (current, min,
   target, events, events_floor), then `TOTAL {...}`, "decks with a changed swap: N of M
-  (own k of 10, historic h of 20, competitive c of 10)" and the floor line. A base run
+  (own k of n, historic h of n, competitive c of n: each group's real size)" and the floor line. A base run
   with no brawl file reads "no base: first run", never a refusal.
-- THE FLOOR LINE, in every set's diff file: "decks under the removal floor: before X,
-  after Y of N", the decks whose interaction row is in events, the scorecard's `events`
-  under its `events_floor`; before is the base run's own scorecard (`scorecards-<set>-
-  <run>.json`), "not recorded" for a base run from before they were kept. The run's last
-  lines say each set's TOTAL and floor line (the gate tails them). All of it is REPORTED,
-  never a gate.
+- THE FLOOR LINE, in every set's diff file: "decks under the removal floor (the decks as
+  submitted, before their swaps): base run X, this run Y of N", the decks whose
+  interaction row is in events, the scorecard's `events` under its `events_floor`. The
+  scorecard is built BEFORE the swaps, so both counts read the deck as submitted, each at
+  its own commit's code; neither is the deck after its swaps. X is the base run's own
+  scorecard (`scorecards-<set>-<run>.json`); "base run not recorded" for a base run from
+  before they were kept. The run's last lines say each set's TOTAL and floor line (the
+  gate tails them). All of it is REPORTED, never a gate: a Brawl set whose tuning process
+  fails is skipped ("brawl: skipped: <reason>" in the last lines), the precon sets' diffs
+  are written and the exit code is theirs alone.
+- WHERE A RUN'S FILES ARE: in the scoring root (`~/mtg-skills-work/precon-score`, or
+  `--root`), named by run: `misses-<set>-<run>.json` and `.log`, `scorecards-<set>-
+  <run>.json`, `diff-<set>-<base>-<run>.txt`, `index-<run>.log` (a Brawl run's set is
+  `brawl`). A run made for a proof copies those files into the proof's own outputs folder
+  (the scoring root is not kept for long).
+- `precon-score brawl-set` REFUSES a list the source folder's `SHA256SUMS` does not name
+  and one whose digest differs (naming the file), saying how many files it found against
+  how many lines; it never copies an unnamed file. It takes the scoring lock for its whole
+  run, as a scoring run does.
 
 `PYTHONHASHSEED=0` throughout. ONE scoring run at a time on this account
 (`precon-score.lock`, beside `proof-kit.lock`; every process of the run holds it); a
