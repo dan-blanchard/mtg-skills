@@ -646,8 +646,13 @@ apart, or a one-shot read at its ordinary cast turn: a floor); on the Brawl boar
 sweep reads 0 with "unsized: a sweep's count is limited's alone" and a battle alone with
 "carried: battles carry nothing"; an `Or` arm whose own narrowing the links drop
 (`DeathLink.arms_dropped`) leaves its kinds, or the whole link, unread. Damage to a
-planeswalker or battle, a link of no type and a narrowing the supply cannot read keep
-"not counted". A link the removal number counts keeps its reading (its noncreature
+planeswalker or battle and a narrowing the supply cannot read take its own word. Every
+other leave link neither number counts says what it is by its own facts
+(`families._leave_left`, the registry's `left`; ADR-0073's amendment "the leave words"):
+the cleanup of the card's own tokens, the card turning to its other face, a blink (no
+number yet), the card returned to its owner's hand, the card's own end, a permanent of
+yours given up, takes nothing on this side, else "not counted"; each begins "not
+counted: ". A link the removal number counts keeps its reading (its noncreature
 alternative is no coverage of its own).
 
 A family whose number reads the card as a whole is a row of `CARD_FAMILIES` (its name, a
@@ -684,7 +689,10 @@ card's rows) puts each ability in the first class that applies:
 - **R** a rule of the card's type, no ability of its text: a replacement putting the
   counter its type's own rule gives on the card itself (CR 715.3a, "Each Saga without read
   ahead has the intrinsic ability 'This Saga enters with a lore counter on it.'"; 306.5b, a
-  planeswalker's loyalty; 310.4b, a battle's defense). Excused; the chapters are the
+  planeswalker's loyalty; 310.4b, a battle's defense); and a Siege's exile (CR 310.11b,
+  "Sieges have the intrinsic ability 'When the last defense counter is removed from this
+  permanent, exile it, then you may cast it transformed without paying its mana cost.'",
+  the trigger phase builds for it). Excused; the chapters are the
   abilities. An Aura's Enchant line is not here: it is an ability of the card's text, on
   the no-value list (N5).
 - **A** a sized link reading the ability's own effect (not a payment of it); a count-once
@@ -705,12 +713,18 @@ card's rows) puts each ability in the first class that applies:
   is no payoff wait).
 - **D** the parser: a parked clause, an unparsed quantity or condition, an empty unit, no
   trees.
-- **N** the no-value list, six entries as the owner left it (2026-12-15; N5 and N6 by his
-  picker of 2026-12-16): N1 a restriction on the card itself (`CantAttack` / `MustBlock`
-  and the like on a permanent itself, and defender; never evasion, never a spell's rule
-  for the game); N2 a kicker or additional-cost line; N3 a spell's own "Exile this card"
-  line; N4 madness's discard-replacement half; N5 an Aura's "Enchant ..." line (its keyword
-  row); N6 "As it enters, choose ..." (a replacement that types nothing but the choice).
+- **N** the no-value list, seven entries as the owner left it (2026-12-15; N5 and N6 by his
+  picker of 2026-12-16; N7 and N1's own end by decisions 62 and 63 of 2026-12-18): N1 a
+  restriction on the card itself (`CantAttack` / `MustBlock` and the like on a permanent
+  itself, and defender; never evasion, never a spell's rule for the game; and the card
+  ending its own stay, a unit whose leave links all say "the card's own end"); N2 a kicker
+  or additional-cost line; N3 a spell's own "Exile this card" line; N4 madness's
+  discard-replacement half; N5 an Aura's "Enchant ..." line (its keyword row); N6 "As it
+  enters, choose ..." (a replacement that types nothing but the choice); N7 the card
+  turning to its other face (a unit whose leave links all say so). N7 and N1's own end
+  hold only where the unit types nothing but that move (`ability_classes._only_the_move`:
+  the links' verbs, the glue, a delayed trigger, an optional payment, a keyword's own
+  counter; no parked clause); beside other links such a link is no reason of a Z.
 - **U** needs a reading, uncovered in a class of its own: changeling (U3, waits on a
   plan-value reading). ("Can't be countered", U4 until slice P0, is a protection link
   now: class Z with its word.)
@@ -728,7 +742,8 @@ phase's "CR 702.N" marker against CR 702's section (`KEYWORD_SECTIONS`), by a ty
 naming it ("Cycling", "NinjutsuFamily", "GiftDelivery", "Plotted"), or, for a keyword left
 over, by a unit phase built with no description and no mark (unearth, embalm, spree's modes,
 level up; never a land's plain mana ability); partner with's own trigger (a search for the
-named partner) carries its keyword. Known still counted twice: escape (Escape Velocity:
+named partner) and mobilize's attack trigger (its tokens and their delayed sacrifice, CR
+702.181a) carry their keywords. Known still counted twice: escape (Escape Velocity:
 phase gives the escape cost no unit of its own a structure can tell) and the other keywords
 phase types with no unit and a description of their own. Reconfigure
 stays three rows: CR 702.151a "Reconfigure represents two activated abilities", and the

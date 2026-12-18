@@ -97,7 +97,9 @@ Shared machinery (each the ONE place):
   ones the number counts (None: no number); `value(card, link, side, board, note)` one link's
   number; `status(input, link, board)` measured/carried/stated; `why(card, link, board)` word for
   a link counted 0; `unit(link)` key `<face>|<index>`; `role(link)` "effect"/"cost"; `sides`;
-  `read(card, board, deck)` the card's figures; `label`; `units`; `note(card, link, board)`.
+  `read(card, board, deck)` the card's figures; `label`; `units`; `note(card, link, board)`;
+  `left(card, link, side)` the word for a built link its number does not count (the leave
+  family's `_leave_left`; else "not counted").
 - `CardFamily(name, row, read, label, units)` :875 (whole-card number); `FAMILIES` :717,
   `CARD_FAMILIES` :1008; arrivals `_arrivals_value` :446, `_arrivals_read` :557; `card_row` :1203
   is the coverage row. A new number = ONE new row, same slice.

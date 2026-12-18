@@ -6,6 +6,34 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The leave links no number counts, after the leave words (ADR-0073's amendment "the leave
+  words"; the plan `~/mtg/tuner-work/cause-graph/drafts/plan-leave-uncounted.md`, its slices
+  L4 to L7).** Each link now says what it is; what is left: blinks, 86 cards 0.94% (the
+  owner's decision 64: sized first as events, permanents of yours re-entered per seen copy;
+  slice L5, its own work order; the self-bounce re-use of the Dragonstorms, 17 cards, may
+  ride it); a narrowing by mana value the noncreature supply cannot read (Brotherhood's
+  End, Molten Collapse, Witherbloom Command: 11 cards 0.15%, L4, a measurement planned and
+  checked first); lands and artifacts given up as an effect (Scapeshift, Genesis Device:
+  the mana number's `lands_lost` for an own trigger's land, design A4, L6); copy tokens'
+  bodies (Chrome Dome, Splinter Twin: L7). Misreads found by the census, each a shape for
+  its fixer: Variable Solutions' "each opponent sacrifices an artifact" built `whose`
+  yours; Questing Beast's "target planeswalker that player controls" built `whose` either;
+  Etching of Kumano's "exile it instead" built `whose` self and read as removal (yours
+  0.822).
+- **The back face's numbers should read when it arrives** (the owner's decision 62): the
+  transform line is on the no-value list (N7) because its worth is the back face's, whose
+  abilities have rows of their own; no number reads WHEN the back face arrives (Fable's
+  chapter III, Sheoldred's and Vorinclex's activations, the flips: 44 played cards,
+  0.66%). Three keep the word because their unit has a payoff of its own beside the turn
+  (The Great Work, The Great Synthesis's parked clause, Shiva's tap).
+- **A card ending its own stay: its other numbers assume a full stay** (the owner's decision
+  63): the card's own end is N1, a restriction on the card itself (Static Prison, Mystic
+  Remora, Parallax Wave, Necromancy, Underworld Breach, the disturb backs, three "sacrifice
+  it unless you pay" lands), but its other units' numbers read the whole stay the board
+  gives; they should read the shortened one. Four keep the word because their unit's
+  payoff, beside the sacrifice, has no link (Death to Our Enemies' damage, Construct a
+  Cosmic Cube's turn, Ominous Lockbox's copy, Preponderant Pearl's conjure).
+
 - **The scoring runs' removal-floor line reads the deck BEFORE its swaps, at each commit's own code** (`precon-score`, the saved scorecard rows): the line says "base run X, this run Y": the base commit's and this commit's reading of the same original deck, not the deck with its swaps applied. A line for the tuned deck needs the tune to return its post-swap rows (a `_tuner/` change, so not the scoring tool's).
 
 - **The Arena-pool gate calls a card "not legal" that an Arena-only format's own key calls legal** (the owner, 2026-12-18: Competitive Brawl has basically no bans, only a few cards banned as commanders). Minamo, School at Water's Edge: MTGJSON's `competitivebrawl`, `brawl`, `historic` and `timeless` keys all say `legal`, the local bulk (2026-11-17) holds no Arena printing of it (`games`: mtgo, paper; `arena_available` False), and `Format.legality` returns `not_legal` for `competitive_brawl` and `historic_brawl`: `legality-audit` then dropped two of the most-played Competitive Brawl lists (Teferi, Time Raveler; Glarb, Calamity's Augur) from the Brawl scoring set. For a format played only on Arena, `legal` under its own key already means the card is on Arena: either the gate should not override that key, or it should warn that the bulk is older than the card's Arena release. Check how many cards are `legal` under an Arena-only key and `arena_available` False in a fresh bulk before choosing; a bulk refresh changes the data stamp every baseline carries, so it goes between slices.
