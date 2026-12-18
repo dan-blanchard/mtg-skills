@@ -28,7 +28,7 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   values parquets): per family and board, cells compared and differing, cards, median and
   largest change, gained / lost / status / word changes; `--family` adds the top movers and a
   seeded random 10. `census --dumps <A> <B>` does it over two proof-kit dumps, from the
-  `family_values` table of a dump of the kit from 2026-12-17 (and the five-family `cells`).
+  `family_values` table of a dump of the kit from 2026-12-17 (and the five-family `cells`). It exits 2 when a side cannot be built or the census fails.
 - `mutate <src> (--patch F.diff | --sed EXPR --file PATH) --tests "..."`: applies a change in
   a scratch copy and runs the tests: FAILED tests, or `SURVIVED`. `--file` is relative to the
   repo root; an absolute path, a `..` or a path resolving outside the scratch copy is refused
@@ -89,7 +89,7 @@ slice declares it moves; empty means none); `scored` (a scoring run is needed); 
 
 ## The hard findings
 
-`pre-review` ends with exit 0 (2 when its census could not run), or with exit 3 and a first line `SEND BACK: ...` on:
+`pre-review` ends with exit 0 (2 when its census ran and failed; with no played pool the census is NOT CHECKED and the exit is 0), or with exit 3 and a first line `SEND BACK: ...` on:
 
 - (a) a new or changed test that still passes on the base's code. Changed means its parsed
   code differs (`ast.dump` of the function and of the module-level names it reads; comments,
