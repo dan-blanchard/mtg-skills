@@ -134,7 +134,7 @@ Shared machinery (each the ONE place):
 - A builder NEVER runs `proof-kit dump / baseline / adopt / cleanup`, scoring or CI.
 - `slice-kit` (`docs/slice-kit.md`): `card`, `sample`, `values`, `census`, `mutate`,
   `pre-review` (the coordinator's, before a review), `repin`, `tune-diff`, `rebase` (replay on
-  main, keeping both sides of a backlog conflict), `tokens`, `merge-text`, `measure`. The merge
+  main, keeping both sides of a backlog conflict), `tokens`, `merge-text`, `merge` (the guarded merge), `measure`. The merge
   gate (`proof-kit gate`) and what follows a merge (`proof-kit land`) are the coordinator's.
 
 ## 8. Docs a slice writes
