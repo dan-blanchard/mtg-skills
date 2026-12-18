@@ -184,3 +184,26 @@ yours returned to hand (replay engines); rebound's and flashback's second cast (
     today (see The unit).
 15. A lifted re-use cap does not bind on Batterskull: its figure is the same capped or uncapped, so
     its range cannot show the cap (the review's mutation R2 is equivalent on the probe card).
+
+## Merged (2026-12-18)
+
+- The merge gate on `9aead629c` (on main `6352bf709`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 0; none; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 232; removal 232 cards, 684 cells (changed word 232, gained a figure 228); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (43bbfb568f01)
+- CI's checks (run the way CI sees the machine): 9 suites done, 21742 tests passed (18264, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 41.6% (4,638), the land drop 0.3% (29), partly 48.7% (5,431), unread 9.4% (1,044), other 0.0% (0)
+  - nonland, play-weighted: covered 47.4%, the land drop 1.7%, partly 42.1%, unread 8.7%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 65.2% (473), partly 29.9% (217), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 83.0%, partly 14.0%, unread 2.1%, other 0.0%
+  - nonland: 80 cards changed class (0.67% of play weight); covered +63 (0.50%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- Built from a split work order (two Opus planners, a Sonnet builder), pre-reviewed, reviewed by an independent Opus reviewer who recomputed five cards by hand (7 faults: the scope's census short by 13 cards, 2 readings, 2 test gaps, 2 text; no formula fault, nothing counted twice: G227), fixed by a Sonnet fixer and verified; rebased over the leave words, where a counted blink now takes its word from this number (an integration fix by a Sonnet fixer, read by the coordinator).

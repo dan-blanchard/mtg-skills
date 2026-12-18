@@ -311,6 +311,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-18: [the hold's level fitted to real play](0070/2026-12-17-the-holds-level-fitted-to-real-play.md)
 - 2026-12-18: [the boost number: one-turn boosts](0070/2026-12-18-the-boost-number-one-turn-boosts.md)
 - 2026-12-18: [the protection number: grants to others](0070/2026-12-18-the-protection-number-grants-to-others.md)
+- 2026-12-18: [the count of blinks](0070/2026-12-18-the-blink-events.md)
 
 ## Consequences
 
