@@ -610,21 +610,39 @@ def _profile(
     return profile, once
 
 
-def _stock_gain(
-    body: CreatureBody, turn: int, before: int, after: int, d: tuple[int, int]
+def stock_gain(
+    body: CreatureBody,
+    turn: int,
+    before: int,
+    after: int,
+    d: tuple[int, int],
+    *,
+    worth: Callable[[str, int], float] = stock,
+    to_kind: str = "",
 ) -> float:
     """``r(t; s0 + d after) - r(t; s0 + d before)``: the card's own body grown
-    by ``after`` uses less by ``before`` (each use ``d`` = (power, toughness))."""
+    by ``after`` uses less by ``before`` (each use ``d`` = (power, toughness)),
+    at the kinds' ``worth`` (a counter's stocks; a one-turn boost's rents, slice
+    B5); a ``flying`` grant (``to_kind``) moves a grown body to the flying kind
+    by its band (CR 702.9c: a flier gains nothing)."""
 
-    def worth(n: int) -> float:
-        grown = replace(
-            body,
-            power=cast("int", body.power) + d[0] * n,
-            toughness=cast("int", body.toughness) + d[1] * n,
-        )
-        return stock(cast("str", bp.kind_of(grown)), turn)
+    def at(n: int) -> float:
+        return worth(cast("str", bp.kind_of(grown_body(body, n, d, to_kind))), turn)
 
-    return worth(after) - worth(before)
+    return at(after) - at(before)
+
+
+def grown_body(
+    body: CreatureBody, n: int, d: tuple[int, int], to_kind: str = ""
+) -> CreatureBody:
+    """The card's own body after ``n`` uses of ``d`` = (power, toughness), a
+    ``flying`` grant (``to_kind``) making it a flier once used."""
+    return replace(
+        body,
+        power=cast("int", body.power) + d[0] * n,
+        toughness=cast("int", body.toughness) + d[1] * n,
+        flying=body.flying or (to_kind == _FLYING and n > 0),
+    )
 
 
 def _itself(
@@ -643,7 +661,7 @@ def _itself(
     count = cast("int", link.count)
     d = ((link.power or 0) * count, (link.toughness or 0) * count)
     if once:
-        return sum(q * _stock_gain(body, t, 0, 1, d) for t, q in profile)
+        return sum(q * stock_gain(body, t, 0, 1, d) for t, q in profile)
     mv, stays = printed_value(card), stays_as(card)
     out = dict(turn_weights(mv, board, stays))
     rate = {t: q / out[t] for t, q in profile if out.get(t)}
@@ -660,7 +678,7 @@ def _itself(
             for j, pj in held.items():
                 for k, pk in steps:
                     if pk and k:
-                        total += weight * pj * pk * _stock_gain(body, turn, j, j + k, d)
+                        total += weight * pj * pk * stock_gain(body, turn, j, j + k, d)
                     if pk:
                         nxt[j + k] = nxt.get(j + k, 0.0) + pj * pk
             held = nxt
@@ -674,7 +692,7 @@ def _enters(link: BoostLink, card: dict, board: Board) -> float:
     count = cast("int", link.count)
     d = ((link.power or 0) * count, (link.toughness or 0) * count)
     return sum(
-        share * _stock_gain(body, a, 0, 1, d) for a, share in arrival_rows(card, board)
+        share * stock_gain(body, a, 0, 1, d) for a, share in arrival_rows(card, board)
     )
 
 
@@ -700,6 +718,21 @@ def group_reach(
     return n, cell
 
 
+def pick_reach(
+    link: BoostLink, card: dict, board: Board, turn: int
+) -> tuple[float, Mapping[str, Any]]:
+    """(the chance there is one, its mix cell) at the end of own turn ``turn``
+    for one creature of yours a link names: 1 for a creature's own ability (it
+    can name itself), ``P(N >= 2 | N >= 1)`` where it says "another", ``P(N >=
+    1)`` otherwise; the board-weighted mix (one creature picked, ruling 10)."""
+    count = _count(board, turn)
+    if _own_creature(link, card):
+        n = count["p_others_given_1"] if link.others else 1.0
+    else:
+        n = count["p_at_least_1"]
+    return n, boost_inputs()["mix"]["board"][_turn_key(turn)]
+
+
 def _on_others(
     link: BoostLink,
     card: dict,
@@ -710,20 +743,10 @@ def _on_others(
     of yours (board-weighted) or on each of a group (entry-weighted, a narrowed
     one at its share and own mix)."""
     gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
-    own = _own_creature(link, card)
-    group = link.who == GROUP
+    reach = group_reach if link.who == GROUP else pick_reach
     worth = reached = 0.0
     for turn, q in profile:
-        key = _turn_key(turn)
-        count = _count(board, turn)
-        if group:
-            n, cell = group_reach(link, card, board, turn)
-        else:
-            if own:
-                n = count["p_others_given_1"] if link.others else 1.0
-            else:
-                n = count["p_at_least_1"]
-            cell = boost_inputs()["mix"]["board"][key]
+        n, cell = reach(link, card, board, turn)
         worth += q * n * average_gain(cell, turn, gain)
         reached += q * n
     return worth, reached
@@ -1215,6 +1238,9 @@ __all__ = [
     "cell_gain",
     "counter_links",
     "group_reach",
+    "grown_body",
     "link_boosted",
+    "pick_reach",
+    "stock_gain",
     "unsized_word",
 ]

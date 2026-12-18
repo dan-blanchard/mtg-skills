@@ -367,9 +367,11 @@ def test_nothing_reads_the_number():
     # the arrivals number reads the body file's stock r_k(t) for an arriving
     # creature (itself read by nothing on that path); the boost number reads the
     # bands and the card's printed body (itself read by nothing on that path); the
-    # protection number reads the presence on the kept stay (likewise)
+    # protection number reads the presence on the kept stay (likewise); the one-turn
+    # ability number reads the rents and the printed body (likewise)
     assert readers == [
         "_analysis/card_reads.py",
+        "_analysis/links/ability_boost_impact.py",
         "_analysis/links/arrivals_impact.py",
         "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",

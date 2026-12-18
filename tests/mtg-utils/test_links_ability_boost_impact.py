@@ -1,0 +1,361 @@
+"""The boost number for a one-turn boost delivered by an ability (slice B5,
+``links.ability_boost_impact``; ADR-0070's amendment "the boost number: one-turn boosts
+delivered by abilities"): its inputs file pinned (``data/ability_boost_rates.json``,
+written by ``~/mtg/tuner-work/cause-graph/impact/boost-number-b5/plan/make_inputs.py``
+from the M-T2 rates run); the unit facts the run's population reads
+(``BoostLink.sorcery_speed``, ``other_cost``, ``loyalty_ability``, ``gates``); each row
+on a real card through the public entry, inside a two-sided range around the hand value
+(``impact/boost-number-b5/plan/hand.py`` -> ``hand.txt``: the data files and the board
+read by hand, never the number's code); every one-turn ability link the run leaves out
+reading nothing with its word; the time base's ceiling."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import inspect
+from dataclasses import replace
+from importlib.resources import files
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import families
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import trick_impact as tr
+
+LIMITED, BRAWL, COMMANDER = (im.BOARDS[b] for b in ("limited", "brawl", "commander"))
+BOOST = next(f for f in families.FAMILIES if f.name == "boost")
+
+
+def _between(value: float, hand: float) -> bool:
+    """Inside 0.5% either side of the hand value (a negative one too)."""
+    lo, hi = sorted((hand * 0.995, hand * 1.005))
+    return lo < value < hi
+
+
+def _read(name: str, board: im.Board) -> ab.AbilityBoosts:
+    return ab.ability_boosts(testkit.test_card(name), board)
+
+
+def _sized(name: str, board: im.Board) -> bi.Part:
+    return next(p for p in _read(name, board).parts if p.value)
+
+
+def _figures(name: str, board: im.Board) -> dict[str, families.Figure]:
+    return {f.part: f for f in BOOST.read(testkit.test_card(name), board, None)}
+
+
+# ── the inputs file ────────────────────────────────────────────────────────────────
+def test_the_data_file_is_the_scripts_byte_for_byte():
+    raw = files("mtg_utils").joinpath("data/ability_boost_rates.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "413d905cc677d8f8004f0ba076298b6ca55b5701b4da89d8c73fb2a1801b8c4e"
+    )
+
+
+def test_the_input_says_what_it_is():
+    data = ab.ability_boost_rates()
+    meta = data["meta"]
+    assert meta["boards"] == {
+        "limited": "measured",
+        "brawl": "carried",
+        "commander": "carried",
+    }
+    assert len(meta["sets"]) == 26
+    digests = {s["name"]: s["sha256"] for s in meta["sources"]}
+    # the re-derived run (rulings digest, "THE ABILITY-BOOST RATES (M-T2 rates)")
+    assert digests["rates"] == (
+        "cdc07d2d80d73314e15885700879306e10d30a7b474ea6fd1a4272185397bb20"
+    )
+    assert digests["report"] == (
+        "31cfdc2dff4fdc5b023a60a4eecc0d7e315988ef2184d9f765c3ba134073da1e"
+    )
+    # KA6 (T1) and the ruling on KA7b, item 4 (T2.group): read as floors
+    assert meta["lower_bound_rows"] == ["T1", "T2.group"]
+    assert data["read"]["half_round"] == {
+        "turn": {"own": 0.5, "opp": 0.5},
+        "next turn": {"own": 1.0, "opp": 0.5},
+    }
+
+
+def test_three_cells_against_the_run_json():
+    """Three cells of the run's ``rows`` (its full floats) and an arrival rate."""
+    data = ab.ability_boost_rates()
+    rows = data["rows"]
+    assert rows["A1|2|instant"]["own"]["rate"] == 0.15998371266901615
+    assert rows["K.trig|attacks"]["own"]["rate"] == 0.33952239482850954
+    assert rows["T2.group"]["own"]["use_turns"] == 88341
+    assert rows["L|*"]["thin"] is True
+    assert round(data["arrival"]["T2.group"]["per_arrival"], 4) == 0.1645
+
+
+# ── the unit facts the run's population reads ─────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "field", "value"),
+    [
+        ("Zookeeper Mechan", "sorcery_speed", True),
+        ("Knight of Dusk's Shadow", "sorcery_speed", False),
+        ("Psychic Frog", "other_cost", True),
+        ("Knight of Dusk's Shadow", "other_cost", False),
+        ("Elspeth, Storm Slayer", "loyalty_ability", True),
+        ("Thrashing Frontliner", "gates", ("attack_target_filter",)),
+        ("Dauntless Veteran", "gates", ()),
+    ],
+)
+def test_a_one_turn_link_carries_its_units_facts(name, field, value):
+    links = [
+        lk
+        for lk in bo.card_boost_links(testkit.test_card(name))
+        if lk.held in bo.ONE_TURN
+    ]
+    assert links
+    assert all(getattr(lk, field) == value for lk in links)
+
+
+# ── the rows, by hand ──────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "board", "hand", "mana"),
+    [
+        ("Knight of Dusk's Shadow", LIMITED, 0.450954, 0.729701),
+        ("Knight of Dusk's Shadow", BRAWL, 0.405726, 0.695183),
+        ("Knight of Dusk's Shadow", COMMANDER, 0.383923, 0.608381),
+        ("Heir to Dragonfire", LIMITED, 0.344921, 0.318238),
+    ],
+)
+def test_a_self_pump_stacks_its_uses_in_its_band(name, board, hand, mana):
+    """A1. Knight of Dusk's Shadow (2/2, {1}{B}: +1/+1; band 2, its own cell): k
+    uses stack on its body (0.66 / 0.22 / 0.09 / 0.03), half a round a use-turn, the
+    arrival turn's uses beside; the mana at the seam's forced share. Excludes k = 1
+    only (0.3843), a whole round (0.9019), no arrival term (0.4474), the row pooled
+    (0.4025) and the mana priced on turn u (0.8059). Heir to Dragonfire ({R}:
+    +1/+0; band 1 thin: its row over the bands) excludes k = 1 only (0.3401)."""
+    got = _read(name, board)
+    assert _between(got.yours, hand)
+    assert _between(got.asked, mana)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand", "mana"),
+    [
+        ("Zookeeper Mechan", LIMITED, 0.263578, 1.382939),
+        ("Purphoros, God of the Forge", LIMITED, 0.203902, 0.328613),
+        ("Purphoros, God of the Forge", BRAWL, 0.171048, 0.305024),
+        ("Purphoros, God of the Forge", COMMANDER, 0.191922, 0.304284),
+        ("Poison Dart Frog", LIMITED, 0.074772, 0.272607),
+        ("Psychic Frog", LIMITED, 0.074204, 0.0),
+    ],
+)
+def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
+    """A2 (Zookeeper Mechan, a sorcery-speed +4/+0 on one of yours: its own speed's
+    cell, no opponent's-turn use; excludes the instant-speed row, 0.0784); A3
+    (Purphoros, {2}{R}: your creatures +1/+0, on a creature card's own ability: E[N
+    | N >= 1]; excludes P(N >= 1) E[N | N >= 1], 0.1941); K.act (Poison Dart Frog,
+    a reach body gaining deathtouch: the keyword's rent on reach); A.cost (Psychic
+    Frog, exile three cards: gains flying, its body to the flying kind; no mana)."""
+    got = _read(name, board)
+    assert _between(got.yours, hand)
+    assert got.asked == pytest.approx(mana, rel=0.005, abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        ("Dauntless Veteran", LIMITED, 1.220457),
+        ("Dauntless Veteran", BRAWL, 1.038282),
+        ("Dauntless Veteran", COMMANDER, 1.081133),
+        ("Oliphaunt", LIMITED, 0.517070),
+    ],
+)
+def test_an_attack_trigger_reads_its_fire_rate(name, board, hand):
+    """T2.group (Dauntless Veteran: your creatures +1/+1 on its attack; excludes no
+    arrival term, 1.0834), T2.one (Oliphaunt: another of yours +2/+0 and trample,
+    kbar fresh creatures, P(N >= 2 | N >= 1)). A trigger asks no mana."""
+    got = _read(name, board)
+    assert _between(got.yours, hand)
+    assert got.asked == 0.0
+
+
+def test_a_group_trigger_is_a_lower_bound():
+    """The ruling on KA7b, item 4: T2.group's rate is a floor, marked."""
+    assert ab.LOWER_BOUND in _sized("Dauntless Veteran", LIMITED).marks
+    assert ab.LOWER_BOUND not in _sized("Purphoros, God of the Forge", LIMITED).marks
+
+
+def test_a_sorcery_speed_ability_reads_no_opponents_turn(monkeypatch):
+    """CR 602.5d: a sorcery-speed unit reads ``s_opp`` 0 whatever its cell says (the
+    ruling on KA7a): every sorcery cell given its own-turn rate on the opponent's
+    turns leaves it unchanged (the run's own A2 sorcery cell reads 4 such use-turns
+    of 170,501, so the real data cannot show it)."""
+    card = testkit.test_card("Zookeeper Mechan")
+    before = ab.ability_boosts(card, LIMITED).yours
+    data = ab.ability_boost_rates()
+    rows = dict(data["rows"])
+    for key in [k for k in rows if k.endswith("|sorcery")]:
+        rows[key] = {**rows[key], "opp": {**rows[key]["own"]}}
+    monkeypatch.setattr(ab, "ability_boost_rates", lambda: {**data, "rows": rows})
+    assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(before, rel=1e-12)
+    assert ab.SORCERY in _sized("Zookeeper Mechan", LIMITED).marks
+
+
+@pytest.mark.parametrize(
+    ("board", "status"),
+    [(LIMITED, "measured"), (BRAWL, "carried"), (COMMANDER, "carried")],
+)
+def test_the_rate_is_measured_on_limited_and_carried_elsewhere(board, status):
+    """Decision 65: Brawl and Commander read their own turns out, the use rate
+    carried; every sized part stated."""
+    part = _sized("Purphoros, God of the Forge", board)
+    assert dict(part.inputs)[ab.USE_RATE] == status
+    assert part.status == "stated"
+
+
+# ── the card and the readout ─────────────────────────────────────────────────────────
+def test_a_units_links_read_one_worth_and_one_mana():
+    """Shifting Ceratops ({G}: your choice of reach, trample or haste): two one-turn
+    links of one unit read the unit's worth; the card counts it and its mana once."""
+    got = _read("Shifting Ceratops", LIMITED)
+    sized = [p for p in got.parts if p.value]
+    assert len(sized) == 2
+    assert sized[0].value == sized[1].value
+    assert got.yours == pytest.approx(sized[0].value, rel=1e-12)
+    assert got.asked == pytest.approx(sized[0].asked, rel=1e-12)
+
+
+def test_the_readout_adds_the_ability_part_to_the_counters_and_keeps_its_mana_apart():
+    """Psychic Frog: its +1/+1 counter (B1, 2.431028) and its flying (B5) are
+    separate abilities, added; Zookeeper Mechan's abilities' mana is the boost
+    family's alone: the mana family's own figure (its mana ability) does not hold
+    it."""
+    frog = _figures("Psychic Frog", LIMITED)
+    assert _between(frog["yours"].value, 2.431028 + 0.074204)
+    assert frog["abilities' mana"].value == 0.0
+    mech = _figures("Zookeeper Mechan", LIMITED)
+    assert _between(mech["abilities' mana"].value, -1.382939)
+    assert mech["abilities' mana"].status == "stated"
+    mana = next(f for f in families.FAMILIES if f.name == "mana")
+    had = {
+        f.part: f.value
+        for f in mana.read(testkit.test_card("Zookeeper Mechan"), LIMITED, None)
+    }
+    assert _between(had["had a use"], 0.806240)
+
+
+def test_the_registry_counts_an_ability_link_and_says_its_inputs():
+    card = testkit.test_card("Knight of Dusk's Shadow")
+    (link,) = [lk for lk in bo.card_boost_links(card) if ab.ability_link(lk, card)]
+    noted: list[str] = []
+    value = BOOST.value(card, link, None, LIMITED, noted.append)
+    assert _between(value, 0.450954)
+    assert noted == ["stated"]
+    assert BOOST.why(card, link, LIMITED) == ""
+    assert "measured: the ability's use-turns per round out" in BOOST.note(
+        card, link, LIMITED
+    )
+
+
+# ── the words: what it leaves at 0 ────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Craterhoof Behemoth", ab.EVENT),
+        ("Balmor, Battlemage Captain", ab.EVENT),
+        ("Captain Lannery Storm", ab.EVENT),
+        ("Odric, Lunarch Marshal", ab.PHASE),
+        ("Thrashing Frontliner", ab.CONDITIONAL),
+        ("Myr Battlesphere", bi.X_WORD),
+        ("Undulating Witness", ab.LOWERS),
+        ("Legion Warboss", bo.HASTE_WORD),
+        ("Massacre Wurm", bo.SHRINK_WORD),
+        ("Elspeth, Storm Slayer", ab.THIN),
+        ("Lightfoot Rogue", ab.THIN),
+        ("Hero of Bladehold", ab.OPPONENTS),
+        ("Goreclaw, Terror of Qal Sisma", bi.NO_CELL),
+        ("Ajani, Sleeper Agent", ab.MULTI_TARGET),
+        ("Dreadhorde Invasion", ab.NONCREATURE),
+        ("Inferno of the Star Mounts", ab.MIXED),
+        ("Duskana, the Rage Mother", bi.NARROWED_PICK),
+        ("Reyav, Master Smith", bi.NARROWED_PICK),
+        ("Castle Embereth", ab.LAND),
+    ],
+)
+def test_a_one_turn_ability_link_the_run_left_out_reads_nothing_with_its_word(
+    name, word
+):
+    card = testkit.test_card(name)
+    links = [
+        lk
+        for lk in bo.card_boost_links(card)
+        if tr.one_turn(lk) and BOOST.why(card, lk, LIMITED) == word
+    ]
+    assert links
+    assert all(
+        BOOST.value(card, lk, None, LIMITED, lambda _s: None) == 0.0 for lk in links
+    )
+    assert _read(name, LIMITED).yours == 0.0
+
+
+# ── must not ───────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("own", "opp", "held", "share"),
+    [(1.0, 0.0, "turn", 0.5), (1.0, 1.0, "turn", 1.0), (1.0, 1.0, "next turn", 1.0)],
+)
+def test_a_use_every_turn_never_reads_more_than_the_lasting_boost(
+    monkeypatch, own, opp, held, share
+):
+    """G223.1: a pump used on every own turn reads half its lasting reading (the
+    anthem's, slice B2, over the same turns out); on every turn of both players, all
+    of it; "until your next turn" is capped at all of it."""
+    card = testkit.test_card("Purphoros, God of the Forge")
+    (link,) = [lk for lk in bo.card_boost_links(card) if ab.ability_link(lk, card)]
+    data = ab.ability_boost_rates()
+    rows = dict(data["rows"])
+    every = {"rate": 0.0, "use_turns": 1, "rounds": 1, "k_pooled": False}
+    one = {"k": {"1": 1.0, "2": 0.0, "3": 0.0, "4+": 0.0}, "mean_k_4plus": None}
+    rows["A3|3|instant"] = {
+        **rows["A3|3|instant"],
+        "own": {**every, **one, "rate": own},
+        "opp": {**every, **one, "rate": opp},
+    }
+    arrival = {
+        row: {**cell, "per_arrival": 0.0} for row, cell in data["arrival"].items()
+    }
+    monkeypatch.setattr(
+        ab,
+        "ability_boost_rates",
+        lambda: {**data, "rows": rows, "arrival": arrival},
+    )
+    monkeypatch.setattr(
+        ab, "card_boost_links", lambda _card: (replace(link, held=held),)
+    )
+    got = ab.ability_boosts(card, LIMITED).yours
+    out = im.turn_weights(im.printed_value(card), LIMITED, im.stays_as(card))
+    lasting = bi._anthem(replace(link, held=bo.STATIC), card, LIMITED, out)
+    assert got == pytest.approx(share * lasting, rel=1e-9)
+
+
+# invariant: a spell's one-turn link keeps the trick number (slice B4)
+def test_a_spells_one_turn_link_keeps_the_trick_number():
+    card = testkit.test_card("Giant Growth")
+    (link,) = [lk for lk in bo.card_boost_links(card) if tr.one_turn(lk)]
+    assert not ab.ability_link(link, card)
+    assert BOOST.value(card, link, None, LIMITED, lambda _s: None) == pytest.approx(
+        0.6624247470305803
+    )
+
+
+def test_the_code_holds_no_input_number_of_its_own():
+    """Every figure comes from ``data/ability_boost_rates.json``, the boost number's
+    inputs or the board: the module's only numeric literals are 0 and 1."""
+    tree = ast.parse(inspect.getsource(ab))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}

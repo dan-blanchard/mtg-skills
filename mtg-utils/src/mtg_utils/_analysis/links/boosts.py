@@ -74,6 +74,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     PROTECTIVE_KEYWORDS,
     ability_cost,
     acts_on_a_group,
+    at_instant_speed,
     chosen_x_sign,
     counter_keyword,
     counter_kind,
@@ -91,6 +92,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     find_owner_wrapper,
     group_grant_statics,
     has_variable_target_count,
+    iter_cost_leaves,
     iter_static_defs,
     iter_typed_nodes,
     memo_on,
@@ -99,6 +101,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     node_duration,
     normalised_keyword_name,
     tag_of,
+    trigger_gates,
     triggers_once_an_object,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
@@ -345,6 +348,27 @@ class BoostLink:
     #: Whether a ``SetTapState`` of the ability untaps: an ``Untap`` among the
     #: typed tags of the units holding the key, and no ``Tap``.
     untaps: bool = False
+    # ── the unit's own facts (slice B5): what the use-rate run's population reads
+    # of the unit that delivers the link ──────────────────────────────────────────
+    #: An activated ability held to sorcery timing ("Activate only as a sorcery",
+    #: CR 602.5d; ``reads.at_instant_speed``): it is never used on an opponent's
+    #: turn.
+    sorcery_speed: bool = False
+    #: Its cost asks something past mana, {T} and loyalty (a sacrifice, a
+    #: discard, life, tapping others, removing counters: the cost leaves' tags).
+    other_cost: bool = False
+    #: A loyalty ability: its cost puts on or removes loyalty counters (CR 606.4;
+    #: a ``Loyalty`` cost leaf).
+    loyalty_ability: bool = False
+    #: A trigger's gates (``reads.trigger_gates``): what can keep it from
+    #: triggering each time its event happens (an intervening "if", CR 603.4; an
+    #: attack's target, ``attack_target_filter``; a parked residue); ``()`` for
+    #: none or no trigger.
+    gates: tuple[str, ...] = ()
+    #: What a trigger's watched object must be beyond a creature you control
+    #: (``deaths._narrowing`` of its ``valid_card``, less attacking and
+    #: "another"): "a creature you control with base power and toughness 2/2".
+    watch_narrowed: tuple[str, ...] = ()
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -1200,6 +1224,37 @@ def _bearer_copy(links: list[BoostLink]) -> list[BoostLink]:
 
 
 _USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
+#: A loyalty ability's cost leaf (CR 606.4).
+_LOYALTY_COST = "Loyalty"
+#: The cost leaves a use pays in its own right: mana, {T}, loyalty (CR 602.1a).
+_PAID_COSTS: frozenset[str] = frozenset({"Mana", "Tap", _LOYALTY_COST})
+
+
+def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
+    """The unit's own facts every link it delivers carries
+    (:attr:`BoostLink.sorcery_speed`, ``other_cost``, ``loyalty_ability``,
+    ``gates``)."""
+    activated = unit.origin == "ability" and unit.kind == "Activated"
+    tags = {tag_of(leaf) for c in unit.costs for leaf in iter_cost_leaves(c.node)}
+    return {
+        "sorcery_speed": activated and not at_instant_speed(tree, unit),
+        "other_cost": bool(tags - _PAID_COSTS),
+        "loyalty_ability": _LOYALTY_COST in tags,
+        "gates": trigger_gates(unit.node) if unit.origin == "trigger" else (),
+        "watch_narrowed": _watch_narrowed(unit) if unit.origin == "trigger" else (),
+    }
+
+
+#: A watched attacker's predicates the attack rows already hold.
+_WATCH_PLAIN = frozenset({"Attacking", "Another"})
+
+
+def _watch_narrowed(unit: AbilityUnit) -> tuple[str, ...]:
+    """The trigger's watched object's narrowing (:attr:`BoostLink.watch_narrowed`)."""
+    watched = getattr(unit.node, "valid_card", None)
+    if watched is None:
+        return ()
+    return tuple(t for t in _narrowing(watched) if t not in _WATCH_PLAIN)
 
 
 def _with_use_facts(
@@ -1213,6 +1268,7 @@ def _with_use_facts(
     facts = {k: v for k, v in unit_use_facts(tree, unit).items() if k in _USE_FIELDS}
     once = triggers_once_an_object(unit, own_moves=True)
     held = set(card_blockers(tree))
+    own_facts = _unit_facts(tree, unit)
     out: list[BoostLink] = []
     for link in links:
         delivery = "activated" if link.delivery == "loyalty" else link.delivery
@@ -1248,6 +1304,7 @@ def _with_use_facts(
                 cast=unit.origin == "ability" and unit.kind == "Spell",
                 from_hand="|hand:" in link.ability,
                 unpriced=tuple(dict.fromkeys(words)),
+                **own_facts,
             )
         )
     return out

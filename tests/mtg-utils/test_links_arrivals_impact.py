@@ -555,8 +555,9 @@ def test_nothing_reads_the_number():
         )
     )
     # the boost number reads its stock and its arrival rows (itself read by nothing
-    # on that path)
+    # on that path); the one-turn ability number reads the arrival rows (likewise)
     assert readers == [
+        "_analysis/links/ability_boost_impact.py",
         "_analysis/links/boost_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",

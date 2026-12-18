@@ -316,4 +316,9 @@ def test_nothing_reads_the_number():
         if path.name != "trick_impact.py"
         and ("trick_impact" in path.read_text(encoding="utf-8"))
     )
-    assert readers == ["_analysis/links/families.py"]
+    # the one-turn ability number (slice B5) reads its row's word and the other
+    # families' links (itself read by nothing on that path)
+    assert readers == [
+        "_analysis/links/ability_boost_impact.py",
+        "_analysis/links/families.py",
+    ]

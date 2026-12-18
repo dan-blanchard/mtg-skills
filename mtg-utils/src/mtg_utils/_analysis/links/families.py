@@ -74,6 +74,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, fields, replace
 from typing import Any
 
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import blink_impact as bk
@@ -190,6 +191,13 @@ PLACED_INFO = "INFO: counters placed, never added to the points"
 #: to the points.
 EQUIPS_INFO = (
     "INFO: the equips' mana that had a use (stated), never added to the points"
+)
+#: The mana a one-turn boost's activations spend that had a use
+#: (``ability_boost_impact.AbilityBoosts.asked``, slice B5), in the mana family's
+#: unit and sign (spent: negative), never added to the points.
+ABILITIES_MANA_INFO = (
+    "INFO: the boosting abilities' mana that had a use (stated), never added to"
+    " the points"
 )
 
 #: Every unit a figure can be in; a figure of one is never added to one of another.
@@ -548,6 +556,12 @@ def _boost_value(
     its creature and an equip's mirror of it, slice B3), its status noted
     (stated: the band difference, the owner's decision 29; a granted keyword's
     printed rent, decision 30); 0 where unsized."""
+    if ab.ability_link(link, card):
+        # a one-turn boost an ability delivers (slice B5): its unit's points
+        got = ab.link_ability_boost(link, card, board)
+        if got.value:
+            note(got.status)
+        return got.value
     if tr.one_turn(link):
         # a one-turn boost (slice B4): its events in their own units; the row's
         # value is the largest of them (the arrivals number's rule), never a sum
@@ -563,7 +577,10 @@ def _boost_value(
 
 def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
     """A boost link's word where it reads 0: a one-turn boost's the trick
-    number's (slice B4), any other the boost number's."""
+    number's (slice B4), an ability's the one-turn ability number's (slice B5), any
+    other the boost number's."""
+    if ab.ability_link(link, card):
+        return ab.link_ability_boost(link, card, board).word
     if tr.one_turn(link):
         return tr.link_trick(link, card, board).word
     return bi.link_boosted(link, card, board).word
@@ -572,7 +589,9 @@ def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
 def _boost_inputs(card: dict, link: BoostLink, board: Board) -> str:
     """A sized boost link's inputs, each with its own status, the worst first."""
     got = (
-        tr.link_trick(link, card, board)
+        ab.link_ability_boost(link, card, board)
+        if ab.ability_link(link, card)
+        else tr.link_trick(link, card, board)
         if tr.one_turn(link)
         else bi.link_boosted(link, card, board)
     )
@@ -753,14 +772,23 @@ def _boost_read(
     none), and an Equipment's equips' mana that had a use, spent (negative),
     stated, in the mana family's unit, never added (slice B3), and a one-turn
     boost's three trick events (slice B4): creatures removed, your creatures kept, the
-    opponent's life points, stated, never added."""
+    opponent's life points, stated, never added; a one-turn boost an ability
+    delivers (slice B5) in the points, its uses' mana beside, spent (negative),
+    stated, never added."""
     got = bi.boosted(card, board)
     trick = tr.tricks(card, board)
+    ability = ab.ability_boosts(card, board)
     status = trick.status or None
-    # a one-turn link's word is the trick number's (slice B4), never the points'
-    words = tuple(w for w in got.words if w != bo.ONE_TURN_WORD)
+    # a one-turn link's word is the trick number's (slice B4) or the ability
+    # number's (slice B5), never the points' kind word
+    words = tuple(
+        dict.fromkeys(
+            [*(w for w in got.words if w != bo.ONE_TURN_WORD), *ability.words]
+        )
+    )
+    yours_status = worst_status([s for s in (got.status, ability.status) if s])
     return (
-        Figure("yours", got.yours, WIN_POINTS, got.status or None, words),
+        Figure("yours", got.yours + ability.yours, WIN_POINTS, yours_status, words),
         Figure(
             "counters placed", got.events, COUNTERS_PLACED, UNRECORDED, (PLACED_INFO,)
         ),
@@ -770,6 +798,13 @@ def _boost_read(
             MANA_WITH_A_USE,
             bi.STATED if got.asked else None,
             (EQUIPS_INFO,),
+        ),
+        Figure(
+            "abilities' mana",
+            -ability.asked,
+            MANA_WITH_A_USE,
+            ab.STATED if ability.asked else None,
+            (ABILITIES_MANA_INFO,),
         ),
         Figure("theirs, killed by a trick", trick.kills, CREATURES_REMOVED, status),
         Figure("yours, kept by a trick", trick.kept, CREATURES_KEPT, status),

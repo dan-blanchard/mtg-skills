@@ -223,16 +223,18 @@ def _as_life(link: BoostLink) -> LifeLink:
     return cast("LifeLink", link)
 
 
-def _face_types(card: dict, face: str) -> tuple[str, ...]:
+def face_types(card: dict, face: str) -> tuple[str, ...]:
     """The card types of the face ``face`` (its own tree's)."""
     return next(
         (tuple(t.card_types) for t in trees_for(dict(card)) if t.name == face), ()
     )
 
 
-def _other_families(card: dict, faces: frozenset[str]) -> frozenset[str]:
+def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozenset[str]:
     """The families other than the boosts with a link on the faces (the run's
-    ``other_links``: every family of the registry, each of its sides)."""
+    ``other_links``: every family of the registry, each of its sides); with
+    ``unit``, only a link of that ability unit (the ability-boost run's
+    ``mixed``, slice B5)."""
     # the registry imports this module: read it at call time
     from mtg_utils._analysis.links import families
 
@@ -241,7 +243,11 @@ def _other_families(card: dict, faces: frozenset[str]) -> frozenset[str]:
         for fam in families.FAMILIES
         if fam.name != _BOOST
         for side in fam.sides
-        if any(getattr(lk, "card", None) in faces for lk in fam.built(card, side))
+        if any(
+            getattr(lk, "card", None) in faces
+            and (not unit or getattr(lk, "unit", None) == unit)
+            for lk in fam.built(card, side)
+        )
     )
 
 
@@ -291,7 +297,7 @@ def trick_row(link: BoostLink, card: dict) -> tuple[str, str]:
     every = [lk for lk in card_boost_links(card) if lk.card in faces]
     held = [lk for lk in every if one_turn(lk)]
     pop = trick_inputs()["population"]
-    types = _face_types(card, link.card)
+    types = face_types(card, link.card)
     instant, sorcery = pop["instant"] in types, pop["sorcery"] in types
     if any(lk.delivery != _SPELL for lk in held) or not (instant or sorcery):
         return "", NOT_A_SPELL
@@ -303,7 +309,7 @@ def trick_row(link: BoostLink, card: dict) -> tuple[str, str]:
         return "", NOT_ALONE
     if link.key_units > 1:
         return "", MODAL
-    others = _other_families(card, faces)
+    others = other_families(card, faces)
     if _LEAVE in others:
         return "", WITH_REMOVAL
     if any((lk.power or 0) < 0 or (lk.toughness or 0) < 0 for lk in held):
@@ -438,8 +444,10 @@ __all__ = [
     "KILLS_UNIT",
     "Trick",
     "Tricks",
+    "face_types",
     "link_trick",
     "one_turn",
+    "other_families",
     "trick_inputs",
     "trick_row",
     "tricks",
