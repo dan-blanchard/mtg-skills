@@ -2,7 +2,7 @@
 
 Slice B2 of `drafts/design-boosts.md` sizes a static of yours on a group (`held == static`,
 `who == group`; `boost_impact.ANTHEM`): an anthem, a lasting keyword grant, or both. 183
-played cards gain a sized part, 1.190% of nonland play weight. Read by nothing the tuner
+played cards gain a sized part, 1.190% of nonland play weight. Coverage: +105 played cards to covered (+0.82%: 97 from partly, 8 from unread); 12 unread to partly; 65 stay partly on another ability no number reads; none leaves covered (117 cards changed class; 45.0% covered). Read by nothing the tuner
 uses; not scored (`test_nothing_reads_the_number`). B1's counter parts are unchanged on
 every played card (`census_compare.txt`: "B1 parts moved: 0").
 
@@ -35,7 +35,7 @@ Notation: `u` an own turn; `key(u) = str(min(u, 12))`; side `yours`.
 | `n(u)` | creatures the group reaches | `group_reach` | `boost_inputs.json` `count[key]`; `Board.spread` / `at_least` elsewhere | measured / stated |
 | `MIX_u` | the entry-weighted P+T x fly mix (a narrowed group: its own) | `group_reach` | `mix.entry[key]`, `narrow.<g>.<n>[key].mix` | measured / carried |
 | `rho(k, u)` | a kind's rent per turn | `bp.rent("yours", k, u)` | `body_presence.json` `rent` (past 12: 12, stated) | measured / carried |
-| `k(s,f)`, `k'(s,f)` | kind before; after (P+T `s + gain`; a flier stays a flier; a flying grant makes a flier; a reach grant the one `reach` kind) | `_kind`, `_grown_kind` | `meta.bands` | rule (CR 702.9c) |
+| `k(s,f)`, `k'(s,f)` | kind before; after (P+T `s + gain`; a flier stays a flier; a flying grant makes a flier; a reach grant moves nothing: it is unsized, G212.1) | `_kind`, `_grown_kind` | `meta.bands` | rule (CR 702.9c) |
 | `gain` | the static's power + toughness | link facts `power`, `toughness` | | |
 | `j` | the granted measured columns, double strike over first strike, haste never | `bp.columns_of(folded_keywords(link))` | `KEYWORD_COLUMNS` | |
 | `rho_j(k, u)` | the keyword's rent on kind k | `bp.keyword_rent("yours", j, k, u)` | `keyword_rent` | measured; stated cells at the cautious end |
@@ -45,7 +45,7 @@ Notation: `u` an own turn; `key(u) = str(min(u, 12))`; side `yours`.
 Status of a sized part: stated. Inputs: `RENT_BAND` stated + `RENTS`; `KEYWORD_READ` stated +
 `KEYWORD_RENTS` + `KEYWORD_SHARE`; `NARROWED_KEYWORD_SHARE` stated; `CAUTIOUS` stated; `TAIL`
 stated; `MIX`; `COUNT`; the use machinery's rows. `events` = 0. Marks: `REACH_SHARE`,
-`UNREAD_PROTECTION`, `UNREAD_HASTE`, `UNREAD_NO_COLUMN`, `ANTHEM_THEIRS`. A lord's own body
+`UNREAD_PROTECTION`, `UNREAD_HASTE`, `UNREAD_NO_COLUMN` (reach beside P/T or a measured keyword is read here), `ANTHEM_THEIRS`. A lord's own body
 is never in "other"; a lord in its own group counts itself and its own body grows (its
 printed body is the body family's). Tokens the card makes are inside `n(u)`. The links of
 one static unit add; separate abilities add by `sum_by_ability`. Brawl and Commander: `w`
@@ -62,8 +62,6 @@ by the saved script `impact/boost-number-b2/boost_inputs.py` from M-B0's `boost_
 | 613.1f | Layer 6: Ability-adding effects, keyword counters, ability-removing effects, and effects that say an object can’t have an ability are applied. |
 | 702.4b | If at least one attacking or blocking creature has first strike (see rule 702.7) or double strike as the combat damage step begins, the only creatures that assign combat damage in that step are those with first strike or d |
 | 702.7b | If at least one attacking or blocking creature has first strike or double strike (see rule 702.4) as the combat damage step begins, the only creatures that assign combat damage in that step are those with first strike or d |
-| 613.4c | Layer 7c: Effects and counters that modify power and/or toughness (but don’t set power and/or toughness to a specific number or value) are applied. |
-| 613.1f | Layer 6: Ability-adding effects, keyword counters, ability-removing effects, and effects that say an object can’t have an ability are applied. |
 | 604.2 | Static abilities create continuous effects, some of which are prevention effects or replacement effects. These effects are active as long as the permanent with the ability remains on the battlefield and has the ability, or  |
 | 702.10b | If a creature has haste, it can attack even if it hasn’t been controlled by its controller continuously since their most recent turn began. (See rule 302.6.) |
 | 702.19g | Multiple instances of trample on the same creature are redundant. Multiple instances of trample over planeswalkers on the same creature are redundant. |
@@ -79,7 +77,7 @@ one reader of it), `body_presence.columns_of` (the body of `keyword_columns`),
 ### The registry and the coverage words
 
 No registry code change: the boost row already counts every link through `link_boosted`
-(docstrings only). New words: `CONDITIONAL_STATIC`, `LOWERS`, `HASTE_GRANT`, `NO_COLUMN`;
+(docstrings only). New words: `CONDITIONAL_STATIC`, `LOWERS`, `HASTE_GRANT`, `REACH_GRANT`, `NO_COLUMN` (all in `boost_impact.WORDS`, so `ALL_WORDS`);
 reused: `NO_CELL`, `THIN`, `boosts.PROTECTION_WORD`, `COUNTED_WORD`, `boosts.SHRINK_WORD`.
 
 ### The census (`impact/boost-number-b2/census_compare.txt`; played pool, nonland)
@@ -87,7 +85,7 @@ reused: `NO_CELL`, `THIN`, `boosts.PROTECTION_WORD`, `COUNTED_WORD`, `boosts.SHR
 183 cards with a sized anthem part on limited, 1.190% of nonland play weight. Unsized, 0 with
 a word: no cell for the narrowing 154 / 1.129%; conditional 47 / 0.593%; thin 75 / 0.294%;
 protection 20 / 0.248%; haste 22 / 0.213%; no column 25 / 0.104%; counted 26 / 0.100%; an
-opponent's side 4 / 0.057%; lowering 5 / 0.004%. The heaviest sized (limited / Commander):
+opponent's side 5 / 0.063% (Toxrill, the Corrosive, 0.006%, read the kind "anthem" until the fix round: the opponents' side takes the opponent-side word whatever sign its link carries); a reach grant about 0 (Assemble the Entmoot: it read 6.72 on limited, about Glorious Anthem's 6.79, until the fix round); lowering 5 / 0.004%. The heaviest by play weight (limited / Commander):
 Garruk's Uprising 4.08 / 5.45, The Immortal Sun 3.78 / 7.76, Surrak and Goreclaw 1.48 / 2.87,
 Elesh Norn, Grand Cenobite 5.68 / 10.77, Mirari's Wake 4.53 / 8.48, Captain Jean-Luc Picard
 3.41 / 4.16, Domri, Anarch of Bolas 3.13 / 3.80, Warleader's Call 6.79 / 8.86, Magda, Brazen
@@ -122,7 +120,11 @@ Arkenstone 4.53 / 8.48, Suki, Courageous Rescuer 1.90 / 2.30, Akroma's Memorial 
 7. Brawl and Commander carry the rents, keyword rents, the mix and `kw`; Commander's bodies are bigger; its creature counts are rough engine figures.
 8. A static on a face reached by transforming is counted once, a turn later (the shared use machinery's rule): under-read.
 9. A symmetric static (side `each`) reads your side only, marked (offer 5).
-10. Unsized, 0 with a word: narrowings with no cell (1.13% of play weight: artifact, chosen type, legendary, attacking ...), conditions, thin types, protection, haste, keywords with no column, counts, lowerings, an opponent's side.
+10. Unsized, 0 with a word: narrowings with no cell (1.13% of play weight: artifact, chosen type, legendary, attacking ...), conditions, thin types, protection, haste, reach (a reach-only grant), keywords with no column, counts, lowerings, an opponent's side.
+11. The arms of one static add (G211.3): a creature in both arms (a Zombie Skeleton under Death Baron) is counted in each though it gets the boost once: an over-read on the overlap.
+12. A sized link's keywords no number reads (haste, protection, no column) are marks, not value: an under-read. Several granted keywords add their printed rents (Akroma's Memorial): each was measured alone; their sum is stated.
+13. A group the card fills itself (Blade Splicer's Golem, Hofri Ghostforge's Spirits) and a type lord read the type's share among all your creatures in all limited decks, not in a deck that plays the card: an under-read. A type lord's own value reads its type's share across all decks (Elvish Archdruid 0.095 against Glorious Anthem's 6.79), and that is right for the own value: the deck's real density of the type is plan value, by the owner's ruling for reanimation ("a reanimation's own value counts the AVERAGE creature card a graveyard holds; the deck's real targets are plan value, later").
+14. A reach grant beside P/T or a measured keyword is sized for those, the reach a mark (`UNREAD_NO_COLUMN`); a reach-only grant is unsized (`REACH_GRANT`). Checked on the snapshot's reach grants: only Assemble the Entmoot and Tangled Skyline grant reach by a group static, both reach-only, so no played card reads the first case.
 
 ### Odd offers, as the coordinator decided them (G211)
 
@@ -130,10 +132,15 @@ All six take the recommended reading.
 1. A lasting haste grant: unsized, `HASTE_GRANT` (22 cards, 0.213%); no inputs file holds the arriving creatures' power or kind.
 2. A keyword on a narrowed group: read, marked `NARROWED_KEYWORD_SHARE` stated.
 3. The links of one static unit: added (CR 611.3a): Death Baron 0.2002.
-4. A sized link that also grants keywords nothing reads: sized for what is read, the rest as marks; the unit counts as covered.
+4. A sized link that also grants keywords nothing reads: sized for what is read, the rest as marks; the unit counts as covered. The cards (14 played, by `fix-round/offer4.py`, listed in the review's counting): Akroma's Memorial, Coppercoat Vanguard, Corpses of the Lost, Eldrazi Monument, Feline Sovereign, Goblin Chieftain, Hofri Ghostforge, Knight Exemplar, Nahiri's Resolve, Shelob, Child of Ungoliant, Ulvenwald Behemoth (haste or protection); Lord of Atlantis, Master of the Pearl Trident, Sokka, Tenacious Tactician (no column).
 5. A symmetric static: your side sized, `ANTHEM_THEIRS` marked.
 6. The kind a granted keyword's rent is read on: the kind after the change (Akroma's Memorial 11.7435).
 
 ### Left out
 
 Haste's arrival attack (offer 1), the opposing half, Auras and Equipment (B3), one-turn boosts (B4), statics on the card itself (B5).
+
+### Readings after the review (G212)
+
+1. A lasting reach grant is unsized with its own word, `REACH_GRANT`: granting reach moves every body into the single reach kind, whose rent covers all sizes, so the difference read size, not reach, a figure for something else (decision 13). Reach is no longer a kind `_grown_kind` moves a body to.
+2. A type lord's own value reads its type's share across all decks (see line 13 above).
