@@ -411,7 +411,11 @@ def _turns(mana_value: int, board, wait: int = 0) -> float:
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.6288), (BRAWL, 1.9636), (COMMANDER, 1.6174)],
+    [
+        (LIMITED, 1.6288),
+        (BRAWL, 1.8316),
+        (COMMANDER, 1.6174),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_mobilizes_tokens_wait_for_its_attack(board, hand):
@@ -434,7 +438,11 @@ def test_mobilizes_tokens_wait_for_its_attack(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.9539), (BRAWL, 1.2564), (COMMANDER, 1.1431)],
+    [
+        (LIMITED, 0.9539),
+        (BRAWL, 1.1693),
+        (COMMANDER, 1.1431),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_whenever_you_attack_does_not_wait(board, hand):
@@ -453,7 +461,11 @@ def test_whenever_you_attack_does_not_wait(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.4921), (BRAWL, 0.6253), (COMMANDER, 0.5945)],
+    [
+        (LIMITED, 0.4921),
+        (BRAWL, 0.6054),
+        (COMMANDER, 0.5945),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_draw_when_unblocked_waits(board, hand):
@@ -469,7 +481,11 @@ def test_a_draw_when_unblocked_waits(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.4927), (BRAWL, 0.7904), (COMMANDER, 0.7118)],
+    [
+        (LIMITED, 0.4927),
+        (BRAWL, 0.6971),
+        (COMMANDER, 0.7118),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_saddled_attack_waits(board, hand):
@@ -518,7 +534,11 @@ def _late(mana_value: int, board, stays: str) -> float:
 
 @pytest.mark.parametrize(
     ("board", "hand", "nowait"),
-    [(LIMITED, 0.2184, 0.4162), (BRAWL, 0.2539, 0.3681), (COMMANDER, 0.5095, 0.7689)],
+    [
+        (LIMITED, 0.2184, 0.4162),
+        (BRAWL, 0.2241, 0.3681),
+        (COMMANDER, 0.5095, 0.7689),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_six_drops_one_shot_waits_a_turn_never_above_no_wait(board, hand, nowait):
@@ -542,7 +562,11 @@ def test_a_six_drops_one_shot_waits_a_turn_never_above_no_wait(board, hand, nowa
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.4231), (BRAWL, 0.5088), (COMMANDER, 0.7137)],
+    [
+        (LIMITED, 0.4231),
+        (BRAWL, 0.4342),
+        (COMMANDER, 0.7137),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_seven_drop_waits_too(board, hand):
@@ -603,7 +627,11 @@ def test_a_ninjas_damage_trigger_waits_on_the_hard_cast_and_has_a_route():
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.5086), (BRAWL, 0.7398), (COMMANDER, 0.6921)],
+    [
+        (LIMITED, 0.5086),
+        (BRAWL, 0.6674),
+        (COMMANDER, 0.6921),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_ninjas_draw_weighs_its_two_routes(board, hand):
@@ -625,7 +653,11 @@ def test_a_ninjas_draw_weighs_its_two_routes(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.3611), (BRAWL, 0.4112), (COMMANDER, 0.6643)],
+    [
+        (LIMITED, 0.3611),
+        (BRAWL, 0.3618),
+        (COMMANDER, 0.6643),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_ninjas_removal_weighs_its_two_routes(board, hand):
@@ -652,7 +684,11 @@ def test_a_ninjas_removal_weighs_its_two_routes(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.6082), (BRAWL, 0.8166), (COMMANDER, 0.7335)],
+    [
+        (LIMITED, 0.6082),
+        (BRAWL, 0.7559),
+        (COMMANDER, 0.7335),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_sneak_draw_weighs_its_two_routes(board, hand):
@@ -698,7 +734,11 @@ def _mana_link(name: str, delivery: str):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.9390), (BRAWL, 2.3376), (COMMANDER, 1.9255)],
+    [
+        (LIMITED, 1.9390),
+        (BRAWL, 2.1804),
+        (COMMANDER, 1.9255),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_creatures_tap_for_a_treasure_waits(board, hand):
@@ -713,7 +753,11 @@ def test_a_creatures_tap_for_a_treasure_waits(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "uses_", "hand"),
-    [(LIMITED, 0.6777, 2.1374), (BRAWL, 1.0300, 2.6297), (COMMANDER, 1.0127, 2.7324)],
+    [
+        (LIMITED, 0.6777, 2.1374),
+        (BRAWL, 0.9101, 2.4208),
+        (COMMANDER, 1.0127, 2.7324),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_haste_and_artifact_holders_do_not_wait(board, uses_, hand):
@@ -735,7 +779,11 @@ def test_haste_and_artifact_holders_do_not_wait(board, uses_, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.6609), (BRAWL, 0.6905), (COMMANDER, 0.7127)],
+    [
+        (LIMITED, 0.6609),
+        (BRAWL, 0.6794),
+        (COMMANDER, 0.7127),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_grant_to_a_group_the_card_is_in_waits(board, hand):
@@ -752,7 +800,11 @@ def test_a_grant_to_a_group_the_card_is_in_waits(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.4000), (BRAWL, 1.7069), (COMMANDER, 2.1463)],
+    [
+        (LIMITED, 1.4000),
+        (BRAWL, 1.4263),
+        (COMMANDER, 2.1463),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_vehicles_attack_waits(board, hand):
@@ -770,7 +822,11 @@ def test_a_vehicles_attack_waits(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.4445), (BRAWL, 1.6434), (COMMANDER, 1.7254)],
+    [
+        (LIMITED, 1.4445),
+        (BRAWL, 1.2644),
+        (COMMANDER, 1.7254),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
 def test_a_creatures_tap_for_a_mana_creature_token_waits(board, hand):

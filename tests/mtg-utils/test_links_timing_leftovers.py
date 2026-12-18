@@ -39,7 +39,11 @@ def _ids(x: object) -> str:
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.8722), (BRAWL, 3.0735), (COMMANDER, 4.4365)],
+    [
+        (LIMITED, 2.8722),
+        (BRAWL, 2.1991),
+        (COMMANDER, 4.4365),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_lands_costed_tap_ability_waits_for_other_lands(board, hand):

@@ -115,15 +115,33 @@ def test_the_lift_data_file_is_the_scripts_byte_for_byte():
         # Commander lambda 0.853987 / 0.653825 = 1.306141, casts 0.936 of 0.999
         ("Counterspell", COMMANDER, 0.601981, 0.191775, "+1.8%"),
         # Brawl: one opponent, its longer games only (lambda 1.011987)
-        ("Counterspell", BRAWL, 0.466410, 0.149055, "+1.8%"),
+        (
+            "Counterspell",
+            BRAWL,
+            0.439645,
+            0.135546,
+            "+1.8%",
+        ),  # repinned: Brawl length 8.225 (slice L)
         # "Counter target creature spell." {1}{U}: NARROWED, its own curve;
         # Commander casts 0.9985 of the cap 0.9994, not capped
         ("Essence Scatter", COMMANDER, 0.890602, 0.038530, "+6.2%"),
-        ("Essence Scatter", BRAWL, 0.668381, 0.029563, "+6.2%"),
+        (
+            "Essence Scatter",
+            BRAWL,
+            0.627407,
+            0.027448,
+            "+6.2%",
+        ),  # repinned: Brawl length 8.225 (slice L)
         # "Counter target spell unless its controller pays {3}." {1}{U}: SOFT
         # mv 2's supported cell, the cell's inflow (lambda 1.289267)
         ("Mana Leak", COMMANDER, 0.634383, 0.127251, "+6.7%"),
-        ("Mana Leak", BRAWL, 0.497415, 0.101848, "+6.7%"),
+        (
+            "Mana Leak",
+            BRAWL,
+            0.475858,
+            0.092809,
+            "+6.7%",
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_the_lifted_read_by_hand(name, board, measured, inferred, mark):
@@ -206,7 +224,7 @@ def test_a_card_whose_first_castable_turn_is_not_its_mana_value(name, feature):
     [
         # "Spree" + "{1}{U} — Counter target spell." on {U}: the counter mode's
         # whole cost 3, MODAL's inflow at 3 (lambda 1.009570; 1.011738 at its own)
-        (BRAWL, 0.323749, 0.124461),
+        (BRAWL, 0.305397, 0.110129),  # repinned: Brawl length 8.225 (slice L)
         # lambda 1.402506 (1.357741 at its own inflow: 0.435400 + 0.164932)
         (COMMANDER, 0.435933, 0.162764),
     ],

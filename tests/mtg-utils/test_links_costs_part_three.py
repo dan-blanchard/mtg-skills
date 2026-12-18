@@ -161,7 +161,7 @@ def test_item_1_a_held_card_keeps_mains_reading(name, main):
         # 0.487, 0.711 (one aimed use as it arrives); out of limited's and
         # Commander's removal rows, still in Brawl's (its line 0.16).
         ("limited", 0.13, 0.16),
-        ("brawl", 0.163, 0.185),
+        ("brawl", 0.140, 0.159),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.205, 0.235),
     ],
 )

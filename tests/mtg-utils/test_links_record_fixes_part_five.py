@@ -233,7 +233,7 @@ def test_a_type_reached_by_its_own_activations_stays_a_condition():
         # modified, it has "{T}: Add {G}{G}.""), held behind MANA L27b at main's
         # reading: the {G}{G} each turn it is out (the number's own figures)
         ("limited", 5.1969),
-        ("brawl", 5.6712),
+        ("brawl", 5.1966),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 6.4651),
     ],
 )
@@ -266,7 +266,7 @@ def test_a_search_on_the_chosen_land_waits_on_its_payment():
         # G92: the search waits on the {3} paid (mana on a trigger, a
         # condition): main's reading, the number's own figures
         ("limited", 2.5923),
-        ("brawl", 3.7520),
+        ("brawl", 3.1620),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 4.2291),
     ],
 )
@@ -512,7 +512,12 @@ def test_a_static_on_whose_turn_it_is_is_settled():
         # the numbers' own figures, main's: the -0/-2 on the turns it names,
         # one application a round; Bello's draw on your own attacks
         ("Vibrating Sphere", "limited", "yours", 1.507),
-        ("Vibrating Sphere", "brawl", "yours", 2.1125),
+        (
+            "Vibrating Sphere",
+            "brawl",
+            "yours",
+            1.9552,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Vibrating Sphere", "commander", "yours", 2.2051),
         ("Bello, Bard of the Brambles", "commander", "cards", 0.8562),
     ],

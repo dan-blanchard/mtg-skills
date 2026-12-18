@@ -216,7 +216,7 @@ def test_a_wrath_of_what_is_attached_to_any_creature_reads_as_a_wrath(board):
         # 0.989, the number's intermediate). Was 0: "those" read as one
         # untyped object.
         (LIMITED, 1.6924),
-        (BRAWL, 1.3827),
+        (BRAWL, 1.2510),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, 6.4247),
     ],
     ids=_id,
@@ -500,7 +500,7 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
         # than the once one (0.3899). Were 0.4074 / 0.3993 / 0.2715, the
         # condition value.
         (COMMANDER, "yours", 0.5820),
-        (BRAWL, "yours", 0.5704),
+        (BRAWL, "yours", 0.5206),  # repinned: Brawl length 8.225 (slice L)
         (LIMITED, "yours", 0.3879),
         # On another player's side it is that player's decision, at the one
         # condition value (0.70), as before: 0.5820 / 0.5704 / 0.3899 uses

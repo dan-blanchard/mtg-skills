@@ -185,8 +185,18 @@ def test_on_limited_a_use_is_the_measured_loss_a_cast(name):
         ("Slaughter the Strong", COMMANDER, 3.1566, 0.5419),
         ("Destined Confrontation", COMMANDER, 3.3343, 0.5123),
         # carried: uses 0.69846 and 0.64393; your side the table at 1.92
-        ("Slaughter the Strong", BRAWL, 0.6941, 0.2070),
-        ("Destined Confrontation", BRAWL, 0.6841, 0.1908),
+        (
+            "Slaughter the Strong",
+            BRAWL,
+            0.6380,
+            0.1929,
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Destined Confrontation",
+            BRAWL,
+            0.6202,
+            0.1734,
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_off_limited_the_table_reads_the_board_a_timed_sweep_is_cast_into(

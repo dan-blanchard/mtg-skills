@@ -36,7 +36,11 @@ def _ids(x: object) -> str:
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.8729), (BRAWL, 2.4460), (COMMANDER, 3.1609)],
+    [
+        (LIMITED, 1.8729),
+        (BRAWL, 1.9850),
+        (COMMANDER, 3.1609),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_an_activation_that_would_lose_mana_is_not_made(board, hand):
@@ -57,7 +61,11 @@ def test_an_activation_that_would_lose_mana_is_not_made(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.7379), (BRAWL, 2.2751), (COMMANDER, 3.0655)],
+    [
+        (LIMITED, 1.7379),
+        (BRAWL, 1.7763),
+        (COMMANDER, 3.0655),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_landers_own_use_is_its_controllers_choice(board, hand):
@@ -98,7 +106,11 @@ def test_a_may_before_the_mana_is_the_controllers_choice():
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.6217), (BRAWL, 5.9012), (COMMANDER, 9.0657)],
+    [
+        (LIMITED, 1.6217),
+        (BRAWL, 3.8628),
+        (COMMANDER, 9.0657),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_land_whose_one_ability_is_declined_makes_nothing(board, hand):
@@ -119,7 +131,11 @@ def test_a_land_whose_one_ability_is_declined_makes_nothing(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.2965), (BRAWL, 4.3034), (COMMANDER, 6.4147)],
+    [
+        (LIMITED, 1.2965),
+        (BRAWL, 3.0052),
+        (COMMANDER, 6.4147),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_land_declined_for_its_free_mana_keeps_the_drop(board, hand):
@@ -170,7 +186,11 @@ def test_hall_of_tagsins_token_does_not_pay_for_its_tap():
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.9877), (BRAWL, 2.0817), (COMMANDER, 2.3891)],
+    [
+        (LIMITED, 1.9877),
+        (BRAWL, 1.8975),
+        (COMMANDER, 2.3891),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_two_drops_lasting_token_is_made_as_it_arrives(board, hand):
@@ -191,7 +211,11 @@ def test_a_two_drops_lasting_token_is_made_as_it_arrives(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.9390), (BRAWL, 2.3376), (COMMANDER, 1.9255)],
+    [
+        (LIMITED, 1.9390),
+        (BRAWL, 2.1804),
+        (COMMANDER, 1.9255),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_token_its_maker_sacrifices_as_it_leaves_lasts_as_the_maker(board, hand):
@@ -213,7 +237,11 @@ def test_a_token_its_maker_sacrifices_as_it_leaves_lasts_as_the_maker(board, han
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.2941), (BRAWL, 2.6471), (COMMANDER, 3.1366)],
+    [
+        (LIMITED, 2.2941),
+        (BRAWL, 2.3518),
+        (COMMANDER, 3.1366),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_token_no_text_takes_back_keeps_its_own_stay(board, hand):
@@ -233,7 +261,11 @@ def test_a_token_no_text_takes_back_keeps_its_own_stay(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.5197), (BRAWL, 0.6220), (COMMANDER, 0.6746)],
+    [
+        (LIMITED, 0.5197),
+        (BRAWL, 0.5867),
+        (COMMANDER, 0.6746),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_creatures_to_give_up_cap_a_triggers_own_rate(board, hand):
@@ -257,7 +289,11 @@ def test_creatures_to_give_up_cap_a_triggers_own_rate(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.8916), (BRAWL, 2.7709), (COMMANDER, 5.0170)],
+    [
+        (LIMITED, 1.8916),
+        (BRAWL, 2.4864),
+        (COMMANDER, 5.0170),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_an_activation_cost_is_used_at_the_creatures_it_is_fed(board, hand):
@@ -280,11 +316,11 @@ def test_an_activation_cost_is_used_at_the_creatures_it_is_fed(board, hand):
     [
         # 4 x 0.7301 turns out x 0.315 (stated 0.5: 1.4601)
         ("Koma, World-Eater", LIMITED, 0.9199),
-        ("Koma, World-Eater", BRAWL, 1.5666),
+        ("Koma, World-Eater", BRAWL, 1.2482),  # repinned: Brawl length 8.225 (slice L)
         ("Koma, World-Eater", COMMANDER, 1.6452),
         # 1 x 1.9390 turns out x 0.315 (stated 0.5: 0.9695)
         ("Precinct Captain", LIMITED, 0.6108),
-        ("Precinct Captain", BRAWL, 0.7364),
+        ("Precinct Captain", BRAWL, 0.6868),  # repinned: Brawl length 8.225 (slice L)
         ("Precinct Captain", COMMANDER, 0.6065),
     ],
     ids=_ids,
@@ -305,7 +341,11 @@ def test_a_combat_damage_token_maker_goes_off_at_the_combat_rate(name, board, ha
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.0403), (BRAWL, 3.1722), (COMMANDER, 7.6972)],
+    [
+        (LIMITED, 2.0403),
+        (BRAWL, 2.5876),
+        (COMMANDER, 7.6972),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_token_maker_at_a_step_keeps_its_rate(board, hand):

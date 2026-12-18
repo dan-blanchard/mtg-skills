@@ -162,7 +162,9 @@ def test_a_repeating_upgrade_reads_its_ceiling():
     card = test_card("Raka Sanctuary")
     assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.394, abs=0.002)
     assert impact(card, LIMITED, "theirs")[0] == pytest.approx(0.269, abs=0.002)
-    assert impact(card, BRAWL, "theirs")[0] == pytest.approx(0.193, abs=0.002)
+    assert impact(card, BRAWL, "theirs")[0] == pytest.approx(
+        0.1856, abs=0.002
+    )  # repinned: Brawl length 8.225 (slice L)
 
 
 # ── an "instead" that replaces the head of its own else_ability ───────────────

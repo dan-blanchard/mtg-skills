@@ -55,7 +55,11 @@ def _ids(x: object) -> str:
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.4731), (BRAWL, 1.4759), (COMMANDER, 2.3332)],
+    [
+        (LIMITED, 1.4731),
+        (BRAWL, 1.2694),
+        (COMMANDER, 2.3332),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_your_own_upkeep_is_gone_on_the_turn_the_card_arrives(board, hand):
@@ -75,7 +79,11 @@ def test_your_own_upkeep_is_gone_on_the_turn_the_card_arrives(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.7040), (BRAWL, 1.9024), (COMMANDER, 7.5120)],
+    [
+        (LIMITED, 1.7040),
+        (BRAWL, 1.5702),
+        (COMMANDER, 7.5120),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_every_players_upkeep_counts_the_opponents_in_the_arrival_round(board, hand):
@@ -95,7 +103,11 @@ def test_every_players_upkeep_counts_the_opponents_in_the_arrival_round(board, h
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.9383), (BRAWL, 3.0136), (COMMANDER, 7.3123)],
+    [
+        (LIMITED, 1.9383),
+        (BRAWL, 2.4583),
+        (COMMANDER, 7.3123),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_draw_at_every_players_upkeep_misses_its_own_on_arrival(board, hand):
@@ -120,7 +132,11 @@ def test_a_draw_at_every_players_upkeep_misses_its_own_on_arrival(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.0121), (BRAWL, 2.3270), (COMMANDER, 2.7852)],
+    [
+        (LIMITED, 2.0121),
+        (BRAWL, 2.0504),
+        (COMMANDER, 2.7852),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_your_upkeep_already_waits_a_turn(board, hand):
@@ -135,7 +151,11 @@ def test_your_upkeep_already_waits_a_turn(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.1600), (BRAWL, 1.2757), (COMMANDER, 5.3327)],
+    [
+        (LIMITED, 1.1600),
+        (BRAWL, 1.0664),
+        (COMMANDER, 5.3327),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_each_opponents_upkeep_loses_nothing_on_arrival(board, hand):
@@ -150,7 +170,11 @@ def test_each_opponents_upkeep_loses_nothing_on_arrival(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.5656), (BRAWL, 4.3103), (COMMANDER, 8.9045)],
+    [
+        (LIMITED, 2.5656),
+        (BRAWL, 3.6950),
+        (COMMANDER, 8.9045),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_step_after_the_main_phase_counts_the_arrival_turn(board, hand):

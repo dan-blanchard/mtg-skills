@@ -356,7 +356,7 @@ def test_a_stay_that_ends_on_another_players_decline(name, ends):
     ("board", "yours", "theirs"),
     [
         ("limited", 0.6533, 0.3380),
-        ("brawl", 0.6142, 0.2741),
+        ("brawl", 0.5529, 0.2622),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.2675, 0.3438),
     ],
 )

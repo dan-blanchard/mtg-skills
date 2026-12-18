@@ -200,7 +200,12 @@ def test_the_triggers_own_object_given_up_is_priced():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [("limited", 0.1617), ("brawl", 0.1729), ("commander", 0.1810)]
+    ("board", "hand"),
+    [
+        ("limited", 0.1617),
+        ("brawl", 0.1671),
+        ("commander", 0.1810),
+    ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_ib_halfheart_keeps_its_reading(board, hand):
     # main's reading, no number moving (G107: no condition; 0.127 on
@@ -441,7 +446,11 @@ _ESCAPED = 1 - 0.30 * 0.75
         # (DRAW L2d), never below the loot with the escape never met
         # (0.6581 / 0.7698 / 0.6756)
         ("Oblivious Bookworm", "limited", 0.8277),
-        ("Oblivious Bookworm", "brawl", 0.8582),
+        (
+            "Oblivious Bookworm",
+            "brawl",
+            0.8505,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Oblivious Bookworm", "commander", 0.8730),
         # met: main's reading (0.5447 / 0.6536 / 0.5409)
         ("Wonderscape Sage", "limited", 0.5447),

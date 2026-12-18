@@ -872,7 +872,7 @@ def test_a_this_turn_step_trigger_counts_once_a_round(name, count_asks, once, bu
     ("board", "once", "built"),
     [
         (impact.LIMITED, 1.6136, 3.2271),
-        (impact.BRAWL, 2.4525, 4.9049),
+        (impact.BRAWL, 2.1668, 4.3336),  # repinned: Brawl length 8.225 (slice L)
         (impact.COMMANDER, 2.4113, 9.6452),
     ],
 )

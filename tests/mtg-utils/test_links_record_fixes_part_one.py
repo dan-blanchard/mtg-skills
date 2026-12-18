@@ -189,7 +189,11 @@ def test_a_card_shuffled_from_the_hand_is_paid_as_a_discard():
 
 @pytest.mark.parametrize(
     ("board", "cards"),
-    [("limited", 1.4863), ("brawl", 1.5448), ("commander", 1.6476)],
+    [
+        ("limited", 1.4863),
+        ("brawl", 1.4767),
+        ("commander", 1.6476),
+    ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_a_card_shuffled_from_the_hand_keeps_its_number(board, cards):
     """Lat-Nam's Legacy: the two cards at the next upkeep, no condition (G63:

@@ -176,7 +176,11 @@ def test_a_reflexive_bite_reads_its_condition(board):
 
 @pytest.mark.parametrize(
     ("board", "theirs", "yours"),
-    [(LIMITED, 0.8872, 1.1572), (BRAWL, 0.8517, 1.2023), (COMMANDER, 3.2828, 1.8215)],
+    [
+        (LIMITED, 0.8872, 1.1572),
+        (BRAWL, 0.8146, 1.1500),
+        (COMMANDER, 3.2828, 1.8215),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
 def test_an_active_players_decline_that_ends_the_card_reads_whole(board, theirs, yours):
@@ -476,7 +480,10 @@ def test_a_mayhem_arm_is_never_met_on_the_counted_cast():
 
 @pytest.mark.parametrize(
     ("board", "theirs", "yours"),
-    [(COMMANDER, 2.3851, 0.8655), (BRAWL, 0.8940, 0.8717)],
+    [
+        (COMMANDER, 2.3851, 0.8655),
+        (BRAWL, 0.8186, 0.8125),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
 def test_a_mayhem_sweep_reads_its_plain_arm_whole(board, theirs, yours):
@@ -557,7 +564,11 @@ def test_known_wrong_stanggs_delayed_sacrifice_reads_as_it_enters():
 
 @pytest.mark.parametrize(
     ("board", "theirs"),
-    [(LIMITED, 0.6972), (BRAWL, 0.7175), (COMMANDER, 0.7579)],
+    [
+        (LIMITED, 0.6972),
+        (BRAWL, 0.7045),
+        (COMMANDER, 0.7579),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
 def test_a_titan_cast_from_the_hand_triggers_once(board, theirs):
@@ -577,7 +588,11 @@ def test_a_titan_cast_from_the_hand_triggers_once(board, theirs):
 
 @pytest.mark.parametrize(
     ("board", "yours"),
-    [(LIMITED, 1.6120), (BRAWL, 1.6640), (COMMANDER, 1.6557)],
+    [
+        (LIMITED, 1.6120),
+        (BRAWL, 1.6338),
+        (COMMANDER, 1.6557),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
 def test_a_titan_cast_from_the_hand_on_your_side(board, yours):
@@ -595,7 +610,11 @@ def test_a_titan_cast_from_the_hand_on_your_side(board, yours):
 
 @pytest.mark.parametrize(
     ("board", "mana"),
-    [(LIMITED, 0.6655), (BRAWL, 0.7569), (COMMANDER, 0.7658)],
+    [
+        (LIMITED, 0.6655),
+        (BRAWL, 0.7856),
+        (COMMANDER, 0.7658),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
 def test_a_titans_land_from_the_hand_comes_once(board, mana):
@@ -735,7 +754,11 @@ def test_the_condition_is_measured_only_on_draws_and_searches(name, status):
 
 @pytest.mark.parametrize(
     ("board", "sweep"),
-    [(LIMITED, 0.4359), (BRAWL, 0.5387), (COMMANDER, 1.9885)],
+    [
+        (LIMITED, 0.4359),
+        (BRAWL, 0.4916),
+        (COMMANDER, 1.9885),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
 def test_a_sweep_after_your_free_decline_reads_no_value(board, sweep):

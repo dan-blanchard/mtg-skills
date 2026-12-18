@@ -66,7 +66,12 @@ def test_limited_keeps_the_stated_half():
         # = 0.7671
         ("Bile Blight", COMMANDER, 0.74, 0.79),
         # cast_by(4) 0.76671 x 1 x 1.36 x 0.26 x 0.85 = 0.2304
-        ("Homing Lightning", BRAWL, 0.22, 0.24),
+        (
+            "Homing Lightning",
+            BRAWL,
+            0.206,
+            0.224,
+        ),  # repinned: Brawl length 8.225 (slice L)
         # cast_by(2) 0.81306 x 1.36 x 0.26 x 0.79 = 0.2271
         ("Bile Blight", BRAWL, 0.215, 0.235),
     ],
@@ -84,7 +89,13 @@ def test_the_rider_reads_the_token_share(name, board, low, high):
         ("Homing Lightning", COMMANDER, "all", 0.93, 0.99),
         ("Bile Blight", COMMANDER, "all", 0.74, 0.79),
         # under it on Brawl: the targeted half, as before (0.651, 0.658)
-        ("Homing Lightning", BRAWL, "one", 0.64, 0.66),
+        (
+            "Homing Lightning",
+            BRAWL,
+            "one",
+            0.598,
+            0.617,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Bile Blight", BRAWL, "one", 0.65, 0.67),
         # limited unchanged: the targeted half (0.659, 0.657)
         ("Homing Lightning", LIMITED, "one", 0.65, 0.67),
@@ -113,4 +124,6 @@ def test_limited_rider_is_unchanged(name, low, high):
 def test_a_card_with_no_same_name_narrowing_is_unchanged():
     """Murder: a plain kill, 0.790 on Commander, 0.729 on Brawl."""
     assert 0.78 <= impact(test_card("Murder"), COMMANDER, "theirs")[0] <= 0.80
-    assert 0.72 <= impact(test_card("Murder"), BRAWL, "theirs")[0] <= 0.74
+    assert (
+        0.678 <= impact(test_card("Murder"), BRAWL, "theirs")[0] <= 0.696
+    )  # repinned: Brawl length 8.225 (slice L)

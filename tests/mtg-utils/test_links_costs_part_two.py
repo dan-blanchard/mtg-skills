@@ -109,23 +109,47 @@ def _value(name: str, value: str, board: str) -> float:
         # Goblin Grenadiers: "Whenever this creature attacks and isn't blocked, you
         # may sacrifice it. If you do, destroy target creature and target land."
         # main: 0.2243, 0.2170, 0.3956
-        ("Goblin Grenadiers", "theirs", (0.3204, 0.3101, 0.5651)),
+        (
+            "Goblin Grenadiers",
+            "theirs",
+            (0.3204, 0.2925, 0.5651),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # its destroy on your side (main's 0.6399 / 0.8677 / 0.8504 at the
         # condition value) over 0.70 now leads the card's own sacrifice in its
         # ability (main's 0.7770 / 1.0536 / 1.0325)
-        ("Goblin Grenadiers", "yours", (0.9141, 1.2395, 1.2148)),
+        (
+            "Goblin Grenadiers",
+            "yours",
+            (0.9141, 1.1691, 1.2148),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Wasp of the Bitter End: "Whenever you cast a Bolas planeswalker spell,
         # you may sacrifice this creature. If you do, destroy target creature."
         # main: 0.4275, 0.3164, 0.5985
-        ("Wasp of the Bitter End", "theirs", (0.6108, 0.4520, 0.8550)),
+        (
+            "Wasp of the Bitter End",
+            "theirs",
+            (0.6108, 0.4479, 0.8550),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Throwing Knife: "Whenever equipped creature attacks, you may sacrifice
         # this Equipment. If you do, this Equipment deals 2 damage to any target."
         # main: 0.3023, 0.2420, 0.4659; yours 0.3667, 0.2919, 0.3055
-        ("Throwing Knife", "theirs", (0.4318, 0.3457, 0.6656)),
-        ("Throwing Knife", "yours", (0.5238, 0.4169, 0.4364)),
+        (
+            "Throwing Knife",
+            "theirs",
+            (0.4318, 0.3404, 0.6656),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Throwing Knife",
+            "yours",
+            (0.5238, 0.4106, 0.4364),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Impaler Shrike: "... you may sacrifice it. If you do, draw three cards."
         # main: 0.9118, 1.2364, 1.2117
-        ("Impaler Shrike", "gained", (1.3026, 1.7663, 1.7310)),
+        (
+            "Impaler Shrike",
+            "gained",
+            (1.3026, 1.6660, 1.7310),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Dreamcatcher: "Whenever you cast a Spirit or Arcane spell, you may
         # sacrifice this creature. If you do, draw a card." main: 0.5996, 0.6176,
         # 0.6240
@@ -133,7 +157,11 @@ def _value(name: str, value: str, board: str) -> float:
         # Pitchstone Wall: "Whenever you discard a card, you may sacrifice this
         # creature. If you do, return the discarded card from your graveyard to
         # your hand." main: 0.5568, 0.5825, 0.5993
-        ("Pitchstone Wall", "gained", (0.7954, 0.8322, 0.8562)),
+        (
+            "Pitchstone Wall",
+            "gained",
+            (0.7954, 0.8171, 0.8562),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # A repeating trigger whose use ends the card's stay goes off once, as a
         # use whose activation cost sacrifices the card does; it read the
         # count-once ceiling at the condition value (the smaller of once and
@@ -141,19 +169,31 @@ def _value(name: str, value: str, board: str) -> float:
         # Blood Speaker: "At the beginning of your upkeep, you may sacrifice this
         # creature. If you do, search your library for a Demon card ..." main:
         # 0.3039, 0.4121, 0.4039 (0.70 times once)
-        ("Blood Speaker", "gained", (0.4342, 0.5888, 0.5770)),
+        (
+            "Blood Speaker",
+            "gained",
+            (0.4342, 0.5553, 0.5770),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Sanctum of Ugin: "Whenever you cast a colorless spell with mana value 7
         # or greater, you may sacrifice this land. If you do, search ..." main:
         # 0.5264 (0.70 times its repeating reading, under once on limited), 0.5803,
         # 0.5922; now once: 0.7557 (the number's own once reading), 0.8290, 0.8460
-        ("Sanctum of Ugin", "gained", (0.7557, 0.8290, 0.8460)),
+        (
+            "Sanctum of Ugin",
+            "gained",
+            (0.7557, 0.8216, 0.8460),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Eden, Seat of the Sanctum: "{5}, {T}: Mill two cards. Then you may
         # sacrifice this land. When you do, return another target permanent card
         # from your graveyard to your hand." main: 0.2061, 0.3742, 0.4940 (0.70
         # times its reading at the use rate of a {5} ability); now its one-shot
         # reading at the turn its {5} is there (the number's own intermediate):
         # 0.6353, 0.7291, 0.7920
-        ("Eden, Seat of the Sanctum", "gained", (0.6353, 0.7291, 0.7920)),
+        (
+            "Eden, Seat of the Sanctum",
+            "gained",
+            (0.6353, 0.6843, 0.7920),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Servant of the Stinger: "Whenever this creature deals combat damage to a
         # player, if you've committed a crime this turn, you may sacrifice this
         # creature. If you do, search your library for a card ..." keeps its
@@ -161,7 +201,11 @@ def _value(name: str, value: str, board: str) -> float:
         # reading where that is under once (Commander: main's 0.4033 is 0.70
         # times 0.5762; once 0.6096 times 0.70 = 0.4267), as the mandatory form
         # (Standstill's "sacrifice this enchantment. If you do") is read
-        ("Servant of the Stinger", "gained", (0.3937, 0.4575, 0.4267)),
+        (
+            "Servant of the Stinger",
+            "gained",
+            (0.3937, 0.4501, 0.4267),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
@@ -194,23 +238,43 @@ def test_item_3_its_use_ends_the_cards_stay():
         # own intermediate).
         # Bitter Reunion: "When this enchantment enters, you may discard a card. If
         # you do, draw two cards." main: 0.6899, 0.7093, 0.7293
-        ("Bitter Reunion", "gained", (0.9856, 1.0133, 1.0418)),
+        (
+            "Bitter Reunion",
+            "gained",
+            (0.9856, 0.9980, 1.0418),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Abandon Attachments: "You may discard a card. If you do, draw two cards."
         # main: 0.6503, 0.6759, 0.7208
-        ("Abandon Attachments", "gained", (0.9289, 0.9655, 1.0298)),
+        (
+            "Abandon Attachments",
+            "gained",
+            (0.9289, 0.9229, 1.0298),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Tether Technician: "When this creature enters, you may discard a card.
         # When you do, this creature deals 2 damage to any target." main: 0.3470,
         # 0.4148, 0.4491
-        ("Tether Technician", "theirs", (0.4957, 0.5926, 0.6416)),
+        (
+            "Tether Technician",
+            "theirs",
+            (0.4957, 0.5596, 0.6416),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Armix, Filigree Thrasher: "Whenever Armix attacks, you may discard a card.
         # When you do, target creature defending player controls gets -X/-X ..."
         # (held to once by its other words) main: 0.2542, 0.2305, 0.4076; it
         # enters the Commander removal row
-        ("Armix, Filigree Thrasher", "theirs", (0.3631, 0.3293, 0.5823)),
+        (
+            "Armix, Filigree Thrasher",
+            "theirs",
+            (0.3631, 0.3188, 0.5823),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Ill-Timed Explosion: "Draw two cards. Then you may discard two cards. When
         # you do, Ill-Timed Explosion deals X damage to each creature ..." main:
         # 1.1010, 0.7910, 3.5388
-        ("Ill-Timed Explosion", "theirs", (1.5728, 1.1300, 5.0555)),
+        (
+            "Ill-Timed Explosion",
+            "theirs",
+            (1.5728, 1.0245, 5.0555),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # A repeating one is no longer held to once by the condition: it repeats,
         # capped by the spare cards over the turns it is out. Each use of a loot
         # moves 1 card drawn less 1 discarded and 1 filtered at the stated quarter
@@ -221,14 +285,22 @@ def test_item_3_its_use_ends_the_cards_stay():
         # number's own intermediate; uncapped 2.33 / 2.70 / 3.14): x 0.2375 =
         # 0.2561, 0.3012, 0.3514 (main: 0.1035, 0.1062, 0.1112, the count-once
         # ceiling at the condition value)
-        ("Shadow of the Goblin", "gained", (0.2561, 0.3012, 0.3514)),
+        (
+            "Shadow of the Goblin",
+            "gained",
+            (0.2561, 0.2610, 0.3514),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Quintorius, History Chaser: "[+1]: You may discard a card. If you do,
         # draw two cards, then mill a card." 2 drawn less 1 discarded and 1
         # filtered at 0.25 = 1.25, x 0.95 = 1.1875 a use; uses: the spare cards
         # over its turns out, 0.7680 / 0.7222 / 1.1131 (each under its turns
         # out, 1.95 / 1.89 / 2.79): 0.9120, 0.8576, 1.3218 (main: 0.5726, 0.6507,
         # 0.6933)
-        ("Quintorius, History Chaser", "gained", (0.9120, 0.8576, 1.3218)),
+        (
+            "Quintorius, History Chaser",
+            "gained",
+            (0.9120, 0.7628, 1.3218),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
@@ -255,18 +327,30 @@ def test_item_4_a_resolving_discard_carries_its_supply():
         # Ambulatory Edifice: "When this creature enters, you may pay 2 life. When
         # you do, target creature gets -1/-1 until end of turn." main over 0.70
         # (main: 0.2505, 0.3255, 0.3656); it enters the Commander removal row
-        ("Ambulatory Edifice", "theirs", (0.3578, 0.4650, 0.5223)),
+        (
+            "Ambulatory Edifice",
+            "theirs",
+            (0.3578, 0.4566, 0.5223),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Hive Mind Coprocessor: artifact creatures have "Whenever this creature
         # deals combat damage to a player, you may pay 1 life. If you do, draw a
         # card." (main: 0.4853, 0.5319, 0.5718)
-        ("Hive Mind Coprocessor", "gained", (0.6933, 0.7598, 0.8169)),
+        (
+            "Hive Mind Coprocessor",
+            "gained",
+            (0.6933, 0.7176, 0.8169),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Seymour Flux: "At the beginning of your upkeep, you may pay 1 life. If you
         # do, draw a card ..." repeats each upkeep it is out, 0.9235 / 1.6526 /
         # 1.5514 uses (the number's intermediate), under the life it can pay
         # over its turns out (3.68 / 6.14 / 9.49 past the quartile, 1 a use: not
         # binding); one card a use, delivered 0.95: 0.8774, 1.5700, 1.4739
         # (main: 0.2593, 0.3793, 0.3870, the count-once ceiling at 0.70)
-        ("Seymour Flux", "gained", (0.8774, 1.5700, 1.4739)),
+        (
+            "Seymour Flux",
+            "gained",
+            (0.8774, 1.3409, 1.4739),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Savra, Queen of the Golgari: "Whenever you sacrifice a black creature, you
         # may pay 2 life. If you do, each other player sacrifices a creature of
         # their choice." Held to once by the condition (main 0.3869, 0.2953,
@@ -275,7 +359,11 @@ def test_item_4_a_resolving_discard_carries_its_supply():
         # uses, the number's intermediate): DOWN to 0.1836, 0.1897, 0.6605; with
         # no condition, one use takes a creature of each of three opponents on
         # Commander, past the wipe row's line of 2
-        ("Savra, Queen of the Golgari", "theirs", (0.1836, 0.1897, 0.6605)),
+        (
+            "Savra, Queen of the Golgari",
+            "theirs",
+            (0.1836, 0.1717, 0.6605),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
@@ -294,16 +382,28 @@ def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
         # the number's own intermediate).
         # Excavating Anurid: "When this creature enters, you may sacrifice a land.
         # If you do, draw a card." (main: 0.4853, 0.5319, 0.5718)
-        ("Excavating Anurid", "gained", (0.6933, 0.7598, 0.8169)),
+        (
+            "Excavating Anurid",
+            "gained",
+            (0.6933, 0.7176, 0.8169),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Springbloom Druid: "When this creature enters, you may sacrifice a land.
         # If you do, search your library for up to two basic land cards, put them
         # onto the battlefield tapped, then shuffle." (main: 2.3711, 2.8121,
         # 3.3997; the land given up is the mana number's own loss, ``lands_lost``)
-        ("Springbloom Druid", "mana", (3.3873, 4.0173, 4.8567)),
+        (
+            "Springbloom Druid",
+            "mana",
+            (3.3873, 3.4848, 4.8567),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Yuma, Proud Protector: "Whenever Yuma enters or attacks, you may
         # sacrifice a land. If you do, draw a card." (held to once by its other
         # words; main: 0.4089, 0.4559, 0.5485)
-        ("Yuma, Proud Protector", "gained", (0.5842, 0.6512, 0.7836)),
+        (
+            "Yuma, Proud Protector",
+            "gained",
+            (0.5842, 0.5761, 0.7836),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
@@ -377,16 +477,28 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
         # 1.2021, 1.5838. The cap binds (uncapped 2.9562, 3.3779, 3.8140);
         # the stated X of 3 read before it 2.3654, 2.4318, 2.5003 (main:
         # 0.5519, 0.5674, 0.5834)
-        ("Dawn of a New Age", "gained", (1.7114, 1.2021, 1.5838)),
+        (
+            "Dawn of a New Age",
+            "gained",
+            (1.7114, 1.1366, 1.5838),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Clockwork Hydra: "This creature enters with four +1/+1 counters on
         # it. / Whenever this creature attacks or blocks, remove a +1/+1 counter
         # from it. If you do, it deals 1 damage to any target." Its attacks and
         # blocks over its turns out stay under four a copy, so the cap does not
         # bind: its repeating reading with no condition (the number's own;
         # main: 0.1637, 0.1625, 0.3546)
-        ("Clockwork Hydra", "theirs", (0.2339, 0.3806, 0.6973)),
+        (
+            "Clockwork Hydra",
+            "theirs",
+            (0.2339, 0.3306, 0.6973),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # its damage on your side (main: 0.2144, 0.3303, 0.2915)
-        ("Clockwork Hydra", "yours", (0.3063, 0.5877, 0.4797)),
+        (
+            "Clockwork Hydra",
+            "yours",
+            (0.3063, 0.5078, 0.4797),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)

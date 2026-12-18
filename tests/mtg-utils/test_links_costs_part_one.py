@@ -47,7 +47,11 @@ def _value(name: str, value: str, board: str) -> float:
         # Ruthless Lawbringer: "When this creature enters, you may sacrifice another
         # creature. When you do, destroy target nonland permanent."
         # main: 0.5362, 0.5611, 0.5773; over 0.70: 0.7661, 0.8015, 0.8247
-        ("Ruthless Lawbringer", "theirs", (0.7661, 0.8015, 0.8247)),
+        (
+            "Ruthless Lawbringer",
+            "theirs",
+            (0.7661, 0.7870, 0.8247),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Killmonger, Scourge of Wakanda: "When Killmonger enters, you may sacrifice
         # another creature. When you do, destroy target nonland permanent an opponent
         # controls." main: 0.5051, 0.5401, 0.5656
@@ -58,69 +62,125 @@ def _value(name: str, value: str, board: str) -> float:
         ("Skyfisher Spider", "theirs", (0.7215, 0.7716, 0.8080)),
         # Grist, the Hunger Tide: "[-2]: You may sacrifice a creature. When you do,
         # destroy target creature or planeswalker." main: 0.5160, 0.5349, 0.5567
-        ("Grist, the Hunger Tide", "theirs", (0.7372, 0.7642, 0.7952)),
+        (
+            "Grist, the Hunger Tide",
+            "theirs",
+            (0.7372, 0.7452, 0.7952),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Grist on your side: the destroy can take your own creature; per ability the
         # best of its links (the sacrifice itself, unchanged: 0.6564 / 0.5846 /
         # 0.6291 on main, and the destroy, main's 0.5640 / 0.5846 / 0.6084 over
         # 0.70): 0.8057, 0.8352, 0.8691
-        ("Grist, the Hunger Tide", "yours", (0.8057, 0.8352, 0.8691)),
+        (
+            "Grist, the Hunger Tide",
+            "yours",
+            (0.8057, 0.8144, 0.8691),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Cavalier of Night: "When this creature enters, you may sacrifice another
         # creature. When you do, destroy target creature an opponent controls."
         # main: 0.4675, 0.5123, 0.5507
-        ("Cavalier of Night", "theirs", (0.6678, 0.7319, 0.7868)),
+        (
+            "Cavalier of Night",
+            "theirs",
+            (0.6678, 0.6911, 0.7868),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Kardur's Vicious Return: "I — You may sacrifice a creature. When you do,
         # this Saga deals 3 damage to any target." main: 0.4015, 0.4488, 0.4909
-        ("Kardur's Vicious Return", "theirs", (0.5736, 0.6412, 0.7013)),
+        (
+            "Kardur's Vicious Return",
+            "theirs",
+            (0.5736, 0.6133, 0.7013),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # its 3 damage on your side, main's 0.4462 / 0.4929 / 0.4887 over 0.70, now
         # above the sacrifice (0.5612 on limited, 0.6037 on Commander):
         # 0.6374, 0.7041, 0.6981
-        ("Kardur's Vicious Return", "yours", (0.6374, 0.7041, 0.6981)),
+        (
+            "Kardur's Vicious Return",
+            "yours",
+            (0.6374, 0.6735, 0.6981),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Heart-Piercer Manticore: "When this creature enters, you may sacrifice
         # another creature. When you do, this creature deals damage equal to that
         # creature's power to any target." main: 0.3967, 0.4482, 0.4779
-        ("Heart-Piercer Manticore", "theirs", (0.5668, 0.6403, 0.6828)),
+        (
+            "Heart-Piercer Manticore",
+            "theirs",
+            (0.5668, 0.6188, 0.6828),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Bolg of the North: "When Bolg enters, you may sacrifice another creature.
         # When you do, Bolg deals damage equal to that creature's power to another
         # target creature." main: 0.3672, 0.4251, 0.4654
-        ("Bolg of the North", "theirs", (0.5246, 0.6073, 0.6648)),
+        (
+            "Bolg of the North",
+            "theirs",
+            (0.5246, 0.5735, 0.6648),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Unscrupulous Contractor: "When this creature enters, you may sacrifice a
         # creature. When you do, target player draws two cards and loses 2 life."
         # main: 1.1135, 1.1651, 1.1987
-        ("Unscrupulous Contractor", "gained", (1.5907, 1.6644, 1.7124)),
+        (
+            "Unscrupulous Contractor",
+            "gained",
+            (1.5907, 1.6342, 1.7124),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Lord Skitter's Butcher: "When this creature enters, choose one — … • You
         # may sacrifice another creature. If you do, scry 2, then draw a card."
         # main: 0.8351, 0.8738, 0.8990
-        ("Lord Skitter's Butcher", "gained", (1.1931, 1.2483, 1.2843)),
+        (
+            "Lord Skitter's Butcher",
+            "gained",
+            (1.1931, 1.2256, 1.2843),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Heart-Shaped Herb: "{2}, {T}, Sacrifice this artifact: You may sacrifice a
         # creature. If you do, return that card to the battlefield under its owner's
         # control with three +1/+1 counters on it and you become the monarch."
         # main: 0.4581, 0.5205, 0.5546
-        ("Heart-Shaped Herb", "gained", (0.6544, 0.7436, 0.7923)),
+        (
+            "Heart-Shaped Herb",
+            "gained",
+            (0.6544, 0.7113, 0.7923),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Disciple of Freyalise: "When this creature enters, you may sacrifice
         # another creature. If you do, you gain X life and draw X cards, where X is
         # that creature's power." main: 0.3948, 0.4893, 0.5496
         (
             "Disciple of Freyalise // Garden of Freyalise",
             "gained",
-            (0.5640, 0.6990, 0.7851),
+            (0.5640, 0.6408, 0.7851),  # repinned: Brawl length 8.225 (slice L)
         ),
         # The Huntsman's Redemption: "II — You may sacrifice a creature. If you do,
         # search your library for a creature or basic land card, reveal it, put it
         # into your hand, then shuffle." main: 0.4692, 0.4979, 0.5318
-        ("The Huntsman's Redemption", "gained", (0.6703, 0.7113, 0.7598)),
+        (
+            "The Huntsman's Redemption",
+            "gained",
+            (0.6703, 0.6825, 0.7598),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Undercity Scavenger: "When this creature enters, you may sacrifice another
         # creature. If you do, put two +1/+1 counters on this creature, then scry 2."
         # main: 0.2622, 0.2804, 0.2936
-        ("Undercity Scavenger", "gained", (0.3746, 0.4006, 0.4195)),
+        (
+            "Undercity Scavenger",
+            "gained",
+            (0.3746, 0.3871, 0.4195),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Crypt Lurker: "When this creature enters, you may sacrifice a creature or
         # discard a creature card. If you do, draw a card." The record waits on the
         # sacrifice, a plain creature; the discard is the other way to pay, a free
         # choice (read at its best). main: 0.1311, 0.1402, 0.1468
-        ("Crypt Lurker", "gained", (0.1873, 0.2003, 0.2097)),
+        (
+            "Crypt Lurker",
+            "gained",
+            (0.1873, 0.1936, 0.2097),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Ruthless Technomancer: "When this creature enters, you may sacrifice
         # another creature you control. If you do, create a number of Treasure
         # tokens equal to that creature's power." main: 0.5520, 0.5903, 0.6182
-        ("Ruthless Technomancer", "mana", (0.7885, 0.8433, 0.8831)),
+        (
+            "Ruthless Technomancer",
+            "mana",
+            (0.7885, 0.8150, 0.8831),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
@@ -153,22 +213,34 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Garruk Relentless // Garruk, the Veil-Cursed",
             "gained",
-            (0.9272, 0.9215, 0.9490),
+            (0.9272, 0.8879, 0.9490),  # repinned: Brawl length 8.225 (slice L)
         ),
         # Aang's Iceberg: "Waterbend {3}: Sacrifice this enchantment. If you do,
         # scry 2." main: 0.2679, 0.2777, 0.2890
-        ("Aang's Iceberg", "gained", (0.3827, 0.3967, 0.4128)),
+        (
+            "Aang's Iceberg",
+            "gained",
+            (0.3827, 0.3869, 0.4128),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Flame-Kin War Scout: "When another creature enters, sacrifice this
         # creature. If you do, this creature deals 4 damage to that creature."
         # main: 0.3776, 0.2740, 0.5564
-        ("Flame-Kin War Scout", "theirs", (0.5394, 0.3914, 0.7949)),
+        (
+            "Flame-Kin War Scout",
+            "theirs",
+            (0.5394, 0.3783, 0.7949),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # The First Eruption: "I — This Saga deals 1 damage to each creature
         # without flying. ... III — Sacrifice a Mountain. If you do, this Saga
         # deals 3 damage to each creature." The two chapters add up; only III
         # moves: main 0.9668, 0.9318, 2.5551, of which III (the move over
         # 0.30/0.70) 0.5416, 0.4923, 1.5505 and I 0.4252, 0.4395, 1.0046;
         # III over 0.70: 0.7737, 0.7033, 2.2150; added to I:
-        ("The First Eruption", "theirs", (1.1989, 1.1428, 3.2196)),
+        (
+            "The First Eruption",
+            "theirs",
+            (1.1989, 1.0721, 3.2196),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)
@@ -231,12 +303,20 @@ def test_item_3_the_record_errors_another_players_choice():
         # target creature an opponent controls gets -X/-X until end of turn,
         # where X is the number of cards you've discarded this turn."
         # main: 0.5528, 0.4219, 0.8217
-        ("Ambergris, Agent of Tyranny", "theirs", (0.3869, 0.2953, 0.5752)),
+        (
+            "Ambergris, Agent of Tyranny",
+            "theirs",
+            (0.3869, 0.2854, 0.5752),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Gilded Ambusher: "Whenever Gilded Ambusher attacks, you may sacrifice
         # another nonland permanent. When you do, each opponent exiles a
         # nonland, nontoken permanent they control ..." main: 0.3342, 0.2853,
         # 0.5510
-        ("Gilded Ambusher", "theirs", (0.2339, 0.1997, 0.3857)),
+        (
+            "Gilded Ambusher",
+            "theirs",
+            (0.2339, 0.1933, 0.3857),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 @pytest.mark.parametrize("board", range(3), ids=BOARD_NAMES)

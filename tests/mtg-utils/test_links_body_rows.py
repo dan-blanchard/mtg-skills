@@ -63,7 +63,12 @@ def test_the_counter_keeps_its_unless():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [("limited", 0.7628), ("brawl", 0.7915), ("commander", 0.8568)]
+    ("board", "hand"),
+    [
+        ("limited", 0.7628),
+        ("brawl", 0.7479),
+        ("commander", 0.8568),
+    ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_the_l1t_cards_keep_their_token_count(board, hand):
     name = "Abstruse Interference"
@@ -88,7 +93,12 @@ def test_the_tokens_own_unless_is_no_decider_of_its_making():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [("limited", 0.8372), ("brawl", 0.876), ("commander", 0.9013)]
+    ("board", "hand"),
+    [
+        ("limited", 0.8372),
+        ("brawl", 0.860),
+        ("commander", 0.9013),
+    ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_mages_attendant_keeps_its_token_count(board, hand):
     # one token as the card enters (main's reading, the number's own share of
@@ -147,10 +157,18 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
         # the "if you do"; Riders keeps its intervening "if this creature
         # attacked this turn" at the one condition value)
         ("Liliana, Heretical Healer", "limited", 0.8422),
-        ("Liliana, Heretical Healer", "brawl", 0.6043),
+        (
+            "Liliana, Heretical Healer",
+            "brawl",
+            0.5624,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Liliana, Heretical Healer", "commander", 1.2873),
         ("Riders of the Mark", "limited", 0.9172),
-        ("Riders of the Mark", "brawl", 1.3502),
+        (
+            "Riders of the Mark",
+            "brawl",
+            1.1179,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Riders of the Mark", "commander", 1.4913),
     ],
 )
@@ -175,7 +193,12 @@ def test_an_up_to_target_is_the_controllers_free_option():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [("limited", 1.9252), ("brawl", 2.7252), ("commander", 2.5778)]
+    ("board", "hand"),
+    [
+        ("limited", 1.9252),
+        ("brawl", 2.4748),
+        ("commander", 2.5778),
+    ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_uchuulon_keeps_its_token_count(board, hand):
     # main's reading: a copy every end step at the token count's own rate, no
@@ -248,10 +271,14 @@ def test_a_payments_decline_is_held():
         # main's readings: Fishing Gear's Fish under its carrier word (G73),
         # Rulik Mons's Goblin and Springheart Nantuko's Insect whole
         ("Fishing Gear", "limited", 0.5987),
-        ("Fishing Gear", "brawl", 0.5107),
+        ("Fishing Gear", "brawl", 0.4608),  # repinned: Brawl length 8.225 (slice L)
         ("Fishing Gear", "commander", 0.7358),
         ("Springheart Nantuko", "limited", 1.2431),
-        ("Springheart Nantuko", "brawl", 1.4578),
+        (
+            "Springheart Nantuko",
+            "brawl",
+            1.4219,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Springheart Nantuko", "commander", 1.1974),
     ],
 )
@@ -275,7 +302,12 @@ def test_the_dying_creatures_card_is_the_events_object():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [("limited", 0.6985), ("brawl", 0.4954), ("commander", 1.1405)]
+    ("board", "hand"),
+    [
+        ("limited", 0.6985),
+        ("brawl", 0.4377),
+        ("commander", 1.1405),
+    ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_hofri_keeps_its_token_count(board, hand):
     # main's reading, G105: no condition (0.602 on Commander at the condition
@@ -288,7 +320,7 @@ def test_hofri_keeps_its_token_count(board, hand):
     ("board", "theirs", "yours"),
     [
         ("limited", 0.6102, 0.6850),
-        ("brawl", 0.4416, 0.5115),
+        ("brawl", 0.4231, 0.4921),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.7366, 0.6431),
     ],
 )

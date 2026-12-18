@@ -64,7 +64,11 @@ def _uses(delivery: str, mana_value: int, board, **kw) -> float:
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.5286), (BRAWL, 0.5822), (COMMANDER, 0.5629)],
+    [
+        (LIMITED, 0.5286),
+        (BRAWL, 0.5726),
+        (COMMANDER, 0.5629),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_dearer_ability_waits_for_its_mana_and_the_copys_stay(board, hand):
@@ -87,7 +91,11 @@ def test_a_dearer_ability_waits_for_its_mana_and_the_copys_stay(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.8099), (BRAWL, 0.8908), (COMMANDER, 0.8576)],
+    [
+        (LIMITED, 0.8099),
+        (BRAWL, 0.7459),
+        (COMMANDER, 0.8576),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_one_drop_with_an_eight_mana_ability_needs_its_stay(board, hand):
@@ -104,7 +112,11 @@ def test_a_one_drop_with_an_eight_mana_ability_needs_its_stay(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 1.0916), (BRAWL, 1.1834), (COMMANDER, 1.5053)],
+    [
+        (LIMITED, 1.0916),
+        (BRAWL, 0.8452),
+        (COMMANDER, 1.5053),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_land_fetch_that_waits_counts_fewer_but_earlier_uses(board, hand):
@@ -181,7 +193,11 @@ def test_a_six_drops_upkeep_one_off_waits_and_needs_its_stay(name, board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.3217), (BRAWL, 0.4579), (COMMANDER, 0.5327)],
+    [
+        (LIMITED, 0.3217),
+        (BRAWL, 0.3907),
+        (COMMANDER, 0.5327),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_seven_drops_upkeep_one_off_waits_too(board, hand):
@@ -197,7 +213,11 @@ def test_a_seven_drops_upkeep_one_off_waits_too(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 0.3392), (BRAWL, 0.3753), (COMMANDER, 0.4150)],
+    [
+        (LIMITED, 0.3392),
+        (BRAWL, 0.3500),
+        (COMMANDER, 0.4150),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_landfall_one_off_waits_for_the_next_land(board, hand):
@@ -226,7 +246,11 @@ def test_a_passed_step_one_off_never_counts_above_its_arrival(board, mana_value)
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(LIMITED, 2.2941), (BRAWL, 2.6471), (COMMANDER, 3.1366)],
+    [
+        (LIMITED, 2.2941),
+        (BRAWL, 2.3518),
+        (COMMANDER, 3.1366),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
 def test_a_token_made_on_arrival_lasts_from_that_turn(board, hand):
@@ -267,17 +291,17 @@ def test_a_later_token_never_lasts_longer_on_limited():
         # "When this creature enters, draw a card.": a one-off on the card's
         # own arrival turn, 0.95 x the creature|2 row's cast share (0.8713)
         ("Elvish Visionary", LIMITED, 0.8277),
-        ("Elvish Visionary", BRAWL, 0.8582),
+        ("Elvish Visionary", BRAWL, 0.8505),  # repinned: Brawl length 8.225 (slice L)
         ("Elvish Visionary", COMMANDER, 0.8730),
         # "At the beginning of your upkeep, you draw a card and lose 1 life.":
         # a repeating step trigger, each turn out from the next, 0.95 x 2.1180
         ("Phyrexian Arena", LIMITED, 2.0121),
-        ("Phyrexian Arena", BRAWL, 2.3270),
+        ("Phyrexian Arena", BRAWL, 2.0504),  # repinned: Brawl length 8.225 (slice L)
         ("Phyrexian Arena", COMMANDER, 2.7852),
         # "Draw two cards.": a sorcery, 2 x 0.95 x the instant-or-sorcery|3
         # row's cast share (0.7628)
         ("Divination", LIMITED, 1.4492),
-        ("Divination", BRAWL, 1.5038),
+        ("Divination", BRAWL, 1.4211),  # repinned: Brawl length 8.225 (slice L)
         ("Divination", COMMANDER, 1.6279),
     ],
     ids=_ids,

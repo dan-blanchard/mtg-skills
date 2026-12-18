@@ -92,9 +92,9 @@ def test_the_rider_reads_the_token_share_on_brawl():
     second half), under the targeted half, which stays the number."""
     card = test_card("Maelstrom Pulse")
     assert (
-        0.27
+        0.255  # repinned: Brawl length 8.225 (slice L)
         <= card_link_impact(card, _rider("Maelstrom Pulse"), BRAWL, "theirs")
-        <= 0.29
+        <= 0.274  # repinned: Brawl length 8.225 (slice L)
     )
 
 
