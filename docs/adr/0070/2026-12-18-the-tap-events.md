@@ -1,4 +1,4 @@
-## Amendment, 2026-12-19: the count of taps
+## Amendment, 2026-12-18: the count of taps
 
 Some cards tap an opposing creature, keep it tapped through its controller's untap step, or make
 the opponents' creatures enter tapped. A tapped creature can't attack or block (CR 508.1a, 509.1a).
@@ -18,8 +18,8 @@ seven offers, all (a)) and the four offers of the work order's section 8, all (a
 
 ### The facts (TapLink)
 
-`verb rule kept kept_by who side one_player types creature narrowed count any_number targeted
-granted stolen conditional unit ability back_face delivery repeatable mana_in`; the removal
+`verb rule kept kept_by who side one_player types creature narrowed count any_number x_targets
+targeted granted stolen conditional unit ability back_face delivery repeatable mana_in`; the removal
 number's names `on_host reach via counted_amount` for `impact.timed`; `amount` for
 `life_impact.held_back`; the use facts by name as `boosts.BoostLink`'s. Verbs: `tap` (CR 701.26a),
 `keeps_down` (CR 502.3, 122.1d), `enters_tapped` (CR 614.1d).
@@ -47,8 +47,10 @@ rules-lookup --rules-file /Users/danblanchard/repos/mtg-skills/rules-lawyer/comp
 ### The formula
 
 `q(t)` a link's uses on own turn `t` (`life_impact.uses` on the count-once ceiling's reading
-`life_impact.reading`); `c` = `Board.conditional` if the ability states a condition, 0 for a cast
-from elsewhere, else 1; `P` = 1 if `one_player` else `Board.opponents`; `nm` = `Board.names(narrowed)`;
+`life_impact.reading`); `c` = `Board.conditional` if the terms record (`terms.conditional`) says the tap is
+conditional (an open condition, or an "if you do" after an option or a payment), 0 for a cast from
+elsewhere, else 1; `P` = 1 if `one_player` (a target player, a target opponent or "defending
+player", CR 802.2a) else `Board.opponents`; `nm` = `Board.names(narrowed)`;
 `k` its picks (1 for "any number", `AS_ONE`); timed = `impact.timed`.
 
 | unit | link | formula per seen copy |
@@ -77,10 +79,11 @@ tap of its own is `UNTAPPED_UNREAD`. (7) `UNREAD_SIDE` comes before `OPPONENT_DE
 ### Built from the shared reads, extended, never cloned
 
 `boosts._with_use_facts` (the use facts by name: one walk, shared), `boosts._object`,
-`_bearer_side`, `_conditional`, `_record_facts`, `deaths._narrowing`, `ability_key`,
+`_bearer_side`, `_record_facts`, `terms.conditional` (the condition, as `deaths` reads it), `deaths._narrowing`, `ability_key`,
 `life._unit_way`, `terms.site` / `decided`, `reads.settap_state`, `node_duration`, `counter_kind`,
 `fixed_count`, `iter_static_defs`, `static_mode_tag`, `granted_target_taps`,
-`names_attached_object`, `controller_side`; the number on `life_impact.uses` / `reading`,
+`names_attached_object`, `controller_side`, `or_arms`, `filter_can_name_creature`,
+`skipped_step` and `effect_targets_x` (the two reads this round added to `_card_ir/crosswalk/reads.py`); the number on `life_impact.uses` / `reading`,
 `impact.timed`, `turns_out`, `sum_by_ability`, the `Board`'s `timed_takes`, `none_named`,
 `mean_on`, `names`, `arrivals`, `conditional`. The lane `lanes/stax_and_tempo.py`'s `_tap_lanes` is
 neither cloned nor called.
@@ -88,20 +91,24 @@ neither cloned nor called.
 ### The registry and the coverage words
 
 The row `Family("taps", ...)` after protection, units TAPPED, KEPT_DOWN, ENTERED_TAPPED, figures
-`theirs: tapped`, `theirs: kept down`, `theirs: entered tapped`. Words (links / cards / weight of
-nonland play): `NONCREATURE_TAP` 6 / 6 / 0.031%; `OWN_TAP` 6 / 6 / 0.019%; `NO_ARRIVAL_INPUT` 5 / 5
-/ 0.040%; `UNTAPPED_UNREAD` 5 / 5 / 0.028%; `STOLEN` 3 / 2 / 0.009%; `UNREAD_SIDE` 3 / 3 / 0.007%;
-`SYMMETRIC` 1 / 1 / 0.002%; `UNREAD_OBJECT` 1 / 1 / 0.002%; `OPPONENT_DECIDES` 1 / 1 / 0.000%;
-`GRANTED` 1 / 1 / 0.001%; `NARROWING_UNREAD` and `X_COUNT` on no whole link (X_COUNT leaves
-Chandra's kept part alone unsized); `OWN_ENTRY_TAPPED` the yours part of Phyrexian Censor. Stated
-readings: `AS_ONE CREATURES_ALONE TARGET_PLAYER ONE_STEP_FLOOR COUNTED_ONCE`.
+`theirs: tapped`, `theirs: kept down`, `theirs: entered tapped`. Words (cards on the played pool, limited, after the fix round): `NONCREATURE_TAP` 6; `OWN_TAP` 6;
+`NO_ARRIVAL_INPUT` 5; `UNTAPPED_UNREAD` 3 (Empty City Ruse no longer holds a link; Cryogen Relic,
+Frozen in Ice and Blossombind left it); `STOLEN` 2; `UNREAD_SIDE` 2; `SYMMETRIC` 1;
+`UNREAD_OBJECT` 1; `OPPONENT_DECIDES` 1; `GRANTED` 1; `TARGET_TAPPED` 1 (Cryogen Relic);
+`NARROWING_UNREAD` and `X_COUNT` on no whole link (X_COUNT leaves Chandra's kept part alone
+unsized); `OWN_ENTRY_TAPPED` the yours part of Phyrexian Censor. Stated readings: `AS_ONE X_TARGETS
+CREATURES_ALONE TARGET_PLAYER ONE_STEP_FLOOR COUNTED_ONCE`. (The words' weights were measured
+before the round: not re-stated.)
 
 ### The census
 
-182 cards hold a taps link; 152 gain a part (0.933% of nonland play weight; base classes 117
-partly, 26 unread, 9 covered); TAPPED 143 cards, KEPT DOWN 53, ENTERED TAPPED 9; TAPPED measured
-on limited for 19. Class moves: partly to covered 61, unread to covered 10, unread to partly 16:
-71 cards, 0.639% newly covered; no card leaves covered.
+Re-stated after the fix round (`fix-round/census-taps.txt`, `census-taps-all.txt`; the played pool,
+limited): 181 cards hold a taps link (182 before: Empty City Ruse holds none); 152 hold a part
+(0.924% of play weight, as before); TAPPED 143 cards, KEPT DOWN 57 (53 before: Blossombind,
+Frozen in Ice, Hapatra, Lost in the Maze gain one), ENTERED TAPPED 9; TAPPED measured on limited for
+18 (19 before: Aetherstorm Roc's condition made it stated). Against main only `taps` moves. PROVISIONAL:
+the class moves (partly to covered 61, unread to covered 10, unread to partly 16: 71 cards, 0.639%
+newly covered) are the builder's, re-stated from the merge gate's dump.
 
 ### Hand values
 
@@ -163,13 +170,25 @@ Thalia, Heretic Cathar               commander entered    6.8277  ENTER creature
 
 ### What the fix round changed
 
-None yet.
+Review of the first build (19 faults; `drafts/review-tap-events.md`; the coordinator's G235): 12 fixes,
+each a commit with its test on real cards and a mutation that fails it (`fix-round/mutations.txt`).
+(1) main's Authority of the Consuls test asserts no MANA link. (2) A `skip` kept-down link only for
+the untap step (`reads.skipped_step`; Empty City Ruse skips combat phases). (3) A stun counter put by
+`PutCounterAll` on the tapped set keeps it down (Hapatra, the Desert Frost; Lost in the Maze).
+(4) "Tap X target creatures" read as one with `X_TARGETS` (`reads.effect_targets_x`). (5) `conditional`
+from `terms.conditional`. (6) "Defending player" is one board (`_ONE_PLAYER`). (7) Cryogen Relic's stun
+carries its facts and is unsized with `TARGET_TAPPED`. (8) The clones `_arms` and `_names_creatures`
+are `reads.or_arms` and `reads.filter_can_name_creature`; no played card moved from this alone. (9) A
+plain "can't become untapped" replacement of an Aura's creature is a lock link (Frozen in Ice,
+Blossombind). (10) Teferi and Turnabout: no code, backlog and disclosed. (11) Hand-valued tests for a
+narrowed entry (Phyrexian Censor) and a conditional tap (Roc). (12) This text. Hand values:
+`fix-round/hand_fix.py`.
 
 ### Left out
 
 Untaps (TS3, TS5); the card tapping itself; its own tapped entry (TS1); its own stun counters and
 "doesn't untap"; detain; "can't attack or block"; the stolen bearer's control change; noncreature
-taps and arrivals; granted taps; the three parse gaps (backlog).
+taps and arrivals; granted taps; the three parse gaps (backlog); Turnabout and Teferi (items 18, 19).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
@@ -183,8 +202,9 @@ taps and arrivals; granted taps; the three parse gaps (backlog).
    floor).
 6. An Aura lock reads the Aura's own stay (stated).
 7. ENTERED TAPPED reads every opposing creature arrival the board counts (`Board.arrivals`, tokens
-   as it counts them), one opposing turn per own turn out (stated); it reads `impact.turns_out`,
-   not the use machinery (which counts a replacement once).
+   as it counts them), one opposing turn per own turn out (measured on limited for an unconditional,
+   unnarrowed static of creatures alone, as the status rule above says; stated otherwise); it reads
+   `impact.turns_out`, not the use machinery (which counts a replacement once).
 8. Exclusive uses (modes, "tap or untap") read as if always chosen, never added.
 9. "Target player" read as an opponent, one board; Juvenile Mist Dragon's "for each opponent ...
    that player controls", typed `TargetPlayer`, reads one board: an under-read on Commander.
@@ -193,6 +213,28 @@ taps and arrivals; granted taps; the three parse gaps (backlog).
 12. The lanes (`tap_down`, `tapper_engine`) are not switched; nothing the tuner reads reads this
     number.
 13. The stolen bearer's control change is read by no number.
-14. "Any number" read as one (a floor); X stun counters unsized.
+14. "Any number" read as one (a floor); X stun counters unsized; "tap X target creatures" (Lost in the
+    Maze, Crashing Wave) read as one target (`X_TARGETS`, a floor).
+15. "Defending player" (Aetherstorm Roc, Captain America's Shield, Elite Scaleguard, Karazikar,
+    Strategic Intervention, The Wasp, Thunder Lasso) is ONE player's board on every board (CR 802.2a:
+    the player the creature is attacking). You choose whom to attack, so the average opponent's
+    board is a LOWER end of a chosen one (G235.1).
+16. Two taps in one ability (Hidden Strings: "tap or untap target permanent, then ... another") are
+    counted once: `sum_by_ability` takes the best within an ability: a lower end.
+17. Marooned's lock is read at the Aura's full stay though its tap is optional (an upper end).
+18. TURNABOUT is known WRONG: phase types "the chosen type" (a card type) as a chosen creature type
+    (`IsChosenCreatureType`), so it reads 0.046 for about 1.5. A correction-layer slice (backlog).
+19. TEFERI, WHO SLOWS THE SUNSET is known wrong: its "choose up to one target artifact, creature and
+    land ... tap the chosen permanents you don't control" is typed with only the artifact target
+    (`TargetOnly`) and the tap on `ParentTarget`, so the tap is read on the artifact (a
+    noncreature tap, unsized) and the creature it taps is not read. A correction-layer slice.
+20. A tap whose terms record has no condition but whose trigger states one ("attacks alone",
+    "when you do") now reads unconditional (`terms.conditional`, not `boosts._conditional`): the
+    figure of Faebloom Trick, Strategic Intervention and Tamiyo, Upriser Crowned goes UP (their
+    word "counted once: a condition" stays on the trigger's constraint where it has one).
+21. A symmetric "each" tap is unsized whole (`SYMMETRIC`), not its opposing part.
+22. A stun counter on a target that must already be tapped (Cryogen Relic) is unsized
+    (`TARGET_TAPPED`): one kept-down step IF a tapped target exists (CR 122.1d); how many opposing
+    creatures are tapped is not recorded.
 
 ### Merged (DATE)
