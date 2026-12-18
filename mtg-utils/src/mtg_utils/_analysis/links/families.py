@@ -452,8 +452,10 @@ def _arrivals_inputs(card: dict, link: EnterLink, board: Board) -> str:
 def _boost_value(
     card: dict, link: BoostLink, _side: str | None, board: Board, note: Note
 ) -> float:
-    """A counter link's points (``boost_impact.link_boosted``), its status noted
-    (stated: the band difference, the owner's decision 29); 0 where unsized."""
+    """A boost link's points (``boost_impact.link_boosted``: +1/+1 counters, slice
+    B1; a static on a group of yours, slice B2), its status noted (stated: the band
+    difference, the owner's decision 29; a granted keyword's printed rent, decision
+    30); 0 where unsized."""
     got = bi.link_boosted(link, card, board)
     if got.value:
         note(got.status)
@@ -461,7 +463,7 @@ def _boost_value(
 
 
 def _boost_inputs(card: dict, link: BoostLink, board: Board) -> str:
-    """A sized counter link's inputs, each with its own status, the worst first."""
+    """A sized boost link's inputs, each with its own status, the worst first."""
     got = bi.link_boosted(link, card, board)
     rows = sorted(got.inputs, key=lambda r: -RANK.get(r[1], 0))
     return "; ".join(f"{status}: {name}" for name, status in rows)
@@ -607,9 +609,9 @@ def _arrivals_read(
 def _boost_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """The +1/+1 counters' points (stated, the owner's decision 29), the unsized
-    links' words beside, and the counters placed, INFO, in their own unit, never
-    added."""
+    """The +1/+1 counters' and the anthems' points (stated, the owner's decisions
+    29 and 30), the unsized links' words beside, and the counters placed, INFO, in
+    their own unit, never added (an anthem places none)."""
     got = bi.boosted(card, board)
     return (
         Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
@@ -873,10 +875,10 @@ FAMILIES: tuple[Family, ...] = (
         units=(WIN_POINTS, COUNTERS_PLACED),
         label="boosts",
         built=lambda card, _side: bo.card_boost_links(card),
-        # every link is counted (slice B1): +1/+1 counters sized, each other link
-        # read 0 with its word (``boost_impact.link_boosted``' word: by kind,
-        # ``boosts.link_word``, for a link held otherwise than by a counter; a
-        # counter that crosses no band or has no use its own)
+        # every link is counted (slices B1, B2): +1/+1 counters and statics on a
+        # group of yours sized, each other link read 0 with its word
+        # (``boost_impact.link_boosted``' word: the number's own for a counter or
+        # a static group link it leaves unsized, else by kind, ``boosts.link_word``)
         counted=lambda card, _side: bi.counter_links(card),
         value=_boost_value,
         status=lambda name, _link, _board: name,

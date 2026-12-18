@@ -234,11 +234,27 @@ def test_an_ability_no_number_sizes_is_listed():
 
 
 def test_a_boost_the_number_does_not_size_shows_no_figure_and_its_word():
-    """Glorious Anthem's boost link: the boosts number sizes +1/+1 counters only
-    (slice B1), so an anthem shows no figure and its word by kind."""
-    assert _family(_read("Glorious Anthem"), "boosts") == vr.FamilyReadout(
-        "boosts", (), ("anthem",)
+    """Fervor's haste grant: the boosts number leaves a lasting haste grant
+    unsized (slice B2: the arrival attack, its arriving bodies unmeasured), so it
+    shows no figure and its word."""
+    assert _family(_read("Fervor"), "boosts") == vr.FamilyReadout(
+        "boosts", (), (bi.HASTE_GRANT,)
     )
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER])
+def test_an_anthem_reads_points_stated_and_no_counters_placed(board):
+    """Glorious Anthem: its points of win chance, STATED (the rents' band
+    difference, the owner's decision 29); no counters placed."""
+    got = bi.boosted(testkit.test_card("Glorious Anthem"), board)
+    points, *rest = _family(_read("Glorious Anthem", board), "boosts").figures
+    assert (points.part, points.unit, points.status) == (
+        "yours",
+        fm.WIN_POINTS,
+        "stated",
+    )
+    assert points.value == got.yours > 0
+    assert all(not f.value for f in rest)
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER])

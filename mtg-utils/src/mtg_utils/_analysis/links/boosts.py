@@ -1325,13 +1325,20 @@ def _raises(link: BoostLink) -> bool:
     )
 
 
+def folded_keywords(link: BoostLink) -> frozenset[str]:
+    """The link's granted keywords, every hexproof variant ("hexproof from ...")
+    folded to ``hexproof`` (a protective keyword, ``PROTECTIVE_KEYWORDS``)."""
+    return frozenset(
+        {k for k in link.keywords if not k.startswith("hexproof")}
+        | {"hexproof" for k in link.keywords if k.startswith("hexproof")}
+    )
+
+
 def link_word(link: BoostLink) -> str:
     """The family's word for a link, by kind (the coverage rows' ``why``): a
     link the number does not size reads its kind (a counter link the number
     leaves unsized reads the number's own word)."""
-    kws = {k for k in link.keywords if not k.startswith("hexproof")} | {
-        "hexproof" for k in link.keywords if k.startswith("hexproof")
-    }
+    kws = folded_keywords(link)
     if link.parked:
         return PARKED_WORD
     if link.token_unread:
@@ -1368,6 +1375,7 @@ __all__ = [
     "boost_links",
     "card_boost_links",
     "card_left_out",
+    "folded_keywords",
     "left_out",
     "link_word",
 ]

@@ -1,7 +1,26 @@
-"""The boost number for +1/+1 COUNTERS: what the counters a card's text puts on
-creatures of yours are worth, over a game, per seen copy (``links.boosts``; ADR-0070's
-amendment "the boost number: +1/+1 counters"; the design
-``drafts/design-boosts.md`` sections 1, 2.1, 2.2 and 7's B1).
+"""The boost number for +1/+1 COUNTERS (slice B1) and for ANTHEMS AND LASTING
+KEYWORD GRANTS (slice B2): what the counters a card's text puts on creatures of yours,
+and the statics it gives a group of yours, are worth, over a game, per seen copy
+(``links.boosts``; ADR-0070's amendments "the boost number: +1/+1 counters" and "the
+boost number: anthems and lasting keyword grants"; the design
+``drafts/design-boosts.md`` sections 1, 2.1 to 2.4 and 7's B1 and B2).
+
+THE ANTHEM (B2, :data:`ANTHEM`: a static of yours on a group, held while its source
+stays, CR 604.2, applying at each moment to whatever its text indicates, CR 611.3a):
+``sum_u w(u) n(u) sum_{s,f} MIX_u(s,f) [rho_{k'}(u) - rho_k(u) + sum_j without_u(j|k)
+rho_{j|k'}(u)]``: ``w(u)`` the shared use machinery's weight of a static on own turn
+``u`` (the source's turns out); ``n(u)`` the creatures its group reaches
+(:func:`group_reach`, a counter group's count); the kinds' RENTS ``rho`` (the body
+file's ``rent``: per turn, not stocks: a creature that leaves loses it) for the body
+grown by the static's P+T change and moved to the flying kind (a flying grant) or the
+one reach kind (a reach grant), the band difference STATED (decision 29); each granted
+keyword with a measured column ``j`` (``body_presence.columns_of``: haste never) at
+its printed rent on the kind after, on the share of the printed kind without it
+(``boost_inputs.json``' ``kw``), STATED (decision 30). The links of one static unit
+add (its filter's arms). Unsized with a word: protection keywords (the protection
+slice's), haste (the arrival attack: its arriving bodies' power and kind
+unmeasured), keywords with no column, a condition, a count or X, a narrowing the mix
+has no cell for or a thin one, a lowering, an opponent's side.
 
 CR 122.1a: "A +X/+Y counter on a creature ... adds X to that object's power and Y to
 that object's toughness." CR 613.4c (layer 7c): counters that modify power and
@@ -82,8 +101,11 @@ from mtg_utils._analysis.links.boosts import (
     COUNTER,
     MULTIPLIED,
     PARKED_WORD,
+    PROTECTION_WORD,
+    STATIC,
     BoostLink,
     card_boost_links,
+    folded_keywords,
     link_word,
 )
 from mtg_utils._analysis.links.creature_body import card_body
@@ -101,9 +123,10 @@ from mtg_utils._analysis.links.life_impact import (
     reading,
     uses,
 )
+from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from mtg_utils._analysis.links.creature_body import CreatureBody
     from mtg_utils._analysis.links.impact import Board
@@ -117,6 +140,9 @@ ANOTHER = "another"
 GROUP = "group"
 ITSELF = "itself"
 ENTERS = "enters with"
+#: A static of yours on a group (slice B2: an anthem, a lasting keyword grant, or
+#: both on one link), while its source stays (CR 604.2, 611.3a).
+ANTHEM = "anthem"
 
 # ── the statuses ───────────────────────────────────────────────────────────────
 MEASURED = "measured"
@@ -130,6 +156,17 @@ MIX = "your creatures' P+T mix"
 COUNT = "your creature count"
 TAIL = "past the last rated turn, that turn's"
 INDEPENDENT = "each own turn's uses independent"
+RENT_BAND = (
+    "the band difference of rents (a printed kind's rent read for a boosted body)"
+)
+RENTS = "the kinds' rents"
+KEYWORD_READ = "a granted keyword read at the printed keyword's rent (decision 30)"
+KEYWORD_RENTS = "the keyword rents"
+KEYWORD_SHARE = "your creatures' printed-keyword shares by kind"
+NARROWED_KEYWORD_SHARE = (
+    "a narrowed group's printed-keyword shares: all your creatures' by kind"
+)
+CAUTIOUS = "a keyword rent's turns with no rate offered, read at the cautious end"
 
 # ── the words: a link the number leaves unsized (0) ───────────────────────────
 NOT_COUNTERS = "not +1/+1 counters: a later boost slice"
@@ -157,6 +194,13 @@ SPENT = (
     "spends the counters it puts on itself (a cost or effect of its own removes"
     " them): their stay unread"
 )
+CONDITIONAL_STATIC = "a conditional static: its condition unread"
+LOWERS = "lowers creatures yours among them: read by nothing yet"
+HASTE_GRANT = (
+    "a haste grant: the arrival attack of your arriving creatures, their power and"
+    " kind unmeasured"
+)
+NO_COLUMN = "a keyword with no measured column"
 WORDS: tuple[str, ...] = (
     NOT_COUNTERS,
     X_WORD,
@@ -180,6 +224,10 @@ WORDS: tuple[str, ...] = (
     NO_USE,
     NO_CROSSING,
     SPENT,
+    CONDITIONAL_STATIC,
+    LOWERS,
+    HASTE_GRANT,
+    NO_COLUMN,
 )
 
 # ── the marks: what a sized part states or leaves out ─────────────────────────
@@ -188,6 +236,17 @@ THEIRS = "theirs: a counter on an opponent's creature read by nothing yet"
 EITHER = "either side's: read as aimed at your own"
 PAST_TOP = "past the top band a counter gains nothing more"
 REACH_SHARE = "a reach or unread creature in the mix gains nothing"
+ANTHEM_THEIRS = "theirs: the same static on an opponent's creatures read by nothing yet"
+UNREAD_PROTECTION = "a protection keyword it grants: the protection slice's (unread)"
+UNREAD_HASTE = "haste it grants: the arrival attack (unread)"
+UNREAD_NO_COLUMN = "a keyword it grants with no measured column (unread)"
+
+#: The side a boost of yours reads (the body file's ``yours``).
+SIDE = bp.SIDES[0]
+#: The mix's reach key and the body file's one reach kind (one kind across sizes).
+_REACH = "reach"
+_FLYING = "flying"
+_NEITHER = "neither"
 
 
 @functools.cache
@@ -270,14 +329,61 @@ def average_gain(cell: Mapping[str, Any], turn: int, gain: int) -> float:
     """``sum_{s,f} MIX(s,f) Dr(t; s -> s + gain)``: one use's worth on the
     average creature a mix cell holds (flying and neither by band; reach, its
     one kind, and the unread share gain 0)."""
+    return cell_gain(cell, turn, gain, stock)
+
+
+def _rent(kind: str, turn: int) -> float:
+    return bp.rent(SIDE, kind, turn)
+
+
+def _grown_kind(size: int, fly: str, to_kind: str) -> str:
+    """The kind of a body of P+T ``size`` and fly class ``fly`` after a grant
+    of ``to_kind`` (``flying``: a flier by its band, CR 702.9c a flier gains
+    nothing; ``reach``: the one reach kind; ``""``: its own class)."""
+    if _FLYING in (fly, to_kind):
+        return _kind(size, _FLYING)
+    if to_kind == _REACH:
+        return _REACH
+    return _kind(size, fly)
+
+
+def cell_gain(
+    cell: Mapping[str, Any],
+    turn: int,
+    gain: int,
+    worth: Callable[[str, int], float],
+    *,
+    to_kind: str = "",
+    columns: tuple[str, ...] = (),
+    without: Mapping[str, Mapping[str, float | None]] | None = None,
+) -> float:
+    """The average creature of a mix cell, boosted: ``sum_{s,f} MIX(s,f)``
+    times ``worth(kind after) - worth(kind before)`` (a counter's stocks, an
+    anthem's rents) plus, for each measured keyword column granted, the share
+    of that printed kind without it times the column's rent on the kind after
+    (the design's 2.4; CR 702.19g and kin: a creature that prints it gains
+    nothing). The kind after: P+T ``s + gain``, a flying grant to a flier by
+    band, a reach grant to the one reach kind. A reach creature (its size
+    unread) gains its keyword columns only; an unread one nothing."""
     total = 0.0
-    for fly in ("flying", "neither"):
+    for fly in (_FLYING, _NEITHER):
         for key, share in cell[fly].items():
-            if share:
-                size = _size_of(key)
-                total += float(share) * (
-                    stock(_kind(size + gain, fly), turn) - stock(_kind(size, fly), turn)
-                )
+            if not share:
+                continue
+            size = _size_of(key)
+            before = _kind(size, fly)
+            after = _grown_kind(size + gain, fly, to_kind)
+            step = worth(after, turn) - worth(before, turn)
+            for column in columns:
+                kept = cast("Mapping", without)[column][before] or 0
+                step += kept * bp.keyword_rent(SIDE, column, after, turn)
+            total += float(share) * step
+    if columns and cell[_REACH]:
+        total += float(cell[_REACH]) * sum(
+            (cast("Mapping", without)[column][_REACH] or 0)
+            * bp.keyword_rent(SIDE, column, _REACH, turn)
+            for column in columns
+        )
     return total
 
 
@@ -336,6 +442,8 @@ def unsized_word(link: BoostLink, card: dict) -> str:
     """Why a boost link reads 0, ``""`` where the number sizes it."""
     if link.parked:
         return PARKED_WORD
+    if link.held == STATIC and link.who == GROUP:
+        return _anthem_word(link)
     if link.held != COUNTER:
         return link_word(link)
     word = ""
@@ -378,6 +486,8 @@ def unsized_word(link: BoostLink, card: dict) -> str:
 
 
 def _kind_of_link(link: BoostLink) -> str:
+    if link.held == STATIC and link.who == GROUP:
+        return ANTHEM
     if link.who == "self":
         return ENTERS if link.enters_with else ITSELF
     return GROUP if link.who == "group" else ANOTHER
@@ -476,6 +586,28 @@ def _enters(link: BoostLink, card: dict, board: Board) -> float:
     )
 
 
+def group_reach(
+    link: BoostLink, card: dict, board: Board, turn: int
+) -> tuple[float, Mapping[str, Any]]:
+    """(creatures reached, their mix cell) at the end of own turn ``turn`` for
+    each creature of yours a group link names: ``E[N | N >= 1]`` for a creature's
+    own ability (it is among them), ``E[N - 1 | N >= 1]`` where it says "other",
+    ``P(N >= 1) E[N | N >= 1]`` otherwise; the entry-weighted mix; a narrowed
+    group (a type, colourless, tokens) times its share, its own mix."""
+    key = _turn_key(turn)
+    count = _count(board, turn)
+    if _own_creature(link, card):
+        n = count["e_others_given_1" if link.others else "e_n_given_1"]
+    else:
+        n = count["p_at_least_1"] * count["e_n_given_1"]
+    cell = boost_inputs()["mix"]["entry"][key]
+    cells, _word = _narrow_cells(link)
+    if cells is not None:
+        n *= cells[key]["share"]
+        cell = cells[key]["mix"]
+    return n, cell
+
+
 def _on_others(
     link: BoostLink,
     card: dict,
@@ -488,20 +620,12 @@ def _on_others(
     gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
     own = _own_creature(link, card)
     group = link.who == GROUP
-    cells, _word = _narrow_cells(link) if group else (None, "")
     worth = reached = 0.0
     for turn, q in profile:
         key = _turn_key(turn)
         count = _count(board, turn)
         if group:
-            if own:
-                n = count["e_others_given_1" if link.others else "e_n_given_1"]
-            else:
-                n = count["p_at_least_1"] * count["e_n_given_1"]
-            cell = boost_inputs()["mix"]["entry"][key]
-            if cells is not None:
-                n *= cells[key]["share"]
-                cell = cells[key]["mix"]
+            n, cell = group_reach(link, card, board, turn)
         else:
             if own:
                 n = count["p_others_given_1"] if link.others else 1.0
@@ -511,6 +635,110 @@ def _on_others(
         worth += q * n * average_gain(cell, turn, gain)
         reached += q * n
     return worth, reached
+
+
+# ── an anthem and a lasting keyword grant (slice B2) ──────────────────────────────
+
+
+def _protective(keyword: str) -> bool:
+    return keyword in PROTECTIVE_KEYWORDS
+
+
+def _to_kind(link: BoostLink) -> str:
+    """The kind a grant moves a body to: ``flying`` (a kind, not a column),
+    ``reach`` (one kind across sizes), ``""`` for neither."""
+    kws = folded_keywords(link)
+    return _FLYING if _FLYING in kws else _REACH if _REACH in kws else ""
+
+
+def _sizable(link: BoostLink) -> bool:
+    """Whether the number reads anything of a static group link: a P/T gain,
+    a measured keyword column, or a kind it moves a body to."""
+    gain = (link.power or 0) + (link.toughness or 0)
+    return (
+        gain > 0 or bool(bp.columns_of(folded_keywords(link))) or bool(_to_kind(link))
+    )
+
+
+def _anthem_word(link: BoostLink) -> str:
+    """Why a static group link reads 0, ``""`` where the number sizes it."""
+    kws = folded_keywords(link)
+    if link.token_unread or link.side not in ("yours", "each"):
+        return link_word(link)
+    if (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0:
+        return LOWERS
+    if link.amount == "x":
+        return X_WORD
+    if link.amount not in ("fixed", "") or link.power is None or link.toughness is None:
+        return COUNTED_WORD
+    if link.conditional:
+        return CONDITIONAL_STATIC
+    if link.granted:
+        return GRANTED
+    word = _narrow_cells(link)[1]
+    if word:
+        return word
+    if _sizable(link):
+        return ""
+    if kws and all(_protective(k) for k in kws):
+        return PROTECTION_WORD
+    if bp.HASTE in kws and all(_protective(k) for k in kws - {bp.HASTE}):
+        return HASTE_GRANT
+    return NO_COLUMN
+
+
+def _anthem_marks(link: BoostLink) -> tuple[str, ...]:
+    """A sized static group link's marks: what it grants that is not read, the
+    reach and unread share, an opponent's side left out."""
+    kws = folded_keywords(link)
+    marks: list[str] = []
+    if (link.power or 0) + (link.toughness or 0) > 0 or _to_kind(link):
+        marks.append(REACH_SHARE)
+    if any(_protective(k) for k in kws):
+        marks.append(UNREAD_PROTECTION)
+    if bp.HASTE in kws:
+        marks.append(UNREAD_HASTE)
+    read = {*bp.KEYWORD_COLUMNS, _FLYING, _REACH, bp.HASTE}
+    if any(not _protective(k) and k not in read for k in kws):
+        marks.append(UNREAD_NO_COLUMN)
+    if link.side == "each":
+        marks.append(ANTHEM_THEIRS)
+    return tuple(marks)
+
+
+def _anthem(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    profile: tuple[tuple[int, float], ...],
+) -> float:
+    """``sum_u w(u) n(u) sum_{s,f} MIX_u(s,f) [rho_{k'}(u) - rho_k(u) + sum_j
+    without_u(j|k) rho_{j|k'}(u)]`` (the design's 2.3 and 2.4): each turn the
+    source is out (``w(u)``, the shared use machinery's per-turn weight of a
+    static), the creatures its group reaches (:func:`group_reach`), each
+    boosted on the average creature of the group's mix (:func:`cell_gain`,
+    rents: a static applies while its source stays, CR 604.2, to whatever its
+    text indicates at each moment, CR 611.3a)."""
+    gain = (link.power or 0) + (link.toughness or 0)
+    columns = bp.columns_of(folded_keywords(link))
+    to_kind = _to_kind(link)
+    total = 0.0
+    for turn, w in profile:
+        n, cell = group_reach(link, card, board, turn)
+        total += (
+            w
+            * n
+            * cell_gain(
+                cell,
+                turn,
+                gain,
+                _rent,
+                to_kind=to_kind,
+                columns=columns,
+                without=boost_inputs()["kw"][_turn_key(turn)],
+            )
+        )
+    return total
 
 
 # ── one link, one card ───────────────────────────────────────────────────────────
@@ -528,10 +756,12 @@ def _inputs(
     """A sized part's inputs, each with its own status."""
     here = MEASURED if _measured(board) else CARRIED
     rows: list[tuple[str, str]] = [(BAND, STATED), (STOCKS, here)]
+    if kind == ANTHEM:
+        rows = _anthem_rows(link, profile, here)
     last = bp.rated_turns()
     if any(t > last for t, _q in profile) or kind == ENTERS:
         rows.append((TAIL, STATED))
-    if kind in (ANOTHER, GROUP):
+    if kind in (ANOTHER, GROUP, ANTHEM):
         rows += [(MIX, here), (COUNT, MEASURED if _measured(board) else STATED)]
     if kind == ITSELF and not once:
         rows.append((INDEPENDENT, STATED))
@@ -540,6 +770,29 @@ def _inputs(
         for name in dict.fromkeys(noted)
     ]
     return tuple(dict.fromkeys(rows))
+
+
+def _anthem_rows(
+    link: BoostLink, profile: tuple[tuple[int, float], ...], here: str
+) -> list[tuple[str, str]]:
+    """A sized static group link's own inputs: the rents' band difference
+    (stated, decision 29) where its P/T or kind changes, the granted keywords'
+    rents (stated, decision 30) and your creatures' shares without them."""
+    rows: list[tuple[str, str]] = []
+    columns = bp.columns_of(folded_keywords(link))
+    if (link.power or 0) + (link.toughness or 0) > 0 or _to_kind(link):
+        rows += [(RENT_BAND, STATED), (RENTS, here)]
+    if columns:
+        rows += [(KEYWORD_READ, STATED), (KEYWORD_RENTS, here), (KEYWORD_SHARE, here)]
+        if link.narrowed:
+            rows.append((NARROWED_KEYWORD_SHARE, STATED))
+        if any(
+            bp.keyword_status(SIDE, column, turn) == STATED
+            for turn, _w in profile
+            for column in columns
+        ):
+            rows.append((CAUTIOUS, STATED))
+    return rows
 
 
 def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
@@ -553,7 +806,14 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     count = cast("int", link.count)
     marks: list[str] = []
     once = True
-    if kind == ENTERS:
+    if kind == ANTHEM:
+        profile, once = _profile(link, card, board, noted)
+        value = _anthem(link, card, board, profile) * chance(
+            _as_life(link), note=noted.append
+        )
+        events = 0.0
+        marks.extend(_anthem_marks(link))
+    elif kind == ENTERS:
         value = _enters(link, card, board)
         events = sum(share for _a, share in arrival_rows(card, board)) * count
         profile: tuple[tuple[int, float], ...] = ()
@@ -602,7 +862,20 @@ def boosted(card: dict, board: Board) -> Boosted:
     (the best within one), the counters placed beside (INFO)."""
     links = counter_links(card)
     parts = tuple(link_boosted(link, card, board) for link in links)
-    sized = [(p.value, link) for p, link in zip(parts, links, strict=True) if p.value]
+    sized: list[tuple[float, BoostLink]] = []
+    statics: dict[str, int] = {}
+    for p, link in zip(parts, links, strict=True):
+        if not p.value:
+            continue
+        if p.kind == ANTHEM and link.unit in statics:
+            # one static unit's links (its filter's arms, its definitions) all
+            # apply (CR 611.3a): added, never the best of them
+            at = statics[link.unit]
+            sized[at] = (sized[at][0] + p.value, sized[at][1])
+            continue
+        if p.kind == ANTHEM:
+            statics[link.unit] = len(sized)
+        sized.append((p.value, link))
     return Boosted(
         yours=sum_by_ability(sized) if sized else 0.0,
         parts=parts,
@@ -613,7 +886,7 @@ def boosted(card: dict, board: Board) -> Boosted:
 
 
 #: The words a reader may meet, the shared ones included.
-ALL_WORDS: tuple[str, ...] = (*WORDS, PARKED_WORD)
+ALL_WORDS: tuple[str, ...] = (*WORDS, PARKED_WORD, PROTECTION_WORD)
 
 __all__ = [
     "ALL_WORDS",
@@ -623,7 +896,9 @@ __all__ = [
     "average_gain",
     "boost_inputs",
     "boosted",
+    "cell_gain",
     "counter_links",
+    "group_reach",
     "link_boosted",
     "unsized_word",
 ]

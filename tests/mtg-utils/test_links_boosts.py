@@ -216,19 +216,30 @@ def test_a_granted_growth_is_the_bearers():
 
 # ── the registry and the coverage rows ────────────────────────────────────────────
 def test_the_family_counts_every_link_counters_sized_the_rest_by_word():
-    """Slice B1: the boost number sizes +1/+1 counters (``boost_impact``); every
-    other link is counted at 0 with its word by kind."""
+    """Slices B1 and B2: the boost number sizes +1/+1 counters and a static on a
+    group of yours (``boost_impact``); every other link is counted at 0 with its
+    word."""
     fam = next(f for f in families.FAMILIES if f.name == "boost")
     rows = families.link_rows(fam, test_card("Luminarch Aspirant"))
     assert [(r["state"], r["input"]) for _lk, r in rows] == [("sized", "stated")]
     rows = families.link_rows(fam, test_card("Glorious Anthem"))
-    assert [(r["state"], r["why"]) for _lk, r in rows] == [("unsized", bo.ANTHEM_WORD)]
+    assert [(r["state"], r["input"]) for _lk, r in rows] == [("sized", "stated")]
+    rows = families.link_rows(fam, test_card("Avacyn, Angel of Hope"))
+    assert [(r["state"], r["why"]) for _lk, r in rows] == [
+        ("unsized", bo.PROTECTION_WORD)
+    ]
 
 
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Glorious Anthem", "boost: anthem"),
+        (
+            "Fervor",
+            (
+                "boost: a haste grant: the arrival attack of your arriving creatures,"
+                " their power and kind unmeasured"
+            ),
+        ),
         ("Giant Growth", "boost: one turn (unsized until measured)"),
         ("Rancor", "boost: attached"),
     ],

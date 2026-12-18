@@ -55,7 +55,7 @@ number but 0 and 1: every value comes from ``data/body_presence.json``
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -185,7 +185,15 @@ def keyword_columns(body: CreatureBody) -> tuple[str, ...]:
     """The inputs file's keyword columns ``body`` reads: each measured keyword
     it prints (:data:`KEYWORD_COLUMNS`), first strike only without double
     strike; haste never (:data:`HASTE_MARK`)."""
-    printed = set(body.keywords)
+    return columns_of(body.keywords)
+
+
+def columns_of(keywords: Iterable[str]) -> tuple[str, ...]:
+    """The inputs file's keyword columns a set of folded keywords reads (a
+    printed body's, :func:`keyword_columns`, or a grant's, the boost number's):
+    each measured keyword (:data:`KEYWORD_COLUMNS`), first strike only without
+    double strike (CR 702.4b); haste never (:data:`HASTE_MARK`)."""
+    printed = set(keywords)
     if _DOUBLE_STRIKE in printed:
         printed.discard(_FIRST_STRIKE)
     return tuple(
