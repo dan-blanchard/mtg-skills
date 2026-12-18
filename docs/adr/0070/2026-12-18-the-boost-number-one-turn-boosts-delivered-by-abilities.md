@@ -151,7 +151,7 @@ fifteen manlands, four planeswalkers, Iron Suitcase, Nogi; 14 to MIXED). No tric
 
 ### The coverage line
 
-`proof-kit coverage --summary --against <the base dump>` (the baseline folder named in the brief was gone when the line was run: a `--noneeds` dump of `6352bf709` was used): nonland, cards (11,142): covered 41.5% (4,629); play-weighted covered 47.3%; 56 cards changed class (0.34% of play weight); covered +54 (0.33%), -0. Lands: 0 changed. (run before the fix round) PROVISIONAL: re-stated from the merge gate's dump.
+The builder's own line (run before the fix round, against a dump of `6352bf709`) is superseded by the merge gate's, in "Merged" below: on the played pool 48 cards go from partly to covered, 0.32% of nonland play weight (Psychic Frog, Resplendent Angel, Vito, Thorn of the Dusk Rose, The Wind Crystal, Zookeeper Mechan); the rest of the cards that hold such a boost stay partly covered by another open unit, or are unsized here with a word.
 
 ### What the fix round changed (the review, G233)
 
@@ -207,3 +207,26 @@ Festerleech and Dire Wolf Prowler, in A1's k shares).
     share one key, so Tezzeret the Schemer's -2 (+X/-X) reads ANIMATION from its -7 (unsized
     anyway). A once-a-turn part prints `K_SHARES` measured though its k is the restriction's
     {1: 1} (Snarling Wolf).
+
+## Merged (2026-12-18)
+
+- The merge gate on `8160dba09` (on main `0ca745351`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 10806; boost 10806; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 3039; boosts 3039 cards, 3099 cells (changed word 3039, gained a figure 548, moved 12); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (fa22ea45fea8)
+- CI's checks (run the way CI sees the machine): 9 suites done, 21827 tests passed (18349, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 42.1% (4,695), the land drop 0.3% (29), partly 48.2% (5,376), unread 9.4% (1,042), other 0.0% (0)
+  - nonland, play-weighted: covered 48.2%, the land drop 1.7%, partly 41.4%, unread 8.7%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 65.2% (473), partly 29.9% (217), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 83.0%, partly 14.0%, unread 2.1%, other 0.0%
+  - nonland: 50 cards changed class (0.32% of play weight); covered +48 (0.32%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- Built from a split work order (two Opus planners, a Sonnet builder), pre-reviewed, reviewed by an independent Opus reviewer (nine faults: three population faults fixed in code by a Sonnet fixer, each with a test and a mutation; text), the fix round verified by a fresh Opus verifier (merge after text fixes: applied).
