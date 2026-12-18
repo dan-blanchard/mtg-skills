@@ -248,11 +248,31 @@ def _wait(link: ManaLink, board: Board) -> tuple[int, float | None]:
     ability that asks mana is held a turn past its mana by the land's own
     tap as well (:func:`_taps_its_land`), the same turn: Cabal Coffers'
     "{2}, {T}" is first paid on turn three either way."""
-    if (link.delivery == "activated" and link.enters_tapped) or (
-        link.kind == "mana" and activation_mana(link) > 0
-    ):
+    if (link.delivery == "activated" and link.enters_tapped) or _asks_mana(link):
         return 1, None
     return sick_wait(link, board)
+
+
+def _asks_mana(link: ManaLink) -> bool:
+    """Whether a mana ability asks mana (:func:`activation_mana`): held a turn for a
+    turn whose mana the cast did not spend, whatever its card's entry."""
+    return link.kind == "mana" and activation_mana(link) > 0
+
+
+def waits_for_its_entry(link: ManaLink) -> bool:
+    """Whether the card's own tapped entry is WHAT holds this link's first use a turn
+    (:func:`_wait`): an activated ability of a card that enters tapped (CR 614.1d),
+    and nothing else that would hold it the same turn anyway: not a mana ability that
+    asks mana (Terrarion's "{2}, {T}, Sacrifice": it waits whatever its entry) and not
+    a use summoning sickness already holds (CR 302.6, ``ManaLink.sick``). Only then
+    does the number's figure move with the entry, so only then is the entry read
+    where the number reads it (``families.card_row``)."""
+    return (
+        link.delivery == "activated"
+        and link.enters_tapped
+        and not _asks_mana(link)
+        and not link.sick
+    )
 
 
 def _taps_its_land(link: ManaLink) -> bool:

@@ -5,7 +5,13 @@ row (`replacement:SetTapState`, 1.49% of nonland play weight). The largest kind 
 is a card's OWN "enters tapped" on a mana rock (Coldsteel Heart, Worn Powerstone, Firemind
 Vessel), and the mana number ALREADY prices it: an activated mana ability of a card that
 enters tapped waits for its next untap step (`mana_impact._wait`, from
-`ManaLink.enters_tapped` and delivery `activated`). The coverage row placed that link on
+`ManaLink.enters_tapped` and delivery `activated`). The entry is read there ONLY where it
+is what makes the wait (`mana_impact.waits_for_its_entry`, the review's fix): a mana
+ability that asks mana waits a turn whatever its card's entry (Terrarion's "{2}, {T},
+Sacrifice"; Wizard's Rockets' "{X}, {T}, Sacrifice"), and a use summoning sickness already
+holds waits by CR 302.6, so for those the figure does not move with the entry and the
+entry stays open (the review's figures with the wait and without it: Worn Powerstone 1.63
+and 2.21 mana that had a use on limited, Coldsteel Heart 0.845 and 1.11). The coverage row placed that link on
 the {T} unit only (`families._mana_units`), so the replacement looked unread. This slice
 (TS1: `~/mtg/tuner-work/cause-graph/drafts/plan-tap-states.md`, its section "The first
 slice in full: TS1", and `drafts/work-order-tap-ts1.md`) is a PLACEMENT slice: the
@@ -51,11 +57,14 @@ unsized. Every other unit's class is unchanged.
 
 ### The census
 
-On the played pool, by the coverage meter's own code over main `6352bf709`'s rows and the
-head's rows for every card with such a link (`impact/tap-states/plan/predict.txt`):
-18 units on 18 cards leave `replacement:SetTapState` (67 to 49 units); 14 become A, 4 Z
-(The Enigma Jewel: restricted mana; Wizard's Rockets: an X amount; Cryptolith Fragment and
-Terrarion: one-shot mana); 9 cards go from partly to covered, 0.44% of nonland play weight
+On the played pool, by the coverage meter's own code over the base's rows (the plan's
+prediction on `6352bf709`, `impact/tap-states/plan/predict.txt`; the build and its proof on
+main `ba791790e`, the kit's baseline `775d7c33`) and the head's rows for every card with
+such a link, after the review's fix (`impact/tap-states/ts1/fix/placed.txt`): 16 units on
+16 cards leave `replacement:SetTapState` (67 to 51 units); 14 become A, 2 Z (The Enigma
+Jewel: restricted mana; Cryptolith Fragment: one-shot mana); Terrarion's and Wizard's
+Rockets' entries stay open (the entry is not what holds their wait); 9 cards go from
+partly to covered, 0.44% of nonland play weight
 (Coldsteel Heart, Worn Powerstone, Firemind Vessel, Nyx Lotus, White Lotus Tile, Timeless
 Lotus, Empowered Autogenerator, Five Hundred Year Diary, Planar Atlas). `slice-kit census`
 on the played pool: no cell of any family differs (the value readout of the 20 cards with

@@ -421,8 +421,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   entry, and one that also puts counters on the card (Arixmethes, Slumbering Isle); (4) the
   plan's slices TS2 (tapping opposing permanents, keeping them down, having them enter
   tapped: as events first), TS3 (untapping your lands as mana), TS4 (your lands entering
-  untapped), TS5 (a card untapping itself to use its {T} ability again), each with its
-  question to the owner in the plan.
+  untapped), TS5 (a card untapping itself to use its {T} ability again), the owner's
+  decisions 67 to 69 taken on 2026-12-18; (5) an ability that asks mana waits a turn by
+  `mana_impact._wait` whatever its card's entry (Terrarion, Wizard's Rockets), and a use
+  summoning sickness holds likewise: the tapped entry is not counted there and stays open
+  (`mana_impact.waits_for_its_entry`); the same-face condition of the placement has no
+  test (no played card tells a face from the whole card: the review's surviving mutation).
 - **What the link families must expose for coverage (`proof-kit coverage`, ADR-0072's
   note "the coverage rows").** The coverage rows place every link on the ability unit it
   was built from and say how its number stands, but three things are not public and the

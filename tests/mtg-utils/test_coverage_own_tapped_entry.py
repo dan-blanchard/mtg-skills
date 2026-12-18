@@ -126,13 +126,17 @@ def test_an_entry_with_counters_stays_open():
     assert _ability(name, name, 3).cls == cv.E
 
 
-# invariant: a card entering tapped with no mana link is not the mana number's
+# invariant: a card entering tapped with no mana link is not the mana number's; nor is
+# an entry that is not what holds the mana link's wait
 @pytest.mark.parametrize(
     ("name", "entry"),
     [
         ("Alley Assailant", 1),  # a creature (part 1's P1 C)
         ("Karn's Sylex", 2),  # another {T} ability (P1 T/O)
         ("Authority of the Consuls", 1),  # opponents' creatures enter tapped (P2)
+        # "{2}, {T}, Sacrifice: Add two mana": a mana ability that asks mana waits a
+        # turn whatever the entry (``mana_impact.waits_for_its_entry``)
+        ("Terrarion", 2),
     ],
 )
 def test_a_tapped_entry_no_mana_number_reads_stays_open(name, entry):

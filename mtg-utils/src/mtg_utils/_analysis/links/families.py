@@ -1613,11 +1613,7 @@ def card_row(card: dict, board: Board = COVERAGE_BOARD) -> dict:
                 unplaced.append({**row, "key": key})
                 continue
             u["links"].append(row)
-            if (
-                isinstance(link, ManaLink)
-                and link.delivery == "activated"
-                and link.enters_tapped
-            ):
+            if isinstance(link, ManaLink) and mi.waits_for_its_entry(link):
                 # the wait ``mana_impact._wait`` reads is the face's own tapped entry
                 for entry in own_entries.get(face, ()):
                     by_key[entry]["links"].append(
