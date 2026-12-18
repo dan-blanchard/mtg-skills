@@ -44,9 +44,10 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TextIO
 
 from mtg_utils._proof_kit import score as kit_score
 from mtg_utils._proof_kit.dump import empty_srchash, kithash, srchash, stamp
@@ -255,8 +256,9 @@ def ci_fields(lines: list[str]) -> dict:
     """CI's pass counts: each suite's ``N passed`` and any ``N failed``."""
     return {
         "passed": [int(m.group(1)) for ln in lines for m in PASSED.finditer(ln)],
-        # the commands that exited non-zero (``score.ci_checks`` writes ``!! <cmd> FAILED
-        # (exit N)`` for each), and apart the suites' own "N failed" counts
+        # the commands that exited non-zero (``score.ci_checks`` writes
+        # ``!! <cmd> FAILED (exit N)`` for each), and apart the suites' own
+        # "N failed" counts
         "failed": [ln[3:] for ln in lines if ln.startswith("!! ")],
         "tests_failed": [
             int(m.group(1)) for ln in lines for m in FAILED_N.finditer(ln)
@@ -271,7 +273,7 @@ def ci_fields(lines: list[str]) -> dict:
 class _Tee(io.TextIOBase):
     """Writes to the stream it replaced and to the log."""
 
-    def __init__(self, first, log) -> None:
+    def __init__(self, first: TextIO, log: TextIO) -> None:
         self.first, self.log = first, log
 
     def write(self, text: str) -> int:
@@ -285,15 +287,15 @@ class _Tee(io.TextIOBase):
 
 
 @contextlib.contextmanager
-def _teed(path: Path):
+def _teed(path: Path) -> Generator[None]:
     """The dump's output (stdout and stderr, in-process) still shows and is saved to
     ``path`` (``gate-dump-<head>.log``), every try after the last."""
-    with path.open("a") as log:
-        with (
-            contextlib.redirect_stdout(_Tee(sys.stdout, log)),
-            contextlib.redirect_stderr(_Tee(sys.stderr, log)),
-        ):
-            yield
+    with (
+        path.open("a") as log,
+        contextlib.redirect_stdout(_Tee(sys.stdout, log)),
+        contextlib.redirect_stderr(_Tee(sys.stderr, log)),
+    ):
+        yield
 
 
 def gate(
@@ -543,22 +545,25 @@ def land(
     if not dump.is_dir():
         say(f"REFUSED: {dump} is no folder (the gate's dump)")
         return REFUSED
-    # the dump becomes main's baseline only if it is a finished dump of THIS kit that the
-    # gate passed: checked before anything is cloned or removed
+    # the dump becomes main's baseline only if it is a finished dump of THIS kit
+    # that the gate passed: checked before anything is cloned or removed
     if not (dump / "DONE").exists():
         say(f"REFUSED: {dump} has no DONE (an unfinished dump)")
         return REFUSED
     if stamp(dump, "KITHASH") != hooks.kithash():
         say(
             f"REFUSED: {dump}'s KITHASH is another kit's "
-            f"({stamp(dump, 'KITHASH')} vs {hooks.kithash()}): `baseline main` would refuse it"
+            f"({stamp(dump, 'KITHASH')} vs {hooks.kithash()}): "
+            "`baseline main` would refuse it"
         )
         return REFUSED
     gate_json = outputs / f"gate-{head}.json"
     try:
         gate_exit = json.loads(gate_json.read_text()).get("exit")
     except (OSError, ValueError):
-        say(f"REFUSED: {gate_json} is missing or unreadable: no passing gate for {head}")
+        say(
+            f"REFUSED: {gate_json} is missing or unreadable: no passing gate for {head}"
+        )
         return REFUSED
     if gate_exit != OK:
         say(f"REFUSED: {gate_json} says exit {gate_exit}: the gate did not pass")

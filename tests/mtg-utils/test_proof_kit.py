@@ -2728,9 +2728,7 @@ def test_the_gate_fails_its_ci_step_on_a_non_zero_exit_and_names_it(
     doc = json.loads((out / "gate-abc123.json").read_text())
     assert doc["ok"] is False
     assert doc["failed_step"] == "ci"
-    assert doc["ci"]["failed"] == [
-        "uv run ruff check src/ ../tests/ FAILED (exit 1)"
-    ]
+    assert doc["ci"]["failed"] == ["uv run ruff check src/ ../tests/ FAILED (exit 1)"]
     text = (out / "coordinator-gate-abc123.txt").read_text()
     assert "ci rc=1" in text
     assert "Found 3 errors." in text
@@ -2955,11 +2953,11 @@ def test_land_refuses_a_remove_naming_the_tree_it_just_landed(tmp_path):
 @pytest.mark.parametrize(
     ("spoil", "line"),
     [
-        (lambda d, out: (d / "DONE").unlink(), "has no DONE"),
-        (lambda d, out: (d / "KITHASH").write_text("OTHER\n"), "KITHASH"),
-        (lambda d, out: (out / "gate-abc123.json").unlink(), "gate-abc123.json"),
+        (lambda d, _o: (d / "DONE").unlink(), "has no DONE"),
+        (lambda d, _o: (d / "KITHASH").write_text("OTHER\n"), "KITHASH"),
+        (lambda _d, o: (o / "gate-abc123.json").unlink(), "gate-abc123.json"),
         (
-            lambda d, out: (out / "gate-abc123.json").write_text('{"exit": 1}'),
+            lambda _d, o: (o / "gate-abc123.json").write_text('{"exit": 1}'),
             "exit 1",
         ),
     ],
