@@ -108,6 +108,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `ParentTarget`: a `misparsed_shapes` row), Bristly Bill, Spine Sower's doubling on each
   creature you control read as one creature; LEFT OUT: Broadcast Takeover's haste on
   artifacts reads "lands on no creature" (`reads.filter_can_name_creature`).
+- **The protection number for grants to others: what slice P2 left** (ADR-0070's amendment
+  "the protection number: grants to others"). Unsized, with their words (links / cards /
+  nonland play weight): ward on a grant 34 / 34 / 0.573%; qualities 35 / 22 / 0.241%; B2's
+  `NO_CELL` narrowings 18 / 17 / 0.111%; a conditional grant 10 / 8 / 0.067%; a back face
+  7 / 6 / 0.056%; a grant no cause share reads (damage shields, umbra armor, regeneration)
+  22 / 22 / 0.057%; a grant to noncreature permanents 5 / 5 / 0.033%; B2's `THIN` 6 / 6 /
+  0.011%; B3's `OWN_BEARER` 1; a spell's grant 1; a chosen creature's grant 1. A group's
+  redirected answer is unbuilt. Champion's Helm is sized though phase drops "as long as
+  equipped creature is legendary" (0.006%): a `misparsed_shapes` row is its own slice. Words
+  with no snapshot card, untested: `THEIRS_GRANT`, B2's `THIN` and `GRANTED`, B3's
+  `OWN_BEARER`, `CREATURE_OR_ATTACHED`, `OPPONENTS_BEARER`, a token-unread static.
 - **The protection number for a body's own keyword: what slice P1 left** (ADR-0070's
   amendment of that title). Unsized, with their words (links / cards / nonland play weight):
   ward or a becomes-target counter 124 / 123 / 1.066% (waits for ward's own re-reading of
