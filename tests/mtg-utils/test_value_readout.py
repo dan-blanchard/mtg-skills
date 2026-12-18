@@ -297,7 +297,8 @@ def test_a_counter_maker_reads_points_stated_and_counters_placed_beside(board):
     ("board", "hand"),
     [
         (LIMITED, (0.093017, 0.201409, 0.662425)),
-        (COMMANDER, (0.102452, 0.221840, 0.729621)),
+        # recomputed: hold's level (the plan's hand script on the new arrival.json)
+        (COMMANDER, (0.086550, 0.187407, 0.616372)),
     ],
 )
 def test_a_trick_reads_kills_kept_and_damage_apart(board, hand):

@@ -97,6 +97,8 @@ def test_three_cells_against_the_run_json():
 
 
 # ── the ability facts the run's population reads ─────────────────────────────────
+# recomputed: hold's level (the Brawl and Commander hand values below were recomputed by the plan's own hand
+# script, `impact/boost-number-b4/hand-after-H/hand.py`, from `arrival.json` after the hold's level merged)
 @pytest.mark.parametrize(
     ("name", "targets"),
     [("Giant Growth", 1), ("Ajani's Presence", 2), ("Wolf Strike", 2)],
@@ -127,8 +129,8 @@ def test_a_boost_link_carries_its_abilitys_effects_units_and_untap():
     ("board", "hand"),
     [
         (LIMITED, (0.093017, 0.201409, 0.662425)),
-        (BRAWL, (0.095822, 0.207483, 0.682401)),
-        (COMMANDER, (0.102452, 0.221840, 0.729621)),
+        (BRAWL, (0.077202, 0.167166, 0.549800)),
+        (COMMANDER, (0.086550, 0.187407, 0.616372)),
     ],
 )
 def test_a_plain_pump_in_a_thin_band_reads_its_row_pooled(board, hand):
@@ -143,7 +145,7 @@ def test_a_plain_pump_in_a_thin_band_reads_its_row_pooled(board, hand):
     ("board", "hand"),
     [
         (LIMITED, (0.087841, 0.182015, 0.352259)),
-        (COMMANDER, (0.097323, 0.201661, 0.390280)),
+        (COMMANDER, (0.076788, 0.159111, 0.307931)),
     ],
 )
 def test_a_pump_in_a_band_that_is_not_thin_reads_its_band(board, hand):
@@ -157,7 +159,7 @@ def test_a_pump_in_a_band_that_is_not_thin_reads_its_band(board, hand):
     ("name", "board", "hand"),
     [
         ("Aim High", LIMITED, (0.133476, 0.277455, 0.156808)),
-        ("Aim High", COMMANDER, (0.147882, 0.307402, 0.173733)),
+        ("Aim High", COMMANDER, (0.116679, 0.242541, 0.137075)),
         ("Brute Strength", LIMITED, (0.096527, 0.231030, 0.845866)),
     ],
 )
@@ -192,7 +194,7 @@ def test_a_conditional_keyword_joins_no_keyword_group():
     ("board", "hand"),
     [
         (LIMITED, (0.034871, -0.006140, 0.496549)),
-        (COMMANDER, (0.038409, -0.006763, 0.546919)),
+        (COMMANDER, (0.032447, -0.005713, 0.462029)),
     ],
 )
 def test_a_cantrip_pump_reads_r3(board, hand):
