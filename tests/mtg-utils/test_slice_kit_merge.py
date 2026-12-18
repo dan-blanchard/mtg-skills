@@ -250,3 +250,26 @@ def test_a_claude_md_directory_and_a_rename_across_docs_are_refused(tmp_path):
     git(u.main, "commit", "-q", "-m", "moved out of docs")
     git(u.main, "checkout", "-q", "main")
     refused(u, "outside docs and CLAUDE.md")
+
+
+def test_the_tip_is_resolved_once_a_commit_made_mid_run_does_not_ride_in(
+    tmp_path, monkeypatch
+):
+    s = Setup(tmp_path)
+    git(s.main, "checkout", "-q", "-b", "sneak", "slice")
+    sneaked = commit(s.main, {"mtg-utils/src/a.py": "A = 99\n"}, "mid-run")
+    git(s.main, "checkout", "-q", "main")
+    real, moved = merge.gitutil.run, []
+
+    def run(repo, *args):
+        r = real(repo, *args)
+        if "--is-ancestor" in args and "HEAD" in args and not moved:
+            moved.append(1)  # the builder commits after the last check
+            real(repo, "update-ref", "refs/heads/slice", sneaked)
+        return r
+
+    monkeypatch.setattr(merge.gitutil, "run", run)
+    assert s.run() == 0
+    assert moved
+    assert git(s.main, "rev-parse", "main") == s.tip
+    assert git(s.origin, "rev-parse", "main") == s.tip

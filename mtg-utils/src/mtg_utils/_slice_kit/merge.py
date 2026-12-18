@@ -89,20 +89,21 @@ def merge(
     sync_cmd: Sequence[str] = SYNC,
     say: Callable[[str], None] = print,
 ) -> int:
+    # the branch is read ONCE: every check below and the merge use this sha, so a commit
+    # made while the command runs cannot ride in
+    tip = _sha(main, branch)
+    if tip is None:
+        raise _refuse(f"{branch} is not a branch or commit")
     _passed(outputs / f"gate-{head}.json", head, main)
     cur = gitutil.run(main, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if cur != "main":
         raise _refuse(f"main's checkout is on {cur or 'no branch'}, not main")
     if gitutil.out(main, "status", "--short").strip():
         raise _refuse("main's checkout is not clean")
-    if gitutil.run(
-        main, "rev-parse", "--verify", "-q", f"{branch}^{{commit}}"
-    ).returncode:
-        raise _refuse(f"{branch} is not a branch or commit")
-    if gitutil.run(main, "merge-base", "--is-ancestor", head, branch).returncode:
+    if gitutil.run(main, "merge-base", "--is-ancestor", head, tip).returncode:
         raise _refuse(f"{branch} does not contain the gated head {head}")
     changed = gitutil.out(
-        main, "diff", "--name-only", "--no-renames", "-z", head, branch
+        main, "diff", "--name-only", "--no-renames", "-z", head, tip
     ).split("\0")
     other = [p for p in changed if p and not merge_text_only(p)]
     if other:
@@ -110,7 +111,7 @@ def merge(
         raise _refuse(
             f"{branch} differs from the gated head outside docs and CLAUDE.md: {first}"
         )
-    if gitutil.run(main, "merge-base", "--is-ancestor", "HEAD", branch).returncode:
+    if gitutil.run(main, "merge-base", "--is-ancestor", "HEAD", tip).returncode:
         raise _refuse(f"{branch} is not a fast-forward of main")
 
     def step(name: str, argv: Sequence[str], cwd: Path, state: str) -> None:
@@ -123,7 +124,7 @@ def merge(
 
     step(
         "merge",
-        ["git", "merge", "--ff-only", branch],
+        ["git", "merge", "--ff-only", tip],
         main,
         "main is unchanged",
     )
