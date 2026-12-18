@@ -97,7 +97,7 @@ jobs, five in all (decision 50); the launch message says the count and the model
   soon as their texts are saved.
 - You work ONLY in your worktree on your branch. Outputs under your outputs folder; scratch
   under the session's scratchpad folder for your slice, removed before hand-back. Touch no
-  other worktree. Do not push, merge or rebase.
+  other worktree. Do not push, merge or rebase. Never use `git stash`: stashes are shared by every worktree of the repo, so a stash or a pop in one worktree can take or drop another slice's work.
 - `uv` only for repo commands; never pip or a hand-made venv. A THROWAWAY SCRIPT runs by the
   one shared environment (`~/mtg/tuner-work/cause-graph/tools/pyenv/.venv/bin/python`:
   duckdb, polars, pyarrow), NEVER `uv run <script>.py` (uv caches an environment per script
