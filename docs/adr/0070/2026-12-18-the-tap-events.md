@@ -207,7 +207,9 @@ taps and arrivals; granted taps; the three parse gaps (backlog); Turnabout and T
    `impact.turns_out`, not the use machinery (which counts a replacement once).
 8. Exclusive uses (modes, "tap or untap") read as if always chosen, never added.
 9. "Target player" read as an opponent, one board; Juvenile Mist Dragon's "for each opponent ...
-   that player controls", typed `TargetPlayer`, reads one board: an under-read on Commander.
+   that player controls", typed `TargetPlayer`, reads one board: an under-read on Commander; so does
+   Hapatra, the Desert Frost's ("for each opponent, tap up to one target creature that player
+   controls": a third of its taps on Commander).
 10. Brawl and Commander stated (own timing; engine spreads and arrivals, rough).
 11. No delivered share (G6's 0.95) is applied: the removal number's reading.
 12. The lanes (`tap_down`, `tapper_engine`) are not switched; nothing the tuner reads reads this
@@ -228,13 +230,27 @@ taps and arrivals; granted taps; the three parse gaps (backlog); Turnabout and T
     land ... tap the chosen permanents you don't control" is typed with only the artifact target
     (`TargetOnly`) and the tap on `ParentTarget`, so the tap is read on the artifact (a
     noncreature tap, unsized) and the creature it taps is not read. A correction-layer slice.
-20. A tap whose terms record has no condition but whose trigger states one ("attacks alone",
-    "when you do") now reads unconditional (`terms.conditional`, not `boosts._conditional`): the
-    figure of Faebloom Trick, Strategic Intervention and Tamiyo, Upriser Crowned goes UP (their
-    word "counted once: a condition" stays on the trigger's constraint where it has one).
+20. A tap's condition is read from its terms record and the ability's restrictions
+    (`terms.conditional`, not `boosts._conditional`), which moved five cards in the fix round. UP:
+    Faebloom Trick ("when you do": a reflexive trigger after a mandatory action, no condition at
+    all), Strategic Intervention ("attacks alone") and Tamiyo, Upriser Crowned ("while you're the
+    monarch"): the trigger's own gate is read once, by the count-once ceiling (the word "counted
+    once: a condition"), and no longer also multiplied by the condition value. DOWN: Aetherstorm Roc
+    ("you may pay {E}{E}. If you do") and Kelpie Guide (0.522 -> 0.363 on limited: its activation
+    restriction is now read, by the condition value and the count-once word).
 21. A symmetric "each" tap is unsized whole (`SYMMETRIC`), not its opposing part.
 22. A stun counter on a target that must already be tapped (Cryogen Relic) is unsized
     (`TARGET_TAPPED`): one kept-down step IF a tapped target exists (CR 122.1d); how many opposing
     creatures are tapped is not recorded.
+23. A lock that holds only under a condition (Winter's Rest: "as long as you control another snow
+    permanent"; Fall from Favor, Tangle Kelp, Venarian Gold: none played) is unsized
+    (`CONDITIONAL_LOCK`): how often the condition holds is not read; the card's own tap is counted.
+24. A SILENT ZERO: Crashing Wave's "distribute three stun counters among" tapped creatures your
+    opponents control has no kept-down part and no word (backlog).
+25. LATENT, no played card: the tapped part applies the ORIGINAL link's condition, where the life
+    number applies the chosen reading's (`chance(reading)`); a gate-held link whose repeat reading
+    wins would drop the condition value (backlog).
+26. A tap at sorcery speed counts as any other, though it cannot stop an attack: a matter of the
+    event's worth (backlog (4)).
 
 ### Merged (DATE)

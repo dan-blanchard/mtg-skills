@@ -11,8 +11,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   no family. (2) Three parse gaps for the correction layer (`misparsed_shapes` with a
   `retirement_canary`): Snaremaster Sprite's "it" with no object; Aurelia's Fury's "each creature
   dealt damage this way" typed as all creatures; Topplegeist's and Reservoir Kraken's side
-  (`ScopedPlayer`, any opponent). (3) Juvenile Mist Dragon's "for each opponent" is typed as a
-  target player (reads one board). (4) The worth of a tap event (plan value). (5) Noncreature taps
+  (`ScopedPlayer`, any opponent). (3) Juvenile Mist Dragon's and Hapatra, the Desert Frost's "for each
+  opponent" is typed as a target player (reads one board). (4) The worth of a tap event (plan
+  value), a sorcery-speed tap's among it (it cannot stop an attack; counted as any other now). (5) Noncreature taps
   and opposing noncreature arrivals. (6) Granted taps (Web-Shooters). (7) An Aura's lock with no
   tap of its own (Watery Grasp) and the statics that keep a group down (Meekstone, Intruder Alarm):
   whether the permanent is tapped is not recorded.
@@ -27,7 +28,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   layer); two taps in one ability (Hidden Strings) are counted once; Marooned's optional tap is read
   at the Aura's full stay; a trigger's own constraint ("attacks alone") with a unit `condition`
   that `terms.conditional` does not read now reads unconditional (Strategic Intervention): check
-  against the measured rate when that trigger is next opened.
+  against the measured rate when that trigger is next opened. (10) The verification's leftovers
+  (2026-12-18): Crashing Wave's distributed stun counters on tapped creatures read nothing, with no
+  word (a silent zero); `tap_impact._tapped` applies the original link's condition, not the chosen
+  reading's as `life_impact` does (`chance(reading)`): a gate-held link whose repeat reading wins
+  would drop the condition value (no played card now); a lock under a condition (Winter's Rest,
+  Fall from Favor, Tangle Kelp, Venarian Gold) is unsized (`CONDITIONAL_LOCK`) until an input says
+  how often such a condition holds.
 - **Two leave words no played card reaches** (2026-12-18, the blink events' integration).
   Since the count of blinks reads every blink of your own permanents and every self-return to
   hand, `families.A_BLINK` ("a blink (no number yet)") and `families.BACK_TO_HAND` carry 0 rows
