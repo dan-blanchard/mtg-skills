@@ -67,7 +67,9 @@ def scenario(tmp_path: Path, head_files: dict[str, str], **run_kw):
     repo = tmp_path / "repo"
     repo.mkdir(parents=True)
     git(repo, "init", "-q", "-b", "main")
-    base = commit(repo, {SRC: BASE_SRC, TEST: BASE_TEST}, "base")
+    base = commit(
+        repo, run_kw.pop("base_files", {SRC: BASE_SRC, TEST: BASE_TEST}), "base"
+    )
     head = commit(repo, head_files, "slice")
     said: list[str] = []
     decl = run_kw.pop("decl", declaration.Declaration(name="fictional", base=base))
@@ -113,6 +115,41 @@ def test_finding_a_a_new_test_that_passes_on_the_base_sends_the_slice_back(tmp_p
     )
     assert said[0].splitlines()[0] == first  # what the command prints first
     assert "PASSED on base and not marked (HARD" in report
+
+
+HELPER_BASE = {
+    SRC: BASE_SRC,
+    TEST: "from fakepkg import double\n\nWANT = 4\n\n\ndef _want():\n    return WANT\n\n\n"
+    "def test_double():\n    assert double(2) == _want()\n",
+}
+
+
+@pytest.mark.parametrize(
+    ("edit", "name"),
+    [
+        ("def _want():\n    return WANT\n", "_want"),  # a helper's body
+        ("WANT = 4\n", "WANT"),  # a module-level name
+    ],
+)
+def test_finding_a_a_test_whose_helper_or_name_changed_counts_as_changed(
+    tmp_path, edit, name
+):
+    """The test's own body is untouched; what it reads changed, and it still passes on the base."""
+    new = {
+        "_want": "def _want():\n    return WANT + 0\n",
+        "WANT": "WANT = 2 + 2\n",
+    }[name]
+    head_test = HELPER_BASE[TEST].replace(edit, new)
+    assert head_test != HELPER_BASE[TEST]
+    code, first, report, _ = scenario(
+        tmp_path, {TEST: head_test}, base_files=HELPER_BASE
+    )
+    assert code == prereview.SEND_BACK_CODE
+    assert first.startswith(
+        "SEND BACK: (a) 1 new or changed test(s) pass on base's code"
+    )
+    assert "test_double" in first
+    assert "via _want" in report  # a changed module name reaches the test by its helper
 
 
 def test_finding_a_a_changed_test_that_passes_on_the_base_sends_it_back_too(tmp_path):
