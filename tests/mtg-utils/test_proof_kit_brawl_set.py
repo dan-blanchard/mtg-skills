@@ -362,6 +362,65 @@ def test_a_brawl_set_that_fails_is_skipped_and_never_fails_the_run(
     assert not (root / "diff-brawl-N1-K9.txt").exists()
 
 
+def _brawl_run(tmp_path, monkeypatch, shim):
+    """A run over the precon sets and a Brawl set whose tuning step is ``shim(cmd)``."""
+    root = tmp_path / "score"
+    _precon_dirs(root, "brawl")
+    for s in kit_score.SETS:
+        (root / f"misses-{s}-N1.json").write_text("{}")
+    said: list[str] = []
+    run = kit_score.Run(root, REPO, "quick", "K9", "HEAD", "N1", say=said.append)
+    _fake_run(tmp_path, monkeypatch, run, [])
+    ok = kit_score.subprocess.run
+
+    def fake(cmd, *a, **kw):
+        if cmd[0] != sys.executable and str(cmd[-2]) == "brawl":
+            return shim(cmd)
+        return ok(cmd, *a, **kw)
+
+    monkeypatch.setattr(kit_score.subprocess, "run", fake)
+    return root, run, said
+
+
+def _precon_diffs_and_skip(root, run, said):
+    assert run._steps() == 0
+    for s in kit_score.SETS:
+        assert (root / f"diff-{s}-N1-K9.txt").is_file()
+    assert any(ln.startswith("brawl: skipped:") for ln in said[-15:])
+
+
+def _writes_nothing(cmd):
+    return subprocess.CompletedProcess(cmd, 0, "", "")
+
+
+def test_a_brawl_step_that_exits_0_and_writes_nothing_is_skipped(tmp_path, monkeypatch):
+    root, run, said = _brawl_run(tmp_path, monkeypatch, _writes_nothing)
+    _precon_diffs_and_skip(root, run, said)
+    assert not (root / "misses-brawl-K9.json").exists()
+
+
+def test_a_stale_brawl_misses_file_is_never_taken_for_this_runs(tmp_path, monkeypatch):
+    root, run, said = _brawl_run(tmp_path, monkeypatch, _writes_nothing)
+    (root / "roots" / "brawl" / "misses.json").write_text('{"old": {}}')
+    _precon_diffs_and_skip(root, run, said)
+    assert not (root / "misses-brawl-K9.json").exists()
+
+
+def test_a_brawl_diff_that_raises_is_skipped(tmp_path, monkeypatch):
+    def writes(cmd):
+        Path(cmd[-3], "misses.json").write_text("{}")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    root, run, said = _brawl_run(tmp_path, monkeypatch, writes)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("diff boom")
+
+    monkeypatch.setattr(kit_score.kit_brawl, "diff_lines", boom)
+    _precon_diffs_and_skip(root, run, said)
+    assert any("diff boom" in ln for ln in said[-15:])
+
+
 def test_the_end_of_a_run_says_every_sets_total_and_floor_in_its_last_lines(
     tmp_path, monkeypatch
 ):
@@ -474,7 +533,7 @@ def test_a_precon_diff_file_ends_with_the_floor_line(tmp_path):
         (root / f"misses-25-{tag}.json").write_text(json.dumps(misses))
     (root / "scorecards-25-K9.json").write_text(json.dumps({"d": _rows(1.0)}))
     diff = root / "diff-25-N1-K9.txt"
-    # an older base run with no scorecards: "before: not recorded"
+    # an older base run with no scorecards: "base run not recorded"
     summary = run._diff("25", diff)
     lines = diff.read_text().splitlines()
     assert (

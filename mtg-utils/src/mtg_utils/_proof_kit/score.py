@@ -329,6 +329,7 @@ class Run:
             log = self.root / f"misses-{s}-{self.tag}.log"
             for stale in ("scorecards", "skipped"):  # a shim's files: this run's only
                 shutil.rmtree(sroot / stale, ignore_errors=True)
+            (sroot / "misses.json").unlink(missing_ok=True)  # never an earlier run's
             with log.open("w") as fh:
                 try:
                     rc = self._tune(s, fh, sroot, mu, env)
@@ -346,12 +347,20 @@ class Run:
                     continue
                 self.say(f"misses {s} failed\n{_tail(log, 20)}")
                 return 1
-            shutil.copy(
-                sroot / "misses.json", self.root / f"misses-{s}-{self.tag}.json"
-            )
-            (self.root / f"scorecards-{s}-{self.tag}.json").write_text(
-                json.dumps(kit_brawl.read_scorecards(sroot))
-            )
+            try:
+                shutil.copy(
+                    sroot / "misses.json", self.root / f"misses-{s}-{self.tag}.json"
+                )
+                (self.root / f"scorecards-{s}-{self.tag}.json").write_text(
+                    json.dumps(kit_brawl.read_scorecards(sroot))
+                )
+            except Exception as exc:
+                if s != BRAWL:
+                    raise
+                skipped_brawl = f"its outputs: {type(exc).__name__}: {exc}"
+                self.say(f"brawl set failed: skipped ({skipped_brawl})")
+                self._drop_brawl()
+                continue
             self.say(f"### misses {s} done {_now()}")
         if self.kind == "full":
 
@@ -395,7 +404,13 @@ class Run:
         summary: list[str] = []
         for s in self.sets:
             diff = self.root / f"diff-{s}-{self.base}-{self.tag}.txt"
-            summary += self._diff(s, diff)
+            try:
+                summary += self._diff(s, diff)
+            except Exception as exc:
+                if s != BRAWL:
+                    raise
+                skipped_brawl = f"its diff: {type(exc).__name__}: {exc}"
+                continue
             if self.kind == "full" and s in self.required:
                 sb = (self.root / f"sb-{s}-{self.tag}.txt").read_text().splitlines()
                 for i, ln in enumerate(sb, 1):
@@ -409,6 +424,16 @@ class Run:
         for ln in summary:  # the last lines of the log: the gate tails them
             self.say(ln)
         return 0
+
+    def _drop_brawl(self) -> None:
+        """The Brawl set leaves the run: files it began are removed, so no later step
+        reads half of them."""
+        self.sets = tuple(x for x in self.sets if x != BRAWL)
+        for name in (
+            f"misses-{BRAWL}-{self.tag}.json",
+            f"scorecards-{BRAWL}-{self.tag}.json",
+        ):
+            (self.root / name).unlink(missing_ok=True)
 
     def _tune(
         self, s: str, fh: IO[str], sroot: Path, mu: Path, env: dict[str, str]
