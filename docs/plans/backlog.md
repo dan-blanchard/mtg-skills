@@ -6,6 +6,16 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The tap events' follow-ups** (2026-12-19, the count of taps; ADR-0070's amendment "the count
+  of taps"). (1) Control-change Auras (Tractor Beam, Kitnap): their `ChangeController` is read by
+  no family. (2) Three parse gaps for the correction layer (`misparsed_shapes` with a
+  `retirement_canary`): Snaremaster Sprite's "it" with no object; Aurelia's Fury's "each creature
+  dealt damage this way" typed as all creatures; Topplegeist's and Reservoir Kraken's side
+  (`ScopedPlayer`, any opponent). (3) Juvenile Mist Dragon's "for each opponent" is typed as a
+  target player (reads one board). (4) The worth of a tap event (plan value). (5) Noncreature taps
+  and opposing noncreature arrivals. (6) Granted taps (Web-Shooters). (7) An Aura's lock with no
+  tap of its own (Watery Grasp) and the statics that keep a group down (Meekstone, Intruder Alarm):
+  whether the permanent is tapped is not recorded.
 - **Two leave words no played card reaches** (2026-12-18, the blink events' integration).
   Since the count of blinks reads every blink of your own permanents and every self-return to
   hand, `families.A_BLINK` ("a blink (no number yet)") and `families.BACK_TO_HAND` carry 0 rows
