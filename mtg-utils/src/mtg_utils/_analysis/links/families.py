@@ -646,7 +646,9 @@ def _boost_read(
     (stated, the owner's decisions 29 and 30), the unsized links' words beside,
     the counters placed, INFO, in their own unit, never added (an anthem places
     none), and an Equipment's equips' mana that had a use, spent (negative),
-    stated, in the mana family's unit, never added (slice B3)."""
+    stated, in the mana family's unit, never added (slice B3), and a one-turn
+    boost's three trick events (slice B4): creatures removed, your creatures kept, the
+    opponent's life points, stated, never added."""
     got = bi.boosted(card, board)
     trick = tr.tricks(card, board)
     status = trick.status or None
@@ -974,7 +976,7 @@ FAMILIES: tuple[Family, ...] = (
         ),
         label="boosts",
         built=lambda card, _side: bo.card_boost_links(card),
-        # every link is counted (slices B1, B2, B3): +1/+1 counters, statics on a
+        # every link is counted (slices B1, B2, B3; B4: one-turn pumps sized by the trick number): +1/+1 counters, statics on a
         # group of yours and on an Aura's or Equipment's creature sized (an
         # equip reads its statics' worth, the card counting it once), each other
         # link read 0 with its word
