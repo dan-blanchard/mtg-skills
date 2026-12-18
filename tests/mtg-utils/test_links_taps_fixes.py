@@ -143,3 +143,22 @@ def test_a_defending_player_is_one_board_by_hand_on_commander():
     over every opponent's board (0.2968) no longer."""
     got = _parts("Aetherstorm Roc", BOARDS[2])
     assert got.tapped == pytest.approx(0.2356, abs=TOL)
+
+
+def test_a_stun_counter_on_a_target_that_is_already_tapped_is_unsized_with_that_word():
+    """Cryogen Relic puts a stun counter on "up to one target TAPPED creature" (CR
+    122.1d: one kept-down step IF a tapped target exists): the link carries the
+    side, the type and the narrowing, and the part is 0 with the true word."""
+    (link,) = [lk for lk in _links("Cryogen Relic") if lk.verb == tp.KEEPS_DOWN]
+    assert (link.kept_by, link.kept, link.side, link.types, link.narrowed) == (
+        tp.STUN,
+        1,
+        "either",
+        ("Creature",),
+        ("Tapped",),
+    )
+    for board in BOARDS:
+        got = _parts("Cryogen Relic", board)
+        assert (got.tapped, got.kept, got.entered) == (0.0, 0.0, 0.0)
+        assert ta.TARGET_TAPPED in {word for word, _verb in got.left}
+        assert ta.UNTAPPED_UNREAD not in {word for word, _verb in got.left}

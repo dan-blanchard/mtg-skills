@@ -73,6 +73,7 @@ from mtg_utils._analysis.links.taps import (
     ATTACHED,
     ENTERS_TAPPED,
     KEEPS_DOWN,
+    STUN,
     TAP,
     WHILE_CONTROLLED,
     TapLink,
@@ -111,6 +112,11 @@ NO_ARRIVAL_INPUT = "unsized: opposing noncreature arrivals (no input)"
 OWN_ENTRY_TAPPED = "unsized: permanents of yours made to enter tapped"
 #: A stun counter or lock with no tap, a skipped step, a group's static.
 UNTAPPED_UNREAD = "unsized: whether the permanent is tapped is not recorded"
+#: A stun counter on a target that must already be tapped (Cryogen Relic).
+TARGET_TAPPED = (
+    "unsized: the target must already be tapped (how many opposing creatures are "
+    "tapped is not recorded)"
+)
 #: A tap in an ability the card hands out (an Equipment's creature's).
 GRANTED = "unsized: a tap in an ability the card grants (its uses are not read)"
 
@@ -142,6 +148,7 @@ WORDS: tuple[str, ...] = (
     NO_ARRIVAL_INPUT,
     OWN_ENTRY_TAPPED,
     UNTAPPED_UNREAD,
+    TARGET_TAPPED,
     GRANTED,
     AS_ONE,
     X_TARGETS,
@@ -150,6 +157,9 @@ WORDS: tuple[str, ...] = (
     ONE_STEP_FLOOR,
     COUNTED_ONCE,
 )
+
+#: ``deaths._narrowing``'s token of a "tapped" target.
+TAPPED = "Tapped"
 
 MEASURED = "measured"
 STATED = "stated"
@@ -209,6 +219,8 @@ def _picks(link: TapLink) -> int:
 def zero_word(card: dict, link: TapLink, board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.verb == KEEPS_DOWN:
+        if link.kept_by == STUN and TAPPED in link.narrowed:
+            return TARGET_TAPPED
         if link.kept_by != ATTACHED:
             return UNTAPPED_UNREAD
         if link.stolen:
@@ -427,6 +439,7 @@ __all__ = [
     "STOLEN",
     "SYMMETRIC",
     "TARGET_PLAYER",
+    "TARGET_TAPPED",
     "UNREAD_OBJECT",
     "UNREAD_SIDE",
     "UNTAPPED_UNREAD",

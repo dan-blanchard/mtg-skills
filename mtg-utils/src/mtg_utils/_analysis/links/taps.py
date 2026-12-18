@@ -525,6 +525,12 @@ def _kept_links(
         target = tag_of(getattr(node, "target", None))
         # a stun counter on the card itself is its own drawback (out)
         if stun and target not in _IT | {"Ref", "SelfRef"}:
+            obj = getattr(node, "target", None)
+            facts = (
+                _object_facts(tree, unit, obj, group=False)
+                if tag_of(obj) == "Typed"
+                else {"who": "one"}
+            )
             out.append(
                 replace(
                     base,
@@ -532,7 +538,7 @@ def _kept_links(
                     verb=KEEPS_DOWN,
                     kept=fixed_count(getattr(node, "count", None), up_to=False),
                     kept_by=STUN,
-                    who="one",
+                    **facts,
                 )
             )
         elif tag == "SkipNextStep" and skipped_step(node) == _UNTAP_STEP:
