@@ -33,7 +33,10 @@ def _sized(name: str, board) -> bi.Part:
 
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
-    [(LIMITED, 5.8824, 2.6323), (COMMANDER, 5.8575, 2.7022)],
+    [
+        (LIMITED, 5.8824, 2.6323),
+        (COMMANDER, 4.926, 2.2725),
+    ],  # repinned: hold's level (slice H)
 )
 def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
     board, hand, events
@@ -54,7 +57,10 @@ def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
 
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
-    [(LIMITED, 1.1869, 0.5638), (COMMANDER, 1.1941, 0.5704)],
+    [
+        (LIMITED, 1.1869, 0.5638),
+        (COMMANDER, 0.8089, 0.3864),
+    ],  # repinned: hold's level (slice H)
 )
 def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
     board, hand, events
@@ -74,7 +80,10 @@ def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
 
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
-    [(LIMITED, 0.5757, 0.2241), (COMMANDER, 0.5935, 0.2430)],
+    [
+        (LIMITED, 0.5757, 0.2241),
+        (COMMANDER, 0.4991, 0.20432),
+    ],  # repinned: hold's level (slice H)
 )
 def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events):
     """Thalia's Lieutenant: "When this creature enters, put a +1/+1 counter on each
@@ -90,7 +99,9 @@ def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events)
     assert bi.NO_CROSSING in got.words
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 3.7967), (COMMANDER, 3.8699)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 3.7967), (COMMANDER, 3.0533)]
+)  # repinned: hold's level (slice H)
 def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mix(
     board, hand
 ):
@@ -101,7 +112,9 @@ def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mi
     assert _between(part.value, hand)
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 3.2408), (COMMANDER, 2.9328)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 3.2408), (COMMANDER, 2.2295)]
+)  # repinned: hold's level (slice H)
 def test_a_creature_entering_with_counters_moves_its_own_body_up_its_bands(board, hand):
     """Gruul Spellbreaker: riot read as its counter (G210): a 3/3 entering with a
     +1/+1 counter, P+T 6 -> 8, medium to large at each arrival turn's stocks; its
@@ -133,7 +146,9 @@ def test_a_card_that_keeps_its_counters_is_sized_as_before():
     assert not got.words
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 5.4012), (COMMANDER, 6.1038)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 5.4012), (COMMANDER, 4.640)]
+)  # repinned: hold's level (slice H)
 def test_a_repeating_self_grower_crosses_each_band_once(board, hand):
     """Warden of the Grove: a 2/2 with a counter at each of your end steps: the
     first crosses small to medium, the second medium to large, the rest nothing

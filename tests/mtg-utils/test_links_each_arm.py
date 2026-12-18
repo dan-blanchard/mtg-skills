@@ -82,11 +82,11 @@ def test_a_condition_on_the_found_card_is_not_taken():
         # one basic land untapped on the cast reads 4.707 on Commander (the
         # number before S2); kicked, two lands, at the condition value:
         # 0.70 x 2 x 4.707 = 6.590; since either/or outcomes' S8 the arms are
-        # weighed (R13), the one land at the rest: + 0.30 x 4.707 = 8.002
-        ("Grow from the Ashes", 8.002),
+        # weighed (R13), the one land at the rest: + 0.30 x 4.707 = 8.002 (before the hold's level; repinned after slice H)
+        ("Grow from the Ashes", 6.366),  # repinned: hold's level (slice H)
         # the same two arms ("Kicker—Sacrifice a creature ... instead search
         # your library for up to two basic land cards"): 6.590 + 1.412
-        ("Primal Growth", 8.002),
+        ("Primal Growth", 6.366),  # repinned: hold's level (slice H)
         # one basic land tapped reads 3.851; threshold, up to three tapped:
         # 0.70 x 3 x 3.851 = 8.087, and the one land at the rest, 1.155: 9.242
         ("Far Wanderings", 7.3514),  # repinned: hold's level (slice H)

@@ -265,12 +265,22 @@ def test_item_2_a_return_of_the_card_itself_is_priced_and_goes_off_once():
         # from the turn after it arrives) read as p / (1 + p) (the owner's G88):
         # 0.3793 uses, at the worth of one repeating use taken flat from the first
         # build (0.2461 over its halved 0.2477 uses, 0.9934): 0.3769. Main 0.4922.
-        ("Angel of Condemnation", "theirs", 0.36, 0.395),
+        (
+            "Angel of Condemnation",
+            "theirs",
+            0.255,
+            0.280,
+        ),  # repinned: hold's level (slice H)
         # "{T}, Exert this creature: It deals 1 damage to target creature." p is
         # the PLAIN tap ability's rate (a creature's tap, the exert left out of the
         # use kind: G88, which rate), p / (1 + p): 0.5271 uses x 0.7164 = 0.3776;
         # main 0.3627 (one use).
-        ("Fervent Paincaster", "theirs", 0.36, 0.395),
+        (
+            "Fervent Paincaster",
+            "theirs",
+            0.274,
+            0.300,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_item_2_movers_read_on_commander(name, read, low, high):

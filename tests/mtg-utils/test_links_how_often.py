@@ -500,7 +500,11 @@ def test_a_removal_in_the_other_arm_leaves_the_ability_repeating(board):
     once = sum(w for _t, w in once_after(1, board, "creature", 1))
     code_reads_today = _out(1, board, "creature", 1) + once
     assert code_reads_today == pytest.approx(
-        {"limited": 3.2010, "brawl": 3.1414, "commander": 2.6870}[
+        {
+            "limited": 3.2010,
+            "brawl": 2.863,
+            "commander": 2.448,
+        }[  # repinned: hold's level (slice H)
             board.name
         ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,

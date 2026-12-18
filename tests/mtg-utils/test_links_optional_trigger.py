@@ -439,14 +439,14 @@ def test_known_wrong_yennetts_cast_has_no_parity_constraint():
         (
             "Sword of Fire and Ice",
             "gained",
-            (0.5688, 0.43773, 0.6990),
+            (0.5688, 0.3614, 0.5772),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # its 2 damage, main's reading at its rate (0.5773 / 0.3729 / 0.8979)
         # x 0.70, under once (0.4192 / 0.3383 / 0.6594)
         (
             "Sword of Fire and Ice",
             "theirs",
-            (0.4041, 0.23393, 0.6285),
+            (0.4041, 0.19315, 0.519),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "Whenever equipped creature attacks, you may search your library for
         # a basic land card, put it onto the battlefield tapped, then
@@ -455,7 +455,7 @@ def test_known_wrong_yennetts_cast_has_no_parity_constraint():
         (
             "Sword of the Animist",
             "mana",
-            (2.8214, 2.2178, 4.1644),
+            (2.8214, 2.066, 3.879),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "Whenever equipped creature dies, draw two cards." Counted once
         # already (no measured rate for a dying equipped creature): 0.8806 /
@@ -463,7 +463,7 @@ def test_known_wrong_yennetts_cast_has_no_parity_constraint():
         (
             "Skullclamp",
             "gained",
-            (1.6731, 1.6431, 1.6920),
+            (1.6731, 1.561, 1.6076),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

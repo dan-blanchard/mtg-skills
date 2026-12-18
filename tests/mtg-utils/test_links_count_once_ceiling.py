@@ -184,7 +184,7 @@ def test_a_loyalty_sacrifice_for_mana_is_priced_by_the_creatures(board):
     condition, no ceiling. A loyalty ability each turn out (CR 606.3) fed
     half the creatures that arrive (the mana number's reading of a sacrifice
     for mana): 3 x 0.56 x 0.5 x 1.7960 = 1.5086 on limited (it read the
-    smaller of 0.70 x that and once, 1.0560); on Commander 4.4029 (it read
+    smaller of 0.70 x that and once, 1.0560); on Commander 4.4029 (before the hold's level; repinned after slice H) (it read
     once, 1.7508)."""
     rep = 3 * board.arrivals * 0.5 * _out(5, board, "planeswalker")
     card = test_card("Thomil, the Destroyer")
@@ -193,7 +193,11 @@ def test_a_loyalty_sacrifice_for_mana_is_priced_by_the_creatures(board):
     assert not link.conditional
     assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
     assert mana_made(card, board) == pytest.approx(
-        {"limited": 1.5086, "brawl": 1.7142, "commander": 4.4029}[
+        {
+            "limited": 1.5086,
+            "brawl": 1.219,
+            "commander": 3.130,
+        }[  # repinned: hold's level (slice H)
             board.name
         ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
@@ -277,7 +281,11 @@ def test_a_gated_step_trigger_whose_rate_is_above_once(board):
     turns out, above it: once stands."""
     once = DELIVERED * COND * sum(w for _t, w in once_after(3, board, "other", 1))
     assert once == pytest.approx(
-        {"limited": 0.4002, "brawl": 0.3937, "commander": 0.4382}[
+        {
+            "limited": 0.4002,
+            "brawl": 0.325,
+            "commander": 0.362,
+        }[  # repinned: hold's level (slice H)
             board.name
         ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
@@ -502,7 +510,7 @@ def test_a_blight_is_not_this_ruling(board):
     once = COND * sum(w for _t, w in once_after(2, board, "creature", 1))
     assert once == pytest.approx(
         COND
-        * {"limited": 0.5921, "brawl": 0.6769, "commander": 0.6417}[
+        * {"limited": 0.5921, "brawl": 0.5693, "commander": 0.5396}[
             board.name
         ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
@@ -545,13 +553,17 @@ def test_a_one_shot_creature_cost_is_priced_too(board):
     a cost all the same (costs part one, item 2: "whether the ability is
     one-shot or repeating"): no condition, the kill timed at the measured
     level, 0.915 x the timed take (1.0) x 0.7298 = 0.6678 on limited (it read
-    0.70 x that, 0.4675); 0.7868 on Commander (0.5507)."""
+    0.70 x that, 0.4675); 0.7868 (before the hold's level; repinned after slice H) on Commander (0.5507)."""
     card = test_card("Cavalier of Night")
     takes = board.timed_takes((("theirs", board.players("theirs")),), 1.0, 1, out=True)
     hand = board.kill_level * takes * cast_by(5, board, "creature")
     assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
     assert impact(card, board, "theirs")[0] == pytest.approx(
-        {"limited": 0.6678, "brawl": 0.69115, "commander": 0.7868}[
+        {
+            "limited": 0.6678,
+            "brawl": 0.468,
+            "commander": 0.533,
+        }[  # repinned: hold's level (slice H)
             board.name
         ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,

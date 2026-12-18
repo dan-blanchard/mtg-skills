@@ -85,7 +85,7 @@ def test_a_granted_activated_ability_on_its_holder_is_its_controllers_own():
         ("Hibernation Sliver", BRAWL, 0.0),
         ("Hibernation Sliver", COMMANDER, 0.0),
         # Predatory Urge ({3}{G} Aura): the bite alone, its uses on the board
-        # (0.5101 / 0.5643 / 0.6240) times the timed kill level 0.915; the
+        # (0.5101 / 0.5643 / 0.6240 (before the hold's level; repinned after slice H)) times the timed kill level 0.915; the
         # holder's own damage no longer adds as much again. Was 0.9334 /
         # 1.0327 / 1.1419.
         ("Predatory Urge", LIMITED, 0.5101 * 0.915),
@@ -94,7 +94,11 @@ def test_a_granted_activated_ability_on_its_holder_is_its_controllers_own():
             BRAWL,
             0.367716,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Predatory Urge", COMMANDER, 0.6240 * 0.915),
+        (
+            "Predatory Urge",
+            COMMANDER,
+            0.4418,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
     ids=_id,
 )
@@ -160,13 +164,17 @@ def test_a_permanent_you_own_is_yours_everywhere(name):
     [
         # Get Out ({U}{U} instant) on your own side: no longer a single-target
         # creature removal spell, so it arrives as an instant or sorcery of mana
-        # value 2 (0.7823 / 0.8131 / 0.8672 of seen copies cast; was 0.7891 /
+        # value 2 (0.7823 / 0.8131 / 0.8672 (before the hold's level; repinned after slice H) of seen copies cast; was 0.7891 /
         # 0.8034 / 0.8650), each use returning one creature or enchantment of
         # yours (per use 1.6897 / 1.5767 / 1.6821, unchanged). Was 1.3333 /
         # 1.2667 / 1.4550; theirs was 1.1647 / 1.1430 / 1.4830 and is 0.
         (LIMITED, 0.7823, 1.6897),
-        (BRAWL, 0.7772, 1.5767),  # repinned: Brawl length 8.225 (slice L)
-        (COMMANDER, 0.8672, 1.6821),
+        (
+            BRAWL,
+            0.6132,
+            1.5767,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+        (COMMANDER, 0.684, 1.6821),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )
@@ -207,13 +215,16 @@ def test_paroxysm_destroys_the_creature_it_enchants():
     [
         # Paroxysm ({1}{R} Aura): one take (an Aura goes with the creature it
         # takes), in the share of seen copies of a 2-mana permanent cast
-        # (0.8300 / 0.8533 / 0.8773, Yoke of the Damned's), at the timed kill
+        # (0.8300 / 0.8533 / 0.8773 (before the hold's level; repinned after slice H), Yoke of the Damned's), at the timed kill
         # level 0.915 on their side, times the one condition value 0.70 (the
         # owner's ruling ONE-VALUE: "If that card is a land card"). Was 0 on
         # both sides; it now counts toward the removal row on every board.
         (LIMITED, 0.8300),
-        (BRAWL, 0.8404),  # repinned: Brawl length 8.225 (slice L)
-        (COMMANDER, 0.8773),
+        (
+            BRAWL,
+            0.7828,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+        (COMMANDER, 0.817),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )
@@ -274,13 +285,17 @@ def test_fix_4_lluwen(board):
         # your own creature (item 2's reading of "you own"): theirs 0.6610 /
         # 0.6740 / 0.7697 -> 0, out of `exile_removal` and the removal row. On
         # your own side it now arrives as an instant of mana value 4, no
-        # creature removal spell (0.7380 / 0.7667 / 0.8416 of seen copies (9.115 turns; repinned after slice L)
+        # creature removal spell (0.7380 / 0.7667 / 0.8416 (before the hold's level; repinned after slice H) of seen copies (9.115 turns; repinned after slice L)
         # cast; was 0.7478 / 0.7626 / 0.8413), each use taking one creature of
         # yours (per use 0.9341 / 0.8716 / 0.8850, unchanged). Was 0.6985 /
         # 0.6647 / 0.7445.
         (LIMITED, 0.7380, 0.9341),
-        (BRAWL, 0.7157, 0.8716),  # repinned: Brawl length 8.225 (slice L)
-        (COMMANDER, 0.8416, 0.8850),
+        (
+            BRAWL,
+            0.5233,
+            0.8716,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+        (COMMANDER, 0.6153, 0.8850),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )

@@ -104,7 +104,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Blind Zealot",
             "theirs",
-            (0.3631, 0.3188, 0.5823),
+            (0.3631, 0.2424, 0.4427),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Necrite: "Whenever this creature attacks and isn't blocked, you may
         # sacrifice it. If you do, destroy target creature defending player
@@ -112,7 +112,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Necrite",
             "theirs",
-            (0.3631, 0.3188, 0.5823),
+            (0.3631, 0.2424, 0.4427),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Goblin Grenadiers: "Whenever this creature attacks and isn't blocked, you
         # may sacrifice it. If you do, destroy target creature and target land."
@@ -455,9 +455,13 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
     creatures (``Board.untapped_others``). Its cast trigger's uses
     (1.7872 / 2.1293 / 1.7986, the number's intermediate) times that share,
     weighted by them (0.4581 / 0.3771 / 0.4163), one card delivered 0.95:
-    0.7778, 0.7628, 0.7113 (main: 0.5794, 0.6008, 0.6111, the count-once
+    0.7778, 0.7628, 0.7113 (before the hold's level; repinned after slice H) (main: 0.5794, 0.6008, 0.6111, the count-once
     ceiling at 0.70)."""
-    hand = (0.7778, 0.70662, 0.7113)  # repinned: Brawl length 8.225 (slice L)
+    hand = (
+        0.7778,
+        0.594,
+        0.598,
+    )  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
     assert _value(
         "Raff, Weatherlight Stalwart", "gained", BOARD_NAMES[board]
     ) == pytest.approx(hand[board], rel=WITHIN)

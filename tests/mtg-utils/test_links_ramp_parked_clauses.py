@@ -98,13 +98,15 @@ def test_a_parked_counted_add_counts_once_as_the_card_arrives(board):
     mana symbol in the milled card's mana cost, add one mana of that color."
     A count the board does not carry (:data:`UNCOUNTED`), so the link counts
     once (``unpriced``: "an amount counted off the board"), as each seen copy
-    arrives: 0.8340 on Commander. It read 0."""
+    arrives: 0.8340 (before the hold's level; repinned after slice H) on Commander. It read 0."""
     card = test_card("Charmed Pendant")
     (link,) = card_mana_links(card)
     assert (link.amount, link.counted, link.tap) == (None, True, True)
     hand = UNCOUNTED * _cast_once(4, board, "rock")
     if board is COMMANDER:
-        assert hand == pytest.approx(0.8340, rel=WITHIN)
+        assert hand == pytest.approx(
+            0.645, rel=WITHIN
+        )  # repinned: hold's level (slice H)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -167,7 +169,7 @@ def test_a_parked_treasure_count_is_counted(board):
     result. Reckless Endeavor deals damage equal to that result to each
     creature. Then create a number of Treasure tokens equal to the other
     result." A count the board does not carry: one Treasure a cast
-    (:data:`UNCOUNTED`), in the share of games each seen copy is cast: 0.7880
+    (:data:`UNCOUNTED`), in the share of games each seen copy is cast: 0.7880 (before the hold's level; repinned after slice H)
     on Commander. It read 0."""
     card = test_card("Reckless Endeavor")
     (link,) = card_mana_links(card)
@@ -179,7 +181,9 @@ def test_a_parked_treasure_count_is_counted(board):
     )
     hand = UNCOUNTED * _cast_once(7, board, "spell")
     if board is COMMANDER:
-        assert hand == pytest.approx(0.7880, rel=WITHIN)
+        assert hand == pytest.approx(
+            0.6446, rel=WITHIN
+        )  # repinned: hold's level (slice H)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 

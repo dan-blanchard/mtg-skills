@@ -386,30 +386,75 @@ def test_the_kind_is_read_by_structure(name, which):
 #: hand (``impact/cost-number-2/hand2.py``); each a two-sided range.
 _HAND = [
     ("Ruby Medallion", "yours", LIMITED, 0.9661),
-    ("Ruby Medallion", "yours", COMMANDER, 1.2624),
-    ("Lodestone Golem", "tax_yours", COMMANDER, -1.8653),
-    ("Lodestone Golem", "tax_theirs", COMMANDER, 7.6723),
-    ("Thalia, Guardian of Thraben", "tax_yours", COMMANDER, -0.9952),
+    ("Ruby Medallion", "yours", COMMANDER, 1.176),  # repinned: hold's level (slice H)
+    (
+        "Lodestone Golem",
+        "tax_yours",
+        COMMANDER,
+        -1.324,
+    ),  # repinned: hold's level (slice H)
+    (
+        "Lodestone Golem",
+        "tax_theirs",
+        COMMANDER,
+        5.446,
+    ),  # repinned: hold's level (slice H)
+    (
+        "Thalia, Guardian of Thraben",
+        "tax_yours",
+        COMMANDER,
+        -0.837,
+    ),  # repinned: hold's level (slice H)
     ("Thalia, Guardian of Thraben", "tax_yours", LIMITED, -1.0042),
-    ("Sphere of Resistance", "tax_yours", COMMANDER, -3.5725),
+    (
+        "Sphere of Resistance",
+        "tax_yours",
+        COMMANDER,
+        -3.328,
+    ),  # repinned: hold's level (slice H)
     (
         "Sphere of Resistance",
         "tax_theirs",
         BRAWL,
-        3.5043,
+        3.264,  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
-    ("Highspire Bell-Ringer", "yours", COMMANDER, 0.7361),
-    ("Goblin Warchief", "yours", COMMANDER, 0.7361),
-    ("Helm of Awakening", "yours", COMMANDER, 3.0688),
-    ("Helm of Awakening", "theirs", COMMANDER, -11.0137),
-    ("Grand Arbiter Augustin IV", "tax_theirs", COMMANDER, 8.4362),
+    (
+        "Highspire Bell-Ringer",
+        "yours",
+        COMMANDER,
+        0.5596,
+    ),  # repinned: hold's level (slice H)
+    ("Goblin Warchief", "yours", COMMANDER, 0.5596),  # repinned: hold's level (slice H)
+    (
+        "Helm of Awakening",
+        "yours",
+        COMMANDER,
+        2.858,
+    ),  # repinned: hold's level (slice H)
+    (
+        "Helm of Awakening",
+        "theirs",
+        COMMANDER,
+        -10.258,
+    ),  # repinned: hold's level (slice H)
+    (
+        "Grand Arbiter Augustin IV",
+        "tax_theirs",
+        COMMANDER,
+        5.988,
+    ),  # repinned: hold's level (slice H)
     (
         "Grand Arbiter Augustin IV",
         "tax_theirs",
         BRAWL,
-        2.7295,
+        1.938,  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
-    ("Grand Arbiter Augustin IV", "yours", COMMANDER, 1.4225),
+    (
+        "Grand Arbiter Augustin IV",
+        "yours",
+        COMMANDER,
+        1.010,
+    ),  # repinned: hold's level (slice H)
     ("Racers' Scoreboard", "yours", LIMITED, 1.1216),
 ]
 

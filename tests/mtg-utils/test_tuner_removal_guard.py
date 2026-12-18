@@ -166,9 +166,20 @@ ONE_EACH = (
     "Beast Within",
 )
 
-# Three sweepers, Murder and Tragic Slip: on Commander's board just at the floor,
-# by less than one removal card's worth (the row's card room is one).
-AT_FLOOR = ("Damn", "Wrath of God", "Day of Judgment", "Murder", "Tragic Slip")
+# Four sweepers, Murder, Tragic Slip and Terminate: on Commander's board just at the
+# floor, by less than one removal card's worth (the row's card room is one). Before
+# the hold's level (slice H) three sweepers, Murder and Tragic Slip did that (3.76 to
+# 3.79 events); they now read 2.78, so Toxic Deluge and Terminate were added
+# (3.7676 events, seven cards, the row's minimum seven).
+AT_FLOOR = (  # LOGIC CHANGED: hold's level (slice H)
+    "Damn",
+    "Wrath of God",
+    "Day of Judgment",
+    "Murder",
+    "Tragic Slip",
+    "Toxic Deluge",
+    "Terminate",
+)
 
 
 def _at_floor():
@@ -272,7 +283,10 @@ def test_a_deck_under_the_floor_ends_no_lower_than_it_started(monkeypatch):
         "upgrade_cards": ["Murder"],
     }
     assert _run(guard=False, **alone) == [("Murder", "Path to Exile")]
-    assert _run(**alone) == []
+    # LOGIC CHANGED: hold's level (slice H): Path to Exile reads 0.1244 events to
+    # Murder's 0.1181 now (it was a hair under), so the upgrade lowers nothing and
+    # the guard lets it through
+    assert _run(**alone) == [("Murder", "Path to Exile")]
     filled = {
         **alone,
         "classes": [*classes, _junk("Junk Slot")],
@@ -337,6 +351,11 @@ def test_an_over_full_wipe_row_trims_no_sweeper_under_the_floor(monkeypatch):
             "Shock",
             "Boseiju, Who Endures",
             "Otawara, Soaring City",
+            # LOGIC CHANGED: hold's level (slice H): the eighteen read twenty
+            # cards short of the row's minimum (min 20, 18 held), so Terminate and
+            # Cyclonic Rift were added (min 18, 20 held, 3.408 events without Damn)
+            "Terminate",
+            "Cyclonic Rift",
         )
     ]
     budgets = _rows(classes)

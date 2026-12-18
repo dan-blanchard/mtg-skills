@@ -335,18 +335,18 @@ def test_item_1_fire_prophecy_draws_its_card_with_no_condition():
     your hand on the bottom of your library. If you do, draw a card.": a spell's
     one card, spare cards always there to give up on the cast it is counted on.
     Commander: main 0.144 cards = 0.70 x 0.206; with no condition 0.144 / 0.70 =
-    0.2057 (the move +0.062)."""
+    0.2057 (before the hold's level; repinned after slice H) (the move +0.062)."""
     got = cards_gained(test_card("Fire Prophecy"), BOARDS["commander"])
-    assert abs(got - 0.2057) < WITHIN
+    assert abs(got - 0.162) < WITHIN  # repinned: hold's level (slice H)
 
 
 def test_item_1_the_fire_nation_drill_destroys_with_no_condition():
     """ "When The Fire Nation Drill enters, you may tap it. When you do, destroy
     target creature with power 4 or less.": the tap of the card itself is a
     {T}, always payable as it enters. Commander, theirs: main 0.534 = 0.70 x
-    0.7629; with no condition 0.534 / 0.70 = 0.763 (the move +0.229)."""
+    0.7629; with no condition 0.534 / 0.70 = 0.763 (before the hold's level; repinned after slice H) (the move +0.229)."""
     got = impact(test_card("The Fire Nation Drill"), BOARDS["commander"], "theirs")[0]
-    assert abs(got - 0.763) < WITHIN
+    assert abs(got - 0.590) < WITHIN  # repinned: hold's level (slice H)
 
 
 def test_item_1_elektras_bite_is_paid_in_life():
@@ -363,13 +363,13 @@ def test_item_1_elektras_bite_is_paid_in_life():
         # "When The Balrog of Moria dies, you may exile it. When you do, for each
         # opponent, exile up to one target creature that player controls.": the
         # card itself in its graveyard, always there to give up as the trigger
-        # resolves (G81); main read the condition value, 1.454 = 0.70 x 2.077 on
-        # Commander (theirs), now 1.454 / 0.70 = 2.077
-        ("The Balrog of Moria", "theirs", 2.077),
+        # resolves (G81); main read the condition value, 1.454 = 0.70 x 2.077 (before the hold's level; repinned after slice H) on
+        # Commander (theirs), now 1.454 / 0.70 = 2.077 (before the hold's level; repinned after slice H)
+        ("The Balrog of Moria", "theirs", 1.145),  # repinned: hold's level (slice H)
         # "When this creature dies, you may exile this card. When you do, return
         # target creature card from your graveyard to your hand.": main 0.404 /
-        # 0.70 = 0.577 cards on Commander
-        ("Doombot Harbinger", "gained", 0.577),
+        # 0.70 = 0.577 (before the hold's level; repinned after slice H) cards on Commander
+        ("Doombot Harbinger", "gained", 0.439),  # repinned: hold's level (slice H)
     ],
 )
 def test_g81_the_card_itself_exiled_from_a_graveyard_is_a_cost(name, move, value):
@@ -393,9 +393,9 @@ def test_g81_an_unless_instructions_own_action_is_no_cost():
     your hand. Otherwise, exile this card." — Controvert): phase writes the
     exile "unless you pay"; it happens where the payment is declined (CR
     118.12a), so the return waits on the mana alone, not priced on a trigger:
-    main's 0.560 cards on Commander, not 0.800."""
+    main's 0.560 (before the hold's level; repinned after slice H) cards on Commander, not 0.800."""
     got = cards_gained(test_card("Controvert"), BOARDS["commander"])
-    assert abs(got - 0.560) < WITHIN
+    assert abs(got - 0.409) < WITHIN  # repinned: hold's level (slice H)
 
 
 # ── item 2: G62's view ────────────────────────────────────────────────────────
@@ -458,14 +458,19 @@ def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
         # to one of your opponents. If you do, draw two cards.": nothing of yours
         # given up, but it needs a Curse attached to you, which no input
         # measures, so it counts once (G84, G72's reason: row L2j). Main 0.808 =
-        # 0.70 x 1.154 on Commander; free and once: 0.808 / 0.70 = 1.154
+        # 0.70 x 1.154 (before the hold's level; repinned after slice H) on Commander; free and once: 0.808 / 0.70 = 1.154
         # (limited 0.608 / 0.70 = 0.868, Brawl 0.824 / 0.70 = 1.178)
-        ("Lynde, Cheerful Tormentor", "commander", 1.154, "gained"),
+        (
+            "Lynde, Cheerful Tormentor",
+            "commander",
+            0.819,
+            "gained",
+        ),  # repinned: hold's level (slice H)
         ("Lynde, Cheerful Tormentor", "limited", 0.868, "gained"),
         (
             "Lynde, Cheerful Tormentor",
             "brawl",
-            1.1107,
+            0.788,  # repinned: hold's level (slice H)
             "gained",
         ),  # repinned: Brawl length 8.225 (slice L)
         # "At the beginning of each upkeep, you may transform Aang (...) If you
@@ -474,21 +479,41 @@ def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
         ("Avatar Aang // Aang, Master of Elements", "commander", 3.796, "gained"),
         # "Whenever King Macar becomes untapped, you may exile target creature.
         # If you do, create a Gold token.": a creature of anyone's exiled. Main
-        # 0.618 / 0.70 = 0.883 mana on Commander.
-        ("King Macar, the Gold-Cursed", "commander", 0.883, "mana"),
+        # 0.618 / 0.70 = 0.883 (before the hold's level; repinned after slice H) mana on Commander.
+        (
+            "King Macar, the Gold-Cursed",
+            "commander",
+            0.627,
+            "mana",
+        ),  # repinned: hold's level (slice H)
         # "At the beginning of each player's first main phase, that player may put
         # a +1/+1 counter on this creature. If they do, they add {C} for each
-        # counter on it.": a counter on the card itself. Main 0.499 / 0.70 = 0.713.
-        ("Cheering Crowd", "commander", 0.713, "mana"),
+        # counter on it.": a counter on the card itself. Main 0.499 / 0.70 = 0.713 (before the hold's level; repinned after slice H).
+        (
+            "Cheering Crowd",
+            "commander",
+            0.599,
+            "mana",
+        ),  # repinned: hold's level (slice H)
         # "Whenever you cast an instant or sorcery spell, you may put a charge
         # counter on this artifact. If you do, this artifact deals damage equal
         # to the number of charge counters on it to any target.": main 0.511 /
-        # 0.70 = 0.730 opposing creatures on Commander.
-        ("Sphinx-Bone Wand", "commander", 0.730, "theirs"),
+        # 0.70 = 0.730 (before the hold's level; repinned after slice H) opposing creatures on Commander.
+        (
+            "Sphinx-Bone Wand",
+            "commander",
+            0.575,
+            "theirs",
+        ),  # repinned: hold's level (slice H)
         # "When this creature enters, you may reveal X black cards in your hand.
         # If you do, target creature gets -X/-X until end of turn.": a reveal
-        # gives nothing up. Main 0.566 / 0.70 = 0.8086 opposing creatures.
-        ("Nightshade Assassin", "commander", 0.8086, "theirs"),
+        # gives nothing up. Main 0.566 / 0.70 = 0.8086 (before the hold's level; repinned after slice H) opposing creatures.
+        (
+            "Nightshade Assassin",
+            "commander",
+            0.574,
+            "theirs",
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_item_2_six_movers_read_their_free_choice_whole(name, board, value, move):
@@ -505,9 +530,9 @@ def test_item_2_a_give_up_still_reads_the_condition_value():
     """ "you may blight 2. If you do, you draw a card and lose 1 life."
     (Blighted Blackthorn): blight gives up -1/-1 counters on a creature you
     control (CR 701.68a), which no input measures: the draw stays conditional,
-    main's 0.572 cards on Commander, not the 0.817 a free option reads."""
+    main's 0.572 (before the hold's level; repinned after slice H) cards on Commander, not the 0.817 a free option reads."""
     got = cards_gained(test_card("Blighted Blackthorn"), BOARDS["commander"])
-    assert abs(got - 0.572) < WITHIN
+    assert abs(got - 0.387) < WITHIN  # repinned: hold's level (slice H)
 
 
 # ── item 3: the rows ──────────────────────────────────────────────────────────
@@ -518,13 +543,13 @@ def test_item_2_a_give_up_still_reads_the_condition_value():
     [
         # "At the beginning of combat on your turn, you may have target creature
         # you control get +2/+0 and gain haste until end of turn. If you do,
-        # sacrifice it at the beginning of the next end step.": main's 0.629 of
+        # sacrifice it at the beginning of the next end step.": main's 0.629 (before the hold's level; repinned after slice H) of
         # your creatures on Commander, which the owner's ruling G62 names
-        ("Hazoret's Favor", 0.629),
+        ("Hazoret's Favor", 0.519),  # repinned: hold's level (slice H)
         # "At the beginning of your upkeep, you may have target creature you
         # control get +X/+X until end of turn (...) If you do, sacrifice that
-        # creature at the beginning of the next end step.": main's 0.604
-        ("Junkyo Bell", 0.604),
+        # creature at the beginning of the next end step.": main's 0.604 (before the hold's level; repinned after slice H)
+        ("Junkyo Bell", 0.467),  # repinned: hold's level (slice H)
     ],
 )
 def test_item_3_the_free_option_reads_by_the_record_not_by_l64(name, value):
@@ -553,10 +578,10 @@ def test_g82_curse_of_chaos_draws_on_your_share_from_spare_cards():
     """ "Whenever a player attacks enchanted player with one or more creatures,
     that attacking player may discard a card. If the player does, they draw a
     card." (Curse of Chaos): on your share your own discard, priced from your
-    spare cards (G82), no condition. Commander: main 0.144 = 0.70 x 0.2057;
-    priced, 0.144 / 0.70 = 0.2057 (the move +0.062)."""
+    spare cards (G82), no condition. Commander: main 0.144 = 0.70 x 0.2057 (before the hold's level; repinned after slice H);
+    priced, 0.144 / 0.70 = 0.2057 (before the hold's level; repinned after slice H) (the move +0.062)."""
     got = cards_gained(test_card("Curse of Chaos"), BOARDS["commander"])
-    assert abs(got - 0.2057) < WITHIN
+    assert abs(got - 0.170) < WITHIN  # repinned: hold's level (slice H)
 
 
 # ── G84: a free option that needs an object of yours no input measures ───────
@@ -565,7 +590,7 @@ def test_g82_curse_of_chaos_draws_on_your_share_from_spare_cards():
 def test_g84_the_hold_is_what_keeps_lynde_to_one_use():
     """Row L2j (the coordinator's G84, under the owner's delegation, by G72's
     reason): Lynde, Cheerful Tormentor's free option needs a Curse attached to
-    you, which no input measures, so its upkeep draw counts once (1.154 cards
+    you, which no input measures, so its upkeep draw counts once (1.154 (before the hold's level; repinned after slice H) cards
     on Commander). The row alone puts the count-once word on its draw: built
     with the row removed, the draw carries no such word and would read every
     upkeep (3.220). Its predicate reads the option's own structure (an
@@ -591,4 +616,4 @@ def test_g84_the_hold_is_what_keeps_lynde_to_one_use():
     assert all(legacy.R6 in w for w in held)
     assert not any(legacy.R6 in w for w in free)
     got = cards_gained(test_card("Lynde, Cheerful Tormentor"), BOARDS["commander"])
-    assert abs(got - 1.154) < WITHIN
+    assert abs(got - 0.819) < WITHIN  # repinned: hold's level (slice H)

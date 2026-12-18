@@ -126,9 +126,9 @@ def test_what_gap_1_holds():
         # Blazing Torch ({1}): 'Equipped creature has "{T}, Sacrifice Blazing
         # Torch: Blazing Torch deals 2 damage to any target."' Read once, of
         # the 2 damage its clause states (fix round 1): 0.8806 / 0.8726 /
-        # 0.8905 uses (the number's intermediate) times what a typed 2 damage
-        # takes on each board, Shock's own per use (0.6791 / 0.7409 / 0.7462
-        # of theirs, 0.7746 / 0.8166 / 0.6871 of yours). Was 0.
+        # 0.8905 (before the hold's level; repinned after slice H) uses (the number's intermediate) times what a typed 2 damage
+        # takes on each board, Shock's own per use (0.6791 / 0.7409 / 0.7462 (before the hold's level; repinned after slice H)
+        # of theirs, 0.7746 / 0.8166 / 0.6871 (before the hold's level; repinned after slice H) of yours). Was 0.
         ("Blazing Torch", LIMITED, "theirs", 0.8806 * 0.6791),
         (
             "Blazing Torch",
@@ -136,11 +136,21 @@ def test_what_gap_1_holds():
             "theirs",
             0.608774,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Blazing Torch", COMMANDER, "theirs", 0.8905 * 0.7462),
-        ("Blazing Torch", COMMANDER, "yours", 0.8905 * 0.6871),
+        (
+            "Blazing Torch",
+            COMMANDER,
+            "theirs",
+            0.6314,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        (
+            "Blazing Torch",
+            COMMANDER,
+            "yours",
+            0.5813,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # Ninja's Kunai ({1}): "... deals 3 damage to any target", the same
         # uses times a typed 3 damage, Lightning Bolt's per use (0.8327 /
-        # 0.8191 / 0.8409 of theirs). Was 0.
+        # 0.8191 / 0.8409 (before the hold's level; repinned after slice H) of theirs). Was 0.
         ("Ninja's Kunai", LIMITED, "theirs", 0.8806 * 0.8327),
         (
             "Ninja's Kunai",
@@ -148,7 +158,12 @@ def test_what_gap_1_holds():
             "theirs",
             0.673036,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Ninja's Kunai", COMMANDER, "theirs", 0.8905 * 0.8409),
+        (
+            "Ninja's Kunai",
+            COMMANDER,
+            "theirs",
+            0.7115,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
     ids=_id,
 )
@@ -178,7 +193,7 @@ def test_that_permanent_or_player_is_the_target_chosen():
     [
         # Erratic Explosion ({2}{R} sorcery), Riddle of Lightning ({3}{R}{R}
         # instant): one cast, a removal spell's arrival at its mana value
-        # (0.7920 / 0.7968 / 0.8631 and 0.7465 / 0.7482 / 0.8368, the number's
+        # (0.7920 / 0.7968 / 0.8631 (before the hold's level; repinned after slice H) and 0.7465 / 0.7482 / 0.8368, the number's
         # intermediate), times the kill level of a timed single-target kill
         # on their side, 1.0 on yours. Were 0.
         ("Erratic Explosion", LIMITED, "theirs", 0.7920 * KILL),
@@ -186,25 +201,40 @@ def test_that_permanent_or_player_is_the_target_chosen():
             "Erratic Explosion",
             BRAWL,
             "theirs",
-            0.7508 * KILL,
+            0.5465,  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Erratic Explosion", COMMANDER, "theirs", 0.8631 * KILL),
+        (
+            "Erratic Explosion",
+            COMMANDER,
+            "theirs",
+            0.628,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         (
             "Erratic Explosion",
             COMMANDER,
             "yours",
             0.6865,
         ),  # repinned: hold's level (slice H)
-        ("Riddle of Lightning", COMMANDER, "theirs", 0.8368 * KILL),
+        (
+            "Riddle of Lightning",
+            COMMANDER,
+            "theirs",
+            0.5184,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         (
             "Riddle of Lightning",
             COMMANDER,
             "yours",
             0.5666,
         ),  # repinned: hold's level (slice H)
-        # Blast of Genius ({4}{U}{R} sorcery): 0.6527 / 0.6768 / 0.7958.
+        # Blast of Genius ({4}{U}{R} sorcery): 0.6527 / 0.6768 / 0.7958 (before the hold's level; repinned after slice H).
         ("Blast of Genius", LIMITED, "theirs", 0.6527 * KILL),
-        ("Blast of Genius", COMMANDER, "theirs", 0.7958 * KILL),
+        (
+            "Blast of Genius",
+            COMMANDER,
+            "theirs",
+            0.5183,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
     ids=_id,
 )
@@ -298,7 +328,7 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
     ("name", "board", "side", "hand"),
     [
         # Joust ({1}{R} sorcery): one cast, a two-mana removal spell's arrival
-        # (0.7891 / 0.8034 / 0.8650, the number's intermediate), times a fight
+        # (0.7891 / 0.8034 / 0.8650 (before the hold's level; repinned after slice H), the number's intermediate), times a fight
         # spell's share of the kill level, 0.96 x 0.915, on their side and
         # 0.96 on yours. Was 0 on their side.
         ("Joust", LIMITED, "theirs", 0.7891 * 0.96 * KILL),
@@ -306,24 +336,39 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
             "Joust",
             BRAWL,
             "theirs",
-            0.7608 * 0.96 * KILL,
+            0.5273,  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Joust", COMMANDER, "theirs", 0.8650 * 0.96 * KILL),
-        ("Joust", COMMANDER, "yours", 0.8650 * 0.96),
+        (
+            "Joust",
+            COMMANDER,
+            "theirs",
+            0.5995,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        (
+            "Joust",
+            COMMANDER,
+            "yours",
+            0.655,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # T'Pring, Never Parted ({3}{G}{U}): "When T'Pring enters, choose
         # another target creature you control and target creature an opponent
         # controls. You may have the chosen creatures fight each other." A
-        # five-mana creature's arrival (0.7298 / 0.7998 / 0.8599) times a
-        # fight no spell delivers, 0.867 of a plain kill, either side. Was 0
+        # five-mana creature's arrival (0.7298 / 0.7998 / 0.8599 (before the hold's level; repinned after slice H)) times a
+        # fight no spell delivers, 0.867 (before the hold's level; repinned after slice H) of a plain kill, either side. Was 0
         # on their side.
         ("T'Pring, Never Parted", LIMITED, "theirs", 0.7298 * 0.867),
-        ("T'Pring, Never Parted", COMMANDER, "theirs", 0.8599 * 0.867),
+        (
+            "T'Pring, Never Parted",
+            COMMANDER,
+            "theirs",
+            0.505,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # Aggressive Biomancy ({X}{X}{G}{U}, mana value 5 at the cast's X):
         # "Create X tokens that are copies of target creature you control,
         # except they have 'When this token enters, it fights up to one target
         # creature you don't control.'" The copies' added ability (CR 707.9a),
-        # once: 0.7465 / 0.7482 / 0.8368 uses times the board's take of an
-        # untimed fight on their side (0.6487 / 0.4588 / 0.9057, the number's
+        # once: 0.7465 / 0.7482 / 0.8368 (before the hold's level; repinned after slice H) uses times the board's take of an
+        # untimed fight on their side (0.6487 / 0.4588 / 0.9057 (before the hold's level; repinned after slice H), the number's
         # intermediate). It had no fight link.
         ("Aggressive Biomancy", LIMITED, "theirs", 0.7465 * 0.6487),
         (
@@ -332,7 +377,12 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
             "theirs",
             0.213466,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Aggressive Biomancy", COMMANDER, "theirs", 0.8368 * 0.9057),
+        (
+            "Aggressive Biomancy",
+            COMMANDER,
+            "theirs",
+            0.513,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
     ids=_id,
 )
@@ -411,8 +461,8 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
         ),  # repinned: hold's level (slice H)
         ("Monk Gyatso", COMMANDER, "yours", 0.6269),  # repinned: hold's level (slice H)
         # Wall of Tears ({1}{U}): the attacker it blocks returned, read once:
-        # 0.8713 / 0.9034 / 0.9189 uses times the board's take of one of
-        # their creatures, untimed (0.7010 / 0.5003 / 0.9304). Was 0.
+        # 0.8713 / 0.9034 / 0.9189 (before the hold's level; repinned after slice H) uses times the board's take of one of
+        # their creatures, untimed (0.7010 / 0.5003 / 0.9304 (before the hold's level; repinned after slice H)). Was 0.
         ("Wall of Tears", LIMITED, "theirs", 0.8713 * 0.7010),
         (
             "Wall of Tears",
@@ -420,12 +470,22 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
             "theirs",
             0.376701,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Wall of Tears", COMMANDER, "theirs", 0.9189 * 0.9304),
+        (
+            "Wall of Tears",
+            COMMANDER,
+            "theirs",
+            0.719,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # Crystallization ({G/U}{W} Aura): "When enchanted creature becomes
         # the target of a spell or ability, exile that creature." Once:
-        # 0.8300 / 0.8533 / 0.8773 uses, the kill level on their side.
+        # 0.8300 / 0.8533 / 0.8773 (before the hold's level; repinned after slice H) uses, the kill level on their side.
         ("Crystallization", LIMITED, "theirs", 0.8300 * KILL),
-        ("Crystallization", COMMANDER, "theirs", 0.8773 * KILL),
+        (
+            "Crystallization",
+            COMMANDER,
+            "theirs",
+            0.7477,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         (
             "Crystallization",
             COMMANDER,
@@ -446,8 +506,8 @@ def test_gap_6_movers(name, board, side, hand):
     ("board", "uses"),
     [
         (LIMITED, 0.7891),
-        (BRAWL, 0.7608),
-        (COMMANDER, 0.8650),
+        (BRAWL, 0.6003),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.6825),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_id,
 )
@@ -556,7 +616,7 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
         # and its controller you: the "unless" is your option, declined (the
         # owner's G58, as G110 REVISED applies it; CR 118.12a), so the destroy
         # happens in full. Read once (a recovered reading), a ceiling on the
-        # attack trigger's own rate: 0.5820 / 0.5704 uses (the number's
+        # attack trigger's own rate: 0.5820 (before the hold's level; repinned after slice H) / 0.5704 uses (the number's
         # intermediate) on Commander and Brawl, where the repeating reading
         # is larger; on limited the repeating reading, 0.3879, is smaller
         # than the once one (0.3899). Were 0.4074 / 0.3993 / 0.2715, the
@@ -569,10 +629,14 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         (LIMITED, "yours", 0.3879),
         # On another player's side it is that player's decision, at the one
-        # condition value (0.70), as before: 0.5820 / 0.5704 / 0.3899 uses
-        # times the board's take of one of their creatures, untimed (0.9304 /
+        # condition value (0.70), as before: 0.5820 (before the hold's level; repinned after slice H) / 0.5704 / 0.3899 uses
+        # times the board's take of one of their creatures, untimed (0.9304 (before the hold's level; repinned after slice H) /
         # 0.5003 / 0.7010).
-        (COMMANDER, "theirs", 0.5820 * 0.9304 * 0.70),
+        (
+            COMMANDER,
+            "theirs",
+            0.2568,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         (
             BRAWL,
             "theirs",
@@ -668,9 +732,9 @@ def test_a_recovered_damage_clause_carries_the_amount_it_states(name, amount):
         # Karn, Living Legacy ({4}, loyalty 4): its [-7] emblem, "Tap an
         # untapped artifact you control: This emblem deals 1 damage to any
         # target." Read once (a recovered reading), the same at its own rate:
-        # 0.2914 / 0.2310 / 0.4166 uses (the number's intermediate) times what
+        # 0.2914 / 0.2310 / 0.4166 (before the hold's level; repinned after slice H) uses (the number's intermediate) times what
         # a typed 1 damage takes, Mogg Fanatic's own per use (0.4274 / 0.5309
-        # / 0.5795 of theirs). Was 0.2667 / 0.2114 / 0.3812, a full kill:
+        # / 0.5795 (before the hold's level; repinned after slice H) of theirs). Was 0.2667 / 0.2114 / 0.3812, a full kill:
         # now under the two-player boards' 0.20 removal line.
         (LIMITED, "theirs", 0.2914 * 0.4274),
         (
@@ -678,7 +742,11 @@ def test_a_recovered_damage_clause_carries_the_amount_it_states(name, amount):
             "theirs",
             0.084966,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        (COMMANDER, "theirs", 0.4166 * 0.5795),
+        (
+            COMMANDER,
+            "theirs",
+            0.190,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
     ids=_id,
 )

@@ -103,7 +103,7 @@ def test_another_players_parked_discard_is_no_card_of_yours():
     ("name", "board", "hand"),
     [
         # three cards drawn, one taken, one filtered at a quarter: 2.25 of the
-        # 3 a use main read (main 1.3066 / 1.9700 / 1.6227, the uses and the
+        # 3 a use main read (main 1.3066 / 1.9700 / 1.6227 (before the hold's level; repinned after slice H), the uses and the
         # delivered share the number's own)
         ("Soldevi Sage", "limited", 1.3066 * 2.25 / 3),
         (
@@ -111,17 +111,25 @@ def test_another_players_parked_discard_is_no_card_of_yours():
             "brawl",
             1.159021,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Soldevi Sage", "commander", 1.6227 * 2.25 / 3),
-        # main 2.2961 / 2.3803 / 2.4769
+        (
+            "Soldevi Sage",
+            "commander",
+            1.0235,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # main 2.2961 / 2.3803 / 2.4769 (before the hold's level; repinned after slice H)
         ("Casting of Bones", "limited", 2.2961 * 2.25 / 3),
         (
             "Casting of Bones",
             "brawl",
             1.437352,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Casting of Bones", "commander", 2.4769 * 2.25 / 3),
+        (
+            "Casting of Bones",
+            "commander",
+            1.534,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # its two {T} abilities are alternatives, the better taken: main's
-        # second, 2 - 1 + 0.25 = 1.25 a use (0.5180 / 0.7429 / 0.6392), now
+        # second, 2 - 1 + 0.25 = 1.25 a use (0.5180 / 0.7429 / 0.6392 (before the hold's level; repinned after slice H)), now
         # 2 - 2 + 0.5 = 0.5, the better still
         ("Krovikan Sorcerer", "limited", 0.5180 * 0.5 / 1.25),
         (
@@ -129,7 +137,11 @@ def test_another_players_parked_discard_is_no_card_of_yours():
             "brawl",
             0.205447,  # (a hand product at 9.115 turns; repinned from the code after slice L)  ; repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Krovikan Sorcerer", "commander", 0.6392 * 0.5 / 1.25),
+        (
+            "Krovikan Sorcerer",
+            "commander",
+            0.1944,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
 def test_fix_1_numbers(name, board, hand):
@@ -171,8 +183,8 @@ def test_a_creatures_combat_trigger_carries_none():
     [
         # the animation's uses over a game, its use-rate table at {2} on the
         # card's own stay from the turn after it arrives (CR 302.6; 0.6566 /
-        # 0.7998 / 0.9690, the number's own profile), times a creature's
-        # combat damage to a player (0.42 x 0.75 = 0.315), x 0.95 delivered,
+        # 0.7998 / 0.9690 (before the hold's level; repinned after slice H), the number's own profile), times a creature's
+        # combat damage to a player (0.42 x 0.75 = 0.315 (before the hold's level; repinned after slice H)), x 0.95 delivered,
         # a loot's 0.25 a use (main 0.1913 / 0.1984 / 0.2064, one use: L2i)
         ("Izzet Keyrune", "limited", 0.6566 * 0.315 * 0.95 * 0.25),
         (
@@ -180,7 +192,11 @@ def test_a_creatures_combat_trigger_carries_none():
             "brawl",
             0.042815,  # repinned: hold's level (slice H)
         ),  # (a hand product at 9.115 turns; repinned from the code after slice L) repinned: Brawl length 8.225 (slice L)
-        ("Izzet Keyrune", "commander", 0.9690 * 0.315 * 0.95 * 0.25),
+        (
+            "Izzet Keyrune",
+            "commander",
+            0.060,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # "Whenever this land attacks, you may discard a card. If you do, draw
         # a card.": {1}{B}{R} animations (0.5209 / 0.8059 / 0.9780) x the
         # attack rate 0.42 x 0.95 x a rummage's 0.25 (main 0.2371 / 0.3016 /
@@ -305,13 +321,16 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         # play now carries the payment's wait past the "look" clause (the
         # carry of record fixes, part five, fix 5; mana paid as a trigger
         # resolves keeps the one condition value): main x 0.70 (0.1616 /
-        # 0.3186 / 0.3141, one use, DRAW L2d)
+        # 0.3186 / 0.3141 (before the hold's level; repinned after slice H), one use, DRAW L2d)
         ("limited", 0.1616 * 0.70),
         (
             "brawl",
             0.116148,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("commander", 0.3141 * 0.70),
+        (
+            "commander",
+            0.1386,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
 def test_intets_play_waits_on_its_payment(board, hand):
@@ -452,14 +471,18 @@ _ESCAPED = 1 - 0.30 * 0.75
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        # three cards a use (main 2.1034 / 2.1851 / 2.3986): 3 - 0.225
+        # three cards a use (main 2.1034 / 2.1851 / 2.3986 (before the hold's level; repinned after slice H)): 3 - 0.225
         ("Timeline Inquiry", "limited", 2.1034 * (2 + _ESCAPED) / 3),
         (
             "Timeline Inquiry",
             "brawl",
-            2.0397 * (2 + _ESCAPED) / 3,
+            1.3794,  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Timeline Inquiry", "commander", 2.3986 * (2 + _ESCAPED) / 3),
+        (
+            "Timeline Inquiry",
+            "commander",
+            1.622,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # declined (fix round 2): three cards drawn less a loot's discard, 1
         # taken less 0.25 for the card filtered, on every use: main x 2.25 / 3
         ("Waterbending Lesson", "limited", 2.1034 * 2.25 / 3),
@@ -468,15 +491,23 @@ _ESCAPED = 1 - 0.30 * 0.75
             "brawl",
             1.118429,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Waterbending Lesson", "commander", 2.3986 * 2.25 / 3),
-        # one card a use (main 0.7491 / 0.8011 / 0.8390)
+        (
+            "Waterbending Lesson",
+            "commander",
+            1.3152,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # one card a use (main 0.7491 / 0.8011 / 0.8390 (before the hold's level; repinned after slice H))
         ("Katara, Seeking Revenge", "limited", 0.7491 * _ESCAPED),
         (
             "Katara, Seeking Revenge",
             "brawl",
-            0.7743 * _ESCAPED,
+            0.426,  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Katara, Seeking Revenge", "commander", 0.8390 * _ESCAPED),
+        (
+            "Katara, Seeking Revenge",
+            "commander",
+            0.4615,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # held (fix round 2): main's reading, one use with no discard read
         # (DRAW L2d), never below the loot with the escape never met
         # (0.6581 / 0.7698 / 0.6756)

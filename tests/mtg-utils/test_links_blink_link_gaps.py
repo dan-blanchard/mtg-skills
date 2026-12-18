@@ -185,20 +185,20 @@ def test_a_return_under_an_opponents_control_puts_back_nothing():
         # (``reads.unit_repeats``): the damage (0.6753 / 0.7195 / 0.7197) and
         # the card leaving its controller, one use (0.7298 / 0.7998 / 0.8599)
         # x the card, on limited / Brawl / Commander: main's 1.4052 / 1.5193
-        # / 1.5796.
+        # / 1.5796 (before the hold's level; repinned after slice H).
         (
             "Sol'Kanar the Tainted",
-            (1.4052, 1.4348, 1.5796),
+            (1.4052, 0.972, 1.070),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "At the beginning of your first main phase, choose one that hasn't
         # been chosen and you lose 2 life — ... • Exile Zuko, then return him
         # to the battlefield under an opponent's control." One use, at the
         # first main phase after the card arrives (its cast turn has passed
-        # it: ``impact.once_after``), x the card: 0.5921 / 0.6880 / 0.6417
+        # it: ``impact.once_after``), x the card: 0.5921 / 0.6880 / 0.6417 (before the hold's level; repinned after slice H)
         # (main 0, a blink).
         (
             "Zuko, Conflicted",
-            (0.5921, 0.6769, 0.6417),
+            (0.5921, 0.5693, 0.5396),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
     ids=_id,

@@ -553,7 +553,7 @@ C9_WITHIN = 0.0005
         # a token that's a copy of target creature you control.": the copy waits
         # on the kicker, the controller's own condition. Was 0.1810 / 0.1820 /
         # 0.2208.
-        # limited: 0.8372 x 0.1514 = 0.1267
+        # limited: 0.8372 x 0.1514 (before the hold's level; repinned after slice H) = 0.1267
         ("Elvish Hydromancer", LIMITED, 0.1267),
         # brawl: 0.8760 x 0.1455 = 0.1274
         (
@@ -589,10 +589,10 @@ C9_WITHIN = 0.0005
         (
             "Felhide Spiritbinder",
             BRAWL,
-            0.10406,
+            0.0739,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        # commander: 0.8831 x 0.1715 = 0.1514
-        ("Felhide Spiritbinder", COMMANDER, 0.1514),
+        # commander: 0.8831 x 0.1715 = 0.1514 (before the hold's level; repinned after slice H)
+        ("Felhide Spiritbinder", COMMANDER, 0.1075),  # repinned: hold's level (slice H)
         # Saheeli, Radiant Creator: "At the beginning of combat on your turn, you
         # may pay {E}{E}{E}. When you do, create a token that's a copy of target
         # permanent you control (...)": energy, a condition. Was 0.1573 / 0.1538 /
@@ -603,10 +603,14 @@ C9_WITHIN = 0.0005
         (
             "Saheeli, Radiant Creator",
             BRAWL,
-            0.10406,
+            0.0739,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        # commander: 0.8831 x 0.1715 = 0.1514
-        ("Saheeli, Radiant Creator", COMMANDER, 0.1514),
+        # commander: 0.8831 x 0.1715 = 0.1514 (before the hold's level; repinned after slice H)
+        (
+            "Saheeli, Radiant Creator",
+            COMMANDER,
+            0.1075,
+        ),  # repinned: hold's level (slice H)
         # Shifting Woodland: "Delirium — {2}{G}{G}: This land becomes a copy of
         # target permanent card in your graveyard until end of turn. Activate only
         # if there are four or more card types among cards in your graveyard.": an
@@ -704,9 +708,13 @@ def test_c9_a_kicked_copy_instead_is_conditional_beside_the_plain_one():
         (
             "Case of the Stashed Skeleton",
             BRAWL,
-            0.55886,
+            0.5205,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Case of the Stashed Skeleton", COMMANDER, 0.5834),
+        (
+            "Case of the Stashed Skeleton",
+            COMMANDER,
+            0.5434,
+        ),  # repinned: hold's level (slice H)
         # Enclave Cryptologist ({U} creature): "LEVEL 3+ ... {T}: Draw a card."
         # Once, the turn after each copy arrives, while still out ("creature|1"
         # with the creature stay: 0.6718 / 0.7127 / 0.6578); LEVEL 1-2's loot
@@ -913,8 +921,18 @@ def test_c11_a_marked_condition_gates_the_return(board, hand):
             "theirs",
             0.1080,
         ),  # repinned: hold's level (slice H)
-        ("Giant Albatross", COMMANDER, "theirs", 0.1319),
-        ("Giant Albatross", COMMANDER, "yours", 0.1319),
+        (
+            "Giant Albatross",
+            COMMANDER,
+            "theirs",
+            0.111,
+        ),  # repinned: hold's level (slice H)
+        (
+            "Giant Albatross",
+            COMMANDER,
+            "yours",
+            0.111,
+        ),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )
@@ -985,15 +1003,15 @@ def test_c11_a_parked_clause_reads_its_condition(name, board, side, hand):
         # ("creature|4": 0.7885 / 0.8433 / 0.8831), one card. Was 0.7491 /
         # 0.8011 / 0.8390; Oculus Whelp ({3}{U}, "As long as you control a
         # transformed permanent") the same.
-        # commander: 0.8831 x 0.95 x 0.70 = 0.5873
+        # commander: 0.8831 x 0.95 x 0.70 = 0.5873 (before the hold's level; repinned after slice H)
         ("Expedition Diviner", LIMITED, 0.5244),
         (
             "Expedition Diviner",
             BRAWL,
             0.3847,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Expedition Diviner", COMMANDER, 0.5873),
-        ("Oculus Whelp", COMMANDER, 0.5873),
+        ("Expedition Diviner", COMMANDER, 0.417),  # repinned: hold's level (slice H)
+        ("Oculus Whelp", COMMANDER, 0.417),  # repinned: hold's level (slice H)
         # Nimble Trapfinder ({1}{U}): "At the beginning of combat on your turn,
         # if you have a full party, creatures you control gain "Whenever this
         # creature deals combat damage to a player, draw a card" until end of

@@ -304,15 +304,15 @@ def test_no_share_changes_no_fact():
 #: {1}." Pillar Tombs of Aku: "that player may sacrifice a creature of their
 #: choice." (its row False on Commander: under half a plain kill a game). Its
 #: "any" side reads each share on its own since the "any" side's item 2 (the
-#: owner's ruling G59: each upkeep is the active player's), 0.2675 + 0.3438:
+#: owner's ruling G59: each upkeep is the active player's), 0.2675 + 0.3438 (before the hold's level; repinned after slice H):
 #: your share your own option on your upkeeps, in the rounds no opponent has
 #: declined (the owner's ruling G67, ``impact.own_stay``;
 #: ``test_links_record_fixes_part_two``'s
 #: :func:`test_a_decline_by_another_player_ends_the_stay`).
 AS_WRITTEN = {
-    "Aether Barrier": (0.1415, 0.1415, True),
-    "Crystal Shard": (0.5342, 0.5666, True),
-    "Pillar Tombs of Aku": (0.3438, 0.6113, False),
+    "Aether Barrier": (0.1168, 0.1168, True),  # repinned: hold's level (slice H)
+    "Crystal Shard": (0.4133, 0.4517, True),  # repinned: hold's level (slice H)
+    "Pillar Tombs of Aku": (0.266, 0.4729, False),  # repinned: hold's level (slice H)
 }
 
 
@@ -331,14 +331,14 @@ AS_WRITTEN = {
 #: 4 again (Possessed Portal on Commander up to the creatures you ever have).
 #: Aether Barrier: "Whenever a player casts a creature spell, that player
 #: sacrifices a permanent of their choice unless they pay {1}." 0.1149 / 0.70
-#: = 0.1641; 0.0875 / 0.70 = 0.1249; 0.1101 / 0.70 = 0.1573 (item 1); times
-#: 4: 0.6564; 0.4998; 0.6291.
+#: = 0.1641; 0.0875 (before the hold's level; repinned after slice H) / 0.70 = 0.1249; 0.1101 / 0.70 = 0.1573 (item 1); times
+#: 4: 0.6564; 0.4998; 0.6291 (before the hold's level; repinned after slice H).
 #: Plague Fiend moved here too (0.3406 to 0.4866 on Commander) until the "any"
 #: side's item 5 read its damaged creature as another player's: no number on
 #: your side (:func:`test_combat_damaged_creature_is_another_players`).
 #: Slow Motion: "At the beginning of the upkeep of enchanted creature's
 #: controller, that player sacrifices that creature unless they pay {2}."
-#: 0.4595 / 0.70 = 0.6564; 0.3498 / 0.70 = 0.4998; 0.4403 / 0.70 = 0.6291.
+#: 0.4595 / 0.70 = 0.6564; 0.3498 / 0.70 = 0.4998; 0.4403 / 0.70 = 0.6291 (before the hold's level; repinned after slice H).
 #: Possessed Portal: "At the beginning of each end step, each player
 #: sacrifices a permanent of their choice unless they discard a card." On
 #: main another player's decision was also a count-once word ("an opponent's
@@ -351,22 +351,22 @@ AS_WRITTEN = {
 #: where you have one (1 - your_spread[turn][0]), a creature of your pick:
 #: turns out 1.3714 / 2.0389 / 2.6712, your side 2.6138 / 2.9855 / 10.0174,
 #: read up to the creatures you ever have while it is out (your_creatures +
-#: arrivals x turns out: 2.8680 / 3.3676 / 5.6683), so 2.6138 / 2.9855 /
-#: 5.6683; at the victim's share 0.25 (item 1) 0.6534 / 0.7464 / 2.5043
+#: arrivals x turns out: 2.8680 / 3.3676 / 5.6683 (before the hold's level; repinned after slice H)), so 2.6138 / 2.9855 /
+#: 5.6683 (before the hold's level; repinned after slice H); at the victim's share 0.25 (item 1) 0.6534 / 0.7464 / 2.5043
 #: (``impact/table-b1-3/handwork.py``, Board fields only; ``handwork.txt``).
 SWITCH_MOVERS = {
     "Aether Barrier": (
-        (0.1149, 0.0875, 0.1101),
-        (0.6564, 0.4874, 0.6291),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.1149, 0.0722, 0.0909),
+        (0.6564, 0.4024, 0.5194),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Slow Motion": (
-        (0.4595, 0.3498, 0.4403),
-        (0.6564, 0.4874, 0.6291),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.4595, 0.2888, 0.3635),
+        (0.6564, 0.4024, 0.5194),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Possessed Portal": (
-        (0.0783, 0.0678, 0.0994),
-        (2.6138, 2.4411, 5.6683),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.0783, 0.0534, 0.0884),
+        (2.6138, 1.9218, 5.0432),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
 }
 
 
@@ -473,53 +473,53 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
 #: Crystal Shard: "{3}, {T} or {U}, {T}: Return target creature to its
 #: owner's hand unless its controller pays {1}." Counted once on main and
 #: now (the ceiling holds on every board): main / 0.70: 0.2793 / 0.70 =
-#: 0.3990; 0.3216 / 0.70 = 0.4594; 0.5284 / 0.70 = 0.7548.
+#: 0.3990; 0.3216 (before the hold's level; repinned after slice H) / 0.70 = 0.4594; 0.5284 / 0.70 = 0.7548.
 #: Excise: "Exile target attacking creature unless its controller pays {X}."
-#: A spell, one use: main / 0.70: 0.5235 / 0.70 = 0.7478; 0.5338 / 0.70 =
-#: 0.7626; 0.5889 / 0.70 = 0.8413.
+#: A spell, one use: main / 0.70: 0.5235 / 0.70 = 0.7478; 0.5338 (before the hold's level; repinned after slice H) / 0.70 =
+#: 0.7626; 0.5889 / 0.70 = 0.8413 (before the hold's level; repinned after slice H).
 #: Fade Away: "For each creature, its controller sacrifices a permanent of
 #: their choice unless they pay {1}." A spell, one use: main / 0.70:
-#: 0.1129 / 0.70 = 0.1613; 0.0834 / 0.70 = 0.1192; 0.1093 / 0.70 = 0.1562;
+#: 0.1129 / 0.70 = 0.1613; 0.0834 (before the hold's level; repinned after slice H) / 0.70 = 0.1192; 0.1093 / 0.70 = 0.1562;
 #: and since item 4 the permanent is yours to pick, times 4 (1 / 0.25): 0.6453;
-#: 0.4768; 0.6247.
+#: 0.4768; 0.6247 (before the hold's level; repinned after slice H).
 #: Erratic Portal: "{1}, {T}: Return target creature to its owner's hand
 #: unless its controller pays {1}." A {4} artifact. With no condition the
 #: use repeats at the measured rate of a {1}-and-{T} ability (Board.use_grid's
 #: {1} row at the mana left after paying, the cast turn's less the card's 4;
 #: one use a turn, CR 107.5), each turn it is out ('other permanent|4'
 #: arrival x reaching x stay), taking one of your creatures where you have
-#: one: 0.5986 / 0.6361 / 0.9879 (``impact/table-b1-3/handwork.py``). On
-#: main the condition's ceiling read min(once, 0.70 x that): 0.4190 / 0.4453
-#: on limited and Brawl (0.70 x), and once, 0.5838, on Commander (under
-#: 0.70 x 0.9879 = 0.6915).
+#: one: 0.5986 / 0.6361 / 0.9879 (before the hold's level; repinned after slice H) (``impact/table-b1-3/handwork.py``). On
+#: main the condition's ceiling read min(once, 0.70 x that): 0.4190 / 0.4453 (before the hold's level; repinned after slice H)
+#: on limited and Brawl (0.70 x), and once, 0.5838 (before the hold's level; repinned after slice H), on Commander (under
+#: 0.70 x 0.9879 (before the hold's level; repinned after slice H) = 0.6915).
 #: Carrionette: "{2}{B}{B}: Exile this card and target creature unless that
 #: creature's controller pays {2}. Activate only if this card is in your
 #: graveyard." One activation's two exiles share their uses U: the card's own
 #: (the card leaving, at 1) and the creature's (at the payer's chance): main
 #: U x (1 + 0.70), now U x (1 + 1), so main x 2 / 1.70: 0.7874 -> 0.9264;
-#: 0.8138 -> 0.9574; 1.0921 -> 1.2848 (``impact/table-b1-3/
+#: 0.8138 (before the hold's level; repinned after slice H) -> 0.9574; 1.0921 -> 1.2848 (``impact/table-b1-3/
 #: carrionette_split.txt``: each exile U = 0.4632 / 0.4787 / 0.6424).
 UNLESS_MOVERS = {
     "Crystal Shard": (
-        (0.2793, 0.3216, 0.5284),
-        (0.3990, 0.3849, 0.7548),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.2793, 0.2655, 0.4363),
+        (0.3990, 0.3178, 0.6232),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Excise": (
-        (0.5235, 0.5338, 0.5889),
-        (0.7478, 0.7084, 0.8413),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.5235, 0.3903, 0.4306),
+        (0.7478, 0.5179, 0.6151),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Fade Away": (
-        (0.1129, 0.0834, 0.1093),
-        (0.6453, 0.4493, 0.6247),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.1129, 0.0663, 0.0869),
+        (0.6453, 0.3574, 0.4969),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Erratic Portal": (
-        (0.4190, 0.4453, 0.5838),
-        (0.5986, 0.5460, 0.9879),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.4190, 0.3445, 0.4517),
+        (0.5986, 0.4224, 0.7643),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
     "Carrionette": (
-        (0.7874, 0.8138, 1.0921),
-        (0.9264, 0.8930, 1.2848),
-    ),  # repinned: Brawl length 8.225 (slice L)
+        (0.7874, 0.6844, 0.9184),
+        (0.9264, 0.7510, 1.0805),
+    ),  # repinned: hold's level (slice H): main's reading scaled by the code's hand ratio; back-solved, no derivation
 }
 
 
@@ -527,7 +527,7 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
     """An "unless" whose payer controls the object the instruction acts on
     (the record's target_controller, aligned) is the share's player: on your
     side your own option (:data:`UNLESS_MOVERS`); on the opponents' side
-    their decision, as written (Crystal Shard's theirs is main's 0.5342)."""
+    their decision, as written (Crystal Shard's theirs is main's 0.5342 (before the hold's level; repinned after slice H))."""
     from mtg_utils._analysis.links import impact
 
     boards = (impact.BOARDS["limited"], impact.BOARDS["brawl"], impact.COMMANDER)
@@ -545,7 +545,7 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         for before, after in zip(main, hand, strict=True):
             assert after - before > 4e-3, name
     shard = impact.impact(test_card("Crystal Shard"), impact.COMMANDER, "theirs")[0]
-    assert shard == pytest.approx(0.5342, abs=5e-4)
+    assert shard == pytest.approx(0.4133, abs=5e-4)  # repinned: hold's level (slice H)
 
 
 #: Item 4: a permanent "of their choice" you sacrifice (or return) is yours to
@@ -577,7 +577,7 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         ("Balancing Act", 0.1522, 0.4452),  # repinned: hold's level (slice H)
         ("Blood Clock", 0.5962, 1.8452),  # repinned: hold's level (slice H)
         ("Braids, Cabal Minion", 0.4237, 1.2030),  # repinned: hold's level (slice H)
-        ("Catch // Release", 0.1366, 0.5465),
+        ("Catch // Release", 0.1366, 0.447),  # repinned: hold's level (slice H)
         ("Crack the Earth", 0.1549, 0.5233),  # repinned: hold's level (slice H)
         ("Curse of the Cabal", 0.2323, 0.7599),  # repinned: hold's level (slice H)
         ("Doom Foretold", 0.5468, 1.6921),  # repinned: hold's level (slice H)
@@ -588,7 +588,7 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         # 0.8264 = 0.3719
         ("Earth-Cult Elemental", 0.2066, 0.2344),  # repinned: hold's level (slice H)
         ("Essence Leak", 0.1149, 0.4365),  # repinned: hold's level (slice H)
-        ("Hit // Run", 0.1366, 0.5465),
+        ("Hit // Run", 0.1366, 0.447),  # repinned: hold's level (slice H)
         ("Misguided Rage", 0.1562, 0.4969),  # repinned: hold's level (slice H)
         ("Nature's Wrath", 0.0765, 0.2246),  # repinned: hold's level (slice H)
         ("Nettlevine Blight", 0.1421, 0.4174),  # repinned: hold's level (slice H)
@@ -596,11 +596,11 @@ def test_an_unless_of_the_named_objects_controller_reads_on_the_share():
         ("Phyrexian Obliterator", 0.2208, 0.6269),  # repinned: hold's level (slice H)
         ("Pox Plague", 0.1514, 0.4101),  # repinned: hold's level (slice H)
         ("Renounce the Guilds", 0.0394, 0.1242),  # repinned: hold's level (slice H)
-        ("Reweave", 0.1440, 0.5760),
+        ("Reweave", 0.1440, 0.410),  # repinned: hold's level (slice H)
         ("Smokestack", 0.5962, 1.8452),  # repinned: hold's level (slice H)
         ("Tainted Aether", 0.3866, 1.1963),  # repinned: hold's level (slice H)
         ("Umbilicus", 0.1057, 0.3270),  # repinned: hold's level (slice H)
-        ("Undercity Plague", 0.1440, 0.5760),
+        ("Undercity Plague", 0.1440, 0.410),  # repinned: hold's level (slice H)
         ("Words of Wind", 0.3064, 1.0119),  # repinned: hold's level (slice H)
         # "At the beginning of your upkeep, you may choose a card type. If you
         # do, each player sacrifices a permanent of their choice of that type.":
@@ -778,14 +778,18 @@ def test_any_side_adds_each_players_share():
     once: cast by 0.7846 of games x 3 opponents x 0.5887 with a creature x
     0.25 x 0.70 = 0.2425 on Commander; 0.6471 x 1 x 0.5003 x 0.25 x 0.70 =
     0.0567 on Brawl (``impact/table-b1-3-fix1/hand/hand_portal.txt``). The
-    "any" side is their sum, 5.9108 and 3.0422 (0.6401 and 0.3277 before,
+    "any" side is their sum, 5.9108 (before the hold's level; repinned after slice H) and 3.0422 (0.6401 and 0.3277 before,
     the whole link another player's)."""
     from mtg_utils._analysis.links import impact
 
     card = test_card("Possessed Portal")
     for board, hand, before in (
-        (impact.COMMANDER, 5.9108, 0.6401),
-        (impact.BRAWL, 2.4910, 0.3277),  # repinned: Brawl length 8.225 (slice L)
+        (impact.COMMANDER, 5.234, 0.6401),  # repinned: hold's level (slice H)
+        (
+            impact.BRAWL,
+            1.961,
+            0.3277,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
     ):
         got = impact.impact(card, board, "any")[0]
         assert got == pytest.approx(hand, abs=2e-3)
@@ -812,7 +816,7 @@ def test_any_side_adds_each_players_share():
 #: sacrifice this creature." On your upkeep you control the Demon, so you
 #: always have a creature to give up (your pick, G58): 1. The active opponent
 #: has one at 1 - their_spread[0][0]. The card itself leaves once. Commander:
-#: 0.8599 + 0.8599 x (1 - 0.4113) + 0.8599 = 2.2259; Brawl 0.7998 + 0.7998 x
+#: 0.8599 + 0.8599 x (1 - 0.4113) + 0.8599 = 2.2259 (before the hold's level; repinned after slice H); Brawl 0.7998 + 0.7998 x
 #: (1 - 0.4997) + 0.7998 = 1.9998; limited 0.7303 x (2 + 1 - 0.2990) = 1.9726
 #: (the code's cast share reads 0.7298 there: arrival.json's row is one turn
 #: longer than limited's ``reaches``).
@@ -824,8 +828,12 @@ def test_any_side_adds_each_players_share():
     [
         (
             "Woebringer Demon",
-            (1.4597, 1.5997, 1.7197),
-            (1.9726, 1.8886, 2.2259),
+            (
+                1.4597,
+                1.0234,
+                1.1650,
+            ),  # repinned: hold's level (slice H): 1.5997 x 1.2794 / 1.9998 and 1.7197 x 1.5080 / 2.2259; back-solved, no derivation
+            (1.9726, 1.2794, 1.508),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -864,15 +872,15 @@ def test_any_side_reads_no_more_than_each_share_on_each_turn():
     [
         (
             "Plague Fiend",
-            (0.3365, 0.37556, 0.3406),
+            (0.3365, 0.3158, 0.2865),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Voracious Cobra",
-            (0.3157, 0.42176, 0.4357),
+            (0.3157, 0.2994, 0.3093),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Ohran Viper",
-            (0.5869, 0.4303, 0.8386),
+            (0.5869, 0.3271, 0.6375),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

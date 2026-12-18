@@ -86,7 +86,7 @@ def test_a_holder_you_own_and_a_granted_cost_stay_yours():
     [
         # Incriminate ({1}{B} sorcery) now reads as Diabolic Edict does: one
         # use, the arrival row's share of seen copies cast (a removal spell of
-        # mana value 2: 0.7891 / 0.8034 / 0.8650), each taking one creature of (9.115 turns; repinned after slice L)
+        # mana value 2: 0.7891 / 0.8034 / 0.8650 (before the hold's level; repinned after slice H)), each taking one creature of (9.115 turns; repinned after slice L)
         # the player's choice where there is one (an edict takes no kill
         # level): per use 1.0 on their side. Was 0 theirs (read as yours).
         ("Incriminate", LIMITED, "theirs", 0.7891 * 1.0),
@@ -94,32 +94,47 @@ def test_a_holder_you_own_and_a_granted_cost_stay_yours():
             "Incriminate",
             BRAWL,
             "theirs",
-            0.7608 * 1.0,
+            0.6003,  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Incriminate", COMMANDER, "theirs", 0.8650 * 1.0),
+        (
+            "Incriminate",
+            COMMANDER,
+            "theirs",
+            0.6825,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # On your own side the same uses times your own board's per-use share
-        # (0.8148 / 0.5984 / 0.7238). Was 0.6374 / 0.4865 / 0.6277.
+        # (0.8148 / 0.5984 (before the hold's level; repinned after slice H) / 0.7238). Was 0.6374 / 0.4865 / 0.6277.
         ("Incriminate", LIMITED, "yours", 0.7891 * 0.8148),
         (
             "Incriminate",
             BRAWL,
             "yours",
-            0.7608 * 0.5984,
+            0.3592,  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Incriminate", COMMANDER, "yours", 0.8650 * 0.7238),
+        (
+            "Incriminate",
+            COMMANDER,
+            "yours",
+            0.494,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # Inevitable End ({2}{B} Aura): a granted ability on another permanent
         # counts once (``deaths._link_blockers``): the arrival row's uses of a
-        # 3-mana enchantment (0.8056 / 0.8352 / 0.8691) times the take of one (9.115 turns; repinned after slice L)
-        # creature of another player's choice on their board (0.7010 / 0.5003
-        # / 0.9305). Was 0 theirs.
+        # 3-mana enchantment (0.8056 / 0.8352 / 0.8691 (before the hold's level; repinned after slice H)) times the take of one (9.115 turns; repinned after slice L)
+        # creature of another player's choice on their board (0.7010 / 0.5003 (before the hold's level; repinned after slice H)
+        # / 0.9305 (before the hold's level; repinned after slice H)). Was 0 theirs.
         ("Inevitable End", LIMITED, "theirs", 0.8056 * 0.7010),
         (
             "Inevitable End",
             BRAWL,
             "theirs",
-            0.8144 * 0.5003,
+            0.3364,  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Inevitable End", COMMANDER, "theirs", 0.8691 * 0.9305),
+        (
+            "Inevitable End",
+            COMMANDER,
+            "theirs",
+            0.6677,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
     ids=_id,
 )
@@ -146,20 +161,20 @@ def test_fix_1_movers_enter_the_removal_row(name, board):
         # choice."" The damaged player is the one it attacked, another player
         # (CR 506.2, 508.1b), as on Demon of Loathing's printed trigger: the
         # granted trigger's own unit names them. Its opposing number is
-        # unchanged (0.3581 / 0.2801 / 0.5600); yours was 0.5109 / 0.5599 /
+        # unchanged (0.3581 / 0.2801 / 0.5600 (before the hold's level; repinned after slice H)); yours was 0.5109 / 0.5599 /
         # 0.6019.
         (
             "Demon of Wailing Agonies",
-            (0.3581, 0.26453, 0.5600),
+            (0.3581, 0.1792, 0.3794),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Commando Raid: "Until end of turn, target creature you control gains
         # "When this creature deals combat damage to a player, you may have it
         # deal damage equal to its power to target creature that player
-        # controls."" Theirs unchanged (0.5552 / 0.3986 / 0.8030); yours was
+        # controls."" Theirs unchanged (0.5552 / 0.3986 / 0.8030 (before the hold's level; repinned after slice H)); yours was
         # 0.6453 / 0.4768 / 0.6248.
         (
             "Commando Raid",
-            (0.5552, 0.37563, 0.8030),
+            (0.5552, 0.2988, 0.6388),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -210,14 +225,22 @@ def test_a_looped_it_is_every_object_of_its_population():
         # timed sweep of every creature at mana value 4: X counted as
         # ``costs.X_COST_VALUE``), each player's share on its own (G59): on
         # another player's side their payment is their choice, the one
-        # condition value (ONE-VALUE), 0.70 x Damnation's 1.9251 / 1.2540 /
-        # 6.1879; on your own side your "unless" is your option, declined
+        # condition value (ONE-VALUE), 0.70 x Damnation's 1.9251 / 1.2540 (before the hold's level; repinned after slice H) /
+        # 6.1879 (before the hold's level; repinned after slice H); on your own side your "unless" is your option, declined
         # (G58): Damnation's 1.4113 / 1.1235 / 1.9960 (Brawl's two repinned
         # from the code after slice L, the owner's decision 45; 1.3831 /
         # 1.2363 at 9.115 turns) in full. Was 0.
         (LIMITED, "theirs", 0.70 * 1.9251),
-        (BRAWL, "theirs", 0.70 * 1.2540),  # repinned: Brawl length 8.225 (slice L)
-        (COMMANDER, "theirs", 0.70 * 6.1879),
+        (
+            BRAWL,
+            "theirs",
+            0.6418,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        (
+            COMMANDER,
+            "theirs",
+            3.167,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         (LIMITED, "yours", 1.4113),
         (
             BRAWL,

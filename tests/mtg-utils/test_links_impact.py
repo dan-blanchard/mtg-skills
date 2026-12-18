@@ -1991,30 +1991,34 @@ def test_the_timed_sweep_is_read_only_inside_its_measured_population():
         (
             "Ral and the Implicit Maze",
             False,
-            (0.981, 0.97196, 2.602),
+            (0.981, 0.691, 1.850),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # one face, Powerstone tokens beside it
         (
             "Terisiare's Devastation",
             False,
-            (1.130, 0.98317, 5.844),
+            (1.130, 0.804, 4.780),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # one face, no token
         (
             "Pyroclasm",
             False,
-            (0.960, 0.79798, 2.458),
+            (0.960, 0.630, 1.939),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # two faces: a split card, a battle that transforms
         (
             "Find // Finality",
             True,
-            (0.797, 0.6430, 3.102),
+            (0.797, 0.526, 2.537),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Invasion of Fiora // Marchesa, Resolute Monarch",
             True,
-            (0.802, 0.7739, 3.498),  # repinned: Brawl length 8.225 (slice L)
+            (
+                0.802,
+                0.568,
+                2.567,
+            ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
         ),
     ],
 )

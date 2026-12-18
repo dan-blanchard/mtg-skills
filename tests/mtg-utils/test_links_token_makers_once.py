@@ -10,8 +10,8 @@ card's text and the board's inputs: the one condition value 0.70
 (``Board.conditional``) times the share of the games a one-shot of the card
 goes off in (a one-shot at the first upkeep after each copy arrives, by
 arrival, reach and stay, as ``test_links_one_off_timing`` pins it for Thopter
-Assembly: 0.3116 limited, 0.5076 Brawl, 0.5476 Commander; a two-mana
-enchantment's 0.6228, 0.6388, 0.6689; a land's share of copies played,
+Assembly: 0.3116 limited, 0.5076 Brawl, 0.5476 (before the hold's level; repinned after slice H) Commander; a two-mana
+enchantment's 0.6228, 0.6388, 0.6689 (before the hold's level; repinned after slice H); a land's share of copies played,
 0.7955, 0.8726, 0.8905).
 """
 
@@ -35,21 +35,21 @@ BOARDS = (impact.LIMITED, impact.BRAWL, impact.COMMANDER)
         # than this creature, return this creature to its owner's hand and
         # create five 1/1 colorless Thopter artifact creature tokens with
         # flying." Five at the condition value, once, at its first upkeep
-        # after each copy arrives: Commander 5 x 0.70 x 0.5476 = 1.917 (it
+        # after each copy arrives: Commander 5 x 0.70 x 0.5476 (before the hold's level; repinned after slice H) = 1.917 (it
         # read 4.899, every upkeep at the value).
         (
             "Thopter Assembly",
             5,
-            (0.3116, 0.4480, 0.5476),
+            (0.3116, 0.2824, 0.345),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "At the beginning of your upkeep, if you control ten or more snow
         # permanents, sacrifice Marit Lage's Slumber. If you do, create Marit
-        # Lage": one Marit Lage, Commander 0.70 x 0.6689 = 0.468 (it read
+        # Lage": one Marit Lage, Commander 0.70 x 0.6689 (before the hold's level; repinned after slice H) = 0.468 (it read
         # 2.196, more than the one its text can make).
         (
             "Marit Lage's Slumber",
             1,
-            (0.6228, 0.6229, 0.6689),
+            (0.6228, 0.580, 0.623),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "When Dark Depths has no ice counters on it, sacrifice it. If you
         # do, create Marit Lage": Commander 0.70 x 0.8905 = 0.623 (it read

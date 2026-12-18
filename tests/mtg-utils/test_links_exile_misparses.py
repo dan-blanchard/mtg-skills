@@ -64,7 +64,9 @@ def test_chandra_exiles_herself_and_returns_transformed():
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    list(zip(BOARDS, (0.7380, 0.7157, 0.8416), strict=True)),
+    list(
+        zip(BOARDS, (0.7380, 0.5232, 0.6153), strict=True)
+    ),  # repinned: hold's level (slice H)
     ids=_id,  # repinned: Brawl length 8.225 (slice L)
 )
 def test_hate_mirage_exiles_the_tokens_it_made(board, hand):
@@ -147,8 +149,16 @@ def test_tokens_created_with_the_card_are_yours(name, reach):
     list(
         zip(
             BOARDS,
-            (0.6924, 0.65895, 0.7728),  # repinned: Brawl length 8.225 (slice L)
-            (0.7579, 0.72144, 0.8275),  # repinned: Brawl length 8.225 (slice L)
+            (
+                0.6924,
+                0.524,
+                0.6147,
+            ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+            (
+                0.7579,
+                0.574,
+                0.6583,
+            ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
             strict=True,
         )
     ),

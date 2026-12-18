@@ -34,27 +34,27 @@ BOARDS = (impact.BOARDS["limited"], impact.BRAWL, impact.COMMANDER)
     [
         (
             "Strategic Betrayal",
-            (0.7220, 0.69613, 0.7915),
+            (0.7220, 0.5492, 0.6245),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Blot Out",
-            (0.7247, 0.68698, 0.7897),
+            (0.7247, 0.5465, 0.6282),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "End of the Hunt",
-            (0.7220, 0.69613, 0.7915),
+            (0.7220, 0.5492, 0.6245),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Debt to the Kami",
-            (0.7247, 0.68698, 0.7897),
+            (0.7247, 0.5465, 0.6282),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Doomfall",
-            (0.7247, 0.68698, 0.7897),
+            (0.7247, 0.5465, 0.6282),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Azula, Cunning Usurper",
-            (0.6451, 0.66765, 0.7867),
+            (0.6451, 0.4523, 0.533),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -101,15 +101,15 @@ def test_your_own_target_creature_stays_either():
 #: (Commander 1 - 0.4113 = 0.5887: 1 + 2 x 0.5887 = 2.1776 a cast), times the
 #: share of seen copies cast (``data/arrival.json``'s removal row summed:
 #: Olórin's Searing Light, {2}{R}{W}, 0.7478 / 0.7626 / 0.8413, so Commander
-#: 0.8413 x 2.1776 = 1.8319); your own creature, where every player moves one,
+#: 0.8413 x 2.1776 = 1.8319 (before the hold's level; repinned after slice H)); your own creature, where every player moves one,
 #: at your pooled share 1 - your_spread[0][0] (not aimed: Curfew, {U}, 0.8558 x
-#: 0.7239 = 0.6194 on Commander). Olórin's "greatest power among creatures
+#: 0.7239 = 0.6194 (before the hold's level; repinned after slice H) on Commander). Olórin's "greatest power among creatures
 #: that player controls" names one creature of each opponent whenever they
 #: have one, so no share of them (its ruling: "If a player controls two or more
 #: creatures tied for the greatest power among creatures they control, that
 #: player chooses one of them to exile."). Dispersal's "a nonland permanent"
 #: is the victim's pick, at ``victim_creature`` 0.25 (Commander 0.7550 x 0.25
-#: x 2.1776 = 0.4110). Sothera, the Supervoid ("Whenever a creature you control
+#: x 2.1776 = 0.4110 (before the hold's level; repinned after slice H)). Sothera, the Supervoid ("Whenever a creature you control
 #: dies, each opponent chooses a creature they control and exiles it.") and
 #: Words of Wind ("each player returns a permanent they control ...") repeat:
 #: on each turn t each opponent gives one up at 1 - their_spread[t][0] (Words
@@ -122,27 +122,27 @@ def test_your_own_target_creature_stays_either():
     [
         (
             "Olórin's Searing Light",
-            (0.7478, 0.7084, 1.8319),
+            (0.7478, 0.518, 1.3393),  # repinned: hold's level (slice H)
             (0.0, 0.0, 0.0),
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Curfew",
-            (0.7905, 0.7490, 1.8635),
-            (0.6441, 0.4482, 0.6194),
+            (0.7905, 0.6327, 1.5743),  # repinned: hold's level (slice H)
+            (0.6441, 0.3786, 0.5233),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Zndrsplt's Judgment",
-            (0.7465, 0.6871, 1.8221),
-            (0.6082, 0.41117, 0.6056),
+            (0.7465, 0.4653, 1.2338),  # repinned: hold's level (slice H)
+            (0.6082, 0.2784, 0.410),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Discovery // Dispersal",
-            (0.1632, 0.13091, 0.4110),
+            (0.1632, 0.107, 0.3362),  # repinned: hold's level (slice H)
             (0.0, 0.0, 0.0),
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Sothera, the Supervoid",
-            (0.8469, 0.32538, 3.8710),
+            (0.8469, 0.2517, 2.995),  # repinned: hold's level (slice H)
             (0.0, 0.0, 0.0),
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
@@ -164,16 +164,19 @@ def test_a_repeated_move_by_each_player_counts_each_opponent():
     """Words of Wind ("{1}: The next time you would draw a card this turn,
     each player returns a permanent they control to its owner's hand
     instead."): each opponent's share at the victim's pick, Commander
-    0.3310 → 0.8134 (``hand3.txt``); one opponent's boards unchanged (0.2113
-    limited, 0.1806 Brawl); "yours" as before (1.2256 on Commander, your
+    0.3310 → 0.8134 (before the hold's level; repinned after slice H) (``hand3.txt``); one opponent's boards unchanged (0.2113
+    limited, 0.1806 Brawl); "yours" as before (1.2256 (before the hold's level; repinned after slice H) on Commander, your
     pick a creature by the owner's ruling G58)."""
     card = test_card("Words of Wind")
     for board, them in zip(
-        BOARDS, (0.2113, 0.15871, 0.8134), strict=True
+        BOARDS,
+        (0.2113, 0.131, 0.6716),
+        strict=True,  # repinned: hold's level (slice H)
     ):  # repinned: Brawl length 8.225 (slice L)
         assert impact.impact(card, board, "theirs")[0] == pytest.approx(them, abs=2e-3)
     assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
-        1.2256, abs=2e-3
+        1.012,
+        abs=2e-3,  # repinned: hold's level (slice H)
     )
 
 
@@ -222,13 +225,13 @@ def test_you_picking_each_players_permanent_is_no_edict():
     [
         (
             "Defiler of Souls",
-            (0.5481, 0.6765, 1.0324),
-            (1.5661, 1.7443, 5.9747),
+            (0.5481, 0.4264, 0.6507),  # repinned: hold's level (slice H)
+            (1.5661, 1.0994, 3.7656),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Ruthless Winnower",
-            (0.7701, 0.90866, 1.2130),
-            (2.1652, 2.2922, 6.9810),
+            (0.7701, 0.6156, 0.8217),  # repinned: hold's level (slice H)
+            (2.1652, 1.5528, 4.729),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

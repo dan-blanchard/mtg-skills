@@ -53,7 +53,10 @@ def _within(got: float, hand: float) -> None:
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature", "status"),
-    [(LIMITED, 0.24160, 0.05542, "measured"), (COMMANDER, 0.39030, 0.12391, "stated")],
+    [
+        (LIMITED, 0.24160, 0.05542, "measured"),
+        (COMMANDER, 0.30795, 0.09776, "stated"),
+    ],  # repinned: hold's level (slice H)
 )
 def test_abrade_artifact_mode(board, artifact, creature, status):
     """ "Choose one — • Abrade deals 3 damage to target creature. • Destroy
@@ -112,18 +115,18 @@ def test_the_held_reading_is_unsized_off_limited(board):
     ended first", an end every board of one game shares), so on Brawl and
     Commander it is unsized with its word and the card keeps main's
     single-turn reading at its cast turn: Disenchant on Commander, the hand
-    values of ``noncreature-removal/hand_values.txt`` (artifact 0.39030,
-    enchantment 0.20232, creatures 0.06949 + 0.01111)."""
+    values of ``noncreature-removal/hand_values.txt`` (artifact 0.39030 (before the hold's level; repinned after slice H),
+    enchantment 0.20232, creatures 0.06949 + 0.01111 (before the hold's level; repinned after slice H))."""
     got = permanents_removed(test_card("Disenchant"), board).theirs
     assert HELD not in got.words
     assert HELD_UNSIZED in got.words
     assert TIMED_FLOOR in got.words
     assert got.status == got.creatures_status == "stated"
     if board is COMMANDER:
-        _within(got.kinds.artifact, 0.39030)
-        _within(got.kinds.enchantment, 0.20232)
-        _within(got.creatures.artifact, 0.06949)
-        _within(got.creatures.enchantment, 0.01111)
+        _within(got.kinds.artifact, 0.30795)  # repinned: hold's level (slice H)
+        _within(got.kinds.enchantment, 0.15963)  # repinned: hold's level (slice H)
+        _within(got.creatures.artifact, 0.05482)  # repinned: hold's level (slice H)
+        _within(got.creatures.enchantment, 0.00876)  # repinned: hold's level (slice H)
 
 
 @pytest.mark.parametrize(
@@ -299,7 +302,8 @@ def test_farewell_takes_a_mode_whole(board, artifact, creature):
 
 
 @pytest.mark.parametrize(
-    ("board", "walkers"), [(LIMITED, 0.00321), (COMMANDER, 0.01150)]
+    ("board", "walkers"),
+    [(LIMITED, 0.00321), (COMMANDER, 0.00907)],  # repinned: hold's level (slice H)
 )
 def test_sheoldreds_edict_each_opponent_gives_up_a_walker(board, walkers):
     """ "• Each opponent sacrifices a planeswalker.": the share with a
@@ -369,7 +373,7 @@ def test_an_or_arm_whose_narrowing_the_links_drop_is_unsized():
         (LIMITED, 0.00995, 0.00441, 0.24325, 0.20614),
         # Commander: the held reading is unsized there (G194): the
         # single-turn floor, battles carrying nothing
-        (COMMANDER, 0.00981, 0.0, 0.36136, 0.18743),
+        (COMMANDER, 0.0081, 0.0, 0.29836, 0.15476),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_target_nonland_permanent_is_the_removal_numbers(
@@ -409,7 +413,10 @@ def test_your_own_side_reads_only_what_can_take_yours():
 
 @pytest.mark.parametrize(
     ("board", "artifact", "land"),
-    [(LIMITED, 0.15374, 0.48842), (COMMANDER, 0.41273, 0.22276)],
+    [
+        (LIMITED, 0.15374, 0.48842),
+        (COMMANDER, 0.32832, 0.1772),
+    ],  # repinned: hold's level (slice H)
 )
 def test_one_target_is_aimed_at_a_land_last(board, artifact, land):
     """ "Destroy target permanent." (Vindicate), a link the removal number

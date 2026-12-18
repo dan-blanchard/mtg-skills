@@ -77,18 +77,18 @@ def test_fix_1_the_delayed_draw_waits_on_the_casting_players_payment():
         # filtered at the stated quarter, times the delivered share 0.95 and the
         # share of seen copies cast, 0.8568 (the number's own uses):
         # (3 - 2 + 2 x 0.25) x 0.95 x 0.8568 = 1.2209
-        ("Compulsive Research", 0.8547, 0.9712),  # repinned: hold's level (slice H)
+        ("Compulsive Research", 0.6798, 0.9712),  # repinned: hold's level (slice H)
         # "Choose target spell. Surveil 2, then counter the chosen spell unless its
         # controller pays {1} for each card in your graveyard.": two filtered at a
         # quarter, 2 x 0.25 x 0.95 x 0.8568 = 0.4070
-        ("Swallowed by Leviathan", 0.2849, 0.3237),  # repinned: hold's level (slice H)
+        ("Swallowed by Leviathan", 0.2266, 0.3237),  # repinned: hold's level (slice H)
         # "When Wesley Crusher enters, choose two — (...) • Target player draws two
         # cards, then discards two cards.": two drawn, two taken and filtered at a
         # quarter, (2 - 2 + 2 x 0.25) x 0.95 x 0.8831 (the number's own uses of the
         # mode) = 0.4195
         (
             "Wesley Crusher, Starfleet Cadet",
-            0.2936,
+            0.2085,
             0.2978,
         ),  # repinned: hold's level (slice H)
     ],

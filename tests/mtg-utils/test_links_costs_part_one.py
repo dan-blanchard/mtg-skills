@@ -58,7 +58,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Killmonger, Scourge of Wakanda",
             "theirs",
-            (0.7215, 0.7457, 0.8080),
+            (0.7215, 0.5294, 0.5736),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Skyfisher Spider: "When this creature enters, you may sacrifice another
         # creature. When you do, destroy target nonland permanent."
@@ -66,7 +66,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Skyfisher Spider",
             "theirs",
-            (0.7215, 0.7457, 0.8080),
+            (0.7215, 0.5294, 0.5736),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Grist, the Hunger Tide: "[-2]: You may sacrifice a creature. When you do,
         # destroy target creature or planeswalker." main: 0.5160, 0.5349, 0.5567
@@ -217,7 +217,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Mystery Key",
             "gained",
-            (2.3654, 2.3951, 2.5003),
+            (2.3654, 2.231, 2.329),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Standstill: "When a player casts a spell, sacrifice this enchantment. If
         # you do, each of that player's opponents draws three cards."
@@ -225,7 +225,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Standstill",
             "gained",
-            (2.3654, 2.3951, 2.5003),
+            (2.3654, 2.231, 2.329),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Garruk, the Veil-Cursed: "[-1]: Sacrifice a creature. If you do, search
         # your library for a creature card, reveal it, put it into your hand,

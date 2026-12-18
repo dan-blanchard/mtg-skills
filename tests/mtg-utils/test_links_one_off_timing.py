@@ -169,11 +169,19 @@ def test_a_later_one_off_never_counts_above_its_arrival(board, asked, mana_value
     ("name", "board", "hand"),
     [
         ("Child of Gaea", LIMITED, 0.3116),
-        ("Child of Gaea", BRAWL, 0.4480),  # repinned: Brawl length 8.225 (slice L)
-        ("Child of Gaea", COMMANDER, 0.5476),
+        (
+            "Child of Gaea",
+            BRAWL,
+            0.2824,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+        ("Child of Gaea", COMMANDER, 0.345),  # repinned: hold's level (slice H)
         ("Thopter Assembly", LIMITED, 0.3116),
-        ("Thopter Assembly", BRAWL, 0.4480),  # repinned: Brawl length 8.225 (slice L)
-        ("Thopter Assembly", COMMANDER, 0.5476),
+        (
+            "Thopter Assembly",
+            BRAWL,
+            0.2824,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+        ("Thopter Assembly", COMMANDER, 0.345),  # repinned: hold's level (slice H)
     ],
     ids=_ids,
 )

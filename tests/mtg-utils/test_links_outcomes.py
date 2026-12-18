@@ -267,19 +267,23 @@ def test_links_resolving_together_are_added_one_after_another():
             "Contact Other Plane",
             (
                 1.63893228125,
-                1.58923469375,
-                1.8688779999999996,
+                1.1619233305,  # repinned: hold's level (slice H)
+                1.3663765072,  # repinned: hold's level (slice H)
             ),  # repinned: Brawl length 8.225 (slice L)
         ),
         (
             "Winter Sky",
-            (0.37087999999999993, 0.364591, 0.4087375),
+            (
+                0.37087999999999993,
+                0.3080006613,
+                0.3452949203,
+            ),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # (Sail into the West's vote moved on the two-player boards with
         # either/or outcomes' S6: test_links_weighed_outcomes)
         (
             "Cryptic Annelid",
-            (1.1236695, 1.16138925, 1.2584317499999997),
+            (1.1236695, 0.824416958, 0.8933029777),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

@@ -34,11 +34,17 @@ def _card(name: str) -> dict:
 # ── the hand values (the design's section 6: limited, Commander) ──────────────────
 #: the designer's hand figures, mana that had a use beside mana made
 HAND = {
-    "Sol Ring": ((2.834, 8.504), (3.206, 10.346)),
-    "Mind Stone": ((1.110, 3.779), (1.316, 4.842)),
-    "Llanowar Elves": ((0.901, 2.945), (0.990, 3.500)),
-    "Rampant Growth": ((0.744, 2.899), (0.945, 4.151)),
-    "Cultivate": ((0.627, 2.590), (0.836, 3.851)),
+    "Sol Ring": ((2.834, 8.504), (3.046, 9.8305)),  # repinned: hold's level (slice H)
+    "Mind Stone": ((1.110, 3.779), (1.225, 4.5097)),  # repinned: hold's level (slice H)
+    "Llanowar Elves": (
+        (0.901, 2.945),
+        (0.9025, 3.1893),
+    ),  # repinned: hold's level (slice H)
+    "Rampant Growth": (
+        (0.744, 2.899),
+        (0.745, 3.2755),
+    ),  # repinned: hold's level (slice H)
+    "Cultivate": ((0.627, 2.590), (0.6653, 3.063)),  # repinned: hold's level (slice H)
 }
 
 
@@ -263,9 +269,12 @@ def test_a_land_put_by_a_use_that_asks_mana_pays_it(name):
 #: Burnished Hart's mana that had a use (limited, Commander), the asked {3} at the
 #: seam's forced share on the turn it is paid (the owner's decision 24 of
 #: 2026-12-16), by hand (``fix-round/hand_asked.py``: the forced share read straight
-#: off ``data/tapped_land_price.json``): 0.893 / 1.432; in full 0.395 / 0.785, none
+#: off ``data/tapped_land_price.json``): 0.893 / 1.432 (before the hold's level; repinned after slice H); in full 0.395 / 0.785, none
 #: 2.167 / 2.817.
-HART = {"limited": (0.893, 0.395, 2.167), "commander": (1.432, 0.785, 2.817)}
+HART = {
+    "limited": (0.893, 0.395, 2.167),
+    "commander": (1.089, 0.785, 2.817),
+}  # repinned: hold's level (slice H)
 
 
 @pytest.mark.parametrize("board", ["limited", "commander"])
@@ -412,12 +421,30 @@ def test_nothing_on_the_tuners_path_reads_the_number():
 #: stock, the per-cast uses by the rate per copy out, a use's chance on the tokens
 #: put in, one made on an opponent's turn held in the games that reach the next)
 HAND_M2 = {
-    "Dark Ritual": ((1.4609, 1.5616), (1.6054, 1.7210)),
-    "Seething Song": ((1.4242, 1.5255), (1.5962, 1.7136)),
-    "Big Score": ((0.9541, 1.4761), (1.1388, 1.6832)),
-    "Smothering Tithe": ((0.6133, 1.5633), (3.1473, 7.1558)),
-    "Curse of Opulence": ((0.8427, 1.2624), (1.1354, 1.7920)),
-    "Treasure Map": ((0.9962, 1.1619), (1.1007, 1.2282)),
+    "Dark Ritual": (
+        (1.4609, 1.5616),
+        (1.356, 1.4539),
+    ),  # repinned: hold's level (slice H)
+    "Seething Song": (
+        (1.4242, 1.5255),
+        (1.270, 1.3631),
+    ),  # repinned: hold's level (slice H)
+    "Big Score": (
+        (0.9541, 1.4761),
+        (0.833, 1.2306),
+    ),  # repinned: hold's level (slice H)
+    "Smothering Tithe": (
+        (0.6133, 1.5633),
+        (2.435, 5.5364),
+    ),  # repinned: hold's level (slice H)
+    "Curse of Opulence": (
+        (0.8427, 1.2624),
+        (1.079, 1.7027),
+    ),  # repinned: hold's level (slice H)
+    "Treasure Map": (
+        (0.9962, 1.1619),
+        (1.025, 1.144),
+    ),  # repinned: hold's level (slice H)
 }
 
 
@@ -483,7 +510,7 @@ def test_a_treasure_made_on_an_opponents_turn_is_held_from_the_next(monkeypatch)
 
 #: Lotus Petal by the Treasure's stock (G200), the fix round's ``hand_fix.py``: mana
 #: that had a use, limited then Commander
-PETAL = (0.5305, 0.6814)
+PETAL = (0.5305, 0.717)  # repinned: hold's level (slice H)
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
@@ -505,7 +532,7 @@ def test_a_permanent_with_a_treasures_own_ability_is_held_as_a_treasure(board):
 
 
 #: Cabal Ritual's plain arm on every cast (G201), the fix round's ``hand_fix.py``
-CABAL = (0.7315, 0.8089)
+CABAL = (0.7315, 0.638)  # repinned: hold's level (slice H)
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER], ids=["limited", "commander"])
@@ -529,12 +556,12 @@ def test_an_instead_rituals_plain_arm_reads_on_every_cast(board):
 def test_a_rituals_third_net_mana_and_beyond_is_unmeasured(board):
     """G202: the pooled share was measured on rituals of net 2, so Culling the Weak's
     net 3 reads its first two net mana at the share (Dark Ritual's figure, the same
-    cast turns: hand 1.4609 / 1.6054) and the third is unmeasured with its word, the
+    cast turns: hand 1.4609 / 1.6054 (before the hold's level; repinned after slice H)) and the third is unmeasured with its word, the
     link still read; a net-2 ritual carries no such word."""
     card = _card("Culling the Weak")
     (link,) = mi.counted_links(card)
     assert link.net == 3
-    want = (1.4609, 1.6054)[board is COMMANDER]
+    want = (1.4609, 1.356)[board is COMMANDER]  # repinned: hold's level (slice H)
     got = mu.mana_with_a_use(card, board)
     assert want * 0.995 < got.yours < want * 1.005
     assert mu.RITUAL_BEYOND in {w for w, _verb in got.left}
@@ -622,12 +649,30 @@ def test_what_m2_leaves_unsized_keeps_its_word(name, word):
 #: read straight from ``own_cast_rates.json``), mana that had a use beside mana made,
 #: limited then Commander
 HAND_M4 = {
-    "Adherent's Heirloom": ((0.6026, 3.3778), (0.7637, 4.5609)),
-    "Beastcaller Savant": ((0.6856, 3.4697), (0.7544, 4.1514)),
-    "Gwenna, Eyes of Gaea": ((0.9221, 4.4392), (1.1467, 5.9656)),
-    "Thran Spider": ((0.0662, 2.2941), (0.0831, 3.1366)),
-    "Powerstone Engineer": ((0.0252, 1.0240), (0.0414, 1.8744)),
-    "The Mightstone and Weakstone": ((0.1378, 4.7907), (0.2095, 7.6297)),
+    "Adherent's Heirloom": (
+        (0.6026, 3.3778),
+        (0.6306, 3.7657),
+    ),  # repinned: hold's level (slice H)
+    "Beastcaller Savant": (
+        (0.6856, 3.4697),
+        (0.6345, 3.4913),
+    ),  # repinned: hold's level (slice H)
+    "Gwenna, Eyes of Gaea": (
+        (0.9221, 4.4392),
+        (0.872, 4.5352),
+    ),  # repinned: hold's level (slice H)
+    "Thran Spider": (
+        (0.0662, 2.2941),
+        (0.06314, 2.3845),
+    ),  # repinned: hold's level (slice H)
+    "Powerstone Engineer": (
+        (0.0252, 1.0240),
+        (0.03478, 1.5763),
+    ),  # repinned: hold's level (slice H)
+    "The Mightstone and Weakstone": (
+        (0.1378, 4.7907),
+        (0.149, 5.4243),
+    ),  # repinned: hold's level (slice H)
 }
 
 

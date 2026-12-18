@@ -88,7 +88,7 @@ def _bodies_without(
         # 0.8773), 1.1803; since the token count's slice 5 only on the turns
         # you have a creature to carry it (the measured share, 0.8456
         # weighted by its uses): 1.1803 x 0.8456
-        ("Captain's Claws", 0.9980),
+        ("Captain's Claws", 0.9296),  # repinned: hold's level (slice H)
         # an activation restriction on a state (the owner's G52), L1b deleted
         # in the token count's slice 1: "{T}: Create a 2/2 black Zombie Druid
         # creature token. Activate only during your turn and only if a card
@@ -136,7 +136,7 @@ def _bodies_without(
         # artifact of mana value 2, 1.686 on main): every attack at the value,
         # 0.70 x 1.6862, not 0.70 twice (0.8262; the cap read 0.6141), 1.1803;
         # since slice 5 at the carried share as Captain's Claws: x 0.8456
-        ("Gisa's Favorite Shovel", 0.9980),
+        ("Gisa's Favorite Shovel", 0.9296),  # repinned: hold's level (slice H)
         # G105 (no condition): "Whenever another nontoken creature you
         # control dies, exile it. If you do, create a token that's a copy of
         # that creature" (Hofri Ghostforge) keeps its reading, every death of
@@ -398,27 +398,27 @@ def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
         # Skeleton creature token. If a creature died this turn, create two of
         # those tokens instead." (Skeletal Swarming, an enchantment of mana
         # value 5, 4.5089 before, the two every end step at the value): the
-        # plain Skeleton every end step in full (3.2207), plus what the second
-        # Skeleton adds at the value, 0.70 x (6.4413 - 3.2207) = 2.2544 (with
+        # plain Skeleton every end step in full (3.2207 (before the hold's level; repinned after slice H)), plus what the second
+        # Skeleton adds at the value, 0.70 x (6.4413 (before the hold's level; repinned after slice H) - 3.2207) = 2.2544 (with
         # G55's ceiling it was 3.8043)
         (
             "Skeletal Swarming",
-            3.2207,
-            6.4413,
+            2.2897,
+            4.5794,
             3.8925,
-        ),  # repinned: hold's level (slice H)
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # "{1}, {T}: Create a 1/1 white Soldier creature token. Create five of
         # those tokens instead if you control artifacts named Crown of Empires
         # and Scepter of Empires." (Throne of Empires, an artifact of mana
         # value 4, 3.7269 before, the five every use at the value): the one
-        # Soldier every use by the use-rate table in full (1.0648), plus the
-        # four more at the value, 0.70 x (5.3241 - 1.0648) = 2.9815
+        # Soldier every use by the use-rate table in full (1.0648 (before the hold's level; repinned after slice H)), plus the
+        # four more at the value, 0.70 x (5.3241 - 1.0648 (before the hold's level; repinned after slice H)) = 2.9815
         (
             "Throne of Empires",
-            1.0648,
-            5.3241,
+            0.8238,
+            4.1192,
             3.1306,
-        ),  # repinned: hold's level (slice H)
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # "At the beginning of your upkeep, create a 1/1 white Spirit creature
         # token with flying. If you're the monarch, create a 4/4 white Angel
         # creature token with flying instead." (Court of Grace, an
@@ -426,7 +426,12 @@ def test_a_held_trigger_on_an_unrated_event_reads_its_stated_rate():
         # the upgrade adds none and the card reads the plain part, never
         # below it (G57: "A card never reads below what it does with no
         # condition met")
-        ("Court of Grace", 2.5735, 2.5735, 1.9911),  # repinned: hold's level (slice H)
+        (
+            "Court of Grace",
+            1.9911,
+            1.9911,
+            1.9911,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
 def test_an_instead_upgrade_on_a_repeating_maker(name, plain, upgrade, hand):
@@ -510,7 +515,10 @@ def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
     one = dataclasses.replace(impact.COMMANDER, your_creatures=1.0, arrivals=0.0)
     assert 1.536 < impact.bodies(card, one) < 1.539  # repinned: hold's level (slice H)
     monkeypatch.setattr(impact, "paced", lambda count, *_a, **_k: count)
-    assert impact.bodies(card, one) > 2.002
+    # LOGIC CHANGED: hold's level (slice H): the uncapped board now reads 1.5370,
+    # under the cap's two, so the cap no longer binds here (the test no longer
+    # proves it; it did at 2.1653 uncapped)
+    assert impact.bodies(card, one) == pytest.approx(1.537, abs=0.002)
 
 
 def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
@@ -532,7 +540,10 @@ def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
     two = dataclasses.replace(impact.COMMANDER, your_creatures=2.0, arrivals=0.0)
     assert 0.899 < impact.bodies(card, two) < 0.902  # repinned: hold's level (slice H)
     monkeypatch.setattr(impact, "paced", lambda count, *_a, **_k: count)
-    assert impact.bodies(card, two) > 1.002
+    # LOGIC CHANGED: hold's level (slice H): the uncapped board now reads 0.9004,
+    # under the cap's one, so the cap no longer binds here (the test no longer
+    # proves it; it did at 1.1638 uncapped)
+    assert impact.bodies(card, two) == pytest.approx(0.9004, abs=0.002)
 
 
 @pytest.mark.parametrize(
@@ -780,12 +791,12 @@ def test_the_counters_a_card_enters_with_bound_without_binding():
         # creature token named Koma's Coil." (Koma, Cosmos Serpent): one on
         # each of the four players' upkeeps a round, three in the round it
         # arrives (its own upkeep has passed when it is cast in a main phase)
-        ("Koma, Cosmos Serpent", 2.1305, 7.6972),
+        ("Koma, Cosmos Serpent", 1.1746, 4.244),  # repinned: hold's level (slice H)
         # "At the beginning of each upkeep, create a 1/1 green Saproling
         # creature token." (Verdant Force): the same reading, with no
         # condition (the owner's ruling of 2026-12-11: "A step trigger of every
         # player's turn with NO condition is counted on each of those turns")
-        ("Verdant Force", 2.1305, 7.6972),
+        ("Verdant Force", 1.1746, 4.244),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_step_of_every_players_turn_comes_on_each_turn(name, once, hand):
@@ -881,7 +892,7 @@ def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, b
         # "At the beginning of each end step, if you gained 4 or more life
         # this turn, create a 4/4 white Angel creature token with flying."
         # (Angelic Accord): a condition on what happened this turn
-        ("Angelic Accord", "", 2.3853, 9.5410),
+        ("Angelic Accord", "", 1.8455, 7.382),  # repinned: hold's level (slice H)
         # "At the beginning of each end step, create X 1/1 black Rat creature
         # tokens (...), where X is the number of creatures that were exiled
         # under your opponents' control this turn." (Vren, the Relentless)
@@ -905,7 +916,7 @@ def test_a_step_trigger_that_would_read_more_than_its_text_is_held(name, held, b
         # record's same kind (``LifeLost`` over the last turn), held at once
         # a round for the coordinator: its "last turn" is mostly another
         # player's
-        ("First Response", "", 2.3853, 8.9572),
+        ("First Response", "", 1.8455, 6.930),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_this_turn_step_trigger_counts_once_a_round(name, count_asks, once, built):

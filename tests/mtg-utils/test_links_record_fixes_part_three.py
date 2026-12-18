@@ -253,16 +253,22 @@ def test_fix_8_a_parked_per_object_flip_is_one_side_of_each_coin(name):
 _MAIN_L16B = {
     ("Goblin Assassin", "limited"): (0.358128, 0.510881),
     ("Goblin Assassin", "brawl"): (
-        0.264531,
-        0.528745,
+        0.1792,  # repinned: hold's level (slice H)
+        0.358,  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
-    ("Goblin Assassin", "commander"): (1.063187, 0.601895),
+    ("Goblin Assassin", "commander"): (
+        0.7202,
+        0.4077,
+    ),  # repinned: hold's level (slice H)
     ("Rakdos, the Showstopper", "limited"): (1.170501, 0.872695),
     ("Rakdos, the Showstopper", "brawl"): (
-        1.045485,
-        0.906501,
+        0.659,  # repinned: hold's level (slice H)
+        0.5713,  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
-    ("Rakdos, the Showstopper", "commander"): (4.788624, 1.579270),
+    ("Rakdos, the Showstopper", "commander"): (
+        3.018,
+        0.9953,
+    ),  # repinned: hold's level (slice H)
 }
 
 

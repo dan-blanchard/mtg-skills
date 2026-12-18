@@ -229,15 +229,21 @@ def test_entering_tapped_does_not_attack(monkeypatch):
 #: name -> (Brawl, Commander): the board's own arrival, limited's A and B by the
 #: band of each cast turn (``body-slice-4c/hand-values.txt``); limited unchanged
 _OWN_TIMING = {
-    "Goblin Guide": (1.182263, 1.113161),  # repinned: Brawl length 8.225 (slice L)
+    "Goblin Guide": (
+        1.077322,
+        1.014353,
+    ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
     "Stormbreath Dragon": (
-        2.259675,
-        2.507020,
+        1.530783,  # repinned: hold's level (slice H)
+        1.698343,  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
-    "Ball Lightning": (2.906003, 2.873452),  # repinned: Brawl length 8.225 (slice L)
+    "Ball Lightning": (
+        2.209196,
+        2.18445,
+    ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
     "Broadside Bombardiers": (
-        1.011435,
-        1.012213,
+        0.768911,  # repinned: hold's level (slice H)
+        0.769503,  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
 }
 

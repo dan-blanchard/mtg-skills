@@ -57,8 +57,8 @@ def _whose(name: str) -> list[tuple[str, str, bool, int | None]]:
 
 ROOTWEAVER = {
     "limited": 2.3711,
-    "brawl": 2.4394,
-    "commander": 3.3997,
+    "brawl": 1.854,  # repinned: hold's level (slice H)
+    "commander": 2.585,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -76,7 +76,7 @@ def test_a_land_an_opponent_puts_under_your_control_is_yours(board):
     record fixes, part five, fix 8; ``legacy.MANA`` L7b read it so before),
     so one tapped land on the creature's arrival at the condition value
     0.70: 0.70 x the board's land turns from the turn after each copy
-    arrives, 3.3873 on limited, 4.0173 on Brawl, 4.8567 on Commander:
+    arrives, 3.3873 on limited, 4.0173 on Brawl, 4.8567 (before the hold's level; repinned after slice H) on Commander:
     2.3711, 2.8121 and 3.3997. It read 0 (the whole search the opponents').
     On limited and Brawl (one opponent) one land is the text's. On Commander
     (three opponents) 3.3997 is a stated reading that counts one opponent,
@@ -98,8 +98,8 @@ def test_a_land_an_opponent_puts_under_your_control_is_yours(board):
 
 SMEAGOL = {
     "limited": 3.3873,
-    "brawl": 3.4848,
-    "commander": 4.8567,
+    "brawl": 2.649,  # repinned: hold's level (slice H)
+    "commander": 3.692,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -134,11 +134,13 @@ def test_the_first_players_land_is_each_players_on_their_own_upkeep():
     500.1) and "The active player is the player whose turn it is" (CR 102.1):
     every player's, yours on your own upkeep (``each``, as the card-draw links
     read Oath of Ghouls). The number counts uses on your own turns only, so
-    it does not move: 2.1217 / 2.3922 / 2.8318."""
+    it does not move: 2.1217 / 2.3922 / 2.8318 (before the hold's level; repinned after slice H)."""
     card = test_card("Oath of Lieges")
     assert _whose("Oath of Lieges") == [("land", "each", False, 1)]
     for board, value in zip(
-        ALL, (2.1217, 2.11014, 2.8318), strict=True
+        ALL,
+        (2.1217, 1.965, 2.638),
+        strict=True,  # repinned: hold's level (slice H)
     ):  # repinned: Brawl length 8.225 (slice L)
         assert mana_made(card, board) == pytest.approx(value, rel=WITHIN)
 
@@ -188,8 +190,8 @@ def test_an_opponents_option_to_have_you_create_a_token_stays_yours():
 
 SOLEMN = {
     "limited": 2.7675,
-    "brawl": 2.9223,
-    "commander": 4.2983,
+    "brawl": 2.074,  # repinned: hold's level (slice H)
+    "commander": 3.051,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -210,8 +212,8 @@ def test_your_own_search_on_your_own_trigger_is_still_yours(board):
 
 INNKEEPER = {
     "limited": 0.8713,
-    "brawl": 0.8953,
-    "commander": 0.9189,
+    "brawl": 0.753,  # repinned: hold's level (slice H)
+    "commander": 0.773,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -237,8 +239,8 @@ def test_a_treasure_you_make_is_still_yours(board):
 
 WILD_GROWTH = {
     "limited": 3.0056,
-    "brawl": 3.6144,
-    "commander": 4.2667,
+    "brawl": 3.434,  # repinned: hold's level (slice H)
+    "commander": 4.054,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 

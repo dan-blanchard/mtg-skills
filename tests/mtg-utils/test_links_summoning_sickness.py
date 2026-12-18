@@ -333,62 +333,62 @@ HAND = [
     (
         "Saprazzan Heir",
         cards_gained,
-        (0.5802, 0.6525, 0.5762),
+        (0.5802, 0.549, 0.4846),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.95 x 0.42 x 0.75 x T3(1) (on Brawl once, 0.95 x 0.6582 = 0.6253,
     # until the table step's C13 took the count-once word off a free "may")
     (
         "Shadowmage Infiltrator",
         cards_gained,
-        (0.4414, 0.5758, 0.5447),
+        (0.4414, 0.4377, 0.414),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.95 x max(0.42 x T5(1), 0.75 x min(0.42 x T5(1), once)): the draw
     (
         "Yennett, Cryptic Sovereign",
         cards_gained,
-        (0.3685, 0.5632, 0.6190),
+        (0.3685, 0.3815, 0.4193),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.42 x 0.75 x each turn's weight from the next x that turn's take
     (
         "Dromar, the Banisher",
         "theirs",
-        (0.2556, 0.3518, 1.5185),
+        (0.2556, 0.2217, 0.957),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     (
         "Oros, the Avenger",
         "theirs",
-        (0.1595, 0.2168, 0.7343),
+        (0.1595, 0.1366, 0.463),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.10 x T7's arrival weight + 0.205 x T7(1)
     (
         "Engulfing Slagwurm",
         "theirs",
-        (0.2077, 0.2637, 0.3501),
+        (0.2077, 0.1454, 0.193),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # 0.95 x 0.50 x the boast's uses from the turn after (no condition on top
     # of the attack rate's price: the table step's phase C part three, P2)
     (
         "Tuskeri Firewalker",
         cards_gained,
-        (0.1126, 0.1488, 0.1413),
+        (0.1126, 0.1131, 0.1074),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # not moved: haste, an Equipment's creature, an upkeep
     (
         "Glorybringer",
         "theirs",
-        (0.2877, 0.2720, 0.4940),
+        (0.2877, 0.1842, 0.3347),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # its reading at its rate (0.0456, 0.0446, 0.0666) x 0.70, under once:
     # an Equipment's trigger on its creature reads the condition value (G73)
     (
         "Trailblazer's Torch",
         "theirs",
-        (0.0319, 0.0275, 0.0466),
+        (0.0319, 0.02131, 0.03605),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     (
         "Dark Confidant",
         cards_gained,
-        (1.8420, 2.0714, 1.8292),
+        (1.8420, 1.742, 1.538),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
 ]
 
@@ -545,13 +545,13 @@ def test_a_saddled_attack_waits(board, hand):
         (
             "Guardian of New Benalia",
             0.5,
-            (0.2812, 0.32153, 0.3048),
+            (0.2812, 0.2704, 0.2563),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "you may search your library for an Equipment card … into your hand"
         (
             "Relic Seeker",
             1.0,
-            (0.5625, 0.64306, 0.6096),
+            (0.5625, 0.5408, 0.5126),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -744,7 +744,7 @@ def test_a_sneak_draw_weighs_its_two_routes(board, hand):
     Saki deals combat damage to a player, you draw a card and lose 1 life."
     No choice, so at its rate: limited 0.95 x 0.315 x 2.2711 = 0.6796 and
     0.95 x 0.315 x 1.4751 = 0.4414; 0.4757 + 0.1324 = 0.6082 cards, not
-    0.6796. Brawl 0.8952 and 0.57577: 0.8166. Commander 0.8144 and 0.5447:
+    0.6796. Brawl 0.8952 and 0.57577: 0.8166. Commander 0.8144 and 0.5447 (before the hold's level; repinned after slice H):
     0.7335."""
     got = cards_gained(test_card("Oroku Saki, Shredder Rising"), board)
     assert got == pytest.approx(hand, rel=WITHIN)
@@ -761,19 +761,19 @@ STILL = [
     (
         "Yuriko, the Tiger's Shadow",
         cards_gained,
-        (0.7954, 0.8171, 0.8562),
+        (0.7954, 0.621, 0.651),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # waits on its one route (above)
     (
         "Shadowmage Infiltrator",
         cards_gained,
-        (0.4414, 0.5758, 0.5447),
+        (0.4414, 0.4377, 0.414),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     # haste (CR 702.10b): no wait
     (
         "Glorybringer",
         "theirs",
-        (0.2877, 0.2720, 0.4940),
+        (0.2877, 0.1842, 0.3347),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
 ]
 

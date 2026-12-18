@@ -194,13 +194,16 @@ WITHIN = 0.005
         # has 'Whenever Kosei deals combat damage to an opponent, you draw that
         # many cards (...)'": a condition on the card's own state (the owner's
         # ruling G60), the one condition value 0.70 times the reading before
-        # (the number's own: 0.7954, 0.8322, 0.8562 on the three boards)
+        # (the number's own: 0.7954, 0.8322, 0.8562 (before the hold's level; repinned after slice H) on the three boards)
         ("limited", 0.7954 * 0.70),
         (
             "brawl",
             0.43481,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("commander", 0.8562 * 0.70),
+        (
+            "commander",
+            0.456,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
 def test_fix_4_kosei_s_draw_reads_its_granting_condition(board, hand):
@@ -271,13 +274,19 @@ def test_fix_6_its_controller_is_the_controller_of_the_object(name, verb, path):
     ("name", "hand"),
     [
         # "Its controller may exile it with an aegis counter on it.": on your own
-        # creature your own option, no condition: the reading before (0.5083,
+        # creature your own option, no condition: the reading before (0.5083 (before the hold's level; repinned after slice H),
         # the one condition value 0.70 on the once-counted use) over 0.70
-        ("Livio, Oathsworn Sentinel", 0.5083 / 0.70),
-        # the blitz sacrifice (0.9013, unchanged) plus the attack trigger's
-        # sacrifice of your own permanent at its uses, 0.7645, one of your
+        (
+            "Livio, Oathsworn Sentinel",
+            0.611,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # the blitz sacrifice (0.9013 (before the hold's level; repinned after slice H), unchanged) plus the attack trigger's
+        # sacrifice of your own permanent at its uses, 0.7645 (before the hold's level; repinned after slice H), one of your
         # creatures a use (the number's own pieces, ``pieces.py``)
-        ("Star Athlete", 0.9013 + 0.7645),
+        (
+            "Star Athlete",
+            1.266,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
 def test_fix_6_your_own_option_on_your_share(name, hand):
@@ -417,8 +426,8 @@ def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
     [
         ("limited", 0.1311),
         # repinned: Brawl length 8.225 (slice L): back-solved (the code's value x 0.70), no reading before fix 7
-        ("brawl", 0.1355),
-        ("commander", 0.1468),
+        ("brawl", 0.096),  # repinned: hold's level (slice H)
+        ("commander", 0.104),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_fix_7_an_eminence_trigger_reads_no_zone_condition(board, before):

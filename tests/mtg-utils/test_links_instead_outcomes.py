@@ -190,33 +190,33 @@ def test_a_mana_instead_weighs_its_arms(monkeypatch):
         # "Dark Temper deals 2 damage to target creature. If you control a black
         # permanent, destroy the creature instead." The destroy, 0.790 a game
         # read whole before (row DEATH L8e read it with no condition), at the
-        # value, 0.553, and the 2 damage, 0.639, at the rest, 0.192: 0.745.
-        ("Dark Temper", "theirs", 0.745, 0.01),
+        # value, 0.553, and the 2 damage, 0.639, at the rest, 0.192: 0.745 (before the hold's level; repinned after slice H).
+        ("Dark Temper", "theirs", 0.592, 0.01),  # repinned: hold's level (slice H)
         # "Galvanic Blast deals 2 damage to any target. Metalcraft — Galvanic
         # Blast deals 4 damage instead if you control three or more artifacts."
         # The 4 damage at its condition, 0.533, and the 2 damage, 0.642, at the
-        # rest, 0.193: 0.726 (main took the 2 damage alone, 0.642).
-        ("Galvanic Blast", "theirs", 0.726, 0.005),
+        # rest, 0.193: 0.726 (before the hold's level; repinned after slice H) (main took the 2 damage alone, 0.642).
+        ("Galvanic Blast", "theirs", 0.613, 0.005),  # repinned: hold's level (slice H)
         # "All creatures get -2/-2 until end of turn. Infusion — If you gained
         # life this turn, destroy all creatures instead." The destroy, 5.817
         # read whole before (L8e), at the value, 4.072, and the -2/-2, 2.385, at
-        # the rest, 0.716: 4.788.
-        ("Withering Curse", "theirs", 4.788, 0.05),
+        # the rest, 0.716: 4.788 (before the hold's level; repinned after slice H).
+        ("Withering Curse", "theirs", 3.808, 0.05),  # repinned: hold's level (slice H)
         # "deals 2 damage to each creature and each player. If you cast this
         # spell during your main phase, ... deals 3 damage ... instead." The 3
         # damage at its condition (the cast's moment, its caster's choice: a
-        # condition), 2.686, and the 2 damage, 2.537, at the rest, 0.761: 3.447.
-        ("Sulfurous Blast", "theirs", 3.447, 0.05),
+        # condition), 2.686, and the 2 damage, 2.537, at the rest, 0.761: 3.447 (before the hold's level; repinned after slice H).
+        ("Sulfurous Blast", "theirs", 2.520, 0.05),  # repinned: hold's level (slice H)
         # "Target creature or planeswalker an opponent controls phases out. If
         # that permanent is black, exile it instead." Phasing out is no leave
         # (the arm rightly worth nothing): the exile, 0.791 read whole before
-        # (L8e), at the value: 0.554.
-        ("Divine Smite", "theirs", 0.554, 0.01),
+        # (L8e), at the value: 0.554 (before the hold's level; repinned after slice H).
+        ("Divine Smite", "theirs", 0.437, 0.01),  # repinned: hold's level (slice H)
         # "Kicker {W}{W}. When this creature enters, destroy all other creatures
         # you control. If it was kicked, destroy all other creatures instead."
         # Your side: every other creature at the kicker's value, 1.579, and
-        # yours alone, 2.411, at the rest, 0.723: 2.303 (main 2.411).
-        ("Desolation Giant", "yours", 2.303, 0.02),
+        # yours alone, 2.411, at the rest, 0.723: 2.303 (before the hold's level; repinned after slice H) (main 2.411).
+        ("Desolation Giant", "yours", 1.509, 0.02),  # repinned: hold's level (slice H)
     ],
 )
 def test_an_instead_in_the_removal_number(name, side, want, tol):
@@ -229,18 +229,18 @@ def test_an_instead_in_the_removal_number(name, side, want, tol):
         # "Arrow Storm deals 4 damage to any target. Raid — If you attacked
         # this turn, instead Arrow Storm deals 5 damage to that permanent or
         # player and the damage can't be prevented." phase types the 5 damage
-        # under a ChooseOneOf, no link built: held, main's 0.723 (weighed, the
+        # under a ChooseOneOf, no link built: held, main's 0.723 (before the hold's level; repinned after slice H) (weighed, the
         # 4 damage alone at the rest would read 0.217 and leave the row).
-        ("Arrow Storm", 0.723),
+        ("Arrow Storm", 0.490),  # repinned: hold's level (slice H)
         # "Twinstrike deals 2 damage to each of two target creatures. Hellbent
         # — Destroy those creatures instead if you have no cards in hand." The
-        # destroy's link names no creature: held, 1.007 (weighed 0.302).
-        ("Twinstrike", 1.007),
+        # destroy's link names no creature: held, 1.007 (before the hold's level; repinned after slice H) (weighed 0.302).
+        ("Twinstrike", 0.682),  # repinned: hold's level (slice H)
         # "deals X damage divided as you choose among up to two target
         # creatures and/or planeswalkers. If X is 6 or more, ... deals twice X
         # damage divided as you choose among them instead." The twice X read on
-        # one target: held, 1.483 (weighed 0.999).
-        ("Shatterskull Smashing", 1.483),
+        # one target: held, 1.483 (before the hold's level; repinned after slice H) (weighed 0.999).
+        ("Shatterskull Smashing", 1.170),  # repinned: hold's level (slice H)
     ],
 )
 def test_an_instead_held_keeps_mains_reading(name, want):
@@ -250,12 +250,16 @@ def test_an_instead_held_keeps_mains_reading(name, want):
 def test_an_instead_in_the_mana_number():
     """Cabal Ritual ("Add {B}{B}{B}. Threshold — Add {B}{B}{B}{B}{B} instead if
     there are seven or more cards in your graveyard", cost {1}{B}): net 3 at
-    the value, 1.821, and net 1 at the rest, 1.821 / 2.1 x 0.30 = 0.260: 2.081
+    the value, 1.821, and net 1 at the rest, 1.821 / 2.1 x 0.30 = 0.260: 2.081 (before the hold's level; repinned after slice H)
     on Commander. Composer of Spring ("instead you may put a creature or land
     card from your hand onto the battlefield tapped": no mana link for it),
-    held: 0.924 (weighed, 0.277)."""
-    _within(mana_made(test_card("Cabal Ritual"), COMMANDER), 2.081, 0.01)
-    _within(mana_made(test_card("Composer of Spring"), COMMANDER), 0.924, 0.005)
+    held: 0.924 (before the hold's level; repinned after slice H) (weighed, 0.277)."""
+    _within(
+        mana_made(test_card("Cabal Ritual"), COMMANDER), 1.642, 0.01
+    )  # repinned: hold's level (slice H)
+    _within(
+        mana_made(test_card("Composer of Spring"), COMMANDER), 0.777, 0.005
+    )  # repinned: hold's level (slice H)
 
 
 def test_an_instead_crosses_the_rows():
@@ -317,9 +321,9 @@ def test_a_repeating_upgrade_reads_the_plain_part_and_its_capped_add():
         # any target. If you're the monarch, it deals 7 damage instead." The 2
         # damage each upkeep, 2.221 on Commander, in full; the 7 damage counted
         # once at the value 0.399 less the 2 damage the same way 0.327, against
-        # repeating 1.661 less 1.555: the add the smaller, 0.072: 2.293 (main
+        # repeating 1.661 less 1.555: the add the smaller, 0.072: 2.293 (before the hold's level; repinned after slice H) (main
         # 2.221; the arms weighed with no ceiling on the add, 1.065).
-        ("Court of Ire", COMMANDER, 2.293, 0.01),
+        ("Court of Ire", COMMANDER, 1.630, 0.01),  # repinned: hold's level (slice H)
         ("Court of Ire", LIMITED, 0.886, 0.01),
     ],
 )
@@ -335,12 +339,12 @@ def test_a_repeating_instead_in_the_removal_number(name, board, want, tol):
         # each turn, 3.233 on Commander, in full; a mana ability is read each
         # turn with no repeating reading, so the conditional upgrade counts
         # once: 0.998 at the value, less the one mana once at the value, 0.499:
-        # 3.233 + 0.499 = 3.731 (the owner's ruling names the card: "The
+        # 3.233 + 0.499 = 3.731 (before the hold's level; repinned after slice H) (the owner's ruling names the card: "The
         # unconditional version repeats as it reads today (3.23 mana)").
-        ("Ilysian Caryatid", 3.731),
+        ("Ilysian Caryatid", 3.138),  # repinned: hold's level (slice H)
         # "{T}: Add one mana ... If this creature has a +1/+1 counter on it,
-        # add three mana of that type instead": 3.233 + (1.497 - 0.499) = 4.230
-        ("Incubation Druid", 4.230),
+        # add three mana of that type instead": 3.233 + (1.497 - 0.499) = 4.230 (before the hold's level; repinned after slice H)
+        ("Incubation Druid", 3.558),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_repeating_instead_in_the_mana_number(name, want):
@@ -413,16 +417,16 @@ def test_a_mana_if_you_dont_another_player_pays_reads_its_own_value():
         # "You may cast the exiled card without paying its mana cost if it's an
         # instant spell with mana value 2 or less. If you don't, put that card
         # into your hand." The controller's own free option: one card either
-        # way, the better outcome, the card to the hand, 1.424 on Commander
+        # way, the better outcome, the card to the hand, 1.424 (before the hold's level; repinned after slice H) on Commander
         # (main added the cast's 0.814 to it: two cards from one).
-        ("Discover the Impossible", 1.424),
+        ("Discover the Impossible", 1.133),  # repinned: hold's level (slice H)
         # "You may cast it without paying its mana cost if it's a spell with
         # lesser mana value. If you don't cast it, put it into your hand": the
-        # hand, 0.659 (main 1.153)
-        ("Rashmi, Eternities Crafter", 0.659),
+        # hand, 0.659 (before the hold's level; repinned after slice H) (main 1.153)
+        ("Rashmi, Eternities Crafter", 0.468),  # repinned: hold's level (slice H)
         # "You may cast it without paying its mana cost if its mana value is
-        # odd. If you don't cast it, draw a card": the draw, 0.619 (main 1.034)
-        ("Yennett, Cryptic Sovereign", 0.619),
+        # odd. If you don't cast it, draw a card": the draw, 0.619 (before the hold's level; repinned after slice H) (main 1.034)
+        ("Yennett, Cryptic Sovereign", 0.419),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_free_decline_in_the_card_draw_number(name, want):
@@ -436,12 +440,12 @@ def test_a_free_decline_in_the_card_draw_number(name, want):
         # creature of their choice. If that player doesn't, they lose 5 life
         # and you sacrifice this enchantment": the decision falls to each
         # turn's active player; its one arm holding a counted link, main's
-        # reading is kept with no row (0.344)
-        ("Pillar Tombs of Aku", "theirs", 0.344),
+        # reading is kept with no row (0.344 (before the hold's level; repinned after slice H))
+        ("Pillar Tombs of Aku", "theirs", 0.266),  # repinned: hold's level (slice H)
         # "At the beginning of each player's upkeep, that player may pay 2
         # life. If they don't, they return a permanent they control to its
-        # owner's hand": 0.086, as main
-        ("Umbilicus", "theirs", 0.086),
+        # owner's hand": 0.086 (before the hold's level; repinned after slice H), as main
+        ("Umbilicus", "theirs", 0.0665),  # repinned: hold's level (slice H)
     ],
 )
 def test_an_each_turns_decision_keeps_mains_reading(name, side, want):

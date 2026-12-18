@@ -102,8 +102,8 @@ def _wheel(
 
 GHOULS = {
     "limited": 0.5916,
-    "brawl": 0.59177,
-    "commander": 0.6355,
+    "brawl": 0.551,  # repinned: hold's level (slice H)
+    "commander": 0.592,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -163,7 +163,7 @@ WHEELS = {
         5,
         True,
         False,
-        (1.3755, 1.1791, 1.6052),
+        (1.3755, 0.862, 1.174),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     "Will of the Jeskai": (
         4,
@@ -171,7 +171,7 @@ WHEELS = {
         5,
         True,
         False,
-        (1.3755, 1.1791, 1.6052),
+        (1.3755, 0.862, 1.174),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     "Raphael's Technique": (
         6,
@@ -179,7 +179,7 @@ WHEELS = {
         7,
         True,
         False,
-        (2.7374, 2.4909, 3.3797),
+        (2.7374, 1.773, 2.406),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
     "Variable Chaser // Arc of Fortune": (
         3,
@@ -187,7 +187,11 @@ WHEELS = {
         7,
         True,
         False,
-        (2.4936, 2.2789, 2.6553),  # repinned: Brawl length 8.225 (slice L)
+        (
+            2.4936,
+            1.732,
+            2.019,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
     ),
     "Ruin Grinder": (
         6,
@@ -195,7 +199,7 @@ WHEELS = {
         7,
         False,
         True,
-        (0.9431, 0.8762, 1.7303),
+        (0.9431, 0.552, 1.091),  # repinned: hold's level (slice H)
     ),  # repinned: Brawl length 8.225 (slice L)
 }
 
@@ -244,8 +248,8 @@ def test_an_each_player_wheel_nets_your_own_hand(board, name):
 
 GRANDEUR = {
     "limited": -1.1430,
-    "brawl": -1.2600,
-    "commander": -1.3686,
+    "brawl": -0.853,  # repinned: hold's level (slice H)
+    "commander": -0.927,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -272,13 +276,13 @@ def test_imposing_grandeur_gains_you_nothing_at_the_count_no_board_holds(board):
 
 EMBARK = {
     "limited": 2.7778,
-    "brawl": 2.5388,
-    "commander": 3.2043,
+    "brawl": 1.856,  # repinned: hold's level (slice H)
+    "commander": 2.343,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 RETURN = {
     "limited": 1.4023,
-    "brawl": 1.3598,
-    "commander": 1.5990,
+    "brawl": 0.994,  # repinned: hold's level (slice H)
+    "commander": 1.169,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -335,13 +339,13 @@ def test_the_defending_players_draw_is_theirs(board, name):
 
 KAMI = {
     "limited": 1.8420,
-    "brawl": 2.0714,
-    "commander": 1.8292,
+    "brawl": 1.742,  # repinned: hold's level (slice H)
+    "commander": 1.538,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 ARENA = {
     "limited": 2.0121,
-    "brawl": 2.0504,
-    "commander": 2.7852,
+    "brawl": 1.693,  # repinned: hold's level (slice H)
+    "commander": 2.300,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -365,8 +369,8 @@ def test_each_players_draw_step_still_counts_yours(board):
 
 SKEINS = {
     "limited": 1.4863,
-    "brawl": 1.47666,
-    "commander": 1.6476,
+    "brawl": 1.165,  # repinned: hold's level (slice H)
+    "commander": 1.300,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -386,8 +390,8 @@ def test_a_plain_each_player_draw_still_counts_yours(board):
 
 KNOLLSPINE = {
     "limited": -1.5105,
-    "brawl": -1.4970,
-    "commander": -1.9441,
+    "brawl": -0.825,  # repinned: hold's level (slice H)
+    "commander": -1.072,  # repinned: hold's level (slice H)
 }  # repinned: Brawl length 8.225 (slice L)
 
 

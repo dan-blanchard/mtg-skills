@@ -156,7 +156,11 @@ def test_the_removal_line_holds_where_it_was():
     removal. The line is a share of the plain kill spell with no level:
     Commander's 0.43, Brawl's and limited's 0.16 (0.5 x 0.867; 0.2 x 0.813,
     0.2 x 0.782), at any level."""
-    for board, line in ((L, 0.16), (BRAWL, 0.16), (C, 0.43)):
+    for board, line in (
+        (L, 0.16),
+        (BRAWL, 0.120),
+        (C, 0.340),
+    ):  # repinned: hold's level (slice H)
         assert board.removal_line == pytest.approx(line)
         assert replace(board, kill_level=0.5).removal_line == pytest.approx(line)
 

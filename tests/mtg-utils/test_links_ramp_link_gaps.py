@@ -60,7 +60,7 @@ def test_a_treasure_a_stolen_creature_makes_is_yours(board):
     target's side). A granted trigger counts once (``unpriced``: "an ability
     on another permanent or a token"), as the spell is cast: one Treasure,
     one mana (CR 111.10a), in the share of games each seen copy is cast:
-    0.8568 on Commander. It read 0."""
+    0.8568 (before the hold's level; repinned after slice H) on Commander. It read 0."""
     card = test_card("Furnace Reins")
     (link,) = card_mana_links(card)
     assert (link.kind, link.whose, link.verb, link.repeatable) == (
@@ -72,7 +72,9 @@ def test_a_treasure_a_stolen_creature_makes_is_yours(board):
     assert link.unpriced == ("an ability on another permanent or a token",)
     hand = 1 * _cast_once(3, board, "spell")
     if board is COMMANDER:
-        assert hand == pytest.approx(0.8568, rel=WITHIN)
+        assert hand == pytest.approx(
+            0.6816, rel=WITHIN
+        )  # repinned: hold's level (slice H)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -169,7 +171,7 @@ def test_a_replacement_that_adds_a_treasure_is_a_link(board):
     replacement's delivery has no rate the board reads, so it counts once
     (``unpriced``: "the delivery replacement"), and the record holds the
     replacement's watched kind as a condition: the one condition value 0.70
-    times one mana in the share of games each seen copy is cast: 0.6309 on
+    times one mana in the share of games each seen copy is cast: 0.6309 (before the hold's level; repinned after slice H) on
     Commander. It had no link."""
     card = test_card("Xorn")
     (link,) = card_mana_links(card)
@@ -183,7 +185,9 @@ def test_a_replacement_that_adds_a_treasure_is_a_link(board):
     assert link.unpriced == ("a condition", "the delivery replacement")
     hand = board.conditional * 1 * _cast_once(3, board, "creature")
     if board is COMMANDER:
-        assert hand == pytest.approx(0.6309, rel=WITHIN)
+        assert hand == pytest.approx(
+            0.4796, rel=WITHIN
+        )  # repinned: hold's level (slice H)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -244,7 +248,7 @@ def test_firebending_handed_out_is_a_link(board):
     (CR 113.10: an effect that adds an ability says the object "gains" it),
     five red that lasts until end of combat. A granted trigger counts once,
     as the spell is cast: five mana in the share of games each seen copy is
-    cast: 4.0864 on Commander. It had no link."""
+    cast: 4.0864 (before the hold's level; repinned after slice H) on Commander. It had no link."""
     card = test_card("Sozin's Comet")
     (link,) = card_mana_links(card)
     assert (link.kind, link.whose, link.verb, link.amount, link.lasts) == (
@@ -257,7 +261,9 @@ def test_firebending_handed_out_is_a_link(board):
     assert (link.delivery, link.repeatable) == ("granted:triggered", False)
     hand = 5 * _cast_once(5, board, "spell")
     if board is COMMANDER:
-        assert hand == pytest.approx(4.0864, rel=WITHIN)
+        assert hand == pytest.approx(
+            2.767, rel=WITHIN
+        )  # repinned: hold's level (slice H)
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 

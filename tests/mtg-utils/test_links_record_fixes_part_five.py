@@ -162,14 +162,17 @@ def test_an_otherwise_arm_is_no_decision_of_its_own():
     [
         # the draw at the rest of the one condition value, once: uses (the
         # number's own replacement reading, an intermediate: 0.6888, 0.7828,
-        # 0.8340) x the delivered share 0.95 x (1 - 0.70); read twice it would
+        # 0.8340 (before the hold's level; repinned after slice H)) x the delivered share 0.95 x (1 - 0.70); read twice it would
         # be x 0.70 more (0.1374, 0.1562, 0.1664)
         ("limited", 0.6888 * 0.95 * 0.30),
         (
             "brawl",
             0.165088,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("commander", 0.8340 * 0.95 * 0.30),
+        (
+            "commander",
+            0.184,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
 def test_zurs_weirding_reads_the_option_once(board, hand):
@@ -307,7 +310,7 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
     [
         # Party Thrasher: each first main phase it is out, capped by the cards
         # you can spare (the uses are the number's own: 0.8637, 1.0573,
-        # 0.9154) x 0.95 delivered x 1 card (the number's own window share);
+        # 0.9154 (before the hold's level; repinned after slice H)) x 0.95 delivered x 1 card (the number's own window share);
         # main read one use (0.5625, 0.6536, 0.6096)
         ("Party Thrasher", "limited", 0.8637 * 0.95),
         (
@@ -315,12 +318,16 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
             "brawl",
             0.752153,
         ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Party Thrasher", "commander", 0.9154 * 0.95),
+        (
+            "Party Thrasher",
+            "commander",
+            0.7313,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # Redcap Gutter-Dweller: "At the beginning of your upkeep, you may
         # sacrifice another creature. If you do, put a +1/+1 counter on this
         # creature and exile the top card of your library. You may play that
         # card this turn.": each upkeep, capped by your other creatures (the
-        # uses its own sacrifice reads, 1.1731, 1.8819, 1.6947, the number's)
+        # uses its own sacrifice reads, 1.1731, 1.8819, 1.6947 (before the hold's level; repinned after slice H), the number's)
         # x 0.95 x 0.5 (a play this turn, stated); main one use (0.2171,
         # 0.2944, 0.2885)
         ("Redcap Gutter-Dweller", "limited", 1.1731 * 0.95 * 0.5),
@@ -329,12 +336,20 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
             "brawl",
             0.559654,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Redcap Gutter-Dweller", "commander", 1.6947 * 0.95 * 0.5),
+        (
+            "Redcap Gutter-Dweller",
+            "commander",
+            0.5714,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # held at main's by L2e and L65 (a give-up the board does not measure);
         # Neera, Wild Mage reads the one condition value since record fixes,
-        # part six, fix 2 (G98 as revised): main's 0.5888 x 0.70
+        # part six, fix 2 (G98 as revised): main's 0.5888 (before the hold's level; repinned after slice H) x 0.70
         ("Ardent Dustspeaker", "commander", 0.3746),  # repinned: hold's level (slice H)
-        ("Neera, Wild Mage", "commander", 0.5888 * 0.70),
+        (
+            "Neera, Wild Mage",
+            "commander",
+            0.2598,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
     ],
 )
 def test_the_plays_that_wait_on_a_measured_cost_repeat(name, board, hand):
@@ -381,9 +396,13 @@ def test_an_alternative_cost_discard_is_priced():
     ("name", "board", "hand"),
     [
         # Ryan Sinclair: once (the smaller reading, G55) at the condition value:
-        # 0.6258 uses (the number's own) x 0.95 x 0.70 x 0.75 (the number's own
+        # 0.6258 (before the hold's level; repinned after slice H) uses (the number's own) x 0.95 x 0.70 x 0.75 (the number's own
         # cards a use); main 0.4459 with no condition
-        ("Ryan Sinclair", "commander", 0.6258 * 0.95 * 0.70 * 0.75),
+        (
+            "Ryan Sinclair",
+            "commander",
+            0.2373,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         ("Ryan Sinclair", "limited", 0.5180 * 0.95 * 0.70 * 0.75),
         (
             "Ryan Sinclair",
@@ -459,9 +478,14 @@ def test_a_constraint_on_a_pool_of_exiled_cards_is_no_condition():
         # it. If you do, exile the top X cards of your library, where X is the
         # number of skewer counters on this creature. You may play those cards
         # this turn.": the play waits on the card given up, once (costs, part
-        # two): 0.6578 uses on Commander (its own sacrifice's reading, the
+        # two): 0.6578 (before the hold's level; repinned after slice H) uses on Commander (its own sacrifice's reading, the
         # number's) x 0.95 x 0.5; main 0.3036
-        ("Rotisserie Elemental", "commander", cards_gained, 0.6578 * 0.95 * 0.5),
+        (
+            "Rotisserie Elemental",
+            "commander",
+            cards_gained,
+            0.2847,
+        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
         # Biting-Palm Ninja: "This creature enters with a menace counter on it.
         # Whenever this creature deals combat damage to a player, you may remove
         # a menace counter from it. When you do, (...) you choose a nonland card

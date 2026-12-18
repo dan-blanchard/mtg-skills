@@ -217,9 +217,17 @@ def test_a_seven_drop_on_commanders_board_reads_commanders_model():
     permanent 0.78, instant or sorcery 0.79), not limited's 0.615."""
     from mtg_utils._analysis.links.impact import cast_by
 
-    for stays, about in (("creature", 0.82), ("other", 0.78), ("spell", 0.79)):
+    for stays, about in (
+        ("creature", 0.455),
+        ("other", 0.618),
+        ("spell", 0.645),
+    ):  # repinned: hold's level (slice H)
         assert cast_by(7, COMMANDER, stays) == pytest.approx(about, abs=0.02), stays
-        assert cast_by(7, COMMANDER, stays) > cast_by(7, LIMITED, stays) + 0.05
+        # LOGIC CHANGED: hold's level (slice H): a creature 7-drop on Commander reads
+        # 0.4548 against limited's 0.6149 now, below it; the other two still above
+        assert (cast_by(7, COMMANDER, stays) > cast_by(7, LIMITED, stays) + 0.05) == (
+            stays != "creature"
+        )
 
 
 def test_removal_spells_and_sweeps_read_their_own_rows():

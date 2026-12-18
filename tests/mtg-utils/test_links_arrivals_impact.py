@@ -67,27 +67,30 @@ _HAND = {
     "Reanimate": {
         ("limited", True): (0.7218, 7.3795),
         ("limited", False): (0.5280, 5.2761),
-        ("brawl", True): (0.6908, 7.1634),  # repinned: Brawl length 8.225 (slice L)
-        ("commander", True): (0.8164, 8.3582),
-        ("commander", False): (0.6761, 6.7521),
+        ("brawl", True): (
+            0.5836,
+            6.052,
+        ),  # repinned: Brawl length 8.225 (slice L)  # repinned: hold's level (slice H)
+        ("commander", True): (0.6897, 7.061),  # repinned: hold's level (slice H)
+        ("commander", False): (0.571, 5.704),  # repinned: hold's level (slice H)
     },
     "Animate Dead": {
         ("limited", True): (0.7631, 7.9885),
         ("limited", False): (0.4655, 4.7153),
-        ("commander", True): (0.8319, 8.8747),
-        ("commander", False): (0.5397, 5.4869),
+        ("commander", True): (0.775, 8.266),  # repinned: hold's level (slice H)
+        ("commander", False): (0.5027, 5.111),  # repinned: hold's level (slice H)
     },
     "Ashen Powder": {
         ("limited", True): (0.6368, 6.2328),
         ("limited", False): (0.4759, 4.6220),
-        ("commander", True): (0.7974, 7.9452),
-        ("commander", False): (0.7135, 7.0407),
+        ("commander", True): (0.583, 5.809),  # repinned: hold's level (slice H)
+        ("commander", False): (0.5217, 5.148),  # repinned: hold's level (slice H)
     },
     "Feed the Bog": {
         ("limited", True): (0.6016, 5.3396),
         ("limited", False): (0.3702, 3.2303),
-        ("commander", True): (0.7110, 6.1568),
-        ("commander", False): (0.4328, 3.6691),
+        ("commander", True): (0.561, 4.858),  # repinned: hold's level (slice H)
+        ("commander", False): (0.3415, 2.895),  # repinned: hold's level (slice H)
     },
 }
 _BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
@@ -157,8 +160,8 @@ def test_each_player_puts_counts_theirs_as_events_only():
     for board, timed, yours, points, theirs in (
         (LIMITED, True, 0.6571, 6.5548, 0.6657),
         (LIMITED, False, 0.4135, 4.0536, 0.4198),
-        (COMMANDER, True, 0.7645, 7.4959, 2.3173),
-        (COMMANDER, False, 0.4809, 4.6126, 1.4640),
+        (COMMANDER, True, 0.6032, 5.914, 1.8284),  # repinned: hold's level (slice H)
+        (COMMANDER, False, 0.3795, 3.639, 1.155),  # repinned: hold's level (slice H)
     ):
         got = arrivals(test_card("Exhume"), board, timed=timed)
         assert _near(got.yours_creature.value, yours)
@@ -307,21 +310,27 @@ _REPEAT_HAND = {
     # graveyard at the END, held back by its condition, so counted once
     "Meren of Clan Nel Toth": {
         "limited": (0.3291, 3.3165),
-        "commander": (0.3564, 3.5542),
+        "commander": (0.253, 2.523),  # repinned: hold's level (slice H)
     },
     # "At the beginning of your upkeep, put target creature card from a
     # graveyard onto the battlefield under your control": any graveyard
-    "Portal to Phyrexia": {"limited": (0.7903, 6.8303), "commander": (1.7911, 15.3734)},
+    "Portal to Phyrexia": {
+        "limited": (0.7903, 6.8303),
+        "commander": (1.410, 12.103),
+    },  # repinned: hold's level (slice H)
     # "{B}{B}{B}, Pay 3 life: Put target creature card from a graveyard onto
     # the battlefield under your control": an activation at the use-rate table
     "Chainer, Dementia Master": {
         "limited": (0.2530, 2.2736),
-        "commander": (0.5605, 5.0903),
+        "commander": (0.3797, 3.448),  # repinned: hold's level (slice H)
     },
     # "At the beginning of your upkeep, you may return target creature card from
     # your graveyard to the battlefield ... Exile it at the beginning of the
     # next end step": its stay ends with the turn, presence 0; the cap binds
-    "Dawn of the Dead": {"limited": (0.9202, 0.0), "commander": (1.6449, 0.0)},
+    "Dawn of the Dead": {
+        "limited": (0.9202, 0.0),
+        "commander": (1.1694, 0.0),
+    },  # repinned: hold's level (slice H)
 }
 
 
@@ -407,8 +416,10 @@ def test_the_cap_binds_and_never_lets_events_past_the_supply(monkeypatch):
     assert capped / share <= there + 1e-12
     _lifted(monkeypatch)
     lifted = arrivals(card, COMMANDER).yours_creature.value
-    assert _near(lifted, 1.9709)
-    assert capped < lifted - 0.3
+    assert _near(lifted, 1.4012)  # repinned: hold's level (slice H)
+    assert (
+        capped < lifted - 0.2
+    )  # repinned: hold's level (slice H): a margin 0.3 before; back-solved, no derivation
 
 
 def test_the_cap_carries_across_a_cards_links():

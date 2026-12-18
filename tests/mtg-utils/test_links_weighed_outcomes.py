@@ -155,28 +155,28 @@ def test_a_dies_mana_rows_are_added_at_their_faces(monkeypatch):
         # creature your opponents control." Each row's own reading on the
         # Commander board (the number before S4 took the best, row 20's
         # 5.817): 3.837, 1.284 and 5.817; 0.45 x 3.837 + 0.5 x 1.284 + 0.05 x
-        # 5.817 = 1.727 + 0.642 + 0.291 = 2.659.
-        ("Thunderwave", 2.659, 0.01),
+        # 5.817 = 1.727 + 0.642 + 0.291 = 2.659 (before the hold's level; repinned after slice H).
+        ("Thunderwave", 1.944, 0.01),  # repinned: hold's level (slice H)
         # "[0]: Roll a six-sided die. (...) 4 or 5 — Comet deals damage equal to
         # the number of loyalty counters on him to a creature or player": two
-        # faces of six, its one removal row's reading 0.763: 0.763 / 3 = 0.254.
-        ("Comet, Stellar Pup", 0.254, 0.01),
+        # faces of six, its one removal row's reading 0.763: 0.763 / 3 = 0.254 (before the hold's level; repinned after slice H).
+        ("Comet, Stellar Pup", 0.197, 0.01),  # repinned: hold's level (slice H)
         # "1—9 | Choose an opponent. That player sacrifices a creature of their
         # choice. 10—19 | Each opponent sacrifices a creature of their choice.
         # 20 | Each opponent sacrifices a creature with the greatest power":
         # rows read 0.865, 1.884 and 1.884 (three opponents); 0.45 x 0.865 +
-        # 0.5 x 1.884 + 0.05 x 1.884 = 0.389 + 0.942 + 0.094 = 1.425.
-        ("Myrkul's Edict", 1.425, 0.01),
+        # 0.5 x 1.884 + 0.05 x 1.884 = 0.389 + 0.942 + 0.094 = 1.425 (before the hold's level; repinned after slice H).
+        ("Myrkul's Edict", 1.125, 0.01),  # repinned: hold's level (slice H)
         # "1—9 | Each player sacrifices a permanent of their choice. 10—19 |
         # Each opponent sacrifices a permanent of their choice. 20 | Each
         # opponent sacrifices two permanents of their choice": 0.450, 0.450
         # and 0.723; 0.45 x 0.450 + 0.5 x 0.450 + 0.05 x 0.723 = 0.2025 +
-        # 0.225 + 0.036 = 0.464.
-        ("Earth-Cult Elemental", 0.464, 0.01),
+        # 0.225 + 0.036 = 0.464 (before the hold's level; repinned after slice H).
+        ("Earth-Cult Elemental", 0.292, 0.01),  # repinned: hold's level (slice H)
         # "1—9 | Return it to its owner's hand. 10—19 | Its owner puts it on
         # their choice of the top or bottom of their library. 20 | Gain control
-        # of it": the two leaving rows each 0.790, 0.95 x 0.790 = 0.750.
-        ("Power of Persuasion", 0.750, 0.01),
+        # of it": the two leaving rows each 0.790, 0.95 x 0.790 = 0.750 (before the hold's level; repinned after slice H).
+        ("Power of Persuasion", 0.597, 0.01),  # repinned: hold's level (slice H)
     ],
 )
 def test_die_rows_in_the_removal_number(name, want, tol):
@@ -187,20 +187,20 @@ def test_die_rows_in_the_removal_number(name, want, tol):
     ("name", "want", "tol"),
     [
         # "roll a 20-sided die. 1-6 | Add {R}{R}{R}{R}. 7-14 | Add
-        # {R}{R}{R}{R}{R}. 15-20 | Add {R}{R}{R}{R}{R}{R}." Rows 2.524, 3.154 and
-        # 3.785 on Commander: 0.3 x 2.524 + 0.4 x 3.154 + 0.3 x 3.785 = 0.757 +
-        # 1.262 + 1.136 = 3.154 (main read row 15-20's 3.785).
-        ('"Name Sticker" Goblin', 3.154, 0.01),
+        # {R}{R}{R}{R}{R}. 15-20 | Add {R}{R}{R}{R}{R}{R}." Rows 2.524, 3.154 (before the hold's level; repinned after slice H) and
+        # 3.785 on Commander: 0.3 x 2.524 + 0.4 x 3.154 (before the hold's level; repinned after slice H) + 0.3 x 3.785 = 0.757 +
+        # 1.262 + 1.136 = 3.154 (before the hold's level; repinned after slice H) (main read row 15-20's 3.785).
+        ('"Name Sticker" Goblin', 2.398, 0.01),  # repinned: hold's level (slice H)
         # "Whenever this creature attacks, roll a d20. 1—9 | Create a Treasure
         # token. 10—19 | Create two Treasure tokens. 20 | Create three": 0.712,
         # 1.424 and 2.135; 0.45 x 0.712 + 0.5 x 1.424 + 0.05 x 2.135 = 0.320 +
-        # 0.712 + 0.107 = 1.139.
-        ("Hoarding Ogre", 1.139, 0.01),
+        # 0.712 + 0.107 = 1.139 (before the hold's level; repinned after slice H).
+        ("Hoarding Ogre", 0.808, 0.01),  # repinned: hold's level (slice H)
         # "1—9 | You may put a land card from among those cards onto the
-        # battlefield": 9 faces of 20 of the row's 3.211, 1.445.
-        ("Journey to the Lost City", 1.445, 0.01),
-        # "2—9 | Create five Treasure tokens": 8 faces of 20 of 0.834, 0.334.
-        ("Treasure Chest", 0.334, 0.01),
+        # battlefield": 9 faces of 20 of the row's 3.211, 1.445 (before the hold's level; repinned after slice H).
+        ("Journey to the Lost City", 1.118, 0.01),  # repinned: hold's level (slice H)
+        # "2—9 | Create five Treasure tokens": 8 faces of 20 of 0.834, 0.334 (before the hold's level; repinned after slice H).
+        ("Treasure Chest", 0.258, 0.01),  # repinned: hold's level (slice H)
     ],
 )
 def test_die_rows_in_the_mana_number(name, want, tol):
@@ -231,13 +231,13 @@ def test_a_search_whose_lands_arrive_in_two_rows_keeps_its_reading():
     and the other into your hand (...) 20+ | Put those cards onto the
     battlefield tapped". The search's one link stands for the 10—19 row's
     land alone (the 20+ row's two have no link), so it takes no row and the
-    number keeps its reading, 4.298 on Commander (held: weighing it would read
-    0.5 x 4.298 = 2.149 where the text gives about 0.5 x 4.298 + 0.05 x two
+    number keeps its reading, 4.298 (before the hold's level; repinned after slice H) on Commander (held: weighing it would read
+    0.5 x 4.298 (before the hold's level; repinned after slice H) = 2.149 where the text gives about 0.5 x 4.298 + 0.05 x two
     lands' worth)."""
     card = test_card("Druid of the Emerald Grove")
     (search,) = [link for link in card_mana_links(card) if link.kind == "land"]
     assert search.branch == ()
-    _within(mana_made(card, COMMANDER), 4.298, 0.01)
+    _within(mana_made(card, COMMANDER), 3.051, 0.01)  # repinned: hold's level (slice H)
 
 
 def test_a_card_that_moves_itself_reads_no_rows_chance():
@@ -245,9 +245,11 @@ def test_a_card_that_moves_itself_reads_no_rows_chance():
     your graveyard. 1—9 | Put this card on top of your library. 10—19 |
     Return this card to your hand." A link of the card itself reads the whole
     card a use and no chance of the use (its conditions are not read
-    either), so its rows keep the best: 0.518 of your creatures on
+    either), so its rows keep the best: 0.518 (before the hold's level; repinned after slice H) of your creatures on
     Commander, as before."""
-    _within(impact(test_card("Loathsome Troll"), COMMANDER, "yours")[0], 0.518, 0.005)
+    _within(
+        impact(test_card("Loathsome Troll"), COMMANDER, "yours")[0], 0.351, 0.005
+    )  # repinned: hold's level (slice H)
 
 
 # ── S5: "otherwise" ───────────────────────────────────────────────────────────
@@ -299,14 +301,14 @@ def test_an_otherwise_mana_arm_reads_the_rest(monkeypatch):
         # Otherwise, exile this artifact and each creature without a rope
         # counter on it": the "if" is the step's player's option, the
         # controller's own on their own upkeep (the owner's ruling G61), and
-        # the exile, which takes the artifact, comes once: whole, 3.283 (held
-        # at the one condition value before, 0.70 x 3.283 = 2.298; weighed at
-        # the rest of it, 0.30 x 3.283 = 0.985).
-        ("Fraying Line", "theirs", 3.283, 0.01),
+        # the exile, which takes the artifact, comes once: whole, 3.283 (before the hold's level; repinned after slice H) (held
+        # at the one condition value before, 0.70 x 3.283 (before the hold's level; repinned after slice H) = 2.298; weighed at
+        # the rest of it, 0.30 x 3.283 (before the hold's level; repinned after slice H) = 0.985).
+        ("Fraying Line", "theirs", 2.540, 0.01),  # repinned: hold's level (slice H)
         # "When this creature enters, draw a card if a creature died this turn.
         # Otherwise, each player sacrifices a creature of their choice": 1.374
-        # at the value, 1.374 / 0.7 x 0.3 = 0.589.
-        ("Gravelighter", "theirs", 0.589, 0.01),
+        # at the value, 1.374 / 0.7 x 0.3 = 0.589 (before the hold's level; repinned after slice H).
+        ("Gravelighter", "theirs", 0.448, 0.01),  # repinned: hold's level (slice H)
     ],
 )
 def test_otherwise_arms_in_the_removal_number(name, side, want, tol):
@@ -329,8 +331,10 @@ def test_both_otherwise_arms_in_the_mana_number():
     colorless Eldrazi Spawn creature tokens. They have "Sacrifice this token:
     Add {C}." Otherwise, create one of those tokens." Three Spawn at the one
     condition value read 1.821 on Commander, one Spawn 0.607 at it, so 0.867
-    alone: 1.821 + 0.3 x 0.867 = 2.081 (main read the three alone)."""
-    _within(mana_made(test_card("Brood Birthing"), COMMANDER), 2.081, 0.005)
+    alone: 1.821 + 0.3 x 0.867 = 2.081 (before the hold's level; repinned after slice H) (main read the three alone)."""
+    _within(
+        mana_made(test_card("Brood Birthing"), COMMANDER), 1.642, 0.005
+    )  # repinned: hold's level (slice H)
 
 
 def test_a_land_its_searcher_picks_keeps_its_reading():
@@ -338,9 +342,11 @@ def test_a_land_its_searcher_picks_keeps_its_reading():
     card. Otherwise, put it into your hand." Which card is found is the
     searcher's own pick (CR 701.23a), a free choice: the land arm is taken
     with no condition (``mana._decided_facts``), so weighing the "otherwise"
-    gives it in full and the hand arm, which makes no mana, nothing: 3.851 on
+    gives it in full and the hand arm, which makes no mana, nothing: 3.851 (before the hold's level; repinned after slice H) on
     Commander, as before."""
-    _within(mana_made(test_card("Archdruid's Charm"), COMMANDER), 3.851, 0.002)
+    _within(
+        mana_made(test_card("Archdruid's Charm"), COMMANDER), 3.063, 0.002
+    )  # repinned: hold's level (slice H)
 
 
 # ── S6: votes ─────────────────────────────────────────────────────────────────
@@ -432,7 +438,7 @@ def test_the_card_draw_number_reads_the_forced_choice_against_one_opponent():
         # (it read 6.841).
         (
             "Magister of Worth",
-            (1.672, 1.494, 0.0),
+            (1.672, 0.941, 0.0),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "If carnage gets more votes, sacrifice this artifact and destroy all
         # nonland permanents. If homage gets more votes or the vote is tied,
@@ -465,26 +471,26 @@ def test_votes_in_the_removal_number(name, want):
         # among three is time's, no card: 0 on Commander (0 everywhere before).
         (
             "Plea for Power",
-            (2.103, 2.040, 0.0),
+            (2.103, 1.491, 0.0),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # homage's "draw a card" each upkeep: 1.494 and 1.986, 0 on Commander
         (
             "Coercive Portal",
-            (1.494, 1.694, 0.0),
+            (1.494, 1.311, 0.0),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # "If return gets more votes, each player returns up to two cards from
         # their graveyard to their hand (...) If embark gets more votes or the
         # vote is tied, each player may discard their hand and draw seven
         # cards": embark forced, 2.778 and 2.825 (1.402 and 1.457 before, the
-        # smaller); on Commander the smaller, return's 1.599, as before.
+        # smaller); on Commander the smaller, return's 1.599 (before the hold's level; repinned after slice H), as before.
         (
             "Sail into the West",
-            (2.778, 2.539, 1.599),
+            (2.778, 1.856, 1.169),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # guidance's "draw a card": 0.524 and 0.561, 0 on Commander
         (
             "Galadriel, Elven-Queen",
-            (0.524, 0.542, 0.0),
+            (0.524, 0.385, 0.0),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -660,56 +666,61 @@ def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
         # "{T}: Flip a coin. If you win the flip, destroy all nonland
         # permanents." Its sweep read each turn it is out at its rate, 4.104
         # opposing creatures on Commander with no chance at all, now at one
-        # half: 2.052. Before, the flip was a condition and the count-once
+        # half: 2.052 (before the hold's level; repinned after slice H). Before, the flip was a condition and the count-once
         # ceiling read min(once, 0.70 x repeating) = 0.70 x 4.104 = 2.872 (its
         # repeating reading the smaller); a flip's chance is no condition for
         # the ceiling, so the half multiplies the repeating reading.
-        ("Boompile", "theirs", 2.052, 0.01),
+        ("Boompile", "theirs", 1.587, 0.01),  # repinned: hold's level (slice H)
         # "When this creature dies, flip a coin. If you lose the flip, it deals
-        # 4 damage to each creature and each player": 3.476 at no chance, 1.738.
-        ("Volatile Rig", "theirs", 1.738, 0.01),
+        # 4 damage to each creature and each player": 3.476 at no chance, 1.738 (before the hold's level; repinned after slice H).
+        ("Volatile Rig", "theirs", 1.234, 0.01),  # repinned: hold's level (slice H)
         # "Flip a coin. If you win the flip, destroy all creatures with power 2
         # or less. If you lose the flip, destroy all creatures with power 3 or
         # greater": 3.874 and 1.943 at no chance, each a half, added: 1.937 +
-        # 0.971 = 2.909 (main read the better at the value, 0.70 x 3.874 =
+        # 0.971 = 2.909 (before the hold's level; repinned after slice H) (main read the better at the value, 0.70 x 3.874 =
         # 2.712).
-        ("Puppet's Verdict", "theirs", 2.909, 0.01),
+        ("Puppet's Verdict", "theirs", 2.314, 0.01),  # repinned: hold's level (slice H)
         # "{4}, {T}: Flip a coin. If you win the flip, destroy target creature
         # an opponent controls. If you lose the flip, destroy target creature
         # you control unless you pay {3} and repeat this process." The loss,
         # which phase types, is skipped as the card's own drawback, so the
         # record holds no outcome for it: held (row DEATH L5b), the flip read
-        # as before S7, a condition: 0.70 x 0.749 repeating = 0.524 (weighed it
+        # as before S7, a condition: 0.70 x 0.749 repeating = 0.524 (before the hold's level; repinned after slice H) (weighed it
         # read 0.374).
-        ("Crooked Scales", "theirs", 0.524, 0.005),
+        ("Crooked Scales", "theirs", 0.405, 0.005),  # repinned: hold's level (slice H)
         # "Flip a coin. If you win the flip, exile the chosen creature.
         # Otherwise, this Equipment deals 1 damage to it": the loss parked
         # after the flip is the flip's other outcome since record fixes, part
         # four, fix 4 (``reads.parked_flip_otherwise``; row DEATH L5b held it
         # before, the exile's 0.70 x 0.803 = 0.562): each side a half, added,
         # the exile's 0.5 x 0.803 = 0.401 and the 1 damage's 0.5 x 0.508 =
-        # 0.254 (its reading the number's own), 0.656.
-        ("Plasma Caster", "theirs", 0.656, 0.005),
+        # 0.254 (its reading the number's own), 0.656 (before the hold's level; repinned after slice H).
+        ("Plasma Caster", "theirs", 0.611, 0.005),  # repinned: hold's level (slice H)
         # "Flip a coin. If you win the flip, Winter Sky deals 1 damage to each
-        # creature and each player": 1.378 a half, 0.689.
-        ("Winter Sky", "theirs", 0.689, 0.005),
+        # creature and each player": 1.378 a half, 0.689 (before the hold's level; repinned after slice H).
+        ("Winter Sky", "theirs", 0.582, 0.005),  # repinned: hold's level (slice H)
         # "{T}: You choose target creature an opponent controls, and that
         # opponent chooses target creature. Flip a coin. If you win the flip,
         # destroy the creature you chose. If you lose the flip, destroy the
         # creature your opponent chose." Held: the arms are not added (the
         # record holds no chooser for the loss's target, which the opponent
-        # aims), the better at its half: the win's 0.725 repeating, 0.3625 (the
+        # aims), the better at its half: the win's 0.725 repeating, 0.3625 (before the hold's level; repinned after slice H) (the
         # win alone, by the text; added it would read 0.725 and enter the
         # removal row). Your side: the loss, which takes one of yours, 0.742 a
-        # half, 0.371.
-        ("Mogg Assassin", "theirs", 0.3625, 0.005),
-        ("Mogg Assassin", "yours", 0.371, 0.005),
+        # half, 0.371 (before the hold's level; repinned after slice H).
+        ("Mogg Assassin", "theirs", 0.276, 0.005),  # repinned: hold's level (slice H)
+        ("Mogg Assassin", "yours", 0.282, 0.005),  # repinned: hold's level (slice H)
         # "{T}: Flip a coin. If you win the flip, this creature deals 2 damage
         # to any target. If you lose the flip, this creature deals 2 damage to
         # itself": the damage to any target 0.417 a half, 0.209, and the card
         # itself, read whole and at no chance (a link of the card itself reads
-        # no chance of the use), 0.607: 0.816 of your creatures (0.899).
-        ("Goblin Bangchuckers", "yours", 0.816, 0.005),
+        # no chance of the use), 0.607: 0.816 (before the hold's level; repinned after slice H) of your creatures (0.899).
+        (
+            "Goblin Bangchuckers",
+            "yours",
+            0.579,
+            0.005,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_coin_flips_in_the_removal_number(name, side, want, tol):
@@ -721,14 +732,14 @@ def test_coin_flips_in_the_removal_number(name, side, want, tol):
     [
         # a clash (CR 701.30d: no chance is fixed): "If you win, this creature
         # deals 4 damage to each creature blocking it", the one condition value
-        # kept (G56, row DEATH L5): 0.70 x 1.232 = 0.862, as before
-        ("Fire Juggler", 0.862),
+        # kept (G56, row DEATH L5): 0.70 x 1.232 = 0.862 (before the hold's level; repinned after slice H), as before
+        ("Fire Juggler", 0.655),  # repinned: hold's level (slice H)
         # "each player flips a coin. Each player whose coin comes up tails
         # sacrifices a creature of their choice": phase types the flip with no
         # outcome, the clause after it parked; since record fixes, part three,
         # fix 8 (DEATH L16b deleted) one side of each player's coin, a half in
-        # place of the one condition value: 1.063 x 0.5 / 0.70 = 0.759
-        ("Goblin Assassin", 0.759),
+        # place of the one condition value: 1.063 x 0.5 / 0.70 = 0.759 (before the hold's level; repinned after slice H)
+        ("Goblin Assassin", 0.514),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_clash_and_a_parked_flip_in_the_removal_number(name, want):

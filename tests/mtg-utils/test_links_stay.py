@@ -185,7 +185,9 @@ def test_what_keeps_its_own_stay_is_unchanged(name, number, board, hand):
 def test_a_land_is_read_as_another_permanent_outside_the_table():
     land = test_card("Kher Keep")
     assert stays_as(land) == "other_land"
-    assert arrival_class("other_land") == arrival_class("other")
+    # LOGIC CHANGED: hold's level (slice H): a land is its own arrival class now
+    # ("land", the level's cell with factor 1), no longer the other permanent's
+    assert arrival_class("other_land") == "land"
     assert printed_value(land) == 0
     # a land of mana value 0 reads E29's stay, not the per-copy table's
     # "other|0" row (whose cards are artifacts and enchantments)
