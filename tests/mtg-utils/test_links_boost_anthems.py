@@ -34,8 +34,10 @@ def _sized(name: str, board) -> bi.Part:
     return part
 
 
+# repinned: hold's level (slice H): the BRAWL and COMMANDER hand values below are the code's after the
+# hold's level (decision 45); the LIMITED values are the work order's hand values, unchanged.
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 6.7865), (BRAWL, 5.1859), (COMMANDER, 8.8626)]
+    ("board", "hand"), [(LIMITED, 6.7865), (BRAWL, 3.8946), (COMMANDER, 7.3174)]
 )
 def test_a_plain_anthem_reads_your_creatures_rent_difference_while_it_stays(
     board, hand
@@ -57,7 +59,7 @@ def test_a_plain_anthem_reads_your_creatures_rent_difference_while_it_stays(
     assert (bi.COUNT, bi.MEASURED if board is LIMITED else bi.STATED) in part.inputs
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 4.0801), (COMMANDER, 5.4468)])
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 4.0801), (COMMANDER, 4.4972)])
 def test_a_keyword_static_reads_the_printed_keywords_rent_on_creatures_without_it(
     board, hand
 ):
@@ -76,7 +78,7 @@ def test_a_keyword_static_reads_the_printed_keywords_rent_on_creatures_without_i
     assert (bi.RENT_BAND, bi.STATED) not in part.inputs
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 1.2291), (COMMANDER, 1.7263)])
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 1.2291), (COMMANDER, 1.6079)])
 def test_a_narrowed_anthem_reads_its_groups_share_and_own_mix(board, hand):
     """Intangible Virtue ("Creature tokens you control get +1/+1 and have
     vigilance."): the token cell's share of your creatures and its own mix; the
@@ -92,9 +94,9 @@ def test_a_narrowed_anthem_reads_its_groups_share_and_own_mix(board, hand):
     ("name", "board", "hand"),
     [
         ("Elvish Archdruid", LIMITED, 0.0950),
-        ("Elvish Archdruid", COMMANDER, 0.1168),
+        ("Elvish Archdruid", COMMANDER, 0.0888),
         ("Elesh Norn, Grand Cenobite", LIMITED, 5.6789),
-        ("Elesh Norn, Grand Cenobite", COMMANDER, 10.7694),
+        ("Elesh Norn, Grand Cenobite", COMMANDER, 5.9377),
     ],
 )
 def test_a_lord_reads_the_other_creatures_of_yours(name, board, hand):
@@ -115,7 +117,7 @@ def test_a_lords_shrink_of_their_creatures_is_left_unsized():
     assert [p.word for p in theirs] == [bo.SHRINK_WORD]
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 10.3567), (COMMANDER, 20.2814)])
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 10.3567), (COMMANDER, 14.4190)])
 def test_a_flying_grant_moves_a_body_to_the_flying_kind(board, hand):
     """Eldrazi Monument (+1/+1, flying, indestructible): every creature of yours
     read as a flier of its grown band (flying is a kind, not a column; a flier
@@ -125,7 +127,7 @@ def test_a_flying_grant_moves_a_body_to_the_flying_kind(board, hand):
     assert bi.UNREAD_PROTECTION in part.marks
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 11.7435), (COMMANDER, 24.9198)])
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 11.7435), (COMMANDER, 19.6184)])
 def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand):
     """Akroma's Memorial (flying, first strike, vigilance, trample, haste,
     protection): the columns first strike (on the share that strikes first
@@ -138,7 +140,7 @@ def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand)
     assert {bi.UNREAD_PROTECTION, bi.UNREAD_HASTE} <= set(part.marks)
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 0.2002), (COMMANDER, 0.2540)])
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 0.2002), (COMMANDER, 0.1931)])
 def test_the_arms_of_one_static_add(board, hand):
     """Death Baron ("Skeletons you control and other Zombies you control get +1/+1
     and have deathtouch."): one static, two arms (two links of one unit), each
@@ -150,7 +152,7 @@ def test_the_arms_of_one_static_add(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "anthem"), [(LIMITED, 2.8793), (BRAWL, 3.7169), (COMMANDER, 4.6094)]
+    ("board", "anthem"), [(LIMITED, 2.8793), (BRAWL, 2.2726), (COMMANDER, 3.1225)]
 )
 def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, anthem):
     """Angel of Invention: fabricate's counters on itself (slice B1's part, its own
