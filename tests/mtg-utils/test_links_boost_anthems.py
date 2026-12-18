@@ -201,3 +201,13 @@ def test_a_lasting_reach_grant_reads_no_figure_and_its_word(board):
     assert all(not p.value for p in parts)
     assert [p.word for p in parts] == [bi.REACH_GRANT]
     assert bi.REACH_GRANT in bi.ALL_WORDS
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER])
+def test_a_static_on_the_opponents_creatures_reads_the_opponent_side_word(board):
+    """Toxrill, the Corrosive ("Creatures you don't control get -1/-1 for each slime
+    counter on them."): its link carries no sign (0, 0), but it is the opponents'
+    side, so it reads the opponent-side word, not the kind "anthem" (the review's R1)."""
+    parts = _anthems("Toxrill, the Corrosive", board)
+    assert [p.word for p in parts] == [bo.SHRINK_WORD]
+    assert all(not p.value for p in parts)

@@ -103,6 +103,7 @@ from mtg_utils._analysis.links.boosts import (
     MULTIPLIED,
     PARKED_WORD,
     PROTECTION_WORD,
+    SHRINK_WORD,
     STATIC,
     BoostLink,
     card_boost_links,
@@ -668,6 +669,8 @@ def _sizable(link: BoostLink) -> bool:
 def _anthem_word(link: BoostLink) -> str:
     """Why a static group link reads 0, ``""`` where the number sizes it."""
     kws = folded_keywords(link)
+    if link.side == "theirs" and not link.token_unread:
+        return SHRINK_WORD  # the opponents' creatures, whatever sign the link has
     if link.token_unread or link.side not in ("yours", "each"):
         return link_word(link)
     if (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0:
