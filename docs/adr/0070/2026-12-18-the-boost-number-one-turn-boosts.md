@@ -18,8 +18,9 @@ G215 (the user's casts; the bias paragraph's words).
 `targets` (the ability's target count, from `reads.effect_target_count` / `effect_targets`;
 a variable count, CR 601.2c, reads as two or more), `unit_effects` (the ability's effect
 kinds), `key_units` (how many units carry the key effect), `untaps` (the ability untaps).
-Set from the shared reads, the same on every link of an ability; they move no number but this
-one.
+Set from the shared reads, the same on every link of an ability. They are new on EVERY boost
+link: the quick comparison shows 10,806 cards' link facts differ (boost only; no lane, row or
+need page reads them: nothing outside `boosts.py` and `trick_impact.py` does).
 
 ### The unit and the formula
 
@@ -66,9 +67,10 @@ one-turn links: `NOT_A_SPELL`, `WITH_REMOVAL`, `MODAL`, `NOT_ALONE`, `GROUP_PUMP
 
 ### The census
 
-Quick census against main `e810947ba` (`census.txt`): only `boost` moves, on each board,
-1,101 cards (all by word), 126 figure cells gained (42 cards, three figures each); no other
-family. Sized: 42 played cards, 0.121% of nonland play weight (R1 11, R2 evasion 12, R2 other 5,
+Quick census against main `49a38e71d` (after the rebase onto B3; `slice-kit census 49a38e71d
+<head> --played --family boost`, `fix-round/census.txt`; the reviewer's `census_boost.txt` gives
+the same figures): only `boost` moves, on each board, 1,101 cards (all by word), 126 figure
+cells gained (42 cards, three figures each); no other family. Sized: 42 played cards, 0.121% of nonland play weight (R1 11, R2 evasion 12, R2 other 5,
 R2 strike 4, R1 3-4 5, R3 5). Unsized by word, e.g.: ability-delivered 692 cards (3.776%),
 beside a leave link 83 (0.898%), modal 71, beside another effect 66, pump-all 40 (0.180%).
 Coverage figures: `coverage-summary.txt`.
@@ -87,8 +89,12 @@ Strike (R3): 0.034871 / -0.006140 / 0.496549. Each within 0.5% in `test_links_tr
    turns; the control's remaining bias is not one-signed and nothing bounds the trick's own
    choice of fight (G215).
 2. It applies to the run's population only (one creature, fixed amount, instant, pure); every
-   other one-turn boost reads nothing (5.5% of play weight holds such a word, 3.8% of it
-   ability-delivered: a later slice each).
+   other one-turn boost reads nothing (the ability-delivered ones, 3.78% of nonland play
+   weight, are NOT covered: decision 31, a measurement of their own, M-T2). The one-turn share:
+   G218's 4.15% of nonland play weight is the cards holding a one-turn boost link, of which
+   3.78% is delivered by an ability; the 5.5% of the build's draft was a wider count (any card
+   whose link carries a one-turn word) and is not cited. The new unit, `your creatures kept`,
+   is events, never added to creatures removed or to points.
 3. Kills are the removal family's unit reported under the boosts; a card with a leave link is
    never sized here, so no kill is read twice. Never add them to the removal figure.
 4. Your creatures kept are events; their worth is unread (offer 1). Damage is one opponent's
@@ -98,8 +104,21 @@ Strike (R3): 0.034871 / -0.006140 / 0.496549. Each within 0.5% in `test_links_tr
    row pooled; the band is the unconditional P+T only.
 7. Brawl and Commander carry the per-cast events and limited's timing mix; the casts move by the
    board's arrival as a ratio to limited's (offer 2); an adventure's trick face reads the
-   arrival class the shared machinery gives its card.
+   arrival class the shared machinery gives its card. The casts are the all-instant arrival
+   rows (limited's mana value 1 casts 0.781 of seen copies; M-T's R1 tricks 0.715, so the rows
+   run about 9% high for tricks). The ratio cancels that on limited and assumes tricks move
+   between boards as all instants do (stated).
 8. The card's figure is `tricks`, never the sum of its links' coverage values.
+9. Stolen Vitality (0.0007% of play weight) reads R2 evasion because phase drops its turn
+   condition ("if it's your turn, trample; otherwise first strike"); by rule R-a it is R1 3-4,
+   so its damage part is about 2.4 times over. A parse gap, closed in the tree in a later slice
+   (the backlog). Ashnod's Intervention's (0.0038%) granted return-to-hand trigger is read by
+   nothing: the trick part is right and the rider is an unread mark.
+10. 14 played cards sized here come from sets outside the measurement's 25 (Ashnod's
+    Intervention, Brute Strength, Built to Smash, Evasive Maneuvers, Feral Ferocity,
+    Groundswell, Mammoth Growth, Massive Might, Ornamental Courage, Prey's Vengeance, Run Amok,
+    Stolen Vitality, Tactical Advantage, Tethermage's Advantage): the same kind of card (a
+    one-creature fixed-amount instant pump), which is what decision 13 asks.
 
 ### Odd offers, as the coordinator decided them (G218: all five the recommended reading)
 
@@ -114,8 +133,9 @@ Strike (R3): 0.034871 / -0.006140 / 0.496549. Each within 0.5% in `test_links_tr
 
 Ability-delivered one-turn boosts (activated, triggered, granted), pump-alls, keyword-only
 grants, shrinks, X and counted pumps, sorcery pumps (R4), protective and haste riders, modal and
-multi-target pumps, fights and bites, convoke and other cost links beside a pump (the run left
-out any card with another family's link), the kept creatures' worth.
+multi-target pumps, fights and bites, a pump beside any other family's link, a cost link included:
+Aerial Boost (convoke) and Become Immense (delve) were IN the run (R2, R1) but read 0 here
+(`NOT_ALONE`), because the cost family links them now: an under-read; the kept creatures' worth.
 
 ### Merged
 
