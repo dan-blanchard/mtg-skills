@@ -623,6 +623,30 @@ def _body_keyword(
     return None
 
 
+#: The flash ambush's family (``families.CARD_FAMILIES``, the owner's decision 66): the
+#: card row's key and the families field of the keyword row it answers.
+AMBUSH = "ambush"
+_FLASH = "flash"
+
+
+def _ambush_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | None:
+    """A printed flash row the flash ambush answers (the owner's decision 66), or
+    None: A where its number sizes the card on the board the row was read on (its
+    input the number's status: stated), Z with its word where M-F's population
+    leaves the card out (a noncreature, a body whose kill another number counts, a
+    countering link, a star or X body)."""
+    a = card.get(AMBUSH)
+    if not a or norm(kw) != _FLASH or face != a["face"]:
+        return None
+    if rules.families is not None and AMBUSH not in rules.families:
+        return None
+    if a["status"] != "unread" and a["value"] > 0:
+        return Ability(face, -1, A, "A", A, AMBUSH, a["value"], a["status"], keyword=kw)
+    why = f"{AMBUSH}: {a['word'] or '0'}"
+    sub = f"Z its number does not count it: {why}"
+    return Ability(face, -1, Z, sub, sub, AMBUSH, 0.0, "", keyword=kw, reasons=(why,))
+
+
 def _type_rule(u: dict) -> bool:
     """A replacement that puts the counter a card type's own rule gives
     (``TYPE_RULE_COUNTERS``) on the card itself, on a face of that type; or a Siege's
@@ -1041,7 +1065,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     body = _body(card, rules)
     for k, links in keyword_rows:
         kw, face = k["keyword"], k["face"]
-        priced = _body_keyword(card, body, face, kw)
+        priced = _body_keyword(card, body, face, kw) or _ambush_keyword(
+            card, face, kw, rules
+        )
         if priced is not None:
             out.append(priced)
             continue

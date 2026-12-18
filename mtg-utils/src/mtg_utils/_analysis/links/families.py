@@ -26,7 +26,10 @@ A card row (:func:`card_row`; the coverage worker writes one JSON line per card)
      "unplaced": [LINK, ...], "conditions_unplaced": int,
      "casting_options": [[face, kind], ...] (phase's other ways to cast a face that no
      keyword names: an alternative cost, a free cast, a flash permission),
-     "errors": {family: str}}
+     "errors": {family: str},
+     <a card family's name>: its row or null (:data:`CARD_FAMILIES`: "body", the
+     printed creature body; "ambush", a printed flash: {"face", "value", "status",
+     "word"})}
 
 AN ABILITY UNIT is one ``AbilityUnit`` of a ``ConceptTree`` (``trees_for``): one entry
 of phase's ``abilities`` (a spell's own instructions, or one mode of a modal spell; an
@@ -76,6 +79,7 @@ from typing import Any
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import bodies as bl
@@ -1389,6 +1393,54 @@ def _presence_read(
     return tuple(out)
 
 
+#: A card-family row's status where its number leaves the card unsized.
+_UNREAD = "unread"
+
+
+def _ambush(card: dict, board: Board) -> dict | None:
+    """The flash ambush (``ambush_impact.ambush``, the owner's decision 66): a
+    printed flash is a keyword row of its face, so the card row carries the number
+    as ``ambush`` (the face printing it, the value the row reads: the largest event
+    part, never a sum; the status: stated, or ``unread`` with the word where M-F's
+    population leaves it out); ``None`` for a card printing no flash."""
+    got = am.ambush(card, board)
+    if not got.face:
+        return None
+    return {
+        "face": got.face,
+        "value": got.cover,
+        "status": got.status or _UNREAD,
+        "word": got.word,
+    }
+
+
+def _ambush_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The ambush's three events per seen copy, each in its own unit and never
+    added (opposing creatures killed, your creatures kept, life points you keep);
+    a part read as 0 carries its word, and an unsized card's word is on its first
+    part alone (the readout lists the words of every part at 0)."""
+    got = am.ambush(card, board)
+    if not got.face:
+        return ()
+    parts = (
+        ("theirs, killed by an ambush", got.kills, CREATURES_REMOVED, got.word),
+        ("yours, kept by an ambush", got.kept, CREATURES_KEPT, am.KEPT_IN_ERROR),
+        ("yours, life kept by an ambush", got.life, LIFE_POINTS, am.OWN_LIFE_LINK),
+    )
+    return tuple(
+        Figure(
+            part,
+            value,
+            unit,
+            (got.status or None) if value else None,
+            tuple(w for w in (*got.words, got.word) if w and w == word),
+        )
+        for part, value, unit, word in parts
+    )
+
+
 CARD_FAMILIES: tuple[CardFamily, ...] = (
     CardFamily(
         "body",
@@ -1396,6 +1448,13 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         read=_presence_read,
         label="creature body",
         units=(WIN_POINTS, LIFE_POINTS),
+    ),
+    CardFamily(
+        "ambush",
+        row=_ambush,
+        read=_ambush_read,
+        label="flash ambush",
+        units=(CREATURES_REMOVED, CREATURES_KEPT, LIFE_POINTS),
     ),
 )
 

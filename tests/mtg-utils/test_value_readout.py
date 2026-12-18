@@ -399,6 +399,11 @@ def test_each_family_declares_its_units():
     assert units["cost changes"] == ("mana saved (from your side)",)
     assert units["graveyard"] == ("cards moved from a graveyard",)
     assert units["creature body"] == ("points of win chance", "life points")
+    assert units["flash ambush"] == (
+        "creatures removed",
+        "your creatures kept",
+        "life points",
+    )
     assert units["arrivals"] == ("arrivals", "points of win chance")
     assert units["boosts"] == (
         "points of win chance",
@@ -458,6 +463,7 @@ _SIZED = {
     "cost changes": "Thalia, Guardian of Thraben",
     "graveyard": "Rest in Peace",
     "creature body": "Goblin Guide",
+    "flash ambush": "Spectral Sailor",
     "boosts": "Luminarch Aspirant",
     "protection": "Toski, Bearer of Secrets",
     "taps": "Dispatch",

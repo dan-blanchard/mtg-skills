@@ -317,8 +317,10 @@ def test_nothing_reads_the_number():
         and ("trick_impact" in path.read_text(encoding="utf-8"))
     )
     # the one-turn ability number (slice B5) reads its row's word and the other
-    # families' links (itself read by nothing on that path)
+    # families' links (itself read by nothing on that path); the flash ambush reads
+    # the other families' links (likewise)
     assert readers == [
         "_analysis/links/ability_boost_impact.py",
+        "_analysis/links/ambush_impact.py",
         "_analysis/links/families.py",
     ]

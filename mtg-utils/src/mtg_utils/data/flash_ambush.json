@@ -1,0 +1,455 @@
+{
+ "info": {
+  "C|ALL": {
+   "per_seen": {
+    "kills": null,
+    "life_kept": null,
+    "saved": null
+   },
+   "seen": 79899,
+   "share": {
+    "oppo_attack": 0.34775153631459715,
+    "oppo_noattack": 0.2745966783063618
+   },
+   "tau": {
+    "oppo_attack": {
+     "kills": 0.4975345488371782,
+     "life_kept": 0.7222903513238331,
+     "n_single": 19965,
+     "saved": 0.027231352065157432
+    },
+    "oppo_noattack": {
+     "kills": 0.42011912349714514,
+     "life_kept": 0.009622552229539932,
+     "n_single": 17472,
+     "saved": -0.0006371929706107389
+    }
+   }
+  },
+  "K|ALL": {
+   "per_seen": {
+    "kills": 0.2064642654023153,
+    "life_kept": 0.35525992859823224,
+    "saved": 0.00017443630340137958
+   },
+   "seen": 592707,
+   "share": {
+    "oppo_attack": 0.3014221191921135,
+    "oppo_noattack": 0.17280713742203146
+   },
+   "tau": {
+    "oppo_attack": {
+     "kills": 0.5849473294573122,
+     "life_kept": 1.1809936079705363,
+     "n_single": 138751,
+     "saved": 0.005135622914053224
+    },
+    "oppo_noattack": {
+     "kills": 0.17446155402653643,
+     "life_kept": -0.009617138216544353,
+     "n_single": 95172,
+     "saved": -0.007948479786281118
+    }
+   }
+  },
+  "placebo": {
+   "oppo_attack": [
+    164283,
+    0.014066116807543121,
+    -0.013264809463653549,
+    0.16987106013451742
+   ],
+   "oppo_noattack": [
+    190033,
+    0.0014378536968798058,
+    -0.0020551689603355663,
+    -0.0014818697847395308
+   ]
+  },
+  "unread_bound": {
+   "MAIN|ALL": {
+    "kills": {
+     "added": 0.0036098540916271104,
+     "excess_per_seen": {
+      "oppo_attack": 0.026333857735848808,
+      "oppo_noattack": 0.011587649362126503
+     },
+     "relative": 0.033904030741307545
+    },
+    "life_kept": {
+     "added": 0.011769236734104476,
+     "excess_per_seen": {
+      "oppo_attack": 0.026042373147693854,
+      "oppo_noattack": 0.011372233358458066
+     },
+     "relative": 0.0380261317438363
+    },
+    "saved": {
+     "added": 0.0009211006950967405,
+     "excess_per_seen": {
+      "oppo_attack": 0.026333857735848808,
+      "oppo_noattack": 0.011587649362126503
+     },
+     "relative": 0.2856555056504465
+    }
+   },
+   "MAIN|large": {
+    "kills": {
+     "added": 0.0016869347944460968,
+     "excess_per_seen": {
+      "oppo_attack": 0.043389836446393285,
+      "oppo_noattack": 0.02311964033127094
+     },
+     "relative": 0.014505624587570829
+    },
+    "life_kept": {
+     "added": 0.015839172589413086,
+     "excess_per_seen": {
+      "oppo_attack": 0.043389836446393285,
+      "oppo_noattack": 0.02311964033127094
+     },
+     "relative": 0.04506176871704809
+    },
+    "saved": {
+     "added": 0.005076821511555946,
+     "excess_per_seen": {
+      "oppo_attack": 0.043389836446393285,
+      "oppo_noattack": 0.02311964033127094
+     },
+     "relative": 0.4591910399877269
+    }
+   },
+   "MAIN|medium": {
+    "kills": {
+     "added": 0.0040401220953726405,
+     "excess_per_seen": {
+      "oppo_attack": 0.03435770827499991,
+      "oppo_noattack": 0.012011374133183317
+     },
+     "relative": 0.03575338364339558
+    },
+    "life_kept": {
+     "added": 0.011712985820535692,
+     "excess_per_seen": {
+      "oppo_attack": 0.034357708274999905,
+      "oppo_noattack": 0.012011374133183319
+     },
+     "relative": 0.04016011068674525
+    },
+    "saved": {
+     "added": 0.0019288201803220558,
+     "excess_per_seen": {
+      "oppo_attack": 0.03435770827499991,
+      "oppo_noattack": 0.012011374133183317
+     },
+     "relative": 0.16018836648104282
+    }
+   },
+   "MAIN|small": {
+    "kills": {
+     "added": 0.0034516804203997883,
+     "excess_per_seen": {
+      "oppo_attack": 0.019198688929472518,
+      "oppo_noattack": 0.009616387583713136
+     },
+     "relative": 0.0340453461634081
+    },
+    "life_kept": {
+     "added": 0.010154959187470858,
+     "excess_per_seen": {
+      "oppo_attack": 0.017807605921425957,
+      "oppo_noattack": 0.008988236935617462
+     },
+     "relative": 0.032453662725227386
+    },
+    "saved": {
+     "added": -0.00010291696240631462,
+     "excess_per_seen": {
+      "oppo_attack": 0.019198688929472518,
+      "oppo_noattack": 0.009616387583713136
+     },
+     "relative": 0.037369436133362466
+    }
+   }
+  }
+ },
+ "known_answers": [
+  "KA0 PASS",
+  "KA1 PASS",
+  "KA2 PASS",
+  "KA3 PASS",
+  "KA4 PASS",
+  "KA6 PASS"
+ ],
+ "meta": {
+  "bands": {
+   "large": {
+    "hi": null,
+    "lo": 8
+   },
+   "medium": {
+    "hi": 7,
+    "lo": 5
+   },
+   "small": {
+    "hi": 4,
+    "lo": null
+   }
+  },
+  "bias": "as played, less matched quiet turns: the user chose the moment (good blocks read high), an arrival before attackers reads low on life kept; the placebo bounds only 'a spell was cast' (G215, check section C)",
+  "boards": {
+   "brawl": "carried",
+   "commander": "carried",
+   "limited": "measured"
+  },
+  "card_groups": {
+   "file": "card_groups.0f7abcd6r2",
+   "sha256": "366542b777ac7644198674b77a5bd0738243c5f487d9c7be429b8b71e1378d3e"
+  },
+  "commander": "on Commander an opponent's attack may not be at you: the carried per-arrival events read high there (the check's section F, the owner's note)",
+  "control_error": {
+   "kills": 0.03,
+   "life_kept": 0.3,
+   "saved": 0.05
+  },
+  "population": "flash AND tab_cls C, not a token, joined to card_groups 0f7abcd6r2; row MAIN: removal_links = 0 (no removal figure > 0 with a part starting 'theirs' on limited: the check printed EQUAL) and no countering link (check change 5: row C); bands by printed power + toughness; the run's ids held no star or X body",
+  "sets": [
+   "AFR",
+   "BLB",
+   "DFT",
+   "DMU",
+   "DSK",
+   "EOE",
+   "FDN",
+   "FIN",
+   "HOB",
+   "KTK",
+   "LCI",
+   "LTR",
+   "MH3",
+   "MKM",
+   "MOM",
+   "MSH",
+   "OTJ",
+   "PIO",
+   "SIR",
+   "SNC",
+   "SOS",
+   "TDM",
+   "TLA",
+   "TMT",
+   "WOE"
+  ],
+  "single_share": 0.7621958049791369,
+  "sources": [
+   {
+    "name": "measure",
+    "path": "~/mtg/tuner-work/cause-graph/impact/flash/run/out/flash_ambush.json",
+    "sha256": "2c293ee885c4d00118a51374e9a0cbbc9c5ad569afce49195e83c6472a658b21"
+   },
+   {
+    "name": "report",
+    "path": "~/mtg/tuner-work/cause-graph/impact/flash/run/out/report.txt",
+    "sha256": "4ec71009708890455e14e5ec2a1ffb481cb90ae912b8c112f02cd924eb462974"
+   },
+   {
+    "name": "rederive",
+    "path": "~/mtg/tuner-work/cause-graph/impact/rederive-flash-ambush/answer.txt",
+    "sha256": "0e7107fd3bccf39dab8c6ce5207cc1482c923821856be68d579a2a3b780d749c"
+   }
+  ],
+  "statuses": {
+   "per_arrival": "MEASURED: single own-rule arrivals with a comparator",
+   "per_seen": "STATED (decision 25): the single figure carried to the 0.2378 of arrivals that are multi, busy, out of frame or without a comparator",
+   "saved": "INSIDE THE CONTROL'S ERROR: about +-0.05 an arrival (the ruling on KA4: the between-set spread of the control after fr); not distinguishable from zero",
+   "share": "MEASURED on limited (every arrival, single or not, over the row's seen copies)"
+  },
+  "thin_rule": "under 10,000 single arrivals with a comparator, under 5 card-sets, or one card-set over 40%: a thin band cell reads MAIN|ALL's events at that timing with the band's own share (the check's ruling); the run found none thin",
+  "unit": {
+   "kills": "opposing creatures removed, per single arrival",
+   "life_kept": "life points you keep (yours), per single arrival, over ids with no life link",
+   "saved": "your creatures kept (events), per single arrival",
+   "share": "arrivals on the opponent's turn at that timing, per seen copy"
+  },
+  "what": "M-F, the flash ambush: what a flash creature's arrival on the opponent's turn does AS PLAYED, less matched quiet turns (the same opening board, the same attack, the user did nothing): opposing creatures killed, your creatures kept, life points you keep; per single arrival and per seen copy of the user's (drafts/plan-flash-ambush.md, its check drafts/check-plan-flash-ambush.md and the ruling on KA4; decision 66)",
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/flash-ambush-number/plan/make_inputs.py"
+ },
+ "rows": {
+  "MAIN|ALL": {
+   "per_seen": {
+    "kills": 0.10647271173067291,
+    "life_kept": 0.30950391729004,
+    "saved": 0.003224515813197318
+   },
+   "seen": 2244448,
+   "share": {
+    "oppo_attack": 0.33568832960264616,
+    "oppo_noattack": 0.2135963943027417
+   },
+   "share_nolink": {
+    "oppo_attack": 0.3326551025142714,
+    "oppo_noattack": 0.209350362631637
+   },
+   "tau": {
+    "oppo_attack": {
+     "card_sets": 113,
+     "kills": 0.3077075014430698,
+     "life_kept": 0.9339424831816585,
+     "n_life": 515324,
+     "n_single": 559393,
+     "saved": 0.0204415000967789,
+     "se_kills": 0.0007899453584533747,
+     "se_life": 0.0029975374044566797,
+     "se_saved": 0.0007190968561195637,
+     "thin": false,
+     "top_share": 0.062381903241549325
+    },
+    "oppo_noattack": {
+     "card_sets": 114,
+     "kills": 0.014882716421417466,
+     "life_kept": -0.005621271348158609,
+     "n_life": 383302,
+     "n_single": 420428,
+     "saved": -0.01702958151862412,
+     "se_kills": 0.00032106205796551265,
+     "se_life": 0.0006529515371806275,
+     "se_saved": 0.000509144845026302,
+     "thin": false,
+     "top_share": 0.06838031720056705
+    }
+   }
+  },
+  "MAIN|large": {
+   "per_seen": {
+    "kills": 0.11629521943450473,
+    "life_kept": 0.351499131977496,
+    "saved": 0.011056011701995834
+   },
+   "seen": 195661,
+   "share": {
+    "oppo_attack": 0.3035505287205933,
+    "oppo_noattack": 0.18671068838450178
+   },
+   "share_nolink": {
+    "oppo_attack": 0.3035505287205933,
+    "oppo_noattack": 0.18671068838450178
+   },
+   "tau": {
+    "oppo_attack": {
+     "card_sets": 16,
+     "kills": 0.3815654980366926,
+     "life_kept": 1.1692658770191107,
+     "n_life": 45896,
+     "n_single": 45896,
+     "saved": 0.05882626930202775,
+     "se_kills": 0.002906178615894617,
+     "se_life": 0.011975534520766275,
+     "se_saved": 0.002733760974737006,
+     "thin": false,
+     "top_share": 0.2713308349311487
+    },
+    "oppo_noattack": {
+     "card_sets": 17,
+     "kills": 0.0025216058491554024,
+     "life_kept": -0.018382146390758875,
+     "n_life": 31607,
+     "n_single": 31607,
+     "saved": -0.03642391073664534,
+     "se_kills": 0.0010923342544296357,
+     "se_life": 0.0034370228303790967,
+     "se_saved": 0.0021502773973796655,
+     "thin": false,
+     "top_share": 0.25418419970259754
+    }
+   }
+  },
+  "MAIN|medium": {
+   "per_seen": {
+    "kills": 0.11299971313677155,
+    "life_kept": 0.2916572096102697,
+    "saved": 0.012040950430381711
+   },
+   "seen": 744194,
+   "share": {
+    "oppo_attack": 0.3318449221573944,
+    "oppo_noattack": 0.17479985057659697
+   },
+   "share_nolink": {
+    "oppo_attack": 0.3318449221573944,
+    "oppo_noattack": 0.17479985057659697
+   },
+   "tau": {
+    "oppo_attack": {
+     "card_sets": 45,
+     "kills": 0.33820564958889016,
+     "life_kept": 0.882878459458836,
+     "n_life": 176070,
+     "n_single": 176070,
+     "saved": 0.04212496020287088,
+     "se_kills": 0.0014365986889295558,
+     "se_life": 0.0052277997889748525,
+     "se_saved": 0.0012260980464755572,
+     "thin": false,
+     "top_share": 0.094008064974158
+    },
+    "oppo_noattack": {
+     "card_sets": 45,
+     "kills": 0.0043929424036824195,
+     "life_kept": -0.007560212659958669,
+     "n_life": 105071,
+     "n_single": 105071,
+     "saved": -0.011086987217841383,
+     "se_kills": 0.0006321306802607038,
+     "se_life": 0.001375764866065071,
+     "se_saved": 0.0011049412225487922,
+     "thin": false,
+     "top_share": 0.10810785088178469
+    }
+   }
+  },
+  "MAIN|small": {
+   "per_seen": {
+    "kills": 0.10138479438078532,
+    "life_kept": 0.3129064128585107,
+    "saved": -0.0027540410842440575
+   },
+   "seen": 1304593,
+   "share": {
+    "oppo_attack": 0.3427007503489594,
+    "oppo_noattack": 0.2397598331433635
+   },
+   "share_nolink": {
+    "oppo_attack": 0.3380669733435196,
+    "oppo_noattack": 0.23525317168203344
+   },
+   "tau": {
+    "oppo_attack": {
+     "card_sets": 52,
+     "kills": 0.2817475291951599,
+     "life_kept": 0.9277740479363734,
+     "n_life": 293358,
+     "n_single": 337427,
+     "saved": 0.0039060296444330066,
+     "se_kills": 0.0009932762291495895,
+     "se_life": 0.0037816169652596858,
+     "se_saved": 0.000932293830462439,
+     "thin": false,
+     "top_share": 0.10341792446958897
+    },
+    "oppo_noattack": {
+     "card_sets": 52,
+     "kills": 0.02014392758502954,
+     "life_kept": -0.003159793632917552,
+     "n_life": 246624,
+     "n_single": 283750,
+     "saved": -0.017069749843500053,
+     "se_kills": 0.0003950763172554081,
+     "se_life": 0.0006978498852086155,
+     "se_saved": 0.0005862507287782954,
+     "thin": false,
+     "top_share": 0.10131806167400881
+    }
+   }
+  }
+ }
+}

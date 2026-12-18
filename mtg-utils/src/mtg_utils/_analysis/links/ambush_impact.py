@@ -1,0 +1,282 @@
+"""The AMBUSH number for a FLASH CREATURE (the owner's decision 66): what one seen
+copy's arrival on the opponent's turn does, over a game, read from the flash ambush
+measurement M-F (``data/flash_ambush.json``; ADR-0070's amendment "the flash ambush";
+the design ``drafts/plan-flash.md`` 5 (ii)).
+
+THE KEYWORD (CR 702.8a): "Flash is a static ability that functions in any zone from
+which you could play the card it's on. 'Flash' means 'You may play this card any time
+you could cast an instant.'" So the creature can arrive in the opponent's turn, after
+attackers are declared and before blockers (CR 508.2, 509.1a): an untapped blocker the
+attacker did not see. A per-turn rent was refused (decision 66): nothing flash does is
+per turn on the battlefield, and the body's own turns out are the presence number's.
+
+THE UNIT: three EVENTS per seen copy, each in its own unit and never added to one
+another or to another family's: opposing creatures killed (:data:`KILLS_UNIT`, the
+removal family's unit), your creatures kept (:data:`KEPT_UNIT`) and the life points
+you keep (:data:`LIFE_UNIT`, yours). Each is what the turn a copy arrived in held AS
+PLAYED, less the matched quiet turns (the same opening board and the same attack, in
+which the user did nothing).
+
+WHICH CARDS (M-F's row MAIN, read from the card's own tree): the keyword Flash printed
+on the card's front face, a creature face (``creature_body.card_body``); no removal
+figure of its own on limited on the opponents' side (the run's ``removal_links = 0``,
+read through the registry's leave family: a body whose kill another number counts is
+M-F's row K, INFO); no countering link (M-F's row C, no figure: its kills hold the
+stop); a printed power and toughness (the run's ids held no star or X body). Its band
+is the printed power plus toughness, by the body presence file's own edges
+(``body_presence.band``: the run's small, medium, large).
+
+PER SEEN COPY on limited: for each timing (the opponent attacked that turn, or not), the
+band's share of seen copies arriving at that timing times the band cell's events per
+single arrival, summed over the two timings; a band cell the run marks thin reads the
+pooled row's events with the band's own share (the check's ruling). ``life_kept`` reads
+the share over ids with no life link, and a card with a life link of its own reads none
+(its life is the life number's). ``saved`` lies inside the control's error (about
++-0.05 an arrival, the ruling on KA4) at every band: it reads 0 with its word. On Brawl
+and Commander (decision 14, G215, decision 65): the per-arrival events and their timing
+mix CARRIED from limited, times the board's own casts of a seen copy over limited's
+(``impact.cast_by`` over ``Board.arrival``, the card's class and mana value). Every part
+is STATED (decision 25: the single figure is carried to about a quarter of the
+arrivals). This module holds no number but 0 and 1.
+"""
+
+from __future__ import annotations
+
+import functools
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+from mtg_utils._analysis.links.body_presence import band
+from mtg_utils._analysis.links.creature_body import _front_tree, card_body
+from mtg_utils._analysis.links.impact import (
+    LIMITED,
+    cast_by,
+    printed_value,
+    stays_as,
+)
+from mtg_utils._analysis.links.trick_impact import other_families
+from mtg_utils._card_ir.crosswalk.reads import normalised_keyword_name
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from mtg_utils._analysis.links.impact import Board
+
+#: The units (``families.CREATURES_REMOVED``, ``families.CREATURES_KEPT``,
+#: ``families.LIFE_POINTS``).
+KILLS_UNIT = "creatures removed"
+KEPT_UNIT = "your creatures kept"
+LIFE_UNIT = "life points"
+
+MEASURED = "measured"
+CARRIED = "carried"
+STATED = "stated"
+
+# ── the inputs a sized part names ──────────────────────────────────────────────────
+PER_ARRIVAL = "an ambush's events per single arrival (M-F)"
+ARRIVAL_SHARE = "a seen copy's arrivals on the opponent's turn, by timing (M-F)"
+CARRIED_ARRIVALS = (
+    "the single figure carried to multi, busy, out-of-frame and unmatched"
+    " arrivals (M-F)"
+)
+TIMING_MIX = "the per-arrival events at limited's timing mix (M-F; G215)"
+CASTS = (
+    "a seen copy's casts: the board's arrival over limited's, same class and mana"
+    " value (Board.arrival)"
+)
+
+# ── the words: why the ambush, or one of its parts, reads 0 ──────────────────────────
+NONCREATURE = (
+    "flash on a noncreature or a face that is not the front: M-F read front creature"
+    " faces (decision 66)"
+)
+COUNTED_KILL = "the ambush of a body whose kill another number counts (M-F row K, INFO)"
+COUNTER_LINK = "a flash creature with a countering link: M-F row C, no figure"
+STAR_BODY = "a star or X body: M-F measured none"
+WORDS: tuple[str, ...] = (NONCREATURE, COUNTED_KILL, COUNTER_LINK, STAR_BODY)
+KEPT_IN_ERROR = (
+    "your creatures kept: inside the control's error (about +-0.05 an arrival, M-F's"
+    " ruling on KA4): not read"
+)
+OWN_LIFE_LINK = "a life link of its own: M-F read life kept over ids without one"
+PART_WORDS: tuple[str, ...] = (KEPT_IN_ERROR, OWN_LIFE_LINK)
+
+# ── the marks: what a sized part states ────────────────────────────────────────────
+AS_PLAYED = "as played, less matched quiet turns: the user chose the moment (M-F; G215)"
+POOLED = "its band's cell is thin: the pooled row's events, the band's own share (M-F)"
+
+_FLASH = "flash"
+_MAIN = "MAIN"
+_POOLED_ROW = "MAIN|ALL"
+_SHARE = "share"
+_SHARE_NOLINK = "share_nolink"
+_KILLS = "kills"
+_LIFE = "life_kept"
+_THEIRS = "theirs"
+_LEAVE = "leave"
+_LIFE_FAMILY = "life"
+_COUNTERING = "countering"
+
+
+@functools.cache
+def ambush_inputs() -> Mapping[str, Any]:
+    """The ambush figures (``data/flash_ambush.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/flash-ambush-number/plan/make_inputs.py``
+    from the run M-F, each source named with its sha256): per band, the arrival
+    shares by timing and the events per single arrival; measured on limited,
+    carried to Brawl and Commander."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/flash_ambush.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@dataclass(frozen=True)
+class Ambush:
+    """A card's ambush number: the face printing flash (``""`` for none), the row it
+    reads (``""`` where unsized), the three events per seen copy (each in its own
+    unit), its status (stated; ``""`` where unsized), its inputs each with its own
+    status, its marks, its word where unsized and its parts' words."""
+
+    face: str
+    row: str = ""
+    kills: float = 0.0
+    kept: float = 0.0
+    life: float = 0.0
+    status: str = ""
+    inputs: tuple[tuple[str, str], ...] = ()
+    marks: tuple[str, ...] = ()
+    word: str = ""
+    words: tuple[str, ...] = ()
+
+    @property
+    def cover(self) -> float:
+        """The coverage row's value (the arrivals number's rule: the largest event
+        part read); never a sum across units."""
+        return max(self.kills, self.life)
+
+
+def flash_face(card: dict) -> str:
+    """The name of the face whose printed keywords hold flash, the front face
+    first (``creature_body._front_tree``), else the first other; ``""`` for
+    none."""
+    front = _front_tree(card)
+    trees = [*([front] if front is not None else []), *trees_for(dict(card))]
+    return next(
+        (
+            t.name
+            for t in trees
+            if _FLASH in {normalised_keyword_name(k) for k in t.card_keywords}
+        ),
+        "",
+    )
+
+
+def _kill_counted(card: dict) -> bool:
+    """Whether the leave family's own reading on limited gives the card a removal
+    figure above 0 on the opponents' side (M-F's row K: the run's
+    ``removal_links > 0``, which its check found EQUAL to this)."""
+    # the registry imports this module: read it at call time
+    from mtg_utils._analysis.links import families
+
+    leave = next(f for f in families.FAMILIES if f.name == _LEAVE)
+    assert leave.read is not None
+    return any(
+        fig.part.startswith(_THEIRS) and fig.value > 0
+        for fig in leave.read(card, LIMITED, None)
+    )
+
+
+def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
+    """(the inputs row the card reads, ``""`` with the word where it reads none,
+    the other families with a link on its face): M-F's population rules."""
+    body = card_body(card)
+    front = _front_tree(card)
+    if front is None or not body.creature or _FLASH not in body.keywords:
+        return "", NONCREATURE, frozenset()
+    face = front.name
+    if _kill_counted(card):
+        return "", COUNTED_KILL, frozenset()
+    others = other_families(card, frozenset({face}))
+    if _COUNTERING in others:
+        return "", COUNTER_LINK, others
+    if body.power is None or body.toughness is None:
+        return "", STAR_BODY, others
+    return f"{_MAIN}|{band(body.power + body.toughness)}", "", others
+
+
+def _per_seen(row: str, event: str, share: str) -> tuple[float, bool]:
+    """The band's events per seen copy on limited: each timing's share times its
+    cell's events per single arrival (a thin cell: the pooled row's), and whether a
+    cell was pooled."""
+    rows = ambush_inputs()["rows"]
+    total, pooled = 0.0, False
+    for tau, part in rows[row][share].items():
+        cell = rows[row]["tau"][tau]
+        if cell["thin"]:
+            cell, pooled = rows[_POOLED_ROW]["tau"][tau], True
+        total += part * cell[event]
+    return total, pooled
+
+
+def ambush(card: dict, board: Board) -> Ambush:
+    """``card``'s ambush number on ``board`` (:class:`Ambush`): 0 with its word
+    where M-F's population leaves it out; ``Ambush("")`` for a card printing no
+    flash."""
+    face = flash_face(card)
+    if not face:
+        return Ambush("")
+    row, word, others = ambush_row(card)
+    if not row:
+        return Ambush(face, word=word)
+    kills, pooled = _per_seen(row, _KILLS, _SHARE)
+    words = [KEPT_IN_ERROR]
+    if _LIFE_FAMILY in others:
+        life = 0.0
+        words.append(OWN_LIFE_LINK)
+    else:
+        life, thin = _per_seen(row, _LIFE, _SHARE_NOLINK)
+        pooled = pooled or thin
+    inputs: list[tuple[str, str]] = [
+        (PER_ARRIVAL, MEASURED),
+        (ARRIVAL_SHARE, MEASURED),
+        (CARRIED_ARRIVALS, STATED),
+    ]
+    if ambush_inputs()["meta"]["boards"].get(board.name) != MEASURED:
+        mv, stays = printed_value(card), stays_as(card)
+        here, there = cast_by(mv, board, stays), cast_by(mv, LIMITED, stays)
+        ratio = here / there if there else 0.0
+        kills, life = kills * ratio, life * ratio
+        inputs = [
+            (PER_ARRIVAL, CARRIED),
+            (ARRIVAL_SHARE, CARRIED),
+            (CARRIED_ARRIVALS, STATED),
+            (TIMING_MIX, CARRIED),
+            (CASTS, STATED),
+        ]
+    return Ambush(
+        face,
+        row,
+        kills=kills,
+        life=life,
+        status=STATED,
+        inputs=tuple(inputs),
+        marks=(AS_PLAYED, POOLED) if pooled else (AS_PLAYED,),
+        words=tuple(words),
+    )
+
+
+__all__ = [
+    "KEPT_UNIT",
+    "KILLS_UNIT",
+    "LIFE_UNIT",
+    "PART_WORDS",
+    "WORDS",
+    "Ambush",
+    "ambush",
+    "ambush_inputs",
+    "ambush_row",
+    "flash_face",
+]
