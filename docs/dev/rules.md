@@ -64,7 +64,17 @@ themselves (the owner, 2026-12-17).
     decision 45); the coordinator runs it.
   - `pre-review <head> <base> --slice slice.toml`: the coordinator runs it before a review; a
     reviewer reads its `pre-review.md` FIRST and does not redo what it shows. It can SEND
-    THE SLICE BACK (exit 3) on its three hard findings.
+    THE SLICE BACK (exit 3) on its four hard findings, one of them files your tests read that
+    git does not track.
+  - `merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...]`: the ONLY way a
+    slice reaches main: merge only through `slice-kit merge`, which refuses unless the merge
+    gate passed for the gated head and the branch differs from it only in docs and
+    `CLAUDE.md`. The coordinator runs it.
+
+## What git tracks
+
+The repo ignores `*.json` and `.claude/`: add a data or snapshot file with `git add -f` and
+check `git ls-files`; a reviewer checks what git tracks, not what is on disk.
 
 ## Reading (your cost is context size times steps)
 

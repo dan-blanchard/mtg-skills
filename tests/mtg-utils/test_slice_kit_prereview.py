@@ -71,12 +71,21 @@ def scenario(tmp_path: Path, head_files: dict[str, str], **run_kw):
         repo, run_kw.pop("base_files", {SRC: BASE_SRC, TEST: BASE_TEST}), "base"
     )
     head = commit(repo, head_files, "slice")
+    disk = run_kw.pop("disk", {})
+    for rel, text in disk.items():  # present on the builder's disk, git's rules decide
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text)
+    if run_kw.pop("track_disk", False):
+        git(repo, "add", "-f", *disk)
+        git(repo, "commit", "-q", "--amend", "--no-edit")
+        head = git(repo, "rev-parse", "HEAD")
+    as_worktree = run_kw.pop("worktree", False)
     said: list[str] = []
     decl = run_kw.pop("decl", declaration.Declaration(name="fictional", base=base))
     code = prereview.run(
         repo,
         tmp_path / "root",
-        head,
+        str(repo) if as_worktree else head,
         base,
         decl,
         out=str(tmp_path / "out"),
@@ -392,3 +401,90 @@ def test_a_missing_declaration_or_too_little_disk_is_refused(tmp_path):
             declaration.Declaration("s", "b"),
             min_free_gb=10**9,
         )
+
+
+# ------------------------------------------------ finding d: files git does not track
+IGNORE = {".gitignore": "*.json\n.claude/\n__pycache__/\n"}
+BASE_WITH_IGNORE = {SRC: BASE_SRC, TEST: BASE_TEST, **IGNORE}
+TOUCH_TEST = {TEST: BASE_TEST + "\n\ndef test_none():\n    assert double(None) == 0\n"}
+
+
+def untracked_scenario(tmp_path, head_files=None, **kw):
+    return scenario(
+        tmp_path,
+        head_files or TOUCH_TEST,
+        base_files=BASE_WITH_IGNORE,
+        worktree=kw.pop("worktree", True),
+        **kw,
+    )
+
+
+def test_finding_d_an_ignored_file_under_a_touched_directory_sends_the_slice_back(
+    tmp_path,
+):
+    code, first, report, _ = untracked_scenario(
+        tmp_path, disk={"tests/mtg-utils/case.json": "{}\n"}
+    )
+    assert code == 3
+    assert first.startswith(
+        "SEND BACK: (d) the slice reads files git does not track: 1"
+    )
+    assert "tests/mtg-utils/case.json (under a touched directory)" in report
+
+
+def test_finding_d_a_tracked_file_is_not_a_finding(tmp_path):
+    code, first, report, _ = untracked_scenario(
+        tmp_path, disk={"tests/mtg-utils/case.json": "{}\n"}, track_disk=True
+    )
+    assert code == 0
+    assert not first.startswith("SEND BACK")
+    assert "PASS: nothing the slice reads is untracked" in report
+
+
+def test_finding_d_a_file_an_added_line_names_is_read_even_outside_a_touched_directory(
+    tmp_path,
+):
+    named = {
+        TEST: BASE_TEST
+        + "\n\ndef test_reads():\n    assert Path('data/z.json').read_text()\n"
+    }
+    code, _first, report, _ = untracked_scenario(
+        tmp_path, named, disk={"data/z.json": "{}\n", "data/other.json": "{}\n"}
+    )
+    assert code == 3
+    assert "data/z.json (named in tests/mtg-utils/test_fake.py)" in report
+    assert "data/other.json" not in report  # not under a touched dir, named by nobody
+
+
+def test_finding_d_a_checksum_line_names_its_file(tmp_path):
+    sums = {"SHA256SUMS": f"{'ab' * 32}  data/q.json\n"}
+    code, _first, report, _ = untracked_scenario(
+        tmp_path, sums, disk={"data/q.json": "{}\n"}
+    )
+    assert code == 3
+    assert "data/q.json (named in SHA256SUMS)" in report
+
+
+def test_finding_d_build_artefacts_are_not_a_finding(tmp_path):
+    code, _first, report, _ = untracked_scenario(
+        tmp_path,
+        disk={
+            "tests/mtg-utils/__pycache__/x.pyc": "x",
+            "tests/mtg-utils/.pytest_cache/v": "x",
+            "tests/mtg-utils/node_modules/m.json": "{}",
+            "tests/mtg-utils/pkg.egg-info/PKG-INFO": "x",
+            "tests/mtg-utils/.ruff_cache/c": "x",
+        },
+    )
+    assert code == 0
+    assert "none: every file" in report
+
+
+def test_finding_d_a_head_given_as_a_commit_says_not_checked(tmp_path):
+    code, first, report, _ = untracked_scenario(
+        tmp_path, disk={"tests/mtg-utils/case.json": "{}\n"}, worktree=False
+    )
+    assert code == 0
+    assert "NOT CHECKED: the head is a commit, not a worktree" in report
+    assert "(d) untracked files: the head is a commit" in report
+    assert not first.startswith("SEND BACK")

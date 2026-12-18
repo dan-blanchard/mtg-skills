@@ -18,7 +18,7 @@ agent, had grown to carry the architecture and the process.
    as `mtg_utils/_slice_kit/` with a thin CLI `slice_kit.py`, declared in
    `mtg-utils/pyproject.toml` only: `card`, `sample`, `values`, `census` (two trees, or two
    proof-kit dumps), `mutate`, `pre-review`, `repin`, `tune-diff`, `rebase` (with
-   `keep-both`), `tokens`, `merge-text`, `init`, and `measure template | twice | compare |
+   `keep-both`), `tokens`, `merge-text`, `merge` (the guarded fast-forward, push and land), `init`, and `measure template | twice | compare |
    lint-sql`. `proof-kit` stays the merge proof and nothing else. `slice-kit` is outside the
    proof kit's hash (`STAMPED`): it cannot change a dump's bytes, so changing it invalidates
    no baseline; the proof kit does not import it, and nothing in production does (tests

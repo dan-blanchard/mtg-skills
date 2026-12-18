@@ -37,7 +37,30 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
 - `repin <worktree> --marker "..."`: rewrites failing tests' expected values from the code's
   real values, keeping each test's form; lists what it cannot; `--dry-run`, `--rounds N`. It
   runs the WORKTREE's own code (`<worktree>/mtg-utils/src` first on the path), never that of
-  the checkout the kit runs from.
+  the checkout the kit runs from. It also reads `assert helper(actual, expected)` when the
+  helper is a module-level pure comparison of its two arguments (a range around the second,
+  `pytest.approx`, `math.isclose`), or a helper that applies one such to each pair of a
+  tuple (`all(h(v, e) for v, e in zip(...))`): the capture plugin re-evaluates the call's
+  arguments in the failing frame (the test file is never edited to capture) and rewrites the
+  EXPECTED side, keeping the literal's decimals (more only if the helper's range then
+  rejects the actual): a literal in a parametrize row (a scalar, an element of a tuple by
+  the subscript the call used, `hand[0]` or `hand[board]`, or, for a tuple helper, each
+  failing element), or one parameter under a constant factor (`3 * p`, `p / 2`: the
+  parameter is set to actual / factor, and every other assert of the same helper on the same
+  literal must still accept its actual or the test is LISTED). A literal that also feeds a
+  passing case is LISTED, never split; an expression of anything else, or an impure helper,
+  is LISTED as before.
+- `merge <gated-head> <outputs-dir> <branch> [--remove <old baseline> ...] [--main <checkout>]`:
+  the guarded merge (it replaces `merge_guarded.sh`). It REFUSES (exit 2, one line,
+  nothing changed) unless `<outputs-dir>/gate-<gated-head>.json` exists and says the merge
+  gate passed (`ok` true, `exit` 0, no `failed_step`); main's checkout is on `main` and
+  clean; `<branch>` contains the gated head; `<branch>`'s tip differs from the gated head
+  only under `docs/` and in `CLAUDE.md`; and main fast-forwards to it. Then, each step's
+  last line printed: `git merge --ff-only`, `git push origin main` (never forced), `uv sync`,
+  `proof-kit land <head> <outputs-dir> --remove ...`. A step that fails after the merge exits
+  1 naming the step and the state main is left in (merged locally and not pushed; or merged
+  and pushed with `land` to run by hand). It never deletes a branch. `--main` defaults to the
+  repository's primary checkout.
 - `tune-diff <A> <B> <deck.json>`: the tuner's swaps on one deck at two commits, by the
   scoring kit's machinery (its lock, its private cache); about five minutes; never run in a test.
 - `rebase <worktree> [pattern]`: replays a slice on main, keeping both sides of a conflict in
@@ -98,6 +121,13 @@ slice declares it moves; empty means none); `scored` (a scoring run is needed); 
 - (b) a family or board moving in the census (head against base, played pool) that the
   declaration's `moves` does not name.
 - (c) a changed file under `mtg_utils/data/` whose sha256 no test pins.
+- (d) the slice reads files git does not track: files in the head WORKTREE that are
+  untracked or ignored and sit under a directory the diff touches, or are named by a path
+  string in an added line (a test's `Path("...")`, a `SHA256SUMS` line), build artefacts
+  aside (`__pycache__`, `.venv`, `*.egg-info`, `.ruff_cache`, `.pytest_cache`,
+  `node_modules`). The repo ignores `*.json` and `.claude/`, so a test can pass on the
+  builder's disk and fail in a clean checkout. A head given as a commit has no disk: the
+  section says `NOT CHECKED`.
 
 Everything else (tuner-read code changed, house-rule greps on added lines, docs) is a LOOK
 pointer the reviewer reads first. A check that could not run (no pool, no card data) says

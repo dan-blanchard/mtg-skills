@@ -1,7 +1,7 @@
 """``slice-kit pre-review``: the mechanical pre-review of a slice, a check that can send it back.
 
 ``pre-review <head> <base> --slice slice.toml`` writes ``pre-review.md`` and its raw outputs,
-and ends with exit code 0, 2 (the census failed to run: NOT CHECKED), or with exit code 3 and a first line ``SEND BACK: ...`` on three
+and ends with exit code 0, 2 (the census failed to run: NOT CHECKED), or with exit code 3 and a first line ``SEND BACK: ...`` on four
 HARD findings (the owner's decision 52); everything else stays a LOOK pointer the reviewer
 reads first:
 
@@ -13,6 +13,12 @@ reads first:
 (b) a family or board moving in the census (every family's figures over the played pool,
     head against base) that the declaration's ``moves`` does not name.
 (c) a changed file under ``mtg_utils/data/`` whose sha256 no test pins.
+(d) the slice reads files git does not track: files of the head WORKTREE (not a bare
+    commit: then the section says NOT CHECKED) that are untracked or ignored and sit under
+    a directory the diff touches, or that a path string in an added line names (a test's
+    ``Path("...")``, a ``SHA256SUMS`` line), build artefacts aside. The repo ignores
+    ``*.json`` and ``.claude/``; a test can pass on the builder's disk and fail in a clean
+    checkout.
 
 It runs no tuner, no signals index and no dump, and changes nothing in any worktree. The
 head's tests run on the base's source in a scratch copy (an empty HOME and cache, the
@@ -895,6 +901,127 @@ def sec6(base, head, files, numstat):
     return L, v, "; ".join(look)
 
 
+# ---------------------------------------------------------------- section 7
+ARTEFACTS = re.compile(
+    r"(^|/)(__pycache__|\.venv|[^/]*\.egg-info|\.ruff_cache|\.pytest_cache|node_modules|\.DS_Store|\.mypy_cache|\.coverage)(/|$)"
+)
+READ_SUFFIXES = (".py", ".sh", ".toml", ".txt", ".md", ".yml", ".yaml", ".cfg")
+QUOTED_PATH = re.compile(r"""["']([^"'\s{}]+\.[A-Za-z0-9]{1,8})["']""")
+SUMS_LINE = re.compile(r"^[0-9a-fA-F]{32,}\s+\*?(\S+)\s*$")
+UNTRACKED_SHOWN = 30
+
+
+def _wt_git(wt, *a):
+    r = gitutil.run(wt, *a)
+    return r.stdout
+
+
+def _files_in(wt, entry):
+    """The files an untracked or ignored entry stands for (a collapsed directory walked)."""
+    p = wt / entry
+    if entry.endswith("/"):
+        return [
+            str(q.relative_to(wt))
+            for q in sorted(p.rglob("*"))
+            if q.is_file() and not ARTEFACTS.search(str(q.relative_to(wt)))
+        ]
+    return [entry]
+
+
+def untracked_files(wt, base, head, files):
+    """Files of the head WORKTREE that git does not track and the slice reads: those
+    under a directory the diff touches, and those a path string in an added line names."""
+    wt = Path(wt)
+    dirs = sorted({str(Path(f).parent) for f in files if str(Path(f).parent) != "."})
+    found = {}
+    if dirs:
+        for flag in ("--others", "--others --ignored"):
+            out = _wt_git(
+                wt,
+                "ls-files",
+                "-z",
+                "--exclude-standard",
+                "--directory",
+                *flag.split(),
+                "--",
+                *dirs,
+            )
+            for e in out.split("\0"):
+                if e and not ARTEFACTS.search(e):
+                    for f in _files_in(wt, e):
+                        found.setdefault(f, "under a touched directory")
+    named = {}
+    for f in files:
+        if not f.endswith(READ_SUFFIXES) and "SUMS" not in Path(f).name:
+            continue
+        for _ln, text in added_lines(base, head, f):
+            strings = QUOTED_PATH.findall(text)
+            m = SUMS_LINE.match(text.strip())
+            if m:
+                strings.append(m.group(1))
+            for sname in strings:
+                if sname.startswith(("/", "http")) or ".." in sname:
+                    continue
+                here = Path(f).parent
+                for anc in (here, *here.parents):
+                    cand = (anc / sname).as_posix()
+                    if (wt / cand).is_file():
+                        named.setdefault(cand, f"named in {f}")
+    if named:
+        tracked = set(
+            _wt_git(wt, "ls-files", "-z", "--cached", "--", *named).split("\0")
+        )
+        for cand, why in named.items():
+            if cand not in tracked and not ARTEFACTS.search(cand):
+                found.setdefault(cand, why)
+    tracked_now = (
+        set(_wt_git(wt, "ls-files", "-z", "--cached", "--", *found).split("\0"))
+        if found
+        else set()
+    )
+    return {k: v for k, v in sorted(found.items()) if k not in tracked_now}
+
+
+def sec7(base, head, files, out, wt):
+    L = ["## 7. FILES GIT DOES NOT TRACK (the repo ignores *.json and .claude/)"]
+    if wt is None:
+        NOT_CHECKED.append("(d) untracked files: the head is a commit, not a worktree")
+        L += [
+            "NOT CHECKED: the head is a commit, not a worktree, so there is no disk to compare",
+            "",
+            "NOT CHECKED: files git does not track",
+        ]
+        return L, "NOT CHECKED", "the head is a commit"
+    miss = untracked_files(wt, base, head, files)
+    if not miss:
+        L += [
+            "none: every file under a touched directory or named by an added line is tracked",
+            "",
+            "PASS: nothing the slice reads is untracked",
+        ]
+        return L, "PASS", ""
+    (out / "untracked.txt").write_text(
+        "\n".join(f"{k}\t{v}" for k, v in miss.items()) + "\n"
+    )
+    L += [
+        f"{len(miss)} file(s) present in the worktree, not tracked by git (untracked.txt):"
+    ]
+    L += [f"- {k} ({v})" for k, v in list(miss.items())[:UNTRACKED_SHOWN]]
+    if len(miss) > UNTRACKED_SHOWN:
+        L.append(f"- ... and {len(miss) - UNTRACKED_SHOWN} more")
+    HARD.append(
+        f"(d) the slice reads files git does not track: {len(miss)} ("
+        + ", ".join(list(miss)[:3])
+        + (" ..." if len(miss) > 3 else "")
+        + "); `git add -f` them and check `git ls-files`"
+    )
+    L += [
+        "",
+        f"HARD: {len(miss)} untracked or ignored file(s) a clean checkout would lack",
+    ]
+    return L, "HARD", f"{len(miss)} untracked files"
+
+
 # ---------------------------------------------------------------- main
 def run(
     repo,
@@ -924,6 +1051,7 @@ def run(
     if free < min_free_gb:
         raise KitError(f"only {free:.1f} GB free: stop")
     dirty = ""
+    wt = Path(head).resolve() if Path(head).is_dir() else None
     if Path(head).is_dir():
         h = gitutil.out(Path(head), "rev-parse", "HEAD").strip()
         if gitutil.dirty(head, "mtg-utils/src", "tests"):
@@ -955,6 +1083,7 @@ def run(
         lambda: sec4(base, head, files, OUTD),
         lambda: sec5(base, head, files, OUTD),
         lambda: sec6(base, head, files, numstat),
+        lambda: sec7(base, head, files, OUTD, wt),
     ):
         try:
             secs.append(fn())
