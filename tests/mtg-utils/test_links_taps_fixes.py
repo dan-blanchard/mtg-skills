@@ -5,8 +5,19 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils.testkit import test_card
+
+
+BOARDS = (im.BOARDS["limited"], im.BOARDS["brawl"], im.BOARDS["commander"])
+#: the hand values' tolerance (the fix round's ``hand_fix.py``: four decimals)
+TOL = 0.0005
+
+
+def _parts(name: str, board: im.Board) -> ta.Tapped:
+    return ta.permanents_tapped(test_card(name), board)
 
 
 def _links(name: str) -> tuple[tp.TapLink, ...]:
@@ -25,7 +36,7 @@ def _links(name: str) -> tuple[tp.TapLink, ...]:
         "Elite Scaleguard",
         "Empty City Ruse",
         "Frozen in Ice",
-        "Hapatra, Vizier of Poisons",
+        "Hapatra, the Desert Frost",
         "Hidden Strings",
         "Karazikar, the Eye Tyrant",
         "Lost in the Maze",
@@ -49,3 +60,24 @@ def test_a_skipped_combat_phase_keeps_nothing_down():
 def test_a_skipped_untap_step_keeps_down():
     (link,) = _links("Brine Elemental")
     assert (link.verb, link.kept_by, link.kept) == (tp.KEEPS_DOWN, tp.SKIP, 1)
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # tapped = kept (one stun counter): ``fix-round/hand_fix.py``
+        ("Hapatra, the Desert Frost", (0.7885, 0.5785, 0.6269)),
+        ("Lost in the Maze", (0.6687, 0.5121, 0.5927)),
+    ],
+)
+def test_a_stun_counter_on_each_of_the_tapped_set_keeps_it_down(name, hand):
+    """Hapatra and Lost in the Maze put the stun counter with ``PutCounterAll`` on
+    the tapped set: one kept-down step (CR 122.1d) of each tap, as a single-target
+    stun's."""
+    (link,) = [lk for lk in _links(name) if lk.verb == tp.TAP]
+    assert (link.kept, link.kept_by) == (1, tp.STUN)
+    for board, want in zip(BOARDS, hand, strict=True):
+        got = _parts(name, board)
+        assert got.tapped == pytest.approx(want, abs=TOL)
+        assert got.kept == pytest.approx(want, abs=TOL)
+        assert got.kept_status == "stated"

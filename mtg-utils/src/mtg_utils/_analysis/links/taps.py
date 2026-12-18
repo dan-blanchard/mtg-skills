@@ -114,7 +114,9 @@ _DURATIONS: dict[str, str] = {
     "WhileControllingHost": WHILE_CONTROLLED,
 }
 #: An "it" a rider acts on: the tapped object of the same ability.
-_IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot", "TrackedSet"})
+_IT: frozenset[str] = frozenset(
+    {"ParentTarget", "ParentTargetSlot", "TrackedSet", "TrackedSetFiltered"}
+)
 #: phase's counter kind of a stun counter (``reads.counter_kind``).
 _STUN_KIND = "stun"
 #: The card types a filter names a creature by.
@@ -317,7 +319,8 @@ def _object_facts(
 def _riders(unit: AbilityUnit) -> tuple[int | None, str]:
     """(kept, kept_by) of the riders on what this unit taps: a "doesn't untap"
     sub-effect on the tapped object (one step, :data:`_DURATIONS`) and stun
-    counters put on it (their fixed count; ``None`` for X or a count)."""
+    counters put on it, one at a time or on each of the tapped set
+    (``PutCounterAll``; their fixed count; ``None`` for X or a count)."""
     kept: int | None = 0
     by: list[str] = []
     for node in iter_typed_nodes(unit.node):
@@ -331,7 +334,7 @@ def _riders(unit: AbilityUnit) -> tuple[int | None, str]:
                     by.append(how)
                     kept = None if kept is None or not how else kept + 1
         elif (
-            tag == "PutCounter"
+            tag in ("PutCounter", "PutCounterAll")
             and counter_kind(node) == _STUN_KIND
             and tag_of(getattr(node, "target", None)) in _IT | {"Ref"}
         ):
