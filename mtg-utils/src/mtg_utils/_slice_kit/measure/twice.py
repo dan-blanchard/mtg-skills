@@ -6,7 +6,8 @@ Runs the measurement script (which must take the scaffold's flags: ``--sets --ou
 ``<name>.<SET>.parquet`` row for row (``EXCEPT ALL`` both ways: the differing-row counts,
 by ``duck/twice_cmp.py``) and the merged outputs (``report.txt``, ``*.json``,
 ``SHA256SUMS``) byte for byte. ``*.stats.json`` (seconds, memory) are not compared. Exit 1
-if anything differs. The temp folders are deleted afterwards.
+if anything differs. The script runs with ``--python PATH`` or ``$MTG_SKILLS_MEASURE_PYTHON``
+(an interpreter that has the script's dependencies; never ``uv run <script>``). The temp folders are deleted afterwards.
 """
 
 from __future__ import annotations
@@ -15,12 +16,26 @@ import glob
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
 from mtg_utils._slice_kit import duckrun
+from mtg_utils._slice_kit.roots import KitError
+
+PYTHON_ENV = "MTG_SKILLS_MEASURE_PYTHON"
+
+
+def interpreter(given: str | None) -> str:
+    """The Python a measurement script runs with: ``--python`` or the variable. The kit's
+    own interpreter has no duckdb, and ``uv run <script>`` would build one environment per
+    script name, so the user names the shared one."""
+    py = given or os.environ.get(PYTHON_ENV)
+    if not py:
+        raise KitError(
+            f"REFUSED: no interpreter for the script: give --python PATH or set ${PYTHON_ENV}"
+        )
+    return py
 
 
 def twice(
@@ -29,7 +44,9 @@ def twice(
     memory: str,
     scratch: Path,
     say: Callable[[str], object] = print,
+    python: str | None = None,
 ) -> int:
+    py = interpreter(python)
     scratch.mkdir(parents=True, exist_ok=True)
     dirs = [tempfile.mkdtemp(prefix="twice-", dir=scratch) for _ in range(2)]
     bad = 0
@@ -37,7 +54,7 @@ def twice(
         for d in dirs:
             r = subprocess.run(
                 [
-                    sys.executable,
+                    py,
                     os.path.abspath(script),
                     "--sets",
                     sets,

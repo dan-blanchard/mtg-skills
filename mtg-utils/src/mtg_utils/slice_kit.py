@@ -252,7 +252,11 @@ def cmd_measure(a: argparse.Namespace) -> int:
         return 0
     if a.what == "twice":
         return twice_mod.twice(
-            a.script, a.sets, a.memory, _root(a) / "scratch" / "measure"
+            a.script,
+            a.sets,
+            a.memory,
+            _root(a) / "scratch" / "measure",
+            python=a.python,
         )
     if a.what == "compare":
         compare_mod.compare(a.old, a.new, a.rtol, a.ignore)
@@ -417,6 +421,10 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument("script")
     q.add_argument("--sets", required=True)
     q.add_argument("--memory", default="1500MB")
+    q.add_argument(
+        "--python",
+        help="the interpreter that runs the script (else $MTG_SKILLS_MEASURE_PYTHON)",
+    )
     _common(q)
     q = ms.add_parser("compare")
     q.add_argument("old")

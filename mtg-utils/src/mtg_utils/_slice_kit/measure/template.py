@@ -7,8 +7,9 @@ figure is the plain kill spell's rate by set and by timing (the data's standing 
 UNIT: one single cast (n_listed = 1, not inferred) of a card on card_groups e89d2565 `a0_clean`, the user's, STX out.
 POPULATION: strict games, the user's casts of the plain sorcery-speed kill list. COMPARED AGAINST: [0.92, 0.96].
 No outcome column. Run:  python template.py --sets KTK,DMU [--memory 1500MB] [--force] [--rerun] [--out DIR]
-(``PYTHONPATH=<checkout>/mtg-utils/src uv run --script``: the script's own dependencies, one
-shared inline block; one set a fresh process; outputs written once)."""
+(run it with the one shared interpreter that has the script's dependencies (``--python`` /
+``$MTG_SKILLS_MEASURE_PYTHON`` for ``measure twice``) and ``PYTHONPATH=<checkout>/mtg-utils/src``,
+never ``uv run <script>``; one set a fresh process; outputs written once)."""
 
 import duckdb
 

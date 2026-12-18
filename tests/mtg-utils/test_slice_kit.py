@@ -1096,13 +1096,55 @@ def test_twice_calls_a_script_deterministic_or_not(tmp_path, capsys):
         "duckdb.execute(f\"COPY (SELECT 1 AS a, 'x' AS b) TO '{out}/part.AAA.parquet' (FORMAT PARQUET)\")\n"
         "(out / 'report.txt').write_text('same\\n')\n"
     )
-    assert twice.twice(str(good), "AAA", "1GB", tmp_path / "scratch") == 0
+    assert twice.twice(
+        str(good), "AAA", "1GB", tmp_path / "scratch", python=sys.executable
+    ) == 0
     assert "DETERMINISTIC" in capsys.readouterr().out
     bad = tmp_path / "bad.py"
     bad.write_text(good.read_text().replace("SELECT 1 AS a", "SELECT random() AS a"))
-    assert twice.twice(str(bad), "AAA", "1GB", tmp_path / "scratch") == 1
+    assert twice.twice(
+        str(bad), "AAA", "1GB", tmp_path / "scratch", python=sys.executable
+    ) == 1
     assert "NOT DETERMINISTIC" in capsys.readouterr().out
     assert not list((tmp_path / "scratch").iterdir())
+
+
+FAKE_MEASURE = (
+    "import argparse, pathlib, random\n"
+    "p = argparse.ArgumentParser()\n"
+    "p.add_argument('--sets'); p.add_argument('--memory'); p.add_argument('--out')\n"
+    "a = p.parse_args()\n"
+    "(pathlib.Path(a.out) / 'report.txt').write_text(WHAT)\n"
+)
+
+
+def test_twice_runs_the_script_with_the_named_interpreter_and_needs_no_duckdb(
+    tmp_path, capsys, monkeypatch
+):
+    from mtg_utils._slice_kit.measure import twice
+
+    good = tmp_path / "good.py"
+    good.write_text(FAKE_MEASURE.replace("WHAT", "'same\\n'"))
+    bad = tmp_path / "bad.py"
+    bad.write_text(FAKE_MEASURE.replace("WHAT", "str(random.random())"))
+    kw = {"python": sys.executable}
+    assert twice.twice(str(good), "AAA", "1GB", tmp_path / "s", **kw) == 0
+    assert "DETERMINISTIC" in capsys.readouterr().out
+    assert twice.twice(str(bad), "AAA", "1GB", tmp_path / "s", **kw) == 1
+    assert "NOT DETERMINISTIC" in capsys.readouterr().out
+    monkeypatch.setenv(twice.PYTHON_ENV, sys.executable)
+    assert twice.twice(str(good), "AAA", "1GB", tmp_path / "s") == 0
+
+
+def test_twice_without_an_interpreter_is_refused_naming_the_variable(
+    tmp_path, monkeypatch
+):
+    from mtg_utils._slice_kit.measure import twice
+
+    monkeypatch.delenv(twice.PYTHON_ENV, raising=False)
+    with pytest.raises(KitError, match=r"MTG_SKILLS_MEASURE_PYTHON") as e:
+        twice.twice("s.py", "AAA", "1GB", tmp_path / "s")
+    assert "\n" not in str(e.value)
 
 
 # ------------------------------------------------------------------ what the kit never does

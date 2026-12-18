@@ -54,10 +54,14 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
 - `measure template OUT.py | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT`: the
   scaffold a replay-data measurement starts from. `template` copies the runnable skeleton
   (the plain kill's rate by set, a test of the scaffold); `twice` runs a script twice and
-  compares every output; `compare` diffs two result JSONs; `lint-sql` points at picks that need
+  compares every output, with the interpreter you give by `--python PATH` or
+  `$MTG_SKILLS_MEASURE_PYTHON` (refused with a one-line message when neither is set; the kit's
+  own Python has no duckdb, and `uv run <script>` would build and cache one environment per
+  script name, so name one shared environment, for example
+  `~/mtg/tuner-work/cause-graph/tools/pyenv/.venv/bin/python` on the owner's machine); `compare` diffs two result JSONs; `lint-sql` points at picks that need
   a total order and at float sums. A measurement script outside the repo imports the scaffold
   from the checkout it runs with:
-  `PYTHONPATH=<checkout>/mtg-utils/src uv run --script my_measurement.py ...` and
+  `PYTHONPATH=<checkout>/mtg-utils/src <shared python> my_measurement.py ...` and
   `from mtg_utils._slice_kit.measure import scaffold as sc`.
 
 ## The roots (nothing private is typed in)
