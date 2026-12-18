@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from mtg_utils import slice_kit
+from mtg_utils import proof_kit, slice_kit
 from mtg_utils._slice_kit import merge
 from mtg_utils._slice_kit.roots import KitError, StepFailed
 
@@ -114,7 +114,12 @@ def test_a_passing_merge_fast_forwards_pushes_and_lands(tmp_path):
     assert s.run(remove=("old-1", "old-2")) == 0
     assert git(s.main, "rev-parse", "main") == s.tip
     assert git(s.origin, "rev-parse", "main") == s.tip
-    assert (s.out / "land.txt").read_text() == f"{s.head} {s.out} old-1 old-2"
+    landed = (s.out / "land.txt").read_text().split(" ")
+    assert landed == [s.head, str(s.out), "--remove", "old-1", "--remove", "old-2"]
+    # the REAL `proof-kit land` takes exactly that argument list (a fake that took the
+    # old baselines as bare words once hid that the real command refused them)
+    args = proof_kit.parser().parse_args(["land", *landed])
+    assert (args.head, args.remove) == (s.head, ["old-1", "old-2"])
     # it never deletes a branch
     assert "slice" in git(s.main, "branch", "--list")
 

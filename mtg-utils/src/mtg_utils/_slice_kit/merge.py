@@ -147,7 +147,7 @@ def merge(
         )
     step(
         "land",
-        [*land_cmd, head, str(outputs), *remove],
+        [*land_cmd, head, str(outputs), *(a for r in remove for a in ("--remove", r))],
         main / "mtg-utils",
         "main is merged and pushed; `proof-kit land` did not finish, run it by hand",
     )
