@@ -5991,6 +5991,8 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
 **Discovery ranking:** see ADR-0043's terminal-state amendment for the unclaimed
 headroom and parked items.
 
+- Blink events (ADR-0070, 2026-12-18 "the count of blinks"), follow-ups from its review: (1) Koya's paid exile ({3}{B} to keep an opponent's permanent exiled) is a removal at a cost; its opponent side reads TEMPO (0) for now. (2) "X target creatures" blinks (Disorder in the Court) are read as one with no word: an X count gets the any-number word. (3) Sword of Hearth and Home builds an `EnterLink` for the creature's return, unsized in arrivals today: when the arrivals number sizes that link, the blink's re-entry must not be counted in both. (4) The census script (`impact/leave-uncounted/classify_stage.py`, lines 37 and 56) kept a leave link only inside an ability no number counted, so the scope's count was 103 against the true 116: a scope count must come from the links, not from the meter's uncounted abilities. (5) Batterskull's range cannot show the lifted re-use cap (capped = uncapped there); find a card where the cap binds. (6) Flaky under load, passes alone: `test_proof_kit.py::test_an_interrupt_keeps_the_lock_and_starts_nothing[2]` (failed for two builders on 2026-12-18).
+
 ## Settled: don't re-suggest
 
 - **What `arena-crosscheck` doesn't check: recorded limits of the tool** (Dan,
