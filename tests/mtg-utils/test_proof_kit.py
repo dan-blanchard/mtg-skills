@@ -2526,14 +2526,18 @@ def test_a_scoring_run_hands_its_lock_to_every_process(tmp_path, monkeypatch):
         inodes = {os.fstat(fd).st_ino for fd in kw.get("pass_fds", ())}
         seen.append((" ".join(map(str, cmd)), lock.stat().st_ino in inodes))
         if any(str(c).endswith("misses.py") for c in cmd):
-            Path(cmd[-3], "misses.json").write_text("{}")  # [.., shim, misses, root, ..]
+            Path(cmd[-3], "misses.json").write_text(
+                "{}"
+            )  # [.., shim, misses, root, ..]
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(kit_score.subprocess, "run", recorded)
     run = kit_score.Run(root, repo, "full", "K1", sha, "N1", say=lambda _m: None)
     with kit_lock.held(lock, "scoring"):
         assert run.go() == 0
-    assert len(seen) >= 3 + 3 + 3 + 3 + 1 + 1  # ci, index, misses (+ brawl), boards, diffs
+    assert (
+        len(seen) >= 3 + 3 + 3 + 3 + 1 + 1
+    )  # ci, index, misses (+ brawl), boards, diffs
     assert [c for c, has in seen if not has] == []
 
 
