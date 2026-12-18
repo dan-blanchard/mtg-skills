@@ -143,4 +143,4 @@ Haste's arrival attack (offer 1), the opposing half, Auras and Equipment (B3), o
 ### Readings after the review (G212)
 
 1. A lasting reach grant is unsized with its own word, `REACH_GRANT`: granting reach moves every body into the single reach kind, whose rent covers all sizes, so the difference read size, not reach, a figure for something else (decision 13). Reach is no longer a kind `_grown_kind` moves a body to.
-2. A type lord's own value reads its type's share across all decks (see line 13 above).
+2. A type lord's own value reads its type's share across all decks (see item 13 of BEFORE ANYTHING READS THIS NUMBER).
