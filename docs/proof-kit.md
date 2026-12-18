@@ -502,7 +502,7 @@ protection family's".
 **The boost family** (ADR-0070's amendments "the boost links", slice B0, and "the boost
 number: +1/+1 counters", slice B1) has a number for +1/+1 counters:
 `Family("boost", units=(WIN_POINTS, COUNTERS_PLACED), counted=boost_impact.counter_links,
-value=..., why=boost_impact.unsized_word, note=..., read=...)`. Every boost link is counted:
+value=..., why=..., note=..., read=...)`. Every boost link is counted:
 a counter link the number sizes (`boost_impact.link_boosted`: a counter on another creature
 of yours, on each of a group, on itself, entering with them) reads `state` "sized" with its
 points of win chance and its input "stated" (the band difference, the owner's decision 29),

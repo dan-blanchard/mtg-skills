@@ -874,12 +874,13 @@ FAMILIES: tuple[Family, ...] = (
         label="boosts",
         built=lambda card, _side: bo.card_boost_links(card),
         # every link is counted (slice B1): +1/+1 counters sized, each other link
-        # read 0 with its word (``boost_impact.unsized_word``: by kind,
-        # ``boosts.link_word``, for a link held otherwise than by a counter)
+        # read 0 with its word (``boost_impact.link_boosted``' word: by kind,
+        # ``boosts.link_word``, for a link held otherwise than by a counter; a
+        # counter that crosses no band or has no use its own)
         counted=lambda card, _side: bi.counter_links(card),
         value=_boost_value,
         status=lambda name, _link, _board: name,
-        why=lambda card, link, _board: bi.unsized_word(link, card) or bi.NO_USE,
+        why=lambda card, link, board: bi.link_boosted(link, card, board).word,
         note=_boost_inputs,
         unit=_own_unit,
         read=_boost_read,
