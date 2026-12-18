@@ -190,3 +190,14 @@ def test_a_static_group_link_the_number_does_not_size_reads_nothing_with_its_wor
     parts = _anthems(name, board)
     assert word in {p.word for p in parts}
     assert all(not p.value for p in parts if p.word == word)
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER])
+def test_a_lasting_reach_grant_reads_no_figure_and_its_word(board):
+    """Assemble the Entmoot ("Creatures you control have reach."): the reach kind's
+    rent pools every size, so a figure reads size, not reach (G212.1; the review's
+    F1 read 6.72 on limited, about Glorious Anthem's 6.79): unsized with its word."""
+    parts = _anthems("Assemble the Entmoot", board)
+    assert all(not p.value for p in parts)
+    assert [p.word for p in parts] == [bi.REACH_GRANT]
+    assert bi.REACH_GRANT in bi.ALL_WORDS

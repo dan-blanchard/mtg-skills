@@ -12,15 +12,16 @@ rho_{j|k'}(u)]``: ``w(u)`` the shared use machinery's weight of a static on own 
 ``u`` (the source's turns out); ``n(u)`` the creatures its group reaches
 (:func:`group_reach`, a counter group's count); the kinds' RENTS ``rho`` (the body
 file's ``rent``: per turn, not stocks: a creature that leaves loses it) for the body
-grown by the static's P+T change and moved to the flying kind (a flying grant) or the
-one reach kind (a reach grant), the band difference STATED (decision 29); each granted
+grown by the static's P+T change and moved to the flying kind (a flying grant; a
+reach grant is unsized, G212.1), the band difference STATED (decision 29); each granted
 keyword with a measured column ``j`` (``body_presence.columns_of``: haste never) at
 its printed rent on the kind after, on the share of the printed kind without it
 (``boost_inputs.json``' ``kw``), STATED (decision 30). The links of one static unit
 add (its filter's arms). Unsized with a word: protection keywords (the protection
 slice's), haste (the arrival attack: its arriving bodies' power and kind
 unmeasured), keywords with no column, a condition, a count or X, a narrowing the mix
-has no cell for or a thin one, a lowering, an opponent's side.
+has no cell for or a thin one, a lowering, a reach grant (its kind pools
+every size: it would read size, not reach), an opponent's side.
 
 CR 122.1a: "A +X/+Y counter on a creature ... adds X to that object's power and Y to
 that object's toughness." CR 613.4c (layer 7c): counters that modify power and
@@ -201,6 +202,10 @@ HASTE_GRANT = (
     " kind unmeasured"
 )
 NO_COLUMN = "a keyword with no measured column"
+REACH_GRANT = (
+    "a reach grant: the reach kind's rent pools every size, so a figure would read"
+    " size, not reach (unsized)"
+)
 WORDS: tuple[str, ...] = (
     NOT_COUNTERS,
     X_WORD,
@@ -227,6 +232,7 @@ WORDS: tuple[str, ...] = (
     CONDITIONAL_STATIC,
     LOWERS,
     HASTE_GRANT,
+    REACH_GRANT,
     NO_COLUMN,
 )
 
@@ -339,11 +345,9 @@ def _rent(kind: str, turn: int) -> float:
 def _grown_kind(size: int, fly: str, to_kind: str) -> str:
     """The kind of a body of P+T ``size`` and fly class ``fly`` after a grant
     of ``to_kind`` (``flying``: a flier by its band, CR 702.9c a flier gains
-    nothing; ``reach``: the one reach kind; ``""``: its own class)."""
+    nothing; ``""``: its own class)."""
     if _FLYING in (fly, to_kind):
         return _kind(size, _FLYING)
-    if to_kind == _REACH:
-        return _REACH
     return _kind(size, fly)
 
 
@@ -363,7 +367,7 @@ def cell_gain(
     of that printed kind without it times the column's rent on the kind after
     (the design's 2.4; CR 702.19g and kin: a creature that prints it gains
     nothing). The kind after: P+T ``s + gain``, a flying grant to a flier by
-    band, a reach grant to the one reach kind. A reach creature (its size
+    band. A reach creature (its size
     unread) gains its keyword columns only; an unread one nothing."""
     total = 0.0
     for fly in (_FLYING, _NEITHER):
@@ -646,9 +650,10 @@ def _protective(keyword: str) -> bool:
 
 def _to_kind(link: BoostLink) -> str:
     """The kind a grant moves a body to: ``flying`` (a kind, not a column),
-    ``reach`` (one kind across sizes), ``""`` for neither."""
-    kws = folded_keywords(link)
-    return _FLYING if _FLYING in kws else _REACH if _REACH in kws else ""
+    ``""`` for none. Reach is never one: its kind pools every size, so a move
+    to it would read size, not reach (G212.1); a reach grant is a keyword no
+    number reads (:data:`REACH_GRANT`, or a mark beside P/T it sizes)."""
+    return _FLYING if _FLYING in folded_keywords(link) else ""
 
 
 def _sizable(link: BoostLink) -> bool:
@@ -684,6 +689,8 @@ def _anthem_word(link: BoostLink) -> str:
         return PROTECTION_WORD
     if bp.HASTE in kws and all(_protective(k) for k in kws - {bp.HASTE}):
         return HASTE_GRANT
+    if _REACH in kws and all(_protective(k) for k in kws - {_REACH, bp.HASTE}):
+        return REACH_GRANT
     return NO_COLUMN
 
 
@@ -698,7 +705,7 @@ def _anthem_marks(link: BoostLink) -> tuple[str, ...]:
         marks.append(UNREAD_PROTECTION)
     if bp.HASTE in kws:
         marks.append(UNREAD_HASTE)
-    read = {*bp.KEYWORD_COLUMNS, _FLYING, _REACH, bp.HASTE}
+    read = {*bp.KEYWORD_COLUMNS, _FLYING, bp.HASTE}
     if any(not _protective(k) and k not in read for k in kws):
         marks.append(UNREAD_NO_COLUMN)
     if link.side == "each":
