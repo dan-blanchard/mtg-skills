@@ -6,8 +6,10 @@ fire again (CR 603.6a). `links/blink_impact.permanents_reentered(card, board)` c
 TIMES a card re-enters a permanent of yours per seen copy, as events, with no worth yet
 (decision 64). It is the removal number's own reading on your side (`blinks=True`), one link at a
 time, reported in a unit of its own. A card that returns ITSELF to your hand is not a re-entry
-(it comes back only by being cast again, CR 601.2): counted apart, as re-uses. 103 played cards
-(1.031% of nonland weight). Read by the registry alone; not scored.
+(it comes back only by being cast again, CR 601.2): counted apart, as re-uses. 116 played cards
+(75 re-entered, 22 aimed at your own, 19 back in hand; nothing counted twice; 1.157% of nonland
+play weight by the builder's census, 1.168% by the reviewer's recount with `ladder_weight`; the
+scope's census counted 103: see The census). Read by the registry alone; not scored.
 
 ### The owner's decisions it builds
 
@@ -21,7 +23,9 @@ Two, never added to each other or to any other: `BLINKS` ("permanents of yours r
 `REUSES` ("cards of yours back in hand for re-use"), in `families.UNITS`, reported by the leave
 family beside `NONCREATURE_REMOVED`. Not arrivals: `enters.py` builds no `EnterLink` for a blink's
 return on purpose (the exile and the return are one `DeathLink`), so counting there would need a
-second link type and could count one event twice.
+second link type and could count one event twice (one exception: Sword of Hearth and Home's "put
+both cards onto the battlefield" builds one, unsized in arrivals, "in no enters view"; when the
+arrivals number sizes that link, the blink's re-entry must not be counted in both: backlog).
 
 ### The rules
 
@@ -33,33 +37,16 @@ an opponent's permanent returned under yours is removal, refused by `labels.blin
 
 ### The formula
 
-`$PLAN` = `~/mtg/tuner-work/cause-graph/impact/blink-events/plan`. Nothing in the formula changed;
-every hand value and every known answer equals the prototype (section 4). Details the build fixed:
+Facts of the number (not of the build):
 
 1. THE PARTS' NAMES. The three figures are `"yours: re-entered"`, `"yours, if aimed at your own:
    re-entered"` (unit `BLINKS`) and `"yours: back in hand"` (unit `REUSES`): `families.REENTERED`,
-   `REUSED`. Part 1's `"yours"` / `AIMED_AT_YOUR_OWN` would share a part name with the removal
-   number's own figure in the same family (the readout's tests key figures by part).
-2. THE RE-USE PREDICATE adds `not link.creature` and `not link.transformed`: a creature's own
-   return to hand is a link the removal number already counts (a loss of yours); without it a link
-   would sit in two numbers. All 17 S cards have `creature` false (census rows).
-3. A LINK OF THE CARD ITSELF takes no condition value: `impact.per_use` returns 1 for `whose self`
-   before `_chance` (impact.py:2736), so B4's `E = count` (part 1 wrote `* chance`). None of the
-   7 B4 links is conditional (census rows), so nothing differs on the pool.
-4. `AS_ONE` is the number's own word ("stated: any number of yours read as one (a floor)"), not
-   `noncreature_impact.AS_ONE` (importing it would add a reader to nc's `test_nothing_reads_the_
-   number` list). Words: `TEMPO`, `NONCREATURE_UNREAD`, `NONCREATURE_FLOOR`, `AS_ONE`,
-   `COUNTED_ONCE` (a sized link's mark reads `f"{COUNTED_ONCE}: {its unpriced reason}"`).
-5. The opponents' side of B6 IS counted (value 0, row "unsized", word `TEMPO`), as the registry
-   row says: `blink_impact.reads_link(link, "theirs")` is an either-side blink.
-6. `NONCREATURE_UNREAD`'s only played card (Don & Leo, Problem Solvers) is not in the snapshot: its
-   test is machinery (a real Ephemerate link with `creature` false). No `build-card-snapshot` run.
-7. Two coverage tests used Cloudshift as THE example of a "not counted" leave link; Cloudshift is
-   now covered (class A). They move to Stick Together (`# invariant:`), and a new test pins
-   Cloudshift's class A.
-8. Hand example 2: Soulherder's mana value is 3 ({1}{W}{U}); the per-link ceiling (the creatures of
-   yours ever there, impact.py:4786) does not bind on it (`hand.txt`: capped = uncapped).
-
+   `REUSED`; a part named `"yours"` would share a name with the removal number's own figure in the
+   same family.
+2. THE RE-USE PREDICATE takes a link of the card itself returning to hand that is not a creature
+   and not a transformed return: a creature's own return to hand is a loss of yours the removal
+   number already counts, and one link must sit in one number only (test: Blinking Spirit).
+3. A LINK OF THE CARD ITSELF takes no condition value (`impact.per_use` returns 1 for `whose self`).
 
 One link on board `b`, side yours: `E(link) = card_link_impact(card, link, b, "yours")` (the
 count-once ceiling over the wait routes of uses by turn times `per_use` times the one condition
@@ -89,7 +76,10 @@ move to Stick Together; Cloudshift is now class A.
 ### The census
 
 `impact/blink-events/census.txt` and `census_leave.txt` (this folder's outputs): no old cell moved;
-the new figures sit on the 103 cards of the scope alone.
+the new figures sit on 116 cards: the scope's 103 and 13 the scope's census missed because it read
+only abilities no number counted (Blur, Charming Prince, Corpses of the Lost, Disorder in the Court,
+Illusionist's Stratagem, Kykar, Nurgle's Rot, Personify, Phelia, Scrollshift, Siren's Ruse, Splash
+Portal, Sword of Hearth and Home); each of their other figures counts a different event.
 
 ### Hand values
 
@@ -151,13 +141,16 @@ Estrid's Invocation      commander yours  0.7176
 
 ### What the fix round changed
 
-Nothing yet (first build).
+The reviewer's two test gaps: a creature's own return to hand is no re-use (Blinking Spirit; kills
+the mutation of `is_reuse` without `not link.creature`) and an untimed blink naming noncreatures
+reads stated on limited (Teleportation Circle, a new snapshot name; kills the mutation of
+`link_status` without "creatures alone"). Text: the figures, the formula section, the list below.
 
 ### Left out
 
 "Until this leaves" exiles of yours only (Glorious Protector, Idris: read today as your loss);
 an opponent's permanent returned under your control; transformed returns; another permanent of
-yours returned to hand (replay engines); rebound's second cast.
+yours returned to hand (replay engines); rebound's and flashback's second cast (CR 702.88a, 702.34a: Ephemerate, Momentary Blink); Lae'zel's Acrobatics' second exile and return on 10-20.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
@@ -173,3 +166,21 @@ yours returned to hand (replay engines); rebound's second cast.
 5. The `poolx` / need-page reading caps a self-blink at once; this number does not: the two differ
    on the seven self-blink cards alone.
 6. No worth: a re-entry is worth its permanent's enter abilities, read by nothing yet.
+7. A trigger on an event the board does not read is counted once, stated, with `COUNTED_ONCE` naming
+   the event (G225 (2)).
+8. Any number of yours is read as one, a floor (`AS_ONE`); "X target" is read as one with no word
+   (Disorder in the Court: backlog).
+9. An either-side blink: your side an alternative, never added; the opponent's side 0 with `TEMPO`
+   (Koya's paid exile, {3}{B} to keep it exiled, is a removal at a cost, read as tempo for now:
+   backlog).
+10. Brawl and Commander are stated (own timing; no worth carried).
+11. A card with exclusive uses (modes, Spree, channel or cast: Charming Prince, Kykar, Eldrazi
+    Confluence, Touch the Spirit Realm) is read in each unit as if that use were always chosen,
+    never added.
+12. A re-use counts at most once a copy cast (a floor for Conviction, Cryptic Coat).
+13. Item 1 above also holds for every enter or attack trigger of a creature (Ennis, Charming
+    Prince, Flickerwisp, Phelia); Thassa, seldom a creature, is read as one.
+14. Sword of Hearth and Home builds an `EnterLink` for the creature's return, unsized in arrivals
+    today (see The unit).
+15. A lifted re-use cap does not bind on Batterskull: its figure is the same capped or uncapped, so
+    its range cannot show the cap (the review's mutation R2 is equivalent on the probe card).
