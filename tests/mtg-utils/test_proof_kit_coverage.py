@@ -506,13 +506,22 @@ def test_a_land_lost_to_the_owner_s_enters_tapped_decision_is_named():
     assert "Hallowed Fountain" in out
 
 
+# invariant: the blink slice moved Cloudshift's blink into a number (now covered)
 def test_a_link_its_number_does_not_count_is_no_coverage():
-    """Cloudshift's blink of your own creature has a link the removal number does not
-    count: the ability is Z, uncovered, never A."""
-    ab = _abilities("Cloudshift")
+    """Stick Together's sacrifice ("each player chooses a party ... then sacrifices
+    the rest") has a link the removal number does not count: the ability is Z,
+    uncovered, never A."""
+    ab = _abilities("Stick Together")
     assert [a.cls for a in ab] == [cv.Z]
     assert cv.card_class(ab) == "unread"
-    assert [a.cls for a in _abilities("Cloudshift", cv.Rules.census())] == [cv.A]
+    assert [a.cls for a in _abilities("Stick Together", cv.Rules.census())] == [cv.A]
+
+
+def test_a_blink_of_your_own_is_counted_by_the_count_of_blinks():
+    """Cloudshift's blink of your own creature, once "not counted", is sized by the
+    count of blinks (ADR-0070, "the count of blinks"): the ability is A."""
+    ab = _abilities("Cloudshift")
+    assert [a.cls for a in ab] == [cv.A]
 
 
 def test_a_land_s_own_mana_is_the_land_drop_its_own_class():
@@ -571,16 +580,13 @@ def test_partner_with_is_counted_once():
     assert not [g for g in groups if g.lower().startswith("keyword:partner")]
 
 
+# invariant: the example moved off Cloudshift, whose blink a number now counts
 def test_the_uncounted_links_are_listed_by_family_and_word():
-    """Cloudshift's blink: the removal number does not count it, and the leave
-    family's word says what it is."""
-    rows = {"Cloudshift": _row("Cloudshift")}
-    pool = {"Cloudshift": cv.PoolCard(1.0, land=False)}
+    """Stick Together's sacrifice: the removal number does not count it."""
+    rows = {"Stick Together": _row("Stick Together")}
+    pool = {"Stick Together": cv.PoolCard(1.0, land=False)}
     out = "\n".join(cv.uncounted(cv.Census.of(rows, pool)))
-    assert (
-        "| leave: not counted: a blink (no number yet) | 1 | 100.00% | Cloudshift |"
-        in out
-    )
+    assert "| leave: not counted | 1 | 100.00% | Stick Together |" in out
 
 
 def test_the_land_drop_is_only_an_ability_whose_every_link_is_it():

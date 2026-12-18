@@ -4729,6 +4729,7 @@ def link_impact(
     *,
     yours_to_pick: bool | None = None,
     itself: bool | None = None,
+    leaves_once: bool = True,
 ) -> float:
     """Expected creatures on ``side`` that ``link`` makes leave the battlefield
     over a game. A link that reaches all takes what is there the first time
@@ -4736,7 +4737,10 @@ def link_impact(
     are ever there, and a card takes itself once. On ``"any"`` side a link
     that reaches all counts each side, and one that takes one creature counts
     it once (:func:`per_use`, which ``yours_to_pick`` and ``itself`` are
-    passed to)."""
+    passed to). ``leaves_once`` false lifts "a card takes itself once" for a
+    link of the card itself: a blink of itself brings it back, a new object
+    (CR 400.7), so each use is one more re-entry (ADR-0070, "the count of
+    blinks"; every other reader keeps the default)."""
     count, by_turn = uses_by_turn(
         link, mana_value, board, side, stays, made, cast_turn=cast_turn
     )
@@ -4747,8 +4751,9 @@ def link_impact(
     if count <= 0:
         return 0.0
     if link.whose == "self":
-        # the card itself leaves once
-        return min(per_use(link, board, side, yours_to_pick=yours_to_pick) * count, 1.0)
+        # the card itself leaves once (unless it comes back: ``leaves_once``)
+        itself_out = per_use(link, board, side, yours_to_pick=yours_to_pick) * count
+        return min(itself_out, 1.0) if leaves_once else itself_out
     sides = _sides(link, side)
     if not sides:
         return 0.0
@@ -5053,6 +5058,7 @@ def card_link_impact(
     side: Side,
     *,
     yours_to_pick: bool | None = None,
+    leaves_once: bool = True,
 ) -> float:
     """:func:`link_impact` of one of ``card``'s links, at the mana value it is
     paid for (:func:`cast_value`). A link that takes only creatures with a
@@ -5064,12 +5070,21 @@ def card_link_impact(
     condition or an unread limit never raises the number. A use with two
     routes, one of which skips its summoning-sickness wait, reads each
     route's value at its weight (:func:`wait_routes`). ``yours_to_pick``:
-    :func:`per_use`'s. Kept per card (:func:`card_value`)."""
+    :func:`per_use`'s; ``leaves_once``: :func:`link_impact`'s. Kept per card
+    (:func:`card_value`)."""
     return card_value(
         card,
-        ("card_link_impact", link, board, side, yours_to_pick),
+        ("card_link_impact", link, board, side, yours_to_pick, leaves_once),
         lambda: sum(
-            weight * _ceilinged(card, read, board, side, yours_to_pick=yours_to_pick)
+            weight
+            * _ceilinged(
+                card,
+                read,
+                board,
+                side,
+                yours_to_pick=yours_to_pick,
+                leaves_once=leaves_once,
+            )
             for weight, read in wait_routes(link, board, link.skip_wait)
         ),
     )
@@ -5111,16 +5126,26 @@ def _ceilinged(
     side: Side,
     *,
     yours_to_pick: bool | None = None,
+    leaves_once: bool = True,
 ) -> float:
     """:func:`card_link_impact` for one route of the link: counting once a
     ceiling on what it reads repeating at its own rate."""
-    once = _card_link_impact(card, link, board, side, yours_to_pick=yours_to_pick)
+    once = _card_link_impact(
+        card, link, board, side, yours_to_pick=yours_to_pick, leaves_once=leaves_once
+    )
     repeating = _at_its_rate(link, board)
     if repeating is None:
         return once
     return min(
         once,
-        _card_link_impact(card, repeating, board, side, yours_to_pick=yours_to_pick),
+        _card_link_impact(
+            card,
+            repeating,
+            board,
+            side,
+            yours_to_pick=yours_to_pick,
+            leaves_once=leaves_once,
+        ),
     )
 
 
@@ -5160,6 +5185,7 @@ def _card_link_impact(
     side: Side,
     *,
     yours_to_pick: bool | None = None,
+    leaves_once: bool = True,
 ) -> float:
     """:func:`card_link_impact` for one reading of the link, on the board
     of the card's own stay (:func:`own_stay`)."""
@@ -5200,6 +5226,7 @@ def _card_link_impact(
                     made,
                     yours_to_pick=yours_to_pick,
                     itself=_its_own_victim(card, unmarked, side),
+                    leaves_once=leaves_once,
                 ),
                 placed,
             )
@@ -5214,6 +5241,7 @@ def _card_link_impact(
             cast_turn=turn,
             yours_to_pick=yours_to_pick,
             itself=_its_own_victim(card, read, side),
+            leaves_once=leaves_once,
         )
         for read, at, turn in _readings(card, link, board, value)
     )

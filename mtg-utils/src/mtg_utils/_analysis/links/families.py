@@ -76,6 +76,7 @@ from typing import Any
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import arrivals_impact as ar
+from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
@@ -163,6 +164,12 @@ ARRIVALS = "arrivals"
 #: .permanents_removed``): opposing artifacts, enchantments, planeswalkers, battles and
 #: lands removed, in events, by kind; never added to :data:`CREATURES_REMOVED`.
 NONCREATURE_REMOVED = "permanents removed (noncreature)"
+#: The count of blinks' unit (``blink_impact.permanents_reentered``): permanents of
+#: yours re-entered by a blink, in events; never added to any other unit.
+BLINKS = "permanents of yours re-entered"
+#: The count of blinks' other unit: the card back in your hand for a re-use (it
+#: comes back by a re-cast, CR 601.2, not an entry); never added to :data:`BLINKS`.
+REUSES = "cards of yours back in hand for re-use"
 #: The creature body's unit (``body_presence.presence``).
 WIN_POINTS = "points of win chance"
 #: The protection family's events (``links.protection``): the answers a protection
@@ -188,6 +195,8 @@ EQUIPS_INFO = (
 UNITS: tuple[str, ...] = (
     CREATURES_REMOVED,
     NONCREATURE_REMOVED,
+    BLINKS,
+    REUSES,
     MANA_MADE,
     MANA_WITH_A_USE,
     MANA_SAVED,
@@ -436,15 +445,18 @@ def _counter_value(
 def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
     """The removal number's counted links and, beside them, the leave links it does
     not count (``creature`` false) that the count of noncreature removals sizes
-    (``noncreature_impact.counted_links``), in the built order; the rest keep "not
-    counted"."""
+    (``noncreature_impact.counted_links``) and the blinks and re-uses the count of
+    blinks sizes (``blink_impact.counted_links``), in the built order; the rest keep
+    "not counted"."""
     sided = _sided(side)
     share = im.side_share(sided)
     built = list(deaths.card_leave_links(card, share))
     removal = im.counted_links(card, share=share)
     mine = nc.counted_links(card, sided)
+    blinked = bk.counted_links(card, sided)
     placed = dict(zip(positions(removal, built), removal, strict=True))
     placed.update(zip(positions(mine, built), mine, strict=True))
+    placed.update(zip(positions(blinked, built), blinked, strict=True))
     return [placed[i] for i in sorted(placed)]
 
 
@@ -495,9 +507,15 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
 def _leave_value(
     card: dict, link: DeathLink, side: str | None, board: Board, note: Note
 ) -> float:
-    """A link the removal number counts keeps its reading; any other is the count of
+    """A blink or a re-use is the count of blinks' (events, its status noted); a
+    link the removal number counts keeps its reading; any other is the count of
     noncreature removals' (events, every kind and the artifact or enchantment
     creatures added), its input the part's status."""
+    if bk.reads_link(link, _sided(side)):
+        got = bk.link_events(card, link, board, _sided(side))
+        if got:
+            note(bk.link_status(link, board))
+        return got
     if link.creature:
         return abs(im.card_link_impact(card, link, board, _sided(side)))
     got = nc.link_removed(card, link, board, _sided(side))
@@ -575,6 +593,10 @@ def _arrivals_value(
 #: controller picks (``DeathLink.targeted``): what the card COULD take of yours, aimed
 #: at your own (Swords to Plowshares), an alternative to its opposing side, not a loss.
 AIMED_AT_YOUR_OWN = "yours, if aimed at your own"
+#: The count of blinks' parts (``blink_impact``), each after its side: a permanent
+#: re-entered, and the card back in hand for a re-use.
+REENTERED = "re-entered"
+REUSED = "back in hand"
 
 
 def _leave_read(
@@ -582,9 +604,11 @@ def _leave_read(
 ) -> tuple[Figure, ...]:
     """The opposing creatures it removes, and your own: a loss where any link it
     counts there is no target picked (a sweep, a sacrifice), else
-    :data:`AIMED_AT_YOUR_OWN`."""
+    :data:`AIMED_AT_YOUR_OWN`; the count of blinks' three parts in their own two
+    units, never added to these (``blink_impact``)."""
     own = im.counted_links(card, share=im.side_share("yours"))
     aimed = _aimed(own)
+    blinked = bk.permanents_reentered(card, board)
     return (
         # the removal number records no status (the backlog): never the worst
         # input the count of noncreature removals notes on the same family's rows
@@ -604,6 +628,27 @@ def _leave_read(
             nc.permanents_removed(card, board),
             own=_aimed(nc.counted_links(card, "yours")),
             alternative=aimed,
+        ),
+        Figure(
+            f"yours: {REENTERED}",
+            blinked.yours,
+            BLINKS,
+            blinked.yours_status or None,
+            blinked.words,
+        ),
+        Figure(
+            f"{AIMED_AT_YOUR_OWN}: {REENTERED}",
+            blinked.aimed,
+            BLINKS,
+            blinked.aimed_status or None,
+            blinked.words,
+        ),
+        Figure(
+            f"yours: {REUSED}",
+            blinked.reuse,
+            REUSES,
+            blinked.reuse_status or None,
+            blinked.words,
         ),
     )
 
@@ -921,16 +966,18 @@ def _share(side: str | None) -> im.Share:
 FAMILIES: tuple[Family, ...] = (
     Family(
         "leave",
-        units=(CREATURES_REMOVED, NONCREATURE_REMOVED),
+        units=(CREATURES_REMOVED, NONCREATURE_REMOVED, BLINKS, REUSES),
         label="removal",
         built=lambda card, side: deaths.card_leave_links(card, _share(side)),
         # the removal number's links, and beside them those the count of
-        # noncreature removals sizes (slice A1)
+        # noncreature removals sizes (slice A1) and the count of blinks's
         counted=_leave_counted,
         value=_leave_value,
         status=lambda name, _link, _board: name,
         why=lambda _card, link, board: (
-            "" if link.creature else nc.zero_word(link, board)
+            bk.zero_word(link, board)
+            if bk.is_blink(link) or bk.is_reuse(link)
+            else ("" if link.creature else nc.zero_word(link, board))
         ),
         unit=_leave_unit,
         role=lambda link: link.role,

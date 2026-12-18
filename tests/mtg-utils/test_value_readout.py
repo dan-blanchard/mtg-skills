@@ -385,7 +385,12 @@ def test_a_kill_of_any_permanent_reads_its_noncreature_supply_as_an_alternative(
 def test_each_family_declares_its_units():
     """One assertion a family: the units its figures are in (a swapped unit fails)."""
     units = {vr._label(f): f.units for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)}
-    assert units["removal"] == ("creatures removed", "permanents removed (noncreature)")
+    assert units["removal"] == (
+        "creatures removed",
+        "permanents removed (noncreature)",
+        "permanents of yours re-entered",
+        "cards of yours back in hand for re-use",
+    )
     assert units["card draw"] == ("cards",)
     assert units["mana"] == ("mana made", "mana that had a use")
     assert units["tokens"] == ("creature tokens",)
