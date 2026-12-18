@@ -169,9 +169,6 @@ Brawl's 380, as slice L).
   gap is time (a slower hold a longer game relieves), Commander under-reads its level. Where it
   is length-free (dead cards, tutored copies, concessions), the carry is neutral. The direction
   is probably low on Commander, not sized.
-- The carry to Commander moves the never-cast share in proportion, not the end share: if part of
-  Brawl's gap to the model is TIME (a shorter game leaves less time to cast a seen card),
-  Commander's longer game closes some of it and these figures UNDER-read Commander.
 - Mana value 7+ cells hold cost-reduced cards, which the model reads at their printed cost.
   Untapped's "played" counts a copy put into play by any means: the measurement's definition,
   not checked here.

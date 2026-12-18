@@ -17,6 +17,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   run CI and the coverage rows alone, saying so. Needs the set of paths a dump reads written
   down (the workers' imports) and a proof that the skip cannot hide a moved value; the
   coordinator's decision (ADR-0074).
+- **Seventeen docstring lines in the links tests still show arithmetic from before the hold's level** (slice H's review, C): the comment sweep of the fix round marked the 164 `#` comment lines beside repinned values and left docstrings alone. A sweep of the docstrings beside a line carrying `repinned: hold's level (slice H)`: mark or recompute.
 - **Brawl's game length is the data's upper bound, and the Brawl pins wait for their hand
   recomputation (ADR-0070's amendment "Brawl's game length from the data", slice L).**
   BRAWL reads 8.225 own turns (Historic Brawl's 14.725 cards seen less 6.5, no extra draws:
