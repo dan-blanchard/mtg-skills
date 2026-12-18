@@ -280,7 +280,11 @@ def _out_word(link: BoostLink, card: dict, held: tuple[BoostLink, ...]) -> str:
         return PHASE if link.delivery == _PHASE else EVENT
     if link.from_hand or link.graveyard or any(z in link.ability for z in _ZONES):
         return OTHER_ZONE
-    if link.animation is not None or set(link.unit_effects) & _ANIMATES:
+    if (
+        link.animation is not None
+        or link.sets_base
+        or set(link.unit_effects) & _ANIMATES
+    ):
         return ANIMATION
     kws = frozenset(k for lk in held for k in folded_keywords(lk))
     word = ""

@@ -278,6 +278,8 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Dreadhorde Invasion", ab.NONCREATURE),
         ("Inferno of the Star Mounts", ab.MIXED),
         ("Body Dropper", ab.MIXED),
+        ("Turtle-Duck", ab.ANIMATION),
+        ("Werewolf Pack Leader", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
         ("Reyav, Master Smith", bi.NARROWED_PICK),
         ("Castle Embereth", ab.LAND),
@@ -309,6 +311,21 @@ def test_mixed_sees_a_leave_link_on_the_pumps_own_unit():
     assert "leave" in tr.other_families(card, frozenset({link.card}), link.unit)
     assert _read("Body Dropper", LIMITED).yours == 0.0
     assert _read("Knight of Dusk's Shadow", LIMITED).yours > 0.0
+
+
+def test_an_ability_that_sets_base_power_is_an_animation():
+    """Fault 2 of the review: "has base power 4 and gains trample" (Turtle-Duck) and
+    "has base power and toughness 5/3, gains trample" (Werewolf Pack Leader) set a
+    value (CR 613.4b), so the unit is an animation the run left out, whatever the
+    keyword it also grants; a plain keyword grant (Narnam Cobra) still sizes."""
+    for name in ("Turtle-Duck", "Werewolf Pack Leader"):
+        card = testkit.test_card(name)
+        links = [lk for lk in bo.card_boost_links(card) if tr.one_turn(lk)]
+        assert links
+        assert all(lk.sets_base for lk in links)
+    cobra = testkit.test_card("Narnam Cobra")
+    assert not any(lk.sets_base for lk in bo.card_boost_links(cobra))
+    assert _read("Narnam Cobra", LIMITED).yours == pytest.approx(0.079808, rel=0.005)
 
 
 # ── must not ───────────────────────────────────────────────────────────────────────

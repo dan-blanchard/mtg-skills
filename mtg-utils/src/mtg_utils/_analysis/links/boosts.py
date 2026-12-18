@@ -348,6 +348,10 @@ class BoostLink:
     #: Whether a ``SetTapState`` of the ability untaps: an ``Untap`` among the
     #: typed tags of the units holding the key, and no ``Tap``.
     untaps: bool = False
+    #: Whether a unit holding the ability key SETS a base power or toughness (a
+    #: ``SetPower`` / ``SetToughness`` among its typed tags): an animation, not a
+    #: boost (CR 613.4b sets a value; a boost modifies one, CR 613.4c).
+    sets_base: bool = False
     # ── the unit's own facts (slice B5): what the use-rate run's population reads
     # of the unit that delivers the link ──────────────────────────────────────────
     #: An activated ability held to sorcery timing ("Activate only as a sorcery",
@@ -1328,6 +1332,11 @@ def _unit_targets(unit: AbilityUnit) -> int:
     return total
 
 
+#: phase's tags for an effect that SETS base power or toughness (the ability-boost
+#: run's animation, read from the unit's deep tags).
+SETS_BASE: frozenset[str] = frozenset({"SetPower", "SetToughness", "SetPowerToughness"})
+
+
 def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
     """The facts of the units holding the ability key ``key``
     (:attr:`BoostLink.targets`, ``unit_effects``, ``key_units``, ``untaps``)."""
@@ -1340,6 +1349,7 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
         ),
         "key_units": len(held),
         "untaps": "Untap" in tags and "Tap" not in tags,
+        "sets_base": bool(tags & SETS_BASE),
     }
 
 
