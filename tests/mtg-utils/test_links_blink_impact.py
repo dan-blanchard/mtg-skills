@@ -162,6 +162,26 @@ def test_a_card_returning_itself_to_hand_is_a_re_use_of_its_own(board, hand):
     assert got.reuse_status == "stated"
 
 
+def test_a_creatures_own_return_to_hand_is_no_re_use():
+    """A creature returning itself to hand (Blinking Spirit) is a loss of yours the
+    removal number already counts: this number counts no link of it, so no link
+    sits in two numbers."""
+    card = test_card("Blinking Spirit")
+    assert bk.counted_links(card, "yours") == []
+    got = _parts("Blinking Spirit", LIMITED)
+    assert (got.yours, got.aimed, got.reuse) == (0.0, 0.0, 0.0)
+
+
+def test_an_untimed_blink_naming_noncreatures_reads_stated_on_limited():
+    """Teleportation Circle's end-step blink takes "target artifact or creature":
+    the status is measured only for creatures alone, so on limited it reads stated
+    with the floor word."""
+    got = _parts("Teleportation Circle", LIMITED)
+    assert got.yours > 0
+    assert got.yours_status == "stated"
+    assert bk.NONCREATURE_FLOOR in got.words
+
+
 # ── the words ─────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     ("board", "hand"),
