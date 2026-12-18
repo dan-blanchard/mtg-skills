@@ -89,6 +89,11 @@ def load(path: str | Path) -> Declaration:
     moves = raw.get("moves", [])
     if not isinstance(moves, list) or not all(isinstance(m, str) for m in moves):
         raise KitError(f"REFUSED: {p}: `moves` is a list of strings")
+    blank = [m for m in moves if not m.partition("/")[0].strip()]
+    if blank:
+        raise KitError(
+            f"REFUSED: {p}: `moves` entry {blank[0]!r} names no family (an empty entry would declare every family)"
+        )
     if not isinstance(raw.get("scored", False), bool):
         raise KitError(f"REFUSED: {p}: `scored` is true or false")
     budgets: dict[str, float] = dict(DEFAULT_BUDGETS)
