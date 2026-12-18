@@ -168,12 +168,18 @@ def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
         ("Dauntless Veteran", BRAWL, 1.038282),
         ("Dauntless Veteran", COMMANDER, 1.081133),
         ("Oliphaunt", LIMITED, 0.517070),
+        ("Kagha, Shadow Archdruid", LIMITED, 0.328658),
+        ("Kagha, Shadow Archdruid", BRAWL, 0.282827),
+        ("Kagha, Shadow Archdruid", COMMANDER, 0.298721),
     ],
 )
 def test_an_attack_trigger_reads_its_fire_rate(name, board, hand):
     """T2.group (Dauntless Veteran: your creatures +1/+1 on its attack; excludes no
     arrival term, 1.0834), T2.one (Oliphaunt: another of yours +2/+0 and trample,
-    kbar fresh creatures, P(N >= 2 | N >= 1)). A trigger asks no mana."""
+    kbar fresh creatures, P(N >= 2 | N >= 1)), K.trig (Kagha, Shadow Archdruid, 1/4:
+    deathtouch on itself when it attacks; the reviewer's hand values, 0.3287 / 0.2828 /
+    0.2987: the keyword's measured rent on the neither-medium kind, half the fire
+    rate, summed over the turns out and the arrival turns). A trigger asks no mana."""
     got = _read(name, board)
     assert _between(got.yours, hand)
     assert got.asked == 0.0
