@@ -23,6 +23,32 @@ unmeasured), keywords with no column, a condition, a count or X, a narrowing the
 has no cell for or a thin one, a lowering, a reach grant (its kind pools
 every size: it would read size, not reach), an opponent's side.
 
+AURAS AND EQUIPMENT (B3, the design's 2.5: a static of the card on the creature it is
+attached to, ``held`` :data:`~links.boosts.ATTACHED`, ``who`` ``bearer``), the bearer
+your AVERAGE creature (the board-weighted mix, one there: ``P(N >= 1)``; ruling 10,
+stated), the P+T and kind change and the measured keyword columns read as B2 reads
+them. :data:`EQUIPMENT` (a card that moves itself onto a creature of yours: an equip,
+CR 702.6a, or its own arrival's attach; it stays when its creature leaves, CR 301.5c,
+704.5n, and moves on): RENTS each own turn it is out, ``sum_u w(u) P1(u) sum_{s,f}
+MIXb_u(s,f) [rho_{k'}(u) - rho_k(u) + sum_j without_u(j|k) rho_{j|k'}(u)]``; the equip
+link reads the same worth (its facts are the statics' copy, ``boosts._bearer_copy``),
+counted once on the statics; the mana its equips ask that had a use beside it, never
+added: ``c sum_u P1(u) [f a(u) + h (w(u) - a(u))] use(u)``, ``c`` the equip's mana,
+``a(u)`` the copy's arrival, ``f`` 0 where its own arrival attaches it, ``h`` the
+board's first-turn creature hazard (``1 - survives_creature[1]``), ``use(u)`` the
+seam's forced share (``mana_impact.tapped_price_on(u, "use")``, the owner's decision
+24), every factor stated (M-E). :data:`AURA` (no such move: it goes with its creature,
+CR 704.5m): a STOCK from its cast, ``sum_a A(a) P1(a) sum MIXb_a [r_{k'}(a) - r_k(a) +
+sum_j without_a(j|k) R_j(a)]``, ``R_j`` the keyword's stock (``body_presence
+.keyword_stock``). Unsized with a word: a card whose own arrival attaches it to a
+creature it makes (living weapon, CR 702.92a; For Mirrodin!, CR 702.163a: that first
+bearer unread, the owner's decision 13); an attach of another card's Aura or
+Equipment; one to a creature the tree does not name; one to an opponent's creature; a
+shrink or a defender grant (a drawback: the leave family's kill, else opposing bodies
+read by nothing); a creature card that is attached only sometimes (bestow,
+reconfigure: its printed body is the body family's); and B2's
+words for what the static grants.
+
 CR 122.1a: "A +X/+Y counter on a creature ... adds X to that object's power and Y to
 that object's toughness." CR 613.4c (layer 7c): counters that modify power and
 toughness are applied. CR 122.2: counters on an object "cease to exist" when it
@@ -99,6 +125,7 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
+    ATTACHED,
     COUNTER,
     MULTIPLIED,
     PARKED_WORD,
@@ -125,6 +152,7 @@ from mtg_utils._analysis.links.life_impact import (
     reading,
     uses,
 )
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 
 if TYPE_CHECKING:
@@ -145,6 +173,17 @@ ENTERS = "enters with"
 #: A static of yours on a group (slice B2: an anthem, a lasting keyword grant, or
 #: both on one link), while its source stays (CR 604.2, 611.3a).
 ANTHEM = "anthem"
+#: An Aura's static on its creature (slice B3): a stock from its cast, gone with its
+#: creature (CR 704.5m).
+AURA = "aura"
+#: An Equipment's static on its creature, and its equip (slice B3): rents while it is
+#: out, moved on when its creature leaves (CR 301.5c, 704.5n).
+EQUIPMENT = "equipment"
+#: The ``BoostLink.verb`` of a static and of an attach, and ``moves`` of a card
+#: attaching itself (``links.boosts``).
+_STATIC_VERB = "Continuous"
+_ATTACH_VERB = "Attach"
+_ITSELF = "itself"
 
 # ── the statuses ───────────────────────────────────────────────────────────────
 MEASURED = "measured"
@@ -169,6 +208,13 @@ NARROWED_KEYWORD_SHARE = (
     "a narrowed group's printed-keyword shares: all your creatures' by kind"
 )
 CAUTIOUS = "a keyword rent's turns with no rate offered, read at the cautious end"
+KEYWORD_STOCKS = "the keyword stocks"
+ON_AVERAGE = "the creature it is attached to read as your average creature (ruling 10)"
+EQUIPS = (
+    "the equips: the first with a creature there, one more each time its creature"
+    " leaves (the board's first-turn creature hazard)"
+)
+EQUIP_PRICE = "an equip's mana at the seam's forced share (decision 24)"
 
 # ── the words: a link the number leaves unsized (0) ───────────────────────────
 NOT_COUNTERS = "not +1/+1 counters: a later boost slice"
@@ -207,6 +253,18 @@ REACH_GRANT = (
     "a reach grant: the reach kind's rent pools every size, so a figure would read"
     " size, not reach (unsized)"
 )
+MOVES_ANOTHER = "moves another Aura or Equipment: its boost is that card's"
+OWN_BEARER = (
+    "brings its own first creature (living weapon, For Mirrodin!, a token it makes):"
+    " that creature unread"
+)
+OPPONENTS_BEARER = (
+    "attached to an opponent's creature: opposing bodies are read by nothing yet"
+)
+NOTHING_HELD = "attaches a card whose statics change no power, toughness or keyword"
+CREATURE_OR_ATTACHED = (
+    "a creature or attached (bestow, reconfigure): which it is, turn by turn, unread"
+)
 WORDS: tuple[str, ...] = (
     NOT_COUNTERS,
     X_WORD,
@@ -235,6 +293,11 @@ WORDS: tuple[str, ...] = (
     HASTE_GRANT,
     REACH_GRANT,
     NO_COLUMN,
+    MOVES_ANOTHER,
+    OWN_BEARER,
+    OPPONENTS_BEARER,
+    NOTHING_HELD,
+    CREATURE_OR_ATTACHED,
 )
 
 # ── the marks: what a sized part states or leaves out ─────────────────────────
@@ -247,6 +310,8 @@ ANTHEM_THEIRS = "theirs: the same static on an opponent's creatures read by noth
 UNREAD_PROTECTION = "a protection keyword it grants: the protection slice's (unread)"
 UNREAD_HASTE = "haste it grants: the arrival attack (unread)"
 UNREAD_NO_COLUMN = "a keyword it grants with no measured column (unread)"
+EQUIP_MIRROR = "the equip's: its statics' worth, counted once on them"
+EQUIP_ASKED = "its equips' mana that had a use beside, never added"
 
 #: The side a boost of yours reads (the body file's ``yours``).
 SIDE = bp.SIDES[0]
@@ -254,6 +319,9 @@ SIDE = bp.SIDES[0]
 _REACH = "reach"
 _FLYING = "flying"
 _NEITHER = "neither"
+#: A defender grant on an Aura's creature is a drawback (CR 702.3b: it can't
+#: attack), as a lowering is.
+_DEFENDER = "defender"
 
 
 @functools.cache
@@ -276,7 +344,8 @@ class Part:
     """One counter link's reading: its kind, its unit key, its worth (points,
     :data:`UNIT`; 0 where unsized), the counters it places (INFO, never added),
     its status (stated, decision 29; ``""`` where unsized), its inputs each with
-    its own status, its marks, and its word where unsized."""
+    its own status, its marks, its word where unsized, and an equip's asked mana
+    that had a use (the mana family's unit, never added to the points)."""
 
     kind: str
     unit: str
@@ -287,6 +356,7 @@ class Part:
     inputs: tuple[tuple[str, str], ...] = ()
     marks: tuple[str, ...] = ()
     word: str = ""
+    asked: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -295,7 +365,9 @@ class Boosted:
     the sized parts over its abilities: added over separate abilities, the best
     within one, ``impact.sum_by_ability``), every counter link's :class:`Part`,
     ``events`` (counters placed over a game, INFO, never added to the points),
-    the unsized parts' words and the status (stated where anything is sized)."""
+    the unsized parts' words, the status (stated where anything is sized) and
+    ``asked``, the mana its equips ask that had a use (the cheapest equip's,
+    stated; INFO in the mana family's unit, never added to the points)."""
 
     yours: float
     parts: tuple[Part, ...]
@@ -303,6 +375,7 @@ class Boosted:
     words: tuple[str, ...]
     status: str
     unit: str = UNIT
+    asked: float = 0.0
 
 
 # ── the reads of the inputs ─────────────────────────────────────────────────────
@@ -352,6 +425,14 @@ def _grown_kind(size: int, fly: str, to_kind: str) -> str:
     return _kind(size, fly)
 
 
+def _keyword_rent(column: str, kind: str, turn: int) -> float:
+    return bp.keyword_rent(SIDE, column, kind, turn)
+
+
+def _keyword_stock(column: str, _kind: str, turn: int) -> float:
+    return bp.keyword_stock(SIDE, column, turn)
+
+
 def cell_gain(
     cell: Mapping[str, Any],
     turn: int,
@@ -361,11 +442,13 @@ def cell_gain(
     to_kind: str = "",
     columns: tuple[str, ...] = (),
     without: Mapping[str, Mapping[str, float | None]] | None = None,
+    keyword: Callable[[str, str, int], float] = _keyword_rent,
 ) -> float:
     """The average creature of a mix cell, boosted: ``sum_{s,f} MIX(s,f)``
     times ``worth(kind after) - worth(kind before)`` (a counter's stocks, an
     anthem's rents) plus, for each measured keyword column granted, the share
-    of that printed kind without it times the column's rent on the kind after
+    of that printed kind without it times the column's ``keyword(column, kind
+    after, turn)`` (its rent on the kind after; an Aura's, the keyword's stock)
     (the design's 2.4; CR 702.19g and kin: a creature that prints it gains
     nothing). The kind after: P+T ``s + gain``, a flying grant to a flier by
     band. A reach creature (its size
@@ -381,12 +464,12 @@ def cell_gain(
             step = worth(after, turn) - worth(before, turn)
             for column in columns:
                 kept = cast("Mapping", without)[column][before] or 0
-                step += kept * bp.keyword_rent(SIDE, column, after, turn)
+                step += kept * keyword(column, after, turn)
             total += float(share) * step
     if columns and cell[_REACH]:
         total += float(cell[_REACH]) * sum(
             (cast("Mapping", without)[column][_REACH] or 0)
-            * bp.keyword_rent(SIDE, column, _REACH, turn)
+            * keyword(column, _REACH, turn)
             for column in columns
         )
     return total
@@ -447,6 +530,8 @@ def unsized_word(link: BoostLink, card: dict) -> str:
     """Why a boost link reads 0, ``""`` where the number sizes it."""
     if link.parked:
         return PARKED_WORD
+    if _attached(link):
+        return _attached_word(link, card)
     if link.held == STATIC and link.who == GROUP:
         return _anthem_word(link)
     if link.held != COUNTER:
@@ -490,7 +575,9 @@ def unsized_word(link: BoostLink, card: dict) -> str:
 # ── the four kinds ──────────────────────────────────────────────────────────────
 
 
-def _kind_of_link(link: BoostLink) -> str:
+def _kind_of_link(link: BoostLink, card: dict) -> str:
+    if _attached(link):
+        return _attached_kind(card)
     if link.held == STATIC and link.who == GROUP:
         return ANTHEM
     if link.who == "self":
@@ -668,12 +755,22 @@ def _sizable(link: BoostLink) -> bool:
 
 def _anthem_word(link: BoostLink) -> str:
     """Why a static group link reads 0, ``""`` where the number sizes it."""
-    kws = folded_keywords(link)
     if link.side == "theirs" and not link.token_unread:
         return SHRINK_WORD  # the opponents' creatures, whatever sign the link has
     if link.token_unread or link.side not in ("yours", "each"):
         return link_word(link)
-    if (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0:
+    return _static_word(link)
+
+
+def _lowers(link: BoostLink) -> bool:
+    return (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0
+
+
+def _static_word(link: BoostLink) -> str:
+    """Why a static of yours (on a group, or on the creature it is attached to)
+    reads 0 for what it changes, ``""`` where the number sizes it."""
+    kws = folded_keywords(link)
+    if _lowers(link):
         return LOWERS
     if link.amount == "x":
         return X_WORD
@@ -751,6 +848,169 @@ def _anthem(
     return total
 
 
+# ── an Aura and an Equipment (slice B3) ───────────────────────────────────────────
+
+
+def _attached(link: BoostLink) -> bool:
+    """A static of the card on the creature it is attached to, or an attach."""
+    return link.held == ATTACHED and (
+        (link.verb == _STATIC_VERB and link.who == "bearer")
+        or link.verb == _ATTACH_VERB
+    )
+
+
+def _bearer_statics(card: dict) -> tuple[BoostLink, ...]:
+    return tuple(
+        lk
+        for lk in card_boost_links(card)
+        if lk.held == ATTACHED and lk.verb == _STATIC_VERB and lk.who == "bearer"
+    )
+
+
+def _moves_on(link: BoostLink) -> bool:
+    """An attach of the card itself to one creature of yours it names: an equip
+    (CR 702.6a), or its own trigger's "attach it to target creature you
+    control"."""
+    return (
+        link.verb == _ATTACH_VERB
+        and link.moves == _ITSELF
+        and link.who == "one"
+        and link.side == "yours"
+    )
+
+
+def _own_bearer(card: dict) -> bool:
+    """Whether the card's own arrival attaches it to a creature its tree names no
+    filter for: the token it makes (living weapon, CR 702.92a; For Mirrodin!, CR
+    702.163a)."""
+    return any(
+        lk.verb == _ATTACH_VERB
+        and lk.moves == _ITSELF
+        and lk.who in ("unknown", "")
+        and lk.own_moment
+        for lk in card_boost_links(card)
+    )
+
+
+def _attached_kind(card: dict) -> str:
+    """:data:`EQUIPMENT` for a card that moves itself onto a creature of yours
+    (it stays when its creature leaves and moves on, CR 301.5c, 704.5n), else
+    :data:`AURA` (it goes with its creature, CR 704.5m)."""
+    return EQUIPMENT if any(_moves_on(lk) for lk in card_boost_links(card)) else AURA
+
+
+def _attached_word(link: BoostLink, card: dict) -> str:
+    """Why an attached static or an attach reads 0, ``""`` where the number
+    sizes it (an attach: where it mirrors its card's statics)."""
+    if link.token_unread:
+        return link_word(link)
+    if link.verb == _ATTACH_VERB and link.moves != _ITSELF:
+        return MOVES_ANOTHER
+    if _own_bearer(card):
+        return OWN_BEARER
+    if stays_as(card) == "creature":
+        # its printed body is the body family's for every turn it is out
+        return CREATURE_OR_ATTACHED
+    if link.who in ("unknown", ""):
+        return WHOM_UNREAD
+    if link.side == "theirs":
+        return OPPONENTS_BEARER
+    if link.verb == _ATTACH_VERB:
+        return ""
+    if _lowers(link) or _DEFENDER in folded_keywords(link):
+        return LOWERS if link.side == "yours" else SHRINK_WORD
+    return _static_word(link)
+
+
+def _on_creature(
+    link: BoostLink,
+    board: Board,
+    rows: tuple[tuple[int, float], ...],
+    *,
+    stocks: bool,
+) -> float:
+    """``sum_t x(t) P1(t) sum_{s,f} MIXb_t(s,f) [...]``: the static on your
+    average creature (the board-weighted mix, one there), over an Equipment's
+    turns out (``x`` = ``w``, RENTS) or an Aura's cast turns (``x`` = ``A``, a
+    STOCK and the keyword's stock)."""
+    gain = (link.power or 0) + (link.toughness or 0)
+    columns = bp.columns_of(folded_keywords(link))
+    to_kind = _to_kind(link)
+    total = 0.0
+    for turn, x in rows:
+        key = _turn_key(turn)
+        total += (
+            x
+            * _count(board, turn)["p_at_least_1"]
+            * cell_gain(
+                boost_inputs()["mix"]["board"][key],
+                turn,
+                gain,
+                stock if stocks else _rent,
+                to_kind=to_kind,
+                columns=columns,
+                without=boost_inputs()["kw"][key],
+                keyword=_keyword_stock if stocks else _keyword_rent,
+            )
+        )
+    return total
+
+
+def _asked(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    out: tuple[tuple[int, float], ...],
+) -> float:
+    """The mana an equip asks that had a use, over a game: ``c sum_u P1(u) [f
+    a(u) + h (w(u) - a(u))] use(u)`` (the design's 2.5, stated until M-E):
+    the first equip with a creature there on the turn it arrives (``f`` 0
+    where its own arrival attaches it), one more each turn its creature
+    left (``h``, the board's first-turn creature hazard), each mana at the
+    seam's forced share (decision 24)."""
+    if not link.delivery.startswith("activated") or not link.mana_in:
+        return 0.0
+    links = card_boost_links(card)
+    first = 0 if any(_moves_on(lk) and lk.own_moment for lk in links) else 1
+    arrived = dict(arrival_rows(card, board))
+    hazard = 1 - board.survives_creature[1]
+    return link.mana_in * sum(
+        _count(board, turn)["p_at_least_1"]
+        * (first * arrived.get(turn, 0.0) + hazard * (w - arrived.get(turn, 0.0)))
+        * tapped_price_on(turn, "use")
+        for turn, w in out
+    )
+
+
+def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
+    """An attach of the card itself: its statics' worth (its facts are their
+    copy), counted once on them (:func:`boosted`), and an equip's asked mana."""
+    statics = _bearer_statics(card)
+    parts = [link_boosted(lk, card, board) for lk in statics]
+    sized = [p for p in parts if p.value]
+    if not sized:
+        word = next((p.word for p in parts if p.word), NOTHING_HELD)
+        return Part(kind, link.unit, link.ability, word=word)
+    asked = 0.0
+    inputs = [row for p in sized for row in p.inputs]
+    if kind == EQUIPMENT:
+        out, _once = _profile(statics[0], card, board, [])
+        asked = _asked(link, card, board, out)
+    if asked:
+        inputs += [(EQUIPS, STATED), (EQUIP_PRICE, STATED)]
+    marks = [m for p in sized for m in p.marks] + [EQUIP_MIRROR]
+    return Part(
+        kind,
+        link.unit,
+        link.ability,
+        value=sum(p.value for p in sized),
+        status=STATED,
+        inputs=tuple(dict.fromkeys(inputs)),
+        marks=tuple(dict.fromkeys([*marks, *([EQUIP_ASKED] if asked else [])])),
+        asked=asked,
+    )
+
+
 # ── one link, one card ───────────────────────────────────────────────────────────
 
 
@@ -767,11 +1027,14 @@ def _inputs(
     here = MEASURED if _measured(board) else CARRIED
     rows: list[tuple[str, str]] = [(BAND, STATED), (STOCKS, here)]
     if kind == ANTHEM:
-        rows = _anthem_rows(link, profile, here)
+        rows = _static_rows(link, profile, here)
+    if kind in (AURA, EQUIPMENT):
+        rows = [*_static_rows(link, profile, here, stocks=kind == AURA)]
+        rows.append((ON_AVERAGE, STATED))
     last = bp.rated_turns()
     if any(t > last for t, _q in profile) or kind == ENTERS:
         rows.append((TAIL, STATED))
-    if kind in (ANOTHER, GROUP, ANTHEM):
+    if kind in (ANOTHER, GROUP, ANTHEM, AURA, EQUIPMENT):
         rows += [(MIX, here), (COUNT, MEASURED if _measured(board) else STATED)]
     if kind == ITSELF and not once:
         rows.append((INDEPENDENT, STATED))
@@ -782,18 +1045,32 @@ def _inputs(
     return tuple(dict.fromkeys(rows))
 
 
-def _anthem_rows(
-    link: BoostLink, profile: tuple[tuple[int, float], ...], here: str
+def _static_rows(
+    link: BoostLink,
+    profile: tuple[tuple[int, float], ...],
+    here: str,
+    *,
+    stocks: bool = False,
 ) -> list[tuple[str, str]]:
-    """A sized static group link's own inputs: the rents' band difference
+    """A sized static's own inputs (on a group; on the creature it is
+    attached to): the rents' band difference (an Aura's: the stocks', ``stocks``)
     (stated, decision 29) where its P/T or kind changes, the granted keywords'
-    rents (stated, decision 30) and your creatures' shares without them."""
+    rents or stocks (stated, decision 30) and your creatures' shares without
+    them."""
     rows: list[tuple[str, str]] = []
     columns = bp.columns_of(folded_keywords(link))
     if (link.power or 0) + (link.toughness or 0) > 0 or _to_kind(link):
-        rows += [(RENT_BAND, STATED), (RENTS, here)]
+        rows += (
+            [(BAND, STATED), (STOCKS, here)]
+            if stocks
+            else [
+                (RENT_BAND, STATED),
+                (RENTS, here),
+            ]
+        )
     if columns:
-        rows += [(KEYWORD_READ, STATED), (KEYWORD_RENTS, here), (KEYWORD_SHARE, here)]
+        held = KEYWORD_STOCKS if stocks else KEYWORD_RENTS
+        rows += [(KEYWORD_READ, STATED), (held, here), (KEYWORD_SHARE, here)]
         if link.narrowed:
             rows.append((NARROWED_KEYWORD_SHARE, STATED))
         if any(
@@ -808,15 +1085,29 @@ def _anthem_rows(
 def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     """One boost link's :class:`Part` on ``board``: 0 with its word where the
     number leaves it unsized (:func:`unsized_word`)."""
-    kind = _kind_of_link(link)
+    kind = _kind_of_link(link, card)
     word = unsized_word(link, card)
     if word:
         return Part(kind, link.unit, link.ability, word=word)
+    if kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB:
+        return _mirror(link, card, board, kind)
     noted: list[str] = []
     count = cast("int", link.count)
     marks: list[str] = []
     once = True
-    if kind == ANTHEM:
+    if kind in (AURA, EQUIPMENT):
+        if kind == EQUIPMENT:
+            profile, once = _profile(link, card, board, noted)
+        else:
+            profile = arrival_rows(card, board)
+        value = _on_creature(link, board, profile, stocks=kind == AURA) * chance(
+            _as_life(link), note=noted.append
+        )
+        events = 0.0
+        marks.extend(_anthem_marks(link))
+        if link.side == "either":
+            marks.append(EITHER)
+    elif kind == ANTHEM:
         profile, once = _profile(link, card, board, noted)
         value = _anthem(link, card, board, profile) * chance(
             _as_life(link), note=noted.append
@@ -875,7 +1166,8 @@ def boosted(card: dict, board: Board) -> Boosted:
     sized: list[tuple[float, BoostLink]] = []
     statics: dict[str, int] = {}
     for p, link in zip(parts, links, strict=True):
-        if not p.value:
+        if not p.value or (p.kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB):
+            # an attach of the card itself mirrors its statics: counted on them
             continue
         if p.kind == ANTHEM and link.unit in statics:
             # one static unit's links (its filter's arms, its definitions) all
@@ -892,6 +1184,7 @@ def boosted(card: dict, board: Board) -> Boosted:
         events=sum(p.events for p in parts if p.value),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
         status=STATED if sized else "",
+        asked=min((p.asked for p in parts if p.asked), default=0.0),
     )
 
 

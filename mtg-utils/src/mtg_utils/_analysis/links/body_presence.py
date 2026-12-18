@@ -210,6 +210,16 @@ def keyword_rent(side: str, column: str, kind: str, turn: int) -> float:
     return float(cells[str(min(turn, rated_turns()))])
 
 
+def keyword_stock(side: str, column: str, turn: int) -> float:
+    """A measured keyword's STOCK at the end of own turn ``turn`` (the inputs
+    file's ``keywords``: what one more creature printing it is worth, its
+    future included, on the keyword's own kind mix; turn 12's past it,
+    stated), the stock beside :func:`keyword_rent`'s rent, as the kinds'
+    ``kinds`` beside their ``rent``."""
+    cells = body_presence_input()["keywords"][side][column]["turns"]
+    return float(cells[str(min(turn, rated_turns()))]["r"])
+
+
 def keyword_status(side: str, column: str, turn: int) -> str:
     """The status of the keyword cell a turn's rent stands on (its band's
     label, the coordinator's G182): ``held``, ``thin``, ``stated`` (the

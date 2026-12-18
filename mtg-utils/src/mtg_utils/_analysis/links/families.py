@@ -171,6 +171,12 @@ ANSWERS_STOPPED = "answers stopped"
 #: (``boost_impact.Boosted.events``), never added to the points.
 COUNTERS_PLACED = "counters placed"
 PLACED_INFO = "INFO: counters placed, never added to the points"
+#: An Equipment's equips' mana that had a use (``boost_impact.Boosted.asked``,
+#: slice B3), in the mana family's unit and sign (spent: negative), never added
+#: to the points.
+EQUIPS_INFO = (
+    "INFO: the equips' mana that had a use (stated), never added to the points"
+)
 
 #: Every unit a figure can be in; a figure of one is never added to one of another.
 UNITS: tuple[str, ...] = (
@@ -454,9 +460,10 @@ def _boost_value(
     card: dict, link: BoostLink, _side: str | None, board: Board, note: Note
 ) -> float:
     """A boost link's points (``boost_impact.link_boosted``: +1/+1 counters, slice
-    B1; a static on a group of yours, slice B2), its status noted (stated: the band
-    difference, the owner's decision 29; a granted keyword's printed rent, decision
-    30); 0 where unsized."""
+    B1; a static on a group of yours, slice B2; an Aura's or Equipment's static on
+    its creature and an equip's mirror of it, slice B3), its status noted
+    (stated: the band difference, the owner's decision 29; a granted keyword's
+    printed rent, decision 30); 0 where unsized."""
     got = bi.link_boosted(link, card, board)
     if got.value:
         note(got.status)
@@ -610,14 +617,23 @@ def _arrivals_read(
 def _boost_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    """The +1/+1 counters' and the anthems' points (stated, the owner's decisions
-    29 and 30), the unsized links' words beside, and the counters placed, INFO, in
-    their own unit, never added (an anthem places none)."""
+    """The +1/+1 counters', the anthems' and the Auras' and Equipment's points
+    (stated, the owner's decisions 29 and 30), the unsized links' words beside,
+    the counters placed, INFO, in their own unit, never added (an anthem places
+    none), and an Equipment's equips' mana that had a use, spent (negative),
+    stated, in the mana family's unit, never added (slice B3)."""
     got = bi.boosted(card, board)
     return (
         Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
         Figure(
             "counters placed", got.events, COUNTERS_PLACED, UNRECORDED, (PLACED_INFO,)
+        ),
+        Figure(
+            "equips",
+            -got.asked,
+            MANA_WITH_A_USE,
+            bi.STATED if got.asked else None,
+            (EQUIPS_INFO,),
         ),
     )
 
@@ -916,11 +932,13 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "boost",
-        units=(WIN_POINTS, COUNTERS_PLACED),
+        units=(WIN_POINTS, COUNTERS_PLACED, MANA_WITH_A_USE),
         label="boosts",
         built=lambda card, _side: bo.card_boost_links(card),
-        # every link is counted (slices B1, B2): +1/+1 counters and statics on a
-        # group of yours sized, each other link read 0 with its word
+        # every link is counted (slices B1, B2, B3): +1/+1 counters, statics on a
+        # group of yours and on an Aura's or Equipment's creature sized (an
+        # equip reads its statics' worth, the card counting it once), each other
+        # link read 0 with its word
         # (``boost_impact.link_boosted``' word: the number's own for a counter or
         # a static group link it leaves unsized, else by kind, ``boosts.link_word``)
         counted=lambda card, _side: bi.counter_links(card),

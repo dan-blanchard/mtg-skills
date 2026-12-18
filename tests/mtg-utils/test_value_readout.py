@@ -259,6 +259,23 @@ def test_an_anthem_reads_points_stated_and_no_counters_placed(board):
 
 
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER])
+def test_an_equipment_reads_points_and_its_equips_mana_apart(board):
+    """Bonesplitter (slice B3): its points of win chance, STATED, and the mana
+    its equips ask that had a use, spent (negative), stated, in the mana
+    family's unit, never added to the points."""
+    got = bi.boosted(testkit.test_card("Bonesplitter"), board)
+    parts = _parts(_family(_read("Bonesplitter", board), "boosts"))
+    assert set(parts) == {"yours", "equips"}
+    assert (parts["yours"].unit, parts["yours"].status) == (fm.WIN_POINTS, "stated")
+    assert parts["yours"].value == got.yours > 0
+    assert (parts["equips"].unit, parts["equips"].status) == (
+        fm.MANA_WITH_A_USE,
+        "stated",
+    )
+    assert parts["equips"].value == -got.asked < 0
+
+
+@pytest.mark.parametrize("board", [LIMITED, COMMANDER])
 def test_a_counter_maker_reads_points_stated_and_counters_placed_beside(board):
     """Luminarch Aspirant: its counters' points of win chance, STATED (the band
     difference, the owner's decision 29), and the counters placed beside, INFO, in
@@ -350,7 +367,11 @@ def test_each_family_declares_its_units():
     assert units["graveyard"] == ("cards moved from a graveyard",)
     assert units["creature body"] == ("points of win chance", "life points")
     assert units["arrivals"] == ("arrivals", "points of win chance")
-    assert units["boosts"] == ("points of win chance", "counters placed")
+    assert units["boosts"] == (
+        "points of win chance",
+        "counters placed",
+        "mana that had a use",
+    )
     assert units["protection"] == ("answers stopped", "points of win chance")
 
 
