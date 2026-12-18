@@ -41,6 +41,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   gives; they should read the shortened one. Four keep the word because their unit's
   payoff, beside the sacrifice, has no link (Death to Our Enemies' damage, Construct a
   Cosmic Cube's turn, Ominous Lockbox's copy, Preponderant Pearl's conjure).
+- **The count of blinks: what its slice left (ADR-0070's amendment "the count of blinks").** (1) The
+  `another` fact: `deaths._NOT_NARROWING` drops it, so a creature's repeating blink of "another"
+  creature counts itself (Soulherder, Thassa); a scored slice, since it moves the need pages. (2)
+  Glorious Protector's and Idris's own-side until-leaves exile reads as your loss in the removal
+  number; move it here in a scored slice. (3) Rebound's second cast (Ephemerate, CR 702.88a). (4) The
+  worth of a re-entry (its permanent's enter abilities).
 
 - **The scoring runs' removal-floor line reads the deck BEFORE its swaps, at each commit's own code** (`precon-score`, the saved scorecard rows): the line says "base run X, this run Y": the base commit's and this commit's reading of the same original deck, not the deck with its swaps applied. A line for the tuned deck needs the tune to return its post-swap rows (a `_tuner/` change, so not the scoring tool's).
 
