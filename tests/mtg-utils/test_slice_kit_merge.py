@@ -212,3 +212,41 @@ def test_a_gate_json_for_another_commit_under_the_right_name_is_refused(tmp_path
         json.dumps({"ok": True, "exit": 0, "head": s.head[:10]})
     )
     assert s.run() == 0
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"docs/plans/precon-audit/score.py": "print(1)\n"},
+        {"docs/data.json": "{}\n"},
+        {"docs/notes.md.bak": "x\n"},
+        {"docs/sub/README": "x\n"},
+    ],
+)
+def test_only_claude_md_and_markdown_under_docs_pass(tmp_path, files):
+    s = Setup(tmp_path)
+    git(s.main, "checkout", "-q", "slice")
+    commit(s.main, files, "sneaked")
+    git(s.main, "checkout", "-q", "main")
+    refused(s, "outside docs and CLAUDE.md")
+
+
+def test_a_claude_md_directory_and_a_rename_across_docs_are_refused(tmp_path):
+    s = Setup(tmp_path / "dir")
+    git(s.main, "checkout", "-q", "slice")
+    git(s.main, "rm", "-q", "CLAUDE.md")
+    commit(s.main, {"CLAUDE.md/inner.txt": "x\n"}, "a directory")
+    git(s.main, "checkout", "-q", "main")
+    refused(s, "outside docs and CLAUDE.md")
+    t = Setup(tmp_path / "ren")
+    git(t.main, "checkout", "-q", "slice")
+    git(t.main, "mv", "mtg-utils/src/a.py", "docs/a.py")
+    git(t.main, "commit", "-q", "-m", "moved into docs")
+    git(t.main, "checkout", "-q", "main")
+    refused(t, "outside docs and CLAUDE.md")
+    u = Setup(tmp_path / "out")
+    git(u.main, "checkout", "-q", "slice")
+    git(u.main, "mv", "docs/x.md", "mtg-utils/src/x.py")
+    git(u.main, "commit", "-q", "-m", "moved out of docs")
+    git(u.main, "checkout", "-q", "main")
+    refused(u, "outside docs and CLAUDE.md")

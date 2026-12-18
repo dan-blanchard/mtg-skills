@@ -24,7 +24,14 @@ from mtg_utils._slice_kit.roots import KitError
 
 LAND = ("uv", "run", "proof-kit", "land")
 SYNC = ("uv", "sync", "-q")
-MERGE_TEXT = (":!docs", ":!CLAUDE.md")
+
+
+def merge_text_only(path: str) -> bool:
+    """Whether a changed path is merge text: ``CLAUDE.md`` or a markdown file under ``docs/``.
+
+    Nothing else: the gate's scoring step RUNS ``docs/plans/precon-audit/*.py``.
+    """
+    return path == "CLAUDE.md" or (path.startswith("docs/") and path.endswith(".md"))
 
 
 def main_checkout(start: Path) -> Path:
@@ -94,11 +101,12 @@ def merge(
         raise _refuse(f"{branch} is not a branch or commit")
     if gitutil.run(main, "merge-base", "--is-ancestor", head, branch).returncode:
         raise _refuse(f"{branch} does not contain the gated head {head}")
-    other = gitutil.out(
-        main, "diff", "--name-only", head, branch, "--", ".", *MERGE_TEXT
-    )
-    if other.strip():
-        first = ", ".join(other.split()[:5])
+    changed = gitutil.out(
+        main, "diff", "--name-only", "--no-renames", "-z", head, branch
+    ).split("\0")
+    other = [p for p in changed if p and not merge_text_only(p)]
+    if other:
+        first = ", ".join(other[:5])
         raise _refuse(
             f"{branch} differs from the gated head outside docs and CLAUDE.md: {first}"
         )

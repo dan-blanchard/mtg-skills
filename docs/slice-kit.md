@@ -57,7 +57,9 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   nothing changed) unless `<outputs-dir>/gate-<gated-head>.json` exists and says the merge
   gate passed (`ok` true, `exit` 0, no `failed_step`); main's checkout is on `main` and
   clean; `<branch>` contains the gated head; `<branch>`'s tip differs from the gated head
-  only under `docs/` and in `CLAUDE.md`; and main fast-forwards to it. Then, each step's
+  only in the file `CLAUDE.md` and in `*.md` files under `docs/` (anything else is refused:
+  the scoring step runs `docs/plans/precon-audit/*.py`; a rename counts as a delete and an
+  add); and main fast-forwards to it. Then, each step's
   last line printed: `git merge --ff-only`, `git push origin main` (never forced), `uv sync`,
   `proof-kit land <head> <outputs-dir> --remove ...`. A step that fails after the merge exits
   1 naming the step and the state main is left in (merged locally and not pushed; or merged
