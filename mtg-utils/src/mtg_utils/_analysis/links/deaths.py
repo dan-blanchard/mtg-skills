@@ -5076,10 +5076,10 @@ def _next_made(
     return None
 
 
-def _spent_counter(unit: AbilityUnit) -> object | None:
-    """The cost leaf of an activated ability that removes counters (of any
+def _spent_counters(unit: AbilityUnit) -> Iterator[TypedMirrorNode]:
+    """Every cost leaf of an activated ability that removes counters (of any
     kind but loyalty) from its own card ("Remove a +1/+1 counter from this
-    creature"; "Remove two counters from this creature"), or ``None``."""
+    creature"; "Remove two counters from this creature")."""
     for cnode in unit.costs:
         for leaf in iter_cost_leaves(cnode.node):
             if tag_of(leaf) != "RemoveCounter" or tag_of(
@@ -5087,8 +5087,33 @@ def _spent_counter(unit: AbilityUnit) -> object | None:
             ) not in (None, "SelfRef"):
                 continue
             if _loyalty_cost(leaf) is None:
-                return leaf
-    return None
+                yield leaf
+
+
+def _spent_counter(unit: AbilityUnit) -> object | None:
+    """The first of :func:`_spent_counters`, or ``None``."""
+    return next(_spent_counters(unit), None)
+
+
+def removes_own_counters(tree: ConceptTree, kind: str) -> bool:
+    """Whether a cost or an effect of the card's own removes counters of
+    ``kind`` (phase's spelling, ``P1P1``), or of any kind ("Remove two
+    counters from this creature"), from the card itself: a cost leaf of
+    :func:`_spent_counters` (Triskelion's "Remove a +1/+1 counter from this
+    creature: ...") or a ``RemoveCounter`` effect with no target or
+    ``SelfRef``. Kinds by ``reads.counter_kind_any`` (both phase shapes)."""
+    kinds = {kind.upper(), "ANY"}
+    for unit in tree.units:
+        if any(counter_kind_any(leaf) in kinds for leaf in _spent_counters(unit)):
+            return True
+        if any(
+            tag_of(c.node) == "RemoveCounter"
+            and tag_of(getattr(c.node, "target", None)) in (None, "SelfRef")
+            and counter_kind_any(c.node) in kinds
+            for c in unit.effects
+        ):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------

@@ -62,7 +62,9 @@ counters; a narrowed pick, or a narrowing the mix has no cell for, or a thin one
 conditional placement; a link on the creature an Aura or Equipment is attached to,
 or a granted ability's; each creature entering with counters (your arrivals); a body
 the body family leaves unread (0/0, */*), or no creature; one in the top band or of
-reach. Read by nothing. This module holds no number but 0 and 1: every value comes
+reach; a counter on a card that spends its own counters (a cost or an effect of
+its own removes them: Triskelion; G210: kept here all game, an over-read). Read by
+nothing. This module holds no number but 0 and 1: every value comes
 from ``data/boost_inputs.json``, ``data/body_presence.json``, the shared machinery's
 files and the board.
 """
@@ -151,6 +153,10 @@ TOP_BAND = "a body in the top band: a counter gains it nothing more"
 REACH = "a reach body: one kind across sizes, a counter gains it nothing"
 NO_USE = "no use over a game"
 NO_CROSSING = "crosses no band: the band reading gains it nothing (a step)"
+SPENT = (
+    "spends the counters it puts on itself (a cost or effect of its own removes"
+    " them): their stay unread"
+)
 WORDS: tuple[str, ...] = (
     NOT_COUNTERS,
     X_WORD,
@@ -173,6 +179,7 @@ WORDS: tuple[str, ...] = (
     REACH,
     NO_USE,
     NO_CROSSING,
+    SPENT,
 )
 
 # ── the marks: what a sized part states or leaves out ─────────────────────────
@@ -363,7 +370,7 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         count = cast("int", link.count)
         word = _body_word(
             card_body(card), (link.power or 0) * count, (link.toughness or 0) * count
-        )
+        ) or (SPENT if link.spends_own_counters else "")
     return word
 
 

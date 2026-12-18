@@ -101,13 +101,36 @@ def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mi
     assert _between(part.value, hand)
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 4.8355), (COMMANDER, 6.8071)])
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 3.2408), (COMMANDER, 2.9328)])
 def test_a_creature_entering_with_counters_moves_its_own_body_up_its_bands(board, hand):
-    """Triskelion: a 1/1 entering with three +1/+1 counters, P+T 2 -> 8, small to
-    large at each arrival turn's stocks; its own replacement, no delivered share."""
-    part = _sized("Triskelion", board)
+    """Gruul Spellbreaker: riot read as its counter (G210): a 3/3 entering with a
+    +1/+1 counter, P+T 6 -> 8, medium to large at each arrival turn's stocks; its
+    own replacement, no delivered share (``fix-round/hand2.py``)."""
+    part = _sized("Gruul Spellbreaker", board)
     assert part.kind == bi.ENTERS
     assert _between(part.value, hand)
+
+
+@pytest.mark.parametrize("name", ["Triskelion", "Undergrowth Champion"])
+def test_a_card_that_spends_its_own_counters_leaves_them_unsized(name):
+    """Triskelion ("This creature enters with three +1/+1 counters on it. Remove a
+    +1/+1 counter from this creature: It deals 1 damage to any target.": a cost)
+    and Undergrowth Champion ("If damage would be dealt to this creature while it
+    has a +1/+1 counter on it, prevent that damage and remove a +1/+1 counter from
+    this creature. Landfall — Whenever a land you control enters, put a +1/+1
+    counter on this creature.": an effect): the counters it puts on itself are
+    spent, so their stay is not read (G210): 0 with the word."""
+    got = bi.boosted(testkit.test_card(name), LIMITED)
+    assert bi.SPENT in got.words
+    assert not got.yours
+
+
+def test_a_card_that_keeps_its_counters_is_sized_as_before():
+    """Luminarch Aspirant removes no counter of its own: its link reads as the
+    first test's, no word."""
+    got = bi.boosted(testkit.test_card("Luminarch Aspirant"), LIMITED)
+    assert _between(got.yours, 5.8824)
+    assert not got.words
 
 
 @pytest.mark.parametrize(("board", "hand"), [(LIMITED, 5.4012), (COMMANDER, 6.1038)])

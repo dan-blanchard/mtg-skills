@@ -49,6 +49,7 @@ from mtg_utils._analysis.links.deaths import (
     card_blockers,
     delivery_blockers,
     host_side,
+    removes_own_counters,
     unit_delivery,
     unit_use_facts,
 )
@@ -309,6 +310,12 @@ class BoostLink:
     #: does to the creature it is attached to: unread (the known-tokens data is a
     #: later slice), so no number sizes it.
     token_unread: bool = False
+    #: A counter on the card itself where a cost or an effect of the card's own
+    #: removes counters of that kind (or of any kind) from it
+    #: (``deaths.removes_own_counters``: Triskelion's "Remove a +1/+1 counter from
+    #: this creature: ..."): the same counters are spent and kept, so no number
+    #: sizes their stay (G210).
+    spends_own_counters: bool = False
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -1224,6 +1231,15 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
         got, left = _unit_links(tree, index, unit)
         links += _with_use_facts(tree, unit, got)
         gone += left
+    links = [
+        replace(link, spends_own_counters=True)
+        if link.who == "self"
+        and link.held == COUNTER
+        and link.counter
+        and removes_own_counters(tree, link.counter)
+        else link
+        for link in links
+    ]
     if "Land" in filter_core_types(tree.card_enchant_filter):
         gone += [
             LeftOut(tree.name, f"{tree.name}|{i}", "Enchant", LAND_AURA)

@@ -460,3 +460,14 @@ def test_a_back_faces_link_says_it_transforms_first():
     front = _one("Avabruck Caretaker // Hollowhenge Huntmaster", verb="PutCounter")
     assert not front.back_face
     assert "it transforms first" not in front.unpriced
+
+
+def test_a_card_that_removes_its_own_counters_says_so():
+    """Triskelion's "Remove a +1/+1 counter from this creature: ..." (a cost of its
+    own, ``deaths.removes_own_counters``) marks the counters it enters with;
+    Luminarch Aspirant's counter on a target creature of yours is not marked."""
+    (lk,) = _links("Triskelion")
+    assert lk.enters_with
+    assert lk.spends_own_counters
+    (other,) = _links("Luminarch Aspirant")
+    assert not other.spends_own_counters
