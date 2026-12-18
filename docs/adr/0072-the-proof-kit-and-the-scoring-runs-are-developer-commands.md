@@ -22,7 +22,7 @@ is a port: behaviour, file formats and results stay the same.
   `proof-kit` (`dump`, `baseline`, `verdict`, `quick`, `quick-verdict`, `cmp`, `duck-build`,
   `duck-diff`, `duck-query`, `duck-proof`, `adopt`, `cleanup`, `card`, `kithash`; and, since
   the amendment of 2026-12-17 below, `gate` and `land`) and
-  `precon-score` (`quick`, `full`, `diff`). The code is `mtg_utils/_proof_kit/` (orchestration,
+  `precon-score` (`quick`, `full`, `diff`; and, since the amendment of 2026-12-18 below, `brawl-set`). The code is `mtg_utils/_proof_kit/` (orchestration,
   verdicts, scoring) with the CLIs `proof_kit.py` and `precon_score.py`; nothing in production
   imports it (a test checks). `diffswaps.py` moves beside `misses.py` and `scoreboard.py` in
   `docs/plans/precon-audit/`, which the scoring runs drive.
