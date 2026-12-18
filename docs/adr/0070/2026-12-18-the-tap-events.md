@@ -232,10 +232,11 @@ taps and arrivals; granted taps; the three parse gaps (backlog); Turnabout and T
     noncreature tap, unsized) and the creature it taps is not read. A correction-layer slice.
 20. A tap's condition is read from its terms record and the ability's restrictions
     (`terms.conditional`, not `boosts._conditional`), which moved five cards in the fix round. UP:
-    Faebloom Trick ("when you do": a reflexive trigger after a mandatory action, no condition at
-    all), Strategic Intervention ("attacks alone") and Tamiyo, Upriser Crowned ("while you're the
-    monarch"): the trigger's own gate is read once, by the count-once ceiling (the word "counted
-    once: a condition"), and no longer also multiplied by the condition value. DOWN: Aetherstorm Roc
+    Faebloom Trick ("when you do": a reflexive trigger after a mandatory action), which has no
+    condition at all and is no longer read as if it had one; and Strategic Intervention ("attacks
+    alone") and Tamiyo, Upriser Crowned ("while you're the monarch"), whose trigger's own gate is
+    read once, by the count-once ceiling (the word "counted once: a condition"), and no longer also
+    multiplied by the condition value. DOWN: Aetherstorm Roc
     ("you may pay {E}{E}. If you do") and Kelpie Guide (0.522 -> 0.363 on limited: its activation
     restriction is now read, by the condition value and the count-once word).
 21. A symmetric "each" tap is unsized whole (`SYMMETRIC`), not its opposing part.
@@ -245,6 +246,8 @@ taps and arrivals; granted taps; the three parse gaps (backlog); Turnabout and T
 23. A lock that holds only under a condition (Winter's Rest: "as long as you control another snow
     permanent"; Fall from Favor, Tangle Kelp, Venarian Gold: none played) is unsized
     (`CONDITIONAL_LOCK`): how often the condition holds is not read; the card's own tap is counted.
+    Cocoon (not played) reads 0 by the same word, though its true reason is that the lock is on
+    your OWN creature: the lock branch never reads which side the bearer is on (backlog).
 24. A SILENT ZERO: Crashing Wave's "distribute three stun counters among" tapped creatures your
     opponents control has no kept-down part and no word (backlog).
 25. LATENT, no played card: the tapped part applies the ORIGINAL link's condition, where the life
