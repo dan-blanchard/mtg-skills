@@ -429,7 +429,9 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser(
         "merge",
         help="the guarded merge: fast-forward main, push, land (only a passed gate); "
-        "exit 0 done, 1 a step failed after main changed, 2 refused (nothing changed)",
+        "exit 0 done, 1 a step failed once the merge began (main is unchanged only "
+        "if the merge step itself failed, and the message says so), 2 refused "
+        "(nothing changed)",
     )
     p.add_argument("head", help="the gated head")
     p.add_argument("outputs", help="the folder holding gate-<head>.json")

@@ -74,8 +74,7 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   last line printed: `git merge --ff-only`, `git push origin main` (never forced), `uv sync`,
   `proof-kit land <head> <outputs-dir> --remove ...`. A step that fails after the merge began (the push, `sync`, `land`) exits
   1 naming the step and the state main is left in (merged locally and not pushed; or merged
-  and pushed with `land` to run by hand). It never deletes a branch. Exit codes: 0 done, 1 a step failed after main
-  changed, 2 refused (nothing changed). `--main` defaults to the repository's primary checkout.
+  and pushed with `land` to run by hand). It never deletes a branch. Exit codes: 0 done, 1 a step failed once the merge began (main is unchanged only if the merge step itself failed, and the message says so), 2 refused (nothing changed). `--main` defaults to the repository's primary checkout.
 - `tune-diff <A> <B> <deck.json>`: the tuner's swaps on one deck at two commits, by the
   scoring kit's machinery (its lock, its private cache); about five minutes; never run in a test.
 - `rebase <worktree> [pattern]`: replays a slice on main, keeping both sides of a conflict in
