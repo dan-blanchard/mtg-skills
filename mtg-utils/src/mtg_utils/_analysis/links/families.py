@@ -489,6 +489,13 @@ def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
         return nc.link_word(link)
     if link.tokens_only:
         return OWN_TOKENS_CLEANED_UP
+    # a link the count of blinks reads on the other side only, or counts for an
+    # opponent's permanent alone, takes its word from that number (never the leave
+    # words' blink and return-to-hand words)
+    if any(bk.reads_link(link, s) for s in ("yours", "theirs")):
+        return bk.OTHER_SIDE
+    if link.back == "blink" and link.whose == "theirs" and not deaths.kept_by_you(link):
+        return bk.TEMPO
     if link.whose == "self" and link.transformed:
         return ac.TURNS_TO_ITS_OTHER_FACE
     if link.back == "blink" and not deaths.kept_by_you(link):

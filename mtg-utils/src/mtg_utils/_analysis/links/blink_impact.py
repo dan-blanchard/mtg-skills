@@ -86,6 +86,9 @@ if TYPE_CHECKING:
 # ── words ──────────────────────────────────────────────────────────────────────
 #: An either-side blink's opponents' side (G225 (1)).
 TEMPO = "unsized: an opponent's permanent blinked: tempo, no number (G122)"
+#: A link this number counts on the other side only (a blink or re-use of yours, on
+#: the opponents' side): nothing there, and nothing left uncounted.
+OTHER_SIDE = "counted on the other side: nothing on this side"
 #: A blink whose link names no creature of yours (G225's floor, none read).
 NONCREATURE_UNREAD = (
     "unsized: a noncreature permanent of yours the board does not count"
@@ -99,6 +102,7 @@ COUNTED_ONCE = "stated: counted once"
 #: Every word the number gives.
 WORDS: tuple[str, ...] = (
     TEMPO,
+    OTHER_SIDE,
     NONCREATURE_UNREAD,
     NONCREATURE_FLOOR,
     AS_ONE,

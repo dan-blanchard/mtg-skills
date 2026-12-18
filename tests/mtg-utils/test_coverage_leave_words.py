@@ -17,6 +17,7 @@ import pytest
 
 from mtg_utils import testkit
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import families
 from mtg_utils._proof_kit import coverage as cv
 
@@ -81,15 +82,13 @@ def _ability(name: str, face: str, unit: int) -> cv.Ability:
         ),
         # whose self, transformed: chapter III (CR 712.14a)
         (FABLE, "2", "yours", "not counted: the card turning to its other face"),
-        # back blink, not kept_by_you: exile and return now
-        ("Cloudshift", "0", "yours", "not counted: a blink (no number yet)"),
-        # whose self, to hand
-        (
-            "Angelic Destiny",
-            "0",
-            "yours",
-            "not counted: the card returned to its owner's hand",
-        ),
+        # a blink of yours, the count of blinks reads it on your side: its other side
+        # takes that number's word, never "not counted: a blink (no number yet)"
+        # (no played card carries that word or the return-to-hand one any more)
+        ("Cloudshift", "0", "theirs", bk.OTHER_SIDE),
+        ("Angelic Destiny", "0", "theirs", bk.OTHER_SIDE),
+        # an opponent's creature alone blinked: the blink number's tempo word
+        ("Mystifying Maze", "1", "yours", bk.TEMPO),
         # whose self: the upkeep "sacrifice unless you pay"
         ("Static Prison", "1", "yours", "not counted: the card's own end"),
         # whose yours: the lands given up
@@ -124,10 +123,21 @@ def test_every_leave_word_but_the_last_resort_names_its_kind():
 
 
 def test_the_uncounted_table_lists_a_blink_by_its_word():
-    rows = {"Cloudshift": _row("Cloudshift")}
-    pool = {"Cloudshift": cv.PoolCard(1.0, land=False)}
+    """An opponent's creature alone blinked is still uncounted, under the blink
+    number's word (a blink of yours is counted and no longer listed)."""
+    rows = {"Mystifying Maze": _row("Mystifying Maze")}
+    pool = {"Mystifying Maze": cv.PoolCard(1.0, land=False)}
     out = "\n".join(cv.uncounted(cv.Census.of(rows, pool)))
-    assert f"| leave: {families.A_BLINK} | 1 | 100.00% | Cloudshift |" in out
+    assert f"| leave: {bk.TEMPO} |" in out
+    assert "Mystifying Maze |" in out
+
+
+def test_a_counted_blink_carries_no_not_counted_word():
+    """Cloudshift's blink is counted on your side; its other side says so, and no
+    row of it reads "not counted"."""
+    words = {w for _, _, w in _leave_words("Cloudshift")}
+    assert words == {bk.OTHER_SIDE}
+    assert not any(w.startswith(families.NOT_COUNTED) for w in words)
 
 
 # ── (ii) mobilize carried by its attack trigger ─────────────────────────────────
@@ -168,10 +178,11 @@ def test_the_transform_line_is_on_the_no_value_list():
 
 def test_a_blink_returning_the_card_untransformed_is_not_the_transform_line():
     """Estrid's Invocation exiles itself and returns as itself (``back`` blink, not
-    ``transformed``): a blink, still open."""
+    ``transformed``): a blink, now counted by the count of blinks (class A), never
+    the transform line."""
     got = _ability("Estrid's Invocation", "Estrid's Invocation", 0)
-    assert got.cls == cv.Z
-    assert got.reasons == (f"leave: {families.A_BLINK}",)
+    assert got.cls == cv.A
+    assert not got.sub.startswith("N")
 
 
 def test_a_chapter_with_a_payoff_before_it_turns_stays_open():
