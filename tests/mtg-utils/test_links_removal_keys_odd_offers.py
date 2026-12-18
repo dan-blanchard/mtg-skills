@@ -270,7 +270,7 @@ def test_fix_4_lluwen(board):
         # your own creature (item 2's reading of "you own"): theirs 0.6610 /
         # 0.6740 / 0.7697 -> 0, out of `exile_removal` and the removal row. On
         # your own side it now arrives as an instant of mana value 4, no
-        # creature removal spell (0.7380 / 0.7667 / 0.8416 of seen copies
+        # creature removal spell (0.7380 / 0.7667 / 0.8416 of seen copies (9.115 turns; repinned after slice L)
         # cast; was 0.7478 / 0.7626 / 0.8413), each use taking one creature of
         # yours (per use 0.9341 / 0.8716 / 0.8850, unchanged). Was 0.6985 /
         # 0.6647 / 0.7445.

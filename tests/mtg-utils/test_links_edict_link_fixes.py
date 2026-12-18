@@ -86,7 +86,7 @@ def test_a_holder_you_own_and_a_granted_cost_stay_yours():
     [
         # Incriminate ({1}{B} sorcery) now reads as Diabolic Edict does: one
         # use, the arrival row's share of seen copies cast (a removal spell of
-        # mana value 2: 0.7891 / 0.8034 / 0.8650), each taking one creature of
+        # mana value 2: 0.7891 / 0.8034 / 0.8650), each taking one creature of (9.115 turns; repinned after slice L)
         # the player's choice where there is one (an edict takes no kill
         # level): per use 1.0 on their side. Was 0 theirs (read as yours).
         ("Incriminate", LIMITED, "theirs", 0.7891 * 1.0),
@@ -109,7 +109,7 @@ def test_a_holder_you_own_and_a_granted_cost_stay_yours():
         ("Incriminate", COMMANDER, "yours", 0.8650 * 0.7238),
         # Inevitable End ({2}{B} Aura): a granted ability on another permanent
         # counts once (``deaths._link_blockers``): the arrival row's uses of a
-        # 3-mana enchantment (0.8056 / 0.8352 / 0.8691) times the take of one
+        # 3-mana enchantment (0.8056 / 0.8352 / 0.8691) times the take of one (9.115 turns; repinned after slice L)
         # creature of another player's choice on their board (0.7010 / 0.5003
         # / 0.9305). Was 0 theirs.
         ("Inevitable End", LIMITED, "theirs", 0.8056 * 0.7010),
@@ -210,9 +210,11 @@ def test_a_looped_it_is_every_object_of_its_population():
         # timed sweep of every creature at mana value 4: X counted as
         # ``costs.X_COST_VALUE``), each player's share on its own (G59): on
         # another player's side their payment is their choice, the one
-        # condition value (ONE-VALUE), 0.70 x Damnation's 1.9251 / 1.3831 /
+        # condition value (ONE-VALUE), 0.70 x Damnation's 1.9251 / 1.2540 /
         # 6.1879; on your own side your "unless" is your option, declined
-        # (G58): Damnation's 1.4113 / 1.2363 / 1.9960 in full. Was 0.
+        # (G58): Damnation's 1.4113 / 1.1235 / 1.9960 (Brawl's two repinned
+        # from the code after slice L, the owner's decision 45; 1.3831 /
+        # 1.2363 at 9.115 turns) in full. Was 0.
         (LIMITED, "theirs", 0.70 * 1.9251),
         (BRAWL, "theirs", 0.70 * 1.2540),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, "theirs", 0.70 * 6.1879),

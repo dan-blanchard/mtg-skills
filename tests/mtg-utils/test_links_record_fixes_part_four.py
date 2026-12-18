@@ -109,7 +109,7 @@ def test_fix_1_the_otherwise_sentence_is_the_rest_arm():
 @pytest.mark.parametrize(
     ("board", "hand"),
     # main's reading, the draw at every trigger it reads (the number's own:
-    # 0.3972 / 0.6315 / 0.6127 cards on limited / Brawl / Commander), times the
+    # 0.3972 / 0.5525 / 0.6127 (Brawl's 0.5525 repinned from the code after slice L, not main's reading; 0.6315 at 9.115 turns) cards on limited / Brawl / Commander), times the
     # rest of the one condition value, 1 - 0.70
     [
         ("limited", 0.3972 * 0.30),

@@ -65,14 +65,14 @@ def test_limited_keeps_the_stated_half():
         # cast_by(2) 0.86717 x 4.92 x 0.29 x 0.62 with toughness 3 or less
         # = 0.7671
         ("Bile Blight", COMMANDER, 0.74, 0.79),
-        # cast_by(4) 0.76671 x 1 x 1.36 x 0.26 x 0.85 = 0.2304
+        # cast_by(4) 0.76671 x 1 x 1.36 x 0.26 x 0.85 = 0.2304 (9.115 turns; repinned after slice L)
         (
             "Homing Lightning",
             BRAWL,
             0.206,
             0.224,
         ),  # repinned: Brawl length 8.225 (slice L)
-        # cast_by(2) 0.81306 x 1.36 x 0.26 x 0.79 = 0.2271
+        # cast_by(2) 0.81306 x 1.36 x 0.26 x 0.79 = 0.2271 (9.115 turns; repinned after slice L)
         ("Bile Blight", BRAWL, 0.215, 0.235),
     ],
 )

@@ -78,7 +78,7 @@ def _value(name: str, value: str, board: str) -> float:
         # Grist on your side: the destroy can take your own creature; per ability the
         # best of its links (the sacrifice itself, unchanged: 0.6564 / 0.5846 /
         # 0.6291 on main, and the destroy, main's 0.5640 / 0.5846 / 0.6084 over
-        # 0.70): 0.8057, 0.8352, 0.8691
+        # 0.70): 0.8057, 0.8352, 0.8691 (9.115 turns; repinned after slice L)
         (
             "Grist, the Hunger Tide",
             "yours",

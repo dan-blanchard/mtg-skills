@@ -123,7 +123,7 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         (
             "Krovikan Sorcerer",
             "brawl",
-            0.270248,
+            0.270248,  # (a hand product at 9.115 turns; repinned from the code after slice L)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Krovikan Sorcerer", "commander", 0.6392 * 0.5 / 1.25),
     ],
@@ -171,14 +171,22 @@ def test_a_creatures_combat_trigger_carries_none():
         # combat damage to a player (0.42 x 0.75 = 0.315), x 0.95 delivered,
         # a loot's 0.25 a use (main 0.1913 / 0.1984 / 0.2064, one use: L2i)
         ("Izzet Keyrune", "limited", 0.6566 * 0.315 * 0.95 * 0.25),
-        ("Izzet Keyrune", "brawl", 0.051856),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Izzet Keyrune",
+            "brawl",
+            0.051856,
+        ),  # (a hand product at 9.115 turns; repinned from the code after slice L) repinned: Brawl length 8.225 (slice L)
         ("Izzet Keyrune", "commander", 0.9690 * 0.315 * 0.95 * 0.25),
         # "Whenever this land attacks, you may discard a card. If you do, draw
         # a card.": {1}{B}{R} animations (0.5209 / 0.8059 / 0.9780) x the
         # attack rate 0.42 x 0.95 x a rummage's 0.25 (main 0.2371 / 0.3016 /
         # 0.3507: every turn the land is out, at the attack rate)
         ("Restless Vents", "limited", 0.5209 * 0.42 * 0.95 * 0.25),
-        ("Restless Vents", "brawl", 0.06951),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Restless Vents",
+            "brawl",
+            0.06951,
+        ),  # (a hand product at 9.115 turns; repinned from the code after slice L) repinned: Brawl length 8.225 (slice L)
         ("Restless Vents", "commander", 0.9780 * 0.42 * 0.95 * 0.25),
         # "{U}{R}: Until end of turn, this land becomes a 2/1 (...) Whenever
         # this land attacks, scry 1.": {U}{R} animations (1.0538 on

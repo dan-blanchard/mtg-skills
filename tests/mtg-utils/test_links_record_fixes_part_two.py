@@ -409,6 +409,7 @@ def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
     ("board", "before"),
     [
         ("limited", 0.1311),
+        # repinned: Brawl length 8.225 (slice L): back-solved (the code's value x 0.70), no reading before fix 7
         ("brawl", 0.1355),
         ("commander", 0.1468),
     ],  # repinned: Brawl length 8.225 (slice L)

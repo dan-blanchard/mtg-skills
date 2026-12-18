@@ -56,7 +56,7 @@ def test_a_lands_costed_tap_ability_waits_for_other_lands(board, hand):
     turn 3 with the Verge, played on turn 1, still out (weight 0.996003 on
     limited and Commander, 0.997 on Brawl), worth two tapped lands' mana
     from the next turn less the {2} and the Verge's own mana from turn 3 on:
-    2.883769 on limited, 3.082746 on Brawl, 4.454338 on Commander, so 2.8722
+    2.883769 on limited, 3.082746 on Brawl, 4.454338 on Commander, so 2.8722 (9.115 turns; repinned after slice L)
     / 3.0735 / 4.4365 mana. Timed from turn 2 it read 3.8617 / 4.0670 /
     5.4262. Its tapped entry is priced apart (``test_links_tapped_entry``)."""
     assert mana_made(

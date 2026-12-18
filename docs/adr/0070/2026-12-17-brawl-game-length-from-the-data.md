@@ -1,7 +1,7 @@
 ## Amendment, 2026-12-17: Brawl's game length from the data
 
 Slice L of `drafts/design-brawl-length-and-hold.md` (sections 1.1 and 5). The BRAWL board's
-game length is set from real play, and the arrival model is re-run at it. This CHANGES WHAT
+game length is set to the UPPER BOUND real play allows (at most 8.225 own turns; the true length can only be shorter), and the arrival model is re-run at it. This CHANGES WHAT
 THE TUNER READS on `brawl` and `historic_brawl` decks, on purpose (the owner's decisions 42
 and 43): it is a SCORED slice, and the scoring is the coordinator's.
 
@@ -42,7 +42,7 @@ Competitive Brawl (Brawl_Ladder, 15.503 seen, at most 9.003 turns) is INFO: it h
 
 | read on BRAWL | before | after |
 |---|---|---|
-| turns / cards seen | 9.115 / 16.8 | 8.225 / 14.725 |
+| turns / cards seen | 9.115 / 16.8 | 8.225 (an upper bound) / 14.725 (measured) |
 | cast share creature 2 / other 5 / spell 3 | 0.903 / 0.767 / 0.791 | 0.895 / 0.720 / 0.748 |
 | Gilded Lotus, mana made | 9.420 | 8.036 |
 | Phyrexian Arena, cards gained | 2.327 | 2.050 |
@@ -53,7 +53,9 @@ Every family that reads `reaches`, `turns`, `cards_seen` or the arrival rows mov
 body presence carries limited's total and does not. Limited and Commander do not move. The
 tuner reads BRAWL through the removal and board-wipe rows (`roles.is_interaction`,
 `labels.removes_for_a_row`, `sweeps_for_a_row`) and the need pages (`tune.py`'s
-`need_board`); the removal line stays 0.16 (a share of a plain kill on the same board).
+`need_board`); the removal line still reads 0.16 only by rounding: 0.2 x a plain kill 0.7772 = 0.1554 (0.1626 before); Goblin Sharpshooter, Judith, the Scourge Diva and Synth Eradicator fall under it, and Olivia's Wrath crosses the wipe line on a rounding (per use 0.7449 -> 0.7465).
+
+Rises: the haste arrival attack (Goblin Guide 1.139 -> 1.182) and the tapped-entry and shock-land prices (2 to 7%): with fewer cards seen a seen copy is likelier an opening-hand card and cast earlier, and a land likelier an early drop.
 
 ### BEFORE ANYTHING READS THIS
 
@@ -61,8 +63,10 @@ tuner reads BRAWL through the removal and board-wipe rows (`roles.is_interaction
   `reaches[7]` = 0.751 + 0.7075 x (0.605 - 0.751) = 0.6477; one row's sum against
   `cast_by`; Gilded Lotus from the code's own formula).
 - The length is a bound, not a measurement; only a turn-level source can check it.
-- 355 existing Brawl pins in 51 test files changed and were NOT recomputed by hand in this
-  slice (`brawl-length/pins-table.tsv`): they fail until recomputed.
+- The existing Brawl test values were REPINNED from the code after this board change (the owner's
+  decision 45; `repin/repin-table.tsv` by the tool, `repin/rest-table.tsv` by hand edit), each
+  marked `# repinned: Brawl length 8.225 (slice L)`; the review recomputed 12 of a 30-value sample
+  by hand, all equal. Comments beside them that still give 9.115-turn figures are marked as such.
 - Slice H (the hold's level fitted to Untapped's end-of-game share) is next and moves these
   rows again; Commander takes its factors there, never Brawl's length.
 - Scored by the coordinator: the Brawl tune diff (Lord of the Eagles) and the precon run.

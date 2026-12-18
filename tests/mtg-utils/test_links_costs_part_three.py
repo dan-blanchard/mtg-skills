@@ -159,7 +159,7 @@ def test_item_1_a_held_card_keeps_mains_reading(name, main):
         # 0.603, 0.973 a use = 0.1485, 0.1737, 0.2203 (the verifier of fix round 2;
         # the energy's uses at a flat worth, 0.1455, 0.1703, 0.2150, do not bind). Main 0.523,
         # 0.487, 0.711 (one aimed use as it arrives); out of limited's and
-        # Commander's removal rows, still in Brawl's (its line 0.16).
+        # Commander's removal rows, still in Brawl's (its line 0.16). (9.115 turns; repinned after slice L)
         ("limited", 0.13, 0.16),
         ("brawl", 0.140, 0.159),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.205, 0.235),

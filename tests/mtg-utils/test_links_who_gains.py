@@ -227,10 +227,10 @@ def test_an_each_player_wheel_nets_your_own_hand(board, name):
     the delivered share 0.95, over the board's turns of use (:func:`_wheel`;
     Snort on Commander: 0.8416 casts a game, 1.6052 cards). Limited / Brawl /
     Commander: Snort and Will of the Jeskai 1.3755 / 1.17907 / 1.6052 (read as
-    yours, five cards for nothing: 3.5057 / 3.6419 / 3.9976); Raphael's
-    Technique 2.7374 / 2.4909 / 3.3797 (4.3746 / 4.5344 / 5.2935); Variable
-    Chaser 2.4936 / 2.2789 / 2.6553 (5.5676 / 5.8254 / 5.9934); Ruin Grinder
-    0.9431 / 0.87617 / 1.7303 (1.7542 / 1.9327 / 3.1052; its Mountaincycling,
+    yours, five cards for nothing: 3.5057 / 3.6419 / 3.9976); Raphael's (9.115 turns; repinned after slice L)
+    Technique 2.7374 / 2.4909 / 3.3797 (4.3746 / 4.5344 / 5.2935); Variable (9.115 turns; repinned after slice L)
+    Chaser 2.4936 / 2.2789 / 2.6553 (5.5676 / 5.8254 / 5.9934); Ruin Grinder (9.115 turns; repinned after slice L)
+    0.9431 / 0.87617 / 1.7303 (1.7542 / 1.9327 / 3.1052; its Mountaincycling, (9.115 turns; repinned after slice L)
     0.3125, the alternative to casting it)."""
     mana_value, stays, drawn, cast, dies, values = WHEELS[name]
     card = test_card(name)

@@ -87,7 +87,7 @@ def test_a_two_drop_creatures_cast_share():
         # 0.95 x the other|3 row's turns out from the next turn: 2.0504 (2.3270)
         ("Phyrexian Arena", "draw", 2.02, 2.08),
         # 0.95 x the creature|2 cast share 0.89531: 0.8505 (0.8582)
-        ("Elvish Visionary", "draw", 0.84, 0.86),
+        ("Elvish Visionary", "draw", 0.846, 0.855),
         # the kill level 0.915 x the removal|3 cast share 0.75080: 0.686982
         # (0.729054)
         ("Murder", "kill", 0.68, 0.70),

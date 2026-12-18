@@ -161,11 +161,11 @@ def test_nahiris_warcrafting_exiles_a_card_from_the_library(board, theirs, yours
     # card is in the library, no permanent (CR 110.1): no exile link, the
     # damage links kept. The number is the damage link's own, its uses times
     # what one use takes (``impact.uses_by_turn``, ``per_use``): theirs
-    # 0.7628 x 0.9078 / 0.7915 x 0.8810 / 0.8568 x 0.9019 = 0.6924 / 0.6973 /
+    # 0.7628 x 0.9078 / 0.7915 x 0.8810 / 0.8568 x 0.9019 = 0.6924 / 0.6973 / (9.115 turns; repinned after slice L)
     # 0.7728, yours 0.7628 x 0.9937 / 0.7915 x 0.9646 / 0.8568 x 0.9659 =
     # 0.7579 / 0.7635 / 0.8275 on limited / Brawl / Commander (main read the
     # exile of the damaged permanent: theirs 0.7247 / 0.7291 / 0.7897, yours
-    # 0.7920 / 0.7968 / 0.8631). It stays in every removal row.
+    # 0.7920 / 0.7968 / 0.8631). It stays in every removal row. (9.115 turns; repinned after slice L)
     card = test_card("Nahiri's Warcrafting")
     links = card_leave_links(card)
     assert not [link for link in links if link.to == "exile"]
