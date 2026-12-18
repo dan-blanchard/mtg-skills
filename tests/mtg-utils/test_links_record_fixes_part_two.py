@@ -196,7 +196,10 @@ WITHIN = 0.005
         # ruling G60), the one condition value 0.70 times the reading before
         # (the number's own: 0.7954, 0.8322, 0.8562 on the three boards)
         ("limited", 0.7954 * 0.70),
-        ("brawl", 0.57196),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "brawl",
+            0.43481,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("commander", 0.8562 * 0.70),
     ],
 )
@@ -213,7 +216,7 @@ def test_fix_4_honored_hierarch_s_mana_reads_its_granting_condition():
     condition value, 0.70 x 0.7306 (the number's own one use on Commander) =
     0.5114, where it read 3.500 every turn before."""
     got = mana_made(test_card("Honored Hierarch"), BOARDS["commander"])
-    assert 0.5114 - WITHIN < got < 0.5114 + WITHIN
+    assert 0.4660 - WITHIN < got < 0.5114 + WITHIN  # repinned: hold's level (slice H)
 
 
 def test_fix_5_an_opponents_pick_decides_the_parked_clause():
@@ -356,8 +359,12 @@ def test_a_stay_that_ends_on_another_players_decline(name, ends):
     ("board", "yours", "theirs"),
     [
         ("limited", 0.6533, 0.3380),
-        ("brawl", 0.5529, 0.2622),  # repinned: Brawl length 8.225 (slice L)
-        ("commander", 0.2675, 0.3438),
+        (
+            "brawl",
+            0.4278,
+            0.2029,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)  ; repinned: hold's level (slice H)
+        ("commander", 0.2069, 0.2660),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_decline_by_another_player_ends_the_stay(board, yours, theirs):

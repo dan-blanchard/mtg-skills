@@ -186,7 +186,9 @@ def test_a_life_cost_engine_keeps_its_life():
     (link,) = counted_links(vona)[:1]
     assert link.use_kind == "other_cost_tap"
     assert COMMANDER.uses_on_a_used_turn("other_cost_tap") == 1.0
-    assert 0.42 < impact(vona, COMMANDER, "theirs")[0] < 0.50
+    assert (
+        0.282 < impact(vona, COMMANDER, "theirs")[0] < 0.336
+    )  # repinned: hold's level (slice H)
 
 
 def test_an_x_ability_pays_x_on_the_turn_it_is_used():
@@ -195,7 +197,9 @@ def test_an_x_ability_pays_x_on_the_turn_it_is_used():
     3.81 now)."""
     from mtg_utils._analysis.links.impact import impact
 
-    assert 3.6 < impact(test_card("Karn's Sylex"), COMMANDER, "theirs")[0] < 4.0
+    assert (
+        2.98 < impact(test_card("Karn's Sylex"), COMMANDER, "theirs")[0] < 3.31
+    )  # repinned: hold's level (slice H)
 
 
 def test_a_suspend_sweep_reads_its_suspend_costs_row_shifted():

@@ -2828,7 +2828,7 @@ def test_a_flip_that_damages_the_card_counts_the_card_once():
     from mtg_utils._analysis.links.impact import impact
 
     got = impact(test_card("Goblin Kaboomist"), COMMANDER, "yours")[0]
-    assert got == pytest.approx(1.018, abs=0.005)
+    assert got == pytest.approx(0.856, abs=0.005)  # repinned: hold's level (slice H)
 
 
 @pytest.mark.retirement_canary
@@ -2867,8 +2867,12 @@ def test_a_lost_flip_destroys_the_creature_the_opponent_chose():
     from mtg_utils._analysis.links.impact import impact
 
     card = test_card("Mogg Assassin")
-    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(0.371, abs=0.005)
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.3625, abs=0.005)
+    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(
+        0.282, abs=0.005
+    )  # repinned: hold's level (slice H)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
+        0.2756, abs=0.005
+    )  # repinned: hold's level (slice H)
 
 
 @pytest.mark.retirement_canary

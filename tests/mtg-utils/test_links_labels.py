@@ -298,7 +298,7 @@ def test_a_destroy_of_the_creature_a_trigger_names_is_typed_and_counted():
     phage = test_card("Phage the Untouchable")
     assert any(link.creature and link.types for link in removal_links(phage))
     number = impact(phage, COMMANDER, "theirs")[0]
-    assert 0.3 < number < 0.6
+    assert 0.129 < number < 0.257  # repinned: hold's level (slice H)
     assert removes_for_a_row(phage, COMMANDER) == (number >= COMMANDER.removal_line)
 
 

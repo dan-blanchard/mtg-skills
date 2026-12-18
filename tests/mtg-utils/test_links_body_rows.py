@@ -66,8 +66,8 @@ def test_the_counter_keeps_its_unless():
     ("board", "hand"),
     [
         ("limited", 0.7628),
-        ("brawl", 0.7479),
-        ("commander", 0.8568),
+        ("brawl", 0.5950),  # repinned: hold's level (slice H)
+        ("commander", 0.6816),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_the_l1t_cards_keep_their_token_count(board, hand):
@@ -96,8 +96,8 @@ def test_the_tokens_own_unless_is_no_decider_of_its_making():
     ("board", "hand"),
     [
         ("limited", 0.8372),
-        ("brawl", 0.860),
-        ("commander", 0.9013),
+        ("brawl", 0.654),  # repinned: hold's level (slice H)
+        ("commander", 0.6852),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_mages_attendant_keeps_its_token_count(board, hand):
@@ -160,16 +160,20 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
         (
             "Liliana, Heretical Healer",
             "brawl",
-            0.5624,
+            0.4275,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Liliana, Heretical Healer", "commander", 1.2873),
+        (
+            "Liliana, Heretical Healer",
+            "commander",
+            0.9786,
+        ),  # repinned: hold's level (slice H)
         ("Riders of the Mark", "limited", 0.9172),
         (
             "Riders of the Mark",
             "brawl",
-            1.1179,
+            0.6164,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Riders of the Mark", "commander", 1.4913),
+        ("Riders of the Mark", "commander", 0.8222),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_l1v_cards_keep_their_token_count(name, board, hand):
@@ -196,8 +200,8 @@ def test_an_up_to_target_is_the_controllers_free_option():
     ("board", "hand"),
     [
         ("limited", 1.9252),
-        ("brawl", 2.4748),
-        ("commander", 2.5778),
+        ("brawl", 1.7568),  # repinned: hold's level (slice H)
+        ("commander", 1.8299),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_uchuulon_keeps_its_token_count(board, hand):
@@ -271,15 +275,23 @@ def test_a_payments_decline_is_held():
         # main's readings: Fishing Gear's Fish under its carrier word (G73),
         # Rulik Mons's Goblin and Springheart Nantuko's Insect whole
         ("Fishing Gear", "limited", 0.5987),
-        ("Fishing Gear", "brawl", 0.4608),  # repinned: Brawl length 8.225 (slice L)
-        ("Fishing Gear", "commander", 0.7358),
+        (
+            "Fishing Gear",
+            "brawl",
+            0.3804,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("Fishing Gear", "commander", 0.6075),  # repinned: hold's level (slice H)
         ("Springheart Nantuko", "limited", 1.2431),
         (
             "Springheart Nantuko",
             "brawl",
-            1.4219,
+            1.1958,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Springheart Nantuko", "commander", 1.1974),
+        (
+            "Springheart Nantuko",
+            "commander",
+            1.0070,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_l1y_cards_keep_their_token_count(name, board, hand):
@@ -305,8 +317,8 @@ def test_the_dying_creatures_card_is_the_events_object():
     ("board", "hand"),
     [
         ("limited", 0.6985),
-        ("brawl", 0.4377),
-        ("commander", 1.1405),
+        ("brawl", 0.2965),  # repinned: hold's level (slice H)
+        ("commander", 0.7726),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_hofri_keeps_its_token_count(board, hand):
@@ -320,8 +332,12 @@ def test_hofri_keeps_its_token_count(board, hand):
     ("board", "theirs", "yours"),
     [
         ("limited", 0.6102, 0.6850),
-        ("brawl", 0.4231, 0.4921),  # repinned: Brawl length 8.225 (slice L)
-        ("commander", 0.7366, 0.6431),
+        (
+            "brawl",
+            0.3941,
+            0.4584,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)  ; repinned: hold's level (slice H)
+        ("commander", 0.6861, 0.5990),  # repinned: hold's level (slice H)
     ],
 )
 def test_any_number_untargeted_stays_mandatory(board, theirs, yours):

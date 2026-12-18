@@ -74,10 +74,10 @@ def test_a_distinct_from_alone_keeps_its_stated_half(board):
         # creatures x 0.29 token share x 1.0 (a destroy) = 1.2225
         # (hand-recomputation.txt); the second half kept read 0.611, under
         # the targeted half 0.790
-        ("Maelstrom Pulse", 1.19, 1.25),
+        ("Maelstrom Pulse", 0.949, 0.996),  # repinned: hold's level (slice H)
         # cast_by(3), another permanent, 0.8691 x 3 x 1.64 x 0.29 x 1.0
         # (an exile) = 1.2400; before 0.727, its targeted half
-        ("Detention Sphere", 1.21, 1.27),
+        ("Detention Sphere", 0.999, 1.05),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_rider_is_the_number_on_commander(name, low, high):
@@ -92,9 +92,9 @@ def test_the_rider_reads_the_token_share_on_brawl():
     second half), under the targeted half, which stays the number."""
     card = test_card("Maelstrom Pulse")
     assert (
-        0.255  # repinned: Brawl length 8.225 (slice L)
+        0.203  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         <= card_link_impact(card, _rider("Maelstrom Pulse"), BRAWL, "theirs")
-        <= 0.274  # repinned: Brawl length 8.225 (slice L)
+        <= 0.218  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
     )
 
 
@@ -106,8 +106,8 @@ def test_the_rider_reads_the_token_share_on_brawl():
         # before and after (Alpha Brawl read 1.9386 until its sweep counted
         # one player's creatures: "a same-name rider that takes one player's
         # permanents counts one player")
-        ("Alpha Brawl", 0.62, 0.72),
-        ("Mutiny", 0.70, 0.73),
+        ("Alpha Brawl", 0.507, 0.589),  # repinned: hold's level (slice H)
+        ("Mutiny", 0.592, 0.618),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_distinct_from_card_with_no_same_name_is_unchanged(name, low, high):

@@ -93,7 +93,7 @@ def test_target_player_loss_is_one_opponent():
     assert moved.theirs == pytest.approx(moved.yours)
     hand = 3 * _cast("Sovereign's Bite") * SHARE
     assert hand == pytest.approx(moved.yours, rel=1e-9)
-    assert 2.40 < moved.yours < 2.55
+    assert 1.89 < moved.yours < 2.01  # repinned: hold's level (slice H)
 
 
 def test_any_target_damage_is_aimed_not_theirs():
@@ -127,7 +127,7 @@ def test_a_payment_is_yours_at_the_abilitys_own_uses():
     profile = draw_impact.uses(draw, printed_value(card), COMMANDER, stays_as(card))
     draws_uses = sum(count for _turn, count in profile)
     assert moved.yours == pytest.approx(-2 * draws_uses, rel=1e-9)
-    assert -2.6 < moved.yours < -2.2
+    assert -2.00 < moved.yours < -1.69  # repinned: hold's level (slice H)
 
 
 def test_a_chosen_use_whose_life_is_all_it_moves_is_worth_no_less_than_declining():
@@ -248,7 +248,7 @@ def test_an_either_or_weighs_its_arms():
     moved = _moved("Feed the Clan")
     hand = _cast("Feed the Clan") * SHARE * (10 * CONDITION + 5 * (1 - CONDITION))
     assert moved.yours == pytest.approx(hand, rel=1e-9)
-    assert 6.8 < moved.yours < 7.2
+    assert 5.37 < moved.yours < 5.68  # repinned: hold's level (slice H)
 
 
 def test_a_drawback_is_taken_as_it_is():
@@ -358,7 +358,7 @@ def test_each_players_upkeep_damage_is_once_a_round_per_player():
     round, so EVERYONE'S per player is 2 a round over the turns the
     enchantment is out, not 2 times the players."""
     moved = _moved("Sulfuric Vortex")
-    assert -5.7 < moved.everyone < -5.4
+    assert -4.72 < moved.everyone < -4.47  # repinned: hold's level (slice H)
 
 
 def test_an_alternative_cost_of_life_is_paid_on_every_cast():

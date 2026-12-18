@@ -55,9 +55,9 @@ def test_its_keys_are_the_exile_removals_and_no_blink_makers(name):
         # opposing creature) x the Commander board's arrival row "removal|3",
         # summed over own turns 1..20 (0.86307: E29, limited's hold carried)
         # = 0.7897; the return's "if" gates no part of the exile
-        ("Vindictive Triumph", 0.785, 0.795),
+        ("Vindictive Triumph", 0.624, 0.632),  # repinned: hold's level (slice H)
         # the same at mana value 4: 0.915 x 0.84125 = 0.7697
-        ("Housemeld", 0.765, 0.775),
+        ("Housemeld", 0.559, 0.566),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_number_reads_the_exile_of_an_opposing_creature(name, low, high):

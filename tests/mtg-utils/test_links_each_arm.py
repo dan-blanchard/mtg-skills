@@ -71,7 +71,8 @@ def test_a_condition_on_the_found_card_is_not_taken():
     assert _arms(link) == [("otherwise", "taken")]
     assert link.conditional is False
     assert mana_made(test_card("Archdruid's Charm"), COMMANDER) == pytest.approx(
-        3.851, abs=0.002
+        3.063,
+        abs=0.002,  # repinned: hold's level (slice H)
     )
 
 
@@ -88,18 +89,18 @@ def test_a_condition_on_the_found_card_is_not_taken():
         ("Primal Growth", 8.002),
         # one basic land tapped reads 3.851; threshold, up to three tapped:
         # 0.70 x 3 x 3.851 = 8.087, and the one land at the rest, 1.155: 9.242
-        ("Far Wanderings", 9.242),
+        ("Far Wanderings", 7.3514),  # repinned: hold's level (slice H)
         # one land tapped on its enters, 5.373 when it always arrived; it
         # arrives only if you control a Dragon: 0.70 x 5.373 = 3.761
-        ("Embermouth Sentinel", 3.761),
+        ("Embermouth Sentinel", 3.163),  # repinned: hold's level (slice H)
         # "You may put that card onto the battlefield tapped if you control a
         # land named Wastes. Otherwise, put that card into your hand": one
         # land tapped, 4.151 always, 0.70 x 4.151 = 2.906
-        ("Ruin in Their Wake", 2.906),
+        ("Ruin in Their Wake", 2.293),  # repinned: hold's level (slice H)
         # "If an opponent controls more lands than you, put it onto the
         # battlefield tapped. Otherwise, put it into your hand": 4.298
         # always, 0.70 x 4.298 = 3.009
-        ("Stoic Farmer", 3.009),
+        ("Stoic Farmer", 2.136),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_search_arm_reads_on_commander(name, expected):
@@ -118,29 +119,59 @@ def test_a_search_arm_reads_on_commander(name, expected):
         # at the condition 0.70 x 0.782 = 0.547; since either/or outcomes' S8
         # the arms are weighed (R13), the -1/-1 at the rest: + 0.30 x 0.496 =
         # 0.696
-        ("Tragic Slip", "commander", "theirs", 0.696),
+        (
+            "Tragic Slip",
+            "commander",
+            "theirs",
+            0.588,
+        ),  # repinned: hold's level (slice H)
         # "deals 1 damage to target creature. If that creature is white or
         # blue, ... deals 4 damage to it instead": 1 damage 0.503, 4 damage
         # alone 0.768, 0.70 x 0.768 = 0.537, + 0.30 x 0.503 = 0.688
-        ("Lightning Dart", "commander", "theirs", 0.688),
+        (
+            "Lightning Dart",
+            "commander",
+            "theirs",
+            0.543,
+        ),  # repinned: hold's level (slice H)
         # "-4/-1 ... If that creature is white, it gets -4/-4 ... instead":
         # -4/-1 0.496, -4/-4 alone 0.758, 0.70 x 0.758 = 0.530, + 0.30 x
         # 0.496 = 0.679
-        ("Ray of Enfeeblement", "commander", "theirs", 0.679),
+        (
+            "Ray of Enfeeblement",
+            "commander",
+            "theirs",
+            0.5736,
+        ),  # repinned: hold's level (slice H)
         # "target creature an opponent controls gets -1/-1 ... If a creature
         # died this turn, that creature gets -13/-13 ... instead": 0.498,
         # 0.786 alone, 0.70 x 0.786 = 0.550, + 0.30 x 0.498 = 0.700
-        ("Tragic Banshee", "commander", "theirs", 0.700),
+        (
+            "Tragic Banshee",
+            "commander",
+            "theirs",
+            0.474,
+        ),  # repinned: hold's level (slice H)
         # its dies trigger: -1/-1 0.344 on limited, -4/-4 alone 0.734 ("if you
         # control a creature named Bogbrew Witch"), 0.70 x 0.734 = 0.514, +
         # 0.30 x 0.344 = 0.617
         ("Festering Newt", "limited", "theirs", 0.617),
         # on your own creatures: -2/-2 0.594, -13/-13 at night alone 0.862,
         # 0.70 x 0.862 = 0.604, + 0.30 x 0.594 = 0.782
-        ("Olivia's Midnight Ambush", "commander", "yours", 0.782),
+        (
+            "Olivia's Midnight Ambush",
+            "commander",
+            "yours",
+            0.617,
+        ),  # repinned: hold's level (slice H)
         # -2/-2 0.588, -10/-10 alone (void) 0.850, 0.70 x 0.850 = 0.595, +
         # 0.30 x 0.588 = 0.772
-        ("Tragic Trajectory", "commander", "yours", 0.772),
+        (
+            "Tragic Trajectory",
+            "commander",
+            "yours",
+            0.652,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_an_upgrade_instead_weighs_its_arms(name, board, side, expected):
@@ -160,10 +191,13 @@ def test_a_repeating_upgrade_reads_its_ceiling():
     = 0.394, the better link's reading. It enters the removal row on the
     two-player boards (0.269 on limited, 0.193 on Brawl, each its 3 damage)."""
     card = test_card("Raka Sanctuary")
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.394, abs=0.002)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
+        0.3257, abs=0.002
+    )  # repinned: hold's level (slice H)
     assert impact(card, LIMITED, "theirs")[0] == pytest.approx(0.269, abs=0.002)
     assert impact(card, BRAWL, "theirs")[0] == pytest.approx(
-        0.1856, abs=0.002
+        0.1532,
+        abs=0.002,  # repinned: hold's level (slice H)
     )  # repinned: Brawl length 8.225 (slice L)
 
 
@@ -197,7 +231,9 @@ def test_a_random_mode_reads_its_share_and_the_modes_add():
     removes a creature, so the modes added are the damage mode alone: 0.735
     of the opponents' creatures on Commander, as before S3 divided by three."""
     card = test_card("Umaro, Raging Yeti")
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(0.735, abs=0.002)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
+        0.4634, abs=0.002
+    )  # repinned: hold's level (slice H)
 
 
 def test_a_link_that_reads_its_share_is_added_at_it():

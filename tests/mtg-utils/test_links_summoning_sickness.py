@@ -453,8 +453,8 @@ def _turns(mana_value: int, board, wait: int = 0) -> float:
     ("board", "hand"),
     [
         (LIMITED, 1.6288),
-        (BRAWL, 1.8316),
-        (COMMANDER, 1.6174),
+        (BRAWL, 1.5403),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.3602),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -480,8 +480,8 @@ def test_mobilizes_tokens_wait_for_its_attack(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.9539),
-        (BRAWL, 1.1693),
-        (COMMANDER, 1.1431),
+        (BRAWL, 0.8890),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.8690),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -503,8 +503,8 @@ def test_whenever_you_attack_does_not_wait(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.4921),
-        (BRAWL, 0.6054),
-        (COMMANDER, 0.5945),
+        (BRAWL, 0.4602),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.4520),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -523,8 +523,8 @@ def test_a_draw_when_unblocked_waits(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.4927),
-        (BRAWL, 0.6971),
-        (COMMANDER, 0.7118),
+        (BRAWL, 0.4949),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.5052),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -584,8 +584,8 @@ def _late(mana_value: int, board, stays: str) -> float:
     ("board", "hand", "nowait"),
     [
         (LIMITED, 0.2184, 0.4162),
-        (BRAWL, 0.2241, 0.3681),
-        (COMMANDER, 0.5095, 0.7689),
+        (BRAWL, 0.1413, 0.3681),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.3211, 0.7689),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -612,8 +612,8 @@ def test_a_six_drops_one_shot_waits_a_turn_never_above_no_wait(board, hand, nowa
     ("board", "hand"),
     [
         (LIMITED, 0.4231),
-        (BRAWL, 0.4342),
-        (COMMANDER, 0.7137),
+        (BRAWL, 0.2394),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.3935),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -677,8 +677,8 @@ def test_a_ninjas_damage_trigger_waits_on_the_hard_cast_and_has_a_route():
     ("board", "hand"),
     [
         (LIMITED, 0.5086),
-        (BRAWL, 0.6674),
-        (COMMANDER, 0.6921),
+        (BRAWL, 0.4738),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.4913),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -703,8 +703,8 @@ def test_a_ninjas_draw_weighs_its_two_routes(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.3611),
-        (BRAWL, 0.3618),
-        (COMMANDER, 0.6643),
+        (BRAWL, 0.2451),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.4500),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -734,8 +734,8 @@ def test_a_ninjas_removal_weighs_its_two_routes(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.6082),
-        (BRAWL, 0.7559),
-        (COMMANDER, 0.7335),
+        (BRAWL, 0.5747),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.5576),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -796,8 +796,8 @@ def _mana_link(name: str, delivery: str):
     ("board", "hand"),
     [
         (LIMITED, 1.9390),
-        (BRAWL, 2.1804),
-        (COMMANDER, 1.9255),
+        (BRAWL, 1.8337),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.6193),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -815,8 +815,8 @@ def test_a_creatures_tap_for_a_treasure_waits(board, hand):
     ("board", "uses_", "hand"),
     [
         (LIMITED, 0.6777, 2.1374),
-        (BRAWL, 0.9101, 2.4208),
-        (COMMANDER, 1.0127, 2.7324),
+        (BRAWL, 0.6165, 1.6399),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.6861, 1.8511),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -841,8 +841,8 @@ def test_haste_and_artifact_holders_do_not_wait(board, uses_, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.6609),
-        (BRAWL, 0.6794),
-        (COMMANDER, 0.7127),
+        (BRAWL, 0.5713),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.5993),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -862,8 +862,8 @@ def test_a_grant_to_a_group_the_card_is_in_waits(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.4000),
-        (BRAWL, 1.4263),
-        (COMMANDER, 2.1463),
+        (BRAWL, 1.1776),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.7721),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )
@@ -884,8 +884,8 @@ def test_a_vehicles_attack_waits(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.4445),
-        (BRAWL, 1.2644),
-        (COMMANDER, 1.7254),
+        (BRAWL, 1.1522),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.5742),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda x: getattr(x, "name", str(x)),
 )

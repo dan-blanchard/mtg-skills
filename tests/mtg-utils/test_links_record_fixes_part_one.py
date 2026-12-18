@@ -77,16 +77,20 @@ def test_fix_1_the_delayed_draw_waits_on_the_casting_players_payment():
         # filtered at the stated quarter, times the delivered share 0.95 and the
         # share of seen copies cast, 0.8568 (the number's own uses):
         # (3 - 2 + 2 x 0.25) x 0.95 x 0.8568 = 1.2209
-        ("Compulsive Research", 0.8547, 1.2209),
+        ("Compulsive Research", 0.8547, 0.9712),  # repinned: hold's level (slice H)
         # "Choose target spell. Surveil 2, then counter the chosen spell unless its
         # controller pays {1} for each card in your graveyard.": two filtered at a
         # quarter, 2 x 0.25 x 0.95 x 0.8568 = 0.4070
-        ("Swallowed by Leviathan", 0.2849, 0.4070),
+        ("Swallowed by Leviathan", 0.2849, 0.3237),  # repinned: hold's level (slice H)
         # "When Wesley Crusher enters, choose two — (...) • Target player draws two
         # cards, then discards two cards.": two drawn, two taken and filtered at a
         # quarter, (2 - 2 + 2 x 0.25) x 0.95 x 0.8831 (the number's own uses of the
         # mode) = 0.4195
-        ("Wesley Crusher, Starfleet Cadet", 0.2936, 0.4195),
+        (
+            "Wesley Crusher, Starfleet Cadet",
+            0.2936,
+            0.2978,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_fix_1_another_players_payment_in_another_sentence_decides_nothing(
@@ -191,8 +195,8 @@ def test_a_card_shuffled_from_the_hand_is_paid_as_a_discard():
     ("board", "cards"),
     [
         ("limited", 1.4863),
-        ("brawl", 1.4767),
-        ("commander", 1.6476),
+        ("brawl", 1.1651),  # repinned: hold's level (slice H)
+        ("commander", 1.3000),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_a_card_shuffled_from_the_hand_keeps_its_number(board, cards):

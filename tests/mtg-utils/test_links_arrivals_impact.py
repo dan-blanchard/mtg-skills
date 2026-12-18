@@ -122,8 +122,8 @@ def test_reanimate_reads_the_designers_hand_figures():
     assert (lim.yours_creature.status, lim.presence.status) == ("stated", "stated")
     assert lim.supply_status == "measured"
     cmd = arrivals(test_card("Reanimate"), COMMANDER)
-    assert 0.815 < cmd.yours_creature.value < 0.817
-    assert 8.35 < cmd.presence.value < 8.37
+    assert 0.689 < cmd.yours_creature.value < 0.691  # repinned: hold's level (slice H)
+    assert 7.05 < cmd.presence.value < 7.07  # repinned: hold's level (slice H)
     # Commander: the supply carried, the share and the kind mix stated
     assert (cmd.yours_creature.status, cmd.presence.status) == ("stated", "stated")
     assert MIX_STATED in cmd.presence.why

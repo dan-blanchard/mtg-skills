@@ -103,12 +103,12 @@ def test_a_parked_damage_sweep_with_no_same_name_is_unchanged():
         # the same-name sweep: 0.8416 cast x 3 x 1.64 creatures x 0.29 named
         # (the token share, carried: test_links_same_name_share.py) x 0.80
         # with toughness 4 or less = 0.9606
-        ("Homing Lightning", "all", 0.93, 0.99),
+        ("Homing Lightning", "all", 0.680, 0.724),  # repinned: hold's level (slice H)
         # Bile Blight by the same arithmetic: 0.86717 x 4.92 x 0.29 x 0.62
-        ("Bile Blight", "all", 0.74, 0.79),
+        ("Bile Blight", "all", 0.585, 0.625),  # repinned: hold's level (slice H)
         # Izzet Staticaster: its 1-damage rider (0.296) is under its targeted
         # half (0.522), which the number takes
-        ("Izzet Staticaster", "one", 0.50, 0.55),
+        ("Izzet Staticaster", "one", 0.378, 0.416),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_number_counts_the_built_links(name, reach, low, high):

@@ -38,8 +38,8 @@ def _ids(x: object) -> str:
     ("board", "hand"),
     [
         (LIMITED, 1.8729),
-        (BRAWL, 1.9850),
-        (COMMANDER, 3.1609),
+        (BRAWL, 1.8489),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.9441),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -63,8 +63,8 @@ def test_an_activation_that_would_lose_mana_is_not_made(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.7379),
-        (BRAWL, 1.7763),
-        (COMMANDER, 3.0655),
+        (BRAWL, 1.3504),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.3305),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -188,8 +188,8 @@ def test_hall_of_tagsins_token_does_not_pay_for_its_tap():
     ("board", "hand"),
     [
         (LIMITED, 1.9877),
-        (BRAWL, 1.8975),
-        (COMMANDER, 2.3891),
+        (BRAWL, 1.5958),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.0092),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -213,8 +213,8 @@ def test_a_two_drops_lasting_token_is_made_as_it_arrives(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.9390),
-        (BRAWL, 2.1804),
-        (COMMANDER, 1.9255),
+        (BRAWL, 1.8337),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.6193),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -239,8 +239,8 @@ def test_a_token_its_maker_sacrifices_as_it_leaves_lasts_as_the_maker(board, han
     ("board", "hand"),
     [
         (LIMITED, 2.2941),
-        (BRAWL, 2.3518),
-        (COMMANDER, 3.1366),
+        (BRAWL, 1.7879),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.3845),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -263,8 +263,8 @@ def test_a_token_no_text_takes_back_keeps_its_own_stay(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.5197),
-        (BRAWL, 0.5867),
-        (COMMANDER, 0.6746),
+        (BRAWL, 0.4165),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.4789),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -291,8 +291,8 @@ def test_creatures_to_give_up_cap_a_triggers_own_rate(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.8916),
-        (BRAWL, 2.4864),
-        (COMMANDER, 5.0170),
+        (BRAWL, 2.0529),  # repinned: hold's level (slice H)
+        (COMMANDER, 4.1423),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -316,12 +316,20 @@ def test_an_activation_cost_is_used_at_the_creatures_it_is_fed(board, hand):
     [
         # 4 x 0.7301 turns out x 0.315 (stated 0.5: 1.4601)
         ("Koma, World-Eater", LIMITED, 0.9199),
-        ("Koma, World-Eater", BRAWL, 1.2482),  # repinned: Brawl length 8.225 (slice L)
-        ("Koma, World-Eater", COMMANDER, 1.6452),
+        (
+            "Koma, World-Eater",
+            BRAWL,
+            0.6882,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("Koma, World-Eater", COMMANDER, 0.9071),  # repinned: hold's level (slice H)
         # 1 x 1.9390 turns out x 0.315 (stated 0.5: 0.9695)
         ("Precinct Captain", LIMITED, 0.6108),
-        ("Precinct Captain", BRAWL, 0.6868),  # repinned: Brawl length 8.225 (slice L)
-        ("Precinct Captain", COMMANDER, 0.6065),
+        (
+            "Precinct Captain",
+            BRAWL,
+            0.5776,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("Precinct Captain", COMMANDER, 0.5101),  # repinned: hold's level (slice H)
     ],
     ids=_ids,
 )
@@ -343,8 +351,8 @@ def test_a_combat_damage_token_maker_goes_off_at_the_combat_rate(name, board, ha
     ("board", "hand"),
     [
         (LIMITED, 2.0403),
-        (BRAWL, 2.5876),
-        (COMMANDER, 7.6972),
+        (BRAWL, 1.4267),  # repinned: hold's level (slice H)
+        (COMMANDER, 4.2438),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )

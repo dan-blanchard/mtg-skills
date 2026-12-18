@@ -127,10 +127,20 @@ def test_a_repeatable_ability_moves_with_its_class_and_mana_value(
     [
         # "{T}: Add {G}.": a mana creature, on its own curve
         ("Llanowar Elves", "mana", LIMITED, 2.9451549260949856),
-        ("Llanowar Elves", "mana", COMMANDER, 3.500017841044164),
+        (
+            "Llanowar Elves",
+            "mana",
+            COMMANDER,
+            3.1893440744160686,
+        ),  # repinned: hold's level (slice H)
         # "{T}: Add {C}.": a rock, on its own curve
         ("Mind Stone", "mana", LIMITED, 3.779256682778159),
-        ("Mind Stone", "mana", COMMANDER, 4.841741716495679),
+        (
+            "Mind Stone",
+            "mana",
+            COMMANDER,
+            4.5097253019284,
+        ),  # repinned: hold's level (slice H)
         # "Destroy target creature.": a one-shot kill spell
         ("Murder", "removal", LIMITED, 0.7246708499999998),
         # "When this creature enters, destroy target creature an opponent
@@ -146,8 +156,18 @@ def test_a_repeatable_ability_moves_with_its_class_and_mana_value(
         # counted where its card is still out", part 3)
         ("Thran Spider", "mana", LIMITED, 2.2941084863402144),
         # the Commander board: no stay per copy
-        ("Prodigal Pyromancer", "removal", COMMANDER, 0.5316258361933607),
-        ("Kiki-Jiki, Mirror Breaker", "bodies", COMMANDER, 0.9828413514973845),
+        (
+            "Prodigal Pyromancer",
+            "removal",
+            COMMANDER,
+            0.4041515571044344,
+        ),  # repinned: hold's level (slice H)
+        (
+            "Kiki-Jiki, Mirror Breaker",
+            "bodies",
+            COMMANDER,
+            0.665811266489749,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_what_keeps_its_own_stay_is_unchanged(name, number, board, hand):

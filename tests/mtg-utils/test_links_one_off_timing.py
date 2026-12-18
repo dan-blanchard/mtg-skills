@@ -66,8 +66,8 @@ def _uses(delivery: str, mana_value: int, board, **kw) -> float:
     ("board", "hand"),
     [
         (LIMITED, 0.5286),
-        (BRAWL, 0.5726),
-        (COMMANDER, 0.5629),
+        (BRAWL, 0.4815),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.4734),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -93,8 +93,8 @@ def test_a_dearer_ability_waits_for_its_mana_and_the_copys_stay(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.8099),
-        (BRAWL, 0.7459),
-        (COMMANDER, 0.8576),
+        (BRAWL, 0.6797),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.7815),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -114,8 +114,8 @@ def test_a_one_drop_with_an_eight_mana_ability_needs_its_stay(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.0916),
-        (BRAWL, 0.8452),
-        (COMMANDER, 1.5053),
+        (BRAWL, 0.7702),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.3717),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -195,8 +195,8 @@ def test_a_six_drops_upkeep_one_off_waits_and_needs_its_stay(name, board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.3217),
-        (BRAWL, 0.3907),
-        (COMMANDER, 0.5327),
+        (BRAWL, 0.2154),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.2937),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -215,8 +215,8 @@ def test_a_seven_drops_upkeep_one_off_waits_too(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 0.3392),
-        (BRAWL, 0.3500),
-        (COMMANDER, 0.4150),
+        (BRAWL, 0.2708),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.3211),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -248,8 +248,8 @@ def test_a_passed_step_one_off_never_counts_above_its_arrival(board, mana_value)
     ("board", "hand"),
     [
         (LIMITED, 2.2941),
-        (BRAWL, 2.3518),
-        (COMMANDER, 3.1366),
+        (BRAWL, 1.7879),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.3845),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -291,18 +291,30 @@ def test_a_later_token_never_lasts_longer_on_limited():
         # "When this creature enters, draw a card.": a one-off on the card's
         # own arrival turn, 0.95 x the creature|2 row's cast share (0.8713)
         ("Elvish Visionary", LIMITED, 0.8277),
-        ("Elvish Visionary", BRAWL, 0.8505),  # repinned: Brawl length 8.225 (slice L)
-        ("Elvish Visionary", COMMANDER, 0.8730),
+        (
+            "Elvish Visionary",
+            BRAWL,
+            0.7153,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("Elvish Visionary", COMMANDER, 0.7342),  # repinned: hold's level (slice H)
         # "At the beginning of your upkeep, you draw a card and lose 1 life.":
         # a repeating step trigger, each turn out from the next, 0.95 x 2.1180
         ("Phyrexian Arena", LIMITED, 2.0121),
-        ("Phyrexian Arena", BRAWL, 2.0504),  # repinned: Brawl length 8.225 (slice L)
-        ("Phyrexian Arena", COMMANDER, 2.7852),
+        (
+            "Phyrexian Arena",
+            BRAWL,
+            1.6929,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("Phyrexian Arena", COMMANDER, 2.2996),  # repinned: hold's level (slice H)
         # "Draw two cards.": a sorcery, 2 x 0.95 x the instant-or-sorcery|3
         # row's cast share (0.7628)
         ("Divination", LIMITED, 1.4492),
-        ("Divination", BRAWL, 1.4211),  # repinned: Brawl length 8.225 (slice L)
-        ("Divination", COMMANDER, 1.6279),
+        (
+            "Divination",
+            BRAWL,
+            1.1304,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("Divination", COMMANDER, 1.2950),  # repinned: hold's level (slice H)
     ],
     ids=_ids,
 )

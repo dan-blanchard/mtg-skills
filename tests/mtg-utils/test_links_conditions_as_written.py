@@ -178,8 +178,8 @@ def test_a_reflexive_bite_reads_its_condition(board):
     ("board", "theirs", "yours"),
     [
         (LIMITED, 0.8872, 1.1572),
-        (BRAWL, 0.8146, 1.1500),
-        (COMMANDER, 3.2828, 1.8215),
+        (BRAWL, 0.6302, 0.8897),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.5399, 1.4093),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
@@ -493,8 +493,8 @@ def test_a_mayhem_arm_is_never_met_on_the_counted_cast():
 @pytest.mark.parametrize(
     ("board", "theirs", "yours"),
     [
-        (COMMANDER, 2.3851, 0.8655),
-        (BRAWL, 0.8186, 0.8125),
+        (COMMANDER, 1.8973, 0.6885),  # repinned: hold's level (slice H)
+        (BRAWL, 0.6512, 0.6463),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
@@ -578,8 +578,8 @@ def test_known_wrong_stanggs_delayed_sacrifice_reads_as_it_enters():
     ("board", "theirs"),
     [
         (LIMITED, 0.6972),
-        (BRAWL, 0.7045),
-        (COMMANDER, 0.7579),
+        (BRAWL, 0.5356),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.5761),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
@@ -602,8 +602,8 @@ def test_a_titan_cast_from_the_hand_triggers_once(board, theirs):
     ("board", "yours"),
     [
         (LIMITED, 1.6120),
-        (BRAWL, 1.6338),
-        (COMMANDER, 1.6557),
+        (BRAWL, 1.2420),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.2587),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
@@ -624,8 +624,8 @@ def test_a_titan_cast_from_the_hand_on_your_side(board, yours):
     ("board", "mana"),
     [
         (LIMITED, 0.6655),
-        (BRAWL, 0.7856),
-        (COMMANDER, 0.7658),
+        (BRAWL, 0.5972),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.5822),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )
@@ -768,8 +768,8 @@ def test_the_condition_is_measured_only_on_draws_and_searches(name, status):
     ("board", "sweep"),
     [
         (LIMITED, 0.4359),
-        (BRAWL, 0.4916),
-        (COMMANDER, 1.9885),
+        (BRAWL, 0.3331),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.3471),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=lambda v: getattr(v, "name", None),
 )

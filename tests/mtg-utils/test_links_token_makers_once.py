@@ -119,27 +119,27 @@ def test_the_removal_links_and_the_token_links_read_one_rule():
     [
         # "When you cast this spell, create a 10/10 colorless Eldrazi creature
         # token." (CR 601.2i): 1 x 0.82480 (it read 1.065, at a stated rate)
-        ("Desolation Twin", 0.8248),
+        ("Desolation Twin", 0.4548),  # repinned: hold's level (slice H)
         # "When you cast this spell, create three 0/1 colorless Eldrazi Spawn
         # creature tokens": 3 x 0.85985 (it read 3.617)
-        ("Spawn-Gang Commander", 2.5796),
+        ("Spawn-Gang Commander", 1.7475),  # repinned: hold's level (slice H)
         # "When this creature is turned face up, create four 1/1 green
         # Saproling creature tokens" (CR 702.37e): 4 x 0.88311 (5.156)
-        ("Thelonite Hermit", 3.5324),
+        ("Thelonite Hermit", 2.5075),  # repinned: hold's level (slice H)
         # "When this creature is turned face up, create two tapped 1/1 white
         # Dog creature tokens" (CR 702.168d): 2 x 0.91892 (2.844)
-        ("Dog Walker", 1.8378),
+        ("Dog Walker", 1.5456),  # repinned: hold's level (slice H)
         # "When you unlock this door, create three 1/1 red Devil creature
         # tokens" (CR 709.5e, 709.5h), at the Room's mana value 8: 3 x 0.78460
         # (4.007)
-        ("Spiked Corridor // Torture Pit", 2.3538),
+        ("Spiked Corridor // Torture Pit", 1.8532),  # repinned: hold's level (slice H)
         # "When a spell or ability an opponent controls causes you to discard
         # this card, create four 1/1 colorless Gnome artifact creature
         # tokens" (CR 701.9a): 4 x 0.83404 (6.815)
-        ("Metrognome", 3.3362),
+        ("Metrognome", 2.5812),  # repinned: hold's level (slice H)
         # "When you cycle this card, create X 1/1 colorless Pilot creature
         # tokens" (CR 702.29a), X taken as one: 1 x 0.78460 (1.336)
-        ("Valor's Flagship", 0.7846),
+        ("Valor's Flagship", 0.6177),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_trigger_the_rules_let_fire_once_a_copy_is_a_one_shot(name, hand):
@@ -168,7 +168,7 @@ def test_the_creature_it_haunts_dying_fires_once():
     assert haunt
     assert not any(link.repeatable for link in haunt)
     got = impact.bodies(card, impact.COMMANDER)
-    assert got == pytest.approx(0.8416, abs=WITHIN)
+    assert got == pytest.approx(0.6153, abs=WITHIN)  # repinned: hold's level (slice H)
 
 
 @pytest.mark.parametrize(

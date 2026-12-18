@@ -61,19 +61,24 @@ def test_limited_keeps_the_stated_half():
     [
         # cast_by(4) 0.8416 x 3 x 1.64 x 0.29 token share x 0.80 with
         # toughness 4 or less = 0.9606 (hand-recomputation.txt)
-        ("Homing Lightning", COMMANDER, 0.93, 0.99),
+        (
+            "Homing Lightning",
+            COMMANDER,
+            0.680,
+            0.724,
+        ),  # repinned: hold's level (slice H)
         # cast_by(2) 0.86717 x 4.92 x 0.29 x 0.62 with toughness 3 or less
         # = 0.7671
-        ("Bile Blight", COMMANDER, 0.74, 0.79),
+        ("Bile Blight", COMMANDER, 0.585, 0.625),  # repinned: hold's level (slice H)
         # cast_by(4) 0.76671 x 1 x 1.36 x 0.26 x 0.85 = 0.2304 (9.115 turns; repinned after slice L)
         (
             "Homing Lightning",
             BRAWL,
-            0.206,
-            0.224,
+            0.151,  # repinned: hold's level (slice H)
+            0.164,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # cast_by(2) 0.81306 x 1.36 x 0.26 x 0.79 = 0.2271 (9.115 turns; repinned after slice L)
-        ("Bile Blight", BRAWL, 0.215, 0.235),
+        ("Bile Blight", BRAWL, 0.164, 0.179),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_rider_reads_the_token_share(name, board, low, high):
@@ -86,22 +91,34 @@ def test_the_rider_reads_the_token_share(name, board, low, high):
     ("name", "board", "reach", "low", "high"),
     [
         # the rider over the targeted half (0.745, 0.727)
-        ("Homing Lightning", COMMANDER, "all", 0.93, 0.99),
-        ("Bile Blight", COMMANDER, "all", 0.74, 0.79),
+        (
+            "Homing Lightning",
+            COMMANDER,
+            "all",
+            0.680,
+            0.724,
+        ),  # repinned: hold's level (slice H)
+        (
+            "Bile Blight",
+            COMMANDER,
+            "all",
+            0.585,
+            0.625,
+        ),  # repinned: hold's level (slice H)
         # under it on Brawl: the targeted half, as before (0.651, 0.658)
         (
             "Homing Lightning",
             BRAWL,
             "one",
-            0.598,
-            0.617,
+            0.437,  # repinned: hold's level (slice H)
+            0.451,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Bile Blight",
             BRAWL,
             "one",
-            0.614,
-            0.633,
+            0.484,  # repinned: hold's level (slice H)
+            0.499,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # limited unchanged: the targeted half (0.659, 0.657)
         ("Homing Lightning", LIMITED, "one", 0.65, 0.67),
@@ -129,7 +146,11 @@ def test_limited_rider_is_unchanged(name, low, high):
 
 def test_a_card_with_no_same_name_narrowing_is_unchanged():
     """Murder: a plain kill, 0.790 on Commander, 0.729 on Brawl."""
-    assert 0.78 <= impact(test_card("Murder"), COMMANDER, "theirs")[0] <= 0.80
     assert (
-        0.678 <= impact(test_card("Murder"), BRAWL, "theirs")[0] <= 0.696
+        0.620 <= impact(test_card("Murder"), COMMANDER, "theirs")[0] <= 0.636
+    )  # repinned: hold's level (slice H)
+    assert (
+        0.539
+        <= impact(test_card("Murder"), BRAWL, "theirs")[0]
+        <= 0.554  # repinned: hold's level (slice H)
     )  # repinned: Brawl length 8.225 (slice L)

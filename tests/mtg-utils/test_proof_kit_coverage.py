@@ -103,7 +103,9 @@ def test_a_one_shot_reanimation_is_sized_on_brawl():
         lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"
     ]
     assert link["state"] == "sized"
-    assert 7.12 < link["value"] < 7.21  # repinned: Brawl length 8.225 (slice L)
+    assert (
+        6.01 < link["value"] < 6.09
+    )  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
     assert link["input"] == "stated"
     # each input with its own status, the worst first (the review's point 2)
     assert link["inputs"] == (

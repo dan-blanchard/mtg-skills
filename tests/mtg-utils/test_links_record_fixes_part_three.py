@@ -321,15 +321,15 @@ def test_g91_a_statics_check_of_its_creature_is_its_narrowing(name, token):
         # creature's presence, 0.9892; on Commander the three opponents' boards
         # together, about 1; a non-black creature's figure, 1.0
         ("Gift of Fangs", "limited", 0.5980 * 0.9887),
-        ("Gift of Fangs", "commander", 0.6645),
+        ("Gift of Fangs", "commander", 0.6314),  # repinned: hold's level (slice H)
         ("Clutch of Undeath", "limited", 0.5568 * 0.908),
         (
             "Clutch of Undeath",
             "brawl",
-            0.535757,
+            0.380896,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Nyx Infusion", "limited", 0.5471 * 0.9892),
-        ("Phyrexian Boon", "commander", 0.6485),
+        ("Phyrexian Boon", "commander", 0.5355),  # repinned: hold's level (slice H)
     ],
 )
 def test_g91_theirs_is_main_times_the_measured_share(name, board, hand):
@@ -339,7 +339,11 @@ def test_g91_theirs_is_main_times_the_measured_share(name, board, hand):
 
 @pytest.mark.parametrize(
     ("name", "want"),
-    [("Gift of Fangs", 0.5952), ("Phyrexian Boon", 0.5193), ("Serra's Boon", 0.3530)],
+    [
+        ("Gift of Fangs", 0.5656),
+        ("Phyrexian Boon", 0.4287),
+        ("Serra's Boon", 0.2915),
+    ],  # repinned: hold's level (slice H)
 )
 def test_g91_your_side_reads_the_stated_share(name, want):
     """Your own creatures: the narrowing's stated share of them (``Board.names``:

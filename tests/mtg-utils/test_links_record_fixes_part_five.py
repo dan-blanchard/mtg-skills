@@ -165,7 +165,10 @@ def test_an_otherwise_arm_is_no_decision_of_its_own():
         # 0.8340) x the delivered share 0.95 x (1 - 0.70); read twice it would
         # be x 0.70 more (0.1374, 0.1562, 0.1664)
         ("limited", 0.6888 * 0.95 * 0.30),
-        ("brawl", 0.213377),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "brawl",
+            0.165088,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("commander", 0.8340 * 0.95 * 0.30),
     ],
 )
@@ -233,8 +236,11 @@ def test_a_type_reached_by_its_own_activations_stays_a_condition():
         # modified, it has "{T}: Add {G}{G}.""), held behind MANA L27b at main's
         # reading: the {G}{G} each turn it is out (the number's own figures)
         ("limited", 5.1969),
-        ("brawl", 5.1966),  # repinned: Brawl length 8.225 (slice L)
-        ("commander", 6.4651),
+        (
+            "brawl",
+            4.3703,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("commander", 5.4371),  # repinned: hold's level (slice H)
     ],
 )
 def test_orochi_merge_keeper_is_held(board, hand):
@@ -266,8 +272,11 @@ def test_a_search_on_the_chosen_land_waits_on_its_payment():
         # G92: the search waits on the {3} paid (mana on a trigger, a
         # condition): main's reading, the number's own figures
         ("limited", 2.5923),
-        ("brawl", 3.1620),  # repinned: Brawl length 8.225 (slice L)
-        ("commander", 4.2291),
+        (
+            "brawl",
+            2.4038,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        ("commander", 3.2150),  # repinned: hold's level (slice H)
     ],
 )
 def test_canoptek_wraith_reads_main(board, hand):
@@ -301,7 +310,11 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
         # 0.9154) x 0.95 delivered x 1 card (the number's own window share);
         # main read one use (0.5625, 0.6536, 0.6096)
         ("Party Thrasher", "limited", 0.8637 * 0.95),
-        ("Party Thrasher", "brawl", 0.894362),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Party Thrasher",
+            "brawl",
+            0.752153,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("Party Thrasher", "commander", 0.9154 * 0.95),
         # Redcap Gutter-Dweller: "At the beginning of your upkeep, you may
         # sacrifice another creature. If you do, put a +1/+1 counter on this
@@ -314,13 +327,13 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
         (
             "Redcap Gutter-Dweller",
             "brawl",
-            0.788408,
+            0.559654,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Redcap Gutter-Dweller", "commander", 1.6947 * 0.95 * 0.5),
         # held at main's by L2e and L65 (a give-up the board does not measure);
         # Neera, Wild Mage reads the one condition value since record fixes,
         # part six, fix 2 (G98 as revised): main's 0.5888 x 0.70
-        ("Ardent Dustspeaker", "commander", 0.5529),
+        ("Ardent Dustspeaker", "commander", 0.3746),  # repinned: hold's level (slice H)
         ("Neera, Wild Mage", "commander", 0.5888 * 0.70),
     ],
 )
@@ -372,14 +385,18 @@ def test_an_alternative_cost_discard_is_priced():
         # cards a use); main 0.4459 with no condition
         ("Ryan Sinclair", "commander", 0.6258 * 0.95 * 0.70 * 0.75),
         ("Ryan Sinclair", "limited", 0.5180 * 0.95 * 0.70 * 0.75),
-        ("Ryan Sinclair", "brawl", 0.317819),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Ryan Sinclair",
+            "brawl",
+            0.241612,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         # The Infamous Cruelclaw: repeating, capped by the cards you can spare
         # (0.6664 uses on Brawl, the number's own) x 0.95 x 0.5 (a play this
         # turn, stated); main 0.3126, one use
         (
             "The Infamous Cruelclaw",
             "brawl",
-            0.287887,
+            0.218857,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -482,12 +499,16 @@ def test_nogs_printed_rogue_is_met():
         # may create a Treasure token. For each opponent who does, you create a
         # Treasure token.": the opponents' decision at 0.70, one opponent; the
         # number's own figure on Commander, main's (2.574 read certain x 0.70)
-        ("Tempting Contract", "commander", 1.8014),
+        ("Tempting Contract", "commander", 1.3938),  # repinned: hold's level (slice H)
         # Terrapact Intimidator: "target opponent may have you create two Lander
         # tokens": main's 4.965 (7.093 certain x 0.70)
-        ("Terrapact Intimidator", "commander", 4.9653),
+        (
+            "Terrapact Intimidator",
+            "commander",
+            4.1758,
+        ),  # repinned: hold's level (slice H)
         # Rootweaver Druid: one land yours for an opponent who searches, main's
-        ("Rootweaver Druid", "commander", 3.3997),
+        ("Rootweaver Druid", "commander", 2.5845),  # repinned: hold's level (slice H)
     ],
 )
 def test_another_players_decision_reads_the_condition_value_in_mana(name, board, hand):
@@ -524,10 +545,20 @@ def test_a_static_on_whose_turn_it_is_is_settled():
             "Vibrating Sphere",
             "brawl",
             "yours",
-            1.9552,
+            1.6907,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Vibrating Sphere", "commander", "yours", 2.2051),
-        ("Bello, Bard of the Brambles", "commander", "cards", 0.8562),
+        (
+            "Vibrating Sphere",
+            "commander",
+            "yours",
+            1.8573,
+        ),  # repinned: hold's level (slice H)
+        (
+            "Bello, Bard of the Brambles",
+            "commander",
+            "cards",
+            0.6509,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_whose_turn_moves_no_number(name, board, side, hand):

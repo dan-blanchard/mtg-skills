@@ -529,7 +529,7 @@ def test_the_coverage_row_sizes_a_link_the_removal_number_does_not_count():
         got.kinds.total + got.creatures.total
     )
     assert (
-        0.187 < theirs["Destroy"]["value"] < 0.206
+        0.148 < theirs["Destroy"]["value"] < 0.163  # repinned: hold's level (slice H)
     )  # repinned: Brawl length 8.225 (slice L)
     assert theirs["DealDamage"]["state"] == "sized"
     assert theirs["DealDamage"]["value"] == pytest.approx(

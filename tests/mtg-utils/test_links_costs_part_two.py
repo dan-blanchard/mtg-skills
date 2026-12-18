@@ -120,7 +120,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Goblin Grenadiers",
             "theirs",
-            (0.3204, 0.2925, 0.5651),
+            (0.3204, 0.2076, 0.4012),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # its destroy on your side (main's 0.6399 / 0.8677 / 0.8504 at the
         # condition value) over 0.70 now leads the card's own sacrifice in its
@@ -128,7 +128,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Goblin Grenadiers",
             "yours",
-            (0.9141, 1.1691, 1.2148),
+            (0.9141, 0.8299, 0.8623),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Wasp of the Bitter End: "Whenever you cast a Bolas planeswalker spell,
         # you may sacrifice this creature. If you do, destroy target creature."
@@ -136,7 +136,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Wasp of the Bitter End",
             "theirs",
-            (0.6108, 0.4479, 0.8550),
+            (0.6108, 0.3767, 0.7190),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Throwing Knife: "Whenever equipped creature attacks, you may sacrifice
         # this Equipment. If you do, this Equipment deals 2 damage to any target."
@@ -144,31 +144,35 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Throwing Knife",
             "theirs",
-            (0.4318, 0.3404, 0.6656),
+            (0.4318, 0.3171, 0.6200),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Throwing Knife",
             "yours",
-            (0.5238, 0.4106, 0.4364),
+            (0.5238, 0.3825, 0.4064),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Impaler Shrike: "... you may sacrifice it. If you do, draw three cards."
         # main: 0.9118, 1.2364, 1.2117
         (
             "Impaler Shrike",
             "gained",
-            (1.3026, 1.6660, 1.7310),
+            (1.3026, 1.1826, 1.2288),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Dreamcatcher: "Whenever you cast a Spirit or Arcane spell, you may
         # sacrifice this creature. If you do, draw a card." main: 0.5996, 0.6176,
         # 0.6240
-        ("Dreamcatcher", "gained", (0.8566, 0.8823, 0.8914)),
+        (
+            "Dreamcatcher",
+            "gained",
+            (0.8566, 0.8007, 0.8123),
+        ),  # repinned: hold's level (slice H)
         # Pitchstone Wall: "Whenever you discard a card, you may sacrifice this
         # creature. If you do, return the discarded card from your graveyard to
         # your hand." main: 0.5568, 0.5825, 0.5993
         (
             "Pitchstone Wall",
             "gained",
-            (0.7954, 0.8171, 0.8562),
+            (0.7954, 0.6212, 0.6509),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # A repeating trigger whose use ends the card's stay goes off once, as a
         # use whose activation cost sacrifices the card does; it read the
@@ -180,7 +184,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Blood Speaker",
             "gained",
-            (0.4342, 0.5553, 0.5770),
+            (0.4342, 0.3942, 0.4096),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Sanctum of Ugin: "Whenever you cast a colorless spell with mana value 7
         # or greater, you may sacrifice this land. If you do, search ..." main:
@@ -212,7 +216,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Servant of the Stinger",
             "gained",
-            (0.3937, 0.4501, 0.4267),
+            (0.3937, 0.3786, 0.3589),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -249,14 +253,14 @@ def test_item_3_its_use_ends_the_cards_stay():
         (
             "Bitter Reunion",
             "gained",
-            (0.9856, 0.9980, 1.0418),
+            (0.9856, 0.9295, 0.9704),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Abandon Attachments: "You may discard a card. If you do, draw two cards."
         # main: 0.6503, 0.6759, 0.7208
         (
             "Abandon Attachments",
             "gained",
-            (0.9289, 0.9229, 1.0298),
+            (0.9289, 0.7282, 0.8125),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Tether Technician: "When this creature enters, you may discard a card.
         # When you do, this creature deals 2 damage to any target." main: 0.3470,
@@ -264,7 +268,7 @@ def test_item_3_its_use_ends_the_cards_stay():
         (
             "Tether Technician",
             "theirs",
-            (0.4957, 0.5596, 0.6416),
+            (0.4957, 0.3791, 0.4347),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Armix, Filigree Thrasher: "Whenever Armix attacks, you may discard a card.
         # When you do, target creature defending player controls gets -X/-X ..."
@@ -273,7 +277,7 @@ def test_item_3_its_use_ends_the_cards_stay():
         (
             "Armix, Filigree Thrasher",
             "theirs",
-            (0.3631, 0.3188, 0.5823),
+            (0.3631, 0.2424, 0.4427),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Ill-Timed Explosion: "Draw two cards. Then you may discard two cards. When
         # you do, Ill-Timed Explosion deals X damage to each creature ..." main:
@@ -281,7 +285,7 @@ def test_item_3_its_use_ends_the_cards_stay():
         (
             "Ill-Timed Explosion",
             "theirs",
-            (1.5728, 1.0245, 5.0555),
+            (1.5728, 0.7490, 3.6962),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # A repeating one is no longer held to once by the condition: it repeats,
         # capped by the spare cards over the turns it is out. Each use of a loot
@@ -296,7 +300,7 @@ def test_item_3_its_use_ends_the_cards_stay():
         (
             "Shadow of the Goblin",
             "gained",
-            (0.2561, 0.2610, 0.3514),
+            (0.2561, 0.2431, 0.3273),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Quintorius, History Chaser: "[+1]: You may discard a card. If you do,
         # draw two cards, then mill a card." 2 drawn less 1 discarded and 1
@@ -307,7 +311,7 @@ def test_item_3_its_use_ends_the_cards_stay():
         (
             "Quintorius, History Chaser",
             "gained",
-            (0.9120, 0.7628, 1.3218),
+            (0.9120, 0.5901, 1.0227),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -338,7 +342,7 @@ def test_item_4_a_resolving_discard_carries_its_supply():
         (
             "Ambulatory Edifice",
             "theirs",
-            (0.3578, 0.4566, 0.5223),
+            (0.3578, 0.3471, 0.3971),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Hive Mind Coprocessor: artifact creatures have "Whenever this creature
         # deals combat damage to a player, you may pay 1 life. If you do, draw a
@@ -346,7 +350,7 @@ def test_item_4_a_resolving_discard_carries_its_supply():
         (
             "Hive Mind Coprocessor",
             "gained",
-            (0.6933, 0.7176, 0.8169),
+            (0.6933, 0.4861, 0.5534),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Seymour Flux: "At the beginning of your upkeep, you may pay 1 life. If you
         # do, draw a card ..." repeats each upkeep it is out, 0.9235 / 1.6526 /
@@ -357,7 +361,7 @@ def test_item_4_a_resolving_discard_carries_its_supply():
         (
             "Seymour Flux",
             "gained",
-            (0.8774, 1.3409, 1.4739),
+            (0.8774, 0.9084, 0.9984),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Savra, Queen of the Golgari: "Whenever you sacrifice a black creature, you
         # may pay 2 life. If you do, each other player sacrifices a creature of
@@ -370,7 +374,7 @@ def test_item_4_a_resolving_discard_carries_its_supply():
         (
             "Savra, Queen of the Golgari",
             "theirs",
-            (0.1836, 0.1717, 0.6605),
+            (0.1836, 0.1219, 0.4688),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -393,7 +397,7 @@ def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
         (
             "Excavating Anurid",
             "gained",
-            (0.6933, 0.7176, 0.8169),
+            (0.6933, 0.4861, 0.5534),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Springbloom Druid: "When this creature enters, you may sacrifice a land.
         # If you do, search your library for up to two basic land cards, put them
@@ -402,7 +406,7 @@ def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
         (
             "Springbloom Druid",
             "mana",
-            (3.3873, 3.4848, 4.8567),
+            (3.3873, 2.6492, 3.6922),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Yuma, Proud Protector: "Whenever Yuma enters or attacks, you may
         # sacrifice a land. If you do, draw a card." (held to once by its other
@@ -410,7 +414,7 @@ def test_item_4_life_priced_above_the_quartile(name, value, hand, board):
         (
             "Yuma, Proud Protector",
             "gained",
-            (0.5842, 0.5761, 0.7836),
+            (0.5842, 0.3176, 0.4320),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -488,7 +492,7 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
         (
             "Dawn of a New Age",
             "gained",
-            (1.7114, 1.1366, 1.5838),
+            (1.7114, 1.0587, 1.4752),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Clockwork Hydra: "This creature enters with four +1/+1 counters on
         # it. / Whenever this creature attacks or blocks, remove a +1/+1 counter
@@ -499,13 +503,13 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
         (
             "Clockwork Hydra",
             "theirs",
-            (0.2339, 0.3306, 0.6973),
+            (0.2339, 0.2239, 0.4724),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # its damage on your side (main: 0.2144, 0.3303, 0.2915)
         (
             "Clockwork Hydra",
             "yours",
-            (0.3063, 0.5078, 0.4797),
+            (0.3063, 0.3440, 0.3250),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

@@ -219,8 +219,12 @@ def test_a_looped_it_is_every_object_of_its_population():
         (BRAWL, "theirs", 0.70 * 1.2540),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, "theirs", 0.70 * 6.1879),
         (LIMITED, "yours", 1.4113),
-        (BRAWL, "yours", 1.1235),  # repinned: Brawl length 8.225 (slice L)
-        (COMMANDER, "yours", 1.9960),
+        (
+            BRAWL,
+            "yours",
+            0.8214,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        (COMMANDER, "yours", 1.4593),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )

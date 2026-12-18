@@ -118,24 +118,24 @@ def test_a_free_option_is_no_count_once_reason():
         # out, from the board's arrival and stay, the upkeep once a turn) sums
         # to 1.3057 uses over a game; 1.3057 x 2 cards x 0.95 delivered =
         # 2.4808 (main: 1.0120, once)
-        ("Bringer of the Blue Dawn", 2.4808),
+        ("Bringer of the Blue Dawn", 1.3678),  # repinned: hold's level (slice H)
         # "At the beginning of combat on each player's turn, that player may
         # draw a card." On your turn, your own "may" (the share's player);
         # 3.4075 uses x 1 x 0.95 = 3.2371 (main: 0.7923)
-        ("Peace in Our Time", 3.2371),
+        ("Peace in Our Time", 2.5046),  # repinned: hold's level (slice H)
         # "At the beginning of your upkeep, you may look at the top three cards
         # of your library, then put them back in any order." 3.3762 uses x 3
         # filtered x 0.95 x 0.25 a filtered card = 2.4055 (main: 0.4859)
-        ("Mirri's Guile", 2.4055),
+        ("Mirri's Guile", 2.2856),  # repinned: hold's level (slice H)
         # "Whenever you cast a noncreature spell, you may draw a card. If you
         # do, discard a card." 2.6029 uses x 0.95 = 2.4728 drawn and as many
         # discarded: 2.4728 filtered x 0.25 = 0.6182 (main: 0.2064)
-        ("Jeskai Ascendancy", 0.6182),
+        ("Jeskai Ascendancy", 0.5104),  # repinned: hold's level (slice H)
         # "Whenever Hakbal attacks, you may put a land card from your hand onto
         # the battlefield. If you don't, draw a card." The free decline at its
         # better arm: the draw, 0.7118 uses x 0.95 = 0.6762, plus its explores
         # (unchanged) 0.8390 filtered x 0.25 = 0.2097: 0.8859 (main: 0.7868)
-        ("Hakbal of the Surging Soul", 0.8859),
+        ("Hakbal of the Surging Soul", 0.6289),  # repinned: hold's level (slice H)
     ],
 )
 def test_a_free_option_reads_at_its_rate(name, value):
@@ -150,24 +150,49 @@ def test_a_free_option_reads_at_its_rate(name, value):
     [
         # W1 "At the beginning of your upkeep, you may return target creature
         # card from your graveyard to your hand." (1.474 with L2a deleted)
-        ("L2a", "Ravos, Soultender", "ChangeZone", 0.5527),
+        (
+            "L2a",
+            "Ravos, Soultender",
+            "ChangeZone",
+            0.3746,
+        ),  # repinned: hold's level (slice H)
         # W2 "At the beginning of your upkeep, you may put a card you own
         # exiled with this enchantment into your hand." (2.445)
-        ("L2b", "Endless Horizons", "ChangeZone", 0.5934),
+        (
+            "L2b",
+            "Endless Horizons",
+            "ChangeZone",
+            0.4587,
+        ),  # repinned: hold's level (slice H)
         # W3 "At the beginning of your upkeep, you may search your library for
         # a Rat card, reveal it, put it into your hand, then shuffle." (1.330)
-        ("L2c", "Ratcatcher", "SearchLibrary", 0.5202),
+        (
+            "L2c",
+            "Ratcatcher",
+            "SearchLibrary",
+            0.3279,
+        ),  # repinned: hold's level (slice H)
         # W4 "At the beginning of each player's draw step, that player may
         # draw an additional card. If they do, spells they cast this turn cost
         # {2} more to cast." (1.829; Oblivious Bookworm's "unless" discard is
         # read since record fixes, part seven, fix round 1)
-        ("L2d", "Academy Loremaster", "Draw", 0.6101),
+        (
+            "L2d",
+            "Academy Loremaster",
+            "Draw",
+            0.5126,
+        ),  # repinned: hold's level (slice H)
         # W5 "you may put an instant or sorcery card from your graveyard on
         # the bottom of your library. If you do, exile the top two cards of
         # your library. You may play those cards this turn." (record fixes,
         # part five, fix 5: the wait carried to the play, a give-up the board
         # does not measure; 0.387 with L2e and L65 deleted)
-        ("L2e", "Ardent Dustspeaker", "GrantCastingPermission", 0.5529),
+        (
+            "L2e",
+            "Ardent Dustspeaker",
+            "GrantCastingPermission",
+            0.3746,
+        ),  # repinned: hold's level (slice H)
         # (W9, Izzet Keyrune, went with L2i: record fixes, part seven, fix 2)
     ],
 )
@@ -283,8 +308,8 @@ def test_a_triggers_may_is_held_where_the_record_writes_it():
         # main's mana number on Commander, the number's own output: no mana
         # number moves with MANA L45 deleted (mana_impact.chooses floors a use
         # at what declining it leaves; these uses add mana, never below it)
-        ("Larval Scoutlander", 3.1611),
-        ("Done for the Day", 0.6084),
+        ("Larval Scoutlander", 2.6100),  # repinned: hold's level (slice H)
+        ("Done for the Day", 0.5023),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_mana_floor_reads_nothing_differently(name, value):
@@ -317,11 +342,11 @@ def test_known_wrong_done_for_the_days_treasure_reads_no_option():
         # intermediate) x 0.95 x 0.70 = 0.7111 uses; each 2 drawn, 1
         # discarded: 0.7111 cards + 0.7111 filtered x 0.25 = 0.8889, under
         # once (0.8773 x 0.95 x 1.25 = 1.0418)
-        ("Mask of Memory", 0.8889),
+        ("Mask of Memory", 0.8279),  # repinned: hold's level (slice H)
         # "Whenever equipped creature deals combat damage to a player, you may
         # draw a card. If you do, discard a card." 0.7111 uses, each a loot:
         # 0.7111 filtered x 0.25 = 0.1778, under once (0.2084)
-        ("Skeleton Key", 0.1778),
+        ("Skeleton Key", 0.1656),  # repinned: hold's level (slice H)
     ],
 )
 def test_an_equipments_own_trigger_reads_the_condition_value(name, value, monkeypatch):
@@ -363,7 +388,9 @@ def test_a_keyword_actions_give_up_is_a_cost():
     assert not naga.optional
     assert not naga.conditional
     assert naga.sacrifices == 0
-    assert 0.3613 < _commander("Watchful Naga") < 0.3653
+    assert (
+        0.2746 < _commander("Watchful Naga") < 0.2776
+    )  # repinned: hold's level (slice H)
 
 
 def test_known_wrong_yennetts_cast_has_no_parity_constraint():
@@ -392,7 +419,9 @@ def test_known_wrong_yennetts_cast_has_no_parity_constraint():
         if k.verb == "CastFromZone"
     ]
     assert not cast.conditional
-    assert 0.6170 < _commander("Yennett, Cryptic Sovereign") < 0.6210
+    assert (
+        0.4180 < _commander("Yennett, Cryptic Sovereign") < 0.4207
+    )  # repinned: hold's level (slice H)
 
 
 # ── G73 reaches an Equipment's own trigger with no "may" ───────────────────────

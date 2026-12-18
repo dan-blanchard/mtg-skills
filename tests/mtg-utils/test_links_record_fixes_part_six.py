@@ -109,11 +109,11 @@ def test_neeras_spell_put_on_the_bottom_is_a_condition():
         (
             "Neera, Wild Mage",
             "brawl",
-            0.336397,
+            0.212015,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Neera, Wild Mage", "limited", 0.5937 * 0.95 * 0.70 * 0.75),
         # G97: one use in full, main's
-        ("Ardent Dustspeaker", "commander", 0.5529),
+        ("Ardent Dustspeaker", "commander", 0.3746),  # repinned: hold's level (slice H)
     ],
 )
 def test_fix_2_numbers(name, board, hand):
@@ -159,8 +159,12 @@ def test_a_linked_play_reads_its_triggers_event(name, event):
         # unchanged: main's, the condition value read by L19b before; the
         # number's own (one use as the hideaway goes off x 0.95 x 0.70, a play
         # at its stated share, and the hideaway's look)
-        ("Smuggler's Buggy", "commander", 0.8320),
-        ("Watcher for Tomorrow", "commander", 0.9166),
+        ("Smuggler's Buggy", "commander", 0.6437),  # repinned: hold's level (slice H)
+        (
+            "Watcher for Tomorrow",
+            "commander",
+            0.7709,
+        ),  # repinned: hold's level (slice H)
     ],
 )
 def test_fix_3_numbers(name, board, hand):
@@ -216,7 +220,12 @@ def test_ion_storms_counter_removal_is_a_payment():
     [
         # one use in full either way (main's, 'unimplemented' then 'counters
         # it cannot count'): the number's own
-        ("Ion Storm", "commander", "theirs", 0.6485),
+        (
+            "Ion Storm",
+            "commander",
+            "theirs",
+            0.5355,
+        ),  # repinned: hold's level (slice H)
         ("Ion Storm", "limited", "theirs", 0.5177),
     ],
 )

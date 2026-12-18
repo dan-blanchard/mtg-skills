@@ -89,7 +89,11 @@ def test_a_granted_activated_ability_on_its_holder_is_its_controllers_own():
         # holder's own damage no longer adds as much again. Was 0.9334 /
         # 1.0327 / 1.1419.
         ("Predatory Urge", LIMITED, 0.5101 * 0.915),
-        ("Predatory Urge", BRAWL, 0.475273),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Predatory Urge",
+            BRAWL,
+            0.367716,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("Predatory Urge", COMMANDER, 0.6240 * 0.915),
     ],
     ids=_id,

@@ -58,17 +58,21 @@ def test_duneblast_keeps_one_of_yours_and_none_of_theirs():
     1.4658 = 1.1043 (it read 2.0566 with the keep ignored); the opponents' side
     the timed sweep it was, 7.1529."""
     card = test_card("Duneblast")
-    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(1.104, abs=0.025)
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(7.153, abs=0.05)
+    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(
+        0.903, abs=0.025
+    )  # repinned: hold's level (slice H)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
+        5.851, abs=0.05
+    )  # repinned: hold's level (slice H)
 
 
 @pytest.mark.parametrize(
     ("name", "yours", "theirs"),
     [
         # each player keeps one of their own: 0.8416 x 1.4658, 0.8416 x 2.7774
-        ("Divine Reckoning", 1.2336, 2.3375),
+        ("Divine Reckoning", 0.9019, 1.7090),  # repinned: hold's level (slice H)
         # no keep: 0.73114 x 2.73; the timed sweep
-        ("Wrath of God", 1.9960, 6.1879),
+        ("Wrath of God", 1.4593, 4.5241),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_other_sweeps_read_as_before(name, yours, theirs):
@@ -136,5 +140,9 @@ def test_ajanis_ultimate_takes_none_of_yours():
     is its 0 ability's damage alone (0.99 before, 0.52 now), the opponents'
     side unchanged."""
     card = test_card("Ajani, Nacatl Pariah")
-    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(0.516, abs=0.02)
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(1.877, abs=0.02)
+    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(
+        0.434, abs=0.02
+    )  # repinned: hold's level (slice H)
+    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
+        1.427, abs=0.02
+    )  # repinned: hold's level (slice H)

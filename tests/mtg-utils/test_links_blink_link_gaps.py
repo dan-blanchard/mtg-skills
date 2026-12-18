@@ -146,7 +146,10 @@ def test_a_self_blink_no_longer_leaves_for_good(board):
 
 @pytest.mark.parametrize(
     ("board", "hand"),
-    [(BRAWL, 0.7709), (COMMANDER, 0.8322)],  # repinned: Brawl length 8.225 (slice L)
+    [
+        (BRAWL, 0.5473),
+        (COMMANDER, 0.5907),
+    ],  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
     ids=_id,
 )
 def test_a_self_blink_beside_another_link(board, hand):

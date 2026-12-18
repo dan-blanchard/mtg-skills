@@ -217,7 +217,7 @@ def test_a_replacement_beside_the_cards_own_treasure_never_lowers_it():
         "triggered:attacks",
     ]
     best = max(link_mana(link, card, COMMANDER) for link in links)
-    assert best == pytest.approx(0.8831, rel=WITHIN)
+    assert best == pytest.approx(0.6269, rel=WITHIN)  # repinned: hold's level (slice H)
     assert mana_made(card, COMMANDER) == pytest.approx(best, rel=WITHIN)
 
 

@@ -50,7 +50,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Ruthless Lawbringer",
             "theirs",
-            (0.7661, 0.7870, 0.8247),
+            (0.7661, 0.5983, 0.6269),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Killmonger, Scourge of Wakanda: "When Killmonger enters, you may sacrifice
         # another creature. When you do, destroy target nonland permanent an opponent
@@ -73,7 +73,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Grist, the Hunger Tide",
             "theirs",
-            (0.7372, 0.7452, 0.7952),
+            (0.7372, 0.6153, 0.6566),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Grist on your side: the destroy can take your own creature; per ability the
         # best of its links (the sacrifice itself, unchanged: 0.6564 / 0.5846 /
@@ -82,7 +82,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Grist, the Hunger Tide",
             "yours",
-            (0.8057, 0.8144, 0.8691),
+            (0.8057, 0.6724, 0.7176),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Cavalier of Night: "When this creature enters, you may sacrifice another
         # creature. When you do, destroy target creature an opponent controls."
@@ -90,14 +90,14 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Cavalier of Night",
             "theirs",
-            (0.6678, 0.6911, 0.7868),
+            (0.6678, 0.4682, 0.5330),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Kardur's Vicious Return: "I — You may sacrifice a creature. When you do,
         # this Saga deals 3 damage to any target." main: 0.4015, 0.4488, 0.4909
         (
             "Kardur's Vicious Return",
             "theirs",
-            (0.5736, 0.6133, 0.7013),
+            (0.5736, 0.4745, 0.5426),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # its 3 damage on your side, main's 0.4462 / 0.4929 / 0.4887 over 0.70, now
         # above the sacrifice (0.5612 on limited, 0.6037 on Commander):
@@ -105,7 +105,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Kardur's Vicious Return",
             "yours",
-            (0.6374, 0.6735, 0.6981),
+            (0.6374, 0.5211, 0.5401),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Heart-Piercer Manticore: "When this creature enters, you may sacrifice
         # another creature. When you do, this creature deals damage equal to that
@@ -113,7 +113,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Heart-Piercer Manticore",
             "theirs",
-            (0.5668, 0.6188, 0.6828),
+            (0.5668, 0.4393, 0.4847),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Bolg of the North: "When Bolg enters, you may sacrifice another creature.
         # When you do, Bolg deals damage equal to that creature's power to another
@@ -121,7 +121,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Bolg of the North",
             "theirs",
-            (0.5246, 0.5735, 0.6648),
+            (0.5246, 0.3885, 0.4504),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Unscrupulous Contractor: "When this creature enters, you may sacrifice a
         # creature. When you do, target player draws two cards and loses 2 life."
@@ -129,7 +129,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Unscrupulous Contractor",
             "gained",
-            (1.5907, 1.6342, 1.7124),
+            (1.5907, 1.2423, 1.3018),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Lord Skitter's Butcher: "When this creature enters, choose one — … • You
         # may sacrifice another creature. If you do, scry 2, then draw a card."
@@ -137,7 +137,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Lord Skitter's Butcher",
             "gained",
-            (1.1931, 1.2256, 1.2843),
+            (1.1931, 0.9317, 0.9763),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Heart-Shaped Herb: "{2}, {T}, Sacrifice this artifact: You may sacrifice a
         # creature. If you do, return that card to the battlefield under its owner's
@@ -146,7 +146,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Heart-Shaped Herb",
             "gained",
-            (0.6544, 0.7113, 0.7923),
+            (0.6544, 0.5503, 0.6130),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Disciple of Freyalise: "When this creature enters, you may sacrifice
         # another creature. If you do, you gain X life and draw X cards, where X is
@@ -154,7 +154,11 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Disciple of Freyalise // Garden of Freyalise",
             "gained",
-            (0.5640, 0.6408, 0.7851),  # repinned: Brawl length 8.225 (slice L)
+            (
+                0.5640,
+                0.4038,
+                0.4948,
+            ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ),
         # The Huntsman's Redemption: "II — You may sacrifice a creature. If you do,
         # search your library for a creature or basic land card, reveal it, put it
@@ -162,7 +166,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "The Huntsman's Redemption",
             "gained",
-            (0.6703, 0.6825, 0.7598),
+            (0.6703, 0.5635, 0.6273),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Undercity Scavenger: "When this creature enters, you may sacrifice another
         # creature. If you do, put two +1/+1 counters on this creature, then scry 2."
@@ -170,7 +174,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Undercity Scavenger",
             "gained",
-            (0.3746, 0.3871, 0.4195),
+            (0.3746, 0.2748, 0.2978),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Crypt Lurker: "When this creature enters, you may sacrifice a creature or
         # discard a creature card. If you do, draw a card." The record waits on the
@@ -179,7 +183,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Crypt Lurker",
             "gained",
-            (0.1873, 0.1936, 0.2097),
+            (0.1873, 0.1374, 0.1489),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Ruthless Technomancer: "When this creature enters, you may sacrifice
         # another creature you control. If you do, create a number of Treasure
@@ -187,7 +191,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Ruthless Technomancer",
             "mana",
-            (0.7885, 0.8150, 0.8831),
+            (0.7885, 0.5785, 0.6269),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -236,7 +240,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Aang's Iceberg",
             "gained",
-            (0.3827, 0.3869, 0.4128),
+            (0.3827, 0.3194, 0.3408),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Flame-Kin War Scout: "When another creature enters, sacrifice this
         # creature. If you do, this creature deals 4 damage to that creature."
@@ -244,7 +248,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Flame-Kin War Scout",
             "theirs",
-            (0.5394, 0.3783, 0.7949),
+            (0.5394, 0.2685, 0.5643),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # The First Eruption: "I — This Saga deals 1 damage to each creature
         # without flying. ... III — Sacrifice a Mountain. If you do, this Saga
@@ -255,7 +259,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "The First Eruption",
             "theirs",
-            (1.1989, 1.0721, 3.2196),
+            (1.1989, 0.8852, 2.6582),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -322,7 +326,7 @@ def test_item_3_the_record_errors_another_players_choice():
         (
             "Ambergris, Agent of Tyranny",
             "theirs",
-            (0.3869, 0.2854, 0.5752),
+            (0.3869, 0.2026, 0.4083),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Gilded Ambusher: "Whenever Gilded Ambusher attacks, you may sacrifice
         # another nonland permanent. When you do, each opponent exiles a
@@ -331,7 +335,7 @@ def test_item_3_the_record_errors_another_players_choice():
         (
             "Gilded Ambusher",
             "theirs",
-            (0.2339, 0.1933, 0.3857),
+            (0.2339, 0.1470, 0.2932),  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )

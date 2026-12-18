@@ -86,4 +86,6 @@ def test_a_second_target_of_that_player_is_theirs_too():
     Commander (0.637 before) and its opposing number stands."""
     card = test_card("Mutiny")
     assert impact(card, COMMANDER, "yours")[0] == 0
-    assert 0.70 <= impact(card, COMMANDER, "theirs")[0] <= 0.73
+    assert (
+        0.592 <= impact(card, COMMANDER, "theirs")[0] <= 0.618
+    )  # repinned: hold's level (slice H)

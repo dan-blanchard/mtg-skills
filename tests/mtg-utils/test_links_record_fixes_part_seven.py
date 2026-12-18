@@ -106,14 +106,18 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         # 3 a use main read (main 1.3066 / 1.9700 / 1.6227, the uses and the
         # delivered share the number's own)
         ("Soldevi Sage", "limited", 1.3066 * 2.25 / 3),
-        ("Soldevi Sage", "brawl", 1.378155),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Soldevi Sage",
+            "brawl",
+            1.159021,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("Soldevi Sage", "commander", 1.6227 * 2.25 / 3),
         # main 2.2961 / 2.3803 / 2.4769
         ("Casting of Bones", "limited", 2.2961 * 2.25 / 3),
         (
             "Casting of Bones",
             "brawl",
-            1.740866,
+            1.437352,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Casting of Bones", "commander", 2.4769 * 2.25 / 3),
         # its two {T} abilities are alternatives, the better taken: main's
@@ -123,7 +127,7 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         (
             "Krovikan Sorcerer",
             "brawl",
-            0.270248,  # (a hand product at 9.115 turns; repinned from the code after slice L)
+            0.205447,  # (a hand product at 9.115 turns; repinned from the code after slice L)  ; repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Krovikan Sorcerer", "commander", 0.6392 * 0.5 / 1.25),
     ],
@@ -174,7 +178,7 @@ def test_a_creatures_combat_trigger_carries_none():
         (
             "Izzet Keyrune",
             "brawl",
-            0.051856,
+            0.042815,  # repinned: hold's level (slice H)
         ),  # (a hand product at 9.115 turns; repinned from the code after slice L) repinned: Brawl length 8.225 (slice L)
         ("Izzet Keyrune", "commander", 0.9690 * 0.315 * 0.95 * 0.25),
         # "Whenever this land attacks, you may discard a card. If you do, draw
@@ -219,8 +223,8 @@ def test_the_triggers_own_object_given_up_is_priced():
     ("board", "hand"),
     [
         ("limited", 0.1617),
-        ("brawl", 0.1671),
-        ("commander", 0.1810),
+        ("brawl", 0.1186),  # repinned: hold's level (slice H)
+        ("commander", 0.1285),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_ib_halfheart_keeps_its_reading(board, hand):
@@ -303,7 +307,10 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         # resolves keeps the one condition value): main x 0.70 (0.1616 /
         # 0.3186 / 0.3141, one use, DRAW L2d)
         ("limited", 0.1616 * 0.70),
-        ("brawl", 0.184289),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "brawl",
+            0.116148,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         ("commander", 0.3141 * 0.70),
     ],
 )
@@ -459,7 +466,7 @@ _ESCAPED = 1 - 0.30 * 0.75
         (
             "Waterbending Lesson",
             "brawl",
-            1.529745,
+            1.118429,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Waterbending Lesson", "commander", 2.3986 * 2.25 / 3),
         # one card a use (main 0.7491 / 0.8011 / 0.8390)
@@ -477,12 +484,12 @@ _ESCAPED = 1 - 0.30 * 0.75
         (
             "Oblivious Bookworm",
             "brawl",
-            0.8505,
+            0.7153,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Oblivious Bookworm", "commander", 0.8730),
+        ("Oblivious Bookworm", "commander", 0.7342),  # repinned: hold's level (slice H)
         # met: main's reading (0.5447 / 0.6536 / 0.5409)
         ("Wonderscape Sage", "limited", 0.5447),
-        ("Wonderscape Sage", "commander", 0.5409),
+        ("Wonderscape Sage", "commander", 0.4549),  # repinned: hold's level (slice H)
     ],
 )
 def test_fix_round_1_numbers(name, board, hand):

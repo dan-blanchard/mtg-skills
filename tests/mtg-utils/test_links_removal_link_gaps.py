@@ -134,7 +134,7 @@ def test_what_gap_1_holds():
             "Blazing Torch",
             BRAWL,
             "theirs",
-            0.640727,
+            0.608774,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Blazing Torch", COMMANDER, "theirs", 0.8905 * 0.7462),
         ("Blazing Torch", COMMANDER, "yours", 0.8905 * 0.6871),
@@ -146,7 +146,7 @@ def test_what_gap_1_holds():
             "Ninja's Kunai",
             BRAWL,
             "theirs",
-            0.708361,
+            0.673036,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Ninja's Kunai", COMMANDER, "theirs", 0.8905 * 0.8409),
     ],
@@ -189,9 +189,19 @@ def test_that_permanent_or_player_is_the_target_chosen():
             0.7508 * KILL,
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Erratic Explosion", COMMANDER, "theirs", 0.8631 * KILL),
-        ("Erratic Explosion", COMMANDER, "yours", 0.8631),
+        (
+            "Erratic Explosion",
+            COMMANDER,
+            "yours",
+            0.6865,
+        ),  # repinned: hold's level (slice H)
         ("Riddle of Lightning", COMMANDER, "theirs", 0.8368 * KILL),
-        ("Riddle of Lightning", COMMANDER, "yours", 0.8368),
+        (
+            "Riddle of Lightning",
+            COMMANDER,
+            "yours",
+            0.5666,
+        ),  # repinned: hold's level (slice H)
         # Blast of Genius ({4}{U}{R} sorcery): 0.6527 / 0.6768 / 0.7958.
         ("Blast of Genius", LIMITED, "theirs", 0.6527 * KILL),
         ("Blast of Genius", COMMANDER, "theirs", 0.7958 * KILL),
@@ -231,8 +241,11 @@ def test_a_wrath_of_what_is_attached_to_any_creature_reads_as_a_wrath(board):
         # 0.989, the number's intermediate). Was 0: "those" read as one
         # untyped object.
         (LIMITED, 1.6924),
-        (BRAWL, 1.2510),  # repinned: Brawl length 8.225 (slice L)
-        (COMMANDER, 6.4247),
+        (
+            BRAWL,
+            0.8470,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+        (COMMANDER, 4.3502),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )
@@ -317,7 +330,7 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
             "Aggressive Biomancy",
             BRAWL,
             "theirs",
-            0.315259,
+            0.213466,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Aggressive Biomancy", COMMANDER, "theirs", 0.8368 * 0.9057),
     ],
@@ -384,9 +397,19 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
         # event): the card's arrival (0.9384, 0.9013, 0.8831 on Commander,
         # the number's intermediate) times 1.0 of your creatures. Were 0.
         ("Norin, Swift Survivalist", LIMITED, "yours", 0.9017),
-        ("Norin, Swift Survivalist", COMMANDER, "yours", 0.9384),
-        ("Grazilaxx, Illithid Scholar", COMMANDER, "yours", 0.9013),
-        ("Monk Gyatso", COMMANDER, "yours", 0.8831),
+        (
+            "Norin, Swift Survivalist",
+            COMMANDER,
+            "yours",
+            0.8551,
+        ),  # repinned: hold's level (slice H)
+        (
+            "Grazilaxx, Illithid Scholar",
+            COMMANDER,
+            "yours",
+            0.6852,
+        ),  # repinned: hold's level (slice H)
+        ("Monk Gyatso", COMMANDER, "yours", 0.6269),  # repinned: hold's level (slice H)
         # Wall of Tears ({1}{U}): the attacker it blocks returned, read once:
         # 0.8713 / 0.9034 / 0.9189 uses times the board's take of one of
         # their creatures, untimed (0.7010 / 0.5003 / 0.9304). Was 0.
@@ -395,7 +418,7 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
             "Wall of Tears",
             BRAWL,
             "theirs",
-            0.447924,
+            0.376701,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         ("Wall of Tears", COMMANDER, "theirs", 0.9189 * 0.9304),
         # Crystallization ({G/U}{W} Aura): "When enchanted creature becomes
@@ -403,7 +426,12 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
         # 0.8300 / 0.8533 / 0.8773 uses, the kill level on their side.
         ("Crystallization", LIMITED, "theirs", 0.8300 * KILL),
         ("Crystallization", COMMANDER, "theirs", 0.8773 * KILL),
-        ("Crystallization", COMMANDER, "yours", 0.8773),
+        (
+            "Crystallization",
+            COMMANDER,
+            "yours",
+            0.8171,
+        ),  # repinned: hold's level (slice H)
     ],
     ids=_id,
 )
@@ -533,15 +561,23 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
         # is larger; on limited the repeating reading, 0.3879, is smaller
         # than the once one (0.3899). Were 0.4074 / 0.3993 / 0.2715, the
         # condition value.
-        (COMMANDER, "yours", 0.5820),
-        (BRAWL, "yours", 0.5206),  # repinned: Brawl length 8.225 (slice L)
+        (COMMANDER, "yours", 0.3943),  # repinned: hold's level (slice H)
+        (
+            BRAWL,
+            "yours",
+            0.3526,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         (LIMITED, "yours", 0.3879),
         # On another player's side it is that player's decision, at the one
         # condition value (0.70), as before: 0.5820 / 0.5704 / 0.3899 uses
         # times the board's take of one of their creatures, untimed (0.9304 /
         # 0.5003 / 0.7010).
         (COMMANDER, "theirs", 0.5820 * 0.9304 * 0.70),
-        (BRAWL, "theirs", 0.182302),  # repinned: Brawl length 8.225 (slice L)
+        (
+            BRAWL,
+            "theirs",
+            0.123498,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         (LIMITED, "theirs", 0.3899 * 0.7010 * 0.70),
     ],
     ids=_id,
@@ -637,7 +673,11 @@ def test_a_recovered_damage_clause_carries_the_amount_it_states(name, amount):
         # / 0.5795 of theirs). Was 0.2667 / 0.2114 / 0.3812, a full kill:
         # now under the two-player boards' 0.20 removal line.
         (LIMITED, "theirs", 0.2914 * 0.4274),
-        (BRAWL, "theirs", 0.107925),  # repinned: Brawl length 8.225 (slice L)
+        (
+            BRAWL,
+            "theirs",
+            0.084966,
+        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
         (COMMANDER, "theirs", 0.4166 * 0.5795),
     ],
     ids=_id,

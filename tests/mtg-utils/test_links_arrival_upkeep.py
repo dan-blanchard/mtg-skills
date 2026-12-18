@@ -57,8 +57,8 @@ def _ids(x: object) -> str:
     ("board", "hand"),
     [
         (LIMITED, 1.4731),
-        (BRAWL, 1.2694),
-        (COMMANDER, 2.3332),
+        (BRAWL, 0.9821),  # repinned: hold's level (slice H)
+        (COMMANDER, 1.8052),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -81,8 +81,8 @@ def test_your_own_upkeep_is_gone_on_the_turn_the_card_arrives(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.7040),
-        (BRAWL, 1.5702),
-        (COMMANDER, 7.5120),
+        (BRAWL, 0.8657),  # repinned: hold's level (slice H)
+        (COMMANDER, 4.1417),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -105,8 +105,8 @@ def test_every_players_upkeep_counts_the_opponents_in_the_arrival_round(board, h
     ("board", "hand"),
     [
         (LIMITED, 1.9383),
-        (BRAWL, 2.4583),
-        (COMMANDER, 7.3123),
+        (BRAWL, 1.3554),  # repinned: hold's level (slice H)
+        (COMMANDER, 4.0316),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -134,8 +134,8 @@ def test_a_draw_at_every_players_upkeep_misses_its_own_on_arrival(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 2.0121),
-        (BRAWL, 2.0504),
-        (COMMANDER, 2.7852),
+        (BRAWL, 1.6929),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.2996),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -153,8 +153,8 @@ def test_your_upkeep_already_waits_a_turn(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 1.1600),
-        (BRAWL, 1.0664),
-        (COMMANDER, 5.3327),
+        (BRAWL, 0.5880),  # repinned: hold's level (slice H)
+        (COMMANDER, 2.9401),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )
@@ -172,8 +172,8 @@ def test_each_opponents_upkeep_loses_nothing_on_arrival(board, hand):
     ("board", "hand"),
     [
         (LIMITED, 2.5656),
-        (BRAWL, 3.6950),
-        (COMMANDER, 8.9045),
+        (BRAWL, 2.3288),  # repinned: hold's level (slice H)
+        (COMMANDER, 5.6121),  # repinned: hold's level (slice H)
     ],  # repinned: Brawl length 8.225 (slice L)
     ids=_ids,
 )

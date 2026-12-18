@@ -182,20 +182,30 @@ def test_on_limited_a_use_is_the_measured_loss_a_cast(name):
         # carried: the timed sweep's cast turns (uses 0.77329 and 0.73114), 3
         # opponents, the table read between its rows at timed_sweep x each
         # turn's mean; your side uses x the table at 2.73 (0.70073)
-        ("Slaughter the Strong", COMMANDER, 3.1566, 0.5419),
-        ("Destined Confrontation", COMMANDER, 3.3343, 0.5123),
+        (
+            "Slaughter the Strong",
+            COMMANDER,
+            2.5110,
+            0.4310,
+        ),  # repinned: hold's level (slice H)
+        (
+            "Destined Confrontation",
+            COMMANDER,
+            2.4378,
+            0.3746,
+        ),  # repinned: hold's level (slice H)
         # carried: uses 0.69846 and 0.64393; your side the table at 1.92
         (
             "Slaughter the Strong",
             BRAWL,
-            0.6380,
-            0.1929,
+            0.5075,  # repinned: hold's level (slice H)
+            0.1535,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Destined Confrontation",
             BRAWL,
-            0.6202,
-            0.1734,
+            0.4534,  # repinned: hold's level (slice H)
+            0.1268,  # repinned: hold's level (slice H)
         ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
@@ -212,8 +222,13 @@ def test_off_limited_the_table_reads_the_board_a_timed_sweep_is_cast_into(
 @pytest.mark.parametrize(
     ("name", "board", "theirs", "yours"),
     [
-        ("Wrath of God", COMMANDER, 6.1879, 1.9960),
-        ("Divine Reckoning", COMMANDER, 2.3375, 1.2336),
+        ("Wrath of God", COMMANDER, 4.5241, 1.4593),  # repinned: hold's level (slice H)
+        (
+            "Divine Reckoning",
+            COMMANDER,
+            1.7090,
+            0.9019,
+        ),  # repinned: hold's level (slice H)
         ("Wrath of God", LIMITED, 1.9251, 1.4113),
         ("Divine Reckoning", LIMITED, 0.6648, 0.9411),
     ],
