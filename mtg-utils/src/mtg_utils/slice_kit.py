@@ -1,0 +1,346 @@
+"""``slice-kit``: the everyday tools of a slice's builder, reviewer and coordinator.
+
+A developer command (ADR-0074, ``docs/slice-kit.md``) beside ``proof-kit``, which stays the
+merge proof. It reads private data and never runs in CI on real data.
+
+    slice-kit card <src> "<name>" ... [--board B] [--family F]
+    slice-kit sample <src> (--word W | --family F) [--n N] [--seed S]
+    slice-kit values <src> [--played | --all] [--out FILE]  # every family's figures, cached
+    slice-kit census <A> <B> [--family F] [--board B]       # what moved between two trees
+    slice-kit census --dumps <A> <B> [--family F] [--played]  # ... between two proof-kit dumps
+    slice-kit mutate <src> (--patch F | --sed EXPR --file PATH) --tests "..."
+    slice-kit repin <worktree> --marker "..."               # test values after a board input moved
+    slice-kit tune-diff <A> <B> <deck.json>                 # the tuner's swaps on one deck, two commits
+    slice-kit rebase <worktree> [pattern] | keep-both <file>
+    slice-kit measure template OUT | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT
+
+The work root is ``--root`` or ``$MTG_SKILLS_SLICE_KIT_DIR`` (never defaulted; refused
+inside a git worktree or the real cache), the played pool ``--pool`` or
+``$MTG_SKILLS_PLAYED_POOL``, the replay fact tables ``$MTG_SKILLS_REPLAY_FACTS``. A
+missing one is a one-line message naming the variable.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import sys
+from pathlib import Path
+
+from mtg_utils._slice_kit import card as card_mod
+from mtg_utils._slice_kit import (
+    census as census_mod,
+)
+from mtg_utils._slice_kit import (
+    gitutil,
+    mutate,
+    rebase,
+    roots,
+    values,
+)
+from mtg_utils._slice_kit import repin as repin_mod
+from mtg_utils._slice_kit import tune_diff as tune_diff_mod
+from mtg_utils._slice_kit.measure import compare as compare_mod
+from mtg_utils._slice_kit.measure import lint_sql as lint_mod
+from mtg_utils._slice_kit.measure import twice as twice_mod
+from mtg_utils._slice_kit.roots import KitError
+
+TEMPLATE = Path(__file__).resolve().parent / "_slice_kit" / "measure" / "template.py"
+
+
+def _root(a: argparse.Namespace) -> Path:
+    return roots.slice_kit_root(a.root)
+
+
+def _pool(a: argparse.Namespace) -> Path:
+    return roots.played_pool(a.pool)
+
+
+def cmd_card(a: argparse.Namespace) -> int:
+    return card_mod.card(
+        _root(a), gitutil.checkout(), a.src, a.names, a.board, a.family
+    )
+
+
+def cmd_sample(a: argparse.Namespace) -> int:
+    from mtg_utils._proof_kit.roots import proof_kit_root
+
+    pool_file = _pool(a)  # refuse a missing pool before looking for a baseline
+    baseline = (
+        Path(a.baseline)
+        if a.baseline
+        else card_mod.newest_baseline(proof_kit_root(None) / "baselines")
+    )
+    return card_mod.sample(
+        _root(a),
+        gitutil.checkout(),
+        a.src,
+        pool_file=pool_file,
+        baseline=baseline,
+        word=a.word,
+        family=a.family,
+        n=a.n,
+        seed=a.seed,
+        board=a.board,
+    )
+
+
+def cmd_values(a: argparse.Namespace) -> int:
+    values.build(
+        _root(a),
+        gitutil.checkout(),
+        a.src,
+        kind="all" if a.all else "played",
+        out=Path(a.out).expanduser() if a.out else None,
+        limit=a.limit,
+        pool_file=_pool(a),
+    )
+    return 0
+
+
+def cmd_census(a: argparse.Namespace) -> int:
+    if a.dumps:
+        from mtg_utils._proof_kit.roots import proof_kit_root
+
+        return census_mod.dumps_census(
+            a.a,
+            a.b,
+            bases=proof_kit_root(None) / "baselines",
+            pool_file=_pool(a) if a.played else None,
+            family=a.family,
+            board=a.board,
+            played=a.played,
+            top=a.top if a.top is not None else 5,
+        )
+    root, repo = _root(a), gitutil.checkout()
+    kind = "all" if a.all else "played"
+    pool_file = _pool(a) if not (Path(a.a).is_file() and Path(a.b).is_file()) else None
+    try:
+        pa = census_mod.side(root, repo, a.a, kind, pool_file, print)
+        pb = census_mod.side(root, repo, a.b, kind, pool_file, print)
+    except KitError as exc:
+        print(exc, file=sys.stderr)
+        return 0  # census_any.sh printed what failed and exited 0 always
+    return census_mod.values_census(
+        pa,
+        pb,
+        family=a.family,
+        board=a.board,
+        top=a.top if a.top is not None else 15,
+        seed=a.seed,
+    )
+
+
+def cmd_mutate(a: argparse.Namespace) -> int:
+    return mutate.mutate(
+        _root(a),
+        gitutil.checkout(),
+        a.src,
+        tests=a.tests,
+        patch=Path(a.patch).resolve() if a.patch else None,
+        sed=a.sed,
+        file=a.file,
+    )
+
+
+def cmd_repin(a: argparse.Namespace) -> int:
+    table = a.table or str(
+        _root(a) / "repin" / (Path(a.worktree).resolve().name + ".repin.tsv")
+    )
+    return repin_mod.repin(
+        gitutil.checkout(),
+        a.worktree,
+        a.marker,
+        only=a.only,
+        files_from=a.files_from,
+        dry_run=a.dry_run,
+        rounds=a.rounds,
+        table=table,
+    )
+
+
+def cmd_tune_diff(a: argparse.Namespace) -> int:
+    return tune_diff_mod.tune_diff(
+        gitutil.checkout(),
+        _root(a),
+        a.a,
+        a.b,
+        a.deck,
+        fmt=a.format,
+        medium=a.medium,
+        budget=a.budget,
+        out=a.out,
+        wait=a.wait,
+        scoring_root=a.scoring_root,
+    )
+
+
+def cmd_rebase(a: argparse.Namespace) -> int:
+    return rebase.rebase(a.worktree, a.pattern, checks=not a.no_checks)
+
+
+def cmd_keep_both(a: argparse.Namespace) -> int:
+    return rebase.keep_both_file(a.file)
+
+
+def cmd_measure(a: argparse.Namespace) -> int:
+    if a.what == "template":
+        out = Path(a.out).expanduser()
+        if out.exists():
+            raise KitError(f"REFUSED: {out} exists")
+        out.write_text(TEMPLATE.read_text())
+        print(out)
+        return 0
+    if a.what == "twice":
+        return twice_mod.twice(
+            a.script, a.sets, a.memory, _root(a) / "scratch" / "measure"
+        )
+    if a.what == "compare":
+        compare_mod.compare(a.old, a.new, a.rtol, a.ignore)
+        return 0
+    lint_mod.lint(a.script)
+    return 0
+
+
+def _common(p: argparse.ArgumentParser, *, pool: bool = False) -> None:
+    p.add_argument("--root", help="the work root (else $MTG_SKILLS_SLICE_KIT_DIR)")
+    if pool:
+        p.add_argument("--pool", help="the played pool (else $MTG_SKILLS_PLAYED_POOL)")
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="slice-kit", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("card", help="a card's text, every family's number, its links")
+    p.add_argument("src", help="a worktree directory or a commit")
+    p.add_argument("names", nargs="+")
+    p.add_argument("--board", default="limited")
+    p.add_argument("--family")
+    _common(p)
+    p.set_defaults(func=cmd_card)
+
+    p = sub.add_parser(
+        "sample", help="played cards drawn by play weight, shown as `card` does"
+    )
+    p.add_argument("src")
+    p.add_argument("--word")
+    p.add_argument("--family")
+    p.add_argument("--n", type=int, default=8)
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--board", default="limited")
+    p.add_argument("--baseline")
+    _common(p, pool=True)
+    p.set_defaults(func=cmd_sample)
+
+    p = sub.add_parser(
+        "values", help="every family's figures for the whole pool, cached"
+    )
+    p.add_argument("src")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--played", action="store_true")
+    g.add_argument("--all", action="store_true")
+    p.add_argument("--out")
+    p.add_argument("--limit", type=int)
+    _common(p, pool=True)
+    p.set_defaults(func=cmd_values)
+
+    p = sub.add_parser("census", help="what moved between two trees (or two dumps)")
+    p.add_argument("a")
+    p.add_argument("b")
+    p.add_argument("--dumps", action="store_true", help="A and B are proof-kit dumps")
+    p.add_argument("--family")
+    p.add_argument("--board")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--played", action="store_true")
+    g.add_argument("--all", action="store_true")
+    p.add_argument("--top", type=int)
+    p.add_argument("--seed", type=int, default=1)
+    _common(p, pool=True)
+    p.set_defaults(func=cmd_census)
+
+    p = sub.add_parser("mutate", help="does a test catch this change?")
+    p.add_argument("src")
+    p.add_argument("--patch")
+    p.add_argument("--sed")
+    p.add_argument("--file")
+    p.add_argument("--tests", required=True)
+    _common(p)
+    p.set_defaults(func=cmd_mutate)
+
+    p = sub.add_parser(
+        "repin", help="bring failing test values up to date, keeping each form"
+    )
+    p.add_argument("worktree")
+    p.add_argument("--marker", required=True)
+    p.add_argument("--only", action="append", default=[])
+    p.add_argument("--files-from")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--rounds", type=int, default=1)
+    p.add_argument("--table")
+    _common(p)
+    p.set_defaults(func=cmd_repin)
+
+    p = sub.add_parser("tune-diff", help="the tuner's swaps on ONE deck at two commits")
+    p.add_argument("a")
+    p.add_argument("b")
+    p.add_argument("deck")
+    p.add_argument("--format")
+    p.add_argument("--medium", choices=["paper", "digital"])
+    p.add_argument("--budget", type=int)
+    p.add_argument("--out")
+    p.add_argument("--wait", type=float, default=0)
+    p.add_argument(
+        "--scoring-root", help="precon-score's root (else $MTG_SKILLS_PRECON_SCORE_DIR)"
+    )
+    _common(p)
+    p.set_defaults(func=cmd_tune_diff)
+
+    p = sub.add_parser(
+        "rebase", help="replay a slice on main (backlog conflicts keep both sides)"
+    )
+    p.add_argument("worktree")
+    p.add_argument("pattern", nargs="?", default="")
+    p.add_argument("--no-checks", action="store_true")
+    p.set_defaults(func=cmd_rebase)
+
+    p = sub.add_parser(
+        "keep-both", help="resolve every conflict block of a file keeping both sides"
+    )
+    p.add_argument("file")
+    p.set_defaults(func=cmd_keep_both)
+
+    p = sub.add_parser(
+        "measure", help="the scaffold a replay-data measurement starts from"
+    )
+    ms = p.add_subparsers(dest="what", required=True)
+    q = ms.add_parser("template")
+    q.add_argument("out")
+    q = ms.add_parser("twice")
+    q.add_argument("script")
+    q.add_argument("--sets", required=True)
+    q.add_argument("--memory", default="1500MB")
+    _common(q)
+    q = ms.add_parser("compare")
+    q.add_argument("old")
+    q.add_argument("new")
+    q.add_argument("--rtol", type=float, default=1e-9)
+    q.add_argument("--ignore", nargs="*", default=[])
+    q = ms.add_parser("lint-sql")
+    q.add_argument("script")
+    p.set_defaults(func=cmd_measure)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parser().parse_args(argv)
+    try:
+        code = args.func(args)
+    except KitError as exc:
+        print(exc, file=sys.stderr)
+        code = 2
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

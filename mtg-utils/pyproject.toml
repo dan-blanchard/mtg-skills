@@ -39,6 +39,7 @@ bump-phase-pin = "mtg_utils.phase_bump:main"
 arena-crosscheck = "mtg_utils.arena_crosscheck:main"
 arena-log-export = "mtg_utils.arena_log_export:main"
 proof-kit = "mtg_utils.proof_kit:main"
+slice-kit = "mtg_utils.slice_kit:main"
 precon-score = "mtg_utils.precon_score:main"
 build-deck = "mtg_utils.build_deck:main"
 price-check = "mtg_utils.price_check:main"
@@ -162,6 +163,25 @@ ignore = [
 "src/mtg_utils/_proof_kit/{verdict,cmp}.py" = [
     "ANN", "B905", "E501", "E741", "FURB171", "N806", "PLW2901", "PTH", "SIM115",
 ]
+# The slice kit (ADR-0074): its probes, DuckDB scripts, measurement scaffold, pre-review,
+# repin and tune-diff are the working scripts it replaces, moved with their statements as
+# they were (a reviewer diffs them against the scripts every slice used). Style rules that
+# would rewrite their statements are off there; every other rule and the formatter hold.
+# The kit's own modules take only the line-length exemption its docstrings need.
+"src/mtg_utils/_slice_kit/{probes,duck,measure}/*.py" = [
+    "ANN", "ARG001", "B007", "B023", "B905", "BLE001", "C408", "C416", "E401", "E402", "E501",
+    "E731", "E741", "F541", "FBT002", "FURB167", "N803", "N806", "N818", "PIE808", "PLW0108",
+    "PLW0603", "PLW1510", "PTH", "RUF005", "RUF012", "RUF021", "RUF034", "RUF059", "SIM105",
+    "SIM114", "SIM115", "SLF001", "TRY301",
+]
+"src/mtg_utils/_slice_kit/{prereview,repin,tune_diff}.py" = [
+    "ANN", "ARG001", "B007", "B023", "B905", "BLE001", "C408", "C416", "E401", "E402", "E501",
+    "E731", "E741", "F541", "FBT002", "FURB167", "N803", "N806", "N818", "PIE808", "PLW0108",
+    "PLW0603", "PLW1510", "PTH", "RUF005", "RUF012", "RUF021", "RUF034", "RUF059", "SIM105",
+    "SIM114", "SIM115", "SLF001", "TRY301", "DTZ", "S",
+]
+"src/mtg_utils/slice_kit.py" = ["E501"]
+"src/mtg_utils/_slice_kit/*.py" = ["E501"]
 "src/mtg_utils/_card_ir/mirror/generated/*.py" = [
     "N801",    # class name CapWords — generated S_<ckey>/T_<ckey>__<tag> names
     #            encode (content_key, tag) VERBATIM, and that is load-bearing:
@@ -203,4 +223,9 @@ exclude = [
     "!src/mtg_utils/_proof_kit/workers/_kit_guard.py",
     "!src/mtg_utils/_proof_kit/workers/__init__.py",
     "src/mtg_utils/_proof_kit/duck/",
+    # the slice kit's probes run a TARGET tree's code, its DuckDB scripts and measurement
+    # scaffold need duckdb / the private replay module (ADR-0074)
+    "src/mtg_utils/_slice_kit/probes/*.py",
+    "src/mtg_utils/_slice_kit/duck/",
+    "src/mtg_utils/_slice_kit/measure/",
 ]
