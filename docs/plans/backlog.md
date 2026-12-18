@@ -69,15 +69,24 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `ParentTarget`: a `misparsed_shapes` row), Bristly Bill, Spine Sower's doubling on each
   creature you control read as one creature; LEFT OUT: Broadcast Takeover's haste on
   artifacts reads "lands on no creature" (`reads.filter_can_name_creature`).
+- **The protection number for a body's own keyword: what slice P1 left** (ADR-0070's
+  amendment of that title). Unsized, with their words (links / cards / nonland play weight):
+  ward or a becomes-target counter 124 / 123 / 1.066% (waits for ward's own re-reading of
+  M-P1's ward row, provisional and grain-sensitive, 0.075 to 0.173); a noncreature's protected
+  stay 19 / 19 / 0.969% (needs M-P1's noncreature population as shares); protection or
+  hexproof from a quality 55 / 43 / 0.349% (needs the cause colours by cell; M-P1's
+  `cause_colors_top` is pooled); an unread body 31 / 31 / 0.223%; a conditional self-grant
+  31 / 29 / 0.207%; a face reached by transforming 9 / 9 / 0.116%. The shares by mana value
+  band exist for cards only (`shares_by_mv`, no split, thin cells missing): a later reading.
+  Your own targeting blocked by shroud is unpriced (`SHROUD_COST`).
+
 - **The protection links: what slice P0 left (ADR-0070's amendment "the protection
   links").** `links.protection.card_protection_links` gives the facts, read by nothing but
-  the coverage rows and the readout (no figure). Next: M-P1 (how a creature's stay ends by
-  cause, ward's paid share inside it) then P1 (lasting protection of the card's own body),
+  the coverage rows and the readout (no figure). Next (P1 numbers a body's own lasting keyword: the entry below):
   P2 (grants), P3 (one-shots, after M-P3), P4 (can't be countered, after M-U). Left: the
   protection keywords a boost grants are routed here from the boosts family (its slice is
   in review on another branch; nothing of it is on this base): a test there must pin that
-  each (card, unit, keyword) is priced by one family; the redirected removal (decision
-  38); perpetual protection (no read); a prevention shield of the card itself typed as a
+  each (card, unit, keyword) is priced by one family; perpetual protection (no read); a prevention shield of the card itself typed as a
   replacement (Cho-Manno) is not in the self arm; a "you cast" caster property reads as
   everyone's (Domri, Anarch of Bolas's "creature spells you cast this turn"); 8 links sit
   on a unit holding a parked clause (word "parked clause"), and 3 census cards build no
