@@ -37,9 +37,8 @@ def _lists(tmp_path: Path) -> Path:
             p = d / f"{group}-{i}.json"
             fmt = "competitive_brawl" if group == "competitive_brawl" else "brawl"
             p.write_text(json.dumps({"format": fmt, "cards": [], "commanders": []}))
-            if group != "own":
-                digest = hashlib.sha256(p.read_bytes()).hexdigest()
-                sums.append(f"{digest}  {p.relative_to(folder)}")
+            digest = hashlib.sha256(p.read_bytes()).hexdigest()
+            sums.append(f"{digest}  {p.relative_to(folder)}")
     (folder / "SHA256SUMS").write_text("\n".join(sums) + "\n")
     return folder
 
@@ -135,6 +134,28 @@ def test_brawl_set_refuses_a_sum_that_does_not_match(tmp_path):
     said: list[str] = []
     assert kit_brawl.build(root, folder, _legal, say=said.append) == 2
     assert "SHA256SUMS does not match" in said[-1]
+    assert not root.exists()
+
+
+def test_brawl_set_refuses_a_list_the_sums_do_not_name_and_copies_nothing(tmp_path):
+    folder, root = _lists(tmp_path), tmp_path / "score"
+    (folder / "own" / "extra-deck.json").write_text(
+        json.dumps({"format": "brawl", "cards": [], "commanders": []})
+    )
+    said: list[str] = []
+    assert kit_brawl.build(root, folder, _legal, say=said.append) == 2
+    assert "own/extra-deck.json is not in SHA256SUMS" in said[-1]
+    assert "5 files found, 4 lines" in said[-1]
+    assert not root.exists()
+
+
+def test_brawl_set_names_the_file_whose_digest_differs_and_counts(tmp_path):
+    folder, root = _lists(tmp_path), tmp_path / "score"
+    (folder / "own" / "own-0.json").write_text(json.dumps({"format": "brawl", "x": 1}))
+    said: list[str] = []
+    assert kit_brawl.build(root, folder, _legal, say=said.append) == 2
+    assert "does not match own/own-0.json" in said[-1]
+    assert "4 files found, 4 lines" in said[-1]
     assert not root.exists()
 
 

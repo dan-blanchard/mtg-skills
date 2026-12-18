@@ -51,18 +51,32 @@ def _sources(folder: Path) -> list[tuple[str, Path]]:
     return found
 
 
-def _check_sums(folder: Path) -> str:
-    """The digest of the folder's ``SHA256SUMS``; every line must match its file."""
+def _check_sums(folder: Path, sources: list[tuple[str, Path]]) -> str:
+    """The digest of the folder's ``SHA256SUMS``. Every line must match its file, and
+    every list found must be named by a line: a list the sums do not name is refused
+    (never copied unverified); the message counts files found against lines."""
     sums = folder / "SHA256SUMS"
     if not sums.is_file():
         raise BrawlSetError(f"{folder} has no SHA256SUMS")
+    named: dict[str, str] = {}
     for line in sums.read_text().splitlines():
-        if not line.strip():
-            continue
-        digest, _, rel = line.partition("  ")
-        f = folder / rel.strip()
+        if line.strip():
+            digest, _, rel = line.partition("  ")
+            named[rel.strip()] = digest
+    count = f"{len(sources)} files found, {len(named)} lines in SHA256SUMS"
+    unnamed = [
+        str(p.relative_to(folder))
+        for _g, p in sources
+        if str(p.relative_to(folder)) not in named
+    ]
+    if unnamed:
+        raise BrawlSetError(
+            "\n".join(f"{rel} is not in SHA256SUMS" for rel in unnamed) + f"\n({count})"
+        )
+    for rel, digest in named.items():
+        f = folder / rel
         if not f.is_file() or _sha(f) != digest:
-            raise BrawlSetError(f"SHA256SUMS does not match {rel.strip()}")
+            raise BrawlSetError(f"SHA256SUMS does not match {rel} ({count})")
     return _sha(sums)
 
 
@@ -83,7 +97,7 @@ def _prepare(
     sources = _sources(folder)
     if not sources:
         raise BrawlSetError(f"{folder} holds no lists (own/*.json, lists/<format>/)")
-    digest = _check_sums(folder)
+    digest = _check_sums(folder, sources)
     stems = [p.stem for _g, p in sources]
     if len(set(stems)) != len(stems):
         raise BrawlSetError("two lists share a name")
