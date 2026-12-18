@@ -1441,7 +1441,8 @@ def test_no_production_module_imports_the_kit():
         p.relative_to(src).as_posix()
         for p in src.rglob("*.py")
         if "_proof_kit" not in p.parts
-        and p.name not in ("proof_kit.py", "precon_score.py")
+        and "_slice_kit" not in p.parts  # the second developer command reads the kit
+        and p.name not in ("proof_kit.py", "precon_score.py", "slice_kit.py")
         and "_proof_kit" in p.read_text(errors="replace")
     ]
     assert users == []

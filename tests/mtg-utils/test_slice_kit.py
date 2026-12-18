@@ -1,0 +1,1107 @@
+"""``slice-kit`` (ADR-0074): the everyday tools of a slice, in the proof kit's test style.
+
+No network, no real cache, no card data: tmp roots, tiny fake repos made here (``git init``
+in tmp), fake values files, a fake transcript, a fake gate JSON. The probes that need real
+card data and the private pool (``card``, ``values``, ``sample``, ``tune-diff``,
+``measure template``) get an argument-and-refusal test only. Tests that need duckdb skip
+without it (it is not this package's dependency; ``uv run --with duckdb --with pyarrow
+--with polars pytest`` includes them), as the proof kit's do.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from mtg_utils import slice_kit
+from mtg_utils._slice_kit import (
+    card,
+    census,
+    declaration,
+    duckrun,
+    isolation,
+    mergetext,
+    mutate,
+    pool,
+    rebase,
+    repin,
+    roots,
+    tokens,
+    tune_diff,
+    values,
+)
+from mtg_utils._slice_kit.measure import compare, lint_sql, scaffold
+from mtg_utils._slice_kit.roots import KitError
+
+REPO = Path(__file__).resolve().parents[2]
+HAS_DUCKDB = importlib.util.find_spec("duckdb") is not None
+needs_duckdb = pytest.mark.skipif(
+    not HAS_DUCKDB,
+    reason="duckdb is not this package's dependency (ADR-0072/0074); run with "
+    "`uv run --with duckdb --with pyarrow --with polars pytest` to include this test",
+)
+
+
+@pytest.fixture(autouse=True)
+def _own_pytest(monkeypatch):
+    """The scratch copies' tests run under this interpreter, not under ``uv run``."""
+    monkeypatch.setattr(isolation, "PYTEST_OVERRIDE", [sys.executable, "-m", "pytest"])
+    monkeypatch.setattr(duckrun, "OVERRIDE", [sys.executable])
+    for var in (
+        roots.ROOT_ENV,
+        roots.POOL_ENV,
+        roots.FACTS_ENV,
+        roots.TIDY_ENV,
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+
+def git(cwd: Path, *args: str) -> str:
+    r = subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "-C",
+            str(cwd),
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return r.stdout.strip()
+
+
+def write(root: Path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+
+
+def make_repo(path: Path, files: dict[str, str]) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    git(path, "init", "-q", "-b", "main")
+    return commit(path, files, "base")
+
+
+def commit(path: Path, files: dict[str, str], msg: str) -> Path:
+    write(path, files)
+    git(path, "add", "-A")
+    git(path, "commit", "-q", "-m", msg)
+    return path
+
+
+def sha(path: Path, rev: str = "HEAD") -> str:
+    return git(path, "rev-parse", rev)
+
+
+# ------------------------------------------------------------------ roots and refusals
+def test_the_work_root_is_refused_unset_in_a_worktree_and_in_the_real_cache(
+    tmp_path, monkeypatch
+):
+    with pytest.raises(KitError, match=roots.ROOT_ENV):
+        roots.slice_kit_root(None)
+    repo = make_repo(tmp_path / "repo", {"a.txt": "x"})
+    with pytest.raises(KitError, match="git worktree"):
+        roots.slice_kit_root(repo / "work")
+    home = tmp_path / "home"
+    (home / ".cache" / "mtg-skills").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    with pytest.raises(KitError, match="REFUSED"):
+        roots.slice_kit_root(home / ".cache" / "mtg-skills" / "slice-kit")
+    with pytest.raises(KitError, match="REFUSED"):
+        roots.slice_kit_root(home)  # a root that HOLDS the real cache
+    good = tmp_path / "elsewhere" / "root"
+    assert roots.slice_kit_root(good) == good.resolve()
+    monkeypatch.setenv(roots.ROOT_ENV, str(good))
+    assert roots.slice_kit_root(None) == good.resolve()
+
+
+def test_each_private_path_names_its_variable_when_missing(tmp_path, monkeypatch):
+    with pytest.raises(KitError, match=roots.POOL_ENV):
+        roots.played_pool(None)
+    with pytest.raises(KitError, match="not a file"):
+        roots.played_pool(tmp_path / "nope.parquet")
+    with pytest.raises(KitError, match=roots.FACTS_ENV):
+        roots.replay_facts()
+    with pytest.raises(KitError, match=roots.TIDY_ENV):
+        roots.replay_tidy()
+    (tmp_path / "tidy").mkdir()
+    monkeypatch.setenv(roots.TIDY_ENV, str(tmp_path / "tidy"))
+    with pytest.raises(KitError, match=r"replay_tidy\.py"):
+        roots.replay_tidy()
+
+
+def test_the_command_says_which_variable_is_missing_in_one_line(capsys):
+    with pytest.raises(SystemExit) as exc:
+        slice_kit.main(["card", "HEAD", "Fictional Card"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err.strip()
+    assert err.count("\n") == 0
+    assert roots.ROOT_ENV in err
+
+
+def test_card_values_and_sample_check_their_arguments_before_any_run(
+    tmp_path, monkeypatch, capsys
+):
+    root = tmp_path / "root"
+    monkeypatch.setenv(roots.ROOT_ENV, str(root))
+    # no played pool: a one-line refusal naming the variable
+    for argv in (
+        ["values", "HEAD"],
+        ["sample", "HEAD", "--word", "partly"],
+    ):
+        with pytest.raises(SystemExit) as exc:
+            slice_kit.main(argv)
+        assert exc.value.code == 2
+        assert roots.POOL_ENV in capsys.readouterr().err
+    pool_csv = tmp_path / "pool.csv"
+    pool_csv.write_text("name,play_weight\nFictional Card,0.5\n")
+    monkeypatch.setenv(roots.POOL_ENV, str(pool_csv))
+    # sample needs a word or a family, and a finished baseline
+    with pytest.raises(KitError, match="--word or --family"):
+        card.sample(
+            root,
+            REPO,
+            "HEAD",
+            pool_file=pool_csv,
+            baseline=tmp_path,
+            word=None,
+            family=None,
+            n=1,
+            seed=1,
+            board="limited",
+        )
+    with pytest.raises(KitError, match="no finished baseline"):
+        card.newest_baseline(tmp_path / "baselines")
+    done = tmp_path / "baselines" / "old"
+    done.mkdir(parents=True)
+    (done / "DONE").write_text("")
+    with pytest.raises(KitError, match="no finished baseline"):
+        card.newest_baseline(tmp_path / "baselines")  # DONE but no coverage rows
+    (done / "coverage.jsonl.gz").write_bytes(b"")
+    assert card.newest_baseline(tmp_path / "baselines") == done
+    # a worktree with uncommitted edits in mtg-utils/src is refused by values
+    wt = make_repo(tmp_path / "wt", {"mtg-utils/src/m.py": "x = 1\n"})
+    (wt / "mtg-utils/src/m.py").write_text("x = 2\n")
+    with pytest.raises(KitError, match="uncommitted edits"):
+        values.build(root, REPO, str(wt), pool_file=pool_csv)
+    assert pool.weights(pool_csv) == {"Fictional Card": 0.5}
+
+
+def test_the_parser_takes_every_subcommand_it_documents():
+    p = slice_kit.parser()
+    for argv in (
+        ["init", "n", "--base", "b", "--outputs", "o"],
+        ["card", "HEAD", "A", "B", "--board", "brawl", "--family", "boost"],
+        ["sample", "HEAD", "--family", "boost", "--n", "3", "--seed", "9"],
+        ["values", "HEAD", "--all", "--limit", "5"],
+        ["census", "A", "B", "--family", "boost", "--played"],
+        ["census", "--dumps", "A", "B", "--played"],
+        ["mutate", "HEAD", "--sed", "s/a/b/", "--file", "f", "--tests", "-k x"],
+        ["pre-review", "HEAD", "BASE", "--slice", "s.toml", "--sample", "5"],
+        ["repin", "wt", "--marker", "m", "--only", "t.py", "--dry-run"],
+        ["tune-diff", "A", "B", "deck.json", "--medium", "paper", "--budget", "50"],
+        ["rebase", "wt", "pat", "--no-checks"],
+        ["keep-both", "f"],
+        ["tokens", "dir", "--slice", "s", "--log", "t.tsv"],
+        ["merge-text", "g.json", "s.toml", "--date", "2026-12-18"],
+        ["measure", "template", "o.py"],
+        ["measure", "twice", "s.py", "--sets", "A,B"],
+        ["measure", "compare", "a.json", "b.json", "--ignore", "k"],
+        ["measure", "lint-sql", "s.py"],
+    ):
+        assert p.parse_args(argv).func is not None, argv
+
+
+def test_tune_diff_refuses_without_the_scoring_cache_or_a_commit(tmp_path):
+    scoring = tmp_path / "scoring"
+    scoring.mkdir()
+    deck = tmp_path / "deck.json"
+    deck.write_text("{}")
+    with pytest.raises(SystemExit, match="no private cache"):
+        tune_diff.tune_diff(
+            REPO,
+            tmp_path / "root",
+            "HEAD",
+            "HEAD",
+            str(deck),
+            scoring_root=str(scoring),
+        )
+
+
+def test_measure_template_is_copied_once_and_imports_the_scaffold_from_the_checkout(
+    tmp_path, capsys
+):
+    out = tmp_path / "m.py"
+    with pytest.raises(SystemExit) as first:
+        slice_kit.main(["measure", "template", str(out)])
+    assert first.value.code == 0
+    text = out.read_text()
+    assert "from mtg_utils._slice_kit.measure import scaffold as sc" in text
+    assert "sys.path.insert" not in text
+    assert "/Users/" not in text
+    assert text.startswith("# /// script")
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as again:  # never overwrites
+        slice_kit.main(["measure", "template", str(out)])
+    assert again.value.code == 2
+    assert "REFUSED" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------ isolation
+def test_a_probe_runs_in_a_closed_environment_on_a_scratch_copy(tmp_path):
+    repo = make_repo(tmp_path / "repo", {"mtg-utils/src/m.py": "x = 1\n"})
+    root = tmp_path / "root"
+    with isolation.tree(repo, "HEAD", root) as t:
+        assert (t / "mtg-utils/src/m.py").read_text() == "x = 1\n"
+        assert t.parent == root / "scratch"
+        kept = t
+    assert not kept.exists()
+    with isolation.empty_home(root) as home:
+        e = isolation.env(home, home / "cache", source=kept, probe=True)
+    assert e["HOME"] == str(home)
+    assert e["MTG_SKILLS_CACHE_DIR"] == str(home / "cache")
+    assert e["HTTPS_PROXY"].endswith(":9")
+    assert e["http_proxy"].endswith(":9")
+    assert e["PYTHONPATH"] == str(kept / "mtg-utils/src")
+    assert e["MTG_SKILLS_TREE_STORE"] == "none"
+    assert e["UV_CACHE_DIR"] == isolation.uv_cache()
+    with pytest.raises(KitError), isolation.tree(repo, "no-such-rev", root):
+        pass
+
+
+# ------------------------------------------------------------------ declaration
+def test_the_declaration_is_written_once_and_read_back(tmp_path):
+    path = declaration.init("fictional-slice", "abc1234", tmp_path / "out")
+    assert path.read_text().startswith("# The slice's declaration")
+    with pytest.raises(KitError, match="written once"):
+        declaration.init("fictional-slice", "abc1234", tmp_path / "out")
+    d = declaration.load(path)
+    assert (d.name, d.base, d.moves, d.scored) == (
+        "fictional-slice",
+        "abc1234",
+        (),
+        False,
+    )
+    assert d.budgets == {"plan": 20, "build": 8, "review": 15, "fix": 8, "tool": 5}
+    assert not d.declares("protection", "limited")  # empty means none
+
+
+def test_a_declaration_names_families_and_boards_it_moves(tmp_path):
+    p = tmp_path / "s.toml"
+    p.write_text(
+        'name = "s"\nbase = "b"\nmoves = ["boost", "protection/limited"]\n'
+        "scored = true\n[budgets]\nreview = 12\n"
+    )
+    d = declaration.load(p)
+    assert d.scored
+    assert d.budgets["review"] == 12
+    assert d.budgets["plan"] == 20
+    assert d.declares("boosts", "commander")  # a name part, any board
+    assert d.declares("protection", "limited")
+    assert not d.declares("protection", "brawl")
+    assert not d.declares("life", "limited")
+
+
+@pytest.mark.parametrize(
+    ("text", "why"),
+    [
+        ('name = "s"\n', "base"),
+        ('name = "s"\nbase = "b"\nbogus = 1\n', "unknown key"),
+        ('name = "s"\nbase = "b"\nmoves = "x"\n', "list of strings"),
+        ('name = "s"\nbase = "b"\nscored = 1\n', "true or false"),
+        ('name = "s"\nbase = "b"\n[budgets]\nreviewer = 3\n', "budgets"),
+        ('name = "s"\nbase = "b"\n[budgets]\nplan = -1\n', "positive"),
+        ("name = ", "not valid TOML"),
+    ],
+)
+def test_a_bad_declaration_is_refused(tmp_path, text, why):
+    p = tmp_path / "s.toml"
+    p.write_text(text)
+    with pytest.raises(KitError, match=why):
+        declaration.load(p)
+
+
+# ------------------------------------------------------------------ keep-both and rebase
+def test_keep_both_keeps_every_side_of_every_block():
+    text = (
+        "top\n<<<<<<< HEAD\n- ours one\n=======\n- theirs one\n>>>>>>> abc (msg)\n"
+        "middle\n<<<<<<< HEAD\n- ours two\n=======\n- theirs two\n>>>>>>> abc (msg)\nend\n"
+    )
+    new, n = rebase.keep_both(text)
+    assert n == 2
+    assert (
+        new == "top\n- ours one\n- theirs one\nmiddle\n- ours two\n- theirs two\nend\n"
+    )
+    assert rebase.keep_both("no conflict\n") == ("no conflict\n", 0)
+
+
+BACKLOG = "# Backlog\n\n## Open\n\n- **first** entry\n"
+
+
+def test_a_backlog_only_conflict_keeps_both_entries_and_other_conflicts_stop(tmp_path):
+    repo = make_repo(
+        tmp_path / "repo",
+        {"docs/plans/backlog.md": BACKLOG, "other.txt": "one\n"},
+    )
+    git(repo, "checkout", "-q", "-b", "slice")
+    commit(repo, {"docs/plans/backlog.md": BACKLOG + "- **slice** entry\n"}, "slice")
+    git(repo, "checkout", "-q", "main")
+    commit(
+        repo, {"docs/plans/backlog.md": BACKLOG + "- **main** entry\n"}, "main moved"
+    )
+    git(repo, "checkout", "-q", "slice")
+    said: list[str] = []
+    assert rebase.rebase(str(repo), checks=False, say=said.append) == 0
+    text = (repo / "docs/plans/backlog.md").read_text()
+    assert "- **slice** entry" in text
+    assert "- **main** entry" in text
+    assert "<<<<" not in text
+    assert any("backlog conflict" in s for s in said)
+    assert any(s.startswith("on main's tip") for s in said)
+    assert sha(repo, "main") == git(repo, "merge-base", "HEAD", "main")
+
+    # a conflict in another file stops with the list
+    repo2 = make_repo(tmp_path / "repo2", {"other.txt": "one\n"})
+    git(repo2, "checkout", "-q", "-b", "slice")
+    commit(repo2, {"other.txt": "slice\n"}, "slice")
+    git(repo2, "checkout", "-q", "main")
+    commit(repo2, {"other.txt": "main\n"}, "main moved")
+    git(repo2, "checkout", "-q", "slice")
+    said = []
+    assert rebase.rebase(str(repo2), checks=False, say=said.append) == 3
+    assert any("conflicts beyond the backlog" in s for s in said)
+    assert any("other.txt" in s for s in said)
+    git(repo2, "rebase", "--abort")
+
+
+def test_a_dirty_worktree_is_not_rebased(tmp_path):
+    repo = make_repo(tmp_path / "repo", {"a.txt": "a\n"})
+    (repo / "a.txt").write_text("changed\n")
+    said: list[str] = []
+    assert rebase.rebase(str(repo), checks=False, say=said.append) == 2
+    assert said == ["worktree not clean: stop"]
+
+
+# ------------------------------------------------------------------ mutate
+TINY_SRC = "def f():\n    return 1\n\n\ndef unused():\n    return 5\n"
+TINY_TEST = (
+    "from tiny import f\n\n\ndef test_f():\n    assert f() == 1\n\n\n"
+    "def test_other():\n    assert True\n"
+)
+TINY = {
+    "mtg-utils/src/tiny.py": TINY_SRC,
+    "tests/mtg-utils/test_tiny.py": TINY_TEST,
+    "tests/conftest.py": "",
+    "tests/fixtures/x.json": "{}",
+}
+
+
+def test_a_mutation_a_test_catches_fails_and_one_it_misses_survives(tmp_path):
+    repo = make_repo(tmp_path / "repo", TINY)
+    root = tmp_path / "root"
+    said: list[str] = []
+    kw = {"say": said.append}
+    rc = mutate.mutate(
+        root,
+        REPO,
+        str(repo),
+        tests="test_tiny.py",
+        sed="s/return 1/return 2/",
+        file="mtg-utils/src/tiny.py",
+        **kw,
+    )
+    assert rc == 0
+    assert "FAILED: tests/mtg-utils/test_tiny.py::test_f" in said
+    assert not any("SURVIVED" in s for s in said)
+    said.clear()
+    mutate.mutate(
+        root,
+        REPO,
+        str(repo),
+        tests="test_tiny.py",
+        sed="s/return 5/return 6/",
+        file="mtg-utils/src/tiny.py",
+        **kw,
+    )
+    assert "SURVIVED: no test failed" in said
+    assert not any(s.startswith("FAILED") for s in said)
+    assert not (root / "scratch").exists() or not list((root / "scratch").iterdir())
+
+
+def test_a_test_failing_unmutated_is_marked_and_a_bad_request_is_refused(tmp_path):
+    broken = dict(TINY)
+    broken["tests/mtg-utils/test_tiny.py"] = TINY_TEST.replace("f() == 1", "f() == 99")
+    repo = make_repo(tmp_path / "repo", broken)
+    root = tmp_path / "root"
+    said: list[str] = []
+    mutate.mutate(
+        root,
+        REPO,
+        str(repo),
+        tests="-k test_f",
+        sed="s/return 1/return 2/",
+        file="mtg-utils/src/tiny.py",
+        say=said.append,
+    )
+    assert any(s.startswith("FAILED (also fails unmutated)") for s in said)
+    for kwargs in (
+        {"tests": ""},
+        {"tests": "test_tiny.py"},  # no change given
+        {"tests": "test_tiny.py", "sed": "s/zzz/y/", "file": "mtg-utils/src/tiny.py"},
+        {"tests": "test_tiny.py", "sed": "s/a/b/", "file": "mtg-utils/src/missing.py"},
+    ):
+        said.clear()
+        assert mutate.mutate(root, REPO, str(repo), say=said.append, **kwargs) == 2
+        assert said
+
+
+# ------------------------------------------------------------------ repin
+REPIN_TESTS = """
+import pytest
+
+
+def value():
+    return 3.14159265
+
+
+def count():
+    return 7
+
+
+def scale(k):
+    return {1: 1.0, 2: 4.0}[k]
+
+
+def test_approx():
+    assert value() == pytest.approx(3.1, rel=1e-3)
+
+
+def test_exact():
+    assert count() == 5
+
+
+def test_range():
+    assert 1.0 <= value() <= 2.0
+
+
+def test_centred():
+    assert 1.0 - 0.25 <= value() <= 1.0 + 0.25
+
+
+@pytest.mark.parametrize(("n", "want"), [(1, 10.0), (2, 20.0)])
+def test_rows(n, want):
+    assert value() * n == pytest.approx(want, rel=1e-6)
+
+
+@pytest.mark.parametrize(("want", "k"), [(1.0, 1), (1.0, 2)])
+def test_shared_with_a_passing_case(want, k):
+    assert scale(k) == pytest.approx(want)
+
+
+def test_computed():
+    assert value() == pytest.approx(2.0 * 1.5, rel=1e-6)
+
+
+def _check():
+    assert value() == 99.0
+
+
+def test_helper():
+    _check()
+
+
+def test_passes():
+    assert count() == 7
+"""
+
+
+def test_repin_rewrites_each_form_it_knows_and_lists_the_rest(tmp_path):
+    wt = tmp_path / "wt"
+    write(wt, {"mtg-utils/README": "", "tests/mtg-utils/test_vals.py": REPIN_TESTS})
+    table = tmp_path / "t.tsv"
+    said: list[str] = []
+    rc = repin.repin(
+        REPO,
+        str(wt),
+        "repinned: board input moved",
+        only=("test_vals.py",),
+        table=str(table),
+        say=said.append,
+    )
+    assert rc == 0
+    new = (wt / "tests/mtg-utils/test_vals.py").read_text()
+    # approx keeps its tolerance and gets enough digits
+    assert "pytest.approx(3.1416, rel=1e-3)  # repinned: board input moved" in new
+    # an exact pin stays exact
+    assert "assert count() == 7  # repinned: board input moved" in new
+    # a two-sided range keeps its relative width (here 2x) around the new value
+    m = re.search(r"assert ([\d.]+) <= value\(\) <= ([\d.]+)  # repinned", new)
+    assert m
+    lo, hi = float(m.group(1)), float(m.group(2))
+    assert lo <= 3.14159265 <= hi
+    assert hi / lo == pytest.approx(2.0, rel=1e-2)
+    # a centred range keeps its width
+    m = re.search(r"assert ([\d.]+) - 0\.25 <= value\(\) <= ([\d.]+) \+ 0\.25", new)
+    assert m
+    assert float(m.group(1)) == pytest.approx(3.14, abs=0.01)
+    # parametrize rows: each row's own literal, in place
+    assert re.search(r"\[\(1, 3\.14[\d]*\), \(2, 6\.28[\d]*\)\]", new)
+    rows = table.read_text().splitlines()
+    assert rows[0].split("\t")[:4] == ["file", "test", "line", "form"]
+    forms = {r.split("\t")[3] for r in rows[1:] if not r.startswith("LISTED")}
+    assert forms == {"approx", "exact", "range", "centred"}
+    listed = {
+        r.split("\t")[1]: r.split("\t")[-1] for r in rows if r.startswith("LISTED")
+    }
+    assert set(listed) == {
+        "test_shared_with_a_passing_case[1.0-2]",
+        "test_computed",
+        "test_helper",
+    }
+    assert "shared" in listed["test_shared_with_a_passing_case[1.0-2]"]
+    assert "expression" in listed["test_computed"]
+    assert "helper" in listed["test_helper"]
+    # the listed tests and the passing one are untouched
+    assert "(1.0, 1), (1.0, 2)" in new
+    assert "== 99.0" in new
+    assert "2.0 * 1.5" in new
+
+
+def test_repin_dry_run_writes_no_test_file(tmp_path):
+    wt = tmp_path / "wt"
+    write(wt, {"mtg-utils/README": "", "tests/mtg-utils/test_vals.py": REPIN_TESTS})
+    repin.repin(
+        REPO,
+        str(wt),
+        "m",
+        only=("test_vals.py",),
+        dry_run=True,
+        table=str(tmp_path / "t.tsv"),
+        say=lambda _m: None,
+    )
+    assert (wt / "tests/mtg-utils/test_vals.py").read_text() == REPIN_TESTS
+
+
+# ------------------------------------------------------------------ tokens
+def transcript(
+    path: Path, first: str, usages: list[tuple[str, int, int, int, int]]
+) -> None:
+    lines = [{"type": "user", "message": {"content": first}}]
+    for i, (model, inp, cread, cwrite, out) in enumerate(usages):
+        lines.append(
+            {
+                "type": "assistant",
+                "message": {
+                    "id": f"m{i}",
+                    "model": model,
+                    "usage": {
+                        "input_tokens": inp,
+                        "cache_read_input_tokens": cread,
+                        "cache_creation_input_tokens": cwrite,
+                        "output_tokens": out,
+                    },
+                },
+            }
+        )
+        lines.append(lines[-1])  # a streamed message repeated: counted once
+    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+
+
+def fake_tasks(tmp_path: Path) -> Path:
+    tasks = tmp_path / "tasks"
+    tasks.mkdir()
+    transcript(
+        tasks / "a111111111.output",
+        "SLICE: demo  ROLE: build\nBuild it.",
+        [
+            ("claude-sonnet-5-5", 10, 0, 5_000_000, 100),
+            ("claude-sonnet-5-5", 10, 4_000_000, 0, 200),
+        ],
+    )
+    transcript(
+        tasks / "a222222222.output",
+        "SLICE: demo  ROLE: review\nReview it.",
+        [("claude-opus-4-7", 5, 1_000_000, 0, 50)],
+    )
+    transcript(
+        tasks / "a333333333.output",
+        "SLICE: other  ROLE: build\nElse.",
+        [("claude-sonnet-5-5", 1, 1, 1, 1)],
+    )
+    transcript(
+        tasks / "a444444444.output",
+        "Old style prompt mentioning demo work",
+        [("claude-haiku-4", 3, 0, 0, 7)],
+    )
+    return tasks
+
+
+def test_tokens_reads_each_agent_once_per_message_and_matches_by_first_line_or_regex(
+    tmp_path,
+):
+    tasks = fake_tasks(tmp_path)
+    rows = tokens.select(tokens.agents(tasks), slice_name="demo")
+    assert [a.file[:10] for a in rows] == ["a111111111", "a222222222"]
+    build = rows[0]
+    assert (build.turns, build.largest, build.reads, build.out) == (
+        2,
+        5_000_010,
+        9_000_020,
+        300,
+    )
+    assert build.tag == ("demo", "build")
+    by_regex = tokens.select(tokens.agents(tasks), match="old style")
+    assert [a.file[:10] for a in by_regex] == ["a444444444"]
+    both = tokens.select(tokens.agents(tasks), slice_name="demo", match="old style")
+    assert len(both) == 3
+    with pytest.raises(KitError, match="--slice"):
+        tokens.select(tokens.agents(tasks))
+    said: list[str] = []
+    tokens.run(
+        tasks, match=None, slice_name="demo", log=None, decl=None, say=said.append
+    )
+    assert said[0].startswith("agent     model")
+    assert said[1].startswith("a11111111 sonnet-5-5")
+    assert "9.0M" in said[1]
+    assert "5000k" in said[1]
+    assert said[3].startswith("reads by model:")
+
+
+def test_tokens_logs_a_row_an_agent_and_a_line_a_role_against_the_budget(tmp_path):
+    tasks = fake_tasks(tmp_path)
+    decl_file = tmp_path / "slice.toml"
+    decl_file.write_text(
+        'name = "demo"\nbase = "b"\n[budgets]\nbuild = 8\nreview = 15\n'
+    )
+    decl = declaration.load(decl_file)
+    log = tmp_path / "tokens.tsv"
+    said: list[str] = []
+    tokens.run(
+        tasks, match=None, slice_name="demo", log=log, decl=decl, say=said.append
+    )
+    tokens.run(
+        tasks, match=None, slice_name=None, log=log, decl=decl, say=said.append
+    )  # slice from the declaration
+    lines = log.read_text().splitlines()
+    assert lines[0].split("\t") == list(tokens.LOG_COLUMNS)
+    assert lines[1].split("\t") == [
+        "demo",
+        "build",
+        "sonnet-5-5",
+        "2",
+        "5000010",
+        "9000020",
+        "300",
+    ]
+    assert len(lines) == 1 + 2 + 2  # a header once, then each run's two agents
+    assert "build 9.0M of 8M: OVER" in said
+    assert "review 1.0M of 15M" in said
+    assert not any("TWICE OVER" in s for s in said)
+
+
+def test_an_agent_past_twice_its_budget_is_named(tmp_path):
+    tasks = tmp_path / "tasks"
+    tasks.mkdir()
+    transcript(
+        tasks / "a555555555.output",
+        "SLICE: s  ROLE: tool\nx",
+        [("claude-sonnet-5-5", 11_000_000, 0, 0, 1)],
+    )
+    said: list[str] = []
+    tokens.run(tasks, match=None, slice_name="s", log=None, decl=None, say=said.append)
+    assert "tool 11.0M of 5M: OVER" in said
+    assert any(s.strip().startswith("TWICE OVER: a55555555") for s in said)
+
+
+# ------------------------------------------------------------------ merge-text
+def fake_gate(**over) -> dict:
+    gate = {
+        "head": "abc123456",
+        "ok": True,
+        "exit": 0,
+        "failed_step": None,
+        "main": "def789012",
+        "verdict": {
+            "numbers": [
+                "NUMBERS: 35447 cards, 850728 cells; cards moved per value: none"
+            ],
+            "lanes": ["LANES: 35447 cards; changed 0 []"],
+            "verdict": [
+                "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+            ],
+            "verdict_line": "VERDICT: nothing the tuner reads moved (no scoring run needed)",
+            "proof_valid": True,
+            "tuner_read_moved": False,
+        },
+        "source_stamp": {"tree": "c33b210ceff57fea", "same": True},
+        "coverage": {
+            "columns": ["covered", "partly"],
+            "headline": {
+                "nonland, play-weighted": {"covered": "45.0%", "partly": "42.8%"}
+            },
+            "against": [
+                "## Against the other dump",
+                "- nonland: 3 cards changed class (0.10% of play weight); covered +3 (0.10%), -0 (0.00%)",
+            ],
+        },
+        "ci": {
+            "passed": [17819, 10],
+            "failed": [],
+            "tests_failed": [],
+            "suites_done": 9,
+            "bad_lines": [],
+        },
+    }
+    gate.update(over)
+    return gate
+
+
+def test_merge_text_prints_the_section_and_the_index_line_and_writes_nothing(tmp_path):
+    gate = tmp_path / "gate-abc123456.json"
+    gate.write_text(json.dumps(fake_gate()))
+    decl_file = tmp_path / "slice.toml"
+    decl_file.write_text(
+        'name = "s"\nbase = "b"\namendment = "docs/adr/0070/2026-12-18-the-fictional-links.md"\n'
+        'adr_title = "the fictional links"\n'
+    )
+    before = sorted(tmp_path.iterdir())
+    text = mergetext.render(gate, declaration.load(decl_file), date="2026-12-18")
+    assert sorted(tmp_path.iterdir()) == before
+    assert "### Merged (2026-12-18)" in text
+    assert (
+        "merge gate on `abc123456` (on main `def789012`) passed: VERDICT: nothing the tuner reads moved"
+        in text
+    )
+    assert "  - NUMBERS: 35447 cards" in text
+    assert "  - LANES: 35447 cards" in text
+    assert "9 suites done, 17829 tests passed (17819, 10); none failed." in text
+    assert "nonland, play-weighted: covered 45.0%, partly 42.8%" in text
+    assert "covered +3 (0.10%)" in text
+    assert "Unscored: nothing the tuner reads moved" in text
+    assert text.rstrip().endswith(
+        "- 2026-12-18: [the fictional links](0070/2026-12-18-the-fictional-links.md)"
+    )
+    # through the command, which prints
+    assert slice_kit.parser().parse_args(["merge-text", str(gate), str(decl_file)])
+
+
+def test_merge_text_flags_a_failed_gate_a_scored_slice_and_an_unscored_move(tmp_path):
+    decl_file = tmp_path / "slice.toml"
+    decl_file.write_text(
+        'name = "s"\nbase = "b"\nscored = true\namendment = "docs/adr/0070/x.md"\nadr_title = "t"\n'
+    )
+    scored = declaration.load(decl_file)
+    gate = tmp_path / "g.json"
+    gate.write_text(
+        json.dumps(
+            fake_gate(
+                ok=False,
+                exit=1,
+                failed_step="ci",
+                ci={
+                    "passed": [5],
+                    "failed": ["uv run pytest FAILED (exit 1)"],
+                    "tests_failed": [2],
+                    "suites_done": 3,
+                    "bad_lines": [],
+                },
+            )
+        )
+    )
+    text = mergetext.render(gate, scored, date="2026-12-18")
+    assert "did NOT pass (exit 1, step ci)" in text
+    assert "FAILED: uv run pytest FAILED (exit 1); 2 test(s) failed" in text
+    assert "The slice is SCORED" in text
+    moved = fake_gate()
+    moved["verdict"]["tuner_read_moved"] = True
+    gate.write_text(json.dumps(moved))
+    decl_file.write_text(
+        decl_file.read_text().replace("scored = true", "scored = false")
+    )
+    unscored = declaration.load(decl_file)
+    assert "WARNING: the slice is declared unscored" in mergetext.render(
+        gate, unscored, date="2026-12-18"
+    )
+    gate.write_text("{}")
+    with pytest.raises(KitError, match="no gate JSON"):
+        mergetext.render(gate, unscored)
+    with pytest.raises(KitError, match="amendment"):
+        mergetext.index_line(
+            declaration.Declaration(name="s", base="b"), date="2026-12-18"
+        )
+
+
+# ------------------------------------------------------------------ the measurement scaffold
+def test_measure_compare_counts_numeric_leaves_and_lists_the_rest(tmp_path):
+    old, new = tmp_path / "o.json", tmp_path / "n.json"
+    old.write_text(
+        json.dumps(
+            {
+                "a": {"rate": 1.0, "n": 10, "skip": 5},
+                "tag": "x",
+                "gone": 1,
+                "xs": [1.0, 2.0],
+            }
+        )
+    )
+    new.write_text(
+        json.dumps(
+            {
+                "a": {"rate": 1.5, "n": 10, "skip": 99},
+                "tag": "y",
+                "new": 1,
+                "xs": [1.0, 2.0000000001],
+            }
+        )
+    )
+    out: list[str] = []
+    compare.compare(old, new, 1e-9, ["skip"], say=out.append)
+    assert out[0] == "numeric leaves compared: 4; differing beyond rtol 1e-09: 1"
+    assert out[1].startswith("  rel 0.333  a/rate: 1.0 -> 1.5")
+    assert "non-numeric leaves that differ: 1" in out
+    assert "  tag: 'x' -> 'y'" in out
+    assert "leaves on one side only: 2" in out
+    assert "  old only: gone" in out
+    assert "  new only: new" in out
+
+
+def test_measure_lint_sql_points_at_unordered_picks_and_float_sums(tmp_path):
+    script = tmp_path / "m.py"
+    script.write_text(
+        "q1 = 'SELECT any_value(x) FROM t'\n"
+        "q2 = 'SELECT first(x) FROM t'\n"
+        "q3 = 'SELECT * FROM t LIMIT 3'\n"
+        "q4 = 'SELECT * FROM t ORDER BY x LIMIT 3'\n"
+        "q5 = 'SELECT sum(w) FROM t'\n"
+        "q6 = 'SELECT sum(w::DECIMAL(38,18)) FROM t'\n"
+        "q7 = 'SELECT row_number() OVER (ORDER BY a) FROM t'\n"
+        "q8 = 'SELECT DISTINCT ON (a) a FROM t'\n"
+    )
+    out: list[str] = []
+    n = lint_sql.lint(str(script), say=out.append)
+    flagged = {int(ln.split(":")[1]) for ln in out if ln.startswith(str(script))}
+    assert flagged == {1, 2, 3, 5, 7, 8}
+    assert n == 6
+    assert out[-1] == "6 pointer(s)"
+
+
+def test_the_scaffold_sums_exactly_stops_on_a_missing_variable_and_checks_the_known_answer():
+    assert scaffold.exact_sum("x * 2") == "sum((x * 2)::DECIMAL(38,18))::DOUBLE"
+    with pytest.raises(SystemExit, match=roots.FACTS_ENV):
+        scaffold.facts_dir()
+    with pytest.raises(SystemExit, match=roots.FACTS_ENV):
+        scaffold.ka_groups()
+    ok = {"A": {"casts": 100, "removed": 94.0}, "B": {"casts": 100, "removed": 94.0}}
+    assert scaffold.known_answer_pool(ok, 26)["rate"] == pytest.approx(0.94)
+    with pytest.raises(RuntimeError, match="KNOWN ANSWER FAIL"):
+        scaffold.known_answer_pool({"A": {"casts": 10, "removed": 5.0}}, 26)
+    # fewer than 20 sets: only the wide sanity range is asserted
+    assert scaffold.known_answer_pool({"A": {"casts": 10, "removed": 10.02}}, 1)[
+        "range"
+    ] == [0.85, 1.05]
+    with pytest.raises(RuntimeError, match="answered nothing"):
+        scaffold.known_answer_pool({"A": {"casts": 0, "removed": 0.0}}, 3)
+
+
+def test_write_outputs_is_written_once_and_a_rerun_keeps_the_old_pair(tmp_path):
+    src = tmp_path / "source.txt"
+    src.write_text("data")
+    out = tmp_path / "out"
+    scaffold.write_outputs(out, ["line"], {"a": 1}, [str(src)], name="r", rerun=False)
+    first = (out / "report.txt").read_text()
+    assert first.startswith("PROVISIONAL UNTIL RE-DERIVED")
+    assert (out / "SHA256SUMS").read_text().count("\n") == 2
+    with pytest.raises(FileExistsError, match="written once"):
+        scaffold.write_outputs(
+            out, ["line"], {"a": 2}, [str(src)], name="r", rerun=False
+        )
+    scaffold.write_outputs(out, ["line"], {"a": 2}, [str(src)], name="r", rerun=True)
+    assert (out / "prev" / "1" / "report.txt").read_text() == first
+    assert json.loads((out / "r.json").read_text())["result"] == {"a": 2}
+
+
+# ------------------------------------------------------------------ DuckDB scripts
+def values_file(path: Path, rows: list[tuple]) -> Path:
+    import duckdb
+
+    con = duckdb.connect()
+    con.execute(
+        "CREATE TABLE v (name VARCHAR, oracle_id VARCHAR, board VARCHAR, family VARCHAR, part VARCHAR, "
+        "unit VARCHAR, side VARCHAR, value DOUBLE, status VARCHAR, words VARCHAR, play_weight DOUBLE)"
+    )
+    con.executemany("INSERT INTO v VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
+    con.execute(f"COPY v TO '{path}' (FORMAT PARQUET)")
+    return path
+
+
+def row(name, value, status="", words="", family="fictional family", board="limited"):
+    return (
+        name,
+        name.lower(),
+        board,
+        family,
+        "yours",
+        "points",
+        "",
+        value,
+        status,
+        words,
+        0.01,
+    )
+
+
+@needs_duckdb
+def test_census_counts_what_a_figure_gained_lost_changed_status_and_word(
+    tmp_path, capfd
+):
+    a = values_file(
+        tmp_path / "a.parquet",
+        [
+            row("Card Moved", 1.0),
+            row("Card Same", 2.0),
+            row("Card Lost", 3.0),
+            row("Card Status", 4.0, status="stated"),
+            row("Card Word", None, words="unsized: x"),
+            row("Card Gained", None, words="unread"),
+        ],
+    )
+    b = values_file(
+        tmp_path / "b.parquet",
+        [
+            row("Card Moved", 1.5),
+            row("Card Same", 2.0),
+            row("Card Lost", None, words="now unsized"),
+            row("Card Status", 4.0, status="carried"),
+            row("Card Word", None, words="unsized: y"),
+            row("Card Gained", 0.7),
+            row("Card Other Family", 9.0, family="another family"),
+        ],
+    )
+    assert census.values_census(a, b, family="fictional") == 0
+    out = capfd.readouterr().out
+    # --family narrowed the compared cells to the six of "fictional family"; five differ:
+    # moved (value), lost, status, word (three words changed: that one, lost's, gained's)
+    assert "cells compared 6, differ 5" in out
+    line = next(ln for ln in out.splitlines() if ln.startswith("fictional family"))
+    # board cells differ cards median-rel max-rel gained lost status words
+    assert line.split()[2:] == [
+        "limited",
+        "6",
+        "5",
+        "5",
+        "0.25",
+        "0.5",
+        "1",
+        "1",
+        "1",
+        "3",
+    ]
+    assert "another family" not in out  # --family narrowed the table
+    assert "top 15 movers by play weight" in out
+    assert "Card Moved" in out
+    census.values_census(a, a)
+    assert "no cell differs" in capfd.readouterr().out
+
+
+@needs_duckdb
+def test_the_played_pool_is_read_from_parquet_or_csv(tmp_path):
+    import duckdb
+
+    pq = tmp_path / "pool.parquet"
+    duckdb.execute(
+        f"COPY (SELECT 'Fictional Card' AS name, 0.25 AS play_weight) TO '{pq}' (FORMAT PARQUET)"
+    )
+    assert pool.weights(pq) == {"Fictional Card": 0.25}
+
+
+@needs_duckdb
+def test_twice_calls_a_script_deterministic_or_not(tmp_path, capsys):
+    from mtg_utils._slice_kit.measure import twice
+
+    good = tmp_path / "good.py"
+    good.write_text(
+        "import argparse, duckdb, pathlib\n"
+        "p = argparse.ArgumentParser(); p.add_argument('--sets'); p.add_argument('--memory'); p.add_argument('--out')\n"
+        "a = p.parse_args(); out = pathlib.Path(a.out)\n"
+        "duckdb.execute(f\"COPY (SELECT 1 AS a, 'x' AS b) TO '{out}/part.AAA.parquet' (FORMAT PARQUET)\")\n"
+        "(out / 'report.txt').write_text('same\\n')\n"
+    )
+    assert twice.twice(str(good), "AAA", "1GB", tmp_path / "scratch") == 0
+    assert "DETERMINISTIC" in capsys.readouterr().out
+    bad = tmp_path / "bad.py"
+    bad.write_text(good.read_text().replace("SELECT 1 AS a", "SELECT random() AS a"))
+    assert twice.twice(str(bad), "AAA", "1GB", tmp_path / "scratch") == 1
+    assert "NOT DETERMINISTIC" in capsys.readouterr().out
+    assert not list((tmp_path / "scratch").iterdir())
+
+
+# ------------------------------------------------------------------ what the kit never does
+SRC = REPO / "mtg-utils" / "src" / "mtg_utils"
+
+
+def test_the_proof_kit_does_not_import_the_slice_kit_nor_stamp_its_files():
+    from mtg_utils._proof_kit import dump
+
+    for p in [
+        *(SRC / "_proof_kit").rglob("*.py"),
+        SRC / "proof_kit.py",
+        SRC / "precon_score.py",
+    ]:
+        assert "slice_kit" not in p.read_text(), p
+    stamped = {str(p) for p in dump.STAMPED}
+    assert not [p for p in stamped if "slice_kit" in p]
+    assert (
+        "slice_kit" not in dump.kithash.__doc__.lower()
+        if dump.kithash.__doc__
+        else True
+    )
+
+
+def test_nothing_in_production_imports_the_slice_kit():
+    users = [
+        p.relative_to(SRC).as_posix()
+        for p in SRC.rglob("*.py")
+        if "_slice_kit" not in p.parts
+        and p.name != "slice_kit.py"
+        and "slice_kit" in p.read_text(errors="replace")
+    ]
+    assert users == []
+
+
+def test_only_mtg_utils_declares_the_command_and_probes_import_only_the_target():
+    declared = [
+        p.parent.name
+        for p in REPO.glob("*/pyproject.toml")
+        if "slice-kit" in p.read_text()
+    ]
+    assert declared == ["mtg-utils"]
+    for p in (SRC / "_slice_kit" / "probes").glob("*.py"):
+        assert "_slice_kit" not in p.read_text().replace("slice-kit", ""), p
+    for p in (SRC / "_slice_kit" / "duck").glob("*.py"):
+        assert p.read_text().startswith("# /// script")  # run by `uv run --script`
+    deps = (
+        (REPO / "mtg-utils" / "pyproject.toml")
+        .read_text()
+        .split("[project.scripts]")[0]
+    )
+    assert "duckdb" not in deps
+
+
+def test_the_kit_defaults_no_private_path():
+    for p in [SRC / "slice_kit.py", *(SRC / "_slice_kit").rglob("*.py")]:
+        text = p.read_text()
+        assert "/Users/" not in text, p
+        assert "mtg-skills-work" not in text, p
+        assert "tuner-work" not in text, p
