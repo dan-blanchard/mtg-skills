@@ -228,7 +228,7 @@ differs from the baseline's. `verdict` says PROOF NOT VALID on a side with no `D
 |---|---|---|
 | `pool.json` | `poolall.py` | one card: per board (`limited`, `brawl`, `commander`: `impact.BOARDS`) `theirs` / `yours` (`impact(card, board, side)`), `mana` (`mana_made`), `bodies`, `gained` (`cards_gained`), `removal_row` / `wipe_row` (`labels.removes_for_a_row` / `sweeps_for_a_row`), `events` (`roles.removals_a_game`, before the deck's scaling); `legal` (Commander); `facts` (diagnostic condition facts); `card` (type line, mana value, formats legal / restricted) |
 | `facts.jsonl.gz` | `facts.py` | one card per line: every field of every leave, death, card-draw, mana and body link, the death / leave waits, the label views (a `LOOSE ...` / `ERR ...` string where a read raised), and the boost and protection links (keys `boost` and `protection`, read through the registry's `built` entry of each family, `links/families.py`; a tree without the registry or the family has no such key) |
-| `values.jsonl.gz` | `values.py` (every dump, quick ones too) | one card per line, `{name, rows, errors}`: ONE ROW PER FIGURE of every family in the registry (`_analysis/value_readout.card_readout`, three boards): `[board, family, part, unit, value, status, info, words]`. `family` is the readout's label (removal, mana, card draw, ...); `value` the figure (a float, never 0: the readout leaves a zero out); `status` measured / carried / stated / inferred / unrecorded; `info` true where a word starts `INFO` (a figure printed beside a number, never added to it); one row more per word a family gives for what it leaves at 0 (`value` null, `part` / `unit` / `status` empty, one word a row: unsized, "no number yet"); `errors` what the readout raised for the card. A family added to the registry appears with no change to the kit (a test adds a fake one) |
+| `values.jsonl.gz` | `values.py` (every dump, quick ones too) | one card per line, `{name, rows, errors}`: ONE ROW PER FIGURE of every family in the registry (`_analysis/value_readout.card_readout`, three boards): `[board, family, part, unit, value, status, info, words]`. `family` is the readout's label (removal, mana, card draw, ...); `value` the figure (a float, never 0: the readout leaves a zero out); `status` measured / carried / stated / inferred / unrecorded; `info` true where a word starts `INFO` (a figure printed beside a number, never added to it); one row more per word a family gives for what it leaves at 0, ALWAYS kept, also for a family that has a figure, so a link that comes, goes or changes its word beside an unchanged figure shows as a changed word (`value` null, `part` / `unit` / `status` empty, one word a row: unsized, "no number yet"); `errors` what the readout raised for the card. A family added to the registry appears with no change to the kit (a test adds a fake one) |
 | `lanes.json` | `lanesall.py` | one card: production `extract_signals` (`key|scope|subject|confidence|text`), `card_classify`'s answers, two tuner reads |
 | `scan.txt` / `scan.json` | `tablescan.py` | one `legacy.py` table: each row's recount against its stated count, closures, pairs, loose links |
 | `linkvals.jsonl.gz` | `linkvals.py` (full dumps only) | one card per line: each COUNTED link's own number per board (removal per side), keyed by its index in `facts.jsonl.gz` (its docstring lists what only a private function reaches) |
@@ -258,8 +258,10 @@ lines already count (removal, mana, card draw, bodies, arrivals' events) are not
 again, as the `LINK VALUES` line says ("printed, not counted again"). The link facts of
 the boost and protection families are in `LINK FACTS`, printed the same way; a registry
 fact one side lacks (a tree without the family, a dump of an older kit) is `not compared
-(held on one side only)`, never a difference and never not valid. A side without the file
-is "not in base" / "not in head", and what neither side holds is `NOT CHECKED`.
+(held on one side only)`, never a difference and never not valid. Every dump of
+this kit holds the file (a quick one too), so a side without it is an adopted older
+baseline or a worker that failed: the block then prints `NOT CHECKED` (naming the side) and
+the dump pair's `not checked` list gains it, on the VERDICT line too, never "no difference".
 
 Tuner-read: the removal number on either side, the removal and wipe row answers, `events`,
 the token count, the card basics, label booleans, waits, lanes, the need pages. The
@@ -281,7 +283,8 @@ The gate, in order (a failed step stops it, says which and exits 1):
 1. FREEZE the review copy (`--review-copy`, else `$GATE_REVIEW_COPY`, else
    `~/repos/mtg-skills-review-b`) at `<head>` (`git checkout --detach`); a copy that cannot
    be frozen, or a baseline that is no folder, REFUSES the gate (2) before anything is made.
-2. DUMP `<head>` into `<outputs>/gate-dump-<head>`, under the account's dump lock, retried
+2. DUMP `<head>` into `<outputs>/gate-dump-<head>` (its output saved as
+   `gate-dump-<head>.log`), under the account's dump lock, retried
    while another run holds it (40 tries, 90 s apart, each said in the text file); a dump
    that failed after its folder was stamped is not retried.
 3. VERDICT of the baseline against the dump, saved as `verdict-<head>.txt`.
@@ -291,7 +294,10 @@ The gate, in order (a failed step stops it, says which and exits 1):
    `proof-kit` (its registry rows), saved as `coverage-rows-<head>.log` and
    `coverage-<head>.txt`.
 6. CI on the frozen copy (`score.ci_checks`: ruff, ty, every suite under an empty HOME and
-   cache), `ci-<head>.log`; a line that says a check did not pass fails the step.
+   cache), `ci-<head>.log`; a command that exits non-zero is written
+   `!! <command> FAILED (exit N)` with its last lines (ruff's "Found N errors."), and
+   fails the step (`ci.failed` lists them, `ci.tests_failed` the suites' own counts); a
+   line that says a check did not pass fails it too.
 7. With `--score`, the quick scoring run (`precon-quick-<run>.log`).
 
 It writes `coordinator-gate-<head>.txt` (the verdict's lines, the coverage headline, CI's
@@ -301,7 +307,7 @@ pass counts, each step's `rc=`; ends `## done`, also after a stop) and `gate-<he
 `verdict` (the NUMBERS / CARD BASICS / LINK FACTS / LINK VALUES / FAMILY VALUES / LANES /
 NEED PAGES / VERDICT lines as lists, `verdict_line`, `proof_valid`, `tuner_read_moved`,
 `nothing_the_tuner_reads_moved`), `source_stamp`, `coverage` (`columns`, `headline` rows as
-the summary's table has them, `against`) and `ci` (`passed`, `failed`, `suites_done`,
+the summary's table has them, `against`) and `ci` (`passed`, `failed`, `tests_failed`, `suites_done`,
 `bad_lines`). Exit 0 done, 1 a step failed, 2 refused, 3 every step ran and the verdict
 reads PROOF NOT VALID. Run it in the background; it holds the lock only while a step
 that needs it runs.
@@ -311,7 +317,9 @@ main's kit (as the script did), and a slice that changes the kit is dumped, and 
 baseline made, by that slice's kit (below).
 
 `land`, after `git merge --ff-only` and the push: REFUSES unless main's `mtg-utils/src`
-tree is the gated head's (and the gate's dump exists and `baselines/<tree>` does not);
+tree is the gated head's (and the gate's dump exists, holds its `DONE` and this kit's
+`KITHASH`, `gate-<head>.json` says exit 0, `baselines/<tree>` does not exist, and no
+`--remove` names the tree just landed: each checked before anything is cloned or removed);
 clones the dump in as `baselines/<tree>` (`cp -Rc` on macOS) and removes the gate's copy;
 keeps `coverage-<head>.txt` as `w-2026-11-27/coverage-<main short>.txt`; `uv sync`;
 registers it (`baseline main`: COMMIT, the coverage rows if stale); `duck-build`s it; and
