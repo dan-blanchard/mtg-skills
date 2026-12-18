@@ -130,14 +130,24 @@ def test_what_gap_1_holds():
         # takes on each board, Shock's own per use (0.6791 / 0.7409 / 0.7462
         # of theirs, 0.7746 / 0.8166 / 0.6871 of yours). Was 0.
         ("Blazing Torch", LIMITED, "theirs", 0.8806 * 0.6791),
-        ("Blazing Torch", BRAWL, "theirs", 0.8726 * 0.7409),
+        (
+            "Blazing Torch",
+            BRAWL,
+            "theirs",
+            0.640727,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Blazing Torch", COMMANDER, "theirs", 0.8905 * 0.7462),
         ("Blazing Torch", COMMANDER, "yours", 0.8905 * 0.6871),
         # Ninja's Kunai ({1}): "... deals 3 damage to any target", the same
         # uses times a typed 3 damage, Lightning Bolt's per use (0.8327 /
         # 0.8191 / 0.8409 of theirs). Was 0.
         ("Ninja's Kunai", LIMITED, "theirs", 0.8806 * 0.8327),
-        ("Ninja's Kunai", BRAWL, "theirs", 0.8726 * 0.8191),
+        (
+            "Ninja's Kunai",
+            BRAWL,
+            "theirs",
+            0.708361,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Ninja's Kunai", COMMANDER, "theirs", 0.8905 * 0.8409),
     ],
     ids=_id,
@@ -172,7 +182,12 @@ def test_that_permanent_or_player_is_the_target_chosen():
         # intermediate), times the kill level of a timed single-target kill
         # on their side, 1.0 on yours. Were 0.
         ("Erratic Explosion", LIMITED, "theirs", 0.7920 * KILL),
-        ("Erratic Explosion", BRAWL, "theirs", 0.7968 * KILL),
+        (
+            "Erratic Explosion",
+            BRAWL,
+            "theirs",
+            0.7508 * KILL,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Erratic Explosion", COMMANDER, "theirs", 0.8631 * KILL),
         ("Erratic Explosion", COMMANDER, "yours", 0.8631),
         ("Riddle of Lightning", COMMANDER, "theirs", 0.8368 * KILL),
@@ -274,7 +289,12 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
         # spell's share of the kill level, 0.96 x 0.915, on their side and
         # 0.96 on yours. Was 0 on their side.
         ("Joust", LIMITED, "theirs", 0.7891 * 0.96 * KILL),
-        ("Joust", BRAWL, "theirs", 0.8034 * 0.96 * KILL),
+        (
+            "Joust",
+            BRAWL,
+            "theirs",
+            0.7608 * 0.96 * KILL,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Joust", COMMANDER, "theirs", 0.8650 * 0.96 * KILL),
         ("Joust", COMMANDER, "yours", 0.8650 * 0.96),
         # T'Pring, Never Parted ({3}{G}{U}): "When T'Pring enters, choose
@@ -293,7 +313,12 @@ def test_a_fight_of_another_creature_you_control_stays_yours():
         # untimed fight on their side (0.6487 / 0.4588 / 0.9057, the number's
         # intermediate). It had no fight link.
         ("Aggressive Biomancy", LIMITED, "theirs", 0.7465 * 0.6487),
-        ("Aggressive Biomancy", BRAWL, "theirs", 0.7482 * 0.4588),
+        (
+            "Aggressive Biomancy",
+            BRAWL,
+            "theirs",
+            0.315259,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Aggressive Biomancy", COMMANDER, "theirs", 0.8368 * 0.9057),
     ],
     ids=_id,
@@ -366,7 +391,12 @@ def test_an_it_after_another_instruction_is_no_trigger_object():
         # 0.8713 / 0.9034 / 0.9189 uses times the board's take of one of
         # their creatures, untimed (0.7010 / 0.5003 / 0.9304). Was 0.
         ("Wall of Tears", LIMITED, "theirs", 0.8713 * 0.7010),
-        ("Wall of Tears", BRAWL, "theirs", 0.9034 * 0.5003),
+        (
+            "Wall of Tears",
+            BRAWL,
+            "theirs",
+            0.447924,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Wall of Tears", COMMANDER, "theirs", 0.9189 * 0.9304),
         # Crystallization ({G/U}{W} Aura): "When enchanted creature becomes
         # the target of a spell or ability, exile that creature." Once:
@@ -386,7 +416,11 @@ def test_gap_6_movers(name, board, side, hand):
 
 @pytest.mark.parametrize(
     ("board", "uses"),
-    [(LIMITED, 0.7891), (BRAWL, 0.8034), (COMMANDER, 0.8650)],
+    [
+        (LIMITED, 0.7891),
+        (BRAWL, 0.7608),
+        (COMMANDER, 0.8650),
+    ],  # repinned: Brawl length 8.225 (slice L)
     ids=_id,
 )
 def test_base_toughness_0_is_a_kill(board, uses):
@@ -507,7 +541,7 @@ def test_a_recovered_link_of_an_ultimate_carries_it():
         # times the board's take of one of their creatures, untimed (0.9304 /
         # 0.5003 / 0.7010).
         (COMMANDER, "theirs", 0.5820 * 0.9304 * 0.70),
-        (BRAWL, "theirs", 0.5704 * 0.5003 * 0.70),
+        (BRAWL, "theirs", 0.182302),  # repinned: Brawl length 8.225 (slice L)
         (LIMITED, "theirs", 0.3899 * 0.7010 * 0.70),
     ],
     ids=_id,
@@ -603,7 +637,7 @@ def test_a_recovered_damage_clause_carries_the_amount_it_states(name, amount):
         # / 0.5795 of theirs). Was 0.2667 / 0.2114 / 0.3812, a full kill:
         # now under the two-player boards' 0.20 removal line.
         (LIMITED, "theirs", 0.2914 * 0.4274),
-        (BRAWL, "theirs", 0.2310 * 0.5309),
+        (BRAWL, "theirs", 0.107925),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, "theirs", 0.4166 * 0.5795),
     ],
     ids=_id,

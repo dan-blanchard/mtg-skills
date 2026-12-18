@@ -122,7 +122,9 @@ def test_a_shock_lands_turn_one_life_still_reads_use():
     weighted by the forced ``use(t)``) is unchanged: its turn 1 still reads
     use(1): the shock land amendment's hand values, limited / Brawl / Commander
     (``test_links_tapped_entry.py``)."""
-    for board, want in zip(BOARDS, (-1.017229, -1.005910, -0.975198), strict=True):
+    for board, want in zip(
+        BOARDS, (-1.017229, -1.029152, -0.975198), strict=True
+    ):  # repinned: Brawl length 8.225 (slice L)
         got = life_moved(test_card("Hallowed Fountain"), board)
         assert want - TOL < got.yours < want + TOL, (board.name, got)
 

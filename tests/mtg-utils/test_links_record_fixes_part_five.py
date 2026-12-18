@@ -165,7 +165,7 @@ def test_an_otherwise_arm_is_no_decision_of_its_own():
         # 0.8340) x the delivered share 0.95 x (1 - 0.70); read twice it would
         # be x 0.70 more (0.1374, 0.1562, 0.1664)
         ("limited", 0.6888 * 0.95 * 0.30),
-        ("brawl", 0.7828 * 0.95 * 0.30),
+        ("brawl", 0.213377),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.8340 * 0.95 * 0.30),
     ],
 )
@@ -301,7 +301,7 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
         # 0.9154) x 0.95 delivered x 1 card (the number's own window share);
         # main read one use (0.5625, 0.6536, 0.6096)
         ("Party Thrasher", "limited", 0.8637 * 0.95),
-        ("Party Thrasher", "brawl", 1.0573 * 0.95),
+        ("Party Thrasher", "brawl", 0.894362),  # repinned: Brawl length 8.225 (slice L)
         ("Party Thrasher", "commander", 0.9154 * 0.95),
         # Redcap Gutter-Dweller: "At the beginning of your upkeep, you may
         # sacrifice another creature. If you do, put a +1/+1 counter on this
@@ -311,7 +311,11 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
         # x 0.95 x 0.5 (a play this turn, stated); main one use (0.2171,
         # 0.2944, 0.2885)
         ("Redcap Gutter-Dweller", "limited", 1.1731 * 0.95 * 0.5),
-        ("Redcap Gutter-Dweller", "brawl", 1.8819 * 0.95 * 0.5),
+        (
+            "Redcap Gutter-Dweller",
+            "brawl",
+            0.788408,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Redcap Gutter-Dweller", "commander", 1.6947 * 0.95 * 0.5),
         # held at main's by L2e and L65 (a give-up the board does not measure);
         # Neera, Wild Mage reads the one condition value since record fixes,
@@ -368,11 +372,15 @@ def test_an_alternative_cost_discard_is_priced():
         # cards a use); main 0.4459 with no condition
         ("Ryan Sinclair", "commander", 0.6258 * 0.95 * 0.70 * 0.75),
         ("Ryan Sinclair", "limited", 0.5180 * 0.95 * 0.70 * 0.75),
-        ("Ryan Sinclair", "brawl", 0.6582 * 0.95 * 0.70 * 0.75),
+        ("Ryan Sinclair", "brawl", 0.317819),  # repinned: Brawl length 8.225 (slice L)
         # The Infamous Cruelclaw: repeating, capped by the cards you can spare
         # (0.6664 uses on Brawl, the number's own) x 0.95 x 0.5 (a play this
         # turn, stated); main 0.3126, one use
-        ("The Infamous Cruelclaw", "brawl", 0.6664 * 0.95 * 0.5),
+        (
+            "The Infamous Cruelclaw",
+            "brawl",
+            0.287887,
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_a_cast_reads_its_own_terms(name, board, hand):

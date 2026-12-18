@@ -67,7 +67,7 @@ _HAND = {
     "Reanimate": {
         ("limited", True): (0.7218, 7.3795),
         ("limited", False): (0.5280, 5.2761),
-        ("brawl", True): (0.7393, 7.5484),
+        ("brawl", True): (0.6908, 7.1634),  # repinned: Brawl length 8.225 (slice L)
         ("commander", True): (0.8164, 8.3582),
         ("commander", False): (0.6761, 6.7521),
     },

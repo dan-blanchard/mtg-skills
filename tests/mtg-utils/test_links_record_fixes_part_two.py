@@ -196,7 +196,7 @@ WITHIN = 0.005
         # ruling G60), the one condition value 0.70 times the reading before
         # (the number's own: 0.7954, 0.8322, 0.8562 on the three boards)
         ("limited", 0.7954 * 0.70),
-        ("brawl", 0.8322 * 0.70),
+        ("brawl", 0.57196),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.8562 * 0.70),
     ],
 )
@@ -407,7 +407,11 @@ def test_fix_7_an_or_of_the_abilitys_own_zones_is_no_condition():
 
 @pytest.mark.parametrize(
     ("board", "before"),
-    [("limited", 0.1311), ("brawl", 0.1402), ("commander", 0.1468)],
+    [
+        ("limited", 0.1311),
+        ("brawl", 0.1355),
+        ("commander", 0.1468),
+    ],  # repinned: Brawl length 8.225 (slice L)
 )
 def test_fix_7_an_eminence_trigger_reads_no_zone_condition(board, before):
     """ "Eminence — Whenever you attack with one or more Knights, if Sidar Jabari

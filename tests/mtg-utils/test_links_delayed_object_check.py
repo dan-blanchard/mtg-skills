@@ -46,7 +46,7 @@ def test_berserks_number_reads_an_attacking_creature():
     commander, _ = impact(test_card("Berserk"), COMMANDER, "theirs")
     assert abs(commander - 0.7830) < WITHIN
     brawl, _ = impact(test_card("Berserk"), BRAWL, "theirs")
-    assert abs(brawl - 0.681) < WITHIN
+    assert abs(brawl - 0.6431) < WITHIN  # repinned: Brawl length 8.225 (slice L)
 
 
 def test_berserks_job_read_is_a_conditional_answer():

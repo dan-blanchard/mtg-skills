@@ -500,7 +500,11 @@ C9_WITHIN = 0.0005
         # limited: 0.7885 x 0.1396 = 0.1101
         ("Felhide Spiritbinder", LIMITED, 0.1101),
         # brawl: 0.8433 x 0.1277 = 0.1077
-        ("Felhide Spiritbinder", BRAWL, 0.1077),
+        (
+            "Felhide Spiritbinder",
+            BRAWL,
+            0.10406,
+        ),  # repinned: Brawl length 8.225 (slice L)
         # commander: 0.8831 x 0.1715 = 0.1514
         ("Felhide Spiritbinder", COMMANDER, 0.1514),
         # Saheeli, Radiant Creator: "At the beginning of combat on your turn, you
@@ -510,7 +514,11 @@ C9_WITHIN = 0.0005
         # limited: 0.7885 x 0.1396 = 0.1101
         ("Saheeli, Radiant Creator", LIMITED, 0.1101),
         # brawl: 0.8433 x 0.1277 = 0.1077
-        ("Saheeli, Radiant Creator", BRAWL, 0.1077),
+        (
+            "Saheeli, Radiant Creator",
+            BRAWL,
+            0.10406,
+        ),  # repinned: Brawl length 8.225 (slice L)
         # commander: 0.8831 x 0.1715 = 0.1514
         ("Saheeli, Radiant Creator", COMMANDER, 0.1514),
         # Shifting Woodland: "Delirium — {2}{G}{G}: This land becomes a copy of
@@ -599,7 +607,11 @@ def test_c9_a_kicked_copy_instead_is_conditional_beside_the_plain_one():
         # 0.8533 / 0.8773), one card. Was 0.7885 / 0.8106 / 0.8334.
         # limited: 0.8300 x 0.95 x 0.70 = 0.5519
         ("Case of the Stashed Skeleton", LIMITED, 0.5519),
-        ("Case of the Stashed Skeleton", BRAWL, 0.5674),
+        (
+            "Case of the Stashed Skeleton",
+            BRAWL,
+            0.55886,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Case of the Stashed Skeleton", COMMANDER, 0.5834),
         # Enclave Cryptologist ({U} creature): "LEVEL 3+ ... {T}: Draw a card."
         # Once, the turn after each copy arrives, while still out ("creature|1"
@@ -641,7 +653,11 @@ def test_c9_a_kicked_copy_instead_is_conditional_beside_the_plain_one():
         # limited: 0.70 x 0.6889 = 0.4822
         ("Susur Secundi, Void Altar", LIMITED, 0.4822),
         # commander: 0.8773 x 0.95 x 0.70 = 0.5834
-        ("Susur Secundi, Void Altar", BRAWL, 0.5674),
+        (
+            "Susur Secundi, Void Altar",
+            BRAWL,
+            0.55886,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Susur Secundi, Void Altar", COMMANDER, 0.5834),
     ],
     ids=_id,

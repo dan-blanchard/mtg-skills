@@ -355,9 +355,18 @@ AS_WRITTEN = {
 #: 5.6683; at the victim's share 0.25 (item 1) 0.6534 / 0.7464 / 2.5043
 #: (``impact/table-b1-3/handwork.py``, Board fields only; ``handwork.txt``).
 SWITCH_MOVERS = {
-    "Aether Barrier": ((0.1149, 0.0875, 0.1101), (0.6564, 0.4998, 0.6291)),
-    "Slow Motion": ((0.4595, 0.3498, 0.4403), (0.6564, 0.4998, 0.6291)),
-    "Possessed Portal": ((0.0783, 0.0678, 0.0994), (2.6138, 2.9855, 5.6683)),
+    "Aether Barrier": (
+        (0.1149, 0.0875, 0.1101),
+        (0.6564, 0.4874, 0.6291),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Slow Motion": (
+        (0.4595, 0.3498, 0.4403),
+        (0.6564, 0.4874, 0.6291),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Possessed Portal": (
+        (0.0783, 0.0678, 0.0994),
+        (2.6138, 2.4411, 5.6683),
+    ),  # repinned: Brawl length 8.225 (slice L)
 }
 
 
@@ -491,11 +500,26 @@ def test_the_share_moves_nothing_through_a_link_wrong_by_its_text():
 #: 0.8138 -> 0.9574; 1.0921 -> 1.2848 (``impact/table-b1-3/
 #: carrionette_split.txt``: each exile U = 0.4632 / 0.4787 / 0.6424).
 UNLESS_MOVERS = {
-    "Crystal Shard": ((0.2793, 0.3216, 0.5284), (0.3990, 0.4594, 0.7548)),
-    "Excise": ((0.5235, 0.5338, 0.5889), (0.7478, 0.7626, 0.8413)),
-    "Fade Away": ((0.1129, 0.0834, 0.1093), (0.6453, 0.4768, 0.6247)),
-    "Erratic Portal": ((0.4190, 0.4453, 0.5838), (0.5986, 0.6361, 0.9879)),
-    "Carrionette": ((0.7874, 0.8138, 1.0921), (0.9264, 0.9574, 1.2848)),
+    "Crystal Shard": (
+        (0.2793, 0.3216, 0.5284),
+        (0.3990, 0.3849, 0.7548),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Excise": (
+        (0.5235, 0.5338, 0.5889),
+        (0.7478, 0.7084, 0.8413),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Fade Away": (
+        (0.1129, 0.0834, 0.1093),
+        (0.6453, 0.4493, 0.6247),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Erratic Portal": (
+        (0.4190, 0.4453, 0.5838),
+        (0.5986, 0.5460, 0.9879),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Carrionette": (
+        (0.7874, 0.8138, 1.0921),
+        (0.9264, 0.8930, 1.2848),
+    ),  # repinned: Brawl length 8.225 (slice L)
 }
 
 
@@ -760,7 +784,7 @@ def test_any_side_adds_each_players_share():
     card = test_card("Possessed Portal")
     for board, hand, before in (
         (impact.COMMANDER, 5.9108, 0.6401),
-        (impact.BRAWL, 3.0422, 0.3277),
+        (impact.BRAWL, 2.4910, 0.3277),  # repinned: Brawl length 8.225 (slice L)
     ):
         got = impact.impact(card, board, "any")[0]
         assert got == pytest.approx(hand, abs=2e-3)
@@ -797,7 +821,11 @@ def test_any_side_adds_each_players_share():
 @pytest.mark.parametrize(
     ("name", "before", "hand"),
     [
-        ("Woebringer Demon", (1.4597, 1.5997, 1.7197), (1.9726, 1.9998, 2.2259)),
+        (
+            "Woebringer Demon",
+            (1.4597, 1.5997, 1.7197),
+            (1.9726, 1.8886, 2.2259),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_any_side_adds_the_active_players_share_on_each_turn(name, before, hand):
@@ -833,9 +861,18 @@ def test_any_side_reads_no_more_than_each_share_on_each_turn():
 @pytest.mark.parametrize(
     ("name", "theirs"),
     [
-        ("Plague Fiend", (0.3365, 0.3987, 0.3406)),
-        ("Voracious Cobra", (0.3157, 0.4701, 0.4357)),
-        ("Ohran Viper", (0.5869, 0.4383, 0.8386)),
+        (
+            "Plague Fiend",
+            (0.3365, 0.37556, 0.3406),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Voracious Cobra",
+            (0.3157, 0.42176, 0.4357),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Ohran Viper",
+            (0.5869, 0.4303, 0.8386),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_combat_damaged_creature_is_another_players(name, theirs):

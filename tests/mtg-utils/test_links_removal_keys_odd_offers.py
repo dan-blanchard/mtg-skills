@@ -89,7 +89,7 @@ def test_a_granted_activated_ability_on_its_holder_is_its_controllers_own():
         # holder's own damage no longer adds as much again. Was 0.9334 /
         # 1.0327 / 1.1419.
         ("Predatory Urge", LIMITED, 0.5101 * 0.915),
-        ("Predatory Urge", BRAWL, 0.5643 * 0.915),
+        ("Predatory Urge", BRAWL, 0.475273),  # repinned: Brawl length 8.225 (slice L)
         ("Predatory Urge", COMMANDER, 0.6240 * 0.915),
     ],
     ids=_id,
@@ -161,7 +161,7 @@ def test_a_permanent_you_own_is_yours_everywhere(name):
         # yours (per use 1.6897 / 1.5767 / 1.6821, unchanged). Was 1.3333 /
         # 1.2667 / 1.4550; theirs was 1.1647 / 1.1430 / 1.4830 and is 0.
         (LIMITED, 0.7823, 1.6897),
-        (BRAWL, 0.8131, 1.5767),
+        (BRAWL, 0.7772, 1.5767),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, 0.8672, 1.6821),
     ],
     ids=_id,
@@ -208,7 +208,7 @@ def test_paroxysm_destroys_the_creature_it_enchants():
         # owner's ruling ONE-VALUE: "If that card is a land card"). Was 0 on
         # both sides; it now counts toward the removal row on every board.
         (LIMITED, 0.8300),
-        (BRAWL, 0.8533),
+        (BRAWL, 0.8404),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, 0.8773),
     ],
     ids=_id,
@@ -275,7 +275,7 @@ def test_fix_4_lluwen(board):
         # yours (per use 0.9341 / 0.8716 / 0.8850, unchanged). Was 0.6985 /
         # 0.6647 / 0.7445.
         (LIMITED, 0.7380, 0.9341),
-        (BRAWL, 0.7667, 0.8716),
+        (BRAWL, 0.7157, 0.8716),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, 0.8416, 0.8850),
     ],
     ids=_id,

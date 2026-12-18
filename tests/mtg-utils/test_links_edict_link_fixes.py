@@ -90,12 +90,22 @@ def test_a_holder_you_own_and_a_granted_cost_stay_yours():
         # the player's choice where there is one (an edict takes no kill
         # level): per use 1.0 on their side. Was 0 theirs (read as yours).
         ("Incriminate", LIMITED, "theirs", 0.7891 * 1.0),
-        ("Incriminate", BRAWL, "theirs", 0.8034 * 1.0),
+        (
+            "Incriminate",
+            BRAWL,
+            "theirs",
+            0.7608 * 1.0,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Incriminate", COMMANDER, "theirs", 0.8650 * 1.0),
         # On your own side the same uses times your own board's per-use share
         # (0.8148 / 0.5984 / 0.7238). Was 0.6374 / 0.4865 / 0.6277.
         ("Incriminate", LIMITED, "yours", 0.7891 * 0.8148),
-        ("Incriminate", BRAWL, "yours", 0.8034 * 0.5984),
+        (
+            "Incriminate",
+            BRAWL,
+            "yours",
+            0.7608 * 0.5984,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Incriminate", COMMANDER, "yours", 0.8650 * 0.7238),
         # Inevitable End ({2}{B} Aura): a granted ability on another permanent
         # counts once (``deaths._link_blockers``): the arrival row's uses of a
@@ -103,7 +113,12 @@ def test_a_holder_you_own_and_a_granted_cost_stay_yours():
         # creature of another player's choice on their board (0.7010 / 0.5003
         # / 0.9305). Was 0 theirs.
         ("Inevitable End", LIMITED, "theirs", 0.8056 * 0.7010),
-        ("Inevitable End", BRAWL, "theirs", 0.8352 * 0.5003),
+        (
+            "Inevitable End",
+            BRAWL,
+            "theirs",
+            0.8144 * 0.5003,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Inevitable End", COMMANDER, "theirs", 0.8691 * 0.9305),
     ],
     ids=_id,
@@ -133,13 +148,19 @@ def test_fix_1_movers_enter_the_removal_row(name, board):
         # granted trigger's own unit names them. Its opposing number is
         # unchanged (0.3581 / 0.2801 / 0.5600); yours was 0.5109 / 0.5599 /
         # 0.6019.
-        ("Demon of Wailing Agonies", (0.3581, 0.2801, 0.5600)),
+        (
+            "Demon of Wailing Agonies",
+            (0.3581, 0.26453, 0.5600),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Commando Raid: "Until end of turn, target creature you control gains
         # "When this creature deals combat damage to a player, you may have it
         # deal damage equal to its power to target creature that player
         # controls."" Theirs unchanged (0.5552 / 0.3986 / 0.8030); yours was
         # 0.6453 / 0.4768 / 0.6248.
-        ("Commando Raid", (0.5552, 0.3986, 0.8030)),
+        (
+            "Commando Raid",
+            (0.5552, 0.37563, 0.8030),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_fix_2_the_damaged_player_is_another_player(name, theirs, board):
@@ -193,7 +214,7 @@ def test_a_looped_it_is_every_object_of_its_population():
         # 6.1879; on your own side your "unless" is your option, declined
         # (G58): Damnation's 1.4113 / 1.2363 / 1.9960 in full. Was 0.
         (LIMITED, "theirs", 0.70 * 1.9251),
-        (BRAWL, "theirs", 0.70 * 1.3831),
+        (BRAWL, "theirs", 0.70 * 1.2540),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, "theirs", 0.70 * 6.1879),
         (LIMITED, "yours", 1.4113),
         (BRAWL, "yours", 1.1235),  # repinned: Brawl length 8.225 (slice L)

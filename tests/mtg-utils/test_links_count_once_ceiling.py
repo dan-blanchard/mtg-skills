@@ -193,7 +193,9 @@ def test_a_loyalty_sacrifice_for_mana_is_priced_by_the_creatures(board):
     assert not link.conditional
     assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
     assert mana_made(card, board) == pytest.approx(
-        {"limited": 1.5086, "brawl": 1.9107, "commander": 4.4029}[board.name],
+        {"limited": 1.5086, "brawl": 1.7142, "commander": 4.4029}[
+            board.name
+        ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
     )
 
@@ -275,7 +277,9 @@ def test_a_gated_step_trigger_whose_rate_is_above_once(board):
     turns out, above it: once stands."""
     once = DELIVERED * COND * sum(w for _t, w in once_after(3, board, "other", 1))
     assert once == pytest.approx(
-        {"limited": 0.4002, "brawl": 0.4103, "commander": 0.4382}[board.name],
+        {"limited": 0.4002, "brawl": 0.3937, "commander": 0.4382}[
+            board.name
+        ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
     )
     rep = DELIVERED * COND * _out(4, board, "other")
@@ -497,7 +501,10 @@ def test_a_blight_is_not_this_ruling(board):
     assert all(link.conditional for link in mana_links(scuzzback))
     once = COND * sum(w for _t, w in once_after(2, board, "creature", 1))
     assert once == pytest.approx(
-        COND * {"limited": 0.5921, "brawl": 0.6880, "commander": 0.6417}[board.name],
+        COND
+        * {"limited": 0.5921, "brawl": 0.6769, "commander": 0.6417}[
+            board.name
+        ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
     )
     assert mana_made(scuzzback, board) == pytest.approx(once, rel=WITHIN)
@@ -544,7 +551,9 @@ def test_a_one_shot_creature_cost_is_priced_too(board):
     hand = board.kill_level * takes * cast_by(5, board, "creature")
     assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
     assert impact(card, board, "theirs")[0] == pytest.approx(
-        {"limited": 0.6678, "brawl": 0.7319, "commander": 0.7868}[board.name],
+        {"limited": 0.6678, "brawl": 0.69115, "commander": 0.7868}[
+            board.name
+        ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
     )
 

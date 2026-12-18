@@ -392,13 +392,23 @@ _HAND = [
     ("Thalia, Guardian of Thraben", "tax_yours", COMMANDER, -0.9952),
     ("Thalia, Guardian of Thraben", "tax_yours", LIMITED, -1.0042),
     ("Sphere of Resistance", "tax_yours", COMMANDER, -3.5725),
-    ("Sphere of Resistance", "tax_theirs", BRAWL, 3.7867),
+    (
+        "Sphere of Resistance",
+        "tax_theirs",
+        BRAWL,
+        3.5043,
+    ),  # repinned: Brawl length 8.225 (slice L)
     ("Highspire Bell-Ringer", "yours", COMMANDER, 0.7361),
     ("Goblin Warchief", "yours", COMMANDER, 0.7361),
     ("Helm of Awakening", "yours", COMMANDER, 3.0688),
     ("Helm of Awakening", "theirs", COMMANDER, -11.0137),
     ("Grand Arbiter Augustin IV", "tax_theirs", COMMANDER, 8.4362),
-    ("Grand Arbiter Augustin IV", "tax_theirs", BRAWL, 2.9847),
+    (
+        "Grand Arbiter Augustin IV",
+        "tax_theirs",
+        BRAWL,
+        2.7295,
+    ),  # repinned: Brawl length 8.225 (slice L)
     ("Grand Arbiter Augustin IV", "yours", COMMANDER, 1.4225),
     ("Racers' Scoreboard", "yours", LIMITED, 1.1216),
 ]

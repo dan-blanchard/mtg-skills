@@ -265,12 +265,22 @@ def test_links_resolving_together_are_added_one_after_another():
         # by hand in ``test_links_draw_impact``
         (
             "Contact Other Plane",
-            (1.63893228125, 1.7025753937499999, 1.8688779999999996),
+            (
+                1.63893228125,
+                1.58923469375,
+                1.8688779999999996,
+            ),  # repinned: Brawl length 8.225 (slice L)
         ),
-        ("Winter Sky", (0.37087999999999993, 0.38228474999999995, 0.4087375)),
+        (
+            "Winter Sky",
+            (0.37087999999999993, 0.364591, 0.4087375),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # (Sail into the West's vote moved on the two-player boards with
         # either/or outcomes' S6: test_links_weighed_outcomes)
-        ("Cryptic Annelid", (1.1236695, 1.2017167500000001, 1.2584317499999997)),
+        (
+            "Cryptic Annelid",
+            (1.1236695, 1.16138925, 1.2584317499999997),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_the_card_draw_number_is_unchanged(name, before):

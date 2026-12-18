@@ -63,7 +63,9 @@ def test_chandra_exiles_herself_and_returns_transformed():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), list(zip(BOARDS, (0.7380, 0.7667, 0.8416), strict=True)), ids=_id
+    ("board", "hand"),
+    list(zip(BOARDS, (0.7380, 0.7157, 0.8416), strict=True)),
+    ids=_id,  # repinned: Brawl length 8.225 (slice L)
 )
 def test_hate_mirage_exiles_the_tokens_it_made(board, hand):
     # "Choose up to two target creatures you don't control. For each of those
@@ -145,8 +147,8 @@ def test_tokens_created_with_the_card_are_yours(name, reach):
     list(
         zip(
             BOARDS,
-            (0.6924, 0.6973, 0.7728),
-            (0.7579, 0.7635, 0.8275),
+            (0.6924, 0.65895, 0.7728),  # repinned: Brawl length 8.225 (slice L)
+            (0.7579, 0.72144, 0.8275),  # repinned: Brawl length 8.225 (slice L)
             strict=True,
         )
     ),

@@ -750,7 +750,9 @@ def test_a_symmetric_step_does_not_count_the_cast_turns_passed_step(board):
     dearer)."""
     hand = DELIVERED * COND * sum(w for _t, w in once_after(2, board, "other", 1))
     assert hand == pytest.approx(
-        {"limited": 0.4141, "brawl": 0.4248, "commander": 0.4448}[board.name],
+        {"limited": 0.4141, "brawl": 0.41424, "commander": 0.4448}[
+            board.name
+        ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
     )
     assert _gained("Howling Mine", board) == pytest.approx(hand, rel=WITHIN)

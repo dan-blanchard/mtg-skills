@@ -37,16 +37,28 @@ BOARDS = (impact.LIMITED, impact.BRAWL, impact.COMMANDER)
         # flying." Five at the condition value, once, at its first upkeep
         # after each copy arrives: Commander 5 x 0.70 x 0.5476 = 1.917 (it
         # read 4.899, every upkeep at the value).
-        ("Thopter Assembly", 5, (0.3116, 0.5076, 0.5476)),
+        (
+            "Thopter Assembly",
+            5,
+            (0.3116, 0.4480, 0.5476),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # "At the beginning of your upkeep, if you control ten or more snow
         # permanents, sacrifice Marit Lage's Slumber. If you do, create Marit
         # Lage": one Marit Lage, Commander 0.70 x 0.6689 = 0.468 (it read
         # 2.196, more than the one its text can make).
-        ("Marit Lage's Slumber", 1, (0.6228, 0.6388, 0.6689)),
+        (
+            "Marit Lage's Slumber",
+            1,
+            (0.6228, 0.6229, 0.6689),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # "When Dark Depths has no ice counters on it, sacrifice it. If you
         # do, create Marit Lage": Commander 0.70 x 0.8905 = 0.623 (it read
         # 1.493).
-        ("Dark Depths", 1, (0.7955, 0.8726, 0.8905)),
+        (
+            "Dark Depths",
+            1,
+            (0.7955, 0.8648, 0.8905),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_a_use_that_ends_its_card_does_not_repeat(name, count, shares):

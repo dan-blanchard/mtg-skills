@@ -32,12 +32,30 @@ BOARDS = (impact.BOARDS["limited"], impact.BRAWL, impact.COMMANDER)
 @pytest.mark.parametrize(
     ("name", "theirs"),
     [
-        ("Strategic Betrayal", (0.7220, 0.7351, 0.7915)),
-        ("Blot Out", (0.7247, 0.7291, 0.7897)),
-        ("End of the Hunt", (0.7220, 0.7351, 0.7915)),
-        ("Debt to the Kami", (0.7247, 0.7291, 0.7897)),
-        ("Doomfall", (0.7247, 0.7291, 0.7897)),
-        ("Azula, Cunning Usurper", (0.6451, 0.7070, 0.7867)),
+        (
+            "Strategic Betrayal",
+            (0.7220, 0.69613, 0.7915),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Blot Out",
+            (0.7247, 0.68698, 0.7897),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "End of the Hunt",
+            (0.7220, 0.69613, 0.7915),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Debt to the Kami",
+            (0.7247, 0.68698, 0.7897),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Doomfall",
+            (0.7247, 0.68698, 0.7897),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Azula, Cunning Usurper",
+            (0.6451, 0.66765, 0.7867),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_a_creature_an_opponent_must_move_is_theirs(name, theirs):
@@ -102,11 +120,31 @@ def test_your_own_target_creature_stays_either():
 @pytest.mark.parametrize(
     ("name", "theirs", "yours"),
     [
-        ("Olórin's Searing Light", (0.7478, 0.7626, 1.8319), (0.0, 0.0, 0.0)),
-        ("Curfew", (0.7905, 0.7929, 1.8635), (0.6441, 0.4745, 0.6194)),
-        ("Zndrsplt's Judgment", (0.7465, 0.7482, 1.8221), (0.6082, 0.4477, 0.6056)),
-        ("Discovery // Dispersal", (0.1632, 0.1516, 0.4110), (0.0, 0.0, 0.0)),
-        ("Sothera, the Supervoid", (0.8469, 0.3691, 3.8710), (0.0, 0.0, 0.0)),
+        (
+            "Olórin's Searing Light",
+            (0.7478, 0.7084, 1.8319),
+            (0.0, 0.0, 0.0),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Curfew",
+            (0.7905, 0.7490, 1.8635),
+            (0.6441, 0.4482, 0.6194),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Zndrsplt's Judgment",
+            (0.7465, 0.6871, 1.8221),
+            (0.6082, 0.41117, 0.6056),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Discovery // Dispersal",
+            (0.1632, 0.13091, 0.4110),
+            (0.0, 0.0, 0.0),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Sothera, the Supervoid",
+            (0.8469, 0.32538, 3.8710),
+            (0.0, 0.0, 0.0),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_every_player_a_move_names_gives_one_up(name, theirs, yours):
@@ -130,7 +168,9 @@ def test_a_repeated_move_by_each_player_counts_each_opponent():
     limited, 0.1806 Brawl); "yours" as before (1.2256 on Commander, your
     pick a creature by the owner's ruling G58)."""
     card = test_card("Words of Wind")
-    for board, them in zip(BOARDS, (0.2113, 0.1806, 0.8134), strict=True):
+    for board, them in zip(
+        BOARDS, (0.2113, 0.15871, 0.8134), strict=True
+    ):  # repinned: Brawl length 8.225 (slice L)
         assert impact.impact(card, board, "theirs")[0] == pytest.approx(them, abs=2e-3)
     assert impact.impact(card, impact.COMMANDER, "yours")[0] == pytest.approx(
         1.2256, abs=2e-3
@@ -179,8 +219,16 @@ def test_you_picking_each_players_permanent_is_no_edict():
 @pytest.mark.parametrize(
     ("name", "yours", "any_"),
     [
-        ("Defiler of Souls", (0.5481, 0.8124, 1.0324), (1.5661, 2.0493, 5.9747)),
-        ("Ruthless Winnower", (0.7701, 1.0585, 1.2130), (2.1652, 2.6215, 6.9810)),
+        (
+            "Defiler of Souls",
+            (0.5481, 0.6765, 1.0324),
+            (1.5661, 1.7443, 5.9747),
+        ),  # repinned: Brawl length 8.225 (slice L)
+        (
+            "Ruthless Winnower",
+            (0.7701, 0.90866, 1.2130),
+            (2.1652, 2.2922, 6.9810),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_a_card_its_filter_leaves_out_is_not_its_own_victim(name, yours, any_):

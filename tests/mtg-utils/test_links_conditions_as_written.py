@@ -233,7 +233,9 @@ def test_each_player_who_controls_fewer_lands_is_a_condition(board):
     here): 0.70 x 2.7675 = 1.9372 on limited."""
     card = test_card("Scholarship Sponsor")
     assert all(link.conditional for link in mana_links(card))
-    at_one = {"limited": 2.7675, "brawl": 3.4722, "commander": 4.2983}[board.name]
+    at_one = {"limited": 2.7675, "brawl": 2.9223, "commander": 4.2983}[
+        board.name
+    ]  # repinned: Brawl length 8.225 (slice L)
     assert mana_made(card, _at_one(board)) == pytest.approx(at_one, rel=WITHIN)
     assert mana_made(card, board) == pytest.approx(COND * at_one, rel=WITHIN)
 
@@ -285,7 +287,11 @@ def test_mana_after_if_you_do_reads_the_value(board):
         # still out
         (
             "Scuzzback Scrounger",
-            {"limited": 0.5921, "brawl": 0.6880, "commander": 0.6417},
+            {
+                "limited": 0.5921,
+                "brawl": 0.6769,
+                "commander": 0.6417,
+            },  # repinned: Brawl length 8.225 (slice L)
         ),
     ],
 )
@@ -316,7 +322,11 @@ def test_a_plain_you_may_draw_is_no_condition(board):
     (link,) = draw_links(card)
     assert link.optional
     assert not link.conditional
-    pinned = {"limited": 0.17333, "brawl": 0.18996, "commander": 0.20421}
+    pinned = {
+        "limited": 0.17333,
+        "brawl": 0.179396,
+        "commander": 0.20421,
+    }  # repinned: Brawl length 8.225 (slice L)
     assert cards_gained(card, board) == pytest.approx(pinned[board.name], rel=WITHIN)
 
 
@@ -327,7 +337,9 @@ def test_the_removal_reflexive_reads_as_before(board):
     removal number read the reflexive as a condition already: the value
     times the number at 1, as before (0.70 x 0.6077 = 0.4254 on limited)."""
     card = test_card("Cornered Crook")
-    at_one = {"limited": 0.6077, "brawl": 0.6552, "commander": 0.7230}[board.name]
+    at_one = {"limited": 0.6077, "brawl": 0.6187, "commander": 0.7230}[
+        board.name
+    ]  # repinned: Brawl length 8.225 (slice L)
     assert _theirs(card, _at_one(board)) == pytest.approx(at_one, rel=WITHIN)
     assert _theirs(card, board) == pytest.approx(COND * at_one, rel=WITHIN)
 
@@ -406,7 +418,7 @@ def test_a_clue_maker_investigates_once_on_a_cast_from_the_hand(board):
     [
         # the 2-damage sweep whole; the 5-damage sweep with the value at 1
         (LIMITED, 0.9501, 1.7242),
-        (BRAWL, 0.8940, 1.2653),
+        (BRAWL, 0.8186, 1.1586),  # repinned: Brawl length 8.225 (slice L)
         (COMMANDER, 2.3851, 5.2356),
     ],
     ids=lambda v: getattr(v, "name", None),
@@ -789,7 +801,9 @@ def test_a_draw_after_your_free_decline_reads_no_value(board):
     0.4853, as a condition)."""
     hand = DELIVERED * sum(w for _t, w in once_after(4, board, "creature", 1))
     assert hand == pytest.approx(
-        {"limited": 0.4342, "brawl": 0.5888, "commander": 0.5770}[board.name],
+        {"limited": 0.4342, "brawl": 0.55535, "commander": 0.5770}[
+            board.name
+        ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
     )
     got = cards_gained(test_card("Lim-Dûl's Paladin"), board)

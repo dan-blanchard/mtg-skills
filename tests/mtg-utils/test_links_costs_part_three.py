@@ -220,8 +220,8 @@ def test_item_1_row_crossings(name, boards):
     assert not any(labels.removes_for_a_row(card, BOARDS[b]) for b in boards)
 
 
-def test_item_1_synth_eradicator_stays_in_brawls_removal_row():
-    assert labels.removes_for_a_row(test_card("Synth Eradicator"), BOARDS["brawl"])
+def test_item_1_synth_eradicator_leaves_brawls_removal_row():  # repinned: Brawl length 8.225 (slice L): it stayed on the 9.115-turn board, and now falls under the line
+    assert not labels.removes_for_a_row(test_card("Synth Eradicator"), BOARDS["brawl"])
 
 
 # ── item 2: a cost on the card itself that is always payable ───────────────────

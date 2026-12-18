@@ -55,11 +55,19 @@ def _value(name: str, value: str, board: str) -> float:
         # Killmonger, Scourge of Wakanda: "When Killmonger enters, you may sacrifice
         # another creature. When you do, destroy target nonland permanent an opponent
         # controls." main: 0.5051, 0.5401, 0.5656
-        ("Killmonger, Scourge of Wakanda", "theirs", (0.7215, 0.7716, 0.8080)),
+        (
+            "Killmonger, Scourge of Wakanda",
+            "theirs",
+            (0.7215, 0.7457, 0.8080),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Skyfisher Spider: "When this creature enters, you may sacrifice another
         # creature. When you do, destroy target nonland permanent."
         # main: 0.5051, 0.5401, 0.5656
-        ("Skyfisher Spider", "theirs", (0.7215, 0.7716, 0.8080)),
+        (
+            "Skyfisher Spider",
+            "theirs",
+            (0.7215, 0.7457, 0.8080),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Grist, the Hunger Tide: "[-2]: You may sacrifice a creature. When you do,
         # destroy target creature or planeswalker." main: 0.5160, 0.5349, 0.5567
         (
@@ -202,11 +210,19 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         # Mystery Key: "When equipped creature deals combat damage to a player,
         # sacrifice this Equipment. If you do, draw three cards."
         # main: 1.6558, 1.7023, 1.7502
-        ("Mystery Key", "gained", (2.3654, 2.4318, 2.5003)),
+        (
+            "Mystery Key",
+            "gained",
+            (2.3654, 2.3951, 2.5003),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Standstill: "When a player casts a spell, sacrifice this enchantment. If
         # you do, each of that player's opponents draws three cards."
         # main: 1.6558, 1.7023, 1.7502
-        ("Standstill", "gained", (2.3654, 2.4318, 2.5003)),
+        (
+            "Standstill",
+            "gained",
+            (2.3654, 2.3951, 2.5003),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Garruk, the Veil-Cursed: "[-1]: Sacrifice a creature. If you do, search
         # your library for a creature card, reveal it, put it into your hand,
         # then shuffle." main: 0.6490, 0.6450, 0.6643

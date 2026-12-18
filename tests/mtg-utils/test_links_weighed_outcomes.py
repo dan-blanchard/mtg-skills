@@ -430,7 +430,10 @@ def test_the_card_draw_number_reads_the_forced_choice_against_one_opponent():
         # and 1.627 on Brawl, the controller's vote forcing condemnation; on
         # Commander the smaller outcome is grace's, which removes nothing: 0
         # (it read 6.841).
-        ("Magister of Worth", (1.672, 1.627, 0.0)),
+        (
+            "Magister of Worth",
+            (1.672, 1.494, 0.0),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # "If carnage gets more votes, sacrifice this artifact and destroy all
         # nonland permanents. If homage gets more votes or the vote is tied,
         # draw a card": the tie gives homage, no removal, and so does the
@@ -460,17 +463,29 @@ def test_votes_in_the_removal_number(name, want):
         # the three cards read 2.103 on limited and 2.185 on Brawl, which the
         # controller's vote forces against one opponent; the smaller outcome
         # among three is time's, no card: 0 on Commander (0 everywhere before).
-        ("Plea for Power", (2.103, 2.185, 0.0)),
+        (
+            "Plea for Power",
+            (2.103, 2.040, 0.0),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # homage's "draw a card" each upkeep: 1.494 and 1.986, 0 on Commander
-        ("Coercive Portal", (1.494, 1.986, 0.0)),
+        (
+            "Coercive Portal",
+            (1.494, 1.694, 0.0),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # "If return gets more votes, each player returns up to two cards from
         # their graveyard to their hand (...) If embark gets more votes or the
         # vote is tied, each player may discard their hand and draw seven
         # cards": embark forced, 2.778 and 2.825 (1.402 and 1.457 before, the
         # smaller); on Commander the smaller, return's 1.599, as before.
-        ("Sail into the West", (2.778, 2.825, 1.599)),
+        (
+            "Sail into the West",
+            (2.778, 2.539, 1.599),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # guidance's "draw a card": 0.524 and 0.561, 0 on Commander
-        ("Galadriel, Elven-Queen", (0.524, 0.561, 0.0)),
+        (
+            "Galadriel, Elven-Queen",
+            (0.524, 0.542, 0.0),
+        ),  # repinned: Brawl length 8.225 (slice L)
     ],
 )
 def test_votes_in_the_card_draw_number(name, want):

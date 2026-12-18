@@ -462,7 +462,12 @@ def test_item_2_a_player_who_may_be_you_reads_free_on_your_share_only():
         # (limited 0.608 / 0.70 = 0.868, Brawl 0.824 / 0.70 = 1.178)
         ("Lynde, Cheerful Tormentor", "commander", 1.154, "gained"),
         ("Lynde, Cheerful Tormentor", "limited", 0.868, "gained"),
-        ("Lynde, Cheerful Tormentor", "brawl", 1.178, "gained"),
+        (
+            "Lynde, Cheerful Tormentor",
+            "brawl",
+            1.1107,
+            "gained",
+        ),  # repinned: Brawl length 8.225 (slice L)
         # "At the beginning of each upkeep, you may transform Aang (...) If you
         # do, you gain 4 life, draw four cards (...)": the card itself turned
         # over, nothing given up. Main 2.657 / 0.70 = 3.796.

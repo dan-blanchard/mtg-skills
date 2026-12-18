@@ -96,7 +96,13 @@ def test_the_rider_reads_the_token_share(name, board, low, high):
             0.598,
             0.617,
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Bile Blight", BRAWL, "one", 0.65, 0.67),
+        (
+            "Bile Blight",
+            BRAWL,
+            "one",
+            0.614,
+            0.633,
+        ),  # repinned: Brawl length 8.225 (slice L)
         # limited unchanged: the targeted half (0.659, 0.657)
         ("Homing Lightning", LIMITED, "one", 0.65, 0.67),
         ("Bile Blight", LIMITED, "one", 0.65, 0.67),

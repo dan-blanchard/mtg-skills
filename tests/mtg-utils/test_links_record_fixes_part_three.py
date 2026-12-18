@@ -252,10 +252,16 @@ def test_fix_8_a_parked_per_object_flip_is_one_side_of_each_coin(name):
 #: place of the condition value: x 0.5 / 0.70 (G56), every other piece unchanged.
 _MAIN_L16B = {
     ("Goblin Assassin", "limited"): (0.358128, 0.510881),
-    ("Goblin Assassin", "brawl"): (0.280112, 0.559888),
+    ("Goblin Assassin", "brawl"): (
+        0.264531,
+        0.528745,
+    ),  # repinned: Brawl length 8.225 (slice L)
     ("Goblin Assassin", "commander"): (1.063187, 0.601895),
     ("Rakdos, the Showstopper", "limited"): (1.170501, 0.872695),
-    ("Rakdos, the Showstopper", "brawl"): (1.138967, 0.988902),
+    ("Rakdos, the Showstopper", "brawl"): (
+        1.045485,
+        0.906501,
+    ),  # repinned: Brawl length 8.225 (slice L)
     ("Rakdos, the Showstopper", "commander"): (4.788624, 1.579270),
 }
 
@@ -317,7 +323,11 @@ def test_g91_a_statics_check_of_its_creature_is_its_narrowing(name, token):
         ("Gift of Fangs", "limited", 0.5980 * 0.9887),
         ("Gift of Fangs", "commander", 0.6645),
         ("Clutch of Undeath", "limited", 0.5568 * 0.908),
-        ("Clutch of Undeath", "brawl", 0.6286 * 0.908),
+        (
+            "Clutch of Undeath",
+            "brawl",
+            0.535757,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Nyx Infusion", "limited", 0.5471 * 0.9892),
         ("Phyrexian Boon", "commander", 0.6485),
     ],

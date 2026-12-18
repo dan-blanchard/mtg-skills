@@ -106,7 +106,11 @@ def test_neeras_spell_put_on_the_bottom_is_a_condition():
         # uses), 0.8264 uses on Commander (the number's own) x 0.95 x 0.70 x
         # 0.75 cards a use (the number's own); main 0.5888
         ("Neera, Wild Mage", "commander", 0.8264 * 0.95 * 0.70 * 0.75),
-        ("Neera, Wild Mage", "brawl", 0.7358 * 0.95 * 0.70 * 0.75),
+        (
+            "Neera, Wild Mage",
+            "brawl",
+            0.336397,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Neera, Wild Mage", "limited", 0.5937 * 0.95 * 0.70 * 0.75),
         # G97: one use in full, main's
         ("Ardent Dustspeaker", "commander", 0.5529),
@@ -177,7 +181,7 @@ def test_fix_3_numbers(name, board, hand):
         # one value). Main: theirs 0.5359 / 0.5952 / 0.6455, the plain sweep
         # beside a -2/-2 on one creature
         ("limited", "theirs", 0.4800, 1.0246),
-        ("brawl", "theirs", 0.5000, 0.9411),
+        ("brawl", "theirs", 0.5000, 0.8318),  # repinned: Brawl length 8.225 (slice L)
         ("commander", "theirs", 0.4596, 0.8879),
         ("commander", "yours", 0.4627, 0.8409),
     ],

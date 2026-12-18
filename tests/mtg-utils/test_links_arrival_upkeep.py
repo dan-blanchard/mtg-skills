@@ -218,7 +218,9 @@ def test_the_token_count_reads_each_upkeep_on_every_turn(board):
     each player's upkeep, less its own upkeep on the turn it arrives (2.0403
     on limited, 3.1722 Brawl, 7.6972 Commander; once a round it read 1.3102,
     1.9289 and 2.1305), as pinned in ``test_links_worth_leftovers.py``."""
-    hand = {"limited": 2.0403, "brawl": 3.1722, "commander": 7.6972}[board.name]
+    hand = {"limited": 2.0403, "brawl": 2.5876, "commander": 7.6972}[
+        board.name
+    ]  # repinned: Brawl length 8.225 (slice L)
     assert bodies(test_card("Koma, Cosmos Serpent"), board) == pytest.approx(
         hand, rel=WITHIN
     )

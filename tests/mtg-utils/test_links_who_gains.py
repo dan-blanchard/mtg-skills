@@ -100,7 +100,11 @@ def _wheel(
 # (and "the first player") is whichever player's turn it is, so the gain is
 # yours on your own upkeep only.
 
-GHOULS = {"limited": 0.5916, "brawl": 0.6069, "commander": 0.6355}
+GHOULS = {
+    "limited": 0.5916,
+    "brawl": 0.59177,
+    "commander": 0.6355,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -153,18 +157,46 @@ def test_oath_of_scholars_draws_for_the_player_who_discards(board):
 #: name -> (mana value, what it is while out, cards drawn, cast from the hand,
 #: on its death, the hand values limited / Brawl / Commander).
 WHEELS = {
-    "Snort": (4, "spell", 5, True, False, (1.3755, 1.3681, 1.6052)),
-    "Will of the Jeskai": (4, "spell", 5, True, False, (1.3755, 1.3681, 1.6052)),
-    "Raphael's Technique": (6, "spell", 7, True, False, (2.7374, 2.8472, 3.3797)),
+    "Snort": (
+        4,
+        "spell",
+        5,
+        True,
+        False,
+        (1.3755, 1.1791, 1.6052),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Will of the Jeskai": (
+        4,
+        "spell",
+        5,
+        True,
+        False,
+        (1.3755, 1.1791, 1.6052),
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Raphael's Technique": (
+        6,
+        "spell",
+        7,
+        True,
+        False,
+        (2.7374, 2.4909, 3.3797),
+    ),  # repinned: Brawl length 8.225 (slice L)
     "Variable Chaser // Arc of Fortune": (
         3,
         "creature",
         7,
         True,
         False,
-        (2.4936, 2.4822, 2.6553),
+        (2.4936, 2.2789, 2.6553),  # repinned: Brawl length 8.225 (slice L)
     ),
-    "Ruin Grinder": (6, "creature", 7, False, True, (0.9431, 1.0817, 1.7303)),
+    "Ruin Grinder": (
+        6,
+        "creature",
+        7,
+        False,
+        True,
+        (0.9431, 0.8762, 1.7303),
+    ),  # repinned: Brawl length 8.225 (slice L)
 }
 
 
@@ -194,11 +226,11 @@ def test_an_each_player_wheel_nets_your_own_hand(board, name):
     5, 2.37 by turn 15), less the wheel itself where it is cast from it, at
     the delivered share 0.95, over the board's turns of use (:func:`_wheel`;
     Snort on Commander: 0.8416 casts a game, 1.6052 cards). Limited / Brawl /
-    Commander: Snort and Will of the Jeskai 1.3755 / 1.3681 / 1.6052 (read as
+    Commander: Snort and Will of the Jeskai 1.3755 / 1.17907 / 1.6052 (read as
     yours, five cards for nothing: 3.5057 / 3.6419 / 3.9976); Raphael's
-    Technique 2.7374 / 2.8472 / 3.3797 (4.3746 / 4.5344 / 5.2935); Variable
-    Chaser 2.4936 / 2.4822 / 2.6553 (5.5676 / 5.8254 / 5.9934); Ruin Grinder
-    0.9431 / 1.0817 / 1.7303 (1.7542 / 1.9327 / 3.1052; its Mountaincycling,
+    Technique 2.7374 / 2.4909 / 3.3797 (4.3746 / 4.5344 / 5.2935); Variable
+    Chaser 2.4936 / 2.2789 / 2.6553 (5.5676 / 5.8254 / 5.9934); Ruin Grinder
+    0.9431 / 0.87617 / 1.7303 (1.7542 / 1.9327 / 3.1052; its Mountaincycling,
     0.3125, the alternative to casting it)."""
     mana_value, stays, drawn, cast, dies, values = WHEELS[name]
     card = test_card(name)
@@ -210,7 +242,11 @@ def test_an_each_player_wheel_nets_your_own_hand(board, name):
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
-GRANDEUR = {"limited": -1.1430, "brawl": -1.2946, "commander": -1.3686}
+GRANDEUR = {
+    "limited": -1.1430,
+    "brawl": -1.2600,
+    "commander": -1.3686,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -234,8 +270,16 @@ def test_imposing_grandeur_gains_you_nothing_at_the_count_no_board_holds(board):
     assert cards_gained(card, board) == pytest.approx(0.0, abs=WITHIN)
 
 
-EMBARK = {"limited": 2.7778, "brawl": 2.8248, "commander": 3.2043}
-RETURN = {"limited": 1.4023, "brawl": 1.4567, "commander": 1.5990}
+EMBARK = {
+    "limited": 2.7778,
+    "brawl": 2.5388,
+    "commander": 3.2043,
+}  # repinned: Brawl length 8.225 (slice L)
+RETURN = {
+    "limited": 1.4023,
+    "brawl": 1.3598,
+    "commander": 1.5990,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -289,8 +333,16 @@ def test_the_defending_players_draw_is_theirs(board, name):
 
 # ── what must not move ──────────────────────────────────────────────────────────
 
-KAMI = {"limited": 1.8420, "brawl": 2.2208, "commander": 1.8292}
-ARENA = {"limited": 2.0121, "brawl": 2.3270, "commander": 2.7852}
+KAMI = {
+    "limited": 1.8420,
+    "brawl": 2.0714,
+    "commander": 1.8292,
+}  # repinned: Brawl length 8.225 (slice L)
+ARENA = {
+    "limited": 2.0121,
+    "brawl": 2.0504,
+    "commander": 2.7852,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -311,7 +363,11 @@ def test_each_players_draw_step_still_counts_yours(board):
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
-SKEINS = {"limited": 1.4863, "brawl": 1.5448, "commander": 1.6476}
+SKEINS = {
+    "limited": 1.4863,
+    "brawl": 1.47666,
+    "commander": 1.6476,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -328,7 +384,11 @@ def test_a_plain_each_player_draw_still_counts_yours(board):
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
-KNOLLSPINE = {"limited": -1.5105, "brawl": -1.6427, "commander": -1.9441}
+KNOLLSPINE = {
+    "limited": -1.5105,
+    "brawl": -1.4970,
+    "commander": -1.9441,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

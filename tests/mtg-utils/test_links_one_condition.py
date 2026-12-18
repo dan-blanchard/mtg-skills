@@ -122,7 +122,9 @@ def test_a_conditional_sweep(board):
     at_one = impact(card, replace(board, conditional=1.0), "theirs")[0]
     assert _theirs("Breaking Point", board) == pytest.approx(COND * at_one, rel=WITHIN)
     assert at_one == pytest.approx(
-        {"limited": 1.7594, "brawl": 1.3754, "commander": 5.8173}[board.name],
+        {"limited": 1.7594, "brawl": 1.25937, "commander": 5.8173}[
+            board.name
+        ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,
     )
 

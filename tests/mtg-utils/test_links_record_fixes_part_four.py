@@ -113,7 +113,7 @@ def test_fix_1_the_otherwise_sentence_is_the_rest_arm():
     # rest of the one condition value, 1 - 0.70
     [
         ("limited", 0.3972 * 0.30),
-        ("brawl", 0.6315 * 0.30),
+        ("brawl", 0.5525 * 0.30),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.6127 * 0.30),
     ],
 )
@@ -242,7 +242,7 @@ def test_fix_3_a_statics_instead_is_one_outcome():
     # the opponents' side)
     [
         ("limited", "theirs", 0.8060 * 0.8392),
-        ("brawl", "theirs", 0.8352 * 0.8390),
+        ("brawl", "theirs", 0.8144 * 0.8390),  # repinned: Brawl length 8.225 (slice L)
         ("commander", "theirs", 0.8691 * 0.8552),
         ("commander", "yours", 0.8691 * 0.8822),
     ],
@@ -278,7 +278,7 @@ def test_fix_4_a_parked_otherwise_after_a_flip_is_its_other_side():
     # number's own reading of one use, 0.2833 / 0.3028 / 0.5084)
     [
         ("limited", 0.5 * 0.5316 / 0.70 + 0.5 * 0.2833),
-        ("brawl", 0.5 * 0.5064 / 0.70 + 0.5 * 0.3028),
+        ("brawl", 0.4666),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.5 * 0.5619 / 0.70 + 0.5 * 0.5084),
     ],
 )

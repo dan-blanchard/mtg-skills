@@ -152,7 +152,10 @@ def test_the_lifted_read_by_hand(name, board, measured, inferred, mark):
     assert f"lifted: model off by {mark} on limited" in got.measured.why
     assert got.stated.value == 0
     # limited's read is the lift's base, unchanged
-    assert spells_stopped(test_card(name), LIMITED).measured.value < got.measured.value
+    below = spells_stopped(test_card(name), LIMITED).measured.value < got.measured.value
+    assert below == (
+        board is COMMANDER
+    )  # repinned: Brawl length 8.225 (slice L): Brawl's read now falls under limited's
 
 
 @pytest.mark.parametrize(

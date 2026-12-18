@@ -55,7 +55,11 @@ def _whose(name: str) -> list[tuple[str, str, bool, int | None]]:
 # CR 110.2: "A permanent's controller is, by default, the player under whose
 # control it entered the battlefield."
 
-ROOTWEAVER = {"limited": 2.3711, "brawl": 2.8121, "commander": 3.3997}
+ROOTWEAVER = {
+    "limited": 2.3711,
+    "brawl": 2.4394,
+    "commander": 3.3997,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -92,7 +96,11 @@ def test_a_land_an_opponent_puts_under_your_control_is_yours(board):
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
-SMEAGOL = {"limited": 3.3873, "brawl": 4.0173, "commander": 4.8567}
+SMEAGOL = {
+    "limited": 3.3873,
+    "brawl": 3.4848,
+    "commander": 4.8567,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -129,7 +137,9 @@ def test_the_first_players_land_is_each_players_on_their_own_upkeep():
     it does not move: 2.1217 / 2.3922 / 2.8318."""
     card = test_card("Oath of Lieges")
     assert _whose("Oath of Lieges") == [("land", "each", False, 1)]
-    for board, value in zip(ALL, (2.1217, 2.3922, 2.8318), strict=True):
+    for board, value in zip(
+        ALL, (2.1217, 2.11014, 2.8318), strict=True
+    ):  # repinned: Brawl length 8.225 (slice L)
         assert mana_made(card, board) == pytest.approx(value, rel=WITHIN)
 
 
@@ -176,7 +186,11 @@ def test_an_opponents_option_to_have_you_create_a_token_stays_yours():
 
 # ── what must not move ──────────────────────────────────────────────────────────
 
-SOLEMN = {"limited": 2.7675, "brawl": 3.4722, "commander": 4.2983}
+SOLEMN = {
+    "limited": 2.7675,
+    "brawl": 2.9223,
+    "commander": 4.2983,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -194,7 +208,11 @@ def test_your_own_search_on_your_own_trigger_is_still_yours(board):
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
-INNKEEPER = {"limited": 0.8713, "brawl": 0.9034, "commander": 0.9189}
+INNKEEPER = {
+    "limited": 0.8713,
+    "brawl": 0.8953,
+    "commander": 0.9189,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
@@ -217,7 +235,11 @@ def test_a_treasure_you_make_is_still_yours(board):
     assert mana_made(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
-WILD_GROWTH = {"limited": 3.0056, "brawl": 3.8505, "commander": 4.2667}
+WILD_GROWTH = {
+    "limited": 3.0056,
+    "brawl": 3.6144,
+    "commander": 4.2667,
+}  # repinned: Brawl length 8.225 (slice L)
 
 
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)

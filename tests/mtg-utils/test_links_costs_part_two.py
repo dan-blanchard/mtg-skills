@@ -101,11 +101,19 @@ def _value(name: str, value: str, board: str) -> float:
         # Blind Zealot: "Whenever this creature deals combat damage to a player,
         # you may sacrifice it. If you do, destroy target creature that player
         # controls." main: 0.2542, 0.2305, 0.4076
-        ("Blind Zealot", "theirs", (0.3631, 0.3293, 0.5823)),
+        (
+            "Blind Zealot",
+            "theirs",
+            (0.3631, 0.3188, 0.5823),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Necrite: "Whenever this creature attacks and isn't blocked, you may
         # sacrifice it. If you do, destroy target creature defending player
         # controls." main: 0.2542, 0.2305, 0.4076
-        ("Necrite", "theirs", (0.3631, 0.3293, 0.5823)),
+        (
+            "Necrite",
+            "theirs",
+            (0.3631, 0.3188, 0.5823),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # Goblin Grenadiers: "Whenever this creature attacks and isn't blocked, you
         # may sacrifice it. If you do, destroy target creature and target land."
         # main: 0.2243, 0.2170, 0.3956
@@ -445,7 +453,7 @@ def test_item_4_untapped_creatures_tapped_priced_by_the_turns_you_have_them(boar
     weighted by them (0.4581 / 0.3771 / 0.4163), one card delivered 0.95:
     0.7778, 0.7628, 0.7113 (main: 0.5794, 0.6008, 0.6111, the count-once
     ceiling at 0.70)."""
-    hand = (0.7778, 0.7628, 0.7113)
+    hand = (0.7778, 0.70662, 0.7113)  # repinned: Brawl length 8.225 (slice L)
     assert _value(
         "Raff, Weatherlight Stalwart", "gained", BOARD_NAMES[board]
     ) == pytest.approx(hand[board], rel=WITHIN)

@@ -106,17 +106,25 @@ def test_another_players_parked_discard_is_no_card_of_yours():
         # 3 a use main read (main 1.3066 / 1.9700 / 1.6227, the uses and the
         # delivered share the number's own)
         ("Soldevi Sage", "limited", 1.3066 * 2.25 / 3),
-        ("Soldevi Sage", "brawl", 1.9700 * 2.25 / 3),
+        ("Soldevi Sage", "brawl", 1.378155),  # repinned: Brawl length 8.225 (slice L)
         ("Soldevi Sage", "commander", 1.6227 * 2.25 / 3),
         # main 2.2961 / 2.3803 / 2.4769
         ("Casting of Bones", "limited", 2.2961 * 2.25 / 3),
-        ("Casting of Bones", "brawl", 2.3803 * 2.25 / 3),
+        (
+            "Casting of Bones",
+            "brawl",
+            1.740866,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Casting of Bones", "commander", 2.4769 * 2.25 / 3),
         # its two {T} abilities are alternatives, the better taken: main's
         # second, 2 - 1 + 0.25 = 1.25 a use (0.5180 / 0.7429 / 0.6392), now
         # 2 - 2 + 0.5 = 0.5, the better still
         ("Krovikan Sorcerer", "limited", 0.5180 * 0.5 / 1.25),
-        ("Krovikan Sorcerer", "brawl", 0.7429 * 0.5 / 1.25),
+        (
+            "Krovikan Sorcerer",
+            "brawl",
+            0.270248,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Krovikan Sorcerer", "commander", 0.6392 * 0.5 / 1.25),
     ],
 )
@@ -163,14 +171,14 @@ def test_a_creatures_combat_trigger_carries_none():
         # combat damage to a player (0.42 x 0.75 = 0.315), x 0.95 delivered,
         # a loot's 0.25 a use (main 0.1913 / 0.1984 / 0.2064, one use: L2i)
         ("Izzet Keyrune", "limited", 0.6566 * 0.315 * 0.95 * 0.25),
-        ("Izzet Keyrune", "brawl", 0.7998 * 0.315 * 0.95 * 0.25),
+        ("Izzet Keyrune", "brawl", 0.051856),  # repinned: Brawl length 8.225 (slice L)
         ("Izzet Keyrune", "commander", 0.9690 * 0.315 * 0.95 * 0.25),
         # "Whenever this land attacks, you may discard a card. If you do, draw
         # a card.": {1}{B}{R} animations (0.5209 / 0.8059 / 0.9780) x the
         # attack rate 0.42 x 0.95 x a rummage's 0.25 (main 0.2371 / 0.3016 /
         # 0.3507: every turn the land is out, at the attack rate)
         ("Restless Vents", "limited", 0.5209 * 0.42 * 0.95 * 0.25),
-        ("Restless Vents", "brawl", 0.8059 * 0.42 * 0.95 * 0.25),
+        ("Restless Vents", "brawl", 0.06951),  # repinned: Brawl length 8.225 (slice L)
         ("Restless Vents", "commander", 0.9780 * 0.42 * 0.95 * 0.25),
         # "{U}{R}: Until end of turn, this land becomes a 2/1 (...) Whenever
         # this land attacks, scry 1.": {U}{R} animations (1.0538 on
@@ -287,7 +295,7 @@ def test_another_players_may_is_aligned_by_whose_gain(name, aligned):
         # resolves keeps the one condition value): main x 0.70 (0.1616 /
         # 0.3186 / 0.3141, one use, DRAW L2d)
         ("limited", 0.1616 * 0.70),
-        ("brawl", 0.3186 * 0.70),
+        ("brawl", 0.184289),  # repinned: Brawl length 8.225 (slice L)
         ("commander", 0.3141 * 0.70),
     ],
 )
@@ -431,16 +439,28 @@ _ESCAPED = 1 - 0.30 * 0.75
     [
         # three cards a use (main 2.1034 / 2.1851 / 2.3986): 3 - 0.225
         ("Timeline Inquiry", "limited", 2.1034 * (2 + _ESCAPED) / 3),
-        ("Timeline Inquiry", "brawl", 2.1851 * (2 + _ESCAPED) / 3),
+        (
+            "Timeline Inquiry",
+            "brawl",
+            2.0397 * (2 + _ESCAPED) / 3,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Timeline Inquiry", "commander", 2.3986 * (2 + _ESCAPED) / 3),
         # declined (fix round 2): three cards drawn less a loot's discard, 1
         # taken less 0.25 for the card filtered, on every use: main x 2.25 / 3
         ("Waterbending Lesson", "limited", 2.1034 * 2.25 / 3),
-        ("Waterbending Lesson", "brawl", 2.1851 * 2.25 / 3),
+        (
+            "Waterbending Lesson",
+            "brawl",
+            1.529745,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Waterbending Lesson", "commander", 2.3986 * 2.25 / 3),
         # one card a use (main 0.7491 / 0.8011 / 0.8390)
         ("Katara, Seeking Revenge", "limited", 0.7491 * _ESCAPED),
-        ("Katara, Seeking Revenge", "brawl", 0.8011 * _ESCAPED),
+        (
+            "Katara, Seeking Revenge",
+            "brawl",
+            0.7743 * _ESCAPED,
+        ),  # repinned: Brawl length 8.225 (slice L)
         ("Katara, Seeking Revenge", "commander", 0.8390 * _ESCAPED),
         # held (fix round 2): main's reading, one use with no discard read
         # (DRAW L2d), never below the loot with the escape never met

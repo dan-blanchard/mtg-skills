@@ -1988,17 +1988,33 @@ def test_the_timed_sweep_is_read_only_inside_its_measured_population():
     ("name", "faces", "expected"),
     [
         # one face, a token beside it: a Spellgorger Weird (chapter III)
-        ("Ral and the Implicit Maze", False, (0.981, 1.042, 2.602)),
+        (
+            "Ral and the Implicit Maze",
+            False,
+            (0.981, 0.97196, 2.602),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # one face, Powerstone tokens beside it
-        ("Terisiare's Devastation", False, (1.130, 1.127, 5.844)),
+        (
+            "Terisiare's Devastation",
+            False,
+            (1.130, 0.98317, 5.844),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # one face, no token
-        ("Pyroclasm", False, (0.960, 0.879, 2.458)),
+        (
+            "Pyroclasm",
+            False,
+            (0.960, 0.79798, 2.458),
+        ),  # repinned: Brawl length 8.225 (slice L)
         # two faces: a split card, a battle that transforms
-        ("Find // Finality", True, (0.797, 0.738, 3.102)),
+        (
+            "Find // Finality",
+            True,
+            (0.797, 0.6430, 3.102),
+        ),  # repinned: Brawl length 8.225 (slice L)
         (
             "Invasion of Fiora // Marchesa, Resolute Monarch",
             True,
-            (0.802, 0.851, 3.498),
+            (0.802, 0.7739, 3.498),  # repinned: Brawl length 8.225 (slice L)
         ),
     ],
 )

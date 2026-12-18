@@ -284,12 +284,32 @@ HAND_AS_PLAYED = {
 #: FORCED (``use``), the ceiling printed beside:
 #: ``-sum_t P(played on t) x (1 - u(t)) x use(t)``.
 HAND_FORCED = {
-    "Azorius Guildgate": (-0.508615, -0.502955, -0.487599),
-    "Glacial Fortress": (-0.102278, -0.101228, -0.093619),
-    "Spirebluff Canal": (-0.248305, -0.244726, -0.251724),
-    "Deserted Beach": (-0.150387, -0.149132, -0.136235),
+    "Azorius Guildgate": (
+        -0.508615,
+        -0.514576,
+        -0.487599,
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Glacial Fortress": (
+        -0.102278,
+        -0.106931,
+        -0.093619,
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Spirebluff Canal": (
+        -0.248305,
+        -0.239352,
+        -0.251724,
+    ),  # repinned: Brawl length 8.225 (slice L)
+    "Deserted Beach": (
+        -0.150387,
+        -0.159118,
+        -0.136235,
+    ),  # repinned: Brawl length 8.225 (slice L)
     "Port Town": (-0.233783, -0.230567, -0.230334),
-    "Raging Ravine": (-0.508615, -0.502955, -0.487599),
+    "Raging Ravine": (
+        -0.508615,
+        -0.514576,
+        -0.487599,
+    ),  # repinned: Brawl length 8.225 (slice L)
     "Den of the Bugbear": (-0.358188, -0.353782, -0.351335),
 }
 TOL = 0.002
@@ -390,7 +410,9 @@ def test_a_shock_land_loses_no_mana_and_pays_its_life():
         link.ability,
     )
     for board, want in zip(
-        (LIMITED, BRAWL, COMMANDER), (-1.017229, -1.005910, -0.975198), strict=True
+        (LIMITED, BRAWL, COMMANDER),
+        (-1.017229, -1.029152, -0.975198),
+        strict=True,  # repinned: Brawl length 8.225 (slice L)
     ):
         got = life_moved(card, board)
         assert want - TOL < got.yours < want + TOL, (board.name, got)
