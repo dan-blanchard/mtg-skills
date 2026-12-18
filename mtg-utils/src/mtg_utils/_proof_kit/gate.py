@@ -49,7 +49,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from mtg_utils._proof_kit import score as kit_score
-from mtg_utils._proof_kit.dump import empty_srchash, srchash, stamp
+from mtg_utils._proof_kit.dump import empty_srchash, kithash, srchash, stamp
 from mtg_utils._proof_kit.lock import LockTimeout
 from mtg_utils._proof_kit.verdict import verdict as kit_verdict
 
@@ -268,6 +268,34 @@ def ci_fields(lines: list[str]) -> dict:
     }
 
 
+class _Tee(io.TextIOBase):
+    """Writes to the stream it replaced and to the log."""
+
+    def __init__(self, first, log) -> None:
+        self.first, self.log = first, log
+
+    def write(self, text: str) -> int:
+        self.first.write(text)
+        self.log.write(text)
+        self.log.flush()
+        return len(text)
+
+    def flush(self) -> None:
+        self.first.flush()
+
+
+@contextlib.contextmanager
+def _teed(path: Path):
+    """The dump's output (stdout and stderr, in-process) still shows and is saved to
+    ``path`` (``gate-dump-<head>.log``), every try after the last."""
+    with path.open("a") as log:
+        with (
+            contextlib.redirect_stdout(_Tee(sys.stdout, log)),
+            contextlib.redirect_stderr(_Tee(sys.stderr, log)),
+        ):
+            yield
+
+
 def gate(
     plan: Plan,
     hooks: Hooks | None = None,
@@ -299,7 +327,8 @@ def gate(
         while rc != 0 and tries < plan.tries:
             tries += 1
             try:
-                rc = hooks.dump(h, g.dump_dir)
+                with _teed(out / f"gate-dump-{h}.log"):
+                    rc = hooks.dump(h, g.dump_dir)
                 why = f"rc={rc}"
             except LockTimeout as exc:
                 rc, why = 1, f"lock: {exc}"
@@ -473,6 +502,8 @@ class LandHooks:
     duck_build: Callable[[Path], int] = lambda _baseline: FAILED
     #: the kit's cleanup of one named baseline, deleting it
     remove: Callable[[str], int] = lambda _tree: FAILED
+    #: this kit's hash (what a dump of it stamps as KITHASH)
+    kithash: Callable[[], str] = kithash
     #: the tail line of a step's own output, said as the script said it
     say: Callable[[str], object] = print
 
@@ -504,9 +535,33 @@ def land(
     if not new or new != gated:
         say("main's source is not the gated head's: stop")
         return REFUSED
+    for old in remove:  # the baseline it is about to make is no old one
+        if Path(old).name == new:
+            say(f"REFUSED: --remove names {new}, the baseline just landed")
+            return REFUSED
     dump = outputs / f"gate-dump-{head}"
     if not dump.is_dir():
         say(f"REFUSED: {dump} is no folder (the gate's dump)")
+        return REFUSED
+    # the dump becomes main's baseline only if it is a finished dump of THIS kit that the
+    # gate passed: checked before anything is cloned or removed
+    if not (dump / "DONE").exists():
+        say(f"REFUSED: {dump} has no DONE (an unfinished dump)")
+        return REFUSED
+    if stamp(dump, "KITHASH") != hooks.kithash():
+        say(
+            f"REFUSED: {dump}'s KITHASH is another kit's "
+            f"({stamp(dump, 'KITHASH')} vs {hooks.kithash()}): `baseline main` would refuse it"
+        )
+        return REFUSED
+    gate_json = outputs / f"gate-{head}.json"
+    try:
+        gate_exit = json.loads(gate_json.read_text()).get("exit")
+    except (OSError, ValueError):
+        say(f"REFUSED: {gate_json} is missing or unreadable: no passing gate for {head}")
+        return REFUSED
+    if gate_exit != OK:
+        say(f"REFUSED: {gate_json} says exit {gate_exit}: the gate did not pass")
         return REFUSED
     dest = root / "baselines" / new
     if dest.exists():

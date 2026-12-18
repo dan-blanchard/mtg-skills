@@ -2598,6 +2598,8 @@ class FakeMachine:
 
     def dump(self, head, out):
         self.calls.append(("dump", head))
+        print(f"dump of {head} said this")
+        print("and this on stderr", file=sys.stderr)
         self.dump_attempts += 1
         fail = self.kw.get("dump_fail", 0)
         if self.dump_attempts <= self.kw.get("locked", 0):
@@ -2850,8 +2852,10 @@ class FakeLand:
         self.out = tmp_path / "out"
         make_dump(self.out / "gate-dump-abc123")
         (self.out / "coverage-abc123.txt").write_text(COVERAGE_TEXT)
+        (self.out / "gate-abc123.json").write_text(json.dumps({"exit": 0, "ok": True}))
         self.kept = tmp_path / "kept"
         self.trees = trees or {"HEAD": "T1", "abc123": "T1"}
+        self.said: list[str] = []
         self.hooks = kit_gate.LandHooks(
             tree_of=lambda _repo, rev: self.trees.get(rev, ""),
             clone=self.clone,
@@ -2859,7 +2863,8 @@ class FakeLand:
             register=lambda: self.call("register", self.kw.get("register", 0)),
             duck_build=lambda p: self.call("duck", self.kw.get("duck", 0), p.name),
             remove=lambda t: self.call("remove", 0, t),
-            say=lambda _s: None,
+            kithash=lambda: "K1",  # make_dump's stamp
+            say=self.said.append,
         )
 
     def call(self, name, rc, *arg):
@@ -2921,6 +2926,54 @@ def test_land_copies_registers_builds_and_removes_only_what_it_is_told(tmp_path)
     assert not (ld.out / "gate-dump-abc123").exists()  # moved, not copied twice
     assert (ld.kept / "coverage-T1.txt").read_text() == COVERAGE_TEXT
     assert (ld.root / "baselines" / "keep-me").is_dir()  # never named: never touched
+
+
+def test_the_gate_saves_the_dumps_output_as_a_log(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == 0
+    log = (tmp_path / "out" / "gate-dump-abc123.log").read_text()
+    assert "dump of abc123 said this" in log
+    assert "and this on stderr" in log
+
+
+def test_land_refuses_a_remove_naming_the_tree_it_just_landed(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    ld = FakeLand(tmp_path)
+    assert ld.land(remove=["old-tree", "T1"]) == kit_gate.REFUSED
+    assert ld.calls == []  # nothing cloned, registered or removed
+    assert (ld.out / "gate-dump-abc123").is_dir()
+    assert any("T1" in x and "just landed" in x for x in ld.said)
+    byfolder = FakeLand(tmp_path / "z")
+    assert byfolder.land(remove=[str(byfolder.root / "baselines" / "T1")]) == (
+        kit_gate.REFUSED
+    )
+
+
+@pytest.mark.parametrize(
+    ("spoil", "line"),
+    [
+        (lambda d, out: (d / "DONE").unlink(), "has no DONE"),
+        (lambda d, out: (d / "KITHASH").write_text("OTHER\n"), "KITHASH"),
+        (lambda d, out: (out / "gate-abc123.json").unlink(), "gate-abc123.json"),
+        (
+            lambda d, out: (out / "gate-abc123.json").write_text('{"exit": 1}'),
+            "exit 1",
+        ),
+    ],
+)
+def test_land_checks_the_gate_dump_before_it_clones_anything(tmp_path, spoil, line):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    ld = FakeLand(tmp_path)
+    spoil(ld.out / "gate-dump-abc123", ld.out)
+    assert ld.land() == kit_gate.REFUSED
+    assert ld.calls == []  # not cloned, not registered
+    assert (ld.out / "gate-dump-abc123").is_dir()  # not removed
+    assert not (ld.root / "baselines" / "T1").exists()
+    assert any(line in x for x in ld.said), ld.said
 
 
 def test_land_names_a_baseline_by_its_folder_too(tmp_path):
