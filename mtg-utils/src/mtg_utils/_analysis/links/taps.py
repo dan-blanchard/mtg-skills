@@ -484,6 +484,41 @@ def _entering_links(unit: AbilityUnit, base: TapLink) -> list[TapLink]:
     ]
 
 
+#: The event of a replacement that stops an untap ("can't become untapped").
+_UNTAP_EVENT = "Untap"
+
+
+def _untap_lock_links(
+    tree: ConceptTree, unit: AbilityUnit, base: TapLink
+) -> list[TapLink]:
+    """A plain replacement of an untap on another permanent, with nothing to do
+    instead (no ``execute``, no condition): "enchanted creature can't become
+    untapped" (Frozen in Ice, Blossombind), kept down as an Aura's static lock is
+    (:func:`_kept_links`)."""
+    node = unit.node
+    watched = getattr(node, "valid_card", None)
+    if (
+        replacement_event_tag(node) != _UNTAP_EVENT
+        or watched is None
+        or tag_of(watched) == "SelfRef"
+        or getattr(node, "execute", None) is not None
+        or getattr(node, "condition", None) is not None
+    ):
+        return []
+    attached = names_attached_object(watched)
+    return [
+        replace(
+            base,
+            rule=RULE_KEPT,
+            verb=KEEPS_DOWN,
+            kept=None,
+            kept_by=ATTACHED if attached else STATIC,
+            stolen=attached and _stolen(tree),
+            **_object_facts(tree, unit, watched, group=not attached),
+        )
+    ]
+
+
 def _kept_links(
     tree: ConceptTree, unit: AbilityUnit, base: TapLink, taps: list[TapLink]
 ) -> list[TapLink]:
@@ -556,7 +591,7 @@ def _kept_links(
 def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TapLink]:
     base = _base(tree, index, unit)
     if unit.origin == "replacement":
-        return _entering_links(unit, base)
+        return [*_entering_links(unit, base), *_untap_lock_links(tree, unit, base)]
     taps = _tap_links(tree, unit, base)
     return [*taps, *_kept_links(tree, unit, base, taps)]
 

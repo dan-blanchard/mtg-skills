@@ -268,8 +268,9 @@ def link_words(link: TapLink) -> frozenset[str]:
         out.add(TARGET_PLAYER)
     if WHILE_CONTROLLED in link.kept_by.split("+"):
         out.add(ONE_STEP_FLOOR)
-    if link.verb != ENTERS_TAPPED:
-        # a replacement reads its turns out, never the use machinery's once
+    if link.verb == TAP:
+        # a replacement and a lock read their turns out, never the use machinery's
+        # once
         out.update(f"{COUNTED_ONCE}: {why}" for why in link.unpriced)
     return frozenset(out)
 

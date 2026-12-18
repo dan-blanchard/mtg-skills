@@ -173,3 +173,32 @@ def test_the_arms_and_the_creature_read_are_the_shared_ones():
     assert tp.filter_can_name_creature is reads.filter_can_name_creature
     assert not hasattr(tp, "_arms")
     assert not [lk for lk in _links("Nature's Will") if lk.creature]
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # (tapped, kept) per board: ``fix-round/hand_fix.py``
+        (
+            "Frozen in Ice",
+            ((0.8056, 2.1180), (0.6724, 1.7820), (0.7176, 2.4206)),
+        ),
+        ("Blossombind", ((0.8300, 2.3344), (0.7828, 2.2729), (0.8171, 2.9223))),
+    ],
+)
+def test_an_aura_that_makes_its_creature_unable_to_untap_is_a_lock(name, hand):
+    """The tree types "can't become untapped" as a replacement of the enchanted
+    creature's untap with nothing instead: a lock link as Capture Sphere's static,
+    its kept-down steps the Aura's turns out after its cast."""
+    (lock,) = [lk for lk in _links(name) if lk.verb == tp.KEEPS_DOWN]
+    assert (lock.kept_by, lock.who, lock.rule) == (tp.ATTACHED, "bearer", "502.3")
+    for board, (tapped, kept) in zip(BOARDS, hand, strict=True):
+        got = _parts(name, board)
+        assert got.tapped == pytest.approx(tapped, abs=TOL)
+        assert got.kept == pytest.approx(kept, abs=TOL)
+        assert ta.UNTAPPED_UNREAD not in {word for word, _verb in got.left}
+
+
+def test_only_an_untap_replacement_with_nothing_instead_is_a_lock():
+    """Blossombind's second replacement (no counters) is no tap link."""
+    assert len([lk for lk in _links("Blossombind") if lk.verb == tp.KEEPS_DOWN]) == 1
