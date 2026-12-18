@@ -243,6 +243,15 @@ class TapLink:
     unpriced: tuple[str, ...] = ()
     step: str = ""
     turns: str = ""
+    # ── the unit's own facts, as the boost links carry them (``boosts._unit_facts``:
+    # the shared walk sets them by name on every link a unit delivers). Facts only:
+    # the count of taps reads none of them yet.
+    sorcery_speed: bool = False
+    once_a_turn: bool = False
+    other_cost: bool = False
+    loyalty_ability: bool = False
+    gates: tuple[str, ...] = ()
+    watch_narrowed: tuple[str, ...] = ()
     combat: str = ""
     watched: tuple[str, ...] = ()
     hosted: int | None = None
