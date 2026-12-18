@@ -92,9 +92,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   63): the card's own end is N1, a restriction on the card itself (Static Prison, Mystic
   Remora, Parallax Wave, Necromancy, Underworld Breach, the disturb backs, three "sacrifice
   it unless you pay" lands), but its other units' numbers read the whole stay the board
-  gives; they should read the shortened one. Four keep the word because their unit's
+  gives; they should read the shortened one. Three keep the word because their unit's
   payoff, beside the sacrifice, has no link (Death to Our Enemies' damage, Construct a
-  Cosmic Cube's turn, Ominous Lockbox's copy, Preponderant Pearl's conjure).
+  Cosmic Cube's turn, Ominous Lockbox's copy; Preponderant Pearl's conjure is read since
+  ADR-0070's amendment "the digital draws").
 - **The count of blinks: what its slice left (ADR-0070's amendment "the count of blinks").** (1) The
   `another` fact: `deaths._NOT_NARROWING` drops it, so a creature's repeating blink of "another"
   creature counts itself (Soulherder, Thassa); a scored slice, since it moves the need pages. (2)
@@ -4896,9 +4897,25 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
     the Words cycle (`CreateDrawReplacement`); copies and token copies of a card that draws,
     a copied draw spell, epic; control of a permanent that draws, and abilities gained from
     another permanent; dungeon rooms and the initiative's rooms that draw or scry; the
-    Ring's loot once it has tempted you twice (CR 701.54c); the digital-only seek, conjure,
-    spellbook, heist and perpetual instructions; cascade's and ripple's own effect tags
+    Ring's loot once it has tempted you twice (CR 701.54c); the digital-only heist and
+    perpetual instructions (a seek, a conjure and a draft into a hand are read since ADR-0070's
+    amendment "the digital draws"); cascade's and ripple's own effect tags
     (phase emits neither; the cascade keyword is read off the card).
+  - **The digital draws: what the slice left** (ADR-0070's amendment "the digital draws";
+    its census `~/mtg/tuner-work/cause-graph/impact/digital-draws/plan/`): (1) several seeks
+    followed by a put of "one of them" read every seek it follows as moved (Song of Seasons:
+    0 cards, 1 by the text), and a put under a condition reads as always (Traverse Valley's
+    kicked put); (2) a drafted or sought card exiled and then playable has no play link
+    (Arms Scavenger, Kayla's Kindling, Tibalt, Wicked Tormentor, Ghitu Embercoiler, Kardum,
+    Patron of Flames, Signature Spells: `_play_link` does not follow a digital instruction's
+    exile); (3) phase types Kami of Bamboo Groves' channel cost "Discard Kami of Bamboo
+    Groves" as a discard of one card with no filter, so the number takes a hand card for it
+    (1.25 cards a use where the card gives 2): a correction-layer row, after checking every
+    channel card's cost leaf; (4) Bind to Secrecy's conjure mode and its conditional draft are
+    two units under one `spell` key, read as the better of them, not both (the shared summing
+    rule's reading of a spell split into units); (5) Chaos Balor's "Target player discards all
+    the cards in their hand, then seeks that many nonland cards" is typed as its controller
+    seeking one card; (6) the Heist and the conjures into a library stay unread (decision 70).
   - **An aftermath card's second half has no tree** in phase's card-data (Commit // Memory,
     Farm // Market, Leave // Chance, Mouth // Feed, Spring // Mind: their halves draw). The
     role counts them through its `card-draw` preset (its IR walk sees no draw either); the
