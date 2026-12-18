@@ -501,24 +501,26 @@ def test_a_creature_given_up_as_it_resolves_is_capped_by_supply(monkeypatch):
     you attack, you may sacrifice another creature. When you do, choose two —
     • Create two 1/1 red and white Soldier creature tokens with haste that
     are tapped and attacking." (Caesar, Legion's Emperor). No card of the
-    bulk reaches the cap on a measured board (Commander: 2.1653, uncapped), so
-    a test board with one other creature of yours (``your_creatures`` 1) and none arriving
+    bulk reaches the cap on a measured board, so the on-curve Commander
+    board with one other creature of yours and none arriving
     (``your_creatures`` 1, ``arrivals`` 0) gives one creature to give up: one
     use, two Soldiers. Mutation-proof: without the cap the test board reads
-    more than two."""
+    more than two (2.8151)."""
     card = test_card("Caesar, Legion's Emperor")
     (link,) = bodies.card_body_links(card)
     assert (link.sacrifices, link.repeatable, link.unpriced) == (1, True, ())
     assert (
         1.5357 < impact.bodies(card, impact.COMMANDER) < 1.5385
     )  # repinned: hold's level (slice H)
-    one = dataclasses.replace(impact.COMMANDER, your_creatures=1.0, arrivals=0.0)
-    assert 1.536 < impact.bodies(card, one) < 1.539  # repinned: hold's level (slice H)
+    one = dataclasses.replace(
+        impact.on_curve(impact.COMMANDER), your_creatures=1.0, arrivals=0.0
+    )
+    capped = impact.bodies(card, one)
+    assert capped == pytest.approx(2.0)
     monkeypatch.setattr(impact, "paced", lambda count, *_a, **_k: count)
-    # LOGIC CHANGED: hold's level (slice H): the uncapped board now reads 1.5370,
-    # under the cap's two, so the cap no longer binds here (the test no longer
-    # proves it; it did at 2.1653 uncapped)
-    assert impact.bodies(card, one) == pytest.approx(1.537, abs=0.002)
+    uncapped = impact.bodies(card, one)
+    assert uncapped > 2.5
+    assert uncapped != pytest.approx(capped)
 
 
 def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
@@ -526,24 +528,26 @@ def test_an_activation_costs_creatures_are_capped_by_supply(monkeypatch):
     creatures (``deaths.creatures_sacrificed``, the one owner of an activation
     cost's creatures, CREATURE-COST; ADR-0070's amendment "the token count,
     slice 5"): "Sacrifice two creatures: Create a 3/1 red Beast creature token
-    named Carnivore." (Tooth and Claw). The cap binds on no measured board
-    (Commander: 1.1638, as before the slice), so a test board with two
-    creatures of yours and none arriving (``your_creatures`` 2, ``arrivals``
-    0) pays for one use: one Carnivore. Mutation-proof: without the cap the
-    test board reads more than one."""
+    named Carnivore." (Tooth and Claw). The cap binds on no measured board,
+    so the on-curve Commander board with two creatures of yours and none
+    arriving (``your_creatures`` 2, ``arrivals`` 0) pays for one use: one
+    Carnivore. Mutation-proof: without the cap the test board reads more than
+    one (1.7553)."""
     card = test_card("Tooth and Claw")
     (link,) = bodies.card_body_links(card)
     assert (link.sacrifices, link.repeatable, link.unpriced) == (2, True, ())
     assert (
         0.8989 < impact.bodies(card, impact.COMMANDER) < 0.9020
     )  # repinned: hold's level (slice H)
-    two = dataclasses.replace(impact.COMMANDER, your_creatures=2.0, arrivals=0.0)
-    assert 0.899 < impact.bodies(card, two) < 0.902  # repinned: hold's level (slice H)
+    two = dataclasses.replace(
+        impact.on_curve(impact.COMMANDER), your_creatures=2.0, arrivals=0.0
+    )
+    capped = impact.bodies(card, two)
+    assert capped == pytest.approx(1.0)
     monkeypatch.setattr(impact, "paced", lambda count, *_a, **_k: count)
-    # LOGIC CHANGED: hold's level (slice H): the uncapped board now reads 0.9004,
-    # under the cap's one, so the cap no longer binds here (the test no longer
-    # proves it; it did at 1.1638 uncapped)
-    assert impact.bodies(card, two) == pytest.approx(0.9004, abs=0.002)
+    uncapped = impact.bodies(card, two)
+    assert uncapped > 1.5
+    assert uncapped != pytest.approx(capped)
 
 
 @pytest.mark.parametrize(
