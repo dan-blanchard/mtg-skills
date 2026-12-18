@@ -52,6 +52,44 @@ def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
     assert (bi.MIX, bi.MEASURED if board is LIMITED else bi.CARRIED) in part.inputs
 
 
+@pytest.mark.parametrize(
+    ("board", "hand", "events"),
+    [(LIMITED, 1.1869, 0.5638), (COMMANDER, 1.1941, 0.5704)],
+)
+def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
+    board, hand, events
+):
+    """Will Riker, Assuming Command: "When Will Riker enters, put a +1/+1 counter on
+    another target creature you control." Its own trigger saying ANOTHER: the
+    chance there is one, P(N >= 2 | N >= 1), times the board-weighted mix's band
+    difference, its one use, the delivered share
+    (``impact/boost-number-b1/fix-round/hand2.py``). Read as any creature (n = 1)
+    it would be about twice this (the review's mutation M2)."""
+    got = bi.boosted(testkit.test_card("Will Riker, Assuming Command"), board)
+    (part,) = got.parts
+    assert part.kind == bi.ANOTHER
+    assert _between(part.value, hand)
+    assert _between(part.events, events)
+
+
+@pytest.mark.parametrize(
+    ("board", "hand", "events"),
+    [(LIMITED, 0.5757, 0.2241), (COMMANDER, 0.5935, 0.2430)],
+)
+def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events):
+    """Thalia's Lieutenant: "When this creature enters, put a +1/+1 counter on each
+    other Human you control." A group narrowed to a creature type: E[N - 1 | N >=
+    1] (its own ability, "other") times the Human cell's share, each at the Human
+    cell's own mix (``hand2.py``). Its second link (a counter on itself, a 1/1:
+    P+T 2 -> 4) crosses no band."""
+    got = bi.boosted(testkit.test_card("Thalia's Lieutenant"), board)
+    part = _sized("Thalia's Lieutenant", board)
+    assert part.kind == bi.GROUP
+    assert _between(part.value, hand)
+    assert _between(part.events, events)
+    assert bi.NO_CROSSING in got.words
+
+
 @pytest.mark.parametrize(("board", "hand"), [(LIMITED, 3.7967), (COMMANDER, 3.8699)])
 def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mix(
     board, hand

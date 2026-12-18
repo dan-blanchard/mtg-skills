@@ -413,3 +413,50 @@ def test_counters_on_a_land_the_ability_animates_are_left_out():
     vigilance and haste that's still a land." Earthbend's reason, widened."""
     assert _links("Nissa, Who Shakes the World") == ()
     assert _reasons("Nissa, Who Shakes the World") == {bo.EARTHBEND}
+
+
+# ── the use facts a boost link carries (slice B1, ``boosts._with_use_facts``) ─────
+def test_a_cycling_trigger_is_used_from_the_hand_once():
+    """Agonasaur Rex: "When you cycle this card, put two +1/+1 counters on up to one
+    target creature or Vehicle. ..." The unit's use facts: its event, from
+    the hand, and the conservative rule's word; an object's one-shot trigger is
+    not repeatable."""
+    lk = _one("Agonasaur Rex", verb="PutCounter")
+    assert lk.delivery == "triggered:cycled"
+    assert lk.from_hand
+    assert not lk.cast
+    assert not lk.repeatable
+    assert "the event cycled" in lk.unpriced
+
+
+def test_a_turned_face_up_trigger_places_once():
+    """Forum Familiar: "When this creature is turned face up, return another target
+    permanent you control to its owner's hand and put a +1/+1 counter on this
+    creature" (disguise): an object's own one-shot trigger
+    (``reads.triggers_once_an_object``) counts once, not every turn."""
+    lk = _one("Forum Familiar", verb="PutCounter")
+    assert lk.who == "self"
+    assert lk.own_moment
+    assert not lk.repeatable
+
+
+def test_a_spell_is_cast_and_counts_once():
+    """Basri's Solidarity: "Put a +1/+1 counter on each creature you control." A
+    spell's link is cast, from no other zone."""
+    (lk,) = _links("Basri's Solidarity")
+    assert lk.cast
+    assert not lk.from_hand
+    assert not lk.repeatable
+
+
+def test_a_back_faces_link_says_it_transforms_first():
+    """Avabruck Caretaker // Hollowhenge Huntmaster: the back face's "At the
+    beginning of combat on your turn, put two +1/+1 counters on each creature you
+    control" is reached only by transforming (nightbound); the front face's
+    "put two +1/+1 counters on another target creature you control" is not."""
+    lk = _one("Avabruck Caretaker // Hollowhenge Huntmaster", verb="PutCounterAll")
+    assert lk.back_face
+    assert "it transforms first" in lk.unpriced
+    front = _one("Avabruck Caretaker // Hollowhenge Huntmaster", verb="PutCounter")
+    assert not front.back_face
+    assert "it transforms first" not in front.unpriced
