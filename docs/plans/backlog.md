@@ -32,20 +32,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   1)` (6 to 16% under); (b) for the owner, a cross-family input: a creature's own "another"
   and group counts read the count GIVEN ONE OR MORE, a board known to hold the source is
   larger (size-biased), 15 to 50% under early (the review's section D, its own slice).
-- **The proof kit's facts dump holds no boost or protection link (G210; the B1 review's
-  LIST 4).** `_proof_kit/workers/facts.py` dumps leave, death, draw, mana, body, waits and
-  labels only, so a quick or gate verdict's "LINK FACTS: cards differing 0" cannot see a
-  change to a boost or protection link (B1's `repeatable` moved on 52 links of 31 played
-  cards unseen). Adding them is more than a small change, so the B1 fix round stopped on it:
-  `verdict.FACT_KEYS` demands the same keys on both sides (a baseline without the two
-  families reads INVALID on every row), `cmp.py`'s facts mode lists its families by name,
-  the protection module is on main only (`links/protection.card_protection_links`; a tree
-  without it needs the key omitted or a not-compared line), and any worker edit changes
-  `KITHASH`, so `proof-kit quick` refuses every baseline until a new one is adopted under
-  the new kit. Its own tooling slice: the two families in the worker (imported inside the
-  guard), FACT_KEYS with families new to one side reported "not compared" (never invalid,
-  never tuner-read: only `families.py` and the numbers read them), `cmp.py` facts mode over
-  them, `tests/mtg-utils/test_proof_kit*.py`, then the coordinator's baseline and adopt.
+- **The proof kit: `cmp` has no `values` mode, and `land` writes no JSON.** `proof-kit cmp`
+  compares pool, facts, lanes and needs; the family values (`values.jsonl.gz`) are compared
+  by the verdict's FAMILY VALUES block and by DuckDB queries (docs/proof-kit.md, "The
+  DuckDB tables"), not cell by cell with names. `land` prints its steps as `adopt.sh` did
+  and saves no `land-<head>.json` beside the gate's. Neither blocks a gate.
 
 - **The boost number for anthems and lasting keyword grants: what slice B2 left (ADR-0070's amendment "the boost number: anthems and lasting keyword grants").** `links/boost_impact.py` sizes 183 played cards (1.190% of nonland play weight), every part STATED. Unsized by word (`impact/boost-number-b2/census_compare.txt`): no cell for the narrowing 154 cards (1.129%: `Type:Artifact`, `IsChosenCreatureType`, `HasSupertype:Legendary`, `Attacking`, `Counters:GE:1`; a measurement of your side's shares for these is M-B0's extension); a conditional static 47 (0.593%); a thin narrowed group 75 (0.294%); protection 20 (0.248%); a haste grant 22 (0.213%: the arrival attack needs the arriving creatures' power and kind, a measurement); a keyword with no column 25 (0.104%); a counted boost 26 (0.100%); an opponent's side 4 (0.057%); a lowering 5 (0.004%). Open: Toxrill, the Corrosive's opposing counted static reads `link_word`'s bare "anthem" (`boosts._lowers` misses a counted shrink with `power is None`); the anthems' creature-turns as `events` for plan value (none written).
 - **The boost links: what slice B0 left (ADR-0070's amendment "the boost links").**

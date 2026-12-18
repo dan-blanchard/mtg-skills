@@ -32,6 +32,8 @@ uv run proof-kit verdict <base dump> <head dump>   # what moved; the VERDICT lin
 uv run proof-kit quick <source> <out> <baseline> [--tree <tree>]   # a QUICK dump
 uv run proof-kit quick-verdict <baseline> <quick dump>
 uv run proof-kit cmp pool|facts|lanes|needs <a file> <b file>   # detail, file against file
+uv run proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>] [--review-copy DIR]  # the merge gate
+uv run proof-kit land <gated head> <outputs> [--remove <old baseline>]...   # after the merge and the push
 uv run proof-kit duck-build <dump> | duck-diff <a> <b> | duck-query <db> "SQL" | duck-proof <dump>
 uv run proof-kit adopt --prove <old kit's dump> <this kit's dump of the same tree>
 uv run proof-kit adopt <old kit's baseline> ...    # copied into this root's baselines/
@@ -44,6 +46,9 @@ uv run precon-score quick <run> <commit> <base run>
 uv run precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
 uv run precon-score diff <a misses.json> <b misses.json> [--keys k1,k2]
 ```
+
+`gate` and `land` are the coordinator's `gate.sh` and `adopt.sh` as kit commands (below, "The
+gate and the land").
 
 `<source>` is a folder holding `mtg-utils/src` (a worktree, or a copy taken with `git
 archive <sha> mtg-utils/src tests/fixtures/phase_mirror_schema.json`), or a git revision of
@@ -222,7 +227,8 @@ differs from the baseline's. `verdict` says PROOF NOT VALID on a side with no `D
 | file | written by | one entry is |
 |---|---|---|
 | `pool.json` | `poolall.py` | one card: per board (`limited`, `brawl`, `commander`: `impact.BOARDS`) `theirs` / `yours` (`impact(card, board, side)`), `mana` (`mana_made`), `bodies`, `gained` (`cards_gained`), `removal_row` / `wipe_row` (`labels.removes_for_a_row` / `sweeps_for_a_row`), `events` (`roles.removals_a_game`, before the deck's scaling); `legal` (Commander); `facts` (diagnostic condition facts); `card` (type line, mana value, formats legal / restricted) |
-| `facts.jsonl.gz` | `facts.py` | one card per line: every field of every leave, death, card-draw, mana and body link, the death / leave waits, the label views (a `LOOSE ...` / `ERR ...` string where a read raised) |
+| `facts.jsonl.gz` | `facts.py` | one card per line: every field of every leave, death, card-draw, mana and body link, the death / leave waits, the label views (a `LOOSE ...` / `ERR ...` string where a read raised), and the boost and protection links (keys `boost` and `protection`, read through the registry's `built` entry of each family, `links/families.py`; a tree without the registry or the family has no such key) |
+| `values.jsonl.gz` | `values.py` (every dump, quick ones too) | one card per line, `{name, rows, errors}`: ONE ROW PER FIGURE of every family in the registry (`_analysis/value_readout.card_readout`, three boards): `[board, family, part, unit, value, status, info, words]`. `family` is the readout's label (removal, mana, card draw, ...); `value` the figure (a float, never 0: the readout leaves a zero out); `status` measured / carried / stated / inferred / unrecorded; `info` true where a word starts `INFO` (a figure printed beside a number, never added to it); one row more per word a family gives for what it leaves at 0 (`value` null, `part` / `unit` / `status` empty, one word a row: unsized, "no number yet"); `errors` what the readout raised for the card. A family added to the registry appears with no change to the kit (a test adds a fake one) |
 | `lanes.json` | `lanesall.py` | one card: production `extract_signals` (`key|scope|subject|confidence|text`), `card_classify`'s answers, two tuner reads |
 | `scan.txt` / `scan.json` | `tablescan.py` | one `legacy.py` table: each row's recount against its stated count, closures, pairs, loose links |
 | `linkvals.jsonl.gz` | `linkvals.py` (full dumps only) | one card per line: each COUNTED link's own number per board (removal per side), keyed by its index in `facts.jsonl.gz` (its docstring lists what only a private function reaches) |
@@ -243,6 +249,18 @@ decided on:
   error, a pair atom, a closure-neither atom, a row missing from the scan, an unexplained
   atom the base does not have)
 
+One more block is for every family's figures, `FAMILY VALUES` (`values.jsonl.gz`): per
+family the cards moved, the cells moved, the figures gained or lost, the statuses and the
+words that changed, and the cards whose readout raised on either side. It is NOT part of
+what the tuner reads (the tuner's decisions never read the readout: ADR-0073's amendment
+"the value readout"): the VERDICT line's rule is unchanged, and the five families the older
+lines already count (removal, mana, card draw, bodies, arrivals' events) are not counted
+again, as the `LINK VALUES` line says ("printed, not counted again"). The link facts of
+the boost and protection families are in `LINK FACTS`, printed the same way; a registry
+fact one side lacks (a tree without the family, a dump of an older kit) is `not compared
+(held on one side only)`, never a difference and never not valid. A side without the file
+is "not in base" / "not in head", and what neither side holds is `NOT CHECKED`.
+
 Tuner-read: the removal number on either side, the removal and wipe row answers, `events`,
 the token count, the card basics, label booleans, waits, lanes, the need pages. The
 card-draw and mana numbers, the need-read cells (`poolx.json`) and the link values are
@@ -250,6 +268,67 @@ printed, not counted. A side without tier b (a quick dump, or a dump made before
 is "not in head (quick)" / "not in base", never a difference; what NEITHER side holds is
 `NOT CHECKED`, on its line and after ` || ` on the VERDICT line. A QUICK dump on either
 side is said first and last. `proof-kit cmp` lists one file's differences in detail.
+
+## The gate and the land
+
+`proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>] [--review-copy DIR]`
+is `tools/box/gate.sh`, step for step, and `proof-kit land <gated head> <outputs> [--remove
+<old baseline>]...` is `adopt.sh` (the name `adopt` is the older-kit adoption above). The
+two shell scripts are now two-line wrappers over them (outside the repo).
+
+The gate, in order (a failed step stops it, says which and exits 1):
+
+1. FREEZE the review copy (`--review-copy`, else `$GATE_REVIEW_COPY`, else
+   `~/repos/mtg-skills-review-b`) at `<head>` (`git checkout --detach`); a copy that cannot
+   be frozen, or a baseline that is no folder, REFUSES the gate (2) before anything is made.
+2. DUMP `<head>` into `<outputs>/gate-dump-<head>`, under the account's dump lock, retried
+   while another run holds it (40 tries, 90 s apart, each said in the text file); a dump
+   that failed after its folder was stamped is not retried.
+3. VERDICT of the baseline against the dump, saved as `verdict-<head>.txt`.
+4. SOURCE STAMP: the dump's `SRCHASH` against the frozen copy's own tree hash (a dump of
+   another tree stops the gate; the script only printed the two).
+5. COVERAGE ROWS and COVERAGE against the baseline, run as the frozen copy's own
+   `proof-kit` (its registry rows), saved as `coverage-rows-<head>.log` and
+   `coverage-<head>.txt`.
+6. CI on the frozen copy (`score.ci_checks`: ruff, ty, every suite under an empty HOME and
+   cache), `ci-<head>.log`; a line that says a check did not pass fails the step.
+7. With `--score`, the quick scoring run (`precon-quick-<run>.log`).
+
+It writes `coordinator-gate-<head>.txt` (the verdict's lines, the coverage headline, CI's
+pass counts, each step's `rc=`; ends `## done`, also after a stop) and `gate-<head>.json`:
+`head`, `ok`, `exit`, `failed_step`, `baseline`, `outputs`, `review_copy`, `main`,
+`free_at_start`, `free_at_end`, `steps` (each `name`, `rc`, `seconds`, `lines`),
+`verdict` (the NUMBERS / CARD BASICS / LINK FACTS / LINK VALUES / FAMILY VALUES / LANES /
+NEED PAGES / VERDICT lines as lists, `verdict_line`, `proof_valid`, `tuner_read_moved`,
+`nothing_the_tuner_reads_moved`), `source_stamp`, `coverage` (`columns`, `headline` rows as
+the summary's table has them, `against`) and `ci` (`passed`, `failed`, `suites_done`,
+`bad_lines`). Exit 0 done, 1 a step failed, 2 refused, 3 every step ran and the verdict
+reads PROOF NOT VALID. Run it in the background; it holds the lock only while a step
+that needs it runs.
+
+The dump of the gate is made by the kit that runs the command: from main's checkout it is
+main's kit (as the script did), and a slice that changes the kit is dumped, and its
+baseline made, by that slice's kit (below).
+
+`land`, after `git merge --ff-only` and the push: REFUSES unless main's `mtg-utils/src`
+tree is the gated head's (and the gate's dump exists and `baselines/<tree>` does not);
+clones the dump in as `baselines/<tree>` (`cp -Rc` on macOS) and removes the gate's copy;
+keeps `coverage-<head>.txt` as `w-2026-11-27/coverage-<main short>.txt`; `uv sync`;
+registers it (`baseline main`: COMMIT, the coverage rows if stale); `duck-build`s it; and
+removes ONLY the baselines named with `--remove` (a tree name or a folder in
+`baselines/`, through the kit's own cleanup, deleting). A failed step stops it before
+anything is removed.
+
+### Gating a slice that changes the kit
+
+A kit change moves `KITHASH`, so main's registered baseline is refused by the slice's kit
+and by the verdict. Dump main's tree with the SLICE's kit and gate with that kit, from the
+slice's worktree (`cd <worktree>/mtg-utils`): move main's old baseline aside (`mv
+<root>/baselines/<tree> <root>/baselines/<tree>-oldkit`; `cleanup` removes it later),
+`uv run proof-kit baseline main` (about 20 minutes: the slice's kit's full dump of main's
+tree, with the coverage rows), then `uv run proof-kit gate <head> <outputs>
+<root>/baselines/<tree>`. After the merge, run `land` from main's checkout: the kit it
+dumps with is by then main's own.
 
 ## Baselines, and adopting an older kit's
 
@@ -277,6 +356,16 @@ dumped after the real bulk of 2026-11-17 was downloaded). The workers'
 statements are the old kit's, so the same code over the same card data writes the same
 bytes; any later change to a worker changes `KITHASH` again, and no record names it until
 a new proof is made.
+
+Adopting an older kit's baselines under the kit that added `values.jsonl.gz` and the
+`boost` / `protection` facts: `adopt --prove` compares `facts.jsonl.gz` with those two keys
+taken off the new dump's rows (the older kit's bytes), and `values.jsonl.gz` is in no
+comparison (the older dump has none); the adopted baseline then has no values and no
+registry facts, and the verdict says "not compared" for them until a baseline is dumped by
+the new kit. Whether one dump of main by the new kit (`baseline`, which refuses a folder
+the old kit made: move it aside) or one proof is cheaper: one dump is needed either way
+(the proof compares the old kit's dump with a new kit's dump of the same tree), so the
+dump is the baseline, and adopting pays only when several old baselines are kept.
 
 Two things a NEW root needs to know. It has no `kit-equivalence.json`, and `adopt` reads
 only `<root>/kit-equivalence.json`: copy one that holds the proof (the slice root's below)
@@ -774,8 +863,9 @@ Every card key is `name`: the key `pool.json`, `lanes.json` and the need pages u
 | `cards` | one card of the dump | 35,447 | (kit v2) `type_line`, `mana_value` (the record's `cmc`), `legal_in` / `restricted_in` (the formats whose `legalities` entry is `legal` / `restricted`): `pool.json`'s `card` (`poolall.py`'s `basics`; NULL in a dump made before v2); `linkvals_line` (line in `linkvals.jsonl.gz`); `pool.json` `legal` (Commander legality only) and its diagnostic `facts` lists as `removal_facts` / `mana_facts` / `draw_facts` (`poolall.py`: condition facts its counted links carry); `facts_line` / `facts_legal` (line in and `legal` of `facts.jsonl.gz`); `lanes.json`'s `cc` list as `own_land_colors`, `mana_source`, `color_sources`, `is_land`, `is_creature`, `land_fetch_profile` and its `tuner` list as `makes_tokens_repeatedly`, `limited_closer_reason` (`lanesall.py`; `mana_source`, `land_fetch_profile` and `limited_closer_reason` are the `repr` text as dumped); `n_signals`; `in_pool` / `in_lanes` flags |
 | `cells` | one card x board x cell | 744,387 (v1); 1,595,115 (v2) | `pool.json` (`poolall.py`): board `limited` / `brawl` / `commander` (`impact.BOARDS`); cell `theirs` / `yours` (`impact(card, board, side)[0]`), `mana` (`mana_made`), `bodies` (`impact.bodies`), `gained` (`cards_gained`) in `value` (DOUBLE), and `removal_row` (`labels.removes_for_a_row`) / `wipe_row` (`labels.sweeps_for_a_row`) in `answer` (BOOLEAN). Kit v2 adds `events` (`pool.json`, every dump: `roles.removals_a_game(card, board)`, the card's events toward the removal row's floor, BEFORE the deck's sum is scaled by the share a game sees) and, from `poolx.json` (`poolx.py`, FULL dumps only), the removal number as the need reads call it, `any` (`impact(card, board, "any")`), `theirs_dies` / `yours_dies` / `any_dies` (`dies=True`), `theirs_blinks` / `yours_blinks` / `any_blinks` (`blinks=True`) |
 | `cells_wide` (view) | one card x board | 106,341 | `cells` pivoted: `theirs, yours, mana, bodies, gained, removal_row, wipe_row` and, in a v2 dump, the eight v2 cells (a database built from a dump made before v2 has only the seven) |
+| `family_values` | one figure (or one unsized word) of a family on a board | (every dump; `values.jsonl.gz`, `values.py`) `ord` the row's place in the card's list, `board`, `family` (the readout's label), `part`, `unit`, `value` (DOUBLE, NULL on a word row), `status`, `info`, `words`; a card's `errors` are `dump_errors` rows (`file = 'values.jsonl.gz'`, `field` the error's place); `cards.values_line` its line. Example: what a family says on one board, `SELECT family, count(*) n, sum(value) total FROM family_values WHERE board = 'limited' AND NOT info AND value IS NOT NULL GROUP BY family ORDER BY family`; across two dumps, `duck-query a=<d1> b=<d2> "SELECT x.name, x.family, x.part, x.value, y.value FROM a.family_values x JOIN b.family_values y USING (name, ord) WHERE x.board = y.board AND x.value IS DISTINCT FROM y.value"` (the card's rows in the same order, so `ord` pairs them while no figure was gained or lost) |
 | `link_values` | one COUNTED link x board x side | 95,844 (main fc83b18a) | (kit v2, FULL dumps only; empty for a quick dump) `linkvals.jsonl.gz` (`linkvals.py`, whose docstring names the function behind each cell): `family` `removal` / `draw` / `mana` / `body`; `side` `theirs` / `yours` on removal rows (the share the number builds them on, `impact.side_share`), NULL on the other families (their numbers have no side); `idx` the link's position in `facts.jsonl.gz`'s list of its family (`links.idx`; family `removal` is `links.family = 'leave'`), the same link where `aligned` (removal only: the share's build has the share-less build's length); `key_face` / `key_ability` (`impact.sum_key`: what `sum_by_ability` adds over; NULL on body rows); cells in DOUBLE columns, NULL where the family has no such cell: removal `value` (`impact.card_link_impact`), `once` / `again` (`impact.once_and_again`; `again` NULL where there is no repeating reading), `per_use` (`impact.card_per_use`), `uses` (`impact.uses` at `card_per_use`'s arguments: the PLAIN reading's count); draw `gained` / `taken` / `filtered` / `worth` (`draw_impact.link_draws`) and `uses` (the plain profile's sum); mana `value` (`link_mana`), `once` / `again` (`link_once_and_again`); body `value` (`impact.body_worth`), `chance` (`impact.body_chance`). `int_cells` names the cells whose dumped value was an int (for the byte-exact rebuild) |
-| `links` | one link: card x family x index | 35,903 | `facts.jsonl.gz` (`facts.py`): `family` `leave` (`deaths.card_leave_links`), `death` (`card_death_links`), `draw` (`draws.card_draw_links`), `mana` (`mana.card_mana_links`), `body` (`bodies.card_body_links`); `idx` the position in that card's list; on leave rows `removes`, `sweeps`, `makes_you_sacrifice` (the `labels` functions of that name, per link). Then EVERY field of `DeathLink` (deaths.py), `DrawLink` (draws.py), `ManaLink` (mana.py), `BodyLink` (bodies.py) as a column, typed (below) |
+| `links` | one link: card x family x index | 35,903 | `facts.jsonl.gz` (`facts.py`): `family` `leave` (`deaths.card_leave_links`), `death` (`card_death_links`), `draw` (`draws.card_draw_links`), `mana` (`mana.card_mana_links`), `body` (`bodies.card_body_links`), `boost` and `protection` (the registry's `built` entry of each, `links/families.py`; absent from a dump made before them: `meta` `facts.registry` lists the ones a dump holds); `idx` the position in that card's list; on leave rows `removes`, `sweeps`, `makes_you_sacrifice` (the `labels` functions of that name, per link). Then EVERY field of `DeathLink` (deaths.py), `DrawLink` (draws.py), `ManaLink` (mana.py), `BodyLink` (bodies.py), `BoostLink` (boosts.py), `ProtectionLink` (protection.py) as a column, typed (below) |
 | `waits` | one wait: card x index | 1,754 | `facts.jsonl.gz` `waits`: `kind` `death` (`deaths.unit_death_waits`) / `leave` (`unit_leave_waits`), `pays_off_your_sacrifice` (`labels`), every field of `DeathWait` (deaths.py) |
 | `labels` | one card | 35,447 | `facts.jsonl.gz` `labels`: `is_removal`, `is_sweep`, `is_sacrifice_outlet` (`labels.py`), and the counts of the two lists below |
 | `labels_outlet_links` | one link `labels.card_outlet_links` lists | 1,301 | the same `DeathLink` fields as `links` (they repeat a card's leave links; NOT in `links`) |

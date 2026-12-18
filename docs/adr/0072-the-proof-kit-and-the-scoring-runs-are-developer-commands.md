@@ -20,7 +20,8 @@ is a port: behaviour, file formats and results stay the same.
 
 - **Two commands, declared in `mtg-utils/pyproject.toml` only** (no skill re-declares them):
   `proof-kit` (`dump`, `baseline`, `verdict`, `quick`, `quick-verdict`, `cmp`, `duck-build`,
-  `duck-diff`, `duck-query`, `duck-proof`, `adopt`, `cleanup`, `card`, `kithash`) and
+  `duck-diff`, `duck-query`, `duck-proof`, `adopt`, `cleanup`, `card`, `kithash`; and, since
+  the amendment of 2026-12-17 below, `gate` and `land`) and
   `precon-score` (`quick`, `full`, `diff`). The code is `mtg_utils/_proof_kit/` (orchestration,
   verdicts, scoring) with the CLIs `proof_kit.py` and `precon_score.py`; nothing in production
   imports it (a test checks). `diffswaps.py` moves beside `misses.py` and `scoreboard.py` in
@@ -160,3 +161,27 @@ equals the installed kit's baseline of that tree (`ca88c48a…`) file for file o
 decompressed (`fix2/same-bytes-985080ad.txt`; 1,090 s, 2.6 GB peak for the orchestrating
 process), `adopt --prove` recorded the pair, and `verdict` on `ef04…` to `dd20…` again prints
 the installed lines byte for byte (`fix2/verdict-fix2-ef04-dd20.txt`).
+
+**Amendment (2026-12-17): the dump holds every family's figures, and the merge gate is a kit
+command.** The dump held five families' numbers and no boost or protection link fact, so a
+merge gate's verdict said nothing about the life, countering, graveyard, cost, presence,
+haste, boost, protection or noncreature numbers, and each builder wrote a throwaway census.
+(1) A new dump file, `values.jsonl.gz` (`workers/values.py`, in every full and quick dump),
+holds one row per figure of every family in the registry (`links/families.py`, through the
+value readout `_analysis/value_readout.py`), with its status and the words of what a family
+leaves at 0; a family added to the registry appears with no kit change. (2) `facts.jsonl.gz`
+holds the boost and protection links, read through the registry's `built` entry. (3) The
+verdict prints one more block, `FAMILY VALUES` (cards and cells moved, figures gained or
+lost, statuses and words changed), which is NOT part of what the tuner reads (ADR-0073's
+amendment "the value readout"): the VERDICT line's rule is unchanged, and the five families
+the older lines count are "printed, not counted again". A registry fact one side lacks is
+"not compared", never invalid. (4) The DuckDB build holds the table `family_values` and the
+two new fact families. (5) The coordinator's merge gate and the step after a merge, two
+untested shell scripts (`gate.sh`, `adopt.sh`), become `proof-kit gate` and `proof-kit land`
+(`_proof_kit/gate.py`): the same steps, order and refusals, each step's output saved as
+before, plus `gate-<head>.json`; tests cover each refusal, the step order, a failing step,
+the lock retry and the JSON's shape. The kit's files changed, so `KITHASH` changed and
+every registered baseline is refused until main is dumped again by the new kit (or an
+older kit's baseline is adopted: `adopt --prove` takes the two new facts keys off the new
+dump's rows and compares no values file). Nothing under `_analysis/`, `_card_ir/` or
+`_tuner/` changed, so no card value moved.

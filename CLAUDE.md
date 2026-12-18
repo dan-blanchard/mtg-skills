@@ -20,6 +20,8 @@ uv run arena-crosscheck               # Arena's game logs (the /Users/Shared/mtg
 uv run arena-log-export --corpus <fork clone> --dry-run  # Archived Arena sessions → sanitized corpus files (ADR-0067): scrub + second pass + fail-closed checks, verdict table; drop --dry-run to write, --commit for one unsigned local commit (never pushes); --install-scrub once; --verify-only <dir>; --resanitize-inherited (the corpus's own files); NEVER CI
 uv run proof-kit dump <source> <out>   # whole-pool dump of one tree; baseline/verdict/quick/quick-verdict/cmp/duck-*/adopt/cleanup/card (ADR-0072, docs/proof-kit.md); root $MTG_SKILLS_PROOF_KIT_DIR; NEVER CI
 uv run proof-kit coverage <dump> [--pool P] [--against <dump>] [--attribute] [--summary]   # covered (a number counts it) / the land drop / partly / unread, stated and carried apart; links no number counts (by family and word) and families with no number on their own lines; work list; per-card class diff (ADR-0072); rows beside every full dump, `coverage-rows <source> <dump>` adds them to older ones; NEVER CI
+uv run proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>]   # the merge gate (was tools/box/gate.sh): frozen copy, dump, verdict, coverage, CI; writes coordinator-gate-<head>.txt and gate-<head>.json; NEVER CI
+uv run proof-kit land <gated head> <outputs> [--remove <old baseline>]   # after the merge and push (was adopt.sh): the gate's dump becomes main's baseline; NEVER CI
 uv run precon-score quick|full <run> <commit> <base>   # the tuner on the precon decks vs a base run; diff = diffswaps.py; root $MTG_SKILLS_PRECON_SCORE_DIR; NEVER CI
 ```
 
