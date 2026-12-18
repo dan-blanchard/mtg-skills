@@ -309,6 +309,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-18: [the boost number: Auras and Equipment](0070/2026-12-18-the-boost-number-auras-and-equipment.md)
 - 2026-12-18: [Brawl's game length from the data](0070/2026-12-17-brawl-game-length-from-the-data.md)
 - 2026-12-18: [the hold's level fitted to real play](0070/2026-12-17-the-holds-level-fitted-to-real-play.md)
+- 2026-12-18: [the boost number: one-turn boosts](0070/2026-12-18-the-boost-number-one-turn-boosts.md)
 
 ## Consequences
 

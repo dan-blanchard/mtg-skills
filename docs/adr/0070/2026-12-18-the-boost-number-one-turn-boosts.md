@@ -140,3 +140,33 @@ Aerial Boost (convoke) and Become Immense (delve) were IN the run (R2, R1) but r
 ### Merged
 
 Left for the coordinator.
+
+## Merged (2026-12-18)
+
+- The merge gate on `ba45c2632` (on main `7061bf22f`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 10806; boost 10806; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 4175; boosts 4175 cards, 1431 cells (changed word 4175, gained a figure 159); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (fc2e495addc2)
+- CI's checks (run the way CI sees the machine): 9 suites done, 21568 tests passed (18090, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 40.8% (4,542), the land drop 0.3% (29), partly 49.2% (5,478), unread 9.8% (1,093), other 0.0% (0)
+  - nonland, play-weighted: covered 46.1%, the land drop 1.7%, partly 42.6%, unread 9.6%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 64.7% (470), partly 30.3% (220), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 82.9%, partly 14.0%, unread 2.1%, other 0.0%
+  - nonland: 37 cards changed class (0.11% of play weight); covered +35 (0.10%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- Built from a work order (`drafts/work-order-boosts-b4.md`) on the re-derived trick measurement (M-T), reviewed
+  independently (nine faults: one test gap closed, two one-card readings disclosed above and in the backlog (G219),
+  six of text), fixed, verified ("merge").
+- REBASED after the hold's level merged (main `7061bf22f`): the Brawl and Commander figures this amendment quotes
+  above predate it. The plan's hand script, re-run on the new `arrival.json`
+  (`impact/boost-number-b4/hand-after-H/`), gives for Giant Growth (kills / kept / damage) Brawl 0.0772 / 0.1672 /
+  0.5498 and Commander 0.0866 / 0.1874 / 0.6164 (0.0958 / 0.2075 / 0.6824 and 0.1025 / 0.2218 / 0.7296 before);
+  limited's are unchanged. The tests hold the recomputed values.
