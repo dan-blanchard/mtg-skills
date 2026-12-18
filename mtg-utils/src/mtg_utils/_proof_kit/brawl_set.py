@@ -87,12 +87,16 @@ def _prepare(
     stems = [p.stem for _g, p in sources]
     if len(set(stems)) != len(stems):
         raise BrawlSetError("two lists share a name")
+    refused = []
     for _group, p in sources:
         if not json.loads(p.read_text()).get("format"):
-            raise BrawlSetError(f"{p.name}: the list names no format")
+            refused.append(f"{p.name}: the list names no format")
+            continue
         bad = audit(p)
         if bad:
-            raise BrawlSetError(f"{p.name}: refused by the legality audit: {bad[0]}")
+            refused.append(f"{p.name}: refused by the legality audit: {bad[0]}")
+    if refused:  # every refused list, named, before anything is written
+        raise BrawlSetError("\n".join(refused))
     if out.exists():
         if not replace:
             raise BrawlSetError(f"{out} exists (--replace rebuilds it)")
