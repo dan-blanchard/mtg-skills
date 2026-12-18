@@ -1105,7 +1105,7 @@ def test_top_movers_with_tied_weights_print_in_one_total_order(tmp_path, capfd):
     assert order == sorted(order)
 
 
-def test_census_exits_2_when_it_fails(tmp_path, monkeypatch, capsys):
+def test_census_exits_2_when_it_fails(tmp_path, monkeypatch):
     """A failed census is never a quiet 0: a values build that raises, and a script that exits non-zero."""
     pool = tmp_path / "pool.csv"
     pool.write_text("name,play_weight\nFictional Card,0.1\n")
