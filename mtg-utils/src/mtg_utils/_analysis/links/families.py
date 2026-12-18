@@ -112,6 +112,7 @@ from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
+from mtg_utils._card_ir.crosswalk.reads import entry_condition, taps_itself_entering
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 Board = im.Board
@@ -1469,6 +1470,30 @@ def _mana_units(
     return f"{u['face']}|{u['unit']}"
 
 
+#: The word of a mana row placed on the replacement that has the card itself enter
+#: tapped (CR 614.1d: "This artifact enters tapped", Worn Powerstone): the mana number
+#: holds the card's activated mana abilities a turn for it (``mana_impact._wait``, from
+#: ``ManaLink.enters_tapped``), so the replacement is read where that number reads it.
+OWN_ENTRY_WAIT = (
+    "its own tapped entry: the mana number waits its first activation a turn"
+)
+
+
+def _own_tapped_entries(tree: ConceptTree) -> list[int]:
+    """The units of ``tree`` that have the card itself enter tapped whatever else holds
+    (``reads.taps_itself_entering`` and no ``reads.entry_condition``: the replacements
+    ``reads.enters_tapped_itself`` reads, unit by unit) and do nothing else: a unit that
+    also puts counters on it ("enters tapped with five slumber counters", Arixmethes,
+    Slumbering Isle) types more than the wait."""
+    return [
+        idx
+        for idx, unit in enumerate(tree.units)
+        if taps_itself_entering(unit)
+        and entry_condition(unit) is None
+        and all(tag_of(c.node) == "SetTapState" for c in unit.effects)
+    ]
+
+
 def _guarded(
     read: Callable[[dict, Board], dict | None],
     card: dict,
@@ -1492,8 +1517,15 @@ def card_row(card: dict, board: Board = COVERAGE_BOARD) -> dict:
     units: list[dict] = []
     body_slots: list[str] = []  # the unit of each body link, in the built order
     keywords: list[dict] = []
+    # the face's units that have the card itself enter tapped, by face
+    own_entries: dict[str, list[str]] = {}
     for ti, tree in enumerate(trees):
         is_face = tree.name.lower() in faces or (not faces and ti == 0)
+        if is_face and "Land" not in tree.card_types:
+            # a land face's own tapped entry is the land drop's (``TAPPED_ENTRY``)
+            own_entries[tree.name] = [
+                f"{tree.name}|{idx}" for idx in _own_tapped_entries(tree)
+            ]
         seen_kw: set[str] = set()
         for idx, unit in enumerate(tree.units):
             units.append(unit_row(tree, ti, idx, unit, is_face=is_face))
@@ -1581,6 +1613,16 @@ def card_row(card: dict, board: Board = COVERAGE_BOARD) -> dict:
                 unplaced.append({**row, "key": key})
                 continue
             u["links"].append(row)
+            if (
+                isinstance(link, ManaLink)
+                and link.delivery == "activated"
+                and link.enters_tapped
+            ):
+                # the wait ``mana_impact._wait`` reads is the face's own tapped entry
+                for entry in own_entries.get(face, ()):
+                    by_key[entry]["links"].append(
+                        {**row, "why": row["why"] or OWN_ENTRY_WAIT}
+                    )
     unplaced_conditions = 0
     casting: list[list[str]] = []  # an other way to cast a face that no keyword names
     for rec in phase_records_for(oid):
