@@ -15,6 +15,7 @@ merge proof. It reads private data and never runs in CI on real data.
     slice-kit tune-diff <A> <B> <deck.json>                 # the tuner's swaps on one deck, two commits
     slice-kit rebase <worktree> [pattern] | keep-both <file>
     slice-kit tokens <tasks dir> (--slice NAME | --match RE) [--log TSV] [--declaration F]
+    slice-kit merge-text <gate json> <slice.toml>           # prints; writes nothing
     slice-kit measure template OUT | twice SCRIPT --sets A,B | compare OLD NEW | lint-sql SCRIPT
 
 The work root is ``--root`` or ``$MTG_SKILLS_SLICE_KIT_DIR`` (never defaulted; refused
@@ -37,6 +38,7 @@ from mtg_utils._slice_kit import (
 from mtg_utils._slice_kit import (
     declaration,
     gitutil,
+    mergetext,
     mutate,
     prereview,
     rebase,
@@ -233,6 +235,13 @@ def cmd_tokens(a: argparse.Namespace) -> int:
     )
 
 
+def cmd_merge_text(a: argparse.Namespace) -> int:
+    print(
+        mergetext.render(a.gate, declaration.load(a.declaration), date=a.date), end=""
+    )
+    return 0
+
+
 def cmd_measure(a: argparse.Namespace) -> int:
     if a.what == "template":
         out = Path(a.out).expanduser()
@@ -389,6 +398,14 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--declaration", help="slice.toml: the budgets")
     p.add_argument("--log", help="append one row an agent to this tsv")
     p.set_defaults(func=cmd_tokens)
+
+    p = sub.add_parser(
+        "merge-text", help="print the amendment's Merged section and the ADR index line"
+    )
+    p.add_argument("gate", help="gate-<head>.json")
+    p.add_argument("declaration", help="slice.toml")
+    p.add_argument("--date", help="YYYY-MM-DD (default today)")
+    p.set_defaults(func=cmd_merge_text)
 
     p = sub.add_parser(
         "measure", help="the scaffold a replay-data measurement starts from"
