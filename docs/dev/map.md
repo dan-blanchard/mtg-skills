@@ -1,0 +1,161 @@
+# The builder's map: read FIRST, explore after
+
+Paths are repo-relative. `SRC` = `mtg-utils/src/mtg_utils/`; `links/` =
+`mtg-utils/src/mtg_utils/_analysis/links/`. Line numbers were taken on main `5d69c7991`
+(2026-12-17); if a name moved, `grep -n "^def NAME"`. `tests/mtg-utils/test_dev_map.py` checks
+that every `file:line` below names a file that exists with at least that many lines, and
+that every backticked repo path exists: an entry that moves or is deleted fails it, so
+update this page in the commit that moves it.
+
+## 1. A link family (example `links/enters.py`, 1267 lines)
+- Record: `@dataclass(frozen=True) class EnterLink` (enters.py:403). A FACT is a field saying what
+  the tree says (`verb`, `from_zone`, `zone_whose`, `under`, `itself`, `types`, `creature`,
+  `narrowed`, `count`:441), never a verdict or number; each has a `#:` comment naming its read.
+- Builder: `_link` (1055) from a `_Read` (564); `_unit_links` (1142) per unit; `_tree_links`
+  (1189) adds the ability key, the use facts (`deaths.unit_use_facts` deaths.py:6403,
+  `USE_FACTS` :6375, `ability_key` :6439) and the conservative rule's words (`unpriced`).
+- Memo: `enter_links(tree)` (1245) = `memo_on(tree, "_xw_enter_links", fn)`
+  (`_card_ir/crosswalk/reads.py:12832`); `card_enter_links(card)` (1252, `@card_read`,
+  `_analysis/card_reads.py:76`) walks faces by `_card_ir/trees.py:1141 trees_for`.
+- RULE: link code reads the TREE, never a clause's text, `.raw` or `.description`. Guard:
+  `tests/mtg-utils/test_links_read_the_tree_guard.py` (`test_the_links_read_no_clause_text`
+  :187, `test_the_links_keep_the_rule` :195, `test_the_rest_only_shrinks` :229). A parse gap is
+  closed in `_card_ir/` (a `misparsed_shapes` row + `retirement_canary`, else a recovery mark).
+- Shared reads: `_card_ir/crosswalk/{reads,boosts,protection,core,perpetual}.py`. `reads.py` has
+  ~800 defs: never Read it; `grep -n "^def .*<word>" SRC/_card_ir/crosswalk/*.py`. Examples:
+  `graveyard_recursion` (reads.py:3096), `puts_under_your_control` (:3046),
+  `recursion_card_types` (:3189), `filter_can_name_creature` (:16158), `boosts.boost_recipient`
+  (boosts.py:511). Extend by a parameter; never clone. A name bound twice in `links/`, `lanes/`
+  or `crosswalk/` fails `tests/mtg-utils/test_no_duplicate_bindings.py`.
+
+## 2. A number (example `links/arrivals_impact.py`, 1071 lines; also `links/mana_use.py`)
+- Docstring (1-130): unit, CR lines, owner decisions. Words are module constants (`WATCHED` :144
+  ... `NO_VIEW` :158, `CAPPED` :217, tuple `WORDS` :181): why a link counts 0 ("unsized: ...").
+  Statuses `MEASURED`/`CARRIED`/`STATED` :235-237; input names `SUPPLY`..`MIX` :225-230.
+- Record: `Part` (306: `value`, `status`, `why`, `inputs`); `Arrived` (321: four event parts,
+  `presence`, `left` = links counted 0 with word, `reading`, `supply_status`; `.events()`,
+  `.worth`); `Events` (273). Entry: `arrivals(card, board, *, timed=TIMED)` (989); per link
+  `link_arrivals` (used families.py:446); timing `arrival_rows` (530).
+- mana_use.py: `ManaUsed` 158, `link_used` 564, `mana_with_a_use` 596; `mana_impact.uses` :291.
+- "No numeric literal but 0 and 1": `test_the_code_holds_no_input_number_of_its_own`
+  (`tests/mtg-utils/test_links_arrivals_impact.py:521`, an `ast` walk, `numbers <= {0, 1}`);
+  each number module has a copy (`test_links_mana_use.py`, `test_links_draw_impact.py`, ...).
+- Inputs: `data/*.json` through `impact._figure(*path)` (impact.py:329) and typed readers
+  `power_kept_input` 341, `body_presence_input` 359, `graveyard_supply_input` 378,
+  `mana_use_input` 399, `counter_input` 419; `arrivals_impact.inputs_value` (355) reads
+  `data/general_inputs.json`.
+
+## 3. The board: `links/impact.py` (6142 lines: Read ranges only)
+`Board` frozen dataclass :802. `LIMITED` :2080 (measured), `BRAWL` :2134, `COMMANDER` :2227
+(modelled; "own timing, carried worth"; inputs limited's STATED unless commented at the board).
+
+| field (line) | meaning | marks |
+|---|---|---|
+| `reaches` 814 | index N: share of games lasting N own turns | L measured; B engine; C `impact/reaches.py` |
+| `survives_creature/_other` 828 | share in play K own turns after cast | L measured (E19); B/C creature modelled, other limited's |
+| `survives_rock/_mana_creature/_land/_planeswalker` 893-920 | mana number's per-kind stay | L measured; B/C stated |
+| `opponents`, `creatures`, `your_creatures`, `arrivals` 830-843 | counts at end of own turn | per board |
+| `your_spread`, `their_spread` 858 | creature-count spreads (`links/spreads.py`) | L fit; B/C rough |
+| `token`..`other_narrowing` 931-986; `toughness_at_most`, `cards_seen`, `removal_*` 862-877; `timed_*` 1002-1018; `presence` 1054; `your_deaths`, `attack_rate` 1179-1207 | narrowing shares (`Board.reads` :1580), template rows, timed removal, body presence, event rates | limited's / pinned data |
+| `arrival` 1022 (`Arrival` :534), `stay_by_copy` 1036, `stay_by_cast_turn` 1046 | when cast; stay | L E29 (`arrival.json`, `stay.json`); B/C "limited's hold (stated)" |
+| `your_mana`, `use_grid`, `spare_mana`, `activations`, `event_rate` 1125-1167 | mana/use | L measured, others carried |
+| `your_life`, `life_kept`, `their_hand`, `your_greatest_power`, `all_greatest_power` 1223-1306 | life, hand, power | B/C engine, rough |
+| `their_artifacts`..`their_lands`, `tapped_land_cost`, `singleton`, `second_copy_seen` 1269-1338 | noncreature supply, land price, deck rules | pinned data |
+Shared machinery (each the ONE place):
+- `uses(link, mana_value, board, side=None, stays="", made=None)` impact.py:4072: expected uses
+  over a game; a link counts every turn only if `unpriced` is empty and every narrowing token is
+  read, else once. Family copies: `life_impact.uses` :451, `mana_impact.uses` :291,
+  `draw_impact.uses` :491.
+- `use_turns(delivery, mana_value, board, *, repeatable, ...)` :3522: the own turns a use
+  can fall on, weighted. `paced(count, link, mana_value, board, *, repeatable, start, ...)`
+  :3846: holds `count` to what the link's facts allow (counter-fed uses).
+- `Board.arrival.turns(first, reaches, cls)` :583; `cast_by(mana_value, board, stays=None)`
+  :3117 (here, NOT `cast_turn.py`, which holds `sweep_cast_turn` :105, `cost_feature` :193,
+  `miracle_cost` :242, `suspend_turns` :277). `reaches` is the Board field (814).
+- `count_once_ceiling(once, again, used)` :6093: a held-back link takes the repeat reading only
+  where it has fewer expected uses.
+- `life_impact.reading(link, card, board)` :590. One condition value: `draw_impact._condition
+  (note)` :405; `delivered_share(link, note=)` :411 multiplies it in (one general share).
+
+## 4. An inputs file (example `data/graveyard_supply.json`)
+1. A SAVED script outside the repo writes it from a measurement's outputs under
+   `~/mtg/tuner-work/cause-graph/impact/<slice>/`: here `impact/graveyard-supply/arrivals_inputs.py`
+   (`meta.written_by`); also `impact/body-slice-2/body_inputs.py`, `impact/e29_board_tables.py`.
+2. JSON `meta`: `what`, `unit`, `population`, `boards`, `statuses`, `sets`, `sources` =
+   `[{"path", "sha256"}]` per source file, `written_by`. (`arrival.json` uses `source`; there is
+   no `provenance` key.) Never hand-edit.
+3. Pin test `tests/mtg-utils/test_links_graveyard_supply.py`: `test_the_data_file_is_the_scripts_
+   byte_for_byte` :34 (sha256 of the file), `test_the_input_says_what_it_is` :41 (checks sources'
+   digests), `test_three_cells_against_the_run_json` :90. Same shape: `test_links_body_presence_
+   inputs.py` :34/:178/:192.
+4. Read it by a typed reader in `impact.py` (section 2). Never append to a measurement's files:
+   a new run is a new folder.
+## 5. Registry and readout
+- `links/families.py` (1343 lines). Units are constants gathered in `UNITS`; `Figure(part, value,
+  unit, status, words)` :204; `Read` alias.
+- `Family(...)` :224 arguments: `name`; `built(card, side)` all links; `counted(card, side)` the
+  ones the number counts (None: no number); `value(card, link, side, board, note)` one link's
+  number; `status(input, link, board)` measured/carried/stated; `why(card, link, board)` word for
+  a link counted 0; `unit(link)` key `<face>|<index>`; `role(link)` "effect"/"cost"; `sides`;
+  `read(card, board, deck)` the card's figures; `label`; `units`; `note(card, link, board)`.
+- `CardFamily(name, row, read, label, units)` :875 (whole-card number); `FAMILIES` :717,
+  `CARD_FAMILIES` :1008; arrivals `_arrivals_value` :446, `_arrivals_read` :557; `card_row` :1203
+  is the coverage row. A new number = ONE new row, same slice.
+- Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
+  call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
+  (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
+## 6. Tests
+- `from mtg_utils import testkit` (`SRC/testkit.py`): `test_card` :158, `test_card_ir` :298,
+  `test_phase_records` :320, `test_signals` :336; data `tests/fixtures/card_snapshot.json`. A NEW
+  name is a literal `test_card("...")` argument, then `cd mtg-utils && uv run build-card-snapshot`.
+  Never type oracle text.
+- A number's test: a real card, the PUBLIC entry, a real board, a two-sided range around a hand
+  value (written in the test); an unsized card reads 0 with its word; show each test fails with
+  its condition removed (name the mutation).
+- Targeted run, empty HOME and cache (`docs/dev/rules.md`): `cd
+  mtg-utils && T=$(mktemp -d); HOME=$T MTG_SKILLS_CACHE_DIR=$T/cache UV_CACHE_DIR=<the real uv
+  cache> uv run pytest ../tests/mtg-utils/test_links_enters.py -q -p no:cacheprovider; rm -rf
+  $T`. Whole suites only at
+  the end (`../tests/mtg-utils/`, and from `deck-forge` `../tests/deck-forge/`); plus `uv run ruff
+  check src/ ../tests/mtg-utils/`, `ruff format`, `uvx ty check src/`.
+## 7. Commands (from `mtg-utils/`)
+- Cards: `uv run proof-kit card "<name>" "<name>"` (text and rulings; batch).
+- Rules: `uv run rules-lookup --rule <n>` (or `--grep`; in a worktree add `--rules-file` the
+  Comprehensive Rules text in your main checkout's `rules-lawyer/` folder). Cite only what it
+  printed.
+- Quick: `uv run proof-kit quick <worktree> <out> <baseline>`, then `quick-verdict <baseline>
+  <out>` (docs/proof-kit.md:32-33; `_proof_kit/verdict.py:440-462`). Lines:
+  `VERDICT: nothing the tuner reads moved (no scoring run needed)`; `VERDICT: TUNER-READ VALUES
+  MOVED (scoring run needed): ...` (name what); `VERDICT: PROOF NOT VALID: ...` (always, for a
+  quick dump; the `QUICK READING:` line says what is left). No merge proof. It does not dump
+  every family's link facts (boost links are absent).
+- Coverage: `proof-kit coverage-rows <worktree> <dump copy>`, then `proof-kit coverage <copy>
+  --pool <the played pool> --against <baseline> --summary` (`docs/proof-kit.md`).
+- A builder NEVER runs `proof-kit dump / baseline / adopt / cleanup`, scoring or CI.
+- `slice-kit` (`docs/slice-kit.md`): `card`, `sample`, `values`, `census`, `mutate`,
+  `pre-review` (the coordinator's, before a review), `repin`, `tune-diff`, `rebase` (replay on
+  main, keeping both sides of a backlog conflict), `tokens`, `merge-text`, `measure`. The merge
+  gate (`proof-kit gate`) and what follows a merge (`proof-kit land`) are the coordinator's.
+
+## 8. Docs a slice writes
+- ONE new `docs/adr/0070/YYYY-MM-DD-<title>.md`, never an append. Headings (model
+  `2026-12-17-the-protection-links.md`): `## Amendment, DATE: title`, an opening paragraph;
+  `### The owner's decisions it builds`; `### The facts (`XLink`)`; the rules table (every
+  line from `rules-lookup`); `### Built from the shared reads, extended, never cloned`;
+  `### The registry and the coverage words`; `### The census`; `### What the fix round changed`;
+  `### Left out`; `### BEFORE ANYTHING READS THIS NUMBER`; `### Merged (DATE)`.
+- `docs/plans/backlog.md`: add what you find, delete what you close, same commit.
+- Do NOT edit `CLAUDE.md` (only for a new module/entry/unit) or ADR-0070's index (the merger adds
+  the line; give your title in the hand-back).
+
+## 9. Traps
+- A number reads a link's FACT, never its coverage word or a lane's output.
+- A shared read changed in `crosswalk/` moves lanes and need pages. "No other fact moved" needs
+  a field compare (B1 review: `repeatable` moved on 52 links of 31 cards; LINK FACTS misses it).
+- phase's untargeted `Any` filter is not `chosen` (P0 review: Fog; "Creatures have..." is
+  everyone's, not `yours`). A named "unsized" reason must hold for EVERY card listed: probe each.
+- A figure measured on one kind of card is never "stated" for another: unsized with a word;
+  symmetric parts stay apart; Brawl/Commander: own timing, carried worth.
+- Throwaway scripts: the one shared environment (`docs/dev/rules.md`), never `uv run x.py`. Big output to a file, print `tail`/`grep`. Never Read whole `impact.py`/`deaths.py`/`reads.py`.
+- No oracle-text match, card name or typed number in link or number code. `df -h
+  /System/Volumes/Data` before a dump or suite: stop under 8 GB free.

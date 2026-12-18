@@ -6,6 +6,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **A merge gate fast path when a slice touches nothing the dump reads.** `proof-kit gate`
+  dumps the whole pool (about twenty minutes) even for a slice that changes only docs, tools
+  or tests (the slice kit's own slice: nothing under `_analysis/`, `_card_ir/`, `_tuner/` or
+  `_proof_kit/`). A gate that sees the head's `mtg-utils/src` tree hash equal to a registered
+  baseline's, or the diff touching only paths the workers do not read, could skip the dump and
+  run CI and the coverage rows alone, saying so. Needs the set of paths a dump reads written
+  down (the workers' imports) and a proof that the skip cannot hide a moved value; the
+  coordinator's decision (ADR-0074).
 - **Nethroi, Apex of Death is sized on the whole creature supply (the arrivals number; the
   coordinator's G207, for the owner).** Its "total power 10 or less" bound has no typed form
   in phase's tree, so `arrivals` cannot refuse it without reading card text and it reads

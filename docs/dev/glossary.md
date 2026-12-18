@@ -1,0 +1,24 @@
+# Glossary of the slice process
+
+One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
+
+- **SLICE**: one decision, built, checked, reviewed and merged on its own branch.
+- **WORK ORDER**: a planner's written plan a mechanical builder transcribes: the scope, the
+  formulas, the edits, the tests, the checks in order, the stop conditions (the template is
+  [`work-order-template.md`](work-order-template.md)).
+- **PRE-REVIEW**: the mechanical check `slice-kit pre-review` runs before any review.
+- **HARD FINDING**: one of the pre-review's three findings that send a slice back (exit 3).
+- **MERGE GATE**: the coordinator's `proof-kit gate`: the whole pool against the baseline, the
+  coverage rows and CI's checks on a frozen copy (never "the gate" bare: the tuner keeps its
+  own "card gate" and "upgrade gate").
+- **BASELINE**: the proof kit's whole-pool dump of main, and only that.
+- **BASE RUN**: the scoring run a new one is compared with.
+- **LAND**: install the merge gate's dump as main's baseline after the merge
+  (`proof-kit land`); "adopt" is only for an older kit's baseline.
+- **REPIN**: rewrite the expected values of tests after a board input moved, keeping each
+  test's form (`slice-kit repin`).
+- **CENSUS**: what moved, family by family and board by board, between two trees or two dumps
+  (`slice-kit census`).
+- **SCORED SLICE**: a slice that changes what the tuner reads, so a scoring run is needed.
+- **DECLARATION**: the slice's small `slice.toml` outside the repo: its name, base, the
+  families it moves, whether it is scored, its amendment and its token budgets.
