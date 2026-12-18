@@ -328,6 +328,34 @@ def test_an_ability_that_sets_base_power_is_an_animation():
     assert _read("Narnam Cobra", LIMITED).yours == pytest.approx(0.079808, rel=0.005)
 
 
+@pytest.mark.parametrize(
+    ("name", "hand", "mana"),
+    [
+        ("Blazing Rootwalla", 0.0, 0.0),
+        ("Snarling Wolf", 0.296680, 0.616187),
+    ],
+)
+def test_activate_only_once_each_turn_reads_one_use_a_turn(name, hand, mana):
+    """Fault 3 of the review (``review-boost-b5/hand_once.txt``, worked by hand to
+    4 decimals: Rootwalla 0 and mana 0.2794, Snarling Wolf 0.2967 and mana 0.6162):
+    "Activate only once each turn" (a restriction on the ability's use, CR 602.5b) is
+    one use a use-turn, k = 1, never the row's stacked k shares (as built before:
+    0.1277 / 0.4332, mana 0.4127 / 0.9482); a 1/1 +2/+0 crosses no band at one use.
+    Rootwalla's mana: the review's hand value is 0.2794, the code's is 0 (a part
+    that crosses no band carries no mana, as every no-crossing part before it);
+    reported to the coordinator."""
+    card = testkit.test_card(name)
+    links = [lk for lk in bo.card_boost_links(card) if tr.one_turn(lk)]
+    assert links
+    assert all(lk.once_a_turn for lk in links)
+    got = _read(name, LIMITED)
+    assert got.yours == pytest.approx(hand, abs=0.0005)
+    assert got.asked == pytest.approx(mana, abs=0.0005)
+    assert not any(
+        lk.once_a_turn for lk in bo.card_boost_links(testkit.test_card("Narnam Cobra"))
+    )
+
+
 # ── must not ───────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
     ("own", "opp", "held", "share"),

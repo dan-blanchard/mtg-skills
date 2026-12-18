@@ -95,6 +95,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     iter_cost_leaves,
     iter_static_defs,
     iter_typed_nodes,
+    list_field,
     memo_on,
     mod_keyword_name,
     names_attached_object,
@@ -358,6 +359,9 @@ class BoostLink:
     #: CR 602.5d; ``reads.at_instant_speed``): it is never used on an opponent's
     #: turn.
     sorcery_speed: bool = False
+    #: An activated ability with "Activate only once each turn" (an
+    #: ``OnlyOnceEachTurn`` activation restriction): one use a turn, never stacked.
+    once_a_turn: bool = False
     #: Its cost asks something past mana, {T} and loyalty (a sacrifice, a
     #: discard, life, tapping others, removing counters: the cost leaves' tags).
     other_cost: bool = False
@@ -1234,6 +1238,11 @@ _LOYALTY_COST = "Loyalty"
 _PAID_COSTS: frozenset[str] = frozenset({"Mana", "Tap", _LOYALTY_COST})
 
 
+#: phase's tag for "Activate only once each turn" (an ``activation_restrictions``
+#: entry; ``deaths._PRICED_RESTRICTIONS`` lists it among the timings).
+_ONCE_A_TURN = "OnlyOnceEachTurn"
+
+
 def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     """The unit's own facts every link it delivers carries
     (:attr:`BoostLink.sorcery_speed`, ``other_cost``, ``loyalty_ability``,
@@ -1242,6 +1251,11 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     tags = {tag_of(leaf) for c in unit.costs for leaf in iter_cost_leaves(c.node)}
     return {
         "sorcery_speed": activated and not at_instant_speed(tree, unit),
+        "once_a_turn": activated
+        and any(
+            tag_of(r) == _ONCE_A_TURN
+            for r in list_field(unit.node, "activation_restrictions")
+        ),
         "other_cost": bool(tags - _PAID_COSTS),
         "loyalty_ability": _LOYALTY_COST in tags,
         "gates": trigger_gates(unit.node) if unit.origin == "trigger" else (),

@@ -186,6 +186,8 @@ _OPP = "opp"
 _WHOLE = "*"
 _ROWS: dict[str, str] = {_SELF: "A1", _ONE: "A2", _GROUP: "A3"}
 _TRIGGER_ROWS: dict[str, str] = {_SELF: "T1", _ONE: "T2.one", _GROUP: "T2.group"}
+#: One use a use-turn: the k shares of a unit that may be activated once a turn.
+_ONCE: tuple[tuple[float, float], ...] = ((1.0, 1.0),)
 _KEYWORD_ROW = "K.act"
 _KEYWORD_TRIGGER = "K.trig|attacks"
 _LOYALTY_ROW = "L"
@@ -522,6 +524,9 @@ def link_ability_boost(link: BoostLink, card: dict, board: Board) -> bi.Part:
     row = key.split("|")[0]
     s_arr = float(data["arrival"][row]["per_arrival"])
     arr = _arrival_shares(row, cell[_OWN])
+    if unit.once_a_turn:
+        # "Activate only once each turn": a use-turn holds one use, never k stacked
+        own = opp = arr = _ONCE
     denom = f[_OWN] * s_own + f[_OPP] * s_opp
     c = min(1.0, 1 / denom) if denom else 1.0
     mv, stays = printed_value(card), stays_as(card)
