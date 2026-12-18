@@ -60,6 +60,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
+from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     printed_value,
@@ -117,6 +118,10 @@ TARGET_TAPPED = (
     "unsized: the target must already be tapped (how many opposing creatures are "
     "tapped is not recorded)"
 )
+#: A lock that holds only under a condition (Winter's Rest: "as long as you control
+#: another snow permanent"; Fall from Favor: "unless that player is the monarch"):
+#: the full stay is not its figure, and no input says how often the condition holds.
+CONDITIONAL_LOCK = "unsized: a lock under a condition (how often it holds is not read)"
 #: A tap in an ability the card hands out (an Equipment's creature's).
 GRANTED = "unsized: a tap in an ability the card grants (its uses are not read)"
 
@@ -149,6 +154,7 @@ WORDS: tuple[str, ...] = (
     OWN_ENTRY_TAPPED,
     UNTAPPED_UNREAD,
     TARGET_TAPPED,
+    CONDITIONAL_LOCK,
     GRANTED,
     AS_ONE,
     X_TARGETS,
@@ -225,6 +231,8 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
             return UNTAPPED_UNREAD
         if link.stolen:
             return STOLEN
+        if legacy.A_CONDITION in link.unpriced:
+            return CONDITIONAL_LOCK
         return "" if _taps_its_bearer(card) else UNTAPPED_UNREAD
     if link.granted:
         return GRANTED
@@ -427,6 +435,7 @@ def link_value(card: dict, link: TapLink, board: Board) -> tuple[float, str]:
 
 __all__ = [
     "AS_ONE",
+    "CONDITIONAL_LOCK",
     "COUNTED_ONCE",
     "CREATURES_ALONE",
     "GRANTED",

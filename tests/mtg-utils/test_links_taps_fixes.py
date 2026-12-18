@@ -216,3 +216,18 @@ def test_a_narrowed_entry_is_priced_by_the_boards_share_of_what_it_names():
         assert got.entered == pytest.approx(want, abs=TOL)
         assert got.entered_status == "stated"
         assert (got.tapped, got.kept) == (0.0, 0.0)
+
+
+def test_a_lock_under_a_condition_is_unsized_with_its_word():
+    """Winter's Rest ("As long as you control another snow permanent, enchanted
+    creature doesn't untap during its controller's untap step"): the lock holds only
+    under a condition no input reads, so KEPT DOWN is 0 with its word, never the
+    Aura's full stay (the verification's fault: the same figure as an unconditional
+    lock, with no word); its enters tap is still counted."""
+    (lock,) = [lk for lk in _links("Winter's Rest") if lk.verb == tp.KEEPS_DOWN]
+    assert "a condition" in lock.unpriced
+    for board in BOARDS:
+        got = _parts("Winter's Rest", board)
+        assert got.kept == 0.0
+        assert got.tapped > 0
+        assert ta.CONDITIONAL_LOCK in {word for word, _verb in got.left}
