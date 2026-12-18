@@ -1,5 +1,6 @@
 """The boost number's inputs file (``data/boost_inputs.json``): written by
-``~/mtg/tuner-work/cause-graph/impact/boost-number-b1/boost_inputs.py`` from the
+``~/mtg/tuner-work/cause-graph/impact/boost-number-b2/boost_inputs.py`` (B1's script
+with the static group links' narrowings and the keyword shares added) from the
 creature-mix run (M-B0, re-derived and equal), each source named with its sha256;
 its digest pinned, its re-derived figures read back from the copied cells."""
 
@@ -21,7 +22,7 @@ def _data() -> dict:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = _PATH.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "2dfe056c4d5fd791f77830b059412fa169b8a8493ee6d4cc749a915d1a7b57a6"
+        "5c9c02b3d95fc048d4472706316e5ae9ae9b3a26e56d4d6115003b6abc32c3de"
     )
 
 
@@ -33,7 +34,7 @@ def test_the_input_says_what_it_is():
         "commander": "carried",
     }
     names = {s["name"] for s in meta["sources"]}
-    assert {"mix", "types", "body", "links", "script"} <= names
+    assert {"mix", "types", "body", "links", "static_links", "script"} <= names
     assert all(len(s["sha256"]) == 64 for s in meta["sources"])
     assert any("PRINTED" in c for c in meta["caveats"])
 
@@ -71,3 +72,17 @@ def test_a_thin_type_reads_nothing():
     elf = cells["Elf"]["5"]
     assert 0 < elf["share"] < 1
     assert set(elf["mix"]) == {"flying", "neither", "reach", "unread"}
+
+
+def test_the_keyword_shares_read_back_from_the_run():
+    """``kw``: the share of a printed kind without the keyword, M-B0's
+    ``kw.yours[t][j][kind].without`` (trample, own turn 5, neither small:
+    0.99087813); first strike's column reads M-B0's ``strikes_first`` (flying large,
+    turn 5: 0.97592298); haste is not copied (its rate is not read)."""
+    kw = _data()["kw"]
+    assert kw["5"]["trample"]["neither small"] == pytest.approx(0.99087813, abs=5e-9)
+    assert kw["5"]["first_strike_only"]["flying large"] == pytest.approx(
+        0.97592298, abs=5e-9
+    )
+    assert "haste" not in kw["5"]
+    assert set(kw) == {str(t) for t in range(1, 13)}
