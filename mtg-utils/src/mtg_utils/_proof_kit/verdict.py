@@ -406,8 +406,21 @@ def verdict(base: str, head: str) -> None:
             f"family values ({VALUES_FILE}, dumps of the kit from kit v3)"
         )
     elif missing(VALUES_FILE):
+        # every dump of this kit writes the file (a quick one too): a side without it is
+        # an ADOPTED older baseline or a worker that failed, and the families only this
+        # block covers are unchecked, never "no difference"
+        sides = " and ".join(
+            word
+            for word, side in (("base", A), ("head", B))
+            if not os.path.exists(f"{side}/{VALUES_FILE}")
+        )
         print(
-            f"FAMILY VALUES: not in {missing(VALUES_FILE)}: not compared (no difference)"
+            f"FAMILY VALUES: not in {sides} (an adopted older baseline, or the values "
+            "worker failed): NOT CHECKED"
+        )
+        not_checked.append(
+            f"family values ({VALUES_FILE}: not in {sides}, an adopted older baseline "
+            "or a failed worker)"
         )
     else:
         va_rows, vb_rows = values_rows(A), values_rows(B)

@@ -427,12 +427,17 @@ def test_family_values_a_changed_unsized_word_is_a_changed_word(tmp_path):
     assert "boosts 1 cards, 0 cells (changed word 1)" in _fv_line(run_verdict(a, b))
 
 
-def test_family_values_a_dump_without_the_file_is_not_compared(tmp_path):
+def test_family_values_a_dump_without_the_file_is_not_checked(tmp_path):
     a = make_dump(tmp_path / "a", with_values=False)
     b = make_dump(tmp_path / "b")
     out = run_verdict(a, b)
-    assert "not in base (a dump made before kit v2): not compared" in _fv_line(out)
-    assert out[-1] == "VERDICT: nothing the tuner reads moved (no scoring run needed)"
+    assert "not in base" in _fv_line(out)
+    assert _fv_line(out).endswith(": NOT CHECKED")
+    assert "no difference" not in _fv_line(out)
+    # the VERDICT line carries it too (and the dump pair's not_checked list)
+    assert out[-1].startswith("VERDICT: nothing the tuner reads moved")
+    assert "NOT CHECKED: family values" in out[-1]
+    assert "not in base" in out[-1].split("NOT CHECKED")[-1]
     c = make_dump(tmp_path / "c", with_values=False)
     both = run_verdict(a, c)
     assert "NOT CHECKED" in _fv_line(both)
