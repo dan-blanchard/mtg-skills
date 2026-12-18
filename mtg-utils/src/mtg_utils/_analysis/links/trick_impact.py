@@ -245,8 +245,7 @@ def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozens
         if fam.name != _BOOST
         for side in fam.sides
         if any(
-            getattr(lk, "card", None) in faces
-            and (not unit or fam.unit(lk) == unit)
+            getattr(lk, "card", None) in faces and (not unit or fam.unit(lk) == unit)
             for lk in fam.built(card, side)
         )
     )
