@@ -1215,6 +1215,34 @@ stay in the scoring root.
 - `precon-score diff <a> <b> [--keys ...]` is `diffswaps.py`: per deck, the swaps only in
   A (-) and only in B (+), each add with the pages that held it.
 
+- THE BRAWL SET (optional; the owner's decisions 53 and 54): `precon-score brawl-set
+  <lists folder> [--replace]` builds `roots/brawl/` (`decks/<name>/deck.json` copies,
+  empty `articles/`, `manifest.json` with each file's sha256, its group and the digest of
+  the folder's `SHA256SUMS`) from `lists/historic_brawl/*.json`, `lists/competitive_brawl/
+  *.json` and `own/*.json`; it refuses a list the legality audit fails (naming it), a sum
+  that does not match, an existing set without `--replace`, and a root inside the repo.
+  A run tunes it when `roots/brawl/decks/` exists and says "no brawl set: skipped" when it
+  does not; `--sets 25,brawl` runs only the named sets. Each deck is tuned in its OWN
+  format, DIGITAL, nothing owned, on ONE fixed wildcard purse (`brawl_set.PURSE`: 4
+  mythic, 8 rare, 12 uncommon, 12 common; named in the scoring tool, never in the tuner),
+  `max_swaps` as the precon sets use, Commander Spellbook closed (no network, no combos,
+  at every commit). The tune is `_proof_kit/score_tune.py`, a shim that loads the
+  COMMIT'S OWN `misses.py` and wraps `tune` (the params replaced, the scorecard's
+  template rows saved), so an older commit scores the same way and `misses.py` is never
+  edited; a deck whose tune raises is skipped with its reason in the diff's header. The
+  diff, `diff-brawl-<base>-<run>.txt`: the header (purse, lists digest, decks tuned and
+  skipped, a Competitive Brawl deck's "no role-row swaps by design"), per deck the swaps
+  in A, in B and unchanged, each changed swap, the template rows that moved (current, min,
+  target, events, events_floor), then `TOTAL {...}`, "decks with a changed swap: N of M
+  (own k of 10, historic h of 20, competitive c of 10)" and the floor line. A base run
+  with no brawl file reads "no base: first run", never a refusal.
+- THE FLOOR LINE, in every set's diff file: "decks under the removal floor: before X,
+  after Y of N", the decks whose interaction row is in events, the scorecard's `events`
+  under its `events_floor`; before is the base run's own scorecard (`scorecards-<set>-
+  <run>.json`), "not recorded" for a base run from before they were kept. The run's last
+  lines say each set's TOTAL and floor line (the gate tails them). All of it is REPORTED,
+  never a gate.
+
 `PYTHONHASHSEED=0` throughout. ONE scoring run at a time on this account
 (`precon-score.lock`, beside `proof-kit.lock`; every process of the run holds it); a
 scoring run and a dump may overlap. A run refuses a tag whose files exist, a base run with no

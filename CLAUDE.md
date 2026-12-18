@@ -22,7 +22,7 @@ uv run proof-kit dump <source> <out>   # whole-pool dump of one tree; baseline/v
 uv run proof-kit coverage <dump> [--pool P] [--against <dump>] [--attribute] [--summary]   # covered (a number counts it) / the land drop / partly / unread, stated and carried apart; links no number counts (by family and word) and families with no number on their own lines; work list; per-card class diff (ADR-0072); rows beside every full dump, `coverage-rows <source> <dump>` adds them to older ones; NEVER CI
 uv run proof-kit gate <head> <outputs> <baseline> [--score <run> <base run>]   # the merge gate (was tools/box/gate.sh): frozen copy, dump, verdict, coverage, CI; writes coordinator-gate-<head>.txt and gate-<head>.json; NEVER CI
 uv run proof-kit land <gated head> <outputs> [--remove <old baseline>]   # after the merge and push (was adopt.sh): the gate's dump becomes main's baseline; NEVER CI
-uv run precon-score quick|full <run> <commit> <base>   # the tuner on the precon decks vs a base run; diff = diffswaps.py; root $MTG_SKILLS_PRECON_SCORE_DIR; NEVER CI
+uv run precon-score quick|full <run> <commit> <base>   # the tuner on the precon decks, and an optional Brawl set on Arena wildcards (`brawl-set <lists folder>` builds it), vs a base run; diff = diffswaps.py; root $MTG_SKILLS_PRECON_SCORE_DIR; NEVER CI
 uv run slice-kit card|sample|values|census|mutate|pre-review|repin|tune-diff|rebase|tokens|merge-text|measure ...   # the everyday tools of a slice (ADR-0074, docs/slice-kit.md): a scratch copy of a tree run with the network closed; `pre-review` exits 3 (`SEND BACK`) on a hard finding; work root $MTG_SKILLS_SLICE_KIT_DIR, pool $MTG_SKILLS_PLAYED_POOL; NEVER CI on real data
 ```
 

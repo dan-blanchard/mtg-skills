@@ -6,6 +6,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The scoring runs' removal-floor line reads the deck BEFORE its swaps, at each commit's own code** (`precon-score`, the saved scorecard rows): "before" and "after" are the base commit's and this commit's reading of the same original deck, not the deck with its swaps applied. A line for the tuned deck needs the tune to return its post-swap rows (a `_tuner/` change, so not the scoring tool's).
+
 - **The Arena-pool gate calls a card "not legal" that an Arena-only format's own key calls legal** (the owner, 2026-12-18: Competitive Brawl has basically no bans, only a few cards banned as commanders). Minamo, School at Water's Edge: MTGJSON's `competitivebrawl`, `brawl`, `historic` and `timeless` keys all say `legal`, the local bulk (2026-11-17) holds no Arena printing of it (`games`: mtgo, paper; `arena_available` False), and `Format.legality` returns `not_legal` for `competitive_brawl` and `historic_brawl`: `legality-audit` then dropped two of the most-played Competitive Brawl lists (Teferi, Time Raveler; Glarb, Calamity's Augur) from the Brawl scoring set. For a format played only on Arena, `legal` under its own key already means the card is on Arena: either the gate should not override that key, or it should warn that the bulk is older than the card's Arena release. Check how many cards are `legal` under an Arena-only key and `arena_available` False in a fresh bulk before choosing; a bulk refresh changes the data stamp every baseline carries, so it goes between slices.
 - **A merge gate fast path when a slice touches nothing the dump reads.** `proof-kit gate`
   dumps the whole pool (about twenty minutes) even for a slice that changes only docs, tools
