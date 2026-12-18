@@ -74,7 +74,7 @@ from mtg_utils._analysis.links.countering import (
     ward_cost,
 )
 from mtg_utils._analysis.links.deaths import ability_key
-from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
+from mtg_utils._analysis.links.life import _unit_way
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.protection import (
     SELF,
@@ -289,7 +289,7 @@ class ProtectionLink:
     #: (``<face>|<index>`` or ``<face>|kw:<Keyword>``)
     ability: str = ""
     unit: str = ""
-    #: on a face the card reaches only by transforming
+    #: printed on a face other than the card's front face
     back_face: bool = False
 
 
@@ -662,12 +662,12 @@ def protection_links(tree: ConceptTree) -> tuple[ProtectionLink, ...]:
 
 @card_read("protection_links")
 def card_protection_links(card: dict) -> tuple[ProtectionLink, ...]:
-    """:func:`protection_links` over every face's tree of ``card``; a link on a face
-    the card reaches only by transforming says so (``back_face``)."""
+    """:func:`protection_links` over every face's tree of ``card``; a link printed on
+    a face other than the front (the one the body family reads), whatever the card's
+    layout, says so (``back_face``): the link's own face name against the front's."""
     front = str(card.get("name") or "").split(" // ")[0]
-    turned = card.get("layout") in _TURNED_LAYOUTS
     return tuple(
-        replace(link, back_face=True) if turned and tree.name != front else link
+        replace(link, back_face=True) if tree.name != front else link
         for tree in trees_for(dict(card))
         for link in protection_links(tree)
     )

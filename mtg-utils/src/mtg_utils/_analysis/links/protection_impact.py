@@ -48,8 +48,9 @@ busy turns' departures split among their own turn's candidates (M-P1's split rul
 STATED, counted apart: the design's 2.1); ``redirected`` (decision 38), the answer
 an opponent no longer aims at it taking another creature of yours, its own part,
 never netted: minus the share of your turns with another creature of yours beside
-it (the board's own spread, by turn) times the gain of the AIMED causes stopped,
-on the same worth (stated: the design's Q1); ``stops`` the answers stopped.
+it (the board's own spread, by turn) times the gain of the AIMED causes stopped ON THE
+SPLIT READING (so it stands against yours + split), on the same worth
+(stated: the design's Q1); ``stops`` the answers stopped.
 
 BRAWL AND COMMANDER (decisions 18, 39): the gain rides on the body's CARRIED
 presence, limited's cause shares included, marked carried; the redirected part
@@ -57,7 +58,7 @@ reads the board's own spread (the design's 4).
 
 UNSIZED, 0 with a word: ward and becomes-target counters (the measured ward row is
 provisional: ward's own slice), a quality (protection from, hexproof from), a
-conditional self-grant, a face reached by transforming, a noncreature or an unread
+conditional self-grant, a face other than the front, a noncreature or an unread
 body, a save no cause share reads, and every kind ``links.protection`` already words
 (a grant, a one-shot, can't be countered, you, a parked clause).
 
@@ -98,7 +99,7 @@ SAME_WORTH = "the redirected answer takes a creature of the same worth"
 WARD = "ward or a becomes-target counter: ward's own slice (its row is provisional)"
 QUALITY = "protection or hexproof from a quality: the answers' qualities unread"
 CONDITIONAL = "a conditional self-grant: its condition unread"
-BACK_FACE = "on a face reached by transforming: that face's body unread"
+BACK_FACE = "on a face other than the front: that face's body unread"
 NOT_READ = "a save on itself no measured cause share reads"
 NONCREATURE = "a noncreature's protected stay: unread"
 UNREAD_BODY = "an unread body: the body family's unread kind"
@@ -115,7 +116,10 @@ WORDS: tuple[str, ...] = (
 # ── the marks ────────────────────────────────────────────────────────────────────
 GROSS = "the body's worth is gross: it holds its kind's average protection"
 TOKEN_OUT = "a token's departure with no candidate left out (a card is never a token)"
-COMBAT_READ = "a death in combat read as lethal damage"
+COMBAT_READ = (
+    "a death in combat read as lethal damage and stopped: a stated step "
+    "(the share is of creatures without the keyword)"
+)
 NEVER_STOPPED = (
     "unattributed departures, deaths with no candidate outside combat and the cast "
     "turn's own: never stopped"

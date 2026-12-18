@@ -169,6 +169,7 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
         ("Emrakul, the Aeons Torn", pi.QUALITY),
         ("Paradise Druid", pi.CONDITIONAL),
         ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),
+        ("Monica Rambeau // Photon, Living Light", pi.BACK_FACE),
         ("The One Ring", pi.NONCREATURE),
         ("Adanto Vanguard", pr.ONE_SHOT),
         ("Swiftfoot Boots", pr.A_GRANT),
