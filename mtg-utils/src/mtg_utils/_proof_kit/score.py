@@ -322,33 +322,27 @@ class Run:
         audit = "../docs/plans/precon-audit"
         if BRAWL not in self.sets:
             self.say("no brawl set: skipped")
-        for s in self.sets:
+        skipped_brawl: str | None = None
+        for s in tuple(self.sets):
             sroot = self.root / "roots" / s
             log = self.root / f"misses-{s}-{self.tag}.log"
             for stale in ("scorecards", "skipped"):  # a shim's files: this run's only
                 shutil.rmtree(sroot / stale, ignore_errors=True)
             with log.open("w") as fh:
-                rc = subprocess.run(
-                    [
-                        "uv",
-                        "run",
-                        "python",
-                        str(SHIM),
-                        str(
-                            self.tree / "docs" / "plans" / "precon-audit" / "misses.py"
-                        ),
-                        str(sroot),
-                        "brawl" if s == BRAWL else "precon",
-                        json.dumps(kit_brawl.PURSE),
-                    ],
-                    cwd=mu,
-                    env=env,
-                    pass_fds=kit_lock.pass_fds(),
-                    stdout=fh,
-                    stderr=subprocess.STDOUT,
-                    check=False,
-                ).returncode
+                try:
+                    rc = self._tune(s, fh, sroot, mu, env)
+                except Exception as exc:  # noqa: BLE001  # the Brawl set is no gate
+                    if s != BRAWL:
+                        raise
+                    fh.write(f"{type(exc).__name__}: {exc}\n")
+                    rc = 1
             if rc != 0:
+                if s == BRAWL:  # optional, never a gate: skipped, with its reason
+                    why = " | ".join(_tail(log, 3).strip().splitlines())
+                    skipped_brawl = f"exit {rc}: {why}"
+                    self.say(f"brawl set failed: skipped\n{_tail(log, 20)}")
+                    self.sets = tuple(x for x in self.sets if x != BRAWL)
+                    continue
                 self.say(f"misses {s} failed\n{_tail(log, 20)}")
                 return 1
             shutil.copy(
@@ -409,9 +403,32 @@ class Run:
                 for ln in sb:
                     if "PLAN  plan" in ln:
                         self.say(ln[:60])
+        if skipped_brawl is not None:
+            summary.append(f"brawl: skipped: {skipped_brawl}")
         for ln in summary:  # the last lines of the log: the gate tails them
             self.say(ln)
         return 0
+
+    def _tune(self, s: str, fh, sroot: Path, mu: Path, env: dict[str, str]) -> int:
+        """One set's tuning process (the shim over the commit's ``misses.py``)."""
+        return subprocess.run(
+            [
+                "uv",
+                "run",
+                "python",
+                str(SHIM),
+                str(self.tree / "docs" / "plans" / "precon-audit" / "misses.py"),
+                str(sroot),
+                "brawl" if s == BRAWL else "precon",
+                json.dumps(kit_brawl.PURSE),
+            ],
+            cwd=mu,
+            env=env,
+            pass_fds=kit_lock.pass_fds(),
+            stdout=fh,
+            stderr=subprocess.STDOUT,
+            check=False,
+        ).returncode
 
     def _json(self, name: str) -> dict | None:
         p = self.root / name

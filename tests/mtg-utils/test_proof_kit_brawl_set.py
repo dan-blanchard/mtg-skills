@@ -314,6 +314,33 @@ def test_the_run_hands_the_shim_the_purse_and_the_mode(tmp_path, monkeypatch):
     assert json.loads(tunes[-1][-1]) == kit_brawl.PURSE
 
 
+def test_a_brawl_set_that_fails_is_skipped_and_never_fails_the_run(
+    tmp_path, monkeypatch
+):
+    """The Brawl set is never a gate: its tuning process exiting 1 skips the set, says
+    why in the run's last lines, and the precon sets' diffs are written as before."""
+    root = tmp_path / "score"
+    _precon_dirs(root, "brawl")
+    for s in kit_score.SETS:
+        (root / f"misses-{s}-N1.json").write_text("{}")
+    said: list[str] = []
+    run = kit_score.Run(root, REPO, "quick", "K9", "HEAD", "N1", say=said.append)
+    _fake_run(tmp_path, monkeypatch, run, [])
+    ok = kit_score.subprocess.run
+
+    def failing(cmd, *a, **kw):
+        if cmd[0] != sys.executable and str(cmd[-2]) == "brawl":
+            return subprocess.CompletedProcess(cmd, 1, "", "")
+        return ok(cmd, *a, **kw)
+
+    monkeypatch.setattr(kit_score.subprocess, "run", failing)
+    assert run._steps() == 0
+    for s in kit_score.SETS:
+        assert (root / f"diff-{s}-N1-K9.txt").is_file()
+    assert any(ln.startswith("brawl: skipped:") for ln in said[-15:])
+    assert not (root / "diff-brawl-N1-K9.txt").exists()
+
+
 def test_the_end_of_a_run_says_every_sets_total_and_floor_in_its_last_lines(
     tmp_path, monkeypatch
 ):
