@@ -185,3 +185,23 @@ every registered baseline is refused until main is dumped again by the new kit (
 older kit's baseline is adopted: `adopt --prove` takes the two new facts keys off the new
 dump's rows and compares no values file). Nothing under `_analysis/`, `_card_ir/` or
 `_tuner/` changed, so no card value moved.
+
+**Amendment (2026-12-18): the Brawl scoring set.** The scoring runs measured the three
+precon sets only, so a change to the tuner said nothing about a Brawl deck. (1) `precon-score`
+gains `brawl-set <lists folder> [--replace]`, which builds an optional fourth set,
+`<root>/roots/brawl/`, from a private lists folder (never in the repo): every list must be
+named by the folder's `SHA256SUMS` and match its digest, name a format and pass the legality
+audit, or the set is refused whole, before anything is written; it runs under the scoring
+lock. (2) A run tunes the set too when it exists (`--sets brawl` names it alone), each deck
+in its own format on the Arena (digital) medium, nothing owned, on one fixed wildcard purse
+(`brawl_set.PURSE`) and with Commander Spellbook closed; the purse lives in the scoring
+tool, never in the tuner. (3) The tune goes through `_proof_kit/score_tune.py`, a shim that
+loads each commit's own `misses.py` and wraps `tune` (the Brawl params replaced; the
+scorecard's template rows saved for every set, the precon sets' params untouched), so an
+older commit scores the same way and `misses.py` is not edited. (4) The set is REPORTED,
+never a gate: a Brawl tuning process that fails is skipped with its reason in the run's last
+lines, and the precon sets' diffs and exit code are as without it. (5) Every set's diff
+ends with a floor line: the decks under the removal floor, counted on the decks as
+submitted (the scorecard is built before the swaps), the base run's count beside this
+run's. Nothing under `_analysis/`, `_card_ir/` or `_tuner/` changed, so no card value
+moved; the precon sets' swaps are checked unchanged by a run against the last scored one.
