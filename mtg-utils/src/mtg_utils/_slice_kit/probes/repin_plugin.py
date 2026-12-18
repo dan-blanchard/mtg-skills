@@ -3,7 +3,9 @@ that fails on an assertion in a tests/ file, reads the failing `assert` statemen
 the frame's real values, and writes one JSON line to $REPIN_OUT: either a rewrite plan (the
 literal sites and their new text) or a reason it cannot rewrite (the form it does not know).
 Forms: `x == pytest.approx(lit, rel=/abs=)`, `lo <= x <= hi` (two literals), `x == lit`
-(exact). A literal may sit in the assert, or in the test's @pytest.mark.parametrize rows.
+(exact), `helper(x, expected)` where the module-level helper is a pure comparison of its
+two arguments (the expected side: a literal, a parameter, `hand[0]`, `3 * p`; or a helper
+that checks a tuple of such pairs). A literal may sit in the assert, or in the test's @pytest.mark.parametrize rows.
 A literal shared with a case that passes (or fails differently) is LISTED, never rewritten."""
 
 import ast
@@ -216,6 +218,34 @@ def _resolve(node, fnode, item, tree, env, cell_only=False):
     if (
         isinstance(node, ast.Subscript)
         and isinstance(node.value, ast.Name)
+        and isinstance(node.slice, ast.Constant)
+        and isinstance(node.slice.value, int)
+        and not isinstance(node.slice.value, bool)
+        and getattr(item, "callspec", None)
+        and node.value.id in item.callspec.params
+    ):
+        # hand[0]: one element of a tuple cell of a parametrize row, by a constant index
+        site = _resolve(node.value, fnode, item, tree, env, cell_only=True)
+        row_cell, a = site["cell"], site["shared"][0]
+        k = node.slice.value
+        if not isinstance(row_cell, (ast.Tuple, ast.List)) or not (
+            0 <= k < len(row_cell.elts)
+        ):
+            raise Unread("subscript is not an index into a literal tuple")
+        lt = _lit(row_cell.elts[k])
+        if not lt:
+            raise Unread("tuple element is not a numeric literal")
+        n, v = lt
+        return dict(
+            value=v,
+            text=None,
+            node=n,
+            key=(str(item.path), "param", n.lineno, n.col_offset),
+            shared=(a, _r(item.callspec.params[a])),
+        )
+    if (
+        isinstance(node, ast.Subscript)
+        and isinstance(node.value, ast.Name)
         and isinstance(node.slice, ast.Name)
         and getattr(item, "callspec", None)
         and node.value.id in item.callspec.params
@@ -249,6 +279,274 @@ def _resolve(node, fnode, item, tree, env, cell_only=False):
             f"expected value is an expression ({ast.unparse(node)[:50]}): hand arithmetic keeps its form"
         )
     raise Unread(f"expected value is not a literal ({ast.unparse(node)[:50]})")
+
+
+_SAFE_CALLS = {
+    "abs",
+    "min",
+    "max",
+    "sorted",
+    "float",
+    "approx",
+    "isclose",
+    "all",
+    "zip",
+}
+_SAFE_MODULES = {"math", "pytest"}
+
+
+def _pure_names(fd):
+    """The names a helper's pure body may read, or None when it is not pure: only its
+    parameters and plain local assignments, constants, arithmetic, comparisons and the
+    calls of `_SAFE_CALLS` (and `math.isclose`, `pytest.approx`)."""
+    if len(fd.args.args) != 2 or fd.args.vararg or fd.args.kwarg or fd.args.kwonlyargs:
+        return None
+    params = [a.arg for a in fd.args.args]
+    body = list(fd.body)
+    if (
+        body
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+    ):
+        body = body[1:]
+    if not body or not isinstance(body[-1], ast.Return) or body[-1].value is None:
+        return None
+    local = set(params)
+    for stmt in body[:-1]:
+        if not isinstance(stmt, ast.Assign):
+            return None
+        for t in stmt.targets:
+            for x in ast.walk(t):
+                if isinstance(x, ast.Name):
+                    local.add(x.id)
+    for stmt in body:
+        for x in ast.walk(stmt):
+            if isinstance(x, ast.Name):
+                if x.id not in local | _SAFE_CALLS | _SAFE_MODULES:
+                    return None
+            elif isinstance(x, ast.Call):
+                f = x.func
+                ok = (isinstance(f, ast.Name) and f.id in _SAFE_CALLS) or (
+                    isinstance(f, ast.Attribute)
+                    and isinstance(f.value, ast.Name)
+                    and f.value.id in _SAFE_MODULES
+                )
+                if not ok:
+                    return None
+            elif isinstance(x, ast.Attribute):
+                if not (isinstance(x.value, ast.Name) and x.value.id in _SAFE_MODULES):
+                    return None
+            elif isinstance(
+                x,
+                (
+                    ast.Subscript,
+                    ast.Lambda,
+                    ast.GeneratorExp,
+                    ast.ListComp,
+                    ast.NamedExpr,
+                    ast.Await,
+                    ast.Yield,
+                ),
+            ):
+                return None
+    used = {x.id for x in ast.walk(body[-1]) if isinstance(x, ast.Name)}
+    used |= {x.id for st in body[:-1] for x in ast.walk(st) if isinstance(x, ast.Name)}
+    return params if all(p in used for p in params) else None
+
+
+def _module_func(tree, name):
+    found = [s for s in tree.body if isinstance(s, ast.FunctionDef) and s.name == name]
+    return found[-1] if found else None
+
+
+def _composite(fd, tree):
+    """`return all(H(x, y) for x, y in zip(E, <2nd param>))` with H a pure helper:
+    -> (first param, E, H) or None."""
+    params = [a.arg for a in fd.args.args]
+    if len(params) != 2 or fd.args.vararg or fd.args.kwarg:
+        return None
+    body = [
+        s
+        for s in fd.body
+        if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
+    ]
+    if len(body) != 1 or not isinstance(body[0], ast.Return):
+        return None
+    r = body[0].value
+    if not (
+        isinstance(r, ast.Call)
+        and isinstance(r.func, ast.Name)
+        and r.func.id == "all"
+        and len(r.args) == 1
+        and isinstance(r.args[0], ast.GeneratorExp)
+    ):
+        return None
+    g = r.args[0]
+    if len(g.generators) != 1:
+        return None
+    comp = g.generators[0]
+    if not (
+        isinstance(comp.target, ast.Tuple)
+        and len(comp.target.elts) == 2
+        and all(isinstance(e, ast.Name) for e in comp.target.elts)
+        and isinstance(comp.iter, ast.Call)
+        and isinstance(comp.iter.func, ast.Name)
+        and comp.iter.func.id == "zip"
+        and len(comp.iter.args) == 2
+        and isinstance(comp.iter.args[1], ast.Name)
+        and comp.iter.args[1].id == params[1]
+    ):
+        return None
+    x, y = (e.id for e in comp.target.elts)
+    el = g.elt
+    if not (
+        isinstance(el, ast.Call)
+        and isinstance(el.func, ast.Name)
+        and not el.keywords
+        and [a.id for a in el.args if isinstance(a, ast.Name)] == [x, y]
+        and len(el.args) == 2
+    ):
+        return None
+    h = _module_func(tree, el.func.id)
+    if h is None or _pure_names(h) is None:
+        return None
+    return params[0], comp.iter.args[0], el.func.id
+
+
+def _factor(node):
+    """(base, factor) of `3 * p`, `p * 3`, `p / 2`; else (node, 1.0)."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Mult, ast.Div)):
+        left, right = _lit(node.left), _lit(node.right)
+        if isinstance(node.op, ast.Mult):
+            if left is not None and right is None:
+                return node.right, left[1]
+            if right is not None and left is None:
+                return node.left, right[1]
+        elif right is not None and left is None and right[1]:
+            return node.left, 1.0 / right[1]
+    return node, 1.0
+
+
+def _text_for(target, old_core, ok):
+    """The literal text for `target` keeping the old text's decimals, more only until
+    `ok(value)` holds (the helper accepts every actual it must)."""
+    sign = -1.0 if target < 0 else 1.0
+    v = abs(target)
+    if "e" in old_core.lower():
+        cands = [repr(v)]
+    else:
+        d = _decimals(old_core)
+        cands = (
+            [str(round(v))] + [f"{v:.{k}f}" for k in range(1, 13)]
+            if d is None
+            else [f"{v:.{k}f}" for k in range(d, 13)]
+        )
+    for c in cands:
+        if ok(sign * float(c)):
+            return c
+    raise Unread(
+        "no rounding of the actual value satisfies every assert on the literal"
+    )
+
+
+def _num(x):
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        raise Unread("actual is not a number")
+    return float(x)
+
+
+def _analyse_helper(st, call, fnode, item, tree, env, path, lines, ev):
+    """`assert helper(actual, expected)` where the helper is a module-level pure
+    comparison of its two arguments, or a composite over a tuple of such pairs."""
+    name = call.func.id
+    fd = _module_func(tree, name)
+    if fd is None or call.keywords or len(call.args) != 2 or name not in env:
+        raise Unread(
+            f"assert is a call of {name}, not a module-level helper of two arguments"
+        )
+    fn = env[name]
+    if _pure_names(fd) is not None:
+        base, factor = _factor(call.args[1])
+        site = _resolve(base, fnode, item, tree, env)
+        actual = _num(ev(call.args[0]))
+        cons = [(actual, factor)]
+        for other in ast.walk(fnode):
+            if (
+                isinstance(other, ast.Assert)
+                and other is not st
+                and isinstance(other.test, ast.Call)
+                and isinstance(other.test.func, ast.Name)
+                and other.test.func.id == name
+                and len(other.test.args) == 2
+                and not other.test.keywords
+            ):
+                try:
+                    b2, f2 = _factor(other.test.args[1])
+                    if _resolve(b2, fnode, item, tree, env)["key"] != site["key"]:
+                        continue
+                    cons.append((_num(ev(other.test.args[0])), f2))
+                except Exception:
+                    continue
+        n = site["node"]
+        core = _seg(lines, n)
+        if core is None:
+            raise Unread("literal spans lines")
+        core = core.lstrip("+-")
+        target = actual / factor if factor else None
+        if not target and target != 0:
+            raise Unread("zero factor")
+        try:
+            text = _text_for(target, core, lambda x: all(fn(a, f * x) for a, f in cons))
+        except Unread:
+            if len(cons) > 1:
+                raise Unread(
+                    f"the literal also feeds {len(cons) - 1} other assert(s) of {name} that "
+                    "cannot agree with this one within the helper's range"
+                ) from None
+            raise
+        return "helper", st, [(site, target, text)], path, lines, fnode, actual
+    comp = _composite(fd, tree)
+    if comp is None:
+        raise Unread(
+            f"assert is a call of {name}, a helper that is not a pure comparison of its two arguments"
+        )
+    p0, e_expr, hname = comp
+    hfn = env[hname]
+    env2 = dict(env)
+    env2[p0] = ev(call.args[0])
+    actuals = list(eval(compile(ast.Expression(e_expr), "<repin>", "eval"), env2))
+    a1 = call.args[1]
+    if isinstance(a1, (ast.Tuple, ast.List)):
+        cells, kind, shared = a1.elts, "body", ("*", "")
+    elif isinstance(a1, ast.Name):
+        got = _resolve(a1, fnode, item, tree, env, cell_only=True)
+        if not isinstance(got["cell"], (ast.Tuple, ast.List)):
+            raise Unread("expected tuple is not a literal tuple in its row")
+        cells, kind, shared = got["cell"].elts, "param", got["shared"]
+    else:
+        raise Unread(f"expected tuple is an expression ({ast.unparse(a1)[:50]})")
+    if len(cells) != len(actuals):
+        raise Unread("expected tuple and the actual values differ in length")
+    edits = []
+    for cell, raw in zip(cells, actuals, strict=True):
+        act = _num(raw)
+        if hfn(act, ev(cell)):
+            continue
+        lt = _lit(cell)
+        if lt is None or cell.lineno != cell.end_lineno:
+            raise Unread("tuple element is not a numeric literal")
+        n, _ = lt
+        site = dict(
+            node=n,
+            key=(str(item.path), kind, n.lineno, n.col_offset),
+            shared=shared,
+        )
+        core = _seg(lines, n).lstrip("+-")
+        text = _text_for(act, core, lambda x, act=act: hfn(act, x))
+        edits.append((site, act, text))
+    if not edits:
+        raise Unread("no element of the expected tuple fails")
+    return "helper", st, edits, path, lines, fnode, edits[0][1]
 
 
 def call_tb(call):
@@ -290,6 +588,8 @@ def _analyse(item, call):
         return eval(compile(ast.Expression(x), "<repin>", "eval"), env)
 
     t = st.test
+    if isinstance(t, ast.Call) and isinstance(t.func, ast.Name):
+        return _analyse_helper(st, t, fnode, item, tree, env, path, lines, ev)
     if not isinstance(t, ast.Compare):
         raise Unread("assert is not a comparison: " + ast.unparse(t)[:70])
     ops = t.ops
@@ -384,7 +684,10 @@ def pytest_runtest_makereport(item, call):
             if txt is None:
                 raise Unread("literal spans lines")
             core = txt.lstrip("+-")
-            text = _fmt(abs(new), core, tol) if form != "range" else None
+            if form == "helper":
+                text = tol
+            else:
+                text = _fmt(abs(new), core, tol) if form != "range" else None
             rec["edits"].append(
                 dict(
                     line=n.lineno,
