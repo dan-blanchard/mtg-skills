@@ -10,18 +10,29 @@ import sys
 import duckdb
 
 f1, f2 = sys.argv[1], sys.argv[2]
+
+
+def src(path):
+    """A parquet as a table expression: the path quoted as a string literal."""
+    return "read_parquet('" + path.replace("'", "''") + "')"
+
+
+# Aliases and the position column carry a prefix no data column has, and every name is
+# quoted: a data column named x, y, i or order (a keyword) must not shadow or break them.
 con = duckdb.connect()
 con.execute("SET threads = 1")
-c1 = con.execute(f"SELECT count(*) FROM read_parquet('{f1}')").fetchone()[0]
+c1 = con.execute(f"SELECT count(*) FROM {src(f1)}").fetchone()[0]
 d12 = con.execute(
-    f"SELECT count(*) FROM (SELECT * FROM read_parquet('{f1}') EXCEPT ALL SELECT * FROM read_parquet('{f2}'))"
+    f"SELECT count(*) FROM (SELECT * FROM {src(f1)} EXCEPT ALL SELECT * FROM {src(f2)})"
 ).fetchone()[0]
 d21 = con.execute(
-    f"SELECT count(*) FROM (SELECT * FROM read_parquet('{f2}') EXCEPT ALL SELECT * FROM read_parquet('{f1}'))"
+    f"SELECT count(*) FROM (SELECT * FROM {src(f2)} EXCEPT ALL SELECT * FROM {src(f1)})"
 ).fetchone()[0]
 ordd = (
     con.execute(
-        f"SELECT count(*) FROM (SELECT row_number() OVER () AS i, * FROM read_parquet('{f1}')) x JOIN (SELECT row_number() OVER () AS i, * FROM read_parquet('{f2}')) y USING (i) WHERE x::VARCHAR <> y::VARCHAR"
+        f'SELECT count(*) FROM (SELECT row_number() OVER () AS "__kit_i", * FROM {src(f1)}) "__kit_a" '
+        f'JOIN (SELECT row_number() OVER () AS "__kit_i", * FROM {src(f2)}) "__kit_b" USING ("__kit_i") '
+        f'WHERE "__kit_a"::VARCHAR <> "__kit_b"::VARCHAR'
     ).fetchone()[0]
     if not (d12 or d21)
     else -1

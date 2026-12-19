@@ -1260,6 +1260,52 @@ def test_twice_calls_a_script_deterministic_or_not(tmp_path, capsys):
     assert not list((tmp_path / "scratch").iterdir())
 
 
+@needs_duckdb
+def test_twice_compares_parquets_with_columns_named_x_i_and_a_keyword(tmp_path, capsys):
+    from mtg_utils._slice_kit.measure import twice
+
+    script = tmp_path / "m.py"
+    script.write_text(
+        "import argparse, duckdb, pathlib\n"
+        "p = argparse.ArgumentParser(); p.add_argument('--sets'); p.add_argument('--memory'); p.add_argument('--out')\n"
+        "a = p.parse_args(); out = pathlib.Path(a.out)\n"
+        'duckdb.execute(f"COPY (SELECT 1 AS x, 2 AS \\"order\\", 3 AS i, 4 AS y UNION ALL SELECT 5, 6, 7, 8) TO \'{out}/part.AAA.parquet\' (FORMAT PARQUET)")\n'
+    )
+    assert (
+        twice.twice(
+            str(script), "AAA", "1GB", tmp_path / "scratch", python=sys.executable
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "2 rows; differing rows 0+0; position mismatches 0" in out
+    assert "DETERMINISTIC" in out
+
+
+@needs_duckdb
+def test_twice_cmp_counts_a_differing_row_in_a_column_named_x(tmp_path):
+    import subprocess
+
+    import duckdb
+
+    for name, v in (("a", 2), ("b", 3)):
+        duckdb.execute(
+            f"COPY (SELECT 1 AS x, {v} AS \"order\") TO '{tmp_path / (name + '.parquet')}' (FORMAT PARQUET)"
+        )
+    r = subprocess.run(
+        [
+            sys.executable,
+            str(DUCKDIR / "twice_cmp.py"),
+            str(tmp_path / "a.parquet"),
+            str(tmp_path / "b.parquet"),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert r.stdout.split() == ["1", "1", "1", "-1"]
+
+
 FAKE_MEASURE = (
     "import argparse, pathlib, random\n"
     "p = argparse.ArgumentParser()\n"
