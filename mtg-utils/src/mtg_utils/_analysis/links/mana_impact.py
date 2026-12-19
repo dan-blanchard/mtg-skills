@@ -64,8 +64,10 @@ from mtg_utils._analysis.links.impact import (
     Stays,
     arms_held,
     arrival_class,
+    arrival_profiles,
     cast_by,
     from_turn,
+    land_lead_input,
     leave_turns,
     on_its_leaving,
     outcomes_chance,
@@ -745,7 +747,10 @@ def _had_a_use(
     reads as a source of mana (2.1): each turn it is there, its mana at that
     turn's share, less the mana the use asks as a land put's; a token that spends
     itself is read as a stock by :func:`_held_tokens`, not here. Any other kind
-    reads nothing here (``mana_use`` gives it its slice's word)."""
+    reads nothing here (``mana_use`` gives it its slice's word). An extra land
+    play or a land put from the hand reads the land lead (:func:`_land_lead`)."""
+    if is_early_land(link):
+        return (lambda _turn: 0.0) if card is None else _land_lead(link, card, board)
     if link.kind == "land" and link.from_zone != "Hand":
         kept = _amount(link, board) - link.lands_lost
         return lambda turn: (
@@ -770,6 +775,151 @@ def _had_a_use(
 
         return lambda turn: stays(turn) - asked * tapped_price_on(turn, "use")
     return lambda _turn: 0.0
+
+
+#: The land lead's two kinds of early land (``data/land_lead.json``; ADR-0070's
+#: amendment "extra land plays: the land lead"): one play or put made once, as a
+#: spell resolves or as the card enters; and a static extra land play each turn.
+LEAD_ONCE = "once"
+LEAD_STATIC = "static"
+
+
+def is_early_land(link: ManaLink) -> bool:
+    """An extra land play (CR 305.2, 505.6b) or a land card put from your hand
+    (CR 305.4: not a land played): a land played early, as the land lead reads it."""
+    return link.kind == "land_play" or (
+        link.kind == "land" and link.from_zone == "Hand"
+    )
+
+
+def lead_kind(link: ManaLink) -> str:
+    """The land lead's kind of an early land (:func:`is_early_land`), yours alone, a
+    fixed number of plays, no condition, nothing it watches or gives up:
+    :data:`LEAD_STATIC` for a static extra land play each of your turns;
+    :data:`LEAD_ONCE` for a play or put a spell or the card's own entering makes,
+    counted once (the run's one-shot: a cast on your own turn); ``""`` for every
+    other (a repeating, event-opened or paid use: no cell is measured on its kind,
+    the coordinator's G240)."""
+    if (
+        not is_early_land(link)
+        or link.whose == "each"
+        or link.x
+        or link.open_count
+        or link.amount is None
+        or link.conditional
+        or link.unpriced
+        or link.lands_lost
+    ):
+        return ""
+    if link.kind == "land_play" and link.delivery == "static":
+        return LEAD_STATIC
+    if link.delivery in ("spell", "triggered:enters") and not link.repeatable:
+        return LEAD_ONCE
+    return ""
+
+
+def lead_cells(link: ManaLink) -> Mapping[str, Any] | None:
+    """The land lead's cells for ``link``'s kind and number of plays (``None``: the
+    lead has none: :func:`lead_kind` empty, or more plays at once than the run
+    measured)."""
+    kind = lead_kind(link)
+    if not kind or link.amount is None:
+        return None
+    return land_lead_input()[kind].get(str(round(link.amount)))
+
+
+def _land_lead(link: ManaLink, card: dict, board: Board) -> Callable[[int], float]:
+    """An early land's mana that had a use, per use on a given own turn, read off
+    the land lead (``impact.land_lead_input``; slice M3; G236, G261, G267): the
+    lead's lands in play on each later own turn u that had a use (the run's joint
+    of the lead and the seam), on the games that reach u and the lands still in
+    play (:func:`_lasting`: the board's own reaches and land stay, decision 14).
+    Once (:data:`LEAD_ONCE`): the made plays per cast on that turn times the lead
+    per made play, by the hand's mix of lands before the drop; a land put tapped
+    reads nothing on its own turn (G236's odd offer 1). Static
+    (:data:`LEAD_STATIC`): the increment of the lead the source's being out on
+    that turn owes, by the turn it arrived (``impact.arrival_profiles``, the share
+    of the copies out that turn from each arrival; an arrival past the cells' last
+    reads the last by its offsets, stated). Every cell past the play's own turn is
+    STATED; the cells are limited's, CARRIED to Brawl and Commander."""
+    cells = lead_cells(link)
+    if cells is None:
+        return lambda _turn: 0.0
+    if lead_kind(link) == LEAD_ONCE:
+        return _lead_once(cells, 1 if link.tapped else 0, board)
+    return _lead_static(cells, link, card, board)
+
+
+def _lead_once(
+    cells: Mapping[str, Any], wait: int, board: Board
+) -> Callable[[int], float]:
+    """:func:`_land_lead` for one play or put: on own turn ``turn``, the made
+    plays per cast times, for each bucket of lands in hand, its share of the made
+    plays times the lead's mana that had a use per made play over the turns from
+    ``turn`` (``wait`` later: a land put tapped)."""
+    lead, per_cast = cells["lead"], cells["per_cast"]
+    last = max(int(turn) for turn in per_cast)
+
+    def worth(turn: int) -> float:
+        made = str(min(turn, last))
+
+        def bucket_lead(bucket: str) -> float:
+            row = lead[bucket][made]
+            return _lasting(turn, board, wait, "land", per_turn=lambda at: row[str(at)])
+
+        cast = per_cast[made]
+        return cast["made"] * sum(
+            share * bucket_lead(bucket) for bucket, share in cast["mix"].items()
+        )
+
+    return worth
+
+
+def _lead_static(
+    cells: Mapping[str, Any], link: ManaLink, card: dict, board: Board
+) -> Callable[[int], float]:
+    """:func:`_land_lead` for a static extra land play: on own turn ``turn``, over
+    the copies out that turn by the turn each arrived, the lead's mana that had a
+    use on each later turn u with the source out through ``turn`` less through the
+    turn before (the run's increment q)."""
+    wait, _share = _wait(link, board)
+    profiles = arrival_profiles(printed_value(card), board, _stays(card, link), wait)
+    out: dict[int, list[tuple[int, float]]] = {}
+    for arrived, weights in profiles:
+        for turn, weight in weights:
+            if weight:
+                out.setdefault(turn, []).append((arrived, weight))
+    last = max(int(arrived) for arrived in cells)
+
+    def lead(arrived: int, through: int, at: int) -> float:
+        if through < arrived:
+            return 0.0
+        shift = max(0, arrived - last)
+        return cells[str(arrived - shift)][str(through - shift)][str(at - shift)]
+
+    def worth(turn: int) -> float:
+        held = out.get(turn, [])
+        total = sum(weight for _arrived, weight in held)
+        if not total:
+            return 0.0
+        return (
+            sum(
+                weight
+                * _lasting(
+                    turn,
+                    board,
+                    0,
+                    "land",
+                    per_turn=lambda at, arrived=arrived: (
+                        lead(arrived, turn, at) - lead(arrived, turn - 1, at)
+                    ),
+                )
+                for arrived, weight in held
+            )
+            / total
+        )
+
+    return worth
 
 
 def holds_itself(link: ManaLink) -> bool:

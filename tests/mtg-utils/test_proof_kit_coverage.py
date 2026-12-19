@@ -948,6 +948,24 @@ def test_a_ritual_or_a_treasure_link_is_sized_in_mana_that_had_a_use(name, statu
     assert link["input"] == status
 
 
+@pytest.mark.parametrize("name", ["Exploration", "Explore", "Arboreal Grazer"])
+def test_an_extra_land_play_is_sized_on_the_land_lead(name):
+    """Slice M3 (ADR-0070's amendment "extra land plays: the land lead"): the row's
+    value is the link's mana that had a use on the Brawl board, under the mana it
+    makes, its input stated."""
+    from mtg_utils._analysis.links import mana_impact as mi
+    from mtg_utils._analysis.links import mana_use as mu
+
+    card = testkit.test_card(name)
+    (link,) = _mana_links(name)
+    (built,) = mi.counted_links(card)
+    board = families.COVERAGE_BOARD
+    assert link["state"] == "sized"
+    assert link["value"] == mu.link_used(built, card, board)[0]
+    assert 0 < link["value"] < mi.link_mana(built, card, board)
+    assert link["input"] == "stated"
+
+
 @pytest.mark.parametrize(
     ("name", "word"),
     [
@@ -956,7 +974,13 @@ def test_a_ritual_or_a_treasure_link_is_sized_in_mana_that_had_a_use(name, statu
             "unsized: a token that puts a land (a Lander): not in this slice",
         ),
         ("Goldhound", "unsized: one-shot mana a permanent adds: not in the table"),
-        ("Exploration", "an extra land play or a land from the hand: slice M3's"),
+        (
+            "Burgeoning",
+            (
+                "unsized: a repeating, event-opened or paid land put or extra land "
+                "play (an opponent-paced one is slice M3c's): no cell of the land lead"
+            ),
+        ),
         (
             "Delighted Halfling",
             (

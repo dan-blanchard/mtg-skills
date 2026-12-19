@@ -416,6 +416,27 @@ def mana_use_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def land_lead_input() -> Mapping[str, Any]:
+    """The land lead (``data/land_lead.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/extra-land-plays/plan2/land_lead_inputs.py``
+    from the land-lead run's own ``land_lead.json`` (run 3, FDN and MKM), each source
+    named with its sha256 in ``meta.sources``; ADR-0070's amendment "extra land plays:
+    the land lead"): ``once["1"]`` an extra land play or a land put from the hand
+    made once (``lead[h][t][u]``: the lead's mana that had a use on own turn u per
+    MADE play on own turn t with h lands in hand before the drop, MIRROR;
+    ``per_cast[t]``: the made plays per cast and their h mix, on one card's casts);
+    ``static[k][a][d][u]``: a static source of k extra plays a turn, the lead's mana
+    that had a use on u with the source out on own turns a..d (MIRROR, the take share
+    inside, weighted by the hand at arrival). All of it STATED but the offer turn's
+    own cells; CARRIED to Brawl and Commander; ``meta.range`` the stated lower end."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/land_lead.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def counter_input() -> Mapping[str, Any]:
     """The counterspell number's inputs (``data/counterspell_inputs.json``,
     written by ``~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/

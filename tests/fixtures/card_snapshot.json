@@ -739844,6 +739844,204 @@
     "type_line": "Instant"
    }
   },
+  "Growth Spiral": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": null,
+       "description": "Draw a card. You may put a land card from your hand onto the battlefield.",
+       "duration": null,
+       "effect": {
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "target": {
+         "type": "Controller"
+        },
+        "type": "Draw"
+       },
+       "forward_result": false,
+       "kind": "Spell",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "destination": "Battlefield",
+         "enter_tapped": false,
+         "enter_transformed": false,
+         "enters_attacking": false,
+         "origin": "Hand",
+         "owner_library": false,
+         "target": {
+          "controller": "You",
+          "properties": [
+           {
+            "type": "InZone",
+            "zone": "Hand"
+           }
+          ],
+          "type": "Typed",
+          "type_filters": [
+           "Land"
+          ]
+         },
+         "type": "ChangeZone"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": true,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "sub_link": "SequentialSibling",
+        "target_choice_timing": "Resolution",
+        "target_prompt": null
+       },
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Instant"
+      ],
+      "subtypes": [],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Green",
+      "Blue"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pauper": "legal",
+      "paupercommander": "legal",
+      "pioneer": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 0,
+      "shards": [
+       "Green",
+       "Blue"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "1e10e2b4-9639-41ae-8b8e-253224d3d513",
+       "3db3b871-55fa-4a6a-8bae-b54ee642d039",
+       "4e518ba7-371d-4996-bebb-9f618e02db63",
+       "5c0f0add-4ed5-4146-972f-ece8a19e567d",
+       "69625c5a-cf13-4c5d-816c-fd1670685587",
+       "71ef2271-d9fc-4444-bc47-eb4ecfd1d860",
+       "7ac9e381-dbb8-478b-b385-9f09f0325e87",
+       "7c77a6b1-ef06-4da5-8e86-a5204216cb77",
+       "7d0ae655-c64e-470d-a7ae-e06b89c77e57",
+       "a275b02c-352a-405e-9a9b-5024506cd67c",
+       "ae9f9b3d-d463-4bc6-b822-872a1f8867c8",
+       "bbc5995d-6b94-421b-b535-79657e29d70f",
+       "da328dce-baa7-42ec-8fc1-786ac40f69df",
+       "f7b59b66-677d-4fd8-b7d7-5135d6622eb9",
+       "ffea9e1d-10e1-458b-afba-e33ce9695322"
+      ]
+     },
+     "name": "Growth Spiral",
+     "non_ability_text": null,
+     "oracle_text": "Draw a card. You may put a land card from your hand onto the battlefield.",
+     "power": null,
+     "printings": [
+      "C20",
+      "CMR",
+      "DMC",
+      "DSC",
+      "LCC",
+      "LTC",
+      "M3C",
+      "PRNA",
+      "RNA",
+      "SLD",
+      "STA",
+      "TRC",
+      "WHO"
+     ],
+     "rarities": [
+      "common",
+      "rare"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2019-01-25",
+       "text": "Growth Spiral's effect doesn't count as playing a land. It can put a land card onto the battlefield even if it's not your turn or if you've already played your land for the turn."
+      }
+     ],
+     "scryfall_oracle_id": "34bcc217-dd91-45a0-90d7-a94d02f1f317",
+     "static_abilities": [],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "G",
+     "U"
+    ],
+    "colors": [
+     "G",
+     "U"
+    ],
+    "keywords": [],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "legal",
+     "paupercommander": "legal",
+     "penny": "not_legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{G}{U}",
+    "name": "Growth Spiral",
+    "oracle_id": "34bcc217-dd91-45a0-90d7-a94d02f1f317",
+    "oracle_text": "Draw a card. You may put a land card from your hand onto the battlefield.",
+    "type_line": "Instant"
+   }
+  },
   "Grudge Keeper": {
    "phase_records": [
     {

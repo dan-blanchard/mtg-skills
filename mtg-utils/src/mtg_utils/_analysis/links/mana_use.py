@@ -135,8 +135,29 @@ RITUAL_CONDITION = "unsized: a ritual's mana under a condition: not in the table
 #: Petal) is read by the Treasure's stock (``mana_impact.spent_as_a_treasure``,
 #: G200), stated.
 ONE_SHOT = "unsized: one-shot mana a permanent adds: not in the table"
-#: An extra land play, or a land put from your hand: slice M3's, at the seam.
-LAND_PLAY = "an extra land play or a land from the hand: slice M3's"
+#: An extra land play, or a land put from your hand, under a condition (Druid Class,
+#: Thranduil's Company, Joint Exploration's kicker): the land lead measured none
+#: (slice M3; the condition value of decision 80 is not this kind's).
+PLAY_CONDITION = (
+    "unsized: an extra land play or a land put from the hand under a condition: "
+    "no cell of the land lead"
+)
+#: An extra land play, or a land put from your hand, the land lead has no cell for:
+#: a repeating, event-opened or paid use (an activation, a loyalty ability, a
+#: trigger on another event; Burgeoning's opponent-paced put is slice M3c's), or
+#: more plays at once than the run measured (the coordinator's G236 and G240).
+PLAY_NO_CELL = (
+    "unsized: a repeating, event-opened or paid land put or extra land play "
+    "(an opponent-paced one is slice M3c's): no cell of the land lead"
+)
+#: An extra land play on a card whose own text gives lands up apart from any one use
+#: (``links.mana.card_land_costs``: The Gitrog Monster's upkeep sacrifice, Zell
+#: Dincht's end-step return): the lead's spare lands are the ones it gives up, and the
+#: run measured no such card (the check's section G).
+PLAY_LANDS_GIVEN = (
+    "unsized: an extra land play on a card whose own text gives lands up: "
+    "no cell of the land lead"
+)
 #: A source whose mana every player gets (Mana Flare): two parts, slice M4's.
 SYMMETRIC = "a symmetric source: slice M4's"
 #: A land's own mana past its land drop (Ancient Tomb, Gaea's Cradle, a bounce land,
@@ -191,8 +212,16 @@ def link_word(link: ManaLink) -> str:
     own plain mana, the land drop, which reads 0 by the definition)."""
     if link.kind == TAPPED_ENTRY:
         return ""
-    if link.kind == "land_play" or (link.kind == "land" and link.from_zone == "Hand"):
-        return LAND_PLAY
+    if mi.is_early_land(link):
+        # the land lead (slice M3): a symmetric play M4's, an X or open count, a
+        # condition, and a kind the run has no cell for each keep a word
+        if link.whose == "each":
+            return SYMMETRIC
+        if link.x or link.open_count or link.amount is None:
+            return X_AMOUNT
+        if link.conditional:
+            return PLAY_CONDITION
+        return "" if mi.lead_cells(link) is not None else PLAY_NO_CELL
     if link.kind == "mana" and link.land_source and not link.back_face:
         # a land's own mana: past its land drop slice M5's; else the land drop,
         # nothing by the definition, whatever restricts its spending (Cavern of Souls)
@@ -532,8 +561,16 @@ def _counted_status(link: ManaLink) -> set[str]:
 
 def _arrives_untapped(link: ManaLink) -> bool:
     """A land put onto the battlefield untapped: its arrival turn reads nothing
-    (:data:`ARRIVAL`)."""
-    return link.kind == "land" and not link.tapped
+    (:data:`ARRIVAL`). Not a land put from the hand: the land lead reads its own
+    turn (G236's odd offer 3)."""
+    return link.kind == "land" and not link.tapped and not mi.is_early_land(link)
+
+
+def _lead_status(link: ManaLink) -> set[str]:
+    """An early land read off the land lead (``mana_impact.lead_kind``): stated,
+    every cell past the play's own turn and the static's every cell being stated
+    (the owner's decision 25; the coordinator's G261: QUICK PASS readings)."""
+    return {STATED} if mi.lead_kind(link) else set()
 
 
 def _asked_status(link: ManaLink) -> set[str]:
@@ -579,12 +616,21 @@ def _plain_in_full(
     ]
 
 
+def card_link_word(link: ManaLink, card: dict) -> str:
+    """:func:`link_word`, and an early land on a card whose own text gives lands up
+    (:data:`PLAY_LANDS_GIVEN`)."""
+    word = link_word(link)
+    if not word and mi.lead_kind(link) and card_land_costs(card):
+        return PLAY_LANDS_GIVEN
+    return word
+
+
 def link_used(
     link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None = None
 ) -> tuple[float, str]:
     """One link's mana that had a use on ``board`` and its word (``""`` where it is
     read). ``note`` takes each input's status (the coverage row's)."""
-    word = link_word(link)
+    word = card_link_word(link, card)
     if word:
         return 0.0, word
     if any(one.kind == "instead" for one in link.branch):
@@ -594,7 +640,12 @@ def link_used(
     held = shares.held if isinstance(shares, _Shares) else None
     got = mi.link_mana(link, card, board, share=shares, held=held)
     if note is not None and got:
-        for status in shares.statuses | _asked_status(link) | _counted_status(link):
+        for status in (
+            shares.statuses
+            | _asked_status(link)
+            | _counted_status(link)
+            | _lead_status(link)
+        ):
             note(status)
     if got and spend(link).kinds:
         return got, KIND_SHARE
@@ -629,7 +680,10 @@ def mana_with_a_use(
     left: list[tuple[str, str]] = []
     if links and card_land_costs(card):
         # its links stand on the lands it takes: the net is slice M5's
-        left += [(LAND_TAKEN, link.verb) for link in links]
+        left += [
+            (PLAY_LANDS_GIVEN if mi.lead_kind(link) else LAND_TAKEN, link.verb)
+            for link in links
+        ]
         links = []
     read: list[ManaLink] = []
     unsized: list[ManaLink] = []
@@ -681,7 +735,7 @@ def mana_with_a_use(
         for one in made_shares.values():
             statuses |= one.statuses
         for link in read:
-            statuses |= _asked_status(link) | _counted_status(link)
+            statuses |= _asked_status(link) | _counted_status(link) | _lead_status(link)
         if any(one.beyond for one in tables):
             left.append((FOURTH, ""))
         if any(one.beyond for one in rituals):

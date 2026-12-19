@@ -347,7 +347,7 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
         ("Eldrazi Temple", mu.LAND_EXTRA),
         ("Séance Board", mu.NO_ROW),
         ("Mana Flare", mu.SYMMETRIC),
-        ("Exploration", mu.LAND_PLAY),
+        ("Burgeoning", mu.PLAY_NO_CELL),
         ("Ancient Tomb", mu.LAND_EXTRA),
         ("Gaea's Cradle", mu.LAND_EXTRA),
         ("Azula, On the Hunt", mu.COMBAT),
