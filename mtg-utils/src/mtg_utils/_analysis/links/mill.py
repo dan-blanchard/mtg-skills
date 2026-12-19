@@ -63,6 +63,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     mill_reaches_opponent,
     mill_reaches_you,
     milled_set,
+    recipient_tag,
     ref_qty_tag,
     tag_of,
 )
@@ -91,6 +92,10 @@ COUNTED = "counted"
 #: The player reaches that mill every opponent's library (``reads
 #: .effect_player_reach``): each opponent, a per-opponent loop, each player.
 _EVERY_OPPONENT: frozenset[str] = frozenset({"opponents", "per_opponent", "each"})
+#: The recipient tag of a mill whose player is the controller of the event's
+#: object ("that permanent's controller mills": Mesmeric Orb): neither you nor an
+#: opponent's scope, so whose library it is is not read.
+_EVENT_PLAYER = "ParentTargetController"
 #: The destination of a mill (CR 701.17a); phase labels other moves ``Mill`` too.
 _GRAVEYARD = "Graveyard"
 
@@ -125,6 +130,9 @@ class MillLink:
     #: (``reads.milled_set``, CR 701.17c): the draws or enters family counts
     #: what it takes; the mill counts every card milled.
     then_takes: bool = False
+    #: The mill's player is the controller of the event's object (the recipient
+    #: ``ParentTargetController``): whose library is not read (``side`` ``""``).
+    event_player: bool = False
     #: The mill is in an ability the card hands out (``reads.granted_mills``).
     granted: bool = False
     #: The mill's ability states a condition (``taps._stated_condition``).
@@ -259,12 +267,16 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
         if getattr(node, "destination", None) != _GRAVEYARD:
             continue
         side, one_player = _side(unit, node)
+        event_player = recipient_tag(node) == _EVENT_PLAYER
+        if event_player:
+            side, one_player = "", False
         count, how_many = _how_many(node)
         out.append(
             replace(
                 base,
                 side=side,
                 one_player=one_player,
+                event_player=event_player,
                 count=count,
                 how_many=how_many,
                 granted=id(node) in granted,

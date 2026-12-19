@@ -160,6 +160,44 @@ def test_a_mill_in_an_ability_the_card_grants_is_unsized(name):
         assert mm.GRANTED in {w for w, _side in got.left}
 
 
+@pytest.mark.parametrize("name", ["Phenax, God of Deception", "Screeching Sliver"])
+def test_a_mill_in_an_ability_a_static_grants_is_unsized(name):
+    """A static's grant ("Creatures you control have '{T}: target player mills
+    ...'", CR 113.1a): the mill is in an ability the card hands out, read 0 with
+    the granted word."""
+    links = ml.card_mill_links(test_card(name))
+    assert links
+    assert all(link.granted and link.delivery == "static" for link in links)
+    for board in BOARDS:
+        got = _milled(name, board)
+        assert (got.yours, got.theirs, got.aimed) == (0.0, 0.0, 0.0)
+        assert mm.GRANTED in {w for w, _side in got.left}
+
+
+def test_a_mill_by_the_events_player_is_unsized_with_its_word():
+    """Mesmeric Orb ("that permanent's controller mills a card": the recipient is
+    the event's object's controller, every player's permanents untap): neither
+    yours nor an opponent's, so its number is 0 with the event-player word."""
+    (link,) = ml.card_mill_links(test_card("Mesmeric Orb"))
+    assert link.event_player
+    assert link.side == ""
+    for board in BOARDS:
+        got = _milled("Mesmeric Orb", board)
+        assert (got.yours, got.theirs, got.aimed) == (0.0, 0.0, 0.0)
+        assert mm.EVENT_PLAYER in {w for w, _side in got.left}
+
+
+def test_a_target_player_s_stated_word_is_printed_with_the_theirs_figure():
+    """B1: a card with no "yours" part carries the number's stated words on its
+    "theirs" figure through the registry's public read."""
+    (fam,) = [f for f in fm.FAMILIES if f.name == "mill"]
+    figures = {
+        f.part: f for f in fam.read(test_card("Glimpse the Unthinkable"), LIMITED, None)
+    }
+    assert figures["yours"].value == 0.0
+    assert mm.TARGET_PLAYER in figures["theirs"].words
+
+
 def test_the_kicked_half_a_library_is_left_with_its_word():
     got = _milled("Maddening Cacophony", LIMITED)
     assert mm.HALF_LIBRARY in {w for w, _side in got.left}

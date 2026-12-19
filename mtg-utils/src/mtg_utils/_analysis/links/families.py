@@ -995,7 +995,13 @@ def _mill_read(
         Figure(
             "yours", got.yours, MILLED, got.yours_status or None, (*got.words, *left)
         ),
-        Figure("theirs", got.theirs, MILLED, got.theirs_status or None),
+        Figure(
+            "theirs",
+            got.theirs,
+            MILLED,
+            got.theirs_status or None,
+            () if got.yours else got.words,
+        ),
         Figure(AIMED_AT_YOUR_OWN, got.aimed, MILLED, got.aimed_status or None),
     )
 

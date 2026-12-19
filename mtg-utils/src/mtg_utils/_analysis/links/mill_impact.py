@@ -85,9 +85,13 @@ HALF_LIBRARY = "unsized: half a library milled (the library left is not read)"
 REPLACEMENT = "unsized: a mill that replaces another event (no rate of that event)"
 #: A library the shared reads place on neither side.
 UNREAD_SIDE = "unsized: whose library is not read"
+#: The mill's player is the event's (its object's controller): whose library it
+#: is is not read (Mesmeric Orb: every player's permanents untap).
+EVENT_PLAYER = "unsized: the mill's player is the event's (whose library is not read)"
 #: Another player decides whether the mill happens.
 OPPONENT_DECIDES = "unsized: another player decides whether it happens"
-#: A mill in an ability a static grants (its uses are not read).
+#: A mill in an ability the card grants (a static's, a token's, an emblem's): its
+#: uses are not read.
 GRANTED = "unsized: a mill in an ability the card grants (its uses are not read)"
 
 # ── words: stated readings of a sized link ───────────────────────────────────────
@@ -102,6 +106,7 @@ WORDS: tuple[str, ...] = (
     HALF_LIBRARY,
     REPLACEMENT,
     UNREAD_SIDE,
+    EVENT_PLAYER,
     OPPONENT_DECIDES,
     GRANTED,
     TARGET_PLAYER,
@@ -151,6 +156,8 @@ def zero_word(_card: dict, link: MillLink, _board: Board) -> str:
         return REPLACEMENT
     if link.delivery == _STATIC or link.granted:
         return GRANTED
+    if link.event_player:
+        return EVENT_PLAYER
     if not link.side:
         return UNREAD_SIDE
     if link.opponent_decides:
@@ -270,6 +277,7 @@ def link_value(card: dict, link: MillLink, board: Board) -> tuple[float, str]:
 __all__ = [
     "COUNTED_AMOUNT",
     "COUNTED_ONCE",
+    "EVENT_PLAYER",
     "GRANTED",
     "HALF_LIBRARY",
     "OPPONENT_DECIDES",
