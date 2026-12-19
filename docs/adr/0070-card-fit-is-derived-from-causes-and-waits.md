@@ -319,6 +319,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-19: [the protection number: one-shot protection instants](0070/2026-12-19-the-protection-number-one-shot-instants.md)
 - 2026-12-19: [the parked conjures typed](0070/2026-12-18-the-parked-conjures-typed.md)
 - 2026-12-19: [the mill events](0070/2026-12-18-the-mill-events.md)
+- 2026-12-19: [the boost number: narrowed groups a card prints](0070/2026-12-18-the-boost-number-narrowed-groups-a-card-prints.md)
 
 ## Consequences
 

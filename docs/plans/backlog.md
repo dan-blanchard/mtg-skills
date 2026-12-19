@@ -253,6 +253,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   links: its own slice). Henrika, Infernal Seer: 'and/or' of three keywords parsed as two: correct in
   the correction layer (scored). Decision 77: the built-around share (Historic Brawl lists,
   `impact/narrowed-boosts/plan/brawl_shares.txt`) is plan value's.
+  Also from the fix round's verification (2026-12-19): no test pins a double-strike grant to a
+  group that does NOT require first strike (the full rent's branch); the difference of rents is
+  negative on own turns 1 and 2 and is not clamped, as the rent itself is there.
 - **The protection number for grants to others: what slice P2 left** (ADR-0070's amendment
   "the protection number: grants to others"). Unsized, with their words (links / cards /
   nonland play weight): ward on a grant 34 / 34 / 0.573%; qualities 35 / 22 / 0.241%; B2's
