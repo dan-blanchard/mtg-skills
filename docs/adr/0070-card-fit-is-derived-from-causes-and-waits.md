@@ -338,6 +338,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-19: [the quick pass: locked and blanked creatures](0070/2026-12-19-the-quick-pass-locked-and-blanked-creatures.md)
 - 2026-12-19: [the quick pass: counted boosts (the counts the board carries)](0070/2026-12-19-the-quick-pass-counted-boosts.md)
 - 2026-12-19: [the quick pass: every lifted link carries its condition](0070/2026-12-19-the-quick-pass-every-lifted-link-carries-its-condition.md)
+- 2026-12-19: [a body reads the board's own cast timing](0070/2026-12-19-a-body-reads-the-boards-own-cast-timing.md)
 
 ## Consequences
 
