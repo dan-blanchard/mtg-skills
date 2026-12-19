@@ -103,7 +103,7 @@ each board (the seven double-team cards, Sapphire Collector, five temporary card
 `census-prefix.txt`, every other family unchanged). The 106 nonland cards above
 plus 7 LANDS the plan's prediction did not count (Echoing Cavern, Gate of the Black Dragon, Gate
 to Manorborn, Gate to Seatower, Gate to Tumbledown, Gate to the Citadel: each 0 -> 0.6544 on
-limited, a seek on entering; Phyrexian Scrapyard 0 -> 0.218), and the 2 word-only cells are
+limited, a seek on entering; Phyrexian Scrapyard 0 -> 0.218), and, before the fix round, the 2 word-only cells were
 Cackling Observer and Darkstar Banisher (a new `not counted` row, no value). Three kept cards' figures do not move, each for its own reason (checked with `slice-kit card`): Emerald Collector (its conjure is a
 unit of its own, `|2`, a trigger on "you draw your third card" with no measured rate, held at no more than the card's other
 ability, the combat-damage draw, 0.58), Scalesoul Gnome (its conjure on a play from exile has no
@@ -181,6 +181,8 @@ riders (decisions 71 and 72); a play of a drafted or sought card from exile.
    (`reads.triggers_only_once`, read by `draws._digital_link`). A PRINTED draw under the same
    words, and another family's trigger, still read repeating (the backlog). Ruby, Jet and Pearl
    Collector do not move; Emerald Collector's conjure is its own unit and does not move (0.58).
+   Sapphire Collector stays KNOWN HIGH: phase's tree drops "your second noncreature spell in a
+   turn" (the trigger watches any spell you cast), and the once reading fires on the arrival turn.
    Seven double-team cards fall: Tiefling Outcasts and Echogoyfs 1.009 -> 0.6382, Terrors of the
    Track, Thoughtsteal Sprites, Dragonblood Twins and Amber-Plate Ainok 0.7737 -> 0.5625,
    Champions of Tyr 0.4681 -> 0.4342 (limited).
@@ -188,14 +190,30 @@ riders (decisions 71 and 72); a play of a drafted or sought card from exile.
    beginning of the next end step": a delayed `DiscardCard` of the parent's target) reads the
    family's own `discarded_later` fact, at the stated impulse share (a half): Arius, Flyby
    Trawler 0.7737 -> 0.3868, Sigardian Evangel, Killian, Spotlight Chaser and Mothlight
-   Processionist 0.8277 -> 0.4139, Phyrexian Harvester 0.7491 -> 0.3746. Perilous Iteration
+   Processionist 0.8277 -> 0.4139, Phyrexian Harvester 0.7491 -> 0.3746. Phyrexian Harvester's
+   is "At the beginning of YOUR next end step, discard those cards" (typed
+   `AtNextPhaseForPlayer`): dealt damage on an opponent's turn the cards are kept through your
+   next turn, so the half is a floor there (no word built); and its "seek that many" is typed as
+   one card: KNOWN LOW. Perilous Iteration
    ("Discard those cards at the beginning of your next turn's end step") is NOT fixed: phase
    parks that discard as an `Unimplemented` clause, so the tree has no delayed discard to read
    (1.49, KNOWN HIGH; the backlog); the share a "your next turn's end step" would read (a floor,
    the same half) has no typed case to carry its word yet.
 10. The temporary card's impulse share is stated for a window of this turn; a discard at the end
-    step of your next turn (a longer window) would read it as a floor.
+    step of your next turn (a longer window) would read it as a floor. A card sought on an
+    opponent's turn (Killian, Spotlight Chaser) is kept at instant speed only: the half is a
+    ceiling there.
 11. Settle the Wilds reads covered while its first seek, a basic land put onto the battlefield, is
     counted by no number: the unit is covered by its second seek (the backlog).
 12. A drafted card exiled and playable this turn stays no card gained, known LOW against the
     temporary card's reading (item 9 reads a half of a card for the same kind of card).
+13. The once reading of an attack trigger is the shared one-shot rule (`impact.use_turns` ->
+    `once_after`): the first attack is taken as sure on the first turn the creature can attack,
+    the attack share (`Board.attack_rate`) unread: an UPPER END (Tiefling Outcasts 0.638 where a
+    first attack at 0.42 a turn reads 0.487; Champions of Tyr 0.434 against 0.287, limited;
+    `verify-digital-draws/verify_hand.txt`). Three unplayed double-team cards read higher once
+    than repeating on limited (Warriors of Tiamat 0.644 -> 0.693, Gnoll Hunting Party and Ranger
+    Squadron 0.287 -> 0.296): KNOWN HIGH (the backlog: shared machinery, its own slice).
+14. Hamza, Might of the Yathan ("seek a creature card and manifest it"): phase parks "manifest
+    it", so the sought card reads kept (0.433 on limited) where it goes onto the battlefield (CR
+    701.40a): KNOWN HIGH, a tree correction of its own (the backlog).

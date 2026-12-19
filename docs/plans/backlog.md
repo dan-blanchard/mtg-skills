@@ -4926,7 +4926,15 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
     test; (11) Perilous Iteration's "Discard those cards at the beginning of your next turn's
     end step" is parked as an `Unimplemented` clause: the tree has no delayed discard, so the
     two cards read whole (1.49, known high); "your next turn's end step" would read the
-    impulse share as a floor once typed.
+    impulse share as a floor once typed; Phyrexian Harvester's "your next end step"
+    (`AtNextPhaseForPlayer`) is such a longer window already typed, read at the plain half with
+    no word, and its "seek that many" is typed as one card (known low); (12) a once-only
+    trigger on a rated event (double team's attack) reads its first event as sure
+    (`impact.use_turns` -> `once_after`): it should read the chance of its first event and never
+    more than its repeating reading (shared machinery, its own slice; three unplayed cards read
+    higher once than repeating); (13) Hamza, Might of the Yathan's "manifest it" is parked, so
+    its sought card reads kept (0.433, known high): a tree correction; (14) Sapphire
+    Collector's "your second noncreature spell in a turn" is dropped by the tree (known high).
   - **An aftermath card's second half has no tree** in phase's card-data (Commit // Memory,
     Farm // Market, Leave // Chance, Mouth // Feed, Spring // Mind: their halves draw). The
     role counts them through its `card-draw` preset (its IR walk sees no draw either); the
