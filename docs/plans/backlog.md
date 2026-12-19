@@ -48,6 +48,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   protection; they then read MAIN|large and MAIN|small.
 - **The ambush's life kept overlaps a future one-shot protection or ability one-turn boost number**
   (M-F check change 7: 13 / 30 MAIN card-sets): when either lands, read those cards' parts apart.
+  (Slice P3a sizes instants only: no flash creature is in its row; the overlap waits for the
+  triggered saves.)
+- **The one-shot saves: what slice P3a left** (2026-12-19, ADR-0070's amendment "one-shot
+  protection instants"; `links/save_impact.py`). Row ONE (44 played nonland cards, 0.53%) is
+  sized; the rest of M-P3's census reads 0 with a truer word. (1) M-P3b, own-turn casts: 24.8% of
+  ONE's seen copies are cast on your own attack and read 0 (44.6% of those casts had no
+  comparator): a comparator that does not match on the attack itself (the trick's own_attack
+  design); it raises every ONE card's figure. (2) M-P3c, a removal frame with an attack (6.0% of
+  seen copies, 34.5% out): a relaxed attack key to bring the out share under 30%. (3) The group
+  saves (19 cards, 0.37%; Heroic Intervention): a larger sample or the sweep frame measured for
+  groups; word "a group save: thin (M-P3), a larger sample first". (4) The activated saves (75
+  cards, 0.79%; Mother of Runes, Kogla): a design first (G249.9: worth by the turns it is
+  AVAILABLE, not used; decision 61's share of turns used does not transfer). (5) The modal saves
+  (23 cards, 0.28%): `u_mana_spent` names a tier or an overload per cast; a per-mode read needs
+  that split measured. (6) A split card's cast timing reads the combined mana value (CR 709.4;
+  `impact.printed_value`, shared with the trick and the ambush): Destined // Lead's V-bar at mana
+  value 6, not its cast half's 2 (CR 709.3a); a shared read for every family, its own slice.
+  (7) An instant // land card (Revitalizing Repast, Sejiri Shelter) reads its cell as is: a copy
+  played as a land reads never cast (low, G249.1).
 - **Presence credits a flash creature that blocked and died the turn it arrived a stay it never had**
   (M-F check change 10: generic arrival x stay; FDN 0.109 trap copies per seen): presence's slice.
 - **Two ambush corners no card tests**: `ambush_impact.STAR_BODY` (no legal flash creature has a star
@@ -239,7 +258,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **The protection links: what slice P0 left (ADR-0070's amendment "the protection
   links").** `links.protection.card_protection_links` gives the facts, read by nothing but
   the coverage rows and the readout (no figure). Next (P1 numbers a body's own lasting keyword: the entry below):
-  P2 (grants), P3 (one-shots, after M-P3), P4 (can't be countered, after M-U). Left: the
+  P2 (grants), P3a (one-shot instants on one chosen creature: done, the entry "The one-shot
+  saves" below), P4 (can't be countered, after M-U). Left: the
   protection keywords a boost grants are routed here from the boosts family (its slice is
   in review on another branch; nothing of it is on this base): a test there must pin that
   each (card, unit, keyword) is priced by one family; perpetual protection (no read); a prevention shield of the card itself typed as a

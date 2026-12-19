@@ -113,6 +113,12 @@ Shared machinery (each the ONE place):
   `ability_classes._ambush_keyword` :632). The flash ambush `links/ambush_impact.py`:
   `ambush(card, board)` :224, the population `ambush_row` :192, inputs `data/flash_ambush.json`
   (`ambush_inputs` :123).
+- The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :419, `link_save`
+  :369, the row rule `save_row` :262 (words `WORDS` :126), the per-seen read `per_seen` :320,
+  inputs `data/protection_saves.json` (`save_inputs` :189); dispatched from
+  `protection_impact.link_protected` (:810), its points added in `protected` (:846, `_with_saves`
+  :885); the kept creature's worth `protection_impact.kept_worth` (:584); a board's casts by turn
+  `impact.cast_turns` (impact.py:3162).
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
