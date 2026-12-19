@@ -205,14 +205,14 @@ ENTERED_TAPPED = "opposing permanents made to enter tapped"
 EQUIPS_INFO = (
     "INFO: the equips' mana that had a use (stated), never added to the points"
 )
-#: The mana a one-turn boost's activations spend that had a use
-#: (``ability_boost_impact.AbilityBoosts.asked``, slice B5), in the mana family's
-#: unit and sign (spent: negative), never added to the points.
 #: A one-shot save's events (``save_impact.Saves``, slice P3a): your creatures
 #: kept, opposing creatures killed in the saved combat, your life kept and the
 #: opponent's life lost, per seen copy, each in its own unit, never added to the
 #: points or to one another.
 SAVE_INFO = "INFO: a save's events per seen copy (stated), never added to the points"
+#: The mana a one-turn boost's activations spend that had a use
+#: (``ability_boost_impact.AbilityBoosts.asked``, slice B5), in the mana family's
+#: unit and sign (spent: negative), never added to the points.
 ABILITIES_MANA_INFO = (
     "INFO: the boosting abilities' mana that had a use (stated), never added to"
     " the points"

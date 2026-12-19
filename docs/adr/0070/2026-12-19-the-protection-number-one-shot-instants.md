@@ -16,11 +16,14 @@ save tests); not scored.
 
 40 (protection is worth points of win chance; the events beside it, never added); 73 (one-shot
 protection instants are CARRIED to Brawl and Commander as the tricks and the flash ambush are:
-limited's per-cast figures and frame mix, times the board's own casts, the kept creature at the
-board's own worth, all stated; it replaces the one-shot half of decision 39; the one-opponent
+limited's per-cast figures and frame mix, times the board's own casts, the kept creature on the
+board's own cast turns and game length, the mix and stocks limited's (G253.2), all stated; it
+replaces the one-shot half of decision 39 for the row ONE (every kind outside it stays unsized on
+every board); the one-opponent
 reading is a lower end with three opponents); 13 (a figure only inside the population it was
 measured on: every kind outside the row reads 0 with a word); 14, 61, 65 and 66 (own timing,
-carried worth); 25 (a part is stated when a carried input holds more than 1% of it); 37 to 39
+carried worth); 25 (a number's status is its worst input among those carrying at least 1% of its value: WORTH
+and CARRIED_CASTS are stated, so every part is stated, limited's included); 37 to 39
 (the protection links and their earlier numbers). The coordinator's G249 (the plan's eleven odd
 offers, each (a), listed below) and "M-P3: RECONCILED" (the run stands; its figures re-derived).
 
@@ -103,8 +106,8 @@ killed in the saved combat", "your life kept by a save", "their life lost in the
 A sized one-shot link's value is its ability's points (the card counts them once). The words
 replacing "one shot: unsized until measured (M-P3)" (`save_impact.WORDS`): an activated save on
 itself or on another (G249.9: worth by the turns it is available, a design first); a loyalty
-save; a triggered save; a sorcery-speed save; a parked clause; a save on a back face; a modal
-save; a removal-or-protect modal (a leave link on the face); a fog; phasing out; no save verb; a
+save; a triggered save; a sorcery-speed save; a parked clause; a save on a back face or an adventure's spell; a modal
+save; a leave link on the face (a sacrifice cost, a removal it grants); a damage-prevention save; phasing out; no save verb; a
 conditional save; a group save (thin); not one chosen creature. The link's own word in
 `links.protection` is unchanged.
 
@@ -136,7 +139,8 @@ counter, 1.44 points on limited) beside: two families' parts, never summed.
 
 1. KNOWN LOW: 47.4% of row ONE's seen copies are cast in frames M-P3 gives no figure (among
    them own-turn casts 24.8%, a removal with an attack 6.0%, the rest of the removal frames
-   about 10%); they read 0 (M-P3b and M-P3c in the backlog).
+   about 10%); they read 0 (M-P3b and M-P3c in the backlog); by cell, 21.6% (kw/aimed) to 70.2%
+   (pt/destroy) of seen copies read 0.
 2. The kept creature is SELECTED (the one worth saving); V-bar prices the average creature: it
    reads it low.
 3. One opponent's removal: on Commander more opponents aim more answers, so the carried figure
@@ -149,7 +153,14 @@ counter, 1.44 points on limited) beside: two families' parts, never summed.
    no-attack kept is -0.026 a cast.
 8. A split card's cast timing reads its combined mana value (CR 709.4, the shared
    `printed_value`): Destined // Lead's V-bar at 6, not 2 (backlog).
-9. The redirect is netted inside kept, unread (decision 38's part, the run's change 14).
+9. The redirect is netted inside kept (the run's change 14): this departs from the letter of
+   decision 38 (the redirected removal its own part, never netted): the measurement compares
+   against a control and cannot split the removal the opponent aimed elsewhere instead.
+10. Tamiyo's Safekeeping (any permanent) and Loran's Escape (an artifact or a creature) keep
+    their figure: both are among the run's own cards; a save of a noncreature is not counted:
+    they read low (G259).
+11. Eldritch Immunity's overload mode (a group save) is an open unit of its own; its base
+    mode, one target, is what is sized (G259).
 
 ### Odd offers, as the coordinator decided them (G249, each (a))
 

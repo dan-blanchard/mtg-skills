@@ -114,10 +114,15 @@ LOYALTY = "a loyalty save: no measurement"
 TRIGGERED = "a triggered save: its event, not the removal (M-P3)"
 NOT_INSTANT = "a sorcery-speed save: cast before the removal (M-P3)"
 PARKED = pr.PARKED
-BACK_FACE = "a save on a back face: outside M-P3's row"
+BACK_FACE = (
+    "a save on a back face or an adventure's spell (CR 715.2): outside M-P3's row"
+)
 MODAL = "a modal save: its mode is not recorded (M-P3)"
-WITH_LEAVE = "a removal-or-protect modal: a leave link on the face"
-FOG = "a fog: no combat measurement"
+WITH_LEAVE = (
+    "a leave link on the face (a sacrifice cost, a removal it grants): "
+    "outside M-P3's row"
+)
+FOG = "a damage-prevention save: no combat measurement"
 PHASE = "phasing out: outside M-P3's save verbs (CR 702.26b)"
 NO_SAVE_VERB = "no save verb: outside M-P3's row"
 CONDITIONAL = "a conditional save: its condition unread"
