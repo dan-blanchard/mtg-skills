@@ -25,7 +25,7 @@ def _data() -> dict:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = _PATH.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "e915ee7ef31860b748759a19cc0917a66b6be1fb454d94db68c6a25690af0eff"
+        "99a19a131c7a1904c62c2015b84a41689e938db0e0786be6a834a63fe6e5c6c1"
     )
 
 
@@ -39,6 +39,7 @@ def test_the_input_says_what_it_is():
     names = {s["name"] for s in meta["sources"]}
     assert {"mix", "types", "body", "links", "static_links", "script"} <= names
     assert {"printed_cells", "b7a_script", "b7a_base"} <= names
+    assert {"recut_script", "recut_mix_ids", "recut_card_printed"} <= names
     assert all(len(s["sha256"]) == 64 for s in meta["sources"])
     assert any("PRINTED" in c for c in meta["caveats"])
 
