@@ -187,6 +187,20 @@ def test_a_mill_by_the_events_player_is_unsized_with_its_word():
         assert mm.EVENT_PLAYER in {w for w, _side in got.left}
 
 
+@pytest.mark.parametrize("name", ["Didn't Say Please", "Thought Collapse"])
+def test_a_targeted_spell_s_controller_mills_as_theirs(name):
+    """ "Counter target spell. Its controller mills three cards": the miller is the
+    controller of the object the ability targets, read as a target player's would
+    be (one opponent, three cards), not the event player's."""
+    (link,) = ml.card_mill_links(test_card(name))
+    assert not link.event_player
+    for board in BOARDS:
+        got = _milled(name, board)
+        assert got.theirs > 0
+        assert got.yours == 0.0
+        assert mm.EVENT_PLAYER not in {w for w, _side in got.left}
+
+
 def test_a_target_player_s_stated_word_is_printed_with_the_theirs_figure():
     """B1: a card with no "yours" part carries the number's stated words on its
     "theirs" figure through the registry's public read."""

@@ -93,8 +93,10 @@ COUNTED = "counted"
 #: .effect_player_reach``): each opponent, a per-opponent loop, each player.
 _EVERY_OPPONENT: frozenset[str] = frozenset({"opponents", "per_opponent", "each"})
 #: The recipient tag of a mill whose player is the controller of the event's
-#: object ("that permanent's controller mills": Mesmeric Orb): neither you nor an
-#: opponent's scope, so whose library it is is not read.
+#: object ("that permanent's controller mills": Mesmeric Orb) when no target of
+#: the ability is that object (a countered spell's controller reads as a target
+#: player's): neither you nor an opponent's scope, so whose library it is is not
+#: read.
 _EVENT_PLAYER = "ParentTargetController"
 #: The destination of a mill (CR 701.17a); phase labels other moves ``Mill`` too.
 _GRAVEYARD = "Graveyard"
@@ -224,6 +226,21 @@ def _side(unit: AbilityUnit, node: TypedMirrorNode) -> tuple[str, bool]:
     return ("yours", False) if you else ("", False)
 
 
+def _has_targeting_parent(unit: AbilityUnit, node: TypedMirrorNode) -> bool:
+    """Whether an instruction of ``unit`` that carries a target of its own has
+    ``node`` in its ``sub_ability`` chain: the mill's "its controller" then
+    resolves to what that instruction targets (Didn't Say Please's countered
+    spell), not to the object of a trigger's event."""
+    for parent in iter_typed_nodes(unit.node):
+        sub = getattr(parent, "sub_ability", None)
+        effect = getattr(parent, "effect", None)
+        if sub is None or effect is None or getattr(effect, "target", None) is None:
+            continue
+        if any(inner is node for inner in iter_typed_nodes(sub)):
+            return True
+    return False
+
+
 def _how_many(node: TypedMirrorNode) -> tuple[int | None, str]:
     """(count, how_many) of a mill's ``count``."""
     count = getattr(node, "count", None)
@@ -267,7 +284,9 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
         if getattr(node, "destination", None) != _GRAVEYARD:
             continue
         side, one_player = _side(unit, node)
-        event_player = recipient_tag(node) == _EVENT_PLAYER
+        event_player = recipient_tag(node) == _EVENT_PLAYER and not (
+            _has_targeting_parent(unit, node)
+        )
         if event_player:
             side, one_player = "", False
         count, how_many = _how_many(node)
