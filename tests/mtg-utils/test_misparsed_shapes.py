@@ -3499,7 +3499,7 @@ def test_paid_taps_destroyed_canary():
 def test_parked_conjure_to_hand_canary():
     """Key to the Archive's "When ~ enters, draft a card from ~'s spellbook,
     then discard a card": phase parks the clause whole. The stage writes
-    phase's own ``DraftFromSpellbook`` into your hand (Tome of the Infinite's
+    phase's own ``DraftFromSpellbook`` into your hand (Arms Scavenger's
     form) with the discard chained after it as phase chains "draw a card,
     then discard a card" (Merfolk Looter); Vodalian Tide Mage's "Conjure a
     duplicate of the chosen creature into your hand" becomes the ``Conjure`` of
@@ -3564,6 +3564,7 @@ def _parked_digital(rec: dict) -> list[str]:
         "Agent of Raffine",  # "the top card of their library"
         "Nashi, Illusion Gadgeteer",  # a secret choice heads the clause
         "Soul Servitude",  # after a parked "you may discard a card"
+        "Thoughtsteal Sprites",  # a gate phase dropped: "during an opponent's turn"
     ],
 )
 def test_a_parked_conjure_not_read_whole_stays_parked(name):

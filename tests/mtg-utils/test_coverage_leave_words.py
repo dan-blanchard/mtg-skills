@@ -251,6 +251,14 @@ def test_a_conjured_card_s_prismatic_rider_is_on_the_no_value_list():
     assert cv.card_class(cv.classify(_row("Tome of the Infinite"))) == "covered"
 
 
+def test_a_duplicate_s_prismatic_rider_is_marked_too():
+    """Grave Choice, "conjure a duplicate of it into your hand. That duplicate
+    perpetually gains prismatic": the rider's subject is the card the same
+    ability conjured (decision 71)."""
+    marks = [p[2] for u in _row("Grave Choice")["units"] for p in u["parked"]]
+    assert PRISMATIC_RIDER in marks
+
+
 @pytest.mark.parametrize(
     "name",
     [

@@ -324,7 +324,6 @@ def test_a_card_discarded_at_the_next_end_step_is_a_temporary_one(name):
     [
         # "draft a card from ~'s spellbook, then discard a card" (slice PC1)
         ("Key to the Archive", "DraftFromSpellbook", 1),
-        ("Thoughtsteal Sprites", "DraftFromSpellbook", 1),
         # "Conjure a duplicate of the chosen creature into your hand"
         ("Vodalian Tide Mage", "Conjure", 0),
     ],
@@ -338,3 +337,14 @@ def test_a_parked_conjure_or_draft_typed_in_the_tree_is_read(name, verb, discard
     assert [(lk.whose, lk.amount, lk.discards) for lk in links] == [
         ("yours", 1, discards)
     ]
+
+
+def test_a_draft_in_an_opponent_s_turn_stays_parked_at_main_s_figure():
+    """Thoughtsteal Sprites, "Whenever you cast a spell during an opponent's
+    turn, draft a card from ~'s spellbook, then discard a card": phase drops
+    the turn (condition null, constraint ``OncePerTurn`` only), so a typed
+    draft would read at the rate of any cast of yours, a figure for another
+    kind of card (decision 13): the clause stays parked, its figure main's."""
+    card = test_card("Thoughtsteal Sprites")
+    assert not [lk for lk in counted_links(card) if lk.verb == "DraftFromSpellbook"]
+    assert cards_gained(card, LIMITED) == pytest.approx(0.5625, abs=5e-5)

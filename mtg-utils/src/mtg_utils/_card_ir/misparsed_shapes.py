@@ -1056,6 +1056,7 @@ from mtg_utils._card_ir.clause_grammar import (
     escape_trigger,
     guard_sentence,
     lead_object,
+    names_a_gate,
     names_a_player,
     names_that_players_not_yours,
     opens_with_choice,
@@ -3304,9 +3305,9 @@ _CONJURE_OWN_DUPLICATE = {
 }
 
 
-#: "Draft a card from ~'s spellbook" into your hand as phase types it (Tome of
-#: the Infinite's draft): one card the player selects from three
-#: (``selection`` ``Draft``; DD6.1).
+#: "Draft a card from ~'s spellbook" into your hand as phase types it (Arms
+#: Scavenger's draft; Tome of the Infinite's is ``selection: Random``): one card
+#: the player selects from three (``selection`` ``Draft``; DD6.1).
 _DRAFT_INTO_HAND = {
     "type": "DraftFromSpellbook",
     "destination": "Hand",
@@ -3315,6 +3316,29 @@ _DRAFT_INTO_HAND = {
 }
 #: The residue a whole parked conjure or draft into your hand is left as.
 _CONJURE_RESIDUE = "unrecognized_clause_head"
+
+
+#: The turn restrictions phase carries on a trigger's ``constraint``.
+_TURN_CONSTRAINTS = frozenset({"OnlyDuringYourTurn", "OnlyDuringOpponentsTurn"})
+
+
+def _gate_dropped(description: str, residue: str, head: dict) -> bool:
+    """Whether the ability's words before the residue name a gate ("during an
+    opponent's turn", "if ...") that ``head`` (its trigger, or the body) carries
+    no field for: no ``condition``, and no turn ``constraint``. Thoughtsteal
+    Sprites' "Whenever you cast a spell during an opponent's turn, draft ...":
+    phase carries ``condition: null`` and ``constraint: OncePerTurn``, so the
+    typed draft would read as a draft on any cast of yours. The residue is left
+    parked, as a figure for another kind of card is not kept (decision 13)."""
+    at = description.lower().find(residue.lower())
+    lead = description[:at] if at >= 0 else description
+    if not names_a_gate(lead):
+        return False
+    constraint = head.get("constraint")
+    carried = bool(head.get("condition")) or (
+        isinstance(constraint, dict) and constraint.get("type") in _TURN_CONSTRAINTS
+    )
+    return not carried
 
 
 def _parked_conjures(rec: dict) -> list[tuple[dict, dict, int]]:
@@ -3329,7 +3353,7 @@ def _parked_conjures(rec: dict) -> list[tuple[dict, dict, int]]:
     parked instruction of the same chain. Conjure and draft are digital-only
     keyword actions (DD2.1, DD5.1)."""
     out: list[tuple[dict, dict, int]] = []
-    for body, _description, _trig, earlier in _described_bodies(rec):
+    for body, description, trig, earlier in _described_bodies(rec):
         effect = body.get("effect") or {}
         if effect.get("type") != "Unimplemented" or effect.get("name") != (
             _CONJURE_RESIDUE
@@ -3339,8 +3363,9 @@ def _parked_conjures(rec: dict) -> list[tuple[dict, dict, int]]:
         # you do, conjure ..." — Soul Servitude) the gain's price is unread
         if (earlier.last or {}).get("type") == "Unimplemented":
             continue
-        read = parked_conjure(str(effect.get("description") or ""))
-        if read is None:
+        residue = str(effect.get("description") or "")
+        read = parked_conjure(residue)
+        if read is None or _gate_dropped(description, residue, trig or body):
             continue
         typed = _CONJURE_OWN_DUPLICATE if read.verb == "conjure" else _DRAFT_INTO_HAND
         out.append((body, copy.deepcopy(typed), read.discards))

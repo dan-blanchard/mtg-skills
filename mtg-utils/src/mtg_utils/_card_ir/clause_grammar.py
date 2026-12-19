@@ -2308,10 +2308,26 @@ def parked_conjure(text: str) -> ParkedConjure | None:
     return None
 
 
+#: The words that open a gate on when an ability does its work: "during an
+#: opponent's turn", "if ...", "unless ...", "while ...", "only ...".
+_GATE_WORDS = frozenset({"during", "if", "unless", "while", "only"})
+
+
+def names_a_gate(lead: str) -> bool:
+    """Whether the words that lead an instruction in its ability ("Whenever you
+    cast a spell during an opponent's turn," before "draft a card ...") name a
+    gate on when it happens (:data:`_GATE_WORDS`). The caller sets it against
+    the gate phase's own fields carry (a trigger's ``condition`` and turn
+    ``constraint``): a gate named and not carried is one phase dropped."""
+    return any(comb.norm_word(w) in _GATE_WORDS for w in lead.split())
+
+
 #: The words a parked prismatic rider names the card an earlier instruction
 #: made by: "It perpetually gains prismatic" (Agent of Raffine), "That card
-#: ..." , "the duplicate ...".
-_PRISMATIC_SUBJECTS = frozenset({("it",), ("that", "card"), ("the", "duplicate")})
+#: ...", "the duplicate ...", "That duplicate ..." (Grave Choice).
+_PRISMATIC_SUBJECTS = frozenset(
+    {("it",), ("that", "card"), ("the", "duplicate"), ("that", "duplicate")}
+)
 
 
 def gains_prismatic(text: str) -> bool:

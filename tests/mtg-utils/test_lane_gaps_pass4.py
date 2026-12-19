@@ -241,6 +241,9 @@ def test_losing_flip_that_shrinks_the_pumped_target_is_a_drawback():
         ("Merfolk Looter", ("self_drawback", "you", "harm"), False),
         # a real drawback stays one: damage to you with no card gained
         ("Mindstorm Crown", ("self_drawback", "you", "harm"), True),
+        # the excuse needs the gain to go into YOUR HAND: a conjure onto the
+        # battlefield pays for nothing (mutation R3)
+        ("Foundry Groundbreaker", ("self_drawback", "you", "restriction"), True),
     ],
 )
 def test_a_digital_gain_into_your_hand_pays_for_its_discard(name, ident, fires):
