@@ -1629,8 +1629,11 @@ DRAW_HOLDS: tuple[Departure, ...] = (
         " Sanctuary) is held to one use",
         # 3 in record fixes, part seven, fix round 1, which read Oblivious
         # Bookworm's "discard a card unless"; 4 again since its fix round 2
-        # (drawn_escaped_discard: no G57 path in card draw)
-        4,
+        # (drawn_escaped_discard: no G57 path in card draw); 7 since the quick
+        # pass's draws batch reads a discard as a link of this family: three
+        # optional repeating discards whose ability holds a parked clause
+        # (Amber Gristle O'Maul, Azula, Ruthless Firebender, Mog, Moogle Warrior)
+        7,
         _held_optional(_W4, _W1, _W2, _W3),
         words=_r6,
         blocked_by="the parked clause read (phase, or the recovery grammar)."
@@ -1786,7 +1789,9 @@ DRAW: tuple[Departure, ...] = (
         "a coin flip whose chance the parse does not fix, or an 'if you win', is"
         " a condition (reads.effect_conditional reads the flip's outcome), and"
         " an 'if you win' no exclusive outcome",
-        1,
+        # 2 since the quick pass's draws batch reads a discard as a link of this
+        # family: Pulling Teeth's clash ("If you win, target player discards two")
+        2,
         _chance,
         reads=_chance_condition,
     ),
