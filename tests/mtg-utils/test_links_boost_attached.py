@@ -148,18 +148,19 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
     """Eater of Virtue: "Equipped creature gets +2/+0. As long as a card exiled
     with Eater of Virtue has flying, equipped creature has flying ..." The equip's
     link carries every static's keywords (``boosts._bearer_copy``); its worth is
-    the statics' own: the +2/+0 (Bonesplitter's 1.9573 on limited), a conditional
-    static the quick pass reads (batch Q1: decision 80) at its quick reading, the
-    rest unsized with the condition's word."""
+    the statics' own: the +2/+0 (Bonesplitter's 1.9573 on limited), the rest
+    unsized with the condition's word (a keyword of an exiled card: the quick
+    pass leaves it OUT, G291.4)."""
     got, statics, (mirror,) = _parts("Eater of Virtue", LIMITED)
-    (static,) = [p for p in statics if p.status == bi.STATED]
-    quick = [p for p in statics if p is not static]
+    (static,) = statics
+    assert static.status == bi.STATED
     assert _between(static.value, 1.9573)
-    assert quick
-    assert all(p.status == qp.QUICK for p in quick)
-    assert mirror.value == pytest.approx(sum(p.value for p in statics))
+    rest = [p for p in got.parts if p.kind in (bi.AURA, bi.EQUIPMENT) and not p.value]
+    assert bi.CONDITIONAL_STATIC in {p.word for p in rest}
+    assert all(p.status != qp.QUICK for p in got.parts)
+    assert mirror.value == pytest.approx(static.value)
     assert mirror.value == pytest.approx(got.yours)
-    assert mirror.status == got.status == qp.QUICK
+    assert mirror.status == got.status == bi.STATED
     assert bi.CONDITIONAL_STATIC in got.words
 
 

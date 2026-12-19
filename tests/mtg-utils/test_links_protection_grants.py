@@ -21,6 +21,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils.testkit import test_card
 
 LIMITED = im.BOARDS["limited"]
@@ -216,8 +217,9 @@ def test_an_either_side_aura_is_read_on_yours_and_marked():
         ("Hexing Squelcher", pi.GRANTED_WARD),
         ("Sword of Fire and Ice", pi.QUALITY),
         ("Dog Umbra", pi.GRANT_NOT_READ),
-        # lifted, a grant to noncreatures: the quick pass keeps the condition's word
-        ("Inspirit, Flagship Vessel", pi.CONDITIONAL_GRANT),
+        # a Station of 8 or more is a high threshold: the quick pass leaves it OUT with
+        # its own word (G291.7)
+        ("Inspirit, Flagship Vessel", qp.HIGH_THRESHOLD),
         ("Chance for Glory", pi.SPELL_GRANT),
         ("Sterling Grove", pi.NONCREATURE_GRANT),
         ("Avabruck Caretaker // Hollowhenge Huntmaster", pi.BACK_FACE),
