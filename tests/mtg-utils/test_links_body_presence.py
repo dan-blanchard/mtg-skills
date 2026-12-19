@@ -134,49 +134,76 @@ def test_presence_by_hand(name, limited):
     assert reading.status == "measured"
 
 
-@pytest.mark.parametrize("name", ["Serra Angel", "Shivan Dragon", "Grizzly Bears"])
-@pytest.mark.parametrize("board", [BRAWL, COMMANDER])
-def test_a_board_with_no_measured_stay_carries_each_bodys_total(name, board):
-    """The owner's "Carry each body's total" (2026-12-15): a board with no
-    measured stay per copy reads the body on limited's arrival and stay, so
-    its value is limited's, marked carried."""
-    card = test_card(name)
-    reading = presence(card, board)
-    assert not board.stay_by_copy
-    assert reading.value == presence(card, LIMITED).value
-    assert reading.status == "carried"
-    assert "carried total" in reading.marks
+#: Each body's whole value (its kind's rent and its measured keywords') by hand
+#: (``~/mtg/tuner-work/cause-graph/impact/body-timing/hand_values.py`` and
+#: ``hand-values.txt``: the pinned data files alone, never the number):
+#: ``sum_c arrived_B(c) x W(c)``, ``arrived_B(c)`` the board's own arrival row
+#: (``data/arrival.json``), ``W(c) = sum_{t>=c} rent(t) x reach_L(t) / reach_L(c)
+#: x`` limited's stay per copy ``t - c`` turns after a cast on ``c``.
+BY_HAND = [
+    # mana value 2, 2/2, neither small: cast 0.871 limited, 0.753 Brawl, 0.773 Commander
+    ("Grizzly Bears", "limited", 8.853464),
+    ("Grizzly Bears", "brawl", 7.839499),
+    ("Grizzly Bears", "commander", 7.232676),
+    # mana value 4, 3/3, neither medium: cast 0.789, 0.579, 0.627
+    ("Hill Giant", "limited", 8.609654),
+    ("Hill Giant", "brawl", 6.751806),
+    ("Hill Giant", "commander", 6.982661),
+    # mana value 5, 4/4 flying and vigilance, flying large: cast 0.730, 0.512, 0.582
+    ("Serra Angel", "limited", 14.894419),
+    ("Serra Angel", "brawl", 10.985080),
+    ("Serra Angel", "commander", 12.060513),
+]  # fmt: skip
+_BOARDS = {"limited": LIMITED, "brawl": BRAWL, "commander": COMMANDER}
+
+
+@pytest.mark.parametrize(("name", "board", "hand"), BY_HAND)
+def test_a_body_reads_the_boards_own_timing_and_limiteds_worth_per_cast(
+    name, board, hand
+):
+    """The owner's decision 94 (2026-12-19, "own timing, carried worth"; it
+    replaces "Carry each body's total"): on Brawl and Commander a body reads
+    the board's own cast timing and limited's worth of each cast, marked
+    carried; limited reads its own, unchanged."""
+    reading = presence(test_card(name), _BOARDS[board])
+    assert hand - 1e-5 < reading.value < hand + 1e-5
+    carried = board != LIMITED.name
+    assert reading.status == ("carried" if carried else "measured")
+    assert (body_presence.CARRIED_WORTH_MARK in reading.marks) is carried
 
 
 def test_another_familys_stay_does_not_switch_the_carry():
     """Fix round 2: the switch is this number's inputs file, not
     ``Board.stay_by_copy`` (other families own it): Commander given limited's
-    stay per copy still carries limited's total."""
+    stay per copy still reads its own timing and limited's worth per cast."""
     card = test_card("Shivan Dragon")
     measured = dataclasses.replace(COMMANDER, stay_by_copy=LIMITED.stay_by_copy)
     reading = presence(card, measured)
-    assert reading.value == presence(card, LIMITED).value
-    assert "carried total" in reading.marks
+    assert reading.value == presence(card, COMMANDER).value
+    assert reading.value != presence(card, LIMITED).value
+    assert body_presence.CARRIED_WORTH_MARK in reading.marks
 
 
 def test_a_body_stay_written_into_the_file_switches_a_boards_reading_on(
     monkeypatch,
 ):
     """With the inputs file marking Commander measured, Commander reads its own
-    arrival and reach, no longer limited's total."""
+    arrival, reach and survival curve, no longer limited's worth per cast."""
     data = body_presence_input()
     meta = {
         **data["meta"],
         "boards": {**data["meta"]["boards"], "commander": "measured"},
     }
+    card = test_card("Shivan Dragon")
+    carried = presence(card, COMMANDER).value
     monkeypatch.setattr(
         body_presence, "body_presence_input", lambda: {**data, "meta": meta}
     )
-    card = test_card("Shivan Dragon")
     reading = presence(card, COMMANDER)
     assert reading.value != presence(card, LIMITED).value
+    assert reading.value != carried
     assert reading.status == "measured"
-    assert "carried total" not in reading.marks
+    assert body_presence.CARRIED_WORTH_MARK not in reading.marks
 
 
 def test_the_parts_add_to_the_value_and_the_tail_is_stated():

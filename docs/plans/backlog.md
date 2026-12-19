@@ -620,16 +620,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   arrival-turn lifelink and combat-damage triggers; the body file's `blocked` status
   string still says "held for slice 6"; dash and granted haste are the grants family's;
   Commander damage is unread.
-  For the owner (the 4c amendment's question): the body's presence still carries each
-  body's whole limited total on Brawl and Commander; under "own timing, carried worth" it
-  would read the board's own arrival and stay with limited's rents (Shivan Dragon 10.839 to
-  19.109 on Commander, Goblin Guide 11.310 to 9.743).
 
 - **The body presence: what its slice left (ADR-0070's amendment "the body presence of
   a creature card", with its fix rounds 1 and 2).** `links/body_presence.py`,
-  `presence`, read by nothing; Brawl and Commander carry each body's limited total
-  (the owner's "Carry each body's total"; the switch is the inputs file's
-  `meta.boards`), drawback bodies are unread (his "Unread until its drawback is read":
+  `presence`, read by nothing; Brawl and Commander read their own cast timing with
+  limited's worth per cast (the owner's decision 94, which replaced "Carry each body's
+  total"; ADR-0070's amendment "a body reads the board's own cast timing"; the switch is
+  the inputs file's `meta.boards`), drawback bodies are unread (his "Unread until its drawback is read":
   sacrifices itself 325, can't attack 87, shrinks itself 31, not a creature 23, size
   4), a creature that only can't block keeps its value, marked (his "Keep its value,
   marked": 123 cards), cheap above big kept as measured (his "Keep as measured", to

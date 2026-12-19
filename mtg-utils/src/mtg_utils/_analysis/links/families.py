@@ -1831,7 +1831,7 @@ def _body_keywords(
             elif attack.reason:
                 reasons[k] = f"{PRESENCE}: haste: {attack.reason}"
     read = set(bp.keyword_columns(body))
-    turns = [t for t, w in bp.weights(card, bp.read_on(board)) if w > 0]
+    turns = [t for t, w in bp.weights(card, board) if w > 0]
     inputs = {}
     for keyword in printed:
         column = bp.KEYWORD_COLUMNS.get(keyword)

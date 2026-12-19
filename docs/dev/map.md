@@ -166,8 +166,9 @@ Shared machinery (each the ONE place):
 - The second casts (decision 83): `families._second_cast_read` (families.py:1565; every family's read
   again on `impact.cast_again`'s board (impact.py:862): `impact.Again` :819), the row
   `families._second_cast` :1599, the keyword rule `ability_classes._second_cast_keyword` :874, the
-  kinds and costs `cast_turn.second_cast` :342; a body's second stay through
-  `body_presence.read_on`.
+  kinds and costs `cast_turn.second_cast` :342; a body's timing (a second cast's
+  included) through `body_presence.profiles`: the board's own arrival, the worth board
+  `body_presence.read_on`'s (decision 94, "own timing, carried worth").
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.

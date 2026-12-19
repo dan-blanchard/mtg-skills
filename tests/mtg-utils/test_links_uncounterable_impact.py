@@ -69,16 +69,22 @@ def test_a_creature_that_cant_be_countered_adds_its_kept_points():
     its body's 5.386527 points = 0.06669186, added to the protection family's
     points (P1's 2.310723 -> 2.377415); its card draw's 0.749113 cards (limited)
     kept apart, 0.00927494 cards. Excluded: P1 alone 2.3107, p_c / (1 - p_c)
-    0.06753."""
-    draws = {LIMITED: 0.00927494, BRAWL: 0.00680487, COMMANDER: 0.00737346}
-    for board, cards in draws.items():
+    0.06753. Brawl and Commander read the body on their own cast timing with
+    limited's worth per cast (the owner's decision 94): p_c times its body's
+    4.247331 (Brawl) = 0.05258721, 4.393633 (Commander) = 0.05439861."""
+    hand = {
+        LIMITED: (0.00927494, 0.06669186, 2.377415),
+        BRAWL: (0.00680487, 0.05258721, 1.981537),
+        COMMANDER: (0.00737346, 0.05439861, 1.956007),
+    }
+    for board, (cards, body, yours) in hand.items():
         parts = _parts("Toski, Bearer of Secrets", board)
-        assert _close(parts["body: yours"][0], 0.06669186)
+        assert _close(parts["body: yours"][0], body)
         assert parts["body: yours"][1] == fm.WIN_POINTS
         assert _close(parts["draw: yours"][0], cards)
         assert parts["draw: yours"][1] == fm.CARDS
         got = pi.protected(test_card("Toski, Bearer of Secrets"), board)
-        assert _close(got.yours, 2.377415)
+        assert _close(got.yours, yours)
 
 
 def test_a_group_counts_the_counters_its_spells_dodge():

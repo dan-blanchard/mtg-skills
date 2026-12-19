@@ -60,9 +60,17 @@ def test_each_keyword_by_hand(name):
 
 
 @pytest.mark.parametrize("name", sorted(_HAND))
-def test_commander_carries_the_keywords_too(name):
+def test_commander_reads_the_keywords_on_its_own_timing_too(name):
+    """The owner's decision 94 ("own timing, carried worth"): each measured
+    keyword's rent rides on Commander's own cast timing with limited's worth per
+    cast, as the kind's rent does: the same sources, each moved inside the
+    census's bounds (0.79 to 0.90 of limited's on these seven)."""
     card = test_card(name)
-    assert presence(card, COMMANDER).sources == presence(card, LIMITED).sources
+    limited = presence(card, LIMITED).sources
+    commander = presence(card, COMMANDER).sources
+    assert set(commander) == set(limited)
+    for source, value in limited.items():
+        assert 0.5 < commander[source] / value < 0.95, source
 
 
 def test_a_first_strike_cell_with_no_rate_offered_reads_the_cautious_end():

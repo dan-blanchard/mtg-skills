@@ -39,9 +39,14 @@ in ``w``: the rent is solved with the stay ``s`` alone (the file's README).
 GROSS of the creature's other text (the owner's decision 4); an association,
 deck and pilot held (never a cause); measured on limited. On a board this
 number's inputs file does not mark measured (:func:`has_measured_stay`: Brawl
-and Commander today) the value is the measured board's, marked ``carried``
-(the owner's decision of 2026-12-15, "Carry each body's total"); a body stay
-measured there, written into the file, switches its own reading on. Its parts
+and Commander today) a body reads the board's OWN cast timing (``Board.arrival``
+and its reach: the share of seen copies cast on each own turn) and the measured
+board's WORTH of each cast (its stay per copy and the chance its game goes on
+from the cast turn), marked ``carried`` (the owner's decision 94 of 2026-12-19,
+"own timing, carried worth", his decision 14 as haste already reads it; it
+replaces "Carry each body's total" of 2026-12-15; :func:`profiles`); the
+per-turn rents on that board's own survival curve stay declined, and a body
+stay measured there, written into the file, switches its own reading on. Its parts
 by the status of the rate cell each turn reads (:attr:`Presence.parts`: held,
 thin, stated, and the stated tail past turn 12) are kept apart.
 
@@ -70,13 +75,12 @@ from mtg_utils._analysis.links.creature_body import (
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     LIMITED,
-    Again,
     Board,
     arrival_class,
+    arrival_profiles,
     body_presence_input,
-    cast_again,
+    from_turn,
     printed_value,
-    turn_weights,
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACKS_ALWAYS,
@@ -95,6 +99,12 @@ SIDES = ("yours", "theirs")
 _MEASURED = "measured"
 #: The mark of a body that can't block and keeps its presence (fix round 2).
 CANT_BLOCK_MARK = "can't block: its blocking loss unread"
+#: The mark of a body read on a board this number does not measure (the
+#: owner's decision 94, "own timing, carried worth"; :func:`profiles`).
+CARRIED_WORTH_MARK = (
+    "own timing, carried worth: the measured board's worth per cast on this"
+    " board's own arrival"
+)
 
 #: The printed keywords the measurement has a column for (body slice 2; the
 #: follow-up's model L), folded (``reads.normalised_keyword_name``) -> the
@@ -259,8 +269,8 @@ def has_measured_stay(board: Board) -> bool:
     is this file's, not ``Board.stay_by_copy``, which other families own, so a
     stay per copy measured on Commander for another number does not bring back
     the per-turn rents the owner declined). A board measured here reads a body
-    on its own arrival and stay; any other carries the measured board's total
-    (:func:`read_on`)."""
+    on its own arrival and stay; any other reads its own arrival and the
+    measured board's worth per cast (:func:`profiles`)."""
     return board_status(board) == _MEASURED
 
 
@@ -273,20 +283,14 @@ def measured_board() -> Board:
 
 
 def read_on(board: Board) -> Board:
-    """The board a body's presence is computed on: ``board`` itself where this
-    number's inputs measure bodies on it (:func:`has_measured_stay`); else the
-    measured
-    board, so a body carries its whole measured total there (the owner's
-    decision of 2026-12-15, "Carry each body's total": on Brawl and Commander
-    a body is worth what it is worth on limited, computed on limited's arrival
-    and stay per copy, never on another board's one survival curve). A second
-    cast's board (``impact.Again``, the owner's decision 83) carries the measured
-    board's second cast: its timing moves with it."""
-    if has_measured_stay(board):
-        return board
-    if isinstance(board.arrival, Again):
-        return cast_again(measured_board(), board.arrival.cost)
-    return measured_board()
+    """The board a body's WORTH per cast is read on: ``board`` itself where
+    this number's inputs measure bodies on it (:func:`has_measured_stay`); else
+    the measured board, whose stay per copy, chance the game goes on and one
+    condition value a body carries (the owner's decision 94, "own timing,
+    carried worth": never another board's one survival curve). The timing is
+    always ``board``'s own (:func:`profiles`), a second cast's (``impact.Again``,
+    the owner's decision 83) included."""
+    return board if has_measured_stay(board) else measured_board()
 
 
 @dataclass(frozen=True)
@@ -616,11 +620,51 @@ def _arrival_attack(
     )
 
 
+def profiles(
+    card: dict, board: Board
+) -> tuple[tuple[int, tuple[tuple[int, float], ...]], ...]:
+    """The copy's weights by own turn kept apart by the own turn it is cast on
+    (the owner's decision 94, "own timing, carried worth"): on a board this
+    number measures, :func:`impact.arrival_profiles` with the creature stay; on
+    another, the board's OWN timing (``arrived(c)``: the share of seen copies
+    cast on own turn ``c``, ``Board.arrival`` times the board's reach) and
+    :func:`read_on`'s worth of a cast on ``c``: own turn ``t`` weighs
+    ``arrived(c) x reach_on(t) / reach_on(c) x`` the share still out ``t - c``
+    turns on (``impact.from_turn`` on that board). A cast turn the measured
+    board's games never reach is read as nothing."""
+    on = read_on(board)
+    mana_value = printed_value(card)
+    if on is board:
+        return arrival_profiles(mana_value, board, "creature")
+    return tuple(
+        (
+            cast,
+            from_turn(
+                cast,
+                on,
+                "creature",
+                0,
+                mana_value,
+                share * board.reaches[cast] / on.reaches[cast],
+            ),
+        )
+        for cast, share in board.arrival.turns(
+            mana_value, board.reaches, arrival_class("creature")
+        )
+        if cast < len(on.reaches) and on.reaches[cast] > 0
+    )
+
+
 def weights(card: dict, board: Board) -> tuple[tuple[int, float], ...]:
     """``w(t)``: each own turn the copy can be out and its chance to be out at
-    that turn's end (:func:`impact.turn_weights` at the card's mana value with
-    the creature stay; the share of games that reach the turn is in it, once)."""
-    return turn_weights(printed_value(card), board, "creature")
+    that turn's end, :func:`profiles` summed by turn (on a measured board
+    :func:`impact.turn_weights` at the card's mana value with the creature stay;
+    the share of games that reach the turn is in it, once)."""
+    out: dict[int, float] = {}
+    for _cast, profile in profiles(card, board):
+        for turn, weight in profile:
+            out[turn] = out.get(turn, 0.0) + weight
+    return tuple(sorted(out.items()))
 
 
 def presence(
@@ -631,8 +675,9 @@ def presence(
     turns_out: Sequence[tuple[int, float]] | None = None,
 ) -> Presence:
     """The body presence of a printed creature card on ``board``: the sum over
-    own turns of its kind's rent times the copy's chance of being out, both
-    read on :func:`read_on`'s board (``side`` ``yours``: your own copy;
+    own turns of its kind's rent times the copy's chance of being out
+    (:func:`weights`: ``board``'s own timing, :func:`read_on`'s worth per cast;
+    ``side`` ``yours``: your own copy;
     ``theirs``: an opponent's, the rate of one FEWER, read by nothing); the
     status is ``board``'s own (``carried`` where the rates were not
     measured). ``turns_out``: the copy's weights by own turn in place of
@@ -656,7 +701,7 @@ def presence(
     held_share = 0 if held else (1 - on.conditional) if sometimes else 1
     parts: dict[str, float] = {}
     sources: dict[str, float] = {KIND_SOURCE: 0}
-    for turn, weight in weights(card, on) if turns_out is None else turns_out:
+    for turn, weight in weights(card, board) if turns_out is None else turns_out:
         part = rate_status(side, kind, turn)
         share = rent(side, kind, turn) * weight
         parts[part] = parts.get(part, 0) + share
@@ -682,8 +727,8 @@ def presence(
         marks.append(DASH_MARK)
     if out_of_population(body):
         marks.append("carried size")
-    if read_on(board) is not board:
-        marks.append("carried total")
+    if on is not board:
+        marks.append(CARRIED_WORTH_MARK)
     if body.cant_block:
         marks.append(CANT_BLOCK_MARK)
     return Presence(

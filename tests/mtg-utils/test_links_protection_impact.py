@@ -53,12 +53,14 @@ def test_an_indestructible_creature_keeps_its_destroyed_and_combat_departures():
     combat not stopped 0.6435, the split read as the part 2.4286; the redirected
     part on a pooled spread -0.4109. Its "This spell can't be countered" adds
     p_c(creature, 3-4) 0.0123812 x its body's 5.3865 = 0.0667 to the points (slice
-    P4; ``p4-ward/plan/hand.txt``): 2.3107 + 0.0667 = 2.3774."""
+    P4; ``p4-ward/plan/hand.txt``): 2.3107 + 0.0667 = 2.3774. Brawl and Commander
+    read their own cast timing and limited's worth per cast (the owner's decision 94,
+    ``body_presence.profiles``): the kept stay and its stops move with the arrival."""
     card = test_card("Toski, Bearer of Secrets")
     hand = {
         LIMITED: (2.3774, 0.1179, -0.5032, 0.3561, pi.MEASURED),
-        BRAWL: (2.3774, 0.1179, -0.3911, 0.3561, pi.CARRIED),
-        COMMANDER: (2.3774, 0.1179, -0.4697, 0.3561, pi.CARRIED),
+        BRAWL: (1.9815, 0.1003, -0.3199, 0.2881, pi.CARRIED),
+        COMMANDER: (1.9560, 0.0984, -0.3761, 0.2898, pi.CARRIED),
     }
     for board, (yours, split, redirected, stops, status) in hand.items():
         got = pi.protected(card, board)
@@ -80,12 +82,17 @@ def test_a_hexproof_creature_keeps_its_aimed_departures():
     spell can't be countered" adds p_c(creature, 5+) 0.0150683 x its body's 9.1413
     = 0.1377 (slice P4): 1.8504 + 0.1377 = 1.9881."""
     card = test_card("Carnage Tyrant")
-    for board, redirected in ((LIMITED, -1.7306), (COMMANDER, -1.6393)):
+    hand = (
+        (LIMITED, 1.9881, 0.1763, -1.7306, 0.1188),
+        # Commander's own cast timing, limited's worth per cast (decision 94)
+        (COMMANDER, 1.7870, 0.1584, -1.4792, 0.1063),
+    )
+    for board, yours, split, redirected, stops in hand:
         got = pi.protected(card, board)
-        assert _between(got.yours, 1.9881)
-        assert _between(got.split, 0.1763)
+        assert _between(got.yours, yours)
+        assert _between(got.split, split)
         assert _between(got.redirected, redirected)
-        assert _between(got.stops, 0.1188)
+        assert _between(got.stops, stops)
         assert pi.COMBAT_READ not in got.marks
 
 
@@ -299,11 +306,17 @@ def test_a_ward_two_creature_stops_that_share_of_its_aimed_departures():
     (``p4-ward/plan/hand.txt``). The tax: the answers stopped over 0.024 times
     2.29 mana. Excluded: ward 1's share 0.2185, ward 3's 0.1874, hexproof 2.8526."""
     card = test_card("Roaming Throne")
-    for board in (LIMITED, BRAWL, COMMANDER):
+    hand = (
+        (LIMITED, 0.061292, 0.003781, 0.360757),
+        # each board's own cast timing, limited's worth per cast (decision 94)
+        (BRAWL, 0.049603, 0.002949, 0.281390),
+        (COMMANDER, 0.049159, 0.003007, 0.286919),
+    )
+    for board, yours, stops, tax in hand:
         got = pi.protected(card, board)
-        assert _between(got.yours, 0.061292)
-        assert _between(got.stops, 0.003781)
-        assert _between(got.tax, 0.360757)
+        assert _between(got.yours, yours)
+        assert _between(got.stops, stops)
+        assert _between(got.tax, tax)
         assert got.status == pi.STATED
         assert dict(got.inputs)[pi.WARD_SHARE] == pi.STATED
         assert not any(m.startswith("thin:") for m in got.marks)

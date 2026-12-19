@@ -455,7 +455,11 @@ def test_an_indestructible_creature_reads_its_kept_stay_by_part():
     """Toski, Bearer of Secrets (slice P1): the kept stay's points, measured on
     limited and carried on Commander, the split and the redirected answer apart
     (stated), the answers stopped in their own unit."""
-    for board, status in ((LIMITED, "measured"), (COMMANDER, "carried")):
+    # Commander: its own cast timing, limited's worth per cast (decision 94)
+    for board, status, yours in (
+        (LIMITED, "measured", 2.3774),
+        (COMMANDER, "carried", 1.9560),
+    ):
         parts = _parts(_family(_read("Toski, Bearer of Secrets", board), "protection"))
         # its "can't be countered" (slice P4): its kept points in "yours" (2.3107 +
         # 0.0667), its card draw's kept part beside in cards
@@ -466,7 +470,7 @@ def test_an_indestructible_creature_reads_its_kept_stay_by_part():
             "answers stopped",
             "kept from a counter: draw: yours",
         }
-        assert 2.3774 * 0.99 < parts["yours"].value < 2.3774 * 1.01
+        assert yours * 0.99 < parts["yours"].value < yours * 1.01
         assert parts["yours"].status == parts["answers stopped"].status == status
         assert parts["split"].status == parts["redirected"].status == "stated"
         assert parts["redirected"].value < 0

@@ -128,7 +128,8 @@ HAND = [
      0.763188, 0.005),
     ("Chemister's Insight", "limited", "jumpstart", "card draw: yours", fm.CARDS, 1.170649, 0.005),
     ("Woe Strider", "limited", "escape", "creature body: yours", fm.WIN_POINTS, 8.056380, 0.005),
-    ("Woe Strider", "brawl", "escape", "creature body: yours", fm.WIN_POINTS, 8.056380, 0.005),
+    # Brawl's own second-cast timing, limited's worth per cast (decision 94)
+    ("Woe Strider", "brawl", "escape", "creature body: yours", fm.WIN_POINTS, 6.406276, 0.005),
     ("Ephemerate", "limited", "rebound", "removal: yours: re-entered", fm.BLINKS, 0.675654,
      0.005),
     ("Whispers of the Muse", "limited", "buyback", "card draw: yours", fm.CARDS, 0.627912, 0.005),
@@ -136,7 +137,7 @@ HAND = [
      0.005),
     ("Haliya, Guided by Light", "limited", "warp", "creature body: yours", fm.WIN_POINTS, 8.412211,
      0.005),
-    ("Haliya, Guided by Light", "commander", "warp", "creature body: yours", fm.WIN_POINTS, 8.412211,
+    ("Haliya, Guided by Light", "commander", "warp", "creature body: yours", fm.WIN_POINTS, 7.194935,
      0.005),
 ]  # fmt: skip
 
@@ -147,24 +148,18 @@ def test_the_card_s_own_numbers_again(name, board, kind, part, unit, hand, tol):
     assert _between(got, hand, tol)
 
 
-def test_a_body_s_second_stay_is_carried_from_limited_s_second_cast():
-    """The body's presence is limited's total on Brawl (``body_presence.read_on``):
-    its second cast's is limited's second cast's, never its first cast's."""
-    first = bp.presence(testkit.test_card("Woe Strider"), BRAWL).value
-    again = _part(
-        "Woe Strider",
-        BRAWL,
-        "second cast (escape): creature body: yours",
-        fm.WIN_POINTS,
-    )
-    assert again == pytest.approx(
-        _part(
-            "Woe Strider",
-            LIMITED,
-            "second cast (escape): creature body: yours",
-            fm.WIN_POINTS,
-        )
-    )
+def test_a_body_s_second_cast_reads_the_board_s_own_second_cast_timing():
+    """The owner's decision 94 ("own timing, carried worth"): on Brawl a body's
+    second cast reads Brawl's own second-cast timing (``impact.cast_again`` on
+    Brawl) and limited's worth per cast, never limited's second cast's timing,
+    and never its first cast's."""
+    card = testkit.test_card("Woe Strider")
+    first = bp.presence(card, BRAWL).value
+    part = "second cast (escape): creature body: yours"
+    again = _part("Woe Strider", BRAWL, part, fm.WIN_POINTS)
+    cost = ct.second_cast(card, im.printed_value(card)).cost
+    assert again == pytest.approx(bp.presence(card, im.cast_again(BRAWL, cost)).value)
+    assert again != pytest.approx(_part("Woe Strider", LIMITED, part, fm.WIN_POINTS))
     assert again < first
 
 
@@ -255,7 +250,6 @@ def test_nothing_reads_the_number():
         for p in root.rglob("*.py")
     }
     assert sorted(k for k, t in texts.items() if "cast_again(" in t) == [
-        "_analysis/links/body_presence.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
     ]

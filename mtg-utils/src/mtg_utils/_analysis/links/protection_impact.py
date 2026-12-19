@@ -27,9 +27,10 @@ are never stopped. The row of a TOKEN's departure with no candidate is left out 
 the cell (a card is never a token).
 
 THE STAY (the design's 2.1): a copy cast on own turn ``a`` is still out ``k`` own
-turns later with share ``S(k)`` (``impact.arrival_profiles`` on the body family's
-board, ``body_presence.read_on``: the stay per copy by mana value and cast turn,
-conditional on the game going on; the game's length is in the board's reach). Its
+turns later with share ``S(k)`` (``body_presence.profiles``: the board's own cast
+timing and the body family's worth board's, ``body_presence.read_on``, stay per
+copy by mana value and cast turn, conditional on the game going on; the game's
+length is in that board's reach). Its
 step leave rate is ``h_k = 1 - S(k)/S(k-1)`` (none where the table rises). The
 protected stay keeps the stopped share of each step's departures:
 
@@ -159,8 +160,6 @@ from mtg_utils._analysis.links.cost_impact import _measured as _cast_rates
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     Board,
-    arrival_profiles,
-    printed_value,
     stays_as,
 )
 from mtg_utils._analysis.links.life_impact import chance, input_status
@@ -637,7 +636,7 @@ def kept_stay(card: dict, board: Board, phi: Sequence[float]) -> _Stay:
     base: dict[int, float] = {}
     kept: dict[int, float] = {}
     stops = 0.0
-    for cast, profile in arrival_profiles(printed_value(card), on, "creature"):
+    for cast, profile in bp.profiles(card, board):
         before: float | None = None
         held = 0.0
         for turn, weight in profile:

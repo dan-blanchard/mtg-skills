@@ -52,8 +52,9 @@ HAND = {
     ("Q1.3", "brawl"): 0.267211,
     ("Q1.3", "commander"): 0.261056,
     ("Q1.4", "limited"): 0.828879,
-    ("Q1.4", "brawl"): 0.828879,
-    ("Q1.4", "commander"): 0.828879,
+    # each board's own cast timing, limited's worth per cast (decision 94)
+    ("Q1.4", "brawl"): 0.746685,
+    ("Q1.4", "commander"): 0.677037,
     ("Q1.5", "limited"): 2.026095,
     ("Q1.5", "brawl"): 1.756363,
     ("Q1.5", "commander"): 2.085500,
