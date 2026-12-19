@@ -148,6 +148,10 @@ keyword's own counter, never fuel (backlog: a test card for `RULED_COUNTERS`).
    card, not only the found one; in play it reaches Crop Rotation and Elvish Reclaimer, both
    true zeros (the same verification).
 
+9. KEYS: the prismatic rider (decision 71), filed N8 by the parked conjures' slice an hour before
+   this one, is **N17** from this merge on (`NO_VALUE_CLAUSES`); N8 to N16 are this batch's kinds.
+   A coverage dump made before this merge names the rider N8.
+
 ### Merged (DATE)
 
 (left for the merger)
