@@ -40,6 +40,11 @@ import re
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links.impact import _CONDITION_WORDS, _figure
+from mtg_utils._card_ir.crosswalk.reads import (
+    COND_COUNTER_CAP,
+    COND_CREATURE_TYPE,
+    COND_THRESHOLD,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -52,6 +57,13 @@ LIFTED = "lifted"
 BOOST = "boost"
 PROTECTION = "protection"
 MANA = "mana"
+#: The words a link read at the one condition value would NOT be given (G291.6 and
+#: .7): its condition names a creature subtype (the narrowed share of decision 77,
+#: a later row's), or a count of yours at or above the table's bar.
+TYPE_MATCH = "a type match in the condition: the narrowed share's, a later row"
+HIGH_THRESHOLD = "a high threshold: unread"
+#: The ``out`` block's row for the bar (``{"value": N, "why": ...}``).
+_BAR = "threshold_at_least"
 #: A trigger's gate for a clause phase parked in it (``reads.trigger_gates``).
 _RESIDUE = "residue"
 #: The amounts a reading carries, each multiplied by the factor.
@@ -93,8 +105,37 @@ def condition_tags(link: object) -> frozenset[str]:
     )
 
 
-def admits(link: object) -> bool:
-    """Whether the link's condition is one the quick pass reads (the module's IN)."""
+def _reads(link: object) -> tuple[tuple[str, int], ...]:
+    return tuple(getattr(link, "condition_reads", ()))
+
+
+def _high(link: object) -> bool:
+    """Whether a count of yours in the link's condition reaches the table's bar."""
+    bar = int(table()["out"][_BAR]["value"])
+    return any(name == COND_THRESHOLD and n >= bar for name, n in _reads(link))
+
+
+def _out_kinds(link: object) -> frozenset[str]:
+    """The OUT kinds of the link's condition: its signature's tags and its typed
+    reads (``reads.condition_reads``) the ``out`` block names, the bar's row
+    among them for a high count and a cap only on a counter placement."""
+    out = {k for k, why in table()["out"].items() if isinstance(why, str)}
+    kinds = set(condition_tags(link) & out)
+    for name, _n in _reads(link):
+        if name == COND_COUNTER_CAP and getattr(link, "held", "") != "counter":
+            continue
+        if name in out:
+            kinds.add(name)
+    if _high(link):
+        kinds.add(_BAR)
+    return frozenset(kinds)
+
+
+def admits(link: object, *, ignore: frozenset[str] = frozenset()) -> bool:
+    """Whether the link's condition is one the quick pass reads (the module's IN):
+    not parked, not another's choice, not weighed as an arm, and none of the
+    :func:`_out_kinds` (``ignore`` leaves kinds out of that, for
+    :func:`out_word`)."""
     if (
         getattr(link, "parked", False)
         or getattr(link, "opponent_decides", False)
@@ -103,7 +144,24 @@ def admits(link: object) -> bool:
         or _RESIDUE in getattr(link, "gates", ())
     ):
         return False
-    return not condition_tags(link) & frozenset(table()["out"])
+    return not _out_kinds(link) - ignore
+
+
+def out_word(family: str, word: str, *links: object) -> str:
+    """The word a link a row reads keeps when the row does not: ``word``, but the
+    type-match word where the condition names a creature subtype and the
+    high-threshold word where it reaches the bar (G291.6, .7), when nothing else
+    keeps it out; ``word`` for any other word or kind."""
+    if (family, word) not in _rows():
+        return word
+    ignore = frozenset({COND_CREATURE_TYPE, _BAR})
+    if not all(admits(link, ignore=ignore) for link in links):
+        return word
+    if any(COND_CREATURE_TYPE in _out_kinds(link) for link in links):
+        return TYPE_MATCH
+    if any(_high(link) for link in links):
+        return HIGH_THRESHOLD
+    return word
 
 
 def row_for(family: str, word: str, *links: object) -> Mapping[str, Any] | None:
@@ -161,14 +219,17 @@ def reread[P, Q](
 
 __all__ = [
     "BOOST",
+    "HIGH_THRESHOLD",
     "LIFTED",
     "MANA",
     "PROTECTION",
     "QUICK",
+    "TYPE_MATCH",
     "admits",
     "condition_tags",
     "factor",
     "lifted",
+    "out_word",
     "quick",
     "reread",
     "row_for",

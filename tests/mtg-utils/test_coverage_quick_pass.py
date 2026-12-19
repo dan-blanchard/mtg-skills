@@ -8,6 +8,8 @@ number of any family moves."""
 from __future__ import annotations
 
 import ast
+import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -112,6 +114,10 @@ QUICK_READERS = frozenset(
         "cost_impact.py",
         "mana_impact.py",
         "noncreature_impact.py",
+        # the three status orders G291.9 brought to the rank (blink, mill, tap)
+        "blink_impact.py",
+        "mill_impact.py",
+        "tap_impact.py",
     }
 )
 
@@ -482,20 +488,106 @@ def test_two_links_listed_elsewhere_keep_both():
     assert ac._sorted_out([a, b, other], rules) == [other]
 
 
-def test_every_status_order_agrees_with_the_rank():
-    """G281.6: the per-number status orders place QUICK worst, as ``families.RANK``."""
-    from mtg_utils._analysis.links import cost_impact, mana_impact, mana_use
+#: every module-level name under ``_analysis/links/`` that ranks statuses: the sites
+#: that rank QUICK worst (each pinned below) and the sites left alone with their reason
+_RANKING_NAMES = re.compile(
+    r"^_?(ORDER|RANK|WORST|worst\w*|worse|weakest|rank|status)$|^_[A-Z_]*(ORDER|RANK)$"
+)
+#: the sites left as they are, each with the slice that changes it
+LEFT_ALONE = {
+    ("arrivals_impact", "_ORDER"): "the arrivals batch (Q4) adds QUICK to it (G291.9)",
+    ("arrivals_impact", "_worst"): "the arrivals batch (Q4) adds QUICK to it (G291.9)",
+    ("boosts", "_worst_how"): "ranks amount kinds (fixed, counted, x), never a status",
+    ("noncreature_impact", "_status"): "folds _worse over statuses (pinned there)",
+    ("cost_impact", "_rank"): "ranks by _ORDER (pinned through _weakest)",
+}
+
+
+def _ranking_sites() -> set[tuple[str, str]]:
+    found = set()
+    for path in sorted(Path(ac.__file__).parent.glob("*.py")):
+        for node in ast.parse(path.read_text()).body:
+            names = (
+                [node.name]
+                if isinstance(node, ast.FunctionDef)
+                else [
+                    t.id
+                    for t in getattr(node, "targets", [])
+                    if isinstance(t, ast.Name)
+                ]
+                + ([node.target.id] if isinstance(node, ast.AnnAssign) else [])
+            )
+            found |= {(path.stem, n) for n in names if _RANKING_NAMES.match(n)}
+    return found
+
+
+def _status_sites():
+    """(module, name) -> a callable taking a list of statuses, giving the worst."""
+    from mtg_utils._analysis.links import (
+        blink_impact,
+        mana_impact,
+        mill_impact,
+        tap_impact,
+    )
     from mtg_utils._analysis.links import noncreature_impact as nc
 
+    return {
+        ("families", "worst_status"): families.worst_status,
+        ("ability_classes", "_worst"): ac._worst,
+        ("blink_impact", "_worst"): blink_impact._worst,
+        ("mill_impact", "_worst"): mill_impact._worst,
+        ("tap_impact", "_worst"): tap_impact._worst,
+        ("mana_impact", "_worse"): lambda pair: mana_impact._worse(*pair),
+        ("noncreature_impact", "_worse"): lambda pair: nc._worse(*pair),
+        ("mana_use", "_worst"): lambda pair: mu._worst(set(pair)),
+        ("cost_impact", "_weakest"): ci._weakest,
+    }
+
+
+#: the numbers whose own statuses are measured and stated only (no carried)
+OWN_STATUSES = {"blink_impact", "mill_impact", "tap_impact"}
+
+
+#: the constants a site above reads, pinned through it
+CONSTANT_SITES = {
+    ("families", "RANK"),
+    ("ability_classes", "WORST"),
+    ("mana_use", "_RANK"),
+    ("cost_impact", "_ORDER"),
+    ("noncreature_impact", "_RANK"),
+}
+
+
+def test_every_status_order_agrees_with_the_rank():
+    """G281.6 and G291.9: every status order under ``_analysis/links/`` places QUICK
+    worst, as ``families.RANK``; a site not pinned here (and not left alone with its
+    reason) fails the discovery below."""
     ranked = sorted(families.RANK, key=families.RANK.get)
-    for lo, hi in [(a, b) for i, a in enumerate(ranked) for b in ranked[i + 1 :]]:
-        for pair in ((lo, hi), (hi, lo)):
-            assert mana_impact._worse(*pair) == hi
-            assert nc._worse(*pair) == hi
-            assert mana_use._worst(set(pair)) == hi
-            assert cost_impact._weakest(pair) == hi
-    for mod in (cost_impact, mana_impact, mana_use, nc):
+    sites = _status_sites()
+    # the three numbers whose own statuses are measured and stated only
+    own_statuses = {"measured", "stated", families.QUICK}
+    for site, worst in sites.items():
+        kinds = own_statuses if site[0] in OWN_STATUSES else set(ranked)
+        for lo, hi in [(a, b) for i, a in enumerate(ranked) for b in ranked[i + 1 :]]:
+            if {lo, hi} <= kinds:
+                for pair in ((lo, hi), (hi, lo)):
+                    assert worst(list(pair)) == hi, (site, pair)
+    from mtg_utils._analysis.links import mana_impact, mana_use
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    for mod in (
+        ci,
+        mana_impact,
+        mana_use,
+        nc,
+        sys.modules["mtg_utils._analysis.links.blink_impact"],
+    ):
         assert mod.QUICK == families.QUICK
+
+
+def test_no_status_order_under_the_links_escapes_the_pin():
+    pinned = {*_status_sites(), *CONSTANT_SITES, *LEFT_ALONE}
+    assert _ranking_sites() <= pinned, sorted(_ranking_sites() - pinned)
 
 
 def test_a_counter_with_a_rule_of_its_own_is_never_a_card_s_fuel():

@@ -546,7 +546,12 @@ def link_ability_boost(
         return (
             got
             if got is not None
-            else bi.Part(ABILITY, link.unit, link.ability, word=word)
+            else bi.Part(
+                ABILITY,
+                link.unit,
+                link.ability,
+                word=qp.out_word(qp.BOOST, word, link, *_held(card, link)),
+            )
         )
     if lifted:
         link = _lift(link)

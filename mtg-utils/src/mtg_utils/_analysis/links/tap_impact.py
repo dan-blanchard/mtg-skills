@@ -375,10 +375,15 @@ class Tapped:
     left: tuple[tuple[str, str], ...] = ()
 
 
+#: The quick pass's status (``families.RANK``): ranked worst of all.
+QUICK = "quick pass"
+
+
 def _worst(statuses: Iterable[str]) -> str:
     got = set(statuses)
-    if STATED in got:
-        return STATED
+    for worse in (QUICK, STATED):
+        if worse in got:
+            return worse
     return MEASURED if got else ""
 
 

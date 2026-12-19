@@ -21094,3 +21094,145 @@ _KEYWORD_COUNTERS: dict[str, str] = {
 }
 #: The keyword counter kinds by their squashed spelling (``firststrike``).
 KEYWORD_COUNTER_KINDS: frozenset[str] = frozenset(_KEYWORD_COUNTERS)
+
+
+# ── what a condition reads (the quick pass's IN / OUT kinds) ────────────────────
+
+#: A condition read: a source met only in another zone ("as long as this card is
+#: in your graveyard", CR 113.6b).
+COND_OTHER_ZONE = "source_in_other_zone"
+#: A condition on an opponent's state (their poison, life, graveyard, board, the
+#: count of players).
+COND_OPPONENT = "opponent_state"
+#: A condition on a keyword of a card exiled with the source.
+COND_EXILED_KEYWORD = "exiled_with_keyword"
+#: A condition whose filter names a CREATURE subtype (CR 205.3m).
+COND_CREATURE_TYPE = "creature_subtype"
+#: A count (or a counter minimum) of yours compared with a printed number it
+#: must reach: the read's number is that printed number.
+COND_THRESHOLD = "threshold"
+#: A cap on counters ("fewer than N counters on it"): the number is the cap.
+COND_COUNTER_CAP = "counter_cap"
+#: The quantities that count players, whoever's.
+_PLAYER_COUNTS: frozenset[str] = frozenset(
+    {"PlayerCount", "OpponentSpellsCastSinceLastTurn"}
+)
+#: The comparators that reach UP to a printed number, with the number on the right
+#: (``count >= 7``) and on the left (``7 <= count``).
+_REACHES_UP_LHS: frozenset[str] = frozenset({"GE", "GT", "EQ"})
+_REACHES_UP_RHS: frozenset[str] = frozenset({"LE", "LT", "EQ"})
+
+
+def _operand_qty(side: object) -> object | None:
+    """The quantity a comparison's side reads (``Ref``'s), ``None`` for a fixed
+    number or a side that is no quantity."""
+    if tag_of(side) == "Ref":
+        return getattr(side, "qty", None)
+    return None
+
+
+def _operand_fixed(side: object) -> int | None:
+    if tag_of(side) == "Fixed":
+        value = getattr(side, "value", None)
+        return value if isinstance(value, int) else None
+    return None
+
+
+def _qty_on_opponents(qty: object) -> bool:
+    """Whether a quantity counts or reads an opponent's (their life, graveyard,
+    permanents) or the players themselves."""
+    if qty is None:
+        return False
+    if tag_of(qty) in _PLAYER_COUNTS or quantity_scope(qty) == "opponents":
+        return True
+    player = getattr(qty, "player", MISSING)
+    return _present(player) and controller_side(tag_of(player)) == "opponents"
+
+
+def _bound(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
+    out: set[tuple[str, int]] = set()
+    tag = tag_of(leaf)
+    if tag == "SourceInZone" and not negated:
+        if getattr(leaf, "zone", None) != "Battlefield":
+            out.add((COND_OTHER_ZONE, 0))
+    elif tag == "OpponentPoisonAtLeast":
+        out.add((COND_OPPONENT, 0))
+    elif tag == "IsPresent":
+        if filter_controller_side(getattr(leaf, "filter", None)) == "opponents":
+            out.add((COND_OPPONENT, 0))
+    elif tag in ("QuantityComparison", "QuantityCheck"):
+        lhs, rhs = getattr(leaf, "lhs", None), getattr(leaf, "rhs", None)
+        if _qty_on_opponents(_operand_qty(lhs)) or _qty_on_opponents(_operand_qty(rhs)):
+            out.add((COND_OPPONENT, 0))
+        else:
+            comparator = getattr(leaf, "comparator", None)
+            fixed_rhs, fixed_lhs = _operand_fixed(rhs), _operand_fixed(lhs)
+            if fixed_rhs is not None and comparator in _REACHES_UP_LHS:
+                out.add((COND_THRESHOLD, fixed_rhs))
+            elif fixed_lhs is not None and comparator in _REACHES_UP_RHS:
+                out.add((COND_THRESHOLD, fixed_lhs))
+    elif tag == "HasCounters":
+        minimum, maximum = (
+            _bound(getattr(leaf, "minimum", None)),
+            _bound(getattr(leaf, "maximum", None)),
+        )
+        if minimum:
+            out.add((COND_THRESHOLD, minimum))
+        if maximum is not None:
+            out.add((COND_COUNTER_CAP, maximum))
+    return out
+
+
+def _condition_leaf_reads(cond: object, *, negated: bool) -> set[tuple[str, int]]:
+    while isinstance(cond, MirrorVariant):
+        cond = cond.inner
+    tag = tag_of(cond)
+    if tag == "Not":
+        return _condition_leaf_reads(getattr(cond, "condition", None), negated=True)
+    if tag in ("And", "Or"):
+        parts = [
+            _condition_leaf_reads(p, negated=negated)
+            for p in list_field(cond, "conditions")
+        ]
+        out: set[tuple[str, int]] = set().union(*parts) if parts else set()
+        # an easy arm makes an Or easy: a threshold counts only where every arm has one
+        if tag == "Or" and not all(
+            any(n == COND_THRESHOLD for n, _v in p) for p in parts
+        ):
+            out = {r for r in out if r[0] != COND_THRESHOLD}
+        return out
+    if tag == "ConditionInstead":
+        return _condition_leaf_reads(getattr(cond, "inner", None), negated=negated)
+    if cond is None or cond is MISSING:
+        return set()
+    return _leaf_reads(cond, negated=negated)
+
+
+def condition_reads(cond: object) -> tuple[tuple[str, int], ...]:
+    """What a condition of a card's text reads, as (kind, number) pairs read off
+    the typed tree: the source in another zone (:data:`COND_OTHER_ZONE`), an
+    opponent's state (:data:`COND_OPPONENT`: their poison, a quantity read on
+    them or on the players, a presence filter an opponent controls), a keyword of
+    a card exiled with the source (:data:`COND_EXILED_KEYWORD`), a creature
+    subtype in any filter (:data:`COND_CREATURE_TYPE`), a count of yours that
+    must reach a printed number (:data:`COND_THRESHOLD`, its number) and a cap on
+    counters (:data:`COND_COUNTER_CAP`). Sorted; empty for none."""
+    out = _condition_leaf_reads(cond, negated=False)
+    exiled = keyword = False
+    for node in iter_typed_nodes(cond):
+        tag = tag_of(node)
+        if tag == "Typed" and CREATURE_TYPES.intersection(
+            w.lower() for w in filter_subtypes(node)
+        ):
+            out.add((COND_CREATURE_TYPE, 0))
+        elif tag == "ExiledBySource":
+            exiled = True
+        elif tag == "WithKeyword":
+            keyword = True
+    if exiled and keyword:
+        out.add((COND_EXILED_KEYWORD, 0))
+    return tuple(sorted(out))

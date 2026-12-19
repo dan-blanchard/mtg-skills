@@ -88,7 +88,9 @@ from mtg_utils._card_ir.crosswalk.protection import (
 )
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
+    condition_reads,
     effect_targets,
+    effect_wrapper_field,
     filter_controller_side,
     iter_typed_nodes,
     memo_on,
@@ -276,6 +278,9 @@ class ProtectionLink:
     #: else phase's condition tag)
     conditional: bool = False
     condition: str = ""
+    #: what the condition reads, off the typed tree (``reads.condition_reads``): the
+    #: quick pass's OUT kinds, as (kind, number)
+    condition_reads: tuple[tuple[str, int], ...] = ()
     #: an activated ability's mana each use, and whether it taps (decision 24
     #: prices it later); ``None`` where nothing is activated
     mana: int | None = None
@@ -353,6 +358,19 @@ def _condition(tree: ConceptTree, unit: AbilityUnit, node: object) -> tuple[bool
     return False, ""
 
 
+def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], ...]:
+    """What the condition gating the protection reads (``reads.condition_reads``):
+    the static's own, the wrapper's or the unit's, the first found."""
+    for cond in (
+        getattr(node, "condition", None),
+        effect_wrapper_field(unit.node, node, "condition"),
+        getattr(unit.node, "condition", None),
+    ):
+        if cond is not None and cond is not MISSING:
+            return condition_reads(cond)
+    return ()
+
+
 def _protects(who: str, filt: object, *, chosen: bool) -> str:
     """What a grant or save reaches, by its filter."""
     if who == "player":
@@ -398,6 +416,7 @@ def _base(
         "repeatable": way.repeatable,
         "conditional": conditional,
         "condition": condition,
+        "condition_reads": _condition_reads(unit, node) if conditional else (),
         "parked": bool(unit_text.parked_clauses(unit)),
         "ability": ability_key(tree, index, unit),
         "unit": f"{tree.name}|{index}",

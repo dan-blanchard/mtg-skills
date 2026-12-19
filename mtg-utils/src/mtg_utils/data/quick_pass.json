@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix1.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -16,7 +16,18 @@
   "WasCast": "met (or, under Not, never met) on the cast the number counts, a cast from the hand: its reading is not the condition value",
   "CastViaEscape": "never met on the cast the number counts (an escape is a cast from the graveyard)",
   "SourceEnteredThisTurn": "true on the card's arrival turn only: a one-turn reading's kind, never a lasting share",
-  "ChosenLabelIs": "met by the card's own choice as it enters (a Siege's mode): read at its best, never at the condition value (terms: met_as_it_enters)"
+  "ChosenLabelIs": "met by the card's own choice as it enters (a Siege's mode): read at its best, never at the condition value (terms: met_as_it_enters)",
+  "source_in_other_zone": "G291.1: met only in another zone (a static working from the graveyard, CR 113.6b): the stay read is the battlefield's",
+  "opponent_state": "G291.2: an opponent's state (their poison, life, graveyard, board, the count of players): the scope of 'your board or the game's state' is yours",
+  "AbilityUseCountThisTurn": "G291.3: a use-count this turn ('the third time'): one arm of a chosen count, never a share of the stay",
+  "exclusive_arm": "G291.3: a static's exclusive 'otherwise' arm: the other arm is weighed against it",
+  "counter_cap": "G291.3: a cap on the card's own counters ('fewer than N'): the lift unbounds the placement",
+  "exiled_with_keyword": "G291.4: a keyword of a card exiled with the source: which card it exiled decides it",
+  "creature_subtype": "G291.6: a creature subtype in the condition's filter: decision 77's narrowed share of the average deck, not 0.7 (the word names it; a later row reads it)",
+  "threshold_at_least": {
+   "value": 7,
+   "why": "the coordinator's stated bar, G291.7: a count of yours against a printed number at or above it (seven enchantments, nine creatures, ten counters, +7 life, a Station of 9 or 12, fifteen types) is read by nothing yet; six lands and a threshold of four stay in"
+  }
  },
  "rows": [
   {
@@ -122,7 +133,7 @@
    "direction": "either",
    "why": "a lasting grant to a group of yours or the creature it is attached to as long as a typed condition holds: the grant reading as if it held; the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'): the board's own figure for 'a condition of a card's own text held', read here for a condition this family does not read yet (decision 80)",
    "decision": "80, 88",
-   "example": "Eater of Virtue"
+   "example": "Bedrock Tortoise"
   },
   {
    "id": "Q1.6",

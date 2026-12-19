@@ -1259,7 +1259,14 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
         # a quick-pass row's reading (``quick_pass``: decision 80), else the word
         got = qp.reread(qp.BOOST, word, link, lambda lk: link_boosted(lk, card, board))
         return (
-            got if got is not None else Part(kind, link.unit, link.ability, word=word)
+            got
+            if got is not None
+            else Part(
+                kind,
+                link.unit,
+                link.ability,
+                word=qp.out_word(qp.BOOST, word, link),
+            )
         )
     if kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB:
         return _mirror(link, card, board, kind)

@@ -127,6 +127,13 @@ RITUAL_BEYOND = "unmeasured: a ritual's third net mana and beyond"
 #: A ritual whose mana a stated condition gates (Cabal Ritual's threshold): the
 #: run's ritual share is of every ritual cast, never of a condition met.
 RITUAL_CONDITION = "unsized: a ritual's mana under a condition: not in the table"
+#: A ritual whose amount is COUNTED (The Last Agni Kai's "add that much {R}") and
+#: whose mana a condition gates: the counted word comes first (G291.5), the lifted
+#: reading of the count is read by no row (it would charge the spell's cost against
+#: a count of 0).
+RITUAL_COUNTED = (
+    "unsized: a ritual's counted amount under a condition: the count is not read"
+)
 #: Mana a permanent or an ability adds once in any shape but a Treasure's own
 #: ability (a trigger, a granted or loyalty ability, a creature that spends
 #: itself, more than one mana, mana asked: Goldspan Dragon's granted "Sacrifice:
@@ -260,7 +267,9 @@ def link_word(link: ManaLink) -> str:
             return ""
         if link.delivery != "spell":
             return ONE_SHOT
-        return RITUAL_CONDITION if link.conditional else ""
+        if link.conditional:
+            return RITUAL_COUNTED if link.counted else RITUAL_CONDITION
+        return ""
     if link.kind == "land" and link.temporary:
         return ONE_TURN
     if (

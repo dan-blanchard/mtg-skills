@@ -1031,6 +1031,8 @@ def link_protected(
         return quick
     word = unsized_word(link, card)
     if word:
+        paired = _paired(_static_of(link) if link.mirrors else link, card)
+        word = qp.out_word(qp.PROTECTION, word, link, *([paired] if paired else []))
         return Part(link.unit, link.ability, link.verb, word=word)
     if link.verb == uk.VERB:
         value, status, word = uk.link_value(link, card, board)

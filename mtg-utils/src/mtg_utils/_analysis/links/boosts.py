@@ -76,6 +76,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     acts_on_a_group,
     at_instant_speed,
     chosen_x_sign,
+    condition_reads,
     counter_keyword,
     counter_kind,
     earthbend_effects,
@@ -311,6 +312,11 @@ class BoostLink:
     #: That condition's signature (``terms.condition_leaf``: ``Not(SourceIsTapped)``),
     #: ``""`` with none: what the quick pass reads of its kind (``quick_pass.admits``).
     condition: str = ""
+    #: What that condition reads, off the typed tree (``reads.condition_reads``:
+    #: another zone, an opponent's state, a creature subtype, a high count, a cap,
+    #: a keyword of an exiled card) and, of a static, its exclusive "otherwise"
+    #: arm (:data:`EXCLUSIVE_ARM`): the quick pass's OUT kinds, as (kind, number).
+    condition_reads: tuple[tuple[str, int], ...] = ()
     #: The mana an activated ability's cost asks each use (an equip's).
     mana_in: int = 0
     #: A clause phase left unparsed (a recovered node): no other fact is read.
@@ -714,6 +720,7 @@ def _static_links(
 ) -> None:
     """A static ability's P/T changes and keyword grants, per arm of its
     ``affected`` filter, and the growth it hands out."""
+    exclusive = _exclusive_arms(tree)
     for sdef in iter_static_defs(unit.node):
         if getattr(sdef, "characteristic_defining", None) is True:
             continue  # a characteristic-defining ability SETS (CR 613.4b)
@@ -725,6 +732,14 @@ def _static_links(
             terms.condition_leaf(getattr(sdef, "condition", None))
             if conditional
             else ""
+        )
+        reads = (
+            (
+                *condition_reads(getattr(sdef, "condition", None)),
+                *(((EXCLUSIVE_ARM, 0),) if condition in exclusive else ()),
+            )
+            if conditional
+            else ()
         )
         affected = getattr(sdef, "affected", None)
         for mod in mods:
@@ -752,6 +767,7 @@ def _static_links(
                         held=held,
                         conditional=conditional,
                         condition=condition,
+                        condition_reads=reads,
                         **whom,
                     )
                 )
@@ -762,6 +778,27 @@ def _static_links(
                     out.append(
                         _granted_link(base, mod, n, whom, conditional=conditional)
                     )
+
+
+#: A static condition that is the other arm of an "otherwise" beside it: one
+#: static's ``X`` and another's ``Not(X)`` (never both met).
+EXCLUSIVE_ARM = "exclusive_arm"
+
+
+def _exclusive_arms(tree: ConceptTree) -> frozenset[str]:
+    """The signatures (``terms.condition_leaf``) of the conditions of the card's
+    statics that another of its statics holds the opposite of."""
+    sigs = {
+        terms.condition_leaf(c)
+        for unit in tree.units
+        for sdef in iter_static_defs(unit.node)
+        if (c := getattr(sdef, "condition", None)) not in (None, MISSING)
+    }
+    return frozenset(
+        s
+        for s in sigs
+        if f"Not({s})" in sigs or (s.startswith("Not(") and s[4:-1] in sigs)
+    )
 
 
 def _arm_whom(tree: ConceptTree, arm: object) -> dict | None:
@@ -920,6 +957,7 @@ def _placement_link(
             enters_with=enters,
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
+            condition_reads=_condition_reads(unit, node),
             **whom,
             **_record_facts(tree, node),
         )
@@ -952,6 +990,17 @@ def _conditional(unit: AbilityUnit, node: object) -> bool:
     return effect_wrapper_field(unit.node, node, "condition") is not None or getattr(
         unit.node, "condition", None
     ) not in (None, MISSING)
+
+
+def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], ...]:
+    """What the same condition reads (``reads.condition_reads``), ``()`` with none."""
+    for cond in (
+        effect_wrapper_field(unit.node, node, "condition"),
+        getattr(unit.node, "condition", None),
+    ):
+        if cond is not None and cond is not MISSING:
+            return condition_reads(cond)
+    return ()
 
 
 def _condition(unit: AbilityUnit, node: object) -> str:
@@ -1002,6 +1051,7 @@ def _pump_link(
             duration=duration,
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
+            condition_reads=_condition_reads(unit, node),
             **whom,
         )
     )
@@ -1054,6 +1104,7 @@ def _generic_links(
                 duration=duration,
                 conditional=_conditional(unit, node),
                 condition=_condition(unit, node),
+                condition_reads=_condition_reads(unit, node),
                 **whom,
             )
         )
@@ -1172,6 +1223,7 @@ def _double_link(
             duration=duration,
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
+            condition_reads=_condition_reads(unit, node),
             **whom,
         )
     )
