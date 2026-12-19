@@ -1,8 +1,11 @@
 """The boost number's inputs file (``data/boost_inputs.json``): written by
 ``~/mtg/tuner-work/cause-graph/impact/boost-number-b2/boost_inputs.py`` (B1's script
 with the static group links' narrowings and the keyword shares added) from the
-creature-mix run (M-B0, re-derived and equal), each source named with its sha256;
-its digest pinned, its re-derived figures read back from the copied cells."""
+creature-mix run (M-B0, re-derived and equal), each source named with its sha256; then
+by ``~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/b7a/boost_inputs.py`` (slice
+B7a), the base file with one block added: the printed narrowings' cells re-cut from
+M-B0's per-id table (``b7a/recut.py``); its digest pinned, its re-derived figures read
+back from the copied cells."""
 
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ def _data() -> dict:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = _PATH.read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "5c9c02b3d95fc048d4472706316e5ae9ae9b3a26e56d4d6115003b6abc32c3de"
+        "e915ee7ef31860b748759a19cc0917a66b6be1fb454d94db68c6a25690af0eff"
     )
 
 
@@ -35,6 +38,7 @@ def test_the_input_says_what_it_is():
     }
     names = {s["name"] for s in meta["sources"]}
     assert {"mix", "types", "body", "links", "static_links", "script"} <= names
+    assert {"printed_cells", "b7a_script", "b7a_base"} <= names
     assert all(len(s["sha256"]) == 64 for s in meta["sources"])
     assert any("PRINTED" in c for c in meta["caveats"])
 
@@ -86,3 +90,25 @@ def test_the_keyword_shares_read_back_from_the_run():
     )
     assert "haste" not in kw["5"]
     assert set(kw) == {str(t) for t in range(1, 13)}
+
+
+def test_the_printed_cells_read_back_from_the_re_cut():
+    """``narrow.printed`` (slice B7a): each cell named by its link's tokens joined by
+    " & "; three own-turn-5 shares as the re-cut printed them (``b7a/recut.txt``:
+    matching entries of your creatures over all of them, the stored cells' unit); a
+    cell thin at every turn reads nothing; a thin cell reads 0 only through
+    ``thin_zero_through``."""
+    data = _data()
+    printed = data["narrow"]["printed"]
+    assert all(data["names"][key] == ["printed", key] for key in printed)
+    assert printed["Type:Artifact"]["5"]["share"] == pytest.approx(0.0920189, abs=1e-8)
+    assert printed["HasColor:White"]["5"]["share"] == pytest.approx(
+        0.20586198, abs=1e-8
+    )
+    assert printed["Non:Human"]["5"]["share"] == pytest.approx(0.75150498, abs=1e-8)
+    assert all(cell is None for cell in printed["Subtype:Kobold"].values())
+    assert data["thin_zero_through"] == 2
+    zombie_tokens = printed["Subtype:Zombie & Token"]
+    assert zombie_tokens["1"] is None
+    assert zombie_tokens["2"] is None
+    assert zombie_tokens["3"]["share"] > 0
