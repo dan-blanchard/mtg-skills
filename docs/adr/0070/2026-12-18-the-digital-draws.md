@@ -109,8 +109,12 @@ unit of its own, `|2`, a trigger on "you draw your third card" with no measured 
 ability, the combat-damage draw, 0.58), Scalesoul Gnome (its conjure on a play from exile has no
 measured rate; the discover, 0.483, is the larger) and Slayer's Bounty (its draft on a sacrifice
 has no measured rate; the activated draw, 0.788, is the larger); every new sized
-link reads `stated`. Coverage: 30 cards partly -> covered (0.210%), 10
-unread -> covered (0.131%), 13 unread -> partly (0.097%).
+link reads `stated`. Coverage, from the merge gate's dump
+(`coverage-f0c622390.txt`, against main's baseline after the flash ambush): nonland covered
+43.7% of cards (4,867), 49.6% of play weight (49.3% before); 55 nonland cards changed class
+(0.45%): 32 partly -> covered (0.22%), 10 unread -> covered (0.13%), 13 unread -> partly
+(0.10%), none lost; one land (Echoing Cavern) partly -> covered. Over every card, played or
+not, the gate reads 180 cards differing in card draw alone (168 gained a figure).
 
 ### Hand examples (limited; `impact/digital-draws/plan/hand.py`, equal to the code to 1e-15)
 
@@ -217,3 +221,26 @@ riders (decisions 71 and 72); a play of a drafted or sought card from exile.
 14. Hamza, Might of the Yathan ("seek a creature card and manifest it"): phase parks "manifest
     it", so the sought card reads kept (0.433 on limited) where it goes onto the battlefield (CR
     701.40a): KNOWN HIGH, a tree correction of its own (the backlog).
+
+## Merged (2026-12-18)
+
+- The merge gate on `f0c622390` (on main `05b9df617`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: gained 177
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 186; draw 186; loose or errored: 0
+  - LINK VALUES: cards differing 183; draw 183; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 180; card draw 180 cards, 531 cells (changed word 3, gained a figure 168, moved 9); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (90f397b40b7b)
+- CI's checks (run the way CI sees the machine): 9 suites done, 22048 tests passed (18570, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 43.7% (4,867), the land drop 0.3% (29), partly 47.2% (5,255), unread 8.9% (991), other 0.0% (0)
+  - nonland, play-weighted: covered 49.6%, the land drop 1.7%, partly 40.2%, unread 8.4%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 65.3% (474), partly 29.8% (216), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 83.0%, partly 13.9%, unread 2.1%, other 0.0%
+  - nonland: 55 cards changed class (0.45% of play weight); covered +42 (0.35%), -0 (0.00%)
+  - lands: 1 cards changed class (0.08% of play weight); covered +1 (0.08%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- conjure, seek and draft into your hand read as one card gained each (decision 70), stated; a once-only trigger read once (the double team); a delayed discard of the instruction's own cards read; Heist and the perpetual changes out; the lanes not switched
