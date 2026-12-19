@@ -176,7 +176,7 @@ def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, ant
         ("Sublime Archangel", bi.NO_COLUMN),
         ("Coat of Arms", bi.COUNTED_WORD),
         # a condition the quick pass leaves unread (its lifted group has no cell)
-        ("At Knifepoint", bi.CONDITIONAL_STATIC),
+        ("Frostcliff Siege", bi.CONDITIONAL_STATIC),
         ("Heraldic Banner", bi.NO_CELL),
         ("Sentinel Sliver", bi.THIN),
         ("Virulent Plague", bi.LOWERS),
