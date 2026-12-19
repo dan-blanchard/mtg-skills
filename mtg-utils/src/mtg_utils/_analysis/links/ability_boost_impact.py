@@ -79,6 +79,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -96,6 +97,7 @@ from mtg_utils._analysis.links.boosts import (
     HASTE_WORD,
     PARKED_WORD,
     PROTECTION_WORD,
+    PROWESS,
     BoostLink,
     card_boost_links,
     folded_keywords,
@@ -235,6 +237,23 @@ CHAPTER = "Q2.2"
 STEP = "Q2.3"
 EVENT_RULE = "Q2.4"
 THIN_ROW = "Q2.5"
+#: The quick pass's batch A1: a printed prowess (``boosts.PROWESS``, CR 702.108a)
+#: one use each noncreature spell you cast, your own turns' and the opponent's, at
+#: the measured rates of your noncreature casts a turn (``data/own_cast_rates.json``).
+PROWESS_RULE = "A1.1"
+#: The row A1.1's word and its input: your noncreature casts a turn.
+PROWESS_CASTS = (
+    "prowess: your noncreature casts a turn, yours and the opponent's"
+    " (own_cast_rates.json)"
+)
+#: A prowess body one cast does not lift across a band, where two casts in a turn
+#: would: the stacked casts are unread. Not a zero answer (the base's
+#: ``boost_impact.REPEATS_UNREAD`` case).
+PROWESS_STACKS = "prowess: one cast crosses no band, its casts stacked in a turn unread"
+#: Each cast one use of a whole half round, never stacked (reads either way).
+CASTS_EACH = "each noncreature cast one use: two in a turn read as two single uses"
+_NONCREATURE = "noncreature"
+_OTHER = "other"
 _GRANTED = "granted"
 _FIXED = "fixed"
 _SELF = "self"
@@ -345,12 +364,15 @@ def use_rule(link: BoostLink) -> str:
     """The quick pass's use rule for a trigger the M-T2 rows do not rate (the
     owner's decision 79), its ``data/quick_pass.json`` row's id: a Saga's chapter
     (:data:`CHAPTER`), a step's trigger on your own or every player's turns
-    (:data:`STEP`), the card's own entering (:data:`ARRIVAL`), any other event not
+    (:data:`STEP`), the card's own entering (:data:`ARRIVAL`), a printed prowess
+    (:data:`PROWESS_RULE`), any other event not
     a moment the card picks (:data:`EVENT_RULE`); ``""`` for an activation, an
     attack trigger, or a trigger no rule reads (its own cast, its own attack beside
     its arrival, being turned face up; a step on opponents' turns only)."""
     if not link.delivery.startswith(_TRIGGERED) or link.delivery == _ATTACKS:
         return ""
+    if link.verb == PROWESS:
+        return PROWESS_RULE
     if link.chapter:
         return CHAPTER
     if link.delivery == _PHASE:
@@ -709,10 +731,22 @@ def link_ability_boost(
             if bi.repeats_unread(link, card, board)
             else bi.NO_CROSSING
         )
+        if rule == PROWESS_RULE and not word and _stacks_cross(unit, card):
+            fallback = PROWESS_STACKS
         return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
     if rule or word == THIN:
         return qp.marked(part, qp.row(rule or THIN_ROW))
     return part
+
+
+def _stacks_cross(unit: BoostLink, card: dict) -> bool:
+    """Whether casts stacked in a turn could cross a band that one cast does not
+    (CR 702.108a: each cast is a trigger of its own): the card's own creature body,
+    read by the band table. The caller has ruled out the table's top band (its
+    ``_body_word`` is empty there), and below it stacked casts reach the next
+    band: the band table's own answer, with no count of casts in the code."""
+    body = card_body(card)
+    return unit.who == _SELF and body.creature and bp.kind_of(body) is not None
 
 
 def _rated(
@@ -794,8 +828,21 @@ def _by_rule(
     714.3c); a step's trigger one use on each own turn out; any other event
     ``Board.event_rate`` uses on each own turn out."""
     f = ability_boost_rates()["read"]["half_round"][link.held]
-    marks = [ONE_A_TURN]
-    if rule in (ARRIVAL, CHAPTER):
+    marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]
+    if rule == PROWESS_RULE:
+        rates = ci.own_cast_rates_input()["yours"]
+        own, other = (
+            rates["own"][_NONCREATURE]["mean"],
+            rates[_OTHER][_NONCREATURE]["mean"],
+        )
+        turns = turn_weights(printed_value(card), board, stays_as(card))
+        value = sum(
+            w
+            * (f[_OWN] * _casts_on(own, u + 1) + f[_OPP] * _casts_on(other, u))
+            * _turn_worth(unit, card, board, u, _ONCE)
+            for u, w in turns
+        )
+    elif rule in (ARRIVAL, CHAPTER):
         lag = max(link.chapter - 1, 0)
         if rule == ARRIVAL and _sick(card, unit):
             unit = replace(unit, others=True)
@@ -823,6 +870,10 @@ def _by_rule(
     ]
     if rule == EVENT_RULE:
         inputs.append((EVENT_RATE, STATED))
+    if rule == PROWESS_RULE:
+        inputs.append(
+            (PROWESS_CASTS, ci.own_cast_rates_input()["meta"]["boards"][board.name])
+        )
     inputs += _static_rows(unit, turns, here)
     if unit.who != _SELF:
         inputs += [(bi.MIX, here), (bi.COUNT, MEASURED if _measured(board) else STATED)]
@@ -846,6 +897,12 @@ def _by_rule(
         inputs=tuple(dict.fromkeys(inputs)),
         marks=tuple(dict.fromkeys(marks)),
     )
+
+
+def _casts_on(rows: list[float], turn: int) -> float:
+    """Your noncreature casts on your or the opponent's turn ``turn`` (its own
+    count, from 1); past the file's last turn, its last turn's (the stated tail)."""
+    return float(rows[min(turn, len(rows)) - 1])
 
 
 def _inputs(
@@ -949,6 +1006,7 @@ ALL_WORDS: tuple[str, ...] = (
     bi.UNREAD_BODY,
     bi.NO_CROSSING,
     bi.REPEATS_UNREAD,
+    PROWESS_STACKS,
     bi.TOP_BAND,
     bi.REACH,
     bi.BEARER,

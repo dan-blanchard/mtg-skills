@@ -192,6 +192,8 @@ EQUIPMENT = "equipment"
 #: attaching itself (``links.boosts``).
 _STATIC_VERB = "Continuous"
 _ATTACH_VERB = "Attach"
+#: Endure's verb on a boost link (``boosts.SELF_COUNTER_ACTIONS``).
+_ENDURE = "Endure"
 _ITSELF = "itself"
 
 # ── the statuses ───────────────────────────────────────────────────────────────
@@ -266,6 +268,10 @@ LOWERS = "lowers creatures yours among them: read by nothing yet"
 #: The quick pass's batch Q3 (``data/quick_pass.json`` row Q3.1 reads it): a static
 #: of the card's own on its own body as long as a typed condition holds.
 CONDITIONAL_SELF = "a conditional static on itself: its condition unread"
+#: The quick pass's batch A1 (``data/quick_pass.json`` row A1.2 reads it): endure
+#: on itself (``boosts.SELF_COUNTER_ACTIONS``, CR 701.63a), its counter arm read, its
+#: Spirit token arm unread (the player picks the better: it reads low).
+ENDURE_ARM = "endure: its counter arm read, its token arm unread"
 #: A keyword counter put on the card's own body again and again: a second
 #: instance of a keyword adds nothing (CR 702.9c for flying), the first's turn
 #: is unread.
@@ -1622,10 +1628,13 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
 
 def _quick_word(link: BoostLink, kind: str) -> str:
     """The word a link the quick pass's batch Q3 sizes had before it (its row's
-    word, ``data/quick_pass.json``): a keyword counter's, your arrivals'; ``""``
+    word, ``data/quick_pass.json``): a keyword counter's, your arrivals', endure's
+    counter arm (batch A1); ``""``
     for every other (a static on itself is read through its condition's row)."""
     if kind == ARRIVING_KIND:
         return ARRIVING
+    if link.verb == _ENDURE:
+        return ENDURE_ARM
     if link.held == COUNTER and link.keywords:
         return KEYWORD_COUNTER
     return ""

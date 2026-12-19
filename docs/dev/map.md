@@ -153,6 +153,7 @@ Shared machinery (each the ONE place):
   `trick_impact.link_trick` (`_alone`), `ability_boost_impact._by_rule` / `use_rule`; tests
   `tests/mtg-utils/test_links_quick_pass.py`, `tests/mtg-utils/test_links_quick_pass_boosts.py`.
 - Quick pass Q3 (`boost_impact`): `own_haste`, the boost figure "theirs, its own haste's arrival attack" (life points).
+- Quick pass A1 (prowess, adapt, endure): the links `boosts._keyword_links` (a printed prowess, keyed `<face>|kw:Prowess`) and `boosts._action_link` (`SELF_COUNTER_ACTIONS`); the prowess rule `ability_boost_impact.PROWESS_RULE` (row A1.1, `_casts_on` over `data/own_cast_rates.json`), endure's word `boost_impact.ENDURE_ARM` (row A1.2); tests `tests/mtg-utils/test_links_quick_pass_a1.py`.
 - The second casts (decision 83): `families._second_cast_read` (families.py:1565; every family's read
   again on `impact.cast_again`'s board (impact.py:862): `impact.Again` :819), the row
   `families._second_cast` :1599, the keyword rule `ability_classes._second_cast_keyword` :874, the

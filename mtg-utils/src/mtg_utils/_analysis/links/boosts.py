@@ -227,6 +227,32 @@ NO_CREATURE = "lands on no creature (a card, a spell, a noncreature, a player)"
 #: An Aura whose enchant restriction is a land (Utopia Sprawl's mana, Ossification's
 #: exile): no creature's body.
 LAND_AURA = "an Aura on a land: no creature's body (the mana or the leave family's)"
+#: Endure on another permanent than the card ("it endures X" on the creature that
+#: entered): whose body takes the counters is unread (the quick pass, batch A1).
+ENDURE_OTHER = "endure on another permanent: unread"
+
+# ── the keyword actions and the keyword the quick pass reads (batch A1) ───────────
+#: The keyword actions that put +1/+1 counters on the permanent itself, each with its
+#: rule and the field holding its N: adapt (CR 701.46a: "If this permanent has no
+#: +1/+1 counters on it, put N +1/+1 counters on it") and endure (CR 701.63a: "that
+#: permanent's controller creates an N/N white Spirit creature token unless they put N
+#: +1/+1 counters on that permanent": its counter arm; the token arm is unread).
+SELF_COUNTER_ACTIONS: dict[str, tuple[str, str]] = {
+    "Adapt": ("CR 701.46a", "count"),
+    "Endure": ("CR 701.63a", "amount"),
+}
+#: Adapt's verb: its counters go on only while the permanent has none (CR 701.46a), so
+#: a second use does nothing while they stay: one use a game (:func:`_action_link`).
+ADAPT = "Adapt"
+#: The +1/+1 counter, in phase's spelling.
+P1P1 = "P1P1"
+#: Prowess (CR 702.108a: "Whenever you cast a noncreature spell, this creature gets
+#: +1/+1 until end of turn"): phase types it as the printed keyword alone, with no
+#: trigger node, so its link is built from the keyword (:func:`_keyword_links`).
+PROWESS = "Prowess"
+RULE_PROWESS = "CR 702.108a"
+#: Prowess's trigger event, as ``deaths.unit_delivery`` names a typed cast trigger's.
+PROWESS_DELIVERY = "triggered:cast_spell"
 
 
 @dataclass(frozen=True)
@@ -1300,8 +1326,80 @@ def _unit_links(
                 out.append(_parked_link(base, c))
             else:
                 _double_link(tree, unit, c, base, out, gone)
+        elif tag in SELF_COUNTER_ACTIONS and not c.recovered_by:
+            _action_link(unit, c, base, out, gone)
     _generic_links(tree, unit, base, out, gone)
     return out, gone
+
+
+def _action_link(
+    unit: AbilityUnit,
+    c: ConceptNode,
+    base: BoostLink,
+    out: list,
+    gone: list,
+) -> None:
+    """A keyword action's +1/+1 counters on the permanent itself
+    (:data:`SELF_COUNTER_ACTIONS`): adapt's N, or endure's counter arm on itself;
+    endure on another permanent is left out (:data:`ENDURE_OTHER`). Adapt's link is
+    not repeatable: a second use puts nothing while its counters stay (CR 701.46a)."""
+    node = c.node
+    tag = tag_of(node) or ""
+    rule, field = SELF_COUNTER_ACTIONS[tag]
+    subject = getattr(node, "subject", MISSING)
+    if subject is not MISSING and tag_of(subject) != "SelfRef":
+        gone.append(LeftOut(base.card, base.unit, tag, ENDURE_OTHER))
+        return
+    count, how = _quantity(getattr(node, field, MISSING))
+    power, toughness = counter_pt(P1P1)
+    out.append(
+        replace(
+            base,
+            rule=rule,
+            verb=tag,
+            power=power,
+            toughness=toughness,
+            amount=how,
+            counter=P1P1,
+            count=count,
+            held=COUNTER,
+            who="self",
+            side="yours",
+            repeatable=base.repeatable and tag != ADAPT,
+            conditional=_conditional(unit, node),
+            condition=_condition(unit, node),
+            condition_reads=_condition_reads(unit, node),
+        )
+    )
+
+
+def _keyword_links(tree: ConceptTree) -> list[BoostLink]:
+    """A printed prowess's link (:data:`PROWESS`), keyed on its keyword row
+    (``<face>|kw:<keyword>``): +1/+1 on the card itself until end of turn (CR
+    514.2's cleanup ends it), each time you cast a noncreature spell (CR 702.108a)."""
+    out: list[BoostLink] = []
+    for kw in dict.fromkeys(tree.card_keywords):
+        if normalised_keyword_name(kw) != normalised_keyword_name(PROWESS):
+            continue
+        key = f"{tree.name}|kw:{kw}"
+        out.append(
+            BoostLink(
+                card=tree.name,
+                rule=RULE_PROWESS,
+                verb=PROWESS,
+                power=1,
+                toughness=1,
+                amount="fixed",
+                held=TURN,
+                who="self",
+                side="yours",
+                delivery=PROWESS_DELIVERY,
+                repeatable=True,
+                unit=key,
+                ability=key,
+            )
+        )
+    return out
 
 
 def _bearer_copy(links: list[BoostLink]) -> list[BoostLink]:
@@ -1484,6 +1582,7 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
         else link
         for link in links
     ]
+    links += _keyword_links(tree)
     if "Land" in filter_core_types(tree.card_enchant_filter):
         gone += [
             LeftOut(tree.name, f"{tree.name}|{i}", "Enchant", LAND_AURA)
