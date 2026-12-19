@@ -1,0 +1,236 @@
+"""Two guards on the link classes (the stacks that broke twice, digest G346).
+
+1. The shared unit facts: every link class built through ``boosts._with_use_facts``
+   holds every key that walk passes by name (``replace(link, **keys)``). A key added
+   to ``boosts._unit_facts`` while another batch added a class built from it raised
+   ``TypeError: ... unexpected keyword argument`` (``watch_subtype`` on
+   ``EffectEventLink``, then on ``LockLink``). Both sides are derived: the keys are
+   recorded from the walk's own ``replace`` calls on real cards, the classes are the
+   dataclasses of every module that takes the walk.
+2. The quick pass's reads: every link object handed to ``quick_pass.admits`` or
+   ``row_for`` carries the two fields ``admits`` reads (``condition`` and
+   ``condition_reads``); a class without them was admitted whatever its condition
+   said (digest G346). Every row read without a link is on an allowlist that may only
+   shrink.
+"""
+
+import dataclasses
+import importlib
+import pkgutil
+import re
+import sys
+from pathlib import Path
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import boosts, families, made_body_impact
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.impact import BOARDS
+
+# ── one: the shared unit facts ─────────────────────────────────────────────────
+
+#: the five classes built through ``boosts._with_use_facts`` today; the derivation
+#: must find at least these, so it cannot go silently empty
+_FACT_CLASSES = {
+    "BoostLink",
+    "TapLink",
+    "MillLink",
+    "LockLink",
+    "EffectEventLink",
+}
+
+#: real cards covering every family's unit kinds: triggers, activated abilities,
+#: statics, spells, auras, equipment, creatures (all in the card snapshot)
+_CARDS = (
+    "Scavenging Ooze",
+    "Mite Overseer",
+    "Noble Hierarch",
+    "Paradise Druid",
+    "Bedrock Tortoise",
+    "Yavimaya Bloomsage // Channel",
+    "Bolt Bend",
+    "Burning-Tree Emissary",
+    "Vandalblast",
+    "Green Sun's Zenith",
+    "Sneak Attack",
+    "Luminous Broodmoth",
+    "Badgermole Cub",
+    "Manifest Dread",
+    "Daybreak Charger",
+    "History of Benalia",
+    "Kamahl, Heart of Krosa",
+    "Fatehold Charm",
+    "Charge",
+    "Negate",
+    "Memory Lapse",
+    "Monastery Swiftspear",
+    "Fortress Kin-Guard",
+    "Blackblade Reforged",
+    "The Great Henge",
+    "Basandra, Battle Seraph",
+    "Kutzil, Malamet Exemplar",
+    "Choice of Fortunes",
+    "Frenzied Baloth",
+    "Mana Crypt",
+    "Avacyn, Angel of Hope",
+    "Glorious Anthem",
+    "Luminarch Aspirant",
+    "Archon of Emeria",
+    "Bind the Monster",
+    "Faith's Fetters",
+    "Ghostly Prison",
+    "Acolyte of Affliction",
+    "Consider",
+    "Breach the Multiverse",
+)
+
+
+def _fact_classes() -> dict[str, type]:
+    """Every dataclass of every module under ``_analysis.links`` that is, or imports,
+    the shared walk ``boosts._with_use_facts``."""
+    out: dict[str, type] = {}
+    pkg = importlib.import_module("mtg_utils._analysis.links")
+    for info in pkgutil.iter_modules(pkg.__path__):
+        mod = importlib.import_module(f"{pkg.__name__}.{info.name}")
+        if getattr(mod, "_with_use_facts", None) is not boosts._with_use_facts:
+            continue
+        for obj in vars(mod).values():
+            if (
+                isinstance(obj, type)
+                and dataclasses.is_dataclass(obj)
+                and obj.__module__ == mod.__name__
+                and not obj.__name__.startswith("_")
+                and obj.__name__ != "LeftOut"
+            ):
+                out[obj.__name__] = obj
+    return out
+
+
+def test_the_derivation_finds_the_five_classes():
+    assert set(_fact_classes()) >= _FACT_CLASSES
+
+
+def test_every_class_built_from_the_shared_facts_holds_every_key(monkeypatch):
+    """The keys ``_with_use_facts`` passes by name are recorded from its own
+    ``replace`` calls over real cards (plus the names it filters, and the keys
+    ``_unit_facts`` carries), then checked against every class's fields; and every
+    family's links are built for the cards, with no exception."""
+    keys: set[str] = set()
+    real = boosts.replace
+
+    def record(obj, **changes):
+        if sys._getframe(1).f_code.co_name == "_with_use_facts":
+            keys.update(changes)
+        return real(obj, **changes)
+
+    monkeypatch.setattr(boosts, "replace", record)
+    cards = [testkit.test_card(n) for n in _CARDS]
+    for card in cards:
+        for fam in families.FAMILIES:
+            for side in fam.sides:
+                fam.built(card, side)
+    keys |= set(boosts._USE_FIELDS)
+    assert {"watch_subtype", "watch_narrowed", "gates", "unpriced"} <= keys
+    classes = _fact_classes()
+    for name, cls in classes.items():
+        have = {f.name for f in dataclasses.fields(cls)}
+        assert not keys - have, (name, sorted(keys - have))
+
+
+# ── two: what the quick pass reads ─────────────────────────────────────────────
+
+#: rows read by id or by word with no link, as the review of the quick-pass
+#: conditions listed them: the arrivals' Q4 rows, the made bodies' A5 rows, the
+#: boosts' by-rule rows Q2.1 to Q2.8, the cost cut's Q5.6. May only shrink. A1.1
+#: (prowess's rule row), Q5.3 (the cost cut's fixed row) and Q6.1 (the counted
+#: boosts' row) are also read by id, found when this guard first ran; the review's
+#: table did not list them.
+_READ_WITHOUT_A_LINK = frozenset(
+    {
+        *(f"Q4.{i}" for i in range(1, 9)),
+        "A5.1",
+        "A5.2",
+        *(f"Q2.{i}" for i in range(1, 9)),
+        "Q5.6",
+        "A1.1",
+        "Q5.3",
+        "Q6.1",
+    }
+)
+
+_TESTS = Path(__file__).parent
+
+
+def _example_names() -> list[str]:
+    """The table's example cards, and every card a quick-pass test file names."""
+    names = {r["example"] for r in qp.table()["rows"]}
+    files = [*_TESTS.glob("test_links_quick_pass*.py")]
+    files.append(_TESTS / "test_links_arrivals_quick_pass.py")
+    for path in files:
+        names |= set(re.findall(r'test_card\("([^"]+)"\)', path.read_text()))
+    return sorted(names)
+
+
+def test_every_object_the_quick_pass_reads_carries_its_condition(monkeypatch):
+    links: list[tuple[str, object]] = []
+    no_link_rows: set[str] = set()
+    now = {"family": ""}
+    real_admits, real_row_for = qp.admits, qp.row_for
+    real_row, real_mb_row = qp.row, made_body_impact._row
+
+    def admits(link, **kw):
+        links.append((now["family"], link))
+        return real_admits(link, **kw)
+
+    def row_for(family, word, *given):
+        got = real_row_for(family, word, *given)
+        links.extend((now["family"], link) for link in given)
+        if got is not None and not given:
+            no_link_rows.add(got["id"])
+        return got
+
+    def row(row_id):
+        no_link_rows.add(row_id)
+        return real_row(row_id)
+
+    def mb_row(row_id):
+        no_link_rows.add(row_id)
+        return real_mb_row(row_id)
+
+    monkeypatch.setattr(qp, "admits", admits)
+    monkeypatch.setattr(qp, "row_for", row_for)
+    monkeypatch.setattr(qp, "row", row)
+    monkeypatch.setattr(made_body_impact, "_row", mb_row)
+
+    skipped: list[str] = []
+    loaded = 0
+    for name in _example_names():
+        try:
+            card = testkit.test_card(name)
+        except KeyError:  # a table example the snapshot lacks (no test names it)
+            skipped.append(name)
+            continue
+        loaded += 1
+        for fam in (*families.FAMILIES, *families.CARD_FAMILIES):
+            now["family"] = fam.name
+            if fam.read is None:
+                continue
+            for board in BOARDS.values():
+                fam.read(card, board, None)
+
+    assert loaded > len(skipped), skipped
+    wanted = {
+        r["family"]
+        for r in qp.table()["rows"]
+        if "lift" in r and r["id"] not in _READ_WITHOUT_A_LINK
+    }
+    seen = {family for family, _ in links}
+    assert wanted <= seen, sorted(wanted - seen)
+    for family, link in links:
+        have = {f.name for f in dataclasses.fields(link)}  # type: ignore[arg-type]
+        assert {"condition", "condition_reads"} <= have, (
+            family,
+            type(link).__name__,
+        )
+    assert not no_link_rows - _READ_WITHOUT_A_LINK, sorted(
+        no_link_rows - _READ_WITHOUT_A_LINK
+    )

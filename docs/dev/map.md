@@ -160,7 +160,7 @@ Shared machinery (each the ONE place):
   `tests/mtg-utils/test_links_quick_pass.py`, `tests/mtg-utils/test_links_quick_pass_boosts.py`.
 - What `quick_pass.admits` reads (`condition`, `condition_reads`) is carried by every link class a row hands to it
   (`ManaLink`, `CounteringLink`, `DeathLink` too: `boosts._condition` / `_condition_reads`, set only on a conditional link);
-  the walk over the table's families: `tests/mtg-utils/test_links_quick_pass_conditions.py`.
+  the walk over the table's families: `tests/mtg-utils/test_links_quick_pass_conditions.py`; the two class guards (every class built from `boosts._with_use_facts` holds every key it passes; every object `admits` / `row_for` is handed carries the two fields): `tests/mtg-utils/test_links_class_guards.py`.
 - Quick pass Q3 (`boost_impact`): `own_haste`, the boost figure "theirs, its own haste's arrival attack" (life points).
 - Quick pass A1 (prowess, adapt, endure): the links `boosts._keyword_links` (a printed prowess, keyed `<face>|kw:Prowess`) and `boosts._action_link` (`SELF_COUNTER_ACTIONS`); the prowess rule `ability_boost_impact.PROWESS_RULE` (row A1.1, `_casts_on` over `data/own_cast_rates.json`), endure's word `boost_impact.ENDURE_ARM` (row A1.2); tests `tests/mtg-utils/test_links_quick_pass_a1.py`.
 - The second casts (decision 83): `families._second_cast_read` (families.py:1565; every family's read
