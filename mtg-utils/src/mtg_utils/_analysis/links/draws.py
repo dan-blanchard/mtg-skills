@@ -2462,6 +2462,28 @@ def _conjured(node: object) -> tuple[int | None, str, str]:
     return total, "fixed", ""
 
 
+#: The word of a seek that follows a discard of a whole hand in its own body
+#: ("Target player discards all the cards in their hand, then seeks that many
+#: nonland cards" — Chaos Balor): phase types the seek's count as a fixed one
+#: and the discarded player is the instruction's own choice, so the cards
+#: gained are no gain of yours the parse can size; the link is kept out of the
+#: gaining label (:func:`labels.gains_cards`) with this word.
+SEEKS_AS_MANY = "a seek of as many cards as the same instruction discards"
+
+
+def _seeks_what_was_discarded(read: _Read, at: int) -> bool:
+    """Whether a ``Seek`` follows, in its own body and outcome, a ``Discard``
+    of a whole hand (:func:`_discards_hand`)."""
+    here = read.steps[at]
+    return tag_of(here.node) == "Seek" and any(
+        step.body == here.body
+        and step.branch == here.branch
+        and tag_of(step.node) == "Discard"
+        and _discards_hand(step.node)
+        for step in read.steps[:at]
+    )
+
+
 def _digital_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     """A digital-only instruction that puts cards into a hand
     (:data:`DIGITAL_TO_HAND`): its cards gained, read as a draw's (the owner's
@@ -2503,9 +2525,13 @@ def _digital_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     else:
         amount, kind, counts = 1, "fixed", ""
     whose = _whose(read.tree, read.unit, read.root, node, None)
+    if _seeks_what_was_discarded(read, at):
+        whose = "either"
     facts = _base(read, step, "to_hand", tag, rule, whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
+    if whose == "either" and tag == "Seek":
+        facts["unpriced"] = (SEEKS_AS_MANY,)
     if read.unit is not None and triggers_only_once(read.unit):
         # "This ability triggers only once": one trigger a game, not a rate
         facts["repeatable"] = False
@@ -3293,6 +3319,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 # a gain read in each arm of its discards' "unless" carries
                 # the word already (:func:`_in_each_arm`)
                 words.append(legacy.A_CONDITION)
+            if SEEKS_AS_MANY in link.unpriced:
+                words.append(SEEKS_AS_MANY)
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             repeatable = link.repeatable and not link.spends_itself
