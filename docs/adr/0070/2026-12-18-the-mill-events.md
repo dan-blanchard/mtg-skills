@@ -89,6 +89,19 @@ replacements (unsized); worth; granted abilities (unsized, G260).
    as a target player's (one library a use): no played card seen; disclosed.
 10. A mill in an ability the card hands out (a created token's, an emblem's, a granted trigger or
     activated ability) is unsized with GRANTED, never the card's own mill (G260): Mole Man,
-    Moloid Master and Jace, Vryn's Prodigy read 0.
+    Moloid Master and Jace, Vryn's Prodigy read 0. The same holds for a static's grant
+    (Phenax, Screeching Sliver, Stern Mentor, Imperious Mindbreaker; CR 113.1a "has / have").
+11. READINGS BELOW THE CARD: a mill that repeats on a condition ("repeat this process":
+    Grindstone, Sphinx's Tutelage, Grist, the Hunger Tide) is read as ONE pass, and "any number
+    of target players" (Tinybones Joins Up) as ONE library: both undercount.
+12. A mill whose player is the controller of the event's object ("that permanent's controller
+    mills": Mesmeric Orb; "its controller mills" of a countered spell: Didn't Say Please,
+    Thought Collapse) is unsized with EVENT_PLAYER ("the mill's player is the event's (whose
+    library is not read)"), keyed on the typed recipient `ParentTargetController` in
+    `links/mill.py` alone: it is neither yours nor an opponent's scope (every player's
+    permanents untap, CR 701.17a, so Mesmeric Orb is mostly your own mill). The shared read
+    `reads.mill_reaches_you` still returns False for that recipient and is not changed here:
+    the lanes, `need_reads` and `_tuner.curve_cap` read it, so a fix is a scored slice of its
+    own (backlog). Tibalt's Trickery keeps its counted-amount zero, its word unchanged.
 
 ## Merged (DATE)
