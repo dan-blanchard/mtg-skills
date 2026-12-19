@@ -46,10 +46,14 @@ grant's "without" share stays the all-creatures one (`NARROWED_KEYWORD_SHARE`, s
 - 702.4b "If at least one attacking or blocking creature has first strike (see rule 702.7) or
   double strike ... the only creatures that assign combat damage in that step are those with
   first strike or double strike." (first strike and double strike are two keywords: "with
-  first strike" reads the printed first strike)
+  first strike" reads the printed first strike; a first striker already assigns combat damage
+  in the first step, so a double-strike grant to creatures with first strike adds the second:
+  the difference of the two rents, not the whole of double strike's)
 - 105.2 "An object can be one or more of the five colors, or it can be no color at all."
 - 111.1 "A token is a marker used to represent any permanent that isn't represented by a
-  card." (a card is never a token: the own-group read leaves `Token` to today's reading)
+  card." (a card is never a token; the own-group read nonetheless answers None for `Token`
+  and keeps E[N | N >= 1] s, the coordinator's G263.4: at most one creature times the cell's
+  share too many)
 - 700.9 "A permanent is modified if it has one or more counters on it ..., if it is equipped
   ..., or if it is enchanted by an Aura that is controlled by that permanent's controller."
   (no source in the replays: left out)
@@ -69,8 +73,10 @@ baseline dump of main `f49e93e5a`). Thin: under 2,000 own entries (a changeling 
 printed types only), ruling 1 generalised. Its known answers, run first: the turn-5 entries
 14,899,570; the stored Token (0.16805042), Human with changelings (0.24849408) and colourless
 cells, share and every mix entry, at every turn; the no-narrowing cell = the stored general
-mix (within 3e-8: the stored cell rounds twice). 130 cells; 99 narrowings outside the grammar
-keep `NO_CELL`. A re-cut by a new script: its review re-derives three cells independently.
+mix (within 3e-8: the stored cell rounds twice). 129 cells; 99 narrowings outside the grammar
+keep `NO_CELL`, and one the tree types wrongly is left out (Henrika, Infernal Seer, below). The
+data file's `meta.sources` lists the re-cut's script, `mix_ids.parquet` and
+`card_printed.parquet` with their sha256 too. A re-cut by a new script: its review re-derives three cells independently.
 
 ### Built from the shared reads, extended, never cloned
 
@@ -87,8 +93,11 @@ name, a counted bound), or a cell thin past own turn 2.
 
 ### The census
 
-`slice-kit census f49e93e5a <head> --played`: boosts 125 cards on each board (237 cells
-differ, 112 gained), protection 10 (49 cells, 37 gained); nothing else. NONLAND, no land:
+`slice-kit census f49e93e5a <head> --played` (first head; the fix round's, against main
+`798ebed36`: boosts 124 cards, 234 cells, 110 gained, `census-fix.txt`: Henrika reads 0 again,
+Kwende moves to the difference of rents, Blossoming Tortoise's word changes, nothing else, no
+status changes, one fewer card gains a figure than below): boosts 125 cards on each board (237
+cells differ, 112 gained), protection 10 (49 cells, 37 gained); nothing else. NONLAND, no land:
 boosts gain a figure on 90 cards (0.778%), 16 move value (0.086%), 19 change only a word;
 protection gains 9 (0.039%), 1 moves value. Either family: 94 cards gain a figure (0.808%); 57
 become covered (0.589%). By source: a narrowing with no cell before 69 cards (0.628%, 38
@@ -99,7 +108,9 @@ covered), a stored type cell thin only early 21 (0.150%, 13 covered).
 `plan2/hand.py` -> `hand.txt` (no number code; turns out and off-limited counts from the shared
 machinery), equal to the code to 6 places (`plan2/code_vs_hand.txt`): Tempered Steel 1.496862 /
 0.836768 / 1.635548 (limited / Brawl / Commander); Honor of the Pure 1.685388 / 1.129129 /
-2.038193; Kwende, Pride of Femeref 0.038684 / 0.031759 / 0.038024; Lovisa Coldeyes 0.367879
+2.038193; Kwende, Pride of Femeref 0.025712 / 0.021697 / 0.024892 (the difference of double strike's
+and first strike's rents, G276: the whole of double strike's rent read 0.038684 / 0.031759 /
+0.038024); Lovisa Coldeyes 0.367879
 (limited); Mikaeus, the Unhallowed 1.700624 (limited); Crucible of Fire 0.051426 (limited).
 
 ### BEFORE ANYTHING READS THIS NUMBER
@@ -119,9 +130,33 @@ machinery), equal to the code to 6 places (`plan2/code_vs_hand.txt`): Tempered S
 7. A card's own tokens are not added to its share (G256): Eternal Skylord's Zombie tokens read
    the all-decks Zombie-token cell.
 
+8. An id the mix could not read (about 3.7% of entries) matches no narrowing, complements
+   included (G263.5): a complement's share reads low by up to that much.
+9. A union the tree splits into two links on one unit (Warg Rider, Orcish Siegemaster: Orcs and
+   Goblins; Kirri: Plants and Treefolk) reads the overlap twice: +1.3% and +3.3% at turn 5
+   (`review-narrowed-boosts/overlap.txt`).
+10. The itself term's 1 is read on the group's average creature (`MIX_K`), not the card's own
+    printed body.
+11. A thin early turn read 0 (line 4) is now an input of its own, "a thin early turn of the
+    narrowed kind read 0" (stated), beside "your creatures' share of the narrowed kind" (limited's
+    own, carried on Brawl and Commander): a narrowed group's part lists both.
+12. Henrika, Infernal Seer ("flying, deathtouch, and/or lifelink") is typed by the tree as flying
+    AND deathtouch, lifelink dropped: the re-cut leaves that narrowing out and the card keeps the
+    no-cell word (G276). Backlog: correct the parse in the correction layer (scored).
+13. Blossoming Tortoise ("Land creatures you control get +1/+1") reads 0: the land creatures'
+    printed bodies are about 99.8% unread (animated lands have no printed power and toughness);
+    its word says so (`UNREAD_GROUP`), not "no use over a game".
+
 ### Odd offers, as decided
 
-(Filled in by the coordinator's ruling on the work order's section 8.)
+The coordinator's G263, section 8 of the work order, each (a): (1) the itself term only on the
+re-cut cells, no stored cell moves (the stored type lords without "other" are a census of their
+own: backlog); (2) a creature its own filter does not name reads the OTHER creatures (N - 1);
+(3) attacking and other states wait for the quick-pass status; (4) a Token check in the
+own-group read answers nothing; (5) an id the mix could not read matches no narrowing; (6)
+"with first strike" is printed first strike only. G276 on the review: Kwende reads the
+difference of rents; the narrowed share and the thin turns are listed inputs; Henrika's
+narrowing is left out; Blossoming Tortoise's word says its size is unread.
 
 ### Left out
 

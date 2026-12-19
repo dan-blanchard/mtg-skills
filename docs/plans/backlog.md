@@ -250,7 +250,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   stored type lord without "other" keeps `E[N | N >= 1] s` (the work order's odd offer 1).
   `deaths.card_meets_narrowing(types=True)` is read by the boost number only: the death reads
   (`_takes_itself`, `_its_own_victim`) could read core types and `Either` arms too (moves death
-  links: its own slice). Decision 77: the built-around share (Historic Brawl lists,
+  links: its own slice). Henrika, Infernal Seer: 'and/or' of three keywords parsed as two: correct in
+  the correction layer (scored). Decision 77: the built-around share (Historic Brawl lists,
   `impact/narrowed-boosts/plan/brawl_shares.txt`) is plan value's.
 - **The protection number for grants to others: what slice P2 left** (ADR-0070's amendment
   "the protection number: grants to others"). Unsized, with their words (links / cards /
