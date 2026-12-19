@@ -419,6 +419,13 @@ class ConceptNode:
     # only by the recovery stage: a zone move of the chain's object that phase
     # left untyped.
     moves_to: str = ""
+    # A parked rider the owner's no-value list holds, written only by the
+    # recovery stage (``recovery.mark_perpetual_cards``) and read by the
+    # coverage rows (``unit_text.parked_clauses``): ``parked_marks.
+    # PRISMATIC_RIDER`` for "it perpetually gains prismatic" on a card an
+    # earlier instruction of the same chain conjured or drafted (the owner's
+    # decision 71). The node keeps its concept, so no other read moves.
+    no_value: str = ""
     # Whether the effect acts on every object its filter names, a mass effect
     # phase types as one object ("Regenerate each creature you control" — Wrap
     # in Vigor; "All permanents you control phase out" — Teferi's Protection),

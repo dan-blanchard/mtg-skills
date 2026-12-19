@@ -44,6 +44,7 @@ from mtg_utils._card_ir.clause_grammar import (
     binding_sentence,
     class_cost_reduction,
     each_player_keeps,
+    gains_prismatic,
     keyword_grants,
     names_one_players,
     names_the_population,
@@ -103,6 +104,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     parked_unless_discard,
 )
 from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER
 from mtg_utils._card_ir.perpetual_rules import EARLIER, EVERYWHERE, PERPETUAL_RESIDUES
 from mtg_utils._card_ir.text_idioms import _DICE_TRIG
 
@@ -2026,6 +2028,12 @@ def _perpetual_cards(c: ConceptNode, description: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
+#: The digital-only instructions that make a card a later "it perpetually gains
+#: prismatic" names (DD2.1, conjure; DD5.1 and DD6.1, a draft from a
+#: spellbook).
+_CARD_MAKERS = frozenset({"Conjure", "DraftFromSpellbook"})
+
+
 def mark_perpetual_cards(
     effects: tuple[ConceptNode, ...], unit: AbilityUnit
 ) -> tuple[ConceptNode, ...]:
@@ -2039,19 +2047,27 @@ def mark_perpetual_cards(
     typed changes; the residue keeps its concept, so no other read moves.
     "Perpetually" is a digital-only mechanic (the repo's digital supplement, DD1.1:
     "A perpetual effect modifies a specific card permanently for the rest of
-    the game, regardless of zone changes")."""
+    the game, regardless of zone changes"). A parked "it perpetually gains
+    prismatic" after a typed conjure or draft of the same chain
+    (:data:`_CARD_MAKERS`) is marked ``ConceptNode.no_value``
+    (``parked_marks.PRISMATIC_RIDER``; the owner's decision 71: a rider on the
+    card that instruction made, on his no-value list)."""
     description = str(getattr(unit.node, "description", None) or "")
     out: list[ConceptNode] = []
     changed = False
+    made = False  # an earlier instruction of the chain conjured or drafted a card
     for c in effects:
         if tag_of(c.node) == "Unimplemented":
+            residue = str(getattr(c.node, "description", None) or "")
             cards = _perpetual_cards(c, description)
-            moved = parked_move_zone(str(getattr(c.node, "description", None) or ""))
-            if cards or moved:
+            moved = parked_move_zone(residue)
+            rider = PRISMATIC_RIDER if made and gains_prismatic(residue) else ""
+            if cards or moved or rider:
                 c = replace(  # noqa: PLW2901
-                    c, perpetual_cards=cards, moves_to=moved or ""
+                    c, perpetual_cards=cards, moves_to=moved or "", no_value=rider
                 )
                 changed = True
+        made = made or tag_of(c.node) in _CARD_MAKERS
         out.append(c)
     return tuple(out) if changed else effects
 

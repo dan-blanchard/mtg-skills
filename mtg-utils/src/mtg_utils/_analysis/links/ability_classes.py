@@ -24,6 +24,8 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
+from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER
+
 # ── CR 702's section names (comprehensive-rules-20261106.txt, "702.N. <Name>") ─────
 # A keyword's name as CR 702 heads its section: phase's "CR 702.Nx: ..." marker on a
 # unit it built for a keyword names the keyword by this number.
@@ -347,6 +349,7 @@ NO_VALUE = {
     "N5": "an Aura's Enchant line",
     "N6": "as it enters, choose",
     "N7": "the card turning to its other face",
+    "N8": "a conjured card's prismatic rider",
 }
 #: The leave family's words (``families._leave_left``, from the link's own facts) for
 #: a link its number does not count that the no-value list holds: the card exiling
@@ -359,6 +362,11 @@ NO_VALUE = {
 TURNS_TO_ITS_OTHER_FACE = "not counted: the card turning to its other face"
 ITS_OWN_END = "not counted: the card's own end"
 NO_VALUE_LINKS = {TURNS_TO_ITS_OTHER_FACE: "N7", ITS_OWN_END: "N1"}
+#: The marks a parked clause's row carries (``unit_text.parked_clauses``'s third
+#: entry, ``ConceptNode.no_value``) for a rider the no-value list holds: "it
+#: perpetually gains prismatic" on a card the same chain conjured or drafted, N8
+#: (the owner's decision 71). Such a clause is no parked clause of its unit.
+NO_VALUE_CLAUSES = {PRISMATIC_RIDER: "N8"}
 #: What a unit those links excuse may type beside their own verbs: the glue, and the
 #: wrappers whose contents phase lists beside them (a delayed trigger: Necromancy's
 #: cleanup sacrifice; an optional payment the move waits on, "you may pay {G}. If you
@@ -447,6 +455,11 @@ WORST = ("stated", "unknown", "carried", "measured")
 def _no_value_link(lk: dict, rules: Rules) -> bool:
     """A link the owner's no-value list holds (:data:`NO_VALUE_LINKS`)."""
     return rules.owner_list and lk["state"] == "unsized" and lk["why"] in NO_VALUE_LINKS
+
+
+def _no_value_clause(parked: list[str], rules: Rules) -> bool:
+    """A parked clause the owner's no-value list holds (:data:`NO_VALUE_CLAUSES`)."""
+    return rules.owner_list and len(parked) > 2 and parked[2] in NO_VALUE_CLAUSES
 
 
 def _only_the_move(
@@ -972,7 +985,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     face_units = [u for u in card["units"] if u["is_face"]]
     keyword_rows = _keywords(card, placed, rules)
     for u in face_units:
-        parked_any = any(p[0] != "unparsed_quantity" for p in u["parked"])
+        parked = [p for p in u["parked"] if not _no_value_clause(p, rules)]
+        parked_any = any(p[0] != "unparsed_quantity" for p in parked)
         links = placed[(u["face"], u["unit"])]
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"
@@ -1025,7 +1039,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                 )
             )
             continue
-        if u["parked"]:
+        if parked:
             sub = "D1 parked clause" if parked_any else "D2 unparsed quantity"
             out.append(Ability(u["face"], u["unit"], D, sub, sub, parked=parked_any))
             continue

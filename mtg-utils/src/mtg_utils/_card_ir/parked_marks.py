@@ -13,6 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+#: The ``ConceptNode.no_value`` mark of "it perpetually gains prismatic" on a
+#: card an earlier instruction of the same chain conjured or drafted (the
+#: owner's decision 71: a rider on that card, no value of its own).
+PRISMATIC_RIDER = "prismatic rider"
+
 #: Who adds the mana a parked add names, as the clause's subject says (CR 106.3:
 #: a spell or ability "instructs a player to add that mana"): ``you`` (the
 #: instruction's own, or "you add"), ``chosen`` (a player the controller picks:

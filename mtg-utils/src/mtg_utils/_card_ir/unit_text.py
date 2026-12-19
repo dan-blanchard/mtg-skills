@@ -18,9 +18,13 @@ def phase_description(node: object) -> str:
 
 def parked_clauses(unit: AbilityUnit, width: int = 120) -> list[list[str]]:
     """[name, the first ``width`` characters of the description] of each
-    ``Unimplemented`` node under ``unit``."""
+    ``Unimplemented`` node under ``unit``, and a third entry, the node's
+    ``ConceptNode.no_value`` mark, where the recovery stage set one (a rider on
+    the owner's no-value list: ``parked_marks.PRISMATIC_RIDER``)."""
+    marks = {id(c.node): c.no_value for c in unit.effects if c.no_value}
     return [
         [str(getattr(n, "name", "") or ""), phase_description(n)[:width]]
+        + ([marks[id(n)]] if id(n) in marks else [])
         for n in unit.iter_typed()
         if tag_of(n) == "Unimplemented"
     ]

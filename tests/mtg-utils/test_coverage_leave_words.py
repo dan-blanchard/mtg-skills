@@ -19,6 +19,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import families
+from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER
 from mtg_utils._proof_kit import coverage as cv
 
 FABLE = "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"
@@ -234,3 +235,34 @@ def test_an_own_sacrifice_as_a_cost_never_excuses_its_ability():
         "Ominous Lockbox", role="cost"
     )
     assert _ability("Ominous Lockbox", "Ominous Lockbox", 0).cls == cv.A
+
+
+def test_a_conjured_card_s_prismatic_rider_is_on_the_no_value_list():
+    """Tome of the Infinite, "Conjure a random card from ~'s spellbook into
+    your hand. It perpetually gains prismatic": the rider is marked by the
+    recovery stage (the owner's decision 71: N8), so the ability is no longer
+    one with a parked clause inside and the card is covered."""
+    (unit,) = [u for u in _row("Tome of the Infinite")["units"] if u["parked"]]
+    assert [p[2] for p in unit["parked"]] == [PRISMATIC_RIDER]
+    assert ac.NO_VALUE_CLAUSES[PRISMATIC_RIDER] == "N8"
+    assert not _ability(
+        "Tome of the Infinite", "Tome of the Infinite", unit["unit"]
+    ).parked
+    assert cv.card_class(cv.classify(_row("Tome of the Infinite"))) == "covered"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # "It perpetually gains prismatic" after a conjure phase parks
+        "Agent of Raffine",
+        # "That card perpetually gains prismatic and \"When you cast ...\""
+        "Ominous Traveler",
+    ],
+)
+def test_a_prismatic_rider_not_after_a_typed_conjure_stays_parked(name):
+    """The mark needs a typed conjure or draft before the rider in its chain,
+    and the rider alone: neither card's clause is marked."""
+    marks = [p[2:] for u in _row(name)["units"] for p in u["parked"]]
+    assert marks
+    assert all(m == [] for m in marks)

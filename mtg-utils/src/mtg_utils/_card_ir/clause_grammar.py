@@ -2308,6 +2308,25 @@ def parked_conjure(text: str) -> ParkedConjure | None:
     return None
 
 
+#: The words a parked prismatic rider names the card an earlier instruction
+#: made by: "It perpetually gains prismatic" (Agent of Raffine), "That card
+#: ..." , "the duplicate ...".
+_PRISMATIC_SUBJECTS = frozenset({("it",), ("that", "card"), ("the", "duplicate")})
+
+
+def gains_prismatic(text: str) -> bool:
+    """Whether a parked clause is "<it / that card / the duplicate> perpetually
+    gains prismatic" and nothing more (a rider of Arena's digital-only
+    perpetual mechanic, DD1.1, on a card the caller locates); ``False`` for a
+    clause with more after it ("... gains prismatic and \"When you cast this
+    spell, ...\"")."""
+    words = tuple(comb.norm_word(w) for w in text.strip().rstrip(".").split())
+    return (
+        words[-3:] == ("perpetually", "gains", "prismatic")
+        and words[:-3] in _PRISMATIC_SUBJECTS
+    )
+
+
 @dataclass(frozen=True)
 class VerbListPump:
     """A pump that is one item of a verb list phase parked without the list's
