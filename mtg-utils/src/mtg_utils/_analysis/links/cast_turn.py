@@ -31,10 +31,11 @@ from __future__ import annotations
 
 import math
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS, effective_mana_value
-from mtg_utils._card_ir.trees import phase_records_for, trees_for
+from mtg_utils._card_ir.crosswalk.reads import normalised_keyword_name
+from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.deaths import DeathLink
@@ -284,3 +285,95 @@ def suspend_turns(card: dict) -> int:
                 if count.isdigit():
                     return int(count)
     return 0
+
+
+# ── a second cast (the owner's decision 83) ─────────────────────────────────────
+#: How a SECOND cast's mana value is read, by the keyword that gives it (folded by
+#: ``reads.normalised_keyword_name``): ``"cost"`` the keyword's own printed cost
+#: (``ConceptTree.card_alt_costs``: flashback, CR 702.34a; escape, 702.138a;
+#: harmonize, 702.180a); ``"printed"`` the card's own mana cost (jump-start,
+#: 702.133a, and retrace, 702.81a, pay it with a card discarded beside it; a warp
+#: card is cast from exile after the turn it was warped, 702.185a, for its mana
+#: cost); ``"plus"`` its mana cost and the keyword's cost again (buyback, 702.27a:
+#: the spell returns to its owner's hand only where the buyback cost was paid);
+#: ``"free"`` nothing (rebound, 702.88a: "without paying its mana cost";
+#: paradigm, 702.192a: "You may cast the copy without paying its mana cost").
+SECOND_CAST_COSTS: dict[str, str] = {
+    "flashback": "cost",
+    "escape": "cost",
+    "harmonize": "cost",
+    "jumpstart": "printed",
+    "retrace": "printed",
+    "warp": "printed",
+    "buyback": "plus",
+    "rebound": "free",
+    "paradigm": "free",
+}
+#: The second casts read NOTHING, each with its word (the slice's odd offers).
+MAYHEM = (
+    "mayhem casts only a card discarded this turn (CR 702.187b), "
+    "never one cast and resolved"
+)
+DISTURB = (
+    "disturb casts the back face (CR 702.146a), another object, "
+    "whose links the card's own figures already read"
+)
+SECOND_CAST_WORDS: dict[str, str] = {"mayhem": MAYHEM, "disturb": DISTURB}
+#: A keyword whose own cost is not typed in the tree.
+NO_COST = "its cost is not typed"
+
+
+class SecondCast(NamedTuple):
+    """A card's second cast (:func:`second_cast`)."""
+
+    #: The face printing the keyword (``ConceptTree.name``).
+    face: str
+    #: The keyword as phase names it (``ConceptTree.card_keywords``).
+    keyword: str
+    #: Its folded name, a key of :data:`SECOND_CAST_COSTS` or
+    #: :data:`SECOND_CAST_WORDS`.
+    kind: str
+    #: The second cast's mana value; ``None`` where it is read as nothing.
+    cost: float | None
+    #: Why it reads nothing ("" where it is read).
+    word: str
+
+
+def second_cast(card: dict, printed: float) -> SecondCast | None:
+    """The first keyword of ``card``'s faces that casts it a second time from a
+    graveyard or exile (:data:`SECOND_CAST_COSTS`, :data:`SECOND_CAST_WORDS`),
+    with the second cast's mana value (``printed``: the card's own, as the
+    numbers read it), or ``None`` for a card with none. The keyword's own cost is
+    its printed cost's mana value (:func:`_cost_value`, X as nothing); what else
+    it asks (cards exiled, a card or a land discarded, life, a creature tapped)
+    is not priced."""
+    faces = {x.lower() for x in phase_face_names(str(card.get("oracle_id") or ""))}
+    for i, tree in enumerate(trees_for(dict(card))):
+        if not (tree.name.lower() in faces or (not faces and i == 0)):
+            continue
+        for keyword in tree.card_keywords:
+            kind = normalised_keyword_name(keyword)
+            if kind in SECOND_CAST_WORDS:
+                return SecondCast(
+                    tree.name, keyword, kind, None, SECOND_CAST_WORDS[kind]
+                )
+            how = SECOND_CAST_COSTS.get(kind)
+            if how is None:
+                continue
+            if how == "free":
+                return SecondCast(tree.name, keyword, kind, 0, "")
+            if how == "printed":
+                return SecondCast(tree.name, keyword, kind, printed, "")
+            own = next(
+                (
+                    _cost_value(str(alt.cost))
+                    for alt in tree.card_alt_costs
+                    if normalised_keyword_name(alt.kind) == kind
+                ),
+                None,
+            )
+            if own is None:
+                return SecondCast(tree.name, keyword, kind, None, NO_COST)
+            cost = printed + own if how == "plus" else own
+            return SecondCast(tree.name, keyword, kind, cost, "")
+    return None

@@ -29,7 +29,8 @@ A card row (:func:`card_row`; the coverage worker writes one JSON line per card)
      "errors": {family: str},
      <a card family's name>: its row or null (:data:`CARD_FAMILIES`: "body", the
      printed creature body; "ambush", a printed flash: {"face", "value", "status",
-     "word"})}
+     "word"}; "second cast", a keyword casting the card again from a graveyard or
+     exile: {"face", "keyword", "value", "status", "word"})}
 
 AN ABILITY UNIT is one ``AbilityUnit`` of a ``ConceptTree`` (``trees_for``): one entry
 of phase's ``abilities`` (a spell's own instructions, or one mode of a modal spell; an
@@ -87,6 +88,7 @@ from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
@@ -1586,6 +1588,73 @@ def _ambush_read(
     )
 
 
+#: The second cast's family (the owner's decision 83): the card row's key, the
+#: readout's label and the head of each of its parts.
+SECOND_CAST = "second cast"
+#: The word of a second cast whose card's spell no family's number reads.
+NOTHING_AGAIN = "no family's number reads the card"
+_INFO = "INFO:"
+
+
+def _info(fig: Figure) -> bool:
+    """Whether ``fig`` is information beside a number, never one (its word)."""
+    return any(w.startswith(_INFO) for w in fig.words)
+
+
+def _second_cast_read(
+    card: dict, board: Board, deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """A card cast a SECOND time from a graveyard or exile (the owner's decision
+    83, QUICK PASS): every family's figures for the card read again on the board of
+    its second cast (``impact.cast_again``: at the second cast's mana value, from
+    the turn after the first, the first cast's chance inside), its printed body's
+    presence among them (a second stay), each figure in its own family's unit and
+    part, never added to the first cast's or to another unit; a figure not 0 is
+    QUICK (an INFO part keeps its own status), its part named by its family's
+    label (two families can name a part alike: "yours"). One figure at 0 with the
+    word where the second cast is read as nothing (``cast_turn.SECOND_CAST_WORDS``,
+    ``NO_COST``) or no family's number reads the card."""
+    got = ct.second_cast(card, im.printed_value(card))
+    if got is None:
+        return ()
+    head = f"{SECOND_CAST} ({got.kind})"
+    if got.cost is None:
+        return (Figure(head, 0, "", None, (got.word,)),)
+    again = im.cast_again(board, got.cost)
+    out: list[Figure] = []
+    reads = [(fam.label or fam.name, fam.read) for fam in FAMILIES if fam.read]
+    body = next(c for c in CARD_FAMILIES if c.read is _presence_read)
+    for label, read in (*reads, (body.label, _presence_read)):
+        for fig in read(card, again, deck):
+            if fig.value:
+                part = f"{head}: {label}: {fig.part}"
+                status = fig.status if _info(fig) else QUICK
+                out.append(replace(fig, part=part, status=status))
+    if not any(not _info(f) for f in out):
+        return (*out, Figure(head, 0, "", None, (NOTHING_AGAIN,)))
+    return tuple(out)
+
+
+def _second_cast(card: dict, board: Board) -> dict | None:
+    """The second cast's row (:func:`_second_cast_read`): the face printing the
+    keyword, the keyword, the value the row reads (the largest figure not INFO,
+    never a sum), the status (QUICK, or ``unread`` with the word); ``None`` for a
+    card with no second cast."""
+    got = ct.second_cast(card, im.printed_value(card))
+    if got is None:
+        return None
+    figs = [f for f in _second_cast_read(card, board, None) if not _info(f)]
+    value = max((abs(f.value) for f in figs), default=0)
+    word = next((w for f in figs if not f.value for w in f.words), "")
+    return {
+        "face": got.face,
+        "keyword": got.keyword,
+        "value": value,
+        "status": QUICK if value else _UNREAD,
+        "word": "" if value else word,
+    }
+
+
 CARD_FAMILIES: tuple[CardFamily, ...] = (
     CardFamily(
         "body",
@@ -1600,6 +1669,13 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         read=_ambush_read,
         label="flash ambush",
         units=(CREATURES_REMOVED, CREATURES_KEPT, LIFE_POINTS),
+    ),
+    CardFamily(
+        SECOND_CAST,
+        row=_second_cast,
+        read=_second_cast_read,
+        label=SECOND_CAST,
+        units=UNITS,
     ),
 )
 

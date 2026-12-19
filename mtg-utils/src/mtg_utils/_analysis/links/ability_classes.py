@@ -26,6 +26,7 @@ from dataclasses import dataclass, replace
 
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import cast_turn as ct
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import mana_use as mu
@@ -866,6 +867,35 @@ def _ambush_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | N
     return Ability(face, -1, Z, sub, sub, AMBUSH, 0.0, "", keyword=kw, reasons=(why,))
 
 
+#: The second cast's family (``families.CARD_FAMILIES``, the owner's decision 83):
+#: the card row's key and the families field of the keyword row it answers.
+SECOND_CAST = "second cast"
+SECOND_CAST_KINDS = frozenset(ct.SECOND_CAST_COSTS) | frozenset(ct.SECOND_CAST_WORDS)
+
+
+def _second_cast_keyword(
+    card: dict, face: str, kw: str, rules: Rules
+) -> Ability | None:
+    """A printed keyword row that casts the card a second time (flashback,
+    escape, ...), answered by the second cast's number (the owner's decision 83),
+    or None: A where some family's figure read again is not 0 (its input the
+    quick pass), Z with its word where the second cast reads nothing."""
+    a = card.get(SECOND_CAST)
+    if not a or norm(kw) not in SECOND_CAST_KINDS or face != a["face"]:
+        return None
+    if norm(kw) != norm(a["keyword"]):
+        return None
+    if rules.families is not None and SECOND_CAST not in rules.families:
+        return None
+    if a["status"] != "unread" and a["value"] > 0:
+        return Ability(face, -1, A, "A", A, SECOND_CAST, a["value"], QUICK, keyword=kw)
+    why = f"{SECOND_CAST}: {a['word'] or '0'}"
+    sub = f"Z its number does not count it: {why}"
+    return Ability(
+        face, -1, Z, sub, sub, SECOND_CAST, 0.0, "", keyword=kw, reasons=(why,)
+    )
+
+
 def _type_rule(u: dict) -> bool:
     """A replacement that puts the counter a card type's own rule gives
     (``TYPE_RULE_COUNTERS``) on the card itself, on a face of that type; or a Siege's
@@ -1419,8 +1449,10 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     body = _body(card, rules)
     for k, row_links in keyword_rows:
         kw, face = k["keyword"], k["face"]
-        priced = _body_keyword(card, body, face, kw) or _ambush_keyword(
-            card, face, kw, rules
+        priced = (
+            _body_keyword(card, body, face, kw)
+            or _ambush_keyword(card, face, kw, rules)
+            or _second_cast_keyword(card, face, kw, rules)
         )
         if priced is not None:
             out.append(priced)

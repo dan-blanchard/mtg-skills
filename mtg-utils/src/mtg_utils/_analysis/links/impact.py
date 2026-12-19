@@ -836,6 +836,62 @@ def _stays_by_copy() -> StayTable:
 ON_CURVE = Arrival()
 
 
+@dataclass(frozen=True)
+class Again(Arrival):
+    """When a card cast a SECOND time from a graveyard or exile is cast again (the
+    owner's decision 83: "the card's own numbers again at the second cast's cost,
+    from the turn after the first"): for each own turn the board's own arrival
+    (``first_cast``) casts a seen copy on, the second cast falls on the turn after
+    it, or on the first turn the second cast's ``cost`` allows if that is later,
+    in every game that reaches that turn (stated). A share it returns is the first
+    cast's share among the games that reach the first cast's turn, so a figure
+    read on a board with this arrival is per seen copy, the chance of the first
+    cast inside it (the second is conditional on it) and the game's turns left
+    counted from the second cast's turn. Every read of the turn a card comes out
+    goes through the board's arrival (:class:`Arrival`), so every family's
+    number reads the second cast through :func:`cast_again` unchanged."""
+
+    #: The board's own arrival: when the FIRST cast comes.
+    first_cast: Arrival = ON_CURVE
+    #: The second cast's mana value.
+    cost: float = 0
+
+    def first(self, mana_value: float) -> int:
+        return max(
+            self.first_cast.first(mana_value) + 1, self.first_cast.first(self.cost)
+        )
+
+    def _again(self, turn: int) -> int:
+        return max(turn + 1, self.first_cast.first(self.cost))
+
+    def turns(
+        self, mana_value: float, reaches: tuple[float, ...], cls: str = ""
+    ) -> tuple[tuple[int, float], ...]:
+        out: dict[int, float] = {}
+        for turn, share in self.first_cast.turns(mana_value, reaches, cls):
+            again = self._again(turn)
+            if again < len(reaches) and reaches[again] > 0:
+                out[again] = out.get(again, 0) + share
+        return tuple(sorted(out.items()))
+
+    def sweep_turn(self, first: float, delay: float) -> float:
+        return self.first_cast.sweep_turn(
+            max(first + 1, self.first_cast.first(self.cost)), delay
+        )
+
+
+def cast_again(board: Board, cost: float) -> Board:
+    """``board`` read for a card's SECOND cast, of mana value ``cost``, from the
+    turn after its first (:class:`Again`)."""
+    again = Again(
+        name=f"again at {cost}: {board.arrival.name}",
+        rows=board.arrival.rows,
+        first_cast=board.arrival,
+        cost=cost,
+    )
+    return replace(board, arrival=again)
+
+
 def as_read(narrowed: tuple[str, ...]) -> tuple[str, ...]:
     """A link's narrowing as the number reads it: a ``DistinctFrom`` beside
     the same name as the target (:data:`DISTINCT_FROM_PREDICATE` beside

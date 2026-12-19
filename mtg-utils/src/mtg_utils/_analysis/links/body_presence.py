@@ -70,9 +70,11 @@ from mtg_utils._analysis.links.creature_body import (
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     LIMITED,
+    Again,
     Board,
     arrival_class,
     body_presence_input,
+    cast_again,
     printed_value,
     turn_weights,
 )
@@ -277,8 +279,14 @@ def read_on(board: Board) -> Board:
     board, so a body carries its whole measured total there (the owner's
     decision of 2026-12-15, "Carry each body's total": on Brawl and Commander
     a body is worth what it is worth on limited, computed on limited's arrival
-    and stay per copy, never on another board's one survival curve)."""
-    return board if has_measured_stay(board) else measured_board()
+    and stay per copy, never on another board's one survival curve). A second
+    cast's board (``impact.Again``, the owner's decision 83) carries the measured
+    board's second cast: its timing moves with it."""
+    if has_measured_stay(board):
+        return board
+    if isinstance(board.arrival, Again):
+        return cast_again(measured_board(), board.arrival.cost)
+    return measured_board()
 
 
 @dataclass(frozen=True)
