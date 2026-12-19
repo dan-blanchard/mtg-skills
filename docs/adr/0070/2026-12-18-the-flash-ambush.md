@@ -40,8 +40,7 @@ shares are measured on limited and carried to Brawl and Commander; the cast coun
   noninstant spell during their main phase any time they have priority and the stack is empty."
 - 508.2: "Second, the active player gets priority."
 - 509.1a: "The chosen creatures must be untapped and they can't also be battles."
-- 302.6: a creature can't attack or use a {T} ability until it has been under its controller's
-  control since their turn began (it can block at once).
+- 302.6 limits attacking and {T} / {Q} abilities only; nothing in it stops a block.
 
 ### Built from the shared reads, extended, never cloned
 
@@ -73,7 +72,8 @@ weight (small 85, 0.63%; medium 56, 0.31%; large 22, 0.10%); out: noncreature or
 84 (0.63%), counted kill 28 (0.44%), countering link 16 (0.08%), star body 0. The Unagi of Kyoshi
 Island was MAIN in the run; today's tree gives it a countering link: out.
 
-Values census (`slice-kit census 63b741903 <head> --played`, `census.txt`): only `flash ambush`
+Values census (`slice-kit census a5c1bba5f d9b2c348c --played`, `census-rebased.txt`, after the
+rebase onto the count of taps; the same figures as before it): only `flash ambush`
 moves, on each of brawl, commander and limited `cells 443 differ 443 cards 291 gained 315 lost 0
 status_chg 0 word_chg 128`.
 
@@ -109,12 +109,21 @@ counted kill, row K) reads nothing with its word.
 6. Life kept is in life points unscaled by the board's starting life (the trick's damage rule): its
    worth is the value layer's.
 7. The population: front creature faces; a back face's Flash row stays unread; a card with a
-   countering link of any kind is out (M-F's row C), as is one with a removal figure of its own on
+   countering link of any kind is out, WARD TOO (M-F's row C held the stops; two played cards, The
+   Unagi of Kyoshi Island and Aboleth Spawn, hold only ward, which the counter number files as
+   protection: the run measured the Unagi in the main population, so they are KNOWN LEFT OUT until
+   a slice of their own sizes them by their band: backlog), as is one with a removal figure of its own on
    the opponents' side on limited (row K); a star or X body is out and no legal card reaches it
    today; granted flash and flash for a cost keep their own groups.
 8. Overlaps to come (the check's change 7): when a one-shot protection number or an ability's
    one-turn boost number lands, the ambush's life kept on those cards (protection 13, boost 30 of
    M-F's card-sets) overlaps them: the backlog.
+9. The no-attack timing is read as measured: kills +0.015 and life kept -0.006 an arrival, both
+   inside the control's error. It adds about 3% to the kills and takes about 0.4% from life kept.
+10. The lanes are not switched; nothing the tuner reads moves (`test_nothing_reads_the_number`).
+11. Presence credits a flash creature that died on its arrival turn a stay it never had (backlog).
+12. Only the flash face's own links count: a modal double-faced card whose other face pays life
+    (Hydroelectric Specimen // Hydroelectric Laboratory) keeps its life kept.
 
 ### Odd offers, as the coordinator decided them
 

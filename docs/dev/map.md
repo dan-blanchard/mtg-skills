@@ -109,7 +109,7 @@ Shared machinery (each the ONE place):
   is the coverage row. A new number = ONE new row, same slice.
 - A card-level number is ONE `CardFamily` row (its `row` goes into `card_row` under its name; a
   keyword row it answers is classed in `ability_classes`): `body` (`_body`, `_presence_read`) and
-  `ambush` (`_ambush` families.py:1334, `_ambush_read` :1351; the keyword row
+  `ambush` (`_ambush` families.py:1400, `_ambush_read` :1417; the keyword row
   `ability_classes._ambush_keyword` :632). The flash ambush `links/ambush_impact.py`:
   `ambush(card, board)` :224, the population `ambush_row` :192, inputs `data/flash_ambush.json`
   (`ambush_inputs` :123).

@@ -196,6 +196,17 @@ def test_a_life_link_of_its_own_reads_no_life_kept(name, kills):
     assert _between(got.kills, kills)
 
 
+def test_only_the_flash_faces_own_links_take_life_kept_away():
+    """Hydroelectric Specimen // Hydroelectric Laboratory: the land face pays 3 life
+    as it enters; the flash creature face has no life link, so life kept stands (the
+    review's hand value, medium band; its mutation that read the links of every face
+    survived before this test)."""
+    got = _read("Hydroelectric Specimen // Hydroelectric Laboratory", LIMITED)
+    assert am.OWN_LIFE_LINK not in got.words
+    assert _between(got.kills, 0.113000)
+    assert _between(got.life, 0.291657)
+
+
 def test_an_enters_trigger_another_number_counts_stays_beside():
     """Restoration Angel's blink is the removal family's (permanents of yours
     re-entered), Vendilion Clique's draw the card draw's: the ambush is read beside

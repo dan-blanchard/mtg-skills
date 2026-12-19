@@ -92,7 +92,10 @@ NONCREATURE = (
     " faces (decision 66)"
 )
 COUNTED_KILL = "the ambush of a body whose kill another number counts (M-F row K, INFO)"
-COUNTER_LINK = "a flash creature with a countering link: M-F row C, no figure"
+COUNTER_LINK = (
+    "a flash creature with a countering link of any kind, ward too: no figure (M-F's"
+    " row C held the stops; a ward-only card waits for its own slice)"
+)
 STAR_BODY = "a star or X body: M-F measured none"
 WORDS: tuple[str, ...] = (NONCREATURE, COUNTED_KILL, COUNTER_LINK, STAR_BODY)
 KEPT_IN_ERROR = (

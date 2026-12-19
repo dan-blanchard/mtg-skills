@@ -41,6 +41,11 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   about 37 cards; a slice of its own (a census with `_at_instant_speed`'s flash arm and
   `CounteringLink.flash` forced off, on limited and Brawl; TS1's placement on the Flash row). Until
   then their Flash rows read the ambush's `NONCREATURE` / `COUNTED_KILL` / `COUNTER_LINK` words.
+- **Ward-only flash creatures are left out of the ambush** (2026-12-18, the review's fault 1). The
+  Unagi of Kyoshi Island and Aboleth Spawn hold only ward (a countering link in the tree, CR
+  702.21a; protection to the counter number) and read `COUNTER_LINK`, though M-F measured the Unagi
+  in MAIN|large. A small slice: `ambush_row` skips a countering link the counter number reads as
+  protection; they then read MAIN|large and MAIN|small.
 - **The ambush's life kept overlaps a future one-shot protection or ability one-turn boost number**
   (M-F check change 7: 13 / 30 MAIN card-sets): when either lands, read those cards' parts apart.
 - **Presence credits a flash creature that blocked and died the turn it arrived a stay it never had**
