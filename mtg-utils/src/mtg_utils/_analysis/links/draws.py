@@ -93,6 +93,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     static_mode_tag,
     tag_of,
     token_creator_side,
+    triggers_only_once,
     unit_repeats,
     zone_change_origins,
 )
@@ -2487,6 +2488,9 @@ def _digital_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", tag, rule, whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
+    if read.unit is not None and triggers_only_once(read.unit):
+        # "This ability triggers only once": one trigger a game, not a rate
+        facts["repeatable"] = False
     return DrawLink(
         whose=whose,
         amount=amount,

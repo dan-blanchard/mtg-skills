@@ -10505,6 +10505,17 @@ def _removes_self(node: object) -> bool:
     return True
 
 
+def triggers_only_once(unit: AbilityUnit) -> bool:
+    """Whether a triggered ability's own text limits it to one trigger a game
+    ("This ability triggers only once"): phase types it as the trigger's
+    ``constraint`` ``OncePerGame``. :func:`unit_repeats` does not read it (its
+    callers' printed gains keep their reading); a caller that sizes a once-only
+    trigger reads this beside it."""
+    return unit.origin == "trigger" and (
+        tag_of(getattr(unit.node, "constraint", None)) == "OncePerGame"
+    )
+
+
 def unit_repeats(
     unit: AbilityUnit, tree: ConceptTree, *, attacks_again: bool = False
 ) -> bool:
