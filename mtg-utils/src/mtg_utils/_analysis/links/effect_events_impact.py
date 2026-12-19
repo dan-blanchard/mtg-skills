@@ -1,0 +1,246 @@
+"""The count of generic events: the effects no family reads, counted as EVENTS per
+seen copy over a game, one part an effect and a side, never added across kinds or
+sides; QUICK PASS throughout (the owner's decisions 74, 75 and 82; ADR-0070's
+amendment "the quick pass: the generic events family"). No worth.
+
+It reads the generic event links (``links.effect_events``) the registry counts: the
+units no other family reads (``families._effect_events_built``); nothing the tuner
+reads reads it.
+
+ONE LINK's uses over a game ``q(t)`` by own turn are the shared machinery's
+(``life_impact.uses`` on the reading the count-once ceiling takes,
+``life_impact.reading``), as the counts of taps and mills read them: a one-shot's
+cast turns, an activated ability's turns out at the board's use rate, a loyalty
+ability's own route, a trigger at its event's rate or, on an event no board reads,
+once (:data:`COUNTED_ONCE`), each board on its own timing (decision 14). ``N`` is
+the effect's typed count a use (1 where none is typed; a group read as one,
+:data:`GROUP_AS_ONE`), ``c`` the one condition value (``Board.conditional``) for a
+condition the ability states, read on the link with its condition LIFTED
+(``quick_pass.lifted``) only where ``quick_pass.admits`` takes the condition in,
+and ``P`` the opponents a use reaches (``Board.opponents``; one for one player):
+
+* YOURS = sum_t q(t) x N x c, for an effect of no player reach (the controller's)
+  and for each player's;
+* THEIRS = sum_t q(t) x N x P x c, for each opponent's, a triggering opponent's
+  and each player's; a target player's is read as one opponent
+  (:data:`TARGET_PLAYER`).
+
+Unsized, 0 with a word: a side the reads cannot place, an effect another player
+decides, a meld's other card (:data:`COUNTERPART`), X or a counted number, a
+condition the quick pass does not read, an effect in an ability the card hands
+out. Every sized part is QUICK PASS (G265),
+whatever its inputs. A card's links are summed per part as the other numbers sum
+them (``impact.sum_by_ability``).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.effect_events import (
+    GROUP,
+    X_AMOUNT,
+    EffectEventLink,
+    table,
+)
+from mtg_utils._analysis.links.impact import printed_value, stays_as, sum_by_ability
+from mtg_utils._analysis.links.life_impact import reading, uses
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
+
+# ── words: unsized (a link counted 0) ─────────────────────────────────────────────
+UNREAD_SIDE = "unsized: whose player the effect reaches is not read"
+OPPONENT_DECIDES = "unsized: another player decides whether it happens"
+X_COUNT = "unsized: X events a use (the X chosen is not read)"
+COUNTED_AMOUNT = "unsized: a counted number of events a use"
+CONDITION_OUT = "unsized: a condition the quick pass does not read"
+GRANTED = "unsized: an effect in an ability the card grants (its uses are not read)"
+COUNTERPART = "unsized: needs the other card of its meld pair: the deck's other card"
+# ── words: stated readings a sized link carries ───────────────────────────────────
+TARGET_PLAYER = "stated: a target player read as an opponent (one player)"
+GROUP_AS_ONE = "stated: an effect on a group read as one event"
+COUNTED_ONCE = "stated: counted once"
+
+WORDS: tuple[str, ...] = (
+    UNREAD_SIDE,
+    OPPONENT_DECIDES,
+    X_COUNT,
+    COUNTED_AMOUNT,
+    CONDITION_OUT,
+    GRANTED,
+    COUNTERPART,
+    TARGET_PLAYER,
+    GROUP_AS_ONE,
+    COUNTED_ONCE,
+)
+
+#: Every sized part's status (``quick_pass.QUICK``).
+QUICK = qp.QUICK
+YOURS = "yours"
+THEIRS = "theirs"
+_YOURS: frozenset[str] = frozenset({YOURS, "each"})
+_THEIRS: frozenset[str] = frozenset({THEIRS, "each", "target_player"})
+_STATIC = "static"
+
+
+@dataclass(frozen=True)
+class LinkEvents:
+    """One link's events over a game on one board, per seen copy; ``word`` why it
+    counts 0 (``""`` where sized)."""
+
+    yours: float = 0.0
+    theirs: float = 0.0
+    word: str = ""
+    words: frozenset[str] = frozenset()
+
+
+def _admitted(link: EffectEventLink) -> bool:
+    return not link.conditional or qp.admits(link)
+
+
+def zero_word(_card: dict, link: EffectEventLink, _board: Board) -> str:
+    """Why this number counts ``link`` 0 by its own facts, or ``""``."""
+    if link.delivery == _STATIC:
+        return GRANTED
+    if link.verb in table()["unsized"]:
+        return COUNTERPART
+    if not link.side:
+        return UNREAD_SIDE
+    if link.opponent_decides:
+        return OPPONENT_DECIDES
+    if link.count is None:
+        return X_COUNT if link.how_many == X_AMOUNT else COUNTED_AMOUNT
+    if not _admitted(link):
+        return CONDITION_OUT
+    return ""
+
+
+def link_words(link: EffectEventLink) -> frozenset[str]:
+    """The stated readings a sized link carries."""
+    out: set[str] = set()
+    if link.side == "target_player":
+        out.add(TARGET_PLAYER)
+    if link.how_many == GROUP:
+        out.add(GROUP_AS_ONE)
+    read = qp.lifted(link) if link.conditional else link
+    out.update(f"{COUNTED_ONCE}: {why}" for why in read.unpriced)
+    return frozenset(out)
+
+
+def _used(link: EffectEventLink, card: dict, board: Board) -> float:
+    """``sum_t q(t)`` on the link (its condition lifted where it states one) times
+    the one condition value for that condition; 0 for a use gated on a cast from
+    another zone than the hand."""
+    if link.cast_elsewhere:
+        return 0.0
+    read = qp.lifted(link) if link.conditional else link
+    got = uses(
+        reading(cast("LifeLink", read), card, board),
+        printed_value(card),
+        board,
+        stays_as(card),
+    )
+    each = sum(count for _turn, count in got)
+    return each * (board.conditional if link.conditional else 1.0)
+
+
+def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
+    """``link``'s events over a game on ``board``, per seen copy, each side (the
+    module docstring): 0 with its word where the number leaves it unsized
+    (:func:`zero_word`)."""
+    word = zero_word(card, link, board)
+    if word:
+        return LinkEvents(word=word)
+    each = _used(link, card, board) * cast("int", link.count)
+    players = 1 if link.one_player else board.opponents
+    return LinkEvents(
+        yours=each if link.side in _YOURS else 0.0,
+        theirs=each * players if link.side in _THEIRS else 0.0,
+        words=link_words(link),
+    )
+
+
+@dataclass(frozen=True)
+class Events:
+    """A card's generic events over a game on one board, per seen copy: one part
+    per (effect, side), never added (module docstring)."""
+
+    #: ((effect, side), events), in the links' order
+    parts: tuple[tuple[tuple[str, str], float], ...] = ()
+    #: the stated readings of the sized links
+    words: tuple[str, ...] = ()
+    #: (word, effect) of each link counted 0 with a word
+    left: tuple[tuple[str, str], ...] = ()
+
+
+def events(
+    card: dict, board: Board, links: Sequence[EffectEventLink] | None = None
+) -> Events:
+    """``card``'s generic events over a game on ``board``, per seen copy
+    (:class:`Events`), over ``links`` (the registry's counted links:
+    ``families.effect_event_links``)."""
+    if links is None:
+        from mtg_utils._analysis.links import families as fm
+
+        links = fm.effect_event_links(card)
+    read = [(link, link_events(card, link, board)) for link in links]
+    keys = list(
+        dict.fromkeys(
+            (link.verb, side)
+            for link, got in read
+            for side, value in ((YOURS, got.yours), (THEIRS, got.theirs))
+            if value
+        )
+    )
+    parts = []
+    for verb, side in keys:
+        sized = [
+            (getattr(got, side), link)
+            for link, got in read
+            if link.verb == verb and getattr(got, side)
+        ]
+        parts.append(((verb, side), sum_by_ability(sized, event_rate=board.event_rate)))
+    words = {w for _link, got in read for w in got.words}
+    left = [(got.word, link.verb) for link, got in read if got.word]
+    return Events(
+        parts=tuple(parts),
+        words=tuple(sorted(words)),
+        left=tuple(dict.fromkeys(left)),
+    )
+
+
+def link_value(card: dict, link: EffectEventLink, board: Board) -> tuple[float, str]:
+    """One link's number for the coverage row, with its status: the larger of its
+    two sides, never their sum; QUICK PASS where sized, 0 where unsized."""
+    got = link_events(card, link, board)
+    value = max(got.yours, got.theirs)
+    return value, (QUICK if value else "")
+
+
+__all__ = [
+    "CONDITION_OUT",
+    "COUNTED_AMOUNT",
+    "COUNTED_ONCE",
+    "COUNTERPART",
+    "GRANTED",
+    "GROUP_AS_ONE",
+    "OPPONENT_DECIDES",
+    "QUICK",
+    "TARGET_PLAYER",
+    "UNREAD_SIDE",
+    "WORDS",
+    "X_COUNT",
+    "Events",
+    "LinkEvents",
+    "events",
+    "link_events",
+    "link_value",
+    "link_words",
+    "zero_word",
+]

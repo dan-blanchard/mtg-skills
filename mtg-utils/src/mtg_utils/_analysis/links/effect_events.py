@@ -1,0 +1,499 @@
+"""THE GENERIC EVENTS: the effects of a card's text no family reads, one link an
+effect, as facts (ADR-0070's amendment "the quick pass: the generic events family";
+the owner's decision 82).
+
+An effect of an ability or a spell whose kind the pinned table ``data/
+effect_events.json`` takes IN (an extra turn, an extra combat, a spell copied, an
+emblem, a goad, a vote, an untap of another permanent, a proliferate, counters
+moved, a target changed, control exchanged, a fight-like group damage, a turn's
+restriction ...) is one :class:`EffectEventLink`: which effect (phase's tag, the
+coverage classes' E group name), whose (the player the shared reads say it
+reaches), how many a use (the typed count), how it is delivered and what gates it.
+The table's ``out`` block names, with a why a row, the kinds never read here: a
+body made (the bodies batch's), fuel for the card's own ability (decision 84,
+G263), a kind on the owner's no-value list, a kind another family's batch reads,
+a wrapper that is no event of its own. A static or a replacement is never read
+(decision 82: "a static no family reads", ``ability_classes``).
+
+ONE UNIT IS READ ONLY WHOLE: a link is made for a unit only where EVERY effect it
+types is an IN kind or a wrapper (the module's :data:`WRAPPERS`, a move of the card
+itself: a spell's own "exile it", as Part the Waterveil's); a unit typing
+anything else keeps its class (the risk the house must not run is an ability called
+covered whose effect is unread, G281.3). A permanent's line phase types as a spell's
+effect ("Combat damage can't be prevented", Questing Beast) is a static by the rules
+(CR 604.1): no link. Which of these links a number counts is the registry's (the
+units no other family reads: ``families._effect_events_built``), never this walk's.
+
+Facts only; no clause text (``test_links_read_the_tree_guard``). The use facts are
+``boosts.BoostLink``'s, by name, filled by ``boosts._with_use_facts`` as the tap and
+mill links carry them, so ``life_impact.uses`` reads the link as it is.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+from dataclasses import dataclass, replace
+from importlib.resources import files
+from typing import TYPE_CHECKING, Any, cast
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links.boosts import (
+    BoostLink,
+    _condition,
+    _condition_reads,
+    _record_facts,
+    _with_use_facts,
+)
+from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.draws import repeated_amount
+from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
+from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.supplies import Uses
+from mtg_utils._analysis.links.taps import _decided, _stated_condition
+from mtg_utils._card_ir.crosswalk.reads import (
+    FLIP_OUTCOME_FIELDS,
+    ability_cost,
+    chosen_x_sign,
+    effect_actor_scope,
+    effect_child_items,
+    effect_player_reach,
+    effect_target_count,
+    fixed_count,
+    flip_count,
+    iter_static_defs,
+    memo_on,
+    ref_qty_tag,
+    restriction_player_reach,
+    settap_state,
+    tag_of,
+    triggering_player_side,
+)
+from mtg_utils._card_ir.mirror.runtime import MISSING
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping, Sequence
+
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+# ── the table ─────────────────────────────────────────────────────────────────────
+
+
+@functools.cache
+def table() -> Mapping[str, Any]:
+    """The pinned table (``data/effect_events.json``): ``in`` and ``out``, each kind
+    with its why."""
+    path = files("mtg_utils").joinpath("data/effect_events.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+#: An untap of another permanent (``SetTapState`` ``Untap``, CR 701.26b), the
+#: table's name for it; an untap of the card itself is not read here (G306: the
+#: self untaps are their own slice).
+UNTAP = "Untap"
+#: phase's wrappers around an effect, no event of their own: the glue tags, a
+#: delayed trigger (its own effects are read), a cost paid inside an effect is NOT
+#: one (a unit typing it keeps its class).
+WRAPPERS: frozenset[str] = frozenset(
+    {"TargetOnly", "Shuffle", "", "CreateDelayedTrigger"}
+)
+#: The tag of an effect that hands out a static (its mode names the kind).
+GENERIC = "GenericEffect"
+#: How many a use: a printed number (1 where none is typed), a group read as one,
+#: X, a counted number.
+FIXED = "fixed"
+GROUP = "group"
+X_AMOUNT = "x"
+COUNTED = "counted"
+_X_PAID = "CostXPaid"
+_SELF = "SelfRef"
+_ALL = "All"
+_ONE_SHOT_TYPES = frozenset({"Instant", "Sorcery"})
+#: ``effect_player_reach``'s answers that reach every opponent.
+_EVERY_OPPONENT = frozenset({"opponents", "per_opponent"})
+_OPPONENTS = "opponents"
+_TRIGGERING = "TriggeringPlayer"
+#: The kinds whose own doubling or multiplying of the card ITSELF's counters is no
+#: event (fuel for its own ability: decision 84, G263): named ``<tag>/self``.
+_OWN_COUNTERS = frozenset({"MultiplyCounter", "Double"})
+#: ``AddRestriction``'s reach (``reads.restriction_player_reach``) -> (side, one
+#: player).
+_RESTRICTION_SIDE: dict[str, tuple[str, bool]] = {
+    "opponents": ("theirs", False),
+    "target": ("target_player", True),
+    "each": ("each", False),
+    "you": ("yours", False),
+}
+
+
+@dataclass(frozen=True)
+class EffectEventLink:
+    """One effect of a card's text that no family reads, counted as an event.
+    Facts, never a verdict."""
+
+    card: str
+    #: The effect's name: phase's tag (``GenericEffect/<its static's mode>`` for a
+    #: handed-out static, :data:`UNTAP` for an untap), the coverage classes' E
+    #: group name without its ``effect:``.
+    verb: str
+    #: Whose: ``yours`` (no player reach: the controller's own effect, on an object
+    #: or on itself), ``theirs`` (each opponent, a per-opponent loop, or the
+    #: opponent a trigger names: ``reads.effect_player_reach`` /
+    #: ``reads.effect_actor_scope``), ``each`` (each player), ``target_player``
+    #: (a player its controller picks), ``""`` (a player the reads cannot place).
+    side: str = ""
+    #: The opponents' part reaches one player, not every opponent.
+    one_player: bool = False
+    #: How many a use (``reads.fixed_count`` of the effect's ``count``, the
+    #: targets of an untap by ``reads.effect_target_count``; 1 where none is
+    #: typed), ``None`` for X or a counted number.
+    count: int | None = 1
+    #: :data:`FIXED`, :data:`GROUP`, :data:`X_AMOUNT` or :data:`COUNTED`.
+    how_many: str = FIXED
+    #: The effect's ability states a condition (``taps._stated_condition``).
+    conditional: bool = False
+    #: That condition's signature and typed reads (``boosts._condition``,
+    #: ``boosts._condition_reads``): what ``quick_pass.admits`` reads.
+    condition: str = ""
+    condition_reads: tuple[tuple[str, int], ...] = ()
+    #: The ability unit (``<tree name>|<index>``) and its ability key.
+    unit: str = ""
+    ability: str = ""
+    #: On a face the card reaches only by transforming.
+    back_face: bool = False
+    #: spell | activated | loyalty | triggered:<event> | static (``life._unit_way``).
+    delivery: str = ""
+    repeatable: bool = False
+    mana_in: int = 0
+    # ── the removal number's names the shared machinery reads ──────────────────
+    on_host: bool = False
+    reach: str = "one"
+    via: str = ""
+    counted_amount: bool = False
+    #: A use's amount in the life family's name: one instruction a use (the events
+    #: a use are :attr:`count`).
+    amount: int | None = 1
+    # ── the use facts (``boosts.BoostLink``'s, by name; ``boosts._with_use_facts``)
+    route: str = "events"
+    amount_kind: str = "fixed"
+    board_count: str = ""
+    rated_by: str = ""
+    surface: str = ""
+    whose: str = ""
+    per_player: bool = False
+    own_condition: bool = False
+    cast_elsewhere: bool = False
+    optional: bool = False
+    opponent_decides: bool = False
+    branch: tuple[Branch, ...] = ()
+    tap: bool = False
+    spends_itself: bool = False
+    from_hand: bool = False
+    mode: int | None = None
+    cast: bool = False
+    unpriced: tuple[str, ...] = ()
+    step: str = ""
+    turns: str = ""
+    # ── the unit's own facts (``boosts._unit_facts``, set by name by the shared walk)
+    sorcery_speed: bool = False
+    once_a_turn: bool = False
+    other_cost: bool = False
+    loyalty_ability: bool = False
+    gates: tuple[str, ...] = ()
+    watch_narrowed: tuple[str, ...] = ()
+    watch_subtype: bool = False
+    combat: str = ""
+    watched: tuple[str, ...] = ()
+    hosted: int | None = None
+    landfall: bool = False
+    rate_event: str = ""
+    use_kind: str = ""
+    sick: bool = False
+    animation: tuple[int, str] | None = None
+    own_death: bool = False
+    own_moment: bool = False
+    graveyard: bool = False
+    loyalty: int | None = None
+    loyalty_wait: int | None = 0
+    x: int = 0
+    attacked: bool = False
+    sacrifices: int = 0
+    spends: tuple[tuple[str, int], ...] = ()
+    counter_uses: Uses | None = None
+    untapped_by: str = ""
+    needs_copy: bool = False
+    random_modes: int = 0
+    chapter: int = 0
+
+
+# ── one effect ────────────────────────────────────────────────────────────────────
+def _name(unit: AbilityUnit, node: object) -> str:
+    """The effect's name (:attr:`EffectEventLink.verb`), as the coverage classes'
+    E group names it; an untap of the card itself is ``SetTapState`` (not read)."""
+    tag = tag_of(node) or ""
+    if tag == GENERIC:
+        statics = [tag_of(c.node) or "" for c in unit.statics]
+        return f"{GENERIC}/{statics[0]}" if statics and statics[0] else tag
+    if tag in _OWN_COUNTERS and tag_of(getattr(node, "target", None)) == _SELF:
+        return f"{tag}/self"
+    if (
+        tag == "SetTapState"
+        and settap_state(cast("Any", node)) == UNTAP
+        and tag_of(getattr(node, "target", None)) != _SELF
+    ):
+        return UNTAP
+    return tag
+
+
+def _wrapper(node: object) -> bool:
+    """A wrapper (:data:`WRAPPERS`) or a move of the card itself (a ``ChangeZone``
+    whose target is the card: a spell's own "exile it")."""
+    tag = tag_of(node) or ""
+    if tag in WRAPPERS:
+        return True
+    return tag == "ChangeZone" and tag_of(getattr(node, "target", None)) == _SELF
+
+
+def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
+    """(side, one_player) of an effect whose player is typed off its ``target``:
+    a restriction's own ``affected_players`` (``reads.restriction_player_reach``), the
+    chosen opponent of a copy (``copier``: demonstrate, CR 702.144a), a handed-out
+    static's "that player" (``TriggeringPlayer``); ``None`` where the effect names no
+    such slot (the record's docstring)."""
+    reach = restriction_player_reach(node)
+    if reach is not None:
+        return _RESTRICTION_SIDE.get(reach, ("", False))
+    if getattr(node, "copier", None) == "Opponent":
+        return "theirs", True
+    watched = getattr(unit.node, "valid_card", None)
+    if (
+        tag_of(node) == "CopySpell"
+        and unit.origin == "trigger"
+        and getattr(unit.node, "mode", None) == "SpellCast"
+        and getattr(unit.node, "valid_target", MISSING) in (MISSING, None)
+        and tag_of(watched) != _SELF
+    ):
+        # "Whenever a player casts ..., that player copies it": the caster is any
+        # player and the tree types no copier
+        return "", False
+    if tag_of(node) == GENERIC and any(
+        tag_of(getattr(d, "affected", None)) == _TRIGGERING
+        for d in iter_static_defs(node)
+    ):
+        side = triggering_player_side(unit)
+        if side == _OPPONENTS:
+            return "theirs", True
+        return ("yours", False) if side == "you" else ("", False)
+    return None
+
+
+def _side(unit: AbilityUnit, node: object) -> tuple[str, bool]:
+    """(side, one_player) by the shared player reads (the record's docstring)."""
+    typed = _typed_player(unit, node)
+    if typed is not None:
+        return typed
+    reach = effect_player_reach(unit.node, cast("Any", node))
+    if reach in _EVERY_OPPONENT:
+        return "theirs", False
+    if reach == "each":
+        return "each", False
+    if reach == "target":
+        return "target_player", True
+    actor = effect_actor_scope(unit, node)
+    if actor == _OPPONENTS:
+        return "theirs", reach == "scoped"
+    if reach == "scoped" or actor is not None:
+        return "", False
+    if tag_of(getattr(node, "target", None)) == _TRIGGERING:
+        # a trigger's "that player" on the effect's own target: the player the
+        # trigger watches (``reads.triggering_player_side``), else unread
+        side = triggering_player_side(unit)
+        if side == _OPPONENTS:
+            return "theirs", True
+        return ("yours", False) if side == "you" else ("", False)
+    return "yours", False
+
+
+def _count_of(unit: AbilityUnit, node: object) -> tuple[int | None, str]:
+    """(count, how_many) of one effect a use, before any repeat."""
+    tag = tag_of(node)
+    if tag in table()["resolution"]:
+        # its ``count`` is counters, not a number of events: one a resolution
+        return 1, FIXED
+    if tag == "SetTapState":
+        if tag_of(getattr(node, "scope", None)) == _ALL:
+            return 1, GROUP
+        return effect_target_count(unit.node, node), FIXED
+    count = getattr(node, "count", MISSING)
+    if count is MISSING or count is None:
+        return 1, FIXED
+    fixed = fixed_count(count, up_to=False)
+    if fixed is not None:
+        return fixed, FIXED
+    typed = cast("Any", node)
+    if chosen_x_sign(typed, "count") == 1 or ref_qty_tag(typed, "count") == _X_PAID:
+        return None, X_AMOUNT
+    return None, COUNTED
+
+
+def _how_many(
+    unit: AbilityUnit, node: object, repeated: frozenset[int] = frozenset()
+) -> tuple[int | None, str]:
+    """(count, how_many) of one effect a use: its typed count, times the repeat its
+    ability wrapper types (``repeat_for``: replicate's "for each time its cost was
+    paid", "X times", "for each ...", CR 702.56a: ``draws.repeated_amount``, the
+    shared read), and counted where the effect sits in the outcome of a flip of
+    more than one coin ("for each heads", ``repeated``)."""
+    count, how_many = _count_of(unit, node)
+    if id(node) in repeated:
+        return None, COUNTED
+    if count is None:
+        return count, how_many
+    amount, kind, _counts = repeated_amount(unit.node, node, count, "fixed", "")
+    if kind == "fixed":
+        return amount, how_many
+    return None, X_AMOUNT if kind == "x" else COUNTED
+
+
+def _below(node: object) -> Iterator[object]:
+    """Every ability wrapper and instruction under an effect by the shared effect
+    walk (``reads.effect_child_items``), a coin flip's own drawbacks kept: its
+    outcomes, a vote's, a choice's."""
+    for _field, _index, child in effect_child_items(node, drawbacks=True):
+        yield child
+        yield from _below(child)
+
+
+def _flip_repeated(unit: AbilityUnit, nodes: Sequence[object]) -> frozenset[int]:
+    """The instructions in an outcome of a flip of more than one coin (or until a
+    loss): each happens once for each coin that way."""
+    out: set[int] = set()
+    for flip in nodes:
+        if tag_of(flip) != "FlipCoins" or flip_count(unit.node, flip) == 1:
+            continue
+        for field, _index, child in effect_child_items(flip, drawbacks=True):
+            if field in FLIP_OUTCOME_FIELDS:
+                out.add(id(child))
+                out.update(id(x) for x in _below(child))
+    return frozenset(out)
+
+
+def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> EffectEventLink:
+    way = _unit_way(tree, unit)
+    paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
+    return EffectEventLink(
+        card=tree.name,
+        verb="",
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        mana_in=paid.mana if paid else 0,
+        unit=f"{tree.name}|{index}",
+        ability=ability_key(tree, index, unit),
+    )
+
+
+def _unit_links(
+    tree: ConceptTree, index: int, unit: AbilityUnit
+) -> list[EffectEventLink]:
+    """The unit's IN effects, one link each, where every effect it types is an IN
+    kind or a wrapper (the module docstring); none for a static, a replacement or
+    a permanent's line typed as a spell's effect."""
+    if unit.origin not in ("ability", "trigger"):
+        return []
+    if (
+        unit.origin == "ability"
+        and unit.kind == "Spell"
+        and not _ONE_SHOT_TYPES & set(tree.card_types)
+    ):
+        return []
+    took = {**table()["in"], **table()["unsized"]}
+    nodes = [c.node for c in unit.effects if not _wrapper(c.node)]
+    if not nodes or any(_name(unit, node) not in took for node in nodes):
+        return []
+    # the unit is read whole: an instruction nested under an IN one (a coin flip's
+    # outcomes, a vote's) is tested as the top ones are
+    if any(
+        not _wrapper(inner) and _name(unit, inner) not in took
+        for node in nodes
+        for inner in _below(node)
+    ):
+        return []
+    repeated = _flip_repeated(unit, nodes)
+    base = _base(tree, index, unit)
+    out: list[EffectEventLink] = []
+    for node in nodes:
+        side, one_player = _side(unit, node)
+        count, how_many = _how_many(unit, node, repeated)
+        out.append(
+            replace(
+                base,
+                verb=_name(unit, node),
+                side=side,
+                one_player=one_player,
+                count=count,
+                how_many=how_many,
+                conditional=_stated_condition(tree, node),
+                condition=_condition(unit, node),
+                condition_reads=_condition_reads(unit, node),
+                **{
+                    **_record_facts(tree, node),
+                    "opponent_decides": _decided(tree, node),
+                },
+            )
+        )
+    return out
+
+
+def _tree_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:
+    links: list[EffectEventLink] = []
+    for index, unit in enumerate(tree.units):
+        got = _unit_links(tree, index, unit)
+        # the use facts and the conservative rule's words, as the tap and mill
+        # links carry them (one shared walk, by field name)
+        links += cast(
+            "list[EffectEventLink]",
+            _with_use_facts(tree, unit, cast("list[BoostLink]", got)),
+        )
+    return tuple(links)
+
+
+def effect_event_links(tree: ConceptTree) -> tuple[EffectEventLink, ...]:
+    """Every generic event link one tree's text makes. Walked once a tree
+    (``reads.memo_on``)."""
+    return memo_on(tree, "_xw_effect_event_links", _tree_links)
+
+
+@card_read("effect_event_links")
+def card_effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
+    """:func:`effect_event_links` over every face's tree of ``card``; a link on a
+    face the card reaches only by transforming says so (``back_face``, as the tap
+    and mill links). Which of them a number counts is the registry's."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    return tuple(
+        replace(
+            link,
+            back_face=True,
+            unpriced=tuple(dict.fromkeys((*link.unpriced, "it transforms first"))),
+        )
+        if turned and tree.name != front
+        else link
+        for tree in trees_for(dict(card))
+        for link in effect_event_links(tree)
+    )
+
+
+__all__ = [
+    "COUNTED",
+    "FIXED",
+    "GENERIC",
+    "GROUP",
+    "UNTAP",
+    "WRAPPERS",
+    "X_AMOUNT",
+    "EffectEventLink",
+    "card_effect_event_links",
+    "effect_event_links",
+    "table",
+]

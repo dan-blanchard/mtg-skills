@@ -49,8 +49,10 @@ activated ability's zone), "types" / "subtypes" (its face's card types and subty
 "counters" (the counter kind of each ``PutCounter`` effect), "effects" / "statics" /
 "costs" (the role nodes' phase tags, in order), "deep" (every typed tag under the
 unit), "affected" (a static's affected filter's tag), "moves" ([origin, destination,
-target tag] of each ``ChangeZone`` effect), "cr" (phase's "CR 702.Nx" marker of a unit
-it built for a keyword, the rule number only; "" for none), "built" (the unit has no
+target tag] of each ``ChangeZone`` effect), "emblem" (the modes of the static defs
+the unit's ``CreateEmblem`` effects hand out, ``"<trigger>"`` for each trigger one
+holds), "cr" (phase's "CR 702.Nx" marker of a unit it built for a keyword, the
+rule number only; "" for none), "built" (the unit has no
 description: phase built it), "parked" ([name, description] of each ``Unimplemented``
 node), "conditions" (phase's ``unparsed_condition`` warnings placed on the unit: the
 warning's description holds the unit's own description, both phase's strings),
@@ -95,6 +97,8 @@ from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import countering as co
 from mtg_utils._analysis.links import deaths
 from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import effect_events as ev
+from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import enters as en
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import graveyard_moves as gm
@@ -120,6 +124,7 @@ from mtg_utils._analysis.links.countering import CounteringLink
 from mtg_utils._analysis.links.creature_body import CreatureBody
 from mtg_utils._analysis.links.deaths import DeathLink
 from mtg_utils._analysis.links.draws import DrawLink
+from mtg_utils._analysis.links.effect_events import EffectEventLink
 from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
@@ -129,7 +134,11 @@ from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.taps import TapLink
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
-from mtg_utils._card_ir.crosswalk.reads import entry_condition, taps_itself_entering
+from mtg_utils._card_ir.crosswalk.reads import (
+    entry_condition,
+    iter_static_defs,
+    taps_itself_entering,
+)
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
 
 Board = im.Board
@@ -221,6 +230,10 @@ ENTERED_TAPPED = "opposing permanents made to enter tapped"
 #: parts (your library's, the opponents', aimed at your own) never added to each
 #: other or to any other unit.
 MILLED = "cards milled"
+#: The generic events family's unit (decision 82): an effect no family reads, the
+#: times it happened per seen copy; each part one effect on one side, never added
+#: to another part or to any other unit.
+EVENTS = "events"
 #: An Equipment's equips' mana that had a use (``boost_impact.Boosted.asked``,
 #: slice B3), in the mana family's unit and sign (spent: negative), never added
 #: to the points.
@@ -265,6 +278,7 @@ UNITS: tuple[str, ...] = (
     KEPT_DOWN,
     ENTERED_TAPPED,
     MILLED,
+    EVENTS,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -380,7 +394,8 @@ def _own_unit(
     | BoostLink
     | ProtectionLink
     | TapLink
-    | MillLink,
+    | MillLink
+    | EffectEventLink,
 ) -> str:
     return link.unit or _kw_key(link.ability)
 
@@ -1118,6 +1133,87 @@ def _mill_read(
     )
 
 
+#: The generic events family's name (the owner's decision 82).
+EFFECT_EVENTS = "effect_events"
+#: The keyword whose two abilities attach and unattach (CR 702.151), and the effect
+#: of the second.
+RECONFIGURE = "Reconfigure"
+UNATTACH_ALL = "UnattachAll"
+#: The cards whose generic event links are being read: the class test reads every
+#: other family, one of which (the protection number's "can't be countered") reads
+#: this one again.
+_READING: set[str] = set()
+
+
+def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
+    """The card's generic event links on the units NO OTHER FAMILY reads: class E by
+    the coverage classes (``ability_classes.classify``) on the card's row built from
+    every other family of :data:`FAMILIES` read at call time, so a unit a later
+    family reads leaves this family by itself. Read again inside that row (the
+    protection number reading every family), it reads none."""
+    links = ev.card_effect_event_links(card)
+    key = str(card.get("oracle_id") or card.get("name") or "")
+    if not links or key in _READING:
+        return ()
+    _READING.add(key)
+    try:
+        others = tuple(f for f in FAMILIES if f.name != EFFECT_EVENTS)
+        row = card_row(card, families=others)
+    finally:
+        _READING.discard(key)
+    unread = {f"{a.face}|{a.unit}" for a in ac.classify(row) if a.cls == ac.E}
+    unread -= _reconfigure_unattach(row)
+    return tuple(link for link in links if link.unit in unread)
+
+
+def _reconfigure_unattach(row: dict) -> set[str]:
+    """The units of a keyword's second ability another family has a word for on the
+    first: reconfigure (CR 702.151a) is one keyword with two abilities, the attach
+    half (the boosts family's, with its word) and the unattach half; a face that
+    prints the keyword (its static, CR 702.151b) and whose attach half a family
+    reads has its unattach half taken away from this family too."""
+    units = [u for u in row["units"] if u["is_face"]]
+    printed = {
+        u["face"]
+        for u in units
+        if u["cr"] and ac.KEYWORD_SECTIONS.get(ac.section(u["cr"])) == RECONFIGURE
+    }
+    read = {u["face"] for u in units if "Attach" in u["effects"] and u["links"]}
+    return {
+        f"{u['face']}|{u['unit']}"
+        for u in units
+        if u["face"] in printed & read and u["effects"] == [UNATTACH_ALL]
+    }
+
+
+def _effect_events_value(
+    card: dict, link: EffectEventLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A generic event link's events (``effect_events_impact.link_value``: the
+    larger of its two sides, never their sum); 0 where unsized."""
+    value, status = ei.link_value(card, link, board)
+    if value:
+        note(status)
+    return value
+
+
+def _effect_events_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The generic events, one part per effect and side, each in events, never
+    added (the owner's decision 82), QUICK PASS; the words of the links counted 0
+    on a part of value 0."""
+    got = ei.events(card, board)
+    left = tuple(dict.fromkeys(word for word, _verb in got.left))
+    figs = tuple(
+        Figure(f"{verb}: {side}", value, EVENTS, QUICK, got.words)
+        for (verb, side), value in got.parts
+    )
+    if left and not figs:
+        return (Figure(EVENTS, 0.0, EVENTS, None, left),)
+    return figs
+
+
 def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -1537,6 +1633,21 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_mill_read,
     ),
+    Family(
+        EFFECT_EVENTS,
+        units=(EVENTS,),
+        # the effects no other family reads (decision 82): every link on a unit
+        # the coverage classes put in E without this family is counted, each other
+        # IN effect read 0 with its word (``effect_events_impact.zero_word``)
+        built=lambda card, _side: effect_event_links(card),
+        counted=lambda card, _side: effect_event_links(card),
+        value=_effect_events_value,
+        status=lambda name, _link, _board: name,
+        why=ei.zero_word,
+        unit=_own_unit,
+        read=_effect_events_read,
+        label="effect events",
+    ),
 )
 
 
@@ -1927,6 +2038,17 @@ def unit_row(
                     str(tag_of(getattr(c.node, "target", None)) or ""),
                 ]
             )
+    emblem = [
+        mode_name(getattr(d, "mode", None))
+        for c in unit.effects
+        if tag_of(c.node) == "CreateEmblem"
+        for d in iter_static_defs(c.node, emblem=True)
+    ] + [
+        "<trigger>"
+        for c in unit.effects
+        if tag_of(c.node) == "CreateEmblem"
+        for _t in getattr(c.node, "triggers", None) or ()
+    ]
     return {
         "face": tree.name,
         "tree": ti,
@@ -1954,6 +2076,7 @@ def unit_row(
             if tag_of(c.node) == "PutCounter"
         ],
         "moves": moves,
+        "emblem": emblem,
         "cr": mark.group(1) if mark else "",
         "built": not desc,
         "parked": unit_text.parked_clauses(unit),
@@ -2032,9 +2155,15 @@ def _guarded(
         return None
 
 
-def card_row(card: dict, board: Board = COVERAGE_BOARD) -> dict:
+def card_row(
+    card: dict,
+    board: Board = COVERAGE_BOARD,
+    *,
+    families: Sequence[Family] | None = None,
+) -> dict:
     """One card's coverage row (the module docstring's shape), every number read on
-    ``board``."""
+    ``board``; ``families`` (the registry's :data:`FAMILIES` where ``None``) the link
+    families read, the card families read only with the whole registry."""
     oid = str(card.get("oracle_id") or "")
     trees = trees_for(dict(card))
     faces = {x.lower() for x in phase_face_names(oid)}
@@ -2090,7 +2219,7 @@ def card_row(card: dict, board: Board = COVERAGE_BOARD) -> dict:
     errors: dict[str, str] = {}
     unplaced: list[dict] = []
     mana_seen: dict[str, dict] = {}
-    for fam in FAMILIES:
+    for fam in FAMILIES if families is None else families:
         try:
             pairs = link_rows(fam, card, board)
         except LookupError as exc:
@@ -2182,7 +2311,7 @@ def card_row(card: dict, board: Board = COVERAGE_BOARD) -> dict:
         "casting_options": casting,
         **{
             fam.name: _guarded(fam.row, card, board, errors, fam.name)
-            for fam in CARD_FAMILIES
+            for fam in (CARD_FAMILIES if families is None else ())
         },
         "errors": errors,
     }

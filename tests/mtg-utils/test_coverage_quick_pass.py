@@ -117,6 +117,8 @@ QUICK_READERS = frozenset(
         "cost_impact.py",
         "mana_impact.py",
         "noncreature_impact.py",
+        # the generic events family: every sized part QUICK PASS (decision 82)
+        "effect_events_impact.py",
         # the three status orders G291.9 brought to the rank (blink, mill, tap)
         "blink_impact.py",
         "mill_impact.py",
@@ -360,7 +362,8 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Dig Through Time", "N8", "Delve", "covered"),
         ("Ghalta, Primal Hunger", "N8", 0, "covered"),
         ("Azula, On the Hunt", "N9", "Firebending", "covered"),
-        ("Fire Lord Azula", "N9", "Firebending", "partly"),
+        # its copy trigger is read by the generic events family (decision 82)
+        ("Fire Lord Azula", "N9", "Firebending", "covered"),
         ("Midnight Clock", "N10", 1, "covered"),
         ("Astral Cornucopia", "N10", 1, "covered"),
         ("Aether Hub", "N10", 2, "covered (the land drop)"),
@@ -377,7 +380,8 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Stalking Leonin", "N16", 1, "partly"),
         ("Medomai's Prophecy", "N16", 1, "partly"),
         ("Beseech the Mirror", "N2", "Bargain", "covered"),
-        ("Make Disappear", "N2", "Casualty", "partly"),
+        # casualty's copy is read by the generic events family (decision 82)
+        ("Make Disappear", "N2", "Casualty", "covered"),
         ("Spirit Water Revival", "N2", "Waterbend", "covered"),
     ],
 )
@@ -407,7 +411,8 @@ def test_a_new_no_value_kind_is_in(name, key, where, card_class):
         ("Pir, Imaginative Rascal", "Pir, Imaginative Rascal", 1, cv.E),  # partner with
         ("Jin-Gitaxias, Core Augur", "Jin-Gitaxias, Core Augur", 1, cv.E),
         ("Crystalline Giant", "Crystalline Giant", 0, cv.E),  # a counter it chooses
-        ("Make Disappear", "Make Disappear", 1, cv.E),  # casualty's copy
+        # casualty's copy: never N; the generic events family reads it (decision 82)
+        ("Make Disappear", "Make Disappear", 1, cv.A),
     ],
 )
 # invariant: each near miss is open on main too; Q0 must leave it so

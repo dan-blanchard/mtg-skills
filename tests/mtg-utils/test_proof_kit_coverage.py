@@ -149,7 +149,7 @@ def test_the_registry_is_one_row_a_family():
     names = [f.name for f in w.FAMILIES]
     assert names == [
         "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "boost",
-        "graveyard", "protection", "taps", "made body", "mill",
+        "graveyard", "protection", "taps", "made body", "mill", "effect_events",
     ]  # fmt: skip
     assert len(set(names)) == len(names)
     # a new family is one row: its link function alone gives "no number" links
@@ -281,7 +281,7 @@ def test_evasion_is_no_restriction_on_the_card():
     """ "Can't be blocked" is evasion (the check's pattern 5), whatever its words."""
     subs = _subs("Changeling Outcast")
     assert "N1 restriction on the card itself" in subs  # can't block
-    assert "E" in subs  # can't be blocked
+    assert "E a static no family reads" in subs  # can't be blocked (decision 82)
 
 
 def test_flash_and_enters_tapped_are_no_longer_no_value():

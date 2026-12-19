@@ -9220,6 +9220,30 @@ def effect_player_reach(root: object, effect_node: TypedMirrorNode) -> str | Non
     return None
 
 
+#: ``AddRestriction``'s ``affected_players`` tags -> the reach of
+#: :func:`restriction_player_reach` (``"you"``: the controller's own).
+_RESTRICTION_PLAYER_REACH: dict[str, str] = {
+    "OpponentsOfSourceController": "opponents",
+    "TargetedPlayer": "target",
+    "ParentTargetedPlayer": "target",
+    "AllPlayers": "each",
+    "SourceController": "you",
+}
+
+
+def restriction_player_reach(node: object) -> str | None:
+    """WHICH players an ``AddRestriction`` (a rule for a while: "target
+    player can't cast spells this turn", "your opponents can't cast spells") reaches,
+    in :func:`effect_player_reach`'s names plus ``"you"``, from the restriction's own
+    typed ``affected_players``: ``""`` where the tree names no player the read places
+    (a restriction with no player at all, a trigger's "that player", the controller of
+    a target object); ``None`` for any node that is not an ``AddRestriction``."""
+    if tag_of(node) != "AddRestriction":
+        return None
+    players = getattr(getattr(node, "restriction", None), "affected_players", None)
+    return _RESTRICTION_PLAYER_REACH.get(tag_of(players) or "", "")
+
+
 _TARGET_OPPONENT_MAY = "target opponent may"
 
 

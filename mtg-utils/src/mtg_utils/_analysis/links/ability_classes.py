@@ -1023,6 +1023,16 @@ def _e_group(u: dict) -> str:
     return "other:" + u["origin"]
 
 
+#: The word of a static or a replacement no family reads (the owner's decision 82:
+#: it stays uncovered; the generic events family reads effects only).
+STATIC_NO_FAMILY = "E a static no family reads"
+
+
+def _e_sub(u: dict) -> str:
+    """An E unit's sub: :data:`STATIC_NO_FAMILY` for a static or a replacement."""
+    return STATIC_NO_FAMILY if u["origin"] in ("static", "replacement") else E
+
+
 def _no_value(
     u: dict,
     rules: Rules,
@@ -1147,6 +1157,10 @@ def _no_value_kind(
     if self_static and u["statics"] and set(u["statics"]) <= OWN_KIND_STATICS:
         return "N12"
     if u["origin"] == "static" and u["mode"] == NO_MAXIMUM_HAND_SIZE:
+        return "N15"
+    # an emblem whose only content is that static (CR 114.1; CR 402.2)
+    emblem = u.get("emblem") or []
+    if eff == ["CreateEmblem"] and emblem and set(emblem) == {NO_MAXIMUM_HAND_SIZE}:
         return "N15"
     return ""
 
@@ -1459,7 +1473,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if nv is not None:
             out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
             continue
-        out.append(Ability(u["face"], u["unit"], E, "E", _e_group(u)))
+        out.append(Ability(u["face"], u["unit"], E, _e_sub(u), _e_group(u)))
     body = _body(card, rules)
     for k, row_links in keyword_rows:
         kw, face = k["keyword"], k["face"]
