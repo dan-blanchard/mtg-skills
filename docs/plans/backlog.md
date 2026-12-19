@@ -4914,8 +4914,19 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
     channel card's cost leaf; (4) Bind to Secrecy's conjure mode and its conditional draft are
     two units under one `spell` key, read as the better of them, not both (the shared summing
     rule's reading of a spell split into units); (5) Chaos Balor's "Target player discards all
-    the cards in their hand, then seeks that many nonland cards" is typed as its controller
-    seeking one card; (6) the Heist and the conjures into a library stay unread (decision 70).
+    the cards in their hand, then seeks that many nonland cards" types the seek's count as one:
+    the seek is read UNSIZED with a word (the parse has no "that many"); (6) the Heist and the
+    conjures into a library stay unread (decision 70); (7) "This ability triggers only once"
+    (phase's `OncePerGame` constraint) is read only by the digital gains: a printed draw under
+    it and every other family's trigger still read repeating (`reads.triggers_only_once` is the
+    read to extend); (8) a drafted card exiled and playable this turn reads no card gained,
+    known low against the temporary card's half-card reading; (9) Settle the Wilds' first seek
+    (a basic land onto the battlefield) is counted by no number while the card reads covered
+    by its second seek; (10) a conjure of several entries into a hand has no played card to
+    test; (11) Perilous Iteration's "Discard those cards at the beginning of your next turn's
+    end step" is parked as an `Unimplemented` clause: the tree has no delayed discard, so the
+    two cards read whole (1.49, known high); "your next turn's end step" would read the
+    impulse share as a floor once typed.
   - **An aftermath card's second half has no tree** in phase's card-data (Commit // Memory,
     Farm // Market, Leave // Chance, Mouth // Feed, Spring // Mind: their halves draw). The
     role counts them through its `card-draw` preset (its IR walk sees no draw either); the
