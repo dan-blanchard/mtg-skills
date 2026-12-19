@@ -295,6 +295,13 @@ SIEGE_EFFECTS = frozenset({"ChangeZone", "CastFromZone"})
 #: beginning of the next end step."), which phase builds with no mark: an attack
 #: trigger making the tokens and the delayed sacrifice.
 MOBILIZE_TAGS = frozenset({"Token", "CreateDelayedTrigger", "Sacrifice"})
+#: The typed tags of an Equipment's own trigger that creates a creature token and
+#: attaches itself to it: living weapon (CR 702.92a), job select (CR 702.182a) and
+#: For Mirrodin! (CR 702.163a), each "When this Equipment enters, create a ...
+#: creature token, then attach this Equipment to it", which phase writes with no
+#: mark; the keyword's row is that trigger's.
+OWN_CARRIER_TAGS = frozenset({"Token", "Attach", "LastCreated"})
+OWN_CARRIER_KEYWORDS = ("LivingWeapon", "JobSelect", "ForMirrodin")
 GLUE = frozenset({"TargetOnly", "Shuffle", ""})
 # the census's plain keywords (its choice U2): a keyword row whatever its face holds
 PLAIN_KEYWORDS = frozenset(
@@ -1204,6 +1211,13 @@ def _carriers(face_units: list[dict], keywords: set[tuple[str, str]]) -> dict:
             # mobilize's own trigger (:data:`MOBILIZE_TAGS`), which phase writes with
             # no mark
             names.append("Mobilize")
+        if (
+            u["origin"] == "trigger"
+            and u["event"] == "enters"
+            and set(u["deep"]) >= OWN_CARRIER_TAGS
+        ):
+            # the Equipment's own token trigger (:data:`OWN_CARRIER_TAGS`)
+            names.extend(OWN_CARRIER_KEYWORDS)
         eff = [t for t in u["effects"] if t not in GLUE]
         if len(eff) == 1:
             names.append(eff[0])

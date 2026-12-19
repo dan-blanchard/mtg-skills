@@ -124,6 +124,7 @@ Shared machinery (each the ONE place):
   `ability_classes._ambush_keyword` :632). The flash ambush `links/ambush_impact.py`:
   `ambush(card, board)` :224, the population `ambush_row` :192, inputs `data/flash_ambush.json`
   (`ambush_inputs` :123).
+- Bodies made that are no token (batch A5): links `links/bodies.py` (`MadeBodyLink` :539, `card_made_body_links` :593), number `links/made_body_impact.py` (`made_bodies(card, board)` :171, `link_value` :161, `zero_word` :138, words `WORDS` :83); rows A5.1 and A5.2 of `data/quick_pass.json`; reads `arrivals_impact.stock` / `arrival_rows`.
 - The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :419, `link_save`
   :369, the row rule `save_row` :262 (words `WORDS` :126), the per-seen read `per_seen` :320,
   inputs `data/protection_saves.json` (`save_inputs` :189); dispatched from

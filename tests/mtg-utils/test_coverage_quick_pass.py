@@ -120,6 +120,8 @@ QUICK_READERS = frozenset(
         # the three status orders G291.9 brought to the rank (blink, mill, tap)
         "blink_impact.py",
         "mill_impact.py",
+        # the made bodies' number (batch A5)
+        "made_body_impact.py",
         "tap_impact.py",
         # a kept part of a quick-pass figure (G289)
         "uncounterable_impact.py",
@@ -133,6 +135,7 @@ QUICK_READERS = frozenset(
 
 # invariant: only the table and the numbers its rows read take the status (batch Q0
 # added it unused; batch Q1 relaxed this pin to the table's readers)
+# invariant: holds on the base; the list names the new number beside the others
 def test_only_the_quick_pass_tables_readers_use_the_status():
     here = Path(ac.__file__).parent
     for path in sorted(here.glob("*.py")):

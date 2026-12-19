@@ -36,3 +36,4 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   turn out for any other event, each worth half a round; `ability_boost_impact.use_rule` names
   the row.
 - **plain counter**: the HARD group's reading at a card's mana value, never its own curve (the quick pass's narrowed and returning counters).
+- **MADE BODY**: a creature of yours a card's text makes that is no token (an earthbend's land, a face-down card); the token count reads tokens only.

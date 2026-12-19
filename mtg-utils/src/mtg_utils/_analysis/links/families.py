@@ -101,6 +101,7 @@ from mtg_utils._analysis.links import graveyard_moves as gm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life as li
 from mtg_utils._analysis.links import life_impact as lim
+from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import mill as ml
@@ -112,6 +113,7 @@ from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links import uncounterable_impact as uk
+from mtg_utils._analysis.links.bodies import MadeBodyLink
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
@@ -1154,6 +1156,29 @@ def _body_read(
     return (Figure("yours", im.bodies(card, board), CREATURE_TOKENS),)
 
 
+def _made_body_value(
+    card: dict, link: MadeBodyLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A made-body link's points (``made_body_impact.link_value``), quick pass; 0
+    with its word."""
+    value = mb.link_value(card, link, board)
+    if value:
+        note(QUICK)
+    return value
+
+
+def _made_body_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The bodies made that are no token, in points of win chance (quick pass)."""
+    got = mb.made_bodies(card, board)
+    return (
+        Figure(
+            "yours", got.value, WIN_POINTS, got.status or None, (*got.rows, *got.left)
+        ),
+    )
+
+
 def _life_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -1455,6 +1480,21 @@ FAMILIES: tuple[Family, ...] = (
         why=ta.zero_word,
         unit=_own_unit,
         read=_tap_read,
+    ),
+    Family(
+        "made body",
+        units=(WIN_POINTS,),
+        label="bodies made (no token)",
+        built=lambda card, _side: bl.card_made_body_links(card),
+        # every link is counted: an earthbend or a face-down body made as the card
+        # arrives sized (quick pass), each other read 0 with its word
+        # (``made_body_impact.zero_word``)
+        counted=lambda card, _side: bl.card_made_body_links(card),
+        value=_made_body_value,
+        status=lambda name, _link, _board: name,
+        why=mb.zero_word,
+        unit=lambda link: link.unit,
+        read=_made_body_read,
     ),
     Family(
         "mill",

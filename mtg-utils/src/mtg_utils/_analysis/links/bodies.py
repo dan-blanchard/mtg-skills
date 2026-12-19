@@ -16,8 +16,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
+    EFFECT_ROUTES,
     EXERTED,
+    LEAVE_ROUTES,
     TOKEN_MAKERS,
     AbilityCost,
     ability_cost,
@@ -35,9 +38,13 @@ from mtg_utils._analysis.links.deaths import (
     waits_for_its_carrier,
     x_needed_of,
 )
+from mtg_utils._analysis.links.life import _TURNED_LAYOUTS
 from mtg_utils._analysis.links.supplies import add_spends, fewer_uses
 from mtg_utils._card_ir.crosswalk.reads import (
     amount_factor,
+    earthbend_effects,
+    effect_is_delayed,
+    filter_named_zones,
     filter_predicates,
     has_fixed_count,
     tag_of,
@@ -490,6 +497,208 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                     count_asks=count_asks,
                     read_ahead="ReadAhead" in tree.card_keywords,
                     **facts,
+                )
+            )
+    return tuple(out)
+
+
+# ── bodies made that are no token (the quick pass, batch A5) ───────────────────
+#: A made body's kinds: an earthbend's land creature (CR 701.66a: "Target land you
+#: control becomes a 0/0 land creature with haste in addition to its other types.
+#: Put N +1/+1 counters on it."), and a card put onto the battlefield as a FACE-DOWN
+#: 2/2 creature (manifest CR 701.40a, manifest dread CR 701.62a: one of the top two
+#: cards, cloak CR 701.58a: with ward {2}).
+EARTHBEND = "earthbend"
+FACE_DOWN = "face down"
+
+#: phase's effect tags that put a face-down 2/2 onto the battlefield.
+FACE_DOWN_TAGS: frozenset[str] = frozenset({"Manifest", "ManifestDread", "Cloak"})
+
+#: The effect tags that remove a permanent (destroy, sacrifice, exile or another move
+#: off the battlefield, a bounce or tuck) or counter a spell: the removal links' own
+#: routes (``deaths.EFFECT_ROUTES``, ``deaths.LEAVE_ROUTES``) and the countering
+#: link's (``countering.EFFECT_READS``), never a list of this module's own. A
+#: face-down body made in a unit that holds one may be the other player's:
+#: phase writes "its controller manifests dread" with no recipient.
+REMOVES_OR_COUNTERS: frozenset[str] = frozenset(
+    {
+        tag
+        for tag, (route, _reach) in EFFECT_ROUTES.items()
+        if route in ("destroy", "sacrifice", "move")
+    }
+    | set(LEAVE_ROUTES)
+    | set(COUNTER_EFFECTS)
+)
+
+#: phase's effect that fills a tracked set with permanents the player chooses
+#: (a filter no zone names is the battlefield's).
+CHOOSES_PERMANENTS = "ChooseObjectsIntoTrackedSet"
+
+
+@dataclass(frozen=True)
+class MadeBodyLink:
+    """One way a card's text makes a creature of yours that is no token: a land it
+    animates for good by an earthbend, a card it puts onto the battlefield face down.
+    Facts, never a verdict; the number is ``made_body_impact``'s."""
+
+    card: str
+    #: The coverage unit: "<face>|<index>" (``families.card_row``'s key).
+    unit: str
+    #: :data:`EARTHBEND` or :data:`FACE_DOWN`.
+    kind: str
+    #: Bodies one use makes; ``None`` where it is X or counted (manifest dread
+    #: manifests one card, CR 701.62a).
+    count: int | None
+    #: An earthbend's +1/+1 counters (its N), ``None`` where X or counted; 0 for
+    #: a face-down body.
+    counters: int | None
+    #: The printed power and toughness an earthbend's ``Animate`` sets (0/0),
+    #: added; 0 for a face-down body (its 2/2 is the rule's, the table's row).
+    base: int
+    #: spell | activated | triggered:<event>, as a death link's delivery.
+    delivery: str
+    #: ``deaths.event_facts``: a trigger on the card's own entering or cast, one
+    #: that works from the graveyard, one on the card's own leaving.
+    own_moment: bool = False
+    graveyard: bool = False
+    own_death: bool = False
+    #: The tree is not the card's first face (a back face, an adventure's spell).
+    back_face: bool = False
+    #: The instruction sits in a delayed trigger the use creates ("When it dies
+    #: this turn, manifest dread": ``reads.effect_is_delayed``).
+    delayed: bool = False
+    #: A face-down body put under another player's control or a target player's
+    #: (phase's recipient: the ``target`` of the face-down instruction, neither
+    #: none nor ``Controller``: "its controller manifests", "target player"), unless
+    #: the instruction says it enters under YOUR control (``enters_under: You``:
+    #: "the top card of that player's library ... under your control", Etrata,
+    #: Cybership: the target is whose library, not whose body).
+    other_player: bool = False
+    #: A face-down body made in a unit that also counters a spell or removes a
+    #: permanent, with no recipient on the tree ("Its controller manifests dread"):
+    #: whose it is is not read (:data:`REMOVES_OR_COUNTERS`).
+    recipient_unread: bool = False
+    #: The face-down cards are permanents already on the battlefield (a tracked set
+    #: of chosen permanents no zone filters): no new body is gained.
+    from_battlefield: bool = False
+    #: What the instruction is subject to, the terms record's at its key, as the
+    #: token count's links carry them (:func:`_record_facts`): read by
+    #: ``life_impact.chance``.
+    conditional: bool = False
+    cast_elsewhere: bool = False
+    opponent_decides: bool = False
+    branch: tuple[Branch, ...] = ()
+
+
+def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
+    """Every body the card's text makes that is no token
+    (:class:`MadeBodyLink`)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    x_spell = "{X}" in str(card.get("mana_cost") or "")
+    return tuple(
+        link
+        for tree in trees_for(dict(card))
+        for link in made_body_links(
+            tree, back_face=turned and tree.name != front, x_spell=x_spell
+        )
+    )
+
+
+def made_body_links(
+    tree: ConceptTree, *, back_face: bool = False, x_spell: bool = False
+) -> tuple[MadeBodyLink, ...]:
+    """The made-body links of one face (:func:`card_made_body_links`): a spell whose
+    mana cost holds {X} (``x_spell``) makes a counted number of bodies (phase drops
+    "X times")."""
+    out: list[MadeBodyLink] = []
+    for index, unit in enumerate(tree.units):
+        bend = earthbend_effects(unit)
+        found = [
+            node
+            for _cnode, node in instructions(unit.effects)
+            if tag_of(node) in FACE_DOWN_TAGS
+            or (tag_of(node) == "Animate" and id(node) in bend)
+        ]
+        if not found:
+            continue
+        event = event_facts(tree, unit)
+        removes = any(
+            tag_of(other) in REMOVES_OR_COUNTERS
+            for _c, other in instructions(unit.effects)
+        )
+        chosen = [
+            other
+            for _c, other in instructions(unit.effects)
+            if tag_of(other) == CHOOSES_PERMANENTS
+        ]
+        delivery = unit_delivery(unit, tree)
+        for node in found:
+            facts = _record_facts(tree, unit, node)
+            if tag_of(node) == "Animate":
+                put = next(
+                    (
+                        other
+                        for _c, other in instructions(unit.effects)
+                        if tag_of(other) == "PutCounter" and id(other) in bend
+                    ),
+                    None,
+                )
+                kind, count = EARTHBEND, 1
+                counters = (
+                    amount_factor(put, "count")
+                    if put is not None and has_fixed_count(put, "count")
+                    else None
+                )
+                base = sum(
+                    int(getattr(getattr(node, side, None), "value", 0) or 0)
+                    for side in ("power", "toughness")
+                )
+            else:
+                kind, counters, base = FACE_DOWN, 0, 0
+                # manifest dread manifests one card (CR 701.62a); phase writes
+                # it with no count
+                count = (
+                    1
+                    if tag_of(node) == "ManifestDread"
+                    else amount_factor(node, "count")
+                    if has_fixed_count(node, "count")
+                    else None
+                )
+            if x_spell and delivery == "spell":
+                count = None
+            out.append(
+                MadeBodyLink(
+                    card=tree.name,
+                    unit=f"{tree.name}|{index}",
+                    kind=kind,
+                    count=count,
+                    counters=counters,
+                    base=base,
+                    delivery=delivery,
+                    own_moment=bool(event.get("own_moment", False)),
+                    graveyard=bool(event.get("graveyard", False)),
+                    own_death=bool(event.get("own_death", False)),
+                    back_face=back_face,
+                    delayed=effect_is_delayed(unit.node, node),
+                    other_player=kind == FACE_DOWN
+                    and tag_of(getattr(node, "target", None))
+                    not in (None, "Controller")
+                    and getattr(node, "enters_under", None) != "You",
+                    recipient_unread=kind == FACE_DOWN
+                    and removes
+                    and getattr(node, "target", None) is None,
+                    from_battlefield=kind == FACE_DOWN
+                    and tag_of(getattr(node, "object_source", None)) == "TrackedSet"
+                    and any(
+                        not set(filter_named_zones(getattr(c, "filter", None)))
+                        - {"Battlefield"}
+                        for c in chosen
+                    ),
+                    conditional=bool(facts["conditional"]),
+                    cast_elsewhere=bool(facts["cast_elsewhere"]),
+                    opponent_decides=bool(facts["opponent_decides"]),
+                    branch=tuple(facts["branch"]),
                 )
             )
     return tuple(out)
