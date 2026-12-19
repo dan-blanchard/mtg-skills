@@ -69,7 +69,8 @@ update this page in the commit that moves it.
 | `token`..`other_narrowing` 931-986; `toughness_at_most`, `cards_seen`, `removal_*` 862-877; `timed_*` 1002-1018; `presence` 1054; `your_deaths`, `attack_rate` 1179-1207 | narrowing shares (`Board.reads` :1580), template rows, timed removal, body presence, event rates | limited's / pinned data |
 | `arrival` 1022 (`Arrival` :534), `stay_by_copy` 1036, `stay_by_cast_turn` 1046 | when cast; stay | L E29 (`arrival.json`, `stay.json`); B/C "limited's hold (stated)" |
 | `your_mana`, `use_grid`, `spare_mana`, `activations`, `event_rate` 1125-1167 | mana/use | L measured, others carried |
-| `your_life`, `life_kept`, `their_hand`, `hand_land_share` (stated land share of held cards), `your_greatest_power`, `all_greatest_power` 1223-1306 | life, hand, power | B/C engine, rough |
+| `your_life`, `life_kept`, `their_hand`, `your_greatest_power`, `all_greatest_power` 1223-1306 | life, hand, power | B/C engine, rough |
+| `hand_land_share` (the share of lands among an opponent's held cards: reads `general_inputs.json` `stated.hand_land_share`) | draws' hit share | stated, every board |
 | `their_artifacts`..`their_lands`, `tapped_land_cost`, `singleton`, `second_copy_seen` 1269-1338 | noncreature supply, land price, deck rules | pinned data |
 Shared machinery (each the ONE place):
 - `draw_impact.cards_lost(card, board)`: the discard parts, uses by `life_impact.uses`.
