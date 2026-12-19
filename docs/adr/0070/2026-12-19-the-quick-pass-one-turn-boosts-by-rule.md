@@ -56,7 +56,7 @@ because its one card's link is misattributed (the backlog).
 
 `quick_pass.marked(part, row)` marks a number's own sized reading under a row of its own formula
 (status quick pass, the row id among its inputs, no factor); `quick_pass.row(id)` finds a row by id;
-`_rows()` indexes only the lifted rows, so `reread` never applies a Q2 row.
+`_rows()` indexes only the rows with a `lift`, so `reread` never applies a Q2 row.
 
 ### Built from the shared reads
 

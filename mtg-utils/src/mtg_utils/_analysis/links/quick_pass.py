@@ -37,13 +37,13 @@ dungeon and a count of a land subtype (the deck's other cards), an opponent's lo
 life, "an opponent controls no creatures" and "any player controls" (the opponents'
 board in part) and a source attacking or blocking on a lasting static (G313, G317).
 A lifted reading the family still leaves unsized (another word behind the condition:
-an X amount, a ward, a narrowed pick)
-keeps the first word.
+an X amount, a ward, a narrowed pick) keeps the first word.
 
-A ROW OF ANOTHER FORMULA (batch Q2: the one-turn boosts' uses by rule, decision 79,
-and the trick's parts read alone) is read by its number's own function, which finds
-it by id (:func:`row`) and marks its sized part (:func:`marked`); :func:`reread`
-never applies it.
+A ROW WITH NO ``lift`` (another formula: batch Q2's uses by rule and trick parts,
+the arrivals', counters', bodies' and Q3.2/Q3.3 rows) is its number's own reading:
+found by :func:`row_for` where its family and word are its own, by id (:func:`row`)
+where a word is shared, and marked (:func:`marked`) or factored by its number;
+:func:`reread` applies only a row with a ``lift`` (Q1.1-Q1.6, Q3.1).
 """
 
 from __future__ import annotations
