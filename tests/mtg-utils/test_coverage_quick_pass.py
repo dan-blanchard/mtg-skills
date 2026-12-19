@@ -23,6 +23,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import families
 from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._proof_kit import coverage as cv
 
 
@@ -194,11 +195,12 @@ def test_an_ambush_whose_kill_another_number_counts_is_not_a_zero_answer():
 
 
 def test_a_zero_answer_beside_another_word_is_no_reason():
-    """Vandalblast's overload: "takes nothing on this side" beside the sweep's word
-    is dropped; the sweep's word stays (on main both are reasons)."""
+    """Vandalblast's overload: "takes nothing on this side" beside the sweep's
+    reading is dropped; the sweep is counted (on Brawl, by the quick pass's board
+    count since batch Q5b; on main both were reasons)."""
     (got,) = _keyword("Vandalblast", "Overload")
-    assert got.cls == cv.Z
-    assert got.reasons == ("leave: unsized: a sweep's count is limited's alone",)
+    assert got.cls == cv.A
+    assert got.input == qp.QUICK
 
 
 def test_a_ward_counter_beside_its_protection_link_is_no_reason():
@@ -403,7 +405,12 @@ def test_a_new_no_value_kind_is_in(name, key, where, card_class):
     [
         # its own cut: mana saved once a cast, quick pass (batch Q5c), never no-value
         ("The Great Henge", "The Great Henge", 2, cv.A),
-        ("Lotus Bloom", "Lotus Bloom", 0, cv.Z),  # one-shot mana, not combat-only
+        (
+            "Basalt Monolith",
+            "Basalt Monolith",
+            0,
+            cv.Z,
+        ),  # one-shot mana, not combat-only
         ("Gatewatch Beacon", "Gatewatch Beacon", 2, cv.E),  # loyalty: CR 122.1e
         ("Shield Broker", "Shield Broker", None, cv.E),  # shield: CR 122.1c
         ("Nissa, Who Shakes the World", "Nissa, Who Shakes the World", None, cv.E),

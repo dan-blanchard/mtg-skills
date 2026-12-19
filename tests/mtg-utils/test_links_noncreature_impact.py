@@ -30,6 +30,7 @@ from mtg_utils._analysis.links.noncreature_impact import (
     LAND_WORTH,
     LOYALTY,
     NO_BATTLE,
+    SWEEP_QUICK,
     SWEEP_UNSIZED,
     TIMED_FLOOR,
     UNREAD,
@@ -282,23 +283,26 @@ def test_a_union_the_held_reading_does_not_measure_keeps_the_floor():
 
 @pytest.mark.parametrize(
     ("board", "artifact", "creature"),
-    [(LIMITED, 0.18893, 0.11023), (COMMANDER, 0.0, 0.0)],
+    # Commander: the quick pass's board count (batch Q5b, q5b/hand.py: the artifact
+    # mode's 1.739923 against the enchantment mode's 0.410233)
+    [(LIMITED, 0.18893, 0.11023), (COMMANDER, 1.739923, 0.0)],
 )
 def test_farewell_takes_a_mode_whole(board, artifact, creature):
     """ "Choose one or more — • Exile all artifacts. • Exile all creatures. •
     Exile all enchantments. …": the modes of one ability are the removal
     number's alternatives (the best, not the sum); the artifact mode (with its
     artifact creatures, 0.299 on limited) beats the enchantment mode (0.236),
-    taken whole. A sweep reads the mean count on limited; on Commander it is
-    unsized: the counts do not carry (the run's carry marks), and the owner's
-    rule reads no figure where it was not measured."""
+    taken whole. A sweep reads the mean count on limited; on Commander the
+    supply's counts do not carry (the run's carry marks), so the quick pass reads
+    the board's own count of the opponents' artifacts (batch Q5b), the artifact
+    creatures in it."""
     got = permanents_removed(test_card("Farewell"), board).theirs
     _within(got.kinds.artifact, artifact)
     _within(got.creatures.artifact, creature)
     assert got.kinds.enchantment == 0
     if board is COMMANDER:
-        assert got.kinds.total == got.creatures.total == 0
-        assert SWEEP_UNSIZED in got.words
+        assert got.creatures.total == 0
+        assert SWEEP_QUICK in got.words
 
 
 @pytest.mark.parametrize(
@@ -472,16 +476,21 @@ def test_battles_carry_nothing(reach):
 
 
 def test_a_carried_sweep_is_unsized():
-    """A sweep's count is limited's alone: limited reads the mean count of
-    lands at the start of own turn 10 (several); Brawl and Commander read 0
-    with the word, the share with at least one being no count."""
+    """The supply's sweep count is limited's alone: limited reads the mean count
+    of lands at the start of own turn 10 (several); on Commander YOUR side reads 0
+    with the word (no board count of yours), and the opponents' side reads one
+    opponent's share of the board's own count (batch Q5b: COMMANDER.their_lands
+    at own turn 10, 17.5, over 3 opponents)."""
     got = Admitted((("land", "land"),), ())
     link = _battle("all")
     measured = one_board(link, got, "theirs", 10, LIMITED).kinds.land
-    carried = one_board(link, got, "theirs", 10, COMMANDER)
+    carried = one_board(link, got, "yours", 10, COMMANDER)
+    theirs = one_board(link, got, "theirs", 10, COMMANDER)
     assert measured > 4
     assert carried.kinds.land == 0
     assert SWEEP_UNSIZED in carried.words
+    _within(theirs.kinds.land, 5.833333)
+    assert SWEEP_QUICK in theirs.words
 
 
 # ── the code holds no number of its own, and nothing reads the number ─────────

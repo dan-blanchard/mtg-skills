@@ -46,6 +46,12 @@ STATED (:data:`KIND_SHARE`); a union no row gives its larger single kind
 (:data:`ABILITY_PART`). Mana only for abilities (:data:`ABILITIES`) or for a kind no
 row names (:data:`NO_ROW`: a creature type, legendary spells) stays unsized; a land's
 own restricted mana keeps the land drop's reading or slice M5's word.
+
+The quick pass, batch Q5b (ADR-0070's amendment "the quick pass: one-shot mana and
+sweeps"; row Q5.4): one-shot mana a permanent adds (:data:`ONE_SHOT`) by a trigger
+that fires once on your own turn, or by an activated ability that spends its own
+permanent, reads the ritual's reading (:func:`reads_as_a_ritual`,
+:func:`_as_a_ritual`), status quick pass; every other kind keeps the word.
 """
 
 from __future__ import annotations
@@ -143,6 +149,16 @@ RITUAL_COUNTED = (
 #: Petal) is read by the Treasure's stock (``mana_impact.spent_as_a_treasure``,
 #: G200), stated.
 ONE_SHOT = "unsized: one-shot mana a permanent adds: not in the table"
+#: The deliveries of one-shot mana a permanent adds that the quick pass reads as a
+#: ritual (row Q5.4 of ``data/quick_pass.json``; batch Q5b): a trigger the tree
+#: says fires once on your own turn (the card's own enters, a Saga's chapter as its
+#: lore counter is added, CR 714.2b; a beginning-of-phase trigger read once; a
+#: delayed trigger is NOT one: a spell's "whenever ..., add" repeats). An
+#: activated ability reads so only where it spends its own permanent
+#: (:func:`reads_as_a_ritual`).
+ONCE_TRIGGERS: frozenset[str] = frozenset(
+    {"triggered:enters", "triggered:counter_added", "triggered:phase"}
+)
 #: An extra land play, or a land put from your hand, under a condition (Druid Class,
 #: Thranduil's Company, Joint Exploration's kicker): the land lead measured none
 #: (slice M3; the condition value of decision 80 is not this kind's).
@@ -540,6 +556,41 @@ def is_ritual(link: ManaLink) -> bool:
     )
 
 
+def reads_as_a_ritual(link: ManaLink) -> bool:
+    """One-shot mana a permanent adds (:data:`ONE_SHOT`) that the quick pass reads
+    at the ritual's pooled share (row Q5.4): a fixed amount on the card's own front
+    face, delivered by a trigger of :data:`ONCE_TRIGGERS` or by an activated ability
+    that spends its own permanent (sacrificed, or returned to the hand). Not a
+    granted ability (a Treasure's own mana raised by another card: the token
+    stock's), a loyalty ability, an attack or death trigger, a counted amount, a
+    back face, or an activated ability that keeps its permanent (a repeatable
+    ability the link reads once): each keeps :data:`ONE_SHOT`."""
+    if link_word(link) != ONE_SHOT or link.back_face or link.counted:
+        return False
+    if link.delivery == "activated":
+        return link.spends_itself
+    return link.delivery in ONCE_TRIGGERS
+
+
+def _as_a_ritual(
+    link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None
+) -> tuple[float, str]:
+    """Row Q5.4's reading of one-shot mana a permanent adds: the ritual's reading
+    (:class:`_RitualShares`: its net, read to the net the share was measured on, at
+    the pooled share of its turn of use; the turn and the uses ``mana_made``'s own),
+    status quick pass; ``(0, ONE_SHOT)`` where :func:`reads_as_a_ritual` refuses it
+    or it makes no net mana."""
+    if not reads_as_a_ritual(link):
+        return 0.0, ONE_SHOT
+    shares = _RitualShares(board, spend(link).kinds)
+    got = mi.link_mana(link, card, board, share=shares)
+    if not got:
+        return 0.0, ONE_SHOT
+    if note is not None:
+        note(qp.QUICK)
+    return got, RITUAL_BEYOND if shares.beyond else POOLED
+
+
 def _share_of(link: ManaLink, board: Board) -> _Shares | _RitualShares:
     """The share a link reads: a ritual its own pooled share, any other link the
     table's (:class:`_Shares`); restricted mana either times its kinds' share of
@@ -641,12 +692,15 @@ def link_used(
     """One link's mana that had a use on ``board`` and its word (``""`` where it is
     read). ``note`` takes each input's status (the coverage row's). A word a
     quick-pass row reads (``quick_pass``: decision 80) reads the lifted link's mana
-    times the row's factor, its status quick pass."""
+    times the row's factor, its status quick pass; one-shot mana a permanent adds
+    (row Q5.4) the ritual's reading (:func:`_as_a_ritual`)."""
     word = card_link_word(link, card)
     if word:
         row = qp.row_for(qp.MANA, word, link)
         if row is None:
             return 0.0, word
+        if word == ONE_SHOT:
+            return _as_a_ritual(link, card, board, note)
         got, why = link_used(qp.lifted(link), card, board, note)
         if not got:
             return 0.0, word

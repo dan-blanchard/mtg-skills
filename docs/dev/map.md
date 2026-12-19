@@ -51,6 +51,8 @@ update this page in the commit that moves it.
   `mana_impact.uses` :313. Extra land plays (slice M3) read the land lead:
   `mana_impact.lead_kind` :795, `_land_lead` :831 (from `_had_a_use` :728), inputs
   `data/land_lead.json` (`impact.land_lead_input` :419).
+  Batch Q5b: `mana_use.reads_as_a_ritual` :558, `_as_a_ritual` :574 (row Q5.4);
+  `noncreature_impact._board_sweep` :666 (row Q5.5, `SWEEP_QUICK` :263).
 - "No numeric literal but 0 and 1": `test_the_code_holds_no_input_number_of_its_own`
   (`tests/mtg-utils/test_links_arrivals_impact.py:521`, an `ast` walk, `numbers <= {0, 1}`);
   each number module has a copy (`test_links_mana_use.py`, `test_links_draw_impact.py`, ...).

@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -572,6 +572,38 @@
    "why": "a cut of the card's own spell BY A COUNT the tuner's curve cap does not price ('This spell costs {1} less to cast for each ...': the Great Henge's power, a domain, a devotion, the creatures an opponent controls): the mana its ONE cast saves, the cut times the count the board carries on the cast turn (mana_impact.count_on, decision 81), at most the card's own generic mana (CR 118.7a, and 601.2f), times the share of seen copies cast on each own turn (the board's arrival at the printed mana value: cost_impact.own_cut), factor 1 (the count is the board's, no condition value); it reads LOW for the domain (a cut that holds also lets the card be cast earlier, which no part reads, decision 80) and HIGH a little where the cap binds on a mean (the mean of the count is capped, not each game's)",
    "decision": "G336 under decisions 13, 74, 75, 80, 81 and 88 and G259, G310, G315",
    "example": "The Great Henge"
+  },
+  {
+   "id": "Q5.4",
+   "word": "mana_use.ONE_SHOT",
+   "family": "mana",
+   "formula": "ritual share",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the ritual's own reading (mana_use._RitualShares: data/mana_use_share.json tokens_and_rituals.rituals, pooled over turns to 2,000 turns, read to its measured net)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "one-shot mana a permanent adds, by a trigger that fires once on your own turn (its own enters, a Saga chapter, a beginning-of-phase trigger read once) or by an activated ability that spends its own permanent (mana_use.reads_as_a_ritual): the ritual's reading (its net less the ability's own mana, at the pooled ritual share of its turn of use; the turn and the uses mana_made's own). The share was measured on ritual SPELLS, cast when their player chose to spend: an ability its player holds reads low, a trigger that fires whether or not the mana has a use (a chapter, an enters) high. A granted, loyalty, attack, death, counted, back-face ability and one that keeps its permanent keep the word",
+   "decision": "G323.1, 2, 5, 6 (the coordinator's, under decisions 13, 74, 75 and 88)",
+   "example": "Burning-Tree Emissary"
+  },
+  {
+   "id": "Q5.5",
+   "word": "noncreature_impact.SWEEP_UNSIZED",
+   "family": "leave",
+   "formula": "board count",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: Board.their_permanents (the opponents' artifacts, enchantments, either, lands together at the end of your own turn, measured on the board from the engine's dumps) over Board.opponents, a board each opponent's"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a sweep of the opponents' artifacts, enchantments or lands on Brawl and Commander (noncreature_impact._board_sweep): each opponent's board's share of the board's own count of their permanents of the kind at the sweep's turn; the count holds tokens and artifact or enchantment creatures (high against limited's nontoken supply), measured on the engine's games (its own population). Your side, a planeswalker, a narrowed kind, a repeating sweep and a sweep that lets each player keep a choice keep the word",
+   "decision": "G323.3 (the coordinator's, under decisions 13, 14, 74, 75 and 88)",
+   "example": "Vandalblast"
   }
  ]
 }

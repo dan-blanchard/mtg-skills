@@ -980,7 +980,10 @@ def test_an_extra_land_play_is_sized_on_the_land_lead(name):
             "Dauntless Scrapbot",
             "unsized: a token that puts a land (a Lander): not in this slice",
         ),
-        ("Goldhound", "unsized: one-shot mana a permanent adds: not in the table"),
+        (
+            "Basalt Monolith",
+            "unsized: one-shot mana a permanent adds: not in the table",
+        ),
         (
             "Burgeoning",
             (

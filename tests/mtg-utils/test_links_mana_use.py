@@ -343,7 +343,7 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
     [
         ("Dauntless Scrapbot", mu.LANDER),
         ("Pit Automaton", mu.ABILITIES),
-        ("Goldhound", mu.ONE_SHOT),
+        ("Basalt Monolith", mu.ONE_SHOT),
         ("Eldrazi Temple", mu.LAND_EXTRA),
         ("Séance Board", mu.NO_ROW),
         ("Mana Flare", mu.SYMMETRIC),
@@ -628,16 +628,17 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
         ("Malevolent Rumble", mu.CREATURE_TOKEN),
         ("Dauntless Scrapbot", mu.LANDER),
         ("Cabal Ritual", mu.RITUAL_CONDITION),
-        ("Goldhound", mu.ONE_SHOT),
-        ("Simian Spirit Guide", mu.ONE_SHOT),
+        ("Basalt Monolith", mu.ONE_SHOT),
+        ("Cryptolith Fragment // Aurora of Emrakul", mu.ONE_SHOT),
     ],
 )
 def test_what_m2_leaves_unsized_keeps_its_word(name, word):
     """An Eldrazi Spawn (a body
     the run never counted as extra mana), a Lander, Cabal Ritual's threshold arm, and
-    a creature that spends itself for one mana (Goldhound tapped and sacrificed,
-    Simian Spirit Guide exiled from the hand: a body too, G200) read 0 for that link,
-    with their words, though mana_made sizes them."""
+    one-shot mana the quick pass does not read as a ritual (batch Q5b: an activated
+    ability that keeps its permanent, which the link reads once: Basalt Monolith,
+    Cryptolith Fragment; a creature that spends itself, Goldhound, is read since Q5b)
+    read 0 for that link, with their words, though mana_made sizes them."""
     card = _card(name)
     got = mu.mana_with_a_use(card, LIMITED)
     assert word in {w for w, _verb in got.left}

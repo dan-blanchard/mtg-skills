@@ -25,6 +25,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import noncreature_impact as ni
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -36,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "2643d1b4fa6dc027980ad7384fc5d20ceda524c909b5116b51cd83f89ec965a3"
+TABLE_SHA256 = "65a701ed95e2f30d855dcb5579f17704d436490e6beb661780b3df0aa674346c"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -63,7 +64,18 @@ HAND = {
     ("Q5.3", "limited"): 1.549905,
     ("Q5.3", "brawl"): 1.098807,
     ("Q5.3", "commander"): 1.292155,
+    # Burning-Tree Emissary: its enters {R}{G} at the ritual's share (q5b/hand.py)
+    ("Q5.4", "limited"): 1.634778,
+    ("Q5.4", "brawl"): 1.414689,
+    ("Q5.4", "commander"): 1.446492,
+    # Vandalblast's overload: the board's artifacts a board, each opponent's (q5b/hand.py);
+    # limited reads the supply's measured count, no quick pass
+    ("Q5.5", "brawl"): 0.164210,
+    ("Q5.5", "commander"): 1.614241,
 }
+#: The formulas of rows that read a figure of their own, not the lifted reading times
+#: the condition value (batch Q5b: the ritual's share; the board's own count)
+OWN_FORMULAS = ("ritual share", "board count")
 #: each row's example card, as the table names it
 EXAMPLES = {
     "Q1.1": testkit.test_card("Scavenging Ooze"),
@@ -73,6 +85,12 @@ EXAMPLES = {
     "Q1.5": testkit.test_card("Bedrock Tortoise"),
     "Q1.6": testkit.test_card("Yavimaya Bloomsage // Channel"),
     "Q5.3": testkit.test_card("Bolt Bend"),
+}
+#: the example cards of rows with a figure of their own (batch Q5b: the ritual's share,
+#: the board's own count): no lift, so not among the lifted rows the table test walks
+OWN_EXAMPLES = {
+    "Q5.4": testkit.test_card("Burning-Tree Emissary"),
+    "Q5.5": testkit.test_card("Vandalblast"),
 }
 
 
@@ -92,6 +110,9 @@ def _entry(row: str, card: dict, board):
     if row == "Q5.3":
         own = ci.mana_saved(card, board).own_arrival
         return own.value, own.status
+    if row == "Q5.5":
+        theirs = ni.permanents_removed(card, board).theirs
+        return theirs.kinds.total + theirs.creatures.total, theirs.status
     notes: list[str] = []
     value = sum(
         mu.link_used(lk, card, board, notes.append)[0] for lk in mi.counted_links(card)
@@ -109,16 +130,26 @@ def _rows() -> list[str]:
     return [str(r["id"]) for r in _lifted()]
 
 
-@pytest.mark.parametrize("board", BOARD_NAMES)
-@pytest.mark.parametrize("row", _rows())
+@pytest.mark.parametrize(("row", "board"), sorted(HAND))
 def test_a_rows_example_reads_the_lifted_reading_times_the_condition_value(row, board):
     """The row's example card: the hand value within 5%, both sides; its status
     quick pass."""
     hand = HAND[(row, board)]
-    value, status = _entry(row, EXAMPLES[row], BOARDS[board])
+    value, status = _entry(row, (EXAMPLES | OWN_EXAMPLES)[row], BOARDS[board])
     lo, hi = sorted((hand * 0.95, hand * 1.05))
     assert lo < value < hi, (row, board, value, hand)
     assert status == qp.QUICK
+
+
+def test_a_row_with_a_figure_of_its_own_names_its_formula_and_a_factor_of_one():
+    """Batch Q5b's rows read a figure of their own (the ritual's share, the board's
+    own count), not the lifted reading times the condition value."""
+    rows = {str(r["id"]): r for r in qp.table()["rows"]}
+    for row_id, card in OWN_EXAMPLES.items():
+        r = rows[row_id]
+        assert r["formula"] in OWN_FORMULAS
+        assert r["factor"]["value"] == 1
+        assert r["example"] == card["name"]
 
 
 # invariant: batch Q1's rows as on batch 1 (the later batches' rows are tested apart)
@@ -130,9 +161,9 @@ def test_every_row_names_its_word_family_formula_and_factor():
     for r in rows:
         assert qp.word_of(r)  # the word constant exists
         assert r["family"] in families
-        assert r["formula"] == qp.LIFTED
         assert r["status"] == qp.QUICK
         assert r["direction"] in ("high", "low", "either")
+        assert r["formula"] == qp.LIFTED
         assert qp.factor(r) == float(_figure("condition", "value"))
 
 

@@ -101,7 +101,12 @@ read here.
 ON BRAWL AND COMMANDER (the run's carry marks): the share with a target
 CARRIES as a FLOOR; the counts do not, so a sweep there is UNSIZED
 (:data:`SWEEP_UNSIZED`: the owner's rule, a figure only for what it was
-measured on); battles carry nothing. The status of a part: ``measured``
+measured on), but for the quick pass's sweep of the opponents' artifacts,
+enchantments or lands read off the board's own count of them
+(``Board.their_permanents``, measured on that board; row Q5.5,
+:func:`_board_sweep`, :data:`SWEEP_QUICK`: ADR-0070's amendment "the quick
+pass: one-shot mana and sweeps"); battles carry nothing. The status of a
+part: ``measured``
 (limited, one measured share or count, not a timed one-shot), ``carried``
 (Brawl and Commander), ``stated`` (a timed one-shot's floor, a split over
 groups the supply measures apart).
@@ -125,6 +130,7 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import (
     card_leave_links,
     kept_by_you,
@@ -252,6 +258,12 @@ ARM_DROPPED = (
 )
 FLOOR = "carried: the share with a target a floor (Brawl, Commander)"
 SWEEP_UNSIZED = "unsized: a sweep's count is limited's alone"
+#: A sweep of the opponents' artifacts, enchantments or lands on Brawl and
+#: Commander, read off the board's own count (row Q5.5, :func:`_board_sweep`).
+SWEEP_QUICK = (
+    "quick pass: a sweep read off the board's count of their permanents"
+    " (tokens and artifact or enchantment creatures in the kind's count)"
+)
 NO_BATTLE = "carried: battles carry nothing"
 SPLIT = "stated: one target split over kinds the supply measures apart"
 AS_ONE = "stated: more than one target read as one (a floor)"
@@ -553,7 +565,7 @@ def one_board(
         # not carry (the run's carry marks), so on Brawl and Commander it is
         # unsized (the owner's rule: a figure only where it was measured)
         if carried:
-            return _Take(Kinds(), Kinds(), "", frozenset({SWEEP_UNSIZED}))
+            return _board_sweep(link, kinds, creatures, side, turn, board, words)
         return _Take(
             Kinds(**{k: _at(side, "mean", c, turn) for k, c in kinds.items()}),
             Kinds(**{k: _at(side, "mean", c, turn) for k, c in creatures.items()}),
@@ -637,6 +649,68 @@ def one_board(
         Kinds(**{k[1:]: v for k, v in out.items() if k.startswith("~")}),
         status,
         frozenset(words),
+    )
+
+
+#: The leave family's name in the quick pass's table (``families.FAMILIES``).
+_FAMILY = "leave"
+#: The kinds a quick-pass sweep reads off the board and the card type
+#: ``Board.their_permanents`` counts each by.
+_BOARD_TYPES: dict[str, str] = {
+    "artifact": "Artifact",
+    "enchantment": "Enchantment",
+    "land": "Land",
+}
+
+
+def _board_sweep(
+    link: DeathLink,
+    kinds: Mapping[str, str],
+    creatures: Mapping[str, str],
+    side: str,
+    turn: float | None,
+    board: Board,
+    words: set[str],
+) -> _Take:
+    """A sweep on a board where the supply's counts do not carry (row Q5.5 of
+    ``data/quick_pass.json``, batch Q5b): on the opponents' side, ONE opponent's
+    board's share of ``Board.their_permanents`` (the opponents' permanents of the
+    kind together at the end of your own turn ``turn``, over ``board.opponents``;
+    the use reaches each opponent's board, :func:`_players`), artifacts and
+    enchantments together their union's count, read between two whole turns;
+    the kind's count holds its tokens and its artifact or enchantment creatures,
+    so the creatures part is folded into it. QUICK PASS. Unsized with
+    :data:`SWEEP_UNSIZED`: your own side (no board count of yours), a
+    planeswalker or a narrowed kind (no count), a repeating use, a sweep that lets
+    each player keep a choice (the tree's ``ChooseAndSacrificeRest``), a turn not
+    known, or a condition the quick pass leaves OUT."""
+    unsized = _Take(Kinds(), Kinds(), "", frozenset({SWEEP_UNSIZED}))
+    if (
+        side != "theirs"
+        or turn is None
+        or link.repeatable
+        or link.verb == "ChooseAndSacrificeRest"
+        or not kinds
+        or any(k not in _BOARD_TYPES or c != _COLUMN[k] for k, c in kinds.items())
+        or any(c != _CREATURE_COLUMN[k] for k, c in creatures.items())
+        or qp.row_for(_FAMILY, SWEEP_UNSIZED, link) is None
+    ):
+        return unsized
+
+    def count(*names: str) -> float:
+        types = frozenset(_BOARD_TYPES[k] for k in names)
+        low = math.floor(turn)
+        frac = turn - low
+        return (
+            board.their_permanents(types, low) * (1 - frac)
+            + board.their_permanents(types, low + 1) * frac
+        ) / board.opponents
+
+    got = {k: count(k) for k in kinds}
+    if {"artifact", "enchantment"} <= set(kinds):
+        got["enchantment"] = count("artifact", "enchantment") - got["artifact"]
+    return _Take(
+        Kinds(**got), Kinds(), QUICK, frozenset(words - {FLOOR} | {SWEEP_QUICK})
     )
 
 
