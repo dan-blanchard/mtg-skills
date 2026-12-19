@@ -14,7 +14,7 @@ from pathlib import Path
 from mtg_utils._slice_kit.roots import KitError
 
 ROLES = ("plan", "build", "review", "fix", "tool")
-DEFAULT_BUDGETS = {"plan": 20, "build": 8, "review": 15, "fix": 8, "tool": 5}
+DEFAULT_BUDGETS = {"plan": 35, "build": 8, "review": 15, "fix": 8, "tool": 5}
 KEYS = ("name", "base", "moves", "scored", "amendment", "adr_title", "budgets")
 
 SKELETON = """\

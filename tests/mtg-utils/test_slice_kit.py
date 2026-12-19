@@ -296,7 +296,7 @@ def test_the_declaration_is_written_once_and_read_back(tmp_path):
         (),
         False,
     )
-    assert d.budgets == {"plan": 20, "build": 8, "review": 15, "fix": 8, "tool": 5}
+    assert d.budgets == {"plan": 35, "build": 8, "review": 15, "fix": 8, "tool": 5}
     assert not d.declares("protection", "limited")  # empty means none
 
 
@@ -309,7 +309,7 @@ def test_a_declaration_names_families_and_boards_it_moves(tmp_path):
     d = declaration.load(p)
     assert d.scored
     assert d.budgets["review"] == 12
-    assert d.budgets["plan"] == 20
+    assert d.budgets["plan"] == 35
     assert d.declares("boosts", "commander")  # a name part, any board
     assert d.declares("protection", "limited")
     assert not d.declares("protection", "brawl")

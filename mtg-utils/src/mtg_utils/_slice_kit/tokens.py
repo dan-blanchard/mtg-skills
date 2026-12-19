@@ -10,7 +10,7 @@ An agent is part of a slice when the FIRST LINE of its launch prompt reads
 ``--match <regex>`` finds the regex in its first prompt (an agent without the line).
 ``--log table.tsv`` appends one row an agent (slice, role, model, turns, largest context,
 token-reads, output); with ``--declaration`` the output ends with a line a role against the
-slice's budget (``review 12.4M of 15M``; ``plan 28.2M of 20M: OVER``).
+slice's budget (``review 12.4M of 15M``; ``plan 38.2M of 35M: OVER``).
 """
 
 from __future__ import annotations

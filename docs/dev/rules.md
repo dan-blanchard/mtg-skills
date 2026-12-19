@@ -93,7 +93,7 @@ Everything you read is re-read on every later step.
 
 ## Tokens (the owner's decision 55)
 
-Budgets in millions of token-reads: plan 20, build 8, review 15, a fix round 8, a tool 5,
+Budgets in millions of token-reads: plan 35, build 8, review 15, a fix round 8, a tool 5,
 named in the slice's declaration. The first line of your launch prompt reads
 `SLICE: <name>  ROLE: plan|build|review|fix|tool`; `slice-kit tokens` reads it. An overrun is
 reported with its reason; an agent past twice its budget is stopped and replaced by a fresh

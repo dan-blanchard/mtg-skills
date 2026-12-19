@@ -82,7 +82,7 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   and types. `keep-both <file>` resolves a file's conflict blocks the same way.
 - `tokens <tasks dir> --slice NAME | --match RE [--log table.tsv] [--declaration slice.toml]`:
   per agent, turns, largest context and token-reads; `--log` appends a row an agent; with the
-  declaration, a line a role against its budget (`review 12.4M of 15M`, `plan 28.2M of 20M:
+  declaration, a line a role against its budget (`review 12.4M of 15M`, `plan 38.2M of 35M:
   OVER`). The slice and role come from the FIRST LINE of an agent's launch prompt,
   `SLICE: <name>  ROLE: plan|build|review|fix|tool`; an agent without it is matched by `--match`.
 - `merge-text <gate json> <slice.toml> [--note T]`: PRINTS the amendment's `### Merged` section (the
@@ -127,7 +127,7 @@ rows, `census --dumps`) come from its own root, as `proof-kit` takes it.
 it commented. Keys: `name`; `base` (a commit); `moves` (the families, or `family/board`, the
 slice declares it moves; empty means none); `scored` (a scoring run is needed); `amendment`
 (its file under `docs/adr/0070/`) and `adr_title` (its line in the ADR's index); `[budgets]`
-(millions of token-reads: plan 20, build 8, review 15, fix 8, tool 5).
+(millions of token-reads: plan 35, build 8, review 15, fix 8, tool 5).
 
 ## The hard findings
 
