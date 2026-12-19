@@ -90,7 +90,7 @@ def test_a_seek_a_conjure_and_a_draft_are_read_and_a_heist_is_not():
     assert rules == {
         "Seek": "CR 121.5 + DD3.1",
         "Conjure": "DD2.1",
-        "DraftFromSpellbook": "DD5.1",
+        "DraftFromSpellbook": "DD5.1 + DD6.1",
     }
     assert "Heist" in UNREAD_DRAW_EFFECTS
     assert "Heist" not in EFFECT_READS
@@ -104,7 +104,7 @@ def test_a_seek_a_conjure_and_a_draft_are_read_and_a_heist_is_not():
         ("Brave Meadowguard", "Conjure", "Created", "DD2.1"),
         # "When this creature enters, draft a card from Ominous Traveler's
         # spellbook."
-        ("Ominous Traveler", "DraftFromSpellbook", "Outside", "DD5.1"),
+        ("Ominous Traveler", "DraftFromSpellbook", "Outside", "DD5.1 + DD6.1"),
         # "When this artifact enters, seek a creature card of the most
         # prevalent creature type in your library."
         ("Adherent's Heirloom", "Seek", "Library", "CR 121.5 + DD3.1"),

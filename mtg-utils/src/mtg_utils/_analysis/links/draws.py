@@ -247,12 +247,13 @@ EFFECT_READS: dict[str, str] = {
 #: puts it into that player's hand" (a move without the word "draw", CR
 #: 121.5); DD2.1 conjure "creates one or more actual cards that were not in the
 #: player's deck or sideboard"; DD5.1 a spellbook's cards "exist outside the
-#: game" and "are accessed by the conjure or draft keyword actions". A heist
-#: (an opponent's library) stays out, the decision's own exclusion.
+#: game" and "are accessed by the conjure or draft keyword actions"; DD6.1 draft
+#: "presents the player with three cards chosen at random from an associated
+#: spellbook; the player selects one". A heist (an opponent's library) stays out, the decision's own exclusion.
 DIGITAL_TO_HAND: dict[str, tuple[str, str]] = {
     "Seek": ("CR 121.5 + DD3.1", "Library"),
     "Conjure": ("DD2.1", "Created"),
-    "DraftFromSpellbook": ("DD5.1", "Outside"),
+    "DraftFromSpellbook": ("DD5.1 + DD6.1", "Outside"),
 }
 
 _COPY = "a copy of an object, with whatever card-drawing ability that object has"
