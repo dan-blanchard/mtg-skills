@@ -167,8 +167,10 @@ def test_every_q2_row_is_read_by_its_number_and_never_reread():
         assert qp.word_of(r)
         assert r["family"] == qp.BOOST
         assert r["status"] == qp.QUICK
-        got = qp.row_for(qp.BOOST, qp.word_of(r))
-        assert got is None or got["formula"] == qp.LIFTED
+        # never reread: a row its word alone finds (no other row of the family
+        # shares it) is still not the lifted formula's, and ``reread`` stops
+        # before it lifts the link (an ``object()`` cannot be lifted)
+        assert qp.reread(qp.BOOST, qp.word_of(r), object(), lambda link: link) is None
 
 
 @pytest.mark.parametrize(

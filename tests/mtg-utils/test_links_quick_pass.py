@@ -509,3 +509,24 @@ def test_the_new_kinds_are_keys_of_the_tables_out_block_with_their_whys():
     out = qp.table()["out"]
     assert "G296.1" in out[reads.COND_EARLIER_AMOUNT]
     assert "CR 700.8" in out[reads.COND_FULL_PARTY]
+
+
+def test_a_row_is_found_by_its_word_or_by_its_id_and_only_a_lifted_row_is_reread():
+    """The table's rows of several batches under one dispatcher: a row whose
+    (family, word) no other row shares is found by ``row_for`` whatever its
+    formula (the arrivals rows); rows that share a word are found by id alone (the
+    uses by rule); and ``reread`` applies the lifted formula's rows only."""
+    rows = qp.table()["rows"]
+    keys = [(str(r["family"]), qp.word_of(r)) for r in rows]
+    shared = [r for r, k in zip(rows, keys, strict=True) if keys.count(k) > 1]
+    alone = [r for r, k in zip(rows, keys, strict=True) if keys.count(k) == 1]
+    assert shared, "the uses by rule share a word"
+    assert {r["formula"] for r in alone} - {qp.LIFTED}, "a row of another formula"
+    for r, k in zip(rows, keys, strict=True):
+        assert qp.row(str(r["id"])) is r
+        assert (qp.row_for(*k) is r) == (keys.count(k) == 1), r["id"]
+    for r in alone:
+        if r["formula"] == qp.LIFTED:
+            continue
+        family, word = str(r["family"]), qp.word_of(r)
+        assert qp.reread(family, word, object(), lambda link: link) is None, r["id"]

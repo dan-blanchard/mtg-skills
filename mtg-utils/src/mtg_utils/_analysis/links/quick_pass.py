@@ -108,12 +108,21 @@ def word_of(row: Mapping[str, Any]) -> str:
 @functools.cache
 def _rows() -> dict[tuple[str, str], Mapping[str, Any]]:
     """The rows of the one formula :func:`reread` applies, by (family, word): a
-    row of another formula (a number's own function reads it, :func:`row`) is
-    never reread."""
+    row of another formula (its number's own function reads it) is never reread."""
+    return {key: row for key, row in _by_word().items() if row["formula"] == LIFTED}
+
+
+@functools.cache
+def _by_word() -> dict[tuple[str, str], Mapping[str, Any]]:
+    """Every row its family and word alone find (:func:`row_for`: the lifted
+    rows, the arrivals rows of batch Q4). A word several rows of one family share
+    (the uses by rule, batch Q2: one word, a row a kind of trigger) finds none of
+    them: their number reads each by id (:func:`row`)."""
+    keys = [(str(row["family"]), word_of(row)) for row in table()["rows"]]
     return {
-        (str(row["family"]), word_of(row)): row
-        for row in table()["rows"]
-        if row["formula"] == LIFTED
+        key: row
+        for key, row in zip(keys, table()["rows"], strict=True)
+        if keys.count(key) == 1
     }
 
 
@@ -205,7 +214,7 @@ def out_word(family: str, word: str, *links: object) -> str:
 def row_for(family: str, word: str, *links: object) -> Mapping[str, Any] | None:
     """The row that reads ``word`` of ``family``, ``None`` where there is none or
     a link's condition is OUT."""
-    row = _rows().get((family, word))
+    row = _by_word().get((family, word))
     if row is None or not all(admits(link) for link in links):
         return None
     return row
@@ -259,7 +268,7 @@ def reread[P, Q](
     :func:`quick`; ``None`` where no row reads it, its condition is OUT, or the
     lifted reading is still unsized (another word behind the condition)."""
     row = row_for(family, word, link, *links)
-    if row is None:
+    if row is None or row["formula"] != LIFTED:
         return None
     got = recompute(lifted(link))
     if not getattr(got, "value", 0) or getattr(got, "word", ""):
