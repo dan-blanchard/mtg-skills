@@ -20,17 +20,17 @@ unchanged.
   regardless of the color of its frame." 202.2e: "An object may have a color indicator
   printed to the left of the type line. That object is each color denoted by that color
   indicator."
-- CR 712.8a: "While a double-faced card is outside the game or in a zone other than the
+- CR 712.6a: "While a double-faced card is outside the game or in a zone other than the
   battlefield or stack, it has only the characteristics of its front face."
-- CR 712.8d: "While a double-faced permanent has its front face up, it has only the
-  characteristics of its front face." (712.8c: a nonmodal double-faced spell normally has
-  its front face up on the stack; 712.11: "A double-faced spell is cast with its front face
+- CR 712.6c: "While a double-faced permanent has its front face up, it has only the
+  characteristics of its front face." (712.6b: a nonmodal double-faced spell normally has
+  its front face up on the stack; 712.8: "A double-faced spell is cast with its front face
   up by default.")
-- CR 722.2: a preparation card's inset frame "defines alternative characteristics that the
+- CR 723.2: a preparation card's inset frame "defines alternative characteristics that the
   object may have while it's a spell. The card's normal characteristics appear as usual";
   its rulings: "A preparation card is a creature card in every zone."
 - CR 709.4: "In every zone except the stack, the characteristics of a split card are those
-  of its two halves combined." CR 715.4: "In every zone except the stack, and while on the
+  of its two halves combined." CR 716.4: "In every zone except the stack, and while on the
   stack not as an Adventure, an adventurer card has only its normal characteristics."
 - CR 702.114a: devoid "means 'This object is colorless.'"
 
@@ -80,7 +80,7 @@ folder; `quick.log`, `quick-verdict.txt`):
 - 527 records change colours in `object_facts` (368 transform, 87 modal_dfc, 72 prepare;
   516 legal in Commander), each from none to its front face's: Etali, Primal Conqueror is
   red (its back face red and green), Valki, God of Lies black (Tibalt, Cosmic Impostor black
-  and red), Bloodline Recollector black. Right by CR 712.8a, 712.8d and 722.2.
+  and red), Bloodline Recollector black. Right by CR 712.6a, 712.6c and 723.2.
 - The commander needs that test "colorless" (both formats the kit dumps): on Commander,
   Azlask, the Swelling Scourge; Kozilek, the Broken Reality; Liberator, Urza's
   Battlethopter; Omarthis, Ghostfire Initiate; Vannifar, Evolved Enigma and Zhulodok, Void
@@ -89,7 +89,7 @@ folder; `quick.log`, `quick-verdict.txt`):
   Conqueror; Jadzi, Oracle of Arcavios; Ultra Magnus, Tactician); on Historic Brawl the
   same commanders less Omarthis and Zhulodok, plus Ugin, Eye of the Storms and Ugin, the
   Ineffable, each lose 376. No supplier enters and no commander's own colours change.
-  Each leaver is a coloured front face cast as a coloured spell (CR 712.11, 712.8c): right. A modal double-faced card's back face may be cast instead (CR 712.11b); no card of the bulk has a coloured front and a colorless nonland back face, so none is a colorless spell missed.
+  Each leaver is a coloured front face cast as a coloured spell (CR 712.8, 712.6b): right. A modal double-faced card's back face may be cast instead (CR 712.8b); no card of the bulk has a coloured front and a colorless nonland back face, so none is a colorless spell missed.
   The quick dump cannot see these pages: a need's predicate is no dumped input of the
   card, so no supplier is dirty and the pages are carried.
 - The quick comparison (`quick-verdict.txt`): the kit REFUSES a quick dump whose need code
@@ -128,12 +128,12 @@ cards); no precon holds a number, link or lane mover.
   nine Commander-family colorless spells are so excluded (Azor's Gateway, Conqueror's Galleon,
   Dowsing Dagger, Drowner of Truth, Golden Guardian, Matzalantli, the Great Door, Primal
   Amulet, Thaumatic Compass, Treasure Map), older than this amendment.
-- An MDFC played with its back face up (a land, CR 712.12) or a transformed permanent has
-  its back face's colours (CR 712.8e); every record read here answers the front face's.
+- An MDFC played with its back face up (a land, CR 712.9) or a transformed permanent has
+  its back face's colours (CR 712.6d); every record read here answers the front face's.
 - An adventurer card reads both halves' colours (below).
 
 **Odd offers (both readings; settled at merge by the coordinator's G172).** G172: an
-adventure card's colours are its creature half's alone (CR 715.4), built in the NEXT slice (the
+adventure card's colours are its creature half's alone (CR 716.4), built in the NEXT slice (the
 backlog), this one merging with the record's union as built, known wrong on 42 records
 (Glamdring, My Precious and The Arkenstone read coloured and miss the "colorless spells"
 pages); `_among_permanents` keeps `get_colors` until the back-face backlog line is taken.
@@ -141,8 +141,8 @@ pages); `_among_permanents` keeps `get_colors` until the back-face backlog line 
 1. An adventurer card's colours (42 records with halves of different colours, Mosswood
    Dreadknight green and black): (a) the record's union, as built and as Scryfall carries
    it, which is no zone's colours of the card (on the stack as an Adventure it has the
-   Adventure's alone, CR 715.3b; elsewhere the creature half's alone, CR 715.4); (b) the creature half's
-   alone, CR 715.4 ("an adventurer card has only its normal characteristics" in every zone
+   Adventure's alone, CR 716.3b; elsewhere the creature half's alone, CR 716.4); (b) the creature half's
+   alone, CR 716.4 ("an adventurer card has only its normal characteristics" in every zone
    but the stack as an Adventure). The backlog line stays.
 2. `card_classify._among_permanents` (a "colors among permanents you control" mana source:
    Bloom Tender) reads `get_colors`, which unions an MDFC's two faces: (a) as built, either

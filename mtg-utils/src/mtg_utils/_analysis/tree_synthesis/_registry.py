@@ -228,7 +228,7 @@ _CREATURES_MATTER_FACEUP_GRANT_SYNTH_RX = re.compile(
 # the SOLE source for its key (the celebration_matters/coven_matters
 # precedent: a plain regex relocation, no gap gate). Per-row grounding:
 #
-#   * attractions_matter — CR 717/701.51/701.52. Structural != live in BOTH
+#   * attractions_matter — CR 718/701.51/701.52. Structural != live in BOTH
 #     directions (26 phase-only Attraction permanents' own visit nodes vs 4
 #     live-only word references) — the mirror is the producer.
 #   * draft_spellbook — DD5 (Spellbook) + CR 905.1c/905.2b (Conspiracy
@@ -272,7 +272,7 @@ _VOID_WARP_MATTERS_SYNTH_RX = re.compile(VOID_WARP_MATTERS_REGEX, re.IGNORECASE)
 # the shared "sole-source, no gate" shape (celebration_matters precedent)
 # isn't hand-repeated 9 times; each still gets its own registered arm_id.
 _SWEEP_SYNTH_ROWS: tuple[tuple[re.Pattern[str], str, str, str], ...] = (
-    (_ATTRACTIONS_SYNTH_RX, "attractions_matter", "you", "CR 717"),
+    (_ATTRACTIONS_SYNTH_RX, "attractions_matter", "you", "CR 718"),
     (_DRAFT_SPELLBOOK_SYNTH_RX, "draft_spellbook", "you", "DD5/CR 905"),
     (_FREE_PLOT_SYNTH_RX, "free_plot", "you", "CR 702.170"),
     (_SECRET_WRITEDOWN_SYNTH_RX, "secret_writedown", "you", "CR 702.106"),

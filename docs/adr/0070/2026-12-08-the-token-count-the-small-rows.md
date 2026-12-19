@@ -58,7 +58,7 @@ Seven cards move, all down (Commander; the three boards in `movers-table.txt`):
 | Haazda Marshal ("Whenever this creature and at least two other creatures attack") | 0.852 | 0.460 | 0.65769 x 0.70 (once, its first attack after summoning sickness, `impact.once_after`; every attack at the value 0.597) |
 
 On D-7 Battle Cruiser and Type-03 Borg Vessel the trigger's EventTime is the station tier: phase
-writes it on the trigger (`terms._station_tier`; CR 721.2a: "'{N+}[abilities]' means 'As long
+writes it on the trigger (`terms._station_tier`; CR 722.2a: "'{N+}[abilities]' means 'As long
 as this permanent has N or more charge counters on it, it has [abilities]'"), the record places
 it on the granting static, where L1c holds it. G48's second sentence ("a state condition written
 on a trigger stays a condition") and G53 ("a station tier (...) is a condition for now") read it

@@ -413,7 +413,7 @@ class TestDfcNameMatching:
         assert violations[0]["rule"] == "702.139b"
 
     def test_deck_card_front_face_governs_mv_and_type(self):
-        # CR 712.8a: in the library a DFC has only front-face characteristics;
+        # CR 712.6a: in the library a DFC has only front-face characteristics;
         # Scryfall's top-level cmc is the front face's mana value (CR 202.3b).
         card = _real("Brutal Cathar // Moonrage Brute")
         violations = companion_violations(_companion("Lurrus of the Dream-Den"), [card])

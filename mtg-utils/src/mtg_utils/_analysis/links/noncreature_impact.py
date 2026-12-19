@@ -882,7 +882,7 @@ def held_board(
 #: own enters trigger, its cast (a held one is timed, so its own: Mockery of
 #: Nature), its cycling (CR 702.29c: discarded from hand), its mutating spell
 #: merging (CR 702.140d) and its exploiting (an enters trigger, CR 702.110b).
-#: A Saga's chapter I is the other (CR 714.3a: it enters with its first lore
+#: A Saga's chapter I is the other (CR 715.3a: it enters with its first lore
 #: counter; ``DeathLink.chapter``).
 _FROM_HAND: frozenset[str] = frozenset(
     {

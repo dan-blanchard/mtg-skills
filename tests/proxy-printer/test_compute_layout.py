@@ -448,7 +448,7 @@ def test_layout_returns_lookup_art_tier_and_key(monkeypatch) -> None:
 
 def test_a_double_faced_cards_colour_tag_is_its_front_faces() -> None:
     """Etali, Primal Conqueror is red (its back face red and green); the record
-    carries the colours per face only (CR 712.8a)."""
+    carries the colours per face only (CR 712.6a)."""
     from mtg_utils.testkit import test_card
 
     layout = compute_layout(

@@ -50,7 +50,7 @@ Atrocity), survives All Is Dust, and a coloured one does not. All Is Dust's ruli
   `crosswalk.reads.color_count_admits(filt, colors)`, of the commander's colours as
   `trees.object_facts` already reads them, the record's `colors` (the rules' colours: a devoid
   card's record has none) (a double-faced commander's record carries none at its top level: its
-  front face's colours, CR 712.8d: "While a double-faced permanent has its front face up, it has
+  front face's colours, CR 712.6c: "While a double-faced permanent has its front face up, it has
   only the characteristics of its front face"; `board_wipe._colours` over `_front_field`, the
   face read `_size` already did, fix round 1). The commander's mana cost is not parsed.
 - Ravnica at War ("Exile all multicolored permanents", `ColorCount` GE 2) keeps its reading:
@@ -81,7 +81,7 @@ same for All Is Dust and Ugin's −X:
 | Zhulodok, Void Gorger | colorless ({5}{C}) | [False, False] | [True, False] |
 | Ulalek, Fused Atrocity | colorless (devoid) | [False, False] | [True, False] |
 | Atraxa, Praetors' Voice | {G}{W}{U}{B} | [False, False] | [False, True] |
-| Valki, God of Lies | front face {1}{B} (CR 712.8d) | [False, False] | [False, True] | The precons
+| Valki, God of Lies | front face {1}{B} (CR 712.6c) | [False, False] | [False, True] | The precons
 (the 55) holding a mover: Eldrazi Unbound and Eldrazi Incursion (All Is Dust); none holds Ugin.
 
 ### The hand recomputation (`hand-recomputation.txt`)
@@ -142,7 +142,7 @@ commander, as Pernicious Deed's caster-set mana-value bound already reads a sure
 - The independent review (`~/mtg/tuner-work/cause-graph/drafts/review-wipe-colored-spares.md`),
   by the reviewer of the slice before, who had recommended the reading and was told to judge
   the code: NOT YET, for one fault: a double-faced commander read as colorless, the adapter
-  leaving top-level `colors` off `transform` and `modal_dfc` records (CR 712.8d). Fix round 1
+  leaving top-level `colors` off `transform` and `modal_dfc` records (CR 712.6c). Fix round 1
   (the commander checks take the front face's colours where the record has none) was verified
   by the same reviewer: `_front_field` is `_size`'s former lookup line for line; Esika, Kytheon
   and Valki answer killed and not kept; with the fix removed the two Valki tests fail. Only

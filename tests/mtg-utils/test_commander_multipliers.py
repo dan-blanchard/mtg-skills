@@ -351,7 +351,7 @@ def test_an_activation_copier_multiplies_an_activated_commander():
 def test_a_repeatable_end_of_the_turn_keeps_a_commanders_end_step_sacrifices():
     """Saheeli, Radiant Creator's copy is sacrificed by a one-shot delayed trigger
     at the next end step (CR 603.7b). Sundial of the Infinite ends the turn with it
-    on the stack: the turn exiles it (CR 724.1b) and it won't trigger again (Obeka,
+    on the stack: the turn exiles it (CR 725.1b) and it won't trigger again (Obeka,
     Brute Chronologist's ruling). Time Stop does the same once and is gone (CR
     608.2n); Day's Undoing is a sorcery (CR 307.1)."""
     saheeli = Commander(test_card("Saheeli, Radiant Creator"))

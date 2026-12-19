@@ -836,7 +836,7 @@ SPECS_2: dict[tuple[str, str], SignalSpec] = {
     ),
     # ── Named-mechanic long tail ────────────────────────────────────────────────
     # _matters sweep (ADR-0034): monarch split. The MAKER side — cards that GRANT
-    # the monarch ("you become the monarch", CR 725). The avenue it opens is the
+    # the monarch ("you become the monarch", CR 726). The avenue it opens is the
     # full monarch package (the grant + the evasion/combat-damage payoffs that
     # defend it), so the serve stays broad; only the lane KEY encodes the doer role.
     ("monarch_makers", "you"): _spec(
@@ -858,7 +858,7 @@ SPECS_2: dict[tuple[str, str], SignalSpec] = {
         extras=(_PILLOWFORT_EXTRA,),
     ),
     # _matters sweep (ADR-0034): the MAKER side of the initiative split — cards that
-    # TAKE the initiative (CR 720). The avenue it opens is the full initiative package
+    # TAKE the initiative (CR 727). The avenue it opens is the full initiative package
     # (takers + the "have the initiative" payoffs + Undercity venture), so the serve
     # stays broad; only the lane KEY encodes the doer role.
     ("initiative_makers", "you"): _spec(
@@ -897,7 +897,7 @@ SPECS_2: dict[tuple[str, str], SignalSpec] = {
         serve_idents=frozenset({"ring_tempters|you|", "ring_matters|you|"}),
     ),
     # _matters sweep (ADR-0034): the MAKER side of the venture split — cards that
-    # venture / take the initiative (CR 701.49a; CR 726.2: taking the initiative
+    # venture / take the initiative (CR 701.49a; CR 727.2: taking the initiative
     # ventures into Undercity). The avenue it opens is the venture enablers
     # package; only the lane KEY encodes the doer role.
     # Serve on the lanes' idents (reads.keyword_resource_events): the regex

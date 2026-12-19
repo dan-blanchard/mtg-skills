@@ -829,9 +829,9 @@ class DeathLink:
     #: 110.2a); ``""`` where it does not come back. Read by the blink views
     #: and by :func:`kept_by_you`.
     under: str = ""
-    #: Whether what comes back is not the face that left (CR 712.14: a
+    #: Whether what comes back is not the face that left (CR 712.11: a
     #: double-faced card put onto the battlefield enters front face up; CR
-    #: 712.14a: "transformed", back face up): a return ``transformed``
+    #: 712.11a: "transformed", back face up): a return ``transformed``
     #: (Kytheon, Hero of Akros; the front-face Sagas), or the card's own back
     #: face returned front face up (The Argent Etchings), set with
     #: :attr:`back_face` by :func:`card_leave_links` (a tree's own
@@ -1187,7 +1187,7 @@ class DeathLink:
     #: Arbalest Engineers enters"; ``reads.is_self_enters_trigger``), its own
     #: cast trigger ("When you cast this spell" — Ulamog, the Ceaseless
     #: Hunger), a spell its controller casts that targets it (heroic), its
-    #: mutating (CR 702.140d), a Saga's chapter I (CR 714.3a: it enters with
+    #: mutating (CR 702.140d), a Saga's chapter I (CR 715.3a: it enters with
     #: its first lore counter), and its own turning face up (CR 702.37e,
     #: 116.2b: a special action any time its controller has priority),
     #: becoming monstrous
@@ -1264,8 +1264,8 @@ class DeathLink:
     #: abilities (CR 712.2; Sheoldred // The True Scriptures): reached only when
     #: the card transforms, which the number has no rate for.
     back_face: bool = False
-    #: A Saga chapter's number (CR 714.2b), 0 for any other link: chapter N
-    #: goes off N - 1 of your turns after the Saga enters (CR 714.3c: a lore
+    #: A Saga chapter's number (CR 715.2b), 0 for any other link: chapter N
+    #: goes off N - 1 of your turns after the Saga enters (CR 715.3c: a lore
     #: counter at your precombat main phase), the turn whose board it reads.
     chapter: int = 0
     #: Whether it takes the creature the card is attached to (an Aura's
@@ -5000,7 +5000,7 @@ def _comes_back(
     when (``reads.return_timing``; ``leaves`` for an exile until the card
     leaves), under whose control (``reads.return_control``: an exile until
     the card leaves without a return of its own, its owner's, CR 610.3c) and
-    whether ``transformed`` (CR 712.14a); a return under an opponent's control
+    whether ``transformed`` (CR 712.11a); a return under an opponent's control
     keeps them with ``back`` ``""``."""
     if unit is not None:
         effects: Iterable[ConceptNode] = unit.effects
@@ -5608,7 +5608,7 @@ def _at_its_own_moment(unit: AbilityUnit) -> bool:
     if tag_of(getattr(unit.node, "valid_card", None)) != "SelfRef":
         return False
     if unit.trigger_event == "counter_added":
-        # a Saga's chapter I goes off as it enters (CR 714.3a, 714.2b)
+        # a Saga's chapter I goes off as it enters (CR 715.3a, 715.2b)
         return getattr(unit.node, "saga_chapter", None) == 1
     return unit.trigger_event in _OWN_MOMENTS
 
@@ -6543,7 +6543,7 @@ def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:
     if _grants_a_tap(unit):
         return f"{name}|granted-tap"
     if event == "counter_added" and "Saga" in tree.card_subtypes:
-        # a Saga's chapter (CR 714.2b): each goes off once, in turn
+        # a Saga's chapter (CR 715.2b): each goes off once, in turn
         return f"{name}|chapter:{index}"
     if unit.origin == "trigger" and event:
         for other_index, other in enumerate(tree.units):
@@ -8037,7 +8037,7 @@ _TRANSFORMING_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
 def returned_front_face_up(link: DeathLink) -> DeathLink:
     """A link of a transforming card's back face as the card reads it: the
     card's own back face put back with no "transformed" enters front face up
-    (CR 712.14: "A double-faced card put onto the battlefield from a zone other
+    (CR 712.11: "A double-faced card put onto the battlefield from a zone other
     than the stack enters the battlefield with its front face up by default"),
     so it returns as another face (``transformed`` turned over: The Argent
     Etchings' "Exile this Saga, then return it to the battlefield (front face

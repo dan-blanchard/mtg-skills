@@ -311,7 +311,7 @@ comparison below).
      `impact.turn_weights`).
    - A trigger on the card's own move to a graveyard is not depleted (Emrakul).
    - A Saga's later chapter that exiles a graveyard an earlier chapter exiled takes
-     only what arrived since (CR 714.3c). A one-shot's uses on different turns are
+     only what arrived since (CR 715.3c). A one-shot's uses on different turns are
      different games, so none depletes another.
    - The trigger's-player read takes only an opponents' side: Curse of Oblivion's
      enchanted player stays any graveyard.

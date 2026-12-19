@@ -2153,7 +2153,7 @@ def test_a_mass_clause_over_an_opponents_own_pick_is_no_sweep():
 def test_each_player_keeps_what_they_chose():
     """Fall of the First Civilization III: "Each player chooses three nonland
     permanents they control. Destroy all other nonland permanents" (the
-    chapter's own line, CR 714.2b: phase describes it as "Chapter 3")."""
+    chapter's own line, CR 715.2b: phase describes it as "Chapter 3")."""
     (link,) = _creature_links("Fall of the First Civilization")
     assert link.keeps == 3
 

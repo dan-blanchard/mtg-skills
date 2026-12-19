@@ -262,7 +262,7 @@ SAGA_CHAPTER = "sagachapter"
 KEYWORD_TEXTS: dict[str, str] = {
     "exile this at the beginning of the next end step": "warp",
 }
-#: A Case's "To solve — [condition]" (CR 719.3a): the trigger phase writes with a
+#: A Case's "To solve — [condition]" (CR 720.3a): the trigger phase writes with a
 #: ``SolveCase`` effect.
 _TO_SOLVE = "to solve —"
 
@@ -334,7 +334,7 @@ _MODAL = re.compile(r"^(.+?), choose (?:one|two|three|one or more|any number)\b"
 def _split(text: str, candidates: Sequence[PhaseAbility]) -> Pairing | None:
     """The two phase triggers one combined Arena ability is (:data:`_COMBINED`),
     both on one face: an ability is on one face of a double-faced card (CR
-    712.8), so Brinebound Gift's "Whenever this Aura enters or enchanted
+    712.6), so Brinebound Gift's "Whenever this Aura enters or enchanted
     creature becomes the target …" is never half Brine Comber's."""
     best: Pairing | None = None
     for face in dict.fromkeys(a.face for a in candidates):

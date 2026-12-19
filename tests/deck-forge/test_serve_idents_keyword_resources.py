@@ -75,7 +75,7 @@ def test_venture_serve_rides_the_lanes(key):
     serve = _ident_serve(key, "venture_makers|you|", "venture_matters|you|")
     assert serve.matches(_card("Acererak the Archlich"))
     assert serve.matches(_card("Nadaar, Selfless Paladin"))
-    # CR 726.2: taking the initiative ventures into Undercity; the regex
+    # CR 727.2: taking the initiative ventures into Undercity; the regex
     # needed the word "dungeon".
     assert serve.matches(_card("Avenging Hunter"))
     # Room abilities triggering an additional time (CR 309.4c).

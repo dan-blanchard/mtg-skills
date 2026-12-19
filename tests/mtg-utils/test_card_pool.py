@@ -186,7 +186,7 @@ def test_resolve_object_finds_dungeons_emblems_and_meld_results_by_front_face():
     assert "Lost Mine of Phandelver" in pool.by_name  # addability is by_name's call
 
 
-# --- meld results: an object, never a card (CR 712.4b, 701.42a) ---------------------
+# --- meld results: an object, never a card (CR 713.1b, 701.42a) ---------------------
 
 
 def test_the_pool_serves_no_meld_result_and_every_part():

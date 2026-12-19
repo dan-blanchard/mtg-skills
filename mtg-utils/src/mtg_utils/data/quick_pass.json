@@ -235,7 +235,7 @@
    "factor": null,
    "status": "quick pass",
    "direction": "either",
-   "why": "a one-shot reanimation used at another moment than its card's arrival (a Saga chapter, CR 714.2b; an activation; a death trigger): slice A2's reading (the supply at each use's own turn, the cap) with the use's turns from the shared use machinery; the presence the supply's average card's, as slice A1 reads it",
+   "why": "a one-shot reanimation used at another moment than its card's arrival (a Saga chapter, CR 715.2b; an activation; a death trigger): slice A2's reading (the supply at each use's own turn, the cap) with the use's turns from the shared use machinery; the presence the supply's average card's, as slice A1 reads it",
    "decision": "74, 75, 88; G258",
    "example": "The Eldest Reborn",
    "mark": "quick pass Q4.5: the reanimation read at the use's own turn (stated)"
@@ -304,11 +304,11 @@
    "formula": "by rule: chapter",
    "lift": null,
    "factor": {
-    "rule": "one use on chapter N's turn, a + N - 1, of each arrival a (CR 714.3c)"
+    "rule": "one use on chapter N's turn, a + N - 1, of each arrival a (CR 715.3c)"
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a Saga chapter's one-turn boost: one use on its chapter's turn (a lore counter each precombat main phase, CR 714.3c), half a round of its lasting reading; reads high (every arrival read as reaching its chapter's turn)",
+   "why": "a Saga chapter's one-turn boost: one use on its chapter's turn (a lore counter each precombat main phase, CR 715.3c), half a round of its lasting reading; reads high (every arrival read as reaching its chapter's turn)",
    "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
    "example": "History of Benalia"
   },

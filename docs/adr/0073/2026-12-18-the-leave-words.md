@@ -20,7 +20,7 @@ family moves and nothing the tuner reads moves; the coverage rows and the classe
 - The list as the owner left it (2026-12-15 and 2026-12-16): restrictions on the card
   itself; kicker and additional-cost lines; a spell's own exile line; madness's discard
   half; an Aura's Enchant line; "as it enters, choose". A type's own rule is excused (a
-  Saga's lore counter, CR 714.3a).
+  Saga's lore counter, CR 715.3a).
 - The own-token cleanup boundary (ADR-0070's amendment "a card that only removes tokens it
   made itself removes nothing of anyone's"), and the coordinator's G122 (1): the transform
   line is no blink.
@@ -29,9 +29,9 @@ family moves and nothing the tuner reads moves; the coverage rows and the classe
 
 | rule | text (as printed) | read here |
 |---|---|---|
-| 310.11b | "Sieges have the intrinsic ability 'When the last defense counter is removed from this permanent, exile it, then you may cast it transformed without paying its mana cost.'" | the Siege's exile is its type's rule (R) |
+| 310.12b | "Sieges have the intrinsic ability 'When the last defense counter is removed from this permanent, exile it, then you may cast it transformed without paying its mana cost.'" | the Siege's exile is its type's rule (R) |
 | 702.181a | "Mobilize N" means "Whenever this creature attacks, create N 1/1 red Warrior creature tokens. Those tokens enter tapped and attacking. Sacrifice them at the beginning of the next end step." | the keyword is its attack trigger |
-| 712.14a | "If a spell or ability puts a double-faced card onto the battlefield 'transformed' or 'converted,' it enters the battlefield with its back face up." | the transform line's worth is the back face's |
+| 712.11a | "If a spell or ability puts a double-faced card onto the battlefield 'transformed' or 'converted,' it enters the battlefield with its back face up." | the transform line's worth is the back face's |
 | 702.24a | cumulative upkeep: "put an age counter on this permanent. Then you may pay [cost] for each age counter on it. If you don't, sacrifice it." | the age counter is the keyword's own |
 | 702.32a | fading: "remove a fade counter from this permanent. If you can't, sacrifice the permanent." | the fade counter is the keyword's own |
 | 400.7 | "An object that moves from one zone to another becomes a new object with no memory of, or relation to, its previous existence." | a blink's re-entry (no number yet) |
@@ -71,7 +71,7 @@ A cost row takes its word too; no class reads a cost row.
   with word 3 or 6 is no reason of the unit's Z (the uncounted table no longer lists it).
 - **A Siege's exile is its type's rule (R)**: a trigger with mode `CounterRemoved` on a
   `Battle` face with subtype `Siege`, whose every move is the card itself to exile and whose
-  effects are within `ChangeZone`, `CastFromZone` (CR 310.11b; 37 of 37 bulk Siege units
+  effects are within `ChangeZone`, `CastFromZone` (CR 310.12b; 37 of 37 bulk Siege units
   have this one shape).
 - **Mobilize's keyword is carried by its attack trigger**: on a face whose keywords hold
   Mobilize, the trigger unit with event `attacks` typing `Token`, `CreateDelayedTrigger` and

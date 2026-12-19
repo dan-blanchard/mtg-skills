@@ -32,7 +32,7 @@ from mtg_utils._card_ir.text_idioms import (
     _TOKEN_SUBTYPE_OWN_REF,
 )
 
-# end_the_turn (CR 724 "(may) end the turn") moved to ADR-0038 shared-grammar
+# end_the_turn (CR 725 "(may) end the turn") moved to ADR-0038 shared-grammar
 # recovery (mtg_utils._card_ir.clause_grammar's "the player whose turn it is "
 # subject peel + "end the turn" verb tag, mtg_utils._card_ir.recovery.
 # ALLOWLIST) — Obeka's player-scoped grant is a real Unimplemented EFFECT-role

@@ -11,7 +11,7 @@ existing test's expectation moved.
 
 | route | rule | what it reads |
 |---|---|---|
-| `draw` | CR 121.1 ("putting the top card of their library into their hand") | `Draw`; connive (701.50a: "draws a card, then discards a card"); a gift of a card (702.174e, to an opponent by 702.174a); becoming the monarch (725.2: "At the beginning of the monarch's end step, that player draws a card"; `title: monarch`, the draw repeating while the title is held: a fact, no rate) |
+| `draw` | CR 121.1 ("putting the top card of their library into their hand") | `Draw`; connive (701.50a: "draws a card, then discards a card"); a gift of a card (702.174e, to an opponent by 702.174a); becoming the monarch (726.2: "At the beginning of the monarch's end step, that player draws a card"; `title: monarch`, the draw repeating while the title is held: a fact, no rate) |
 | `to_hand` | CR 121.5 (a move "without using the word 'draw'" is no draw) | a search to hand (701.23a), a dig's kept cards, a return from a graveyard or exile, a wish from outside the game (108.3b), an explore's land (701.44a), discover (701.57a), learn (701.48a), a reveal-until, a pile split, a search or reveal another player splits (`chooser`), a return of chosen graveyard cards (a `Bounce` of graveyard cards) |
 | `play` | CR 601.3 + 116.2a (a cast needs an effect that allows it; a land played "from the zone it was in"); glossary "Play" | an exile off the top of a library with a play permission in the same ability (impulse), the top of a library (a static, CR 401.5), cards a linked ability exiled (607.2a), cascade (702.85a), hideaway (702.75a) |
 | `token` | CR 111.2 with the token's own subrule | a Clue (111.10f; investigate 701.16a), a Blood (111.10g), a Map (111.10s) |

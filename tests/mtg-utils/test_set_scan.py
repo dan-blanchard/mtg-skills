@@ -80,7 +80,7 @@ def test_set_scan_counts_answers_evasion_and_bodies():
 
 
 def test_set_scan_counts_a_creatures_front_face_evasion():
-    # Delver of Secrets flies only as Insectile Aberration (CR 712.8a, 712.8d).
+    # Delver of Secrets flies only as Insectile Aberration (CR 712.6a, 712.6c).
     delver = {**test_card("Delver of Secrets // Insectile Aberration"), "set": "hob"}
     assert set_scan([delver], code="hob")["evasion"]["total"] == 0
 

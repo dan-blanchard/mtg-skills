@@ -3,8 +3,8 @@ that take it.
 
 A ``transform`` or ``modal_dfc`` record carries no top-level ``colors``; they sit on
 its ``card_faces``. Outside the battlefield and the stack a double-faced card has
-only its front face's characteristics (CR 712.8a), and so does a double-faced
-permanent with its front face up (CR 712.8d): the read is the front face's.
+only its front face's characteristics (CR 712.6a), and so does a double-faced
+permanent with its front face up (CR 712.6c): the read is the front face's.
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def test_a_colorless_double_faced_card_is_colorless_not_unstated():
 
 
 def test_a_preparation_card_is_its_creature_faces_colours():
-    # A preparation card's normal characteristics are its creature's (CR 722.2).
+    # A preparation card's normal characteristics are its creature's (CR 723.2).
     assert card_colours(test_card("Bloodline Recollector // Ancestral Craving")) == {
         "B"
     }
@@ -70,7 +70,7 @@ def test_a_single_faced_card_is_its_own_colours():
 def test_a_colorless_artifact_with_a_coloured_adventure_is_colorless():
     """Glamdring, Foe-hammer is a colorless Equipment; its Adventure, Gleam of
     Death, is blue. The record's top-level colours are both halves' (blue), but
-    outside the stack the card has only its normal characteristics (CR 715.4)."""
+    outside the stack the card has only its normal characteristics (CR 716.4)."""
     assert test_card("Glamdring, Foe-hammer // Gleam of Death")["colors"] == ["U"]
     assert (
         card_colours(test_card("Glamdring, Foe-hammer // Gleam of Death"))
@@ -84,7 +84,7 @@ def test_an_adventurer_whose_adventure_is_another_colour_is_its_creatures():
 
 
 def test_an_omen_card_is_its_creatures_colours():
-    # Disruptive Stormbrood is green; its Omen, Petty Revenge, is black (CR 720.4).
+    # Disruptive Stormbrood is green; its Omen, Petty Revenge, is black (CR 721.4).
     assert card_colours(test_card("Disruptive Stormbrood // Petty Revenge")) == {"G"}
 
 
@@ -95,7 +95,7 @@ def test_a_same_colour_adventurer_is_unchanged():
 
 def test_get_colors_keeps_an_adventurers_castable_colours():
     """``get_colors`` is the colours a card can be CAST as: an adventurer card
-    may be cast as its Adventure (CR 715.3), so both halves' colours."""
+    may be cast as its Adventure (CR 716.3), so both halves' colours."""
     assert get_colors(test_card(DREADKNIGHT)) == {"B", "G"}
 
 
@@ -160,7 +160,7 @@ def test_a_coloured_double_faced_spell_is_no_colorless_spell():
     )
     assert not satisfies(test_card(VALKI), any_spell)
     assert satisfies(test_card("Sol Ring"), any_spell)
-    # Glamdring cast as an Equipment is a colorless spell (CR 715.4).
+    # Glamdring cast as an Equipment is a colorless spell (CR 716.4).
     assert satisfies(test_card("Glamdring, Foe-hammer // Gleam of Death"), any_spell)
 
 

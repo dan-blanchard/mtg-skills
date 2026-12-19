@@ -1410,7 +1410,7 @@ def _tutor_lane(tree: ConceptTree) -> list[Signal]:
 
 def _proliferate_matters_lane(tree: ConceptTree) -> list[Signal]:
     """proliferate_matters (§4) — CR 701.34/701.34a proliferate + CR
-    702.184/702.184a station + 721.1. The `station` Scryfall-keyword row
+    702.184/702.184a station + 722.1. The `station` Scryfall-keyword row
     rides :func:`_keyword_field_signals_b14`. Tier-1 (ADR-0036/0037 Stage 5
     T9-finalize fold — the LOW remove-counter-activation-cost mirror is
     RETIRED to a bucket-B synth arm; the divinity/indestructible-enters +

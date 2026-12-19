@@ -118,7 +118,7 @@ def test_an_event_triggered_sweep_is_not_clean():
         # flicker (the shared tree's blink return, ``ConceptNode.returns_to``).
         "Planar Guide",
         # The Great Synthesis's bounce is on a transform back face, reached by
-        # transforming (its mana value is only the front's, CR 712.8e): the
+        # transforming (its mana value is only the front's, CR 712.6d): the
         # read's own decision is that it is no wipe on demand.
         "Jin-Gitaxias // The Great Synthesis",
     ],
@@ -788,7 +788,7 @@ def test_a_multicolored_sweep_stays_narrow():
         # {G}{W}{U}{B}
         ("Atraxa, Praetors' Voice", False),
         # a double-faced card whose record carries its colours per face: its
-        # front face, {1}{B}, is up on the battlefield (CR 712.8d)
+        # front face, {1}{B}, is up on the battlefield (CR 712.6c)
         ("Valki, God of Lies", False),
     ],
 )

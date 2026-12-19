@@ -399,7 +399,7 @@ CATEGORIES: frozenset[str] = frozenset(
         "token_subtype_ref",
         # saga ← a lore-counter MANIPULATION / PAYOFF ("lore counter", "Saga you
         # control") phase keeps only on the face oracle (the lore placement it does emit
-        # is the subjectless intrinsic advancement). CR 714 → saga_matters.
+        # is the subjectless intrinsic advancement). CR 715 → saga_matters.
         "saga",
         # ADR-0027 go-wide marker — a count-over-your-own-board operand (creatures /
         # artifacts / enchantments you control) the structured projection dropped to a

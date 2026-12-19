@@ -50,7 +50,7 @@ Arena created.
   static it gives. Arena's conjure is a move out of `Limbo`, a poison counter a counter
   on a player, an ability the resolution targets leaving the stack a counter (CR 701.6a,
   though Arena files it under that ability's source), and ending the turn an exile of
-  everything on the stack, the resolving spell included (CR 724.1b): neither that nor a
+  everything on the stack, the resolving spell included (CR 725.1b): neither that nor a
   spell's own "Exile ~" has its type checked against the spell's other movers. Life
   a damaged player loses and the counters damage removes are the damage's, no effect
   of their own: loyalty counters from a damaged planeswalker (CR 120.3c, 306.8) and
@@ -62,7 +62,7 @@ Arena created.
   an attacking creature of yours hit, an opponent, CR 510.1b, 506.2), and an object
   whose control changed ends up under the side the effect names (gaining control:
   you; giving it: `crosswalk.control_recipient_scope`). A Case's solve is the
-  designation Arena marks the Case with during the resolution (CR 719.3b), a
+  designation Arena marks the Case with during the resolution (CR 720.3b), a
   persistent annotation numbered inside it. Every tree read goes through
   `crosswalk`; a concept's `scope` is not "whose object"
   (`filter_controller_side(effect_filter(...))` is), and `effect_player_reach`'s `None`
@@ -334,7 +334,7 @@ Arena created.
   again once this lands.
 
   Each trigger of the card's face (a double-faced card's other face is not on the
-  battlefield, CR 712.8) that watches that event of the card alone
+  battlefield, CR 712.6) that watches that event of the card alone
   (`crosswalk.watches_itself`, not "~ or another"; enters, dies, leaves, a zone
   change, cast, attacks, blocks, becomes blocked; a zone change's zones against the
   move's; not `taps`, which an attack shows only without vigilance, nor damage,
@@ -421,8 +421,8 @@ Arena created.
   controller and `Owned` side relative to the watcher's controller, token or not,
   "another" (not the watcher), mana value from the card's record only when the
   record is surely the object's (not a copy or a token, CR 707.2; not face down;
-  not a card with faces, CR 712.8, 715.4, 709.3; not one with a prototype, whose
-  prototyped spell and permanent have only the prototype's mana cost, CR 718.3b:
+  not a card with faces, CR 712.6, 716.4, 709.3; not one with a prototype, whose
+  prototyped spell and permanent have only the prototype's mana cost, CR 719.3b:
   Phyrexian Fleshgorger's record is 7; no X); for a cast, the caster (`valid_target`: you, an opponent, any) and
   any spell when phase writes no spell filter ("Whenever you cast a spell"). A
   filter that rules the object out yields no row; one that asks what the log

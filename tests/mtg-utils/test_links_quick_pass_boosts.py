@@ -240,7 +240,7 @@ def test_a_thin_cell_reads_the_reach_word_first(name):
 
 
 def test_a_back_face_link_takes_no_quick_reading():
-    """F2: The Argent Etchings is reached only by transforming (CR 712.8): no arrival
+    """F2: The Argent Etchings is reached only by transforming (CR 712.6): no arrival
     of the front card reads its chapters."""
     card = testkit.test_card("Elesh Norn // The Argent Etchings")
     link = next(

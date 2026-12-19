@@ -1,6 +1,6 @@
 """The reads behind four signal gaps a precon guide review found (2026-10-30):
 end-step sacrifices and the instant-speed end of the turn that keeps them (CR 603.7b,
-724.1b), ability copiers that copy no spell (CR 707.10), and what a tutor finds (CR
+725.1b), ability copiers that copy no spell (CR 707.10), and what a tutor finds (CR
 701.23a). Every card is real (``mtg_utils.testkit``); each expectation follows its
 oracle text and rulings."""
 

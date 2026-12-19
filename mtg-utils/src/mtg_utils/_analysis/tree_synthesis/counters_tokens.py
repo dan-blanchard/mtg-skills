@@ -225,7 +225,7 @@ def _arm_counter_distribute(tree: ConceptTree) -> ConceptNode | None:
 
 
 # ── arm: proliferate_matters bucket-B (ADR-0036/0037 Stage 5, T2-counters) ─────
-# CR 701.34/701.34a proliferate + CR 702.184 station + 721.1: the Myojin
+# CR 701.34/701.34a proliferate + CR 702.184 station + 722.1: the Myojin
 # divinity/indestructible enters-with-counter cycle and the charge/experience
 # resource-counter makers (Ezuri, Mizzix, Aether Vial). NEW this batch: probed
 # phase DOES type these as a typed counter kind — a ``place_counter`` /

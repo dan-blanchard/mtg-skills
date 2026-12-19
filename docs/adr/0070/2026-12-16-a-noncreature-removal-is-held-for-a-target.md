@@ -191,7 +191,7 @@ The independent review found the file and the formula right, and four faults in 
    survive on the battlefield. A spell stays measured, and so does a trigger whose event
    is the card's own arrival or a moment from hand (`_FROM_HAND`: its own enters, its
    cast, cycling, CR 702.29c; mutate, CR 702.140d; exploit, CR 702.110b; and a Saga's
-   chapter I, CR 714.3a). The predicate is STRUCTURAL (the verification's point 5): a
+   chapter I, CR 715.3a). The predicate is STRUCTURAL (the verification's point 5): a
    trigger is carried unless its delivery is one of those, so a new trigger kind is
    carried by default, never silently measured (a face-up trigger, Ainok Survivalist;
    monstrosity, Protector of the Wastes, 0.3376 a seen copy, carried since). Of the

@@ -22,7 +22,7 @@ design-removal-leftovers-and-tapped-lands.md`, PART B.
 - CR 119.4: a player may pay life "only if their life total is greater than or equal to the
   amount of the payment" (the shock land's choice).
 - CR 102.2 (a bond land's "two or more opponents": in a two-player game a player's opponent
-  is the other player); CR 103.1 (the starting player is chosen); CR 712.12 (a modal
+  is the other player); CR 103.1 (the starting player is chosen); CR 712.9 (a modal
   double-faced card played as a land enters with its land face up).
 
 **The unit.** Mana per land drop, BELOW the land drops: the mana number's own scale (mana

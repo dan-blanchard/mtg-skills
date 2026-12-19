@@ -10,16 +10,16 @@ as) keeps the union. The adapter and the record shape are unchanged.
 
 **The rules**, each looked up with `rules-lookup` (the 2026-06-19 Comprehensive Rules):
 
-- CR 715.2: "The text that appears in the inset frame on the left defines alternative
+- CR 716.2: "The text that appears in the inset frame on the left defines alternative
   characteristics that the object may have while it's a spell. The card's normal
-  characteristics appear as usual, although with a smaller text box on the right." 715.2a:
+  characteristics appear as usual, although with a smaller text box on the right." 716.2a:
   an object that "has an Adventure" "has the alternative characteristics of an Adventure
   spell".
-- CR 715.3b: "While on the stack as an Adventure, the spell has only its alternative
+- CR 716.3b: "While on the stack as an Adventure, the spell has only its alternative
   characteristics."
-- CR 715.4: "In every zone except the stack, and while on the stack not as an Adventure, an
+- CR 716.4: "In every zone except the stack, and while on the stack not as an Adventure, an
   adventurer card has only its normal characteristics."
-- CR 720.2, 720.3b and 720.4 say the same of an omen card ("In every zone except the stack,
+- CR 721.2, 721.3b and 721.4 say the same of an omen card ("In every zone except the stack,
   and while on the stack not as an Omen, an omen card has only its normal
   characteristics").
 - CR 205.3k: "The spell types are Adventure, Arcane, Lesson, Omen, and Trap."
@@ -32,7 +32,7 @@ as) keeps the union. The adapter and the record shape are unchanged.
 **The read.** For an `adventure` record, `card_colours` answers the colours of its one face
 that is no Adventure or Omen spell (`card_colours.ALTERNATIVE_SPELL_TYPES`, the face's
 subtypes by `type_line.split_type_line`): the inset half is the one whose alternative
-characteristics are an Adventure or an Omen spell (CR 715.2a, 720.2a, 205.3k), so the
+characteristics are an Adventure or an Omen spell (CR 716.2a, 721.2a, 205.3k), so the
 normal half is the other. No face index is assumed (on every record of the bulk it is the
 first face, `layouts.json`). Where the faces name no single such face, the record's own
 `colors` stand. The module now imports `type_line`, which the trees import already and
@@ -44,7 +44,7 @@ carry `card_faces`, four carry top-level colours. `split` (109) and `aftermath` 
 halves combined, right (CR 709.4). `flip` (26): equal to its first face's on every record.
 `adventure` (167): 150 Adventures and 16 Omens, the union on every record, 42 records with
 halves of different colours; the rules give an omen card the adventurer card's reading (CR
-720.4), so no layout needed a ruling. One `adventure` record has no Adventure or Omen face:
+721.4), so no layout needed a ruling. One `adventure` record has no Adventure or Omen face:
 Hela, Mistress of Darkness // Dark Tutor, whose inset half is a "Vengeance" sorcery (a
 spell type the rules do not list; legal nowhere); it keeps its record's colours, black,
 its halves' both. `transform`, `modal_dfc` and `prepare` carry none at the top (the earlier
@@ -105,7 +105,7 @@ standing checks: PASS (a/b 40 PASS, c PASS; `standing-checks-c37a7bfa.txt`).
 **What stays known wrong.**
 
 - On the stack as an Adventure or an Omen the card has the inset half's colours alone (CR
-  715.3b, 720.3b); no record read answers that (`get_colors` gives both halves', a deck's
+  716.3b, 721.3b); no record read answers that (`get_colors` gives both halves', a deck's
   casting colours).
 - Hela, Mistress of Darkness // Dark Tutor reads its record's union (both halves black).
 
@@ -118,11 +118,11 @@ not show (the independent review's mutation).
 1. Restricted mana (`restricted_mana_pays`, "the spell cast") on an adventure card: (a) as
    built, the normal half's colours (the card cast as itself: mana only for colorless
    spells pays for Glamdring); (b) either cast, the mana paying if it can pay for one half
-   cast (CR 715.3a: cast as an Adventure, only the alternative characteristics are
+   cast (CR 716.3a: cast as an Adventure, only the alternative characteristics are
    evaluated).
 2. `card_classify._among_permanents` (a "colors among permanents you control" mana source)
    reads `get_colors`, the union: (a) as built; (b) the shared read, since a permanent
-   adventurer card has only its normal characteristics (CR 715.4): Mosswood Dreadknight on
+   adventurer card has only its normal characteristics (CR 716.4): Mosswood Dreadknight on
    the battlefield is green alone. It joins the earlier amendment's odd offer 2, held until
    the back-face backlog line is taken.
 

@@ -109,7 +109,7 @@ def mana_only(record: dict) -> bool:
     (the tapped clause, a Thriving land's colour choice): nothing the deck would
     keep it for beyond its mana. Not a card with a face that is no land (a
     modal double-faced spell // land — Tangled Florahedron, Glasspool Mimic —
-    is a spell the deck can play as a land, CR 712.12: it keeps the card for
+    is a spell the deck can play as a land, CR 712.9: it keeps the card for
     the spell), nor one with a printed keyword that is an activated ability
     (Station, CR 702.184a: "Tap another untapped creature you control: Put a
     number of charge counters on this permanent …" — Evendo, Waking Haven;

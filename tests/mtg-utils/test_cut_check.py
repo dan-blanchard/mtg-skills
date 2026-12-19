@@ -413,7 +413,7 @@ class TestDetectCommanderMultiplication:
 
     def test_sundial_keeps_the_end_step_sacrifices(self):
         # Saheeli, Radiant Creator's copy goes at the next end step; Sundial of
-        # the Infinite ends the turn with that trigger on the stack (CR 724.1b).
+        # the Infinite ends the turn with that trigger on the stack (CR 725.1b).
         saheeli = commander_profile(test_card("Saheeli, Radiant Creator"))
         result = detect_commander_multiplication(
             test_card("Sundial of the Infinite"), saheeli

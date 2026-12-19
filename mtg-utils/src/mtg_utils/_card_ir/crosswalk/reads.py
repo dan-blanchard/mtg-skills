@@ -2745,7 +2745,7 @@ def player_counter_kind(node: TypedMirrorNode) -> str:
     """The ``counter_kind`` of a ``GivePlayerCounter`` effect (``"Rad"`` /
     ``"Experience"`` / ``"Poison"`` …), normalized to a string (``""`` when absent).
 
-    A player-resource counter (CR 122.1 / 728) is given to a PLAYER, not placed on a
+    A player-resource counter (CR 122.1 / 729) is given to a PLAYER, not placed on a
     permanent — phase carries the kind directly on ``GivePlayerCounter.counter_kind``.
     The rad / experience maker lanes route by it (the OLD lossy IR split the giver
     into per-kind effect categories; this reads the kind off the typed node).
@@ -7053,7 +7053,7 @@ def redirects_damage_from_you(node: TypedMirrorNode) -> bool:
 
 def trigger_counter_filter(trig: TypedMirrorNode) -> tuple[str, int]:
     """``(counter_type, threshold)`` of a ``CounterAdded`` trigger's
-    ``counter_filter`` (``("lore", 3)`` — a Saga chapter, CR 714.2b;
+    ``counter_filter`` (``("lore", 3)`` — a Saga chapter, CR 715.2b;
     ``("P1P1", 0)`` — Scurry Oak; ``("", 0)`` when kindless/absent).
 
     The typed Saga gate: 723 of the 798 CounterAdded triggers are Saga
@@ -13105,7 +13105,7 @@ def yours_granted_keywords(tree: ConceptTree) -> Iterator[str]:
 # ── end keyword action events ────────────────────────────────────────────────
 
 
-# ── end-step sacrifices and ending the turn (CR 603.7, 724.1) ────────────────
+# ── end-step sacrifices and ending the turn (CR 603.7, 725.1) ────────────────
 
 #: The keyword abilities whose definition sets up a one-shot "at the beginning of
 #: the next end step" sacrifice or exile of what the keyword puts onto the
@@ -13149,7 +13149,7 @@ def end_step_sacrifices(tree: ConceptTree) -> bool:
     delayed trigger (:func:`_end_step_sacrifice_node`), or a printed or granted
     keyword whose definition holds one (:data:`END_STEP_SACRIFICE_KEYWORDS` —
     Sliver Gravemother's encore, Infantry Shield's mobilize). Ending the turn
-    while that trigger waits on the stack exiles it (CR 724.1b) and the
+    while that trigger waits on the stack exiles it (CR 725.1b) and the
     permanent stays (Sundial of the Infinite). A trigger printed on the
     permanent ("At the beginning of the end step, sacrifice ~" — Ball
     Lightning) fires again every turn, so it is not one. Memoized on the tree."""
@@ -13211,17 +13211,17 @@ def casts_as_though_flash(tree: ConceptTree) -> bool:
 def instant_end_turn_unit(
     tree: ConceptTree, *, repeatable: bool = False
 ) -> AbilityUnit | None:
-    """The ability that lets the card end the turn (CR 724.1) while an ability
+    """The ability that lets the card end the turn (CR 725.1) while an ability
     waits on the stack, or ``None``: an ``end_the_turn`` effect in an activated
     ability that isn't sorcery-timed (CR 117.1b, 602.5d — Sundial of the
     Infinite) or in an instant or flash spell (CR 117.1a, 702.8a — Time Stop). A
     sorcery (Day's Undoing) can only be cast with the stack empty (CR 307.1).
     ``repeatable`` keeps the activated abilities only, usable again each turn: a
     spell is gone once it resolves (CR 608.2n) or the turn it ends exiles it (CR
-    724.1b). An activation limited to your own turn (Sundial's "Activate only
+    725.1b). An activation limited to your own turn (Sundial's "Activate only
     during your turn") still counts: the end step it acts in is yours, where your
-    own next-end-step triggers wait — on the stack (exiled, CR 724.1b) or not yet
-    put there (they cease to exist, 724.1a)."""
+    own next-end-step triggers wait — on the stack (exiled, CR 725.1b) or not yet
+    put there (they cease to exist, 725.1a)."""
     for unit in tree.units:
         if not any(c.concept == "end_the_turn" for c in unit.effects):
             continue
@@ -13256,7 +13256,7 @@ class ResourceEvent(NamedTuple):
 #: granted ability's included). ``GainEnergy`` gets you {E};
 #: ``ExileWithEnergyCost`` lets you cast a card by paying {E} (Amped Raptor) —
 #: CR 107.14: to pay {E}, a player removes one energy counter from themselves.
-#: ``VentureIntoDungeon`` (CR 701.49a) and ``TakeTheInitiative`` (CR 726.2: taking
+#: ``VentureIntoDungeon`` (CR 701.49a) and ``TakeTheInitiative`` (CR 727.2: taking
 #: the initiative makes that player venture into Undercity) move a venture marker.
 #: ``Foretold`` is the filter property naming foretold cards (CR 702.143c —
 #: Niko Defies Destiny, Alrund).

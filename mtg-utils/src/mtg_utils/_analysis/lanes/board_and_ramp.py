@@ -869,7 +869,7 @@ def _anyof_core_types(filt: object) -> bool:
     )
 
 
-# Artifact types whose cards start outside your library (CR 717.2).
+# Artifact types whose cards start outside your library (CR 718.2).
 _OWN_DECK_ARTIFACT_TYPES: frozenset[str] = frozenset({"attraction"})
 # Artifact / enchantment types with a theme of their own: an Aura or Equipment
 # count is the Voltron avenue's (voltron_*), a Vehicle count vehicles_matter's,
@@ -916,7 +916,7 @@ def _type_payoff_lanes(filt: object) -> list[str]:
     "Mounts and Vehicles" — Road Rage; "Dwarf, Equipment, and/or Vehicle" —
     Bearded Axe) is that tribe's or that mechanic's count, not the artifact
     deck's. An Attraction is out: Attractions start in a supplementary deck of
-    their own, never your library (CR 717.2), and ``attractions_matter`` reads
+    their own, never your library (CR 718.2), and ``attractions_matter`` reads
     them."""
     lanes = _typed_matters_lanes(filt)
     if lanes or filt is None or filter_core_types(filt) or _anyof_core_types(filt):

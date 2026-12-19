@@ -35,10 +35,10 @@ commit (`p1-7c2bd574/`, `p2-e74a1bcb/`, `p3-62beadca/`). Main is 11708156 (basel
 - CR 500.1: "Each of these phases takes place every turn, even if nothing happens during the
   phase." CR 603.2b: "When a phase or step begins, all abilities that trigger "at the
   beginning of" that phase or step trigger." CR 111.2: "The player who creates a token is its
-  owner. The token enters the battlefield under that player's control." CR 714.3a: "Each Saga
+  owner. The token enters the battlefield under that player's control." CR 715.3a: "Each Saga
   without read ahead has the intrinsic ability "This Saga enters with a lore counter on it.""
-  CR 714.3c: "As a player's precombat main phase begins, that player puts a lore counter on
-  each Saga they control with one or more chapter abilities." CR 714.3b / 702.155b: a Saga
+  CR 715.3c: "As a player's precombat main phase begins, that player puts a lore counter on
+  each Saga they control with one or more chapter abilities." CR 715.3b / 702.155b: a Saga
   with read ahead enters with the chosen number of lore counters.
 
 ### Part 1: a cost in a measured supply (7c2bd574)
@@ -155,7 +155,7 @@ best token link is its chapter I does not move (the token count takes the best l
 
 and nine chapter II makers 0.834 → 0.748 to 0.877 → 0.812 on Commander.
 
-**Held**: a read-ahead Saga lets its controller have it enter at a later chapter (CR 714.3b,
+**Held**: a read-ahead Saga lets its controller have it enter at a later chapter (CR 715.3b,
 702.155a), which `at_chapter` does not read (the backlog's question to the owner), so the
 token count keeps its chapter at the arrival (`BodyLink.read_ahead`, phase's `ReadAhead`
 keyword): Love Song of Night and Day and The Weatherseed Treaty 0.869 (0.800 read at their

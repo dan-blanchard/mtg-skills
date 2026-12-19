@@ -611,7 +611,7 @@ _HAND_FLOOR: tuple[tuple[str, re.Pattern[str], str], ...] = (
     # the serve spec stays hand-registered in signal_specs.py.
     # ADR-0027: initiative_matters migrated to the Card IR — served from a
     # "\bthe initiative\b" _IR_KEPT_DETECTORS word mirror (phase v0.1.19 doesn't
-    # structure the CR 720 initiative designation). This _HAND_FLOOR producer is
+    # structure the CR 727 initiative designation). This _HAND_FLOOR producer is
     # deleted; the serve spec stays hand-registered in signal_specs.py.
     # ADR-0027: ring_matters migrated to the Card IR — served structurally from
     # phase's `ring_tempt` effect category (_DOER_EFFECT_KEYS). A "Whenever the Ring
@@ -724,7 +724,7 @@ _HAND_FLOOR: tuple[tuple[str, re.Pattern[str], str], ...] = (
     # dependency == 0). This _HAND_FLOOR producer is deleted; the hand-written serve
     # spec (signal_specs.py) survives. (clue/food/treasure all now migrated too.)
     # ADR-0027 / ADR-0034: the Day/Night lane migrated to the Card IR and SPLITS at
-    # the emission arm (NO mirror needed; CR 726 Day/Night): the daybound/nightbound
+    # the emission arm (NO mirror needed; CR 732 Day/Night): the daybound/nightbound
     # Scryfall KEYWORD via signals._IR_KEYWORD_MAP (the 35 transforming werewolves —
     # Tovolar, the werewolf cycles, Arlinn) is the PAYOFF arm and KEEPS
     # `daynight_matters`; the `day_night` EFFECT category via _DOER_EFFECT_KEYS (the 12
@@ -1450,7 +1450,7 @@ _IR_FLOOR_LANES: frozenset[str] = frozenset(
         # arm (keeps daynight_matters), and the `day_night` EFFECT category via
         # _DOER_EFFECT_KEYS for the 12 keyword-less "becomes day/night" / "as long as
         # it's day/night" transition MAKERS + Tovolar's both-arm flip is the MAKER arm
-        # (emits daynight_makers; CR 726 Day/Night).
+        # (emits daynight_makers; CR 732 Day/Night).
         # phase v0.1.19 structures the transition cleanly, so NO mirror is needed — the
         # two arms reproduce the deleted _HAND_FLOOR regex byte-identically (commander-
         # legal: both==47, ir_only==0, regex_only==0). Moved floor->kept (floor-mirror-
@@ -1462,7 +1462,7 @@ _IR_FLOOR_LANES: frozenset[str] = frozenset(
         # deleted SWEEP regex). Its SWEEP_DETECTORS row is deleted.
         # initiative_matters removed — ADR-0027 migrated it to the Card IR (a
         # "\bthe initiative\b" _IR_KEPT_DETECTORS word mirror; phase v0.1.19 doesn't
-        # structure the CR 720 initiative designation). Moved floor->kept
+        # structure the CR 727 initiative designation). Moved floor->kept
         # (floor-mirror-dep -> 0); _HAND_FLOOR row deleted.
         # cycling_matters removed — ADR-0027 migrated it to the Card IR (phase's
         # `cycled` trigger + a `cycling_payoff` marker for the "cycle or discard" payoff
@@ -1496,7 +1496,7 @@ _IR_FLOOR_LANES: frozenset[str] = frozenset(
         # (floor-mirror-dep -> 0); its SWEEP_DETECTORS row is deleted (serve stays).
         # attractions_matter removed — ADR-0027 migrated it to the Card IR (a
         # "\battraction\b|open an attraction" kept word mirror; phase v0.1.19 doesn't
-        # structure the CR 717 Attraction designation). Moved floor->kept
+        # structure the CR 718 Attraction designation). Moved floor->kept
         # (floor-mirror-dep -> 0); its SWEEP_DETECTORS row is deleted (serve stays).
         # suspect_matters removed — ADR-0027 migrated it to the Card IR (phase's
         # `suspect` effect + a verb/"suspected" face marker; the marker's "(?! counter)"
@@ -1947,7 +1947,7 @@ def _apply_membership_floor(
     # (``_tuner.metrics``: a subject cares about itself and the bare key).
     power = card_pt_int(card)
     # The commander's own keywords: a transforming or flip commander's front face
-    # (``classifying_keywords``, CR 712.8a / 710.2).
+    # (``classifying_keywords``, CR 712.6a / 710.2).
     kws = {k.lower() for k in classifying_keywords(card)}
     # (4) self-protection (Power/Evasion/Protection triad; removal is the
     # weakness): an unkillable body that prevents all damage to ITSELF is the

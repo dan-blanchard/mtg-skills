@@ -57,9 +57,9 @@ SKIP_LAYOUTS = frozenset(
 def is_meld_result(card: dict) -> bool:
     """Whether *card* is the combined back face of a meld pair (a melded
     permanent's characteristics), not a card. A meld card has a Magic card face on
-    one side and half of an oversized card face on the other (CR 712.4); the two
+    one side and half of an oversized card face on the other (CR 713.1); the two
     halves are used only to determine the characteristics of the melded permanent
-    the pair becomes on the battlefield (CR 712.4b), which exists only once both
+    the pair becomes on the battlefield (CR 713.1b), which exists only once both
     cards meld (CR 701.42a). So no deck holds a meld result; its two parts are the
     cards.
 
@@ -112,7 +112,7 @@ def get_oracle_text(card: dict) -> str:
 
 #: The layouts a card is cast and enters by its front face alone, whose back
 #: face is reached only by turning over: a nonmodal double-faced card (CR
-#: 712.8a, 712.11, 712.14), a flip card (710.2), a meld card (712.4a; its
+#: 712.6a, 712.8, 712.11), a flip card (710.2), a meld card (713.1a; its
 #: record is the front face).
 FRONT_FACE_LAYOUTS = frozenset({"transform", "flip", "meld"})
 
@@ -220,9 +220,9 @@ def classifying_type_line(card: dict) -> str:
 
 
 #: The front-face keywords that play a nonmodal double-faced card back face up
-#: (normalised): disturb casts it transformed (CR 702.146a, 712.8c), More Than
+#: (normalised): disturb casts it transformed (CR 702.146a, 712.6b), More Than
 #: Meets the Eye casts it converted (702.162a), craft returns it to the
-#: battlefield transformed (702.167a, 712.14a).
+#: battlefield transformed (702.167a, 712.11a).
 _BACK_FACE_PLAYED_BY = frozenset({"disturb", "morethanmeetstheeye", "craft"})
 
 
@@ -246,23 +246,23 @@ def classifying_keywords(card: dict) -> tuple[str, ...]:
     that face isn't the card's:
 
     - a transforming or flip card has only its front face's characteristics
-      until it turns over (CR 712.8a, 712.8d, 710.2): Cryptolith Fragment, an
+      until it turns over (CR 712.6a, 712.6c, 710.2): Cryptolith Fragment, an
       artifact, is no deathtouch or flying body because Aurora of Emrakul has
       both; Delver of Secrets doesn't fly. A back face it is cast or returned
       by (disturb, More Than Meets the Eye, craft, a Siege's defeat —
       :func:`_back_face_played`) keeps its keywords;
     - an adventurer card has only its normal characteristics except on the
-      stack as an Adventure (715.4): the creature's keywords, not the
+      stack as an Adventure (716.4): the creature's keywords, not the
       Adventure's.
 
-    A modal double-faced card is cast or played as either face (712.11b,
-    712.12) and a split card as either half (709.3), so all their keywords are
+    A modal double-faced card is cast or played as either face (712.8b,
+    712.9) and a split card as either half (709.3), so all their keywords are
     their own. A meld card's record is its front face already. A card with no
     trees keeps the record's.
 
     The reads of a spell as it is cast (a cost reducer, a copy keyword) take
-    the same keywords: a transforming card is cast front face up (712.11). An
-    Adventure cast as one has its own characteristics (715.3a, 715.3b), but no
+    the same keywords: a transforming card is cast front face up (712.8). An
+    Adventure cast as one has its own characteristics (716.3a, 716.3b), but no
     adventurer card prints a keyword on its Adventure half alone (2026-11-01),
     so none loses one there."""
     keywords = tuple(card.get("keywords") or ())
@@ -320,8 +320,8 @@ def is_land(card: dict) -> bool:
 def nonland_face(card: dict) -> bool:
     """Whether a land card has a face that is no land: a modal double-faced
     spell // land (Tangled Florahedron // Tangled Vale), which is cast as its
-    spell face (CR 712.11) or played as a land with its land face up (CR
-    712.12). A Pathway's two faces are both lands; a transform card is its
+    spell face (CR 712.8) or played as a land with its land face up (CR
+    712.9). A Pathway's two faces are both lands; a transform card is its
     front face (:func:`classifying_type_line`)."""
     faces = classifying_type_line(card).split("//")
     return len(faces) > 1 and any("Land" not in face for face in faces)
@@ -1728,7 +1728,7 @@ def tapped_entries(tree: ConceptTree) -> tuple[TappedEntry, ...]:
 
 
 #: The layouts whose second face the card reaches only by transforming or
-#: flipping it (CR 712.2, 712.11): never played as a land drop.
+#: flipping it (CR 712.2, 712.8): never played as a land drop.
 _TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
 
 
@@ -1736,7 +1736,7 @@ def land_drop_faces(record: dict) -> list[ConceptTree]:
     """The faces of ``record`` played as a land drop (CR 305.2): a face tree of
     the card (not a made token's) that is a land, never one the card reaches
     only by transforming (a modal double-faced card's land face is played as a
-    land with that face up, CR 712.12)."""
+    land with that face up, CR 712.9)."""
     faces = str(record.get("name") or "").split(" // ")
     turned = record.get("layout") in _TURNED_LAYOUTS
     return [

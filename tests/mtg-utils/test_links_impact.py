@@ -1858,7 +1858,7 @@ def test_a_use_counted_once_on_no_known_turn_reads_every_turn_pooled():
     conservative rule: an event it has no rate for); it could come on any
     turn the card is out, so its one use reads every turn pooled, not the
     card's first turn out. A Saga's chapter III reads the board two of your
-    turns after the Saga enters (CR 714.3c), a turn its facts fix."""
+    turns after the Saga enters (CR 715.3c), a turn its facts fix."""
     from mtg_utils._analysis.links.impact import (
         card_per_use,
         stays_as,

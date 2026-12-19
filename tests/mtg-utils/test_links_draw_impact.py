@@ -764,7 +764,7 @@ def test_a_symmetric_step_does_not_count_the_cast_turns_passed_step(board):
 
 def test_a_saga_chapter_goes_off_on_its_chapters_turn():
     """The Mirari Conjecture: chapter II's return goes off one of your turns
-    after chapter I's (CR 714.3c), in the games that reach that turn."""
+    after chapter I's (CR 715.3c), in the games that reach that turn."""
     card = test_card("The Mirari Conjecture")
     one, two = sorted(counted_links(card), key=lambda link: link.chapter)
     first = draw_impact.uses(one, printed_value(card), LIMITED, stays_as(card))

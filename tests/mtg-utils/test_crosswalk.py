@@ -2183,7 +2183,7 @@ def test_plus_one_matters_mirrorvariant_counter_filter_arm():
         # ``_PAYOFF_TRIGGER_KEYS["counter_added"]`` row fires plus_one_matters
         # UNCONDITIONALLY on every ``counter_added`` trigger with NO kind
         # gate — a Saga's lore-counter chapter has nothing to do with +1/+1
-        # counters (CR 714.2b vs 122.1); Nest of Scarabs / Hapatra fire off a
+        # counters (CR 715.2b vs 122.1); Nest of Scarabs / Hapatra fire off a
         # -1/-1-counter trigger (CR 122.1 kind carries the distinction).
         # Deliberately negative-pinned.
         "The War in Heaven",
@@ -4433,7 +4433,7 @@ def test_a_countered_spell_tucked_is_no_removal():
 def test_monarch_makers_and_matters_split():
     """A ``BecomeMonarch`` doer (Azure Fleet Admiral) fires makers; an ``IsMonarch``
     payoff condition (Throne Warden) fires matters ONLY — the maker/payoff split
-    (CR 725)."""
+    (CR 726)."""
     assert ("monarch_makers", "you", "") in _idents("Azure Fleet Admiral")
     assert "monarch_matters" not in _keys("Azure Fleet Admiral")
     assert ("monarch_matters", "you", "") in _idents("Throne Warden")
@@ -4469,7 +4469,7 @@ def test_venture_matters_is_condition_only(name):
 
 
 def test_daynight_makers_vs_matters_keyword():
-    """A ``SetDayNight`` doer (Brimstone Vandal) fires makers (CR 731); a daybound
+    """A ``SetDayNight`` doer (Brimstone Vandal) fires makers (CR 732); a daybound
     werewolf (Reckless Stormseeker — the keyword PAYOFF) fires matters via the
     keyword field-lookup and NOT makers (no SetDayNight effect)."""
     assert ("daynight_makers", "you", "") in _idents("Brimstone Vandal")
@@ -5281,7 +5281,7 @@ def test_ki_counter_matters_deep_trigger_condition():
 
 def test_rad_counter_makers_scope_opponents():
     """A rad-counter giver (Tato Farmer) fires rad_counter_makers — fixed scope
-    opponents, a mill-and-bleed kill clock (CR 728), read off GivePlayerCounter."""
+    opponents, a mill-and-bleed kill clock (CR 729), read off GivePlayerCounter."""
     assert ("rad_counter_makers", "opponents", "") in _idents("Tato Farmer")
 
 
@@ -5311,7 +5311,7 @@ def test_rad_counter_makers_whole_card_residue():
     granted quoted ability text with NO node of any kind, and Survivor's
     Med Kit's OPPOSITE direction ("Target player loses all rad
     counters") all fire — legacy's fallback doesn't discriminate
-    give vs. lose. CR 122.1i / 728."""
+    give vs. lose. CR 122.1i / 729."""
     for name in (
         "Contaminated Drink",
         "Feral Ghoul",
@@ -6516,7 +6516,7 @@ def test_blocked_matters_excludes_attacks_trigger():
 
 def test_initiative_makers_take_the_initiative():
     """A TakeTheInitiative effect → initiative_makers you, read distinctly from the
-    venture concept it folds into so venture_makers still co-fires (CR 726)."""
+    venture concept it folds into so venture_makers still co-fires (CR 727)."""
     ids = _idents("Caves of Chaos Adventurer")
     assert ("initiative_makers", "you", "") in ids
     assert ("venture_makers", "you", "") in ids  # the co-fire is preserved
@@ -6554,7 +6554,7 @@ def test_initiative_matters_excludes_monarch():
 
 @pytest.mark.parametrize("name", ["Time Stop", "Sundial of the Infinite"])
 def test_end_the_turn_structural(name):
-    """An EndTheTurn effect → end_the_turn you (CR 724)."""
+    """An EndTheTurn effect → end_the_turn you (CR 725)."""
     assert ("end_the_turn", "you", "") in _idents(name)
 
 
@@ -6565,7 +6565,7 @@ def test_end_the_turn_excludes_extra_turn():
 
 
 def test_end_the_turn_recovery_promoted():
-    """CR 724 — Obeka's player-scoped grant ("The player whose turn it is
+    """CR 725 — Obeka's player-scoped grant ("The player whose turn it is
     may end the turn") is an Unimplemented effect the ADR-0038 shared
     clause grammar re-decorates (a new player-subject peel + verb tag), so
     the SAME typed read Time Stop/Sundial of the Infinite use fires here
@@ -12439,7 +12439,7 @@ def test_quantity_referent_resolves_the_effect_it_names():
 
 
 def test_counter_place_trigger_typed_lore_gate():
-    """CR 122.1 + 714.2b: Scurry Oak's P1P1 CounterAdded payoff fires; a
+    """CR 122.1 + 715.2b: Scurry Oak's P1P1 CounterAdded payoff fires; a
     Saga's chapters ARE lore-CounterAdded triggers ("{rN}—[Effect]" means
     "When one or more lore counters are put onto this Saga…") — History of
     Benalia's three lore-typed chapters must not open a counters
@@ -12474,7 +12474,7 @@ def test_counter_place_trigger_reads_a_granted_trigger(name):
 def test_counter_place_trigger_skips_a_self_countdown():
     """Midnight Clock's "When the twelfth hour counter is put on this
     artifact" is a countdown the card feeds itself — the Saga-chapter shape
-    (CR 714.2b) — not a payoff for the deck's counter placement."""
+    (CR 715.2b) — not a payoff for the deck's counter placement."""
     assert "counter_place_trigger" not in _keys("Midnight Clock")
 
 
@@ -12689,7 +12689,7 @@ def test_typed_spellcast_reduce_next_spell_cost_arm():
     """Invasion of the Giants' Saga chapter III ("The next Giant spell you
     cast this turn costs {2} less to cast") is a ONE-SHOT
     ``ReduceNextSpellCost`` effect, a distinct typed node from the
-    persistent ``ModifyCost`` static. CR 601.2f / 714."""
+    persistent ``ModifyCost`` static. CR 601.2f / 715."""
     assert ("typed_spellcast", "you", "Giant") in _idents("Invasion of the Giants")
 
 
@@ -13096,7 +13096,7 @@ def test_entered_attacker_mirror_per_clause():
 
 
 def test_saga_matters_lore_and_saga_reference_arms():
-    """CR 714.2/714.4 (case law Satsuki: putting a lore counter usually
+    """CR 715.2/715.4 (case law Satsuki: putting a lore counter usually
     triggers the next chapter): a lore-counter manipulation on a NON-Saga
     card (Keldon Warcaller, Satsuki) and a Saga-subtype static reference
     (Barbara Wright's read-ahead grant) fire; a Saga's OWN chapters / ETB
@@ -15408,7 +15408,7 @@ def test_typed_anthem_multi_structural_and_color_gate():
 
 
 def test_attractions_matter_mirror_and_membership_floor():
-    """CR 717 (Attraction cards) / 701.51 (Open an Attraction) / 702.159
+    """CR 718 (Attraction cards) / 701.51 (Open an Attraction) / 702.159
     (Visit): the byte-identical kept mirror fires the openers ("Lifetime"
     Pass Holder; Coming Attraction — the word survives outside the reminder
     parens); an Attraction permanent ITSELF (Balloon Stand — visit nodes,
@@ -17449,7 +17449,7 @@ def test_damage_redirect_skips_a_life_floor():
         # replicate" (CR 702.56).
         ("Djinn Illuminatus", "spell_keyword_grant"),
         # saga_matters: "each Saga spell you cast has replicate" — a
-        # Saga-type spell care (CR 714).
+        # Saga-type spell care (CR 715).
         ("Ian Chesterton", "saga_matters"),
         # clone_makers: "you may have Shapeshifters you control become
         # copies of that creature" (CR 707).

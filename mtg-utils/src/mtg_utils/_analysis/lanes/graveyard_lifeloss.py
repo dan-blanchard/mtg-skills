@@ -3052,7 +3052,7 @@ _MONARCH_CONDITIONS: frozenset[str] = frozenset({"IsMonarch", "NoMonarch"})
 
 
 def _monarch(tree: ConceptTree) -> list[Signal]:
-    """monarch_makers / monarch_matters — The Monarch (CR 725).
+    """monarch_makers / monarch_matters — The Monarch (CR 726).
 
     MAKER: a ``BecomeMonarch`` effect that makes YOU (not an opponent) the monarch
     — the give-away gate (checklist #2) reads the wrapper ``player_scope`` via

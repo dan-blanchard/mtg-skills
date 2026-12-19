@@ -174,7 +174,7 @@ _PLAYER_PREFIX = comb.value(
         comb.tag("you and target player each "),
         comb.tag("you and target opponent each "),
         comb.tag("that source's controller "),
-        # CR 724 (end the turn) — Obeka's activated-ability grant reads "The
+        # CR 725 (end the turn) — Obeka's activated-ability grant reads "The
         # player whose turn it is may end the turn." Peeling this subject
         # lands dispatch on "may end the turn", which the connective prefix
         # then strips to "end the turn" for the verb table.
@@ -638,7 +638,7 @@ _VERB = comb.alt(
     comb.value("enters_tapped", comb.tag("enters tapped")),
     comb.value("enters_tapped", comb.tag("enter tapped")),
     comb.value("enters_tapped", comb.tag("enters the battlefield tapped")),
-    # "end the turn" (CR 724) — the expedite-the-turn ACTION (Obeka's grant,
+    # "end the turn" (CR 725) — the expedite-the-turn ACTION (Obeka's grant,
     # after the player-subject + "may " prefixes peel). "until end of turn, "
     # / "at the end of the turn" are a DURATION prefix (different text, a
     # trailing comma, peeled long before dispatch reaches the verb table) so
@@ -3971,7 +3971,7 @@ _CHAPTER_DESCRIPTION_RX = re.compile(r"^Chapter (\d+)$")
 
 def saga_chapter_text(description: str, oracle: str) -> str:
     """The text of a Saga chapter whose trigger phase describes only as
-    "Chapter N": that chapter's line of the face's printed text (CR 714.2b:
+    "Chapter N": that chapter's line of the face's printed text (CR 715.2b:
     "{rN}—[Effect]", the chapter's roman numeral before its effect), else
     ``description``."""
     m = _CHAPTER_DESCRIPTION_RX.match(description.strip())
@@ -4186,7 +4186,7 @@ def self_exile_transformed(description: str) -> SelfTransform | None:
     """The card exiling itself and returning to the battlefield transformed,
     where an ability's description says so: "If ~ has dealt 3 or more damage
     this turn, exile her, then return her to the battlefield transformed under
-    her owner's control." (Chandra, Fire of Kaladesh: dealt 3). CR 712.14a: a
+    her owner's control." (Chandra, Fire of Kaladesh: dealt 3). CR 712.11a: a
     double-faced card put onto the battlefield "transformed" enters with its
     back face up; the card is a new object (CR 400.7). The object is the card
     itself ("~", or "her" / "him"), never an "it" that could be a target.

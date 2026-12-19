@@ -184,7 +184,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "15b98558c0d76f6a44f6aa9fef9e1d5512ce15ce29a9863eb303569a13e20d9b"
+TABLE_SHA256 = "3264c0c1ccd5577b09dfc47e0c5ad5725326e9ccc67c3a57dfe92767d8aa2143"
 
 
 def test_the_table_is_pinned():
@@ -296,7 +296,7 @@ def test_an_emblem_of_no_maximum_hand_size_is_the_no_value_key():
 
 
 def test_a_meld_is_unsized_with_its_counterpart_word_and_not_covered():
-    """F4: CR 712.4a's counterpart is the deck's other card; never a no-value key."""
+    """F4: CR 713.1a's counterpart is the deck's other card; never a no-value key."""
     card = test_card("Hanweir Battlements")
     assert _word("Hanweir Battlements", "Meld") == ei.COUNTERPART
     assert ei.events(card, LIMITED).parts == ()

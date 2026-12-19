@@ -195,7 +195,7 @@ def _discover_makers(tree: ConceptTree) -> list[Signal]:
 
 
 def _daynight_makers(tree: ConceptTree) -> list[Signal]:
-    """daynight_makers — a ``SetDayNight`` transition DOER (CR 731). The card itself
+    """daynight_makers — a ``SetDayNight`` transition DOER (CR 732). The card itself
     flips the day/night state ("it becomes day/night" — Brimstone Vandal, The
     Celestus). The daybound/nightbound transforming werewolves (the PAYOFF that
     flips ON the state) ride a ``daynight_matters`` keyword field-lookup, NOT this
@@ -833,7 +833,7 @@ _COUNTER_PRED_LANES: dict[str, tuple[str, str]] = {
     "ki": ("ki_counter_matters", "you"),
 }
 # GivePlayerCounter ``counter_kind`` (lower-cased) → its player-resource MAKER
-# lane + the FIXED lane scope (CR 122.1 / 728). rad lands on opponents (a kill
+# lane + the FIXED lane scope (CR 122.1 / 729). rad lands on opponents (a kill
 # clock — the live ``_PLAYER_COUNTER_KEYS`` scopes it ``opponents`` regardless of
 # the giver's recipient); experience is a personal resource (scope ``you``).
 # ADR-0038 W3 batch 4 (combat-damage cluster): the poison giver ALSO belongs
@@ -940,7 +940,7 @@ def _has_native_rad_counter(tree: ConceptTree) -> bool:
 
 def _player_counter_makers(tree: ConceptTree) -> list[Signal]:
     """rad_counter_makers / experience_makers / poison_makers — a
-    ``GivePlayerCounter`` DOER (CR 122.1i / 728 / 120.3b) OR a rad-counter
+    ``GivePlayerCounter`` DOER (CR 122.1i / 729 / 120.3b) OR a rad-counter
     clause phase mangles/drops entirely (a whole-card residue mirror). The
     card gives a player a rad (a mill-and-bleed kill clock, fixed scope
     ``opponents``), an experience counter (a personal resource, scope
@@ -2379,7 +2379,7 @@ def _only_removes_itself(ability: object) -> bool:
 
 
 def _initiative(tree: ConceptTree) -> list[Signal]:
-    """initiative_makers / initiative_matters — The Initiative (CR 726). Mirrors the
+    """initiative_makers / initiative_matters — The Initiative (CR 727). Mirrors the
     live ``\\btake the initiative\\b`` / ``\\bhave the initiative\\b`` regex pair,
     read structurally:
 
@@ -2409,7 +2409,7 @@ def _initiative(tree: ConceptTree) -> list[Signal]:
 
 
 def _end_the_turn(tree: ConceptTree) -> list[Signal]:
-    """end_the_turn — an ``EndTheTurn`` DOER (CR 724): expedite the rest of the turn,
+    """end_the_turn — an ``EndTheTurn`` DOER (CR 725): expedite the rest of the turn,
     exiling whatever is on the stack (Time Stop, Sundial of the Infinite). Mirrors
     the live ``_DOER_EFFECT_KEYS["end_the_turn"]`` doer. Obeka's player-scoped grant
     ("The player whose turn it is may end the turn") is ADR-0038 recovery-promoted:
@@ -2439,7 +2439,7 @@ def _end_step_sacrifice(tree: ConceptTree) -> list[Signal]:
     Creator's and Kiki-Jiki's token copies, Zurgo Stormrender's mobilize Warriors
     (CR 702.181a), Sliver Gravemother's encore (702.141a), Sneak Attack's creature.
     The payoff is ``end_the_turn`` at instant speed: ending the turn while the
-    trigger waits on the stack exiles it (CR 724.1b), so what it would sacrifice
+    trigger waits on the stack exiles it (CR 725.1b), so what it would sacrifice
     stays (Sundial of the Infinite's rulings). Scope "you"."""
     if end_step_sacrifices(tree):
         return [Signal("end_step_sacrifice", "you", "", "", tree.name, "high")]

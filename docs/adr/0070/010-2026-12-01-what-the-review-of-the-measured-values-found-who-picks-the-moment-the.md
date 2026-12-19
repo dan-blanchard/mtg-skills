@@ -14,7 +14,7 @@ merge. Each finding is fixed at its mechanism (diff against main:
   CR 702.20b); one trigger phase types once per destination ("dies or is put into exile"); a
   counter the card places and the link that takes a creature with it (`deaths._chained_to_placements`;
   two {T} abilities that mark and take alternate, `own_counters`); a Saga's chapters keep their
-  own keys (CR 714.2b). A trigger on an event the board has no rate for (Kozilek's Return's
+  own keys (CR 715.2b). A trigger on an event the board has no rate for (Kozilek's Return's
   graveyard trigger) is the card's alternative best link, as a use from the hand is. Grandeur and
   any other second copy count nothing on a singleton board (`DeathLink.needs_copy`). The check
   over the pool: 54 cards summed, none sharing a resource.
@@ -65,7 +65,7 @@ merge. Each finding is fixed at its mechanism (diff against main:
   conservative rule counts once whose turn the link's facts do not fix (a trigger on another
   creature entering, a spell cast, a combat event) reads every turn pooled, not the card's first
   turn out; a Saga's chapter N reads the board N - 1 of your turns after it enters
-  (`DeathLink.chapter`, CR 714.3c); a trigger on the card's own leaving keeps the turn it leaves
+  (`DeathLink.chapter`, CR 715.3c); a trigger on the card's own leaving keeps the turn it leaves
   (`impact._turn_known`). **A supply-capped use** comes once its supply has built up
   (`_placed_by_supply`: each turn's uses no more than the supply gathered by then pays for);
   limited's graveyard flow is measured by turn, so Grim Lavamancer's uses move later there (1.26

@@ -237,7 +237,7 @@ def keep_search(commanders: Sequence[Mapping]) -> dict | None:
     permanents go at the next end step (``multipliers.Commander``'s
     ``sacrifices_at_end_step``): the end-the-turn page held to the cards that keep
     them every turn (``multipliers``' ``"keep"`` family — Sundial of the
-    Infinite under Saheeli, Radiant Creator; CR 724.1b). Every guide whose
+    Infinite under Saheeli, Radiant Creator; CR 725.1b). Every guide whose
     commander makes such tokens adds Sundial (four precons, 2026-10-30)."""
     cmds = [
         cmd

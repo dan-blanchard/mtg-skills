@@ -273,12 +273,12 @@ A, L, B, D, N, U, E, V, X = "A", "L", "B", "D", "N", "U", "E", "V", "X"
 G, Z, R = "G", "Z", "R"
 LAND_DROP = "the land drop: zero by the mana number's definition"
 #: The intrinsic abilities the Comprehensive Rules give a card type (2026-11-06):
-#: CR 714.3a "Each Saga without read ahead has the intrinsic ability 'This Saga
+#: CR 715.3a "Each Saga without read ahead has the intrinsic ability 'This Saga
 #: enters with a lore counter on it.'"; 306.5b "A planeswalker has the intrinsic
 #: ability 'This permanent enters with a number of loyalty counters on it equal to
 #: its printed loyalty number.'"; 310.4b, a battle's defense counters likewise. A
 #: replacement that puts that counter on the card itself, on a face of that type, is
-#: the rule, not an ability of the card's text. And CR 310.11b: "Sieges have the
+#: the rule, not an ability of the card's text. And CR 310.12b: "Sieges have the
 #: intrinsic ability 'When the last defense counter is removed from this permanent,
 #: exile it, then you may cast it transformed without paying its mana cost.'" (the
 #: trigger phase builds for it: :data:`SIEGE_EFFECTS`, ``_type_rule``).
@@ -287,7 +287,7 @@ TYPE_RULE_COUNTERS: dict[str, tuple[str, str]] = {
     "loyalty": ("type", "Planeswalker"),
     "defense": ("type", "Battle"),
 }
-#: A Siege's intrinsic exile (CR 310.11b) as phase builds it: a trigger on the last
+#: A Siege's intrinsic exile (CR 310.12b) as phase builds it: a trigger on the last
 #: defense counter's removal typing only the exile of the card itself and its cast.
 SIEGE_EFFECTS = frozenset({"ChangeZone", "CastFromZone"})
 #: Mobilize's own trigger (CR 702.181a: "Whenever this creature attacks, create N 1/1
@@ -381,7 +381,7 @@ NO_VALUE = {
 }
 #: The leave family's words (``families._leave_left``, from the link's own facts) for
 #: a link its number does not count that the no-value list holds: the card exiling
-#: itself to return transformed (``whose`` self, ``transformed``: CR 712.14a, it
+#: itself to return transformed (``whose`` self, ``transformed``: CR 712.11a, it
 #: returns with its back face up), N7; the card ending its own stay (``whose`` self,
 #: not to its owner's hand, no blink: an end-step or upkeep sacrifice of itself,
 #: fading, cumulative upkeep, "exile it instead"), N1. A unit whose every link the
@@ -479,7 +479,7 @@ KEYWORD_RULE = "R a keyword's own rule (its own counters)"
 #: The counters with a rule of their own (CR 122.1a +X/+Y and -X/-Y; 122.1b keyword
 #: counters, by :data:`PLAIN_KEYWORDS` and the two 122.1b names it lacks; 122.1c
 #: shield; 122.1d stun; 122.1e loyalty; 122.1f poison; 122.1g defense; 122.1h
-#: finality; 122.1i rad; a Saga's lore, CR 714; fading's fade and cumulative upkeep's
+#: finality; 122.1i rad; a Saga's lore, CR 715; fading's fade and cumulative upkeep's
 #: age, CR 702.32a and 702.24a) or a keyword's time counter: never a card's own fuel.
 RULED_COUNTERS = frozenset(
     {
@@ -533,8 +533,8 @@ KEYWORD_NO_VALUE = {
 }
 #: The units the no-value list holds by their one typed instruction (beside the
 #: glue): N7 the card turning to its other face (a Transform of itself, day and night
-#: turning the daybound cards, a specialized face); N11 a Class's level (CR 716.2a)
-#: and a Case's solve (719.3a); N14 becoming prepared; N16 a bare choice.
+#: turning the daybound cards, a specialized face); N11 a Class's level (CR 717.2a)
+#: and a Case's solve (720.3a); N14 becoming prepared; N16 a bare choice.
 CHOOSE = "Choose"
 #: Day and night turning the card's own daybound / nightbound faces (CR 702.145a): N7
 #: only on a card that has such a face; on any other card (a bare "it becomes day") it
@@ -910,7 +910,7 @@ def _second_cast_keyword(
 def _type_rule(u: dict) -> bool:
     """A replacement that puts the counter a card type's own rule gives
     (``TYPE_RULE_COUNTERS``) on the card itself, on a face of that type; or a Siege's
-    intrinsic exile (CR 310.11b): a trigger on a defense counter's removal, on a Siege
+    intrinsic exile (CR 310.12b): a trigger on a defense counter's removal, on a Siege
     face, typing only the exile of the card itself and its cast
     (:data:`SIEGE_EFFECTS`)."""
     if (

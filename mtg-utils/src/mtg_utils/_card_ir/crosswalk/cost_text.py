@@ -219,7 +219,7 @@ class AltCost(NamedTuple):
     * ``"additional"`` — paid on top of the mana cost (CR 118.8): buyback
       (702.27a), retrace's land discard (702.81a).
     * ``"alternative_characteristics"`` — prototype casts the card with its
-      secondary mana cost, power and toughness (702.160a, 718.3b).
+      secondary mana cost, power and toughness (702.160a, 719.3b).
     * ``"special_action"`` — suspend and plot exile the card now to cast it free
       later (CR 116.2f, 116.2k); turning a morph or disguise face up (116.2b).
     * ``"ability"`` — ninjutsu's activated ability puts the card onto the

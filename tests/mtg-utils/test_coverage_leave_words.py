@@ -6,7 +6,7 @@ the coverage classes that read the rows (``ability_classes``): the card turning 
 other face (N7, the owner's decision 62) and the card ending its own stay (N1, a
 restriction on the card itself, decision 63) on the no-value list where the unit types
 nothing but that move; mobilize's keyword carried by its own attack trigger (CR
-702.181a); a Siege's intrinsic exile a rule of its type (CR 310.11b). Real cards from the
+702.181a); a Siege's intrinsic exile a rule of its type (CR 310.12b). Real cards from the
 testkit's snapshot, through the coverage row every full dump writes
 (``families.card_row``).
 """
@@ -81,7 +81,7 @@ def _ability(name: str, face: str, unit: int) -> cv.Ability:
             "yours",
             "not counted: the cleanup of the card's own tokens (the token count's)",
         ),
-        # whose self, transformed: chapter III (CR 712.14a)
+        # whose self, transformed: chapter III (CR 712.11a)
         (FABLE, "2", "yours", "not counted: the card turning to its other face"),
         # a blink of yours, the count of blinks reads it on your side: its other side
         # takes that number's word, never "not counted: a blink (no number yet)"
@@ -162,8 +162,8 @@ def test_mobilize_carried_leaves_the_card_s_other_rows_alone():
 
 # ── (iii) a Siege's intrinsic exile ──────────────────────────────────────────────
 def test_a_siege_s_exile_is_its_type_s_rule():
-    """CR 310.11b: the trigger on the last defense counter's removal is the Siege's
-    intrinsic ability, class R (as a Saga's lore counter, CR 714.3a)."""
+    """CR 310.12b: the trigger on the last defense counter's removal is the Siege's
+    intrinsic ability, class R (as a Saga's lore counter, CR 715.3a)."""
     got = _ability("Invasion of Alara // Awaken the Maelstrom", "Invasion of Alara", 1)
     assert got.cls == cv.R
 

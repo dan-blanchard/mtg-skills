@@ -859,9 +859,9 @@ class ManaLink:
     #: so its own activated abilities wait a turn.
     enters_tapped: bool = False
     #: Whether the link is on a face the card reaches only by transforming: a
-    #: nonmodal double-faced card is cast with its front face up (CR 712.11)
+    #: nonmodal double-faced card is cast with its front face up (CR 712.8)
     #: and enters with it up when put onto the battlefield otherwise (CR
-    #: 712.14), and it transforms to its back (CR 712.2): Itlimoc, Cradle of
+    #: 712.11), and it transforms to its back (CR 712.2): Itlimoc, Cradle of
     #: the Sun, the back of Growing Rites of Itlimoc.
     back_face: bool = False
     #: Whether it is a trigger on the card itself leaving the battlefield
@@ -3532,8 +3532,8 @@ def _held_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
 
 
 #: The layouts whose second face the card reaches only by transforming or
-#: flipping it (CR 712.2, 712.11). A modal double-faced card is no such card:
-#: it can be played as a land with a land face up (CR 712.12), and either face
+#: flipping it (CR 712.2, 712.8). A modal double-faced card is no such card:
+#: it can be played as a land with a land face up (CR 712.9), and either face
 #: cast (the lane's reading of CR 712.3).
 _TURNED_LAYOUTS: frozenset[str] = frozenset({"transform", "flip", "meld"})
 

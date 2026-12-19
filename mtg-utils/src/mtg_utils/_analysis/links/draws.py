@@ -224,7 +224,7 @@ EFFECT_READS: dict[str, str] = {
     # legacy shape: Deliver Unto Evil); a permanent returned is the leave
     # family's.
     "Bounce": "to_hand",
-    # 725.2: "At the beginning of the monarch's end step, that player draws a
+    # 726.2: "At the beginning of the monarch's end step, that player draws a
     # card."
     "BecomeMonarch": "draw",
     "ExileTop": "play",
@@ -788,7 +788,7 @@ class DrawLink:
     #: creature for the Maps; removal on your own commander under Witness
     #: Protection).
     target_side: str = ""
-    #: A title whose own rule draws: ``monarch`` (CR 725.2: "At the beginning
+    #: A title whose own rule draws: ``monarch`` (CR 726.2: "At the beginning
     #: of the monarch's end step, that player draws a card"). The link is the
     #: becoming; the draw comes each end step while the player keeps the title
     #: (a fact, no rate).
@@ -859,7 +859,7 @@ class DrawLink:
     #: reads: the removal number reads a mode chosen at random off a leave
     #: link's ``branch``), 0 otherwise.
     random_modes: int = 0
-    #: A Saga chapter's number (CR 714.2b; ``deaths.event_facts``, as
+    #: A Saga chapter's number (CR 715.2b; ``deaths.event_facts``, as
     #: ``DeathLink.chapter``), 0 for any other link.
     chapter: int = 0
     #: Whether a search puts the cards it finds on top of its searcher's
@@ -2022,12 +2022,12 @@ def _step_links(
     elif tag == "SearchLibrary":
         yield from _search_links(read, at, hands, used)
     elif tag == "BecomeMonarch":
-        # 725.2: "At the beginning of the monarch's end step, that player
+        # 726.2: "At the beginning of the monarch's end step, that player
         # draws a card"
         whose = _whose(
             read.tree, read.unit, read.root, node, getattr(node, "target", None)
         )
-        facts = _base(read, step, "draw", tag, "CR 725.2", whose)
+        facts = _base(read, step, "draw", tag, "CR 726.2", whose)
         yield DrawLink(
             whose=whose,
             amount=1,

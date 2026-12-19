@@ -36,7 +36,7 @@ band difference is stated. No number is typed. Every sized part is QUICK PASS.
 
 ### Rules (from `rules-lookup`)
 
-122.1b (a keyword counter gives the keyword), 702.184a and 721.2a (station: the tier's keyword
+122.1b (a keyword counter gives the keyword), 702.184a and 722.2a (station: the tier's keyword
 exists only at N charge counters), 702.136a (riot: a counter or haste, its controller's choice),
 614.1c (enters-with is a replacement effect), 611.3a (a static is not locked in), 702.10b and
 302.6 (haste and the attack), 702.9c (flying is redundant: a flying grant moves a body to the

@@ -594,7 +594,7 @@ def test_the_interaction_search_finds_any_of_its_presets():
 def test_the_keep_is_sourced_only_under_a_commander_whose_tokens_go():
     """Saheeli, Radiant Creator's copies are sacrificed at the next end step: the
     keep page holds the instant-speed ends of the turn, held to the ones that keep
-    them every turn (Sundial of the Infinite, not Time Stop — CR 724.1b, 608.2n).
+    them every turn (Sundial of the Infinite, not Time Stop — CR 725.1b, 608.2n).
     Krenko, Mob Boss's Goblins stay: nothing to keep."""
     assert keep_search([test_card("Krenko, Mob Boss")]) is None
     spec = keep_search([test_card("Saheeli, Radiant Creator")])

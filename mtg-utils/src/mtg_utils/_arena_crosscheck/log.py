@@ -863,7 +863,7 @@ class _Reader:
                 open_ = self._open(ann)
             elif "ResolutionComplete" in types and open_ is not None:
                 # a designation it marked an object with (a Case's solved, CR
-                # 719.3b) is a persistent annotation numbered inside it
+                # 720.3b) is a persistent annotation numbered inside it
                 start, end = open_.pop("start_id"), ann.get("id", 0)
                 open_["after"] = tuple(
                     _permanent(i, self.objs[i])

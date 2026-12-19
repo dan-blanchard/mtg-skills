@@ -31,16 +31,16 @@ changes on 16 cells a board (the bare "0" of a mana link that makes no net mana 
 | 702.32a | "Fading is a keyword that represents two abilities. “Fading N” means “This permanent enters with N fade counters on it” and “At the beginning of your ..." | read as the work order's section 2 lists it |
 | 701.27a | "To transform a permanent, turn it over so that its other face is up. Only permanents represented by double-faced tokens and double-faced cards can ..." | read as the work order's section 2 lists it |
 | 702.145a | "Daybound and nightbound are found on opposite faces of some double-faced cards (see rule 712, “Double-Faced Cards”)." | read as the work order's section 2 lists it |
-| 731.1 | "Day and night are designations that the game itself can have. The game starts with neither designation. ..." | read as the work order's section 2 lists it |
+| 732.1 | "Day and night are designations that the game itself can have. The game starts with neither designation. ..." | read as the work order's section 2 lists it |
 | 701.44a | "Certain spells and abilities instruct a permanent to explore. To do so, that permanent’s controller reveals the top card of their library. If a land ..." | read as the work order's section 2 lists it |
 | 702.51a | "Convoke is a static ability that functions while the spell with convoke is on the stack. “Convoke” means “For each colored mana in this spell’s total ..." | read as the work order's section 2 lists it |
 | 702.66a | "Delve is a static ability that functions while the spell with delve is on the stack. “Delve” means “For each generic mana in this spell’s total cost, ..." | read as the work order's section 2 lists it |
 | 702.126a | "Improvise is a static ability that functions while the spell with improvise is on the stack. “Improvise” means “For each generic mana in this spell’s ..." | read as the work order's section 2 lists it |
 | 702.41a | "Affinity is a static ability that functions while the spell with affinity is on the stack. “Affinity for [text]” means “This spell costs {1} less to ..." | read as the work order's section 2 lists it |
 | 702.189a | "Firebending is a triggered ability. “Firebending N” means “Whenever this creature attacks, add N {R}. Until end of combat, you don’t lose this mana ..." | read as the work order's section 2 lists it |
-| 716.2a | "“[Cost]: Level N — [Abilities]” means “[Cost]: This Class’s level becomes N. Activate only if this Class is level N-1 and only as a sorcery” and ..." | read as the work order's section 2 lists it |
-| 719.3a | "“To solve — [Condition]” means “At the beginning of your end step, if [condition] and this Case is not solved, this Case becomes solved.”" | read as the work order's section 2 lists it |
-| 722.3a | "Some spells and abilities cause a permanent with a prepare spell to become prepared or state that a permanent enters prepared. ..." | N14, "becomes prepared" (the owner's decision 85) |
+| 717.2a | "“[Cost]: Level N — [Abilities]” means “[Cost]: This Class’s level becomes N. Activate only if this Class is level N-1 and only as a sorcery” and ..." | read as the work order's section 2 lists it |
+| 720.3a | "“To solve — [Condition]” means “At the beginning of your end step, if [condition] and this Case is not solved, this Case becomes solved.”" | read as the work order's section 2 lists it |
+| 723.3a | "Some spells and abilities cause a permanent with a prepare spell to become prepared or state that a permanent enters prepared. ..." | N14, "becomes prepared" (the owner's decision 85) |
 | 702.184a | "Station is an activated ability. “Station” means “Tap another untapped creature you control: Put a number of charge counters on this permanent equal ..." | read as the work order's section 2 lists it |
 | 702.171a | "Saddle is an activated ability. “Saddle N” means “Tap any number of other untapped creatures you control with total power N or greater: This ..." | read as the work order's section 2 lists it |
 | 702.114a | "Devoid is a characteristic-defining ability. “Devoid” means “This object is colorless.” This ability functions everywhere, even outside the game. See ..." | read as the work order's section 2 lists it |
@@ -55,7 +55,7 @@ changes on 16 cells a board (the bare "0" of a mana link that makes no net mana 
 | 402.2 | "Each player has a maximum hand size, which is normally seven cards. A player may have any number of cards in their hand, but as part of their cleanup ..." | read as the work order's section 2 lists it |
 | 903.8 | "A player may cast a commander they own from the command zone. A commander cast from the command zone costs an additional {2} for each previous time ..." | read as the work order's section 2 lists it |
 
-Prepared is CR 722.3a; specialize has no CR entry (rules-lookup's digital DD4.1): its kind was
+Prepared is CR 723.3a; specialize has no CR entry (rules-lookup's digital DD4.1): its kind was
 the coordinator's (decision 85), and the review of this slice WITHDREW it (G281.5, below).
 
 ### The status

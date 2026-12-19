@@ -3123,8 +3123,8 @@ keeps every cost leaf (`permanent_etb|you|replay` 207 → 214; the
 `LoseTheGame` arm moved into the shared `ends_the_game` (Angel of Destiny, Nicol
 Bolas, Dragon-God now count as win conditions); "reveal any number of" is no
 hand-size payoff (104 → 91); affinity for Equipment is a gear-count payoff (CR
-702.41a); every read of a card's own keywords reads its front face (CR 712.8a /
-712.8d; the carrier fallback loses three back-face bodies, `set-scan` 62 back-face
+702.41a); every read of a card's own keywords reads its front face (CR 712.6a /
+712.6c; the carrier fallback loses three back-face bodies, `set-scan` 62 back-face
 evasion counts); a bite reads a triggering or batch dealer (`bite` 128 → 136:
 Halana, Moonlight Hunt, Kamahl's Will …) and the Power-as-damage page's
 `creature` subject is narrowed to power a creature of yours sizes

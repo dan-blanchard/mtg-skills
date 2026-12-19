@@ -354,7 +354,7 @@ def test_a_battlefield_ability_beside_a_graveyard_one_does_not_move():
 
 # ── 4. a Saga's later chapter ─────────────────────────────────────────────────
 # "As a player's precombat main phase begins, that player puts a lore counter
-# on each Saga they control with one or more chapter abilities" (CR 714.3c):
+# on each Saga they control with one or more chapter abilities" (CR 715.3c):
 # chapter N goes off N - 1 of your turns after the Saga enters, in the games
 # that reach that turn (``impact.at_chapter``).
 

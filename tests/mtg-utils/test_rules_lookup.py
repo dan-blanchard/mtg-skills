@@ -705,7 +705,7 @@ def test_card_subtypes_reads_each_rules_list():
             "205.3g": {
                 "text": "Artifacts have their own unique set of subtypes; these "
                 "subtypes are called artifact types. The artifact types are "
-                "Attraction (see rule 717), Blood, Equipment (see rule 301.5), "
+                "Attraction (see rule 718), Blood, Equipment (see rule 301.5), "
                 "and Vibranium."
             },
             "205.3h": {

@@ -696,7 +696,7 @@ def _unimplemented_descs_anywhere(tree: ConceptTree) -> Iterator[str]:
 # placeholder (Cool Fluffy Loxodon's "{TK}{TK}{TK}{TK}{TK} — Whenever a
 # creature enters under your control, ~ becomes a 13/13 Eldrazi creature in
 # addition to its other types until end of turn" — Unfinity's sticker-sheet
-# templating, CR 713) — phase's cost grammar has no ``{TK}`` token at all,
+# templating, CR 123) — phase's cost grammar has no ``{TK}`` token at all,
 # parking the WHOLE ability (cost AND effect) as an opaque ``Unimplemented``
 # residue, unlike the other three bridges above where only the base-P/T
 # CLAUSE fails. Census: 1/31,622 commander-legal (exactly the 1 pin — the

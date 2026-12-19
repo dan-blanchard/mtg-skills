@@ -467,15 +467,15 @@ Fix 1 shipped first (above); "The rest of the fixes" below records what became o
   `card_classify.classifying_keywords` drops the keywords only another face
   prints (phase's per-face `card_keywords`) where that face isn't the card's:
   - a transforming or flip card has only its front face's characteristics
-    until it turns over (CR 712.8a, 712.8d, 710.2): Cryptolith Fragment is no
+    until it turns over (CR 712.6a, 712.6c, 710.2): Cryptolith Fragment is no
     deathtouch or flying body, Delver of Secrets no flier. A back face the card
-    is cast or returned by keeps its keywords: disturb (702.146a, 712.8c), More
-    Than Meets the Eye (702.162a), craft (702.167a, 712.14a), a Siege's defeat
+    is cast or returned by keeps its keywords: disturb (702.146a, 712.6b), More
+    Than Meets the Eye (702.162a), craft (702.167a, 712.11a), a Siege's defeat
     (310.12b);
   - an adventurer card has only its normal characteristics except on the
-    stack as an Adventure (715.4): the creature's keywords.
-  A modal double-faced card is cast or played as either face (712.11b,
-  712.12), a split card as either half (709.3), and a meld card's record is
+    stack as an Adventure (716.4): the creature's keywords.
+  A modal double-faced card is cast or played as either face (712.8b,
+  712.9), a split card as either half (709.3), and a meld card's record is
   its front face, so all keep their keywords. It feeds the reads the brief
   named: the serves' and presets' keyword arms (`CardView`), `has_evasion`
   (the closer read) and the signal extractor's keyword field. An activated self-grant is an effect granting the keyword (CR

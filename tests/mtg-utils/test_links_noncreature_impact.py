@@ -252,7 +252,7 @@ def test_a_trigger_that_waits_on_the_battlefield_reads_the_held_share_carried():
         # "When you cycle this card, ..." (CR 702.29c: discarded from hand)
         ("Rampaging War Mammoth", "triggered:cycled"),
         # chapter I: "Destroy up to one other target artifact or enchantment"
-        # (CR 714.3a: the Saga enters with its first lore counter)
+        # (CR 715.3a: the Saga enters with its first lore counter)
         ("Balance of Terror", "triggered:counter_added"),
     ],
 )

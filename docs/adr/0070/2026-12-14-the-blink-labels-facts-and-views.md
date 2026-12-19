@@ -49,8 +49,8 @@ card` (`cards1.txt`, `cards2.txt`); rule texts `rules-lookup` on the 2026-06-19 
   battlefield, that object enters the battlefield under that player's control unless the effect
   states otherwise."
 - CR 111.7: "A token that's in a zone other than the battlefield ceases to exist."
-- CR 712.14: "A double-faced card put onto the battlefield from a zone other than the stack
-  enters the battlefield with its front face up by default." 712.14a: "If a spell or ability
+- CR 712.11: "A double-faced card put onto the battlefield from a zone other than the stack
+  enters the battlefield with its front face up by default." 712.11a: "If a spell or ability
   puts a double-faced card onto the battlefield "transformed" or "converted," it enters the
   battlefield with its back face up."
 
@@ -97,8 +97,8 @@ Gatekeeper; the nine legal back-face Sagas returned "(front face up)", The Argen
 `owner`, the same player for a permanent its controller owns (`unstated.txt`).
 
 **`transformed`**: what comes back is not the face that left: the return's
-`enter_transformed` (CR 712.14a), turned over in `card_leave_links` beside `back_face` for
-the card's own back face put back with none (CR 712.14: "(front face up)"). 61 links on 52
+`enter_transformed` (CR 712.11a), turned over in `card_leave_links` beside `back_face` for
+the card's own back face put back with none (CR 712.11: "(front face up)"). 61 links on 52
 cards, all self-exiles: 51 front faces (29 front-face Sagas, Kytheon, Hero of Akros, Elesh
 Norn, Ajani, Nacatl Pariah …) and 10 back-face Sagas (The Argent Etchings, Fate Reforged,
 The True Scriptures, Esper Terra …); no modal double-faced card's back face blinks itself.

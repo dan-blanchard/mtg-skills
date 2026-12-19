@@ -13,7 +13,7 @@ moves (the quick comparison, below).
 
 - CR 601.2: "To cast a spell is to take it from where it is (usually the hand), put it on
   the stack, and pay its costs". A card moved straight to the battlefield never goes on
-  the stack: it is put, not cast. 712.14: "A double-faced card put onto the battlefield
+  the stack: it is put, not cast. 712.11: "A double-faced card put onto the battlefield
   from a zone other than the stack enters the battlefield with its front face up by
   default." 305.4: "Effects may also allow players to 'put' lands onto the battlefield.
   This isn't the same as 'playing a land'"; 701.18a for playing one.

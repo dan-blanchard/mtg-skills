@@ -180,7 +180,7 @@ def _distinct_names(deck: Mapping) -> list[str]:
 def _object_note(name: str, record: dict) -> str:
     """The one line saying why a deck entry the pool holds only as an object
     (``CardPool.object_only``) is left out: what it is, and for a meld result the two
-    parts a deck lists instead (CR 712.4b, 701.42a)."""
+    parts a deck lists instead (CR 713.1b, 701.42a)."""
     if is_meld_result(record):
         parts = [
             p["name"]

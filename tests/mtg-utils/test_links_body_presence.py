@@ -61,7 +61,7 @@ from mtg_utils.testkit import test_card
         ("Vampire Nighthawk", 2, 3, True, False, "flying medium"),
         # a 0/4 defender: 4 is small's top edge
         ("Wall of Omens", 0, 4, False, False, "neither small"),
-        # a transforming card has its front face's characteristics (CR 712.8a):
+        # a transforming card has its front face's characteristics (CR 712.6a):
         # a 1/1 with no flying, not the back face's 3/2 flier
         (
             "Delver of Secrets // Insectile Aberration",

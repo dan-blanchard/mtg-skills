@@ -63,7 +63,7 @@ def test_a_split_or_adventurer_card_is_capped_at_its_cheaper_mode_and_tops_at_it
 def test_a_land_backed_modal_card_is_never_capped_and_an_x_counts_three():
     from mtg_utils._analysis.costs import X_COST_VALUE
 
-    # Never stuck in hand: played as its land face (CR 712.12); its spell is
+    # Never stuck in hand: played as its land face (CR 712.9); its spell is
     # what the deck's top end counts.
     assert _costs("Sea Gate Restoration // Sea Gate, Reborn") == (None, 7.0)
     # {X}{G}{G}: X is 0 off the stack (CR 202.3e), cast for value at three.

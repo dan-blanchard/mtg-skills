@@ -43,7 +43,7 @@ on the 2026-06-19 rules file (`rules.txt`).
 
 CR 400.7 ("An object that moves from one zone to another becomes a new object"), 603.6a and
 603.6c (it enters, and it left), 610.3 (an "until" return), 110.2a (a put under the
-instructed player's control), 614.1a (an "instead" is a replacement), 712.2 and 712.14 ("A
+instructed player's control), 614.1a (an "instead" is a replacement), 712.2 and 712.11 ("A
 double-faced card put onto the battlefield from a zone other than the stack enters the
 battlefield with its front face up by default").
 

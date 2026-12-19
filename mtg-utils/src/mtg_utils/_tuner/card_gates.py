@@ -833,7 +833,7 @@ _NON_PREFIX = "non-"
 
 
 #: The gate of a card that opens an Attraction (CR 701.51a: only with an
-#: Attraction deck, CR 717): fed only by
+#: Attraction deck, CR 718): fed only by
 #: Attraction cards, which no Commander precon's deck holds.
 _ATTRACTION_GATE = "attraction"
 

@@ -1,7 +1,7 @@
 """The body of a printed creature card: the facts its presence is read from
 (ADR-0070's amendment "the body presence of a creature card"; the design
 ``drafts/design-body-slices.md`` section 3), by structure off the card's front
-face (CR 712.8a: a transforming card has only its front face's characteristics
+face (CR 712.6a: a transforming card has only its front face's characteristics
 until it turns over), through existing reads: whether that face is a creature
 (``ConceptTree.is_type``), a Vehicle (its subtype), its printed power and
 toughness as integers (``ConceptTree.power`` / ``toughness``: ``None`` for a

@@ -323,7 +323,7 @@ _FROM_THE_GRAVEYARD = "triggered:changes_zone"
 def _chapter_gap(link: GraveyardLink, links: list[GraveyardLink]) -> int:
     """The rounds since an earlier chapter of the card exiled the same whole
     graveyard (a Saga gains a lore counter as each of your precombat main
-    phases begins, CR 714.3c), or
+    phases begins, CR 715.3c), or
     0: Death in Heaven's chapter II takes what arrived since chapter I."""
     if link.reach != "all" or not link.chapter:
         return 0

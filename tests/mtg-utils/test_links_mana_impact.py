@@ -355,7 +355,7 @@ def test_a_rock_that_enters_tapped_waits_a_turn(board):
 )
 def test_a_back_face_reached_by_transforming_counts_once(name):
     """A nonmodal double-faced card is cast with its front face up (CR
-    712.11) and transforms to its back (CR 712.2). When it turns is a
+    712.8) and transforms to its back (CR 712.2). When it turns is a
     condition the read does not follow, so the back face's mana counts once,
     the turn after the front face's mana value at the earliest, and a land
     back face was never a land drop (stated: Dan's decision, 2026-11-30)."""
@@ -372,7 +372,7 @@ def test_a_back_face_reached_by_transforming_counts_once(name):
 
 def test_a_modal_double_faced_lands_face_is_a_land_drop():
     """A modal double-faced card's land face is played as the land drop (CR
-    712.12: it is played as a land with a land face up), so its own mana is the
+    712.9: it is played as a land with a land face up), so its own mana is the
     drop's (its tapped entry apart: ``test_links_tapped_entry``)."""
     card = test_card("Strength of the Harvest // Haven of the Harvest")
     assert not any(link.back_face for link in counted_links(card))

@@ -4132,7 +4132,7 @@ def at_chapter(
 ) -> tuple[tuple[int, float], ...]:
     """A use ``profile`` of a Saga's chapter ``chapter`` (``DeathLink.chapter``,
     the card-draw and token links' too), on the turns it goes off: chapter N
-    N - 1 of your turns after the Saga enters (CR 714.3c: "As a player's precombat
+    N - 1 of your turns after the Saga enters (CR 715.3c: "As a player's precombat
     main phase begins, that player puts a lore counter on each Saga they
     control with one or more chapter abilities"), in the games that reach
     that turn: each use scaled by the board's reach of the later turn over

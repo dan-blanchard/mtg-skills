@@ -74,7 +74,7 @@ def _bodies_without(
         # an artifact of mana value 2, 4.015 before): phase writes the station
         # tier as the trigger's EventTime (a state written on a trigger, G48;
         # a station tier is a condition, G53), the record places it on the
-        # granting static (CR 721.2a), so the tier and the event are one
+        # granting static (CR 722.2a), so the tier and the event are one
         # condition: every combat at the value once, no one-use cap (the
         # owner's ruling of 2026-12-09): 0.70 x 4.0147 (the cap read 0.6141)
         ("D-7 Battle Cruiser", 2.6176),  # repinned: hold's level (slice H)
@@ -983,7 +983,7 @@ def test_a_step_trigger_whose_target_is_this_turns_counts_once_a_round(
 def test_a_sagas_later_chapter_comes_at_its_turn():
     """ "III — Create three tapped 1/1 white Spirit creature tokens with
     flying." (Oath of the Grey Host, a Saga of mana value 4): chapter III two
-    of your turns after it enters (CR 714.3a, 714.3c), in the games that
+    of your turns after it enters (CR 715.3a, 715.3c), in the games that
     reach that turn (``impact.at_chapter`` through ``BodyLink.chapter``, as the
     removal and card-draw numbers read it; ADR-0070's amendment "the token
     count, slice 6", part 3): 3 x the arrival shares x the reach two turns on,
@@ -1003,7 +1003,7 @@ def test_a_sagas_later_chapter_comes_at_its_turn():
 def test_a_read_ahead_sagas_chapter_is_held_at_its_arrival():
     """ "Read ahead (...) III — Create a 4/4 red Dragon creature token with
     flying." (The Elder Dragon War): its controller may have it enter at a
-    later chapter (CR 714.3b, 702.155a), which ``impact.at_chapter`` does not
+    later chapter (CR 715.3b, 702.155a), which ``impact.at_chapter`` does not
     read, so the token count keeps the chapter at the Saga's arrival (held:
     ``BodyLink.read_ahead``), 0.8340 on Commander; read at its turn it would
     read 0.674."""

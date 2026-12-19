@@ -16,7 +16,7 @@ they settle every table-step question the three refactor slices' reviews had lef
   the three tables, about 90 cards). Dropping it would raise a number on a limit nothing
   reads, which the count-once ceiling's rule forbids. The rows stay, blocked on the event
   rate reading the qualifier. A state condition written on a trigger stays a condition for
-  good (Regal Behemoth's "while you're the monarch"; CR 725.3: "Only one player can be the
+  good (Regal Behemoth's "while you're the monarch"; CR 726.3: "Only one player can be the
   monarch at a time").
 - **Piles are certain; the other player shapes how many.** Make an Example ("Each opponent
   separates the creatures they control into two piles. For each opponent, you choose one of

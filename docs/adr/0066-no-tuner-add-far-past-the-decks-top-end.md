@@ -63,7 +63,7 @@ builder's choices** where both were silent.
     Finality tops at 6, not 2; Realm-Cloaked Giant at 7. A candidate is castable if
     any mode is.
   - A modal double-faced card with a land face is never capped as a candidate: it is
-    never stuck in hand, since it can be played as that land (CR 712.12). It sets the
+    never stuck in hand, since it can be played as that land (CR 712.9). It sets the
     top at its spell's cost (Emeria's Call, 7).
   - Cards whose printed cost nobody pays are left out of the top: an unpriced
     "costs less" clause (Octavia, Living Thesis; Nyxborn Behemoth;

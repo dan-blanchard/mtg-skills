@@ -630,7 +630,7 @@ class Checker:
             return []
         card = self.text.card(event.grpid)
         face = card.paper_name if card else None
-        # a double-faced card's other face is not on the battlefield (CR 712.8)
+        # a double-faced card's other face is not on the battlefield (CR 712.6)
         on_face = [a for a in found.abilities if a.face == face] or found.abilities
         expected = [a for a in on_face if watches_own_event(a, event)]
         if not expected:
@@ -1093,9 +1093,9 @@ def _mana_value(record: dict | None) -> int | None:
     ``None``. Not for a copy or a token (a copy takes the copied object's
     values, CR 707.2: the caller passes no record), a face-down object (CR
     708.2), a card with faces (each face of a double-faced card has its own
-    characteristics, CR 712.8; an Adventure or a split card on the stack is the
-    half cast, CR 715.4, 709.3), or one with a prototype (a prototyped spell
-    and permanent have only the prototype's mana cost, CR 718.3b)."""
+    characteristics, CR 712.6; an Adventure or a split card on the stack is the
+    half cast, CR 716.4, 709.3), or one with a prototype (a prototyped spell
+    and permanent have only the prototype's mana cost, CR 719.3b)."""
     if not record or record.get("card_faces") or "cmc" not in record:
         return None
     if "prototype" in {k.lower() for k in record.get("keywords") or ()}:

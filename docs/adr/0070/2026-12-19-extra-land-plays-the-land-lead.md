@@ -141,7 +141,7 @@ Each cell is the point (MIRROR, the upper end) / the low end.
 - A hold model for a land-ahead player (decision 74).
 - Cultivator Colossus's "repeat this process": only the first put is read (a floor; the
   coordinator's G288 keeps the floor).
-- Azusa's Many Journeys' chapter I (a cast-turn one-shot by CR 714.3a and 714.2b): later.
+- Azusa's Many Journeys' chapter I (a cast-turn one-shot by CR 715.3a and 715.2b): later.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 

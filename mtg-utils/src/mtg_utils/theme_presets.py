@@ -1452,7 +1452,7 @@ _KEYWORD_ABILITIES: tuple[Preset, ...] = (
         description=(
             "Tap another untapped creature you control to put charge counters "
             "equal to its power on this permanent, at sorcery speed (CR "
-            "702.184a); its abilities unlock at counter thresholds (CR 721.2a)."
+            "702.184a); its abilities unlock at counter thresholds (CR 722.2a)."
         ),
         keywords=("Station",),
         should_match=("Adagia, Windswept Bastion",),

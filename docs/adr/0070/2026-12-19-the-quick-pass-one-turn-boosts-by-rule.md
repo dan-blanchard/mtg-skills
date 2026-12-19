@@ -32,7 +32,7 @@ of `data/quick_pass.json` (Q2.1 to Q2.8), named among the part's inputs.
 | CR 500.1 | the ending phase follows combat |
 | CR 603.2, 603.6a | a trigger fires once its event matches; an enters trigger fires when the permanent enters |
 | CR 503.1a, 506.1 | the beginning-of-step triggers: an own step each own turn |
-| CR 714.2b, 714.3a, 714.3c | a Saga enters with a lore counter, gains one each precombat main phase; chapter N triggers on turn a + N - 1 |
+| CR 715.2b, 715.3a, 715.3c | a Saga enters with a lore counter, gains one each precombat main phase; chapter N triggers on turn a + N - 1 |
 | CR 700.2, 700.2a | modes: the mode(s) are chosen on casting; read as one mode a cast at 1/modes |
 | CR 613.4c | layer 7c: the power/toughness boost |
 
@@ -104,7 +104,7 @@ Seven kinds are taken OUT of the Q2 rows to unsized with a word, each by one tes
 - F1, a thin cell checks the reach word first (a narrowed pick the mix has no cell for is not read as
   any creature): Angelic Page, High-Flying Ace, Pia Nalaar, Zask (4).
 - F2, a link on a back face (`back_face`) takes no rule and no thin reading, word `BACK_FACE` (a
-  permanent shows one face at a time, CR 712.8): Elesh Norn // The Argent Etchings, Esper Origins,
+  permanent shows one face at a time, CR 712.6): Elesh Norn // The Argent Etchings, Esper Origins,
   Dion, Huatli, Black Chocobo, Reckless Stormseeker's night face, and Invasion of Mercadia // Kyren
   Flamewright (7: the ruling counted six; the seventh is the same kind, a Battle's back face).
 - F3, a unit holding phase's `ChooseOneOf` beside more than one keyword grant is a choice among

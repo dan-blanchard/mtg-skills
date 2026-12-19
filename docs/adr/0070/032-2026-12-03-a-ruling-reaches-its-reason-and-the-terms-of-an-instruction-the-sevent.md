@@ -179,7 +179,7 @@ record. After the fix round:
   `MinCoAttackers`, Boros Strike-Captain; `ExceptFirstDrawInDrawStep`; an `EventTime` "while" or
   "during", an event count, a state trigger's state, CR 603.8), but a STATE written on a trigger
   is one: phase writes a station tier in the same `EventTime` ("As long as this permanent has N
-  or more charge counters on it, it has [abilities]", CR 721.2a), and the record keeps it, as the
+  or more charge counters on it, it has [abilities]", CR 722.2a), and the record keeps it, as the
   condition of what grants the trigger (fix round 2). Who ACTS is what the shared player reads
   name (`reads.instruction_player`, `lanes._shared.sacrifice_actor`); the record's decider is who
   is OFFERED the option (fix round 2): the offer phase writes (`reads.effect_offered_to`, a
@@ -244,7 +244,7 @@ twin is not (L36: Fraying Line).
 The fix round's verification (`drafts/review-terms-1.md`, "Follow-up: the fix round") found
 three of its changes wrong by the text, and one standing wrong. After fix round 2:
 
-- **A station tier stays a condition** (CR 721.2a): `terms.TRIGGER_EVENT_CONDITIONS` is a table
+- **A station tier stays a condition** (CR 722.2a): `terms.TRIGGER_EVENT_CONDITIONS` is a table
   by tag of the event qualifiers, each with why and a card; a station tier, the same
   `EventTime(HasCounters)` as Bristlebane Battler's "while" and Darksteel Reactor's state
   trigger, is told by the card's station keyword (CR 702.184a) and the charge counter its rule

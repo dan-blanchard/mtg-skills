@@ -849,7 +849,7 @@ def test_memory_jar_exiles_each_hand_and_discards_the_seven_later():
 
 @pytest.mark.parametrize("name", ["Court of Cunning", "Palace Jailer"])
 def test_becoming_the_monarch_is_a_draw_each_end_step(name):
-    """CR 725.2: "At the beginning of the monarch's end step, that player draws
+    """CR 726.2: "At the beginning of the monarch's end step, that player draws
     a card." The link is the becoming; the title says the draw repeats while
     it is held."""
     (link,) = [link for link in _links(name) if link.verb == "BecomeMonarch"]
@@ -857,7 +857,7 @@ def test_becoming_the_monarch_is_a_draw_each_end_step(name):
         "draw",
         "yours",
         "monarch",
-        "CR 725.2",
+        "CR 726.2",
     )
     assert gains_cards(link)
 
@@ -1306,5 +1306,5 @@ def test_a_trigger_on_cycling_the_card_rides_on_its_cycling():
 
 
 def test_a_sagas_chapters_carry_their_number():
-    """The Mirari Conjecture: chapters I and II return a card (CR 714.2b)."""
+    """The Mirari Conjecture: chapters I and II return a card (CR 715.2b)."""
     assert sorted(link.chapter for link in _links("The Mirari Conjecture")) == [1, 2]

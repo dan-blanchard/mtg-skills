@@ -19,9 +19,9 @@ and never recomputes it from the mana-cost string. 0 is even, so lands are
 Gyruda-legal by arithmetic alone.
 
 Characteristics in the library (all verified via rules-lookup):
-- CR 712.8a: while a double-faced card is outside the battlefield/stack, it has
+- CR 712.6a: while a double-faced card is outside the battlefield/stack, it has
   only the characteristics of its FRONT face.
-- CR 715.4: in every zone except the stack, an adventurer card has only its normal
+- CR 716.4: in every zone except the stack, an adventurer card has only its normal
   characteristics (the creature half — Scryfall face 0).
 - CR 709.4: in every zone except the stack, a split card's characteristics are its
   two halves COMBINED (but each half keeps its own mana cost — see Jegantha notes
@@ -140,7 +140,7 @@ _KAHEERA_TYPES: frozenset[str] = frozenset(
     {"cat", "elemental", "nightmare", "dinosaur", "beast"}
 )
 
-# Layouts where CR 712.8a applies: only the front face's characteristics exist
+# Layouts where CR 712.6a applies: only the front face's characteristics exist
 # in the library.
 _FRONT_FACE_ONLY_LAYOUTS = frozenset(
     {"transform", "modal_dfc", "meld", "reversible_card", "flip"}
@@ -174,8 +174,8 @@ def _quantity(entry: dict) -> int:
 def _characteristic_faces(record: dict) -> list[dict]:
     """The face dicts whose characteristics exist while the card is in the library.
 
-    - DFC layouts: front face only (CR 712.8a, verified).
-    - Adventure: the normal (creature) half only, Scryfall face 0 (CR 715.4).
+    - DFC layouts: front face only (CR 712.6a, verified).
+    - Adventure: the normal (creature) half only, Scryfall face 0 (CR 716.4).
     - Split: both halves combined (CR 709.4).
     - No faces: the record itself.
     """
@@ -186,7 +186,7 @@ def _characteristic_faces(record: dict) -> list[dict]:
     if layout == "split":
         return list(faces)
     # transform / modal_dfc / adventure / unknown-with-faces: front face rules the
-    # library (CR 712.8a; CR 715.4 for adventure). Defaulting unknown layouts to
+    # library (CR 712.6a; CR 716.4 for adventure). Defaulting unknown layouts to
     # the front face matches how the rest of mtg_utils reads DFC records.
     return [faces[0]]
 
@@ -197,7 +197,7 @@ def _type_words(record: dict) -> set[str]:
     for face in _characteristic_faces(record):
         type_line = face.get("type_line") or ""
         # A faceless record may still carry a joined "A // B" type line; the front
-        # segment is the library-relevant one (CR 712.8a) unless it's a split card,
+        # segment is the library-relevant one (CR 712.6a) unless it's a split card,
         # which _characteristic_faces already expanded when faces are present.
         if " // " in type_line and not record.get("card_faces"):
             type_line = type_line.split(" // ")[0]
@@ -243,7 +243,7 @@ def _mana_costs(record: dict) -> list[str]:
     in a mana cost (official Jegantha ruling, 2020-04-17, verified via
     rulings-lookup: {X}{X}{R} and {R/G}{R/G} both fail). Faces/halves keep their
     own mana costs, and only library-relevant faces are considered: front face
-    for DFCs (CR 712.8a), the normal half for adventures (CR 715.4), both halves
+    for DFCs (CR 712.6a), the normal half for adventures (CR 716.4), both halves
     for split cards (CR 709.4) — each half's cost checked independently, matching
     tournament practice (e.g. Bonecrusher Giant {2}{R} // Stomp {1}{R} was
     Jegantha-legal in Standard).

@@ -157,7 +157,7 @@ Shandalar, Carrionette), which leave Commander's removal row (0.60 / 0.69 / 0.57
 / 0.41, under its line); the card-draw and mana numbers do not move.
 
 **A Saga's later chapter** (D1). Chapter N goes off N - 1 of your turns after the Saga enters
-(CR 714.3c: "As a player's precombat main phase begins, that player puts a lore counter on each
+(CR 715.3c: "As a player's precombat main phase begins, that player puts a lore counter on each
 Saga they control with one or more chapter abilities"), so it is counted only in the games that
 reach that turn: the one helper both numbers share, `impact.at_chapter(profile, chapter,
 board)`, now scales each use it moves by the board's reach of the later turn over its reach of

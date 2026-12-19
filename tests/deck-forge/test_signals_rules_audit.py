@@ -144,7 +144,7 @@ def test_mv_scaling_burn_still_opens_noncombat():
 # is the crosswalk suite's, not this file's, to re-litigate.
 
 
-# #16 End-the-turn (CR 724, your-turn engine) is its own you-scoped lane, split
+# #16 End-the-turn (CR 725, your-turn engine) is its own you-scoped lane, split
 # from the opponents/any-scoped timing-restriction lane — both the end_the_turn
 # recovery (Obeka, Brute Chronologist) and the timing_control mirror (Teferi,
 # Time Raveler / City of Solitude) are already proven by

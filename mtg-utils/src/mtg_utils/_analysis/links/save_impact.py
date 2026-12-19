@@ -115,7 +115,7 @@ TRIGGERED = "a triggered save: its event, not the removal (M-P3)"
 NOT_INSTANT = "a sorcery-speed save: cast before the removal (M-P3)"
 PARKED = pr.PARKED
 BACK_FACE = (
-    "a save on a back face or an adventure's spell (CR 715.2): outside M-P3's row"
+    "a save on a back face or an adventure's spell (CR 716.2): outside M-P3's row"
 )
 MODAL = "a modal save: its mode is not recorded (M-P3)"
 WITH_LEAVE = (

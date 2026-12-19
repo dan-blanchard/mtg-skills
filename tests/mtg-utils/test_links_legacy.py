@@ -1264,7 +1264,7 @@ def _built(table: str, name: str, rows: tuple[legacy.Departure, ...] | None = No
         # The table step, phase C, part two. C-G53, a level, a station tier or
         # "Solved" is a condition for now (the owner's ruling of 2026-12-04: the
         # ability waits on a payment made earlier that the numbers do not
-        # price). A station tier (CR 721.2a: "As long as this permanent has N
+        # price). A station tier (CR 722.2a: "As long as this permanent has N
         # or more charge counters on it, it has [abilities]"): "2+ | {1}, {T},
         # Sacrifice a land: Draw two cards."
         ("DRAW", "L31", "Hearthhull, the Worldseed", "Draw", {}, "conditional", True),

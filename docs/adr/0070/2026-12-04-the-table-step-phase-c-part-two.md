@@ -26,9 +26,9 @@ record's `ClassLevelIs`, `LevelCounterRange`, `CounterThreshold`, `IsSolved`, pl
 has at least N1 level counters on it, but no more than N2 level counters on it, it has (...)
 [abilities]"" (CR 711.2a), and level up is "[Cost]: Put a level counter on this permanent"
 (CR 702.87a); a station symbol "means "As long as this permanent has N or more charge
-counters on it, it has [abilities]"" (CR 721.2a), the counters put by station's "Tap another
-untapped creature you control" (CR 702.184a); "Solved" is a designation (CR 719.3b) a Case
-gets by its "To solve" (CR 719.3a), and its activated ability, by the cards' ruling, means
+counters on it, it has [abilities]"" (CR 722.2a), the counters put by station's "Tap another
+untapped creature you control" (CR 702.184a); "Solved" is a designation (CR 720.3b) a Case
+gets by its "To solve" (CR 720.3a), and its activated ability, by the cards' ruling, means
 "Activate only if this Case is solved."
 
 **The row cards, each read** (`table-c2/cards/l31.txt`): every one is a level, a station tier
@@ -235,7 +235,7 @@ conditions in `probe-l27-full.txt`), as part one split DEATH L32, by what it ask
   Devil token" and Raphael, Fiendish Savior's "if a creature card was put into your
   graveyard from anywhere this turn" (each the condition under which the Devil token whose
   "When this token dies, it deals 1 damage to any target." is made), Cruel Deceiver's "If
-  it's a land card", Alchemist's Talent's and Sorcerer Class's Level 2 (CR 716.2a: "As long
+  it's a land card", Alchemist's Talent's and Sorcerer Class's Level 2 (CR 717.2a: "As long
   as this Class is level N or greater, it has [abilities]"), Joraga Treespeaker's LEVEL 5+,
   Hearthhull, the Worldseed's "8+", Riftstone Portal's "As long as this card is in your
   graveyard" (the record's own: settled, no condition). The rows go for them.
@@ -318,7 +318,7 @@ settled by the zone).
 **The L48 rows.** DRAW L48 and DEATH L48 were deleted with L27 (`delete_with`): on six
 Station cards (card draw: H.M.S. Bounty, Unlikely Timeship; Infinite Guideline Station;
 Starship Enterprise; Uthros Research Craft; removal: D-7 Battle Cruiser; Dawnsire, Sunstar
-Dreadnought; each a trigger in a station striation, CR 721.2a) L27 dropped the station tier
+Dreadnought; each a trigger in a station striation, CR 722.2a) L27 dropped the station tier
 that grants the trigger and L48 read the trigger's event as a condition in its place. A
 station tier is a state the rows now read, so the record's condition stands there, L48
 alone turns no fact on those six cards, and deleted alone it gives the record's reading:

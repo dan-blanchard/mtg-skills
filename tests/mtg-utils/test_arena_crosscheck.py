@@ -704,7 +704,7 @@ def test_a_cost_written_in_front_still_pairs():
 
 def test_a_saga_chapter_pairs_by_its_number():
     """Arena writes a chapter as its effect and files it under ``SagaChapter``
-    with the chapter's number; phase calls the trigger "Chapter N" (CR 714.2b)."""
+    with the chapter's number; phase calls the trigger "Chapter N" (CR 715.2b)."""
     abilities = abilities_of(trees_for(_card_of("Fall of the Thran")))
     text = "Each player returns two land cards from their graveyard."
     pairing = pair(text, abilities, keyword="SagaChapter", numeral=3)
@@ -1066,7 +1066,7 @@ def test_a_modal_trigger_pairs_with_phases_condition():
         ("Voice of Victory", "Mobilize 2", "Mobilize", "attacks"),
         # CR 702.175a: "When this permanent enters, if its offspring cost was paid"
         ("Pawpatch Recruit", "Offspring {o2}", "Offspring", "enters"),
-        # CR 719.3a: "To solve — [condition]" is an end-step trigger
+        # CR 720.3a: "To solve — [condition]" is an end-step trigger
         (
             "Case of the Gateway Express",
             "To solve — Three or more creatures attacked this turn.",
@@ -1220,7 +1220,7 @@ def test_a_player_or_planeswalker_target_may_be_the_player(card_db, tmp_path):
     [
         # "… airbend all other creatures. … Exile Avatar's Wrath."
         ("Avatar's Wrath", [(BATTLEFIELD, EXILE, "Exile")]),
-        # "Destroy all artifacts and creatures. End the turn." (CR 724.1b)
+        # "Destroy all artifacts and creatures. End the turn." (CR 725.1b)
         ("Ultima", [(BATTLEFIELD, GRAVEYARD, "Destroy")]),
     ],
 )
@@ -1337,7 +1337,7 @@ def test_a_countered_ability_is_the_counters_effect(card_db, tmp_path):
         ("Brave Meadowguard", 0, {"move:Limbo->Hand"}, "agree"),  # conjure
         ("Brave Meadowguard", 0, {"token"}, "arena-extra"),  # a conjured card: no token
         ("Sandcloud Harbinger", 0, {"move:Limbo->Library"}, "agree"),
-        ("Ultima", 0, {"destroy", "move:Stack->Exile"}, "agree"),  # CR 724.1b
+        ("Ultima", 0, {"destroy", "move:Stack->Exile"}, "agree"),  # CR 725.1b
         (
             "Tinybones, Bauble Burglar",
             1,
@@ -1425,7 +1425,7 @@ def test_who_ends_up_controlling_it(card_db, tmp_path, name, now, ok):
 def test_a_case_solves_by_its_solve_effect(card_db, tmp_path):
     """A Case's "To solve" pairs with phase's trigger that solves it, and the
     solve shows as the designation Arena marks the Case with while the trigger
-    resolves (CR 719.3b: solved is a designation)."""
+    resolves (CR 720.3b: solved is a designation)."""
     case, solve = 3101, 4101
     _add_card(card_db, case, test_card("Case of the Gateway Express")["name"])
     _add_ability(
@@ -2048,7 +2048,7 @@ def test_what_a_trigger_suppressor_silences():
 
 def test_only_the_faces_own_triggers_are_expected(card_db, tmp_path):
     """Brinebound Gift, Brine Comber's back face, entering: its own enter
-    trigger, not the front face's (CR 712.8: each face has its own
+    trigger, not the front face's (CR 712.6: each face has its own
     characteristics)."""
     gift = 3551
     _add_card(card_db, gift, "Brinebound Gift")
@@ -2986,8 +2986,8 @@ def test_strict_or_and_and():
 
 def test_a_mana_value_the_record_may_not_be():
     """A card's record gives its mana value only when it is surely the
-    object's: not a prototype (CR 718.3b: Phyrexian Fleshgorger prototyped
-    is mana value 3, its record 7), nor a card with faces (CR 712.8)."""
+    object's: not a prototype (CR 719.3b: Phyrexian Fleshgorger prototyped
+    is mana value 3, its record 7), nor a card with faces (CR 712.6)."""
     from mtg_utils._arena_crosscheck.check import _mana_value
 
     assert _mana_value(test_card("Gandalf, Westward Voyager")) == 5

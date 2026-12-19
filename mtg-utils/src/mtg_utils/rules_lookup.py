@@ -487,7 +487,7 @@ def card_subtypes(parsed: dict[str, Any]) -> dict[str, frozenset[str]]:
     """The subtype lists of the non-creature card types, lowercased, keyed by card
     type (``"Artifact"`` → CR 205.3g's artifact types, …, ``"Spell"`` → CR
     205.3k's spell types). Each rule ends with its list: "The artifact types are
-    Attraction (see rule 717), Blood, …, and Vibranium." / "That battle type is
+    Attraction (see rule 718), Blood, …, and Vibranium." / "That battle type is
     Siege." / "The spell types are Adventure, Arcane, …" — the "(see rule …)"
     pointers dropped. The source of ``_card_ir.card_subtypes`` (``rules-lookup
     --card-subtypes`` prints it)."""

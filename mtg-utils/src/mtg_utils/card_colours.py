@@ -15,8 +15,8 @@ from collections.abc import Iterable, Mapping
 from mtg_utils.type_line import split_type_line
 
 #: The spell types of the inset half of a two-part card (CR 205.3k): the half that
-#: defines an Adventure's alternative characteristics (CR 715.2, 715.2a) or an
-#: Omen's (CR 720.2, 720.2a).
+#: defines an Adventure's alternative characteristics (CR 716.2, 716.2a) or an
+#: Omen's (CR 721.2, 721.2a).
 ALTERNATIVE_SPELL_TYPES: frozenset[str] = frozenset({"adventure", "omen"})
 
 
@@ -32,16 +32,16 @@ def card_colours(record: Mapping) -> frozenset[str] | None:
     the card's in no zone: it is read by its normal half, the one face that is no
     Adventure or Omen spell ("In every zone except the stack, and while on the
     stack not as an Adventure, an adventurer card has only its normal
-    characteristics", CR 715.4; the same for an omen card, CR 720.4; the inset
+    characteristics", CR 716.4; the same for an omen card, CR 721.4; the inset
     half's alternative characteristics are the card's only on the stack as that
-    spell, CR 715.3b, 720.3b). A ``transform`` or
+    spell, CR 716.3b, 721.3b). A ``transform`` or
     ``modal_dfc`` record carries none at its top level, only per face, and is read
     by its FRONT face (``card_faces[0]``), as a ``prepare`` record is (its normal
-    characteristics are its first face's, CR 722.2):
+    characteristics are its first face's, CR 723.2):
     "While a double-faced card is outside the game or in a zone other than the
     battlefield or stack, it has only the characteristics of its front face" (CR
-    712.8a), and "While a double-faced permanent has its front face up, it has only
-    the characteristics of its front face" (CR 712.8d). A colour indicator's
+    712.6a), and "While a double-faced permanent has its front face up, it has only
+    the characteristics of its front face" (CR 712.6c). A colour indicator's
     colours (CR 202.2e) are among the ``colors`` the record or its face carries
     (MTGJSON's and Scryfall's ``colors`` both hold them), so the top-level
     ``color_indicator`` is not read again.
@@ -61,7 +61,7 @@ def _normal_half(
     record: Mapping, colours: Iterable[str] | None
 ) -> Iterable[str] | None:
     """An adventure record's normal half's colours: those of its one face whose
-    spell types hold no Adventure or Omen (CR 715.2, 720.2). The record's own
+    spell types hold no Adventure or Omen (CR 716.2, 721.2). The record's own
     ``colors`` where its faces name no such single face."""
     normal = [
         face

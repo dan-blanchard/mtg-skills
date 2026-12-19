@@ -44,7 +44,7 @@ def test_a_back_face_is_read_off_its_phase_record():
 
 def test_a_back_face_saga_put_back_front_face_up_is_in_no_blink_key():
     """The Argent Etchings' chapter III: "Exile this Saga, then return it to the
-    battlefield (front face up)." It returns as another face (CR 712.14; the
+    battlefield (front face up)." It returns as another face (CR 712.11; the
     coordinator's G122 (1)), so neither the back face's tree nor the card holds a
     blink key view."""
     card = test_card("Elesh Norn // The Argent Etchings")

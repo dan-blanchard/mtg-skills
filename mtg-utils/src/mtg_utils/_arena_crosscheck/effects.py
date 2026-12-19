@@ -329,14 +329,14 @@ def phase_kind(c: ConceptNode) -> tuple[str, frozenset[str]]:
     if con == "remove_counter":
         return con, frozenset({"counter_remove"})
     if con == "end_the_turn":
-        # CR 724.1b: exile every object on the stack, the resolving one included
+        # CR 725.1b: exile every object on the stack, the resolving one included
         return con, frozenset({"move:Stack->Exile"})
-    if tag == "SolveCase":  # "this Case becomes solved", a designation (CR 719.3b)
+    if tag == "SolveCase":  # "this Case becomes solved", a designation (CR 720.3b)
         return "solve", frozenset({"marked"})
     if tag == "Intensify":  # Arena keeps a card's intensity as a designation
         return "intensify", frozenset({"designation"})
     if tag == "SetClassLevel":
-        # a level gives the Class its abilities (CR 716.2a): a layered effect in
+        # a level gives the Class its abilities (CR 717.2a): a layered effect in
         # Arena's log for a static one, nothing for a trigger or replacement
         return "class_level", frozenset({"continuous"})
     if tag == "GenericEffect" and not _VISIBLE & {
@@ -939,7 +939,7 @@ _MOVERS = ("change_zone", "bounce", "destroy", "sacrifice")
 def _moved(ctx: _Checks, effects: list[_Eff]) -> None:
     """Each moved object's type and controller against the movers'. Not checked:
     the resolving spell moved by its own "Exile ~" (a ``SelfRef`` mover), and
-    what ending the turn exiles from the stack, every object there (CR 724.1b)."""
+    what ending the turn exiles from the stack, every object there (CR 725.1b)."""
     nodes = [c for _, c, _ in _concept(effects, *_MOVERS)]
     if not nodes:
         return

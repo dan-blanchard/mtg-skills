@@ -66,14 +66,14 @@ def _returns(name: str) -> set[tuple[str, str, str, str, bool]]:
         # opponent's control." — no blink (G124), its return kept
         ("Sol'Kanar the Tainted", {("self", "", "now", "opponent", False)}),
         # "exile Kytheon, then return him to the battlefield transformed under
-        # his owner's control" (CR 712.14a)
+        # his owner's control" (CR 712.11a)
         (
             "Kytheon, Hero of Akros // Gideon, Battle-Forged",
             {("self", "blink", "now", "owner", True)},
         ),
         # front: "Exile Elesh Norn, then return it to the battlefield
         # transformed under its owner's control."; back: "Exile this Saga,
-        # then return it to the battlefield (front face up)." (CR 712.14)
+        # then return it to the battlefield (front face up)." (CR 712.11)
         (
             "Elesh Norn // The Argent Etchings",
             {("self", "blink", "now", "owner", True)},

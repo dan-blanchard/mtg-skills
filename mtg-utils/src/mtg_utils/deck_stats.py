@@ -30,7 +30,7 @@ def _detect_alternative_costs(card: dict) -> list[dict]:
     ]
 
     # Card faces: adventure and MDFC — casting the other half is a choice of which
-    # half to cast (CR 715.3, 712.11b), not a cost the card prints.
+    # half to cast (CR 716.3, 712.8b), not a cost the card prints.
     card_faces = card.get("card_faces")
     layout = card.get("layout", "")
     if card_faces and layout == "adventure" and len(card_faces) >= 2:

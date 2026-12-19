@@ -706,7 +706,7 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   it: phase swallows the condition and the return (its parse warning
   ``SwallowedClause``), so every read takes it as an exile of the player's
   planeswalker the damage was aimed at. By the text it is the card itself
-  exiled and returned with its back face up (CR 712.14a), a new object
+  exiled and returned with its back face up (CR 712.11a), a new object
   (CR 400.7). It is rewritten to the form phase types for "If there are
   five or more cards in your graveyard, exile Jace, then return him to the
   battlefield transformed under his owner's control" (Jace, Vryn's

@@ -376,7 +376,7 @@ class TestEnchantmentsCastAugment:
 
 # ── Batch E: subtype avenues, tribal wiring, low-severity, conflict resolutions ─
 class TestSagaMatters:
-    """Saga-matters (CR 714/702.155) commanders (Tom Bombadil, Narci) care about chapter
+    """Saga-matters (CR 715/702.155) commanders (Tom Bombadil, Narci) care about chapter
     retriggers / lore counters; enchantments_matter serves Sagas as enchantments but
     catches only 1/14 chapter-retrigger payoffs."""
 

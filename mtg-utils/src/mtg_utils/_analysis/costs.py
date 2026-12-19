@@ -239,7 +239,7 @@ def cast_costs(
     ``top`` the printed (big) one, a split card's costlier half. Besides:
 
     - A modal double-faced card with a land face is never capped — it is never
-      stuck in hand, played as that land (CR 712.12) — and sets the top at its
+      stuck in hand, played as that land (CR 712.9) — and sets the top at its
       spell's cost.
     - A face-down card (:data:`FACE_DOWN_KEYWORDS`) is cast for {3} and left out
       of the top; so is a "costs less" clause of its own the ADR-0044 estimator

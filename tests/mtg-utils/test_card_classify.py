@@ -820,9 +820,9 @@ class TestPartnerAbility:
 
 class TestClassifyingKeywords:
     """A transforming or flip card has only its front face's characteristics
-    until it turns over (CR 712.8a, 712.8d, 710.2), unless its back face is a
+    until it turns over (CR 712.6a, 712.6c, 710.2), unless its back face is a
     face it is cast or returned by; an adventurer card has only its normal
-    characteristics off the stack (715.4)."""
+    characteristics off the stack (716.4)."""
 
     def test_a_transforming_cards_back_face_keyword_is_not_its_own(self):
         delver = test_card("Delver of Secrets // Insectile Aberration")
@@ -839,8 +839,8 @@ class TestClassifyingKeywords:
         "name",
         [
             "Typhoid Rats",  # one face
-            "Brazen Borrower",  # the creature half's Flash and Flying (715.4)
-            "Beloved Beggar",  # disturb casts it transformed (702.146a, 712.8c)
+            "Brazen Borrower",  # the creature half's Flash and Flying (716.4)
+            "Beloved Beggar",  # disturb casts it transformed (702.146a, 712.6b)
             "Invasion of Ikoria",  # a Siege's defeat casts it transformed (310.12b)
         ],
     )

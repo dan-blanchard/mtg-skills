@@ -264,13 +264,13 @@ UNREAD_LIFE_EFFECTS: dict[str, str] = {
     # 701.54c: the Ring has "Whenever your Ring-bearer deals combat damage to
     # a player, each opponent loses 3 life" once it has tempted you four times.
     "RingTemptsYou": "the Ring emblem's drain once it has tempted you four times",
-    # 728.1: the rad counters' inherent trigger makes "that player" lose 1
+    # 729.1: the rad counters' inherent trigger makes "that player" lose 1
     # life for each nonland card milled.
     "GivePlayerCounter": (
-        "a rad counter given (CR 728.1: its trigger loses its player life); "
+        "a rad counter given (CR 729.1: its trigger loses its player life); "
         "poison is no life (CR 104.3d)"
     ),
-    "ProcessRadCounters": "the rad counters' own trigger (CR 728.1)",
+    "ProcessRadCounters": "the rad counters' own trigger (CR 729.1)",
 }
 
 #: phase effect tags that change no life total by themselves. A container's

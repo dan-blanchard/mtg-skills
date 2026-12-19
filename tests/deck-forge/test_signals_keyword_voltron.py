@@ -79,9 +79,9 @@ def test_a_printed_deathtouch_body_is_in_the_lane():
 
 
 def test_a_back_face_keyword_is_no_body():
-    # Cryptolith Fragment is cast front face up (CR 712.11) and enters so
-    # (712.13), and has only its
-    # front face's characteristics (712.8d): an artifact, no deathtouch until
+    # Cryptolith Fragment is cast front face up (CR 712.8) and enters so
+    # (712.10), and has only its
+    # front face's characteristics (712.6c): an artifact, no deathtouch until
     # Aurora of Emrakul transforms (only at 10 or less life, its ruling).
     from mtg_utils.card_classify import classifying_keywords
 
@@ -94,7 +94,7 @@ def test_a_back_face_keyword_is_no_body():
 def test_a_back_face_keyword_is_no_voltron_tell():
     # Gatstaf Shepherd's intimidate is Gatstaf Howler's (the back face): a
     # transforming commander has only its front face's characteristics until it
-    # transforms (CR 712.8a, 712.8d), so no evasion carrier tell.
+    # transforms (CR 712.6a, 712.6c), so no evasion carrier tell.
     idents = {
         (s.key, s.subject) for s in test_signals("Gatstaf Shepherd // Gatstaf Howler")
     }

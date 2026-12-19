@@ -114,7 +114,7 @@ def _is_counter_place_payoff(trig: TypedMirrorNode) -> bool:
     watched = getattr(trig, "valid_card", None)
     # A threshold on the card itself ("When the fourth plan counter is put on
     # this enchantment", Midnight Clock's twelfth hour counter) is a countdown
-    # the card feeds itself, the Saga-chapter shape (CR 714.2b), not a payoff
+    # the card feeds itself, the Saga-chapter shape (CR 715.2b), not a payoff
     # for the deck's counter placement.
     if threshold and tag_of(watched) == "SelfRef":
         return False
@@ -133,7 +133,7 @@ def _counter_place_trigger(tree: ConceptTree) -> list[Signal]:
     """counter_place_trigger — the counters-placed payoff (CR 122.1 + 603.2;
     CR 122.6: counters "put on" an object include those it enters with): a
     ``CounterAdded`` trigger whose typed ``counter_filter`` is NOT the lore
-    kind. The typed Saga gate (CR 714.2b: a chapter IS a lore-CounterAdded
+    kind. The typed Saga gate (CR 715.2b: a chapter IS a lore-CounterAdded
     trigger — 723 of 798 corpus) IMPROVES on live's type_line sniff; the
     card-subtype belt (``Saga`` in the card's own subtypes) rides over it.
     The trigger is read top-level or GRANTED (:func:`iter_nested_trigger_defs`
@@ -791,7 +791,7 @@ def _typed_spellcast_lane(tree: ConceptTree) -> list[Signal]:
     less" (Invasion of the Giants' Saga chapter III), a distinct typed
     effect from the persistent ``ModifyCost`` static (no ongoing "affected"
     filter — a Saga chapter is inherently its controller's own effect, CR
-    714, so no direction gate is needed). Same cast-cost-discount payoff,
+    715, so no direction gate is needed). Same cast-cost-discount payoff,
     CR 601.2f.
 
     Scope "you", subject = the subtype.
@@ -1050,7 +1050,7 @@ def _entered_attacker(tree: ConceptTree) -> list[Signal]:
 
 
 def _saga_matters(tree: ConceptTree) -> list[Signal]:
-    """saga_matters (§A) — CR 714.2 / 714.4 (case law Satsuki: a lore
+    """saga_matters (§A) — CR 715.2 / 715.4 (case law Satsuki: a lore
     counter usually triggers the next chapter): on a NON-Saga card, (a) a
     lore-kind place/remove/move counter effect (Keldon Warcaller, Satsuki,
     Myth Realized's SelfRef build-up), or (b) a Saga-subtype AFFECTED filter

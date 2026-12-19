@@ -38,14 +38,14 @@ event a resolution: their `count` is counters), one UNSIZED with a word (`Meld`)
 | 701.15a | goad |
 | 701.38a | vote |
 | 701.54a | the Ring tempts |
-| 723.1 | another's next turn |
-| 724.1 | ending the turn |
+| 724.1 | another's next turn |
+| 725.1 | ending the turn |
 | 701.56a | time travel |
 | 604.1 | statics |
 | 702.56a | replicate: "if a replicate cost was paid", a copy for each time |
 | 702.144a | demonstrate: the chosen opponent copies the spell |
 | 702.151a | reconfigure: two activated abilities, attach and unattach |
-| 701.42a, 712.4a, 712.4c | meld: the counterpart, the deck's other card; meld cards cannot be transformed or converted |
+| 701.42a, 713.1a, 713.1c | meld: the counterpart, the deck's other card; meld cards cannot be transformed or converted |
 | 705.1 | flipping a coin |
 
 Each was printed by `rules-lookup --rule` by the planner (`rules.txt` in the plan folder); the last five rows by the fix round, each in the repo's own rules file (`rules-lawyer/comprehensive-rules-20260619.txt`).
@@ -115,8 +115,8 @@ words; a fixed repeat multiplies the count (Contagion Engine's "proliferate twic
 The Tenth Doctor: 2, 2, 3 events a use). Two, the whole-unit test reads the instructions nested under an IN
 one (`reads.effect_child_items`, a coin flip's lost-flip outcome kept). Three, `Intensify` OUT; a multiply of
 the card's own counters is no event. Four, an emblem of only "no maximum hand size" is decision 85's key
-(`families.unit_row`'s `emblem`, `ability_classes`); `Meld` is unsized with `COUNTERPART` (CR 712.4a), never a
-no-value key (CR 712.4c). Five, `Heist` OUT. Six, a player an effect names comes from the tree
+(`families.unit_row`'s `emblem`, `ability_classes`); `Meld` is unsized with `COUNTERPART` (CR 713.1a), never a
+no-value key (CR 713.1c). Five, `Heist` OUT. Six, a player an effect names comes from the tree
 (`reads.restriction_player_reach`, a copy's `copier`, a handed-out static's "that player"). Seven, a count of
 counters is one event a resolution. Eight, reconfigure's unattach half (CR 702.151a) is the attach half's
 pair (`families._reconfigure_unattach`). Not reached: Show of Confidence's "copy it for each other instant

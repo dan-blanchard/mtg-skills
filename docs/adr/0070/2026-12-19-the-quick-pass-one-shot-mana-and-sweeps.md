@@ -39,7 +39,7 @@ over the uses. Artifact and enchantment creatures are inside `B_k`; the creature
 
 ### The rules
 
-CR 714.2b (a chapter triggers as its lore counter is put on), CR 505.4 (the lore counter is put on in
+CR 715.2b (a chapter triggers as its lore counter is put on), CR 505.4 (the lore counter is put on in
 the active player's precombat main phase), CR 106.4 (mana empties at the end of each step), CR 605.1a
 (a mana ability; not a loyalty ability), CR 111.10a (a Treasure's own ability), CR 702.96a (overload).
 

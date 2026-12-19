@@ -152,7 +152,7 @@ ONE_SHOT = "unsized: one-shot mana a permanent adds: not in the table"
 #: The deliveries of one-shot mana a permanent adds that the quick pass reads as a
 #: ritual (row Q5.4 of ``data/quick_pass.json``; batch Q5b): a trigger the tree
 #: says fires once on your own turn (the card's own enters, a Saga's chapter as its
-#: lore counter is added, CR 714.2b; a beginning-of-phase trigger read once; a
+#: lore counter is added, CR 715.2b; a beginning-of-phase trigger read once; a
 #: delayed trigger is NOT one: a spell's "whenever ..., add" repeats). An
 #: activated ability reads so only where it spends its own permanent
 #: (:func:`reads_as_a_ritual`).

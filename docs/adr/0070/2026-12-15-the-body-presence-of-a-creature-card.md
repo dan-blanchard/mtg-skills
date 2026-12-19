@@ -94,7 +94,7 @@ from the runs' raw values (`tests/fixtures/body_presence_cells.json`).
 
 `links/creature_body.py` (`CreatureBody`, `card_body`, memoized through
 `card_read("creature_body")`, the module added to `card_reads._READERS`): the
-front face's tree (CR 712.8a, 712.8d: a double-faced card has its front face's
+front face's tree (CR 712.6a, 712.6c: a double-faced card has its front face's
 characteristics outside the battlefield and while front face up), `is_type`
 Creature, a Vehicle by its subtype, `ConceptTree.power` / `toughness` (None for a
 `*` or X size), flying and reach among `ConceptTree.card_keywords`
@@ -200,7 +200,7 @@ at turn 6: r = 20.867118 = sum rho(u) s(u | 6).
    measured s forward.
 2. Theirs flying large at turn 1 (no route-A state in either row): pooled by the
    rows' own states (as built, 30.51, thin), or not identified, 0 (rent -20.84).
-3. A modal double-faced card is cast as either face (CR 712.11b: its caster chooses the face): read its front
+3. A modal double-faced card is cast as either face (CR 712.8b: its caster chooses the face): read its front
    face only (as built), or its creature face where only the back is one.
 4. The out-of-population line: the largest printed P+T with any creature-turns (as
    built: 40, 28 creature-turns; no card is past it), or a size with a floor of

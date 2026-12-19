@@ -41,7 +41,7 @@ Events go to `yours_creature` if the link is a creature put, else `yours_noncrea
 | CR 110.2a | a put enters under that player's control unless the effect states otherwise |
 | CR 400.7 | an object that changes zones becomes a new object |
 | CR 701.23a | to search a zone, look at all its cards and find one that matches the description |
-| CR 714.2b | a Saga chapter triggers as lore counters reach N |
+| CR 715.2b | a Saga chapter triggers as lore counters reach N |
 
 The find, hold and type-pooling choices are the batch's own stated readings, not rules.
 

@@ -1008,7 +1008,7 @@ def _chance_condition(rec: tm.Terms, _d: DrawRead) -> tm.Terms:
 #: The granting conditions on the card's own state the owner's ruling of
 #: 2026-12-04 makes a condition for now (a level, a station tier: a Class's
 #: level, a Spacecraft's or Planet's charge counters, a leveler's level
-#: counters; CR 716, 721.2a, 711.2a). ``HasCounters`` is on one card today,
+#: counters; CR 717, 722.2a, 711.2a). ``HasCounters`` is on one card today,
 #: Joraga Treespeaker's "LEVEL 5+" grant: a later grant "as long as it has a
 #: counter" of another kind would be read as a level here, and must be told
 #: apart by the counter then.

@@ -190,7 +190,7 @@ shared tree's blink return (`ConceptNode.returns_to`): Golden Argosy (whose
 "creatures that crewed it" phase reads as every creature, pinned by a retirement
 canary), Planar Guide and Sudden Disappearance. A face reached by transforming is no
 wipe on demand: the read's own decision, since the rules say only that such a back
-face's mana value is its front's (CR 712.8e); Jin-Gitaxias's Great Synthesis. And a
+face's mana value is its front's (CR 712.6d); Jin-Gitaxias's Great Synthesis. And a
 sweep an event fires (Sarkhan's Unsealing's power-7 cast trigger) is never clean.
 Now: Blasphemous Act and Toxic Deluge 0.78, Wrath of God and Damnation 0.76, Final
 Showdown, Spiteful Banditry and Meathook 0.48. Left: Vanquish the Horde reads 0.80,

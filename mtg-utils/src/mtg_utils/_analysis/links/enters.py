@@ -3,7 +3,7 @@ without casting it.
 
 CR 601.2: "To cast a spell is to take it from where it is (usually the hand), put it
 on the stack, and pay its costs": a card moved straight to the battlefield never goes
-on the stack, so it is put, not cast (712.14: "A double-faced card put onto the
+on the stack, so it is put, not cast (712.11: "A double-faced card put onto the
 battlefield from a zone other than the stack enters the battlefield with its front face
 up by default"). CR 110.2a: "If an effect instructs a player to put an object onto the
 battlefield, that object enters the battlefield under that player's control unless the
@@ -449,7 +449,7 @@ class EnterLink:
     targeted: bool = False
     tapped: bool = False
     attacking: bool = False
-    #: Whether it enters transformed (CR 712.14; phase's ``enter_transformed``).
+    #: Whether it enters transformed (CR 712.11; phase's ``enter_transformed``).
     transformed: bool = False
     #: The counters it enters with (phase's kinds), ``()`` for none.
     counters: tuple[str, ...] = ()

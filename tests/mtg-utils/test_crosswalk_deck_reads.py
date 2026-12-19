@@ -547,7 +547,7 @@ def _token_units(name: str):
         ("Chasm Skulker", False),  # its own death (CR 603.6c)
         ("Hangarback Walker", False),  # its own death
         ("Idol of Oblivion", False),  # sacrifice this artifact, a cost
-        ("Fable of the Mirror-Breaker", False),  # a Saga's chapter (CR 714.2b)
+        ("Fable of the Mirror-Breaker", False),  # a Saga's chapter (CR 715.2b)
     ],
 )
 def test_unit_repeats(name, repeats):

@@ -49,7 +49,7 @@ own entering (CR 603.6a) one use on each arrival turn (``A(a)``, ``s_arr`` 1), r
 your OTHER creatures where the card is a creature without haste, since a creature that
 just arrived can't attack (CR 302.6) and an "until end of turn" boost ends in that
 turn's cleanup (CR 514.2); a Saga's chapter one use on its turn (a lore counter a
-turn, CR 714.3c: ``A(a)`` at turn ``a + N - 1``); a step's trigger one use a turn out
+turn, CR 715.3c: ``A(a)`` at turn ``a + N - 1``); a step's trigger one use a turn out
 on your own turns (``s_own`` 1; "each" step read on yours only), but an end step's
 "until end of turn" boost meets no combat (CR 500.1, 514.2: :data:`END_STEP`, unsized);
 any other event the board's stated
@@ -825,7 +825,7 @@ def _by_rule(
     use-turn, half a round each (G223.1): the card's own entering one use on each
     arrival turn, on your other creatures where it can't attack yet (CR 302.6);
     a Saga's chapter ``N`` one use on turn ``a + N - 1`` of each arrival ``a`` (CR
-    714.3c); a step's trigger one use on each own turn out; any other event
+    715.3c); a step's trigger one use on each own turn out; any other event
     ``Board.event_rate`` uses on each own turn out."""
     f = ability_boost_rates()["read"]["half_round"][link.held]
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]

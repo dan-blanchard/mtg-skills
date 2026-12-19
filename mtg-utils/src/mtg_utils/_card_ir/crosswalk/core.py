@@ -171,11 +171,11 @@ EFFECT_CONCEPTS: dict[str, str] = {
     # first-class phase effect node the OLD lossy IR dropped (the live path
     # reached most via a Scryfall-keyword survivor or a kept-word-mirror); the
     # crosswalk reads them STRUCTURALLY off the typed substrate.
-    "BecomeMonarch": "become_monarch",  # monarch_makers (CR 725)
+    "BecomeMonarch": "become_monarch",  # monarch_makers (CR 726)
     "Discover": "discover",  # discover_makers (CR 701.57)
     "VentureIntoDungeon": "venture",  # venture_makers (CR 701.49 / 309)
     "TakeTheInitiative": "venture",  # venture_makers (the Initiative designation)
-    "SetDayNight": "set_daynight",  # daynight_makers (CR 731)
+    "SetDayNight": "set_daynight",  # daynight_makers (CR 732)
     "PhaseOut": "phasing",  # phasing_makers (CR 702.26)
     "PhaseIn": "phasing",
     "Vote": "vote",  # voting_makers (CR 701.38; raw-guarded vs friend-or-foe)
@@ -206,7 +206,7 @@ EFFECT_CONCEPTS: dict[str, str] = {
     # crosswalk reads them off the first-class typed node.
     "AdditionalPhase": "extra_phase",  # extra_combats (phase gates begin/combat)
     "Conjure": "conjure",  # conjure_makers (DD2/DD5 — a real card, not a token)
-    "EndTheTurn": "end_the_turn",  # end_the_turn (CR 724 — Time Stop, Sundial)
+    "EndTheTurn": "end_the_turn",  # end_the_turn (CR 725 — Time Stop, Sundial)
     # NB: ``TakeTheInitiative`` stays mapped to ``venture`` (above) so
     # ``venture_makers`` keeps co-firing; ``initiative_makers`` reads the
     # ``TakeTheInitiative`` _tag distinctly off the same effect node.

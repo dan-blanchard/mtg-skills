@@ -583,7 +583,7 @@ def _plus_one_matters(tree: ConceptTree) -> list[Signal]:
     singletons — no unclosed tail remains.
 
     * **~246 cards — counter_added TRIGGER, kind other than P1P1** (Saga/Plan/
-      hour/M1M1/kindless placement triggers, CR 122.1 vs CR 714.2b) — the
+      hour/M1M1/kindless placement triggers, CR 122.1 vs CR 715.2b) — the
       original bullet-1 class above.
     * **~41 cards — a counter-kind reference whose kind is anything other
       than P1P1** (CR 122.1): a kind-agnostic (``Any``) OR named-non-P1P1

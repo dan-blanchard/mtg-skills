@@ -38,7 +38,7 @@ def test_chandra_exiles_herself_and_returns_transformed():
     # "{T}: Chandra deals 1 damage to target player or planeswalker. If Chandra
     # has dealt 3 or more damage this turn, exile her, then return her to the
     # battlefield transformed under her owner's control." The exile is the card
-    # itself, back at once with its other face up (CR 712.14a), a new object
+    # itself, back at once with its other face up (CR 712.11a), a new object
     # (CR 400.7): a blink as a link fact (G124), under its condition, and no
     # removal; the damage to the target stays.
     exiles = [

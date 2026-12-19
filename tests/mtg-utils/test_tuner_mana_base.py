@@ -60,7 +60,7 @@ def test_a_station_planet_is_not_mana_only():
 
 def test_a_modal_spell_land_is_a_spell_not_a_tapped_land():
     # A creature // land modal double-faced card is cast as its creature or
-    # played as its land (CR 712.11, 712.12): never a tapped land to cut.
+    # played as its land (CR 712.8, 712.9): never a tapped land to cut.
     for name in (
         "Tangled Florahedron // Tangled Vale",
         "Glasspool Mimic // Glasspool Shore",

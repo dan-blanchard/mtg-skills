@@ -88,7 +88,7 @@ No number is typed: the new code's numeric literals are 0 and 1
   the stack, one of which may create a delayed triggered ability." ("Its owner may cast this card
   after the current turn has ended for as long as it remains exiled")
 - 702.146a disturb: "Disturb is an ability found on the front face of some double-faced cards", and
-  712.8c (cast transformed: "the resulting spell will have its back face up and have only the
+  712.6b (cast transformed: "the resulting spell will have its back face up and have only the
   characteristics of its back face. Its mana value is calculated using the mana cost of its front
   face.")
 - 702.27a buyback: "Buyback appears on some instants and sorceries." ("If the buyback cost was paid,
@@ -185,7 +185,7 @@ the removal number is not linear in the arrival table).
 ### Odd offers, as the coordinator decided them (G275, each (a))
 
 Mayhem read nothing (CR 702.187b: a card cast and resolved is not discarded); disturb read
-nothing (CR 712.8c: another object, already read once); repeatable kinds read once; warp as
+nothing (CR 712.6b: another object, already read once); repeatable kinds read once; warp as
 written; the arms as the first cast; the extra costs not priced; a row whose second cast reads
 nothing is Z with `NOTHING_AGAIN`.
 

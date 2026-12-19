@@ -736,7 +736,7 @@ TRIGGER_EVENT_CONDITIONS: Mapping[str, str] = {
     ),
 }
 
-#: The counter a station tier counts (CR 721.2a: "'{N+}[abilities]' means 'As
+#: The counter a station tier counts (CR 722.2a: "'{N+}[abilities]' means 'As
 #: long as this permanent has N or more charge counters on it, it has
 #: [abilities].'"), on a card with station (CR 702.184a).
 STATION_COUNTER = "charge"
@@ -1828,9 +1828,9 @@ def trigger_event(cond: object) -> bool:
 
 def _station_tier(tree: ConceptTree, cond: object) -> object | None:
     """The state a station tier puts its trigger under, where the trigger's
-    own condition is one: CR 721.2a, "'{N+}[abilities]' means 'As long as this
+    own condition is one: CR 722.2a, "'{N+}[abilities]' means 'As long as this
     permanent has N or more charge counters on it, it has [abilities]'", a
-    static ability of the card (CR 721.2) the trigger exists under, not its
+    static ability of the card (CR 722.2) the trigger exists under, not its
     event. phase writes the tier on the trigger as ``EventTime`` over a
     ``HasCounters`` of charge counters with a minimum ("8+ | … Whenever H.M.S.
     Bounty deals combat damage to a player, draw a card" — H.M.S. Bounty,
@@ -3048,7 +3048,7 @@ class _Builder:
             placed = "static"
         tier = _station_tier(self.tree, cond) if ctx.kind == "trigger" else None
         if tier is not None:
-            # the station static the trigger exists under (CR 721.2a)
+            # the station static the trigger exists under (CR 722.2a)
             cond, placed = tier, "granting"
         elif is_trigger and trigger_event(cond):
             placed = None  # the trigger's event, not an intervening "if"

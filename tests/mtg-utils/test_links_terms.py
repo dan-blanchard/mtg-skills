@@ -2870,10 +2870,10 @@ GOLDEN = [
         {},
     ),
     # "Station / 8+ | Flying / Whenever H.M.S. Bounty deals combat damage to a
-    # player, draw a card. …" (H.M.S. Bounty, Unlikely Timeship). CR 721.2a:
+    # player, draw a card. …" (H.M.S. Bounty, Unlikely Timeship). CR 722.2a:
     # "'{N+}[abilities]' means 'As long as this permanent has N or more charge
     # counters on it, it has [abilities].'" The tier is a static ability the
-    # trigger exists under (CR 721.2), a state, not the trigger's event:
+    # trigger exists under (CR 722.2), a state, not the trigger's event:
     # phase writes it on the trigger as ``EventTime(HasCounters)``, and the
     # draw is subject to it, as the condition of what grants it.
     (

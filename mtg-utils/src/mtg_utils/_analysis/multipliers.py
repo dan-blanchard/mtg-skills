@@ -27,7 +27,7 @@ A card multiplies a commander when it:
   commander whose permanents a one-shot delayed trigger sacrifices or exiles at the
   next end step (``crosswalk.end_step_sacrifices``: Saheeli, Radiant Creator's
   copies, Zurgo Stormrender's mobilize). Ending the turn with that trigger on the
-  stack exiles it (CR 724.1b) and it triggers only once (CR 603.7b), so they stay.
+  stack exiles it (CR 725.1b) and it triggers only once (CR 603.7b), so they stay.
 
 A doubler's cause is matched to the commander's trigger by card TYPE, so Panharmonicon
 ("an artifact or creature entering") doesn't count for a landfall commander even
@@ -440,7 +440,7 @@ def _keep_reason(tree: ConceptTree, cmd: Commander) -> Multiplication | None:
     """The card ends the turn at instant speed, again each turn, under a commander
     whose permanents a one-shot delayed trigger sacrifices or exiles at the next
     end step: ended with that trigger on the stack, the turn exiles it (CR
-    724.1b) and it never triggers again (CR 603.7b; Obeka, Brute Chronologist's
+    725.1b) and it never triggers again (CR 603.7b; Obeka, Brute Chronologist's
     ruling) — Sundial of the Infinite under Saheeli, Radiant Creator. The
     commander's trigger comes back every turn, so a one-shot spell (Time Stop)
     keeps one turn's worth and is no multiplier

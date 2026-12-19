@@ -182,7 +182,7 @@ def test_sort_order_artifact_first_then_color() -> None:
 
 def test_a_double_faced_token_sorts_by_its_front_faces_colour() -> None:
     """A double-faced token's record carries its colours per face, none at its
-    top level: it sorts by its front face's (CR 712.8a), not as colorless."""
+    top level: it sorts by its front face's (CR 712.6a), not as colorless."""
     front_blue = {
         **_token("Fictional Dawn", oid="dawn", type_line="Token Creature — Spirit"),
         "card_faces": [

@@ -1379,12 +1379,12 @@ def _card_sweeps(card: dict) -> list[_Sweep]:
     trees = list(signal_trees_for(card, bulk=card))
     walker = "Planeswalker" in (card.get("type_line") or "")
     # A face after the first with no printed mana cost is a transforming card's
-    # back face (only its mana value is the front's, CR 712.8e): the read's own
+    # back face (only its mana value is the front's, CR 712.6d): the read's own
     # decision is that a face reached by transforming is no wipe on demand
     # (Jin-Gitaxias's Great Synthesis behind seven cards in hand, Avacyn, the
     # Purifier, Elesh Norn's Argent Etchings). Dropping every costless
     # later face is intended; a modal or split face prints its own cost and
-    # stays. A back face cast transformed for an alternative cost (CR 712.11a;
+    # stays. A back face cast transformed for an alternative cost (CR 712.8a;
     # disturb, 702.146a) is dropped too; no such face sweeps.
     if _read_by_the_links(card):
         # The board-wipe row's view says which instructions sweep; the read

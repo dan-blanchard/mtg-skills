@@ -497,7 +497,7 @@ SPECS_3: dict[tuple[str, str], SignalSpec] = {
     # The pair of end_the_turn: permanents a one-shot "at the beginning of the next
     # end step" delayed trigger sacrifices or exiles (CR 603.7b — mobilize, encore,
     # Saheeli's and Kiki-Jiki's copies). Ending the turn while that trigger waits on
-    # the stack exiles it (CR 724.1b) and they stay; only an instant-speed ending
+    # the stack exiles it (CR 725.1b) and they stay; only an instant-speed ending
     # can (CR 117.1a / 117.1b — Sundial of the Infinite, Time Stop; never Day's
     # Undoing, a sorcery, CR 307.1).
     ("end_step_sacrifice", "you"): _spec(
