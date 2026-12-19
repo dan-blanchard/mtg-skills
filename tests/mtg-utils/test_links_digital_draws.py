@@ -40,6 +40,7 @@ WITHIN = 0.005
 
 DELIVERED = inputs()["delivered_share"]["value"]
 QUARTER = inputs()["stated"]["filtered_card"]["value"]
+IMPULSE = inputs()["stated"]["impulse_this_turn"]["value"]
 DIGITAL = ("Seek", "Conjure", "DraftFromSpellbook")
 
 
@@ -52,6 +53,17 @@ def _cast(mana_value: float, board, stays: str) -> float:
             mana_value, board.reaches, arrival_class(stays)
         )
         if turn < len(board.reaches)
+    )
+
+
+def _attack_once(mana_value: float, board) -> float:
+    """A creature's attack trigger held to one use: the first attack comes the
+    turn after the cast (a creature cast this turn cannot attack, CR 302.6), so
+    the share cast on turn c that is still out on c + 1 (the board's own
+    presence weights), at the delivered share."""
+    return DELIVERED * sum(
+        dict(weights).get(cast + 1, 0.0)
+        for cast, weights in arrival_profiles(mana_value, board, "creature")
     )
 
 
@@ -203,6 +215,11 @@ def test_another_players_seek_is_none_of_yours():
         "Wildgrove Summoner",
         # "heist target opponent's library": left out by decision 70
         "Grenzo, Crooked Jailer",
+        # "draft a card from ~'s spellbook, then exile it. Until end of turn,
+        # you may play that card": the later put moves the drafted card
+        # (``LastCreated``); known low against the temporary card's reading
+        "Arms Scavenger",
+        "Kayla's Kindling",
     ],
 )
 def test_a_card_put_elsewhere_is_no_card_gained(name):
@@ -212,3 +229,82 @@ def test_a_card_put_elsewhere_is_no_card_gained(name):
     ]
     for board in ALL:
         assert cards_gained(card, board) == 0.0
+
+
+@pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # "This ability triggers only once": one conjure a game, not the broad
+        # cast-trigger rate (1.331 on limited); D x cast(3, creature) = 0.7954
+        ("Sapphire Collector", lambda b: DELIVERED * _cast(3, b, "creature")),
+        # double team conjures one duplicate (DD10.1: then both lose double
+        # team): once, on the first attack the turn after the cast
+        ("Tiefling Outcasts", lambda b: _attack_once(1, b)),
+        ("Amber-Plate Ainok", lambda b: _attack_once(2, b)),
+        ("Champions of Tyr", lambda b: _attack_once(4, b)),
+        # a card conjured or sought and discarded at the next end step: the
+        # stated impulse share of the card gained (0.4139 on limited; a whole
+        # card, 0.8277, is outside)
+        (
+            "Sigardian Evangel",
+            lambda b: IMPULSE * DELIVERED * _cast(2, b, "creature"),
+        ),
+        # "Target player discards all the cards in their hand, then seeks that
+        # many nonland cards": no card gained for you the parse can size
+        ("Chaos Balor", lambda _b: 0.0),
+    ],
+)
+def test_a_digital_gain_the_card_limits(name, hand, board):
+    """A digital gain read once where its own text says once (a trigger that
+    "triggers only once"; double team's conjure, whose row writes the same
+    once-only), as an impulse where the card is discarded at the next end
+    step, and none where the seek's count is a discarded hand's."""
+    assert cards_gained(test_card(name), board) == pytest.approx(
+        hand(board), rel=WITHIN, abs=WITHIN
+    )
+
+
+def test_the_double_team_row_writes_the_once_only_on_its_trigger():
+    """The correction row's trigger carries phase's own once-only form (the
+    one "This ability triggers only once" has), so the link reads it once."""
+    for name in ("Tiefling Outcasts", "Amber-Plate Ainok"):
+        card = test_card(name)
+        (link,) = [lk for lk in card_draw_links(card) if lk.verb == "Conjure"]
+        assert not link.repeatable
+        assert link.delivery == "triggered:attacks"
+
+
+def test_a_seek_after_a_discarded_hand_is_unsized_with_its_word():
+    card = test_card("Chaos Balor")
+    seeks = [lk for lk in card_draw_links(card) if lk.verb == "Seek"]
+    assert seeks
+    assert all(lk.whose == "either" for lk in seeks)
+    assert all(draws.SEEKS_AS_MANY in lk.unpriced for lk in seeks)
+    assert counted_links(card) == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Arius, Flyby Trawler",
+        "Sigardian Evangel",
+        "Killian, Spotlight Chaser",
+        "Mothlight Processionist",
+        "Phyrexian Harvester",
+    ],
+)
+def test_a_card_discarded_at_the_next_end_step_is_a_temporary_one(name):
+    """ "Discard that card at the beginning of the next end step": the cards
+    the instruction put into the hand are kept only until then, the family's
+    own fact for a hand held to the end step (Memory Jar), read at the stated
+    impulse share, so a whole card each is outside."""
+    card = test_card(name)
+    links = [lk for lk in card_draw_links(card) if lk.verb in DIGITAL]
+    assert links
+    assert all(lk.discarded_later for lk in links)
+    for board in ALL:
+        seen: list[str] = []
+        for lk in counted_links(card):
+            link_draws(lk, card, board, note=seen.append)
+        assert "stated/impulse_this_turn" in seen
