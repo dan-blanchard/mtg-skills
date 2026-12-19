@@ -598,6 +598,8 @@ def _inputs(
     rows += _static_rows(unit, out, here)
     if unit.who != _SELF:
         rows += [(bi.MIX, here), (bi.COUNT, MEASURED if _measured(board) else STATED)]
+        if unit.who == _GROUP:
+            rows += bi.narrowed_rows(unit, board)
     if any(t > bp.rated_turns() for t, _w in out):
         rows.append((bi.TAIL, STATED))
     if asked:

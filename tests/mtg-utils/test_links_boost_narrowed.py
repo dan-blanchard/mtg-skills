@@ -11,9 +11,12 @@ limited's share and mix (decision 65)."""
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
 from mtg_utils import testkit
+from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import protection_impact as pi
@@ -64,20 +67,70 @@ def test_a_colour_anthem_reads_the_colours_share_and_its_own_mix(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.038684), (BRAWL, 0.031759), (COMMANDER, 0.038024)]
+    ("board", "hand"), [(LIMITED, 0.025712), (BRAWL, 0.021697), (COMMANDER, 0.024892)]
 )
 def test_a_keyword_grant_to_a_narrowed_group_leaves_out_its_own_creature(board, hand):
     """Kwende, Pride of Femeref (a 2/2 with double strike; "Creatures you control with
     first strike have double strike."): double strike is not first strike (CR 702.4b
     names them apart), so its own creature is not in the group: E[N - 1 | N >= 1] times
-    the first-strike share (0.0066 at own turn 5), double strike's rent on the share
-    of each kind without it (all creatures', stated). Excludes: E[N | N >= 1] s, today's
-    reading (0.058343 / 0.049722 / 0.056551), no without-share (0.038834 / 0.031890 /
-    0.038167), the general mix (0.036753 / 0.030180 / 0.036130)."""
+    the first-strike share (0.0066 at own turn 5). A first striker already assigns combat
+    damage in the first step (CR 702.4b), so the grant adds the second: the DIFFERENCE of
+    double strike's and first strike's rents on the share of each kind without double
+    strike (all creatures', stated). Excludes: the full double-strike rent (0.038684 /
+    0.031759 / 0.038024), E[N | N >= 1] s, today's reading (0.058343 / 0.049722 /
+    0.056551)."""
     got = bi.boosted(testkit.test_card("Kwende, Pride of Femeref"), board)
     assert _between(got.yours, hand)
     part = next(p for p in got.parts if p.value)
     assert (bi.NARROWED_KEYWORD_SHARE, bi.STATED) in part.inputs
+
+
+def test_a_narrowed_group_lists_its_share_and_its_thin_turns_as_inputs():
+    """The narrowed share and the thin-turn reading are inputs of their own (F3): limited's
+    share measured, Brawl's and Commander's carried; Tempered Steel's cell is never thin,
+    Silver-Fur Master's Ninja cell is thin on turn 1 (read 0, stated)."""
+    for board, status in (
+        (LIMITED, bi.MEASURED),
+        (BRAWL, bi.CARRIED),
+        (COMMANDER, bi.CARRIED),
+    ):
+        got = bi.boosted(testkit.test_card("Tempered Steel"), board)
+        part = next(p for p in got.parts if p.value)
+        assert (bi.NARROWED_SHARE, status) in part.inputs
+        assert all(name != bi.THIN_READ_ZERO for name, _s in part.inputs)
+    warg = bi.boosted(testkit.test_card("Silver-Fur Master"), LIMITED)
+    assert any(
+        (bi.THIN_READ_ZERO, bi.STATED) in p.inputs for p in warg.parts if p.value
+    )
+
+
+def test_a_narrowed_group_of_unread_bodies_says_its_size_is_unread():
+    """Blossoming Tortoise ("Land creatures you control get +1/+1."): the land creatures'
+    printed bodies are 99.8% unread (animated lands have none), so the figure is 0 for
+    that reason, not for "no use over a game". Its link, built from Tempered Steel's with
+    the Type:Land narrowing (the snapshot has no Tortoise)."""
+    card = testkit.test_card("Tempered Steel")
+    (link,) = [lk for lk in bo.card_boost_links(card) if lk.who == "group"]
+    land = dataclasses.replace(link, narrowed=("Type:Land",), power=1, toughness=1)
+    part = bi.link_boosted(land, card, LIMITED)
+    assert part.value == 0
+    assert part.word == bi.UNREAD_GROUP
+    assert bi.UNREAD_GROUP in bi.ALL_WORDS
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL, COMMANDER])
+def test_henrika_keeps_the_no_cell_word(board):
+    """Henrika, Infernal Seer ("flying, deathtouch, and/or lifelink") is typed by the tree
+    as flying AND deathtouch, lifelink dropped: the re-cut leaves that narrowing out, so
+    the number reads 0 with the no-cell word, never the cell of creatures with both
+    keywords (backlog: correct the parse in the correction layer)."""
+    got = ab.ability_boosts(
+        testkit.test_card("Henrika Domnathi // Henrika, Infernal Seer"), board
+    )
+    assert got.yours == 0
+    assert bi.NO_CELL in got.words
+    names = bi.boost_inputs()["names"]
+    assert "WithKeyword:Deathtouch & WithKeyword:Flying" not in names
 
 
 @pytest.mark.parametrize(

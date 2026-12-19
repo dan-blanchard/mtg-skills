@@ -210,6 +210,8 @@ KEYWORD_SHARE = "your creatures' printed-keyword shares by kind"
 NARROWED_KEYWORD_SHARE = (
     "a narrowed group's printed-keyword shares: all your creatures' by kind"
 )
+NARROWED_SHARE = "your creatures' share of the narrowed kind (the average deck's)"
+THIN_READ_ZERO = "a thin early turn of the narrowed kind read 0"
 CAUTIOUS = "a keyword rent's turns with no rate offered, read at the cautious end"
 KEYWORD_STOCKS = "the keyword stocks"
 ON_AVERAGE = "the creature it is attached to read as your average creature (ruling 10)"
@@ -234,6 +236,9 @@ ARRIVING = "each creature of yours entering with counters: your arrivals unread"
 NARROWED_PICK = "a narrowed pick: the mix has no board-weighted cell for it"
 NO_CELL = "a narrowing the mix has no cell for"
 THIN = "a narrowed group: thin"
+UNREAD_GROUP = (
+    "a narrowed group whose size is unread (its creatures' printed bodies are not read)"
+)
 CONDITIONAL = "a conditional placement: its condition unread"
 UNREAD_BODY = "an unread body (0/0, */* or none): the body family's unread kind"
 NO_CREATURE = "no creature body of its own (a counter on a noncreature)"
@@ -283,6 +288,7 @@ WORDS: tuple[str, ...] = (
     NARROWED_PICK,
     NO_CELL,
     THIN,
+    UNREAD_GROUP,
     CONDITIONAL,
     UNREAD_BODY,
     NO_CREATURE,
@@ -325,6 +331,8 @@ _NEITHER = "neither"
 #: A link's narrowing tokens joined into its cell's name (``boost_inputs.json``
 #: ``names``; one token is the token itself): every token holds (an ``And``).
 _AND = " & "
+#: A narrowing token that requires a printed keyword.
+_WITH_KEYWORD = "WithKeyword:"
 #: The cells re-cut for printed narrowings (slice B7a): the group whose own
 #: creature counts itself where its own printed face passes the filter.
 _PRINTED = "printed"
@@ -442,6 +450,34 @@ def _keyword_stock(column: str, _kind: str, turn: int) -> float:
     return bp.keyword_stock(SIDE, column, turn)
 
 
+def _less(
+    keyword: Callable[[str, str, int], float],
+    held: Mapping[str, str],
+    column: str,
+    kind: str,
+    turn: int,
+) -> float:
+    """A granted keyword's rent less the rent of the one the group holds."""
+    return keyword(column, kind, turn) - (
+        keyword(held[column], kind, turn) if column in held else 0
+    )
+
+
+def _held_columns(link: BoostLink) -> dict[str, str]:
+    """The granted columns whose lesser keyword the narrowing requires (double
+    strike to creatures with first strike, CR 702.4b)."""
+    required = {
+        token.removeprefix(_WITH_KEYWORD).lower()
+        for token in link.narrowed
+        if token.startswith(_WITH_KEYWORD)
+    }
+    return {
+        bp.KEYWORD_COLUMNS[k]: bp.KEYWORD_COLUMNS[bp.INCLUDES[k]]
+        for k in folded_keywords(link)
+        if bp.INCLUDES.get(k) in required
+    }
+
+
 def cell_gain(
     cell: Mapping[str, Any],
     turn: int,
@@ -452,6 +488,7 @@ def cell_gain(
     columns: tuple[str, ...] = (),
     without: Mapping[str, Mapping[str, float | None]] | None = None,
     keyword: Callable[[str, str, int], float] = _keyword_rent,
+    held: Mapping[str, str] | None = None,
 ) -> float:
     """The average creature of a mix cell, boosted: ``sum_{s,f} MIX(s,f)``
     times ``worth(kind after) - worth(kind before)`` (a counter's stocks, an
@@ -461,7 +498,10 @@ def cell_gain(
     (the design's 2.4; CR 702.19g and kin: a creature that prints it gains
     nothing). The kind after: P+T ``s + gain``, a flying grant to a flier by
     band. A reach creature (its size
-    unread) gains its keyword columns only; an unread one nothing."""
+    unread) gains its keyword columns only; an unread one nothing. ``held``: a
+    granted column the group's creatures already hold the lesser keyword of
+    (:data:`body_presence.INCLUDES`) gains the difference of the two rents."""
+    held = held or {}
     total = 0.0
     for fly in (_FLYING, _NEITHER):
         for key, share in cell[fly].items():
@@ -473,12 +513,12 @@ def cell_gain(
             step = worth(after, turn) - worth(before, turn)
             for column in columns:
                 kept = cast("Mapping", without)[column][before] or 0
-                step += kept * keyword(column, after, turn)
+                step += kept * _less(keyword, held, column, after, turn)
             total += float(share) * step
     if columns and cell[_REACH]:
         total += float(cell[_REACH]) * sum(
             (cast("Mapping", without)[column][_REACH] or 0)
-            * keyword(column, _REACH, turn)
+            * _less(keyword, held, column, _REACH, turn)
             for column in columns
         )
     return total
@@ -517,6 +557,35 @@ def _narrow_cells(link: BoostLink) -> tuple[Mapping[str, Any] | None, str]:
     if thin and max(thin) > inputs["thin_zero_through"]:
         return None, THIN
     return cells, ""
+
+
+def _mostly_unread(link: BoostLink) -> bool:
+    """Whether a narrowed group's mix is mostly bodies the mix could not read
+    (animated lands: no printed power and toughness) on every turn it has."""
+    cells, _word = _narrow_cells(link)
+    if cells is None:
+        return False
+    mixes = [cell["mix"] for cell in cells.values() if cell]
+    return bool(mixes) and all(
+        mix["unread"]
+        > mix[_REACH] + sum(mix[_FLYING].values()) + sum(mix[_NEITHER].values())
+        for mix in mixes
+    )
+
+
+def narrowed_rows(link: BoostLink, board: Board) -> list[tuple[str, str]]:
+    """The inputs a narrowed group's cell adds: the share of your creatures of
+    the narrowed kind (limited's own where the board measured it, carried
+    elsewhere) and, where the cell is thin on early turns, those turns read 0
+    (stated, G256)."""
+    cells, _word = _narrow_cells(link)
+    if cells is None:
+        return []
+    here = MEASURED if _measured(board) else CARRIED
+    rows = [(NARROWED_SHARE, here)]
+    if any(cell is None for cell in cells.values()):
+        rows.append((THIN_READ_ZERO, STATED))
+    return rows
 
 
 def _counts_itself(link: BoostLink, card: dict) -> bool | None:
@@ -913,6 +982,7 @@ def _anthem(
                 to_kind=to_kind,
                 columns=columns,
                 without=boost_inputs()["kw"][_turn_key(turn)],
+                held=_held_columns(link),
             )
         )
     return total
@@ -1118,6 +1188,8 @@ def _inputs(
         rows.append((TAIL, STATED))
     if kind in (ANOTHER, GROUP, ANTHEM, AURA, EQUIPMENT):
         rows += [(MIX, here), (COUNT, MEASURED if _measured(board) else STATED)]
+        if kind not in (AURA, EQUIPMENT):
+            rows += narrowed_rows(link, board)
     if kind == ITSELF and not once:
         rows.append((INDEPENDENT, STATED))
     rows += [
@@ -1219,6 +1291,8 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
         marks.append(PAST_TOP)
     if not value:
         word = NO_CROSSING if events else NO_USE
+        if not events and link.narrowed and _mostly_unread(link):
+            word = UNREAD_GROUP
         return Part(kind, link.unit, link.ability, events=events, word=word)
     return Part(
         kind,

@@ -750,6 +750,7 @@ def _grant(links: Sequence[ProtectionLink], card: dict, board: Board) -> _Grant:
                 n, cell = group_reach(b, card, board, turn)
                 rows.append((turn, w * n * _goes_on(board, turn), cell, 0.0))
             marks += [CREATURES_ONLY, GROUP_REDIRECT]
+            inputs += bi.narrowed_rows(b, board)
         yours, split, redirected, stops, second = _first_order(links, rows)
         inputs += [
             (bi.COUNT, count),

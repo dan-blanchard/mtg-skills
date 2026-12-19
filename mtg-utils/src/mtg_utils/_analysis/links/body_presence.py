@@ -113,6 +113,11 @@ KEYWORD_COLUMNS: dict[str, str] = {
 }
 _DOUBLE_STRIKE = "doublestrike"
 _FIRST_STRIKE = "firststrike"
+#: A keyword that holds another's whole effect (folded names): double strike
+#: assigns combat damage in the first combat damage step as first strike does
+#: and again in the second (CR 702.4b), so a creature that prints the second
+#: gains from the first only the difference.
+INCLUDES: dict[str, str] = {_DOUBLE_STRIKE: _FIRST_STRIKE}
 _DEFENDER = "defender"
 #: Haste's measured column is not read (the owner's decision 1 of 2026-12-15:
 #: haste is the arrival-turn attack, :func:`arrival_attack`, body slice 4).
