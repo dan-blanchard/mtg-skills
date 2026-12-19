@@ -1,0 +1,177 @@
+## Amendment, 2026-12-19: the quick pass: second casts
+
+A card cast again from a graveyard or exile is its own part: the card's own numbers again at the
+second cast's cost, from the turn after the first (the owner's decision 83, QUICK PASS). The
+first cast stays as G70 and G71 read it. One generic wrapper over the registry: the board's
+arrival is moved (`impact.Again`, `impact.cast_again(board, cost)`), every family's read is taken
+on that board, and each figure not 0 is a part of the new card family "second cast", status
+QUICK PASS. Read by nothing the tuner uses (the registry and the readout only); NOT SCORED.
+
+### The owner's decisions it builds
+
+83 (this); 13 and 14 (own timing, carried worth); 25 (a number's status is its worst input);
+74, 75 and 88 (the quick pass; the coordinator's (a)s); G258 and G265 (the QUICK status); G263;
+G275 (mayhem and disturb read nothing).
+
+### The unit and the formula
+
+Sized: a card one of whose FACES prints, as phase names it in `ConceptTree.card_keywords`
+(folded by `reads.normalised_keyword_name`), flashback, escape, harmonize, jump-start, retrace,
+warp, buyback, rebound or paradigm (the first such keyword in the faces' order): every family's
+figure for the card read again on the board of its second cast (`impact.cast_again`), each
+figure not 0 its own part of the card family "second cast", status QUICK PASS.
+Unsized, 0 with a word (all three boards): `cast_turn.MAYHEM`, `cast_turn.DISTURB`,
+`families.NOTHING_AGAIN` ("no family's number reads the card"), `cast_turn.NO_COST` (the
+keyword's cost row is missing from `card_alt_costs`).
+
+Notation: a card of mana value m (`impact.printed_value`), its second cast's mana value c
+(below), a board B with arrival A (`Board.arrival`) and reaches R. A gives, for the card's class,
+own turns t with share s_t among the games that reach t (`A.turns(m, R, cls)`).
+
+    the second cast's turn   u(t) = max(t + 1, A.first(c))          (A.first(c) = max(1, ceil(c)))
+    the second cast's shares  s'_u = sum of s_t over the t with u(t) = u, for u < len(R), R[u] > 0
+    Again.first(m)            = max(A.first(m) + 1, A.first(c))
+    Again.sweep_turn(f, d)    = A.sweep_turn(max(f + 1, A.first(c)), d)
+    B' = cast_again(B, c)     = B with arrival Again(first_cast=A, cost=c, rows=A.rows)
+    for each family F with a card-level read (FAMILIES' `read`, and the creature body's
+    `_presence_read`):  part "second cast (<kind>): <F's label>: <F's part>" = F.read(card, B', deck)
+    figure by figure, kept where not 0, in F's own unit; status QUICK (an INFO part keeps its own).
+
+So a figure on B' is per seen copy, holds the first cast's chance (the second is conditional on
+it: a share s'_u is the first cast's share, the games that reach u counted by the family as on
+B), and counts the game's turns left from u. The parts are never added to the first cast's
+figure or to each other. A body's presence is limited's total on every board
+(`body_presence.read_on`, "carried total"): on a second cast's board it carries LIMITED's second
+cast (`read_on` returns `cast_again(measured_board(), c)` when `board.arrival` is an `Again`).
+
+The second cast's mana value c, by kind (`cast_turn.SECOND_CAST_COSTS`; the cost text is
+`ConceptTree.card_alt_costs`, rendered from phase's typed cost by `cost_text.keyword_alt_costs`,
+its mana symbols summed by `cast_turn._cost_value` as `miracle_cost` does, X as nothing):
+
+| kind | c | what else it asks (NOT priced, disclosed) |
+|---|---|---|
+| flashback, escape, harmonize | the keyword's own cost | escape: cards exiled; flashback: life or a sacrifice where printed; harmonize: up to one creature tapped (lowers the cost: read at full) |
+| jump-start, retrace | m | a card discarded; a land card discarded |
+| warp | m (cast from exile after the warped turn) | none |
+| buyback | m + the buyback cost (the first cast must pay buyback for the card to return) | none |
+| rebound, paradigm | 0 | rebound: only if cast from your hand (the counted cast is) |
+| mayhem, disturb | read as nothing, with the word | G275 |
+
+| input | what | function | file / key | status L / B / C |
+|---|---|---|---|---|
+| s_t | the first cast's arrival | `Board.arrival.turns` | `data/arrival.json` | as the family reads it |
+| c | the second cast's mana value | `cast_turn.second_cast` | the tree's `card_alt_costs` | read |
+| u(t) | the turn after, or the cost's | `impact.Again` | none | STATED (decision 83) |
+| F's figure | the family's own inputs | F.read | F's own | F's own statuses, the part QUICK |
+
+No number is typed: the new code's numeric literals are 0 and 1
+(`test_the_code_holds_no_input_number_of_its_own`).
+
+### The rules (from rules-lookup)
+
+- 702.34a flashback: "Flashback appears on some instants and sorceries."
+- 702.138a escape: "Escape represents a static ability that functions while the card with escape is in a
+  player's graveyard."
+- 702.133a jump-start: "Jump-start appears on some instants and sorceries."
+- 702.81a retrace: "Retrace is a static ability that functions while the card with retrace is in a
+  player's graveyard."
+- 702.180a harmonize: "Harmonize represents three static abilities: ..."
+- 702.187a/b mayhem: "Mayhem is a static ability that functions while the card with mayhem is in a
+  player's graveyard." / "'Mayhem [cost]' means 'As long as you discarded this card this turn,
+  you may cast it from your graveyard by paying [cost] rather than paying its mana cost.'"
+- 702.88a rebound: "Rebound appears on some instants and sorceries." (its meaning: "If this spell
+  was cast from your hand, ... at the beginning of your next upkeep, you may cast this card from
+  exile without paying its mana cost")
+- 702.192a paradigm: "Paradigm represents two spell abilities, one of which creates a delayed
+  triggered ability."
+- 702.185a warp: "Warp represents two static abilities that function while the card with warp is on
+  the stack, one of which may create a delayed triggered ability." ("Its owner may cast this card
+  after the current turn has ended for as long as it remains exiled")
+- 702.146a disturb: "Disturb is an ability found on the front face of some double-faced cards", and
+  712.8c (cast transformed: "the resulting spell will have its back face up and have only the
+  characteristics of its back face. Its mana value is calculated using the mana cost of its front
+  face.")
+- 702.27a buyback: "Buyback appears on some instants and sorceries." ("If the buyback cost was paid,
+  put this spell into its owner's hand")
+- 118.9 alternative costs (left out).
+
+The full outputs are in the plan's `rules.txt`.
+
+### Built from the shared reads, extended, never cloned
+
+The board's arrival (every read of a cast turn goes through it: `Again` is an `Arrival`);
+`card_alt_costs` as `miracle_cost` reads it; `body_presence.read_on`.
+
+### The registry and the coverage words
+
+The card family "second cast" (`families._second_cast` its row: face, keyword, value, status, word;
+`_second_cast_read` the parts); `ability_classes._second_cast_keyword`; the words `MAYHEM`,
+`DISTURB`, `NOTHING_AGAIN`, `NO_COST`.
+
+### The census
+
+PREDICTED on the planner's scratch copy of f49e93e5a + batch 0: only "second cast" moves, 201
+cards on each board (158 with a part: flashback 83, warp 26, escape 18, harmonize 9, jump-start 7,
+paradigm 5, rebound 5, retrace 3, buyback 2; 43 read as nothing: no family 24, disturb 11, mayhem
+8). MEASURED on main `2cbd42dc2` (mill merged since): brawl 350 cells, commander 350, limited 356,
+201 cards each, no other family moves; 159 cards with a part (flashback 84), 42 read as nothing
+(no family 23): three cards (Random Encounter, Inspiration from Beyond, Wreck and Rebuild) gain
+a "mill: yours" part from the mill family that merged after the plan. Coverage, PREDICTED (the
+gate confirms): nonland covered 5,284 (54.278%) -> about 5,407 (55.377%), +123 cards, +1.099
+points of nonland play weight; lands 490 unchanged; none lost.
+
+### The hand examples
+
+`hand.py` (never the new code); FIRST is the family's own first-cast figure, SECOND the hand
+value (the code equals it to six places, but for Sever the Bloodline on limited and Brawl, where
+the removal number is not linear in the arrival table).
+
+| card (boards L/B/C) | part | FIRST | SECOND |
+|---|---|---|---|
+| Think Twice | draw yours | 0.743 / 0.583 / 0.650 | 0.644899 / 0.499803 / 0.588499 |
+| Faithless Looting | draw yours | 0.371 / 0.308 / 0.345 | 0.320919 / 0.263359 / 0.311863 |
+| Sever the Bloodline | removal theirs | 0.684 / 0.474 / 0.878 | 0.534422 / 0.348475 / 0.763188 |
+| Chemister's Insight | draw yours | 1.402 / 0.994 / 1.169 | 1.170649 / 0.822043 / 1.040555 |
+| Woe Strider | presence (all three) | 10.280 | 8.056380 |
+| Ephemerate | blinks | 0.781 / 0.648 / 0.727 | 0.675654 / 0.554494 / 0.656583 |
+| Whispers of the Muse | draw yours | 0.742 / 0.616 / 0.691 | 0.627912 / 0.492601 / 0.619830 |
+| Haliya, Guided by Light | presence (all three) | 10.280 | 8.412211 |
+
+### BEFORE ANYTHING READS THIS NUMBER
+
+1. HIGH: graveyard hate, the mana spent elsewhere that turn, and the game ending are not read: a
+   second cast is taken on the first turn its cost allows after the first.
+2. HIGH for a permanent (escape, warp): its card must leave the battlefield before an escape; the
+   turn after its cast is read. Warp's counted first cast stands for the warped one, whose stay
+   is a single turn in truth: the second full stay is above the card's worth.
+3. LOW: escape, retrace, buyback and paradigm can repeat: ONE second cast is read (paradigm copies
+   each turn for the rest of the game).
+4. LOW: harmonize's cost is read in full (a tapped creature lowers it).
+5. NOT PRICED: the extra a second cast gives up (escape's exiled cards, jump-start's discarded
+   card, retrace's land, flashback's life or sacrifice where printed).
+6. THE SAME ARMS AS THE FIRST: "unless it escaped" (Uro, Kroxa, Phlage: the escaped titan's stay
+   is unread and its sacrifice read again) and "if this spell was cast from a graveyard" (Plunder
+   the Trollshaws, Secrets of the Key, Twinned Vision, Increasing Devotion, Ruthless Negotiation)
+   are read on the second cast as G70 and G71 read the first.
+7. The removal number is not linear in the arrival table on limited and Brawl (about 1%).
+8. Six cards' keyword is a unit phase built (Constant Mists, Fantastic Elasticity, Galvanic
+   Iteration, Rite of Harmony, Surge of Acclaim, Wreck and Rebuild): their part is in the
+   readout, their row's class is the unit's own.
+9. Double counting: a disturb card's back face is already read in its own figures (once, "it
+   transforms first": Luminous Phantom's life trigger 0.95 on limited): hence G275. A flashback's
+   printed life payment is read today by the life family as the card's own, on the first cast
+   (Deep Analysis -2.21 life on limited), and again on the second. The graveyard family reads no
+   second cast as a card moved (no link on the keyword), and the cost family no flashback as mana
+   saved: no unit keeps a second cast twice.
+
+### Odd offers, as the coordinator decided them (G275, each (a))
+
+Mayhem read nothing (CR 702.187b: a card cast and resolved is not discarded); disturb read
+nothing (CR 712.8c: another object, already read once); repeatable kinds read once; warp as
+written; the arms as the first cast; the extra costs not priced; a row whose second cast reads
+nothing is Z with `NOTHING_AGAIN`.
+
+### Left out
+
+Alternative costs (CR 118.9), Foretell, Dash, another card given flashback (Snapcaster Mage), the
+extra costs of a second cast, the repeats.

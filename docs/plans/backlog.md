@@ -6,6 +6,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The second casts' follow-ups** (2026-12-19; ADR-0070's amendment "the quick pass: second casts").
+  (1) The second cast's extra costs (exiled cards, a discard, a land, life) are not priced. (2)
+  Repeatable second casts (escape, retrace, buyback, paradigm) are read once. (3) "Gives another
+  card flashback" (Snapcaster Mage, Flashback, Stingcaster Mage, Sphinx of Forgotten Lore: 12
+  cards). (4) Alternative costs, Foretell, Dash: the A3 batch's other rows. (5) A disturb's back
+  face read on its own second cast (needs a per-face read; today read once in the card's
+  figures). (6) A flashback's life payment is read as the card's own on the first cast (life
+  family). (7) The "if cast from a graveyard" and "unless it escaped" arms on the second cast.
+  (8) The row's INFO filter in `families._second_cast` has no card to test it.
 - **The mill events' follow-ups** (2026-12-18; ADR-0070's amendment "the mill events"). (1) A
   mill's WORTH (M3): your mill as graveyard fill for your readers, their mill as a deck-out
   clock; a measurement plan checked first. (2) X, counted amounts, half a library and

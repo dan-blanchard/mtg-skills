@@ -136,6 +136,11 @@ Shared machinery (each the ONE place):
   `boost_impact.link_boosted`, `ability_boost_impact.link_ability_boost`,
   `protection_impact.link_protected` (`_quick_read`, `_quick_grants`), `mana_use.link_used`; tests
   `tests/mtg-utils/test_links_quick_pass.py`.
+- The second casts (decision 83): `families._second_cast_read` (families.py:1565; every family's read
+  again on `impact.cast_again`'s board (impact.py:862): `impact.Again` :819), the row
+  `families._second_cast` :1599, the keyword rule `ability_classes._second_cast_keyword` :874, the
+  kinds and costs `cast_turn.second_cast` :342; a body's second stay through
+  `body_presence.read_on`.
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
