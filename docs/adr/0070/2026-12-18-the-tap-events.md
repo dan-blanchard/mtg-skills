@@ -255,5 +255,11 @@ taps and arrivals; granted taps; the three parse gaps (backlog); Turnabout and T
     wins would drop the condition value (backlog).
 26. A tap at sorcery speed counts as any other, though it cannot stop an attack: a matter of the
     event's worth (backlog (4)).
+27. THE NEW LINKS MOVE FOUR CARDS' BOOST READING (the whole pool; the gate's family values): a
+    one-turn boost in an ability that now also holds a tap link reads "beside another family's
+    effect" (the ability boosts' rule: its use rate was measured on abilities with no other
+    family's effect). Avizoa (not played) LOSES its boost figure (0.828 on limited): the untap step
+    its ability skips is a link of this family now, unsized. Earthlore, Veteran's Voice and
+    Strategic Intervention (the one played card of the four; unsized before and after) change word.
 
 ### Merged (DATE)
