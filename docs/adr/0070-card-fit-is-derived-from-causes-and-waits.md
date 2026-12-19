@@ -332,6 +332,11 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-19: [the quick pass: cast locks](0070/2026-12-19-the-quick-pass-cast-locks.md)
 - 2026-12-19: [the quick pass: the generic events family](0070/2026-12-19-the-quick-pass-the-generic-events-family.md)
 - 2026-12-19: [the quick pass: narrowed and returning counters](0070/2026-12-19-the-quick-pass-narrowed-and-returning-counters.md)
+- 2026-12-19: [the quick pass: a card's own cost cut](0070/2026-12-19-the-quick-pass-a-cards-own-cost-cut.md)
+- 2026-12-19: [the quick pass: one-shot mana and sweeps](0070/2026-12-19-the-quick-pass-one-shot-mana-and-sweeps.md)
+- 2026-12-19: [the quick pass: prowess and the counter verbs](0070/2026-12-19-the-quick-pass-prowess-and-counter-verbs.md)
+- 2026-12-19: [the quick pass: locked and blanked creatures](0070/2026-12-19-the-quick-pass-locked-and-blanked-creatures.md)
+- 2026-12-19: [the quick pass: counted boosts (the counts the board carries)](0070/2026-12-19-the-quick-pass-counted-boosts.md)
 
 ## Consequences
 
