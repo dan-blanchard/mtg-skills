@@ -174,6 +174,11 @@ ANOTHER = "another"
 GROUP = "group"
 ITSELF = "itself"
 ENTERS = "enters with"
+#: A static of the card's own on its own creature body (the quick pass, batch Q3):
+#: its P/T and keywords held while the card stays, the anthem's rents on its body.
+ON_ITSELF = "a static on itself"
+#: A replacement that puts counters on each creature of yours as it enters (Q3).
+ARRIVING_KIND = "your arrivals"
 #: A static of yours on a group (slice B2: an anthem, a lasting keyword grant, or
 #: both on one link), while its source stays (CR 604.2, 611.3a).
 ANTHEM = "anthem"
@@ -258,6 +263,25 @@ SPENT = (
 )
 CONDITIONAL_STATIC = "a conditional static: its condition unread"
 LOWERS = "lowers creatures yours among them: read by nothing yet"
+#: The quick pass's batch Q3 (``data/quick_pass.json`` row Q3.1 reads it): a static
+#: of the card's own on its own body as long as a typed condition holds.
+CONDITIONAL_SELF = "a conditional static on itself: its condition unread"
+#: A keyword counter put on the card's own body again and again: a second
+#: instance of a keyword adds nothing (CR 702.9c for flying), the first's turn
+#: is unread.
+REPEATED_KEYWORD = (
+    "a keyword counter put on itself again and again: the first one's turn unread"
+)
+#: A haste a static gives the card itself under a condition (the quick pass, batch
+#: Q3, G313.4): haste is worth something only on the arrival turn, and the one
+#: condition value is not the chance the condition holds on that one turn.
+CONDITIONAL_HASTE = "the condition must hold on the turn it arrives: unread"
+#: A keyword counter in an ability that also makes the creature lose all abilities:
+#: what it takes away is unread, and its target is often an opponent's creature.
+LOSES_ABILITIES = "a counter beside a loss of all abilities: what it takes away unread"
+#: An optional counter a creature may enter with (riot: CR 702.136a, the counter
+#: or haste): the arm taken is unread.
+CHOSEN_ARM = "a counter or haste as it enters (riot): the arm taken unread"
 HASTE_GRANT = (
     "a haste grant: the arrival attack of your arriving creatures, their power and"
     " kind unmeasured"
@@ -306,6 +330,11 @@ WORDS: tuple[str, ...] = (
     SPENT,
     CONDITIONAL_STATIC,
     LOWERS,
+    CONDITIONAL_SELF,
+    REPEATED_KEYWORD,
+    CHOSEN_ARM,
+    CONDITIONAL_HASTE,
+    LOSES_ABILITIES,
     HASTE_GRANT,
     REACH_GRANT,
     NO_COLUMN,
@@ -325,6 +354,8 @@ REACH_SHARE = "a reach or unread creature in the mix gains nothing"
 ANTHEM_THEIRS = "theirs: the same static on an opponent's creatures read by nothing yet"
 UNREAD_PROTECTION = "a protection keyword it grants: the protection slice's (unread)"
 UNREAD_HASTE = "haste it grants: the arrival attack (unread)"
+OWN_HASTE = "haste on its own body: the arrival attack, in an opponent's life points"
+ARRIVALS_READ = "your creature arrivals a turn (Board.arrivals)"
 UNREAD_NO_COLUMN = "a keyword it grants with no measured column (unread)"
 EQUIP_MIRROR = "the equip's: its statics' worth, counted once on them"
 EQUIP_ASKED = "its equips' mana that had a use beside, never added"
@@ -381,6 +412,9 @@ class Part:
     marks: tuple[str, ...] = ()
     word: str = ""
     asked: float = 0.0
+    #: The arrival-turn attack a haste on its own body adds (Q3), in ONE
+    #: opponent's life points (``body_presence.ArrivalAttack``), never added.
+    life: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -400,6 +434,9 @@ class Boosted:
     status: str
     unit: str = UNIT
     asked: float = 0.0
+    #: The arrival-turn attack of a haste on its own body (Q3), in one opponent's
+    #: life points, beside the points and never added to them.
+    life: float = 0.0
 
 
 # ── the reads of the inputs ─────────────────────────────────────────────────────
@@ -643,6 +680,8 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         return _attached_word(link, card)
     if link.held == STATIC and link.who == GROUP:
         return _anthem_word(link)
+    if link.held == STATIC and link.who == "self":
+        return _itself_word(link, card)
     if link.held != COUNTER:
         return link_word(link)
     word = ""
@@ -657,8 +696,10 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         word = COUNTED_WORD
     elif link.side == "theirs" or (link.power or 0) < 0 or (link.toughness or 0) < 0:
         word = SHRINK
-    elif link.keywords or gain <= 0:
-        word = KEYWORD_COUNTER
+    elif (link.keywords or gain <= 0) and (
+        kw_word := _keyword_counter_word(link, card)
+    ):
+        word = kw_word
     elif link.granted or link.delivery.startswith("granted"):
         word = GRANTED
     elif link.who == "bearer":
@@ -666,7 +707,7 @@ def unsized_word(link: BoostLink, card: dict) -> str:
     elif link.who == "unknown" or not link.who:
         word = WHOM_UNREAD
     elif link.enters_with and link.who != "self":
-        word = ARRIVING
+        word = _arriving_word(link)
     elif link.conditional:
         word = CONDITIONAL
     elif link.who == "one" and link.narrowed:
@@ -675,10 +716,94 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         word = _narrow_cells(link)[1]
     elif link.who == "self":
         count = cast("int", link.count)
-        word = _body_word(
-            card_body(card), (link.power or 0) * count, (link.toughness or 0) * count
+        word = (
+            _body_word(
+                card_body(card),
+                (link.power or 0) * count,
+                (link.toughness or 0) * count,
+            )
+            if gain > 0
+            else ""
         ) or (SPENT if link.spends_own_counters else "")
     return word
+
+
+def _own_sizable(link: BoostLink) -> bool:
+    """Whether a link changes something the numbers read on a creature body: a
+    P/T gain, a measured keyword column, the flying kind, or haste (the arrival
+    attack)."""
+    kws = folded_keywords(link)
+    return (
+        (link.power or 0) + (link.toughness or 0) > 0
+        or bool(bp.columns_of(kws))
+        or bool(_to_kind(link))
+        or bp.HASTE in kws
+    )
+
+
+def _itself_word(link: BoostLink, card: dict) -> str:
+    """Why a static of the card's own on its own body reads 0 (the quick pass,
+    batch Q3), ``""`` where the number sizes it: a fixed raise of a creature
+    body the presence reads, on a measured column, the flying kind or haste;
+    under a typed condition :data:`CONDITIONAL_SELF` (the table's row Q3.1
+    reads it). Every other keeps the family's word by kind (a counted raise:
+    decision 81's, a later batch's; a station tier's or other noncreature
+    body; a keyword with no column)."""
+    word = link_word(link)
+    body = card_body(card)
+    if (
+        link.amount not in ("fixed", "")
+        or link.power is None
+        or link.toughness is None
+        or _lowers(link)
+        or link.token_unread
+        or link.side != "yours"
+        or not _own_sizable(link)
+        or not body.creature
+        or bp.kind_of(body) is None
+    ):
+        return word
+    return CONDITIONAL_SELF if link.conditional else ""
+
+
+def _keyword_counter_word(link: BoostLink, card: dict) -> str:
+    """Why a keyword counter (CR 122.1b: the object gains that keyword) reads 0
+    (the quick pass, batch Q3), ``""`` where the number sizes it: on a measured
+    column or the flying kind, on the card's own creature body (placed once) or
+    on a creature of yours; a protective one is the protection slice's."""
+    kws = folded_keywords(link)
+    if not kws or _lowers(link):
+        return KEYWORD_COUNTER
+    if kws <= PROTECTIVE_KEYWORDS:
+        return PROTECTION_WORD
+    if not (bp.columns_of(kws) or _to_kind(link)):
+        return REACH_GRANT if _REACH in kws else NO_COLUMN
+    if link.loses_abilities:
+        return LOSES_ABILITIES
+    if link.who == "self":
+        body = card_body(card)
+        if not body.creature:
+            return NO_CREATURE
+        if bp.kind_of(body) is None:
+            return UNREAD_BODY
+        if link.repeatable and not link.enters_with:
+            return REPEATED_KEYWORD
+    return ""
+
+
+def _arriving_word(link: BoostLink) -> str:
+    """Why counters each creature of yours enters with read 0 (the quick pass,
+    batch Q3), ``""`` where the number sizes them: an optional one (riot's
+    counter or haste, CR 702.136a), a narrowing the mix has no cell for, a
+    condition (batch Q1's row reads it)."""
+    if link.optional:
+        return CHOSEN_ARM
+    if link.keywords or link.granted:
+        return ARRIVING
+    word = _narrow_cells(link)[1]
+    if word:
+        return word
+    return CONDITIONAL if link.conditional else ""
 
 
 # ── the four kinds ──────────────────────────────────────────────────────────────
@@ -689,8 +814,12 @@ def _kind_of_link(link: BoostLink, card: dict) -> str:
         return _attached_kind(card)
     if link.held == STATIC and link.who == GROUP:
         return ANTHEM
+    if link.held == STATIC and link.who == "self":
+        return ON_ITSELF
     if link.who == "self":
         return ENTERS if link.enters_with else ITSELF
+    if link.enters_with and link.held == COUNTER:
+        return ARRIVING_KIND
     return GROUP if link.who == "group" else ANOTHER
 
 
@@ -776,6 +905,12 @@ def _itself(
     body = card_body(card)
     count = cast("int", link.count)
     d = ((link.power or 0) * count, (link.toughness or 0) * count)
+    if link.keywords:
+        # a keyword counter (CR 122.1b), placed once (a repeated one is left
+        # with its word): the kinds' and keywords' stocks from its placement
+        return sum(
+            q * _own_step(body, t, d, link, stock, _keyword_stock) for t, q in profile
+        )
     if once:
         return sum(q * stock_gain(body, t, 0, 1, d) for t, q in profile)
     mv, stays = printed_value(card), stays_as(card)
@@ -801,12 +936,100 @@ def _itself(
     return total
 
 
+def _own_step(
+    body: CreatureBody,
+    turn: int,
+    d: tuple[int, int],
+    link: BoostLink,
+    worth: Callable[[str, int], float],
+    keyword: Callable[[str, str, int], float],
+) -> float:
+    """The card's own body changed by ``d`` = (power, toughness) and the link's
+    keywords on own turn ``turn``: ``worth(k') - worth(k)`` (a flying grant moves
+    it to the flying kind, CR 702.9c a flier gains nothing) plus each measured
+    keyword column it does not print, ``keyword`` on the kind after (one it
+    prints is the presence's; double strike beside a printed first strike the
+    difference, CR 702.4b)."""
+    before = cast("str", bp.kind_of(body))
+    after = cast("str", bp.kind_of(grown_body(body, 1, d, _to_kind(link))))
+    printed = set(bp.keyword_columns(body))
+    held = {
+        bp.KEYWORD_COLUMNS[k]: bp.KEYWORD_COLUMNS[bp.INCLUDES[k]]
+        for k in folded_keywords(link)
+        if bp.INCLUDES.get(k) in body.keywords
+    }
+    step = worth(after, turn) - worth(before, turn)
+    for column in bp.columns_of(folded_keywords(link)):
+        if column not in printed:
+            step += _less(keyword, held, column, after, turn)
+    return step
+
+
+def _on_itself(
+    link: BoostLink, card: dict, profile: tuple[tuple[int, float], ...]
+) -> float:
+    """``sum_u w(u) [r(k') - r(k) + sum_j rho_j(k')]``: a static on the card's own
+    body (the quick pass, batch Q3), the anthem's reading (rents: a static applies
+    while its source stays, CR 604.2, to whatever its text indicates, CR 611.3a)
+    on its own body over its turns out."""
+    body = card_body(card)
+    d = (link.power or 0, link.toughness or 0)
+    return sum(
+        w * _own_step(body, turn, d, link, _rent, _keyword_rent) for turn, w in profile
+    )
+
+
+def own_haste(link: BoostLink, card: dict, board: Board) -> tuple[float, str]:
+    """(life, status): the arrival-turn attack haste on the card's own body gives
+    it (``body_presence.arrival_attack`` on its body with haste: printed haste's
+    own measured rates, CR 702.10b), in one opponent's life points; ``(0, "")``
+    where the link gives no haste or the body prints it (the presence's)."""
+    body = card_body(card)
+    if bp.HASTE not in folded_keywords(link) or bp.HASTE in body.keywords:
+        return 0.0, ""
+    hasty = replace(body, keywords=body.keywords | {bp.HASTE})
+    attack = bp.arrival_attack(card, board, body=hasty)
+    if attack is None or not attack.life:
+        return 0.0, ""
+    return attack.life, attack.status
+
+
+def _arrivals(link: BoostLink, card: dict, board: Board) -> tuple[float, float]:
+    """(worth, creatures reached): ``sum_u w(u) a s(u) sum MIX_u Dr(u)``: each own
+    turn the source is out (``w(u)``), your creature arrivals a turn
+    (``Board.arrivals``), the narrowed kind's share (the average deck's,
+    decision 77) and each arrival's counters on the average creature entering
+    (the entry-weighted mix, the kinds' stocks: a counter it enters with is held
+    from its arrival, CR 614.1c)."""
+    gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
+    cells, _word = _narrow_cells(link)
+    worth = reached = 0.0
+    for turn, w in turn_weights(printed_value(card), board, stays_as(card)):
+        key = _turn_key(turn)
+        share, cell = 1.0, boost_inputs()["mix"]["entry"][key]
+        if cells is not None:
+            here = cells[key]
+            if here is None:
+                continue
+            share, cell = here["share"], here["mix"]
+        n = w * board.arrivals * share
+        worth += n * average_gain(cell, turn, gain)
+        reached += n
+    return worth, reached
+
+
 def _enters(link: BoostLink, card: dict, board: Board) -> float:
     """``sum_a A(a) Dr(a; s0 -> s0 + d)``: the counters it enters with, at each
     arrival turn's stock."""
     body = card_body(card)
     count = cast("int", link.count)
     d = ((link.power or 0) * count, (link.toughness or 0) * count)
+    if link.keywords:
+        # a keyword counter it enters with (CR 122.1b): its keyword's stock
+        return sum(
+            share * _own_step(body, a, d, link, stock, _keyword_stock)
+            for a, share in arrival_rows(card, board)
+        )
     return sum(
         share * stock_gain(body, a, 0, 1, d) for a, share in arrival_rows(card, board)
     )
@@ -875,9 +1098,24 @@ def _on_others(
     gain = ((link.power or 0) + (link.toughness or 0)) * cast("int", link.count)
     reach = group_reach if link.who == GROUP else pick_reach
     worth = reached = 0.0
+    columns = bp.columns_of(folded_keywords(link))
     for turn, q in profile:
         n, cell = reach(link, card, board, turn)
-        worth += q * n * average_gain(cell, turn, gain)
+        step = (
+            cell_gain(
+                cell,
+                turn,
+                gain,
+                stock,
+                to_kind=_to_kind(link),
+                columns=columns,
+                without=boost_inputs()["kw"][_turn_key(turn)],
+                keyword=_keyword_stock,
+            )
+            if link.keywords
+            else average_gain(cell, turn, gain)
+        )
+        worth += q * n * step
         reached += q * n
     return worth, reached
 
@@ -1194,6 +1432,15 @@ def _inputs(
     rows: list[tuple[str, str]] = [(BAND, STATED), (STOCKS, here)]
     if kind == ANTHEM:
         rows = _static_rows(link, profile, here)
+    if kind == ON_ITSELF or (kind in (ITSELF, ENTERS) and link.keywords):
+        # its own body: no share of your creatures is read
+        rows = [
+            r
+            for r in _static_rows(link, profile, here, stocks=kind != ON_ITSELF)
+            if r[0] != KEYWORD_SHARE
+        ]
+    if kind == ARRIVING_KIND:
+        rows += [(ARRIVALS_READ, here), (MIX, here), *narrowed_rows(link, board)]
     if kind in (AURA, EQUIPMENT):
         rows = [*_static_rows(link, profile, here, stocks=kind == AURA)]
         rows.append((ON_AVERAGE, STATED))
@@ -1257,16 +1504,27 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     word = unsized_word(link, card)
     if word:
         # a quick-pass row's reading (``quick_pass``: decision 80), else the word
-        got = qp.reread(qp.BOOST, word, link, lambda lk: link_boosted(lk, card, board))
-        return (
-            got
-            if got is not None
-            else Part(
-                kind,
-                link.unit,
-                link.ability,
-                word=qp.out_word(qp.BOOST, word, link),
-            )
+        cut = False
+
+        def recompute(lk: BoostLink) -> Part:
+            # a haste its own static gives it under a condition is read by
+            # nothing (G313.4): the arrival turn is the one turn it is worth
+            nonlocal cut
+            part = link_boosted(lk, card, board)
+            if kind == ON_ITSELF and link.conditional and part.life:
+                cut = True
+                inputs = tuple(i for i in part.inputs if i[0] != OWN_HASTE)
+                part = replace(part, life=0.0, inputs=inputs)
+            return part
+
+        got = qp.reread(qp.BOOST, word, link, recompute)
+        if got is not None:
+            return replace(got, word=CONDITIONAL_HASTE) if cut else got
+        return Part(
+            kind,
+            link.unit,
+            link.ability,
+            word=CONDITIONAL_HASTE if cut else qp.out_word(qp.BOOST, word, link),
         )
     if kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB:
         return _mirror(link, card, board, kind)
@@ -1274,7 +1532,22 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     count = cast("int", link.count)
     marks: list[str] = []
     once = True
-    if kind in (AURA, EQUIPMENT):
+    life, life_status = 0.0, ""
+    if kind == ON_ITSELF:
+        profile, once = _profile(link, card, board, noted)
+        share = chance(_as_life(link), note=noted.append)
+        value = _on_itself(link, card, profile) * share
+        life, life_status = own_haste(link, card, board)
+        life *= share
+        events = 0.0
+        marks.extend(m for m in _anthem_marks(link) if m != UNREAD_HASTE)
+    elif kind == ARRIVING_KIND:
+        profile = ()
+        worth, reached = _arrivals(link, card, board)
+        share = chance(_as_life(link), note=noted.append)
+        value, events = worth * share, reached * count * share
+        marks.extend((REACH_SHARE, PAST_TOP))
+    elif kind in (AURA, EQUIPMENT):
         if kind == EQUIPMENT:
             profile, once = _profile(link, card, board, noted)
         else:
@@ -1314,7 +1587,7 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
                 marks.append(EITHER)
     if kind in (ITSELF, ENTERS):
         marks.append(PAST_TOP)
-    if not value:
+    if not value and not life:
         if not events:
             word = NO_USE
             if link.narrowed and _mostly_unread(link):
@@ -1324,22 +1597,48 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
         else:
             word = NO_CROSSING
         return Part(kind, link.unit, link.ability, events=events, word=word)
-    return Part(
+    inputs = _inputs(board, kind, profile, noted, link, once=once)
+    if life:
+        inputs = (*inputs, (OWN_HASTE, life_status))
+    part = Part(
         kind,
         link.unit,
         link.ability,
         value=value,
         events=events,
         status=STATED,
-        inputs=_inputs(board, kind, profile, noted, link, once=once),
+        inputs=inputs,
         marks=tuple(marks),
+        life=life,
     )
+    was = _quick_word(link, kind)
+    if not was:
+        return part
+    # a reading of the quick pass's batch Q3 (``data/quick_pass.json``): its row's
+    # mark, else the word it had
+    row = qp.row_for(qp.BOOST, was, link)
+    return qp.quick(part, row) if row else Part(kind, link.unit, link.ability, word=was)
+
+
+def _quick_word(link: BoostLink, kind: str) -> str:
+    """The word a link the quick pass's batch Q3 sizes had before it (its row's
+    word, ``data/quick_pass.json``): a keyword counter's, your arrivals'; ``""``
+    for every other (a static on itself is read through its condition's row)."""
+    if kind == ARRIVING_KIND:
+        return ARRIVING
+    if link.held == COUNTER and link.keywords:
+        return KEYWORD_COUNTER
+    return ""
 
 
 def status_of(parts: tuple[Part, ...]) -> str:
     """The card's status: quick pass where a sized part is (its worst input), else
     stated."""
-    return qp.QUICK if any(p.value and p.status == qp.QUICK for p in parts) else STATED
+    return (
+        qp.QUICK
+        if any((p.value or p.life) and p.status == qp.QUICK for p in parts)
+        else STATED
+    )
 
 
 def counter_links(card: dict) -> tuple[BoostLink, ...]:
@@ -1356,6 +1655,7 @@ def boosted(card: dict, board: Board) -> Boosted:
     links = counter_links(card)
     parts = tuple(link_boosted(link, card, board) for link in links)
     sized: list[tuple[float, BoostLink]] = []
+    own: list[tuple[float, BoostLink]] = []
     statics: dict[str, int] = {}
     for p, link in zip(parts, links, strict=True):
         if not p.value or (p.kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB):
@@ -1369,14 +1669,23 @@ def boosted(card: dict, board: Board) -> Boosted:
             continue
         if p.kind == ANTHEM:
             statics[link.unit] = len(sized)
-        sized.append((p.value, link))
+        (own if p.kind == ON_ITSELF else sized).append((p.value, link))
+    # a static on the card's own body is an ability of its own (G313.1): added
+    # beside the rest, never the main effect an unrated trigger is capped at; the
+    # one that shares its ability with another link (a group's, one static's two
+    # arms) stays a best-of with it, never counted twice
+    shared = {link.ability for _v, link in sized}
+    sized += [pair for pair in own if pair[1].ability in shared]
+    own = [pair for pair in own if pair[1].ability not in shared]
     return Boosted(
-        yours=sum_by_ability(sized) if sized else 0.0,
+        yours=(sum_by_ability(sized) if sized else 0.0)
+        + (sum_by_ability(own) if own else 0.0),
         parts=parts,
         events=sum(p.events for p in parts if p.value),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=status_of(parts) if sized else "",
+        status=(status_of(parts) if sized or own or any(p.life for p in parts) else ""),
         asked=min((p.asked for p in parts if p.asked), default=0.0),
+        life=sum(p.life for p in parts),
     )
 
 
@@ -1397,6 +1706,7 @@ __all__ = [
     "group_reach",
     "grown_body",
     "link_boosted",
+    "own_haste",
     "pick_reach",
     "status_of",
     "stock_gain",

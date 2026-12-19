@@ -535,7 +535,9 @@ def attack_blocked(kind: str, turn: int, body: CreatureBody) -> float:
     )
 
 
-def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
+def arrival_attack(
+    card: dict, board: Board, *, body: CreatureBody | None = None
+) -> ArrivalAttack | None:
     """Haste's arrival-turn attack of ``card`` on ``board`` (:class:`ArrivalAttack`),
     or ``None`` where its body prints no haste (a granted or dashed haste is the
     grants family's). On every board its OWN timing (``Board.arrival``: the
@@ -547,16 +549,20 @@ def arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
     mark measured (``meta.boards``) the status is ``carried`` (the rates),
     marked :data:`OWN_TIMING_MARK`; ``life_scale`` is the board's own, offered
     beside it. The bands are limited's own turns: a Commander turn reads the band
-    it falls in, and the last band (``10+``) holds every later turn."""
-    attack = _arrival_attack(card, board)
+    it falls in, and the last band (``10+``) holds every later turn. ``body``: the
+    body read in place of the card's printed one (a haste its own static gives
+    it, the boost number's quick pass, batch Q3)."""
+    attack = _arrival_attack(card, board, body)
     if attack is None or not attack.life or board_status(board) == _MEASURED:
         return attack
     return replace(attack, marks=(*attack.marks, OWN_TIMING_MARK))
 
 
-def _arrival_attack(card: dict, board: Board) -> ArrivalAttack | None:
+def _arrival_attack(
+    card: dict, board: Board, body: CreatureBody | None = None
+) -> ArrivalAttack | None:
     """:func:`arrival_attack` on a board this number measures."""
-    body = card_body(card)
+    body = body or card_body(card)
     if HASTE not in body.keywords:
         return None
     kind = attack_kind(body)

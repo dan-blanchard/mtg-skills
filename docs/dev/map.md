@@ -145,6 +145,7 @@ Shared machinery (each the ONE place):
   `protection_impact.link_protected` (`_quick_read`, `_quick_grants`), `mana_use.link_used`,
   `trick_impact.link_trick` (`_alone`), `ability_boost_impact._by_rule` / `use_rule`; tests
   `tests/mtg-utils/test_links_quick_pass.py`, `tests/mtg-utils/test_links_quick_pass_boosts.py`.
+- Quick pass Q3 (`boost_impact`): `own_haste`, the boost figure "theirs, its own haste's arrival attack" (life points).
 - The second casts (decision 83): `families._second_cast_read` (families.py:1565; every family's read
   again on `impact.cast_again`'s board (impact.py:862): `impact.Again` :819), the row
   `families._second_cast` :1599, the keyword rule `ability_classes._second_cast_keyword` :874, the

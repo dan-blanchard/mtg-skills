@@ -32,8 +32,12 @@ payment (decisions 13, 80); the source met only in another zone, an opponent's
 state, a use count this turn, a static's exclusive otherwise arm, a cap on the
 card's own counters, a keyword of a card it exiled, a creature subtype, a count of
 yours at or above the table's bar (G291); a count of an earlier, counted effect
-above one and a full party (G296). A lifted reading the family still leaves
-unsized (another word behind the condition: an X amount, a ward, a narrowed pick)
+above one and a full party (G296); the city's blessing (a high bar), a completed
+dungeon and a count of a land subtype (the deck's other cards), an opponent's loss of
+life, "an opponent controls no creatures" and "any player controls" (the opponents'
+board in part) and a source attacking or blocking on a lasting static (G313, G317).
+A lifted reading the family still leaves unsized (another word behind the condition:
+an X amount, a ward, a narrowed pick)
 keeps the first word.
 
 A ROW OF ANOTHER FORMULA (batch Q2: the one-turn boosts' uses by rule, decision 79,
@@ -52,10 +56,12 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links.impact import _CONDITION_WORDS, _figure
 from mtg_utils._card_ir.crosswalk.reads import (
+    COND_COMBAT_STEP,
     COND_COUNTER_CAP,
     COND_CREATURE_TYPE,
     COND_EARLIER_AMOUNT,
     COND_FULL_PARTY,
+    COND_LAND_SUBTYPE,
     COND_THRESHOLD,
 )
 
@@ -81,12 +87,17 @@ HIGH_THRESHOLD = "a high threshold: unread"
 EARLIER_AMOUNT = (
     "a count of an earlier, counted effect: the condition value cannot read it"
 )
+#: The typed conditions (``condition_tags``) read as a high bar (the city's blessing
+#: is ten permanents, CR 702.131a: G291.7) and as a type match of the deck's other
+#: cards (a completed dungeon, a count of a land subtype: G291.6) (G313.3).
+_HIGH_TAGS: frozenset[str] = frozenset({"HasCityBlessing"})
+_MATCH_TAGS: frozenset[str] = frozenset({"CompletedADungeon", COND_LAND_SUBTYPE})
 #: The ``out`` block's row for the bar (``{"value": N, "why": ...}``).
 _BAR = "threshold_at_least"
 #: A trigger's gate for a clause phase parked in it (``reads.trigger_gates``).
 _RESIDUE = "residue"
 #: The amounts a reading carries, each multiplied by the factor.
-_AMOUNTS = ("value", "events", "asked")
+_AMOUNTS = ("value", "events", "asked", "life")
 _LINKS = "mtg_utils._analysis.links."
 
 
@@ -108,9 +119,10 @@ def word_of(row: Mapping[str, Any]) -> str:
 
 @functools.cache
 def _rows() -> dict[tuple[str, str], Mapping[str, Any]]:
-    """The rows of the one formula :func:`reread` applies, by (family, word): a
-    row of another formula (its number's own function reads it) is never reread."""
-    return {key: row for key, row in _by_word().items() if row["formula"] == LIFTED}
+    """The rows :func:`reread` applies, by (family, word): the rows that LIFT a
+    condition (their ``lift``: batch Q1's, and a static on itself, batch Q3). A row
+    with no lift is its number's own reading and is never reread."""
+    return {key: row for key, row in _by_word().items() if row.get("lift")}
 
 
 @functools.cache
@@ -135,7 +147,8 @@ def row(row_id: str) -> Mapping[str, Any]:
 
 def factor(row: Mapping[str, Any]) -> float:
     """The row's factor: the general input its ``ref`` names, or the stated
-    ``value`` the row itself holds (a find or hold share: the arrivals rows)."""
+    ``value`` the row itself holds (a find or hold share: the arrivals rows; a
+    reading by a family's stated formula, marked: batch Q3)."""
     if "value" in row["factor"]:
         return float(row["factor"]["value"])
     return float(_figure(*row["factor"]["ref"]))
@@ -169,6 +182,8 @@ def _out_kinds(link: object) -> frozenset[str]:
     for name, _n in _reads(link):
         if name == COND_COUNTER_CAP and getattr(link, "held", "") != "counter":
             continue
+        if name == COND_COMBAT_STEP and getattr(link, "held", "") != "static":
+            continue
         if name in out:
             kinds.add(name)
     if _high(link):
@@ -200,14 +215,15 @@ def out_word(family: str, word: str, *links: object) -> str:
     (G296), when nothing else keeps it out; ``word`` for any other word or kind."""
     if (family, word) not in _rows():
         return word
-    ignore = frozenset({COND_CREATURE_TYPE, COND_FULL_PARTY, COND_EARLIER_AMOUNT, _BAR})
+    match = frozenset({COND_CREATURE_TYPE, COND_FULL_PARTY}) | _MATCH_TAGS
+    ignore = frozenset({COND_EARLIER_AMOUNT, _BAR}) | match | _HIGH_TAGS
     if not all(admits(link, ignore=ignore) for link in links):
         return word
-    if any({COND_CREATURE_TYPE, COND_FULL_PARTY} & _out_kinds(link) for link in links):
+    if any(match & _out_kinds(link) for link in links):
         return TYPE_MATCH
     if any(COND_EARLIER_AMOUNT in _out_kinds(link) for link in links):
         return EARLIER_AMOUNT
-    if any(_high(link) for link in links):
+    if any(_high(link) or _HIGH_TAGS & _out_kinds(link) for link in links):
         return HIGH_THRESHOLD
     return word
 
@@ -269,10 +285,12 @@ def reread[P, Q](
     :func:`quick`; ``None`` where no row reads it, its condition is OUT, or the
     lifted reading is still unsized (another word behind the condition)."""
     row = row_for(family, word, link, *links)
-    if row is None or row["formula"] != LIFTED:
+    if row is None or not row.get("lift"):
+        # a row with no lift is its family's own reading, marked where it sizes
         return None
     got = recompute(lifted(link))
-    if not getattr(got, "value", 0) or getattr(got, "word", ""):
+    sized = getattr(got, "value", 0) or getattr(got, "life", 0)
+    if not sized or getattr(got, "word", ""):
         return None
     return quick(got, row)
 

@@ -35,7 +35,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "ca5d445e26bdab5227a6bffa93254a527391468d9f474d1ebfb16724dd15c59e"
+TABLE_SHA256 = "0a0667521297944d5d710eee906e3f1f09096a5b90024f1367656c5a0ee05b72"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -362,7 +362,6 @@ def test_a_card_ruled_out_by_g296_holds_no_quick_part(name, board):
     ("name", "beside"),
     [
         ("At Knifepoint", "G291.1 to .5: a DuringYourTurn static"),
-        ("Tendershoot Dryad", "G291.2: the city's blessing, your own state"),
         ("Caretaker's Talent", "G291.7: a Class's last level (G291.8)"),
         ("Sylvan Advocate", "G291.7: six lands, under the bar"),
         ("Ancient Animus", "G291.6: a supertype match, not a creature type"),
@@ -515,18 +514,18 @@ def test_a_row_is_found_by_its_word_or_by_its_id_and_only_a_lifted_row_is_reread
     """The table's rows of several batches under one dispatcher: a row whose
     (family, word) no other row shares is found by ``row_for`` whatever its
     formula (the arrivals rows); rows that share a word are found by id alone (the
-    uses by rule); and ``reread`` applies the lifted formula's rows only."""
+    uses by rule); and ``reread`` applies only the rows that lift a condition."""
     rows = qp.table()["rows"]
     keys = [(str(r["family"]), qp.word_of(r)) for r in rows]
     shared = [r for r, k in zip(rows, keys, strict=True) if keys.count(k) > 1]
     alone = [r for r, k in zip(rows, keys, strict=True) if keys.count(k) == 1]
     assert shared, "the uses by rule share a word"
-    assert {r["formula"] for r in alone} - {qp.LIFTED}, "a row of another formula"
+    assert [r for r in alone if not r.get("lift")], "a row with no lift"
     for r, k in zip(rows, keys, strict=True):
         assert qp.row(str(r["id"])) is r
         assert (qp.row_for(*k) is r) == (keys.count(k) == 1), r["id"]
     for r in alone:
-        if r["formula"] == qp.LIFTED:
+        if r.get("lift"):
             continue
         family, word = str(r["family"]), qp.word_of(r)
         assert qp.reread(family, word, object(), lambda link: link) is None, r["id"]

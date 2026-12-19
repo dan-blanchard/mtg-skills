@@ -671,9 +671,10 @@ def _boost_value(
             note(trick.status)
         return trick.cover
     got = bi.link_boosted(link, card, board)
-    if got.value:
+    if got.value or got.life:
         note(got.status)
-    return got.value
+    # a haste on its own body alone: its arrival attack (life points, Q3)
+    return got.value or got.life
 
 
 def _boost_why(card: dict, link: BoostLink, board: Board) -> str:
@@ -910,6 +911,12 @@ def _boost_read(
         Figure("theirs, killed by a trick", trick.kills, CREATURES_REMOVED, status),
         Figure("yours, kept by a trick", trick.kept, CREATURES_KEPT, status),
         Figure("theirs, a trick's damage", trick.damage, LIFE_POINTS, status),
+        Figure(
+            "theirs, its own haste's arrival attack",
+            got.life,
+            LIFE_POINTS,
+            got.status if got.life else None,
+        ),
     )
 
 

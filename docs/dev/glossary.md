@@ -37,3 +37,4 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   the row.
 - **plain counter**: the HARD group's reading at a card's mana value, never its own curve (the quick pass's narrowed and returning counters).
 - **MADE BODY**: a creature of yours a card's text makes that is no token (an earthbend's land, a face-down card); the token count reads tokens only.
+- **a static on itself**: a static ability whose subject is the card's own body ("as long as ..., this creature gets +2/+2 / has flying"), read in the boost family on the body's own rents; under a condition it is a quick-pass reading.

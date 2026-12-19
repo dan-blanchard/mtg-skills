@@ -364,6 +364,10 @@ class BoostLink:
     #: ``SetPower`` / ``SetToughness`` among its typed tags): an animation, not a
     #: boost (CR 613.4b sets a value; a boost modifies one, CR 613.4c).
     sets_base: bool = False
+    #: Whether a unit holding the ability key makes a creature LOSE ALL ABILITIES (a
+    #: ``RemoveAllAbilities`` among its typed tags): what it takes away is unread
+    #: (the quick pass, batch Q3).
+    loses_abilities: bool = False
     # ── the unit's own facts (slice B5): what the use-rate run's population reads
     # of the unit that delivers the link ──────────────────────────────────────────
     #: An activated ability held to sorcery timing ("Activate only as a sorcery",
@@ -1454,6 +1458,7 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
         "key_units": len(held),
         "untaps": "Untap" in tags and "Tap" not in tags,
         "sets_base": bool(tags & SETS_BASE),
+        "loses_abilities": "RemoveAllAbilities" in tags,
     }
 
 

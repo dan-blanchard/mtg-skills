@@ -30,7 +30,11 @@
    "value": 7,
    "why": "the coordinator's stated bar, G291.7: a count of yours against a printed number at or above it (seven enchantments, nine creatures, ten counters, +7 life, a Station of 9 or 12, fifteen types) is read by nothing yet; six lands and a threshold of four stay in"
   },
-  "own_counter_count": "F4a (G309.4): a count of counters on the source itself a condition must reach ('if it has four or more quest counters on it'): a progress the card builds toward a count the link does not read, never met from the first event"
+  "own_counter_count": "F4a (G309.4): a count of counters on the source itself a condition must reach ('if it has four or more quest counters on it'): a progress the card builds toward a count the link does not read, never met from the first event",
+  "HasCityBlessing": "G313.3: the city's blessing is ten permanents (CR 702.131a): G291.7's high bar, read by nothing yet",
+  "CompletedADungeon": "G313.3: a completed dungeon: the deck's other cards, G291.6's kind (a type match; a later row reads it)",
+  "land_subtype": "G313.3: a count of a land subtype that is no basic land type (a Gate, a Desert; CR 205.3i): the deck's other cards, G291.6's kind (a type match; a later row reads it)",
+  "combat_step": "G313.6: the source is attacking, blocking or blocked, on a lasting static: true on a combat step only, never a share of the stay"
  },
  "rows": [
   {
@@ -482,6 +486,57 @@
    "why": "a card put onto the battlefield face down (manifest, manifest dread, cloak): one more creature of its kind arriving with the card: data/body_presence.json kinds.yours (route B, arrivals_impact.stock: the rent over the kind's stay from its arrival turn, tokens in the measured population) at the board's own arrival (arrivals_impact.arrival_rows), times the bodies a use makes and life_impact.chance; Brawl and Commander own timing, carried worth (decision 14); a one-shot at the card's arrival only (a spell, a trigger on its own entering or cast); LOW: cloak's ward {2} (the ward number's) and a manifested creature card turned face up are unread",
    "decision": "the A5 work order's offers under decisions 13, 14, 74, 75 and 88",
    "example": "Manifest Dread"
+  },
+  {
+   "id": "Q3.1",
+   "word": "boost_impact.CONDITIONAL_SELF",
+   "family": "boost",
+   "formula": "on itself",
+   "lift": [
+    "conditional",
+    "unpriced"
+   ],
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a static of the card's own on its own creature body (a fixed raise, a measured keyword column, the flying kind, haste) as long as a typed condition holds: the anthem's reading on its own body (the band difference of its kind's rent and the keyword rents it does not print, decisions 29 and 30) over its turns out, and haste's arrival-turn attack of its own body (printed haste's measured rates) in one opponent's life points, never added; the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'), as batch Q1 reads a condition (decision 80; the kinds quick_pass.admits leaves out keep their word)",
+   "decision": "29, 30, 80, 88",
+   "example": "Dragon's Rage Channeler"
+  },
+  {
+   "id": "Q3.2",
+   "word": "boost_impact.KEYWORD_COUNTER",
+   "family": "boost",
+   "formula": "keyword counter",
+   "lift": null,
+   "factor": {
+    "value": 1
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a keyword counter (CR 122.1b) on a measured column or the flying kind: the counters' reading (the creature it lands on: the card's own body placed once, or a fresh average creature of yours, decision 32) with the keyword's stock in place of a P/T band difference (decision 30's granted keyword read at the printed keyword's figure), from its placement; a protective counter is the protection slice's, a repeated one on itself and a keyword with no column keep their word",
+   "decision": "30, 32, 75, 88",
+   "example": "Ajani Fells the Godsire"
+  },
+  {
+   "id": "Q3.3",
+   "word": "boost_impact.ARRIVING",
+   "family": "boost",
+   "formula": "your arrivals",
+   "lift": null,
+   "factor": {
+    "value": 1
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "counters each creature of yours enters with (CR 614.1c): your creature arrivals a turn (Board.arrivals) over the source's turns out, times the narrowed kind's share (the average deck's, decision 77), each on the average creature entering (the entry-weighted mix, the kinds' stocks, decision 29); Board.arrivals counts tokens and puts beside casts, so it reads high; riot's choice, a narrowing with no cell keep their word",
+   "decision": "29, 77, 75, 88",
+   "example": "Renata, Called to the Hunt"
   }
  ]
 }

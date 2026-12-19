@@ -21230,6 +21230,25 @@ COND_OWN_COUNTERS = "own_counter_count"
 COND_EARLIER_AMOUNT = "earlier_effect_amount"
 #: A full party: one each of a Cleric, a Rogue, a Warrior and a Wizard (CR 700.8).
 COND_FULL_PARTY = "full_party"
+#: A condition whose filter names a LAND subtype that is no basic land type (a Gate,
+#: a Desert): a count of the deck's other cards, a type match like the creature
+#: subtype's (G313.3).
+COND_LAND_SUBTYPE = "land_subtype"
+#: The land subtypes (CR 205.3i) that are no basic land type.
+LAND_SUBTYPES: frozenset[str] = LAND_SUBTYPE_WORDS - frozenset(
+    {"forest", "island", "mountain", "plains", "swamp"}
+)
+#: A condition on the source's own place in combat (it is attacking, blocking or
+#: blocked): true on a combat step only, never a share of a lasting stay (G313.6).
+COND_COMBAT_STEP = "combat_step"
+_COMBAT_STEP_TAGS: frozenset[str] = frozenset(
+    {
+        "SourceIsAttacking",
+        "SourceIsBlocking",
+        "SourceIsAttackingOrBlocking",
+        "SourceIsBlocked",
+    }
+)
 #: The creature types of a party (CR 700.8): a party's size reaches its full count
 #: only with one of each.
 PARTY_TYPES: tuple[str, ...] = ("cleric", "rogue", "warrior", "wizard")
@@ -21270,12 +21289,25 @@ def _qty_on_opponents(qty: object) -> bool:
         return False
     if tag_of(qty) in _PLAYER_COUNTS or quantity_scope(qty) == "opponents":
         return True
+    if tag_of(qty) == "ControlledByEachPlayer" and (
+        tag_of(getattr(qty, "relation", None)) == "Opponent"
+    ):
+        # the creatures each opponent controls, the least of them (Rankle)
+        return True
     player = getattr(qty, "player", MISSING)
     return _present(player) and controller_side(tag_of(player)) == "opponents"
 
 
 def _bound(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _on_attached_object(filt: object) -> bool:
+    """Whether a typed filter is the source's own attached object (an Aura's
+    "enchanted land"): the bearer its controller picked, not an opponent's board."""
+    return any(
+        tag_of(prop) == "EnchantedBy" for prop in getattr(filt, "properties", ()) or ()
+    )
 
 
 def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
@@ -21287,8 +21319,21 @@ def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
     elif tag == "OpponentPoisonAtLeast":
         out.add((COND_OPPONENT, 0))
     elif tag == "IsPresent":
-        if filter_controller_side(getattr(leaf, "filter", None)) == "opponents":
+        filt = getattr(leaf, "filter", None)
+        if filter_controller_side(filt) == "opponents" or (
+            tag_of(filt) == "Typed"
+            and filter_controller(filt) is None
+            and not _on_attached_object(filt)
+        ):
+            # an opponent's, or ANY player's: the opponents' board in part
             out.add((COND_OPPONENT, 0))
+    elif tag == "OnlyIfQuantity":
+        # a static's gate on a quantity: read only where it is an opponent's
+        for side in (getattr(leaf, "lhs", None), getattr(leaf, "rhs", None)):
+            if _qty_on_opponents(_operand_qty(side)):
+                out.add((COND_OPPONENT, 0))
+    elif tag in _COMBAT_STEP_TAGS and not negated:
+        out.add((COND_COMBAT_STEP, 0))
     elif tag in ("QuantityComparison", "QuantityCheck"):
         lhs, rhs = getattr(leaf, "lhs", None), getattr(leaf, "rhs", None)
         if _qty_on_opponents(_operand_qty(lhs)) or _qty_on_opponents(_operand_qty(rhs)):
@@ -21386,6 +21431,10 @@ def condition_reads(cond: object) -> tuple[tuple[str, int], ...]:
     exiled = keyword = False
     for node in iter_typed_nodes(cond):
         tag = tag_of(node)
+        if tag == "Typed" and LAND_SUBTYPES.intersection(
+            w.lower() for w in filter_subtypes(node)
+        ):
+            out.add((COND_LAND_SUBTYPE, 0))
         if tag == "Typed" and CREATURE_TYPES.intersection(
             w.lower() for w in filter_subtypes(node)
         ):
