@@ -287,7 +287,7 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Elspeth, Storm Slayer", ab.THIN),
         ("Lightfoot Rogue", ab.THIN),
         ("Hero of Bladehold", ab.OPPONENTS),
-        ("Goreclaw, Terror of Qal Sisma", bi.NO_CELL),
+        ("Diamond Faerie", bi.NO_CELL),
         ("Ajani, Sleeper Agent", ab.MULTI_TARGET),
         ("Dreadhorde Invasion", ab.NONCREATURE),
         ("Inferno of the Star Mounts", ab.MIXED),
@@ -299,6 +299,8 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Castle Embereth", ab.LAND),
     ],
 )
+# invariant: Diamond Faerie's Snow narrowing has no cell on the base or after slice B7a;
+# Goreclaw's power-4 group, this row before, is sized by B7a
 def test_a_one_turn_ability_link_the_run_left_out_reads_nothing_with_its_word(
     name, word
 ):

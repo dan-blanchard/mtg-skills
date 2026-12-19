@@ -3032,7 +3032,11 @@ def _compares(value: int, comparator: str, n: int) -> bool:
 
 
 def card_meets_narrowing(
-    tree: ConceptTree, narrowed: tuple[str, ...], colors: tuple[str, ...] | None
+    tree: ConceptTree,
+    narrowed: tuple[str, ...],
+    colors: tuple[str, ...] | None,
+    *,
+    types: bool = False,
 ) -> bool | None:
     """Whether the card itself (the face ``tree`` reads, of ``colors``, its
     record's colour letters) is what every narrowing token of a link asks
@@ -3041,8 +3045,11 @@ def card_meets_narrowing(
     (Defiler of Souls, {3}{B}{B}{R}; CR 105.2a: "A monocolored object is
     exactly one of the five colors."). ``None`` where a token is one the read
     can't check against the card (a combat state, a counted bound, a chosen
-    colour, a colour with no colours given)."""
-    checks = [_card_check(tree, token, colors) for token in narrowed]
+    colour, a colour with no colours given). With ``types`` it also checks a
+    core type (``Type:Artifact``) and an ``Either`` token's arms (any one
+    will do): the boost number's own-group read (slice B7a); the death reads
+    keep today's reading without them."""
+    checks = [_card_check(tree, token, colors, types=types) for token in narrowed]
     return None if None in checks else all(checks)
 
 
@@ -3056,13 +3063,23 @@ def _card_meets(
 
 
 def _card_check(
-    tree: ConceptTree, token: str, colors: tuple[str, ...] | None
+    tree: ConceptTree,
+    token: str,
+    colors: tuple[str, ...] | None,
+    *,
+    types: bool = False,
 ) -> bool | None:
     """Whether the card itself is what a narrowing token asks (``Non:Land``,
     ``Subtype:Goblin|Orc``, ``Cmc:LE:3``, ``NonToken``; given the card's
-    ``colors``, ``NotColor:Black``, ``ColorCount:EQ:1``); ``None`` for a token
-    the read can't check against the card."""
+    ``colors``, ``NotColor:Black``, ``ColorCount:EQ:1``; with ``types``,
+    ``Type:Artifact`` and ``Either:Subtype:Vehicle|Type:Artifact``); ``None``
+    for a token the read can't check against the card."""
     kind, _, rest = token.partition(":")
+    if types and kind == "Type":
+        return rest in tree.card_types
+    if types and kind == "Either":
+        arms = [_card_check(tree, arm, colors, types=types) for arm in rest.split("|")]
+        return True if True in arms else None if None in arms else False
     if kind in _COLOUR_KINDS:
         if colors is None:
             return None

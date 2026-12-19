@@ -138,7 +138,9 @@ from mtg_utils._analysis.links.boosts import (
     link_word,
 )
 from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.deaths import card_meets_narrowing
 from mtg_utils._analysis.links.impact import (
+    _face_colours,
     arrival_profiles,
     printed_value,
     stays_as,
@@ -154,6 +156,7 @@ from mtg_utils._analysis.links.life_impact import (
 )
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -319,6 +322,12 @@ SIDE = bp.SIDES[0]
 _REACH = "reach"
 _FLYING = "flying"
 _NEITHER = "neither"
+#: A link's narrowing tokens joined into its cell's name (``boost_inputs.json``
+#: ``names``; one token is the token itself): every token holds (an ``And``).
+_AND = " & "
+#: The cells re-cut for printed narrowings (slice B7a): the group whose own
+#: creature counts itself where its own printed face passes the filter.
+_PRINTED = "printed"
 #: A defender grant on an Aura's creature is a drawback (CR 702.3b: it can't
 #: attack), as a lowering is.
 _DEFENDER = "defender"
@@ -492,17 +501,41 @@ def _count(board: Board, turn: int) -> Mapping[str, float]:
 
 def _narrow_cells(link: BoostLink) -> tuple[Mapping[str, Any] | None, str]:
     """A group's narrowed cells by turn and the word where it has none: no
-    narrowing reads the general mix (``None``, ``""``)."""
+    narrowing reads the general mix (``None``, ``""``). The cell is named by
+    the link's tokens joined (:data:`_AND`); a cell thin only on own turns at
+    or before the inputs' ``thin_zero_through`` reads (those turns 0, G256),
+    one thin later reads nothing (:data:`THIN`)."""
     if not link.narrowed:
         return None, ""
-    names = boost_inputs()["names"]
-    if len(link.narrowed) != 1 or link.narrowed[0] not in names:
+    inputs = boost_inputs()
+    named = inputs["names"].get(_AND.join(link.narrowed))
+    if named is None:
         return None, NO_CELL
-    group, name = names[link.narrowed[0]]
-    cells = boost_inputs()["narrow"][group][name]
-    if any(cell is None for cell in cells.values()):
+    group, name = named
+    cells = inputs["narrow"][group][name]
+    thin = [int(turn) for turn, cell in cells.items() if cell is None]
+    if thin and max(thin) > inputs["thin_zero_through"]:
         return None, THIN
     return cells, ""
+
+
+def _counts_itself(link: BoostLink, card: dict) -> bool | None:
+    """Whether a creature card's own printed face passes its group's printed
+    narrowing (a re-cut cell, :data:`_PRINTED`; ``deaths.card_meets_narrowing``
+    with core types and ``Either`` arms): a static applies to whatever its text
+    indicates (CR 611.3a), so a card its own filter names is among the group
+    (Goreclaw, power 4, and "each creature you control with power 4 or
+    greater"), one it does not name is not; ``None`` where the read can't tell
+    or the cell is no printed one (today's reading)."""
+    named = boost_inputs()["names"].get(_AND.join(link.narrowed))
+    if named is None or named[0] != _PRINTED:
+        return None
+    tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
+    if tree is None:
+        return None
+    return card_meets_narrowing(
+        tree, link.narrowed, _face_colours(card, tree.name), types=True
+    )
 
 
 # ── the word of a link the number leaves unsized ─────────────────────────────────
@@ -703,7 +736,11 @@ def group_reach(
     each creature of yours a group link names: ``E[N | N >= 1]`` for a creature's
     own ability (it is among them), ``E[N - 1 | N >= 1]`` where it says "other",
     ``P(N >= 1) E[N | N >= 1]`` otherwise; the entry-weighted mix; a narrowed
-    group (a type, colourless, tokens) times its share, its own mix."""
+    group (a type, colourless, tokens, a printed narrowing) times its share, its
+    own mix (the average deck's share, the owner's decision 77). A creature's
+    own ability whose printed narrowing names itself (:func:`_counts_itself`):
+    ``1 + E[N - 1 | N >= 1] s``; one it does not name: ``E[N - 1 | N >= 1] s``.
+    A turn the cell is thin on (at or before ``thin_zero_through``) reads 0."""
     key = _turn_key(turn)
     count = _count(board, turn)
     if _own_creature(link, card):
@@ -712,10 +749,20 @@ def group_reach(
         n = count["p_at_least_1"] * count["e_n_given_1"]
     cell = boost_inputs()["mix"]["entry"][key]
     cells, _word = _narrow_cells(link)
-    if cells is not None:
-        n *= cells[key]["share"]
-        cell = cells[key]["mix"]
-    return n, cell
+    if cells is None:
+        return n, cell
+    here = cells[key]
+    if here is None:
+        return 0.0, cell
+    itself = (
+        _counts_itself(link, card)
+        if _own_creature(link, card) and not link.others
+        else None
+    )
+    if itself is None:
+        return n * here["share"], here["mix"]
+    others = count["e_others_given_1"] * here["share"]
+    return (others + 1 if itself else others), here["mix"]
 
 
 def pick_reach(
