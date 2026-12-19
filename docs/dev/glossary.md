@@ -28,3 +28,4 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **SCORED SLICE**: a slice that changes what the tuner reads, so a scoring run is needed.
 - **DECLARATION**: the slice's small `slice.toml` outside the repo: its name, base, the
   families it moves, whether it is scored, its amendment and its token budgets.
+- **the quick pass's table**: `data/quick_pass.json`, one ROW a reading (a word its number gives now, a family, a formula, a lift, a factor's path, a direction, why), read by the DISPATCHER `links/quick_pass.py` (`reread`): the family's own reading of the link with its condition lifted, times the row's factor, status quick pass.

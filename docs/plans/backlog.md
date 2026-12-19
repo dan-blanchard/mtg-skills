@@ -20,6 +20,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   reads it as unsized (EVENT_PLAYER). (6) "Repeat this process" (Grindstone, Sphinx's
   Tutelage, Grist) and "any number of target players" (Tinybones Joins Up) are read as one
   pass and one library: floors.
+- **Quick pass Q1's left-outs** (2026-12-19; ADR-0070's amendment "the quick pass: the one condition value"). Offers 1, 2 and 6 as decided (G274: whose-turn statics IN at 0.7, weighed arms OUT, `WasCast` OUT); the 37 + 25 + 17 + 5 + 4 lifted-still-unsized links (Q1.1 to Q1.5) wait for their own words' batches.
 - **Quick pass Q0's left-outs** (2026-12-19; ADR-0073's amendment "the quick pass: the status
   and the no-value list's new kinds"). (1) The Z design's (f) rows: 109 reasons left unsized with
   their words (`triage-z.tsv` kind f). (2) Statics and replacements no family reads stay

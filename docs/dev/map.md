@@ -131,6 +131,11 @@ Shared machinery (each the ONE place):
   `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from
   `protection_impact.link_protected`. Ward (slice P5): `protection_impact.ward_drop`,
   `ward_inputs` (data `data/ward_share.json`), `shares` / `_stopped`.
+- The quick pass (batch Q1) `links/quick_pass.py`: `reread` (`grep -n "^def reread"`), `admits`,
+  `lifted`, `quick`, the table `data/quick_pass.json` (rows, `out`); called from
+  `boost_impact.link_boosted`, `ability_boost_impact.link_ability_boost`,
+  `protection_impact.link_protected` (`_quick_read`, `_quick_grants`), `mana_use.link_used`; tests
+  `tests/mtg-utils/test_links_quick_pass.py`.
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
