@@ -132,6 +132,8 @@ QUICK_READERS = frozenset(
         "draw_impact.py",
         # the arrivals batch (Q4)
         "arrivals_impact.py",
+        # the locks family: its parts' status on Brawl and Commander
+        "lock_impact.py",
     }
 )
 

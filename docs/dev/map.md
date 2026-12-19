@@ -27,6 +27,10 @@ update this page in the commit that moves it.
 - The generic events family (2026-12-19): `links/effect_events.py` (`EffectEventLink`, `card_effect_event_links`, the table
   `data/effect_events.json`); its number `links/effect_events_impact.py` (`events`); the units it reads
   are `families.effect_event_links`'s (class E without it, at call time).
+- The locks family (the quick pass, 2026-12-19): `links/locks.py` (`LockLink` :90,
+  `card_lock_links` :272) reads a static's combat restriction or ability removal on an Aura's
+  creature or a group by `taps._object_facts`; its number `links/lock_impact.py`
+  (`creatures_locked` :197: four units never added; `zero_word` :124).
 - RULE: link code reads the TREE, never a clause's text, `.raw` or `.description`. Guard:
   `tests/mtg-utils/test_links_read_the_tree_guard.py` (`test_the_links_read_no_clause_text`
   :187, `test_the_links_keep_the_rule` :195, `test_the_rest_only_shrinks` :229). A parse gap is

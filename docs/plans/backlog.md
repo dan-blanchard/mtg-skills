@@ -41,6 +41,22 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   the second cast; a keyword cost's X times the second cast early; the DISTURB word should read
   "... already read or leave unsized" at the next code touch; `Again`'s docstring overstates the
   trick number's read of the arrival on limited.
+- **The locks family's follow-ups** (2026-12-19; ADR-0070's amendment "the quick pass: locked and
+  blanked creatures"). (1) A ONE-SHOT'S conferred lock or blank ("target creature can't block this
+  turn": `GenericEffect/AddStaticMode`, about 40 played cards; "loses all abilities until end of
+  turn" or for good: `GenericEffect/RemoveAllAbilities`, 10 cards, 0.176%) builds no lock link: the
+  generic events family counts the first, the second is open; a later batch reads both here (the
+  taps family's TAPPED reading fits them). (2) A group's lasting lock ("creatures your opponents
+  control can't block": Kulrath Knight, Bothersome Quasit) is unsized (`GROUP_STATIC`): the reach
+  of a lasting group static (creatures there at arrival plus arrivals while it stays) is not read.
+  (3) A tax on attacking (Ghostly Prison's kind: `TAX`) and a lock under a condition (`CONDITION`)
+  are unsized. (4) A set body beside a blank ("is a 0/2 Toy", "a 3/3 Elk") is read by no number:
+  LOW. (5) "Its activated abilities can't be activated" (the Arrest kind, `static:CantBeActivated`)
+  has no link. (6) WHETHER THE REMOVAL LANES SHOULD SEE A LOCK is the owner's question (batch A6's
+  S1: a scored slice). (7) An Aura's lock that ends itself (Heliod's Punishment's task counters)
+  reads the Aura's full stay: HIGH. (8) Varchild, Betrayer of Kjeldor's and Immortal Obligation's
+  opposing locks are typed `SelfRef` by phase (weight 0). (9) Kenrith's Transformation's 3/3 body is
+  read by no family.
 - **The mill events' follow-ups** (2026-12-18; ADR-0070's amendment "the mill events"). (1) A
   mill's WORTH (M3): your mill as graveyard fill for your readers, their mill as a deck-out
   clock; a measurement plan checked first. (2) X, counted amounts, half a library and

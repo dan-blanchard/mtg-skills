@@ -40,3 +40,6 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **a static on itself**: a static ability whose subject is the card's own body ("as long as ..., this creature gets +2/+2 / has flying"), read in the boost family on the body's own rents; under a condition it is a quick-pass reading.
 - **GENERIC EVENTS**: the effects no family reads, counted as events (decision 82).
 - **A STATIC NO FAMILY READS**: the E sub of a static or replacement no family reads.
+- **LOCK**: the locks family's link: a static that keeps another creature from attacking or
+  blocking, or BLANKS it (removes all its abilities, CR 613.1f), counted as events
+  (`links/lock_impact.py`: kept from attacking, kept from blocking, blanked, turns locked).

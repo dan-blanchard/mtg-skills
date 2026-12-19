@@ -105,6 +105,8 @@ from mtg_utils._analysis.links import graveyard_moves as gm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import life as li
 from mtg_utils._analysis.links import life_impact as lim
+from mtg_utils._analysis.links import lock_impact as lki
+from mtg_utils._analysis.links import locks as lk
 from mtg_utils._analysis.links import made_body_impact as mb
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
@@ -128,6 +130,7 @@ from mtg_utils._analysis.links.effect_events import EffectEventLink
 from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
+from mtg_utils._analysis.links.locks import LockLink
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.protection import ProtectionLink
@@ -230,6 +233,13 @@ ENTERED_TAPPED = "opposing permanents made to enter tapped"
 #: parts (your library's, the opponents', aimed at your own) never added to each
 #: other or to any other unit.
 MILLED = "cards milled"
+#: The count of locks' four units (``lock_impact.creatures_locked``; the owner's
+#: decisions 67 and 88): events per seen copy, never added to each other or to any
+#: other unit.
+KEPT_FROM_ATTACKING = "opposing creatures kept from attacking"
+KEPT_FROM_BLOCKING = "opposing creatures kept from blocking"
+BLANKED = "opposing creatures blanked"
+TURNS_LOCKED = "turns an attached lock holds an opposing creature"
 #: The generic events family's unit (decision 82): an effect no family reads, the
 #: times it happened per seen copy; each part one effect on one side, never added
 #: to another part or to any other unit.
@@ -279,6 +289,10 @@ UNITS: tuple[str, ...] = (
     ENTERED_TAPPED,
     MILLED,
     EVENTS,
+    KEPT_FROM_ATTACKING,
+    KEPT_FROM_BLOCKING,
+    BLANKED,
+    TURNS_LOCKED,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -1098,6 +1112,51 @@ def _tap_read(
     )
 
 
+def _lock_value(
+    card: dict, link: LockLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A lock link's events alone (``lock_impact.link_value``: the opposing
+    creatures it keeps from attacking or blocking, or blanks); 0 where unsized."""
+    value, status = lki.link_value(card, link, board)
+    if value:
+        note(status)
+    return value
+
+
+def _lock_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The count of locks' four parts, each in its own unit, never added (the
+    owner's decisions 67 and 88)."""
+    got = lki.creatures_locked(card, board)
+    left = tuple(dict.fromkeys(word for word, _what in got.left))
+    status = got.status or None
+    return (
+        Figure(
+            "theirs: kept from attacking",
+            got.attack,
+            KEPT_FROM_ATTACKING,
+            status if got.attack else None,
+            left,
+        ),
+        Figure(
+            "theirs: kept from blocking",
+            got.block,
+            KEPT_FROM_BLOCKING,
+            status if got.block else None,
+        ),
+        Figure(
+            "theirs: blanked", got.blanked, BLANKED, status if got.blanked else None
+        ),
+        Figure(
+            "theirs: turns locked",
+            got.turns,
+            TURNS_LOCKED,
+            status if got.turns else None,
+        ),
+    )
+
+
 def _mill_value(
     card: dict, link: MillLink, _side: str | None, board: Board, note: Note
 ) -> float:
@@ -1632,6 +1691,21 @@ FAMILIES: tuple[Family, ...] = (
         why=mm.zero_word,
         unit=_own_unit,
         read=_mill_read,
+    ),
+    Family(
+        "locks",
+        units=(KEPT_FROM_ATTACKING, KEPT_FROM_BLOCKING, BLANKED, TURNS_LOCKED),
+        built=lambda card, _side: lk.card_lock_links(card),
+        # every link is counted (decisions 67 and 88): an Aura's lock or blank of
+        # the creature it is attached to sized; a one-shot builds no link; each other
+        # link read 0 with its word (``lock_impact.zero_word``)
+        counted=lambda card, _side: lk.card_lock_links(card),
+        value=_lock_value,
+        status=lambda name, _link, _board: name,
+        why=lki.zero_word,
+        unit=_own_unit,
+        read=_lock_read,
+        label="locks",
     ),
     Family(
         EFFECT_EVENTS,

@@ -284,6 +284,9 @@ def test_nothing_reads_the_number():
         # the generic event links read the same two record reads
         "_analysis/links/effect_events.py",
         "_analysis/links/families.py",
+        # the lock links read whose creature an Aura holds and its stolen bearer by
+        # the tap links' two object reads (``taps._object_facts``, ``taps._stolen``)
+        "_analysis/links/locks.py",
         # the mill links read a mill's condition and who decides by the tap
         # links' two record reads (``taps._stated_condition``, ``taps._decided``)
         "_analysis/links/mill.py",

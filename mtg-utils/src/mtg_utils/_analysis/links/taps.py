@@ -362,9 +362,11 @@ def _riders(unit: AbilityUnit) -> tuple[int | None, str]:
 
 def _stolen(tree: ConceptTree) -> bool:
     """Whether the card takes control of the permanent it is attached to (a
-    static's ``ChangeController`` on the attached object)."""
+    static's ``ChangeController`` on the attached object, or the same by a
+    designation: ``ChangeControllerToDesignation``, "the monarch controls
+    enchanted creature")."""
     return any(
-        tag_of(mod) == "ChangeController"
+        tag_of(mod) in ("ChangeController", "ChangeControllerToDesignation")
         and names_attached_object(getattr(static, "affected", None))
         for unit in tree.units
         for static in iter_static_defs(unit.node)
