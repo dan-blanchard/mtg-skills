@@ -149,7 +149,7 @@ def zero_word(_card: dict, link: MillLink, _board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.replacement:
         return REPLACEMENT
-    if link.delivery == _STATIC:
+    if link.delivery == _STATIC or link.granted:
         return GRANTED
     if not link.side:
         return UNREAD_SIDE

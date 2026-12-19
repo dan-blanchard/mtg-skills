@@ -147,6 +147,19 @@ def test_an_unsized_mill_reads_nothing_with_its_word(name, word):
         assert word in {w for w, _side in got.left}
 
 
+@pytest.mark.parametrize("name", ["Mole Man, Moloid Master", "Jace, Vryn's Prodigy"])
+def test_a_mill_in_an_ability_the_card_grants_is_unsized(name):
+    """A token's (Mole Man) or an emblem's (Jace, Telepath Unbound) own mill is
+    not the card's: the link stays, flagged granted, and the number reads 0."""
+    links = ml.card_mill_links(test_card(name))
+    assert links
+    assert all(link.granted for link in links)
+    for board in BOARDS:
+        got = _milled(name, board)
+        assert (got.yours, got.theirs, got.aimed) == (0.0, 0.0, 0.0)
+        assert mm.GRANTED in {w for w, _side in got.left}
+
+
 def test_the_kicked_half_a_library_is_left_with_its_word():
     got = _milled("Maddening Cacophony", LIMITED)
     assert mm.HALF_LIBRARY in {w for w, _side in got.left}

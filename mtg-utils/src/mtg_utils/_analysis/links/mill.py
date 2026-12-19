@@ -57,6 +57,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     chosen_x_sign,
     effect_player_reach,
     fixed_count,
+    granted_mills,
     iter_typed_nodes,
     memo_on,
     mill_reaches_opponent,
@@ -124,6 +125,8 @@ class MillLink:
     #: (``reads.milled_set``, CR 701.17c): the draws or enters family counts
     #: what it takes; the mill counts every card milled.
     then_takes: bool = False
+    #: The mill is in an ability the card hands out (``reads.granted_mills``).
+    granted: bool = False
     #: The mill's ability states a condition (``taps._stated_condition``).
     conditional: bool = False
     #: The ability unit (``<tree name>|<index>``) and its ability key
@@ -246,6 +249,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
     leaf), none into another zone."""
     paid = {id(node) for c in unit.costs for node in iter_typed_nodes(c.node)}
     nodes = list(iter_typed_nodes(unit.node))
+    granted = {id(node) for node in granted_mills(unit.node)}
     taken = {id(milled_set(unit.node, node)) for node in nodes} - {id(None)}
     base = _base(tree, index, unit)
     out: list[MillLink] = []
@@ -263,6 +267,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 one_player=one_player,
                 count=count,
                 how_many=how_many,
+                granted=id(node) in granted,
                 replacement=unit.origin == "replacement",
                 then_takes=id(node) in taken,
                 conditional=_stated_condition(tree, node),

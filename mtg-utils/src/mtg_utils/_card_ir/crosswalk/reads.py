@@ -14773,12 +14773,36 @@ def granted_target_taps(node: object) -> tuple[TypedMirrorNode, ...]:
     creature'" (Siren Song Lyre), a lord's "All Slivers have '{T}: Tap target
     permanent'" (Telekinetic Sliver), a token's own granted ability (Goldmeadow
     Lookout's Goldmeadow Harrier), a granted attack trigger (Web-Shooters)."""
+    return granted_effect_nodes(node, taps_target_object)
+
+
+def granted_effect_nodes(
+    node: object, matches: Callable[[object], bool]
+) -> tuple[TypedMirrorNode, ...]:
+    """The nodes under ``node`` that ``matches`` accepts and that lie inside an
+    ability or trigger an ability under ``node`` grants
+    (:func:`iter_nested_granted_bodies`, CR 113.1a): a token's own granted
+    ability, an emblem's trigger, a granted trigger or activated ability. The
+    one walk the granted-tap and granted-mill reads share."""
     return tuple(
         n
         for _kind, body in iter_nested_granted_bodies(node)
         for n in _iter_typed_nodes(body)
-        if taps_target_object(n)
+        if matches(n)
     )
+
+
+def _is_mill(node: object) -> bool:
+    return tag_of(node) == "Mill"
+
+
+def granted_mills(node: object) -> tuple[TypedMirrorNode, ...]:
+    """The ``Mill`` effects inside the abilities and triggers an ability under
+    ``node`` grants (:func:`granted_effect_nodes`): a token's "Whenever this
+    token attacks, you may mill a card" (Mole Man, Moloid Master), an emblem's
+    "Whenever you cast a spell, target opponent mills five cards" (Jace, Vryn's
+    Prodigy)."""
+    return granted_effect_nodes(node, _is_mill)
 
 
 def granted_trigger_events(node: object) -> frozenset[str]:
