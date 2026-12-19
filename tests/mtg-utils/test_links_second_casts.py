@@ -271,7 +271,23 @@ def test_nothing_reads_the_number():
     assert sorted(k for k, t in texts.items() if "CARD_FAMILIES" in t) == [
         "_analysis/links/ability_classes.py",
         "_analysis/links/families.py",
+        # "can't be countered" keeps a share of the card's own numbers: it reads the
+        # card families but SKIPS the second cast (the test below)
+        "_analysis/links/uncounterable_impact.py",
         "_analysis/value_readout.py",
         "_proof_kit/workers/coverage.py",
         "_slice_kit/declaration.py",
     ]
+
+
+def test_the_kept_share_never_reads_the_second_cast():
+    """A second cast reads every family again on its own board, the protection
+    family (and so "can't be countered"'s kept share) among them: the kept share's
+    own figures leave the second cast out, or the two would read each other."""
+    from mtg_utils._analysis.links import uncounterable_impact as uk
+
+    card = testkit.test_card("Woe Strider")
+    assert _second("Woe Strider", LIMITED)
+    parts = [part for part, *_rest in uk.own_figures(card, LIMITED)]
+    assert parts
+    assert not any(part.startswith(fm.SECOND_CAST) for part in parts)

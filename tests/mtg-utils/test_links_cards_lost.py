@@ -304,7 +304,6 @@ def test_a_yours_only_mandatory_discard_unit_is_covered():
     [
         "Inti, Seneschal of the Sun",
         "Furyblade Vampire",
-        "Olivia, Mobilized for War",
         "The Restoration of Eiganjo",
         "Ghitu Embercoiler",
     ],
@@ -326,7 +325,16 @@ def test_the_price_only_word_says_its_price_is_read_and_its_effect_is_not():
     assert di.PRICE_ONLY.endswith("its price is read, its effect is not")
 
 
-def test_an_optional_price_beside_a_counted_link_keeps_its_unit_covered():
-    """Party Thrasher: the play its discard pays for is counted, so the unit is."""
-    rows = cv.classify(fm.card_row(_card("Party Thrasher")))
-    assert any(unit.cls == cv.A and "draw" in unit.families for unit in rows)
+@pytest.mark.parametrize(
+    "name",
+    [
+        # the play its discard pays for is counted
+        "Party Thrasher",
+        # its counter under "if you do" is read by the quick pass's condition value
+        # (batch Q1), so the unit is counted beside the price
+        "Olivia, Mobilized for War",
+    ],
+)
+def test_an_optional_price_beside_a_counted_link_keeps_its_unit_covered(name):
+    rows = cv.classify(fm.card_row(_card(name)))
+    assert any(unit.cls == cv.A and "draw" in unit.families for unit in rows), name

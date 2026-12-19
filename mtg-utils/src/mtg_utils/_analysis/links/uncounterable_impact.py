@@ -192,7 +192,9 @@ def own_figures(card: dict, board: Board) -> tuple[tuple[str, float, str, str], 
             if f.value and not _info(f.words)
         ]
     for cfam in fm.CARD_FAMILIES:
-        if cfam.row(card, board) is None:
+        # a second cast reads every family again on its own board, this one among
+        # them: its kept part is counted there, never here (and never in a loop)
+        if cfam.name == fm.SECOND_CAST or cfam.row(card, board) is None:
             continue
         out += [
             (f"{cfam.name}: {f.part}", f.value, f.unit, f.status or fm.UNRECORDED)
