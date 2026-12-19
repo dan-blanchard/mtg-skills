@@ -152,11 +152,12 @@ def test_mobilize_is_carried_by_its_attack_trigger(name):
 
 
 def test_mobilize_carried_leaves_the_card_s_other_rows_alone():
-    """Voice of Victory: the keyword row goes, its CantCastDuring static stays E."""
+    """Voice of Victory: the keyword row goes, its CantCastDuring static is read on its
+    own (the protection family's cast lock, the quick pass's batch A6)."""
     ab = cv.classify(_row("Voice of Victory"))
     assert "Mobilize" not in {a.keyword for a in ab}
-    assert "static:CantCastDuring" in {a.group for a in ab if a.cls == cv.E}
-    assert cv.card_class(ab) == "partly"
+    assert not {a.group for a in ab if a.cls == cv.E}
+    assert cv.card_class(ab) == "covered"
 
 
 # ── (iii) a Siege's intrinsic exile ──────────────────────────────────────────────

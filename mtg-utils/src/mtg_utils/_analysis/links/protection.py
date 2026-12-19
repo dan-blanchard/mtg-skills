@@ -96,6 +96,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     names_attached_object,
     normalised_keyword_name,
+    static_mode_field,
     static_mode_tag,
     tag_of,
 )
@@ -120,6 +121,9 @@ COUNTERED = "countered"
 AIMED_AT_YOU = "aimed at you"
 DAMAGE_TO_YOU = "damage to you"
 COMBAT_TO_YOU = "combat damage to you"
+#: A spell an opponent would cast in a window a cast lock closes (CR 101.2: the
+#: "can't" wins; the quick pass's batch A6).
+OPPOSING_CAST = "an opposing spell cast in the locked window"
 
 #: Every answer aimed at one permanent (CR 115.1: a targeted spell or ability).
 AIMED: tuple[str, ...] = (
@@ -193,6 +197,10 @@ STOPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
         "CR 614.1a",
     ),
     "cant_be_countered": ((COUNTERED,), (), "CR 101.2, 113.6g"),
+    # a static "[players] can't cast spells [during a window]" (phase's
+    # ``CantCastDuring``): a continuous effect while its source stays (CR 604.2)
+    # that the "can't" wins over every permission (CR 101.2)
+    "cast_lock": ((), (OPPOSING_CAST,), "CR 101.2, 604.2"),
 }
 #: Whose aimed answers a verb stops (``""`` for a verb that stops none by aim).
 AIMED_BY: dict[str, str] = {
@@ -229,9 +237,18 @@ OWN_BODY = f"lasting, its own body: {UNSIZED}"
 A_GRANT = "a grant: the grants' slice (P2)"
 ONE_SHOT = "one shot: unsized until measured (M-P3)"
 CANT_BE_COUNTERED = "can't be countered: the countered share (M-U)"
+CAST_LOCK_WORD = "a cast lock: the opposing casts its window closes (A6)"
 YOU = "you: what aims at a player is unread"
 PARKED = "parked clause: its ability holds a clause phase left unread"
-WORDS: tuple[str, ...] = (PARKED, YOU, CANT_BE_COUNTERED, ONE_SHOT, A_GRANT, OWN_BODY)
+WORDS: tuple[str, ...] = (
+    PARKED,
+    CAST_LOCK_WORD,
+    YOU,
+    CANT_BE_COUNTERED,
+    ONE_SHOT,
+    A_GRANT,
+    OWN_BODY,
+)
 
 
 @dataclass(frozen=True)
@@ -308,6 +325,12 @@ class ProtectionLink:
     #: filter); empty for the card's own spell
     types: tuple[str, ...] = ()
     narrowed: tuple[str, ...] = ()
+    #: a cast lock (``cast_lock``): whose casts it forbids, as phase's ``who``
+    #: (``Opponents``, ``Controller``, ``AllPlayers``), and the window it closes,
+    #: as phase's ``when`` (``DuringYourTurn``, ``NotSorcerySpeed``,
+    #: ``NotDuringYourTurn``, ``DuringCombat``); ``""`` for any other link
+    locks: str = ""
+    window: str = ""
 
 
 # ── the facts one site gives ───────────────────────────────────────────────────
@@ -632,6 +655,36 @@ def _uncounterable_links(tree: ConceptTree) -> list[ProtectionLink]:
     return out
 
 
+#: The verb of a cast lock (:data:`STOPS`).
+CAST_LOCK = "cast_lock"
+#: Phase's static mode for "[players] can't cast spells [during a window]".
+_CAST_LOCK_MODE = "CantCastDuring"
+
+
+def _cast_lock_links(tree: ConceptTree) -> list[ProtectionLink]:
+    """Each static of the card's own that closes a window to players' casts
+    (phase's ``CantCastDuring``: Grand Abolisher's "during your turn, your
+    opponents can't cast spells"), its ``who`` and ``when`` as facts; the number
+    reads which (its ``cast_lock_word``)."""
+    out: list[ProtectionLink] = []
+    for index, unit in enumerate(tree.units):
+        if unit.origin != "static" or static_mode_tag(unit.node) != _CAST_LOCK_MODE:
+            continue
+        facts = _base(tree, index, unit, unit.node)
+        out.append(
+            _link(
+                CAST_LOCK,
+                "you",
+                "yours",
+                quality="",
+                locks=str(static_mode_field(unit.node, "who") or ""),
+                window=str(static_mode_field(unit.node, "when") or ""),
+                **facts,
+            )
+        )
+    return out
+
+
 def _countering_links(tree: ConceptTree) -> list[ProtectionLink]:
     """Ward printed on the card, and the becomes-target counters, cited from
     their countering links (a granted ward is a grant: :func:`_grant_links`)."""
@@ -735,6 +788,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ProtectionLink, ...]:
         *_grant_links(tree),
         *_save_links(tree),
         *_uncounterable_links(tree),
+        *_cast_lock_links(tree),
     ]
     return (*links, *_equip_mirrors(tree, links))
 
@@ -763,6 +817,8 @@ def link_word(link: ProtectionLink) -> str:
     its kind (:data:`WORDS`)."""
     if link.parked:
         return PARKED
+    if link.verb == CAST_LOCK:
+        return CAST_LOCK_WORD
     if link.protects == "you":
         return YOU
     if link.verb == "cant_be_countered":

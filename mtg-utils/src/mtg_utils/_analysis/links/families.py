@@ -924,7 +924,8 @@ def _protection_value(
     card: dict, link: ProtectionLink, _side: str | None, board: Board, note: Note
 ) -> float:
     """A protection link's points alone (``protection_impact.link_protected``: the
-    attributed cause shares, measured on limited, carried elsewhere); 0 where
+    attributed cause shares, measured on limited, carried elsewhere), a cast lock's
+    events (batch A6: the opposing casts it forbids, quick pass); 0 where
     unsized."""
     got = pi.link_protected(link, card, board)
     if got.value:
@@ -937,6 +938,18 @@ def _protection_inputs(card: dict, _link: ProtectionLink, board: Board) -> str:
     got = pi.protected(card, board)
     rows = sorted(got.inputs, key=lambda r: -RANK.get(r[1], 0))
     return "; ".join(f"{status}: {name}" for name, status in rows)
+
+
+def _lock_words(card: dict, board: Board) -> tuple[str, ...]:
+    """The words of the card's read cast locks (batch A6), each once."""
+    return tuple(
+        dict.fromkeys(
+            word
+            for link in pr.card_protection_links(card)
+            if link.verb == pr.CAST_LOCK and not pi.cast_lock_word(link)
+            for word in pi.lock_words(link, board)
+        )
+    )
 
 
 def _protection_read(
@@ -971,6 +984,13 @@ def _protection_read(
             ANSWERS_STOPPED,
             got.status or None,
             (pi.STOPS_INFO,),
+        ),
+        Figure(
+            "opposing casts a cast lock forbids",
+            got.locks,
+            ANSWERS_STOPPED,
+            QUICK if got.locks else None,
+            (pi.LOCK_INFO, *_lock_words(card, board)),
         ),
         Figure(
             "second order",

@@ -151,6 +151,11 @@ from mtg_utils._analysis.links.boosts import (
     folded_keywords,
 )
 from mtg_utils._analysis.links.boosts import link_word as boost_word
+from mtg_utils._analysis.links.cost_impact import (
+    OPPONENTS_CARRIED,
+    THEIRS_FLOOR,
+)
+from mtg_utils._analysis.links.cost_impact import _measured as _cast_rates
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     Board,
@@ -203,6 +208,11 @@ NONCREATURE_GRANT = (
     "a grant to noncreature permanents: a noncreature's protected stay: unread"
 )
 THEIRS_GRANT = "a grant to an opponent's creatures: theirs, unread"
+#: A cast lock the quick pass does not read (batch A6), by why.
+LOCK_OWN = "a cast lock on your own casts: a cost, unread"
+LOCK_EVERYONE = "a cast lock on every player: its sides unread"
+LOCK_WINDOW = "a cast lock in a window the cast rates do not split: unread"
+LOCK_CONDITIONAL = "a conditional cast lock: its condition unread"
 WORDS: tuple[str, ...] = (
     WARD_TAX,
     WARD_ABOVE,
@@ -220,6 +230,10 @@ WORDS: tuple[str, ...] = (
     SPELL_GRANT,
     NONCREATURE_GRANT,
     THEIRS_GRANT,
+    LOCK_OWN,
+    LOCK_EVERYONE,
+    LOCK_WINDOW,
+    LOCK_CONDITIONAL,
 )
 
 # ── the marks ────────────────────────────────────────────────────────────────────
@@ -239,6 +253,18 @@ REDIRECT_INFO = (
     "stated: the redirected answer, its own part, never netted (decision 38)"
 )
 STOPS_INFO = "events: answers stopped, never added to the points"
+LOCK_INFO = (
+    "events: the opposing casts a cast lock forbids (quick pass), never added to "
+    "the points or the answers stopped"
+)
+#: How a read cast lock stands (batch A6): its input and its errors.
+LOCK_READ = (
+    "each opponent's casts on your own turns out (own_cast_rates.json "
+    "theirs/other/all), the arrival turn 0"
+)
+LOCK_FLOOR = (
+    "a floor: their casts outside a main phase of their own turn are closed too, unread"
+)
 TOKENS_IN = (
     "a grant reaches tokens: their departures with no candidate kept in the cell, "
     "never stopped"
@@ -378,6 +404,9 @@ class Protected:
     kills: float = 0.0
     life: float = 0.0
     damage: float = 0.0
+    #: a cast lock's events per seen copy (batch A6, quick pass): the opposing casts
+    #: its window forbids, beside the points and the answers stopped, never added
+    locks: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -410,6 +439,8 @@ class _Stay:
 def unsized_word(link: ProtectionLink, card: dict) -> str:
     """Why the number reads ``link`` at 0 (``""``: it is sized)."""
     word = pr.link_word(link)
+    if word == pr.CAST_LOCK_WORD:
+        return cast_lock_word(link)
     if word == pr.ONE_SHOT:
         # the save number imports this module: read it at call time
         from mtg_utils._analysis.links import save_impact
@@ -435,6 +466,44 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
     if bp.kind_of(body) is None:
         return UNREAD_BODY if body.creature else NONCREATURE
     return ""
+
+
+#: The windows a cast lock closes that the cast rates read: your own turn
+#: (``theirs/other``), and "only as a sorcery", whose closed casts include
+#: every one on your turn (CR 307.1, 117.1a; read as that floor).
+_LOCK_WINDOWS: dict[str, tuple[str, ...]] = {
+    "DuringYourTurn": (),
+    "NotSorcerySpeed": (LOCK_FLOOR,),
+}
+
+
+def cast_lock_word(link: ProtectionLink) -> str:
+    """Why a cast lock reads 0 (``""``: it is read): another face's, under a
+    condition, on your own or every player's casts, or a window the cast rates do
+    not split."""
+    if link.back_face:
+        return BACK_FACE
+    if link.conditional:
+        return LOCK_CONDITIONAL
+    if link.locks != "Opponents":
+        return LOCK_OWN if link.locks == "Controller" else LOCK_EVERYONE
+    if link.window not in _LOCK_WINDOWS:
+        return LOCK_WINDOW
+    return ""
+
+
+def cast_lock(link: ProtectionLink, card: dict, board: Board) -> Part:
+    """A read cast lock's events per seen copy: each opponent's mean casts on
+    your own turns while the card is out (``cost_impact``'s reading of the
+    cast-rate file, the arrival turn 0), times the opponents; quick pass."""
+    value = _cast_rates(card, board, "theirs", "all", "mean", "own") * board.opponents
+    return Part(link.unit, link.ability, link.verb, value=value, status=qp.QUICK)
+
+
+def lock_words(link: ProtectionLink, board: Board) -> tuple[str, ...]:
+    """A read cast lock's words: its input, its floor, the opponents carried."""
+    carried = (OPPONENTS_CARRIED,) if board.opponents > 1 else ()
+    return (LOCK_READ, THEIRS_FLOOR, *_LOCK_WINDOWS[link.window], *carried)
 
 
 def _static_of(link: ProtectionLink) -> ProtectionLink:
@@ -894,7 +963,7 @@ def _grant_units(card: dict) -> dict[str, tuple[ProtectionLink, ...]]:
         if (
             link.protects != "self"
             and not link.mirrors
-            and link.verb != uk.VERB
+            and link.verb not in (uk.VERB, pr.CAST_LOCK)
             and pr.link_word(link) != pr.ONE_SHOT
             and not unsized_word(link, card)
         ):
@@ -1034,6 +1103,8 @@ def link_protected(
         paired = _paired(_static_of(link) if link.mirrors else link, card)
         word = qp.out_word(qp.PROTECTION, word, link, *([paired] if paired else []))
         return Part(link.unit, link.ability, link.verb, word=word)
+    if link.verb == pr.CAST_LOCK:
+        return cast_lock(link, card, board)
     if link.verb == uk.VERB:
         value, status, word = uk.link_value(link, card, board)
         return Part(
@@ -1073,10 +1144,13 @@ def protected(card: dict, board: Board) -> Protected:
     }
     parts = tuple(link_protected(link, card, board, grants) for link in links)
     words = tuple(dict.fromkeys(p.word for p in parts if p.word))
-    own = _with_kept(
-        card,
-        board,
-        _with_saves(card, board, _protected_self(card, board, parts, words)),
+    own = replace(
+        _with_kept(
+            card,
+            board,
+            _with_saves(card, board, _protected_self(card, board, parts, words)),
+        ),
+        locks=sum(p.value for p in parts if p.verb == pr.CAST_LOCK),
     )
     if not grants:
         return own
@@ -1104,6 +1178,7 @@ def protected(card: dict, board: Board) -> Protected:
         kills=own.kills,
         life=own.life,
         damage=own.damage,
+        locks=own.locks,
         tax=own.tax + sum(g.tax for g in grants.values()),
         uncountered=own.uncountered,
     )
