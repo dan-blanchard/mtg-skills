@@ -171,7 +171,7 @@ def cmd_pre_review(a: argparse.Namespace) -> int:
         raise KitError(
             "REFUSED: no declaration: give --slice <slice.toml> (slice-kit init writes one)"
         )
-    decl = declaration.load(slice_file)
+    decl = declaration.load(slice_file, head=a.head, repo=gitutil.checkout())
     pool_file = None
     with contextlib.suppress(KitError):  # no pool: the census is NOT CHECKED, said so
         pool_file = _pool(a)
@@ -244,7 +244,12 @@ def cmd_tokens(a: argparse.Namespace) -> int:
 
 
 def cmd_merge_text(a: argparse.Namespace) -> int:
-    decl = declaration.load(a.declaration)
+    head = a.head or (
+        a.worktree
+        if a.write and a.worktree and gitutil.is_worktree(a.worktree)
+        else None
+    )
+    decl = declaration.load(a.declaration, head=head, repo=gitutil.checkout())
     if a.write:
         if not a.worktree:
             raise KitError("REFUSED: --write needs --worktree")
@@ -459,6 +464,11 @@ def parser() -> argparse.ArgumentParser:
         "(in --worktree); commits nothing",
     )
     p.add_argument("--worktree", help="the worktree --write changes")
+    p.add_argument(
+        "--head",
+        help="the slice's worktree or commit: its family names count as valid in `moves` "
+        "(default: --worktree with --write)",
+    )
     p.add_argument("--note", help="one extra bullet for the Merged section")
     p.set_defaults(func=cmd_merge_text)
 

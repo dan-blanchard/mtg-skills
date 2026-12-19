@@ -7,6 +7,10 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
+import tempfile
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -80,12 +84,69 @@ def family_names() -> list[str]:
     return sorted({f.label or f.name for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)})
 
 
+_NAMES_SCRIPT = (
+    "import json;from mtg_utils._analysis.links import families as fm;"
+    "print(json.dumps(sorted({f.label or f.name for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)})))"
+)
+
+
+def head_family_names(head: str | Path, repo: Path | None = None) -> list[str]:
+    """The family names of a slice's HEAD (a worktree folder, or a commit of ``repo``),
+    read in a subprocess that has the head's ``mtg-utils/src`` first on its path, so the
+    head's package is never imported into the kit's own process."""
+    h = Path(str(head)).expanduser()
+    with tempfile.TemporaryDirectory() as tmp:
+        if h.is_dir():
+            src = h / "mtg-utils" / "src"
+        else:
+            if repo is None:
+                raise KitError(f"REFUSED: {head} is no folder and no repo is given")
+            tar = subprocess.run(
+                ["git", "-C", str(repo), "archive", str(head), "mtg-utils/src"],
+                capture_output=True,
+                check=False,
+            )
+            if tar.returncode:
+                raise KitError(f"REFUSED: cannot read {head} of {repo}")
+            subprocess.run(
+                ["tar", "-x", "-C", tmp],
+                input=tar.stdout,
+                check=True,
+                capture_output=True,
+            )
+            src = Path(tmp) / "mtg-utils" / "src"
+        if not src.is_dir():
+            raise KitError(f"REFUSED: no mtg-utils/src in the head {head}")
+        r = subprocess.run(
+            [sys.executable, "-c", _NAMES_SCRIPT],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={
+                "PYTHONPATH": str(src),
+                "PATH": "/usr/bin:/bin",
+                "HOME": tmp,
+                "MTG_SKILLS_CACHE_DIR": tmp,
+            },
+        )
+        if r.returncode:
+            raise KitError(
+                f"REFUSED: the head's families could not be read: {r.stderr.strip()[-200:]}"
+            )
+        return json.loads(r.stdout.strip().splitlines()[-1])
+
+
 def check_moves(
-    moves: list[str], p: Path | str, names: list[str] | None = None
+    moves: list[str],
+    p: Path | str,
+    names: list[str] | None = None,
+    head_names: list[str] | None = None,
 ) -> list[str]:
     """``moves`` with the old family names renamed (noted), each name checked against the
     census's family names (a name part, as ``declares`` reads it)."""
     valid = names if names is not None else family_names()
+    if head_names:
+        valid = sorted({*valid, *head_names})
     out: list[str] = []
     bad: list[str] = []
     for entry in moves:
@@ -101,11 +162,19 @@ def check_moves(
     if bad:
         raise KitError(
             f"REFUSED: {p}: `moves` names no family of the census: {bad}; valid names: {valid}"
+            + (
+                ""
+                if head_names
+                else " (a family only the slice's head has: pass the head: --head)"
+            )
         )
     return out
 
 
-def load(path: str | Path) -> Declaration:
+def load(
+    path: str | Path, head: str | Path | None = None, repo: Path | None = None
+) -> Declaration:
+    """``head`` (a worktree or a commit of ``repo``) adds its family names to the valid ones."""
     p = Path(path).expanduser()
     try:
         raw = tomllib.loads(p.read_text())
@@ -129,7 +198,9 @@ def load(path: str | Path) -> Declaration:
         raise KitError(
             f"REFUSED: {p}: `moves` entry {blank[0]!r} names no family (an empty entry would declare every family)"
         )
-    moves = check_moves(moves, p)
+    moves = check_moves(
+        moves, p, head_names=head_family_names(head, repo) if head else None
+    )
     if not isinstance(raw.get("scored", False), bool):
         raise KitError(f"REFUSED: {p}: `scored` is true or false")
     budgets: dict[str, float] = dict(DEFAULT_BUDGETS)

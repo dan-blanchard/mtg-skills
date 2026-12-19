@@ -127,7 +127,7 @@ rows, `census --dumps`) come from its own root, as `proof-kit` takes it.
 
 `slice.toml`, one a slice, kept OUTSIDE the repo in the slice's outputs folder; `init` writes
 it commented. Keys: `name`; `base` (a commit); `moves` (the families, or `family/board`, the
-slice declares it moves, by the census's own names, checked at load, `leave` read as `removal`; empty means none); `scored` (a scoring run is needed); `amendment`
+slice declares it moves, by the census's own names, checked at load against the kit's registry plus the head's (`pre-review` reads its head; `merge-text --head W`, or `--worktree` with `--write`: the head's `families.py` is read in a subprocess, never imported into the kit; a family only the head has is refused without one), `leave` read as `removal`; empty means none); `scored` (a scoring run is needed); `amendment`
 (its file under `docs/adr/0070/`) and `adr_title` (its line in the ADR's index); `[budgets]`
 (millions of token-reads: plan 35, build 8, review 15, fix 8, tool 5).
 

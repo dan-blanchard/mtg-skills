@@ -308,6 +308,38 @@ def test_moves_names_are_checked_against_the_census_family_names(tmp_path):
     assert "boosst" in str(e.value)
 
 
+def _fake_head(tmp_path):
+    """A head whose registry holds a family main's does not (`zzmill`)."""
+    links = (
+        tmp_path / "head" / "mtg-utils" / "src" / "mtg_utils" / "_analysis" / "links"
+    )
+    for d in (links.parent.parent, links.parent, links):
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "__init__.py").write_text("")
+    (links / "families.py").write_text(
+        "class F:\n    def __init__(s, name):\n        s.name = name\n        s.label = ''\n"
+        "FAMILIES = [F('zzmill'), F('removal')]\nCARD_FAMILIES = []\n"
+    )
+    return tmp_path / "head"
+
+
+def test_a_family_only_the_head_has_is_accepted_with_the_head_and_refused_without(
+    tmp_path,
+):
+    head = _fake_head(tmp_path)
+    p = tmp_path / "s.toml"
+    p.write_text('name = "s"\nbase = "b"\nmoves = ["zzmill", "removal"]\n')
+    with pytest.raises(KitError, match=r"pass the head") as e:
+        declaration.load(p)
+    assert "zzmill" in str(e.value)
+    assert declaration.load(p, head=head).moves == ("zzmill", "removal")
+    p.write_text('name = "s"\nbase = "b"\nmoves = ["zzmlil"]\n')  # misspelt
+    with pytest.raises(KitError, match="zzmlil"):
+        declaration.load(p)
+    with pytest.raises(KitError, match="zzmlil"):
+        declaration.load(p, head=head)
+
+
 def test_leave_is_an_alias_of_removal_with_a_note(tmp_path, capsys):
     p = tmp_path / "s.toml"
     p.write_text('name = "s"\nbase = "b"\nmoves = ["leave", "leave/brawl"]\n')
