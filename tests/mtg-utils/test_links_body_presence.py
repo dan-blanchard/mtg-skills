@@ -136,7 +136,7 @@ def test_presence_by_hand(name, limited):
 
 #: Each body's whole value (its kind's rent and its measured keywords') by hand
 #: (``~/mtg/tuner-work/cause-graph/impact/body-timing/hand_values.py`` and
-#: ``hand-values.txt``: the pinned data files alone, never the number):
+#: ``hand-values-before-code.txt``: the pinned data files alone, never the number):
 #: ``sum_c arrived_B(c) x W(c)``, ``arrived_B(c)`` the board's own arrival row
 #: (``data/arrival.json``), ``W(c) = sum_{t>=c} rent(t) x reach_L(t) / reach_L(c)
 #: x`` limited's stay per copy ``t - c`` turns after a cast on ``c``.

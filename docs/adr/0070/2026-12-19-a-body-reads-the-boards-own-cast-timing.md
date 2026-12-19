@@ -95,12 +95,24 @@ gains or loses a number.
 
 ### The census (`slice-kit census <main> <head> --played`, on Brawl and Commander)
 
-PLANNED (the builder fills this section in from the printed census): only `body` (the
-creature body), `protection` and `second cast` move, and only on Brawl and Commander; nothing
-moves on limited; haste's arrival-turn figure does not move. Expected ratio, after over
-before, by mana value (the kind rent; `impact/body-timing/factor-table.txt`): Brawl 0.99 to
-1.10 at mana value 0, 0.86 to 0.89 at 2, 0.74 to 0.79 at 4, 0.55 at 7 or more; Commander
-0.72 to 1.04. Mean about 0.85.
+As run on the build (`impact/body-timing/build/census.txt`; 11,868 played cards, 105,423 cells,
+12,844 differ): only `creature body`, `protection` and `second cast` move, and only on Brawl
+and Commander; no card gains or loses a figure, no status or word changes; nothing moves on
+limited; haste's arrival-turn figure does not move.
+
+| family | board | cells | differ | median move | largest |
+|---|---|---|---|---|---|
+| creature body | Brawl | 6,334 | 5,787 | 17.2% | 45.6% |
+| creature body | Commander | 6,334 | 5,787 | 18.3% | 28.1% |
+| protection | Brawl | 1,620 | 602 (150 cards) | 20.6% | 45.3% |
+| protection | Commander | 1,620 | 602 (150 cards) | 18.6% | 30.5% |
+| second cast | Brawl | 354 | 33 | 23.2% | 46.2% |
+| second cast | Commander | 354 | 33 | 13.5% | 17.7% |
+
+After over before runs 0.54 (a seven-drop: K'rrik, Son of Yawgmoth) to 1.10; the three cards
+above 1 are mana value 0 (Dryad Arbor, Ornithopter, Shield Sphere), cast on turn 1 on these
+boards, which limited's row never does (the reviewer read them; by the rule). The planned
+ranges (`impact/body-timing/factor-table.txt`) held.
 
 ### Left out
 
@@ -114,11 +126,12 @@ before, by mana value (the kind rent; `impact/body-timing/factor-table.txt`): Br
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-- The gross body (decision 4) double-counts a creature's other text. Decision 95 ("measure the
-  net body") REPLACES it with a measurement that is in planning (`drafts/brief-plan-body-net.md`);
-  it is its own later slice, not this one.
-- An odd offer for the owner, with both readings: route B (built: limited's rent basis,
-  limited unchanged; Brawl Bears 7.84, Hill Giant 6.75, Serra Angel 10.99) or route A (the
-  design's stock basis; Brawl 8.62, 7.61, 10.44, with limited itself still on the rent basis).
+- The gross body (decision 4) holds the average creature's other text. Its re-measurement as
+  a body alone (decision 95) is planned and checked (`drafts/plan-body-net.md`) and HELD by
+  the owner (decision 97): a uniform cut of every body moved no ordering on the 20 Brawl
+  decks.
+- The odd offer, ruled by the coordinator (2026-12-19): route B, as built (limited's rent
+  basis, limited unchanged; Brawl Bears 7.84, Hill Giant 6.75, Serra Angel 10.99). Route A
+  (the design's stock basis; 8.62, 7.61, 10.44) is not built.
 
 ### Merged (DATE)
