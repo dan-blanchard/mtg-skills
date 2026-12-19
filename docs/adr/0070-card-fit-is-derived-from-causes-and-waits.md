@@ -325,6 +325,13 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-19: [the quick pass: the one condition value](0070/2026-12-19-the-quick-pass-the-one-condition-value.md)
 - 2026-12-19: [the quick pass: second casts](0070/2026-12-19-the-quick-pass-second-casts.md)
 - 2026-12-19: [the quick pass: an opponent's cards lost](0070/2026-12-19-the-quick-pass-an-opponents-cards-lost.md)
+- 2026-12-19: [the quick pass: the arrivals](0070/2026-12-19-the-quick-pass-the-arrivals.md)
+- 2026-12-19: [the quick pass: one-turn boosts by rule](0070/2026-12-19-the-quick-pass-one-turn-boosts-by-rule.md)
+- 2026-12-19: [the quick pass: bodies no number read](0070/2026-12-19-the-quick-pass-bodies-no-number-read.md)
+- 2026-12-19: [the quick pass: lasting boosts on itself and keywords](0070/2026-12-19-the-quick-pass-lasting-boosts-on-itself-and-keywords.md)
+- 2026-12-19: [the quick pass: cast locks](0070/2026-12-19-the-quick-pass-cast-locks.md)
+- 2026-12-19: [the quick pass: the generic events family](0070/2026-12-19-the-quick-pass-the-generic-events-family.md)
+- 2026-12-19: [the quick pass: narrowed and returning counters](0070/2026-12-19-the-quick-pass-narrowed-and-returning-counters.md)
 
 ## Consequences
 
