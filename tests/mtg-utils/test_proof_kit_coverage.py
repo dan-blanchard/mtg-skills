@@ -824,7 +824,11 @@ def test_a_cost_link_its_number_leaves_at_zero_gives_its_word(name, word):
     # opponents of two kinds at once has no measured kind: each a Z with its word
     links = _cost_links(name)
     assert [(lk["state"], lk["why"]) for lk in links] == [("unsized", word)]
-    assert f"cost: {word}" in {r for a in _abilities(name) for r in a.reasons}
+    reasons = {r for a in _abilities(name) for r in a.reasons}
+    # since the quick pass's Q0 a zero answer is counted (A-zero) and the curve
+    # cap's word is on the no-value list (N8): neither is a reason
+    counted = word in ac.ZERO_ANSWERS or word in ac.NO_VALUE_LINKS
+    assert (f"cost: {word}" in reasons) is not counted
 
 
 # ── a land's tapped entry (ADR-0070's amendment "the price of a land entering

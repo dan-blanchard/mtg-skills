@@ -1,0 +1,322 @@
+"""The quick pass, batch Q0 (ADR-0073's amendment "the quick pass: the status and the
+no-value list's new kinds"; the owner's decisions 74, 75, 78, 84, 85 and 88): the
+fourth status QUICK PASS, the zero answers and double listings (the Z design's (a) and
+(e) rows), the E filing faults (the E design's batch D) and the no-value list's new
+kinds, each class read through the coverage query's public path on real cards. No
+number of any family moves."""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import counter_impact as cn
+from mtg_utils._analysis.links import families
+from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._proof_kit import coverage as cv
+
+
+def _row(name: str) -> dict:
+    return families.card_row(testkit.test_card(name))
+
+
+def _abilities(name: str) -> list[cv.Ability]:
+    return cv.classify(_row(name))
+
+
+def _unit(name: str, face: str, unit: int) -> cv.Ability:
+    (got,) = [
+        a
+        for a in _abilities(name)
+        if a.face == face
+        and a.unit == unit
+        and a.keyword in ("", ac.BODY)
+        and a.keyword != ac.BODY
+    ]
+    return got
+
+
+def _keyword(name: str, keyword: str) -> list[cv.Ability]:
+    return [a for a in _abilities(name) if a.unit == -1 and a.keyword == keyword]
+
+
+def _key(key: str) -> str:
+    return f"{key} {ac.NO_VALUE[key]}"
+
+
+# ── part 1: the QUICK PASS status ────────────────────────────────────────────────
+def test_quick_pass_is_the_worst_status():
+    """G258: a fourth status ranked worse than stated (decision 25: a number's status
+    is its worst input)."""
+    assert families.worst_status(["measured", "stated", families.QUICK]) == (
+        families.QUICK
+    )
+    assert families.RANK[families.QUICK] > families.RANK["stated"]
+    assert ac.WORST[0] == ac.QUICK == "quick pass"
+
+
+def _quick_rows() -> dict[str, dict]:
+    link = {
+        "family": "draw", "side": None, "verb": "Draw", "role": "effect",
+        "value": 1.0, "state": "sized", "why": "", "once": "", "input": ac.QUICK,
+    }  # fmt: skip
+    unit = {
+        "face": "q", "tree": 0, "unit": 0, "is_face": True, "origin": "ability",
+        "kind": "Spell", "event": "", "mode": "", "repl_event": "", "ability": "",
+        "zone": "", "effects": ["Draw"], "statics": [], "costs": [], "deep": ["Draw"],
+        "affected": "", "moves": [], "cr": "", "built": False, "parked": [],
+        "conditions": 0, "waits": [], "links": [link],
+    }  # fmt: skip
+    return {
+        "q": {
+            "name": "q", "land": False, "trees": 1, "units": [unit], "keywords": [],
+            "unplaced": [], "conditions_unplaced": 0, "errors": {},
+        }
+    }  # fmt: skip
+
+
+def test_a_quick_pass_reading_is_counted_apart_on_its_own_line():
+    rows = _quick_rows()
+    lines = "\n".join(cv.headline(cv.Census.of(rows, cv.whole_bulk(rows))))
+    assert "stated 0 (0.0%), unknown 0 (0.0%), quick pass 1 (100.0%)" in lines
+    assert (
+        "Covered by a quick-pass reading (the owner's decisions 74 and 75; counted "
+        "apart, upgradable): nonland 1 (100.0%), lands 0 (0.0%)"
+    ) in lines
+
+
+def test_the_readout_marks_a_quick_pass_reading():
+    assert vr.MARKS[families.QUICK] == "q"
+    assert "q quick pass" in vr.LEGEND[1]
+
+
+# invariant: no number reads the status yet (batch Q0 adds it unused; the next
+# batch relaxes this test as its readings take it)
+def test_no_reading_uses_the_quick_pass_yet():
+    here = Path(ac.__file__).parent
+    for path in sorted(here.glob("*.py")):
+        if path.name in ("families.py", "ability_classes.py"):
+            continue
+        tree = ast.parse(path.read_text())
+        strings = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)}
+        names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        assert "quick pass" not in strings, path.name
+        assert "QUICK" not in names, path.name
+
+
+# ── part 2: the zero answers and the double listings (the Z design's Q0) ─────────
+@pytest.mark.parametrize(
+    ("name", "word", "card_class"),
+    [
+        ("Gwenna, Eyes of Gaea", bi.NO_CROSSING, "covered"),
+        ("Kappa Cannoneer", bi.TOP_BAND, "partly"),
+        ("Crop Rotation", mu.SWAP, "covered"),
+        ("Blasphemous Act", ci.OWN_ARRIVAL_CAST_TURN, "covered"),
+        ("Splinter Twin", ac.OWN_TOKENS_CLEANED_UP, "covered"),
+        ("Chromatic Lantern", mu.NO_NET, "covered"),
+        ("Prophetic Prism", mu.NO_NET, "covered"),
+    ],
+)
+def test_a_zero_answer_alone_is_counted(name, word, card_class):
+    """Every link of the unit reads 0 as its number's own answer: class A, sub
+    "A-zero: <word>", number 0, input stated (on main: Z with the word)."""
+    ab = _abilities(name)
+    (got,) = [a for a in ab if a.sub == f"{ac.ZERO}: {word}"]
+    assert (got.cls, got.number, got.input) == (cv.A, 0.0, "stated")
+    assert cv.card_class(ab) == card_class
+
+
+def test_a_mana_ability_with_no_net_mana_says_so():
+    """Abundant Growth's {T} grant to a land that taps for one already, and Prophetic
+    Prism's filter ({1}, {T}: one mana): the mana number's word, never a bare 0."""
+    for name in ("Abundant Growth", "Prophetic Prism"):
+        whys = {
+            lk["why"]
+            for u in _row(name)["units"]
+            for lk in u["links"]
+            if lk["family"] == "mana"
+        }
+        assert mu.NO_NET in whys
+        assert "0" not in whys
+
+
+def test_an_ambush_whose_kill_another_number_counts_is_a_zero_answer():
+    (got,) = _keyword("Orcish Bowmasters", "Flash")
+    assert (got.cls, got.number, got.input) == (cv.A, 0.0, "stated")
+    assert got.sub.startswith(f"{ac.ZERO}: ambush: ")
+    assert cv.card_class(_abilities("Orcish Bowmasters")) == "covered"
+
+
+def test_a_zero_answer_beside_another_word_is_no_reason():
+    """Vandalblast's overload: "takes nothing on this side" beside the sweep's word
+    is dropped; the sweep's word stays (on main both are reasons)."""
+    (got,) = _keyword("Vandalblast", "Overload")
+    assert got.cls == cv.Z
+    assert got.reasons == ("leave: unsized: a sweep's count is limited's alone",)
+
+
+@pytest.mark.parametrize("name", ["Roaming Throne", "Hexing Squelcher"])
+def test_a_ward_counter_beside_its_protection_link_is_no_reason(name):
+    """The counter family's "protection: the protection family's" beside the
+    protection family's ward link: dropped, the ward's own word stays."""
+    (got,) = _keyword(name, "Ward")
+    assert got.cls == cv.Z
+    assert not [r for r in got.reasons if cn.PROTECTION in r]
+    assert [r for r in got.reasons if r.startswith("protection: ward")]
+
+
+# ── part 3: the E filing faults (the E design's batch D) ─────────────────────────
+@pytest.mark.parametrize(
+    ("name", "face", "unit", "card_class"),
+    [
+        ("Etali, Primal Conqueror // Etali, Primal Sickness", "Etali, Primal Conqueror", 0, "partly"),
+        ("Growing Rites of Itlimoc // Itlimoc, Cradle of the Sun", "Growing Rites of Itlimoc", 1, "covered"),
+    ],
+)  # fmt: skip
+def test_a_transform_of_itself_is_the_card_turning(name, face, unit, card_class):
+    """CR 701.27a: a unit typing only the card's own Transform (whatever optional
+    payment it waits on) is N7."""
+    assert _unit(name, face, unit).sub == _key("N7")
+    assert cv.card_class(_abilities(name)) == card_class
+
+
+# invariant: a near miss, open on main too (no Transform of itself alone)
+def test_a_transform_beside_a_payoff_stays_open():
+    """Delver of Secrets' upkeep trigger reveals before it turns: E, never N7."""
+    got = _unit("Delver of Secrets // Insectile Aberration", "Delver of Secrets", 0)
+    assert got.cls == cv.E
+
+
+@pytest.mark.parametrize(
+    ("name", "face", "units"),
+    [
+        ("Lurker in the Deep", "Lurker in the Deep", (2, 3)),  # impending, marked
+        ("Lotus Bloom", "Lotus Bloom", (1, 2)),  # suspend
+        ("Parallax Wave", "Parallax Wave", (3,)),  # fading's fade counters
+    ],
+)
+def test_a_counter_keyword_s_own_counters_are_its_rule(name, face, units):
+    """CR 702.62a, 702.63a, 702.176a, 702.32a: the keyword's own counter moves (and
+    impending's "isn't a creature") are class R."""
+    for unit in units:
+        assert _unit(name, face, unit).sub == ac.KEYWORD_RULE
+    assert cv.card_class(_abilities("Overlord of the Mistmoors")) == "covered"
+
+
+# invariant: a near miss, open on main too (no keyword's marker)
+def test_a_type_removed_by_no_keyword_stays_open():
+    """Heliod, Sun-Crowned's "isn't a creature" (devotion) has no keyword marker: E."""
+    assert _unit("Heliod, Sun-Crowned", "Heliod, Sun-Crowned", 2).cls == cv.E
+
+
+def test_its_own_death_putting_it_into_its_library_is_a_restriction_on_itself():
+    assert _unit("God-Eternal Rhonas", "God-Eternal Rhonas", 1).sub == _key("N1")
+    assert _unit("God-Eternal Rhonas", "God-Eternal Rhonas", 2).sub == _key("N1")
+    assert cv.card_class(_abilities("God-Eternal Bontu")) == "covered"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Brutal Cathar // Moonrage Brute",
+        "Avabruck Caretaker // Hollowhenge Huntmaster",
+    ],
+)
+def test_daybound_and_nightbound_are_the_card_turning(name):
+    """CR 702.145a: day/night faces of one card."""
+    rows = [*_keyword(name, "Daybound"), *_keyword(name, "Nightbound")]
+    assert len(rows) == 2
+    assert {a.sub for a in rows} == {_key("N7")}
+
+
+@pytest.mark.parametrize("name", ["Storm Fleet Negotiator", "Spyglass Siren"])
+def test_explore_a_map_token_grants_is_read_by_the_draws_link(name):
+    """CR 701.44a: the Map token's explore is read by the draws family's Map link."""
+    (got,) = _keyword(name, "Explore")
+    assert got.cls == cv.A
+    assert cv.card_class(_abilities(name)) == "covered"
+
+
+def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
+    """Get Lost's Maps are the opponent's: the row reads the link and keeps its word."""
+    (got,) = _keyword("Get Lost", "Explore")
+    assert got.cls == cv.Z
+    assert got.reasons == ("draw: not counted",)
+
+
+# ── part 4: the no-value list's new kinds ────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "key", "where", "card_class"),
+    [
+        ("Treasure Cruise", "N8", "Delve", "covered"),
+        ("Dig Through Time", "N8", "Delve", "covered"),
+        ("Ghalta, Primal Hunger", "N8", 0, "covered"),
+        ("Azula, On the Hunt", "N9", "Firebending", "covered"),
+        ("Fire Lord Azula", "N9", "Firebending", "partly"),
+        ("Midnight Clock", "N10", 1, "covered"),
+        ("Astral Cornucopia", "N10", 1, "covered"),
+        ("Aether Hub", "N10", 2, "covered (the land drop)"),
+        ("Innkeeper's Talent", "N11", 0, "partly"),
+        ("Susur Secundi, Void Altar", "N11", "Station", "covered (the land drop)"),
+        ("Metallic Mimic", "N12", 0, "partly"),
+        ("Emrakul's Messenger", "N12", "Devoid", "covered"),
+        ("Michelangelo, the Heart", "N13", "Partner", "covered"),
+        ("Yorion, Sky Nomad", "N13", "Companion", "covered"),
+        ("Bloodline Recollector // Ancestral Craving", "N14", 0, "covered"),
+        ("Variable Chaser // Arc of Fortune", "N14", 0, "partly"),
+        ("Niv-Mizzet, Visionary", "N15", 1, "covered"),
+        ("Proft's Eidetic Memory", "N15", 2, "partly"),
+        ("Stalking Leonin", "N16", 1, "partly"),
+        ("Medomai's Prophecy", "N16", 1, "partly"),
+        ("Beseech the Mirror", "N2", "Bargain", "covered"),
+        ("Make Disappear", "N2", "Casualty", "partly"),
+        ("Spirit Water Revival", "N2", "Waterbend", "covered"),
+        ("Lae'zel, Githyanki Warrior", "N7", 0, "partly"),
+    ],
+)
+def test_a_new_no_value_kind_is_in(name, key, where, card_class):
+    """The owner's decisions 78, 84 and 85 and the coordinator's kin under his
+    existing rule (decision 88): each kind read off the typed tree."""
+    ab = _abilities(name)
+    face = name.split(" // ")[0]
+    if isinstance(where, str):
+        got = [a for a in ab if a.unit == -1 and a.keyword == where]
+    else:
+        got = [a for a in ab if a.face == face and a.unit == where and not a.keyword]
+    assert [a.sub for a in got] == [_key(key)]
+    assert cv.card_class(ab) == card_class
+
+
+@pytest.mark.parametrize(
+    ("name", "face", "unit", "cls"),
+    [
+        ("The Great Henge", "The Great Henge", 2, cv.Z),  # its own arrival: unpriced
+        ("Lotus Bloom", "Lotus Bloom", 0, cv.Z),  # one-shot mana, not combat-only
+        ("Gatewatch Beacon", "Gatewatch Beacon", 2, cv.E),  # loyalty: CR 122.1e
+        ("Shield Broker", "Shield Broker", None, cv.E),  # shield: CR 122.1c
+        ("Nissa, Who Shakes the World", "Nissa, Who Shakes the World", None, cv.E),
+        ("Guidelight Matrix", "Guidelight Matrix", None, cv.E),  # saddles another
+        ("Painter's Servant", "Painter's Servant", 0, cv.E),  # every card's colour
+        ("Pir, Imaginative Rascal", "Pir, Imaginative Rascal", 1, cv.E),  # partner with
+        ("Jin-Gitaxias, Core Augur", "Jin-Gitaxias, Core Augur", 1, cv.E),
+        ("Crystalline Giant", "Crystalline Giant", 0, cv.E),  # a counter it chooses
+        ("Make Disappear", "Make Disappear", 1, cv.E),  # casualty's copy
+    ],
+)
+# invariant: each near miss is open on main too; Q0 must leave it so
+def test_a_near_miss_stays_open(name, face, unit, cls):
+    """Each kind's near miss keeps its class: never on the no-value list."""
+    ab = _abilities(name)
+    got = [a for a in ab if a.face == face and not a.keyword and a.unit >= 0]
+    if unit is not None:
+        got = [a for a in got if a.unit == unit]
+    assert got
+    assert all(not a.sub.startswith("N") for a in got)
+    assert any(a.cls == cls for a in got)

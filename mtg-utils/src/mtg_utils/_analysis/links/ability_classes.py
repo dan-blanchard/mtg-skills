@@ -24,6 +24,14 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
+from mtg_utils._analysis.links import ambush_impact as am
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import counter_impact as cn
+from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER
 
 # ── CR 702's section names (comprehensive-rules-20261106.txt, "702.N. <Name>") ─────
@@ -349,7 +357,19 @@ NO_VALUE = {
     "N5": "an Aura's Enchant line",
     "N6": "as it enters, choose",
     "N7": "the card turning to its other face",
-    "N8": "a conjured card's prismatic rider",
+    # the quick pass, batch Q0 (decisions 78, 84, 85 and the coordinator's kin
+    # under his existing rule, decision 88; ADR-0073's amendment "the quick pass:
+    # the status and the no-value list's new kinds")
+    "N8": "its own cost paid another way or cut by a count",
+    "N9": "combat-only mana",
+    "N10": "fuel for its own ability",
+    "N11": "a step that unlocks its abilities",
+    "N12": "its own colour or type",
+    "N13": "partner or companion",
+    "N14": "becoming prepared",
+    "N15": "no maximum hand size",
+    "N16": "a choice another unit reads",
+    "N17": "a conjured card's prismatic rider",
 }
 #: The leave family's words (``families._leave_left``, from the link's own facts) for
 #: a link its number does not count that the no-value list holds: the card exiling
@@ -361,12 +381,61 @@ NO_VALUE = {
 #: (:func:`_only_the_move`), is N; beside other links they are no reason of a Z.
 TURNS_TO_ITS_OTHER_FACE = "not counted: the card turning to its other face"
 ITS_OWN_END = "not counted: the card's own end"
-NO_VALUE_LINKS = {TURNS_TO_ITS_OTHER_FACE: "N7", ITS_OWN_END: "N1"}
+#: The leave family's words (``families._leave_left``) for the cleanup of the card's
+#: own tokens (``tokens_only``: the token count's) and for a link that takes only the
+#: opponents' on the yours side: zero answers (:data:`ZERO_ANSWERS`).
+OWN_TOKENS_CLEANED_UP = (
+    "not counted: the cleanup of the card's own tokens (the token count's)"
+)
+NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
+#: and, since the quick pass's batch Q0, a family's word for a link the no-value
+#: list holds: the card's own cost paid another way or cut by a count (convoke,
+#: delve, improvise, CR 702.51a, 702.66a, 702.126a: priced per deck by the tuner's
+#: curve cap; affinity and kin, CR 702.41a; a cut by a count or a sum, as a
+#: commander's own cost is priced), N8; mana that lasts only through combat
+#: (firebending, CR 702.189a: the owner's "not ramp"), N9
+NO_VALUE_LINKS = {
+    TURNS_TO_ITS_OTHER_FACE: "N7",
+    ITS_OWN_END: "N1",
+    ci.PAYS_INSTEAD_CURVE_CAP: "N8",
+    ci.OWN_ARRIVAL_CURVE_CAP: "N8",
+    ci.OWN_ARRIVAL_COMMANDER: "N8",
+    mu.COMBAT: "N9",
+}
+#: THE ZERO ANSWERS (the quick pass, batch Q0; the Z design's (a) rows): a family's
+#: word for a link its number reads at 0 because 0 IS the number's answer, not a gap:
+#: a counter or band step that crosses no band of the body's rent (the owner's
+#: decisions 29 and 30), a cost reduction the removal number's cast turn already reads,
+#: a land given up for each land put, a mana ability that makes no net mana, the
+#: cleanup of the card's own tokens, a side that takes nothing. Beside a link of
+#: another word such a link is no reason; ALONE its unit is class A, sub
+#: :data:`ZERO` ("A-zero: <word>"), number 0, input stated.
+ZERO_ANSWERS = frozenset(
+    {
+        bi.NO_CROSSING,
+        bi.TOP_BAND,
+        bi.REACH,
+        ci.OWN_ARRIVAL_CAST_TURN,
+        mu.SWAP,
+        mu.NO_NET,
+        OWN_TOKENS_CLEANED_UP,
+        NOTHING_ON_THIS_SIDE,
+    }
+)
+ZERO = "A-zero"
+#: THE DOUBLE LISTINGS (the Z design's (e) rows): a family's word for a link whose
+#: unit another family's link reads (a ward or "becomes the target" counter: the
+#: protection family's; a protective keyword boost; a body the body family leaves
+#: unread; a pump beside a leave link). Beside another family's link it is dropped;
+#: alone it keeps its word.
+LISTED_ELSEWHERE = frozenset(
+    {cn.PROTECTION, bo.PROTECTION_WORD, bi.UNREAD_BODY, pi.UNREAD_BODY, tr.WITH_REMOVAL}
+)
 #: The marks a parked clause's row carries (``unit_text.parked_clauses``'s third
 #: entry, ``ConceptNode.no_value``) for a rider the no-value list holds: "it
-#: perpetually gains prismatic" on a card the same chain conjured or drafted, N8
+#: perpetually gains prismatic" on a card the same chain conjured or drafted, N17
 #: (the owner's decision 71). Such a clause is no parked clause of its unit.
-NO_VALUE_CLAUSES = {PRISMATIC_RIDER: "N8"}
+NO_VALUE_CLAUSES = {PRISMATIC_RIDER: "N17"}
 #: What a unit those links excuse may type beside their own verbs: the glue, and the
 #: wrappers whose contents phase lists beside them (a delayed trigger: Necromancy's
 #: cleanup sacrifice; an optional payment the move waits on, "you may pay {G}. If you
@@ -376,6 +445,90 @@ MOVE_WRAPPERS = frozenset({"CreateDelayedTrigger", "PayCost"}) | GLUE
 #: own rule moves: CR 702.24a, cumulative upkeep's age counter; 702.32a, fading's
 #: fade counter
 KEYWORD_COUNTERS = frozenset({"PutCounter", "RemoveCounter"})
+#: The keywords whose own rule moves a counter of theirs on the card, and that counter
+#: (CR 702.62a suspend: "exile it with N time counters on it", "remove a time counter
+#: from it"; 702.63a vanishing: "enters with N time counters", "remove a time
+#: counter"; 702.176a impending: it enters with time counters and isn't a creature
+#: while it has one; 702.32a fading: "enters with N fade counters"): a unit typing only
+#: that counter's move, carrying the keyword's "CR 702.N" marker or, with no marker,
+#: on a face printing the keyword, is the keyword's own rule (class R,
+#: :data:`KEYWORD_RULE`), and so is impending's "isn't a creature" static.
+TIME = "time"
+KEYWORD_OWN_COUNTERS = {
+    norm("Suspend"): TIME,
+    norm("Vanishing"): TIME,
+    norm("Impending"): TIME,
+    norm("Fading"): "fade",
+}
+KEYWORD_RULE = "R a keyword's own rule (its own counters)"
+#: The counters with a rule of their own (CR 122.1a +X/+Y and -X/-Y; 122.1b keyword
+#: counters, by :data:`PLAIN_KEYWORDS` and the two 122.1b names it lacks; 122.1c
+#: shield; 122.1d stun; 122.1e loyalty; 122.1f poison; 122.1g defense; 122.1h
+#: finality; 122.1i rad; a Saga's lore, CR 714; fading's fade and cumulative upkeep's
+#: age, CR 702.32a and 702.24a) or a keyword's time counter: never a card's own fuel.
+RULED_COUNTERS = frozenset(
+    {
+        "p1p1",
+        "m1m1",
+        "decayed",
+        "exalted",
+        "shield",
+        "stun",
+        "loyalty",
+        "poison",
+        "defense",
+        "finality",
+        "rad",
+        "lore",
+        "fade",
+        "age",
+        TIME,
+    }
+)
+#: What a unit typing a read of its card's own counters names (a removal as a cost or
+#: an effect, a count of them, a threshold, a trigger on one added or removed).
+COUNTER_READS = frozenset(
+    {"RemoveCounter", "HasCounters", "CountersOn", "PerCounter", "CounterThreshold"}
+)
+COUNTER_MODES = frozenset({"CounterAdded", "CounterRemoved"})
+#: Energy paid (CR 107.14: "To pay {E}, a player removes one energy counter").
+PAY_ENERGY = "PayEnergy"
+#: CR 402.2's maximum hand size, removed for a player by a static (its mode).
+NO_MAXIMUM_HAND_SIZE = "NoMaximumHandSize"
+#: The statics that give the card itself a subtype or a colour (a subtype it adds, a
+#: colour it sets, a type or colour chosen as it enters): its own colour or type, N12
+#: (a TYPE it adds is not here: the row does not say which type, and "it's an artifact
+#: creature" is a body).
+OWN_KIND_STATICS = frozenset(
+    {"AddSubtype", "SetColor", "AddChosenSubtype", "AddChosenColor"}
+)
+#: The no-value list's keyword rows, by the keyword's name (CR 702's section): N2's
+#: additional-cost kin (702.166a bargain, 702.153a casualty, 702.56a replicate,
+#: 702.174a gift, 701.67a waterbend); N7, the day/night faces (702.145a); N11 the
+#: steps that unlock abilities (702.184a station, 702.171a saddle); N12 devoid
+#: (702.114a); N13 partner (702.124a) and companion (702.139a).
+KEYWORD_NO_VALUE = {
+    **{
+        norm(k): "N2" for k in ("Bargain", "Casualty", "Replicate", "Gift", "Waterbend")
+    },
+    **{norm(k): "N7" for k in ("Daybound", "Nightbound")},
+    **{norm(k): "N11" for k in ("Station", "Saddle")},
+    norm("Devoid"): "N12",
+    **{norm(k): "N13" for k in ("Partner", "Companion")},
+}
+#: The units the no-value list holds by their one typed instruction (beside the
+#: glue): N7 the card turning to its other face (a Transform of itself, day and night
+#: turning the daybound cards, a specialized face); N11 a Class's level (CR 716.2a)
+#: and a Case's solve (719.3a); N14 becoming prepared; N16 a bare choice.
+CHOOSE = "Choose"
+ONE_INSTRUCTION_NO_VALUE = {
+    "SetDayNight": "N7",
+    "Specialize": "N7",
+    "SetClassLevel": "N11",
+    "SolveCase": "N11",
+    "BecomePrepared": "N14",
+    CHOOSE: "N16",
+}
 NEEDS_READING = {
     "U3": "changeling: needs a plan-value reading",
 }
@@ -448,8 +601,12 @@ def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
 #: nested "pay 2 life or it enters tapped" is no bare choice: Multiversal Passage)
 CHOICE_ONLY = frozenset({"Choose", "Mandatory", "SelfRef", "Random"})
 
+#: The status of a reading the quick pass chose (the owner's decisions 74 and 75; G258:
+#: a fourth status, ranked worse than stated, counted apart and upgradable).
+QUICK = "quick pass"
+STATED = "stated"
 #: an input's rank, worst first: an ability's or card's input is its worst
-WORST = ("stated", "unknown", "carried", "measured")
+WORST = (QUICK, STATED, "unknown", "carried", "measured")
 
 
 def _no_value_link(lk: dict, rules: Rules) -> bool:
@@ -460,6 +617,33 @@ def _no_value_link(lk: dict, rules: Rules) -> bool:
 def _no_value_clause(parked: list[str], rules: Rules) -> bool:
     """A parked clause the owner's no-value list holds (:data:`NO_VALUE_CLAUSES`)."""
     return rules.owner_list and len(parked) > 2 and parked[2] in NO_VALUE_CLAUSES
+
+
+def _zero_answer(lk: dict) -> bool:
+    return lk["state"] == "unsized" and lk["why"] in ZERO_ANSWERS
+
+
+def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
+    """``reading`` less the links no class or reason reads (the quick pass's Q0): a
+    link listed elsewhere (:data:`LISTED_ELSEWHERE`) beside a link of another family
+    not itself listed elsewhere, then a zero answer (:data:`ZERO_ANSWERS`) beside a
+    link that is none. Unchanged under the census's rules."""
+    if not rules.owner_list:
+        return reading
+    out = [
+        lk
+        for lk in reading
+        if not (
+            lk["why"] in LISTED_ELSEWHERE
+            and any(
+                o["family"] != lk["family"] and o["why"] not in LISTED_ELSEWHERE
+                for o in reading
+            )
+        )
+    ]
+    if all(_zero_answer(lk) for lk in out):
+        return out
+    return [lk for lk in out if not _zero_answer(lk)]
 
 
 def _only_the_move(
@@ -513,6 +697,12 @@ def _a_class(
     )
     if not reading:
         return None
+    reading = _sorted_out(reading, rules)
+    if rules.owner_list and all(_zero_answer(lk) for lk in reading):
+        # every link reads 0 as its number's own answer: counted (the Q0 batch)
+        fams = ",".join(sorted({lk["family"] for lk in reading}))
+        why = min(lk["why"] for lk in reading)
+        return A, f"{ZERO}: {why}", fams, 0.0, STATED
     excused = [lk for lk in reading if _no_value_link(lk, rules)]
     rest = [lk for lk in reading if not _no_value_link(lk, rules)]
     if excused and rest:
@@ -655,6 +845,11 @@ def _ambush_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | N
         return None
     if a["status"] != "unread" and a["value"] > 0:
         return Ability(face, -1, A, "A", A, AMBUSH, a["value"], a["status"], keyword=kw)
+    if rules.owner_list and a["word"] == am.COUNTED_KILL:
+        # M-F's row K: the ambush adds nothing beyond the kill another number counts
+        # (a zero answer, the quick pass's Q0)
+        sub = f"{ZERO}: {AMBUSH}: {a['word']}"
+        return Ability(face, -1, A, sub, A, AMBUSH, 0.0, STATED, keyword=kw)
     why = f"{AMBUSH}: {a['word'] or '0'}"
     sub = f"Z its number does not count it: {why}"
     return Ability(face, -1, Z, sub, sub, AMBUSH, 0.0, "", keyword=kw, reasons=(why,))
@@ -688,12 +883,60 @@ def _type_rule(u: dict) -> bool:
     return name in (have or ())
 
 
+def _keyword_rule(u: dict, printed: set[str]) -> bool:
+    """A counter keyword's own rule (:data:`KEYWORD_OWN_COUNTERS`): a unit carrying its
+    "CR 702.N" marker that types only the counter's move (the upkeep removal, "enters
+    with N time counters"), or impending's "isn't a creature" static; or, with no
+    marker, a unit typing only that keyword's counter put on the card itself on a face
+    that prints the keyword (suspend's exile with N time counters)."""
+    eff = [t for t in u["effects"] if t not in GLUE]
+    marked = KEYWORD_SECTIONS.get(section(u["cr"])) if u["cr"] else None
+    if marked is not None and norm(marked) in KEYWORD_OWN_COUNTERS:
+        if eff and set(eff) <= KEYWORD_COUNTERS:
+            return True
+        return u["origin"] == "static" and u["statics"] == ["RemoveType"]
+    kinds = [str(c).lower() for c in u.get("counters") or ()]
+    return (
+        eff == ["PutCounter"]
+        and "SelfRef" in u["deep"]
+        and any(
+            [KEYWORD_OWN_COUNTERS[k]] == kinds
+            for k in printed & set(KEYWORD_OWN_COUNTERS)
+        )
+    )
+
+
+def _fuel(u: dict, face_units: list[dict]) -> bool:
+    """Fuel for its own ability (decision 84; N10): a unit typing only counters put on
+    the card itself, of a kind with no rule of its own (:data:`RULED_COUNTERS`), that
+    another unit of its face reads (:data:`COUNTER_READS`, :data:`COUNTER_MODES`); or
+    only energy given (CR 107.14) that another unit of the card pays."""
+    eff = [t for t in u["effects"] if t not in GLUE]
+    others = [o for o in face_units if (o["face"], o["unit"]) != (u["face"], u["unit"])]
+    if eff == ["GainEnergy"]:
+        return any(PAY_ENERGY in o["deep"] or PAY_ENERGY in o["costs"] for o in others)
+    counters = u.get("counters") or ()
+    if eff != ["PutCounter"] or "SelfRef" not in u["deep"] or not counters:
+        return False
+    for c in counters:
+        kind = str(c).lower()
+        if kind in RULED_COUNTERS or norm(kind) in PLAIN_KEYWORDS or "/" in kind:
+            return False
+    return any(
+        o["face"] == u["face"]
+        and (COUNTER_READS & set(o["deep"]) or o["mode"] in COUNTER_MODES)
+        for o in others
+    )
+
+
 def _z_reasons(links: list[dict], rules: Rules) -> tuple[str, ...]:
     """A Z or L ability's links no number counts, each as "<family>: <word>": the
     word its number gives (not counted, 0, a family's status word), or, for a family
     with facts and no number, the word its registry row gives a link by kind (the
     boosts': "boost: counters")."""
     own = [lk for lk in _links(links, rules) if lk["role"] != "cost"]
+    if own:
+        own = _sorted_out(own, rules)
     # a no-value link is no reason beside another link; alone (its unit types more
     # than its move: ``_only_the_move``) it keeps its word
     own = [lk for lk in own if not _no_value_link(lk, rules)] or own
@@ -732,9 +975,11 @@ def _e_group(u: dict) -> str:
     return "other:" + u["origin"]
 
 
-def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
+def _no_value(
+    u: dict, rules: Rules, face_units: list[dict] | None = None
+) -> tuple[str, str] | None:
     """(class, sub) of a unit on the no-value list or one that needs a reading, by
-    structure."""
+    structure (``face_units``: the card's units, for :func:`_fuel`)."""
     eff = [t for t in u["effects"] if t not in GLUE]
     if not u["effects"] and not u["statics"] and u["costs"]:
         if rules.owner_list:
@@ -801,7 +1046,47 @@ def _no_value(u: dict, rules: Rules) -> tuple[str, str] | None:
         return N, "N6 " + NO_VALUE["N6"]
     if self_static and u["statics"] == ["AddAllCreatureTypes"]:
         return U, "U3 " + NEEDS_READING["U3"]
-    return None
+    key = _no_value_kind(u, eff, face_units or [], self_static=self_static)
+    return (N, f"{key} {NO_VALUE[key]}") if key else None
+
+
+def _no_value_kind(
+    u: dict, eff: list[str], face_units: list[dict], *, self_static: bool
+) -> str:
+    """The quick pass's no-value kinds read off a unit's structure (Q0; the owner's
+    decisions 84 and 85 and the coordinator's kin, decision 88), or ``""``: the card
+    turning to its other face (a Transform of itself, whatever optional payment it
+    waits on: N7), its own death or exile putting it into its library (N1), a unit of
+    one instruction (:data:`ONE_INSTRUCTION_NO_VALUE`), fuel for its own ability
+    (:func:`_fuel`, N10), its own subtype or colour (:data:`OWN_KIND_STATICS`, N12),
+    no maximum hand size (CR 402.2, N15)."""
+    if (
+        "Transform" in eff
+        and set(eff) <= {"Transform"} | MOVE_WRAPPERS
+        and "SelfRef" in u["deep"]
+    ):
+        return "N7"
+    if (
+        u["origin"] == "trigger"
+        and u["mode"] == "ChangesZone"
+        and eff == ["PutAtLibraryPosition"]
+        and "SelfRef" in u["deep"]
+    ):
+        return "N1"
+    if (
+        len(set(eff)) == 1
+        and eff[0] in ONE_INSTRUCTION_NO_VALUE
+        and not (eff[0] == CHOOSE and u["origin"] == "replacement")
+    ):
+        # (a choice as it enters is N6's, bare or not: never N16)
+        return ONE_INSTRUCTION_NO_VALUE[eff[0]]
+    if _fuel(u, face_units):
+        return "N10"
+    if self_static and u["statics"] and set(u["statics"]) <= OWN_KIND_STATICS:
+        return "N12"
+    if u["origin"] == "static" and u["mode"] == NO_MAXIMUM_HAND_SIZE:
+        return "N15"
+    return ""
 
 
 def _place(card: dict, rules: Rules) -> dict[tuple[str, int], list[dict]]:
@@ -968,6 +1253,23 @@ def _keywords(
     return rows
 
 
+#: Explore's keyword name, and the verb of the draws family's link that reads a Map
+#: token's crack ("{1}, {T}, Sacrifice this token: Target creature you control
+#: explores"): the Map's own row.
+EXPLORE = norm("Explore")
+MAP_VERB = "Map"
+
+
+def _map_links(placed: dict[tuple[str, int], list[dict]], face: str) -> list[dict]:
+    return [
+        lk
+        for (f, _), ls in placed.items()
+        if f == face
+        for lk in ls
+        if lk["family"] == "draw" and lk["verb"] == MAP_VERB
+    ]
+
+
 def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
@@ -984,6 +1286,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     out: list[Ability] = []
     face_units = [u for u in card["units"] if u["is_face"]]
     keyword_rows = _keywords(card, placed, rules)
+    printed: dict[str, set[str]] = defaultdict(set)
+    for k in card["keywords"]:
+        printed[k["face"]].add(norm(k["keyword"]))
     for u in face_units:
         parked = [p for p in u["parked"] if not _no_value_clause(p, rules)]
         parked_any = any(p[0] != "unparsed_quantity" for p in parked)
@@ -991,6 +1296,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"
             out.append(Ability(u["face"], u["unit"], R, sub, sub))
+            continue
+        if rules.owner_list and _keyword_rule(u, printed.get(u["face"], set())):
+            out.append(Ability(u["face"], u["unit"], R, KEYWORD_RULE, KEYWORD_RULE))
             continue
         a = _a_class(links, rules, u["effects"], cr=u["cr"], parked=parked_any)
         if a is not None:
@@ -1071,13 +1379,13 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                 )
             )
             continue
-        nv = _no_value(u, rules)
+        nv = _no_value(u, rules, face_units)
         if nv is not None:
             out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
             continue
         out.append(Ability(u["face"], u["unit"], E, "E", _e_group(u)))
     body = _body(card, rules)
-    for k, links in keyword_rows:
+    for k, row_links in keyword_rows:
         kw, face = k["keyword"], k["face"]
         priced = _body_keyword(card, body, face, kw) or _ambush_keyword(
             card, face, kw, rules
@@ -1085,6 +1393,11 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if priced is not None:
             out.append(priced)
             continue
+        links = row_links
+        if rules.owner_list and not links and norm(kw) == EXPLORE:
+            # explore a Map token grants (CR 701.44a): the draws family reads the
+            # token's own crack (a link of verb "Map" on the face), the row is its
+            links = _map_links(placed, face)
         a = _a_class(links, rules)
         if a is not None:
             cls, sub, fams, total, best = a
@@ -1125,6 +1438,10 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             out.append(
                 Ability(face, -1, N, "N5 " + NO_VALUE["N5"], "N5 " + NO_VALUE["N5"])
             )
+        elif rules.owner_list and n in KEYWORD_NO_VALUE:
+            key = KEYWORD_NO_VALUE[n]
+            sub = f"{key} {NO_VALUE[key]}"
+            out.append(Ability(face, -1, N, sub, sub, keyword=kw))
         elif rules.owner_list and n == "changeling":
             out.append(
                 Ability(

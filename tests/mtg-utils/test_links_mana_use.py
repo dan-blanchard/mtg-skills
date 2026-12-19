@@ -401,7 +401,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 def test_nothing_on_the_tuners_path_reads_the_number():
     """Read by the families registry alone (the coverage rows and the value readout,
-    ``deck-tune --values``)."""
+    ``deck-tune --values``), and its words by the coverage classes (the quick pass's
+    Q0: a zero answer, combat-only mana on the no-value list)."""
     root = pathlib.Path(inspect.getfile(mu)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -409,7 +410,10 @@ def test_nothing_on_the_tuners_path_reads_the_number():
         if path.name != "mana_use.py"
         and ("mana_use import" in (text := path.read_text()) or "mana_use as" in text)
     )
-    assert readers == ["_analysis/links/families.py"]
+    assert readers == [
+        "_analysis/links/ability_classes.py",
+        "_analysis/links/families.py",
+    ]
 
 
 # ── slice M2: rituals and mana tokens (ADR-0070's amendment "mana that had a use:

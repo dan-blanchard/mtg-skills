@@ -150,6 +150,11 @@ X_AMOUNT = "an X or open amount: not in this slice"
 #: extra land, as the run counts a fetch land's swap ("nets 0 by construction"); a
 #: land's own swap (a fetch land) keeps the land drop's word.
 SWAP = "a land given up for each land put: no extra land"
+#: A mana ability that makes no mana beyond what it asks (a filter: ``net`` 0 or
+#: less, "{1}, {T}: Add one mana of any color") or a {T} mana ability handed to a land
+#: that already taps for one of its own (``on_land``: Abundant Growth's): the number's
+#: answer is 0, it fixes colours (the quick pass's Q0: a zero answer).
+NO_NET = "no net mana: a filter or a land's own mana in another colour"
 #: Lands there for one turn (Will Riker, First in the Field): the run counts out the
 #: lands that arrived that turn, so their mana is not in the table.
 ONE_TURN = "a land put for one turn: not in the table"
@@ -234,6 +239,17 @@ def link_word(link: ManaLink) -> str:
     ):
         return SWAP
     return ""
+
+
+def no_net(link: ManaLink) -> bool:
+    """Whether ``link`` makes no mana beyond what it asks (:data:`NO_NET`): a fixed
+    amount, no X and no count, and a net of 0 or less, or one mana handed to a land
+    as a {T} ability (the land taps for one of its own)."""
+    if link.kind != "mana" or link.amount is None or link.x or link.counted:
+        return False
+    if link.net is not None and link.net <= 0:
+        return True
+    return bool(link.on_land and link.tap) and link.amount - (link.mana_in or 0) <= 1
 
 
 #: The cast-rate file's row of every spell.

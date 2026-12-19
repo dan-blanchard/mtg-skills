@@ -137,7 +137,10 @@ COVERAGE_BOARD = im.BOARDS["brawl"]
 # are paid as the ability does its work.
 LIFE_COST_SURFACES = frozenset({"activation", "additional", "alternative", "keyword"})
 CR_MARK = re.compile(r"^CR (702\.\d+[a-z]?)")
-RANK = {"stated": 3, "carried": 2, "measured": 1}
+#: A status's rank, worst highest (the owner's decision 25: a number's status is its
+#: worst input): the quick pass's reading (G258) ranks below stated.
+QUICK = ac.QUICK
+RANK = {QUICK: 4, "stated": 3, "carried": 2, "measured": 1}
 
 # ── the units: one string a figure (ADR-0073's amendment "the value readout") ──────
 #: The removal number's unit (``impact.impact``): creatures that leave, per side.
@@ -413,6 +416,8 @@ def _mana_why(link: ManaLink, _board: Board) -> str:
         return word
     if _land_drop(link):
         return LAND_DROP
+    if mu.no_net(link):
+        return mu.NO_NET
     if link.kind == TAPPED_ENTRY and link.unpriced:
         return str(link.unpriced[0])
     return ""
@@ -432,7 +437,7 @@ def _life_value(
 
 
 #: The cost number's statuses a part's input can have (``cost_impact.Part``).
-COST_STATUSES = frozenset({"measured", "carried", "stated"})
+COST_STATUSES = frozenset({"measured", "carried", "stated", QUICK})
 
 
 def _cost_value(
@@ -510,13 +515,11 @@ def _leave_counted(card: dict, side: str | None) -> list[DeathLink]:
 #: returned to its owner's hand (``whose`` self, ``to`` hand), a permanent of yours
 #: given up (``whose`` yours), and on the yours side a link that takes only the
 #: opponents' (``whose`` theirs).
-OWN_TOKENS_CLEANED_UP = (
-    "not counted: the cleanup of the card's own tokens (the token count's)"
-)
+OWN_TOKENS_CLEANED_UP = ac.OWN_TOKENS_CLEANED_UP
 A_BLINK = "not counted: a blink (no number yet)"
 BACK_TO_HAND = "not counted: the card returned to its owner's hand"
 YOURS_GIVEN_UP = "not counted: a permanent of yours given up"
-NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
+NOTHING_ON_THIS_SIDE = ac.NOTHING_ON_THIS_SIDE
 
 
 def _leave_left(_card: dict, link: DeathLink, side: str | None) -> str:
@@ -1124,7 +1127,8 @@ def _graveyard_read(
 
 
 def worst_status(statuses: Iterable[str]) -> str | None:
-    """The worst of ``statuses`` (stated, carried, measured), ``None`` with none."""
+    """The worst of ``statuses`` (quick pass, stated, carried, measured), ``None``
+    with none."""
     got = [s for s in statuses if s in RANK]
     return max(got, key=lambda s: RANK[s]) if got else None
 

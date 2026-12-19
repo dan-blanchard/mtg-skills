@@ -718,14 +718,14 @@ card's rows) puts each ability in the first class that applies:
 - **D** the parser: a parked clause, an unparsed quantity or condition, an empty unit, no
   trees.
 - **N** the no-value list, eight entries as the owner left it (2026-12-15; N5 and N6 by his
-  picker of 2026-12-16; N7 and N1's own end by decisions 62 and 63 of 2026-12-18; N8 by decision 71): N1 a
+  picker of 2026-12-16; N7 and N1's own end by decisions 62 and 63 of 2026-12-18; N17 by decision 71): N1 a
   restriction on the card itself (`CantAttack` / `MustBlock` and the like on a permanent
   itself, and defender; never evasion, never a spell's rule for the game; and the card
   ending its own stay, a unit whose leave links all say "the card's own end"); N2 a kicker
   or additional-cost line; N3 a spell's own "Exile this card" line; N4 madness's
   discard-replacement half; N5 an Aura's "Enchant ..." line (its keyword row); N6 "As it
   enters, choose ..." (a replacement that types nothing but the choice); N7 the card
-  turning to its other face (a unit whose leave links all say so); N8 a conjured card's
+  turning to its other face (a unit whose leave links all say so); N17 a conjured card's
   prismatic rider ("it / that card / the duplicate perpetually gains prismatic" after a typed
   conjure or draft of the same unit: the recovery mark `ConceptNode.no_value`). N7 and N1's own end
   hold only where the unit types nothing but that move (`ability_classes._only_the_move`:

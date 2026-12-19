@@ -44,6 +44,7 @@ from pathlib import Path
 from mtg_utils._analysis.links.ability_classes import (
     CENSUS_FAMILIES,
     DEFAULT,
+    QUICK,
     A,
     Ability,
     B,
@@ -203,7 +204,8 @@ def headline(cen: Census) -> list[str]:
         )
     lines.append("")
     lines.append(
-        "Covered by a number, by input (each covered card's WORST input: stated, then "
+        "Covered by a number, by input (each covered card's WORST input: quick pass, "
+        "then stated, then "
         "`unknown` (the removal, mana and token numbers note none), then carried, "
         "then measured; the land drop is no input):"
     )
@@ -219,9 +221,24 @@ def headline(cen: Census) -> list[str]:
             f"- {'lands' if land else 'nonland'}: "
             + ", ".join(
                 f"{s} {by_in[s]:,} ({w_in[s] / tot:.1%})"
-                for s in ("measured", "carried", "stated", "unknown")
+                for s in ("measured", "carried", "stated", "unknown", QUICK)
             )
         )
+    quick = []
+    for land in (False, True):
+        names = [n for n, p in cen.pool.items() if p.land == land]
+        tot = sum(cen.pool[n].weight for n in names) or 1.0
+        got = [
+            n
+            for n in names
+            if cen.classes[n] == "covered" and covered_input(cen.abilities[n]) == QUICK
+        ]
+        w = sum(cen.pool[n].weight for n in got) / tot
+        quick.append(f"{'lands' if land else 'nonland'} {len(got):,} ({w:.1%})")
+    lines.append(
+        "Covered by a quick-pass reading (the owner's decisions 74 and 75; counted "
+        "apart, upgradable): " + ", ".join(quick)
+    )
     other = Counter(
         cen.classes[n]
         for n, p in cen.pool.items()

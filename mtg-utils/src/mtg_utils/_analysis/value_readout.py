@@ -39,6 +39,7 @@ READ = frozenset({ac.A, ac.G, ac.N, ac.R})
 MARKS: dict[str, str] = {
     "carried": "†",
     "stated": "*",
+    fm.QUICK: "q",
     fm.INFERRED: "~",
     fm.UNRECORDED: "?",
 }
@@ -193,7 +194,9 @@ LEGEND = (
     ),
     (
         "Marks: † carried (measured in another format; how often is read here, the "
-        "worth carried), * stated (chosen, not measured), ~ inferred (a modelled "
+        "worth carried), * stated (chosen, not measured), q quick pass (a reading "
+        "the quick pass chose for its kind, counted apart and upgradable), ~ "
+        "inferred (a modelled "
         "share beside a measured part, never added to it: the counterspells' "
         "inferred stops), ? unrecorded (the family records no status for this "
         "number yet); no mark: measured."

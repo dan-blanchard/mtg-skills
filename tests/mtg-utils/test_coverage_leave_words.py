@@ -240,11 +240,11 @@ def test_an_own_sacrifice_as_a_cost_never_excuses_its_ability():
 def test_a_conjured_card_s_prismatic_rider_is_on_the_no_value_list():
     """Tome of the Infinite, "Conjure a random card from ~'s spellbook into
     your hand. It perpetually gains prismatic": the rider is marked by the
-    recovery stage (the owner's decision 71: N8), so the ability is no longer
+    recovery stage (the owner's decision 71: N17), so the ability is no longer
     one with a parked clause inside and the card is covered."""
     (unit,) = [u for u in _row("Tome of the Infinite")["units"] if u["parked"]]
     assert [p[2] for p in unit["parked"]] == [PRISMATIC_RIDER]
-    assert ac.NO_VALUE_CLAUSES[PRISMATIC_RIDER] == "N8"
+    assert ac.NO_VALUE_CLAUSES[PRISMATIC_RIDER] == "N17"
     assert not _ability(
         "Tome of the Infinite", "Tome of the Infinite", unit["unit"]
     ).parked
