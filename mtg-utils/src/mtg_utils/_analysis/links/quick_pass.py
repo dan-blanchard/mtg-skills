@@ -106,7 +106,10 @@ def _rows() -> dict[tuple[str, str], Mapping[str, Any]]:
 
 
 def factor(row: Mapping[str, Any]) -> float:
-    """The row's factor: the general input its ``ref`` names."""
+    """The row's factor: the general input its ``ref`` names, or the stated
+    ``value`` the row itself holds (a find or hold share: the arrivals rows)."""
+    if "value" in row["factor"]:
+        return float(row["factor"]["value"])
     return float(_figure(*row["factor"]["ref"]))
 
 

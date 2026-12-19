@@ -122,6 +122,8 @@ QUICK_READERS = frozenset(
         "uncounterable_impact.py",
         # the draws batch: an opponent's cards lost
         "draw_impact.py",
+        # the arrivals batch (Q4)
+        "arrivals_impact.py",
     }
 )
 

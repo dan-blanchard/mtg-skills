@@ -33,8 +33,9 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
 from mtg_utils._proof_kit import coverage as cv
 
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
-#: sha256 of data/quick_pass.json as impact/quick-pass/q1/quick_pass_table_fix2.py writes it
-TABLE_SHA256 = "0c27e103b70b4d09f765334cd25d135e8c24a416e71195836e3082136683a7b5"
+#: sha256 of data/quick_pass.json as impact/quick-pass/arrivals/quick_pass_table.py writes it
+#: (batch Q1's rows as fixed, then batch Q4's appended by tools/box/merge_quick_pass_table.py)
+TABLE_SHA256 = "7a98876577b7908293dbf63ddebe9d8e1291e08dee2ea3c730f065e196795e28"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -89,8 +90,14 @@ def _entry(row: str, card: dict, board):
     return value, fm.worst_status(notes)
 
 
+def _lifted() -> list[dict]:
+    """The rows of the one formula this file tests (batch Q1's; the arrivals
+    rows are ``test_links_arrivals_quick_pass.py``'s)."""
+    return [r for r in qp.table()["rows"] if r["formula"] == qp.LIFTED]
+
+
 def _rows() -> list[str]:
-    return [str(r["id"]) for r in qp.table()["rows"]]
+    return [str(r["id"]) for r in _lifted()]
 
 
 @pytest.mark.parametrize("board", BOARD_NAMES)
@@ -105,8 +112,9 @@ def test_a_rows_example_reads_the_lifted_reading_times_the_condition_value(row, 
     assert status == qp.QUICK
 
 
+# invariant: batch Q1's rows as on batch 1 (the arrivals rows are tested apart)
 def test_every_row_names_its_word_family_formula_and_factor():
-    rows = qp.table()["rows"]
+    rows = _lifted()
     assert [r["id"] for r in rows] == list(EXAMPLES)
     assert [r["example"] for r in rows] == [c["name"] for c in EXAMPLES.values()]
     families = {f.name for f in fm.FAMILIES}
@@ -123,7 +131,8 @@ def test_the_table_is_the_scripts_byte_for_byte():
     assert hashlib.sha256(TABLE.read_bytes()).hexdigest() == TABLE_SHA256
     meta = json.loads(TABLE.read_text())["meta"]
     assert meta["sources"] == []
-    assert meta["written_by"].endswith("quick_pass_table_fix2.py")
+    # one script a batch, joined by tools/box/merge_quick_pass_table.py as the rows are added
+    assert all(part.endswith(".py") for part in meta["written_by"].split(" + "))
 
 
 @pytest.mark.parametrize("row", _rows())

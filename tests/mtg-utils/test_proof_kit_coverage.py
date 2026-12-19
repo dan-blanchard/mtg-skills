@@ -83,16 +83,14 @@ def test_a_family_with_no_number_says_so():
     assert all(row["value"] is None for _link, row in pairs)
 
 
-def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word():
-    """Persist's return (the card returning itself: slice A3) is counted by the
-    arrivals number (slice A1) and read 0 with its word (a 0 is never covered)."""
+def test_an_enter_link_the_quick_pass_reads_is_sized_at_quick_pass():
+    """Persist's return (the card returning itself) is read by the quick pass's
+    row Q4.2 (batch Q4): sized, its input quick pass (counted apart)."""
     row = _row("Glen Elendra Archmage")
     enters = [lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"]
     assert enters
-    assert {(lk["state"], lk["value"]) for lk in enters} == {("unsized", 0)}
-    assert {lk["why"] for lk in enters} == {
-        "unsized: a card returning itself (slice A3)"
-    }
+    assert {(lk["state"], lk["input"]) for lk in enters} == {("sized", "quick pass")}
+    assert all(lk["value"] > 0 for lk in enters)
 
 
 def test_a_one_shot_reanimation_is_sized_on_brawl():
@@ -115,15 +113,17 @@ def test_a_one_shot_reanimation_is_sized_on_brawl():
     )
 
 
-def test_a_noncreature_put_reads_0_with_its_word():
-    """Argivian Restoration's put (an artifact card): its type's supply is
-    unmeasured, so it reads 0 with the number's word, never covered."""
+def test_a_noncreature_put_reads_the_quick_pass():
+    """Argivian Restoration's put (an artifact card): no measured supply of its
+    type; the quick pass's row Q4.8 reads the noncreature cards' own mean, so it
+    is sized at quick pass, counted apart."""
     row = _row("Argivian Restoration")
     (link,) = [
         lk for u in row["units"] for lk in u["links"] if lk["family"] == "enters"
     ]
-    assert (link["state"], link["value"]) == ("unsized", 0)
-    assert link["why"] == "unsized: a noncreature put: its type's supply unmeasured"
+    assert link["state"] == "sized"
+    assert link["value"] > 0
+    assert link["input"] == "quick pass"
 
 
 def test_a_counter_link_reads_0_with_its_word():
@@ -208,8 +208,9 @@ def test_a_wait_on_the_card_itself_is_no_payoff_wait():
     census = {a.unit: a for a in _abilities("Glen Elendra Archmage", cv.Rules.census())}
     assert census[1].sub == "B2 wait"
     ours = {a.unit: a for a in _abilities("Glen Elendra Archmage")}
-    # its enters link, counted 0 with its word since the arrivals number (A1)
-    assert ours[1].cls == cv.Z
+    # its enters link, read by the quick pass since batch Q4 (row Q4.2): its own
+    # effect, counted apart at its input
+    assert (ours[1].cls, ours[1].input) == (cv.A, "quick pass")
 
 
 def test_a_keyword_its_own_unit_carries_is_counted_once():
@@ -454,10 +455,16 @@ def test_four_printed_cascades_are_one_ability():
 
 
 def test_an_additional_cost_link_reads_no_effect():
-    """Natural Order's sacrifice is its additional cost: no reading of its search."""
+    """Natural Order's sacrifice is its additional cost: no reading of its search;
+    the search itself is read by the quick pass (row Q4.1), so its ability is
+    counted by the enters link alone, at quick pass."""
     ours = {a.unit: a for a in _abilities("Natural Order")}
     theirs = {a.unit: a for a in _abilities("Natural Order", cv.Rules.census())}
-    assert ours[0].cls != cv.A
+    assert (ours[0].cls, ours[0].families, ours[0].input) == (
+        cv.A,
+        "enters",
+        "quick pass",
+    )
     assert theirs[0].cls == cv.A
 
 

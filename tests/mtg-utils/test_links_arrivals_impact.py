@@ -23,15 +23,12 @@ import pytest
 from mtg_utils._analysis.links import arrivals_impact
 from mtg_utils._analysis.links.arrivals_impact import (
     ALL_GRAVEYARDS,
-    BEGINS,
     BOUND_CAP_UNREAD,
     CAPPED,
     EXILED_FIRST,
     HAND,
-    ITSELF,
     LASTS,
     LEAVES_WITH_IT,
-    LIBRARY,
     MIX_STATED,
     NARROWING_UNREAD,
     NONCREATURE_PUT,
@@ -40,7 +37,7 @@ from mtg_utils._analysis.links.arrivals_impact import (
     OWN_EXILE,
     OWNER_UNREAD,
     TIMED,
-    WATCHED,
+    ZONE_UNREAD,
     Arrived,
     Events,
     arrivals,
@@ -171,19 +168,22 @@ def test_each_player_puts_counts_theirs_as_events_only():
         assert got.theirs_creature.status == "stated"
 
 
-def test_a_noncreature_put_is_unsized_with_its_word():
+def test_a_noncreature_put_reads_the_noncreature_supply_quick():
     """Argivian Restoration ("Return target artifact card from your graveyard
-    to the battlefield"): the file's nonland-permanent supply is mostly creature
-    cards, measured for no noncreature type (the owner's standing rule: a figure
-    is used only for the kind of card it was measured on), so it reads 0 with
-    its word, never that supply (0.641 cards on limited before fix round 2)."""
+    to the battlefield"): never the file's nonland-permanent supply, which is
+    mostly creature cards (0.641 cards on limited before fix round 2); the quick
+    pass's row Q4.8 reads the noncreature cards' own mean (the nonland-permanent
+    mean less the creature mean), events only, marked QUICK PASS (its hand
+    values: ``test_links_arrivals_quick_pass.py``)."""
     card = test_card("Argivian Restoration")
     assert {link_word(link) for link in card_enter_links(card)} == {NONCREATURE_PUT}
     for board in (LIMITED, COMMANDER):
         for timed in (True, False):
             got = arrivals(card, board, timed=timed)
-            assert got.events() == Events()
-            assert (NONCREATURE_PUT, "Argivian Restoration|0") in got.left
+            assert 0 < got.yours_noncreature.value < 0.2
+            assert got.yours_creature.value == got.presence.value == 0
+            assert got.yours_noncreature.status == "quick pass"
+            assert got.left == ()
 
 
 def test_a_stay_that_ends_with_the_turn_has_no_presence():
@@ -207,31 +207,29 @@ def test_animate_dead_reads_the_stock_and_marks_its_aura():
 
 # ── the words ──────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize(
-    ("name", "word"),
+    ("name", "word", "left"),
     [
         # "Whenever an opponent sacrifices a nontoken permanent or discards a
         # permanent card, you may put that card from a graveyard onto the
         # battlefield under your control": the card the trigger watched
-        ("Tergrid, God of Fright // Tergrid's Lantern", WATCHED),
-        ("Bloodghast", ITSELF),
-        ("Show and Tell", HAND),
-        ("Living Death", EXILED_FIRST),
-        ("Natural Order", LIBRARY),
-        ("Gisa, Glorious Resurrector", OWN_EXILE),
-        ("Leyline of the Void", BEGINS),
+        ("Show and Tell", HAND, ZONE_UNREAD),
+        ("Living Death", EXILED_FIRST, EXILED_FIRST),
+        ("Gisa, Glorious Resurrector", OWN_EXILE, OWN_EXILE),
         # "all creature and planeswalker cards from all graveyards", "all
         # artifact and enchantment cards from all graveyards": every graveyard's
         # cards, which the design's B2 counts as one graveyard's
-        ("Breach the Multiverse", ALL_GRAVEYARDS),
-        ("Open the Vaults", ALL_GRAVEYARDS),
+        ("Breach the Multiverse", ALL_GRAVEYARDS, NONCREATURE_PUT),
+        ("Open the Vaults", ALL_GRAVEYARDS, NONCREATURE_PUT),
     ],
 )
-def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word):
+# invariant: the words no quick-pass row reads (Tergrid, Bloodghast, Natural Order and
+# Leyline of the Void now read the quick pass: test_links_arrivals_quick_pass.py)
+def test_an_enter_link_this_slice_does_not_size_reads_0_with_its_word(name, word, left):
     card = test_card(name)
     assert word in {link_word(link) for link in card_enter_links(card)}
     for board in (LIMITED, COMMANDER):
         got = arrivals(card, board)
-        assert word in {w for w, _unit in got.left}
+        assert left in {w for w, _unit in got.left}
         if not any(not link_word(link) for link in card_enter_links(card)):
             assert got.events() == Events()
             assert got.supply_status == ""
@@ -439,14 +437,19 @@ def test_the_cap_carries_across_a_cards_links():
     assert 0 < together <= there + 1e-12 < alone
 
 
-def test_a_watched_card_stays_unsized():
-    """Tergrid returns the card its trigger watched (an opponent's sacrificed or
-    discarded card), not the graveyard supply's average card: 0 with its word."""
-    card = test_card("Tergrid, God of Fright // Tergrid's Lantern")
+def test_a_watched_card_reads_its_triggers_rate_events_only():
+    """Luminous Broodmoth returns the creature its trigger watched (your own
+    creature that died with no flying), not the graveyard supply's average card:
+    never the supply; the quick pass's row Q4.4 reads one a firing of the
+    trigger, events only. (Tergrid's "permanent card" is untyped on the link:
+    out, G299.3.)"""
+    card = test_card("Luminous Broodmoth")
     for board in (LIMITED, COMMANDER):
         got = arrivals(card, board)
-        assert got.events() == Events()
-        assert {w for w, _u in got.left} == {WATCHED}
+        assert got.yours_creature.value > 0
+        assert got.presence.value == 0
+        assert got.yours_creature.status == "quick pass"
+        assert got.left == ()
 
 
 def test_a_one_shot_beside_a_repeating_link_is_unmoved():
@@ -496,7 +499,10 @@ def test_no_token_and_no_own_body():
     assert card_enter_links(test_card("Raise the Alarm")) == ()
     got = arrivals(test_card("Raise the Alarm"), LIMITED)
     assert (got.events(), got.left, got.supply_status) == (Events(), (), "")
-    assert arrivals(test_card("Bloodghast"), LIMITED).events() == Events()
+    bloodghast = arrivals(test_card("Bloodghast"), LIMITED)
+    # the quick pass's row Q4.2: the return as events, never a second presence
+    assert bloodghast.yours_creature.value > 0
+    assert bloodghast.presence.value == 0
 
 
 def test_no_event_is_the_graveyard_numbers():

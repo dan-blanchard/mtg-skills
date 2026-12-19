@@ -43,6 +43,7 @@ update this page in the commit that moves it.
   `presence`, `left` = links counted 0 with word, `reading`, `supply_status`; `.events()`,
   `.worth`); `Events` (273). Entry: `arrivals(card, board, *, timed=TIMED)` (989); per link
   `link_arrivals` (used families.py:446); timing `arrival_rows` (530).
+- `quick_reading` (the quick pass's rows Q4.1-Q4.8 for the arrivals words; `_supply_word` is link_word's tail)
 - mana_use.py: `ManaUsed` 179, `card_link_word` 601, `link_used` 610, `mana_with_a_use` 647;
   `mana_impact.uses` :313. Extra land plays (slice M3) read the land lead:
   `mana_impact.lead_kind` :795, `_land_lead` :831 (from `_had_a_use` :728), inputs

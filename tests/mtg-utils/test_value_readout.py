@@ -221,16 +221,19 @@ def test_a_narrowed_counterspell_is_unsized_with_its_word():
 
 
 def test_an_ability_no_number_sizes_is_listed():
-    """Glen Elendra Archmage: persist's return is counted by the arrivals number and
-    read 0 with its word (a card returning itself: slice A3); its counter is
-    unsized; the card is partly read."""
+    """Glen Elendra Archmage: persist's return is read by the quick pass (a card
+    returning itself, row Q4.2: events only, status quick pass, no word); its
+    counter is unsized, the one ability no number sizes; the card is partly
+    read."""
     r = _read("Glen Elendra Archmage")
-    assert _family(r, "arrivals") == vr.FamilyReadout(
-        "arrivals", (), ("unsized: a card returning itself (slice A3)",)
-    )
+    got = _family(r, "arrivals")
+    assert got.left == ()
+    assert [(f.part, f.status) for f in got.figures] == [
+        ("yours creature", "quick pass")
+    ]
     assert r.coverage == "partly"
-    assert len(r.not_read) == 2
-    assert any("a card returning itself" in n.why for n in r.not_read)
+    assert len(r.not_read) == 1
+    assert not any("a card returning itself" in n.why for n in r.not_read)
 
 
 def test_a_boost_the_number_does_not_size_shows_no_figure_and_its_word():

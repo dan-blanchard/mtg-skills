@@ -73,6 +73,19 @@ card from a hand (an unmeasured supply), a one-shot used at another moment than
 its card's arrival, cards a move took to exile first, a repeating return of
 the card its trigger watched.
 
+THE QUICK PASS (batch Q4; ADR-0070's amendment "the quick pass: the
+arrivals"; the owner's decisions 74, 75 and 88): eight of those words are read
+by a row of ``data/quick_pass.json`` (family :data:`ENTERS`, :func:`
+quick_reading`), each a reading chosen on purpose for its kind, marked QUICK
+PASS (the worst status), counted apart and upgradable: a put from your library
+or hand, a card returning itself, the card a trigger watched (:data:`USES`:
+its uses by the shared machinery, a find or hold share 1, events only); a
+one-shot reanimation at another moment (:data:`TIMED_BY_USES`: slice A2's
+path); "all" from every graveyard (:data:`EVERY_GRAVEYARD`); a leyline
+(:data:`OPENING_HAND`); a noncreature put (:data:`NONCREATURE_SUPPLY`). A link
+a row's formula does not read keeps its word; a card's own exile and a put in
+no view keep theirs.
+
 WHAT THIS NUMBER DOES NOT COUNT (the design's B5): a card's own body (the body
 presence's: only stays that begin with a put are here); a token (CR 111.7: no
 enter link); a sacrifice of what arrived (the leave family's); a move to exile
@@ -91,6 +104,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.enters import OWNER_UNREAD as UNREAD_OWNER
 from mtg_utils._analysis.links.enters import EnterLink, card_enter_links
 from mtg_utils._analysis.links.graveyard_impact import _held
@@ -177,6 +191,24 @@ BOUND_CAP_UNREAD = (
     "unsized: a mana value bound's cap (the supply holds no mean or refill by"
     " mana value)"
 )
+#: The quick pass's reasons a row declines a link (G292; each keeps the link at 0
+#: with the reason, not the row's word): a land the library or the hand puts is the
+#: mana family's, a put card whose type is not on the link has no type to read (G299.1:
+#: untyped in the text, or typed on a condition or a tracked set the link reader does
+#: not follow), a zone whose owner the uses machinery does not read.
+LAND_PUT = "unsized: a land put (the mana family's)"
+UNTYPED_PUT = (
+    "unsized: the put card's type is not on the link (untyped in the text, or on a"
+    " condition the link does not read)"
+)
+ZONE_UNREAD = "unsized: a put from a zone whose owner the uses do not read"
+#: A hand link whose card an earlier instruction names (``found``) under a condition
+#: is the "instead" arm of a return to hand (G302): the card comes from the
+#: graveyard, the link's from-zone is the reader's fault (backlog).
+BATTLEFIELD_ARM = (
+    "unsized: the battlefield arm of a return to hand (an exclusive outcome)"
+)
+_FOUND = "found"
 #: The words in the order a link is tried.
 WORDS = (
     BEGINS,
@@ -195,6 +227,10 @@ WORDS = (
     NONCREATURE_PUT,
     NARROWING_UNREAD,
     BOUND_CAP_UNREAD,
+    LAND_PUT,
+    UNTYPED_PUT,
+    ZONE_UNREAD,
+    BATTLEFIELD_ARM,
 )
 
 # ── the marks a sized link carries ─────────────────────────────────────────────
@@ -220,6 +256,42 @@ CAPPED = (
 )
 ONCE = "counted once: the count-once ceiling (the conservative rule holds it back)"
 AT_START = "a use at no upkeep or end step read at its turn's START (stated)"
+#: A quick-pass reading's marks.
+EVENTS_ONLY = "events only: the put card's worth unread"
+ONE_A_USE = "a count the text does not fix read as one card a use (stated)"
+UNTIMED = "the supply at the cast turn alone (stated, read low: no wait for a target)"
+
+# ── the quick pass's readings (ADR-0070's amendment "the quick pass: the
+# arrivals"; the rows in ``data/quick_pass.json``, family "enters") ─────────────
+#: Each row's formula: a put's events by the shared use machinery; a one-shot
+#: reanimation timed by it (slice A2's path); one-shot "all from every
+#: graveyard"; a leyline's opening hand; a noncreature put's own supply.
+USES = "uses"
+TIMED_BY_USES = "timed by uses"
+EVERY_GRAVEYARD = "every graveyard"
+OPENING_HAND = "opening hand"
+NONCREATURE_SUPPLY = "noncreature supply"
+#: The registry's name of the family the rows read (``families.FAMILIES``).
+ENTERS = "enters"
+#: The words the uses formula reads a land put under: the mana family's.
+_LAND = "Land"
+#: The noncreature permanent types the supply's ``nonland_permanent`` cell
+#: holds beside the creature cards it counts too.
+_NONCREATURE_TYPES: frozenset[str] = frozenset(
+    {"Artifact", "Enchantment", "Planeswalker", "Battle"}
+)
+_NONLAND_PERMANENT = "nonland_permanent"
+#: The narrowing tokens a find or hold share of 1 still reads, disclosed as
+#: reading high (G292.3, G299.2): a card type, a supertype, a colour, a mana value, a
+#: mana cost or a power bound, and a negated card type or subtype ("non-Human");
+#: every other token (a subtype, a name, a shared quality, a chosen type, a token
+#: no kind names) is OUT, as :func:`_bound` reads it for the family's sized puts.
+_FIND_KINDS: frozenset[str] = frozenset(
+    {"Cmc", "HasColor", "HasSupertype", "ManaCostIn", "Power", "Type"}
+)
+_NON, _EITHER = "Non", "Either"
+#: The counts a use puts by the amount it names.
+_COUNT_ONE, _COUNT_UP_TO = "one", "up_to"
 
 #: The inputs a part keeps with their own statuses (:attr:`Part.inputs`).
 SUPPLY = "the supply"
@@ -235,8 +307,9 @@ _CHANCE_INPUTS = {"delivered_share": DELIVERED, "condition": CONDITION}
 MEASURED = "measured"
 CARRIED = "carried"
 STATED = "stated"
-#: The statuses from the best to the worst.
-_ORDER = ("", MEASURED, CARRIED, STATED)
+#: The statuses from the best to the worst (a quick-pass reading the worst:
+#: ``families.RANK``).
+_ORDER = ("", MEASURED, CARRIED, STATED, qp.QUICK)
 
 #: The moment a one-shot timed at its card's arrival reads the supply at (the
 #: run's readme: the START of the own turn for a sorcery-speed use).
@@ -754,6 +827,15 @@ def link_word(link: EnterLink) -> str:
             return WATCHED
     elif not _at_arrival(link):
         return NOT_AT_ARRIVAL
+    return _supply_word(link)
+
+
+def _supply_word(link: EnterLink, *, every: bool = False) -> str:
+    """The words :func:`link_word` gives after its timing: the zone, its owner
+    and side, every graveyard's cards (``every`` reads them: the quick pass's
+    :data:`EVERY_GRAVEYARD`), a noncreature put, a narrowing, a bound's cap."""
+    each = each_player_puts(link)
+    zones = set(link.from_zone.split("+"))
     if each and zones == {"exile"}:
         return EXILED_FIRST
     if zones != {"graveyard"}:
@@ -764,7 +846,12 @@ def link_word(link: EnterLink) -> str:
         return NO_SIDE
     if not each and link.zone_whose not in _ZONE_SIDES:
         return NO_SIDE
-    if not each and _ZONE_SIDES[link.zone_whose] == _ANY and link.count in _EVERY:
+    if (
+        not each
+        and not every
+        and _ZONE_SIDES[link.zone_whose] == _ANY
+        and link.count in _EVERY
+    ):
         return ALL_GRAVEYARDS
     if not link.creature:
         return NONCREATURE_PUT
@@ -836,9 +923,25 @@ def link_arrivals(
     not size (:func:`link_word`) reads 0 and no status. A repeating link reads
     its uses and its cap (:func:`_repeating`): alone, or ``repeat``, its share
     of the card's links read together (:func:`arrivals`); ``timed`` is a
-    one-shot's."""
+    one-shot's. A link the number words is read by the quick pass's row for its
+    word where one reads it (:func:`quick_reading`), else 0."""
     if link_word(link):
-        return LinkArrived(Events())
+        return quick_reading(link, card, board) or LinkArrived(Events())
+    return _sized(link, card, board, timed=timed, repeat=repeat)
+
+
+def _sized(
+    link: EnterLink,
+    card: dict,
+    board: Board,
+    *,
+    timed: bool = TIMED,
+    repeat: _Repeat | None = None,
+    sides: tuple[tuple[str, int], ...] = (),
+) -> LinkArrived:
+    """A sized link's arrivals (:func:`link_arrivals`); ``sides``: the
+    graveyards a one-shot reads instead of its own side, each times its count
+    (the quick pass's :data:`EVERY_GRAVEYARD`)."""
     bound, _, narrowing = _bound(link)
     if link.repeatable and repeat is None:
         repeat = _repeating([link], card, board)[0]
@@ -874,7 +977,10 @@ def link_arrivals(
         def read(on: str):  # noqa: ANN202 — own turn -> _Graveyard
             return lambda turn: _read(link, on, turn, board, bound)
 
-        cards, points = _over_a_game(read(side), rows, board, timed=timed)
+        cards = points = 0.0
+        for on, times in sides or ((side, 1),):
+            got_cards, got_points = _over_a_game(read(on), rows, board, timed=timed)
+            cards, points = cards + times * got_cards, points + times * got_points
         # theirs: the same one-shot on one opponent's own graveyard (B2.6)
         theirs = _over_a_game(read(_ONE), rows, board, timed=timed)[0] if each else 0.0
     cards, points = cards * share, points * share
@@ -907,6 +1013,241 @@ def _repeat_marks(link: EnterLink, repeat: _Repeat | None) -> list[str]:
     if link.step not in _STEPS:
         marks.append(AT_START)
     return marks
+
+
+# ── the quick pass ─────────────────────────────────────────────────────────────
+
+
+def _per_use(link: EnterLink) -> float:
+    """The cards one use puts where its supply is not read: one; "up to N" N;
+    any other count (all, any number, a dig's kept cards) one (stated:
+    :data:`ONE_A_USE`)."""
+    if link.count == _COUNT_UP_TO:
+        return float(link.amount or 1)
+    return 1.0
+
+
+def _find_token_read(token: str) -> bool:
+    """Whether a find or hold share of 1 reads a narrowing ``token``
+    (:data:`_FIND_KINDS`; a negated token, a card type or a subtype; an
+    ``Either`` of such arms). Any other token is unread (fails closed)."""
+    kind, _, rest = token.partition(":")
+    if kind == _EITHER:
+        return all(_find_token_read(arm) for arm in rest.split("|"))
+    if kind == _NON:
+        return True
+    return kind in _FIND_KINDS
+
+
+def _find_unread(link: EnterLink) -> str:
+    """The first narrowing token of ``link`` a share of 1 does not read (the
+    tokens :func:`_bound` skips aside), ``""`` for none."""
+    return next(
+        (
+            token
+            for token in link.narrowed
+            if token not in _NO_NARROWING and not _find_token_read(token)
+        ),
+        "",
+    )
+
+
+def _uses_decline(link: EnterLink, word: str) -> str:
+    """Why the uses formula declines ``link`` (the reason's word), ``""`` where
+    it reads it: one player's put from a zone whose side the use machinery
+    knows; and, for a library or hand put, no land (the mana family's), a typed
+    card (the tree leaves "a basic land card", "if it's a land card" and "a
+    permanent card" untyped) and no narrowing a share of 1 does not stand for
+    (G292.1, G292.3)."""
+    if each_player_puts(link) or link.zone_whose not in _ZONE_SIDES:
+        return ZONE_UNREAD
+    if word == ITSELF:
+        return ""
+    if word == HAND and link.named_by == _FOUND and link.conditional:
+        return BATTLEFIELD_ARM
+    if word not in (LIBRARY, HAND):
+        return "" if link.types else UNTYPED_PUT
+    if _LAND in link.types:
+        return LAND_PUT
+    unread = _find_unread(link)
+    if unread:
+        return f"{NARROWING_UNREAD}: {unread}"
+    return "" if link.types else UNTYPED_PUT
+
+
+def _uses_reads(link: EnterLink, word: str) -> bool:
+    """Whether the uses formula reads ``link`` (:func:`_uses_decline`)."""
+    return not _uses_decline(link, word)
+
+
+def left_word(link: EnterLink) -> str:
+    """The word a link the number leaves at 0 carries: :func:`link_word`, and
+    where a quick-pass row for that word declines the link, the reason it
+    declines it (G292: the land, the narrowing, the zone, the untyped card, the
+    watched card)."""
+    word = link_word(link)
+    row = qp.row_for(ENTERS, word) if word else None
+    if row is None:
+        return word
+    formula = row["formula"]
+    why = ""
+    if formula == USES:
+        why = _uses_decline(link, word)
+    elif formula == TIMED_BY_USES:
+        why = WATCHED if link.named_by in _WATCHED_BY else _supply_word(link)
+        why = why or ("" if link.types else UNTYPED_PUT)
+    elif formula == EVERY_GRAVEYARD and not link.repeatable:
+        why = _supply_word(link, every=True)
+        why = why or ("" if link.types else UNTYPED_PUT)
+    elif formula == NONCREATURE_SUPPLY and not _noncreature_reads(link):
+        unread = next((t for t in link.narrowed if t not in _NO_NARROWING), "")
+        if not link.repeatable and link.zone_whose == _YOURS and unread:
+            why = f"{NARROWING_UNREAD}: {unread}"
+        elif not link.repeatable and link.zone_whose == _YOURS and not link.types:
+            why = UNTYPED_PUT
+    return why or word
+
+
+def _as_quick(got: LinkArrived, row: Mapping[str, Any]) -> LinkArrived:
+    """``got`` as the row's quick-pass reading: its statuses QUICK PASS, the
+    row's id among its inputs and its mark among its marks."""
+    mark = (str(row["id"]), qp.QUICK)
+    return got._replace(
+        status=qp.QUICK,
+        presence_status=qp.QUICK if got.events.presence else "",
+        marks=(str(row["mark"]), *got.marks),
+        inputs=(*got.inputs, mark),
+        presence_inputs=(*got.presence_inputs, mark) if got.events.presence else (),
+    )
+
+
+def _chance_inputs(
+    link: EnterLink, board: Board, used: Iterable[str]
+) -> tuple[tuple[str, str], ...]:
+    """The inputs ``life_impact.chance`` and the use machinery read, each with
+    its own status (as :func:`_sized` names them)."""
+    return tuple(
+        (_CHANCE_INPUTS.get(name, name), input_status(name, board, _as_life(link)))
+        for name in dict.fromkeys(used)
+    )
+
+
+def _put(link: EnterLink, cards: float) -> Events:
+    """``cards`` put under your control, a creature's or a noncreature's part
+    by the link's own fact (:attr:`EnterLink.creature`)."""
+    if link.creature:
+        return Events(yours_creature=cards)
+    return Events(yours_noncreature=cards)
+
+
+def _by_uses(
+    link: EnterLink, card: dict, board: Board, row: Mapping[str, Any]
+) -> LinkArrived:
+    """The :data:`USES` formula: the link's expected uses over a game per seen
+    copy by the shared machinery (``life_impact.reading`` and ``uses``, as a
+    repeating reanimation reads them: :func:`_plan`), each putting
+    :func:`_per_use` cards, times the row's stated share where it names one
+    (a find or hold share) and the link's chance; events only."""
+    plan = _plan(link, card, board)
+    used: list[str] = []
+    share = chance(_as_life(plan.read), note=used.append)
+    if row.get("factor"):
+        share *= qp.factor(row)
+    used.extend(plan.noted)
+    cards = sum(count for _turn, count in plan.profile) * _per_use(link) * share
+    marks = [EVENTS_ONLY]
+    if link.count not in (_COUNT_ONE, _COUNT_UP_TO):
+        marks.append(ONE_A_USE)
+    if plan.once:
+        marks.append(ONCE)
+    inputs = _chance_inputs(link, board, used)
+    return LinkArrived(_put(link, cards), "", "", tuple(marks), inputs)
+
+
+def _opening_hand(link: EnterLink, board: Board) -> LinkArrived:
+    """The :data:`OPENING_HAND` formula: a card that may begin the game on the
+    battlefield (CR 103.6a) does so from the opening hand, which holds the
+    starting hand size of the deck's cards (CR 103.5, ``graveyard_supply.json``
+    ``meta.opening_hand``): per seen copy, that hand's share of the cards a
+    game sees (``Board.cards_seen``), times the link's chance; events only."""
+    used: list[str] = []
+    share = chance(_as_life(link), note=used.append)
+    hand = float(graveyard_supply_input()["meta"]["opening_hand"]["value"])
+    cards = min(1.0, hand / board.cards_seen) * share
+    inputs = _chance_inputs(link, board, used)
+    return LinkArrived(_put(link, cards), "", "", (EVENTS_ONLY,), inputs)
+
+
+def _noncreature(link: EnterLink, card: dict, board: Board) -> LinkArrived:
+    """The :data:`NONCREATURE_SUPPLY` formula: a one-shot put of a noncreature
+    permanent card from your graveyard as its card arrives takes, on its cast
+    turn, the mean noncreature nonland permanent cards your graveyard holds
+    (the supply's ``nonland_permanent`` mean less its creature cards' mean, at
+    the START of that own turn), at most the count it names; per seen copy
+    over the board's cast turns (``Board.arrival``), times the link's chance;
+    untimed; events only (noncreatures have no worth)."""
+    used: list[str] = []
+    share = chance(_as_life(link), note=used.append)
+    most = 1.0 if link.count == _COUNT_ONE else _per_use(link)
+    every = link.count not in (_COUNT_ONE, _COUNT_UP_TO)
+    cards = 0.0
+    for turn, weight in arrival_rows(card, board):
+        cell = supply_cell(_YOURS, turn)
+        held = max(0.0, float(cell[_NONLAND_PERMANENT][_MEAN]) - float(cell[_MEAN]))
+        cards += weight * (held if every else min(most, held))
+    inputs = ((SUPPLY, board_status(board)), *_chance_inputs(link, board, used))
+    return LinkArrived(_put(link, cards * share), "", "", (UNTIMED,), inputs)
+
+
+def _noncreature_reads(link: EnterLink) -> bool:
+    """Whether :data:`NONCREATURE_SUPPLY` reads ``link``: a one-shot from your
+    own graveyard of named noncreature permanent types only (a land, an
+    unnamed type and any narrowing the supply does not read stay unsized)."""
+    types = set(link.types)
+    return (
+        not link.repeatable
+        and link.zone_whose == _YOURS
+        and bool(types)
+        and types <= _NONCREATURE_TYPES
+        and not set(link.narrowed) - _NO_NARROWING
+    )
+
+
+def quick_reading(link: EnterLink, card: dict, board: Board) -> LinkArrived | None:
+    """The quick pass's reading of a link the number words (``data/
+    quick_pass.json``' row for its word, family :data:`ENTERS`), marked QUICK
+    PASS (:func:`_as_quick`); ``None`` where no row reads the word or the
+    row's formula does not read this link (the word kept)."""
+    word = link_word(link)
+    row = qp.row_for(ENTERS, word) if word else None
+    if row is None:
+        return None
+    formula = row["formula"]
+    got: LinkArrived | None = None
+    if formula == USES and _uses_reads(link, word):
+        got = _by_uses(link, card, board, row)
+    elif (
+        formula == TIMED_BY_USES
+        and link.named_by not in _WATCHED_BY
+        and not _supply_word(link)
+        and link.types
+    ):
+        got = _sized(link, card, board, repeat=_repeating([link], card, board)[0])
+    elif (
+        formula == EVERY_GRAVEYARD
+        and not link.repeatable
+        and not _supply_word(link, every=True)
+        and link.types
+    ):
+        sides = ((_YOURS, 1), (_ONE, board.opponents))
+        got = _sized(link, card, board, sides=sides)
+    elif formula == OPENING_HAND:
+        got = _opening_hand(link, board)
+    elif formula == NONCREATURE_SUPPLY and _noncreature_reads(link):
+        got = _noncreature(link, card, board)
+    if got is None or not any(got.events):
+        return None
+    return _as_quick(got, row)
 
 
 # ── a card ─────────────────────────────────────────────────────────────────────
@@ -1007,10 +1348,11 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
     )
     for link in links:
         word = link_word(link)
-        if word:
-            left.append((word, link.unit or link.ability))
+        quick = quick_reading(link, card, board) if word else None
+        if word and quick is None:
+            left.append((left_word(link), link.unit or link.ability))
             continue
-        read = link_arrivals(
+        read = quick or link_arrivals(
             link, card, board, timed=timed, repeat=repeats.get(id(link))
         )
         scored.append((read.events, link))
@@ -1064,6 +1406,7 @@ __all__ = [
     "arrivals",
     "average_worth",
     "board_status",
+    "left_word",
     "link_arrivals",
     "link_word",
     "stock",
