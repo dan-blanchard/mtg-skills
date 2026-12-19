@@ -7448,3 +7448,4 @@ from Open)**
   At merge (2026-12-19): `uncounterable_impact._ORDER` does not rank the `quick pass` status (a kept
   part of a quick-pass figure would take the share's better status): the quick pass's batch 1 adds it
   with a test (G289); ward's own status becomes quick pass in the "quick-pass switch".
+- The quick pass's discard: Or filters, subtypes and "instant or sorcery" read no hit share (16 played cards); several chosen cards from a revealed hand; X / counted discards (Mind Twist); every player's step triggers (Bottomless Pit); ExileTop with an And/Or-target permission (Narset, Triple Triad) left out.
