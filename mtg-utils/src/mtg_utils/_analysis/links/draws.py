@@ -752,7 +752,9 @@ class DrawLink:
     chooser: str = ""
     #: Whether a delayed trigger of the same ability discards the gaining
     #: player's hand ("At the beginning of the next end step, each player
-    #: discards their hand" — Memory Jar): the cards are kept until then.
+    #: discards their hand" — Memory Jar) or the cards the instruction put
+    #: there ("Discard that card at the beginning of the next end step" —
+    #: Arius, Flyby Trawler): the cards are kept until then.
     discarded_later: bool = False
     #: Whether the player who gains controls or owns a permanent or spell the
     #: same ability removes or counters (Get Lost's Maps, Arcane Denial's
@@ -1482,6 +1484,17 @@ def _discards_hand(node: object) -> bool:
     return tag_of(qty) == "HandSize"
 
 
+def _discards_the_cards_put(node: object) -> bool:
+    """Whether a ``DiscardCard`` discards the cards the instruction before it
+    put into the hand ("Discard that card at the beginning of the next end
+    step": its typed target is the parent's, ``ParentTarget``): the cards
+    are kept only until then."""
+    return (
+        tag_of(node) == "DiscardCard"
+        and tag_of(getattr(node, "target", None)) == "ParentTarget"
+    )
+
+
 def _gain_facts(read: _Read, at: int, whose: str, hands: _Hands) -> dict[str, Any]:
     """The hand facts of the gaining instruction at ``at``: carried by the
     first gaining link of its player in its body and outcome only, so an
@@ -1494,9 +1507,14 @@ def _gain_facts(read: _Read, at: int, whose: str, hands: _Hands) -> dict[str, An
     later = any(
         step.delayed
         and step.body != read.steps[at].body
-        and tag_of(step.node) == "Discard"
-        and _discards_hand(step.node)
-        and _whose(read.tree, read.unit, read.root, step.node, None) == whose
+        and (
+            (
+                tag_of(step.node) == "Discard"
+                and _discards_hand(step.node)
+                and _whose(read.tree, read.unit, read.root, step.node, None) == whose
+            )
+            or _discards_the_cards_put(step.node)
+        )
         for step in read.steps[at + 1 :]
     )
     return {
