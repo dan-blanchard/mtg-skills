@@ -6,6 +6,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The quick pass's first stack: what its review left** (2026-12-19; the review of the three batches stacked,
+  ADR-0070's amendments "the quick pass: the one condition value", "second casts", "an opponent's cards
+  lost"). (1) LATENT: `protection_impact.protected()` takes its status from the grants alone when a card
+  has grants (no played card differs today). (2) The scaled ward tax has no test: two mutations of it
+  survive. (3) `QUICK_READERS` (`test_coverage_quick_pass.py`) lists `ability_boost_impact.py` before a
+  batch that makes it read a quick row lands. (4) An optional price beside a conditional effect reads the
+  price as paid in full while the effect reads at the condition value (Olivia, Crimson Bride's kind):
+  kept, disclosed. (5) TOOLS: the table scan (the departure rows' stated counts) runs only in the merge
+  gate: it belongs in `slice-kit pre-review`; the verdict compares need pages by a key that holds the
+  Board's repr, so a new Board field reads as every need moved (proved equal by hand this time).
+
 - **The second casts' follow-ups** (2026-12-19; ADR-0070's amendment "the quick pass: second casts").
   (1) The second cast's extra costs (exiled cards, a discard, a land, life) are not priced. (2)
   Repeatable second casts (escape, retrace, buyback, paradigm) are read once. (3) "Gives another

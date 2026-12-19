@@ -178,6 +178,25 @@ links, Q1.2 25, Q1.3 17, Q1.4 5, Q1.5 4.
   unsized as a grant to noncreature artifacts too; a row that later lowers the bar would not size it.
 - The pin of status orders is found by name pattern: a tuple named outside it would escape.
 
-### Merged
+## Merged (2026-12-19)
 
-(by the merger)
+- The merge gate on `b80f45d5a` (on main `c90bbf260`) passed: VERDICT: TUNER-READ VALUES MOVED (scoring run needed): need pages (Commander board): 0 in order, 0 in values, 638 needs on one side only; need pages (Historic Brawl board): 0 in order, 0 in values, 380 needs on one side only.
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: gained 10
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 18524; boost 10806, draw 8008, protection 2348; loose or errored: 0
+  - LINK VALUES: cards differing 47; draw 47; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 1608; boosts 464 cards, 2123 cells (changed status 29, changed word 461, gained a figure 392, moved 28); card draw 631 cards, 1418 cells (changed word 223, gained a figure 440, moved 1); mana 5 cards, 0 cells (changed word 5); protection 72 cards, 678 cells (changed status 2, changed word 72, gained a figure 56, moved 2); second cast 453 cards, 2075 cells (changed word 107, gained a figure 346); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 638; pages changed in order 0; per-card values changed 0; commanders' need lists differ True
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 380; pages changed in order 0; per-card values changed 0; commanders' need lists differ True
+  - source stamp: equal (7c99a76cbecc)
+- CI's checks (run the way CI sees the machine): 9 suites done, 22603 tests passed (19125, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 51.1% (5,694), the land drop 0.3% (30), partly 40.7% (4,538), unread 7.9% (880), other 0.0% (0)
+  - nonland, play-weighted: covered 57.3%, the land drop 1.7%, partly 33.9%, unread 7.1%, other 0.0%
+  - lands, cards (726): covered 1.4% (10), the land drop 66.7% (484), partly 28.2% (205), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 1.3%, the land drop 83.8%, partly 12.8%, unread 2.1%, other 0.0%
+  - nonland: 285 cards changed class (2.72% of play weight); covered +268 (2.61%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- WARNING: the slice is declared unscored but the gate says TUNER-READ VALUES MOVED.
+- Merged as ONE STACK of three batches (the one condition value, second casts, an opponent's cards lost) on one gate: the gate's coverage and verdict figures are the stack's, not this batch's alone. The verdict's 'needs on one side only' is a renamed key (a need's key holds its Board, which gained the field hand_land_share): every need page and every commander's need list is equal (impact/quick-pass/stack/needs_equal.py, output needs_equal-b80f45d5a.txt), and the scoring run N219 against N218 changed 0 swaps on every set.

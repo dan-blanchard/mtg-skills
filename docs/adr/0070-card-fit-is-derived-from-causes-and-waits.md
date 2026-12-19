@@ -322,6 +322,9 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-19: [the boost number: narrowed groups a card prints](0070/2026-12-18-the-boost-number-narrowed-groups-a-card-prints.md)
 - 2026-12-19: [can't be countered: the countered share; ward by the direct figure](0070/2026-12-19-cant-be-countered-and-ward.md)
 - 2026-12-19: [extra land plays: the land lead](0070/2026-12-19-extra-land-plays-the-land-lead.md)
+- 2026-12-19: [the quick pass: the one condition value](0070/2026-12-19-the-quick-pass-the-one-condition-value.md)
+- 2026-12-19: [the quick pass: second casts](0070/2026-12-19-the-quick-pass-second-casts.md)
+- 2026-12-19: [the quick pass: an opponent's cards lost](0070/2026-12-19-the-quick-pass-an-opponents-cards-lost.md)
 
 ## Consequences
 
