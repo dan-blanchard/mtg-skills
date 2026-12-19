@@ -316,6 +316,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-18: [the count of taps](0070/2026-12-18-the-tap-events.md)
 - 2026-12-18: [the flash ambush: a flash creature's arrival on the opponent's turn](0070/2026-12-18-the-flash-ambush.md)
 - 2026-12-18: [the digital draws](0070/2026-12-18-the-digital-draws.md)
+- 2026-12-19: [the protection number: one-shot protection instants](0070/2026-12-19-the-protection-number-one-shot-instants.md)
 
 ## Consequences
 
