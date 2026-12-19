@@ -42,14 +42,15 @@ def _parts(name: str, board: im.Board) -> dict[str, tuple[float, str, str]]:
 
 def test_a_spell_that_cant_be_countered_keeps_p_c_of_each_of_its_numbers():
     """Supreme Verdict ({1}{W}{W}{U} sorcery, "This spell can't be countered.
-    Destroy all creatures."): p_c(instant or sorcery, 3-4) 0.00504058 (inferred)
+    Destroy all creatures."): p_c(instant or sorcery, 3-4) 0.00504058 (inferred;
+    the part reads unrecorded, as its F)
     times the removal number's two sides, each in creatures removed, never added;
     carried on Brawl and Commander (decision 86). Excluded: p_c / (1 - p_c)
     (+0.51%), the creature cell 0.01238 (x2.5)."""
     hand = {
-        LIMITED: (0.00970386, 0.00711380, fm.INFERRED),
-        BRAWL: (0.00462130, 0.00414058, pi.CARRIED),
-        COMMANDER: (0.02280399, 0.00735586, pi.CARRIED),
+        LIMITED: (0.00970386, 0.00711380, fm.UNRECORDED),
+        BRAWL: (0.00462130, 0.00414058, fm.UNRECORDED),
+        COMMANDER: (0.02280399, 0.00735586, fm.UNRECORDED),
     }
     for board, (theirs, yours, status) in hand.items():
         parts = _parts("Supreme Verdict", board)
@@ -117,14 +118,14 @@ def test_a_line_the_number_does_not_read_reads_nothing_with_its_word(name, word)
 
 def test_the_registry_reads_each_kept_part_in_its_own_unit():
     """The protection row: Supreme Verdict's link is sized by its first kept part
-    (creatures removed), its status inferred; the readout prints each kept part
+    (creatures removed), its status unrecorded (its F's: the removal figure has none); the readout prints each kept part
     as INFO in its own unit."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
     rows = fm.link_rows(fam, test_card("Supreme Verdict"), LIMITED)
     (row,) = [r for _l, r in rows if r["verb"] == uk.VERB]
     assert row["state"] == "sized"
     assert _close(row["value"], 0.00970386)
-    assert row["input"] == fm.INFERRED
+    assert row["input"] == fm.UNRECORDED
     assert fam.read is not None
     figures = {f.part: f for f in fam.read(test_card("Supreme Verdict"), LIMITED, None)}
     kept = figures["kept from a counter: leave: theirs"]
@@ -212,3 +213,16 @@ def test_a_kept_part_is_never_better_than_the_number_it_keeps(name, part):
     measured (decision 25)."""
     for board in (LIMITED, BRAWL, COMMANDER):
         assert _parts(name, board)[part][2] == uk.STATED
+
+
+def test_a_kept_part_of_an_unrecorded_figure_reads_unrecorded():
+    """Supreme Verdict's removal figure has no status of its own and no sized link's
+    input to take one from (``families.UNRECORDED``): the kept part of it reads
+    unrecorded, never the share's inferred or carried. Toski's draw part, whose F
+    is stated, stays stated."""
+    assert uk.UNRECORDED == fm.UNRECORDED
+    for board in (LIMITED, BRAWL, COMMANDER):
+        got = _parts("Supreme Verdict", board)
+        assert got["leave: theirs"][2] == fm.UNRECORDED
+        assert got["leave: yours"][2] == fm.UNRECORDED
+        assert _parts("Toski, Bearer of Secrets", board)["draw: yours"][2] == uk.STATED

@@ -51,7 +51,10 @@ MEASURED = "measured"
 CARRIED = "carried"
 STATED = "stated"
 INFERRED = "inferred"
-_ORDER = (MEASURED, INFERRED, CARRIED, STATED)
+#: A figure whose status the readout could not record (``families.UNRECORDED``, which
+#: this module cannot import at load: a test pins the two equal).
+UNRECORDED = "unrecorded"
+_ORDER = (MEASURED, INFERRED, CARRIED, UNRECORDED, STATED)
 CREATURE = "creature"
 OTHER = "other"
 SPELLS = "instant or sorcery"
@@ -151,7 +154,8 @@ def pooled(kinds: Sequence[str]) -> float:
 
 
 def worst(*statuses: str) -> str:
-    """The worst of ``statuses`` (measured < inferred < carried < stated)."""
+    """The worst of ``statuses`` (measured < inferred < carried < unrecorded < stated:
+    the coverage summary's order for a card's worst input)."""
     got = [s for s in statuses if s in _ORDER]
     return max(got, key=_ORDER.index) if got else ""
 
