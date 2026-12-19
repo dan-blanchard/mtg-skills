@@ -106,9 +106,10 @@ Re-stated after the fix round (`fix-round/census-taps.txt`, `census-taps-all.txt
 limited): 181 cards hold a taps link (182 before: Empty City Ruse holds none); 152 hold a part
 (0.924% of play weight, as before); TAPPED 143 cards, KEPT DOWN 57 (53 before: Blossombind,
 Frozen in Ice, Hapatra, Lost in the Maze gain one), ENTERED TAPPED 9; TAPPED measured on limited for
-18 (19 before: Aetherstorm Roc's condition made it stated). Against main only `taps` moves. PROVISIONAL:
-the class moves (partly to covered 61, unread to covered 10, unread to partly 16: 71 cards, 0.639%
-newly covered) are the builder's, re-stated from the merge gate's dump.
+18 (19 before: Aetherstorm Roc's condition made it stated). In the played pool only `taps` moves against
+main but for one word (item 27). From the merge gate's dump (`coverage-39f2b3b6b.txt`, against
+main's baseline): 87 nonland cards change class (0.69% of play weight): partly to covered 61,
+unread to covered 10, unread to partly 16; 71 cards newly covered (0.64%), none lost.
 
 ### Hand values
 
@@ -262,4 +263,25 @@ taps and arrivals; granted taps; the three parse gaps (backlog); Turnabout and T
     its ability skips is a link of this family now, unsized. Earthlore, Veteran's Voice and
     Strategic Intervention (the one played card of the four; unsized before and after) change word.
 
-### Merged (DATE)
+## Merged (2026-12-18)
+
+- The merge gate on `39f2b3b6b` (on main `63b741903`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 0; none; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 811; boosts 4 cards, 3 cells (changed word 4, lost a figure 1); taps 811 cards, 2373 cells (changed word 217, gained a figure 605); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (6545efe743de)
+- CI's checks (run the way CI sees the machine): 9 suites done, 21935 tests passed (18457, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 42.8% (4,766), the land drop 0.3% (29), partly 47.8% (5,331), unread 9.1% (1,016), other 0.0% (0)
+  - nonland, play-weighted: covered 48.8%, the land drop 1.7%, partly 40.8%, unread 8.6%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 65.2% (473), partly 29.9% (217), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 83.0%, partly 14.0%, unread 2.1%, other 0.0%
+  - nonland: 87 cards changed class (0.69% of play weight); covered +71 (0.64%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- a new link family, taps (decision 67): what a card does to another permanent's tapped state, counted as events per seen copy (tapped, kept down, made to enter tapped), no worth; the lanes not switched
