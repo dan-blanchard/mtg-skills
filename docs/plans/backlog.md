@@ -423,6 +423,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   have no cell; Druid Class could read the static from its level-2 turn once a class level
   is a fact; (9) the guard "not repeatable" in `mana_impact.lead_kind` reaches no played card
   (a repeating enters trigger the board reads): no test pins it.
+  From the review (2026-12-19): Azusa's Many Journeys' chapter I is a cast-turn one-shot
+  (CR 714.3a, 714.2b) the ONCE cells could read; an adventure's play is timed by its front
+  face; Cultivator Colossus's repeat is read as one put (a floor); a second copy of a static
+  reads k = 1 where two out together are k = 2.
 - **A tapped land's turn one: what its measurement left (ADR-0070's amendment "a tapped
   land's turn one is measured").** The first run's (`impact/tapped-land-price/`) turn-1
   `reveal` cells read an empty hand on the play (the turn-1 run found 5,550 reveal drops

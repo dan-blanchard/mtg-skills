@@ -74,7 +74,7 @@ update this page in the commit that moves it.
 Shared machinery (each the ONE place):
 - `uses(link, mana_value, board, side=None, stays="", made=None)` impact.py:4072: expected uses
   over a game; a link counts every turn only if `unpriced` is empty and every narrowing token is
-  read, else once. Family copies: `life_impact.uses` :451, `mana_impact.uses` :291,
+  read, else once. Family copies: `life_impact.uses` :451, `mana_impact.uses` :313,
   `draw_impact.uses` :491.
 - `use_turns(delivery, mana_value, board, *, repeatable, ...)` :3522: the own turns a use
   can fall on, weighted. `paced(count, link, mana_value, board, *, repeatable, start, ...)`

@@ -93,6 +93,8 @@ card). The word "slice M3's" goes. Its links now read:
 
 ### The census (main `3f8a2cc5c`, the played pool)
 
+Rebased on main `6e86671ee`: the same counts (`census-rebased.txt`).
+
 - 67 played cards carry the M3 word (65 NONLAND, 2 lands).
 - 34 NONLAND gain a figure, 1.178% of nonland play weight. No land gains one.
 - 12 NONLAND turn COVERED, 0.495% of nonland play weight, 0.247% of all. They are Exploration,
@@ -137,12 +139,19 @@ Each cell is the point (MIRROR, the upper end) / the low end.
 - X and open counts.
 - A card whose own text gives lands up.
 - A hold model for a land-ahead player (decision 74).
+- Cultivator Colossus's "repeat this process": only the first put is read (a floor; the
+  coordinator's G288 keeps the floor).
+- Azusa's Many Journeys' chapter I (a cast-turn one-shot by CR 714.3a and 714.2b): later.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
 1. The figure rests on TWO SETS, FDN and MKM, and ONE MEASURED ONE-SHOT CARD, Tail the Suspect,
    whose casts give `m(t)` and the h mix. Every other one-shot card reads that card's per-cast
-   figures, stated.
+   figures, stated. Tail the Suspect draws no card (it Investigates) and its casters select for a
+   land in hand: offers per cast are 1.09 to 1.84 times all games' spare-land share at own turns
+   2 to 8 (the run's I4). So a creature cast for its body (Arboreal Grazer, Kami of Bamboo
+   Groves, Cultivator Colossus) reads HIGH, least on turns 1 and 2, and a card that draws before
+   or with its play may read LOW.
 2. Every cell past the play's own turn is STATED. Only the offer turn's own cell (u = t) is
    measured, and no test separates MIRROR from STATE at any offset 1 to 8. Every static cell is
    stated, and so are the take share's bins 7-8 and 9+.
@@ -170,3 +179,6 @@ Each cell is the point (MIRROR, the upper end) / the low end.
 9. The stated parts are QUICK PASS readings. Main has no QUICK PASS status yet, so they read
    STATED (backlog).
 10. The figure is mana that had a use and is never added to `mana_made` (decision 3).
+11. A second copy of a static reads its own k = 1, although two copies out together are k = 2
+    (CR 305.2), so it over-reads; Oracle of Mul Daya's and Icetill Explorer's lands from the
+    library or graveyard are not in the lead (under-read).
