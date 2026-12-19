@@ -23,11 +23,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **Quick pass Q1's left-outs** (2026-12-19; ADR-0070's amendment "the quick pass: the one condition value"). Offers 1, 2 and 6 as decided (G274: whose-turn statics IN at 0.7, weighed arms OUT, `WasCast` OUT); the 37 + 25 + 17 + 5 + 4 lifted-still-unsized links (Q1.1 to Q1.5) wait for their own words' batches.
 - **Quick pass Q1's review round (G291)** (2026-12-19; ADR-0070's amendment "the quick pass: the one
   condition value", "THE REVIEW'S SEVEN KINDS"). Open, each its own slice: (a) a CREATURE-TYPE match's
-  row: the 13 cards left OUT with `quick_pass.TYPE_MATCH` read at decision 77's narrowed share, not 0.7;
+  row: the 13 cards and Nalia de'Arnise (a full party) left OUT with `quick_pass.TYPE_MATCH` read at decision 77's narrowed share, not 0.7;
   (b) a HIGH THRESHOLD's reading (the bar is 7, a stated choice, `threshold_at_least` in the table's
-  `out` block): the 10 cards and Jetmir's nine-creature link with `HIGH_THRESHOLD`; Sarek's "three or
-  more cards drawn this way" reads its printed 3 (the fifteen types are inside the count, not in the
-  tree) and Coralhelm Commander's level condition is a counter minimum, so both stay IN; (c) an
+  `out` block): the 10 cards and Jetmir's nine-creature link with `HIGH_THRESHOLD` (Sarek, Federation
+  Ambassador's "three or more cards this way" is OUT by G296.1, with `EARLIER_AMOUNT`; Nalia de'Arnise's
+  full party is OUT by G296.2 with `TYPE_MATCH`; Coralhelm Commander's level condition is a counter
+  minimum and stays IN, G296.3); (c) an
   OPPONENT'S STATE (poison, life, graveyard, the count of players, a presence filter an opponent
   controls): the 7 cards OUT; the REMOVAL number reads such a condition at 0.7 today
   (`Board.conditional`), the same fault, its own matter; (d) the `WasCast` tag keeps out three links

@@ -75,7 +75,11 @@ Tendershoot Dryad, Yuna, Hope of Spira, each read through B7a's narrowed share))
 83578a160 <head> --played`): boosts 147 cards (from 179; 207 quick cards fall to 168), protection 19 (from 26), mana 2 (from
 3), nothing gained, no other family moved; 39 cards left the quick set and Jetmir lost one link of
 three (`q1/left-fix1.txt`). The coverage figures stay PREDICTED, lowered by the cards the review took
-out (predicted, less 39 cards the review took out).
+out (predicted, less 39 cards the review took out). After the verification's round (`q1/census-fix2.txt`,
+`slice-kit census ee81ffe7a <head> --played`): boosts 147 to 145 cards a board (2 cards, 6 cells a board, 4
+lost, none gained), no other family moved; Sarek and Nalia left (`q1/fix2/left-fix2.txt`), and the
+recount (`q1/fix2/quick-links-fix2.tsv`) names no other card the two new kinds take. Predicted coverage
+less 2 more cards.
 
 ### The hand examples
 
@@ -117,6 +121,22 @@ by kind, `q1/left-fix1.txt`; Gift of Fangs is in two):
    Space 9, Borg Cube, Squadron Carrier, Nut Collector) and Jetmir's nine-creature link; six lands
    (Sylvan Advocate), a threshold of four and a Class's last level stay IN.
 
+THE VERIFICATION'S TWO MORE KINDS (G296; `verify-quick-pass-1`: 83 of 84 cards read right; the
+count of cards that left by kind, `q1/fix2/left-fix2.txt`), and the three latent threshold reads fixed (G296.4):
+8. an EARLIER EFFECT'S AMOUNT compared with a number above one ("if you draw three or more cards this
+   way", `PreviousEffectAmount`): a count of a counted effect the condition value cannot read (decision
+   13): the word `quick_pass.EARLIER_AMOUNT`; 1 card (Sarek, Federation Ambassador: fifteen creature
+   types, 16.92 on limited, the second largest quick figure); a comparison with one or less ("if you
+   do") stays IN; no other played link is taken out;
+9. a FULL PARTY (`PartySize` reaching the four types of CR 700.8, one each of a Cleric, a Rogue, a
+   Warrior and a Wizard): a creature-type match, the word `quick_pass.TYPE_MATCH`; 1 card (Nalia
+   de'Arnise, 8.65 on limited); no other played link is taken out; a smaller party's count stays a
+   threshold;
+G296.3: Coralhelm Commander stays IN (a level counter it pays for, as a Class's level).
+G296.4, read through the same test from now on: "greater than N" is a bar of N + 1 (and "N less than"
+on the left the same); an Or of thresholds takes its LOWEST arm (an And's arm its highest); a
+threshold under a Not is not a bar. No played card moved by these three.
+
 Lifted and still unsized, the condition's word kept: Q1.1 37
 links, Q1.2 25, Q1.3 17, Q1.4 5, Q1.5 4.
 
@@ -127,7 +147,7 @@ links, Q1.2 25, Q1.3 17, Q1.4 5, Q1.5 4.
    placements and attack triggers, whatever the condition's own frequency.
 2. Which way each row errs: Q1.3 LOW for an attack at a player (nearly every attack), EITHER for attacking
    alone or with two others (a choice); Q1.1, Q1.2, Q1.4, Q1.5, Q1.6 EITHER ("as long as it's untapped" reads low; "seven or
-   more quest counters" reads high: Beastmaster Ascension's +5/+5 anthem at 0.7). HIGH, far past 0.7, wherever the
+   more quest counters" read high: Beastmaster Ascension's +5/+5 anthem at 0.7, before G291.7; now OUT). HIGH, far past 0.7, wherever the
    condition was a high threshold, a Station of 9 or more, a Class's last level or a creature type the
    average deck seldom has: the bar takes the high thresholds and the Stations OUT and the type word
    the creature types (G291.6, .7), a Class's last level stays IN at 0.7 and reads HIGH (G291.8: the player pays to
@@ -141,6 +161,22 @@ links, Q1.2 25, Q1.3 17, Q1.4 5, Q1.5 4.
    card's entry floors at 0.
 6. A condition is lifted whole: no family reads it twice (`unpriced` lifted with `conditional`;
    mutation M14).
+
+### Notes from the verification (`verify-quick-pass-1`, no ruling asked)
+
+- Evolved Sleeper's type match is its own type, which the player activates into: the word's "the
+  narrowed share's, a later row" will not fit it.
+- Savage Gorger and Vampire Socialite ("an opponent lost life") go OUT, while Knight of the Ebon
+  Legion ("a player lost 4 or more life", threshold 4, not scoped to an opponent) stays IN: in play
+  nearly the same condition.
+- M'Baku: `IsMonarch` is read on the ATTACKED OPPONENT; G291.2 keeps "you are the monarch" IN, and
+  M'Baku makes them monarch.
+- The city's blessing (Tendershoot Dryad) is ten permanents (CR 702.131b), a threshold of ten in a
+  form the bar does not test (quick 0.012); max speed (Hangarback Assembler, Tsagan) rises on turns
+  when an opponent loses life (CR 702.179d).
+- Inspirit, Flagship Vessel: `out_word` shows the threshold where the lifted grant would still be
+  unsized as a grant to noncreature artifacts too; a row that later lowers the bar would not size it.
+- The pin of status orders is found by name pattern: a tuple named outside it would escape.
 
 ### Merged
 
