@@ -7383,4 +7383,8 @@ from Open)**
   typed `CantBeCountered, affected: SelfRef` (Thryx, the Sudden Storm; Cunning Nightbonder;
   Spider-Punk): a group's line typed as the card's own. The correction layer rewrites it
   (`misparsed_shapes` `_group_uncounterable_lines`, canary
-  `test_a_group_line_typed_as_the_cards_own_canary`); retire the row when phase types it right.
+  `test_a_group_line_typed_as_the_cards_own_canary`); retire the row when phase types it right. On Thryx, the Sudden Storm and Cunning Nightbonder
+  phase also drops "cost {1} less to cast" from the same line.
+- The `misparsed_shapes` row for a group's "can't be countered" line reads its qualifier
+  fail-open (an unread word, "and abilities" today, is dropped and the filter widens): make it
+  read every word or mark the node unread.

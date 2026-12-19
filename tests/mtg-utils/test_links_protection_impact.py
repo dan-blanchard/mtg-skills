@@ -330,7 +330,7 @@ def test_a_ward_three_creature_says_its_thin_figure_with_its_casts():
 
 
 def test_the_thin_word_reaches_the_registry_and_the_ward_two_card_has_none():
-    """The coverage row's input word and the readout's figure carry the thin word
+    """The registry's input row and the coverage row carry the thin word
     (``families._protection_inputs``) for Armored Armadillo, not for Roaming
     Throne (ward 2: 389 casts)."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]

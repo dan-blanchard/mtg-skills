@@ -137,7 +137,8 @@ noncreature's ward.
 10. Ward 1 and ward 3 rest on 1.7 and 3.2 failures beyond the control (1.4 and 1.9 SE from 0);
     their order runs against the tax (ward 1 reads 3.5 times ward 2); 8 of the 24 newly covered
     ward cards are covered on these cells. Their thin word (with the forced casts from the
-    data file) is on the input row, so the readout and the coverage row show it; the ward
+    data file) is on the registry's INPUT row and the coverage row; the readout prints no input words for
+    any family, so it does not show it; the ward
     share's stated status and its word are set once (`WARD_STATUS`, `WARD_SHARE`).
 11. A kept part also keeps effects a countered spell still has (a cast trigger, a "put into a
     graveyard from anywhere" trigger: Emrakul); INFO only.
@@ -154,3 +155,7 @@ noncreature's ward.
     cards read better than F before this round.
 15. Domri, Anarch of Bolas's +1 ("Creature spells you cast this turn"): the tree names whose
     (`CastThisTurn`, caster You), so it reads yours and FOR_A_TURN, no longer every player's.
+16. Cunning Nightbonder gains the lane key `keyword_tribe: Flash` from the corrected line (right by
+    its text): the slice is SCORED.
+17. A kept part's status order is stated (worst), unrecorded, carried, inferred, measured: the
+    coverage summary's.
