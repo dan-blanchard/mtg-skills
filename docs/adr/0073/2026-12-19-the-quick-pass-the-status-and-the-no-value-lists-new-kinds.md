@@ -152,6 +152,31 @@ keyword's own counter, never fuel (backlog: a test card for `RULED_COUNTERS`).
    this one, is **N17** from this merge on (`NO_VALUE_CLAUSES`); N8 to N16 are this batch's kinds.
    A coverage dump made before this merge names the rider N8.
 
-### Merged (DATE)
+### Merged (2026-12-19)
 
-(left for the merger)
+- The merge gate on `b933a6256` (on main `5d53b84be`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 0; none; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 197; boosts 135 cards, 0 cells (changed word 135); mana 62 cards, 0 cells (changed word 62); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (c1f0c66304b9)
+- CI's checks (run the way CI sees the machine): 9 suites done, 22297 tests passed (18819, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 48.1% (5,357), the land drop 0.3% (30), partly 43.4% (4,836), unread 8.2% (919), other 0.0% (0)
+  - nonland, play-weighted: covered 53.4%, the land drop 1.7%, partly 37.0%, unread 7.8%, other 0.0%
+  - lands, cards (726): covered 1.4% (10), the land drop 66.7% (484), partly 28.2% (205), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 1.3%, the land drop 83.8%, partly 12.8%, unread 2.1%, other 0.0%
+  - THE TRUE CHANGE (each side classed by ITS OWN code: `impact/quick-pass/q0/true-diff/`): 327
+    played cards become covered (320 nonland: 5,037 to 5,357, 51.2% to 53.4% of play weight by a
+    number, the land drop's 1.7% beside; 7 lands), NONE lost. The summary's own "against" lines
+    (62 cards changed class; covered +14, -48) class the BASELINE's rows with this head's code,
+    so they show only the two words this slice changes (the 48: the repeating counter triggers
+    now worded "repeats unread"; the 14: the mana links now worded "no net mana"): an artifact
+    of the tool, in the tool queue.
+  - The plan predicted +388 nonland (+2.911 points); the review withdrew 69 wrongly covered
+    cards and three kinds (G281); the fixed slice was verified at +311 on the older base (G285).
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.

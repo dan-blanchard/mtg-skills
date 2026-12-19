@@ -58,6 +58,7 @@ amendment is a new file there, named `YYYY-MM-DD-<title>.md` and opening with it
 - 2026-12-16: [the value readout](0073/2026-12-16-the-value-readout.md)
 - 2026-12-18: [the leave words](0073/2026-12-18-the-leave-words.md)
 - 2026-12-18: [its own tapped entry](0073/2026-12-18-its-own-tapped-entry.md)
+- 2026-12-19: [the quick pass: the status and the no-value list's new kinds](0073/2026-12-19-the-quick-pass-the-status-and-the-no-value-lists-new-kinds.md)
 
 **Consequences.** The remaining ADR-0070 work is ordered by coverage, not by lane family. The
 parser pin bump is reconsidered when the census shows how much of the gap is the parser's.
