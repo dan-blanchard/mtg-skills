@@ -404,6 +404,25 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   while the rest of `mana_made` counts mana made (the owner's decision 3: never added;
   rocks, mana creatures and lands put read the measured use share in `mana_use` since
   slice M1, below).
+- **Extra land plays on the land lead: what slice M3 left (ADR-0070's amendment "extra land
+  plays: the land lead").** The figure is STATED on two sets (FDN, MKM) and one measured
+  one-shot card (Tail the Suspect), MIRROR the upper end, 3 x STATE's gap the stated lower end
+  (G261). Open: (1) a HOLD MODEL for a land-ahead player off main's support (HOB's Till and
+  Tend holds lands more than both models at offsets 3 to 5; decision 74 holds it until the
+  value tests show the lead matters); (2) K1 on the six sets and S2 (land-faced MDFCs) were
+  never run, nor the full 26-set pass; (3) `slice-kit measure twice` must report byte equality
+  BEFORE any gate reads a known answer (the third ruling on M-L); (4) SLICE M3c: an
+  opponent-paced land put (Burgeoning, 0.079%), needing the fact "the watched land play is an
+  opponent's" in a shared read over phase's LandPlayed trigger (it reads `PLAY_NO_CELL` until
+  then); (5) M4: symmetric plays (Rites of Flourishing, Ghirapur Orrery); (6) lands played
+  from the graveyard (Crucible of Worlds, Ramunap Excavator, Mole Man, Icetill Explorer's
+  second static: about 10 cards, 0.35%, no link; a measured "missed drop with a land in the
+  graveyard" share); (7) the stated parts are QUICK PASS readings: switch them to the QUICK
+  PASS status once main has one; (8) the other unsized kinds (`PLAY_CONDITION` 6 cards
+  0.026%, `PLAY_NO_CELL` 21 nonland 0.248% and 2 lands, `PLAY_LANDS_GIVEN` 2 cards 0.008%)
+  have no cell; Druid Class could read the static from its level-2 turn once a class level
+  is a fact; (9) the guard "not repeatable" in `mana_impact.lead_kind` reaches no played card
+  (a repeating enters trigger the board reads): no test pins it.
 - **A tapped land's turn one: what its measurement left (ADR-0070's amendment "a tapped
   land's turn one is measured").** The first run's (`impact/tapped-land-price/`) turn-1
   `reveal` cells read an empty hand on the play (the turn-1 run found 5,550 reveal drops
@@ -440,9 +459,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   unsized with their words (a legendary or creature-type row would need a cast-rate
   measurement by kind).
   Slices to come, each link reading 0 with its word until then (the design's section 7):
-  M3 extra
-  land plays and lands from the hand at the seam use(t); M4's other half, symmetric
-  sources (`theirs`); M5 a land's own extra mana and lands
+  M4's other half, symmetric
+  sources (`theirs`, with the extra land plays of Rites of Flourishing and Ghirapur
+  Orrery); M5 a land's own extra mana and lands
   that take lands (Lotus Field, the bounce lands: decision 22), with `BOUNCE_WORD`'s
   rename. The status by the worst input among those carrying at least 1% of the value
   (decision 25) is its own slice, across every family. Known wrong: a card alone reads k =

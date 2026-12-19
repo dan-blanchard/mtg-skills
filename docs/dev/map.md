@@ -43,7 +43,10 @@ update this page in the commit that moves it.
   `presence`, `left` = links counted 0 with word, `reading`, `supply_status`; `.events()`,
   `.worth`); `Events` (273). Entry: `arrivals(card, board, *, timed=TIMED)` (989); per link
   `link_arrivals` (used families.py:446); timing `arrival_rows` (530).
-- mana_use.py: `ManaUsed` 158, `link_used` 564, `mana_with_a_use` 596; `mana_impact.uses` :291.
+- mana_use.py: `ManaUsed` 179, `card_link_word` 601, `link_used` 610, `mana_with_a_use` 647;
+  `mana_impact.uses` :313. Extra land plays (slice M3) read the land lead:
+  `mana_impact.lead_kind` :795, `_land_lead` :831 (from `_had_a_use` :728), inputs
+  `data/land_lead.json` (`impact.land_lead_input` :419).
 - "No numeric literal but 0 and 1": `test_the_code_holds_no_input_number_of_its_own`
   (`tests/mtg-utils/test_links_arrivals_impact.py:521`, an `ast` walk, `numbers <= {0, 1}`);
   each number module has a copy (`test_links_mana_use.py`, `test_links_draw_impact.py`, ...).
