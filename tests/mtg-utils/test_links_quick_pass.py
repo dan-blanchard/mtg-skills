@@ -147,6 +147,10 @@ def test_a_row_with_a_figure_of_its_own_names_its_formula_and_a_factor_of_one():
     rows = {str(r["id"]): r for r in qp.table()["rows"]}
     for row_id, card in OWN_EXAMPLES.items():
         r = rows[row_id]
+        assert qp.word_of(r)  # the word constant exists
+        assert r["family"] in {f.name for f in fm.FAMILIES}
+        assert r["status"] == qp.QUICK
+        assert r["direction"] in ("high", "low", "either")
         assert r["formula"] in OWN_FORMULAS
         assert r["factor"]["value"] == 1
         assert r["example"] == card["name"]
@@ -175,11 +179,11 @@ def test_the_table_is_the_scripts_byte_for_byte():
     assert all(part.endswith(".py") for part in meta["written_by"].split(" + "))
 
 
-@pytest.mark.parametrize("row", _rows())
+@pytest.mark.parametrize("row", [*_rows(), *OWN_EXAMPLES])
 def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
     """Its coverage row: a link read with input quick pass, and its ability counted
     (class A) at its worst input, quick pass (counted apart)."""
-    card = EXAMPLES[row]
+    card = (EXAMPLES | OWN_EXAMPLES)[row]
     got = fm.card_row(card)
     links = [lk for h in [*got["units"], *got["keywords"]] for lk in h["links"]]
     assert any(lk["input"] == qp.QUICK for lk in links)
