@@ -1408,6 +1408,12 @@ class Board:
         *(7.0, 6.27, 5.82, 5.08, 4.31, 3.57, 2.92, 2.38),
         *(1.98, 1.7, 1.51, 1.39, 1.31, 1.26, 1.24),
     )
+    #: The share of LAND cards in an opponent's hand, the board's stated deck mix
+    #: (the coordinator's G263, offer 1 (a), under the owner's decision 88: a
+    #: QUICK PASS reading; ``draw_impact.hit_share``): a 40-card limited deck's 17
+    #: lands, STATED on every board (Brawl and Commander decks run about as many
+    #: lands a card, a little fewer: read there as limited's).
+    hand_land_share: float = 17 / 40
     your_greatest_power: tuple[float, ...] = (
         *(0.0, 1.1, 1.69, 2.07, 2.44, 2.79, 3.06, 3.24),
         *(3.35, 3.44, 3.49, 3.53, 3.56, 3.59, 3.61),

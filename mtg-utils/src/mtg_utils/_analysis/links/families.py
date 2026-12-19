@@ -167,6 +167,11 @@ MANA_WITH_A_USE = "mana that had a use"
 MANA_SAVED = "mana saved (from your side)"
 #: The card number's unit (``draw_impact.cards_gained``): cards gained, net.
 CARDS = "cards"
+#: The card family's discard parts (``draw_impact.cards_lost``), each its own unit,
+#: never added to :data:`CARDS` nor to each other (G263 offer 2 (a)): the cards an
+#: opponent's hand loses, and the cards of your own hand a discard gives up.
+CARDS_LOST = "cards an opponent lost"
+CARDS_GIVEN_UP = "cards of yours given up"
 #: The token count's unit (``impact.bodies``).
 CREATURE_TOKENS = "creature tokens"
 #: The life number's unit (``life_impact.life_moved``); and haste's arrival-turn
@@ -243,6 +248,8 @@ UNITS: tuple[str, ...] = (
     MANA_WITH_A_USE,
     MANA_SAVED,
     CARDS,
+    CARDS_LOST,
+    CARDS_GIVEN_UP,
     CREATURE_TOKENS,
     LIFE_POINTS,
     GRAVEYARD_CARDS,
@@ -443,8 +450,30 @@ def _mana_why(link: ManaLink, _board: Board, card: dict) -> str:
 def _draw_value(
     card: dict, link: DrawLink, _side: str | None, board: Board, note: Note
 ) -> float:
+    if link.route == "discard":
+        # a discard's two parts, never added: the row reads the larger
+        lost = di.link_lost(card, link, board, note=note)
+        return max(lost.theirs, lost.yours)
     got = di.link_draws(link, card, board, note=note)
     return max(abs(got.worth), got.gained)
+
+
+def _gained_status(card: dict, board: Board) -> str | None:
+    """The cards-gained figure's status: the worst input its own sized links
+    noted (the readout's rule, ``value_readout._status``, read on the gaining and
+    selecting links alone, so a discard part's QUICK PASS does not mark it);
+    ``None`` where none is noted."""
+    noted: list[str] = []
+    for link in di.counted_links(card):
+        names: list[str] = []
+        if _draw_value(card, link, None, board, names.append):
+            noted += [di.input_status(name, board, link) for name in names]
+    return worst_status(status for status in noted if status)
+
+
+def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
+    """A discard link's word where it counts 0 (``draw_impact.lost_word``)."""
+    return di.lost_word(card, link, board) if link.route == "discard" else ""
 
 
 def _life_value(
@@ -1045,7 +1074,25 @@ def _mill_read(
 def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    return (Figure("yours", di.cards_gained(card, board), CARDS),)
+    lost = di.cards_lost(card, board)
+    return (
+        Figure(
+            "yours", di.cards_gained(card, board), CARDS, _gained_status(card, board)
+        ),
+        Figure(
+            "theirs: cards lost",
+            lost.theirs,
+            CARDS_LOST,
+            QUICK if lost.theirs else None,
+            (*lost.words, *lost.left),
+        ),
+        Figure(
+            "yours: cards given up",
+            lost.yours,
+            CARDS_GIVEN_UP,
+            QUICK if lost.yours else None,
+        ),
+    )
 
 
 def _mana_read(
@@ -1212,11 +1259,12 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "draw",
-        units=(CARDS,),
+        units=(CARDS, CARDS_LOST, CARDS_GIVEN_UP),
         label="card draw",
         built=lambda card, _side: di.card_draw_links(card),
-        counted=lambda card, _side: di.counted_links(card),
+        counted=lambda card, _side: di.family_links(card),
         value=_draw_value,
+        why=_draw_why,
         status=lambda name, link, board: di.input_status(name, board, link),
         unit=_own_unit,
         read=_draw_read,

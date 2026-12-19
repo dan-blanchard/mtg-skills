@@ -120,6 +120,8 @@ QUICK_READERS = frozenset(
         "tap_impact.py",
         # a kept part of a quick-pass figure (G289)
         "uncounterable_impact.py",
+        # the draws batch: an opponent's cards lost
+        "draw_impact.py",
     }
 )
 

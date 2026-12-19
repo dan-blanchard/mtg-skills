@@ -269,8 +269,11 @@ def test_each_opponent_draws_then_you_draw_for_each():
 def test_an_opponents_discard_is_not_your_hand():
     """Syphon Mind: "Each other player discards a card. You draw a card for
     each card discarded this way." The discards are the opponents'."""
-    link = _one("Syphon Mind")
+    link = _route("Syphon Mind", "draw")
     assert (link.whose, link.discards, link.amount_kind) == ("yours", 0, "counted")
+    # the opponents' discards: a discard link of theirs (each opponent, CR 701.9a)
+    lost = _route("Syphon Mind", "discard")
+    assert (lost.whose, lost.amount, lost.one_player) == ("theirs", 1, False)
 
 
 def test_you_and_target_opponent_each_draw():
@@ -652,8 +655,11 @@ def test_a_modal_spells_draw_mode_says_its_mode():
 def test_a_modal_triggers_mode_is_its_own_body():
     """Rankle, Master of Pranks: each mode resolves apart; the discard mode is
     not the draw mode's rummage."""
-    link = _one("Rankle, Master of Pranks")
+    link = _route("Rankle, Master of Pranks", "draw")
     assert (link.whose, link.mode, link.discards) == ("each", 1, 0)
+    # the discard mode: a discard link of its own, every player's
+    lost = _route("Rankle, Master of Pranks", "discard")
+    assert (lost.whose, lost.mode, lost.amount) == ("each", 0, 1)
 
 
 def test_a_gift_of_a_card_goes_to_an_opponent():

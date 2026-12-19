@@ -391,7 +391,11 @@ def test_each_family_declares_its_units():
         "permanents of yours re-entered",
         "cards of yours back in hand for re-use",
     )
-    assert units["card draw"] == ("cards",)
+    assert units["card draw"] == (
+        "cards",
+        "cards an opponent lost",
+        "cards of yours given up",
+    )
     assert units["mana"] == ("mana made", "mana that had a use")
     assert units["tokens"] == ("creature tokens",)
     assert units["life"] == ("life points",)

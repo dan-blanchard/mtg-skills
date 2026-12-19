@@ -2443,6 +2443,27 @@ def filter_mana_value_floor(filt: object) -> int | None:
     return None
 
 
+def filter_mana_value_ceiling(filt: object) -> int | None:
+    """The highest mana value a TYPED filter admits, from its ``Cmc`` ``LE`` / ``LT``
+    predicates ("a nonland card from it with mana value 3 or less" — Inquisition
+    of Kozilek → 3), or ``None`` when it sets no ceiling or is not ``Typed``: the
+    ceiling twin of :func:`filter_mana_value_floor`, the one ``Cmc`` read
+    (:func:`_fixed_cmc`)."""
+    if tag_of(filt) != "Typed":
+        return None
+    ceilings: list[int] = []
+    for prop in getattr(filt, "properties", ()) or ():
+        bound = _fixed_cmc(prop)
+        if bound is None:
+            continue
+        comparator, n = bound
+        if comparator == "LE":
+            ceilings.append(n)
+        elif comparator == "LT":
+            ceilings.append(n - 1)
+    return min(ceilings) if ceilings else None
+
+
 def or_arms(filt: object) -> tuple[object, ...]:
     """An ``Or`` filter's member filters (none for an empty one); any other
     filter, ``None`` included, as its one arm. One level: a nested ``Or`` is

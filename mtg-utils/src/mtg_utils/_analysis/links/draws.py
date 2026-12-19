@@ -76,7 +76,10 @@ from mtg_utils._card_ir.crosswalk.reads import (
     exclusive_arms,
     filter_controller,
     filter_controller_side,
+    filter_core_types,
     filter_inzone_zones,
+    filter_mana_value_ceiling,
+    filter_non_types,
     filter_predicates,
     instruction_player,
     is_self_cast_trigger,
@@ -123,6 +126,13 @@ ROUTES: dict[str, str] = {
     # 701.20e: "Some effects instruct a player to look at one or more cards";
     # scry 701.22a, surveil 701.25a, clash 701.30a, a put on top 401.4.
     "select": "CR 701.20e",
+    # 701.9a: "To discard a card, move it from its owner's hand to that
+    # player's graveyard." A card a player's hand LOSES by the card's text that
+    # no gain of that player's in the same body carries (a loot's, a rummage's,
+    # a wheel's discards are that gain's ``discards`` / ``hand``): a discard
+    # (701.9b: the affected player chooses, or at random, or another player
+    # chooses), or a card exiled from a revealed hand (701.20a, 701.20b).
+    "discard": "CR 701.9a",
 }
 
 
@@ -587,7 +597,8 @@ class DrawLink:
     player choose among cards. Facts, never a verdict."""
 
     card: str
-    #: A :data:`ROUTES` key: draw | to_hand | play | token | select.
+    #: A :data:`ROUTES` key: draw | to_hand | play | token | select | discard
+    #: (a ``discard`` link's ``whose`` is the player whose hand loses the cards).
     route: str
     rule: str
     #: phase's effect tag, the keyword, the static mode, or the token's name.
@@ -852,6 +863,17 @@ class DrawLink:
     #: Vampiric Tutor), not third from the top (Long-Term Plans) nor a put of
     #: the card itself.
     to_top: bool = False
+    #: For a ``discard`` link where another player chooses the card from a
+    #: revealed hand (:attr:`chooser` ``you``): what the card taken must be, one
+    #: word a term of the filter (``nonland``, ``noncreature``, ``creature``,
+    #: ``permanent``, ``mv<=N``; ``unread`` for a term the read does not place: a
+    #: subtype, a colour, an ``Or``); ``()`` where any card can be taken.
+    takes_filter: tuple[str, ...] = ()
+    #: For a ``discard`` link: whether its player slot names ONE player (a target
+    #: player or opponent, a trigger's or the defending player), not each
+    #: opponent ("Each opponent discards a card": a wrapper's player scope,
+    #: ``reads.effect_owner_player_scope``).
+    one_player: bool = False
 
     @property
     def mana(self) -> int | None:
@@ -1643,6 +1665,141 @@ def _body_links(read: _Read) -> Iterator[tuple[int, DrawLink]]:
             escaped = tuple(one for hand in fresh for one in hand.escaped)
             for one in _in_each_arm(link, escaped):
                 yield at, _compensated(read, at, _repeated(read, step.node, one))
+    for at, link in _discard_links(read, hands):
+        yield at, _repeated(read, read.steps[at].node, link)
+
+
+# ── a card a hand loses (the quick pass's draws batch) ─────────────────────────
+
+
+def _revealed_before(steps: list[_Step], at: int) -> _Step | None:
+    """The ``RevealHand`` of the same body the instruction at ``at`` takes its
+    card from ("That player discards that card": a ``ParentTarget``), the nearest
+    earlier one, else ``None``."""
+    for step in reversed(steps[:at]):
+        if _together(step, steps[at]) and tag_of(step.node) == "RevealHand":
+            return step
+    return None
+
+
+def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | None:
+    """``(the node whose player slot names the player, that slot, who chooses,
+    the filter of the card chosen)`` of an instruction that takes cards from a
+    player's hand: a ``Discard`` (its player chooses, or at random: CR 701.9b), a
+    ``DiscardCard`` or an exile from the hand of a card chosen from a revealed
+    hand (the reveal's player; you choose: 701.9b's "another player"; the filter
+    the reveal's, or the exile's own typed target: "You may exile a nonland card
+    from it" — Deep-Cavern Bat); else ``None``. A ``DiscardCard`` of the cards an
+    instruction put into the hand (Arius's "Discard that card at the beginning
+    of the next end step") is the gain's (``discarded_later``)."""
+    node = read.steps[at].node
+    tag = tag_of(node)
+    if tag == "Discard":
+        return node, getattr(node, "target", None), "", None
+    target = tag_of(getattr(node, "target", None))
+    # an exile of the revealed card: phase leaves its origin unset (the card a
+    # ``ParentTarget`` names is in the revealed hand)
+    taken = tag == "DiscardCard" or (
+        tag == "ChangeZone"
+        and getattr(node, "origin", None) in (None, MISSING, "Hand")
+        and getattr(node, "destination", None) == "Exile"
+    )
+    if not taken or target not in ("ParentTarget", "Typed"):
+        return None
+    if target == "Typed" and tag != "ChangeZone":
+        return None
+    reveal = _revealed_before(read.steps, at)
+    if reveal is None:
+        return None
+    filt = (
+        getattr(node, "target", None)
+        if target == "Typed"
+        else getattr(reveal.node, "card_filter", None)
+    )
+    return reveal.node, getattr(reveal.node, "target", None), "you", filt
+
+
+#: A revealed-hand filter's type words the hit share reads (``Board`` and the
+#: opposing cast mix: ``draw_impact.hit_share``).
+_TAKES_TYPES: dict[str, str] = {"Creature": "creature", "Permanent": "permanent"}
+_TAKES_NON: dict[str, str] = {"Land": "nonland", "Creature": "noncreature"}
+
+
+def takes_filter(filt: object) -> tuple[str, ...]:
+    """:attr:`DrawLink.takes_filter` of a revealed hand's ``card_filter``: its
+    type words (:data:`_TAKES_TYPES`, ``Card`` any), its negated ones
+    (:data:`_TAKES_NON`, ``reads.filter_non_types``) and a mana-value ceiling
+    (``reads.filter_mana_value_ceiling``); any other term (a subtype, a colour, a
+    floor, an ``Or``) is ``unread``."""
+    if filt in (None, MISSING):
+        return ()
+    if tag_of(filt) != "Typed":
+        return ("unread",)
+    out: list[str] = []
+    for word in filter_core_types(filt):
+        if word != "Card":
+            out.append(_TAKES_TYPES.get(word, "unread"))
+    non = filter_non_types(filt)
+    out += [_TAKES_NON.get(word, "unread") for word in non]
+    entries = len(list_field(filt, "type_filters"))
+    if entries != len(filter_core_types(filt)) + len(non):
+        out.append("unread")  # a subtype or another wrapper
+    ceiling = filter_mana_value_ceiling(filt)
+    props = list_field(filt, "properties")
+    if ceiling is not None:
+        out.append(f"mv<={ceiling}")
+    if len(props) != (ceiling is not None):
+        out.append("unread")
+    return tuple(dict.fromkeys(out))
+
+
+def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]:
+    """The cards a player's hand loses by the unit's instructions that no gain of
+    that player's in the same body carries (``_takes``: a loot's, a rummage's, a
+    wheel's are that gain's), each a ``discard`` link (CR 701.9a): its player
+    (``whose``, :func:`_whose`), how many (a whole hand: counted), at random, who
+    chooses (``chooser``: ``you`` from a revealed hand), the filter
+    (:func:`takes_filter`), and whether the slot names one player
+    (:attr:`DrawLink.one_player`)."""
+    steps = read.steps
+    for at, step in enumerate(steps):
+        found = _hand_take(read, at)
+        if found is None:
+            continue
+        holder, slot, chooser, filt = found
+        whose = _whose(read.tree, read.unit, read.root, holder, slot)
+        if any(
+            body == step.body and who == whose and not other_arm(step.branch, branch)
+            for body, branch, who in hands
+        ):
+            continue
+        node = step.node
+        if tag_of(node) == "Discard" and _discards_hand(node):
+            amount, kind, counts = None, "counted", "HandSize"
+        elif tag_of(node) == "ChangeZone":
+            # the one card chosen from the revealed hand
+            amount, kind, counts = 1, "fixed", ""
+        else:
+            amount, kind, counts = count_amount(getattr(node, "count", None))
+        tag = tag_of(node) or ""
+        # the share the record is read on: the card's controller's, who uses it
+        facts = _base(read, step, "discard", tag, ROUTES["discard"], "yours")
+        yield (
+            at,
+            DrawLink(
+                whose=whose,
+                amount=amount,
+                amount_kind=kind,
+                counts=counts,
+                up_to=kind == "up_to",
+                discard_random=getattr(node, "random", False) is True,
+                chooser=chooser,
+                takes_filter=takes_filter(filt) if chooser else (),
+                one_player=effect_owner_player_scope(read.root, holder) is None
+                and whose not in ("yours", "each"),
+                **facts,
+            ),
+        )
 
 
 def repeated_amount(
@@ -2715,6 +2872,33 @@ def _library_put(read: _Read, at: int) -> DrawLink | None:
     )
 
 
+def _exiled_this_way(target: object) -> bool:
+    """Whether a play permission's target is every card the same instruction
+    exiled, unfiltered ("exile the top card of your library. Until end of turn,
+    you may play that card" — Urza, Lord High Artificer: phase's
+    ``TrackedSetFiltered`` caused by the exile, its filter ``Any``): an impulse.
+    A filtered one ("you may cast an instant or sorcery spell from among them")
+    is not read."""
+    return (
+        tag_of(target) == "TrackedSetFiltered"
+        and getattr(target, "caused_by", None) == "Exiled"
+        and tag_of(getattr(target, "filter", None)) == "Any"
+    )
+
+
+def _permission_after(steps: list[_Step], at: int) -> bool:
+    """Whether a later instruction of the same body, in either outcome, is a
+    permission to play cards ("Then you may cast the exiled card without paying
+    its mana cost if ... If you don't cast it this way, you may cast it this
+    turn." — Rashmi and Ragavan): the one exiled card is read once, by the
+    permission the base already reads."""
+    return any(
+        step.body == steps[at].body
+        and tag_of(step.node) in ("GrantCastingPermission", "CastFromZone")
+        for step in steps[at + 1 :]
+    )
+
+
 def _play_link(read: _Read, at: int) -> DrawLink | None:
     """A permission to play cards an earlier instruction of the same body took
     off the top of a library (impulse: ``ExileTop`` then ``PlayFromExile`` or
@@ -2734,7 +2918,15 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
             return None
         zone = "Library" if "Library" in zones else "Exile"
         earlier = None
-    elif earlier is not None and (tag_of(target) in _SET_ASIDE or zone == "Exile"):
+    elif earlier is not None and (
+        tag_of(target) in _SET_ASIDE
+        or zone == "Exile"
+        or (
+            tag_of(earlier) == "ExileTop"
+            and _exiled_this_way(target)
+            and not _permission_after(read.steps, at)
+        )
+    ):
         zone = "Exile"
     elif zone not in ("Exile", "Library"):
         return None

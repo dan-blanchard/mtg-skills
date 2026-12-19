@@ -57,7 +57,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
@@ -72,6 +72,7 @@ from mtg_utils._analysis.links.impact import (
     _figure,
     at_chapter,
     count_once_ceiling,
+    counter_input,
     inputs,
     leave_turns,
     on_its_leaving,
@@ -89,6 +90,8 @@ from mtg_utils._analysis.links.impact import (
     wait_routes,
 )
 from mtg_utils._analysis.links.labels import gains_cards, selects_cards
+from mtg_utils._analysis.links.life_impact import reading
+from mtg_utils._analysis.links.life_impact import uses as life_uses
 from mtg_utils._analysis.links.mana_impact import UNCOUNTED, rules_rate
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
@@ -99,6 +102,9 @@ from mtg_utils._analysis.links.outcomes import (
 )
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.card_classify import is_land
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.life import LifeLink
 
 
 def input_status(name: str, board: Board, link: DrawLink | None = None) -> str:
@@ -842,3 +848,214 @@ def cards_gained(card: dict, board: Board, *, deck: DrawDeck | None = None) -> f
     ``board`` (:func:`draw_impact`), in ``deck`` where it is known
     (:class:`DrawDeck`)."""
     return draw_impact(card, board, deck=deck)[0]
+
+
+# ── the cards a hand loses (the quick pass's draws batch) ─────────────────────
+#
+# ADR-0070's amendment "the quick pass: an opponent's cards lost" (the owner's
+# decisions 74, 75 and 88; the coordinator's G263, offers 1, 2 and 8 (a)). A
+# ``discard`` link (``draws.ROUTES``: CR 701.9a) is read in two parts in cards,
+# never added to each other nor to :func:`cards_gained`, nor netted against it:
+# THEIRS, the cards an opponent's hand loses, and YOURS, the cards of your own
+# hand a discard outside a gain of yours gives up. Per use on your own turn t:
+#
+# * a discard its player chooses, or at random (CR 701.9b): ``min(n, h(t))``, n
+#   its count, h(t) the hand: an opponent's ``Board.their_hand``, yours
+#   ``hand_by_turn`` (:func:`_hand_at`);
+# * a card you choose from a revealed hand (701.9b's "another player"): the
+#   chance the hand holds one the filter admits, ``1 - (1 - s(t)) ** h(t)``, s
+#   its hit share (:func:`hit_share`);
+#
+# times the players: each opponent ``Board.opponents``, one player (a target, a
+# trigger's) one; a target player, or a player the parse names with no side,
+# read as ONE OPPONENT (:data:`TARGET_PLAYER`, as the taps and mill numbers read
+# a target player); times the uses over a game by the shared machinery
+# (``life_impact.uses`` on ``life_impact.reading``, offer 8), times the one
+# delivered share (:func:`delivered_share`). Every part is QUICK PASS.
+
+#: The status the quick pass marks its readings with: ``families.QUICK`` (the
+#: value of ``ability_classes.QUICK``, which this module cannot import:
+#: ``ability_classes`` imports ``cost_impact``, which imports this module).
+QUICK = "quick pass"
+
+#: The quick pass's reading of a discard (its status :data:`QUICK`).
+LOST_READING = "the quick pass's reading of a card a hand loses"
+_ELSEWHERE[LOST_READING] = QUICK
+
+#: Words: why a discard link counts 0 (unsized).
+X_OR_COUNTED = "unsized: an X or counted discard"
+UNREAD_FILTER = "unsized: a filter the deck mix does not read"
+SEVERAL_CHOSEN = "unsized: several cards chosen from a revealed hand"
+EVERY_PLAYERS_STEP = (
+    "unsized: a step trigger on every player's turn (whose hand is not read)"
+)
+UNREAD_PLAYER = "unsized: whose hand is not read"
+AN_OUTCOME = "unsized: an exclusive outcome the quick pass does not weigh"
+#: Words: a sized reading's stated choices.
+TARGET_PLAYER = "quick pass: a target player read as one opponent"
+EXILED = "quick pass: a card exiled from a revealed hand read as lost (it may return)"
+
+#: The opposing cast mix's columns a filter's kind reads (``counter_input()["mix"]``:
+#: an opponent's mean casts by kind on their own turn t).
+_MIX: dict[str, str] = {
+    "creature": "mean_creature",
+    "noncreature": "mean_noncreature",
+    "permanent": "mean_instant_sorcery",
+}
+
+
+def _mix(turn: int, column: str) -> float:
+    """One column of the opposing cast mix over its ``mean_any`` on turn ``turn``
+    (its first and last rows held past it)."""
+    rows = counter_input()["mix"]
+    turns = sorted(int(key) for key in rows)
+    row = rows[str(min(max(turn, turns[0]), turns[-1]))]
+    return float(row[column]) / float(row["mean_any"])
+
+
+def hit_share(words: tuple[str, ...], board: Board, turn: int) -> float | None:
+    """The share of an opponent's hand a revealed-hand filter admits on turn
+    ``turn`` (G263 offer 1 (a)), ``None`` where it is not read: any card 1; a
+    NONLAND card the board's stated nonland share (``Board.hand_land_share``); a
+    nonland card of one kind more that share times the kind's share of the
+    opposing cast mix (creature, noncreature, a permanent: not an instant or a
+    sorcery; a mana value N or less). Two kinds at once, a kind that also admits
+    lands, and an unread term are not read."""
+    if "unread" in words:
+        return None
+    kinds = [word for word in words if word != "nonland"]
+    if len(kinds) > 1:
+        return None
+    nonland = 1 - board.hand_land_share
+    if not kinds:
+        return nonland if words else 1.0
+    kind = kinds[0]
+    if kind != "creature" and "nonland" not in words:
+        return None
+    if kind.startswith("mv<="):
+        column = f"mean_mv_le{kind[len('mv<=') :]}"
+        if column not in counter_input()["mix"]["1"]:
+            return None
+        return nonland * _mix(turn, column)
+    share = _mix(turn, _MIX[kind])
+    return nonland * (1 - share if kind == "permanent" else share)
+
+
+class Lost(NamedTuple):
+    """The cards one discard link takes over a game: ``theirs`` (an opponent's
+    hand), ``yours`` (your own), never added."""
+
+    theirs: float = 0.0
+    yours: float = 0.0
+
+
+def lost_links(card: dict) -> list[DrawLink]:
+    """The card's ``discard`` links (``draws``: a card a hand loses that no gain of
+    its player's carries)."""
+    return [link for link in card_draw_links(card) if link.route == "discard"]
+
+
+def family_links(card: dict) -> list[DrawLink]:
+    """The links the card-draw family's parts count, in their built order: the
+    gaining and selecting ones (:func:`counted_links`) and the discards
+    (:func:`lost_links`)."""
+    return [
+        link
+        for link in card_draw_links(card)
+        if gains_cards(link) or selects_cards(link) or link.route == "discard"
+    ]
+
+
+def lost_word(card: dict, link: DrawLink, board: Board) -> str:  # noqa: ARG001
+    """Why a discard link counts 0, ``""`` where it is sized."""
+    if link.amount is None:
+        return X_OR_COUNTED
+    if link.branch:
+        return AN_OUTCOME
+    if link.whose in ("controller_of", "either") and not link.one_player:
+        return UNREAD_PLAYER
+    if link.whose == "each" and link.delivery == "triggered:phase":
+        return EVERY_PLAYERS_STEP
+    if link.chooser:
+        if link.amount != 1:
+            return SEVERAL_CHOSEN
+        if hit_share(link.takes_filter, board, 1) is None:
+            return UNREAD_FILTER
+    return ""
+
+
+def _players(link: DrawLink, board: Board) -> tuple[float, float]:
+    """(opponents whose hands lose cards, whether yours does) per use."""
+    if link.whose == "yours":
+        return 0.0, 1.0
+    theirs = 1.0 if link.one_player else float(board.opponents)
+    return theirs, 1.0 if link.whose == "each" else 0.0
+
+
+def _taken(link: DrawLink, hand: float, board: Board, turn: int) -> float:
+    """The cards one use takes from a hand of ``hand`` cards (module notes)."""
+    if link.chooser:
+        share = hit_share(link.takes_filter, board, turn) or 0.0
+        return 1 - (1 - share) ** hand
+    return min(float(link.amount or 0), hand)
+
+
+def link_lost(card: dict, link: DrawLink, board: Board, *, note: Note = None) -> Lost:
+    """The cards ``link`` takes over a game on ``board``, per seen copy (module
+    notes): 0 where :func:`lost_word` names why."""
+    if lost_word(card, link, board):
+        return Lost()
+    _note(note, LOST_READING)
+    theirs, yours = _players(link, board)
+    read = reading(cast("LifeLink", link), card, board)
+    profile = life_uses(read, printed_value(card), board, stays_as(card))
+    share = delivered_share(link, note=note)
+    lost_theirs = sum(
+        count * _taken(link, board.on_turn(board.their_hand, turn), board, turn)
+        for turn, count in profile
+    )
+    lost_yours = sum(
+        count * _taken(link, _hand_at(turn), board, turn) for turn, count in profile
+    )
+    return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
+
+
+@dataclass(frozen=True)
+class CardsLost:
+    """A card's discards over a game on one board, per seen copy: two parts in
+    cards, never added (module notes); ``words`` the stated choices of the sized
+    links, ``left`` the words of the links counted 0."""
+
+    theirs: float = 0.0
+    yours: float = 0.0
+    words: tuple[str, ...] = ()
+    left: tuple[str, ...] = ()
+
+
+def cards_lost(card: dict, board: Board) -> CardsLost:
+    """``card``'s cards an opponent's hand loses and cards of your own hand given
+    up over a game on ``board`` (:class:`CardsLost`): each part's links summed as
+    the other numbers sum them (``impact.sum_by_ability``: separate abilities
+    added, the best within one)."""
+    read = [(link, link_lost(card, link, board)) for link in lost_links(card)]
+    theirs = sum_by_ability(
+        [(got.theirs, link) for link, got in read if got.theirs],
+        event_rate=board.event_rate,
+    )
+    yours = sum_by_ability(
+        [(got.yours, link) for link, got in read if got.yours],
+        event_rate=board.event_rate,
+    )
+    words: list[str] = []
+    for link, got in read:
+        if got.theirs and (link.whose in ("chosen", "either")):
+            words.append(TARGET_PLAYER)
+        if got.theirs and link.verb == "ChangeZone":
+            words.append(EXILED)
+    left = [lost_word(card, link, board) for link, _got in read]
+    return CardsLost(
+        theirs,
+        yours,
+        tuple(dict.fromkeys(words)),
+        tuple(dict.fromkeys(word for word in left if word)),
+    )
