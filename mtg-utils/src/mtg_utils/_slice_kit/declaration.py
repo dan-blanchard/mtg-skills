@@ -70,6 +70,41 @@ class Declaration:
         return False
 
 
+ALIASES = {"leave": "removal"}  # the link family's old name for the removal family
+
+
+def family_names() -> list[str]:
+    """The census's own family names (the registry's labels, else its names)."""
+    from mtg_utils._analysis.links import families as fm
+
+    return sorted({f.label or f.name for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)})
+
+
+def check_moves(
+    moves: list[str], p: Path | str, names: list[str] | None = None
+) -> list[str]:
+    """``moves`` with the old family names renamed (noted), each name checked against the
+    census's family names (a name part, as ``declares`` reads it)."""
+    valid = names if names is not None else family_names()
+    out: list[str] = []
+    bad: list[str] = []
+    for entry in moves:
+        m = entry
+        fam, sep, brd = m.partition("/")
+        if fam.strip().lower() in ALIASES:
+            new = ALIASES[fam.strip().lower()]
+            print(f"note: {p}: `moves` entry {m!r} read as {new + sep + brd!r}")
+            fam, m = new, new + sep + brd
+        if not any(fam.strip().lower() in v.lower() for v in valid):
+            bad.append(m)
+        out.append(m)
+    if bad:
+        raise KitError(
+            f"REFUSED: {p}: `moves` names no family of the census: {bad}; valid names: {valid}"
+        )
+    return out
+
+
 def load(path: str | Path) -> Declaration:
     p = Path(path).expanduser()
     try:
@@ -94,6 +129,7 @@ def load(path: str | Path) -> Declaration:
         raise KitError(
             f"REFUSED: {p}: `moves` entry {blank[0]!r} names no family (an empty entry would declare every family)"
         )
+    moves = check_moves(moves, p)
     if not isinstance(raw.get("scored", False), bool):
         raise KitError(f"REFUSED: {p}: `scored` is true or false")
     budgets: dict[str, float] = dict(DEFAULT_BUDGETS)

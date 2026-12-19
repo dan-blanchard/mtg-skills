@@ -300,6 +300,23 @@ def test_the_declaration_is_written_once_and_read_back(tmp_path):
     assert not d.declares("protection", "limited")  # empty means none
 
 
+def test_moves_names_are_checked_against_the_census_family_names(tmp_path):
+    p = tmp_path / "s.toml"
+    p.write_text('name = "s"\nbase = "b"\nmoves = ["boosst", "removal"]\n')
+    with pytest.raises(KitError, match=r"valid names:.*removal") as e:
+        declaration.load(p)
+    assert "boosst" in str(e.value)
+
+
+def test_leave_is_an_alias_of_removal_with_a_note(tmp_path, capsys):
+    p = tmp_path / "s.toml"
+    p.write_text('name = "s"\nbase = "b"\nmoves = ["leave", "leave/brawl"]\n')
+    d = declaration.load(p)
+    assert d.moves == ("removal", "removal/brawl")
+    assert d.declares("removal", "limited")
+    assert "read as 'removal'" in capsys.readouterr().out
+
+
 def test_a_declaration_names_families_and_boards_it_moves(tmp_path):
     p = tmp_path / "s.toml"
     p.write_text(
