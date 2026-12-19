@@ -77,10 +77,10 @@ rebase onto the count of taps; the same figures as before it): only `flash ambus
 moves, on each of brawl, commander and limited `cells 443 differ 443 cards 291 gained 315 lost 0
 status_chg 0 word_chg 128`.
 
-Coverage (`proof-kit coverage <own full dump> --against <9c91a266 baseline> --summary`,
-`coverage-summary.txt`): nonland covered 42.1% -> 42.6% of cards (4,747), 48.2% -> 48.6% of play
-weight; 54 cards changed class (0.44% of play weight): partly -> covered 52 (0.0044), unread ->
-partly 2 (Malleable Impostor, Ravener); covered -0. Every new covered input is stated.
+Coverage, from the merge gate's dump (`coverage-28c35d83e.txt`, against main's baseline after the
+count of taps): nonland covered 43.3% of cards (4,825), 49.3% of play weight (48.8% before); 61
+cards changed class (0.47% of play weight): 59 newly covered, none lost. (The builder's own dump,
+before the rebase, read 52 partly to covered, 0.44%: main has gained the count of taps since.) Every new covered input is stated.
 
 ### The hand examples
 
@@ -138,3 +138,26 @@ population is Z with the ambush's word.
 Noncreature flash (84 cards); the counted kills (28: their row K INFO, attack kills +0.585 an
 arrival); the countering cards (16); the flash line where a number moves with it (G229: its own
 slice); flash permissions and cost flash; the opposing side's flash (unmeasurable: the hand).
+
+## Merged (2026-12-18)
+
+- The merge gate on `28c35d83e` (on main `a5c1bba5f`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 0; none; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 647; flash ambush 647 cards, 2190 cells (changed word 647, gained a figure 374); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (cc8950a1d3bc)
+- CI's checks (run the way CI sees the machine): 9 suites done, 21987 tests passed (18509, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 43.3% (4,825), the land drop 0.3% (29), partly 47.3% (5,274), unread 9.1% (1,014), other 0.0% (0)
+  - nonland, play-weighted: covered 49.3%, the land drop 1.7%, partly 40.3%, unread 8.6%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 65.2% (473), partly 29.9% (217), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 83.0%, partly 14.0%, unread 2.1%, other 0.0%
+  - nonland: 61 cards changed class (0.47% of play weight); covered +59 (0.47%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- a new number, the flash ambush (decision 66): a flash creature's arrival on the opponent's turn, per seen copy, in three units never added (their creatures killed, yours kept: 0 inside its error, your life kept); measured on limited (M-F, re-derived), carried on Brawl and Commander; the lanes not switched

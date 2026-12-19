@@ -314,6 +314,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-18: [the count of blinks](0070/2026-12-18-the-blink-events.md)
 - 2026-12-18: [the boost number: one-turn boosts delivered by abilities](0070/2026-12-18-the-boost-number-one-turn-boosts-delivered-by-abilities.md)
 - 2026-12-18: [the count of taps](0070/2026-12-18-the-tap-events.md)
+- 2026-12-18: [the flash ambush: a flash creature's arrival on the opponent's turn](0070/2026-12-18-the-flash-ambush.md)
 
 ## Consequences
 
