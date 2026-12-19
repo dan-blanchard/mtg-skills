@@ -155,7 +155,7 @@ from mtg_utils._analysis.links.life_impact import (
     reading,
     uses,
 )
-from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._analysis.links.mana_impact import count_on, tapped_price_on
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 from mtg_utils._card_ir.trees import trees_for
 
@@ -212,6 +212,27 @@ RENT_BAND = (
     "the band difference of rents (a printed kind's rent read for a boosted body)"
 )
 RENTS = "the kinds' rents"
+COUNT_LEVELS = (
+    "a counted amount at the count the board carries, level by level over the "
+    "card's turns out (decision 81), each level read as held the whole stay"
+)
+COUNT_AT_MEAN = (
+    "a count with no spread on the board, read at its mean between the two "
+    "levels around it"
+)
+#: The quick pass's row a counted boost's reading is marked by
+#: (``data/quick_pass.json``, batch Q6a).
+COUNT_ROW = "Q6.1"
+#: The counts the board carries that a counted boost reads (``mana._counts``'
+#: keys): your creatures (all, or the others), your lands, your devotion, the
+#: colours among your permanents, the greatest power among your creatures; a
+#: basic land type by its prefix.
+_READ_COUNTS = frozenset(
+    {"creatures", "creatures:others", "lands", "devotion", "colours", "power:yours"}
+)
+_BASIC = "basic:"
+_THEIRS_COUNTS = frozenset({"their_hand", "power:all"})
+_YOUR_CREATURES = frozenset({"creatures", "creatures:others"})
 KEYWORD_READ = "a granted keyword read at the printed keyword's rent (decision 30)"
 KEYWORD_RENTS = "the keyword rents"
 KEYWORD_SHARE = "your creatures' printed-keyword shares by kind"
@@ -233,6 +254,17 @@ EQUIP_PRICE = "an equip's mana at the seam's forced share (decision 24)"
 NOT_COUNTERS = "not +1/+1 counters: a later boost slice"
 X_WORD = "an X amount: X unread"
 COUNTED_WORD = "a counted boost: its count unread"
+#: A counted boost whose count is an opponent's (their permanents, their hand,
+#: the greatest power among all creatures): an opponent's state is never read
+#: (G313.2, G315.3).
+COUNT_THEIRS = "a counted boost: an opponent's count (an opponent's state: unread)"
+#: A counted boost whose count is one creature type of yours: the narrowed
+#: share's (decision 77), a later batch.
+COUNT_TYPE = "a counted boost: a count of one creature type (a later batch)"
+#: A counted boost under a condition ("as long as you control four or more
+#: Mountains, ... +X/+0, where X is the number of Mountains"): the condition may
+#: read the count itself, which the levels do not (fail-closed, decision 13).
+COUNT_CONDITION = "a counted boost under a condition: unread"
 DOUBLING = "a doubling: the counters already there unread"
 KEYWORD_COUNTER = "a keyword counter: the keyword grants' slice"
 SHRINK = "a counter on an opponent's creature or a -1/-1 counter: the shrinks' slice"
@@ -313,6 +345,9 @@ WORDS: tuple[str, ...] = (
     NOT_COUNTERS,
     X_WORD,
     COUNTED_WORD,
+    COUNT_THEIRS,
+    COUNT_TYPE,
+    COUNT_CONDITION,
     DOUBLING,
     KEYWORD_COUNTER,
     SHRINK,
@@ -1503,9 +1538,125 @@ def _static_rows(
     return rows
 
 
+def _count_word(link: BoostLink) -> str:
+    """Why a counted link whose count a key names reads 0, ``""`` where the
+    board carries it (:data:`_READ_COUNTS`)."""
+    key = link.counts
+    if link.conditional:
+        return COUNT_CONDITION
+    if key in _READ_COUNTS or key.startswith(_BASIC):
+        return ""
+    if key in _THEIRS_COUNTS or key.startswith("theirs:"):
+        return COUNT_THEIRS
+    return COUNT_TYPE
+
+
+def _at_level(link: BoostLink, level: int) -> BoostLink:
+    """``link`` with its counted amount fixed at ``level``: that many counters,
+    or that many times its change per one."""
+    if link.held == COUNTER:
+        return replace(link, amount="fixed", count=level, counts="")
+    per_p, per_t = link.count_per
+    return replace(
+        link,
+        amount="fixed",
+        power=per_p * level,
+        toughness=per_t * level,
+        counts="",
+    )
+
+
+def _count_weights(
+    link: BoostLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """The own turns a counted amount is read on, weighted: an Aura's and an
+    "enters with" placement's arrival turns (their stocks' moment), a
+    placement's use turns, else the card's turns out."""
+    kind = _kind_of_link(link, card)
+    if kind in (AURA, ENTERS) or (link.held == COUNTER and link.enters_with):
+        return arrival_rows(card, board)
+    if link.held == COUNTER:
+        return _profile(link, card, board, [])[0]
+    return turn_weights(printed_value(card), board, stays_as(card))
+
+
+def _levels_on(
+    key: str, card: dict, board: Board, turn: int
+) -> tuple[tuple[int, float], ...]:
+    """The count's levels on own turn ``turn``: your creature count's spread
+    given one there (``Board.spread``, ``out``: the creature the boost lands on
+    is one), one fewer for "other"; any other count at its mean
+    (``mana_impact.count_on``) split between the two levels around it."""
+    if key in _YOUR_CREATURES:
+        less = 1 if key == "creatures:others" else 0
+        return tuple(
+            (n - less, share) for n, share in board.spread("yours", turn, out=True)
+        )
+    mean = count_on(key, board, turn, card)
+    low = math.floor(mean)
+    return ((low, 1 - (mean - low)), (low + 1, mean - low))
+
+
+def count_levels(
+    link: BoostLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """A counted amount's levels and their shares (summing to one) over the
+    turns it is read on (:func:`_count_weights`), each turn's levels by
+    :func:`_levels_on`; ``()`` where the link has no turn."""
+    weights = _count_weights(link, card, board)
+    total = sum(w for _t, w in weights)
+    levels: dict[int, float] = {}
+    for turn, weight in weights if total else ():
+        for level, share in _levels_on(link.counts, card, board, turn):
+            levels[level] = levels.get(level, 0.0) + weight / total * share
+    return tuple(sorted(levels.items()))
+
+
+def _counted_part(link: BoostLink, card: dict, board: Board) -> Part:
+    """A counted link's reading (the quick pass, batch Q6a; decision 81): the
+    family's own reading of the link at each level of its count, weighted by
+    the level's share (:func:`count_levels`), QUICK PASS (row
+    :data:`COUNT_ROW`); 0 with its word where the count is one no board read
+    carries or every level reads 0 (the word of the likeliest level)."""
+    kind = _kind_of_link(link, card)
+    word = _count_word(link)
+    if word:
+        return Part(kind, link.unit, link.ability, word=word)
+    read = [
+        (share, link_boosted(_at_level(link, level), card, board))
+        for level, share in count_levels(link, card, board)
+        if share and level > 0
+    ]
+    sized = [(share, p) for share, p in read if p.value or p.life]
+    if not sized:
+        likeliest = sorted(read, key=lambda sp: -sp[0])
+        word = next((p.word for _s, p in likeliest if p.word), NO_USE)
+        return Part(kind, link.unit, link.ability, word=word)
+    inputs = [row for _s, p in sized for row in p.inputs]
+    inputs.append((COUNT_LEVELS, STATED))
+    if link.counts not in _YOUR_CREATURES:
+        inputs.append((COUNT_AT_MEAN, STATED))
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        value=sum(share * p.value for share, p in sized),
+        events=sum(share * p.events for share, p in read),
+        status=STATED,
+        inputs=tuple(dict.fromkeys(inputs)),
+        marks=tuple(dict.fromkeys(m for _s, p in sized for m in p.marks)),
+        asked=sum(share * p.asked for share, p in sized),
+        life=sum(share * p.life for share, p in sized),
+    )
+    return qp.marked(part, qp.row(COUNT_ROW))
+
+
 def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     """One boost link's :class:`Part` on ``board``: 0 with its word where the
-    number leaves it unsized (:func:`unsized_word`)."""
+    number leaves it unsized (:func:`unsized_word`); a counted amount whose
+    count a key names at the levels of that count (:func:`_counted_part`)."""
+    if link.amount == "counted" and link.counts and not link.parked:
+        return _counted_part(link, card, board)
     kind = _kind_of_link(link, card)
     word = unsized_word(link, card)
     if word:

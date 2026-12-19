@@ -1181,10 +1181,13 @@ _BOARD_TYPES: frozenset[str] = frozenset(
 )
 
 
-def _counts(count: object, *, bare: bool = False) -> str:
+def _counts(count: object, *, bare: bool = False, others: bool = False) -> str:
     """What a counted amount counts where a board carries it
     (:attr:`ManaLink.counts`): ``creatures`` for the creatures you control
-    with nothing narrower named (``deaths.plain_creatures``); ``theirs:`` and
+    with nothing narrower named (``deaths.plain_creatures``; with ``others``,
+    ``creatures:others`` where the filter leaves the card itself out, "for each
+    other creature you control": the boost number's read, which counts one
+    fewer; the mana, life and removal reads keep ``creatures``); ``theirs:`` and
     the card types joined by ``+`` for the permanents of those types your
     opponents control ("the number of artifacts and enchantments your
     opponents control" — Dockside Extortionist: ``theirs:Artifact+Enchantment``);
@@ -1205,6 +1208,8 @@ def _counts(count: object, *, bare: bool = False) -> str:
         return ""
     filt = getattr(qty, "filter", None)
     if filter_controller(filt) == "You" and plain_creatures(filt):
+        if others and "Another" in filter_predicates(filt):
+            return "creatures:others"
         return "creatures"
     lands = _your_lands(filt)
     if lands:

@@ -149,6 +149,8 @@ Shared machinery (each the ONE place):
   part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.
 - Cast locks (batch A6): `protection._cast_lock_links`, `protection_impact.cast_lock` / `cast_lock_word`,
   the figure 'opposing casts a cast lock forbids'; tests `tests/mtg-utils/test_links_cast_lock.py`.
+- Counted boosts (Q6a): `boost_impact.count_levels`, `_counted_part` (the hook at the top of `link_boosted`), the facts
+  `BoostLink.counts` / `count_per` (`boosts._counted`), row Q6.1
 - The quick pass (batch Q1) `links/quick_pass.py`: `reread` (`grep -n "^def reread"`), `admits`,
   `lifted`, `quick`, `row`, `marked` (a row of another formula: batch Q2), the table
   `data/quick_pass.json` (rows, `out`); called from

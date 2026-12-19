@@ -635,6 +635,21 @@
    "why": "endure N on itself (CR 701.63a: 'creates an N/N white Spirit creature token unless they put N +1/+1 counters on that permanent'): its counter arm read as N +1/+1 counters on its own body (decision 29's band difference); the token arm is unread, and the player picks the better arm, so it reads low",
    "decision": "decisions 13, 14, 29, 74, 75, 79, 88; G223.1, G304, G309, G313",
    "example": "Fortress Kin-Guard"
+  },
+  {
+   "id": "Q6.1",
+   "word": "boost_impact.COUNTED_WORD",
+   "family": "boost",
+   "formula": "counted",
+   "lift": null,
+   "factor": {
+    "value": 1
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a counted boost whose count the board carries (decision 81): the family's own reading of the link with its amount fixed at each level of the count, weighted by the level's share over the turns it is read on (an Aura's and an 'enters with' placement's arrival turns, a placement's use turns, else the card's turns out); your creatures by Board.spread given one there (one fewer for 'other'), your lands, a basic land type, devotion, colours and your greatest power at mana_impact.count_on's mean split between the two levels around it; each level read as held the whole stay (either way); the board's average count, LOW for a card whose deck is built around the count (decision 77; plan value's)",
+   "decision": "29, 30, 32, 77, 81, 88",
+   "example": "Blackblade Reforged"
   }
  ]
 }

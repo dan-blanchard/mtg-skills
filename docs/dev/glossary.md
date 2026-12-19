@@ -43,3 +43,4 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **LOCK**: the locks family's link: a static that keeps another creature from attacking or
   blocking, or BLANKS it (removes all its abilities, CR 613.1f), counted as events
   (`links/lock_impact.py`: kept from attacking, kept from blocking, blanked, turns locked).
+- **count level**: one value of a counted amount, with its share over the turns it is read on.

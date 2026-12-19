@@ -289,6 +289,17 @@ class BoostLink:
     x_signs: tuple[int, int] = (0, 0)
     #: How many counters, where :attr:`amount` is ``fixed``; else ``None``.
     count: int | None = None
+    #: Where :attr:`amount` is ``counted``: what it counts where a board carries
+    #: it (``mana._counts`` with ``others``: ``creatures``, ``creatures:others``,
+    #: ``lands``, ``basic:<T>``, ``tribe``, ``theirs:<types>``, ``their_hand``,
+    #: ``power:yours`` / ``power:all``, ``devotion``, ``colours``), read only
+    #: where the amount is a plain reference to that count and nothing else
+    #: changes the stat; ``""`` otherwise.
+    counts: str = ""
+    #: The change ONE of :attr:`counts` makes, (power, toughness): a counter's
+    #: own (CR 122.1a), else 1 for each stat the count raises ("+1/+0 for each":
+    #: ``(1, 0)``); ``(0, 0)`` where :attr:`counts` is ``""``.
+    count_per: tuple[int, int] = (0, 0)
     #: The keywords granted (folded: ``reads.normalised_keyword_name``), a keyword
     #: counter's included (CR 122.1b).
     keywords: tuple[str, ...] = ()
@@ -505,6 +516,29 @@ def _quantity(q: object) -> tuple[int | None, str]:
     return None, "counted"
 
 
+def _counted(stats: list[tuple[str, object]]) -> tuple[str, tuple[int, int]]:
+    """(:attr:`BoostLink.counts`, :attr:`BoostLink.count_per`) of a P/T change
+    given stat by stat (``power`` / ``toughness``, phase's quantity): the one
+    thing every counted stat counts (``mana._counts``, "another" apart) and 1 a
+    stat for each; ``("", (0, 0))`` where a stat counts something no board
+    carries, two stats count different things, or a stat also moves by a fixed
+    amount."""
+    from mtg_utils._analysis.links.mana import _counts
+
+    keys: set[str] = set()
+    per = {"power": 0, "toughness": 0}
+    for stat, q in stats:
+        value, how = _quantity(q)
+        if how == "counted":
+            keys.add(_counts(q, others=True))
+            per[stat] += 1
+        elif value or how == "x":
+            return "", (0, 0)
+    if len(keys) != 1 or "" in keys:
+        return "", (0, 0)
+    return keys.pop(), (per["power"], per["toughness"])
+
+
 def _worst_how(*hows: str) -> str:
     for how in ("counted", "x", "fixed"):
         if how in hows:
@@ -697,6 +731,15 @@ def _object(unit: AbilityUnit, node: object) -> object:
     return target
 
 
+def _mod_stats(mods: list) -> list[tuple[str, object]]:
+    """Each P/T modification's stat and phase quantity, for :func:`_counted`."""
+    return [
+        (_PT_MODS[tag_of(mod) or ""], getattr(mod, "value", MISSING))
+        for mod in mods
+        if (tag_of(mod) or "") in _PT_MODS
+    ]
+
+
 def _pt_of_mods(mods: list) -> tuple[int | None, int | None, str, tuple[int, int]]:
     """(power, toughness, how, X's signs) of a static's P/T modifications."""
     got: dict[str, int | None] = {"power": 0, "toughness": 0}
@@ -762,6 +805,7 @@ def _static_links(
             continue  # a characteristic-defining ability SETS (CR 613.4b)
         mods = list(getattr(sdef, "modifications", None) or ())
         power, toughness, how, x_signs = _pt_of_mods(mods)
+        counts, count_per = _counted(_mod_stats(mods))
         keywords = _keywords_of_mods(mods)
         conditional = getattr(sdef, "condition", None) not in (None, MISSING)
         condition = (
@@ -798,6 +842,8 @@ def _static_links(
                         power=power,
                         toughness=toughness,
                         amount=how,
+                        counts=counts,
+                        count_per=count_per,
                         x_signs=x_signs,
                         keywords=keywords,
                         held=held,
@@ -968,6 +1014,11 @@ def _placement_link(
             # a counter its own static turns into P/T (Rose Tyler): a body change
             # through that static, read as the counter it is
     count, how = _quantity(getattr(node, "count", MISSING))
+    counts = ""
+    if how == "counted":
+        from mtg_utils._analysis.links.mana import _counts
+
+        counts = _counts(getattr(node, "count", MISSING), others=True)
     enters = unit.origin == "replacement"
     obj = _object(unit, node)
     if enters and recipient != "self":
@@ -988,6 +1039,8 @@ def _placement_link(
             amount=how or ("fixed" if tag == "MoveCounters" else ""),
             counter=kind,
             count=count,
+            counts=counts,
+            count_per=(power, toughness) if counts else (0, 0),
             keywords=(normalised_keyword_name(keyword),) if keyword else (),
             held=COUNTER,
             enters_with=enters,
@@ -1066,6 +1119,9 @@ def _pump_link(
 ) -> None:
     node = c.node
     power, toughness, how, x_signs = _pump_pt(node)
+    counts, count_per = _counted(
+        [(f, getattr(node, f, MISSING)) for f in ("power", "toughness")]
+    )
     duration = effect_owner_duration(unit.node, node) or node_duration(node) or ""
     recipient = _recipient(unit, c)
     whom = _whom(
@@ -1087,6 +1143,8 @@ def _pump_link(
             power=power,
             toughness=toughness,
             amount=how,
+            counts=counts,
+            count_per=count_per,
             x_signs=x_signs,
             held=_held_of(unit, node, duration, perpetual=c.perpetual, timed=True),
             duration=duration,
@@ -1106,6 +1164,7 @@ def _generic_links(
     for recipient, node, st in generic_effect_boosts(unit, raises_only=False):
         mods = list(getattr(st, "modifications", None) or ())
         power, toughness, how, x_signs = _pt_of_mods(mods)
+        counts, count_per = _counted(_mod_stats(mods))
         keywords = _keywords_of_mods(mods)
         if not (power or toughness or how in ("x", "counted") or keywords):
             continue
@@ -1139,6 +1198,8 @@ def _generic_links(
                 power=power,
                 toughness=toughness,
                 amount=how,
+                counts=counts,
+                count_per=count_per,
                 x_signs=x_signs,
                 keywords=keywords,
                 held=_held_of(unit, node, duration),
