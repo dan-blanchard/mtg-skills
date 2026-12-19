@@ -102,7 +102,7 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   `$MTG_SKILLS_MEASURE_PYTHON` and any extra script arguments by a repeatable `--script-arg=--part=a` (a value is split like shell words), so each `--part` of a script is checked by one command (refused with a one-line message when neither is set; the kit's
   own Python has no duckdb, and `uv run <script>` would build and cache one environment per
   script name, so name one shared environment, for example
-  `~/mtg/tuner-work/cause-graph/tools/pyenv/.venv/bin/python` on the owner's machine); `compare` diffs two result JSONs; `lint-sql` points at picks that need
+  `~/mtg/tuner-work/cause-graph/tools/pyenv/.venv/bin/python` on the owner's machine); `compare` diffs two result JSONs; `lint-sql` (by pattern, not by type) also flags arithmetic on a line with a narrow integer (`Int8`/`Int16`/`UInt8`/`UInt16`, `TINYINT`/`SMALLINT`: it overflows before a later widening cast) and any narrow cast as a LOOK; it points at picks that need
   a total order and at float sums. A measurement script outside the repo imports the scaffold
   from the checkout it runs with:
   `PYTHONPATH=<checkout>/mtg-utils/src <shared python> my_measurement.py ...` and

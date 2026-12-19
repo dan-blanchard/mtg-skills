@@ -1043,6 +1043,27 @@ def test_measure_compare_counts_numeric_leaves_and_lists_the_rest(tmp_path):
     assert "  new only: new" in out
 
 
+def test_measure_lint_sql_flags_arithmetic_on_a_narrow_integer(tmp_path):
+    script = tmp_path / "m.py"
+    script.write_text(
+        'idx = (pl.col("a").cast(pl.Int8) * pl.col("b").cast(pl.Int8)).cast(pl.Int64)\n'
+        "q = 'SELECT a::TINYINT + b::TINYINT AS i FROM t'\n"
+        'flag = pl.col("a").cast(pl.Int16)\n'
+        "q2 = 'SELECT a::SMALLINT AS i FROM t'\n"
+        'ok = (pl.col("a").cast(pl.Int64) * pl.col("b").cast(pl.Int64))\n'
+        "q3 = 'SELECT a::BIGINT + b::INTEGER AS i FROM t'\n"
+    )
+    out: list[str] = []
+    lint_sql.lint(str(script), say=out.append)
+    hits = {int(x.split(":")[1]): x for x in out if "narrow" in x}
+    assert set(hits) == {1, 2, 3, 4}
+    assert "overflows" in hits[1]
+    assert "overflows" in hits[2]
+    assert "LOOK" in hits[3]
+    assert "LOOK" in hits[4]
+    assert "PATTERN" in hits[1]
+
+
 def test_measure_lint_sql_points_at_unordered_picks_and_float_sums(tmp_path):
     script = tmp_path / "m.py"
     script.write_text(
