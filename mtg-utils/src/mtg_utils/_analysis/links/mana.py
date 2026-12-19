@@ -38,6 +38,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.boosts import _condition, _condition_reads
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
@@ -776,6 +777,16 @@ class ManaLink:
     #: (``terms.own_condition``; ``deaths.DeathLink.own_condition``): a fact,
     #: read for no value (every condition reads the one ``Board.conditional``).
     own_condition: bool = False
+    #: The signature of the condition gating a ``conditional`` link
+    #: (``terms.condition_leaf``, by ``boosts._condition``: the wrapper's, the
+    #: trigger's, the reflexive clause's); ``""`` with none. With
+    #: ``condition_reads``, what ``quick_pass.admits`` keeps OUT by: read by no
+    #: number, label or lane.
+    condition: str = ""
+    #: What that condition reads (``reads.condition_reads``, by
+    #: ``boosts._condition_reads``): an opponent's state, a count at a bar, a
+    #: subtype ...; ``()`` with none.
+    condition_reads: tuple[tuple[str, int], ...] = ()
     #: Whether a condition gating it asks for a cast from another zone than
     #: the hand (``terms.cast_elsewhere``: a flashback cast), which the cast
     #: the number counts never is: the number reads none of it.
@@ -3435,6 +3446,12 @@ def _record_facts(
         ),
         share=share,
     )
+    if facts["conditional"] and built.node is not None:
+        # what the condition is, for the quick pass's OUT kinds (no value reads it)
+        facts.update(
+            condition=_condition(unit, built.node),
+            condition_reads=_condition_reads(unit, built.node),
+        )
     if built.decided_by is None:
         return facts
     at_put = _record_facts(
@@ -3449,8 +3466,15 @@ def _record_facts(
 
 
 #: The facts a search takes from the put that decides where its land goes
-#: (:func:`_decided_facts`): the arm it sits in and that arm's condition.
-_DECIDED: tuple[str, ...] = ("branch", "conditional", "own_condition")
+#: (:func:`_decided_facts`): the arm it sits in and that arm's condition, with
+#: what the condition is.
+_DECIDED: tuple[str, ...] = (
+    "branch",
+    "conditional",
+    "own_condition",
+    "condition",
+    "condition_reads",
+)
 
 
 def _decided_facts(

@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.boosts import _condition, _condition_reads
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     _narrowing,
@@ -493,6 +494,12 @@ class CounteringLink:
     #: player's unless it is only ever yours).
     conditional: bool = False
     own_condition: bool = False
+    #: The signature of the condition gating a ``conditional`` link
+    #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads
+    #: (``reads.condition_reads``, by ``boosts._condition_reads``): what
+    #: ``quick_pass.admits`` keeps OUT by; read by no number, label or lane.
+    condition: str = ""
+    condition_reads: tuple[tuple[str, int], ...] = ()
     cast_elsewhere: bool = False
     optional: bool = False
     opponent_decides: bool = False
@@ -782,6 +789,12 @@ def _link(read: _Read, steps: list[_Step], at: int) -> CounteringLink:
     granted = trigger is not None and trigger is not read.unit.node
     unless_cost, unless_mana = _unless(read.root, node)
     facts = _record_facts(read.tree, node, share=counted_share(whose))
+    if facts["conditional"]:
+        # what the condition is, for the quick pass's OUT kinds (no value reads it)
+        facts.update(
+            condition=_condition(read.unit, node),
+            condition_reads=_condition_reads(read.unit, node),
+        )
     if unless_cost and not facts["unless_payer"]:
         facts["unless_payer"] = "unread"
     elif not unless_cost:

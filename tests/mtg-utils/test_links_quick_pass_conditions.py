@@ -1,0 +1,184 @@
+"""Every link a quick-pass row reads through ``quick_pass.admits`` carries its
+condition's facts (ADR-0070's amendment "the quick pass: every lifted link carries
+its condition"): the signature ``condition`` (``terms.condition_leaf``) and the typed
+reads ``condition_reads`` (``reads.condition_reads``), set where the link is built by
+the shared ``boosts._condition`` / ``boosts._condition_reads``, so the table's OUT
+kinds reach the mana, countering and leave families' links as they reach the boosts'.
+No number's formula changes: ``admits`` applies the ``out`` block by itself."""
+
+import dataclasses
+
+import pytest
+
+from mtg_utils import testkit
+from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.boosts import BoostLink
+from mtg_utils._analysis.links.cost_changes import CostLink
+from mtg_utils._analysis.links.countering import (
+    CounteringLink,
+    card_countering_links,
+)
+from mtg_utils._analysis.links.deaths import DeathLink, card_leave_links
+from mtg_utils._analysis.links.effect_events import EffectEventLink
+from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.mana import ManaLink, card_mana_links
+from mtg_utils._analysis.links.noncreature_impact import permanents_removed
+from mtg_utils._analysis.links.protection import ProtectionLink
+from mtg_utils._card_ir.crosswalk.reads import (
+    COND_CREATURE_TYPE,
+    COND_OPPONENT,
+    COND_THRESHOLD,
+)
+
+#: Each family a row of ``data/quick_pass.json`` names, and the link class its
+#: number hands ``quick_pass.row_for`` (so ``admits``); ``None`` where the number
+#: finds its row with no link: the arrivals' rows (Q4) by word alone
+#: (``arrivals_impact.quick_reading``), the made bodies' (A5) by id. A row of a
+#: new family fails the first test until its class is named here.
+ROW_CLASSES: dict[str, type | None] = {
+    "boost": BoostLink,
+    "protection": ProtectionLink,
+    "mana": ManaLink,
+    "countering": CounteringLink,
+    "cost": CostLink,
+    "leave": DeathLink,
+    "enters": None,
+    "made body": None,
+}
+#: The facts ``quick_pass._out_kinds`` reads.
+FACTS = frozenset({"condition", "condition_reads"})
+
+
+def _fields(cls: type) -> set[str]:
+    return {f.name for f in dataclasses.fields(cls)}
+
+
+def test_every_class_a_row_hands_to_admits_carries_its_condition():
+    families = {str(row["family"]) for row in qp.table()["rows"]}
+    assert families <= set(ROW_CLASSES)
+    for family, cls in ROW_CLASSES.items():
+        if cls is not None:
+            assert _fields(cls) >= FACTS, family
+    # the generic events family calls ``admits`` itself (no row)
+    assert _fields(EffectEventLink) >= FACTS
+
+
+def _conditional_mana(name: str) -> ManaLink:
+    (link,) = [lk for lk in card_mana_links(testkit.test_card(name)) if lk.conditional]
+    return link
+
+
+@pytest.mark.parametrize("board", ["limited", "brawl", "commander"])
+@pytest.mark.parametrize("name", ["Famished Foragers", "Flamecache Gecko"])
+def test_an_opponents_life_lost_keeps_one_shot_mana_out(name, board):
+    """ "When this creature enters, if an opponent lost life this turn, add ...": an
+    opponent's state (G313.2), OUT; row Q5.4 reads none of it, the word stays."""
+    link = _conditional_mana(name)
+    assert (COND_OPPONENT, 0) in link.condition_reads
+    assert "LifeLost" in qp.condition_tags(link)
+    assert not qp.admits(link)
+    card = testkit.test_card(name)
+    assert mu.link_used(link, card, BOARDS[board]) == (0.0, mu.ONE_SHOT)
+    got = mu.mana_with_a_use(card, BOARDS[board])
+    assert got.yours == 0
+    assert (mu.ONE_SHOT, link.verb) in got.left
+    assert got.status != qp.QUICK
+
+
+def test_a_count_under_the_bar_keeps_the_ritual_reading():
+    """Dark Petition's spell mastery (two or more instant and sorcery cards in your
+    graveyard): a count of yours under the table's bar, IN; row Q1.6 reads the
+    lifted ritual times the one condition value, its net spent (hand.py: -0.8784
+    on limited)."""
+    link = _conditional_mana("Dark Petition")
+    assert link.condition_reads == ((COND_THRESHOLD, 2),)
+    assert qp.admits(link)
+    card = testkit.test_card("Dark Petition")
+    notes: list[str] = []
+    # the registry's per-link value (the card's entry floors a ritual's net at 0)
+    value = sum(
+        mu.link_used(lk, card, BOARDS["limited"], notes.append)[0]
+        for lk in mi.counted_links(card)
+    )
+    assert -0.886 < value < -0.87
+    assert qp.QUICK in notes
+
+
+def test_a_counters_creature_type_is_out():
+    """Dazzling Denial's "if you control a Bird, counter that spell unless its
+    controller pays {4} instead": a count of a creature subtype (G291.6) the link now carries,
+    so ``admits`` keeps it out of any row."""
+    card = testkit.test_card("Dazzling Denial")
+    links = [lk for lk in card_countering_links(card) if lk.conditional]
+    assert links
+    assert all("ObjectCount" in qp.condition_tags(lk) for lk in links)
+    assert all((COND_CREATURE_TYPE, 0) in lk.condition_reads for lk in links)
+    assert not any(qp.admits(lk) for lk in links)
+
+
+def test_a_leave_links_creature_type_is_out():
+    """Thopter Assembly's "if you control no Thopters other than this creature,
+    return it to its owner's hand": a creature subtype (G291.6) its leave links
+    now carry, so ``admits`` keeps them out of row Q5.5."""
+    card = testkit.test_card("Thopter Assembly")
+    links = [
+        lk
+        for share in ("another", "you")
+        for lk in card_leave_links(card, share)
+        if lk.conditional
+    ]
+    assert links
+    assert all("ObjectCount" in qp.condition_tags(lk) for lk in links)
+    assert all((COND_CREATURE_TYPE, 0) in lk.condition_reads for lk in links)
+    assert not any(qp.admits(lk) for lk in links)
+
+
+def test_a_search_takes_the_deciding_puts_condition():
+    """Embermouth Sentinel's search: "If you control a Dragon, put that card onto
+    the battlefield tapped instead" decides where its land goes, so its link takes
+    that put's condition, with what it is (``mana._DECIDED``)."""
+    link = _conditional_mana("Embermouth Sentinel")
+    assert "ObjectCount" in qp.condition_tags(link)
+    assert (COND_CREATURE_TYPE, 0) in link.condition_reads
+    assert not qp.admits(link)
+
+
+#: The head's own values (c392686a8; the review's 1.3619 and 1.4745), each inside a
+#: two-sided 1% range.
+_IF_CAST_LIMITED = {"Iridescent Tiger": 1.361852, "Coal Stoker": 1.474547}
+
+
+@pytest.mark.parametrize("name", ["Iridescent Tiger", "Coal Stoker"])
+def test_an_if_you_cast_it_link_is_unconditional_and_keeps_its_figure(name):
+    """ "When this creature enters, if you cast it, add ...": the cast meets its own
+    condition, so the link is unconditional and carries no facts (an empty
+    ``condition``, no ``condition_reads``): ``admits`` takes it and row Q5.4 reads
+    its one-shot mana. Facts set on an unconditional link too would turn it OUT."""
+    card = testkit.test_card(name)
+    (link,) = card_mana_links(card)
+    assert not link.conditional
+    assert link.condition == ""
+    assert link.condition_reads == ()
+    assert qp.admits(link)
+    got = mu.mana_with_a_use(card, BOARDS["limited"])
+    assert got.status == qp.QUICK
+    want = _IF_CAST_LIMITED[name]
+    assert want * 0.99 < got.yours < want * 1.01
+
+
+def test_an_if_you_cast_it_leave_link_keeps_its_sweep():
+    """Furnace Dragon's "if you cast it, exile all artifacts": the same, for the
+    leave family's link, read by the sweep on Brawl (row Q5.5): the head's own
+    0.12765 of an opposing artifact a seen copy."""
+    card = testkit.test_card("Furnace Dragon")
+    for share in ("another", "you"):
+        (link,) = card_leave_links(card, share)
+        assert not link.conditional
+        assert link.condition == ""
+        assert link.condition_reads == ()
+        assert qp.admits(link)
+    got = permanents_removed(card, BOARDS["brawl"]).theirs
+    assert got.status == qp.QUICK
+    assert 0.12765 * 0.99 < got.kinds.artifact < 0.12765 * 1.01

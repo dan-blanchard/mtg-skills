@@ -857,6 +857,12 @@ class DeathLink:
     #: option), as ``conditional`` reads it: a fact, read for no value
     #: (``impact`` prices every condition at the one ``Board.conditional``).
     own_condition: bool = False
+    #: The signature of the condition gating a ``conditional`` link
+    #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads
+    #: (``reads.condition_reads``, by ``boosts._condition_reads``): what
+    #: ``quick_pass.admits`` keeps OUT by; read by no number, label or lane.
+    condition: str = ""
+    condition_reads: tuple[tuple[str, int], ...] = ()
     #: Whether a condition gating it asks for a cast from another zone than
     #: the hand (``terms.cast_elsewhere``: "if this spell was cast from a
     #: graveyard"), which the cast the number counts never is.
@@ -1331,6 +1337,8 @@ def _death_link(
     mana: int | None = None,
     conditional: bool = False,
     own_condition: bool = False,
+    condition: str = "",
+    condition_reads: tuple[tuple[str, int], ...] = (),
     cast_elsewhere: bool = False,
     each_player: bool = False,
     giver: str = "",
@@ -1390,6 +1398,8 @@ def _death_link(
         mana=mana,
         conditional=conditional,
         own_condition=conditional and own_condition,
+        condition=condition if conditional else "",
+        condition_reads=condition_reads if conditional else (),
         cast_elsewhere=cast_elsewhere,
         each_player=each_player,
         giver=giver,
@@ -1430,6 +1440,22 @@ def _death_link(
 Share = terms.Share
 
 
+def _condition(unit: AbilityUnit, node: object) -> str:
+    """``boosts._condition`` (the signature of the condition gating ``node``),
+    read at call time: ``boosts`` imports this module."""
+    from mtg_utils._analysis.links import boosts
+
+    return boosts._condition(unit, node)  # noqa: SLF001
+
+
+def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], ...]:
+    """``boosts._condition_reads`` (what that condition reads), read at call
+    time: ``boosts`` imports this module."""
+    from mtg_utils._analysis.links import boosts
+
+    return boosts._condition_reads(unit, node)  # noqa: SLF001
+
+
 def _record_facts(
     found: terms.Site | None, read: dict, *, share: terms.Share | None = None
 ) -> dict[str, Any]:
@@ -1451,9 +1477,14 @@ def _record_facts(
         msg = f"a leave link ({read.get('via')}) with no terms record"
         raise LookupError(msg)
     facts = legacy.death_facts(legacy.DeathRead(site=found, **read), share=share)
+    unit, node = read.get("unit"), read.get("node")
+    known = facts["conditional"] and unit is not None and node is not None
     return {
         "conditional": facts["conditional"],
         "own_condition": facts["own_condition"],
+        # what the condition is, for the quick pass's OUT kinds (no value reads it)
+        "condition": _condition(unit, node) if known else "",
+        "condition_reads": _condition_reads(unit, node) if known else (),
         "cast_elsewhere": facts["cast_elsewhere"],
         "certain": not facts["decided"],
         "sacrifices": facts["sacrifices"],
@@ -6379,7 +6410,15 @@ def _as_delayed(link: DeathLink, condition: object) -> DeathLink:
 def _way(link: DeathLink) -> DeathLink:
     """A link without its number, its condition and its outcome: what a
     restated "it" shares with the link it restates (:func:`_restates`)."""
-    return replace(link, amount=None, conditional=False, own_condition=False, branch=())
+    return replace(
+        link,
+        amount=None,
+        conditional=False,
+        own_condition=False,
+        condition="",
+        condition_reads=(),
+        branch=(),
+    )
 
 
 def _restates(link: DeathLink, earlier: list[DeathLink]) -> bool:
