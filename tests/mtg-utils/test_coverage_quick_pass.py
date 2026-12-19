@@ -118,6 +118,8 @@ QUICK_READERS = frozenset(
         "blink_impact.py",
         "mill_impact.py",
         "tap_impact.py",
+        # a kept part of a quick-pass figure (G289)
+        "uncounterable_impact.py",
     }
 )
 
@@ -530,6 +532,7 @@ def _status_sites():
         tap_impact,
     )
     from mtg_utils._analysis.links import noncreature_impact as nc
+    from mtg_utils._analysis.links import uncounterable_impact as uk
 
     return {
         ("families", "worst_status"): families.worst_status,
@@ -541,6 +544,8 @@ def _status_sites():
         ("noncreature_impact", "_worse"): lambda pair: nc._worse(*pair),
         ("mana_use", "_worst"): lambda pair: mu._worst(set(pair)),
         ("cost_impact", "_weakest"): ci._weakest,
+        # a kept part of a quick-pass figure is a quick-pass part (G289)
+        ("uncounterable_impact", "worst"): lambda pair: uk.worst(*pair),
     }
 
 
@@ -554,6 +559,7 @@ CONSTANT_SITES = {
     ("ability_classes", "WORST"),
     ("mana_use", "_RANK"),
     ("cost_impact", "_ORDER"),
+    ("uncounterable_impact", "_ORDER"),
     ("noncreature_impact", "_RANK"),
 }
 
@@ -581,6 +587,7 @@ def test_every_status_order_agrees_with_the_rank():
         mana_use,
         nc,
         sys.modules["mtg_utils._analysis.links.blink_impact"],
+        sys.modules["mtg_utils._analysis.links.uncounterable_impact"],
     ):
         assert mod.QUICK == families.QUICK
 
