@@ -2345,9 +2345,13 @@ def test_a_link_planted_in_a_private_cache_is_refused(tmp_path, monkeypatch):
 # ------------------------------------------------------------------ an interrupt (fix round 2)
 
 INTERRUPT_PARENT = """
-import sys
+import signal, sys
 from pathlib import Path
 from mtg_utils._proof_kit import dump, lock
+# a parent started from a job run in the background inherits SIGINT ignored, and
+# Python then installs no Ctrl-C handler: the test is of the kit's reaction to the
+# usual disposition, so it sets that one
+signal.signal(signal.SIGINT, signal.default_int_handler)
 tmp, workers, source = map(Path, sys.argv[1:4])
 dump.WORKERS = workers
 dump.GRACE_SECONDS = 20
@@ -2404,7 +2408,9 @@ def test_an_interrupt_keeps_the_lock_and_starts_nothing(tmp_path, monkeypatch, s
     for n in ("slow1", "slow2", "next1", "next2"):
         (workers / f"{n}.py").write_text(SLEEPER)
     source = _fake_source(tmp_path)
-    monkeypatch.setenv("SLEEP", "6" if sig else "0")
+    # long enough that a probe started on a loaded machine still finds the workers
+    # (and so the lock) alive
+    monkeypatch.setenv("SLEEP", "12" if sig else "0")
     lock = kit_lock.lock_path(kit_lock.DUMP_LOCK)
     parent = subprocess.Popen(
         [sys.executable, "-c", INTERRUPT_PARENT, str(tmp_path), str(workers),
