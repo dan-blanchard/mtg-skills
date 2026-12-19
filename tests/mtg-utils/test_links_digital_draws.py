@@ -160,6 +160,15 @@ def test_a_discard_then_a_seek_is_a_rummage():
         # spellbook into your hand" (phase types it a draft): one card a use
         # at the use-rate table, 0.8156 on limited
         ("Tome of the Infinite", _tome),
+        # "When this artifact enters, draft a card from its spellbook, then
+        # discard a card": parked by phase, typed in the tree as a draft then
+        # a discard (slice PC1), a loot read once at its cast:
+        # (1 - 1 + 0.25) x 0.95 x cast(4, other) = 0.1636 on limited (the
+        # draft without its discard, 0.6545, and the parked 0 are outside)
+        (
+            "Key to the Archive",
+            lambda b: QUARTER * DELIVERED * _cast(4, b, "other"),
+        ),
     ],
 )
 def test_a_card_put_into_your_hand_is_a_card_gained(name, hand, board):
@@ -308,3 +317,24 @@ def test_a_card_discarded_at_the_next_end_step_is_a_temporary_one(name):
         for lk in counted_links(card):
             link_draws(lk, card, board, note=seen.append)
         assert "stated/impulse_this_turn" in seen
+
+
+@pytest.mark.parametrize(
+    ("name", "verb", "discards"),
+    [
+        # "draft a card from ~'s spellbook, then discard a card" (slice PC1)
+        ("Key to the Archive", "DraftFromSpellbook", 1),
+        ("Thoughtsteal Sprites", "DraftFromSpellbook", 1),
+        # "Conjure a duplicate of the chosen creature into your hand"
+        ("Vodalian Tide Mage", "Conjure", 0),
+    ],
+)
+def test_a_parked_conjure_or_draft_typed_in_the_tree_is_read(name, verb, discards):
+    """A conjure or draft into your hand that phase parks is typed in the tree
+    by the correction layer (``misparsed_shapes._parked_conjures``), and the
+    number reads it as it reads phase's own: one card, yours, the discard
+    after a draft its own (a loot)."""
+    links = [lk for lk in counted_links(test_card(name)) if lk.verb == verb]
+    assert [(lk.whose, lk.amount, lk.discards) for lk in links] == [
+        ("yours", 1, discards)
+    ]

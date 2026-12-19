@@ -1060,6 +1060,7 @@ from mtg_utils._card_ir.clause_grammar import (
     names_that_players_not_yours,
     opens_with_choice,
     opponent_has_you_create,
+    parked_conjure,
     parked_mana,
     parked_perpetual_change,
     parked_pump,
@@ -3303,6 +3304,66 @@ _CONJURE_OWN_DUPLICATE = {
 }
 
 
+#: "Draft a card from ~'s spellbook" into your hand as phase types it (Tome of
+#: the Infinite's draft): one card the player selects from three
+#: (``selection`` ``Draft``; DD6.1).
+_DRAFT_INTO_HAND = {
+    "type": "DraftFromSpellbook",
+    "destination": "Hand",
+    "tapped": False,
+    "selection": "Draft",
+}
+#: The residue a whole parked conjure or draft into your hand is left as.
+_CONJURE_RESIDUE = "unrecognized_clause_head"
+
+
+def _parked_conjures(rec: dict) -> list[tuple[dict, dict, int]]:
+    """``(body, typed, discards)`` for each body whose effect is an
+    ``Unimplemented`` residue the shared clause grammar reads whole as a conjure
+    or a draft into your hand (:func:`~mtg_utils._card_ir.clause_grammar.
+    parked_conjure`): phase's own ``DraftFromSpellbook`` (:data:`_DRAFT_INTO_HAND`)
+    or ``Conjure`` of one duplicate of the object the ability names before it
+    (:data:`_CONJURE_OWN_DUPLICATE`'s form), with the cards a ", then discard a
+    card" after it takes, written as phase chains "draw a card, then discard a
+    card" (Merfolk Looter): Key to the Archive, Vodalian Tide Mage. Not after a
+    parked instruction of the same chain. Conjure and draft are digital-only
+    keyword actions (DD2.1, DD5.1)."""
+    out: list[tuple[dict, dict, int]] = []
+    for body, _description, _trig, earlier in _described_bodies(rec):
+        effect = body.get("effect") or {}
+        if effect.get("type") != "Unimplemented" or effect.get("name") != (
+            _CONJURE_RESIDUE
+        ):
+            continue
+        # after a parked instruction ("When they do, you may discard a card. If
+        # you do, conjure ..." — Soul Servitude) the gain's price is unread
+        if (earlier.last or {}).get("type") == "Unimplemented":
+            continue
+        read = parked_conjure(str(effect.get("description") or ""))
+        if read is None:
+            continue
+        typed = _CONJURE_OWN_DUPLICATE if read.verb == "conjure" else _DRAFT_INTO_HAND
+        out.append((body, copy.deepcopy(typed), read.discards))
+    return out
+
+
+def _then_discards(count: int, rest: object) -> dict:
+    """The body phase chains for ", then discard N cards" after a gain (Merfolk
+    Looter's "draw a card, then discard a card"), ``rest`` after it."""
+    body = _sub_body(
+        {
+            "type": "Discard",
+            "count": {"type": "Fixed", "value": count},
+            "target": {"type": "Controller"},
+        },
+        None,
+        up_to=False,
+    )
+    del body["sub_link"]
+    body["sub_ability"] = rest
+    return body
+
+
 def _double_team_bodies(rec: dict) -> list[dict]:
     """The attack triggers phase builds from the ``DoubleTeam`` keyword as a
     tapped and attacking token copy of the card (``CopyTokenOf`` of
@@ -4130,6 +4191,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     each_opponents = _each_opponents_choice_as_yours(rec)
     starting_taps = _starting_player_taps(rec)
     double_teams = _double_team_bodies(rec)
+    conjures = _parked_conjures(rec)
     moved_reveals = _moved_reveals(rec)
     searchers = _targeted_searchers(rec)
     opponent_options = _opponent_option_tokens(rec)
@@ -4216,6 +4278,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         each_opponents,
         starting_taps,
         double_teams,
+        conjures,
         opponent_options,
         player_pumps,
         die_counters,
@@ -4525,6 +4588,12 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         assert isinstance(target, dict)
         target["execute"]["effect"] = copy.deepcopy(_CONJURE_OWN_DUPLICATE)
         target["constraint"] = {"type": "OncePerGame"}
+    for body, typed, discards in conjures:
+        target = memo[id(body)]
+        assert isinstance(target, dict)
+        target["effect"] = typed
+        if discards:
+            target["sub_ability"] = _then_discards(discards, target.get("sub_ability"))
     for effect, zone in moved_reveals:
         target = memo[id(effect)]
         assert isinstance(target, dict)

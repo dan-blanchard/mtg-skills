@@ -19875,6 +19875,22 @@ def _declinable_modes(trigger: object) -> tuple[object, ...]:
     return tuple(modes)
 
 
+#: The digital-only instructions that put a card into a hand as a draw does
+#: (DD2.1 conjure, DD3.1 seek, DD5.1 and DD6.1 a draft from a spellbook): the
+#: three the draws family reads as a card gained (``links.draws.DIGITAL_TO_HAND``).
+DIGITAL_GAINS = frozenset({"Seek", "Conjure", "DraftFromSpellbook"})
+
+
+def gains_a_digital_card(node: object) -> bool:
+    """Whether ``node`` is a seek, conjure or draft into a hand
+    (:data:`DIGITAL_GAINS`): a card gained, which a discard beside it pays for
+    as it pays for a draw ("draft a card from ~'s spellbook, then discard a
+    card" — Key to the Archive, a loot)."""
+    return (
+        tag_of(node) in DIGITAL_GAINS and getattr(node, "destination", None) == "Hand"
+    )
+
+
 def self_drawbacks(tree: ConceptTree) -> SelfDrawbacks:
     """A permanent's own drawbacks.
 
@@ -19895,7 +19911,9 @@ def self_drawbacks(tree: ConceptTree) -> SelfDrawbacks:
     Reaver's "deals that much damage to you", Jackal Pup), a "you lose the game"
     (Phage the Untouchable, Demonic Pact, Forbidden Crypt's replacement), or
     "You can't win the game" (Abyssal Persecutor). A loss that pays for a card
-    drawn beside it (Dark Confidant's kin) is card advantage, not a drawback; a
+    drawn beside it (Dark Confidant's kin), or a card sought, conjured or
+    drafted into your hand beside it (:func:`gains_a_digital_card`), is card
+    advantage, not a drawback; a
     trigger watching another object enter is an engine's cost; an instant or
     sorcery (a pact's next-upkeep payment) is no permanent to strip or hand
     over; a downside the card hands other permanents (Pillory of the Sleepless,
@@ -19968,6 +19986,7 @@ def self_drawbacks(tree: ConceptTree) -> SelfDrawbacks:
         # hand … If you had a card in hand, ~ deals 1 damage to you")
         if any(
             tag_of(c.node) == "Draw"
+            or gains_a_digital_card(c.node)
             or (c.concept == "draw" and not residue_is(c.node, "unparsed_condition"))
             for c in unit.effects
         ):

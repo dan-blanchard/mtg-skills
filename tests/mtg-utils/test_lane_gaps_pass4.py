@@ -228,3 +228,20 @@ def test_losing_flip_that_shrinks_the_pumped_target_is_a_drawback():
     chosen creature (ADR-0065)."""
     assert ("boosts_others", "you", "target_ability") in _idents("Orcish Captain")
     assert not _keyed("Orcish Captain", "self_boost", "debuff_makers")
+
+
+# invariant: on the base phase parks both cards' "draft a card from ~'s spellbook,
+# then discard a card", so neither carries the key there; the typed draft (slice
+# PC1) must not add it: a discard paid for by a card gained is a loot (mutation M10)
+@pytest.mark.parametrize(
+    ("name", "ident", "fires"),
+    [
+        ("Key to the Archive", ("self_drawback", "you", "restriction"), False),
+        ("Thoughtsteal Sprites", ("self_drawback", "you", "harm"), False),
+        ("Merfolk Looter", ("self_drawback", "you", "harm"), False),
+        # a real drawback stays one: damage to you with no card gained
+        ("Mindstorm Crown", ("self_drawback", "you", "harm"), True),
+    ],
+)
+def test_a_digital_gain_into_your_hand_pays_for_its_discard(name, ident, fires):
+    assert (ident in _idents(name)) is fires

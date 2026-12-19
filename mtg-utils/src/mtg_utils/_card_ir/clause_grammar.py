@@ -2245,6 +2245,69 @@ def parked_move_zone(text: str) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
+#: A drafted card, as a parked draft into your hand states it whole: "draft a
+#: card from ~'s spellbook" (DD6.1 of the rules file's digital supplement: the
+#: player selects one of three cards from the card's spellbook).
+_DRAFT_A_CARD = ("draft", "a", "card", "from", "s", "spellbook")
+#: The head of a parked conjure of one duplicate, and the words that may name
+#: the object an earlier instruction of the same ability names: phase types
+#: "conjure a duplicate of it / that card / that creature" as a duplicate of
+#: its ``ParentTarget`` (Grave Choice after a sacrifice, Holographic Double
+#: after a choice). Anything else ("of the top card of their library", "of a
+#: random creature card", "of each of those cards", "of another target
+#: creature") is no conjure this reader reads.
+_CONJURE_A_DUPLICATE = ("conjure", "a", "duplicate", "of")
+_CONJURED_ANAPHORS = frozenset(
+    {
+        ("it",),
+        ("that", "card"),
+        ("that", "creature"),
+        ("that", "permanent"),
+        ("the", "chosen", "creature"),
+        ("the", "sacrificed", "creature"),
+    }
+)
+
+
+@dataclass(frozen=True)
+class ParkedConjure:
+    """A parked conjure or draft into your hand (:func:`parked_conjure`): which
+    of the two, and the cards a ", then discard ..." after it takes (0 for
+    none)."""
+
+    verb: Literal["conjure", "draft"]
+    discards: int
+
+
+def parked_conjure(text: str) -> ParkedConjure | None:
+    """The conjure or draft a parked clause is, where the clause is that
+    instruction in the imperative (you conjure, you draft) into your hand and
+    nothing more: "draft a card from ~'s spellbook" (Key to the Archive), a
+    "conjure a duplicate of" one object an earlier instruction names "into your
+    hand" (:data:`_CONJURED_ANAPHORS`; the zone read by
+    :func:`parked_move_zone`), either with a ", then discard a card" after it
+    (:func:`parked_discard_count`). ``None`` for anything else: another
+    player's ("that player conjures ... into their hand", "target opponent
+    drafts"), another zone, a random or named card, several objects, a lead
+    instruction or a choice before it, a rider after it."""
+    head, then, tail = text.strip().rstrip(".").partition(", then ")
+    discards = parked_discard_count(tail) if then else 0
+    if discards is None:
+        return None
+    words = tuple(comb.norm_word(w) for w in head.split())
+    if words == _DRAFT_A_CARD:
+        return ParkedConjure("draft", discards)
+    lead = len(_CONJURE_A_DUPLICATE)
+    if (
+        words[:lead] == _CONJURE_A_DUPLICATE
+        and words[-3:] == ("into", "your", "hand")
+        and words[lead:-3] in _CONJURED_ANAPHORS
+        and parked_move_zone(head) == "Hand"
+    ):
+        return ParkedConjure("conjure", discards)
+    return None
+
+
 @dataclass(frozen=True)
 class VerbListPump:
     """A pump that is one item of a verb list phase parked without the list's

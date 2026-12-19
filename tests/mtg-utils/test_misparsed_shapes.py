@@ -3493,3 +3493,82 @@ def test_paid_taps_destroyed_canary():
     )
     fixed = correct_misparsed_shapes(rec)["triggers"][0]["execute"]["effect"]
     assert fixed["target"]["controller"] == "You"
+
+
+@pytest.mark.retirement_canary
+def test_parked_conjure_to_hand_canary():
+    """Key to the Archive's "When ~ enters, draft a card from ~'s spellbook,
+    then discard a card": phase parks the clause whole. The stage writes
+    phase's own ``DraftFromSpellbook`` into your hand (Tome of the Infinite's
+    form) with the discard chained after it as phase chains "draw a card,
+    then discard a card" (Merfolk Looter); Vodalian Tide Mage's "Conjure a
+    duplicate of the chosen creature into your hand" becomes the ``Conjure`` of
+    one duplicate of ``ParentTarget`` (Endless Corridor's form)."""
+    (rec,) = test_phase_records("Key to the Archive")
+    (trig,) = rec["triggers"]
+    assert trig["execute"]["effect"]["type"] == "Unimplemented", (
+        "misparsed_shapes parked conjure: RETIRE-READY — phase types Key to "
+        "the Archive's draft. Delete the row and this canary."
+    )
+    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
+    body = fixed["execute"]
+    assert body["effect"] == {
+        "type": "DraftFromSpellbook",
+        "destination": "Hand",
+        "tapped": False,
+        "selection": "Draft",
+    }
+    looter = test_phase_records("Merfolk Looter")[0]["abilities"][0]["sub_ability"]
+    assert body["sub_ability"] == looter
+    (mage,) = test_phase_records("Vodalian Tide Mage")
+    (conjure,) = [
+        b["sub_ability"]["effect"]
+        for b in (t["execute"] for t in correct_misparsed_shapes(mage)["triggers"])
+        if b.get("sub_ability")
+    ]
+    assert conjure["type"] == "Conjure"
+    assert conjure["cards"][0]["duplicate_of"] == {"type": "ParentTarget"}
+    assert conjure["destination"] == "Hand"
+
+
+def _parked_digital(rec: dict) -> list[str]:
+    """The names of the parked residues among ``rec``'s chains that hold a
+    conjure or a draft."""
+    out: list[str] = []
+    heads = [
+        *(rec.get("abilities") or ()),
+        *(t["execute"] for t in rec.get("triggers") or ()),
+    ]
+    for head in heads:
+        body = head
+        while isinstance(body, dict):
+            effect = body.get("effect") or {}
+            words = str(effect.get("description") or "").lower()
+            if effect.get("type") == "Unimplemented" and (
+                "conjur" in words or "draft" in words
+            ):
+                out.append(str(effect.get("name")))
+            body = body.get("sub_ability")
+    return out
+
+
+# invariant: each look-alike stays parked on the base and with the row alike
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Boisterous Clique",  # "that player conjures ... into their hand"
+        "Razor Demon",  # "target opponent drafts a card"
+        "Dragonweave Tapestry",  # "conjure ~'s spellbook into your library"
+        "Change the Narrative",  # a random card: phase has no field for it
+        "Clone Crafter",  # a duplicate of a random card
+        "Agent of Raffine",  # "the top card of their library"
+        "Nashi, Illusion Gadgeteer",  # a secret choice heads the clause
+        "Soul Servitude",  # after a parked "you may discard a card"
+    ],
+)
+def test_a_parked_conjure_not_read_whole_stays_parked(name):
+    """The row reads only an imperative conjure or draft into your hand, of
+    one object an earlier instruction names or a draft, after no parked
+    instruction: every other conjure or draft phase parks stays parked."""
+    (rec, *_back) = test_phase_records(name)
+    assert _parked_digital(correct_misparsed_shapes(rec)) == _parked_digital(rec) != []
