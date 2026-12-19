@@ -13,7 +13,7 @@ merge proof. It reads private data and never runs in CI on real data.
     slice-kit pre-review <head> <base> --slice slice.toml   # exit 3: SEND BACK
     slice-kit repin <worktree> --marker "..."               # test values after a board input moved
     slice-kit tune-diff <A> <B> <deck.json>                 # the tuner's swaps on one deck, two commits
-    slice-kit rebase <worktree> [pattern] | keep-both <file>
+    slice-kit rebase <worktree> [pattern] [--slice slice.toml] | keep-both <file>
     slice-kit tokens <tasks dir> (--slice NAME | --match RE) [--log TSV] [--declaration F]
     slice-kit merge-text <gate json> <slice.toml> [--write --worktree W [--note T]]  # prints, or writes
     slice-kit wait (--pid P | --file F [--contains T] | --gone F) [--timeout S] [--every S]
@@ -223,7 +223,9 @@ def cmd_tune_diff(a: argparse.Namespace) -> int:
 
 
 def cmd_rebase(a: argparse.Namespace) -> int:
-    return rebase.rebase(a.worktree, a.pattern, checks=not a.no_checks)
+    return rebase.rebase(
+        a.worktree, a.pattern, checks=not a.no_checks, slice_toml=a.slice
+    )
 
 
 def cmd_keep_both(a: argparse.Namespace) -> int:
@@ -422,6 +424,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("worktree")
     p.add_argument("pattern", nargs="?", default="")
     p.add_argument("--no-checks", action="store_true")
+    p.add_argument(
+        "--slice",
+        help="the declaration: also write census-rebased.txt beside it and set its base",
+    )
     p.set_defaults(func=cmd_rebase)
 
     p = sub.add_parser(

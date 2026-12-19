@@ -77,9 +77,11 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   and pushed with `land` to run by hand). It never deletes a branch. Exit codes: 0 done, 1 a step failed once the merge began (main is unchanged only if the merge step itself failed, and the message says so), 2 refused (nothing changed). `--main` defaults to the repository's primary checkout.
 - `tune-diff <A> <B> <deck.json>`: the tuner's swaps on one deck at two commits, by the
   scoring kit's machinery (its lock, its private cache); about five minutes; never run in a test.
-- `rebase <worktree> [pattern]`: replays a slice on main, keeping both sides of a conflict in
-  `docs/plans/backlog.md` and stopping on any other; then the neighbouring tests, lint, format
-  and types. `keep-both <file>` resolves a file's conflict blocks the same way.
+- `rebase <worktree> [pattern] [--slice slice.toml]`: replays a slice on main, keeping both sides
+  of a conflict in `docs/plans/backlog.md` and stopping on any other; then the neighbouring tests,
+  lint, format and types. With `--slice`, then `census <main> <worktree> --played`, written beside
+  the declaration as `census-rebased.txt` (the one a merge cites) and printed, and the
+  declaration's `base` set to main's tip. `keep-both <file>` resolves a file's conflict blocks the same way.
 - `tokens <tasks dir> --slice NAME | --match RE [--log table.tsv] [--declaration slice.toml]`:
   per agent, turns, largest context and token-reads; `--log` appends a row an agent; with the
   declaration, a line a role against its budget (`review 12.4M of 15M`, `plan 38.2M of 35M:

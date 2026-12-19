@@ -391,6 +391,60 @@ def test_a_backlog_only_conflict_keeps_both_entries_and_other_conflicts_stop(tmp
     git(repo2, "rebase", "--abort")
 
 
+def test_after_a_rebase_the_census_is_written_and_the_base_moved(tmp_path):
+    decl = tmp_path / "slice.toml"
+    decl.write_text('name = "s"\nbase = "old"\nmoves = ["boost"]\n')
+    calls = []
+
+    def fake(main, wt):
+        calls.append((main, wt))
+        return 0, "A x\nB y\ncells compared 3, differ 1\n\nfamily  n\nboost   1\n"
+
+    said: list[str] = []
+    assert (
+        rebase.after_rebase("abc123def456789", tmp_path, decl, said.append, fake) == 0
+    )
+    assert calls == [("abc123def456789", tmp_path)]
+    assert (tmp_path / "census-rebased.txt").read_text().startswith("A x")
+    assert "boost   1" in said
+    assert (
+        decl.read_text() == 'name = "s"\nbase = "abc123def456789"\nmoves = ["boost"]\n'
+    )
+
+
+def test_a_failed_census_leaves_the_base_alone(tmp_path):
+    decl = tmp_path / "slice.toml"
+    decl.write_text('base = "old"\n')
+    said: list[str] = []
+    rc = rebase.after_rebase("new", tmp_path, decl, said.append, lambda _m, _w: (2, ""))
+    assert rc == 5
+    assert decl.read_text() == 'base = "old"\n'
+    assert not (tmp_path / "census-rebased.txt").exists()
+
+
+def test_rebase_without_checks_runs_no_census(tmp_path):
+    repo = make_repo(tmp_path / "repo", {"other.txt": "one\n"})
+    git(repo, "checkout", "-q", "-b", "slice")
+    commit(repo, {"s.txt": "x\n"}, "slice")
+    decl = tmp_path / "slice.toml"
+    decl.write_text('base = "old"\n')
+
+    def boom(_m, _w):
+        raise AssertionError("no census without checks")
+
+    assert (
+        rebase.rebase(
+            str(repo),
+            checks=False,
+            say=lambda _s: None,
+            slice_toml=str(decl),
+            run_census=boom,
+        )
+        == 0
+    )
+    assert decl.read_text() == 'base = "old"\n'
+
+
 def test_a_dirty_worktree_is_not_rebased(tmp_path):
     repo = make_repo(tmp_path / "repo", {"a.txt": "a\n"})
     (repo / "a.txt").write_text("changed\n")

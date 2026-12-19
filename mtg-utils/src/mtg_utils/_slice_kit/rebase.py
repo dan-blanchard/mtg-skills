@@ -6,7 +6,9 @@ READ them; if one side REPLACED an entry the other kept, delete the stale one by
 any other conflict stops with the list (exit 3). Then: is the branch on main's tip (exit
 4 if not); the neighbouring tests (the coverage, readout and guard tests, plus the test
 files whose names contain ``pattern``) under an empty HOME and cache; lint, format and
-types. ``--no-checks`` stops after the rebase.
+types. With ``--slice <slice.toml>``, after a clean pass: ``census <main> <worktree>
+--played`` written beside the declaration as ``census-rebased.txt`` (printed), and the
+declaration's ``base`` set to main's tip (that one line only). ``--no-checks`` stops after the rebase.
 ``keep-both <file>`` resolves every conflict block of a file by keeping both sides.
 """
 
@@ -18,7 +20,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from mtg_utils._slice_kit import gitutil, isolation
+from mtg_utils._slice_kit import census, gitutil, isolation, roots
 
 BACKLOG = "docs/plans/backlog.md"
 DEFAULT_TESTS = (
@@ -66,12 +68,38 @@ def _tail(text: str, n: int = 1, width: int = 160) -> list[str]:
     return [ln[:width] for ln in keep[-n:]]
 
 
+def played_census(main: str, worktree: Path) -> tuple[int, str]:
+    """``census <main> <worktree> --played``: (exit code, its text)."""
+    root = roots.slice_kit_root(None)
+    pool = roots.played_pool(None)
+    repo = gitutil.checkout()
+    pa = census.side(root, repo, main, "played", pool, lambda _m: None)
+    pb = census.side(root, repo, str(worktree), "played", pool, lambda _m: None)
+    got = census.values_census(pa, pb, capture=True)
+    assert isinstance(got, tuple)
+    return got
+
+
+BASE_LINE = re.compile(r'^base\s*=\s*".*"[ \t]*$', re.MULTILINE)
+
+
+def set_base(slice_toml: Path, new_base: str) -> bool:
+    """Rewrite the declaration's ``base`` line alone; False if it has none."""
+    text = slice_toml.read_text()
+    new, n = BASE_LINE.subn(f'base = "{new_base}"', text, count=1)
+    if n:
+        slice_toml.write_text(new)
+    return bool(n)
+
+
 def rebase(
     worktree: str,
     pattern: str = "",
     *,
     checks: bool = True,
     say: Callable[[str], object] = print,
+    slice_toml: str | None = None,
+    run_census: Callable[[str, Path], tuple[int, str]] = played_census,
 ) -> int:
     w = Path(worktree)
     status = gitutil.out(w, "status", "--short")
@@ -147,4 +175,31 @@ def rebase(
         r = subprocess.run(cmd, cwd=mu, capture_output=True, text=True, check=False)
         for ln in _tail(r.stdout + r.stderr, 1, 200):
             say(ln)
+    if slice_toml:
+        return after_rebase(tip, w, Path(slice_toml), say, run_census)
+    return 0
+
+
+def after_rebase(
+    tip: str,
+    w: Path,
+    decl: Path,
+    say: Callable[[str], object],
+    run_census: Callable[[str, Path], tuple[int, str]],
+) -> int:
+    """The census after the rebase, beside the declaration; then its ``base`` set."""
+    rc, text = run_census(tip, w)
+    if rc:
+        say(f"census failed (exit {rc}): the base is NOT moved")
+        return 5
+    out = decl.parent / "census-rebased.txt"
+    out.write_text(text)
+    say(f"census after the rebase, written to {out}:")
+    for ln in text.splitlines():
+        if ln.strip():
+            say(ln)
+    if set_base(decl, tip):
+        say(f"base set to {tip[:12]} in {decl}")
+    else:
+        say(f"{decl} has no `base = ` line: not changed")
     return 0
