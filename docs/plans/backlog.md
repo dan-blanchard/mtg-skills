@@ -13,8 +13,9 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   registry at call time: each new family changes the boost, trick and ambush populations (taps:
   four cards; mill: Kagha, Shadow Archdruid); K.trig has no hand-valued card in the snapshot.
   (4) The library cap (CR 701.17b) for large mills. (5) `reads.mill_reaches_you` misses a
-  miller the event names (Mesmeric Orb's "that permanent's controller", the recipient
-  `ParentTargetController`): read by `need_reads`, `lanes.card_advantage`,
+  miller the event names with no target chosen (Mesmeric Orb's "that permanent's
+  controller", the recipient `ParentTargetController`; a targeted spell's controller reads
+  theirs): read by `need_reads`, `lanes.card_advantage`,
   `lanes.counters_voltron` and `_tuner.curve_cap`, so a fix is a scored slice; the mill link
   reads it as unsized (EVENT_PLAYER). (6) "Repeat this process" (Grindstone, Sphinx's
   Tutelage, Grist) and "any number of target players" (Tinybones Joins Up) are read as one

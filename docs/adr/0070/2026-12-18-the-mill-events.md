@@ -94,14 +94,18 @@ replacements (unsized); worth; granted abilities (unsized, G260).
 11. READINGS BELOW THE CARD: a mill that repeats on a condition ("repeat this process":
     Grindstone, Sphinx's Tutelage, Grist, the Hunger Tide) is read as ONE pass, and "any number
     of target players" (Tinybones Joins Up) as ONE library: both undercount.
-12. A mill whose player is the controller of the event's object ("that permanent's controller
-    mills": Mesmeric Orb; "its controller mills" of a countered spell: Didn't Say Please,
-    Thought Collapse) is unsized with EVENT_PLAYER ("the mill's player is the event's (whose
-    library is not read)"), keyed on the typed recipient `ParentTargetController` in
-    `links/mill.py` alone: it is neither yours nor an opponent's scope (every player's
-    permanents untap, CR 701.17a, so Mesmeric Orb is mostly your own mill). The shared read
-    `reads.mill_reaches_you` still returns False for that recipient and is not changed here:
-    the lanes, `need_reads` and `_tuner.curve_cap` read it, so a fix is a scored slice of its
-    own (backlog). Tibalt's Trickery keeps its counted-amount zero, its word unchanged.
+12. A mill whose player is the controller of the TRIGGER EVENT's object, with no target chosen
+    ("that permanent's controller mills": Mesmeric Orb) is unsized with EVENT_PLAYER ("the
+    mill's player is the event's (whose library is not read)"): the typed recipient
+    `ParentTargetController` with no instruction in front of it, in its `sub_ability` chain's
+    ancestry, carrying a target (`links/mill.py` alone). It is neither yours nor an
+    opponent's scope (every player's permanents untap, CR 701.17a, so Mesmeric Orb is mostly
+    your own mill). Where an instruction of the ability targets the object ("Counter target
+    spell. Its controller mills three cards": Didn't Say Please, Thought Collapse) the miller
+    is the controller of a targeted object and reads THEIRS, stated as a target player does
+    (G266). The shared read `reads.mill_reaches_you` still returns False for the
+    recipient and is not changed here: the lanes, `need_reads` and `_tuner.curve_cap` read it,
+    so a fix is a scored slice of its own (backlog). Tibalt's Trickery keeps its
+    counted-amount zero and word.
 
 ## Merged (DATE)
