@@ -454,7 +454,10 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   the rules file's digital supplement): no token, so no creature of yours
   enters the battlefield. The trigger's effect is rewritten to the ``Conjure``
   phase types for "conjure a duplicate of this card into your hand" (Endless
-  Corridor). The once-only "both perpetually lose double team" is not written.
+  Corridor), and the once-only ("both that creature and the duplicate
+  perpetually lose double team") is written as the trigger's ``constraint``
+  ``OncePerGame``, the form phase gives "This ability triggers only once"
+  (Sapphire Collector), the one form it has for a trigger that fires once.
   ``test_double_team_canary`` fails once phase types the conjure.
 
 * **A revealed card a later instruction moves, typed as kept in a hand.**
@@ -3301,8 +3304,8 @@ _CONJURE_OWN_DUPLICATE = {
 
 
 def _double_team_bodies(rec: dict) -> list[dict]:
-    """The attack trigger bodies phase builds from the ``DoubleTeam`` keyword
-    as a tapped and attacking token copy of the card (``CopyTokenOf`` of
+    """The attack triggers phase builds from the ``DoubleTeam`` keyword as a
+    tapped and attacking token copy of the card (``CopyTokenOf`` of
     ``SelfRef``, ``enters_attacking``, heading the trigger alone). Double team
     conjures a duplicate of the card into its controller's hand (DD10.1 of the
     rules file's digital supplement; the CR has no such rule): no token enters
@@ -3322,7 +3325,7 @@ def _double_team_bodies(rec: dict) -> list[dict]:
             and (effect.get("target") or {}).get("type") == "SelfRef"
             and effect.get("enters_attacking") is True
         ):
-            out.append(body)
+            out.append(trig)
     return out
 
 
@@ -4517,10 +4520,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(repl)]
         assert isinstance(target, dict)
         target["condition"] = {"type": "WasStartingPlayer", "controller": "You"}
-    for body in double_teams:
-        target = memo[id(body)]
+    for trig in double_teams:
+        target = memo[id(trig)]
         assert isinstance(target, dict)
-        target["effect"] = copy.deepcopy(_CONJURE_OWN_DUPLICATE)
+        target["execute"]["effect"] = copy.deepcopy(_CONJURE_OWN_DUPLICATE)
+        target["constraint"] = {"type": "OncePerGame"}
     for effect, zone in moved_reveals:
         target = memo[id(effect)]
         assert isinstance(target, dict)
