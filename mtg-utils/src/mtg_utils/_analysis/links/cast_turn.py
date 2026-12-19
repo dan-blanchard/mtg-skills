@@ -60,6 +60,20 @@ def _cost_value(cost: str) -> float:
     return total
 
 
+def _pips(cost: str) -> int:
+    """The coloured symbols of a mana cost string (``commander_cost.colored_pips``)."""
+    from mtg_utils.commander_cost import colored_pips
+
+    return colored_pips(cost)
+
+
+def _card_pips(card: dict) -> int:
+    """The coloured symbols of the card's own printed cost (its front face's)."""
+    faces = card.get("card_faces") or ()
+    cost = card.get("mana_cost") or (faces[0].get("mana_cost") if faces else "")
+    return _pips(str(cost or "").split("//")[0])
+
+
 def _kicker_value(card: dict) -> float | None:
     """The first kicker cost's mana value off the phase record (``additional_cost``)."""
     for rec in phase_records_for(str(card.get("oracle_id") or "")):
@@ -337,6 +351,9 @@ class SecondCast(NamedTuple):
     cost: float | None
     #: Why it reads nothing ("" where it is read).
     word: str
+    #: The coloured symbols of the second cast's own cost, which a generic cut of
+    #: it never removes (CR 118.7a); its generic mana is ``cost`` less these.
+    pips: int = 0
 
 
 def second_cast(card: dict, printed: float) -> SecondCast | None:
@@ -363,17 +380,21 @@ def second_cast(card: dict, printed: float) -> SecondCast | None:
             if how == "free":
                 return SecondCast(tree.name, keyword, kind, 0, "")
             if how == "printed":
-                return SecondCast(tree.name, keyword, kind, printed, "")
-            own = next(
+                return SecondCast(
+                    tree.name, keyword, kind, printed, "", _card_pips(card)
+                )
+            alt = next(
                 (
-                    _cost_value(str(alt.cost))
-                    for alt in tree.card_alt_costs
-                    if normalised_keyword_name(alt.kind) == kind
+                    str(a.cost)
+                    for a in tree.card_alt_costs
+                    if normalised_keyword_name(a.kind) == kind
                 ),
                 None,
             )
-            if own is None:
+            if alt is None:
                 return SecondCast(tree.name, keyword, kind, None, NO_COST)
+            own = _cost_value(alt)
+            pips = _pips(alt) + (_card_pips(card) if how == "plus" else 0)
             cost = printed + own if how == "plus" else own
-            return SecondCast(tree.name, keyword, kind, cost, "")
+            return SecondCast(tree.name, keyword, kind, cost, "", pips)
     return None

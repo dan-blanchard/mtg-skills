@@ -63,6 +63,10 @@ SPELLS = "instant or sorcery"
 _LIMITED = "limited"
 _INFO = "INFO"
 _PROTECTION = "protection"
+#: The cost family's part for the card's own cast (``cost_impact.mana_saved``): the
+#: saving happens at the cast, countered or not, so the spell never keeps it.
+_COST = "cost"
+_OWN_CAST = "own_arrival"
 
 # ── the words: why a link reads 0 ───────────────────────────────────────────────
 NO_NUMBER = "can't be countered: the spell's own numbers read nothing"
@@ -189,7 +193,9 @@ def own_figures(card: dict, board: Board) -> tuple[tuple[str, float, str, str], 
                 fm.figure_status(f.status, rows),
             )
             for f in fam.read(card, board, None)
-            if f.value and not _info(f.words)
+            if f.value
+            and not _info(f.words)
+            and not (fam.name == _COST and f.part == _OWN_CAST)
         ]
     for cfam in fm.CARD_FAMILIES:
         # a second cast reads every family again on its own board, this one among

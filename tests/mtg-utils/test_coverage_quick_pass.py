@@ -401,7 +401,8 @@ def test_a_new_no_value_kind_is_in(name, key, where, card_class):
 @pytest.mark.parametrize(
     ("name", "face", "unit", "cls"),
     [
-        ("The Great Henge", "The Great Henge", 2, cv.Z),  # its own arrival: unpriced
+        # its own cut: mana saved once a cast, quick pass (batch Q5c), never no-value
+        ("The Great Henge", "The Great Henge", 2, cv.A),
         ("Lotus Bloom", "Lotus Bloom", 0, cv.Z),  # one-shot mana, not combat-only
         ("Gatewatch Beacon", "Gatewatch Beacon", 2, cv.E),  # loyalty: CR 122.1e
         ("Shield Broker", "Shield Broker", None, cv.E),  # shield: CR 122.1c

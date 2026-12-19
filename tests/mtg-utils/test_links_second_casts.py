@@ -261,6 +261,7 @@ def test_nothing_reads_the_number():
     ]
     assert sorted(k for k, t in texts.items() if "second_cast(" in t) == [
         "_analysis/links/cast_turn.py",
+        "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",
     ]
     assert [k for k, t in texts.items() if "_second_cast_read" in t] == [

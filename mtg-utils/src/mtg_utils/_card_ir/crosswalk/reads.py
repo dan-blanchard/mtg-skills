@@ -21258,6 +21258,15 @@ COND_FULL_PARTY = "full_party"
 #: a Desert): a count of the deck's other cards, a type match like the creature
 #: subtype's (G313.3).
 COND_LAND_SUBTYPE = "land_subtype"
+#: A condition whose filter names any OTHER subtype of the deck's cards (an
+#: artifact's Vehicle, Equipment or Food, an enchantment's Aura, a planeswalker's,
+#: a spell's): the same kind of type match, in the typed filter's subtype
+#: property (G336, F5).
+COND_OTHER_SUBTYPE = "other_subtype"
+#: A count of yours the condition keeps AT MOST at a printed number ("if you have
+#: 5 or less life"): hard to reach in a game that is going well, so the quick pass
+#: reads it as a high threshold (G336, F4). The read's number is that bar.
+COND_LIFE_AT_MOST = "life_at_most"
 #: The land subtypes (CR 205.3i) that are no basic land type.
 LAND_SUBTYPES: frozenset[str] = LAND_SUBTYPE_WORDS - frozenset(
     {"forest", "island", "mountain", "plains", "swamp"}
@@ -21279,7 +21288,7 @@ PARTY_TYPES: tuple[str, ...] = ("cleric", "rogue", "warrior", "wizard")
 #: The reads that are a bar a condition must reach (an Or of them takes its easiest
 #: arm; none is read under a Not).
 _BAR_KINDS: frozenset[str] = frozenset(
-    {COND_THRESHOLD, COND_EARLIER_AMOUNT, COND_FULL_PARTY}
+    {COND_THRESHOLD, COND_EARLIER_AMOUNT, COND_FULL_PARTY, COND_LIFE_AT_MOST}
 )
 #: The quantities that count players, whoever's.
 _PLAYER_COUNTS: frozenset[str] = frozenset(
@@ -21289,6 +21298,26 @@ _PLAYER_COUNTS: frozenset[str] = frozenset(
 #: (``count >= 7``) and on the left (``7 <= count``).
 _REACHES_UP_LHS: frozenset[str] = frozenset({"GE", "GT", "EQ"})
 _REACHES_UP_RHS: frozenset[str] = frozenset({"LE", "LT", "EQ"})
+#: The comparators that keep a quantity DOWN at a printed number: ``count <= 5`` on
+#: the left, ``5 >= count`` on the right.
+_STAYS_DOWN_LHS: frozenset[str] = frozenset({"LE", "LT"})
+_STAYS_DOWN_RHS: frozenset[str] = frozenset({"GE", "GT"})
+
+
+def _own_life_bar(lhs: object, rhs: object, comparator: object) -> int | None:
+    """The printed number a comparison keeps YOUR life total at or below ("if your
+    life total is 5 or less"), ``None`` for any other comparison."""
+    fixed_rhs, fixed_lhs = _operand_fixed(rhs), _operand_fixed(lhs)
+    if fixed_rhs is not None and comparator in _STAYS_DOWN_LHS:
+        qty, bar = _operand_qty(lhs), fixed_rhs - (1 if comparator == "LT" else 0)
+    elif fixed_lhs is not None and comparator in _STAYS_DOWN_RHS:
+        qty, bar = _operand_qty(rhs), fixed_lhs - (1 if comparator == "GT" else 0)
+    else:
+        return None
+    if tag_of(qty) != "LifeTotal":
+        return None
+    player = tag_of(getattr(qty, "player", None))
+    return bar if player == "Controller" or controller_side(player) == "you" else None
 
 
 def _operand_qty(side: object) -> object | None:
@@ -21334,13 +21363,19 @@ def _on_attached_object(filt: object) -> bool:
     )
 
 
+#: an opponent's action: "a player attacked you during their last turn"
+_OPPONENT_ACTION_TAGS = frozenset({"AnyPlayerAttackedYouLastTurn"})
+
+
 def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
     out: set[tuple[str, int]] = set()
     tag = tag_of(leaf)
     if tag == "SourceInZone" and not negated:
         if getattr(leaf, "zone", None) != "Battlefield":
             out.add((COND_OTHER_ZONE, 0))
-    elif tag == "OpponentPoisonAtLeast":
+    elif tag == "OpponentPoisonAtLeast" or (
+        tag in _OPPONENT_ACTION_TAGS and not negated
+    ):
         out.add((COND_OPPONENT, 0))
     elif tag == "IsPresent":
         filt = getattr(leaf, "filter", None)
@@ -21352,10 +21387,18 @@ def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
             # an opponent's, or ANY player's: the opponents' board in part
             out.add((COND_OPPONENT, 0))
     elif tag == "OnlyIfQuantity":
-        # a static's gate on a quantity: read only where it is an opponent's
+        # a static's gate on a quantity: read where it is an opponent's, and
+        # where it keeps your life total down
         for side in (getattr(leaf, "lhs", None), getattr(leaf, "rhs", None)):
             if _qty_on_opponents(_operand_qty(side)):
                 out.add((COND_OPPONENT, 0))
+        low = _own_life_bar(
+            getattr(leaf, "lhs", None),
+            getattr(leaf, "rhs", None),
+            getattr(leaf, "comparator", None),
+        )
+        if low is not None and not negated:
+            out.add((COND_LIFE_AT_MOST, low))
     elif tag in _COMBAT_STEP_TAGS and not negated:
         out.add((COND_COMBAT_STEP, 0))
     elif tag in ("QuantityComparison", "QuantityCheck"):
@@ -21364,6 +21407,9 @@ def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
             out.add((COND_OPPONENT, 0))
         elif not negated:
             comparator = getattr(leaf, "comparator", None)
+            low = _own_life_bar(lhs, rhs, comparator)
+            if low is not None:
+                out.add((COND_LIFE_AT_MOST, low))
             fixed_rhs, fixed_lhs = _operand_fixed(rhs), _operand_fixed(lhs)
             bar: int | None = None
             qty = _operand_qty(lhs)
@@ -21403,6 +21449,10 @@ def _or_reads(
     arm has one, and the easiest arm decides. An arm of a printed number is easier
     than an arm of a count or a party; among numbers the LOWEST arm (an arm's own
     number its highest, an And) is the bar."""
+    if not all(any(n == COND_OTHER_SUBTYPE for n, _v in p) for p in parts):
+        # an arm without the other-subtype mark is the easier arm (a card's own
+        # tokens may fill it): the Or does not carry the mark
+        out = {r for r in out if r[0] != COND_OTHER_SUBTYPE}
     if not all(any(n in _BAR_KINDS for n, _v in p) for p in parts):
         return {r for r in out if r[0] not in _BAR_KINDS}
     rest = {r for r in out if r[0] not in _BAR_KINDS}
@@ -21414,7 +21464,11 @@ def _or_reads(
     ]
     if numbers:
         return rest | {(COND_THRESHOLD, min(numbers))}
-    return rest | {r for r in out if r[0] in (COND_EARLIER_AMOUNT, COND_FULL_PARTY)}
+    return rest | {
+        r
+        for r in out
+        if r[0] in (COND_EARLIER_AMOUNT, COND_FULL_PARTY, COND_LIFE_AT_MOST)
+    }
 
 
 def _condition_leaf_reads(cond: object, *, negated: bool) -> set[tuple[str, int]]:
@@ -21436,7 +21490,39 @@ def _condition_leaf_reads(cond: object, *, negated: bool) -> set[tuple[str, int]
         return _condition_leaf_reads(getattr(cond, "inner", None), negated=negated)
     if cond is None or cond is MISSING:
         return set()
-    return _leaf_reads(cond, negated=negated)
+    out = _leaf_reads(cond, negated=negated)
+    if _has_other_subtype(cond):
+        out.add((COND_OTHER_SUBTYPE, 0))
+    return out
+
+
+def _is_other_subtype_filter(node: object) -> bool:
+    """A typed filter naming a subtype that is neither a creature type nor a land
+    subtype (Vehicle, Equipment, Food, Aura ...)."""
+    words = [w.lower() for w in filter_subtypes(node)]
+    return (
+        tag_of(node) == "Typed"
+        and not CREATURE_TYPES.intersection(words)
+        and any(w not in CREATURE_TYPES and w not in LAND_SUBTYPE_WORDS for w in words)
+    )
+
+
+def _has_other_subtype(cond: object) -> bool:
+    """Whether a leaf condition holds an other-subtype filter, read by the
+    easiest arm of an Or in its filters as :func:`_or_reads` reads bars: an Or
+    with an arm that names none (a card type, Doctor Doom's own artifact creature
+    tokens) carries no mark, and the filters under it are not counted."""
+    nodes = _typed_nodes(cond)
+    easy: set[int] = set()
+    for node in nodes:
+        if tag_of(node) != "Or":
+            continue
+        arms = list_field(node, "filters")
+        if arms and not all(
+            any(_is_other_subtype_filter(n) for n in _typed_nodes(arm)) for arm in arms
+        ):
+            easy.update(id(n) for n in _typed_nodes(node))
+    return any(_is_other_subtype_filter(n) and id(n) not in easy for n in nodes)
 
 
 def condition_reads(cond: object) -> tuple[tuple[str, int], ...]:

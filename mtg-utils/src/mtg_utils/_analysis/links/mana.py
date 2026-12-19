@@ -1181,7 +1181,7 @@ _BOARD_TYPES: frozenset[str] = frozenset(
 )
 
 
-def _counts(count: object) -> str:
+def _counts(count: object, *, bare: bool = False) -> str:
     """What a counted amount counts where a board carries it
     (:attr:`ManaLink.counts`): ``creatures`` for the creatures you control
     with nothing narrower named (``deaths.plain_creatures``); ``theirs:`` and
@@ -1191,8 +1191,13 @@ def _counts(count: object) -> str:
     ``tribe`` for the creatures of one creature type you control, or on the
     battlefield ("for each Elf you control" — Elvish Archdruid; "for each Elf
     on the battlefield" — Priest of Titania). Dan's decisions, 2026-11-30:
-    "Measure what can be; half your creatures for a tribe"."""
-    qty = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
+    "Measure what can be; half your creatures for a tribe". ``bare``: ``count``
+    is the quantity itself, not a ``Ref`` to one (a cost static's
+    ``dynamic_count``: a card's own cut "for each", ``cost_changes``)."""
+    if bare:
+        qty: object = count
+    else:
+        qty = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
     other = _board_count(qty)
     if other:
         return other

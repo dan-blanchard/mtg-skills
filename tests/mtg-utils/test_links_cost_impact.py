@@ -48,6 +48,8 @@ from mtg_utils._analysis.links.cost_impact import (
 from mtg_utils._analysis.links.impact import (
     BOARDS,
     _figure,
+    cast_again,
+    cast_turns,
     printed_value,
     stays_as,
     turn_weights,
@@ -603,3 +605,190 @@ def test_a_permanent_face_is_never_held_as_a_spell():
     sized = mana_saved(beluna, COMMANDER).yours
     assert sized.value > 0
     assert ON_A_SPELL not in sized.why
+
+
+# ── batch Q5c: an UNPRICED cut of the card's own spell (G259, G310; quick pass) ──
+
+#: (card, board) -> the hand value of impact/quick-pass/q5c/hand.py, which reads the
+#: board's cast shares, the condition value and the board count, never the new code:
+#: the cut (at most the card's own generic mana) x the share of seen copies cast
+#: (x the board's count on the cast turn for a cut by a count) (x 0.7 for a
+#: condition held)
+OWN_CUT_HAND = {
+    ("Bolt Bend", "limited"): 1.549905,
+    ("Bolt Bend", "brawl"): 1.098807,
+    ("Bolt Bend", "commander"): 1.292155,
+    ("Bone Picker", "limited"): 1.655934,
+    ("Discontinuity", "limited"): 1.841924,
+    ("Discontinuity", "brawl"): 1.213253,
+    ("Discontinuity", "commander"): 1.586486,
+    ("The Great Henge", "limited"): 1.739037,
+    ("The Great Henge", "brawl"): 1.008470,
+    ("The Great Henge", "commander"): 2.526622,
+    # the count's cap binds (devotion x 1 at most its own generic 2: R1's mutation)
+    ("Drag to the Underworld", "limited"): 1.463162,
+    ("Drag to the Underworld", "brawl"): 1.039681,
+    ("Drag to the Underworld", "commander"): 1.218762,
+}
+
+
+@pytest.mark.parametrize(("name", "board"), list(OWN_CUT_HAND))
+def test_an_unpriced_own_cut_saves_its_amount_once_a_cast(name, board):
+    """The mana its one cast saves, within 2% of the hand value both sides, quick
+    pass, in its own part (never added to a cut of other spells)."""
+    hand = OWN_CUT_HAND[(name, board)]
+    got = mana_saved(test_card(name), BOARDS[board])
+    assert hand * 0.98 < got.own_arrival.value < hand * 1.02
+    assert got.own_arrival.status == cost_impact.QUICK
+    assert cost_impact.OWN_CUT_ONCE in got.own_arrival.why
+    assert got.yours.status == ""
+
+
+@pytest.mark.parametrize("name", ["Drag to the Underworld"])
+def test_the_count_is_capped_at_the_cards_own_generic_mana(name):
+    # a literal for the snapshot's scan: the hand table's names are not read by it
+    (link,) = card_cost_links(test_card(name))
+    assert link.board_count
+    assert link_status(link) == ""
+
+
+def test_a_cut_by_a_count_reads_the_count_the_board_carries():
+    (link,) = card_cost_links(test_card("The Great Henge"))
+    assert link.board_count == "power:yours"
+    assert link_status(link) == ""
+    got = mana_saved(test_card("The Great Henge"), LIMITED).own_arrival
+    assert cost_impact.OWN_CUT_COUNTED in got.why
+    assert CONDITION_VALUE not in got.why
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Ertai's Scorn", cost_impact.OWN_CUT_OPPONENT),
+        ("Avenge", cost_impact.OWN_CUT_OPPONENT),
+        ("Mystical Dispute", cost_impact.OWN_CUT_TARGET),
+        ("Tolarian Terror", cost_impact.OWN_CUT_COUNT),
+        ("March of Otherworldly Light", cost_impact.OWN_CUT_PAID),
+        ("Hour of Revelation", "a high threshold: unread"),
+    ],
+)
+def test_an_own_cut_the_quick_pass_does_not_read_keeps_its_word(name, word):
+    got = mana_saved(test_card(name), LIMITED).own_arrival
+    assert got.value == 0
+    assert got.status == "unsized"
+    assert got.why == (word,)
+    own = next(x for x in card_cost_links(test_card(name)) if x.what == "itself")
+    assert link_status(own) == word
+
+
+def test_an_own_cut_paid_another_way_is_on_the_no_value_list():
+    # decision 78 (1)'s words "paid another way" (the March cycle's exiled cards)
+    from mtg_utils._analysis.links import ability_classes
+
+    assert ability_classes.NO_VALUE_LINKS[cost_impact.OWN_CUT_PAID] == "N8"
+
+
+# ── fix round 1 of batch Q5c (G336) ───────────────────────────────────────────────
+
+
+def test_a_rebound_second_cast_reads_no_own_cut():
+    """F1: rebound casts the card "without paying its mana cost" (CR 702.88a), an
+    alternative cost (CR 118.9): there is no mana to cut (CR 601.2f)."""
+    from mtg_utils._analysis.links import families as fm
+
+    card = test_card("Unnatural Summons")
+    assert mana_saved(card, LIMITED).own_arrival.value > 0
+    again = mana_saved(card, cast_again(LIMITED, 0)).own_arrival
+    assert again.value == 0
+    assert again.why == (cost_impact.OWN_CUT_FREE_SECOND,)
+    parts = [f.part for f in fm._second_cast_read(card, LIMITED, None)]
+    assert parts
+    assert not any("cost changes" in part for part in parts)
+
+
+def test_a_paid_second_casts_cut_reads_the_second_casts_own_generic_mana():
+    """F1: machinery only (no card holds a paid second cast with an own cut it
+    reads): the cap is the second cast's generic mana (CR 118.7a), never the
+    first cast's."""
+    card = test_card("Bolt Bend")
+    (link,) = card_cost_links(card)
+    assert link.amount == 3
+    first = mana_saved(card, LIMITED).own_arrival.value
+    board = cast_again(LIMITED, 2)
+    got = mana_saved(card, board).own_arrival
+    shares = sum(
+        share for _turn, share in cast_turns(printed_value(card), board, stays_as(card))
+    )
+    assert got.value == pytest.approx(2 * shares * _figure("condition", "value"))
+    assert 0 < got.value < first
+
+
+def test_a_second_casts_coloured_symbols_come_off_its_cuts_cap(monkeypatch):
+    """Fix round 2 (G341): machinery only (no card holds a paid second cast with an
+    own cut it reads): a second cast of mana value 4 whose cost carries two coloured
+    symbols has two generic mana, which a cut of 3 never passes (CR 118.7a); with
+    no coloured symbol the cut of 3 is whole."""
+    from mtg_utils._analysis.links.cast_turn import SecondCast
+
+    card = test_card("Bolt Bend")
+    board = cast_again(LIMITED, 4)
+    shares = sum(
+        share for _turn, share in cast_turns(printed_value(card), board, stays_as(card))
+    )
+    condition = _figure("condition", "value")
+
+    def second(pips):
+        return lambda _card, _printed: SecondCast(
+            "Bolt Bend", "flashback", "flashback", 4.0, "", pips
+        )
+
+    monkeypatch.setattr(cost_impact, "second_cast", second(2))
+    coloured = mana_saved(card, board).own_arrival.value
+    monkeypatch.setattr(cost_impact, "second_cast", second(0))
+    plain = mana_saved(card, board).own_arrival.value
+    assert coloured == pytest.approx(2 * shares * condition)
+    assert plain == pytest.approx(3 * shares * condition)
+
+
+def test_a_cut_the_spell_makes_before_it_is_countered_is_never_kept():
+    """F2: Suspicious Detonation can't be countered; its saving happens at the cast,
+    countered or not, so its kept parts hold no mana saved."""
+    from mtg_utils._analysis.links.uncounterable_impact import kept
+
+    card = test_card("Suspicious Detonation")
+    assert mana_saved(card, LIMITED).own_arrival.value > 0
+    got = kept(card, LIMITED)
+    assert got.parts
+    assert not any(name.startswith("cost") for name, *_rest in got.parts)
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("The End", "a high threshold: unread"),
+        (
+            "Truck Toss",
+            "a type match in the condition: the narrowed share's, a later row",
+        ),
+    ],
+)
+def test_a_downward_life_bar_and_an_artifact_subtype_are_read_by_the_shared_read(
+    name, word
+):
+    """F4 and F5 (G336): a life total kept at 5 or less, and a Vehicle you control,
+    read no figure in the cost family, each with the quick pass's own word."""
+    got = mana_saved(test_card(name), LIMITED).own_arrival
+    assert got.value == 0
+    assert got.why == (word,)
+
+
+def test_an_upward_life_bar_the_base_admits_still_reads_its_figure():
+    """F4: only a bar that keeps your life DOWN at a printed number is out. Elenda's
+    "life total greater than your starting life total" reaches up and names no
+    printed number: the boost family still reads it (the +5/+5 arm, "at least 10
+    greater", keeps its high-threshold word apart)."""
+    from mtg_utils._analysis.links import families as fm
+
+    boosts = next(f for f in fm.FAMILIES if f.name == "boost")
+    figs = boosts.read(test_card("Elenda, Saint of Dusk"), LIMITED, None)
+    assert any(f.value and f.status == "quick pass" for f in figs)

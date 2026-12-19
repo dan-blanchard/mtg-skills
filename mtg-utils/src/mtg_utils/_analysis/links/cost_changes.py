@@ -63,6 +63,7 @@ from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._card_ir.crosswalk.reads import (
     OPPONENT_ACTOR_TAGS,
     added_static_mode,
+    condition_reads,
     effect_owner_player_scope,
     filter_controller,
     filter_core_types,
@@ -736,6 +737,17 @@ class CostLink:
     #: (CR 113.6).
     on_a_spell: bool = False
     conditional: bool = False
+    #: Of the card's own cut ("This spell costs {1} less to cast if ..."): its
+    #: condition's signature (``terms.condition_leaf``) and what that condition
+    #: reads (``reads.condition_reads``), what the quick pass reads of its kind
+    #: (``quick_pass.admits``); ``""`` and ``()`` on every other link.
+    condition_leaf: str = ""
+    condition_reads: tuple[tuple[str, int], ...] = ()
+    #: Of the card's own cut by a count: the count as a board carries it, the
+    #: read the mana, removal and life numbers share (``mana._counts``:
+    #: ``power:yours``, ``colours``, ``devotion``, ``theirs:<types>``, ...);
+    #: ``""`` where no board read answers it, and on every other link.
+    board_count: str = ""
     own_condition: bool = False
     cast_elsewhere: bool = False
     optional: bool = False
@@ -802,6 +814,15 @@ def _spell_filter_facts(filt: object) -> tuple[tuple[str, ...], tuple[str, ...]]
     types = tuple(dict.fromkeys(t for t in filter_core_types(filt) if t != "Card"))
     zones = tuple(f"From:{zone}" for zone in filter_inzone_zones(filt))
     return (*_narrowing(filt), *zones), types
+
+
+def _board_count(qty: object) -> str:
+    """A cut's count as a board carries it: the mana links' read of a counted
+    amount (``mana._counts``, which the removal and life links share), here of
+    the static's bare quantity."""
+    from mtg_utils._analysis.links.mana import _counts
+
+    return _counts(qty, bare=True)
 
 
 def _self_read(node: object) -> str:
@@ -900,6 +921,12 @@ def _static_link(tree: ConceptTree, carrier: object, lasts: str) -> CostLink | N
             static_mode_field(carrier, "spell_filter")
         )
         floor = generic if direction == "minimum" else None
+        if own:
+            # the card's own cut: what the quick pass reads of its condition,
+            # and its count as a board carries it
+            base["condition_leaf"] = terms.condition_leaf(condition) if cond else ""
+            base["condition_reads"] = condition_reads(condition) if cond else ()
+            base["board_count"] = _board_count(counted) if counted is not None else ""
         return CostLink(
             **base,
             what="itself" if own else "spells",

@@ -62,6 +62,8 @@ from mtg_utils._card_ir.crosswalk.reads import (
     COND_EARLIER_AMOUNT,
     COND_FULL_PARTY,
     COND_LAND_SUBTYPE,
+    COND_LIFE_AT_MOST,
+    COND_OTHER_SUBTYPE,
     COND_THRESHOLD,
 )
 
@@ -91,7 +93,9 @@ EARLIER_AMOUNT = (
 #: is ten permanents, CR 702.131a: G291.7) and as a type match of the deck's other
 #: cards (a completed dungeon, a count of a land subtype: G291.6) (G313.3).
 _HIGH_TAGS: frozenset[str] = frozenset({"HasCityBlessing"})
-_MATCH_TAGS: frozenset[str] = frozenset({"CompletedADungeon", COND_LAND_SUBTYPE})
+_MATCH_TAGS: frozenset[str] = frozenset(
+    {"CompletedADungeon", COND_LAND_SUBTYPE, COND_OTHER_SUBTYPE}
+)
 #: The ``out`` block's row for the bar (``{"value": N, "why": ...}``).
 _BAR = "threshold_at_least"
 #: A trigger's gate for a clause phase parked in it (``reads.trigger_gates``).
@@ -167,9 +171,14 @@ def _reads(link: object) -> tuple[tuple[str, int], ...]:
 
 
 def _high(link: object) -> bool:
-    """Whether a count of yours in the link's condition reaches the table's bar."""
+    """Whether a count of yours in the link's condition reaches the table's bar, or
+    the condition keeps your life total down at a printed number (G336 F4: hard to
+    reach in a game going well, the same word)."""
     bar = int(table()["out"][_BAR]["value"])
-    return any(name == COND_THRESHOLD and n >= bar for name, n in _reads(link))
+    return any(
+        (name == COND_THRESHOLD and n >= bar) or name == COND_LIFE_AT_MOST
+        for name, n in _reads(link)
+    )
 
 
 def _out_kinds(link: object) -> frozenset[str]:

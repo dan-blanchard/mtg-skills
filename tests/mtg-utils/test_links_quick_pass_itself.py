@@ -215,15 +215,17 @@ def test_a_source_attacking_static_is_a_combat_step_taken_out():
 
 
 def test_timber_paladin_arms_are_left_as_they_were():
-    """G313.3's exclusive arms: the tree marks none (two links, each a threshold), so
-    the card keeps its reading and a backlog line."""
+    """G313.3's exclusive arms: the tree marks none (two links, each a threshold). Since
+    G336 F5 each arm's condition (enchanted by Auras) is a type match on a subtype
+    of the deck's other cards, so neither is admitted; the backlog line stands."""
     links = [
         lk
         for lk in bo.card_boost_links(testkit.test_card("Timber Paladin"))
         if lk.conditional
     ]
     assert len(links) == 2
-    assert all(qp.admits(lk) for lk in links)
+    assert not any(qp.admits(lk) for lk in links)
+    assert all("other_subtype" in dict(lk.condition_reads) for lk in links)
     assert not any("exclusive_arm" in dict(lk.condition_reads) for lk in links)
 
 
@@ -300,3 +302,24 @@ def test_a_presence_of_your_own_permanent_still_reads(board, want):
     review-quick-pass-3/hand.py on the base tree: 2.111144 on limited)."""
     got = bi.boosted(testkit.test_card("Inventor's Apprentice"), BOARDS[board])
     assert _within(got.yours, want), (board, got.yours, want)
+
+
+def test_an_either_or_condition_is_read_by_its_easiest_arm_for_the_other_subtype_mark():
+    """Fix round 2 (G341): Doctor Doom's indestructible holds "as long as you control
+    an artifact creature or a Plan": its own Doombots fill the first arm, so the Or
+    carries no other-subtype mark and its protection figure reads as at 271f4cfcd
+    (1.499 on limited). Tom Bombadil (Sagas, no either-or) stays refused."""
+    from mtg_utils._analysis.links import protection as pr
+    from mtg_utils._analysis.links.impact import LIMITED
+    from mtg_utils._analysis.links.protection_impact import protected
+
+    doom = testkit.test_card("Doctor Doom")
+    links = [x for x in pr.card_protection_links(doom) if x.conditional]
+    assert links
+    assert not any("other_subtype" in dict(x.condition_reads) for x in links)
+    assert 1.49 < protected(doom, LIMITED).yours < 1.51
+
+    bombadil = testkit.test_card("Tom Bombadil")
+    mark = [x for x in pr.card_protection_links(bombadil) if x.conditional]
+    assert mark
+    assert all("other_subtype" in dict(x.condition_reads) for x in mark)

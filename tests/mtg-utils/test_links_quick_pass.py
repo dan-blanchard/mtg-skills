@@ -21,6 +21,7 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
@@ -35,7 +36,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "0a0667521297944d5d710eee906e3f1f09096a5b90024f1367656c5a0ee05b72"
+TABLE_SHA256 = "2643d1b4fa6dc027980ad7384fc5d20ceda524c909b5116b51cd83f89ec965a3"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -58,6 +59,10 @@ HAND = {
     ("Q1.6", "limited"): -0.548944,
     ("Q1.6", "brawl"): -0.429489,
     ("Q1.6", "commander"): -0.448294,
+    # Bolt Bend: 3 (its {3} cut, its own generic 3) x the cast share x 0.7 (q5c/hand.py)
+    ("Q5.3", "limited"): 1.549905,
+    ("Q5.3", "brawl"): 1.098807,
+    ("Q5.3", "commander"): 1.292155,
 }
 #: each row's example card, as the table names it
 EXAMPLES = {
@@ -67,6 +72,7 @@ EXAMPLES = {
     "Q1.4": testkit.test_card("Paradise Druid"),
     "Q1.5": testkit.test_card("Bedrock Tortoise"),
     "Q1.6": testkit.test_card("Yavimaya Bloomsage // Channel"),
+    "Q5.3": testkit.test_card("Bolt Bend"),
 }
 
 
@@ -83,6 +89,9 @@ def _entry(row: str, card: dict, board):
     if row in ("Q1.4", "Q1.5"):
         got = pi.protected(card, board)
         return got.yours, got.status
+    if row == "Q5.3":
+        own = ci.mana_saved(card, board).own_arrival
+        return own.value, own.status
     notes: list[str] = []
     value = sum(
         mu.link_used(lk, card, board, notes.append)[0] for lk in mi.counted_links(card)

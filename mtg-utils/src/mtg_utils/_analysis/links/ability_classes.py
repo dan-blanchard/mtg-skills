@@ -400,7 +400,10 @@ NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
 #: list holds: the card's own cost paid another way or cut by a count (convoke,
 #: delve, improvise, CR 702.51a, 702.66a, 702.126a: priced per deck by the tuner's
 #: curve cap; affinity and kin, CR 702.41a; a cut by a count or a sum, as a
-#: commander's own cost is priced), N8; mana that lasts only through combat
+#: commander's own cost is priced; a cut of it for an additional cost paid, the
+#: March cycle's exiled cards and a bargain's sacrifice, inside the owner's words
+#: "paid another way" though no curve cap prices it, batch Q5c), N8; mana that
+#: lasts only through combat
 #: (firebending, CR 702.189a: the owner's "not ramp"), N9
 NO_VALUE_LINKS = {
     TURNS_TO_ITS_OTHER_FACE: "N7",
@@ -408,6 +411,7 @@ NO_VALUE_LINKS = {
     ci.PAYS_INSTEAD_CURVE_CAP: "N8",
     ci.OWN_ARRIVAL_CURVE_CAP: "N8",
     ci.OWN_ARRIVAL_COMMANDER: "N8",
+    ci.OWN_CUT_PAID: "N8",
     mu.COMBAT: "N9",
 }
 #: THE ZERO ANSWERS (the quick pass, batch Q0; the Z design's (a) rows): a family's

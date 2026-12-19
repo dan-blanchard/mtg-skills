@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -34,7 +34,8 @@
   "HasCityBlessing": "G313.3: the city's blessing is ten permanents (CR 702.131a): G291.7's high bar, read by nothing yet",
   "CompletedADungeon": "G313.3: a completed dungeon: the deck's other cards, G291.6's kind (a type match; a later row reads it)",
   "land_subtype": "G313.3: a count of a land subtype that is no basic land type (a Gate, a Desert; CR 205.3i): the deck's other cards, G291.6's kind (a type match; a later row reads it)",
-  "combat_step": "G313.6: the source is attacking, blocking or blocked, on a lasting static: true on a combat step only, never a share of the stay"
+  "combat_step": "G313.6: the source is attacking, blocking or blocked, on a lasting static: true on a combat step only, never a share of the stay",
+  "other_subtype": "G336 F5: any other subtype in the condition's typed filter (an artifact's Vehicle, Equipment or Food, an enchantment's Aura, a planeswalker's): the deck's other cards, G291.6's kind (a type match; a later row reads it)"
  },
  "rows": [
   {
@@ -537,6 +538,40 @@
    "why": "counters each creature of yours enters with (CR 614.1c): your creature arrivals a turn (Board.arrivals) over the source's turns out, times the narrowed kind's share (the average deck's, decision 77), each on the average creature entering (the entry-weighted mix, the kinds' stocks, decision 29); Board.arrivals counts tokens and puts beside casts, so it reads high; riot's choice, a narrowing with no cell keep their word",
    "decision": "29, 77, 75, 88",
    "example": "Renata, Called to the Hunt"
+  },
+  {
+   "id": "Q5.3",
+   "word": "cost_impact.OWN_ARRIVAL_UNPRICED",
+   "family": "cost",
+   "formula": "lifted",
+   "lift": [
+    "conditional"
+   ],
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a fixed cut of the card's own spell held for a typed condition ('This spell costs {2} less to cast if you control a creature with flying', 'during your turn', 'if you've cast another spell this turn'): the mana its ONE cast saves as if the condition held (the cut, at most the card's own generic mana, CR 118.7a (and 601.2f), times the share of seen copies cast, the board's arrival at the printed mana value: cost_impact.own_cut), times the one condition value (general_inputs.json `condition`, measured 0.696 by E39 on conditional draw and removal links and carried, its reads_rule: 'every number reads this one value for every condition'); it reads low: a cut that holds also lets the card be cast earlier, which no part reads (decision 80)",
+   "decision": "G259 and G310 under decisions 13, 74, 75, 80 and 88",
+   "example": "Bolt Bend"
+  },
+  {
+   "id": "Q5.6",
+   "word": "cost_impact.OWN_CUT_COUNTED",
+   "family": "cost",
+   "formula": "board count, capped",
+   "factor": {
+    "value": 1
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a cut of the card's own spell BY A COUNT the tuner's curve cap does not price ('This spell costs {1} less to cast for each ...': the Great Henge's power, a domain, a devotion, the creatures an opponent controls): the mana its ONE cast saves, the cut times the count the board carries on the cast turn (mana_impact.count_on, decision 81), at most the card's own generic mana (CR 118.7a, and 601.2f), times the share of seen copies cast on each own turn (the board's arrival at the printed mana value: cost_impact.own_cut), factor 1 (the count is the board's, no condition value); it reads LOW for the domain (a cut that holds also lets the card be cast earlier, which no part reads, decision 80) and HIGH a little where the cap binds on a mean (the mean of the count is capped, not each game's)",
+   "decision": "G336 under decisions 13, 74, 75, 80, 81 and 88 and G259, G310, G315",
+   "example": "The Great Henge"
   }
  ]
 }
