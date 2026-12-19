@@ -528,6 +528,7 @@ COUNTER_INPUT = {
     cn.MEASURED_OWN: "measured",
     cn.CARRIED: "carried",
     cn.LIFTED_STATUS: "stated",
+    cn.QUICK: QUICK,
 }
 
 
@@ -539,6 +540,15 @@ def _counter_value(
     got = cn.link_measured(card, link, board)
     if got.value:
         note(COUNTER_INPUT.get(got.status, "stated"))
+        return got.value
+    if got.status == cn.QUICK:
+        # a quick reading whose measured part is 0 by structure (a counter of instants
+        # admits no permanent spell: the number's own answer, G310.3): the card is
+        # counted by its sized inferred part, quick pass
+        inferred = cn.link_inferred(card, link, board)
+        if inferred.value:
+            note(COUNTER_INPUT[inferred.status])
+            return inferred.value
     return got.value
 
 
@@ -1161,9 +1171,11 @@ def _counter_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
     """The measured stops, its input the curve's status, and the inferred term as a
-    part apart (never added), its status :data:`INFERRED` whatever the curve: the
-    number gives both parts the curve's status (``Part.status`` says which curve
-    was read), but the inferred term is a modelled share, never an observed stop.
+    part apart (never added), its status :data:`INFERRED` whatever the curve, but a
+    quick-pass reading's own :data:`QUICK` (the part's own status, never better than
+    its input): the number gives both parts the curve's status (``Part.status``
+    says which curve was read), but the inferred term is a modelled share, never an
+    observed stop.
     Beside each lifted part whose one-opponent reading differs from it, that reading
     (:data:`LOWER_END`, INFO with :data:`LOWER_END_INFO`; the owner's decision 26):
     a figure apart, never added, which no coverage row reads."""
@@ -1174,7 +1186,14 @@ def _counter_read(
         if measured.status == cn.UNSIZED
         else COUNTER_INPUT.get(measured.status, "stated")
     )
-    parts = (("measured", measured, status), ("inferred", got.inferred, INFERRED))
+    parts = (
+        ("measured", measured, status),
+        (
+            "inferred",
+            got.inferred,
+            QUICK if got.inferred.status == cn.QUICK else INFERRED,
+        ),
+    )
     figures = [
         Figure(name, part.value, SPELLS_STOPPED, part_status, part.why)
         for name, part, part_status in parts

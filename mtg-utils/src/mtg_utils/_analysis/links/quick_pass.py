@@ -70,6 +70,7 @@ LIFTED = "lifted"
 BOOST = "boost"
 PROTECTION = "protection"
 MANA = "mana"
+COUNTERING = "countering"
 #: The words a link read at the one condition value would NOT be given (G291.6,
 #: .7 and G296): its condition names a creature subtype or a full party (the
 #: narrowed share of decision 77, a later row's), a count of yours at or above the
@@ -278,6 +279,7 @@ def reread[P, Q](
 
 __all__ = [
     "BOOST",
+    "COUNTERING",
     "EARLIER_AMOUNT",
     "HIGH_THRESHOLD",
     "LIFTED",

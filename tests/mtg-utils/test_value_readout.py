@@ -208,9 +208,10 @@ def test_a_haste_creature_reads_points_and_life_points_apart():
 
 
 def test_a_narrowed_counterspell_is_unsized_with_its_word():
-    """Dispel ("Counter target instant spell."): the counter number has no figure
-    for it, says why, and the card is unread."""
-    r = _read("Dispel", LIMITED)
+    """Tale's End (a legendary spell, or an ability): the counter number has no
+    figure for it, says why, and the card is unread (Dispel is read by the quick
+    pass's row Q5.1 since batch Q5)."""
+    r = _read("Tale's End", LIMITED)
     fr = _family(r, "counterspells")
     assert fr.figures == ()
     assert fr.left == ("unsized: narrowed arms (C4)",)

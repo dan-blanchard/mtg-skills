@@ -63,8 +63,26 @@ counter whose mode asks a cost of its own (spree, CR 702.172a; tiered,
 (:func:`counter_cost`, G198): its group's inflow there (:func:`lift_curve`),
 else :data:`NOT_LIFTED_COST`.
 
+THE QUICK PASS (batch Q5; the coordinator's G258 under decisions 74, 75 and 88;
+the table ``data/quick_pass.json``, rows read by id, never reread): a NARROWED
+counter whose arms are not a creature counter's (:data:`NARROWED_ARMS`) and a
+counter that returns the spell to the library's top (:data:`RETURNING`: the spell
+IS countered, CR 701.6a; the top of the library is a word beside,
+:data:`RETURNS_BESIDE`; a return to the hand or exile with a return is a delay,
+not a stop: :data:`RETURNS_LATER`, unsized, G310.2) read THE PLAIN
+COUNTER's stops (:func:`plain_parts`: the HARD group's (group, mana value) cell
+or pooled curve, never the card's own, whose casts already waited for its kind;
+the HARD group's stop shares; lifted on Brawl and Commander as HARD is), the
+narrowed one's each term times the share of the opponents' casts its arms admit
+(:func:`arm_shares`: the MEASURED term's population is permanent spells, the
+INFERRED term's instants and sorceries; THEIRS' own-turn casts by kind in
+``data/own_cast_rates.json``, a game's casts pooled), status QUICK PASS. An arm
+of a kind the file has no row for (a supertype, a spell that targets, a "non-"
+creature type) keeps the word.
+
 Read by nothing. This module holds no number but 0 and 1: every value comes
-from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`).
+from ``data/counterspell_inputs.json`` (:func:`impact.counter_input`),
+``data/own_cast_rates.json`` and ``data/quick_pass.json``.
 """
 
 from __future__ import annotations
@@ -74,6 +92,8 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
+from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import cost_feature, mode_cost
 from mtg_utils._analysis.links.countering import (
     CounterArm,
@@ -102,8 +122,17 @@ UNREAD = "unread: names nothing on the stack"
 LATER = "unsized: a counter used after its permanent's cast (C3)"
 #: A counter of abilities only (CR 113.9), stated in slice C3.
 ABILITIES = "unsized: an ability counter (C3)"
-#: A counter that returns the spell (Remand), stated in slice C3.
-RETURNING = "unsized: a counter that returns the spell (C3)"
+#: A counter that returns the spell to the top of its owner's library (Memory
+#: Lapse): the quick pass reads it as the plain counter (the opponent's next draw
+#: is the price: a card lost, as with a plain counter, the spell itself coming
+#: back); read nothing where its row is out (C3's word).
+RETURNING = "unsized: a counter that returns the spell to the library's top (C3)"
+#: A counter that returns the spell to its owner's hand (Remand) or exiles it with
+#: a return (Delay, suspended): the opponent casts it again, a delay and not a stop;
+#: no quick reading (G310.2), the number's word.
+RETURNS_LATER = (
+    "unsized: the spell returns to be cast again: a delay, not a stop (G310)"
+)
 #: On a board the inputs file does not mark measured (Brawl, Commander): a
 #: PERMANENT counter, whose model misses limited's own level (the design's
 #: A2.1d), is not lifted.
@@ -128,12 +157,19 @@ WORDS = (
     UNREAD,
     ABILITIES,
     RETURNING,
+    RETURNS_LATER,
     LATER,
     NARROWED_ARMS,
     NOT_LIFTED_PERMANENT,
     NOT_LIFTED_COST,
 )
 
+#: The status of a quick-pass reading (``quick_pass.QUICK``; ``families.RANK``).
+QUICK = qp.QUICK
+#: Beside a returning counter's quick reading: the countered spell goes to the top
+#: of its owner's library, which the number does not read (a stop is the unit's
+#: event; the next draw it costs the opponent is not).
+RETURNS_BESIDE = "beside: the countered spell returns to the library's top"
 #: A mark on a card that holds its counter on one face of an adventure, omen or
 #: split card and reads no curve of its own (the design's word, A2.1b).
 TWO_FACED = "two-faced: M1 counts the other face (runner's fix)"
@@ -162,8 +198,12 @@ SOFT = "SOFT"
 NARROWED = "NARROWED"
 #: The "unless" costs that make a counter SOFT.
 _SOFT_COSTS = frozenset({"Mana", "ManaDynamic"})
+#: The only place a returning counter's spell is read as a stop (G310.2).
+_LIBRARY_TOP = "library_top"
 #: Where a countered spell goes and comes back from (``labels._COMES_BACK``).
 _COMES_BACK = frozenset({"hand", "library_top", "library_bottom", "suspended"})
+#: Where the spell comes back to be cast again (a delay, not a stop; G310.2).
+_RETURNS_LATER = _COMES_BACK - {_LIBRARY_TOP}
 #: The keyword deliveries of ward's own counter (CR 702.21a).
 _KEYWORD = frozenset({"keyword", "granted:keyword"})
 #: The deliveries of a counter that goes off as its permanent is cast or
@@ -329,12 +369,13 @@ def pooled_cells(group: str, cells: Sequence[str]) -> Curve:
     )
 
 
-def curve_of(card: dict, group: str, value: int) -> Curve:
+def curve_of(card: dict, group: str, value: int, *, own_curve: bool = True) -> Curve:
     """The curve rule (a) picks: the card's own, a supported (group, mana
     value) cell, else the group's pooled curve; each with its own seen copies'
-    inflow (the pooled curve's: every cell's, by seen copies)."""
+    inflow (the pooled curve's: every cell's, by seen copies). ``own_curve``
+    off: never the card's own (the quick pass's plain counter)."""
     entry = counter_input()["groups"][group]
-    own = own_card(card)
+    own = own_card(card) if own_curve else None
     if own is not None:
         measured_as, found = own
         marks = () if measured_as == group else (f"measured as {measured_as}",)
@@ -566,6 +607,8 @@ def link_word(
         return UNREAD
     if not counters_a_spell(link):
         return ABILITIES
+    if link.destination in _RETURNS_LATER:
+        return RETURNS_LATER
     if link.destination in _COMES_BACK or group == RETURNING_GROUP:
         return RETURNING
     if group == PERMANENT and not (
@@ -677,6 +720,119 @@ def link_parts(
     return measured, inferred
 
 
+# ── the quick pass (batch Q5) ─────────────────────────────────────────────────
+#: The kinds of the opponents' casts that are permanent spells alone, and those
+#: that are instants or sorceries alone (CR 110.4b: a permanent spell is an
+#: artifact, battle, creature, enchantment, or planeswalker spell).
+_PERMANENT_KINDS = frozenset(
+    {"creature", "artifact", "enchantment", "planeswalker", "battle"}
+)
+_SPELL_KINDS = frozenset({"instant", "sorcery", "instant_sorcery"})
+_EVERY = "all"
+_NONCREATURE = "noncreature"
+_NOT = "non:"
+#: A mana-value ceiling token (``Cmc:LE:n``): every spell less the file's
+#: ``mv_ge{n + 1}`` row.
+_CEILING = "Cmc:LE:"
+
+
+def _their_casts(kind: str) -> float:
+    """The opponents' casts of ``kind`` over a game: THEIRS' mean casts on their
+    own turns (``own_cast_rates.json`` ``theirs/own``), summed over its turns; a
+    ``non:<kind>`` every spell less it."""
+    rows = ci.own_cast_rates_input()["theirs"]["own"]
+    if kind.startswith(_NOT):
+        return _their_casts(_EVERY) - _their_casts(kind.removeprefix(_NOT))
+    return float(sum(rows[kind]["mean"]))
+
+
+def _arm_kind(arm: CounterArm) -> str:
+    """The file's kind an arm names (``cost_impact.kind_of``), a mana-value
+    ceiling as every spell less the band above it; ``""`` where none."""
+    narrowed = tuple(arm.narrowed)
+    if not arm.types and len(narrowed) == 1 and narrowed[0].startswith(_CEILING):
+        band = f"mv_ge{int(narrowed[0].removeprefix(_CEILING)) + 1}"
+        if band in ci.own_cast_rates_input()["meta"]["kinds"]:
+            return _NOT + band
+        return ""
+    return ci.kind_of(arm.types, narrowed)
+
+
+def _split(kind: str) -> tuple[float, float]:
+    """The opponents' casts of ``kind`` that are permanent spells and that are
+    instants or sorceries: a card type's by its kind, noncreature as both less
+    the instants and sorceries, a "non-" kind as every spell less it, any other
+    kind (a mana value, a colour count) split as every spell is (stated)."""
+    every = _their_casts(_EVERY)
+    spells = _their_casts("instant_sorcery")
+    if kind in _PERMANENT_KINDS:
+        return _their_casts(kind), 0.0
+    if kind in _SPELL_KINDS:
+        return 0.0, _their_casts(kind)
+    if kind == _NONCREATURE:
+        return _their_casts(kind) - spells, spells
+    if kind.startswith(_NOT):
+        perm, spell = _split(kind.removeprefix(_NOT))
+        return every - spells - perm, spells - spell
+    whole = _their_casts(kind)
+    return whole * (every - spells) / every, whole * spells / every
+
+
+def arm_shares(link: CounteringLink) -> tuple[float, float] | None:
+    """The shares of the opponents' permanent spells and of their instants and
+    sorceries that ``link``'s spell arms admit (each at most 1; several arms
+    added); ``None`` where an arm names a kind the file has no row for."""
+    arms = link.arms or (CounterArm(link.what, link.types, link.narrowed),)
+    every = _their_casts(_EVERY)
+    spells = _their_casts("instant_sorcery")
+    perm = spell = 0.0
+    for arm in arms:
+        if _SPELL not in arm.what:
+            continue
+        kind = _arm_kind(arm)
+        if not kind:
+            return None
+        p, s = _split(kind) if kind != _EVERY else (every - spells, spells)
+        perm, spell = perm + p, spell + s
+    return min(1.0, perm / (every - spells)), min(1.0, spell / spells)
+
+
+def plain_parts(
+    card: dict, link: CounteringLink, board: Board, word: str
+) -> tuple[Part, Part, Curve] | None:
+    """The quick-pass reading of a link its number words ``word`` (the table's
+    row for it, ``quick_pass.row_for``): the plain counter's (MEASURED,
+    INFERRED) parts (:func:`link_parts` on the HARD group's curve at the card's
+    mana value, lifted as HARD), the narrowed arms' each times its share
+    (:func:`arm_shares`), status QUICK; ``None`` where no row reads the word,
+    its condition is out, or an arm has no row."""
+    row = qp.row_for(qp.COUNTERING, word, link)
+    if row is None or (word == RETURNING and link.destination != _LIBRARY_TOP):
+        return None
+    if not _measured_board(board) and (
+        cost_feature(card) or _mode_cost_unread(card, link, HARD)
+    ):
+        # not lifted where its first castable turn is not its mana value (A2.1d)
+        return None
+    shares = (1.0, 1.0) if word == RETURNING else arm_shares(link)
+    if shares is None:
+        return None
+    curve = curve_of(card, HARD, face_value(card, link), own_curve=False)
+    curve = lift_curve(card, link, HARD, curve, board)
+    measured, inferred = link_parts(link, curve, HARD, board)
+    beside = (RETURNS_BESIDE,) if word == RETURNING else ()
+
+    def quick(part: Part, share: float) -> Part:
+        return Part(
+            part.value * share,
+            QUICK,
+            (*part.why, str(row["id"]), *beside),
+            None if part.lower_end is None else part.lower_end * share,
+        )
+
+    return quick(measured, shares[0]), quick(inferred, shares[1]), curve
+
+
 # ── the card ───────────────────────────────────────────────────────────────────
 
 
@@ -694,11 +850,15 @@ def spells_stopped(card: dict, board: Board) -> CounterStopped:
     for link in links:
         word = link_word(link, group, board, card)
         if word:
-            left.append((word, link.verb))
-            continue
-        curve = curve_of(card, group, face_value(card, link))
-        curve = lift_curve(card, link, group, curve, board)
-        measured, inferred = link_parts(link, curve, group, board)
+            quick = plain_parts(card, link, board, word)
+            if quick is None:
+                left.append((word, link.verb))
+                continue
+            measured, inferred, curve = quick
+        else:
+            curve = curve_of(card, group, face_value(card, link))
+            curve = lift_curve(card, link, group, curve, board)
+            measured, inferred = link_parts(link, curve, group, board)
         if best is None or measured.value > best[0].value:
             best = (measured, inferred, curve)
     stated_words = tuple(dict.fromkeys(word for word, _verb in left))
@@ -725,11 +885,23 @@ def link_measured(card: dict, link: CounteringLink, board: Board) -> Part:
     group = counter_group(card)
     word = link_word(link, group, board, card)
     if word:
-        return Part(why=(word,))
+        quick = plain_parts(card, link, board, word)
+        return Part(why=(word,)) if quick is None else quick[0]
     curve = curve_of(card, group, face_value(card, link))
     return link_parts(link, lift_curve(card, link, group, curve, board), group, board)[
         0
     ]
+
+
+def link_inferred(card: dict, link: CounteringLink, board: Board) -> Part:
+    """One link's INFERRED part where the quick pass reads it (:func:`plain_parts`),
+    else value 0, status ``unsized``: the coverage row's second value, read where the
+    MEASURED part is 0 by structure (a counter of instants admits no permanent spell,
+    G310.3)."""
+    group = counter_group(card)
+    word = link_word(link, group, board, card)
+    quick = plain_parts(card, link, board, word) if word else None
+    return Part(why=(word,)) if quick is None else quick[1]
 
 
 def link_word_alone(card: dict, link: CounteringLink, board: Board) -> str:
@@ -749,12 +921,16 @@ __all__ = [
     "NOT_LIFTED_PERMANENT",
     "NO_VALUE",
     "PROTECTION",
+    "QUICK",
     "RETURNING",
+    "RETURNS_BESIDE",
+    "RETURNS_LATER",
     "TWO_FACED",
     "UNREAD",
     "CounterStopped",
     "Curve",
     "Part",
+    "arm_shares",
     "cell_supported",
     "counter_cost",
     "counter_group",
@@ -767,6 +943,7 @@ __all__ = [
     "lift_curve",
     "lift_mark",
     "lifted_casts",
+    "link_inferred",
     "link_measured",
     "link_parts",
     "link_word",
@@ -776,6 +953,7 @@ __all__ = [
     "model_known_answer",
     "own_card",
     "own_on",
+    "plain_parts",
     "pooled_cells",
     "spells_stopped",
 ]

@@ -35,3 +35,4 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   arrival (or a Saga chapter's turn), one a turn out for a step trigger, `Board.event_rate` a
   turn out for any other event, each worth half a round; `ability_boost_impact.use_rule` names
   the row.
+- **plain counter**: the HARD group's reading at a card's mana value, never its own curve (the quick pass's narrowed and returning counters).

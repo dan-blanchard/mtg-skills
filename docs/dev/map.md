@@ -134,6 +134,9 @@ Shared machinery (each the ONE place):
   `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from
   `protection_impact.link_protected`. Ward (slice P5): `protection_impact.ward_drop`,
   `ward_inputs` (data `data/ward_share.json`), `shares` / `_stopped`.
+- The quick pass's counters (Q5a): `links/counter_impact.py` `plain_parts`, `arm_shares` (rows Q5.1, Q5.2 of
+  `data/quick_pass.json`); `link_inferred` and `families._counter_value` (a quick reading's sized inferred
+  part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.
 - The quick pass (batch Q1) `links/quick_pass.py`: `reread` (`grep -n "^def reread"`), `admits`,
   `lifted`, `quick`, `row`, `marked` (a row of another formula: batch Q2), the table
   `data/quick_pass.json` (rows, `out`); called from
@@ -149,7 +152,7 @@ Shared machinery (each the ONE place):
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
-- Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N16, keyed by
+- Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N17, keyed by
   structure in `_no_value` / `_no_value_kind`, by a family's word in `NO_VALUE_LINKS`, by a
   keyword's name in `KEYWORD_NO_VALUE`), the zero answers and double listings (`ZERO_ANSWERS`,
   `LISTED_ELSEWHERE`, `_sorted_out`), the counter keywords' own rule (`_keyword_rule`), the

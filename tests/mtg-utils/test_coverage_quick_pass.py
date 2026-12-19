@@ -112,6 +112,8 @@ QUICK_READERS = frozenset(
         "trick_impact.py",
         "protection_impact.py",
         "mana_use.py",
+        # the quick pass's counter rows (batch Q5)
+        "counter_impact.py",
         "cost_impact.py",
         "mana_impact.py",
         "noncreature_impact.py",

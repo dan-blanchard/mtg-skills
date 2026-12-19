@@ -26,7 +26,6 @@ from mtg_utils._analysis.links.counter_impact import (
     NARROWED_ARMS,
     NO_VALUE,
     PROTECTION,
-    RETURNING,
     cell_supported,
     counter_group,
     counters_creature_spells,
@@ -100,8 +99,8 @@ def test_the_parts_are_never_added():
         ("Blood Funnel", NO_VALUE),
         # "Counter target activated or triggered ability.": C3
         ("Stifle", ABILITIES),
-        # "… put it into its owner's hand instead.": C3
-        ("Remand", RETURNING),
+        # (Remand, a counter that returns the spell, is read by the quick pass's
+        # row Q5.2 since batch Q5: test_links_quick_pass_counters.py)
         # "Whenever an opponent casts a spell, if no mana was spent to cast it,
         # counter that spell.": a repeating trigger, C3
         ("Boromir, Warden of the Tower", LATER),
@@ -137,21 +136,16 @@ def test_a_creature_counter_reads_the_narrowed_group(name, curve, measured):
 @pytest.mark.parametrize(
     "name",
     [
-        # "Counter target instant spell.": no creature arm, the pool before
-        "Dispel",
-        # "Counter target noncreature spell.": its OWN curve before (0.377),
-        # read on the group's creature counters' share
-        "Negate",
-        # "Counter target spell with mana value 4 or greater.": an arm naming
-        # no card type, a mana value floor (``Cmc:GE:4``): its own curve before
-        # (0.480 on the group's 0.910; its own share 0.718, report section 1h)
-        "Disdainful Stroke",
+        # a legendary spell: no creature arm, and no row in the cast-rate file
+        # for the quick pass's share (Dispel, Negate and Disdainful Stroke are
+        # read by the quick pass's row Q5.1 since batch Q5)
+        "Tale's End",
     ],
 )
 def test_a_narrowed_counter_of_no_creature_spell_waits_on_c4(name):
     """The review of C1, D: the NARROWED group's stop share is its creature
     counters'; a counter whose arms admit no creature spell reads nothing,
-    own curve or not."""
+    own curve or not, unless the quick pass reads its kind (batch Q5)."""
     got = spells_stopped(test_card(name), LIMITED)
     assert got.group == "NARROWED"
     assert got.measured.value == got.inferred.value == 0
