@@ -34,7 +34,12 @@ condition value (every amount the reading carries: value, events, asked). The si
 
 The `out` tags (a link with one of these keeps its word, 0): `Unrecognized`, `unless`, `WasCast`,
 `CastViaEscape`, `SourceEnteredThisTurn`, `ChosenLabelIs`; also OUT: a parked or residue gate, a
-condition another player decides, a weighed arm (`branch`). The status is `quick pass`, worst of
+condition another player decides, a weighed arm (`branch`), and the seven kinds the review's
+ruling G291 adds (below: the source in another zone, an opponent's state, an otherwise arm / a use
+count / a cap, an exiled card's keyword, a counted ritual, a creature type, a high count), read off
+the typed tree by `reads.condition_reads` (carried on the boost and protection links as
+`condition_reads`) and named in the table's `out` block, the bar a row of it (`threshold_at_least`: 7,
+"the coordinator's stated bar, G291.7"). The status is `quick pass`, worst of
 every status order. `links/quick_pass.py`: `admits`, `lifted`, `quick`, `reread`; the module holds no
 number but 0 and 1.
 
@@ -64,21 +69,55 @@ Predicted (the planner's `predict.txt`, on batch 0's first form): nonland covere
 nonland 119 (0.908%); ceiling 5,420 (55.317%). All coverage figures here are PREDICTED; the merge gate
 confirms them. Builder's census (`slice-kit census 2cbd42dc2 <head> --played`, `q1/census.txt`):
 boosts 179 cards a board (predicted about 173: main's narrowed-pick sizing, `UNREAD_GROUP`, has since
-sized more lifted groups), protection 26, mana 3, every other family unmoved.
+sized more lifted groups (the six: At Knifepoint, Borg Cube, Hangarback Assembler, Sylvan Advocate,
+Tendershoot Dryad, Yuna, Hope of Spira, each read through B7a's narrowed share)), protection 26, mana
+3, every other family unmoved. After the review's round (`q1/census-fix1.txt`, `slice-kit census
+83578a160 <head> --played`): boosts 147 cards (from 179; 207 quick cards fall to 168), protection 19 (from 26), mana 2 (from
+3), nothing gained, no other family moved; 39 cards left the quick set and Jetmir lost one link of
+three (`q1/left-fix1.txt`). The coverage figures stay PREDICTED, lowered by the cards the review took
+out (predicted, less 39 cards the review took out).
 
 ### The hand examples
 
 `q1/hand.py` on batch 0's code with no dispatcher; each inside 5% of the code: Scavenging Ooze (Q1.1)
 2.019 / 1.917 / 1.794 (limited / Brawl / Commander); Mite Overseer (Q1.2) 0.560 / 0.435 / 0.568; Noble
-Hierarch (Q1.3) 0.325 / 0.267 / 0.261; Paradise Druid (Q1.4) 0.829 on each; Eater of Virtue (Q1.5)
-2.946 / 2.400 / 3.532; Yavimaya Bloomsage // Channel (Q1.6, signed) -0.549 / -0.429 / -0.448.
+Hierarch (Q1.3) 0.325 / 0.267 / 0.261; Paradise Druid (Q1.4) 0.829 on each; Bedrock Tortoise
+(Q1.5; Eater of Virtue, the first example, is OUT since G291.4) 2.026 / 1.756 / 2.086; Yavimaya Bloomsage // Channel (Q1.6, signed) -0.549 / -0.429 / -0.448.
 
 ### Left out
 
 OUT with their word: a parked or residue gate (Q1.1 1, Q1.3 2); another player decides (Q1.1 1:
-Terrapact Intimidator); never met on the counted cast (Q1.1 8; Rapid Augmenter); a weighed arm (Q1.1
+Terrapact Intimidator); never met on the counted cast (Q1.1 8: escape and flashback); `WasCast` also keeps out three links
+whose condition is ANOTHER creature's cast or entry (Celes, Kotis, Rapid Augmenter): own-board
+conditions the tag cannot tell apart (backlog); a weighed arm (Q1.1
 11); `Unrecognized` (Q1.2 2: Bonds of Faith, Sting); `WasCast` (Q1.1 3, Q1.4 1: The Tarrasque);
-`SourceEnteredThisTurn`; `ChosenLabelIs`. Lifted and still unsized, the condition's word kept: Q1.1 37
+`SourceEnteredThisTurn`; `ChosenLabelIs`.
+
+THE REVIEW'S SEVEN KINDS (G291; `review-quick-pass-1`, 66 sampled cards read, 43 right and 23 wrong;
+each kind keeps the number's own word, or its new word, and reads 0; cards that left the quick set
+by kind, `q1/left-fix1.txt`; Gift of Fangs is in two):
+1. the source in ANOTHER ZONE (CR 113.6b: a static working from the graveyard): 2 cards (Wonder, Brawn);
+2. an OPPONENT'S STATE (their poison, a quantity read on them or on the players, a presence filter
+   an opponent controls; "you are the monarch" stays IN): 7 cards (Zealot's Conviction, Syr Ginger,
+   Anya, Soaring Thought-Thief, Breena, Savage Gorger, Vampire Socialite);
+3. a static's exclusive OTHERWISE ARM, a USE COUNT this turn, a CAP on the card's own counters: 5 cards
+   (Hunter's Blowgun, Gift of Fangs; Belladonna Took, Captain Michael Burnham; Ayara's Oathsworn);
+4. a keyword of a card EXILED WITH the source: 2 cards (Eater of Virtue, Urborg Scavengers);
+5. a RITUAL whose amount is COUNTED: the counted word first (`mana_use.RITUAL_COUNTED`), no lifted
+   reading: 1 card (The Last Agni Kai: its lifted reading charged the spell's {1}{R} against a count of 0);
+6. a CREATURE TYPE in the condition's filter (decision 77 reads a narrowing at the average deck's
+   share, so 0.7 is a figure known to be for something else): the word
+   `quick_pass.TYPE_MATCH`, "a type match in the condition: the narrowed share's, a later row": 13
+   cards (Essence Flux, Aunt May, Spinneret and Spiderling, Svyelun, Little Bear, Sorin, Packsong
+   Pup, Greymond, Doc Ock, Multiclass Baldric, Evolved Sleeper, Zephyr Sentinel, Gift of Fangs); a
+   core-type or supertype match stays IN (Tezzeret, Ancient Animus);
+7. a HIGH THRESHOLD: a count of yours against a printed number at or above the bar (7): the word
+   `quick_pass.HIGH_THRESHOLD`, "a high threshold: unread": 10 cards (Righteous Valkyrie, Leyline of
+   Hope, Hallowed Haunting, Beastmaster Ascension, Fecund Greenshell, Voice of the Blessed, Deep
+   Space 9, Borg Cube, Squadron Carrier, Nut Collector) and Jetmir's nine-creature link; six lands
+   (Sylvan Advocate), a threshold of four and a Class's last level stay IN.
+
+Lifted and still unsized, the condition's word kept: Q1.1 37
 links, Q1.2 25, Q1.3 17, Q1.4 5, Q1.5 4.
 
 ### BEFORE ANYTHING READS THIS NUMBER
@@ -86,9 +125,15 @@ links, Q1.2 25, Q1.3 17, Q1.4 5, Q1.5 4.
 1. ONE STATED FACTOR FOR EVERY CONDITION ALIKE: 0.7 was measured on one-shot conditional draws and
    removals cast from the hand (E39); here it is carried to statics held for a stay, repeating
    placements and attack triggers, whatever the condition's own frequency.
-2. Which way each row errs: Q1.3 LOW (attacking a player, attacking alone are near-certain on the turn
-   it matters); Q1.1, Q1.2, Q1.4, Q1.5, Q1.6 EITHER ("as long as it's untapped" reads low; "seven or
-   more quest counters" reads high: Beastmaster Ascension's +5/+5 anthem at 0.7).
+2. Which way each row errs: Q1.3 LOW for an attack at a player (nearly every attack), EITHER for attacking
+   alone or with two others (a choice); Q1.1, Q1.2, Q1.4, Q1.5, Q1.6 EITHER ("as long as it's untapped" reads low; "seven or
+   more quest counters" reads high: Beastmaster Ascension's +5/+5 anthem at 0.7). HIGH, far past 0.7, wherever the
+   condition was a high threshold, a Station of 9 or more, a Class's last level or a creature type the
+   average deck seldom has: the bar takes the high thresholds and the Stations OUT and the type word
+   the creature types (G291.6, .7), a Class's last level stays IN at 0.7 and reads HIGH (G291.8: the player pays to
+   reach it), and so do six rare conditions (Solitary Defiance, Shimmer Dragon, Toby, Tom Bombadil,
+   Vision, Riddle Gate Gargoyle: exactly one creature, four artifacts, tokens or lore, off-turn
+   spells, one energy payment) read at 0.7: HIGH, named, 0.019% of play weight.
 3. Upgradable by a measurement of a kind's own condition rate; until then every figure here is QUICK
    PASS and counted on its own line.
 4. A card with a sized and a quick part in one family (10 cards, all boosts) is quick as a whole.
