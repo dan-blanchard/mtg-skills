@@ -170,14 +170,22 @@ def test_a_zero_answer_beside_another_word_is_no_reason():
     assert got.reasons == ("leave: unsized: a sweep's count is limited's alone",)
 
 
-@pytest.mark.parametrize("name", ["Roaming Throne", "Hexing Squelcher"])
-def test_a_ward_counter_beside_its_protection_link_is_no_reason(name):
+def test_a_ward_counter_beside_its_protection_link_is_no_reason():
     """The counter family's "protection: the protection family's" beside the
-    protection family's ward link: dropped, the ward's own word stays."""
-    (got,) = _keyword(name, "Ward")
+    protection family's ward link: dropped, the ward's own word stays (a ward the
+    ward tax does not size: a cost that is not mana)."""
+    (got,) = _keyword("Hexing Squelcher", "Ward")
     assert got.cls == cv.Z
     assert not [r for r in got.reasons if cn.PROTECTION in r]
     assert [r for r in got.reasons if r.startswith("protection: ward")]
+
+
+def test_a_sized_ward_beside_its_counter_link_is_counted():
+    """Roaming Throne's ward {2} holds the ward tax's figure (decision 87), and the
+    counter family's "protection: the protection family's" beside it is no reason."""
+    (got,) = _keyword("Roaming Throne", "Ward")
+    assert got.cls == cv.A
+    assert not [r for r in got.reasons if cn.PROTECTION in r]
 
 
 # ── part 3: the E filing faults (the E design's batch D) ─────────────────────────
