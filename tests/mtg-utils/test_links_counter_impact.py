@@ -308,4 +308,9 @@ def test_nothing_reads_the_number():
             or "counter_input" in text
         )
     )
-    assert readers == ["_analysis/links/families.py", "_analysis/links/impact.py"]
+    # the coverage classes read this module's WORDS, never a figure (the quick pass's Q0)
+    assert readers == [
+        "_analysis/links/ability_classes.py",
+        "_analysis/links/families.py",
+        "_analysis/links/impact.py",
+    ]

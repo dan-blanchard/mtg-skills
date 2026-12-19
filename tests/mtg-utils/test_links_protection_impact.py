@@ -271,8 +271,10 @@ def test_nothing_reads_the_number():
         if path.name != "protection_impact.py"
         and "protection_impact" in path.read_text(encoding="utf-8")
     )
-    # the one-shot saves (slice P3a) read its first-order worth
+    # the one-shot saves (slice P3a) read its first-order worth; the coverage classes
+    # read this module's WORDS, never a figure (the quick pass's Q0)
     assert readers == [
+        "_analysis/links/ability_classes.py",
         "_analysis/links/families.py",
         "_analysis/links/save_impact.py",
     ]

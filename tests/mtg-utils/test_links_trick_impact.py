@@ -319,9 +319,11 @@ def test_nothing_reads_the_number():
     # the one-turn ability number (slice B5) reads its row's word and the other
     # families' links (itself read by nothing on that path); the flash ambush reads
     # the other families' links (likewise); the one-shot saves read the face's types
-    # and the other families' links (likewise)
+    # and the other families' links (likewise); the coverage classes read this
+    # module's WORDS, never a figure (the quick pass's Q0)
     assert readers == [
         "_analysis/links/ability_boost_impact.py",
+        "_analysis/links/ability_classes.py",
         "_analysis/links/ambush_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/save_impact.py",
