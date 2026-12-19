@@ -95,3 +95,26 @@ slice. Perpetual changes to other cards stay unsized.
 4. The random conjures, "the top card of their library", a target, "each of", a lead verb, a
    rider inside the clause and a conjure after a parked instruction stay parked (odd offers
    3 to 6 (a)).
+
+## Merged (2026-12-19)
+
+- The merge gate on `02e576156` (on main `798ebed36`) passed: VERDICT: TUNER-READ VALUES MOVED (scoring run needed): lanes on 7 cards.
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: gained 2
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 2; draw 2; loose or errored: 0
+  - LINK VALUES: cards differing 2; draw 2; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 2; card draw 2 cards, 6 cells (gained a figure 2); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 7 ['Chomping Mastasaur', 'Gravitic Herald', 'Key to the Archive', 'Preponderant Pearl', 'Solitary Defiance', 'Thayan Evokers', 'Vodalian Tide Mage']; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (b4913e747040)
+- CI's checks (run the way CI sees the machine): 9 suites done, 22145 tests passed (18667, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 44.0% (4,899), the land drop 0.3% (30), partly 47.1% (5,251), unread 8.6% (962), other 0.0% (0)
+  - nonland, play-weighted: covered 50.1%, the land drop 1.7%, partly 40.0%, unread 8.2%, other 0.0%
+  - lands, cards (726): covered 1.2% (9), the land drop 65.3% (474), partly 29.8% (216), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 0.9%, the land drop 83.0%, partly 13.9%, unread 2.1%, other 0.0%
+  - nonland: 5 cards changed class (0.19% of play weight); covered +5 (0.19%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- The slice is SCORED: its scoring run (`precon-score`) is reported beside this section.
+- Scored (run N217 against N215): the three precon sets, 0 changed swaps; the Brawl set, 2 lists of 40 (both The Borg Queen): Key to the Archive, its enters draft now typed, reads as one of the commander's lane cards and as a lane upgrade slot, and becomes a cut (the coordinator's G273: the lane read is right by the card's text; the cut is the existing lane-upgrade rule's).
