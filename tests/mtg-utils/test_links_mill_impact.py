@@ -1,0 +1,201 @@
+"""The count of mills (``links/mill_impact.py``; ADR-0070's amendment "the mill
+events", the owner's decision 76, the coordinator's G255): cards milled from your
+library and from the opponents', per seen copy, as events in two parts never
+added, a target player's mill aimed at your own beside them as information; read
+on real cards through the public entry, on the real boards.
+
+Hand values: ``~/mtg/tuner-work/cause-graph/impact/mill/plan/hand.py``
+(``hand.txt``): the share of seen copies cast (``Board.arrival``), a creature's own
+leaving (``impact.leave_turns``), an activated ability's or a landfall trigger's
+uses (``impact.use_turns``), times the printed number and the opponents; never the
+number's code."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+import pathlib
+
+import pytest
+
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import mill as ml
+from mtg_utils._analysis.links import mill_impact as mm
+from mtg_utils.testkit import test_card
+
+LIMITED = im.BOARDS["limited"]
+BRAWL = im.BOARDS["brawl"]
+COMMANDER = im.BOARDS["commander"]
+BOARDS = (LIMITED, BRAWL, COMMANDER)
+
+
+def _between(value: float, hand: float) -> bool:
+    lo, hi = sorted((hand * 0.99, hand * 1.01))
+    return lo <= value <= hi
+
+
+def _milled(name: str, board: im.Board) -> mm.Milled:
+    return mm.cards_milled(test_card(name), board)
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # "When this creature enters, mill two cards, then you may return ..."
+        ("Acolyte of Affliction", (1.5771, 1.1571, 1.2538)),
+        # "When this creature enters or dies, mill three cards": both abilities
+        ("Stitcher's Supplier", (4.1509, 3.8911, 4.4160)),
+        # "mill four cards. You may put ... from among the milled cards into your
+        # hand": all four milled (G255 (1)), not the three left
+        ("Dredger's Insight", (3.3198, 3.1310, 3.2686)),
+    ],
+)
+def test_a_mill_of_your_library_counts_every_card_milled(name, hand):
+    """YOURS = q x N: a one-shot's q the share of seen copies cast, a dies
+    trigger's the share that leaves by each turn; nothing on the opponents' side."""
+    for board, want in zip(BOARDS, hand, strict=True):
+        got = _milled(name, board)
+        assert _between(got.yours, want)
+        assert (got.theirs, got.aimed) == (0.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # "each opponent mills two cards": x 3 on Commander
+        ("Overwhelmed Apprentice", (1.8033, 1.6857, 5.1304)),
+        # the unkicked eight; the kicked half a library unsized
+        ("Maddening Cacophony", (6.2581, 4.9056, 16.4208)),
+        # a landfall trigger, each opponent
+        ("Ruin Crab", (5.2952, 4.6639, 11.0559)),
+    ],
+)
+def test_each_opponent_s_mill_counts_every_opponent(name, hand):
+    """THEIRS = q x N x P (``Board.opponents``: 1, 1, 3); nothing on yours."""
+    for board, want in zip(BOARDS, hand, strict=True):
+        got = _milled(name, board)
+        assert _between(got.theirs, want)
+        assert (got.yours, got.aimed) == (0.0, 0.0)
+
+
+def test_a_target_player_s_mill_is_one_opponent_and_aimed_at_your_own_beside():
+    """Glimpse the Unthinkable ("Target player mills ten cards"): THEIRS one
+    library, stated (G255 (5)); the same beside as AIMED, never added to yours."""
+    for board, want in zip(BOARDS, (7.8226, 6.1320, 6.8420), strict=True):
+        got = _milled("Glimpse the Unthinkable", board)
+        assert _between(got.theirs, want)
+        assert _between(got.aimed, want)
+        assert got.yours == 0.0
+        assert mm.TARGET_PLAYER in got.words
+        assert got.theirs_status == "stated"
+
+
+@pytest.mark.parametrize(
+    ("name", "hand"),
+    [
+        # "Each player mills ten cards" (a sorcery)
+        (
+            "Breach the Multiverse",
+            ((5.2645, 5.2645), (4.5496, 4.5496), (6.4457, 19.3370)),
+        ),
+        # "{1}{B}: Each player mills a card"
+        (
+            "Syr Konrad, the Grim",
+            ((0.3274, 0.3274), (0.3627, 0.3627), (0.4229, 1.2688)),
+        ),
+    ],
+)
+def test_each_player_s_mill_keeps_both_sides_apart(name, hand):
+    """A symmetric mill (G255 (3)): YOURS q x N, THEIRS q x N x P, never added."""
+    for board, (yours, theirs) in zip(BOARDS, hand, strict=True):
+        got = _milled(name, board)
+        assert _between(got.yours, yours)
+        assert _between(got.theirs, theirs)
+
+
+def test_a_mill_s_status_is_its_worst_input():
+    """Measured on limited where no input is stated (Breach the Multiverse: the
+    measured cast shares); stated on Brawl and Commander, and for a stated reading
+    (Glimpse the Unthinkable's target player)."""
+    statuses = [
+        (got.yours_status, got.theirs_status)
+        for got in (_milled("Breach the Multiverse", board) for board in BOARDS)
+    ]
+    assert statuses == [
+        ("measured", "measured"),
+        ("stated", "stated"),
+        ("stated", "stated"),
+    ]
+    assert _milled("Glimpse the Unthinkable", LIMITED).theirs_status == "stated"
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Dread Summons", mm.X_COUNT),  # "Each player mills X cards"
+        ("Palantír of Orthanc", mm.OPPONENT_DECIDES),  # "target opponent may ..."
+        ("Combustible Gearhulk", mm.OPPONENT_DECIDES),
+        ("Bruvac the Grandiloquent", mm.REPLACEMENT),  # "... instead"
+        ("Life from the Loam", mm.REPLACEMENT),  # dredge 3
+    ],
+)
+def test_an_unsized_mill_reads_nothing_with_its_word(name, word):
+    for board in BOARDS:
+        got = _milled(name, board)
+        assert (got.yours, got.theirs, got.aimed) == (0.0, 0.0, 0.0)
+        assert word in {w for w, _side in got.left}
+
+
+def test_the_kicked_half_a_library_is_left_with_its_word():
+    got = _milled("Maddening Cacophony", LIMITED)
+    assert mm.HALF_LIBRARY in {w for w, _side in got.left}
+
+
+def test_the_registry_reads_the_number():
+    """The family's row: one unit, three parts, a link's coverage value the larger
+    of its parts (never their sum)."""
+    (fam,) = [f for f in fm.FAMILIES if f.name == "mill"]
+    assert fam.units == (fm.MILLED,)
+    card = test_card("Breach the Multiverse")
+    figures = {f.part: f for f in fam.read(card, COMMANDER, None)}
+    assert set(figures) == {"yours", "theirs", fm.AIMED_AT_YOUR_OWN}
+    assert _between(figures["theirs"].value, 19.3370)
+    (link,) = ml.card_mill_links(card)
+    value, status = mm.link_value(card, link, COMMANDER)
+    assert _between(value, 19.3370)
+    assert status == "stated"
+
+
+@pytest.mark.parametrize("module", [mm, ml])
+def test_the_code_holds_no_input_number_of_its_own(module):
+    tree = ast.parse(inspect.getsource(module))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}
+
+
+def test_nothing_reads_the_number():
+    """Read by nothing on the swap loop's path: the families registry reads the
+    number and the links for the proof kit's coverage row and the value readout."""
+    root = pathlib.Path(inspect.getfile(mm)).parents[2]
+
+    def readers(module: str) -> list[str]:
+        imports = (f"import {module} as ", f"links.{module} import")
+        return sorted(
+            str(path.relative_to(root))
+            for path in root.rglob("*.py")
+            if path.name != f"{module}.py"
+            and any(word in path.read_text(encoding="utf-8") for word in imports)
+        )
+
+    assert readers("mill_impact") == ["_analysis/links/families.py"]
+    assert readers("mill") == [
+        "_analysis/links/families.py",
+        "_analysis/links/mill_impact.py",
+    ]

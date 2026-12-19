@@ -1,0 +1,327 @@
+"""The mill family: a card's text puts cards from the top of a player's library
+into that player's graveyard, as FACTS (ADR-0070's amendment "the mill events";
+the owner's decision 76).
+
+A link says for one ``Mill`` instruction of one ability: WHOSE library it mills
+(:attr:`MillLink.side`: yours, the opponents', each player's, a target
+player's), whether it reaches one player or every opponent, HOW MANY cards (a
+printed number, or the kind of amount it is not), whether a later instruction
+of the same ability takes from among the milled cards, and how it is
+delivered, in the other families' words: the record and use facts every
+family's link carries, by name (``boosts.BoostLink``'s, as ``taps.TapLink``
+carries them), so the shared use machinery reads it. Nothing here rules a card
+in or out (ADR-0070); its number is ``mill_impact.cards_milled``.
+
+The rules (``rules-lookup``): "For a player to mill a number of cards, that
+player puts that many cards from the top of their library into their
+graveyard" (CR 701.17a): the player named mills their OWN library. "An effect
+that refers to a milled card can find that card in the zone it moved to from
+the library, as long as that zone is a public zone" (CR 701.17c): a later
+"from among them" is :attr:`MillLink.then_takes`. Surveil is a look and a
+choice (CR 701.25a), not a mill: phase types it ``Surveil``, and no link is
+built for it.
+
+Built only from the shared reads: whose library (``reads.mill_reaches_you``,
+``reads.mill_reaches_opponent``, ``reads.effect_player_reach``), how many
+(``reads.fixed_count``, ``reads.chosen_x_sign``, ``reads.ref_qty_tag``), the
+milled set a later instruction takes from (``reads.milled_set``), a condition
+and who decides (``taps._stated_condition``, ``taps._decided``: the terms
+record), the record facts (``boosts._record_facts``) and the use facts
+(``boosts._with_use_facts``). It reads no clause text, no ``.raw`` and no
+``.description``; the lanes that read a mill (``lanes.counters_voltron``,
+``lanes.graveyard_lifeloss``) are neither cloned nor called. Out of the family:
+a mill paid as a cost (an ability's own payment: phase's cost leaf, no
+destination), a ``Mill`` into another zone than the graveyard (Scroll Rack's
+library and hand swap), surveil, and a look at the top cards with the rest put
+into a graveyard (a ``Dig``: the draws family's selection).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links.boosts import (
+    BoostLink,
+    _record_facts,
+    _with_use_facts,
+)
+from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
+from mtg_utils._analysis.links.outcomes import Branch
+from mtg_utils._analysis.links.supplies import Uses
+from mtg_utils._analysis.links.taps import _decided, _stated_condition
+from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
+    chosen_x_sign,
+    effect_player_reach,
+    fixed_count,
+    iter_typed_nodes,
+    memo_on,
+    mill_reaches_opponent,
+    mill_reaches_you,
+    milled_set,
+    ref_qty_tag,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+
+# ── the verb and its rule ─────────────────────────────────────────────────────────
+MILL = "mill"
+RULE_MILL = "701.17a"
+
+# ── how many cards (:attr:`MillLink.how_many`) ────────────────────────────────────
+#: A printed number (:attr:`MillLink.count`).
+FIXED = "fixed"
+#: The X the spell or ability was cast or activated with (CR 107.3a).
+X_AMOUNT = "x"
+#: phase's X paid for the permanent's spell, which its enters ability reads.
+_X_PAID = "CostXPaid"
+#: Half a library (phase's ``DivideRounded``).
+HALF = "half"
+#: Any other amount: a count of something, a multiple of another mill.
+COUNTED = "counted"
+
+#: The player reaches that mill every opponent's library (``reads
+#: .effect_player_reach``): each opponent, a per-opponent loop, each player.
+_EVERY_OPPONENT: frozenset[str] = frozenset({"opponents", "per_opponent", "each"})
+#: The destination of a mill (CR 701.17a); phase labels other moves ``Mill`` too.
+_GRAVEYARD = "Graveyard"
+
+
+@dataclass(frozen=True)
+class MillLink:
+    """One way a card's text mills a library. Facts, never a verdict."""
+
+    card: str
+    #: The rule of the verb (CR 701.17a).
+    rule: str
+    #: :data:`MILL`.
+    verb: str
+    #: Whose library: ``yours`` (``reads.mill_reaches_you`` alone), ``theirs``
+    #: (``reads.mill_reaches_opponent`` alone), ``each`` (both, each player:
+    #: ``reads.effect_player_reach`` ``each``), ``target_player`` (both, one
+    #: player its controller picks or another instruction names), ``""`` (the
+    #: reads place it on neither side).
+    side: str = ""
+    #: The opponents' part reaches one player's library, not every opponent's
+    #: (``reads.effect_player_reach`` not each opponent, a per-opponent loop or
+    #: each player).
+    one_player: bool = False
+    #: The cards milled a use where the number is printed (``reads.fixed_count``),
+    #: else ``None``.
+    count: int | None = None
+    #: :data:`FIXED`, :data:`X_AMOUNT`, :data:`HALF` or :data:`COUNTED`.
+    how_many: str = FIXED
+    #: The instruction is a replacement's (``If ... would ..., ... instead``).
+    replacement: bool = False
+    #: A later instruction of the ability takes from among the milled cards
+    #: (``reads.milled_set``, CR 701.17c): the draws or enters family counts
+    #: what it takes; the mill counts every card milled.
+    then_takes: bool = False
+    #: The mill's ability states a condition (``taps._stated_condition``).
+    conditional: bool = False
+    #: The ability unit (``<tree name>|<index>``) and its ability key
+    #: (``deaths.ability_key``).
+    unit: str = ""
+    ability: str = ""
+    #: On a face the card reaches only by transforming.
+    back_face: bool = False
+    #: spell | activated | loyalty | triggered:<event> | static | replacement
+    #: (``life._unit_way``, the other families' vocabulary).
+    delivery: str = ""
+    #: Whether the ability can be used again (``life._unit_way``).
+    repeatable: bool = False
+    #: The mana an activated ability's cost asks each use.
+    mana_in: int = 0
+    # ── the removal number's names the shared machinery reads ──────────────────
+    on_host: bool = False
+    reach: str = "one"
+    via: str = ""
+    counted_amount: bool = False
+    #: A use's amount in the life family's name (``life_impact.held_back`` reads
+    #: it): one instruction a use (the cards milled are :attr:`count`).
+    amount: int | None = 1
+    # ── the use facts (``boosts.BoostLink``'s, by name; ``boosts._with_use_facts``)
+    route: str = "mill"
+    amount_kind: str = "fixed"
+    board_count: str = ""
+    rated_by: str = ""
+    surface: str = ""
+    whose: str = ""
+    per_player: bool = False
+    own_condition: bool = False
+    cast_elsewhere: bool = False
+    optional: bool = False
+    opponent_decides: bool = False
+    branch: tuple[Branch, ...] = ()
+    tap: bool = False
+    spends_itself: bool = False
+    from_hand: bool = False
+    mode: int | None = None
+    cast: bool = False
+    unpriced: tuple[str, ...] = ()
+    step: str = ""
+    turns: str = ""
+    # ── the unit's own facts (``boosts._unit_facts``, set by name by the shared
+    # walk); the count of mills reads none of them.
+    sorcery_speed: bool = False
+    once_a_turn: bool = False
+    other_cost: bool = False
+    loyalty_ability: bool = False
+    gates: tuple[str, ...] = ()
+    watch_narrowed: tuple[str, ...] = ()
+    combat: str = ""
+    watched: tuple[str, ...] = ()
+    hosted: int | None = None
+    landfall: bool = False
+    rate_event: str = ""
+    use_kind: str = ""
+    sick: bool = False
+    animation: tuple[int, str] | None = None
+    own_death: bool = False
+    own_moment: bool = False
+    graveyard: bool = False
+    loyalty: int | None = None
+    loyalty_wait: int | None = 0
+    x: int = 0
+    attacked: bool = False
+    sacrifices: int = 0
+    spends: tuple[tuple[str, int], ...] = ()
+    counter_uses: Uses | None = None
+    untapped_by: str = ""
+    needs_copy: bool = False
+    random_modes: int = 0
+    chapter: int = 0
+
+
+def _side(unit: AbilityUnit, node: TypedMirrorNode) -> tuple[str, bool]:
+    """(side, one_player) of a mill by the shared reads (the module docstring)."""
+    you = mill_reaches_you(unit, node)
+    them = mill_reaches_opponent(unit, node)
+    reach = effect_player_reach(unit.node, node)
+    one = reach not in _EVERY_OPPONENT
+    if you and them:
+        return ("each", False) if reach == "each" else ("target_player", True)
+    if them:
+        return "theirs", one
+    return ("yours", False) if you else ("", False)
+
+
+def _how_many(node: TypedMirrorNode) -> tuple[int | None, str]:
+    """(count, how_many) of a mill's ``count``."""
+    count = getattr(node, "count", None)
+    fixed = fixed_count(count, up_to=False)
+    if fixed is not None:
+        return fixed, FIXED
+    if chosen_x_sign(node, "count") == 1 or ref_qty_tag(node, "count") == _X_PAID:
+        return None, X_AMOUNT
+    if tag_of(count) == "DivideRounded":
+        return None, HALF
+    return None, COUNTED
+
+
+def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> MillLink:
+    way = _unit_way(tree, unit)
+    paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
+    return MillLink(
+        card=tree.name,
+        rule=RULE_MILL,
+        verb=MILL,
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        mana_in=paid.mana if paid else 0,
+        unit=f"{tree.name}|{index}",
+        ability=ability_key(tree, index, unit),
+    )
+
+
+def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLink]:
+    """The unit's mills into a graveyard: none paid as a cost (a cost's ``Mill``
+    leaf), none into another zone."""
+    paid = {id(node) for c in unit.costs for node in iter_typed_nodes(c.node)}
+    nodes = list(iter_typed_nodes(unit.node))
+    taken = {id(milled_set(unit.node, node)) for node in nodes} - {id(None)}
+    base = _base(tree, index, unit)
+    out: list[MillLink] = []
+    for node in nodes:
+        if tag_of(node) != "Mill" or id(node) in paid:
+            continue
+        if getattr(node, "destination", None) != _GRAVEYARD:
+            continue
+        side, one_player = _side(unit, node)
+        count, how_many = _how_many(node)
+        out.append(
+            replace(
+                base,
+                side=side,
+                one_player=one_player,
+                count=count,
+                how_many=how_many,
+                replacement=unit.origin == "replacement",
+                then_takes=id(node) in taken,
+                conditional=_stated_condition(tree, node),
+                **{
+                    **_record_facts(tree, node),
+                    "opponent_decides": _decided(tree, node),
+                },
+            )
+        )
+    return out
+
+
+def _tree_links(tree: ConceptTree) -> tuple[MillLink, ...]:
+    links: list[MillLink] = []
+    for index, unit in enumerate(tree.units):
+        got = _unit_links(tree, index, unit)
+        # the use facts and the conservative rule's words, as the tap links
+        # carry them (one shared walk: ``boosts._with_use_facts`` reads the
+        # use-fact fields by name, which a mill link carries)
+        links += cast(
+            "list[MillLink]",
+            _with_use_facts(tree, unit, cast("list[BoostLink]", got)),
+        )
+    return tuple(links)
+
+
+def mill_links(tree: ConceptTree) -> tuple[MillLink, ...]:
+    """Every mill link one tree's text makes. Walked once a tree
+    (``reads.memo_on``)."""
+    return memo_on(tree, "_xw_mill_links", _tree_links)
+
+
+@card_read("mill_links")
+def card_mill_links(card: dict) -> tuple[MillLink, ...]:
+    """:func:`mill_links` over every face's tree of ``card``; a link on a face the
+    card reaches only by transforming says so (``back_face``, as the tap links)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    turned = card.get("layout") in _TURNED_LAYOUTS
+    return tuple(
+        replace(
+            link,
+            back_face=True,
+            unpriced=tuple(dict.fromkeys((*link.unpriced, "it transforms first"))),
+        )
+        if turned and tree.name != front
+        else link
+        for tree in trees_for(dict(card))
+        for link in mill_links(tree)
+    )
+
+
+__all__ = [
+    "COUNTED",
+    "FIXED",
+    "HALF",
+    "MILL",
+    "RULE_MILL",
+    "X_AMOUNT",
+    "MillLink",
+    "card_mill_links",
+    "mill_links",
+]

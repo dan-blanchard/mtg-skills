@@ -282,5 +282,8 @@ def test_nothing_reads_the_number():
     assert readers("tap_impact") == ["_analysis/links/families.py"]
     assert readers("taps") == [
         "_analysis/links/families.py",
+        # the mill links read a mill's condition and who decides by the tap
+        # links' two record reads (``taps._stated_condition``, ``taps._decided``)
+        "_analysis/links/mill.py",
         "_analysis/links/tap_impact.py",
     ]

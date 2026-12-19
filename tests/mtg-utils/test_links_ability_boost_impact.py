@@ -168,21 +168,29 @@ def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
         ("Dauntless Veteran", BRAWL, 1.038282),
         ("Dauntless Veteran", COMMANDER, 1.081133),
         ("Oliphaunt", LIMITED, 0.517070),
-        ("Kagha, Shadow Archdruid", LIMITED, 0.328658),
-        ("Kagha, Shadow Archdruid", BRAWL, 0.282827),
-        ("Kagha, Shadow Archdruid", COMMANDER, 0.298721),
     ],
 )
 def test_an_attack_trigger_reads_its_fire_rate(name, board, hand):
     """T2.group (Dauntless Veteran: your creatures +1/+1 on its attack; excludes no
     arrival term, 1.0834), T2.one (Oliphaunt: another of yours +2/+0 and trample,
-    kbar fresh creatures, P(N >= 2 | N >= 1)), K.trig (Kagha, Shadow Archdruid, 1/4:
-    deathtouch on itself when it attacks; the reviewer's hand values, 0.3287 / 0.2828 /
-    0.2987: the keyword's measured rent on the neither-medium kind, half the fire
-    rate, summed over the turns out and the arrival turns). A trigger asks no mana."""
+    kbar fresh creatures, P(N >= 2 | N >= 1)). A trigger asks no mana. (K.trig's card,
+    Kagha, Shadow Archdruid, reads MIXED since the count of mills: the test below.)"""
     got = _read(name, board)
     assert _between(got.yours, hand)
     assert got.asked == 0.0
+
+
+def test_a_mill_beside_the_boost_makes_the_ability_mixed():
+    """Kagha, Shadow Archdruid ("Whenever Kagha attacks, it gains deathtouch until end
+    of turn. Mill two cards."): since the count of mills (ADR-0070, "the mill events")
+    its attack trigger holds another family's link beside the boost, read as MIXED
+    and unsized (``trick_impact.other_families`` reads the registry; the tap events'
+    precedent: disclosed, the amendment's BEFORE ANYTHING READS THIS NUMBER). It read
+    0.3287 / 0.2828 / 0.2987 before."""
+    for board in (LIMITED, BRAWL, COMMANDER):
+        got = _read("Kagha, Shadow Archdruid", board)
+        assert got.yours == 0.0
+        assert ab.MIXED in got.words
 
 
 def test_a_group_trigger_is_a_lower_bound():

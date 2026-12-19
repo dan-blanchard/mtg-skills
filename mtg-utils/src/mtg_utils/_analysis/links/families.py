@@ -100,6 +100,8 @@ from mtg_utils._analysis.links import life as li
 from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
+from mtg_utils._analysis.links import mill as ml
+from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
@@ -116,6 +118,7 @@ from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
+from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.taps import TapLink
 from mtg_utils._card_ir import unit_text
@@ -199,6 +202,11 @@ PLACED_INFO = "INFO: counters placed, never added to the points"
 TAPPED = "opposing permanents tapped"
 KEPT_DOWN = "untap steps an opposing permanent skipped"
 ENTERED_TAPPED = "opposing permanents made to enter tapped"
+#: The count of mills' unit (``mill_impact.cards_milled``; the owner's decision 76):
+#: cards put from the top of a library into a graveyard, events per seen copy; its
+#: parts (your library's, the opponents', aimed at your own) never added to each
+#: other or to any other unit.
+MILLED = "cards milled"
 #: An Equipment's equips' mana that had a use (``boost_impact.Boosted.asked``,
 #: slice B3), in the mana family's unit and sign (spent: negative), never added
 #: to the points.
@@ -240,6 +248,7 @@ UNITS: tuple[str, ...] = (
     TAPPED,
     KEPT_DOWN,
     ENTERED_TAPPED,
+    MILLED,
 )
 
 #: The status of a modelled part the readout shows beside a measured one and never adds
@@ -343,7 +352,8 @@ def _own_unit(
     | GraveyardLink
     | BoostLink
     | ProtectionLink
-    | TapLink,
+    | TapLink
+    | MillLink,
 ) -> str:
     return link.unit or _kw_key(link.ability)
 
@@ -961,6 +971,35 @@ def _tap_read(
     )
 
 
+def _mill_value(
+    card: dict, link: MillLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A mill link's events (``mill_impact.link_value``: the larger of its cards
+    milled from your library and from the opponents', never their sum); 0 where
+    unsized."""
+    value, status = mm.link_value(card, link, board)
+    if value:
+        note(status)
+    return value
+
+
+def _mill_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The count of mills' parts in one unit, never added (the owner's decision
+    76): cards milled from your library, from the opponents', and a target
+    player's mill aimed at your own (:data:`AIMED_AT_YOUR_OWN`, information)."""
+    got = mm.cards_milled(card, board)
+    left = tuple(dict.fromkeys(word for word, _side in got.left))
+    return (
+        Figure(
+            "yours", got.yours, MILLED, got.yours_status or None, (*got.words, *left)
+        ),
+        Figure("theirs", got.theirs, MILLED, got.theirs_status or None),
+        Figure(AIMED_AT_YOUR_OWN, got.aimed, MILLED, got.aimed_status or None),
+    )
+
+
 def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
@@ -1289,6 +1328,20 @@ FAMILIES: tuple[Family, ...] = (
         why=ta.zero_word,
         unit=_own_unit,
         read=_tap_read,
+    ),
+    Family(
+        "mill",
+        units=(MILLED,),
+        built=lambda card, _side: ml.card_mill_links(card),
+        # every link is counted (decision 76): a mill of a printed number of cards
+        # of your library, the opponents' or each player's sized; each other link
+        # read 0 with its word (``mill_impact.zero_word``)
+        counted=lambda card, _side: ml.card_mill_links(card),
+        value=_mill_value,
+        status=lambda name, _link, _board: name,
+        why=mm.zero_word,
+        unit=_own_unit,
+        read=_mill_read,
     ),
 )
 

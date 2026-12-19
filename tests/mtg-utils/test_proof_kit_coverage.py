@@ -149,7 +149,7 @@ def test_the_registry_is_one_row_a_family():
     names = [f.name for f in w.FAMILIES]
     assert names == [
         "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "boost",
-        "graveyard", "protection", "taps",
+        "graveyard", "protection", "taps", "mill",
     ]  # fmt: skip
     assert len(set(names)) == len(names)
     # a new family is one row: its link function alone gives "no number" links
@@ -530,6 +530,14 @@ def test_a_tap_of_an_opposing_creature_is_counted_by_the_count_of_taps():
     ability is A, in the taps family."""
     (tap,) = [a for a in _abilities("Gideon's Lawkeeper") if a.unit == 0]
     assert (tap.cls, tap.families) == (cv.A, "taps")
+
+
+def test_a_mill_is_counted_by_the_count_of_mills():
+    """Millstone's "{2}, {T}: Target player mills two cards", read by no number
+    before, is sized by the count of mills (ADR-0070, "the mill events"): the
+    ability is A, in the mill family."""
+    (mill,) = [a for a in _abilities("Millstone") if a.unit == 0]
+    assert (mill.cls, mill.families) == (cv.A, "mill")
 
 
 def test_a_land_s_own_mana_is_the_land_drop_its_own_class():

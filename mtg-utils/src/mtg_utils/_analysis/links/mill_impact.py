@@ -1,0 +1,289 @@
+"""The count of mills: the cards a card mills over a game, per seen copy, as
+EVENTS in two parts never added: cards milled from YOUR library and from the
+OPPONENTS' libraries; beside them, as information never added to either, the
+cards a target player's mill puts from your own library where you aim it at
+yourself. No worth yet.
+
+ADR-0070's amendment "the mill events" (the owner's decision 76: events first,
+both sides, as decisions 64 and 67 did for blinks and taps; each board's own
+timing, decision 14; a borrowed figure is unsized, decision 13; a part's status
+its worst input, decision 25; the coordinator's G255: the plan's eight odd
+offers all (a)). It reads the mill family's links (``links.mill``) alone;
+nothing the tuner reads reads it.
+
+"For a player to mill a number of cards, that player puts that many cards from
+the top of their library into their graveyard" (CR 701.17a). A player can't
+mill more cards than their library holds and mills as many as possible (CR
+701.17b): this number has NO library cap (G255 (8)). Its worth comes later,
+from what reads a graveyard or an empty library: none is counted here.
+
+ONE LINK's uses over a game ``q(t)`` by own turn are the shared machinery's
+(``life_impact.uses`` on the reading the count-once ceiling takes,
+``life_impact.reading``), as the count of taps reads them: a one-shot's cast
+turns, an activated ability's turns out at the board's pooled use rate, a
+loyalty ability's own route, a trigger at its event's rate or, on an event no
+board reads, once (:data:`COUNTED_ONCE`), a Saga chapter on its chapter's turn,
+a trigger on the card's own leaving on the turn it leaves; times the one
+condition value ``c`` (``Board.conditional``) for a condition the ability
+states, 0 for a use cast from another zone than the hand. ``N`` is the printed
+number of cards and ``P`` the opponents a use reaches (``Board.opponents``; one
+where the mill names one player):
+
+* YOURS = sum_t q(t) x N x c, for a mill of your library and each player's;
+* THEIRS = sum_t q(t) x N x P x c, for a mill of an opponent's library, each
+  opponent's and each player's (P = 1 for one player: a target opponent, a
+  defending or triggering player; a target player, :data:`TARGET_PLAYER`);
+* AIMED AT YOUR OWN = a target player's mill read on your library, one player:
+  the THEIRS figure of the same links, information, never added (G255 (5)).
+
+A mill whose cards a later instruction takes from (``MillLink.then_takes``)
+counts every card milled; the card taken is the draws or enters family's (G255
+(1)). Unsized, 0 with a word: X, a counted amount, half a library, a
+replacement, a side the reads cannot place, a mill another player decides, a
+mill in an ability the card grants. A card's links are summed as the other
+numbers sum them (``impact.sum_by_ability``). Each part's status is the worst
+of its sized links': MEASURED on the limited board for a link with no stated
+input (no condition, no stated reading, and no input of its uses the life
+number's ``input_status`` calls stated); STATED otherwise, and everything on
+Brawl and Commander (as the counts of blinks and taps).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.links.impact import (
+    LIMITED,
+    printed_value,
+    stays_as,
+    sum_by_ability,
+)
+from mtg_utils._analysis.links.life_impact import input_status, reading, uses
+from mtg_utils._analysis.links.mill import (
+    HALF,
+    X_AMOUNT,
+    MillLink,
+    card_mill_links,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
+
+# ── words: unsized (a link counted 0) ─────────────────────────────────────────────
+#: The X the spell or ability was cast or activated with.
+X_COUNT = "unsized: X cards milled (the X chosen is not read)"
+#: A count of something, a multiple of another amount.
+COUNTED_AMOUNT = "unsized: a counted number of cards milled"
+#: Half a library, rounded (the library left is not read).
+HALF_LIBRARY = "unsized: half a library milled (the library left is not read)"
+#: A replacement's mill (G255 (7)): how often the event it replaces comes is
+#: not read.
+REPLACEMENT = "unsized: a mill that replaces another event (no rate of that event)"
+#: A library the shared reads place on neither side.
+UNREAD_SIDE = "unsized: whose library is not read"
+#: Another player decides whether the mill happens.
+OPPONENT_DECIDES = "unsized: another player decides whether it happens"
+#: A mill in an ability a static grants (its uses are not read).
+GRANTED = "unsized: a mill in an ability the card grants (its uses are not read)"
+
+# ── words: stated readings of a sized link ───────────────────────────────────────
+#: A target player's mill read as an opponent's, one library (G255 (5)).
+TARGET_PLAYER = "stated: a target player read as an opponent (one library)"
+#: The conservative rule's once; the word names its reason.
+COUNTED_ONCE = "stated: counted once"
+
+WORDS: tuple[str, ...] = (
+    X_COUNT,
+    COUNTED_AMOUNT,
+    HALF_LIBRARY,
+    REPLACEMENT,
+    UNREAD_SIDE,
+    OPPONENT_DECIDES,
+    GRANTED,
+    TARGET_PLAYER,
+    COUNTED_ONCE,
+)
+
+MEASURED = "measured"
+STATED = "stated"
+
+#: The sides whose mill reaches your library, and an opponent's.
+_YOURS: frozenset[str] = frozenset({"yours", "each"})
+_THEIRS: frozenset[str] = frozenset({"theirs", "each", "target_player"})
+#: The delivery of a static's unit (a granted ability's mill).
+_STATIC = "static"
+
+
+@dataclass(frozen=True)
+class LinkMilled:
+    """One link's cards milled over a game on one board, per seen copy; ``word``
+    why it counts 0 (``""`` where sized)."""
+
+    yours: float = 0.0
+    theirs: float = 0.0
+    aimed: float = 0.0
+    word: str = ""
+    words: frozenset[str] = frozenset()
+
+
+def _profile(link: MillLink, card: dict, board: Board) -> tuple[tuple[int, float], ...]:
+    """``q(t)``: the link's uses by own turn on the reading the count-once ceiling
+    takes (the shared machinery reads the use facts a mill link carries by name)."""
+    read = reading(cast("LifeLink", link), card, board)
+    return uses(read, printed_value(card), board, stays_as(card))
+
+
+def _chance(link: MillLink, board: Board) -> float:
+    """The one condition value for a condition the ability states; none for a use
+    gated on a cast from another zone than the hand."""
+    if link.cast_elsewhere:
+        return 0.0
+    return board.conditional if link.conditional else 1.0
+
+
+def zero_word(_card: dict, link: MillLink, _board: Board) -> str:
+    """Why this number counts ``link`` 0 by its own facts, or ``""``."""
+    if link.replacement:
+        return REPLACEMENT
+    if link.delivery == _STATIC:
+        return GRANTED
+    if not link.side:
+        return UNREAD_SIDE
+    if link.opponent_decides:
+        return OPPONENT_DECIDES
+    if link.how_many == X_AMOUNT:
+        return X_COUNT
+    if link.how_many == HALF:
+        return HALF_LIBRARY
+    if link.count is None:
+        return COUNTED_AMOUNT
+    return ""
+
+
+def link_words(link: MillLink) -> frozenset[str]:
+    """The stated readings a sized link carries."""
+    out: set[str] = set()
+    if link.side == "target_player":
+        out.add(TARGET_PLAYER)
+    out.update(f"{COUNTED_ONCE}: {why}" for why in link.unpriced)
+    return frozenset(out)
+
+
+def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
+    """``link``'s cards milled over a game on ``board``, per seen copy, each part
+    (the module docstring): 0 with its word where the number leaves it unsized
+    (:func:`zero_word`)."""
+    word = zero_word(card, link, board)
+    if word:
+        return LinkMilled(word=word)
+    used = sum(count for _turn, count in _profile(link, card, board))
+    each = used * _chance(link, board) * cast("int", link.count)
+    players = 1 if link.one_player else board.opponents
+    return LinkMilled(
+        yours=each if link.side in _YOURS else 0.0,
+        theirs=each * players if link.side in _THEIRS else 0.0,
+        aimed=each if link.side == "target_player" else 0.0,
+        words=link_words(link),
+    )
+
+
+def link_status(link: MillLink, card: dict, board: Board) -> str:
+    """MEASURED on the limited board for a link with no stated input: no
+    condition, no stated reading (:func:`link_words`), no input of its uses the
+    life number's ``input_status`` calls stated; else STATED."""
+    if board.name != LIMITED.name or link.conditional or link_words(link):
+        return STATED
+    noted: list[str] = []
+    read = reading(cast("LifeLink", link), card, board)
+    uses(read, printed_value(card), board, stays_as(card), note=noted.append)
+    if any(input_status(name, board) == STATED for name in noted):
+        return STATED
+    return MEASURED
+
+
+@dataclass(frozen=True)
+class Milled:
+    """A card's cards milled over a game on one board, per seen copy: YOURS and
+    THEIRS never added; AIMED, a target player's mill read on your own library,
+    information never added to either (module docstring)."""
+
+    #: cards milled from your library
+    yours: float = 0.0
+    #: cards milled from the opponents' libraries
+    theirs: float = 0.0
+    #: a target player's mill aimed at your own library (information)
+    aimed: float = 0.0
+    yours_status: str = ""
+    theirs_status: str = ""
+    aimed_status: str = ""
+    #: the stated readings of the sized links
+    words: tuple[str, ...] = ()
+    #: (word, side) of each link counted 0 with a word
+    left: tuple[tuple[str, str], ...] = ()
+
+
+def _worst(statuses: Iterable[str]) -> str:
+    got = set(statuses)
+    if STATED in got:
+        return STATED
+    return MEASURED if got else ""
+
+
+def cards_milled(card: dict, board: Board) -> Milled:
+    """``card``'s cards milled from your library and from the opponents', and a
+    target player's mill aimed at your own, over a game on ``board``, per seen
+    copy (:class:`Milled`)."""
+    read = [(link, link_milled(card, link, board)) for link in card_mill_links(card)]
+    totals: dict[str, float] = {}
+    statuses: dict[str, str] = {}
+    for part in ("yours", "theirs", "aimed"):
+        sized = [(getattr(got, part), link) for link, got in read if getattr(got, part)]
+        totals[part] = sum_by_ability(sized, event_rate=board.event_rate)
+        statuses[part] = _worst(link_status(link, card, board) for _v, link in sized)
+    words = {word for _link, got in read for word in got.words}
+    left = [(got.word, link.side) for link, got in read if got.word]
+    return Milled(
+        yours=totals["yours"],
+        theirs=totals["theirs"],
+        aimed=totals["aimed"],
+        yours_status=statuses["yours"],
+        theirs_status=statuses["theirs"],
+        aimed_status=statuses["aimed"],
+        words=tuple(sorted(words)),
+        left=tuple(dict.fromkeys(left)),
+    )
+
+
+def link_value(card: dict, link: MillLink, board: Board) -> tuple[float, str]:
+    """One link's number for the coverage row, with its status: the larger of its
+    two parts (cards milled from your library, from the opponents'), never their
+    sum (the life and cost numbers' rule for a link's parts); 0 where unsized."""
+    got = link_milled(card, link, board)
+    value = max(got.yours, got.theirs)
+    return value, (link_status(link, card, board) if value else "")
+
+
+__all__ = [
+    "COUNTED_AMOUNT",
+    "COUNTED_ONCE",
+    "GRANTED",
+    "HALF_LIBRARY",
+    "OPPONENT_DECIDES",
+    "REPLACEMENT",
+    "TARGET_PLAYER",
+    "UNREAD_SIDE",
+    "WORDS",
+    "X_COUNT",
+    "LinkMilled",
+    "Milled",
+    "cards_milled",
+    "link_milled",
+    "link_status",
+    "link_value",
+    "link_words",
+    "zero_word",
+]

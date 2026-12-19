@@ -426,6 +426,7 @@ def test_each_family_declares_its_units():
         "untap steps an opposing permanent skipped",
         "opposing permanents made to enter tapped",
     )
+    assert units["mill"] == ("cards milled",)
 
 
 def test_a_protection_grant_reads_its_figures_by_part():
@@ -470,6 +471,7 @@ _SIZED = {
     "boosts": "Luminarch Aspirant",
     "protection": "Toski, Bearer of Secrets",
     "taps": "Dispatch",
+    "mill": "Glimpse the Unthinkable",
 }
 
 
