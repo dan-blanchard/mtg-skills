@@ -7,7 +7,10 @@ Runs the measurement script (which must take the scaffold's flags: ``--sets --ou
 by ``duck/twice_cmp.py``) and the merged outputs (``report.txt``, ``*.json``,
 ``SHA256SUMS``) byte for byte. ``*.stats.json`` (seconds, memory) are not compared. Exit 1
 if anything differs. The script runs with ``--python PATH`` or ``$MTG_SKILLS_MEASURE_PYTHON``
-(an interpreter that has the script's dependencies; never ``uv run <script>``). The temp folders are deleted afterwards.
+(an interpreter that has the script's dependencies; never ``uv run <script>``).
+``--script-arg=--part=a`` (repeatable; each value is split like a shell word list, so
+``--script-arg='--part a'`` works too) passes extra arguments to both runs, so each ``--part`` of a
+script is checked by one command. The temp folders are deleted afterwards.
 """
 
 from __future__ import annotations
@@ -45,6 +48,7 @@ def twice(
     scratch: Path,
     say: Callable[[str], object] = print,
     python: str | None = None,
+    script_args: list[str] | None = None,
 ) -> int:
     py = interpreter(python)
     scratch.mkdir(parents=True, exist_ok=True)
@@ -62,6 +66,7 @@ def twice(
                     memory,
                     "--out",
                     d,
+                    *(script_args or []),
                 ],
                 check=False,
             )

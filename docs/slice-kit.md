@@ -99,7 +99,7 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   scaffold a replay-data measurement starts from. `template` copies the runnable skeleton
   (the plain kill's rate by set, a test of the scaffold); `twice` runs a script twice and
   compares every output, with the interpreter you give by `--python PATH` or
-  `$MTG_SKILLS_MEASURE_PYTHON` (refused with a one-line message when neither is set; the kit's
+  `$MTG_SKILLS_MEASURE_PYTHON` and any extra script arguments by a repeatable `--script-arg=--part=a` (a value is split like shell words), so each `--part` of a script is checked by one command (refused with a one-line message when neither is set; the kit's
   own Python has no duckdb, and `uv run <script>` would build and cache one environment per
   script name, so name one shared environment, for example
   `~/mtg/tuner-work/cause-graph/tools/pyenv/.venv/bin/python` on the owner's machine); `compare` diffs two result JSONs; `lint-sql` points at picks that need

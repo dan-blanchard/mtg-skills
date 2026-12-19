@@ -1292,6 +1292,34 @@ def test_twice_calls_a_script_deterministic_or_not(tmp_path, capsys):
     assert not list((tmp_path / "scratch").iterdir())
 
 
+def test_twice_passes_script_arguments_so_each_part_is_checked(tmp_path):
+    from mtg_utils._slice_kit.measure import twice
+
+    toy = tmp_path / "toy.py"
+    toy.write_text(
+        "import argparse, pathlib\n"
+        "p = argparse.ArgumentParser(); p.add_argument('--sets'); p.add_argument('--memory'); p.add_argument('--out')\n"
+        "p.add_argument('--part', default='a')\n"
+        "a = p.parse_args(); out = pathlib.Path(a.out)\n"
+        "(out / 'report.txt').write_text(f'part {a.part}\\n')\n"
+        "raise SystemExit(0 if a.part != 'c' else 5)\n"
+    )
+    ran = lambda args: twice.twice(  # noqa: E731
+        str(toy),
+        "AAA",
+        "1GB",
+        tmp_path / "scratch",
+        python=sys.executable,
+        script_args=args,
+    )
+    assert ran(["--part", "b"]) == 0
+    assert ran(["--part", "c"]) == 2  # the argument reached the script: it failed
+    ns = slice_kit.parser().parse_args(
+        ["measure", "twice", "t.py", "--sets", "A", "--script-arg=--part=b"]
+    )
+    assert ns.script_arg == ["--part=b"]
+
+
 @needs_duckdb
 def test_twice_compares_parquets_with_columns_named_x_i_and_a_keyword(tmp_path, capsys):
     from mtg_utils._slice_kit.measure import twice

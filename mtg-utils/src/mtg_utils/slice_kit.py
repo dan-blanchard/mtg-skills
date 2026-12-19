@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import shlex
 import sys
 from pathlib import Path
 
@@ -301,6 +302,7 @@ def cmd_measure(a: argparse.Namespace) -> int:
             a.memory,
             _root(a) / "scratch" / "measure",
             python=a.python,
+            script_args=[w for v in a.script_arg for w in shlex.split(v)],
         )
     if a.what == "compare":
         compare_mod.compare(a.old, a.new, a.rtol, a.ignore)
@@ -512,6 +514,13 @@ def parser() -> argparse.ArgumentParser:
     q.add_argument(
         "--python",
         help="the interpreter that runs the script (else $MTG_SKILLS_MEASURE_PYTHON)",
+    )
+    q.add_argument(
+        "--script-arg",
+        action="append",
+        default=[],
+        help="an extra argument for both runs of the script, e.g. --script-arg=--part=a "
+        "(repeatable; a value is split like shell words)",
     )
     _common(q)
     q = ms.add_parser("compare")
