@@ -234,16 +234,14 @@ def test_a_keyword_phase_lists_twice_is_one_ability():
     assert len(names) == len(set(names))
 
 
-def test_cant_be_countered_is_a_protection_link_no_number_counts():
-    """Slice P0: "This spell can't be countered" (Toski's static, U4 before) is the
-    protection family's link, class Z with its word; the card stays uncovered."""
-    from mtg_utils._analysis.links import protection as pr
-
+def test_cant_be_countered_is_counted_by_the_protection_number():
+    """Slice p4-ward: "This spell can't be countered" (Toski's static) is the protection
+    family's link and its number counts it (the countered share): the unit is class A
+    with the protection family among its counting families."""
     ab = _abilities("Toski, Bearer of Secrets")
-    word = f"protection: {pr.CANT_BE_COUNTERED}"
-    assert [a.cls for a in ab if word in a.reasons] == [cv.Z]
     assert not any(a.sub.startswith("U4") for a in ab)
-    assert cv.card_class(ab) != "covered"
+    assert any(a.cls == cv.A and "protection" in a.families for a in ab)
+    assert not any(a.cls == cv.Z for a in ab)
 
 
 @pytest.mark.parametrize(
