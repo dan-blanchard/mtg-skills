@@ -39,8 +39,8 @@ changes on 16 cells a board (the bare "0" of a mana link that makes no net mana 
 | 702.41a | "Affinity is a static ability that functions while the spell with affinity is on the stack. “Affinity for [text]” means “This spell costs {1} less to ..." | read as the work order's section 2 lists it |
 | 702.189a | "Firebending is a triggered ability. “Firebending N” means “Whenever this creature attacks, add N {R}. Until end of combat, you don’t lose this mana ..." | read as the work order's section 2 lists it |
 | 716.2a | "“[Cost]: Level N — [Abilities]” means “[Cost]: This Class’s level becomes N. Activate only if this Class is level N-1 and only as a sorcery” and ..." | read as the work order's section 2 lists it |
-| 719.3a | "“To solve — [Condition]” means “At the beginning of your end step, if [condition] and this Case is not solved, this Case becomes solved.”" |
-| 722.3a | "Some spells and abilities cause a permanent with a prepare spell to become prepared or state that a permanent enters prepared. ..." | N14, "becomes prepared" | read as the work order's section 2 lists it |
+| 719.3a | "“To solve — [Condition]” means “At the beginning of your end step, if [condition] and this Case is not solved, this Case becomes solved.”" | read as the work order's section 2 lists it |
+| 722.3a | "Some spells and abilities cause a permanent with a prepare spell to become prepared or state that a permanent enters prepared. ..." | N14, "becomes prepared" (the owner's decision 85) |
 | 702.184a | "Station is an activated ability. “Station” means “Tap another untapped creature you control: Put a number of charge counters on this permanent equal ..." | read as the work order's section 2 lists it |
 | 702.171a | "Saddle is an activated ability. “Saddle N” means “Tap any number of other untapped creatures you control with total power N or greater: This ..." | read as the work order's section 2 lists it |
 | 702.114a | "Devoid is a characteristic-defining ability. “Devoid” means “This object is colorless.” This ability functions everywhere, even outside the game. See ..." | read as the work order's section 2 lists it |
@@ -139,6 +139,14 @@ keyword's own counter, never fuel (backlog: a test card for `RULED_COUNTERS`).
 5. NO_NET is 0 in mana that had a use; the colour fixing a filter or grant gives is plan value,
    not counted.
 6. Energy is the player's (CR 107.14): another card can spend what N10 files as fuel.
+7. THE WORD "its repeats are unread" (`boost_impact.REPEATS_UNREAD`) is on 65 played cards; four
+   of them are ONE-SHOTS that enter with a counter (Zack Fair, Dockworker Drone, Clamor Shaman,
+   Scholar of New Horizons): they lost a right zero answer and read not covered. An UNDERCOUNT,
+   found by the fix round's verification (the coordinator's G285); the slice that gives a
+   repeating counter trigger its rate separates them.
+8. A zero answer's "every effect of the unit is linked" check allows a search's own move of ANY
+   card, not only the found one; in play it reaches Crop Rotation and Elvish Reclaimer, both
+   true zeros (the same verification).
 
 ### Merged (DATE)
 

@@ -31,7 +31,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   no keyword as fuel (As Foretold); a choice inside a replacement with more (read ahead's
   `Choose`+`PutCounter`); a test card for `RULED_COUNTERS` with a reader. (5) From the
   review's round (G281): the flash ambush's life kept per attack arrival is unread (the quick
-  pass's queue); a repeating counter trigger needs a rate (47 cards, the `REPEATS_UNREAD` word);
+  pass's queue); a repeating counter trigger needs a rate (65 cards hold the `REPEATS_UNREAD` word; four of them, Zack Fair, Dockworker Drone, Clamor Shaman and Scholar of New Horizons, are one-shots that enter with a counter and must get their zero answer back; narrow the zero answer's search allowance to the found card; Gwenna's test passes without the every-effect-linked rule: pin a card that needs it);
   specialized faces' abilities have no rows (`Specialize` is open again); `_sorted_out` should
   require that the other family is the one that counts the text (a draw link beside the body
   family's unread body drops it).
