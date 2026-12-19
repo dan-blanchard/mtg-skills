@@ -565,7 +565,12 @@ def link_ability_boost(link: BoostLink, card: dict, board: Board) -> bi.Part:
             if unit.who == _SELF
             else ""
         )
-        return bi.Part(ABILITY, link.unit, link.ability, word=word or bi.NO_CROSSING)
+        fallback = (
+            bi.REPEATS_UNREAD
+            if bi.repeats_unread(link, card, board)
+            else bi.NO_CROSSING
+        )
+        return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
     return bi.Part(
         ABILITY,
         link.unit,
@@ -678,6 +683,7 @@ ALL_WORDS: tuple[str, ...] = (
     bi.NO_CREATURE,
     bi.UNREAD_BODY,
     bi.NO_CROSSING,
+    bi.REPEATS_UNREAD,
     bi.TOP_BAND,
     bi.REACH,
     bi.BEARER,

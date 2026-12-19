@@ -286,12 +286,12 @@ def test_a_flash_row_the_number_leaves_out_says_why(name, word):
     assert row.reasons == (f"{ac.AMBUSH}: {word}",)
 
 
-def test_a_flash_row_whose_kill_another_number_counts_is_a_zero_answer():
-    """The counted-kill word is one of the quick pass's zero answers (Q0): the row is
-    counted, with the zero sub and the word."""
-    (row,) = _flash_rows("Brazen Borrower // Petty Theft")
-    assert row.cls == ac.A
-    assert row.sub == f"{ac.ZERO}: {ac.AMBUSH}: {am.COUNTED_KILL}"
+def test_a_flash_row_whose_kill_another_number_counts_stays_z_with_its_word():
+    """M-F's row K keeps a life-kept part no number reads: not a zero answer (G281.1)."""
+    for name in ("Brazen Borrower // Petty Theft", "Orcish Bowmasters"):
+        (row,) = _flash_rows(name)
+        assert row.cls == ac.Z
+        assert row.reasons == (f"{ac.AMBUSH}: {am.COUNTED_KILL}",)
 
 
 def test_the_census_rules_keep_their_own_reading_of_flash():
@@ -340,8 +340,4 @@ def test_nothing_reads_the_number():
         if path.name != "ambush_impact.py"
         and "ambush_impact" in path.read_text(encoding="utf-8")
     )
-    # the coverage classes read this module's WORDS, never a figure (the quick pass's Q0)
-    assert readers == [
-        "_analysis/links/ability_classes.py",
-        "_analysis/links/families.py",
-    ]
+    assert readers == ["_analysis/links/families.py"]

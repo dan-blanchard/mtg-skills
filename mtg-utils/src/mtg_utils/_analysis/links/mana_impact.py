@@ -1527,8 +1527,12 @@ def tapped_entry_status(
     return _worse(price, untapped_status(key, board.name))
 
 
+#: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
+QUICK = "quick pass"
+
+
 def _worse(a: str, b: str) -> str:
-    """The worse of two statuses (stated, carried, measured; a rule's, which
-    adds none, last)."""
-    rank = ("stated", "carried", "measured")
+    """The worse of two statuses (quick pass, stated, carried, measured; a rule's,
+    which adds none, last)."""
+    rank = (QUICK, "stated", "carried", "measured")
     return min((a, b), key=lambda s: rank.index(s) if s in rank else 3)

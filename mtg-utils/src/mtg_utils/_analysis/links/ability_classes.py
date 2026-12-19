@@ -24,7 +24,6 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cost_impact as ci
@@ -445,6 +444,9 @@ MOVE_WRAPPERS = frozenset({"CreateDelayedTrigger", "PayCost"}) | GLUE
 #: own rule moves: CR 702.24a, cumulative upkeep's age counter; 702.32a, fading's
 #: fade counter
 KEYWORD_COUNTERS = frozenset({"PutCounter", "RemoveCounter"})
+#: A search's own tail: the put of what it found (a link on the search reads it)
+SEARCH = "SearchLibrary"
+SEARCH_TAIL = frozenset({"ChangeZone"})
 #: The keywords whose own rule moves a counter of theirs on the card, and that counter
 #: (CR 702.62a suspend: "exile it with N time counters on it", "remove a time counter
 #: from it"; 702.63a vanishing: "enters with N time counters", "remove a time
@@ -521,9 +523,14 @@ KEYWORD_NO_VALUE = {
 #: turning the daybound cards, a specialized face); N11 a Class's level (CR 716.2a)
 #: and a Case's solve (719.3a); N14 becoming prepared; N16 a bare choice.
 CHOOSE = "Choose"
+#: Day and night turning the card's own daybound / nightbound faces (CR 702.145a): N7
+#: only on a card that has such a face; on any other card (a bare "it becomes day") it
+#: turns every daybound card, and stays open. Specialize is NOT on the list (the
+#: specialized faces' abilities have no rows yet).
+SET_DAY_NIGHT = "SetDayNight"
+DAY_NIGHT_KEYWORDS = frozenset(norm(k) for k in ("Daybound", "Nightbound"))
 ONE_INSTRUCTION_NO_VALUE = {
-    "SetDayNight": "N7",
-    "Specialize": "N7",
+    SET_DAY_NIGHT: "N7",
     "SetClassLevel": "N11",
     "SolveCase": "N11",
     "BecomePrepared": "N14",
@@ -659,6 +666,8 @@ def _only_the_move(
     if effects is None:
         return True
     allowed = {lk["verb"] for lk in excused} | MOVE_WRAPPERS
+    if SEARCH in allowed:
+        allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:
         allowed |= KEYWORD_COUNTERS
     return set(effects) <= allowed
@@ -698,8 +707,13 @@ def _a_class(
     if not reading:
         return None
     reading = _sorted_out(reading, rules)
-    if rules.owner_list and all(_zero_answer(lk) for lk in reading):
-        # every link reads 0 as its number's own answer: counted (the Q0 batch)
+    if (
+        rules.owner_list
+        and all(_zero_answer(lk) for lk in reading)
+        and _only_the_move(links, effects, cr=cr, parked=parked)
+    ):
+        # every link reads 0 as its number's own answer and the unit's links (of any
+        # role) type every effect it has: counted (the Q0 batch)
         fams = ",".join(sorted({lk["family"] for lk in reading}))
         why = min(lk["why"] for lk in reading)
         return A, f"{ZERO}: {why}", fams, 0.0, STATED
@@ -845,11 +859,6 @@ def _ambush_keyword(card: dict, face: str, kw: str, rules: Rules) -> Ability | N
         return None
     if a["status"] != "unread" and a["value"] > 0:
         return Ability(face, -1, A, "A", A, AMBUSH, a["value"], a["status"], keyword=kw)
-    if rules.owner_list and a["word"] == am.COUNTED_KILL:
-        # M-F's row K: the ambush adds nothing beyond the kill another number counts
-        # (a zero answer, the quick pass's Q0)
-        sub = f"{ZERO}: {AMBUSH}: {a['word']}"
-        return Ability(face, -1, A, sub, A, AMBUSH, 0.0, STATED, keyword=kw)
     why = f"{AMBUSH}: {a['word'] or '0'}"
     sub = f"Z its number does not count it: {why}"
     return Ability(face, -1, Z, sub, sub, AMBUSH, 0.0, "", keyword=kw, reasons=(why,))
@@ -976,7 +985,11 @@ def _e_group(u: dict) -> str:
 
 
 def _no_value(
-    u: dict, rules: Rules, face_units: list[dict] | None = None
+    u: dict,
+    rules: Rules,
+    face_units: list[dict] | None = None,
+    *,
+    day_night: bool = False,
 ) -> tuple[str, str] | None:
     """(class, sub) of a unit on the no-value list or one that needs a reading, by
     structure (``face_units``: the card's units, for :func:`_fuel`)."""
@@ -1046,12 +1059,19 @@ def _no_value(
         return N, "N6 " + NO_VALUE["N6"]
     if self_static and u["statics"] == ["AddAllCreatureTypes"]:
         return U, "U3 " + NEEDS_READING["U3"]
-    key = _no_value_kind(u, eff, face_units or [], self_static=self_static)
+    key = _no_value_kind(
+        u, eff, face_units or [], self_static=self_static, day_night=day_night
+    )
     return (N, f"{key} {NO_VALUE[key]}") if key else None
 
 
 def _no_value_kind(
-    u: dict, eff: list[str], face_units: list[dict], *, self_static: bool
+    u: dict,
+    eff: list[str],
+    face_units: list[dict],
+    *,
+    self_static: bool,
+    day_night: bool = False,
 ) -> str:
     """The quick pass's no-value kinds read off a unit's structure (Q0; the owner's
     decisions 84 and 85 and the coordinator's kin, decision 88), or ``""``: the card
@@ -1071,12 +1091,15 @@ def _no_value_kind(
         and u["mode"] == "ChangesZone"
         and eff == ["PutAtLibraryPosition"]
         and "SelfRef" in u["deep"]
+        and not u.get("optional")
     ):
+        # (an OPTIONAL tuck is an upside after the card's stay: not this kind, G281.5)
         return "N1"
     if (
         len(set(eff)) == 1
         and eff[0] in ONE_INSTRUCTION_NO_VALUE
         and not (eff[0] == CHOOSE and u["origin"] == "replacement")
+        and (day_night or eff[0] != SET_DAY_NIGHT)
     ):
         # (a choice as it enters is N6's, bare or not: never N16)
         return ONE_INSTRUCTION_NO_VALUE[eff[0]]
@@ -1379,7 +1402,14 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
                 )
             )
             continue
-        nv = _no_value(u, rules, face_units)
+        nv = _no_value(
+            u,
+            rules,
+            face_units,
+            day_night=any(
+                norm(k["keyword"]) in DAY_NIGHT_KEYWORDS for k in card["keywords"]
+            ),
+        )
         if nv is not None:
             out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
             continue
@@ -1490,6 +1520,7 @@ def card_class(abilities: list[Ability]) -> str:
 
 def covered_input(abilities: list[Ability]) -> str:
     """A covered card's input: the WORST of its A abilities' (each the worst of the
-    sized links it rests on): stated, then unknown (a family that notes no per-link
-    input: the removal, mana and token numbers), then carried, then measured."""
+    sized links it rests on): quick pass, then stated, then unknown (a family that
+    notes no per-link input: the removal, mana and token numbers), then carried, then
+    measured."""
     return _worst(a.input for a in abilities if a.cls == A)

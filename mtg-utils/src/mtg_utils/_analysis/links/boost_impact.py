@@ -246,6 +246,11 @@ TOP_BAND = "a body in the top band: a counter gains it nothing more"
 REACH = "a reach body: one kind across sizes, a counter gains it nothing"
 NO_USE = "no use over a game"
 NO_CROSSING = "crosses no band: the band reading gains it nothing (a step)"
+#: a repeating trigger with no rate of its own, read as ONE use (``impact.held_back``):
+#: the one use crosses no band, and the repeats are unread. Not a zero answer.
+REPEATS_UNREAD = (
+    "a repeating trigger with no rate: one use crosses no band, the repeats unread"
+)
 SPENT = (
     "spends the counters it puts on itself (a cost or effect of its own removes"
     " them): their stay unread"
@@ -296,6 +301,7 @@ WORDS: tuple[str, ...] = (
     REACH,
     NO_USE,
     NO_CROSSING,
+    REPEATS_UNREAD,
     SPENT,
     CONDITIONAL_STATIC,
     LOWERS,
@@ -697,6 +703,13 @@ def _as_life(link: BoostLink) -> LifeLink:
     """``link`` as the shared use machinery reads a link: the record and use
     facts every family's link carries, by name."""
     return cast("LifeLink", link)
+
+
+def repeats_unread(link: BoostLink, card: dict, board: Board) -> bool:
+    """Whether the link repeats but is read as ONE use for want of a rate
+    (:func:`~mtg_utils._analysis.links.impact.held_back`)."""
+    read = cast("BoostLink", reading(_as_life(link), card, board))
+    return bool(read.repeatable and held_back(_as_life(read), board))
 
 
 def _profile(
@@ -1290,9 +1303,14 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     if kind in (ITSELF, ENTERS):
         marks.append(PAST_TOP)
     if not value:
-        word = NO_CROSSING if events else NO_USE
-        if not events and link.narrowed and _mostly_unread(link):
-            word = UNREAD_GROUP
+        if not events:
+            word = NO_USE
+            if link.narrowed and _mostly_unread(link):
+                word = UNREAD_GROUP
+        elif repeats_unread(link, card, board):
+            word = REPEATS_UNREAD
+        else:
+            word = NO_CROSSING
         return Part(kind, link.unit, link.ability, events=events, word=word)
     return Part(
         kind,

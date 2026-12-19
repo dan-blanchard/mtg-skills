@@ -92,8 +92,10 @@ def own_cast_rates_input() -> Mapping[str, Any]:
     return json.loads(raw)
 
 
+#: The quick pass's status (the owner's decisions 74 and 75): ranked weakest of all.
+QUICK = "quick pass"
 #: The statuses, weakest last.
-_ORDER: tuple[str, ...] = ("measured", "carried", "stated")
+_ORDER: tuple[str, ...] = ("measured", "carried", "stated", QUICK)
 
 #: Why a part is unsized.
 NO_OPPOSING_CASTS = "unsized: the opponents' casts of this kind are unmeasured"

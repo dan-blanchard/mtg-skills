@@ -16,6 +16,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import families
@@ -102,7 +103,15 @@ def test_the_readout_marks_a_quick_pass_reading():
 def test_no_reading_uses_the_quick_pass_yet():
     here = Path(ac.__file__).parent
     for path in sorted(here.glob("*.py")):
-        if path.name in ("families.py", "ability_classes.py"):
+        # (the four per-number status orders hold the constant, G281.6)
+        if path.name in (
+            "families.py",
+            "ability_classes.py",
+            "cost_impact.py",
+            "mana_impact.py",
+            "mana_use.py",
+            "noncreature_impact.py",
+        ):
             continue
         tree = ast.parse(path.read_text())
         strings = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)}
@@ -115,8 +124,7 @@ def test_no_reading_uses_the_quick_pass_yet():
 @pytest.mark.parametrize(
     ("name", "word", "card_class"),
     [
-        ("Gwenna, Eyes of Gaea", bi.NO_CROSSING, "covered"),
-        ("Kappa Cannoneer", bi.TOP_BAND, "partly"),
+        ("Blazing Rootwalla", bi.NO_CROSSING, "partly"),
         ("Crop Rotation", mu.SWAP, "covered"),
         ("Blasphemous Act", ci.OWN_ARRIVAL_CAST_TURN, "covered"),
         ("Splinter Twin", ac.OWN_TOKENS_CLEANED_UP, "covered"),
@@ -147,11 +155,11 @@ def test_a_mana_ability_with_no_net_mana_says_so():
         assert "0" not in whys
 
 
-def test_an_ambush_whose_kill_another_number_counts_is_a_zero_answer():
+def test_an_ambush_whose_kill_another_number_counts_is_not_a_zero_answer():
+    """G281.1: M-F's row K keeps a life-kept part no number reads: Z with its word."""
     (got,) = _keyword("Orcish Bowmasters", "Flash")
-    assert (got.cls, got.number, got.input) == (cv.A, 0.0, "stated")
-    assert got.sub.startswith(f"{ac.ZERO}: ambush: ")
-    assert cv.card_class(_abilities("Orcish Bowmasters")) == "covered"
+    assert got.cls == cv.Z
+    assert not got.sub.startswith(ac.ZERO)
 
 
 def test_a_zero_answer_beside_another_word_is_no_reason():
@@ -216,10 +224,18 @@ def test_a_type_removed_by_no_keyword_stays_open():
     assert _unit("Heliod, Sun-Crowned", "Heliod, Sun-Crowned", 2).cls == cv.E
 
 
-def test_its_own_death_putting_it_into_its_library_is_a_restriction_on_itself():
-    assert _unit("God-Eternal Rhonas", "God-Eternal Rhonas", 1).sub == _key("N1")
-    assert _unit("God-Eternal Rhonas", "God-Eternal Rhonas", 2).sub == _key("N1")
-    assert cv.card_class(_abilities("God-Eternal Bontu")) == "covered"
+@pytest.mark.parametrize("name", ["God-Eternal Bontu", "God-Eternal Rhonas"])
+def test_an_optional_tuck_of_itself_is_an_upside_not_a_restriction(name):
+    """G281.5: "you may put it third from the top" after the card's stay has ended is
+    an upside: its units stay open, the card not covered."""
+    units = [
+        a
+        for a in _abilities(name)
+        if a.face == name and a.unit >= 0 and not a.keyword and a.cls != cv.A
+    ]
+    assert units
+    assert all(not a.sub.startswith("N") for a in units)
+    assert cv.card_class(_abilities(name)) != "covered"
 
 
 @pytest.mark.parametrize(
@@ -234,6 +250,54 @@ def test_daybound_and_nightbound_are_the_card_turning(name):
     rows = [*_keyword(name, "Daybound"), *_keyword(name, "Nightbound")]
     assert len(rows) == 2
     assert {a.sub for a in rows} == {_key("N7")}
+
+
+def test_a_bare_day_night_change_on_a_card_with_no_such_face_stays_open():
+    """G281.5: The Celestus turns every daybound card, not its own face: open."""
+    got = [
+        a
+        for a in _abilities("The Celestus")
+        if a.unit >= 0 and not a.keyword and "SetDayNight" not in a.sub
+    ]
+    day = [a for a in _abilities("The Celestus") if a.sub.startswith("N7")]
+    assert not day
+    assert got
+
+
+def test_a_day_night_change_beside_a_daybound_face_is_the_card_turning():
+    """The unit shape of The Celestus's first ability, on a card that has daybound
+    faces (``day_night``): N7; without them, open."""
+    unit = {
+        "face": "f", "unit": 0, "origin": "ability", "kind": "Spell", "mode": "",
+        "effects": ["SetDayNight"],
+        "statics": [], "costs": [], "deep": ["SetDayNight"], "types": [],
+        "affected": "", "cr": "", "moves": [], "parked": [],
+    }  # fmt: skip
+    assert ac._no_value(unit, ac.DEFAULT, [unit], day_night=True) == (
+        cv.N,
+        _key("N7"),
+    )
+    assert ac._no_value(unit, ac.DEFAULT, [unit]) is None
+
+
+def test_a_mandatory_tuck_of_itself_is_the_card_s_own_end_and_an_optional_one_is_not():
+    """The unit shape of a dies-trigger that puts the card itself into its library:
+    its own end (N1) when mandatory; open when "you may" (the typed optional flag)."""
+    unit = {
+        "face": "f", "unit": 0, "origin": "trigger", "kind": "", "mode": "ChangesZone",
+        "effects": ["PutAtLibraryPosition"], "statics": [], "costs": [],
+        "deep": ["PutAtLibraryPosition", "SelfRef"], "types": [], "affected": "",
+        "cr": "", "moves": [], "parked": [], "optional": False,
+    }  # fmt: skip
+    assert ac._no_value(unit, ac.DEFAULT, [unit]) == (cv.N, _key("N1"))
+    assert ac._no_value({**unit, "optional": True}, ac.DEFAULT, [unit]) is None
+
+
+def test_specialize_is_not_on_the_no_value_list():
+    """G281.5: the specialized faces' abilities have no rows yet."""
+    ab = _abilities("Alora, Rogue Companion")
+    assert not [a for a in ab if a.sub.startswith("N7")]
+    assert _abilities("Lae'zel, Githyanki Warrior")[0].cls == cv.E
 
 
 @pytest.mark.parametrize("name", ["Storm Fleet Negotiator", "Spyglass Siren"])
@@ -278,7 +342,6 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Beseech the Mirror", "N2", "Bargain", "covered"),
         ("Make Disappear", "N2", "Casualty", "partly"),
         ("Spirit Water Revival", "N2", "Waterbend", "covered"),
-        ("Lae'zel, Githyanki Warrior", "N7", 0, "partly"),
     ],
 )
 def test_a_new_no_value_kind_is_in(name, key, where, card_class):
@@ -320,3 +383,110 @@ def test_a_near_miss_stays_open(name, face, unit, cls):
     assert got
     assert all(not a.sub.startswith("N") for a in got)
     assert any(a.cls == cls for a in got)
+
+
+# ── the review's fixes (G281) ────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "name", ["Hallowed Priest", "Soulherder", "Gwenna, Eyes of Gaea"]
+)
+def test_a_repeating_trigger_read_once_has_its_own_word_and_is_not_a_zero_answer(name):
+    """G281.2: the one use crosses no band and the repeats are unread: Z with the
+    repeats' word, never a zero answer."""
+    assert bi.REPEATS_UNREAD not in ac.ZERO_ANSWERS
+    got = [
+        a
+        for a in _abilities(name)
+        if a.cls == cv.Z and any(bi.REPEATS_UNREAD in r for r in a.reasons)
+    ]
+    assert got
+    assert not [a for a in _abilities(name) if a.sub.startswith(ac.ZERO)]
+
+
+def test_a_one_shot_that_crosses_no_band_is_still_a_zero_answer():
+    """A counter put once that crosses no band: the number's own 0."""
+    got = [
+        a
+        for a in _abilities("Blazing Rootwalla")
+        if a.sub == f"{ac.ZERO}: {bi.NO_CROSSING}"
+    ]
+    assert got
+
+
+@pytest.mark.parametrize(
+    "name", ["Gwenna, Eyes of Gaea", "Fin Fang Foom", "Kappa Cannoneer"]
+)
+def test_a_zero_answer_needs_every_effect_of_the_unit_typed_by_its_links(name):
+    """G281.3: Gwenna's untap, Kappa Cannoneer's grant: a unit typing an effect no link
+    types is not A-zero."""
+    assert not [a for a in _abilities(name) if a.sub.startswith(ac.ZERO)]
+
+
+def test_the_classes_read_only_the_numbers_words():
+    """G281.4: ``ability_classes`` reads UPPER_CASE names (and ``no_net``) of the
+    number modules it imports, never a number's function."""
+    tree = ast.parse(Path(ac.__file__).read_text(encoding="utf-8"))
+    aliases = {
+        a.asname: a.name
+        for n in ast.walk(tree)
+        if isinstance(n, ast.ImportFrom) and n.module == "mtg_utils._analysis.links"
+        for a in n.names
+        if a.asname
+    }
+    assert aliases
+    reads = {
+        (n.value.id, n.attr)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Attribute)
+        and isinstance(n.value, ast.Name)
+        and n.value.id in aliases
+    }
+    assert reads
+    bad = {r for r in reads if not r[1].isupper() and r != ("mu", "no_net")}
+    assert not bad
+
+
+def _listed(why: str, family: str) -> dict:
+    return {
+        "family": family, "side": None, "verb": "X", "role": "effect", "value": None,
+        "state": "unsized", "why": why, "once": "", "input": "",
+    }  # fmt: skip
+
+
+def test_two_links_listed_elsewhere_keep_both():
+    """The mutual-listing guard of ``_sorted_out``: a link listed elsewhere is dropped
+    only beside a link that is not itself listed elsewhere."""
+    rules = ac.DEFAULT
+    a = _listed(cn.PROTECTION, "counter")
+    b = _listed(bo.PROTECTION_WORD, "boost")
+    assert ac._sorted_out([a, b], rules) == [a, b]
+    other = _listed("a word of its own", "removal")
+    assert ac._sorted_out([a, b, other], rules) == [other]
+
+
+def test_every_status_order_agrees_with_the_rank():
+    """G281.6: the per-number status orders place QUICK worst, as ``families.RANK``."""
+    from mtg_utils._analysis.links import cost_impact, mana_impact, mana_use
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    ranked = sorted(families.RANK, key=families.RANK.get)
+    for lo, hi in [(a, b) for i, a in enumerate(ranked) for b in ranked[i + 1 :]]:
+        for pair in ((lo, hi), (hi, lo)):
+            assert mana_impact._worse(*pair) == hi
+            assert nc._worse(*pair) == hi
+            assert mana_use._worst(set(pair)) == hi
+            assert cost_impact._weakest(pair) == hi
+    for mod in (cost_impact, mana_impact, mana_use, nc):
+        assert mod.QUICK == families.QUICK
+
+
+def test_a_counter_with_a_rule_of_its_own_is_never_a_card_s_fuel():
+    """N10's near miss (the owner's decision 84): the unit shape of a card putting a
+    counter on itself that another unit reads is fuel only for a kind no rule gives
+    meaning to (a +1/+1 counter is a body's, CR 122.1a)."""
+    unit = {
+        "face": "f", "unit": 0, "effects": ["PutCounter"],
+        "deep": ["PutCounter", "SelfRef"], "counters": ["charge"],
+    }  # fmt: skip
+    reader = {"face": "f", "unit": 1, "deep": ["CountersOn"], "mode": "", "costs": []}
+    assert ac._fuel(unit, [unit, reader])
+    assert not ac._fuel({**unit, "counters": ["P1P1"]}, [unit, reader])

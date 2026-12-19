@@ -53,7 +53,8 @@ it built for a keyword, the rule number only; "" for none), "built" (the unit ha
 description: phase built it), "parked" ([name, description] of each ``Unimplemented``
 node), "conditions" (phase's ``unparsed_condition`` warnings placed on the unit: the
 warning's description holds the unit's own description, both phase's strings),
-"waits" ([event, whose] of ``deaths.unit_death_waits`` and ``unit_leave_waits``),
+"optional" (the trigger's "you may": phase's typed flag on the node), "waits" ([event,
+whose] of ``deaths.unit_death_waits`` and ``unit_leave_waits``),
 "links": [LINK, ...]}
 
 LINK = {"family", "side" (the removal number's side, else null), "verb", "role"
@@ -1700,6 +1701,7 @@ def unit_row(
         "built": not desc,
         "parked": unit_text.parked_clauses(unit),
         "conditions": 0,
+        "optional": bool(getattr(node, "optional", False)),
         "waits": [
             [w.event, w.whose]
             for w in (

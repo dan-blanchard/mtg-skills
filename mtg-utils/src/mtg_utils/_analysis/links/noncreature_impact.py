@@ -279,9 +279,12 @@ HELD_CREATURES = (
 )
 LAND_WORTH = "land: its worth in mana is a later decision (the design's A.2)"
 
+#: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
+QUICK = "quick pass"
 #: Status ranks: the worst input wins.
 _RANK: dict[str, int] = {
-    status: rank for rank, status in enumerate(("", "measured", "carried", "stated"))
+    status: rank
+    for rank, status in enumerate(("", "measured", "carried", "stated", QUICK))
 }
 
 #: The core types a link names -> the kinds it admits.

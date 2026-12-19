@@ -61,8 +61,10 @@ from mtg_utils._analysis.links.impact import Board, mana_use_input
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, card_land_costs
 from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
 
+#: The quick pass's status (the owner's decisions 74 and 75): ranked worst of all.
+QUICK = "quick pass"
 #: The statuses of an input, worst last.
-_RANK = ("measured", "carried", "stated")
+_RANK = ("measured", "carried", "stated", QUICK)
 STATED = "stated"
 
 # ── the words of a link the number reads at 0 (the design's sections 2 and 7) ──

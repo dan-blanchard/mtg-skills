@@ -96,7 +96,8 @@ def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events)
     assert part.kind == bi.GROUP
     assert _between(part.value, hand)
     assert _between(part.events, events)
-    assert bi.NO_CROSSING in got.words
+    # (a repeating trigger with no rate: the one use crosses no band, the repeats unread)
+    assert bi.REPEATS_UNREAD in got.words
 
 
 @pytest.mark.parametrize(
@@ -211,3 +212,12 @@ def test_nothing_reads_the_number():
         "_analysis/links/protection.py",
         "_analysis/links/protection_impact.py",
     ]
+
+
+def test_a_repeating_trigger_with_no_rate_says_its_repeats_are_unread():
+    """The one use crosses no band (value 0, as before); the word says the repeats
+    are unread, apart from a one-shot's own "crosses no band" (a one-shot's pin is
+    ``test_coverage_quick_pass``'s Blazing Rootwalla)."""
+    priest = bi.boosted(testkit.test_card("Hallowed Priest"), LIMITED)
+    assert [p.word for p in priest.parts if not p.value] == [bi.REPEATS_UNREAD]
+    assert not [p for p in priest.parts if p.value]
