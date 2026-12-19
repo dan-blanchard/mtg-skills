@@ -127,6 +127,11 @@ Shared machinery (each the ONE place):
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
+- Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N16, keyed by
+  structure in `_no_value` / `_no_value_kind`, by a family's word in `NO_VALUE_LINKS`, by a
+  keyword's name in `KEYWORD_NO_VALUE`), the zero answers and double listings (`ZERO_ANSWERS`,
+  `LISTED_ELSEWHERE`, `_sorted_out`), the counter keywords' own rule (`_keyword_rule`), the
+  status `QUICK` (`WORST`; `families.RANK`).
 ## 6. Tests
 - `from mtg_utils import testkit` (`SRC/testkit.py`): `test_card` :158, `test_card_ir` :298,
   `test_phase_records` :320, `test_signals` :336; data `tests/fixtures/card_snapshot.json`. A NEW

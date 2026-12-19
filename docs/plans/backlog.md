@@ -20,6 +20,16 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   reads it as unsized (EVENT_PLAYER). (6) "Repeat this process" (Grindstone, Sphinx's
   Tutelage, Grist) and "any number of target players" (Tinybones Joins Up) are read as one
   pass and one library: floors.
+- **Quick pass Q0's left-outs** (2026-12-19; ADR-0073's amendment "the quick pass: the status
+  and the no-value list's new kinds"). (1) The Z design's (f) rows: 109 reasons left unsized with
+  their words (`triage-z.tsv` kind f). (2) Statics and replacements no family reads stay
+  uncovered with "a static no family reads" (decision 82). (3) Flash on a noncreature card or
+  back face stays open (decision 78: 39 cards alone, 0.208%). (4) E rule 6 (keyword rows on a
+  back face or an unread body, Crew, */* statics, back-face Flash and Ward rows to their body's Z
+  word); the draws "put onto the battlefield" word (Green Sun's Zenith); the presence haste words;
+  a static adding a TYPE to itself (Awakened Skyclave, Phoenix Fleet Airship); time counters with
+  no keyword as fuel (As Foretold); a choice inside a replacement with more (read ahead's
+  `Choose`+`PutCounter`); a test card for `RULED_COUNTERS` with a reader.
 
 - **The tap events' follow-ups** (2026-12-18, the count of taps; ADR-0070's amendment "the count
   of taps"). (1) Control-change Auras (Tractor Beam, Kitnap): their `ChangeController` is read by

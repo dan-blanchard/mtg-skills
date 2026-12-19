@@ -19,6 +19,12 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   test's form (`slice-kit repin`).
 - **CENSUS**: what moved, family by family and board by board, between two trees or two dumps
   (`slice-kit census`).
+- **QUICK PASS**: a reading the coordinator chose for a kind with no measurement (the owner's
+  decisions 74, 75 and 88); its own status "quick pass", worse than stated, counted apart on the
+  coverage meter's own line.
+- **NO-VALUE LIST**: the owner's list of ability kinds the finish line excuses (class N,
+  `ability_classes.NO_VALUE`, N1 to N16); its sentence is CLAUDE.md's "Coverage is the finish
+  line's meter".
 - **SCORED SLICE**: a slice that changes what the tuner reads, so a scoring run is needed.
 - **DECLARATION**: the slice's small `slice.toml` outside the repo: its name, base, the
   families it moves, whether it is scored, its amendment and its token budgets.
