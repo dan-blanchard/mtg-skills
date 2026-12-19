@@ -98,20 +98,31 @@ def test_the_readout_marks_a_quick_pass_reading():
     assert "q quick pass" in vr.LEGEND[1]
 
 
-# invariant: no number reads the status yet (batch Q0 adds it unused; the next
-# batch relaxes this test as its readings take it)
-def test_no_reading_uses_the_quick_pass_yet():
+#: the modules that may name the status: the registry, the classes, the table and
+#: the numbers its rows read (batch Q1); a new reader joins this list in its slice
+QUICK_READERS = frozenset(
+    {
+        "families.py",
+        "ability_classes.py",
+        "quick_pass.py",
+        "boost_impact.py",
+        "ability_boost_impact.py",
+        "protection_impact.py",
+        "mana_use.py",
+        "cost_impact.py",
+        "mana_impact.py",
+        "noncreature_impact.py",
+    }
+)
+
+
+# invariant: only the table and the numbers its rows read take the status (batch Q0
+# added it unused; batch Q1 relaxed this pin to the table's readers)
+def test_only_the_quick_pass_tables_readers_use_the_status():
     here = Path(ac.__file__).parent
     for path in sorted(here.glob("*.py")):
         # (the four per-number status orders hold the constant, G281.6)
-        if path.name in (
-            "families.py",
-            "ability_classes.py",
-            "cost_impact.py",
-            "mana_impact.py",
-            "mana_use.py",
-            "noncreature_impact.py",
-        ):
+        if path.name in QUICK_READERS:
             continue
         tree = ast.parse(path.read_text())
         strings = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)}

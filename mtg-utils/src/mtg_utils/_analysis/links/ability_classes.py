@@ -30,6 +30,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER
 
@@ -610,7 +611,8 @@ CHOICE_ONLY = frozenset({"Choose", "Mandatory", "SelfRef", "Random"})
 
 #: The status of a reading the quick pass chose (the owner's decisions 74 and 75; G258:
 #: a fourth status, ranked worse than stated, counted apart and upgradable).
-QUICK = "quick pass"
+#: The quick pass's status (``quick_pass.QUICK``: one place).
+QUICK = qp.QUICK
 STATED = "stated"
 #: an input's rank, worst first: an ability's or card's input is its worst
 WORST = (QUICK, STATED, "unknown", "carried", "measured")

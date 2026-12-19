@@ -119,6 +119,7 @@ from typing import Any
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import protection as pr
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import uncounterable_impact as uk
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boost_impact import (
@@ -392,6 +393,8 @@ class _Grant:
     asked: float
     marks: tuple[str, ...]
     inputs: tuple[tuple[str, str], ...]
+    #: ward's tax on the opponents (INFO; the own body's reading alone holds one)
+    tax: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -439,11 +442,14 @@ def _static_of(link: ProtectionLink) -> ProtectionLink:
     return replace(link, unit=link.mirrors, mirrors="")
 
 
-def _paired(link: ProtectionLink, card: dict) -> BoostLink | None:
+def _paired(
+    link: ProtectionLink, card: dict, *, lifted: bool = False
+) -> BoostLink | None:
     """The card's boost static of the grant's unit that grants its keyword to a
     group or to the creature it is attached to (who it reaches, its side, its
-    narrowing: the boost link's facts)."""
-    return next(
+    narrowing: the boost link's facts); with ``lifted``, its condition lifted
+    (``quick_pass.lifted``)."""
+    b = next(
         (
             b
             for b in card_boost_links(card)
@@ -455,13 +461,15 @@ def _paired(link: ProtectionLink, card: dict) -> BoostLink | None:
         ),
         None,
     )
+    return qp.lifted(b) if lifted and b is not None else b
 
 
-def grant_word(link: ProtectionLink, card: dict) -> str:
+def grant_word(link: ProtectionLink, card: dict, *, lifted: bool = False) -> str:
     """Why the number reads a lasting grant to another creature at 0 (``""``:
-    sized: a group of yours, an Equipment's or an Aura's creature)."""
+    sized: a group of yours, an Equipment's or an Aura's creature); with
+    ``lifted``, its static's condition lifted (the quick pass's reading)."""
     if link.mirrors:
-        return grant_word(_static_of(link), card)
+        return grant_word(_static_of(link), card, lifted=lifted)
     if link.back_face:
         return BACK_FACE
     if link.verb in _WARDS:
@@ -476,7 +484,7 @@ def grant_word(link: ProtectionLink, card: dict) -> str:
         return CHOSEN_GRANT
     if stays_as(card) == _SPELL:
         return SPELL_GRANT
-    b = _paired(link, card)
+    b = _paired(link, card, lifted=lifted)
     if b is None:
         return bi.WHOM_UNREAD if link.protects == _ATTACHED_GRANT else NONCREATURE_GRANT
     if link.protects == _ATTACHED_GRANT:
@@ -781,10 +789,12 @@ def _equips_asked(
     )
 
 
-def _grant(links: Sequence[ProtectionLink], card: dict, board: Board) -> _Grant:
+def _grant(
+    links: Sequence[ProtectionLink], card: dict, board: Board, *, lifted: bool = False
+) -> _Grant:
     """One sized grant unit's :class:`_Grant` on ``board`` (the module's grant
-    formulas)."""
-    b = _paired(links[0], card)
+    formulas); with ``lifted``, its static's condition lifted (the quick pass)."""
+    b = _paired(links[0], card, lifted=lifted)
     if b is None:  # never: a sized grant has its static (:func:`grant_word`)
         return _Grant(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, (), ())
     noted: list[str] = []
@@ -900,6 +910,112 @@ def _sized(card: dict) -> tuple[ProtectionLink, ...]:
     )
 
 
+# ── the quick pass (decision 80: ``quick_pass``) ─────────────────────────────────
+
+
+def _granted(link: ProtectionLink) -> bool:
+    return pr.link_word(link) == pr.A_GRANT
+
+
+def _quick_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
+    """The quick-pass row that reads ``link``'s word (its condition admitted, and
+    its grant's static's too), ``None`` where none does."""
+    word = unsized_word(link, card)
+    if not word:
+        return None
+    b = _paired(_static_of(link) if link.mirrors else link, card)
+    return qp.row_for(qp.PROTECTION, word, link, *([b] if b is not None else []))
+
+
+def _lifted_part(link: ProtectionLink, card: dict, board: Board) -> Part:
+    """``link``'s reading with its condition lifted (its own static's for a grant):
+    its points alone, as :func:`link_protected` reads a sized link."""
+    granted = _granted(link)
+    word = grant_word(link, card, lifted=True) if granted else unsized_word(link, card)
+    if word:
+        return Part(link.unit, link.ability, link.verb, word=word)
+    if granted:
+        got = _grant(
+            _quick_units(card)[link.mirrors or link.unit], card, board, lifted=True
+        )
+        return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
+    got = _self_reading(card, board, (link,))
+    return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
+
+
+def _quick_read(link: ProtectionLink, card: dict, board: Board) -> Part | None:
+    """A quick-pass row's reading of ``link`` (``quick_pass.quick`` of its lifted
+    reading), ``None`` where no row reads it or the lifted link is still unsized."""
+    row = _quick_row(link, card)
+    if row is None:
+        return None
+    got = _lifted_part(qp.lifted(link), card, board)
+    return qp.quick(got, row) if got.value and not got.word else None
+
+
+def _quick_links(
+    card: dict,
+) -> tuple[tuple[ProtectionLink, Mapping[str, Any]], ...]:
+    """The card's links a quick-pass row reads, each lifted, with its row (an
+    equip's mirror counted on its static; a lifted link still unsized left out)."""
+    out = []
+    for link in pr.card_protection_links(card):
+        row = None if link.mirrors else _quick_row(link, card)
+        if row is None:
+            continue
+        lk = qp.lifted(link)
+        word = (
+            grant_word(lk, card, lifted=True)
+            if _granted(lk)
+            else unsized_word(lk, card)
+        )
+        if not word:
+            out.append((lk, row))
+    return tuple(out)
+
+
+def _quick_units(card: dict) -> dict[str, tuple[ProtectionLink, ...]]:
+    """The card's quick grants by unit, their conditions lifted."""
+    units: dict[str, list[ProtectionLink]] = {}
+    for link, _row in _quick_links(card):
+        if link.protects != "self":
+            units.setdefault(link.unit, []).append(link)
+    return {unit: tuple(links) for unit, links in units.items()}
+
+
+def _scaled(got: _Grant, row: Mapping[str, Any]) -> _Grant:
+    """``got`` as a quick-pass reading: its points and answers stopped times the
+    row's factor, the row's id among its inputs (``quick_pass.quick``)."""
+    f = qp.factor(row)
+    return replace(
+        got,
+        yours=got.yours * f,
+        split=got.split * f,
+        redirected=got.redirected * f,
+        stops=got.stops * f,
+        second=got.second * f,
+        tax=got.tax * f,
+        inputs=(*got.inputs, (str(row["id"]), qp.QUICK)),
+    )
+
+
+def _quick_grants(card: dict, board: Board) -> dict[str, _Grant]:
+    """The card's quick-pass readings as grant units, apart from the sized ones
+    (keyed ``quick pass|<unit>``): its lasting keywords on its own body together,
+    and each grant unit, their conditions lifted, times the row's factor."""
+    out: dict[str, _Grant] = {}
+    pairs = _quick_links(card)
+    own = [(link, row) for link, row in pairs if link.protects == "self"]
+    if own:
+        got = _self_reading(card, board, tuple(link for link, _row in own))
+        out[f"{qp.QUICK}|self"] = _scaled(got, own[0][1])
+    rows = {link.unit: row for link, row in pairs}
+    for unit, unit_links in _quick_units(card).items():
+        got = _grant(unit_links, card, board, lifted=True)
+        out[f"{qp.QUICK}|{unit}"] = _scaled(got, rows[unit])
+    return out
+
+
 def link_protected(
     link: ProtectionLink,
     card: dict,
@@ -908,8 +1024,11 @@ def link_protected(
 ) -> Part:
     """One link's :class:`Part` on ``board``: its points alone on the attributed
     shares (a grant: its unit's, an equip's mirror its static's; ``grants`` the
-    card's sized grant units where already read); 0 with its word where
-    unsized."""
+    card's sized grant units where already read); a quick-pass row's reading
+    where one reads its word (decision 80); 0 with its word where unsized."""
+    quick = _quick_read(link, card, board)
+    if quick is not None:
+        return quick
     word = unsized_word(link, card)
     if word:
         return Part(link.unit, link.ability, link.verb, word=word)
@@ -946,7 +1065,7 @@ def protected(card: dict, board: Board) -> Protected:
     links together, the split and redirected parts apart, the answers stopped
     beside, every link's :class:`Part`."""
     links = pr.card_protection_links(card)
-    grants = {
+    grants = _quick_grants(card, board) | {
         unit: _grant(unit_links, card, board)
         for unit, unit_links in _grant_units(card).items()
     }
@@ -964,7 +1083,9 @@ def protected(card: dict, board: Board) -> Protected:
         split=own.split + sum(g.split for g in grants.values()),
         redirected=own.redirected + sum(g.redirected for g in grants.values()),
         stops=own.stops + sum(g.stops for g in grants.values()),
-        status=STATED,
+        status=qp.QUICK
+        if any(s == qp.QUICK for g in grants.values() for _n, s in g.inputs)
+        else STATED,
         parts=parts,
         words=words,
         marks=tuple(
@@ -981,7 +1102,7 @@ def protected(card: dict, board: Board) -> Protected:
         kills=own.kills,
         life=own.life,
         damage=own.damage,
-        tax=own.tax,
+        tax=own.tax + sum(g.tax for g in grants.values()),
         uncountered=own.uncountered,
     )
 
@@ -1032,14 +1153,35 @@ def _protected_self(
     sized = _sized(card)
     if not sized:
         return Protected(0.0, 0.0, 0.0, 0.0, "", parts, words)
+    got = _self_reading(card, board, sized)
+    return Protected(
+        yours=got.yours,
+        split=got.split,
+        redirected=got.redirected,
+        stops=got.stops,
+        status=WARD_STATUS
+        if any(ward_drop(link) for link in sized)
+        else bp.board_status(board),
+        parts=parts,
+        words=words,
+        marks=got.marks,
+        inputs=got.inputs,
+        tax=got.tax,
+    )
+
+
+def _self_reading(card: dict, board: Board, links: Sequence[ProtectionLink]) -> _Grant:
+    """The card's own body's reading of ``links`` together (slice P1's formula):
+    its points on the attributed shares, the busy turns' split, the redirected
+    answer, the answers stopped, marks and inputs."""
     kind = str(bp.kind_of(card_body(card)))
     status = bp.board_status(board)
-    attributed = kept_stay(card, board, shares(sized, kind, _ATTRIBUTED))
-    split = kept_stay(card, board, shares(sized, kind, _SPLIT))
-    aimed = kept_stay(card, board, shares(sized, kind, _SPLIT, aimed=True))
+    attributed = kept_stay(card, board, shares(links, kind, _ATTRIBUTED))
+    split = kept_stay(card, board, shares(links, kind, _SPLIT))
+    aimed = kept_stay(card, board, shares(links, kind, _SPLIT, aimed=True))
     gain = _gain(card, board, attributed)
     marks = [GROSS, TOKEN_OUT, NEVER_STOPPED]
-    wards = [link for link in sized if ward_drop(link)]
+    wards = [link for link in links if ward_drop(link)]
     inputs = [
         (SHARES, status),
         (STAY, status),
@@ -1061,18 +1203,17 @@ def _protected_self(
         inputs.append((WARD_SHARE, WARD_STATUS))
         if board.name != "limited":
             marks.append(WARD_TARGETS)
-    if any(link.verb == "indestructible" for link in sized):
+    if any(link.verb == "indestructible" for link in links):
         marks.append(COMBAT_READ)
-    if any(link.verb == _SHROUD for link in sized):
+    if any(link.verb == _SHROUD for link in links):
         marks.append(SHROUD_COST)
-    return Protected(
+    return _Grant(
         yours=gain,
         split=_gain(card, board, split) - gain,
         redirected=_redirected(card, board, aimed),
         stops=attributed.stops,
-        status=WARD_STATUS if wards else status,
-        parts=parts,
-        words=words,
+        second=0.0,
+        asked=0.0,
         marks=tuple(dict.fromkeys(marks)),
         inputs=tuple(inputs),
         tax=tax,

@@ -216,13 +216,16 @@ def test_an_either_side_aura_is_read_on_yours_and_marked():
         ("Hexing Squelcher", pi.GRANTED_WARD),
         ("Sword of Fire and Ice", pi.QUALITY),
         ("Dog Umbra", pi.GRANT_NOT_READ),
-        ("Eater of Virtue", pi.CONDITIONAL_GRANT),
+        # lifted, a grant to noncreatures: the quick pass keeps the condition's word
+        ("Inspirit, Flagship Vessel", pi.CONDITIONAL_GRANT),
         ("Chance for Glory", pi.SPELL_GRANT),
         ("Sterling Grove", pi.NONCREATURE_GRANT),
         ("Avabruck Caretaker // Hollowhenge Huntmaster", pi.BACK_FACE),
         ("Kid Loki", bi.NO_CELL),
     ],
 )
+# invariant: every case stands on the base; batch Q1 (the quick pass) moved its
+# conditional case to a condition it keeps unread
 def test_a_grant_the_number_does_not_size_reads_nothing_with_its_word(
     name, word, board
 ):

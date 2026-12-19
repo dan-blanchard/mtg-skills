@@ -123,6 +123,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
     ATTACHED,
@@ -1169,7 +1170,7 @@ def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
         link.unit,
         link.ability,
         value=sum(p.value for p in sized),
-        status=STATED,
+        status=qp.QUICK if any(p.status == qp.QUICK for p in sized) else STATED,
         inputs=tuple(dict.fromkeys(inputs)),
         marks=tuple(dict.fromkeys([*marks, *([EQUIP_ASKED] if asked else [])])),
         asked=asked,
@@ -1255,7 +1256,11 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     kind = _kind_of_link(link, card)
     word = unsized_word(link, card)
     if word:
-        return Part(kind, link.unit, link.ability, word=word)
+        # a quick-pass row's reading (``quick_pass``: decision 80), else the word
+        got = qp.reread(qp.BOOST, word, link, lambda lk: link_boosted(lk, card, board))
+        return (
+            got if got is not None else Part(kind, link.unit, link.ability, word=word)
+        )
     if kind in (AURA, EQUIPMENT) and link.verb == _ATTACH_VERB:
         return _mirror(link, card, board, kind)
     noted: list[str] = []
@@ -1324,6 +1329,12 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     )
 
 
+def status_of(parts: tuple[Part, ...]) -> str:
+    """The card's status: quick pass where a sized part is (its worst input), else
+    stated."""
+    return qp.QUICK if any(p.value and p.status == qp.QUICK for p in parts) else STATED
+
+
 def counter_links(card: dict) -> tuple[BoostLink, ...]:
     """EVERY boost link of the card, not only its counter links (the name says
     less than it does): the number counts every one (``links.boosts``), each a
@@ -1357,7 +1368,7 @@ def boosted(card: dict, board: Board) -> Boosted:
         parts=parts,
         events=sum(p.events for p in parts if p.value),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=STATED if sized else "",
+        status=status_of(parts) if sized else "",
         asked=min((p.asked for p in parts if p.asked), default=0.0),
     )
 
@@ -1380,6 +1391,7 @@ __all__ = [
     "grown_body",
     "link_boosted",
     "pick_reach",
+    "status_of",
     "stock_gain",
     "unsized_word",
 ]

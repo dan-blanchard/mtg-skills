@@ -175,13 +175,16 @@ def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, ant
         ("Fervor", bi.HASTE_GRANT),
         ("Sublime Archangel", bi.NO_COLUMN),
         ("Coat of Arms", bi.COUNTED_WORD),
-        ("Beastmaster Ascension", bi.CONDITIONAL_STATIC),
+        # a condition the quick pass leaves unread (its lifted group has no cell)
+        ("At Knifepoint", bi.CONDITIONAL_STATIC),
         ("Heraldic Banner", bi.NO_CELL),
         ("Sentinel Sliver", bi.THIN),
         ("Virulent Plague", bi.LOWERS),
     ],
 )
 @pytest.mark.parametrize("board", [LIMITED, COMMANDER])
+# invariant: every case stands on the base; batch Q1 (the quick pass) moved its
+# conditional case to a condition it keeps unread
 def test_a_static_group_link_the_number_does_not_size_reads_nothing_with_its_word(
     name, word, board
 ):

@@ -176,7 +176,8 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
         # Emrakul's quality left this list in slice P4: its "can't be countered"
         # is read
         ("White Knight", pi.QUALITY),
-        ("Paradise Druid", pi.CONDITIONAL),
+        # lifted, a noncreature's stay: the quick pass keeps the condition's word
+        ("Gideon Blackblade", pi.CONDITIONAL),
         ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),
         ("Monica Rambeau // Photon, Living Light", pi.BACK_FACE),
         ("The One Ring", pi.NONCREATURE),
@@ -185,6 +186,8 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
 )
 # invariant: a body's own unsized links read 0 with their words as in slice P1 (the
 # grants' words are ``test_links_protection_grants.py``'s)
+# invariant: every case stands on the base; batch Q1 (the quick pass) moved its
+# conditional case to a condition it keeps unread
 def test_a_link_the_number_does_not_size_reads_nothing_with_its_word(name, word, board):
     got = pi.protected(test_card(name), board)
     assert got.yours == got.split == got.redirected == got.stops == 0

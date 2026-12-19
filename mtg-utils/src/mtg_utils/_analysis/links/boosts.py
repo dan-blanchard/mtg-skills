@@ -308,6 +308,9 @@ class BoostLink:
     moves: str = ""
     #: A static's condition, or a wrapper's ("as long as", an intervening if).
     conditional: bool = False
+    #: That condition's signature (``terms.condition_leaf``: ``Not(SourceIsTapped)``),
+    #: ``""`` with none: what the quick pass reads of its kind (``quick_pass.admits``).
+    condition: str = ""
     #: The mana an activated ability's cost asks each use (an equip's).
     mana_in: int = 0
     #: A clause phase left unparsed (a recovered node): no other fact is read.
@@ -718,6 +721,11 @@ def _static_links(
         power, toughness, how, x_signs = _pt_of_mods(mods)
         keywords = _keywords_of_mods(mods)
         conditional = getattr(sdef, "condition", None) not in (None, MISSING)
+        condition = (
+            terms.condition_leaf(getattr(sdef, "condition", None))
+            if conditional
+            else ""
+        )
         affected = getattr(sdef, "affected", None)
         for mod in mods:
             if tag_of(mod) in ABILITY_GRANT_MOD_TAGS and _has_mana(mod):
@@ -743,6 +751,7 @@ def _static_links(
                         keywords=keywords,
                         held=held,
                         conditional=conditional,
+                        condition=condition,
                         **whom,
                     )
                 )
@@ -910,6 +919,7 @@ def _placement_link(
             held=COUNTER,
             enters_with=enters,
             conditional=_conditional(unit, node),
+            condition=_condition(unit, node),
             **whom,
             **_record_facts(tree, node),
         )
@@ -942,6 +952,18 @@ def _conditional(unit: AbilityUnit, node: object) -> bool:
     return effect_wrapper_field(unit.node, node, "condition") is not None or getattr(
         unit.node, "condition", None
     ) not in (None, MISSING)
+
+
+def _condition(unit: AbilityUnit, node: object) -> str:
+    """The signature (``terms.condition_leaf``) of the condition
+    :func:`_conditional` finds, the wrapper's first; ``""`` with none."""
+    for cond in (
+        effect_wrapper_field(unit.node, node, "condition"),
+        getattr(unit.node, "condition", None),
+    ):
+        if cond is not None and cond is not MISSING:
+            return terms.condition_leaf(cond)
+    return ""
 
 
 def _pump_link(
@@ -979,6 +1001,7 @@ def _pump_link(
             held=_held_of(unit, node, duration, perpetual=c.perpetual, timed=True),
             duration=duration,
             conditional=_conditional(unit, node),
+            condition=_condition(unit, node),
             **whom,
         )
     )
@@ -1030,6 +1053,7 @@ def _generic_links(
                 held=_held_of(unit, node, duration),
                 duration=duration,
                 conditional=_conditional(unit, node),
+                condition=_condition(unit, node),
                 **whom,
             )
         )
@@ -1147,6 +1171,7 @@ def _double_link(
             held=held,
             duration=duration,
             conditional=_conditional(unit, node),
+            condition=_condition(unit, node),
             **whom,
         )
     )

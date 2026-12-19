@@ -57,6 +57,7 @@ from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import mana_impact as mi
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import Board, mana_use_input
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, card_land_costs
 from mtg_utils._card_ir.crosswalk.reads import SPEND_ABILITY, SPEND_SPELL
@@ -629,10 +630,20 @@ def link_used(
     link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None = None
 ) -> tuple[float, str]:
     """One link's mana that had a use on ``board`` and its word (``""`` where it is
-    read). ``note`` takes each input's status (the coverage row's)."""
+    read). ``note`` takes each input's status (the coverage row's). A word a
+    quick-pass row reads (``quick_pass``: decision 80) reads the lifted link's mana
+    times the row's factor, its status quick pass."""
     word = card_link_word(link, card)
     if word:
-        return 0.0, word
+        row = qp.row_for(qp.MANA, word, link)
+        if row is None:
+            return 0.0, word
+        got, why = link_used(qp.lifted(link), card, board, note)
+        if not got:
+            return 0.0, word
+        if note is not None:
+            note(qp.QUICK)
+        return got * qp.factor(row), why
     if any(one.kind == "instead" for one in link.branch):
         left = [other for other in mi.counted_links(card) if link_word(other)]
         (link,) = _plain_in_full([link], left)
@@ -687,9 +698,14 @@ def mana_with_a_use(
         links = []
     read: list[ManaLink] = []
     unsized: list[ManaLink] = []
+    quick = 0.0
     for link in links:
         word = link_word(link)
-        if word:
+        got = link_used(link, card, board)[0] if word else 0.0
+        if got:
+            # a quick-pass row's reading (decision 80), apart from the joint reading
+            quick += got
+        elif word:
             left.append((word, link.verb))
             unsized.append(link)
         else:
@@ -714,7 +730,7 @@ def mana_with_a_use(
         return cast("_Shares", shares_for(spend(link).kinds, ritual=False)).held
 
     shares = cast("_Shares", shares_for((), ritual=False))
-    yours = 0.0
+    yours = total = 0.0
     if read:
         _scored, total = mi.links_combined(
             read,
@@ -727,6 +743,11 @@ def mana_with_a_use(
             board,
         )
         yours = max(0.0, total)
+    if quick:
+        # floored with the joint reading, as a read link's negative mana is
+        yours = max(0.0, total + quick)
+        if yours:
+            statuses.add(qp.QUICK)
     if yours:
         tables = [one for one in made_shares.values() if isinstance(one, _Shares)]
         rituals = [

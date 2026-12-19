@@ -61,6 +61,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.boost_impact import (
@@ -256,10 +257,23 @@ def ability_link(link: BoostLink, card: dict) -> bool:
     return tr.one_turn(link) and tr.trick_row(link, card)[1] == tr.NOT_A_SPELL
 
 
-def _held(card: dict, link: BoostLink) -> tuple[BoostLink, ...]:
-    """The one-turn links of the link's ability unit (one use delivers them all)."""
-    return tuple(
+def _held(
+    card: dict, link: BoostLink, *, lifted: bool = False
+) -> tuple[BoostLink, ...]:
+    """The one-turn links of the link's ability unit (one use delivers them all),
+    each with its condition lifted where ``lifted`` (:func:`_lift`)."""
+    held = tuple(
         lk for lk in card_boost_links(card) if lk.unit == link.unit and tr.one_turn(lk)
+    )
+    return tuple(_lift(lk) for lk in held) if lifted else held
+
+
+def _lift(link: BoostLink) -> BoostLink:
+    """``link`` with its condition lifted for the quick pass (``quick_pass.lifted``)
+    and its trigger's condition gates dropped (:data:`_CONDITION_GATES`)."""
+    return replace(
+        qp.lifted(link),
+        gates=tuple(g for g in link.gates if g not in _CONDITION_GATES),
     )
 
 
@@ -396,9 +410,12 @@ def _reach_word(unit: BoostLink, card: dict) -> str:
     return ""
 
 
-def ability_word(link: BoostLink, card: dict) -> str:
-    """Why a one-turn ability link reads 0, ``""`` where the number sizes it."""
-    held = _held(card, link)
+def ability_word(link: BoostLink, card: dict, *, lifted: bool = False) -> str:
+    """Why a one-turn ability link reads 0, ``""`` where the number sizes it; with
+    ``lifted``, its unit's condition lifted (the quick pass's reading)."""
+    if lifted:
+        link = _lift(link)
+    held = _held(card, link, lifted=lifted)
     word = _out_word(link, card, held)
     if word:
         return word
@@ -505,15 +522,36 @@ def _arrival_shares(
     return _shares({"k": k, "mean_k_4plus": side["mean_k_4plus"]})
 
 
-def link_ability_boost(link: BoostLink, card: dict, board: Board) -> bi.Part:
+def link_ability_boost(
+    link: BoostLink, card: dict, board: Board, *, lifted: bool = False
+) -> bi.Part:
     """One one-turn ability link's :class:`boost_impact.Part` on ``board``: its
     unit's worth (each link of the unit reads it; the card counts the unit once),
-    0 with its word where unsized (:func:`ability_word`)."""
-    word = ability_word(link, card)
+    0 with its word where unsized (:func:`ability_word`), a quick-pass row's
+    reading where one reads the word (``quick_pass``: decision 80); ``lifted``
+    reads the unit with its condition lifted."""
+    word = ability_word(link, card, lifted=lifted)
     if word:
-        return bi.Part(ABILITY, link.unit, link.ability, word=word)
+        got = (
+            None
+            if lifted
+            else qp.reread(
+                qp.BOOST,
+                word,
+                link,
+                lambda lk: link_ability_boost(lk, card, board, lifted=True),
+                *_held(card, link),
+            )
+        )
+        return (
+            got
+            if got is not None
+            else bi.Part(ABILITY, link.unit, link.ability, word=word)
+        )
+    if lifted:
+        link = _lift(link)
     data = ability_boost_rates()
-    live = tuple(lk for lk in _held(card, link) if not lk.conditional)
+    live = tuple(lk for lk in _held(card, link, lifted=lifted) if not lk.conditional)
     unit = _unit_link(link, live)
     key = _cell(link, live)[0]
     cell = data["rows"][key]
@@ -663,7 +701,7 @@ def ability_boosts(card: dict, board: Board) -> AbilityBoosts:
         yours=sum_by_ability(sized) if sized else 0.0,
         parts=parts,
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=STATED if sized else "",
+        status=bi.status_of(tuple(p for p, _lk in once.values())) if sized else "",
         asked=sum(p.asked for p, _lk in once.values()),
     )
 
