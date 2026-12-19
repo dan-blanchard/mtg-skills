@@ -413,13 +413,15 @@ def test_each_family_declares_its_units():
         "your creatures kept",
         "life points",
     )
-    assert units["protection"] == (
+    # ward's tax (slice P5), then every unit a kept part can be in (slice P4)
+    assert units["protection"][:7] == (
         "answers stopped",
         "points of win chance",
         "mana that had a use",
         "your creatures kept",
         "creatures removed",
         "life points",
+        "mana saved (from your side)",
     )
     assert units["taps"] == (
         "opposing permanents tapped",
@@ -447,8 +449,16 @@ def test_an_indestructible_creature_reads_its_kept_stay_by_part():
     (stated), the answers stopped in their own unit."""
     for board, status in ((LIMITED, "measured"), (COMMANDER, "carried")):
         parts = _parts(_family(_read("Toski, Bearer of Secrets", board), "protection"))
-        assert set(parts) == {"yours", "split", "redirected", "answers stopped"}
-        assert 2.3107 * 0.99 < parts["yours"].value < 2.3107 * 1.01
+        # its "can't be countered" (slice P4): its kept points in "yours" (2.3107 +
+        # 0.0667), its card draw's kept part beside in cards
+        assert set(parts) == {
+            "yours",
+            "split",
+            "redirected",
+            "answers stopped",
+            "kept from a counter: draw: yours",
+        }
+        assert 2.3774 * 0.99 < parts["yours"].value < 2.3774 * 1.01
         assert parts["yours"].status == parts["answers stopped"].status == status
         assert parts["split"].status == parts["redirected"].status == "stated"
         assert parts["redirected"].value < 0

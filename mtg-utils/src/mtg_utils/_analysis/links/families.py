@@ -109,6 +109,7 @@ from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import trick_impact as tr
+from mtg_utils._analysis.links import uncounterable_impact as uk
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
 from mtg_utils._analysis.links.countering import CounteringLink
@@ -270,6 +271,17 @@ LOWER_END_INFO = "INFO: lower end, one opponent a round; never added, never coun
 #: and token numbers: the backlog's "says for each input whether it is measured,
 #: carried or stated").
 UNRECORDED = "unrecorded"
+
+#: The protection family's own units, first (slices P1 to P3a, P5's ward tax).
+PROTECTION_UNITS: tuple[str, ...] = (
+    ANSWERS_STOPPED,
+    WIN_POINTS,
+    MANA_WITH_A_USE,
+    CREATURES_KEPT,
+    CREATURES_REMOVED,
+    LIFE_POINTS,
+    MANA_SAVED,
+)
 
 
 @dataclass(frozen=True)
@@ -877,8 +889,16 @@ def _protection_read(
     never added (decision 40), two INFO figures of the grants (slice P2): the
     second order (stated, an upper end) and an Equipment's equips' mana that had a
     use, spent (negative), where the boost number prices none; and a one-shot save's
-    four events (slice P3a, ``save_impact``), each in its own unit, never added."""
+    four events (slice P3a, ``save_impact``), each in its own unit, never added;
+    ward's tax on the opponents (slice P5, INFO, mana saved); "can't be countered"
+    (slice P4): each kept part outside points in its own unit, INFO, never added
+    (its points are in "yours")."""
     got = pi.protected(card, board)
+    kept = tuple(
+        Figure(f"kept from a counter: {name}", value, unit, status, (uk.KEPT_INFO,))
+        for name, value, unit, status in got.uncountered
+        if unit != WIN_POINTS
+    )
     return (
         Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
         Figure("split", got.split, WIN_POINTS, pi.STATED, (pi.SPLIT_INFO,)),
@@ -934,6 +954,14 @@ def _protection_read(
             pi.STATED if got.damage else None,
             (SAVE_INFO,),
         ),
+        Figure(
+            "ward's tax on them",
+            got.tax,
+            MANA_SAVED,
+            pi.STATED if got.tax else None,
+            (pi.WARD_TAX_INFO,),
+        ),
+        *kept,
     )
 
 
@@ -1302,13 +1330,11 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "protection",
+        # "can't be countered" keeps a part of each of the card's own numbers in
+        # its own unit (slice P4): every unit after ward's tax (slice P5)
         units=(
-            ANSWERS_STOPPED,
-            WIN_POINTS,
-            MANA_WITH_A_USE,
-            CREATURES_KEPT,
-            CREATURES_REMOVED,
-            LIFE_POINTS,
+            *PROTECTION_UNITS,
+            *(u for u in UNITS if u not in PROTECTION_UNITS),
         ),
         built=lambda card, _side: pr.card_protection_links(card),
         # every link is counted (slices P1, P2): a lasting protective keyword on

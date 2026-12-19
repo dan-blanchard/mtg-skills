@@ -1,0 +1,138 @@
+{
+ "casts": {
+  "creature": {
+   "0-2": 38080317,
+   "3-4": 37945528,
+   "5+": 13581085
+  },
+  "instant or sorcery": {
+   "0-2": 24136045,
+   "3-4": 14120702,
+   "5+": 3528553
+  },
+  "other": {
+   "0-2": 9187272,
+   "3-4": 7877906,
+   "5+": 1621572
+  }
+ },
+ "meta": {
+  "bands": [
+   "0-2",
+   "3-4",
+   "5+"
+  ],
+  "boards": {
+   "brawl": "carried (decision 86)",
+   "commander": "carried (decision 86); three opponents' reading about x1.3 (check-plan-countered-share.md section F), printed, never read",
+   "limited": "measured (creature, other); inferred (instant or sorcery)"
+  },
+  "mana_value": "the printed one (tab_mv; X counts 0, a cost reduction is ignored)",
+  "number_base": "gain = number x p_c (each number read as arriving)",
+  "other_parts_INFO": "the busy turns', the permanents' counters' and the hidden flash parts: written here, never read (each its own part in the run)",
+  "population": "17Lands replays, 24 sets, your spells cast on your own turn plus inferred and hidden flash casts; OUT of the denominators: tokens and the 57 'can't be countered' cards (p_c is what OTHER spells of their kind and cost suffer)",
+  "sets": [
+   "FDN",
+   "BLB",
+   "DFT",
+   "DSK",
+   "FIN",
+   "TDM",
+   "MH3",
+   "MSH",
+   "DMU",
+   "MKM",
+   "OTJ",
+   "SNC",
+   "PIO",
+   "SIR",
+   "EOE",
+   "HOB",
+   "KTK",
+   "LCI",
+   "LTR",
+   "MOM",
+   "SOS",
+   "TLA",
+   "TMT",
+   "WOE"
+  ],
+  "sources": [
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/countered-share/run/out/countered_share.json",
+    "sha256": "9394fb0efda315f65b92966a185461f17586f43746e5a4ea3840cc067bd07c18"
+   },
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/countered-share/run/out/report.txt",
+    "sha256": "de8f5fadedb240f10ddc9006d86bb63284f36d3d2421c2e9bd4f07b4c799485a"
+   },
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/p4-ward/plan/countered_share_inputs.py",
+    "sha256": "ee0770b44fc9e251c4aa14a3c85e17f99cd29dc8d6939df155cfb7983451c206"
+   }
+  ],
+  "unit": "ONE SPELL OF YOURS CAST (a listed cast, an inferred flash cast, or a hidden flash exit): p_c = the share of the user's spells of that kind and printed mana value band an opposing counter stopped, over ALL casts",
+  "what": "p_c: the share of YOUR spells of a kind and printed mana-value band that an opposing counter stopped, net of the matched quiet control, over all casts (the run's main part: measured on permanent spells, inferred on instants and sorceries); never 'the share that never resolve'",
+  "written_by": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/p4-ward/plan/countered_share_inputs.py"
+ },
+ "other_parts_INFO": {
+  "inferred_hidden_flash": {
+   "creature": {
+    "0-2": 0.0001581094230778476,
+    "3-4": 0.00028315567357717174,
+    "5+": 0.0001552067872179414
+   },
+   "other": {
+    "0-2": 0.00012406924441738396,
+    "3-4": 0.00013149774587156842,
+    "5+": 5.593735987730547e-05
+   }
+  },
+  "measured_busy": {
+   "creature": {
+    "0-2": 0.00025982663618065644,
+    "3-4": 0.0006179272876421204,
+    "5+": 0.0009608184443014149
+   },
+   "other": {
+    "0-2": 0.00011619024695288067,
+    "3-4": 0.0002693272961171857,
+    "5+": 0.000504774582316052
+   }
+  },
+  "measured_permanent": {
+   "creature": {
+    "0-2": 0.00011239364905493079,
+    "3-4": 0.00033535305963018234,
+    "5+": 0.00048552401971208795
+   },
+   "other": {
+    "0-2": 0.00014544081303336127,
+    "3-4": 0.00040809889105314964,
+    "5+": 0.0004958099481551168
+   }
+  }
+ },
+ "p_c": {
+  "creature": {
+   "0-2": 0.006101391011509797,
+   "3-4": 0.01238123542639411,
+   "5+": 0.01506833847946463
+  },
+  "instant or sorcery": {
+   "0-2": 0.002493017566824253,
+   "3-4": 0.005040582882215432,
+   "5+": 0.008349612930348468
+  },
+  "other": {
+   "0-2": 0.0032503684288238874,
+   "3-4": 0.0069337064236088064,
+   "5+": 0.010407070234460457
+  }
+ },
+ "status": {
+  "creature": "measured",
+  "instant or sorcery": "inferred",
+  "other": "measured"
+ }
+}

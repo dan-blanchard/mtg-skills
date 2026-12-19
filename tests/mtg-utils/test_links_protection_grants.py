@@ -213,7 +213,7 @@ def test_an_either_side_aura_is_read_on_yours_and_marked():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Hexing Squelcher", pi.WARD),
+        ("Hexing Squelcher", pi.GRANTED_WARD),
         ("Sword of Fire and Ice", pi.QUALITY),
         ("Dog Umbra", pi.GRANT_NOT_READ),
         ("Eater of Virtue", pi.CONDITIONAL_GRANT),
@@ -282,7 +282,8 @@ def test_the_boost_family_reads_the_boots_as_before():
 # invariant: a body's own keyword (slice P1) reads as before
 @pytest.mark.parametrize(
     ("name", "hand"),
-    [("Toski, Bearer of Secrets", 2.3107), ("Carnage Tyrant", 1.8504)],
+    # with "can't be countered" (slice P4) added: 2.3107 + 0.0667, 1.8504 + 0.1377
+    [("Toski, Bearer of Secrets", 2.3774), ("Carnage Tyrant", 1.9881)],
 )
 def test_a_bodys_own_keyword_reads_as_before(name, hand):
     got = pi.protected(test_card(name), LIMITED)
@@ -298,14 +299,17 @@ def test_the_registry_reads_the_grants_two_info_figures():
     stated; a card with no grant holds neither."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
     # the one-shot saves' events (slice P3a) beside
-    assert fam.units == (
+    # ward's tax (slice P5), then every unit a kept part can be in (slice P4)
+    assert fam.units[:7] == (
         fm.ANSWERS_STOPPED,
         fm.WIN_POINTS,
         fm.MANA_WITH_A_USE,
         fm.CREATURES_KEPT,
         fm.CREATURES_REMOVED,
         fm.LIFE_POINTS,
+        fm.MANA_SAVED,
     )
+    assert set(fam.units) == set(fm.UNITS)
     assert fam.read is not None
     figures = {f.part: f for f in fam.read(test_card("Swiftfoot Boots"), LIMITED, None)}
     assert _between(figures["yours"].value, 1.5944)

@@ -51,12 +51,14 @@ def test_an_indestructible_creature_keeps_its_destroyed_and_combat_departures():
     not. Neither small, mana value 4. Turn 5 on limited: rent 2.9584 x (kept 0.3323
     - built 0.2848) = 0.1407. Excluded: the token row kept in the cell 1.8339,
     combat not stopped 0.6435, the split read as the part 2.4286; the redirected
-    part on a pooled spread -0.4109."""
+    part on a pooled spread -0.4109. Its "This spell can't be countered" adds
+    p_c(creature, 3-4) 0.0123812 x its body's 5.3865 = 0.0667 to the points (slice
+    P4; ``p4-ward/plan/hand.txt``): 2.3107 + 0.0667 = 2.3774."""
     card = test_card("Toski, Bearer of Secrets")
     hand = {
-        LIMITED: (2.3107, 0.1179, -0.5032, 0.3561, pi.MEASURED),
-        BRAWL: (2.3107, 0.1179, -0.3911, 0.3561, pi.CARRIED),
-        COMMANDER: (2.3107, 0.1179, -0.4697, 0.3561, pi.CARRIED),
+        LIMITED: (2.3774, 0.1179, -0.5032, 0.3561, pi.MEASURED),
+        BRAWL: (2.3774, 0.1179, -0.3911, 0.3561, pi.CARRIED),
+        COMMANDER: (2.3774, 0.1179, -0.4697, 0.3561, pi.CARRIED),
     }
     for board, (yours, split, redirected, stops, status) in hand.items():
         got = pi.protected(card, board)
@@ -74,11 +76,13 @@ def test_a_hexproof_creature_keeps_its_aimed_departures():
     """Carnage Tyrant ({4}{G}{G} 7/6, "Trample, hexproof"): CR 702.11b, every
     answer an opponent aims at it stopped, no sweep, edict or combat. Neither large,
     mana value 6; trample's rent rides on the kept stay. Excluded: the token row
-    kept 1.8250, the shares one step late 2.0354, one step early 1.4774."""
+    kept 1.8250, the shares one step late 2.0354, one step early 1.4774. Its "This
+    spell can't be countered" adds p_c(creature, 5+) 0.0150683 x its body's 9.1413
+    = 0.1377 (slice P4): 1.8504 + 0.1377 = 1.9881."""
     card = test_card("Carnage Tyrant")
     for board, redirected in ((LIMITED, -1.7306), (COMMANDER, -1.6393)):
         got = pi.protected(card, board)
-        assert _between(got.yours, 1.8504)
+        assert _between(got.yours, 1.9881)
         assert _between(got.split, 0.1763)
         assert _between(got.redirected, redirected)
         assert _between(got.stops, 0.1188)
@@ -168,8 +172,10 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Roaming Throne", pi.WARD),
-        ("Emrakul, the Aeons Torn", pi.QUALITY),
+        ("Kappa Cannoneer", pi.WARD_ABOVE),
+        # Emrakul's quality left this list in slice P4: its "can't be countered"
+        # is read
+        ("White Knight", pi.QUALITY),
         ("Paradise Druid", pi.CONDITIONAL),
         ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),
         ("Monica Rambeau // Photon, Living Light", pi.BACK_FACE),
@@ -191,15 +197,17 @@ def test_the_registry_reads_the_card_and_each_link_alone():
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
     rows = fm.link_rows(fam, test_card("Toski, Bearer of Secrets"), LIMITED)
     sized = [r for _l, r in rows if r["state"] == "sized"]
-    assert len(sized) == 1
+    # its indestructible alone, then its "can't be countered" (slice P4) alone
+    assert len(sized) == 2
     assert _between(sized[0]["value"], 2.3107)
     assert sized[0]["input"] == pi.MEASURED
+    assert _between(sized[1]["value"], 0.06669)
     assert fam.read is not None
     figures = {
         f.part: f
         for f in fam.read(test_card("Toski, Bearer of Secrets"), LIMITED, None)
     }
-    assert _between(figures["yours"].value, 2.3107)
+    assert _between(figures["yours"].value, 2.3774)
     assert _between(figures["redirected"].value, -0.5032)
     assert figures["answers stopped"].unit == fm.ANSWERS_STOPPED
 
@@ -278,3 +286,61 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         "_analysis/links/save_impact.py",
     ]
+
+
+# ── ward (slice P5: the direct figure, quick pass, decision 87) ─────────────────
+def test_a_ward_two_creature_stops_that_share_of_its_aimed_departures():
+    """Roaming Throne ({4} 4/4, "Ward {2}"): neither large, mana value 4; the
+    aimed causes hexproof stops, each at ward 2's 0.024 lost unpaid (CR 702.21a),
+    on the kept stay; stated, every board on the carried presence
+    (``p4-ward/plan/hand.txt``). The tax: the answers stopped over 0.024 times
+    2.29 mana. Excluded: ward 1's share 0.2185, ward 3's 0.1874, hexproof 2.8526."""
+    card = test_card("Roaming Throne")
+    for board in (LIMITED, BRAWL, COMMANDER):
+        got = pi.protected(card, board)
+        assert _between(got.yours, 0.061292)
+        assert _between(got.stops, 0.003781)
+        assert _between(got.tax, 0.360757)
+        assert got.status == pi.STATED
+        assert dict(got.inputs)[pi.WARD_SHARE] == pi.STATED
+        assert pi.WARD_THIN not in got.marks
+    assert pi.WARD_TARGETS in pi.protected(card, COMMANDER).marks
+
+
+def test_a_ward_one_creature_reads_ward_ones_thin_figure():
+    """Armored Armadillo ({W} 0/4, "Ward {1}"): neither small, mana value 1; ward
+    1's 0.085 (both sides pooled, 20 forced casts: thin). Excluded: ward 3's
+    0.0836, ward 2's 0.0274, hexproof 1.2354."""
+    got = pi.protected(test_card("Armored Armadillo"), LIMITED)
+    assert _between(got.yours, 0.097407)
+    assert _between(got.stops, 0.011344)
+    assert _between(got.tax, 0.109434)
+    assert pi.WARD_THIN in got.marks
+
+
+def test_the_ward_file_is_the_scripts_byte_for_byte():
+    raw = files("mtg_utils").joinpath("data/ward_share.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "df77269b8e588bb285d15a3d5c256ff63b4bcb8c81b6d033cc41a9cf4034bc43"
+    )
+
+
+def test_the_ward_input_says_what_it_is():
+    """probe3.txt's three direct readings (G261), by hand: ward 2 yours 0.024 over
+    389 forced casts, ward 1 and 3 both sides pooled, thin."""
+    data = pi.ward_inputs()
+    assert data["meta"]["sources"][0]["sha256"] == (
+        "8684593628c62a80d3166afd8fd5b5c202225cc9fd0e0c7b0f9fbe9e038f928c"
+    )
+    ward = data["ward"]
+    assert (ward["2"]["drop"], ward["2"]["forced_casts"], ward["2"]["thin"]) == (
+        0.024,
+        389,
+        False,
+    )
+    assert (ward["1"]["drop"], ward["1"]["forced_casts"], ward["1"]["thin"]) == (
+        0.085,
+        20,
+        True,
+    )
+    assert (ward["3"]["drop"], ward["3"]["mana_per_cast"]) == (0.073, 2.8)

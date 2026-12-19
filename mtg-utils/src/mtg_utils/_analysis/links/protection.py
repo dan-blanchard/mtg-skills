@@ -69,6 +69,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import terms
 from mtg_utils._analysis.links.boost_impact import _moves_on
 from mtg_utils._analysis.links.boosts import boost_links
+from mtg_utils._analysis.links.cost_changes import _spell_filter_facts
 from mtg_utils._analysis.links.countering import (
     WARD,
     CounteringLink,
@@ -225,7 +226,7 @@ UNSIZED = "unsized until M-P1 (decision 37)"
 OWN_BODY = f"lasting, its own body: {UNSIZED}"
 A_GRANT = "a grant: the grants' slice (P2)"
 ONE_SHOT = "one shot: unsized until measured (M-P3)"
-CANT_BE_COUNTERED = "can't be countered: unsized until M-U"
+CANT_BE_COUNTERED = "can't be countered: the countered share (M-U)"
 YOU = "you: what aims at a player is unread"
 PARKED = "parked clause: its ability holds a clause phase left unread"
 WORDS: tuple[str, ...] = (PARKED, YOU, CANT_BE_COUNTERED, ONE_SHOT, A_GRANT, OWN_BODY)
@@ -297,6 +298,11 @@ class ProtectionLink:
     #: it is attached to this link copies (``boosts._bearer_copy``'s model: the
     #: same facts on the equip's unit, counted once on the static); ``""`` otherwise
     mirrors: str = ""
+    #: a "can't be countered" for spells it names: their card types and narrowing
+    #: tokens (``cost_changes._spell_filter_facts``, the cost links' read of a spell
+    #: filter); empty for the card's own spell
+    types: tuple[str, ...] = ()
+    narrowed: tuple[str, ...] = ()
 
 
 # ── the facts one site gives ───────────────────────────────────────────────────
@@ -578,7 +584,20 @@ def _uncounterable_links(tree: ConceptTree) -> list[ProtectionLink]:
             if reach == "spell" or filter_controller_side(affected) == "you"
             else "everyone"
         )
-        out.append(_link("cant_be_countered", reach, whose, quality="", **facts))
+        narrowed, types = (
+            _spell_filter_facts(affected) if reach == "spells" else ((), ())
+        )
+        out.append(
+            _link(
+                "cant_be_countered",
+                reach,
+                whose,
+                quality="",
+                types=types,
+                narrowed=narrowed,
+                **facts,
+            )
+        )
     return out
 
 

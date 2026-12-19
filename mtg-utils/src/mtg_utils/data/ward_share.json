@@ -1,0 +1,58 @@
+{
+ "meta": {
+  "boards": {
+   "brawl": "carried",
+   "commander": "carried",
+   "limited": "stated"
+  },
+  "not_used": "the stay-ends drop (M-P2's indirect reading) is not used: its name noise is as large as the figure (G261)",
+  "population": "17Lands replays DMU, MOM, OTJ; printed ward {1}, {2}, {3} on creatures",
+  "sources": [
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/ward-share/rule/probe3.txt",
+    "sha256": "8684593628c62a80d3166afd8fd5b5c202225cc9fd0e0c7b0f9fbe9e038f928c"
+   },
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/ward-share/rule/probe3.py",
+    "sha256": "abd119f4e8d5b15784d8560671a20a8a788f101227bd6223ac44c5aa868b32e3"
+   },
+   {
+    "path": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/p4-ward/plan/ward_share_inputs.py",
+    "sha256": "671f4dc5a0fc4ebaebe68546419382dcf42985d855633f95b63062fb7b7270b6"
+   }
+  ],
+  "status": "quick pass (decision 87): deterrence unread, reads LOW",
+  "unit": "share of the forced casts at the ward creature; mana per forced cast",
+  "what": "ward_drop_N: the share of the spells an opponent aimed at a ward-N creature (forced casts: the opponent's turn, that creature the only legal target) that were lost unpaid (unpaid_given_cast); and the mana paid per such cast",
+  "written_by": "/Users/danblanchard/mtg/tuner-work/cause-graph/impact/p4-ward/plan/ward_share_inputs.py"
+ },
+ "ward": {
+  "1": {
+   "drop": 0.085,
+   "forced_casts": 20,
+   "mana_per_cast": 0.82,
+   "paid": 0.915,
+   "paid_se": 0.062,
+   "sides": "both sides pooled",
+   "thin": true
+  },
+  "2": {
+   "drop": 0.024,
+   "forced_casts": 389,
+   "mana_per_cast": 2.29,
+   "paid": 0.976,
+   "paid_se": 0.008,
+   "sides": "yours",
+   "thin": false
+  },
+  "3": {
+   "drop": 0.073,
+   "forced_casts": 45,
+   "mana_per_cast": 2.8,
+   "paid": 0.927,
+   "paid_se": 0.039,
+   "sides": "both sides pooled",
+   "thin": true
+  }
+ }
+}

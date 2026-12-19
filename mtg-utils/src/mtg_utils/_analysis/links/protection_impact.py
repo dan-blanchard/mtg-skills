@@ -56,8 +56,21 @@ BRAWL AND COMMANDER (decisions 18, 39): the gain rides on the body's CARRIED
 presence, limited's cause shares included, marked carried; the redirected part
 reads the board's own spread (the design's 4).
 
-UNSIZED, 0 with a word: ward and becomes-target counters (the measured ward row is
-provisional: ward's own slice), a quality (protection from, hexproof from), a
+WARD (slice P5, ADR-0070's amendment "can't be countered: the countered share"; the
+owner's decision 87, a QUICK PASS): a printed ward {N}, N = 1, 2 or 3, on the card's
+own creature body stops the share ``ward_drop_N`` of the answers an opponent aims at
+it (``data/ward_share.json``: the forced casts at a ward-N creature lost unpaid,
+CR 702.21a), read as a hexproof that works that share of the time: each step's
+stopped share is ``phi_rest + ward_drop_N x (phi_with_ward - phi_rest)``
+(:func:`shares`). STATED (quick pass: deterrence unread, it reads LOW); the mana
+paid per forced cast is printed beside as the tax on the opponents (INFO, never
+added). Ward paid in life, cards or a sacrifice, ward above 3, a granted ward and a
+becomes-target counter that is not ward read 0 with their words.
+
+"CAN'T BE COUNTERED" (slice P4, ``links.uncounterable_impact``): its kept points
+added to the points, its other kept parts and a group's counters dodged beside.
+
+UNSIZED, 0 with a word: the wards above, a quality (protection from, hexproof from), a
 conditional self-grant, a face other than the front, a noncreature or an unread
 body, a save no cause share reads, and every kind ``links.protection`` already words
 (a grant, a one-shot, can't be countered, you, a parked clause).
@@ -106,6 +119,7 @@ from typing import Any
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import protection as pr
+from mtg_utils._analysis.links import uncounterable_impact as uk
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boost_impact import (
     _FLYING,
@@ -168,7 +182,10 @@ FRESH_BEARER = "the enchanted creature read as fresh at the Aura's cast"
 CAST = "the Aura's cast turns (the board's arrival)"
 
 # ── the words: why a link reads 0 ───────────────────────────────────────────────
-WARD = "ward or a becomes-target counter: ward's own slice (its row is provisional)"
+WARD_TAX = "ward paid in life, cards or a sacrifice: no figure read"
+WARD_ABOVE = "ward above 3: no figure read"
+ON_TARGET = "a becomes-target counter that is not ward: no figure read"
+GRANTED_WARD = "a granted ward: its figure was read on printed ward alone (decision 13)"
 QUALITY = "protection or hexproof from a quality: the answers' qualities unread"
 CONDITIONAL = "a conditional self-grant: its condition unread"
 BACK_FACE = "on a face other than the front: that face's body unread"
@@ -186,7 +203,10 @@ NONCREATURE_GRANT = (
 )
 THEIRS_GRANT = "a grant to an opponent's creatures: theirs, unread"
 WORDS: tuple[str, ...] = (
-    WARD,
+    WARD_TAX,
+    WARD_ABOVE,
+    ON_TARGET,
+    GRANTED_WARD,
     QUALITY,
     CONDITIONAL,
     BACK_FACE,
@@ -231,11 +251,21 @@ UNDER_READ = (
     "an Aura cast with no creature of yours out reads nothing for that cast (G217)"
 )
 SECOND_INFO = "stated: the second order, an upper end, never added to the points"
+WARD_SHARE = (
+    "ward's share of the aimed answers lost unpaid (quick pass: deterrence unread)"
+)
+WARD_THIN = "thin: ward 1's and ward 3's figures are over 20 and 45 forced casts"
+WARD_TARGETS = "three opponents' choice of target unread (carried)"
+WARD_TAX_INFO = (
+    "INFO: ward's tax, the mana the opponents pay per forced cast (stated), never added"
+)
 
 #: The verbs whose stops the measured causes read.
 SIZED: frozenset[str] = frozenset(
-    {"hexproof", "shroud", "untargetable", "indestructible"}
+    {"hexproof", "shroud", "untargetable", "indestructible", "ward"}
 )
+#: phase's cost tag of a ward paid in mana (``ProtectionLink.tax``)
+_MANA_TAX = "Mana"
 _WARDS: frozenset[str] = frozenset({"ward", "counter_on_target"})
 _TOKEN_OUT = {"attributed": "token_left_out", "split": "token_left_out_split"}
 _GROUP_WHO = "group"
@@ -257,6 +287,36 @@ def protection_inputs() -> Mapping[str, Any]:
 
     path = files("mtg_utils").joinpath("data/protection_inputs.json")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def ward_inputs() -> Mapping[str, Any]:
+    """The ward figures (``data/ward_share.json``): by N, the share lost unpaid,
+    its forced casts and the mana paid per forced cast."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/ward_share.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def ward_word(link: ProtectionLink) -> str:
+    """Why a ward or a becomes-target counter reads 0 (``""``: a printed mana ward
+    the file holds)."""
+    if link.verb != "ward":
+        return ON_TARGET
+    if link.tax != _MANA_TAX:
+        return WARD_TAX
+    if str(link.tax_mana) not in ward_inputs()["ward"]:
+        return WARD_ABOVE
+    return ""
+
+
+def ward_drop(link: ProtectionLink) -> float:
+    """``ward_drop_N`` of a sized ward (0 for any other link)."""
+    if link.verb not in _WARDS or ward_word(link):
+        return 0.0
+    return float(ward_inputs()["ward"][str(link.tax_mana)]["drop"])
 
 
 @dataclass(frozen=True)
@@ -295,6 +355,11 @@ class Protected:
     #: an Equipment's equips' mana that had a use, where the boost number prices
     #: none (INFO, the mana family's unit, never added)
     asked: float = 0.0
+    #: ward's tax on the opponents: mana per seen copy (INFO, stated, never added)
+    tax: float = 0.0
+    #: "can't be countered" (slice P4): every kept part (name, value, unit, status),
+    #: its points ones already in ``yours``, the others beside, never added
+    uncountered: tuple[tuple[str, float, str, str], ...] = ()
     #: a one-shot save's events per seen copy (slice P3a, ``save_impact``), each in
     #: its own unit, beside the points and never added: your creatures kept,
     #: opposing creatures killed, your life points kept, the opponent's life points
@@ -339,14 +404,16 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
         return save_impact.save_row(link, card)[1]
     if word == pr.A_GRANT:
         return grant_word(link, card)
+    if word == pr.CANT_BE_COUNTERED:
+        return uk.why(link, card)
     if word != pr.OWN_BODY:
         return word
     if link.back_face:
         return BACK_FACE
     if link.conditional:
         return CONDITIONAL
-    if link.verb in _WARDS:
-        return WARD
+    if link.verb in _WARDS and ward_word(link):
+        return ward_word(link)
     if link.quality or link.verb == "protection":
         return QUALITY
     if link.verb not in SIZED or link.once:
@@ -388,7 +455,7 @@ def grant_word(link: ProtectionLink, card: dict) -> str:
     if link.back_face:
         return BACK_FACE
     if link.verb in _WARDS:
-        return WARD
+        return GRANTED_WARD
     if link.quality or link.verb == "protection":
         return QUALITY
     if link.verb not in SIZED or link.once:
@@ -440,7 +507,21 @@ def shares(
 ) -> tuple[float, ...]:
     """``phi(j)`` by step (the inputs' steps, the last pooling the rest): the
     share of your ``kind`` creatures' departures ``links`` stop (with ``aimed``,
-    the aimed causes alone), on the ``reading`` (attributed, split)."""
+    the aimed causes alone), on the ``reading`` (attributed, split); a sized
+    ward stops the causes only it stops at its share ``ward_drop_N`` (slice P5)."""
+    rest = tuple(link for link in links if link.verb not in _WARDS)
+    phi = _stopped(rest, kind, reading, aimed=aimed)
+    for ward in links:
+        drop = ward_drop(ward)
+        if drop:
+            full = _stopped((*rest, ward), kind, reading, aimed=aimed)
+            phi = tuple(p + drop * (f - p) for p, f in zip(phi, full, strict=True))
+    return phi
+
+
+def _stopped(
+    links: Sequence[ProtectionLink], kind: str, reading: str, *, aimed: bool = False
+) -> tuple[float, ...]:
     data = protection_inputs()
     causes = data["causes"]
     return tuple(
@@ -793,6 +874,7 @@ def _grant_units(card: dict) -> dict[str, tuple[ProtectionLink, ...]]:
         if (
             link.protects != "self"
             and not link.mirrors
+            and link.verb != uk.VERB
             and pr.link_word(link) != pr.ONE_SHOT
             and not unsized_word(link, card)
         ):
@@ -821,6 +903,11 @@ def link_protected(
     word = unsized_word(link, card)
     if word:
         return Part(link.unit, link.ability, link.verb, word=word)
+    if link.verb == uk.VERB:
+        value, status, word = uk.link_value(link, card, board)
+        return Part(
+            link.unit, link.ability, link.verb, value=value, status=status, word=word
+        )
     if pr.link_word(link) == pr.ONE_SHOT:
         # the save number imports this module: read it at call time
         from mtg_utils._analysis.links import save_impact
@@ -840,7 +927,7 @@ def link_protected(
         link.ability,
         link.verb,
         value=_gain(card, board, stay),
-        status=bp.board_status(board),
+        status=STATED if ward_drop(link) else bp.board_status(board),
     )
 
 
@@ -855,7 +942,11 @@ def protected(card: dict, board: Board) -> Protected:
     }
     parts = tuple(link_protected(link, card, board, grants) for link in links)
     words = tuple(dict.fromkeys(p.word for p in parts if p.word))
-    own = _with_saves(card, board, _protected_self(card, board, parts, words))
+    own = _with_kept(
+        card,
+        board,
+        _with_saves(card, board, _protected_self(card, board, parts, words)),
+    )
     if not grants:
         return own
     return Protected(
@@ -880,6 +971,25 @@ def protected(card: dict, board: Board) -> Protected:
         kills=own.kills,
         life=own.life,
         damage=own.damage,
+        tax=own.tax,
+        uncountered=own.uncountered,
+    )
+
+
+def _with_kept(card: dict, board: Board, own: Protected) -> Protected:
+    """``own`` with the card's "can't be countered" (slice P4,
+    ``uncounterable_impact.kept``): its kept points added to ``yours``, a group's
+    counters dodged to the answers stopped, every kept part beside."""
+    got = uk.kept(card, board)
+    if not got.status:
+        return own
+    return replace(
+        own,
+        yours=own.yours + got.points,
+        stops=own.stops + got.dodged,
+        status=uk.worst(own.status, got.status),
+        inputs=tuple(dict.fromkeys([*own.inputs, *got.inputs])),
+        uncountered=got.parts,
     )
 
 
@@ -919,6 +1029,26 @@ def _protected_self(
     aimed = kept_stay(card, board, shares(sized, kind, _SPLIT, aimed=True))
     gain = _gain(card, board, attributed)
     marks = [GROSS, TOKEN_OUT, NEVER_STOPPED]
+    wards = [link for link in sized if ward_drop(link)]
+    inputs = [
+        (SHARES, status),
+        (STAY, status),
+        (RENTS, status),
+        (SPLIT, STATED),
+        (SPREAD, status if status == MEASURED else STATED),
+        (SAME_WORTH, STATED),
+    ]
+    tax = 0.0
+    for ward in wards:
+        data = ward_inputs()["ward"][str(ward.tax_mana)]
+        alone = kept_stay(card, board, shares((ward,), kind, _ATTRIBUTED))
+        tax += alone.stops / ward_drop(ward) * float(data["mana_per_cast"])
+        if data["thin"]:
+            marks.append(WARD_THIN)
+    if wards:
+        inputs.append((WARD_SHARE, STATED))
+        if board.name != "limited":
+            marks.append(WARD_TARGETS)
     if any(link.verb == "indestructible" for link in sized):
         marks.append(COMBAT_READ)
     if any(link.verb == _SHROUD for link in sized):
@@ -928,18 +1058,12 @@ def _protected_self(
         split=_gain(card, board, split) - gain,
         redirected=_redirected(card, board, aimed),
         stops=attributed.stops,
-        status=status,
+        status=STATED if wards else status,
         parts=parts,
         words=words,
-        marks=tuple(marks),
-        inputs=(
-            (SHARES, status),
-            (STAY, status),
-            (RENTS, status),
-            (SPLIT, STATED),
-            (SPREAD, status if status == MEASURED else STATED),
-            (SAME_WORTH, STATED),
-        ),
+        marks=tuple(dict.fromkeys(marks)),
+        inputs=tuple(inputs),
+        tax=tax,
     )
 
 
@@ -958,4 +1082,7 @@ __all__ = [
     "shares",
     "stopped",
     "unsized_word",
+    "ward_drop",
+    "ward_inputs",
+    "ward_word",
 ]
