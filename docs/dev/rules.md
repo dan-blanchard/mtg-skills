@@ -30,7 +30,8 @@ order (ADR-0074): plan, build, pre-review, review, fixes, verification.
   `uv run proof-kit coverage-rows <your worktree> <the copy>` with YOUR kit, then
   `uv run proof-kit coverage <the copy> --pool <the played pool> --against <the baseline>
   --summary`, its output saved in your outputs folder; delete the copy. A 0 or an unsized
-  part never counts as covered.
+  part never counts as covered, but for a zero answer (`ability_classes.ZERO_ANSWERS`: 0 as
+  the number's own answer, counted stated).
 - A test you add or change must FAIL on the base's code, or carry `# invariant:` on or above
   its `def` (what it asserts holds on the base on purpose). `slice-kit pre-review` sends the
   slice back otherwise.

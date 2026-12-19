@@ -31,15 +31,16 @@ changes on 16 cells a board (the bare "0" of a mana link that makes no net mana 
 | 702.32a | "Fading is a keyword that represents two abilities. “Fading N” means “This permanent enters with N fade counters on it” and “At the beginning of your ..." | read as the work order's section 2 lists it |
 | 701.27a | "To transform a permanent, turn it over so that its other face is up. Only permanents represented by double-faced tokens and double-faced cards can ..." | read as the work order's section 2 lists it |
 | 702.145a | "Daybound and nightbound are found on opposite faces of some double-faced cards (see rule 712, “Double-Faced Cards”)." | read as the work order's section 2 lists it |
-| 731.1 | "One keyword causes an object to merge with a permanent. See rule 702.140, “Mutate.”" | read as the work order's section 2 lists it |
+| 731.1 | "Day and night are designations that the game itself can have. The game starts with neither designation. ..." | read as the work order's section 2 lists it |
 | 701.44a | "Certain spells and abilities instruct a permanent to explore. To do so, that permanent’s controller reveals the top card of their library. If a land ..." | read as the work order's section 2 lists it |
 | 702.51a | "Convoke is a static ability that functions while the spell with convoke is on the stack. “Convoke” means “For each colored mana in this spell’s total ..." | read as the work order's section 2 lists it |
 | 702.66a | "Delve is a static ability that functions while the spell with delve is on the stack. “Delve” means “For each generic mana in this spell’s total cost, ..." | read as the work order's section 2 lists it |
 | 702.126a | "Improvise is a static ability that functions while the spell with improvise is on the stack. “Improvise” means “For each generic mana in this spell’s ..." | read as the work order's section 2 lists it |
 | 702.41a | "Affinity is a static ability that functions while the spell with affinity is on the stack. “Affinity for [text]” means “This spell costs {1} less to ..." | read as the work order's section 2 lists it |
 | 702.189a | "Firebending is a triggered ability. “Firebending N” means “Whenever this creature attacks, add N {R}. Until end of combat, you don’t lose this mana ..." | read as the work order's section 2 lists it |
-| 716.2a | "If an effect refers to a card, spell, or permanent that “has an Adventure,” it refers to an object that has the alternative characteristics of an ..." | read as the work order's section 2 lists it |
-| 719.3a | "While casting a prototyped spell, use only its alternative power, toughness, and mana cost when evaluating those characteristics to see if it can be ..." | read as the work order's section 2 lists it |
+| 716.2a | "“[Cost]: Level N — [Abilities]” means “[Cost]: This Class’s level becomes N. Activate only if this Class is level N-1 and only as a sorcery” and ..." | read as the work order's section 2 lists it |
+| 719.3a | "“To solve — [Condition]” means “At the beginning of your end step, if [condition] and this Case is not solved, this Case becomes solved.”" |
+| 722.3a | "Some spells and abilities cause a permanent with a prepare spell to become prepared or state that a permanent enters prepared. ..." | N14, "becomes prepared" | read as the work order's section 2 lists it |
 | 702.184a | "Station is an activated ability. “Station” means “Tap another untapped creature you control: Put a number of charge counters on this permanent equal ..." | read as the work order's section 2 lists it |
 | 702.171a | "Saddle is an activated ability. “Saddle N” means “Tap any number of other untapped creatures you control with total power N or greater: This ..." | read as the work order's section 2 lists it |
 | 702.114a | "Devoid is a characteristic-defining ability. “Devoid” means “This object is colorless.” This ability functions everywhere, even outside the game. See ..." | read as the work order's section 2 lists it |
@@ -54,8 +55,8 @@ changes on 16 cells a board (the bare "0" of a mana link that makes no net mana 
 | 402.2 | "Each player has a maximum hand size, which is normally seven cards. A player may have any number of cards in their hand, but as part of their cleanup ..." | read as the work order's section 2 lists it |
 | 903.8 | "A player may cast a commander they own from the command zone. A commander cast from the command zone costs an additional {2} for each previous time ..." | read as the work order's section 2 lists it |
 
-"Prepared" and "specialize" are digital mechanics with no CR entry: their kinds are the
-owner's and the coordinator's own decisions (85, 88), no rule cited.
+Prepared is CR 722.3a; specialize has no CR entry (rules-lookup's digital DD4.1): its kind was
+the coordinator's (decision 85), and the review of this slice WITHDREW it (G281.5, below).
 
 ### The status
 
@@ -70,15 +71,22 @@ next batch relaxes it). Cards to covered through the status alone: 0.
 
 - Zero answers (`ZERO_ANSWERS`: the boost `NO_CROSSING`, `TOP_BAND`, `REACH`; the cost
   `OWN_ARRIVAL_CAST_TURN`; mana `SWAP` and the new `NO_NET`; the leave words
-  `OWN_TOKENS_CLEANED_UP`, `NOTHING_ON_THIS_SIDE`): a unit whose every link is one is class A,
-  sub `A-zero: <word>`, number 0, input `stated`; beside a link of another word it is dropped.
-  The flash ambush row with `COUNTED_KILL` is the same. `LISTED_ELSEWHERE` words are dropped
+  `OWN_TOKENS_CLEANED_UP`, `NOTHING_ON_THIS_SIDE`): a unit whose every link is one, and whose
+  every effect (less glue and `MOVE_WRAPPERS`) is typed by one of its links of any role (the
+  check `_only_the_move` makes for the no-value links), is class A, sub `A-zero: <word>`, number
+  0, input `stated`; beside a link of another word it is dropped. The review's rounds (G281):
+  the flash ambush row with `COUNTED_KILL` is NOT a zero answer (M-F's row K keeps a life kept
+  that no number reads: the row stays Z with its word); a repeating trigger with no rate, read
+  as ONE use of a counter that crosses no band, has a word of its own (`REPEATS_UNREAD`, not a
+  zero answer: the repeats are unread), and `NO_CROSSING` stays for a one-shot that truly
+  crosses no band. `LISTED_ELSEWHERE` words are dropped
   beside a link of another family that is not itself listed elsewhere; alone they keep their word.
 - `NO_NET` has two facts: a filter (`net <= 0`) and a one-mana {T} grant to a land.
-- The E filing faults: a Transform of itself alone, `SetDayNight` alone, and Daybound /
+- The E filing faults: a Transform of itself alone, `SetDayNight` alone on a card that has a
+  daybound or nightbound face (else it turns every daybound card and stays open), and Daybound /
   Nightbound rows are N7; a counter keyword's own counters (suspend, vanishing, impending: time;
   fading: fade) and impending's "isn't a creature" static are class R; `PutAtLibraryPosition`
-  of itself on a ChangesZone trigger is N1; an Explore keyword row with no links reads the
+  of itself on a ChangesZone trigger that is NOT optional (the typed flag of the trigger) is N1; an Explore keyword row with no links reads the
   face's draws link of verb `Map`.
 - New no-value keys: N8 its own cost paid another way or cut by a count (Treasure Cruise,
   Dig Through Time; Ghalta, Primal Hunger); N9 combat-only mana (Azula, On the Hunt; Fire Lord
@@ -88,26 +96,35 @@ next batch relaxes it). Cards to covered through the status alone: 0.
   the Heart; Yorion); N14 becoming prepared (Bloodline Recollector, Variable Chaser); N15 no
   maximum hand size (Niv-Mizzet, Visionary; Proft's Eidetic Memory); N16 a choice another unit
   reads (Stalking Leonin, Medomai's Prophecy); N2 gains the additional-cost kin (Beseech the
-  Mirror, Make Disappear, Spirit Water Revival); N7 gains `Specialize` (Lae'zel). Near misses
+  Mirror, Make Disappear, Spirit Water Revival). THE THREE KIN WITHDRAWN by the review (G281.5):
+  an optional self-tuck (the God-Eternals' "you may put it third from the top" is an upside, not a
+  restriction), `SetDayNight` on a card with no daybound or nightbound face (The Celestus), and
+  `Specialize` (the specialized faces' abilities have no rows); each stays open. Near misses
   that stay open are pinned in `test_coverage_quick_pass.py` (loyalty, shield and +1/+1
   counters; a hand size that is no "no maximum"; a counter a card chooses).
 
 ### The census
 
-The slice-kit census against `f49e93e5a` (`quick-pass/q0/census.txt`): every family reads 0
-cells differing, 0 gained, 0 lost and 0 status changes, but the mana family: its word changes
-on 16 cells a board (no figure moves). The quick comparison reads "nothing the tuner reads
+The slice-kit census against `798ebed36` (`quick-pass/q0/census-fix.txt`, after the review's
+fixes; `census-rebased.txt` is the builder's before them): every family reads 0 cells differing in
+value, 0 gained, 0 lost and 0 status changes, but two: the mana family's word changes on 16 cells a
+board (the `NO_NET` word) and the boost family's on 65 cells a board (a repeating trigger with no
+rate, `REPEATS_UNREAD`); no figure moves. The quick comparison reads "nothing the tuner reads
 moved", and the standing checks pass, equal to main's run.
 
-Coverage is PREDICTED by the plan's simulation, not measured: nonland 4,896 (51.367%) to 5,284
-(54.278%), lands 483 to 490; no card leaves covered; the closing rules' ceiling is nonland
-5,384 and lands 492. The merge gate's own figure is added at merge.
+Coverage is PREDICTED, not measured (`quick-pass/q0/moved-fix.txt`, the review's `moved.py` on
+the fixed head against base `798ebed36`, rows regenerated by the head for the 264 cards whose
+row it changes): nonland 4,924 (51.617%) to 5,235 (53.805%), +311 cards (+2.188 points), of
+which by the plan's parts 2 (zero answers) 40 cards, 2 and 4 together 3, 3 (the filing
+faults) 26, 4 (the no-value kinds) 242; lands 483 to 490 (+7, +0.992); no card leaves covered. (Before the review's fixes:
+5,312, +388.) The merge gate's own figure is added at merge.
 
 ### Left out
 
 Offers 2 to 6 of the work order, as decided: E rule 6 (keyword rows on a back face or an unread
 body, Crew, */* statics, back-face Flash and Ward) goes to the next E batch; the draws "put onto
-the battlefield" word goes to Q4; the presence haste words stay with their words; a static adding
+the battlefield" word goes to Q4; the flash ambush's life kept per attack arrival, a rate for a
+repeating counter trigger (47 cards) and the specialized faces' rows go to the quick pass's queue; the presence haste words stay with their words; a static adding
 a TYPE to itself is not N12 (only subtypes and colours); time counters with no keyword stay a
 keyword's own counter, never fuel (backlog: a test card for `RULED_COUNTERS`).
 
@@ -118,7 +135,10 @@ keyword's own counter, never fuel (backlog: a test card for `RULED_COUNTERS`).
    counter read by other cards is not seen, so a shared kind outside `RULED_COUNTERS` can be filed fuel.
 3. N8 holds a count-cut cost of a NON-commander (Volcanic Salvo) under the owner's "cut by a
    count", though no curve cap prices it.
-4. `RULED_COUNTERS`' exclusion has no test card reaching it.
+4. `RULED_COUNTERS`' exclusion has no test card reaching it (a unit-shape test pins it).
+5. NO_NET is 0 in mana that had a use; the colour fixing a filter or grant gives is plan value,
+   not counted.
+6. Energy is the player's (CR 107.14): another card can spend what N10 files as fuel.
 
 ### Merged (DATE)
 

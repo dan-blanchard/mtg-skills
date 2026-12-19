@@ -29,7 +29,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   word); the draws "put onto the battlefield" word (Green Sun's Zenith); the presence haste words;
   a static adding a TYPE to itself (Awakened Skyclave, Phoenix Fleet Airship); time counters with
   no keyword as fuel (As Foretold); a choice inside a replacement with more (read ahead's
-  `Choose`+`PutCounter`); a test card for `RULED_COUNTERS` with a reader.
+  `Choose`+`PutCounter`); a test card for `RULED_COUNTERS` with a reader. (5) From the
+  review's round (G281): the flash ambush's life kept per attack arrival is unread (the quick
+  pass's queue); a repeating counter trigger needs a rate (47 cards, the `REPEATS_UNREAD` word);
+  specialized faces' abilities have no rows (`Specialize` is open again); `_sorted_out` should
+  require that the other family is the one that counts the text (a draw link beside the body
+  family's unread body drops it).
 
 - **The tap events' follow-ups** (2026-12-18, the count of taps; ADR-0070's amendment "the count
   of taps"). (1) Control-change Auras (Tractor Beam, Kitnap): their `ChangeController` is read by
