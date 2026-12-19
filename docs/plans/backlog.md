@@ -15,6 +15,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   figures). (6) A flashback's life payment is read as the card's own on the first cast (life
   family). (7) The "if cast from a graveyard" and "unless it escaped" arms on the second cast.
   (8) The row's INFO filter in `families._second_cast` has no card to test it.
+  From the review (2026-12-19): `Again.sweep_turn` has no test (the only played sweep is Divine
+  Reckoning, whose flashback cost makes its +1 inert); paradigm reads ONE copy where the rule gives
+  one every turn left (five played cards: a row of its own); an "escapes with" counter is unread on
+  the second cast; a keyword cost's X times the second cast early; the DISTURB word should read
+  "... already read or leave unsized" at the next code touch; `Again`'s docstring overstates the
+  trick number's read of the arrival on limited.
 - **The mill events' follow-ups** (2026-12-18; ADR-0070's amendment "the mill events"). (1) A
   mill's WORTH (M3): your mill as graveyard fill for your readers, their mill as a deck-out
   clock; a measurement plan checked first. (2) X, counted amounts, half a library and

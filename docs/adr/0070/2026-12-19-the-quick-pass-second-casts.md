@@ -50,10 +50,10 @@ its mana symbols summed by `cast_turn._cost_value` as `miracle_cost` does, X as 
 
 | kind | c | what else it asks (NOT priced, disclosed) |
 |---|---|---|
-| flashback, escape, harmonize | the keyword's own cost | escape: cards exiled; flashback: life or a sacrifice where printed; harmonize: up to one creature tapped (lowers the cost: read at full) |
+| flashback, escape, harmonize | the keyword's own cost | escape: cards exiled; flashback: life, a sacrifice or creatures tapped where printed (Group Project, c = 0); harmonize: up to one creature tapped (lowers the cost: read at full) |
 | jump-start, retrace | m | a card discarded; a land card discarded |
-| warp | m (cast from exile after the warped turn) | none |
-| buyback | m + the buyback cost (the first cast must pay buyback for the card to return) | none |
+| warp | m (cast from exile after the warped turn) | life where printed (Timeline Culler) |
+| buyback | m + the buyback cost (the first cast must pay buyback for the card to return) | none; the FIRST cast is still read at m (BEFORE 11) |
 | rebound, paradigm | 0 | rebound: only if cast from your hand (the counted cast is) |
 | mayhem, disturb | read as nothing, with the word | G275 |
 
@@ -118,7 +118,10 @@ paradigm 5, rebound 5, retrace 3, buyback 2; 43 read as nothing: no family 24, d
 (no family 23): three cards (Random Encounter, Inspiration from Beyond, Wreck and Rebuild) gain
 a "mill: yours" part from the mill family that merged after the plan. Coverage, PREDICTED (the
 gate confirms): nonland covered 5,284 (54.278%) -> about 5,407 (55.377%), +123 cards, +1.099
-points of nonland play weight; lands 490 unchanged; none lost.
+points of nonland play weight; lands 490 unchanged; none lost: those figures are on the plan's
+base (5,284 / 54.278% is batch 0 before its review, not main's). On `2cbd42dc2` the reviewer's
+per-card classes give +124 cards (Random Encounter covered through mill), +1.100 points, none
+lost; the gate gives the totals.
 
 ### The hand examples
 
@@ -143,9 +146,13 @@ the removal number is not linear in the arrival table).
    second cast is taken on the first turn its cost allows after the first.
 2. HIGH for a permanent (escape, warp): its card must leave the battlefield before an escape; the
    turn after its cast is read. Warp's counted first cast stands for the warped one, whose stay
-   is a single turn in truth: the second full stay is above the card's worth.
-3. LOW: escape, retrace, buyback and paradigm can repeat: ONE second cast is read (paradigm copies
-   each turn for the rest of the game).
+   is a single turn in truth: the second full stay is above the card's worth. The size, on
+   limited: an escape creature's second stay read from the turn after its first cast is about
+   50% above a recast after the first copy has left (Woe Strider 8.06 against 5.29).
+3. UNDER: a repeatable kind is read as ONE second cast: LOW for escape, retrace and buyback
+   (G275.3); LARGE for paradigm (CR 702.192a: a free copy at the beginning of each of your
+   precombat main phases for the rest of the game: five played cards; the coordinator's G290
+   keeps the single read, inside decision 83's wording, and files the rest: backlog).
 4. LOW: harmonize's cost is read in full (a tapped creature lowers it).
 5. NOT PRICED: the extra a second cast gives up (escape's exiled cards, jump-start's discarded
    card, retrace's land, flashback's life or sacrifice where printed).
@@ -163,6 +170,17 @@ the removal number is not linear in the arrival table).
    (Deep Analysis -2.21 life on limited), and again on the second. The graveyard family reads no
    second cast as a card moved (no link on the keyword), and the cost family no flashback as mana
    saved: no unit keeps a second cast twice.
+10. The trick number (a one-turn boost cast as an instant) does not read the arrival on limited:
+    its second cast equals its first (Prey's Vengeance 0.182 kept, about 15% over); Brawl and
+    Commander move.
+11. Buyback: CR 702.27a makes the FIRST cast pay m + the buyback cost; the code reads the second
+    at the first turn m + b allows, one turn early at the least (Whispers of the Muse: 6, not 7),
+    and the first at m: a LOW over-read (two cards, play weight 0).
+12. UNDER: an "escapes with" counter (CR 702.138c) is not read on the second cast: the escaped
+    body is bigger (Woe Strider, Phoenix of Ash; Chainweb Aracnir's enter damage is its power: 1
+    read, 4 in truth).
+13. X: a keyword cost's X is read as nothing for c while the figures read the first cast's X
+    (Devil's Play, Zenith Festival, Nature's Rhythm): the second cast is timed early.
 
 ### Odd offers, as the coordinator decided them (G275, each (a))
 

@@ -263,3 +263,15 @@ def test_nothing_reads_the_number():
         "_analysis/links/cast_turn.py",
         "_analysis/links/families.py",
     ]
+    assert [k for k, t in texts.items() if "_second_cast_read" in t] == [
+        "_analysis/links/families.py"
+    ]
+    # The card families (the body's, the ambush's, the second cast's) are read by
+    # the registry's own readers alone: the coverage rows, the readout, the kit.
+    assert sorted(k for k, t in texts.items() if "CARD_FAMILIES" in t) == [
+        "_analysis/links/ability_classes.py",
+        "_analysis/links/families.py",
+        "_analysis/value_readout.py",
+        "_proof_kit/workers/coverage.py",
+        "_slice_kit/declaration.py",
+    ]
