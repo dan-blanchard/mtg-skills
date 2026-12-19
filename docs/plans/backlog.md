@@ -187,7 +187,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   boost 120 (0.79%), no band crossed 73 (0.55%: the step), a keyword counter 38 (0.41%: the
   keyword grants' slice), a doubling 22 (0.36%), X 45 (0.33%), an unread body 39 (0.28%: the
   body family's 0/0 kind), a narrowed pick 36 (0.18%: no board-weighted narrowed cell), a
-  narrowing with no cell 17 (0.13%: artifacts, attacking, several types at once), each
+  narrowing with no cell 17 (0.13%: attacking; artifacts and several types at once sized by B7a), each
   creature of yours entering with counters 13 (0.12%: your arrivals unread); a card that
   spends the counters it puts on itself 9 more (0.0095%, G210: the fix round). The odd
   offers were decided (G210: the amendment's list). Open: (a) a counter on the creature a
@@ -202,7 +202,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   DuckDB tables"), not cell by cell with names. `land` prints its steps as `adopt.sh` did
   and saves no `land-<head>.json` beside the gate's. Neither blocks a gate.
 
-- **The boost number for anthems and lasting keyword grants: what slice B2 left (ADR-0070's amendment "the boost number: anthems and lasting keyword grants").** `links/boost_impact.py` sizes 183 played cards (1.190% of nonland play weight), every part STATED. Unsized by word (`impact/boost-number-b2/census_compare.txt`): no cell for the narrowing 154 cards (1.129%: `Type:Artifact`, `IsChosenCreatureType`, `HasSupertype:Legendary`, `Attacking`, `Counters:GE:1`; a measurement of your side's shares for these is M-B0's extension); a conditional static 47 (0.593%); a thin narrowed group 75 (0.294%); protection 20 (0.248%); a haste grant 22 (0.213%: the arrival attack needs the arriving creatures' power and kind, a measurement); a keyword with no column 25 (0.104%); a counted boost 26 (0.100%); an opponent's side 4 (0.057%); a lowering 5 (0.004%). Open: Toxrill, the Corrosive's opposing counted static reads `link_word`'s bare "anthem" (`boosts._lowers` misses a counted shrink with `power is None`); the anthems' creature-turns as `events` for plan value (none written).
+- **The boost number for anthems and lasting keyword grants: what slice B2 left (ADR-0070's amendment "the boost number: anthems and lasting keyword grants").** `links/boost_impact.py` sizes 183 played cards (1.190% of nonland play weight), every part STATED. Unsized by word (`impact/boost-number-b2/census_compare.txt`): no cell for the narrowing 154 cards (1.129%: `IsChosenCreatureType`, `Attacking`, `Counters:GE:1` stay; the printed ones, `Type:Artifact`, `HasSupertype:Legendary` and kin, sized by B7a's re-cut of M-B0); a conditional static 47 (0.593%); a thin narrowed group 75 (0.294%; those thin only on own turns 1 and 2 sized by B7a); protection 20 (0.248%); a haste grant 22 (0.213%: the arrival attack needs the arriving creatures' power and kind, a measurement); a keyword with no column 25 (0.104%); a counted boost 26 (0.100%); an opponent's side 4 (0.057%); a lowering 5 (0.004%). Open: Toxrill, the Corrosive's opposing counted static reads `link_word`'s bare "anthem" (`boosts._lowers` misses a counted shrink with `power is None`); the anthems' creature-turns as `events` for plan value (none written).
 - **The boost number for Auras and Equipment: what slice B3 left (ADR-0070's amendment "the boost number: Auras and Equipment").** `links/boost_impact.py` sizes 421 played cards a boost figure on each board (469 change; +147 covered, 0.85% of nonland play weight), every part STATED. Unsized by word (`impact/boost-number-b3/plan/scope.txt`): a haste grant 2 (0.458%); attaches a card whose statics change nothing 30 (0.228%); a creature or attached (bestow, reconfigure) 30 (0.221%); a counted boost 28 (0.198%); brings its own first creature 45 (0.185%); moves another Aura or Equipment 29 (0.163%); protection 20 (0.156%); a token's, unread 25 (0.151%); a shrink 16 (0.057%); a conditional static 9 (0.048%); attached to an opponent's creature 2 (0.005%). Open: a returning Aura (Rancor, Angelic Destiny: "return it to its owner's hand") has no link in any family, so its later casts are read by nothing and the design's word "a returning Aura" has no link to stand on (a return-to-hand link, then a second cast's worth); an Equipment that brings its own first creature (45 cards, 0.185%) waits for its carrier to be read (the entry "Left by the review of small fixes, part one" (a)); bestow and reconfigure (30, 0.221%) want a reading of which form a copy takes; B1's word `BEARER` still says "the attached slice" for counters put on an attached creature (3 cards, 0.011%); the equips (M-E) and the asked mana's carriers are stated.
 - **B3's review, F1: an Aura cast with no creature of yours out reads nothing for that cast (ADR-0070's amendment "the boost number: Auras and Equipment").** 24% of a 1-mana Aura's casts on limited, 40% on Commander (7% and 23% at 3 mana): `P1(t)` is 0 for that cast, and in play the Aura is held (CR 303.4a: an Aura spell requires a target), so the held copy's later cast is never read: an under-read, largest for the cheapest Auras. The fix: the cast moves to the first turn with a creature of yours. Disclosed, not rebuilt (the coordinator's ruling G217; the work order's hand values were made for the current formula).
 - **B3's review, F2: an Equipment that arrives with no creature of yours pays no first equip.** Its later turns with a creature are counted, so the equips' mana is under-charged a little (about a fifth of a 1-drop's limited arrivals). The fix: a first equip on the first turn with a creature, not on the arrival turn. Disclosed (G217).
@@ -239,10 +239,23 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `ParentTarget`: a `misparsed_shapes` row), Bristly Bill, Spine Sower's doubling on each
   creature you control read as one creature; LEFT OUT: Broadcast Takeover's haste on
   artifacts reads "lands on no creature" (`reads.filter_can_name_creature`).
+- **The boost number on narrowed groups a card prints: what slice B7a left** (ADR-0070's
+  amendment "the boost number: narrowed groups a card prints"). Still `NO_CELL`: combat and
+  turn states (`Attacking`, `Tapped`, `EnteredThisTurn`: the attack share times the lasting
+  worth, the quick-pass batch, G256); chosen types and colours (`IsChosenCreatureType`,
+  `IsChosenColor`) and printed PICKS (`NARROWED_PICK`: P(M >= 1)), the quick-pass list
+  (decision 74); "modified", counters and attachments (`Modified`, `Counters:GE:1`,
+  `HasAttachment`: the replays record none on a creature, CR 700.9); named, distinct,
+  shares-a-type; counted bounds (G246, B6). The itself term reads only the re-cut cells: a
+  stored type lord without "other" keeps `E[N | N >= 1] s` (the work order's odd offer 1).
+  `deaths.card_meets_narrowing(types=True)` is read by the boost number only: the death reads
+  (`_takes_itself`, `_its_own_victim`) could read core types and `Either` arms too (moves death
+  links: its own slice). Decision 77: the built-around share (Historic Brawl lists,
+  `impact/narrowed-boosts/plan/brawl_shares.txt`) is plan value's.
 - **The protection number for grants to others: what slice P2 left** (ADR-0070's amendment
   "the protection number: grants to others"). Unsized, with their words (links / cards /
   nonland play weight): ward on a grant 34 / 34 / 0.573%; qualities 35 / 22 / 0.241%; B2's
-  `NO_CELL` narrowings 18 / 17 / 0.111%; a conditional grant 10 / 8 / 0.067%; a back face
+  `NO_CELL` narrowings 18 / 17 / 0.111% (B7a sizes the printed ones: 9 cards gain a figure); a conditional grant 10 / 8 / 0.067%; a back face
   7 / 6 / 0.056%; a grant no cause share reads (damage shields, umbra armor, regeneration)
   22 / 22 / 0.057%; a grant to noncreature permanents 5 / 5 / 0.033%; B2's `THIN` 6 / 6 /
   0.011%; B3's `OWN_BEARER` 1; a spell's grant 1; a chosen creature's grant 1. A group's

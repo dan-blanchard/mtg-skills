@@ -87,7 +87,9 @@ Shared machinery (each the ONE place):
 ## 4. An inputs file (example `data/graveyard_supply.json`)
 1. A SAVED script outside the repo writes it from a measurement's outputs under
    `~/mtg/tuner-work/cause-graph/impact/<slice>/`: here `impact/graveyard-supply/arrivals_inputs.py`
-   (`meta.written_by`); also `impact/body-slice-2/body_inputs.py`, `impact/e29_board_tables.py`.
+   (`meta.written_by`); also `impact/body-slice-2/body_inputs.py`, `impact/e29_board_tables.py`;
+   a RE-CUT of a measured table by a new script, its known answers first:
+   `impact/narrowed-boosts/b7a/recut.py` (M-B0's per-id table into `boost_inputs.json`'s `narrow.printed`).
 2. JSON `meta`: `what`, `unit`, `population`, `boards`, `statuses`, `sets`, `sources` =
    `[{"path", "sha256"}]` per source file, `written_by`. (`arrival.json` uses `source`; there is
    no `provenance` key.) Never hand-edit.
