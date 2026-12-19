@@ -130,7 +130,7 @@ def render(
     date: str | None = None,
     note: str | None = None,
 ) -> str:
-    when = date or datetime.datetime.now(tz=datetime.UTC).date().isoformat()
+    when = date or datetime.date.today().isoformat()  # noqa: DTZ011 (the local date, on purpose)
     gate = load_gate(gate_path)
     out = [
         "## The amendment's section (paste at its end)",
@@ -159,7 +159,7 @@ def write(
     note: str | None = None,
 ) -> list[str]:
     """Append the Merged section to the amendment and the index line to the ADR."""
-    when = date or datetime.datetime.now(tz=datetime.UTC).date().isoformat()
+    when = date or datetime.date.today().isoformat()  # noqa: DTZ011 (the local date, on purpose)
     gate = load_gate(gate_path)
     line = index_line(decl, date=when)
     amendment = worktree / decl.amendment
@@ -168,7 +168,8 @@ def write(
         if not p.is_file():
             raise KitError(f"REFUSED: {p} does not exist")
     body = amendment.read_text()
-    if re.search(r"^## Merged", body, re.MULTILINE):
+    placeholder = re.search(r"^(#{2,3}) Merged \(DATE\)[ \t]*$", body, re.MULTILINE)
+    if not placeholder and re.search(r"^## Merged", body, re.MULTILINE):
         raise KitError(f"REFUSED: {amendment} already holds a `## Merged` heading")
     adr_lines = adr.read_text().split("\n")
     if line in adr_lines:
@@ -180,7 +181,20 @@ def write(
         raise KitError(f"REFUSED: {adr} has no index line of the form `- DATE: [`")
     section = merged_section(gate, decl, date=when, note=note)
     section[0] = f"## Merged ({when})"
-    amendment.write_text(body.rstrip("\n") + "\n\n" + "\n".join(section) + "\n")
+    if placeholder:
+        # the work-order template's placeholder section is replaced, to the next
+        # heading of the same or a higher level (or the end of the file)
+        depth = len(placeholder.group(1))
+        rest = body[placeholder.end() :]
+        nxt = re.search(rf"^#{{1,{depth}}} ", rest, re.MULTILINE)
+        tail = rest[nxt.start() :] if nxt else ""
+        head = body[: placeholder.start()].rstrip("\n")
+        new = (head + "\n\n" if head else "") + "\n".join(section) + "\n"
+        if tail:
+            new += "\n" + tail
+    else:
+        new = body.rstrip("\n") + "\n\n" + "\n".join(section) + "\n"
+    amendment.write_text(new)
     adr_lines.insert(last + 1, line)
     adr.write_text("\n".join(adr_lines))
     return [f"appended to {amendment}", f"index line after line {last + 1} of {adr}"]

@@ -175,6 +175,49 @@ def test_write_appends_once_and_puts_the_index_line_after_the_last(tmp_path):
     assert lines[i + 1] == ""
 
 
+def test_write_replaces_a_placeholder_merged_section(tmp_path):
+    wt, gate, decl = tree(tmp_path)
+    am = wt / decl.amendment
+    am.write_text("# Fiction\n\ntext\n\n### Merged (DATE)\n\nfill me\n")
+    mergetext.write(gate, decl, wt, date="2026-12-19")
+    out = am.read_text()
+    assert "(DATE)" not in out
+    assert "fill me" not in out
+    assert out.count("Merged (") == 1
+    assert "\n## Merged (2026-12-19)\n" in out
+
+
+def test_write_keeps_a_section_after_the_placeholder(tmp_path):
+    wt, gate, decl = tree(tmp_path)
+    am = wt / decl.amendment
+    am.write_text("# F\n\n## Merged (DATE)\n\nx\n\n## After\n\nkept\n")
+    mergetext.write(gate, decl, wt, date="2026-12-19")
+    out = am.read_text()
+    assert "## After\n\nkept" in out
+    assert out.index("## Merged (2026-12-19)") < out.index("## After")
+
+
+def test_write_refuses_a_real_dated_merged_section(tmp_path):
+    wt, gate, decl = tree(tmp_path)
+    am = wt / decl.amendment
+    am.write_text("# F\n\n## Merged (2026-12-17)\n\nx\n")
+    with pytest.raises(KitError, match="already holds"):
+        mergetext.write(gate, decl, wt, date="2026-12-19")
+
+
+def test_the_default_date_is_the_local_one(tmp_path, monkeypatch):
+    import datetime
+
+    class D(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 18)
+
+    monkeypatch.setattr(mergetext.datetime, "date", D)
+    _wt, gate, decl = tree(tmp_path)
+    assert "2026-12-18" in mergetext.render(gate, decl)
+
+
 def test_write_is_refused_twice_and_changes_nothing_then(tmp_path):
     wt, gate, decl = tree(tmp_path)
     mergetext.write(gate, decl, wt, date="2026-12-19")
