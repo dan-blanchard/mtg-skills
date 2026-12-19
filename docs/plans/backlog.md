@@ -80,6 +80,15 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (M-F check change 7: 13 / 30 MAIN card-sets): when either lands, read those cards' parts apart.
   (Slice P3a sizes instants only: no flash creature is in its row; the overlap waits for the
   triggered saves.)
+- **"Can't be countered" and ward: what slice P4/P5 left** (2026-12-19, ADR-0070's amendment
+  "can't be countered" by the countered share; ward by the direct figure): ward's deterrence
+  (unread, the number reads low); opposing counter supply on Brawl and Commander from Brawl
+  lists (carried, decision 86); Swallowed by Leviathan and every counter phase types that
+  `card_countering_links` misses; Run Away Together's bounce, Reprieve's return of a spell and
+  Time Stop's end of turn, read by no link; a quick-pass status switch for P5's input (a
+  text-only step once main holds one); a back-face "can't be countered" and a colour group
+  (Allosaurus Shepherd, Destiny Spinner); a creature whose body reads unread (Famished
+  Worldsire, Harmonious Grovestrider, Zoanthrope) keeps its ward at 0 with the body's word.
 - **The one-shot saves: what slice P3a left** (2026-12-19, ADR-0070's amendment "one-shot
   protection instants"; `links/save_impact.py`). Row ONE (44 played nonland cards, 0.53%) is
   sized; the rest of M-P3's census reads 0 with a truer word. (1) M-P3b, own-turn casts: 24.8% of

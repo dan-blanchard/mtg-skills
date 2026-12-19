@@ -124,6 +124,10 @@ Shared machinery (each the ONE place):
   `protection_impact.link_protected` (:810), its points added in `protected` (:846, `_with_saves`
   :885); the kept creature's worth `protection_impact.kept_worth` (:584); a board's casts by turn
   `impact.cast_turns` (impact.py:3162).
+- "Can't be countered" (slice P4) `links/uncounterable_impact.py`: `kept(card, board)`,
+  `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from
+  `protection_impact.link_protected`. Ward (slice P5): `protection_impact.ward_drop`,
+  `ward_inputs` (data `data/ward_share.json`), `shares` / `_stopped`.
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.
