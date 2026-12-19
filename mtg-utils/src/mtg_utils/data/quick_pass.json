@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -29,7 +29,8 @@
   "threshold_at_least": {
    "value": 7,
    "why": "the coordinator's stated bar, G291.7: a count of yours against a printed number at or above it (seven enchantments, nine creatures, ten counters, +7 life, a Station of 9 or 12, fifteen types) is read by nothing yet; six lands and a threshold of four stay in"
-  }
+  },
+  "own_counter_count": "F4a (G309.4): a count of counters on the source itself a condition must reach ('if it has four or more quest counters on it'): a progress the card builds toward a count the link does not read, never met from the first event"
  },
  "rows": [
   {
@@ -275,6 +276,135 @@
    "decision": "74, 75, 88; G258",
    "example": "Argivian Restoration",
    "mark": "quick pass Q4.8: the noncreature permanents' mean, pooled types (stated, reads high)"
+  },
+  {
+   "id": "Q2.1",
+   "word": "ability_boost_impact.EVENT",
+   "family": "boost",
+   "formula": "by rule: arrival",
+   "lift": null,
+   "factor": {
+    "rule": "one use on each arrival turn (A(a), s_arr = 1, s_own = s_opp = 0)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a one-turn boost on the card's own entering (CR 603.6a): one use on each arrival turn, half a round of its lasting reading (G223.1); on your OTHER creatures where the card is a creature without haste (it can't attack that turn, CR 302.6; the boost ends in that turn's cleanup, CR 514.2); no card in the bulk boosts only itself on its own arrival",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "Daybreak Charger"
+  },
+  {
+   "id": "Q2.2",
+   "word": "ability_boost_impact.EVENT",
+   "family": "boost",
+   "formula": "by rule: chapter",
+   "lift": null,
+   "factor": {
+    "rule": "one use on chapter N's turn, a + N - 1, of each arrival a (CR 714.3c)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a Saga chapter's one-turn boost: one use on its chapter's turn (a lore counter each precombat main phase, CR 714.3c), half a round of its lasting reading; reads high (every arrival read as reaching its chapter's turn)",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "History of Benalia"
+  },
+  {
+   "id": "Q2.3",
+   "word": "ability_boost_impact.PHASE",
+   "family": "boost",
+   "formula": "by rule: step",
+   "lift": null,
+   "factor": {
+    "rule": "one use each own turn out (s_own = 1)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a one-turn boost on a step's trigger on your own or every player's turns: one use each own turn out (it triggers each time its step begins, CR 603.2), half a round each; reads low (an every-player step read on your turns only; the arrival turn's step not read); an end step's 'until end of turn' boost meets no combat and stays unsized (ability_boost_impact.END_STEP: CR 514.2, 500.1)",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "Kamahl, Heart of Krosa"
+  },
+  {
+   "id": "Q2.4",
+   "word": "ability_boost_impact.EVENT",
+   "family": "boost",
+   "formula": "by rule: event",
+   "lift": null,
+   "factor": {
+    "board": "event_rate",
+    "what": "the board's stated rate of a trigger on any other event (impact.Board.event_rate)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a one-turn boost on any other event (a spell cast, another creature entering, a card drawn): the board's stated Board.event_rate uses each own turn out (the shared use machinery's rate for such a trigger), one a turn, half a round each (decision 79's 'a stated 0.5 per turn')",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "Balmor, Battlemage Captain"
+  },
+  {
+   "id": "Q2.5",
+   "word": "ability_boost_impact.THIN",
+   "family": "boost",
+   "formula": "thin cell",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the thin cell's rate as measured"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "an ability's one-turn boost whose M-T2 rate cell is thin by the run's diversity rule (card-sets >= 5, top card-set share <= 0.40): the cell IS its kind's own measurement (decision 13), read anyway; every thin cell a played card reads rests on 2,200 or more own-turn use-turns",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "Lightfoot Rogue"
+  },
+  {
+   "id": "Q2.6",
+   "word": "trick_impact.MODAL",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "per_link": "modes",
+    "what": "1 / the face's typed modes (CR 700.2); a chained spell's units all happen: 1"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a modal or chained spell's pump: its mode's pump part alone through the trick run's rows, times its mode share (one mode of the face's typed modes, each alike; a 'choose two' reads low); its other modes read by their own families",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "Fatehold Charm"
+  },
+  {
+   "id": "Q2.7",
+   "word": "trick_impact.GROUP_PUMP",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "board": [
+     "your_creatures",
+     "attack_rate"
+    ],
+    "floor": 1,
+    "what": "the creatures it reaches that attack (G258 offer 5), at least the one the run measured"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a pump-all of your creatures (no narrowing): the trick run's events for its pump on one creature, times the creatures it reaches that attack (Board.your_creatures x Board.attack_rate, at least one), stated (G258 offer 5)",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "Charge"
+  },
+  {
+   "id": "Q2.8",
+   "word": "trick_impact.NOT_ALONE",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the pump part alone"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a one-turn pump beside another effect: its pump part alone through the trick run's rows (the other effect read by its own family); reads low (a pump with a rider the run measured bare)",
+   "decision": "decision 79 (by rule), 13, 74, 75, 88; G258",
+   "example": "Monstrous Rage"
   }
  ]
 }

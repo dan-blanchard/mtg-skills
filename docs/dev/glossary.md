@@ -31,3 +31,7 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **the quick pass's table**: `data/quick_pass.json`, one ROW a reading (a word its number gives now, a family, a formula, a lift, a factor's path, a direction, why), read by the DISPATCHER `links/quick_pass.py` (`reread`): the family's own reading of the link with its condition lifted, times the row's factor, status quick pass.
 - **SECOND CAST**: a card cast again from a graveyard or exile by its own keyword (flashback, escape, jump-start, retrace, harmonize, rebound, paradigm, warp, buyback); its own part, the card's figures read again on the second cast's board (the owner's decision 83).
 - **CARDS LOST**: the draw family's part for a card an opponent's hand loses (a discard, a pick from a revealed hand); never added to cards gained.
+- **USES BY RULE**: decision 79's quick-pass reading of a triggered one-turn boost: one use an
+  arrival (or a Saga chapter's turn), one a turn out for a step trigger, `Board.event_rate` a
+  turn out for any other event, each worth half a round; `ability_boost_impact.use_rule` names
+  the row.

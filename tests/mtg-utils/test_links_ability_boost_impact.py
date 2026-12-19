@@ -275,17 +275,14 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Craterhoof Behemoth", ab.EVENT),
-        ("Balmor, Battlemage Captain", ab.EVENT),
-        ("Captain Lannery Storm", ab.EVENT),
-        ("Odric, Lunarch Marshal", ab.PHASE),
-        ("Thrashing Frontliner", ab.CONDITIONAL),
+        ("Craterhoof Behemoth", bi.COUNTED_WORD),
+        ("Agonasaur Rex", ab.EVENT),
+        ("Captain Lannery Storm", bi.NARROWED_PICK),
+        ("Odric, Lunarch Marshal", bo.PROTECTION_WORD),
         ("Myr Battlesphere", bi.X_WORD),
         ("Undulating Witness", ab.LOWERS),
         ("Legion Warboss", bo.HASTE_WORD),
         ("Massacre Wurm", bo.SHRINK_WORD),
-        ("Elspeth, Storm Slayer", ab.THIN),
-        ("Lightfoot Rogue", ab.THIN),
         ("Hero of Bladehold", ab.OPPONENTS),
         ("Diamond Faerie", bi.NO_CELL),
         ("Ajani, Sleeper Agent", ab.MULTI_TARGET),
@@ -300,7 +297,11 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
     ],
 )
 # invariant: Diamond Faerie's Snow narrowing has no cell on the base or after slice B7a;
-# Goreclaw's power-4 group, this row before, is sized by B7a
+# Goreclaw's power-4 group, this row before, is sized by B7a; the uses by rule and the
+# thin cells (batch Q2) are sized now: their cards' rows moved to the word behind
+# (Craterhoof's count, Captain Lannery Storm's Treasure, Odric's protection) or to
+# test_links_quick_pass_boosts.py (Balmor, Elspeth, Lightfoot Rogue; Thrashing
+# Frontliner reads row Q1.3 over its thin T1 cell)
 def test_a_one_turn_ability_link_the_run_left_out_reads_nothing_with_its_word(
     name, word
 ):

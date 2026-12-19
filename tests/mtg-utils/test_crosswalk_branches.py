@@ -330,3 +330,31 @@ def test_every_branch_misread_has_its_canary_and_applies():
         if row.when == "always":
             rec = test_phase_records(row.card)[0]
             assert apply_misreads(rec) != rec
+
+
+def _reflexive_reads(name: str) -> tuple[set[str], bool]:
+    """The tags of ``reads.effect_reflexive_condition`` over every node of the card's
+    units, and whether any unit holds a ``WhenYouDo`` at all."""
+    from mtg_utils._card_ir.crosswalk import reads
+
+    found: set[str] = set()
+    has_when_you_do = False
+    for u in _tree(name).units:
+        for n in u.iter_typed():
+            has_when_you_do |= tag_of(n) == "WhenYouDo"
+            cond = reads.effect_reflexive_condition(u.node, n)
+            if cond is not None:
+                found.add(tag_of(cond))
+    return found, has_when_you_do
+
+
+def test_a_reflexive_clauses_condition_is_read_only_beside_another_condition():
+    """CR 603.12: "When you do, if it has four or more quest counters on it, ..."
+    (Earthbender Ascension) gates the later sentences of its clause: the read returns
+    the ``And`` of ``WhenYouDo`` and the count. A bare "When you do" (Inti, Seneschal
+    of the Sun) is the instruction's own outcome and gates nothing."""
+    found, _ = _reflexive_reads("Earthbender Ascension")
+    assert found == {"And"}
+    found, has_when_you_do = _reflexive_reads("Inti, Seneschal of the Sun")
+    assert has_when_you_do
+    assert found == set()

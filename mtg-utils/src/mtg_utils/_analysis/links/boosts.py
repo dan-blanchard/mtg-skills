@@ -82,6 +82,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     earthbend_effects,
     effect_owner_duration,
     effect_owner_rebinds_kind,
+    effect_reflexive_condition,
     effect_target_count,
     effect_targets,
     effect_wrapper_field,
@@ -90,6 +91,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_inzone_zones,
     filter_predicates,
+    filter_subtypes,
     find_owner_wrapper,
     group_grant_statics,
     has_variable_target_count,
@@ -386,6 +388,10 @@ class BoostLink:
     #: (``deaths._narrowing`` of its ``valid_card``, less attacking and
     #: "another"): "a creature you control with base power and toughness 2/2".
     watch_narrowed: tuple[str, ...] = ()
+    #: Whether the trigger's watched object names a creature SUBTYPE ("Whenever
+    #: this creature or another Human you control enters", ``reads.filter_subtypes``
+    #: of its ``valid_card``, whatever arm of an ``Or`` holds it).
+    watch_subtype: bool = False
     # ── the use facts (slice B1): what the shared use machinery reads of the
     # ability (``life_impact.uses`` / ``reading``, ``impact.use_turns`` /
     # ``paced``), by name, as the enter and graveyard links carry them: the
@@ -986,18 +992,26 @@ def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
 
 
 def _conditional(unit: AbilityUnit, node: object) -> bool:
-    """Whether the wrapper that owns ``node``, or the trigger, states a condition."""
-    return effect_wrapper_field(unit.node, node, "condition") is not None or getattr(
-        unit.node, "condition", None
-    ) not in (None, MISSING)
+    """Whether the wrapper that owns ``node``, the trigger or the reflexive clause it
+    sits inside states a condition."""
+    return any(cond not in (None, MISSING) for cond in _conditions(unit, node))
+
+
+def _conditions(unit: AbilityUnit, node: object) -> tuple[object, ...]:
+    """The conditions that gate ``node``, nearest first: its owning wrapper's, the
+    trigger's, the reflexive clause it sits inside (``reads.
+    effect_reflexive_condition``: a later sentence of "When you do, if ...");
+    ``None`` for each that is unset."""
+    return (
+        effect_wrapper_field(unit.node, node, "condition"),
+        getattr(unit.node, "condition", None),
+        effect_reflexive_condition(unit.node, node),
+    )
 
 
 def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], ...]:
     """What the same condition reads (``reads.condition_reads``), ``()`` with none."""
-    for cond in (
-        effect_wrapper_field(unit.node, node, "condition"),
-        getattr(unit.node, "condition", None),
-    ):
+    for cond in _conditions(unit, node):
         if cond is not None and cond is not MISSING:
             return condition_reads(cond)
     return ()
@@ -1006,10 +1020,7 @@ def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], 
 def _condition(unit: AbilityUnit, node: object) -> str:
     """The signature (``terms.condition_leaf``) of the condition
     :func:`_conditional` finds, the wrapper's first; ``""`` with none."""
-    for cond in (
-        effect_wrapper_field(unit.node, node, "condition"),
-        getattr(unit.node, "condition", None),
-    ):
+    for cond in _conditions(unit, node):
         if cond is not None and cond is not MISSING:
             return terms.condition_leaf(cond)
     return ""
@@ -1337,6 +1348,8 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         "loyalty_ability": _LOYALTY_COST in tags,
         "gates": trigger_gates(unit.node) if unit.origin == "trigger" else (),
         "watch_narrowed": _watch_narrowed(unit) if unit.origin == "trigger" else (),
+        "watch_subtype": unit.origin == "trigger"
+        and bool(filter_subtypes(getattr(unit.node, "valid_card", None))),
     }
 
 

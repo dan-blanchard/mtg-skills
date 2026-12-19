@@ -892,7 +892,7 @@ def _boost_read(
             "abilities' mana",
             -ability.asked,
             MANA_WITH_A_USE,
-            ab.STATED if ability.asked else None,
+            ability.status if ability.asked else None,
             (ABILITIES_MANA_INFO,),
         ),
         Figure("theirs, killed by a trick", trick.kills, CREATURES_REMOVED, status),

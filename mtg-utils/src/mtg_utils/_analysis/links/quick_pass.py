@@ -35,6 +35,11 @@ yours at or above the table's bar (G291); a count of an earlier, counted effect
 above one and a full party (G296). A lifted reading the family still leaves
 unsized (another word behind the condition: an X amount, a ward, a narrowed pick)
 keeps the first word.
+
+A ROW OF ANOTHER FORMULA (batch Q2: the one-turn boosts' uses by rule, decision 79,
+and the trick's parts read alone) is read by its number's own function, which finds
+it by id (:func:`row`) and marks its sized part (:func:`marked`); :func:`reread`
+never applies it.
 """
 
 from __future__ import annotations
@@ -102,7 +107,20 @@ def word_of(row: Mapping[str, Any]) -> str:
 
 @functools.cache
 def _rows() -> dict[tuple[str, str], Mapping[str, Any]]:
-    return {(str(row["family"]), word_of(row)): row for row in table()["rows"]}
+    """The rows of the one formula :func:`reread` applies, by (family, word): a
+    row of another formula (a number's own function reads it, :func:`row`) is
+    never reread."""
+    return {
+        (str(row["family"]), word_of(row)): row
+        for row in table()["rows"]
+        if row["formula"] == LIFTED
+    }
+
+
+def row(row_id: str) -> Mapping[str, Any]:
+    """The row ``row_id`` (a number's own function reads it: the uses by rule,
+    batch Q2)."""
+    return next(r for r in table()["rows"] if r["id"] == row_id)
 
 
 def factor(row: Mapping[str, Any]) -> float:
@@ -134,7 +152,8 @@ def _high(link: object) -> bool:
 def _out_kinds(link: object) -> frozenset[str]:
     """The OUT kinds of the link's condition: its signature's tags and its typed
     reads (``reads.condition_reads``) the ``out`` block names, the bar's row
-    among them for a high count and a cap only on a counter placement."""
+    among them for a high count, a cap only on a counter placement and a count of
+    the source's own counters on any (G309.4, G316)."""
     out = {k for k, why in table()["out"].items() if isinstance(why, str)}
     kinds = set(condition_tags(link) & out)
     for name, _n in _reads(link):
@@ -220,6 +239,18 @@ def quick[P](part: P, row: Mapping[str, Any]) -> P:
     return cast("P", dataclasses.replace(obj, **changes))
 
 
+def marked[P](part: P, row: Mapping[str, Any]) -> P:
+    """``part`` (a number's own sized reading under a row of its own formula) as
+    the row's reading: status QUICK, the row's id among its inputs, no factor (the
+    number's function applied it)."""
+    obj = cast("Any", part)
+    names = {fl.name for fl in dataclasses.fields(obj)}
+    changes: dict[str, Any] = {"status": QUICK}
+    if "inputs" in names:
+        changes["inputs"] = (*getattr(part, "inputs", ()), (str(row["id"]), QUICK))
+    return cast("P", dataclasses.replace(obj, **changes))
+
+
 def reread[P, Q](
     family: str, word: str, link: P, recompute: Callable[[P], Q], *links: object
 ) -> Q | None:
@@ -249,9 +280,11 @@ __all__ = [
     "condition_tags",
     "factor",
     "lifted",
+    "marked",
     "out_word",
     "quick",
     "reread",
+    "row",
     "row_for",
     "table",
     "word_of",

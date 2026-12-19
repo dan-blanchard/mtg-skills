@@ -38,14 +38,27 @@ tricks and moves with the board's timing; no board-own timing mix exists (the
 departure G215 records). Every part is STATED (decision 25: the carried casts hold
 far more than 1% of it). This module holds no number but 0 and 1: every value comes
 from ``data/trick_inputs.json`` and the shared machinery.
+
+THE QUICK PASS (batch Q2, the owner's decisions 74, 75 and 88; ADR-0070's amendment
+"the quick pass: one-turn boosts by rule"): three kinds the run left out read the
+PUMP PART ALONE (:func:`trick_row` with ``alone``: the link's own ability unit's
+one-turn links through the run's population rules, its other effects left to their
+own families), marked QUICK PASS with their ``data/quick_pass.json`` row: a modal or
+chained spell's pump mode times its mode share (one mode of the face's typed modes,
+each alike: CR 700.2; a chained spell's units all happen: 1); a pump-all of your
+creatures (no narrowing) times the creatures it reaches that attack, at least the one
+the run measured (``Board.your_creatures`` times ``Board.attack_rate``, G258); a pump
+beside another effect at 1.
 """
 
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
     HASTE_WORD,
     ONE_TURN,
@@ -116,6 +129,10 @@ PROTECTIVE_RIDER = "a protective rider: the protection slice's (M-T left it out)
 HASTE_RIDER = "a pump whose only keyword is haste: M-T left it out"
 MULTI_TARGET = "two or more target creatures: M-T measured one"
 NO_BAND = "a pump of P+T under 2: in no measured band (M-T)"
+BACK_FACE = (
+    "on a face other than the front: the card reaches it only by transforming, so no"
+    " arrival or turn of the front card's reads it"
+)
 WORDS: tuple[str, ...] = (
     NOT_A_SPELL,
     SORCERY,
@@ -132,6 +149,7 @@ WORDS: tuple[str, ...] = (
     HASTE_RIDER,
     MULTI_TARGET,
     NO_BAND,
+    BACK_FACE,
 )
 
 # ── the marks: what a sized part states or leaves out ─────────────────────────────
@@ -147,13 +165,29 @@ CONDITIONAL_RIDER = "a conditional part: in no band or group (M-T)"
 _SPELL = "spell"
 _ONE = "one"
 _GROUP = "group"
-_SIDES = frozenset({"yours", "either"})
+_YOURS = "yours"
+_SIDES = frozenset({_YOURS, "either"})
 _FIXED = "fixed"
 _BOOST = "boost"
 _LEAVE = "leave"
 _SPLIT = "split"
 #: The pooled rows a band or group reads only where its own is thin.
 _POOLED_ROWS = frozenset({"R1", "R2"})
+#: The quick pass's rows read alone (``data/quick_pass.json``), by the word left.
+MODAL_ROW = "Q2.6"
+GROUP_ROW = "Q2.7"
+BESIDE_ROW = "Q2.8"
+_ALONE: dict[str, str] = {
+    MODAL: MODAL_ROW,
+    GROUP_PUMP: GROUP_ROW,
+    NOT_ALONE: BESIDE_ROW,
+}
+MODE_SHARE = "its mode's share: one mode of the face's typed modes, each alike"
+ATTACKERS = (
+    "the creatures it reaches that attack: Board.your_creatures x"
+    " Board.attack_rate, at least one (G258)"
+)
+ALONE_MARK = "its pump part alone: the other effects their own families' (quick pass)"
 
 
 @functools.cache
@@ -284,38 +318,43 @@ def _faces(card: dict, link: BoostLink) -> frozenset[str]:
     return frozenset({link.card})
 
 
-def trick_row(link: BoostLink, card: dict) -> tuple[str, str]:
+def trick_row(link: BoostLink, card: dict, *, alone: bool = False) -> tuple[str, str]:
     """(the inputs row a one-turn link reads, ``""`` with the word where it
     reads none): the run's population rules on the link's face. A link the
     family words by kind before its duration (parked, a token's, a shrink of
     theirs, a protection or haste grant alone: ``boosts.link_word``) keeps that
-    word."""
+    word. With ``alone`` (the quick pass), the rules on the link's own ability
+    unit's links only: its other links and effects, its spell's other modes and
+    units are left to their own readings, and a pump-all of your creatures with
+    no narrowing passes."""
     kind = link_word(link)
     if kind != ONE_TURN_WORD:
         return "", kind
     faces = _faces(card, link)
-    every = [lk for lk in card_boost_links(card) if lk.card in faces]
+    every = [
+        lk
+        for lk in card_boost_links(card)
+        if lk.card in faces and (not alone or lk.unit == link.unit)
+    ]
     held = [lk for lk in every if one_turn(lk)]
     pop = trick_inputs()["population"]
     types = face_types(card, link.card)
     instant, sorcery = pop["instant"] in types, pop["sorcery"] in types
     if any(lk.delivery != _SPELL for lk in held) or not (instant or sorcery):
         return "", NOT_A_SPELL
-    if (
-        len(held) != len(every)
-        or any(lk.parked for lk in every)
-        or len({lk.ability for lk in held}) != 1
+    if any(lk.parked for lk in every) or (
+        not alone and (len(held) != len(every) or len({lk.ability for lk in held}) != 1)
     ):
         return "", NOT_ALONE
-    if link.key_units > 1:
+    if link.key_units > 1 and not alone:
         return "", MODAL
-    others = other_families(card, faces)
+    others = other_families(card, faces, link.unit if alone else "")
     if _LEAVE in others:
         return "", WITH_REMOVAL
     if any((lk.power or 0) < 0 or (lk.toughness or 0) < 0 for lk in held):
         return "", SHRINK
     who = {lk.who for lk in held}
-    if who != {_ONE}:
+    if who != {_ONE} and not (alone and _all_yours(held)):
         return "", GROUP_PUMP if _GROUP in who else NOT_ONE
     if not {lk.side for lk in held} <= _SIDES:
         return "", THEIRS
@@ -335,7 +374,7 @@ def trick_row(link: BoostLink, card: dict) -> tuple[str, str]:
     effects = set(link.unit_effects)
     if not instant:
         return "", SORCERY
-    if others or not effects <= allowed:
+    if not alone and (others or not effects <= allowed):
         cantrip = effects <= allowed | {pop["cantrip"]} and others == {
             pop["cantrip_family"]
         }
@@ -347,6 +386,14 @@ def trick_row(link: BoostLink, card: dict) -> tuple[str, str]:
         return "", NO_BAND
     read = trick_inputs()["read"]
     return (read["R2"][_group(kws)] if kws else read["R1"][band]), ""
+
+
+def _all_yours(held: list[BoostLink]) -> bool:
+    """Whether every one-turn link is a pump-all of your creatures with no
+    narrowing (the quick pass's pump-all; ``who`` group, ``side`` yours)."""
+    return all(
+        lk.who == _GROUP and lk.side == _YOURS and not lk.narrowed for lk in held
+    )
 
 
 def _marks(link: BoostLink, card: dict, row: str) -> tuple[str, ...]:
@@ -373,10 +420,34 @@ def _casts(link: BoostLink, card: dict, board: Board, noted: list[str]) -> float
 
 def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     """One one-turn link's :class:`Trick` on ``board``: 0 with its word where the
-    run's population leaves it out (:func:`trick_row`)."""
+    run's population leaves it out (:func:`trick_row`), the pump part alone where a
+    quick-pass row reads the word (:func:`_alone`)."""
     row, word = trick_row(link, card)
     if not row:
-        return Trick("", link.unit, link.ability, word=word)
+        got = _alone(link, card, board) if word in _ALONE else None
+        if got is not None:
+            word = _alone_word(link)
+        return (
+            got
+            if got is not None and not word
+            else Trick("", link.unit, link.ability, word=word)
+        )
+    return _read(link, card, board, row)
+
+
+def _alone_word(link: BoostLink) -> str:
+    """The word a link keeps that a quick-pass row would read alone but must not: a
+    link on a face the card reaches only by transforming (:data:`BACK_FACE`) and a
+    narrowed pick the trick rows have no column for (``boost_impact.NARROWED_PICK``);
+    ``""`` where the row reads it."""
+    if link.back_face:
+        return BACK_FACE
+    return bi.NARROWED_PICK if link.who == _ONE and link.narrowed else ""
+
+
+def _read(link: BoostLink, card: dict, board: Board, row: str) -> Trick:
+    """The row's events per seen copy on ``board`` (limited's, or carried by the
+    board's casts over limited's)."""
     got = trick_inputs()["rows"][row]
     events = (got["kills"], got["saved"], got["damage"])
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
@@ -408,6 +479,48 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     )
 
 
+def _modes(card: dict, face: str) -> int:
+    """How many modes the face's spell chooses among (its typed modes, CR 700.2;
+    0 for a spell with none: a chained spell)."""
+    return next(
+        (
+            len(t.card_modal_mode_descriptions)
+            for t in trees_for(dict(card))
+            if t.name == face
+        ),
+        0,
+    )
+
+
+def _alone(link: BoostLink, card: dict, board: Board) -> Trick | None:
+    """The quick pass's reading of a modal or chained spell's pump, a pump-all
+    or a pump beside another effect: its pump part alone (:func:`trick_row` with
+    ``alone``) times its mode share and, for a pump-all, the creatures it reaches
+    that attack; ``None`` where the part alone is still outside the run."""
+    row, _word = trick_row(link, card, alone=True)
+    if not row:
+        return None
+    word = trick_row(link, card)[1]
+    modes = _modes(card, link.card) if link.key_units > 1 else 0
+    factor = 1 / modes if modes else 1.0
+    inputs: list[tuple[str, str]] = []
+    if modes:
+        inputs.append((MODE_SHARE, STATED))
+    if link.who == _GROUP:
+        factor *= max(1.0, board.your_creatures * board.attack_rate)
+        inputs.append((ATTACKERS, STATED))
+    got = _read(link, card, board, row)
+    got = replace(
+        got,
+        kills=got.kills * factor,
+        kept=got.kept * factor,
+        damage=got.damage * factor,
+        inputs=(*got.inputs, *inputs),
+        marks=(*got.marks, ALONE_MARK),
+    )
+    return qp.marked(got, qp.row(_ALONE[word]))
+
+
 def tricks(card: dict, board: Board) -> Tricks:
     """``card``'s trick number on ``board``: every one-turn link's
     :class:`Trick`; the sized ones' events counted once an ability (its links
@@ -415,15 +528,22 @@ def tricks(card: dict, board: Board) -> Tricks:
     parts = tuple(
         link_trick(lk, card, board) for lk in card_boost_links(card) if one_turn(lk)
     )
-    once = {p.ability: p for p in reversed(parts) if p.row}
+    once = {_once_key(p): p for p in reversed(parts) if p.row}
+    quick = any(p.status == qp.QUICK for p in once.values())
     return Tricks(
         kills=sum(p.kills for p in once.values()),
         kept=sum(p.kept for p in once.values()),
         damage=sum(p.damage for p in once.values()),
         parts=parts,
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=STATED if once else "",
+        status=(qp.QUICK if quick else STATED) if once else "",
     )
+
+
+def _once_key(part: Trick) -> str:
+    """What a part is counted once under: its ability (its links read the same
+    cast), or for a mode read at its mode share its unit (each mode its share)."""
+    return part.unit if (MODE_SHARE, STATED) in part.inputs else part.ability
 
 
 #: The words a reader may meet, the family's kind words a one-turn link keeps
@@ -435,6 +555,7 @@ ALL_WORDS: tuple[str, ...] = (
     SHRINK_WORD,
     PROTECTION_WORD,
     HASTE_WORD,
+    bi.NARROWED_PICK,
 )
 
 __all__ = [

@@ -7559,6 +7559,37 @@ def effect_delayed_on_attack(root: object, effect_node: object) -> bool:
     return attack_trigger_side(trig) == "opponents"
 
 
+def effect_reflexive_condition(root: object, effect_node: object) -> object:
+    """The condition of the REFLEXIVE clause ("When you do, if ...", CR 603.12) an
+    instruction sits inside, though a later sentence of that clause owns it ("When
+    you do, if it has four or more quest counters on it, put a +1/+1 counter on
+    target creature you control. It gains trample until end of turn." — Earthbender
+    Ascension: phase hangs the trample grant under the conditional clause as a
+    sentence of its own): the nearest clause above the one that owns
+    ``effect_node`` whose condition is a ``WhenYouDo`` AND another condition. A bare
+    "When you do" is the instruction's own outcome (the terms record's, not a gate
+    read here). ``None`` where none does, or where the owning wrapper states a
+    condition of its own (that one is :func:`effect_wrapper_field`'s)."""
+    index = _owner_index(root)
+    found = index.owners.get(id(effect_node))
+    wrapper = found[0] if found is not None else None
+    if wrapper is None or _present(getattr(wrapper, "condition", None)):
+        return None
+    parent = index.sub_parents.get(id(wrapper))
+    for _ in range(_MAX_CLAUSES):
+        if parent is None:
+            return None
+        cond = getattr(parent, "condition", None)
+        if tag_of(cond) == "And":
+            arms = list_field(cond, "conditions")
+            if any(tag_of(a) == "WhenYouDo" for a in arms) and any(
+                tag_of(a) != "WhenYouDo" for a in arms
+            ):
+                return cond
+        parent = index.sub_parents.get(id(parent))
+    return None
+
+
 def effect_owner_player_scope(root: object, effect_node: object) -> str | None:
     """The actor tag on the ability wrapper that DIRECTLY owns ``effect_node``
     (the wrapper whose ``.effect`` IS it — :func:`_owner_index`), or ``None``
@@ -21190,6 +21221,10 @@ COND_CREATURE_TYPE = "creature_subtype"
 COND_THRESHOLD = "threshold"
 #: A cap on counters ("fewer than N counters on it"): the number is the cap.
 COND_COUNTER_CAP = "counter_cap"
+#: A count of counters on the source itself it must reach ("if it has four or more
+#: quest counters on it"): a progress toward a count the card builds; the number is
+#: the count.
+COND_OWN_COUNTERS = "own_counter_count"
 #: A comparison of an EARLIER EFFECT'S AMOUNT with a number above one ("if you draw
 #: three or more cards this way"): a count of a counted effect.
 COND_EARLIER_AMOUNT = "earlier_effect_amount"
@@ -21275,6 +21310,11 @@ def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
                     out.add((COND_FULL_PARTY, 0))
                 else:
                     out.add((COND_THRESHOLD, bar))
+                if (
+                    tag_of(qty) == "CountersOn"
+                    and tag_of(getattr(qty, "scope", None)) == "Source"
+                ):
+                    out.add((COND_OWN_COUNTERS, bar))
     elif tag == "HasCounters":
         minimum, maximum = (
             _bound(getattr(leaf, "minimum", None)),
@@ -21338,7 +21378,8 @@ def condition_reads(cond: object) -> tuple[tuple[str, int], ...]:
     a card exiled with the source (:data:`COND_EXILED_KEYWORD`), a creature
     subtype in any filter (:data:`COND_CREATURE_TYPE`), a count of yours that
     must reach a printed number (:data:`COND_THRESHOLD`, its number) and a cap on
-    counters (:data:`COND_COUNTER_CAP`), an earlier effect's amount above one
+    counters (:data:`COND_COUNTER_CAP`), a count of counters on the source it must reach
+    (:data:`COND_OWN_COUNTERS`), an earlier effect's amount above one
     (:data:`COND_EARLIER_AMOUNT`) and a full party
     (:data:`COND_FULL_PARTY`). Sorted; empty for none."""
     out = _condition_leaf_reads(cond, negated=False)

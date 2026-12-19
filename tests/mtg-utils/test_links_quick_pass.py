@@ -33,9 +33,9 @@ from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
 from mtg_utils._proof_kit import coverage as cv
 
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
-#: sha256 of data/quick_pass.json as impact/quick-pass/arrivals/quick_pass_table.py writes it
-#: (batch Q1's rows as fixed, then batch Q4's appended by tools/box/merge_quick_pass_table.py)
-TABLE_SHA256 = "7a98876577b7908293dbf63ddebe9d8e1291e08dee2ea3c730f065e196795e28"
+#: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
+#: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
+TABLE_SHA256 = "84b5e0a349a4cac414f494ee85919c5a7057f5ca08d715cd6288aa659e83c09b"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -91,8 +91,8 @@ def _entry(row: str, card: dict, board):
 
 
 def _lifted() -> list[dict]:
-    """The rows of the one formula this file tests (batch Q1's; the arrivals
-    rows are ``test_links_arrivals_quick_pass.py``'s)."""
+    """The rows of the one formula this file tests (batch Q1's; every later
+    batch's rows are tested in that batch's own file)."""
     return [r for r in qp.table()["rows"] if r["formula"] == qp.LIFTED]
 
 
@@ -112,7 +112,7 @@ def test_a_rows_example_reads_the_lifted_reading_times_the_condition_value(row, 
     assert status == qp.QUICK
 
 
-# invariant: batch Q1's rows as on batch 1 (the arrivals rows are tested apart)
+# invariant: batch Q1's rows as on batch 1 (the later batches' rows are tested apart)
 def test_every_row_names_its_word_family_formula_and_factor():
     rows = _lifted()
     assert [r["id"] for r in rows] == list(EXAMPLES)

@@ -135,10 +135,12 @@ Shared machinery (each the ONE place):
   `protection_impact.link_protected`. Ward (slice P5): `protection_impact.ward_drop`,
   `ward_inputs` (data `data/ward_share.json`), `shares` / `_stopped`.
 - The quick pass (batch Q1) `links/quick_pass.py`: `reread` (`grep -n "^def reread"`), `admits`,
-  `lifted`, `quick`, the table `data/quick_pass.json` (rows, `out`); called from
+  `lifted`, `quick`, `row`, `marked` (a row of another formula: batch Q2), the table
+  `data/quick_pass.json` (rows, `out`); called from
   `boost_impact.link_boosted`, `ability_boost_impact.link_ability_boost`,
-  `protection_impact.link_protected` (`_quick_read`, `_quick_grants`), `mana_use.link_used`; tests
-  `tests/mtg-utils/test_links_quick_pass.py`.
+  `protection_impact.link_protected` (`_quick_read`, `_quick_grants`), `mana_use.link_used`,
+  `trick_impact.link_trick` (`_alone`), `ability_boost_impact._by_rule` / `use_rule`; tests
+  `tests/mtg-utils/test_links_quick_pass.py`, `tests/mtg-utils/test_links_quick_pass_boosts.py`.
 - The second casts (decision 83): `families._second_cast_read` (families.py:1565; every family's read
   again on `impact.cast_again`'s board (impact.py:862): `impact.Again` :819), the row
   `families._second_cast` :1599, the keyword rule `ability_classes._second_cast_keyword` :874, the

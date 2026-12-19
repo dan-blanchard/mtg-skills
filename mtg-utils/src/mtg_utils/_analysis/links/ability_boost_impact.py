@@ -40,10 +40,28 @@ BOARDS: Brawl and Commander read the card's own turns out and arrival, and the
 creature count, on their own timing; the use rate, its ``k`` shares, every rent and
 the mix are CARRIED from limited (decision 65). Every sized part is STATED.
 
-UNSIZED (0 with a word): a one-turn boost on an arrival, a cast or another event
-(decision 61); a step's trigger; a conditional one (CR 603.4) or an attack on a chosen
-kind of defender (a trigger gate); a trigger on a noncreature card; a thin rate cell
-or none for its row, mana band and speed; a loyalty ability (its row thin); an ability
+THE QUICK PASS'S USES BY RULE (the owner's decision 79, which replaces decision 61's
+"unsized until a rate is read" for these triggers; ADR-0070's amendment "the quick
+pass: one-turn boosts by rule"): a trigger the M-T2 rows do not rate is read with its
+uses GIVEN BY RULE in the same formula, ``k`` at one use a use-turn, marked QUICK PASS
+with its ``data/quick_pass.json`` row among its inputs (:func:`use_rule`): the card's
+own entering (CR 603.6a) one use on each arrival turn (``A(a)``, ``s_arr`` 1), read on
+your OTHER creatures where the card is a creature without haste, since a creature that
+just arrived can't attack (CR 302.6) and an "until end of turn" boost ends in that
+turn's cleanup (CR 514.2); a Saga's chapter one use on its turn (a lore counter a
+turn, CR 714.3c: ``A(a)`` at turn ``a + N - 1``); a step's trigger one use a turn out
+on your own turns (``s_own`` 1; "each" step read on yours only), but an end step's
+"until end of turn" boost meets no combat (CR 500.1, 514.2: :data:`END_STEP`, unsized);
+any other event the board's stated
+``Board.event_rate`` a turn out (``s_own``). A rate cell thin by the M-T2 rule is read
+anyway as its kind's own measurement, marked QUICK PASS (decision 13).
+
+UNSIZED (0 with a word): a one-turn boost on its own cast, its own attack beside its
+arrival, or another moment it picks (decision 79 names no rule for them); a step
+trigger on opponents' turns only; an end step's (:data:`END_STEP`); a conditional one
+(CR 603.4) or an attack on a chosen
+kind of defender (a trigger gate); a trigger on a noncreature card; no rate cell for
+its row, mana band and speed; an ability
 used from another zone, an animation, a modal ability, two or more targets, another
 family's effect in its ability; and the boost family's words (an X or counted
 amount, a lowering, an opponent's creatures, a narrowed pick or group the mix has no
@@ -111,6 +129,9 @@ ARRIVAL_RATE = "uses on the arrival turn per arrival, by row (M-T2)"
 HALF_ROUND = "a one-turn use read as half a round of the lasting reading (G223.1)"
 TURNS_OUT = "the card's turns out and arrival (the board's own)"
 USE_PRICE = "a use's mana at the seam's forced share (decision 24)"
+RULE_USES = "its uses given by rule, one a use-turn (decision 79; quick pass)"
+EVENT_RATE = "an event's turns out at the board's stated event rate (Board.event_rate)"
+THIN_CELL = "its rate cell thin by the M-T2 rule, read as its kind's own (decision 13)"
 
 # ── the words: why a one-turn ability link reads 0 ────────────────────────────────
 EVENT = (
@@ -142,6 +163,20 @@ NO_RATE_CELL = (
     "a one-turn boost by an ability: no rate cell for its row, mana band and"
     " speed (M-T2)"
 )
+END_STEP = (
+    "an end step's one-turn boost: it ends in that turn's cleanup (CR 514.2), no"
+    " combat after it (CR 500.1)"
+)
+LOYALTY_COST_UNREAD = (
+    "unsized: a loyalty ability's rate cell is thin and its loyalty cost is not on the"
+    " link (an ultimate cannot read the pooled rate)"
+)
+BACK_FACE = tr.BACK_FACE
+KEYWORD_CHOICE = "a choice among keywords is read as none of them yet"
+OFF_BATTLEFIELD_EVENT = (
+    "a trigger on an event of the card itself off the battlefield (becoming plotted):"
+    " no turn out reads it"
+)
 WORDS: tuple[str, ...] = (
     EVENT,
     PHASE,
@@ -156,6 +191,11 @@ WORDS: tuple[str, ...] = (
     MIXED,
     THIN,
     NO_RATE_CELL,
+    END_STEP,
+    LOYALTY_COST_UNREAD,
+    BACK_FACE,
+    KEYWORD_CHOICE,
+    OFF_BATTLEFIELD_EVENT,
 )
 
 # ── the marks: what a sized part states or leaves out ───────────────────────────────
@@ -166,11 +206,35 @@ SORCERY = "sorcery speed: no use on an opponent's turn (CR 602.5d)"
 CONDITIONAL_PART = "a conditional part of its ability: unread"
 ARRIVAL_POOLED = "its arrival-turn uses at its row's rate, over bands and speeds"
 SPENDS = "its uses' mana that had a use beside, never added"
+ARRIVAL_OTHERS = "its arrival turn read on your other creatures (CR 302.6)"
+EACH_STEP = "an every-player step read on your own turns only (reads low)"
+CHAPTER_KEPT = "its chapter's turn read as reached by every arrival (reads high)"
+ONE_A_TURN = "one use a turn: two events in a turn read once (reads low)"
 
 _ACTIVATED = "activated"
 _LOYALTY = "loyalty"
 _ATTACKS = "triggered:attacks"
 _PHASE = "triggered:phase"
+_TRIGGERED = "triggered:"
+_ENTERS = "triggered:enters"
+#: The deliveries that are an event of the card itself OFF the battlefield (it is not
+#: on a turn out to be read): ``triggered:<event>``.
+_OFF_BATTLEFIELD: frozenset[str] = frozenset({"triggered:becomesplotted"})
+#: Phase's one-of-several effect (a choice, "your choice of flying, vigilance, or
+#: lifelink").
+_CHOICE = "ChooseOneOf"
+_EACH = "each"
+_STAYS_CREATURE = "creature"
+_TURN = "turn"
+#: The steps after the combat phase (CR 500.1): an "until end of turn" boost begun
+#: there meets no combat.
+_ENDING: frozenset[str] = frozenset({"End", "Cleanup"})
+#: The uses by rule (decision 79), each a ``data/quick_pass.json`` row's id.
+ARRIVAL = "Q2.1"
+CHAPTER = "Q2.2"
+STEP = "Q2.3"
+EVENT_RULE = "Q2.4"
+THIN_ROW = "Q2.5"
 _GRANTED = "granted"
 _FIXED = "fixed"
 _SELF = "self"
@@ -277,6 +341,41 @@ def _lift(link: BoostLink) -> BoostLink:
     )
 
 
+def use_rule(link: BoostLink) -> str:
+    """The quick pass's use rule for a trigger the M-T2 rows do not rate (the
+    owner's decision 79), its ``data/quick_pass.json`` row's id: a Saga's chapter
+    (:data:`CHAPTER`), a step's trigger on your own or every player's turns
+    (:data:`STEP`), the card's own entering (:data:`ARRIVAL`), any other event not
+    a moment the card picks (:data:`EVENT_RULE`); ``""`` for an activation, an
+    attack trigger, or a trigger no rule reads (its own cast, its own attack beside
+    its arrival, being turned face up; a step on opponents' turns only)."""
+    if not link.delivery.startswith(_TRIGGERED) or link.delivery == _ATTACKS:
+        return ""
+    if link.chapter:
+        return CHAPTER
+    if link.delivery == _PHASE:
+        return STEP if link.turns in ("", _EACH) else ""
+    if link.own_moment:
+        return ARRIVAL if link.delivery == _ENTERS else ""
+    return EVENT_RULE
+
+
+def _rule_word(link: BoostLink) -> str:
+    """The word of a use by rule that reads nothing: an end step's "until end of
+    turn" boost (:data:`END_STEP`); ``""`` where the rule reads it."""
+    if use_rule(link) == STEP and link.step in _ENDING and link.held == _TURN:
+        return END_STEP
+    return ""
+
+
+def _sick(card: dict, unit: BoostLink) -> bool:
+    """Whether the card is a creature that can't attack on its arrival turn (CR
+    302.6): no haste printed or given by the unit."""
+    return stays_as(card) == _STAYS_CREATURE and bp.HASTE not in (
+        card_body(card).keywords | folded_keywords(unit)
+    )
+
+
 def _pt(link: BoostLink) -> bool:
     return bool(link.power or link.toughness or link.amount)
 
@@ -292,7 +391,7 @@ def _out_word(link: BoostLink, card: dict, held: tuple[BoostLink, ...]) -> str:
         return bi.GRANTED
     if any(lk.who == _BEARER for lk in held):
         return bi.BEARER
-    if link.delivery not in (_ACTIVATED, _LOYALTY, _ATTACKS):
+    if link.delivery not in (_ACTIVATED, _LOYALTY, _ATTACKS) and not use_rule(link):
         return PHASE if link.delivery == _PHASE else EVENT
     if link.from_hand or link.graveyard or any(z in link.ability for z in _ZONES):
         return OTHER_ZONE
@@ -366,14 +465,17 @@ def _key(link: BoostLink, live: tuple[BoostLink, ...]) -> tuple[str, str]:
     return f"{row}|{band}|{speed}", f"{row}|{_WHOLE}|{speed}"
 
 
-def _cell(link: BoostLink, live: tuple[BoostLink, ...]) -> tuple[str, str]:
-    """(the cell key read, ``""``) or (``""``, the word where none is read)."""
+def _cell(
+    link: BoostLink, live: tuple[BoostLink, ...], *, thin: bool = False
+) -> tuple[str, str]:
+    """(the cell key read, ``""``) or (``""``, the word where none is read); with
+    ``thin``, a thin cell is read (the quick pass, :data:`THIN_ROW`)."""
     rows = ability_boost_rates()["rows"]
     key, whole = _key(link, live)
     got = key if key in rows else whole if whole in rows else ""
     if not got:
         return "", NO_RATE_CELL
-    if rows[got]["thin"]:
+    if rows[got]["thin"] and not thin:
         return "", THIN
     return got, ""
 
@@ -423,10 +525,40 @@ def ability_word(link: BoostLink, card: dict, *, lifted: bool = False) -> str:
     word = _condition_word(link, card, live)
     if word:
         return word
-    word = _cell(link, live)[1]
+    unit = _unit_link(link, live)
+    rule = use_rule(link)
+    word = _rule_word(link) if rule else _cell(link, live)[1]
+    if word == THIN and (link.delivery == _LOYALTY or link.loyalty_ability):
+        return LOYALTY_COST_UNREAD
+    if rule or word == THIN:
+        word = word if word != THIN else ""
+        word = word or _quick_word(link, unit, rule)
+        if word:
+            return word
+        return _reach_word(unit, card) or (THIN if not rule else "")
     if word:
         return word
-    return _reach_word(_unit_link(link, live), card)
+    return _reach_word(unit, card)
+
+
+def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
+    """The word of a link the quick pass's own rows (:data:`THIN_ROW` and the uses by
+    rule) do not read: a face the card reaches only by transforming
+    (:data:`BACK_FACE`), a choice among keywords (:data:`KEYWORD_CHOICE`: one unit
+    folding more than one keyword grant beside phase's ``ChooseOneOf``), a trigger on
+    the card's own event off the battlefield (:data:`OFF_BATTLEFIELD_EVENT`) and a
+    trigger on a creature subtype entering or cast (the type-match word); ``""``
+    where they read it."""
+    if link.back_face:
+        return BACK_FACE
+    if _CHOICE in link.unit_effects and len(unit.keywords) > 1:
+        return KEYWORD_CHOICE
+    if rule == EVENT_RULE:
+        if link.delivery in _OFF_BATTLEFIELD:
+            return OFF_BATTLEFIELD_EVENT
+        if link.watch_subtype:
+            return qp.TYPE_MATCH
+    return ""
 
 
 # ── one turn's worth ───────────────────────────────────────────────────────────────
@@ -528,10 +660,12 @@ def link_ability_boost(
     """One one-turn ability link's :class:`boost_impact.Part` on ``board``: its
     unit's worth (each link of the unit reads it; the card counts the unit once),
     0 with its word where unsized (:func:`ability_word`), a quick-pass row's
-    reading where one reads the word (``quick_pass``: decision 80); ``lifted``
-    reads the unit with its condition lifted."""
+    reading where one reads the word (``quick_pass``: decision 80), its uses by
+    rule where the M-T2 rows rate no use (:func:`use_rule`: decision 79) and its
+    thin rate cell read as its kind's own (:data:`THIN_ROW`), both QUICK PASS;
+    ``lifted`` reads the unit with its condition lifted."""
     word = ability_word(link, card, lifted=lifted)
-    if word:
+    if word and word != THIN:
         got = (
             None
             if lifted
@@ -555,10 +689,45 @@ def link_ability_boost(
         )
     if lifted:
         link = _lift(link)
-    data = ability_boost_rates()
     live = tuple(lk for lk in _held(card, link, lifted=lifted) if not lk.conditional)
     unit = _unit_link(link, live)
-    key = _cell(link, live)[0]
+    rule = use_rule(link)
+    part = (
+        _by_rule(link, card, board, unit, rule)
+        if rule
+        else _rated(link, card, board, unit, live, thin=word == THIN)
+    )
+    if not part.value:
+        body = card_body(card)
+        word = (
+            _body_word(body, unit.power or 0, unit.toughness or 0)
+            if unit.who == _SELF
+            else ""
+        )
+        fallback = (
+            bi.REPEATS_UNREAD
+            if bi.repeats_unread(link, card, board)
+            else bi.NO_CROSSING
+        )
+        return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
+    if rule or word == THIN:
+        return qp.marked(part, qp.row(rule or THIN_ROW))
+    return part
+
+
+def _rated(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    unit: BoostLink,
+    live: tuple[BoostLink, ...],
+    *,
+    thin: bool,
+) -> bi.Part:
+    """The unit's worth at its M-T2 rate cell (decision 61), its thin cell where
+    ``thin``."""
+    data = ability_boost_rates()
+    key = _cell(link, live, thin=thin)[0]
     cell = data["rows"][key]
     f = data["read"]["half_round"][link.held]
     s_own = float(cell[_OWN]["rate"])
@@ -601,28 +770,81 @@ def link_ability_boost(
                 a * s_arr * _kbar(arr) * tapped_price_on(t, "use") for t, a in arrived
             )
         )
-    if not value:
-        body = card_body(card)
-        word = (
-            _body_word(body, unit.power or 0, unit.toughness or 0)
-            if unit.who == _SELF
-            else ""
-        )
-        fallback = (
-            bi.REPEATS_UNREAD
-            if bi.repeats_unread(link, card, board)
-            else bi.NO_CROSSING
-        )
-        return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
+    marks = _marks(unit, link, card, key, live)
     return bi.Part(
         ABILITY,
         link.unit,
         link.ability,
         value=value,
         status=STATED,
-        inputs=_inputs(unit, board, out, asked=bool(asked)),
-        marks=_marks(unit, link, card, key, live),
+        inputs=_inputs(unit, board, out, asked=bool(asked))
+        + (((THIN_CELL, STATED),) if thin else ()),
+        marks=marks,
         asked=asked,
+    )
+
+
+def _by_rule(
+    link: BoostLink, card: dict, board: Board, unit: BoostLink, rule: str
+) -> bi.Part:
+    """The unit's worth with its uses given by rule (decision 79), one use a
+    use-turn, half a round each (G223.1): the card's own entering one use on each
+    arrival turn, on your other creatures where it can't attack yet (CR 302.6);
+    a Saga's chapter ``N`` one use on turn ``a + N - 1`` of each arrival ``a`` (CR
+    714.3c); a step's trigger one use on each own turn out; any other event
+    ``Board.event_rate`` uses on each own turn out."""
+    f = ability_boost_rates()["read"]["half_round"][link.held]
+    marks = [ONE_A_TURN]
+    if rule in (ARRIVAL, CHAPTER):
+        lag = max(link.chapter - 1, 0)
+        if rule == ARRIVAL and _sick(card, unit):
+            unit = replace(unit, others=True)
+            marks.append(ARRIVAL_OTHERS)
+        if rule == CHAPTER:
+            marks.append(CHAPTER_KEPT)
+        turns = tuple((t + lag, a) for t, a in arrival_rows(card, board))
+        value = sum(
+            a * f[_OWN] * _turn_worth(unit, card, board, t, _ONCE) for t, a in turns
+        )
+    else:
+        s_own = 1.0 if rule == STEP else board.event_rate
+        if link.turns == _EACH:
+            marks.append(EACH_STEP)
+        turns = turn_weights(printed_value(card), board, stays_as(card))
+        value = sum(
+            w * f[_OWN] * s_own * _turn_worth(unit, card, board, u, _ONCE)
+            for u, w in turns
+        )
+    here = MEASURED if _measured(board) else CARRIED
+    inputs: list[tuple[str, str]] = [
+        (RULE_USES, qp.QUICK),
+        (HALF_ROUND, STATED),
+        (TURNS_OUT, MEASURED if _measured(board) else STATED),
+    ]
+    if rule == EVENT_RULE:
+        inputs.append((EVENT_RATE, STATED))
+    inputs += _static_rows(unit, turns, here)
+    if unit.who != _SELF:
+        inputs += [(bi.MIX, here), (bi.COUNT, MEASURED if _measured(board) else STATED)]
+        if unit.who == _GROUP:
+            inputs += bi.narrowed_rows(unit, board)
+    if any(t > bp.rated_turns() for t, _w in turns):
+        inputs.append((bi.TAIL, STATED))
+    marks += (
+        [bi.GROSS, *([bi.UNREAD_HASTE] if bp.HASTE in folded_keywords(unit) else [])]
+        if unit.who == _SELF
+        else list(_anthem_marks(unit))
+    )
+    if unit.side == _EITHER:
+        marks.append(bi.EITHER)
+    return bi.Part(
+        ABILITY,
+        link.unit,
+        link.ability,
+        value=value,
+        status=STATED,
+        inputs=tuple(dict.fromkeys(inputs)),
+        marks=tuple(dict.fromkeys(marks)),
     )
 
 

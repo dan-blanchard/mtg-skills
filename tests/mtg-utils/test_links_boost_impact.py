@@ -205,12 +205,14 @@ def test_nothing_reads_the_number():
     # the one-turn ability number (slice B5) reads its reaches and rents (itself
     # read by nothing on that path)
     # the coverage classes read this module's WORDS, never a figure (the quick pass's Q0)
+    # the trick number reads its narrowed-pick word (the quick pass's Q2 fix round)
     assert readers == [
         "_analysis/links/ability_boost_impact.py",
         "_analysis/links/ability_classes.py",
         "_analysis/links/families.py",
         "_analysis/links/protection.py",
         "_analysis/links/protection_impact.py",
+        "_analysis/links/trick_impact.py",
     ]
 
 

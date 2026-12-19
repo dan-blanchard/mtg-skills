@@ -252,6 +252,7 @@ class TapLink:
     loyalty_ability: bool = False
     gates: tuple[str, ...] = ()
     watch_narrowed: tuple[str, ...] = ()
+    watch_subtype: bool = False
     combat: str = ""
     watched: tuple[str, ...] = ()
     hosted: int | None = None

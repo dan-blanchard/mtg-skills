@@ -109,6 +109,7 @@ QUICK_READERS = frozenset(
         "quick_pass.py",
         "boost_impact.py",
         "ability_boost_impact.py",
+        "trick_impact.py",
         "protection_impact.py",
         "mana_use.py",
         "cost_impact.py",

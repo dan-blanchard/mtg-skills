@@ -245,7 +245,7 @@ def _boost() -> int:
         ("Wolf Strike", tr.WITH_REMOVAL),
         ("Blood Frenzy", tr.WITH_REMOVAL),
         ("Hit // Run", tr.WITH_REMOVAL),
-        ("Gather Courage", tr.NOT_ALONE),
+        ("Will of the Sultai", tr.NOT_ALONE),
         ("Craterhoof Behemoth", tr.NOT_A_SPELL),
         ("Killian's Confidence", tr.SORCERY),
         ("Reckless Charge", tr.HASTE_RIDER),
@@ -257,6 +257,8 @@ def _boost() -> int:
         ("Snakeskin Veil", bo.PROTECTION_WORD),
     ],
 )
+# invariant: every row's word stands on the base too; Gather Courage's convoke pump,
+# this row's NOT_ALONE before, reads its part alone in batch Q2 (row Q2.8)
 def test_a_one_turn_link_the_run_left_out_reads_nothing_with_its_word(
     name, word, board
 ):
