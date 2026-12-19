@@ -303,7 +303,8 @@ def test_a_ward_two_creature_stops_that_share_of_its_aimed_departures():
         assert _between(got.tax, 0.360757)
         assert got.status == pi.STATED
         assert dict(got.inputs)[pi.WARD_SHARE] == pi.STATED
-        assert pi.WARD_THIN not in got.marks
+        assert not any(m.startswith("thin:") for m in got.marks)
+        assert not any(n.startswith("thin:") for n, _s in got.inputs)
     assert pi.WARD_TARGETS in pi.protected(card, COMMANDER).marks
 
 
@@ -315,7 +316,41 @@ def test_a_ward_one_creature_reads_ward_ones_thin_figure():
     assert _between(got.yours, 0.097407)
     assert _between(got.stops, 0.011344)
     assert _between(got.tax, 0.109434)
-    assert pi.WARD_THIN in got.marks
+    thin = pi.ward_thin("1", pi.ward_inputs()["ward"]["1"])
+    assert thin in got.marks
+    assert (thin, pi.STATED) in got.inputs
+    assert "20 forced casts" in thin
+
+
+def test_a_ward_three_creature_says_its_thin_figure_with_its_casts():
+    """Ancient Adamantoise (ward {3}): 45 forced casts, from the file's field."""
+    got = pi.protected(test_card("Ancient Adamantoise"), LIMITED)
+    assert (pi.ward_thin("3", pi.ward_inputs()["ward"]["3"]), pi.STATED) in got.inputs
+    assert any("45 forced casts" in name for name, _s in got.inputs)
+
+
+def test_the_thin_word_reaches_the_registry_and_the_ward_two_card_has_none():
+    """The coverage row's input word and the readout's figure carry the thin word
+    (``families._protection_inputs``) for Armored Armadillo, not for Roaming
+    Throne (ward 2: 389 casts)."""
+    (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
+    for name, thin in (("Armored Armadillo", True), ("Roaming Throne", False)):
+        rows = fm.link_rows(fam, test_card(name), LIMITED)
+        (row,) = [r for _l, r in rows if r["verb"] == "ward"]
+        assert row["state"] == "sized"
+        assert ("thin:" in row["inputs"]) is thin
+        assert pi.WARD_SHARE in row["inputs"]
+
+
+def test_a_ward_adds_nothing_where_another_keyword_already_stops_the_cause():
+    """The ward share counts only what the rest does not stop (``phi_rest +
+    ward_drop x (phi_with_ward - phi_rest)``): Carnage Tyrant's aimed answers are
+    all stopped already, so a ward beside it moves nothing."""
+    hexproof = _link("Carnage Tyrant", "hexproof")
+    ward = _link("Roaming Throne", "ward")
+    alone = pi.shares((hexproof,), "neither small", "attributed")
+    both = pi.shares((hexproof, ward), "neither small", "attributed")
+    assert both == pytest.approx(alone, abs=1e-9)
 
 
 def test_the_ward_file_is_the_scripts_byte_for_byte():

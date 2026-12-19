@@ -1162,6 +1162,16 @@ def worst_status(statuses: Iterable[str]) -> str | None:
     return max(got, key=lambda s: RANK[s]) if got else None
 
 
+def figure_status(own: str | None, rows: Iterable[dict]) -> str:
+    """A figure's status as the readout and the "can't be countered" kept parts read
+    it: its own, else the worst input its family's sized links noted (``rows``: the
+    family's link records), else :data:`UNRECORDED`."""
+    if own:
+        return own
+    noted = [lk["input"] for lk in rows if lk["state"] == "sized" and lk["input"]]
+    return worst_status(noted) or UNRECORDED
+
+
 def _sided(side: str | None) -> str:
     """A side the removal number reads (its row's ``sides``: never ``None``)."""
     if side is None:

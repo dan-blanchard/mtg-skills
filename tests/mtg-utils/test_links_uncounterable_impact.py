@@ -103,6 +103,7 @@ def test_a_group_counts_the_counters_its_spells_dodge():
     [
         ("Lier, Disciple of the Drowned", uk.SYMMETRIC),
         ("Veil of Summer", uk.FOR_A_TURN),
+        ("Domri, Anarch of Bolas", uk.FOR_A_TURN),  # "spells you cast this turn"
     ],
 )
 def test_a_line_the_number_does_not_read_reads_nothing_with_its_word(name, word):
@@ -195,3 +196,19 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         "_analysis/links/protection_impact.py",
     ]
+
+
+@pytest.mark.parametrize(
+    ("name", "part"),
+    [
+        ("Toski, Bearer of Secrets", "draw: yours"),
+        ("Surrak, Elusive Hunter", "draw: yours"),
+    ],
+)
+def test_a_kept_part_is_never_better_than_the_number_it_keeps(name, part):
+    """The kept part's status is the worse of the share's and F's as the readout
+    reads F (``families.figure_status``): the draw number's figure reads STATED
+    through its links' inputs, so the part kept of it reads stated, not the share's
+    measured (decision 25)."""
+    for board in (LIMITED, BRAWL, COMMANDER):
+        assert _parts(name, board)[part][2] == uk.STATED

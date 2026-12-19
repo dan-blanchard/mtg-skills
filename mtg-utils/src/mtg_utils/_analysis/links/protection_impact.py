@@ -254,7 +254,17 @@ SECOND_INFO = "stated: the second order, an upper end, never added to the points
 WARD_SHARE = (
     "ward's share of the aimed answers lost unpaid (quick pass: deterrence unread)"
 )
-WARD_THIN = "thin: ward 1's and ward 3's figures are over 20 and 45 forced casts"
+#: The status of the ward share, in one place (decision 87's quick pass: stated): the
+#: part's status, the card's, and the input row's.
+WARD_STATUS = STATED
+
+
+def ward_thin(cost: str, data: Mapping[str, Any]) -> str:
+    """The word of a thin ward cell (``data/ward_share.json``'s ``thin``): the cost and
+    the forced casts the figure rests on, from the file."""
+    return f"thin: ward {cost}'s figure is over {data['forced_casts']} forced casts"
+
+
 WARD_TARGETS = "three opponents' choice of target unread (carried)"
 WARD_TAX_INFO = (
     "INFO: ward's tax, the mana the opponents pay per forced cast (stated), never added"
@@ -927,7 +937,7 @@ def link_protected(
         link.ability,
         link.verb,
         value=_gain(card, board, stay),
-        status=STATED if ward_drop(link) else bp.board_status(board),
+        status=WARD_STATUS if ward_drop(link) else bp.board_status(board),
     )
 
 
@@ -1044,9 +1054,11 @@ def _protected_self(
         alone = kept_stay(card, board, shares((ward,), kind, _ATTRIBUTED))
         tax += alone.stops / ward_drop(ward) * float(data["mana_per_cast"])
         if data["thin"]:
-            marks.append(WARD_THIN)
+            word = ward_thin(str(ward.tax_mana), data)
+            marks.append(word)
+            inputs.append((word, WARD_STATUS))
     if wards:
-        inputs.append((WARD_SHARE, STATED))
+        inputs.append((WARD_SHARE, WARD_STATUS))
         if board.name != "limited":
             marks.append(WARD_TARGETS)
     if any(link.verb == "indestructible" for link in sized):
@@ -1058,7 +1070,7 @@ def _protected_self(
         split=_gain(card, board, split) - gain,
         redirected=_redirected(card, board, aimed),
         stops=attributed.stops,
-        status=STATED if wards else status,
+        status=WARD_STATUS if wards else status,
         parts=parts,
         words=words,
         marks=tuple(dict.fromkeys(marks)),

@@ -571,6 +571,16 @@ def cant_be_countered_sites(
     return out
 
 
+def _cast_by_you(affected: object) -> bool:
+    """A spell filter naming the spells you cast this turn ("Creature spells you cast
+    this turn": phase's ``CastThisTurn`` property with ``caster`` "You", the filter's
+    controller left open)."""
+    return any(
+        tag_of(n) == "CastThisTurn" and getattr(n, "caster", None) == "You"
+        for n in iter_typed_nodes(affected)
+    )
+
+
 def _uncounterable_links(tree: ConceptTree) -> list[ProtectionLink]:
     index = {id(u): i for i, u in enumerate(tree.units)}
     out: list[ProtectionLink] = []
@@ -581,7 +591,9 @@ def _uncounterable_links(tree: ConceptTree) -> list[ProtectionLink]:
         affected = getattr(node, "affected", None)
         whose = (
             "yours"
-            if reach == "spell" or filter_controller_side(affected) == "you"
+            if reach == "spell"
+            or filter_controller_side(affected) == "you"
+            or _cast_by_you(affected)
             else "everyone"
         )
         narrowed, types = (

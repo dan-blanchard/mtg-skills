@@ -2204,6 +2204,61 @@ def _verb_list_split(body: dict, description: str) -> _PumpSplit | None:
     )
 
 
+_GROUP_UNCOUNTERABLE = re.compile(
+    r"^Spells\b(?P<qualifier>.*?)(?: cost\b| can't be countered)"
+)
+_GROUP_MV = re.compile(r"\bwith mana value (\d+) or greater\b")
+
+
+def _group_uncounterable_lines(rec: dict) -> list[tuple[dict, dict]]:
+    """``(static, its group)``: a ``CantBeCountered`` static phase types as the
+    card's own (``SelfRef``) for a line about OTHER spells ("Spells you cast with
+    mana value 5 or greater cost {1} less to cast and can't be countered": Thryx,
+    the Sudden Storm; "Spells with flash you cast ...": Cunning Nightbonder; "Spells
+    and abilities can't be countered": Spider-Punk). Only "This spell can't be
+    countered" is the card's own line (CR 113.6g); a permanent's other lines
+    function only on the battlefield (113.6). The group is the filter phase itself
+    writes for a group's line (Destiny Spinner's, Lier's). No structure tells the
+    two apart (both are a ``SelfRef`` static of the same mode), so the line's
+    subject does."""
+    out: list[tuple[dict, dict]] = []
+    for static in rec.get("static_abilities") or ():
+        if (
+            static.get("mode") != "CantBeCountered"
+            or (static.get("affected") or {}).get("type") != "SelfRef"
+        ):
+            continue
+        read = _GROUP_UNCOUNTERABLE.match(str(static.get("description") or ""))
+        if read is None:
+            continue
+        who = read["qualifier"]
+        props: list[dict] = []
+        if " with flash" in who:
+            props.append({"type": "WithKeyword", "value": "Flash"})
+        if mv := _GROUP_MV.search(who):
+            props.append(
+                {
+                    "comparator": "GE",
+                    "type": "Cmc",
+                    "value": {"type": "Fixed", "value": int(mv[1])},
+                }
+            )
+        out.append(
+            (
+                static,
+                {
+                    "controller": "You"
+                    if re.search(r" you (?:cast|control)\b", who)
+                    else None,
+                    "properties": props,
+                    "type": "Typed",
+                    "type_filters": ["Card"],
+                },
+            )
+        )
+    return out
+
+
 def _static_pump_line(body: dict) -> dict | None:
     """The ``Continuous`` static phase types for "Equipped creature gets +2/+1"
     (Bonesplitter's), for an ability phase parked whole as a static line that
@@ -4246,7 +4301,9 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     attached_controllers = _attached_controllers_damaged(rec)
     target_players = _target_players_boards_as_yours(rec)
     paid_taps = _paid_taps_destroyed(rec)
+    group_lines = _group_uncounterable_lines(rec)
     found = (
+        group_lines,
         target_players,
         paid_taps,
         zone_recipients,
@@ -4313,6 +4370,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for static, group in group_lines:
+        target = memo[id(static)]
+        assert isinstance(target, dict)
+        target["affected"] = group
     for arm in target_players:
         target = memo[id(arm)]
         assert isinstance(target, dict)

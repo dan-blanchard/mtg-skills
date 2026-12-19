@@ -99,20 +99,11 @@ def _left(rows: Iterable[dict]) -> tuple[str, ...]:
     )
 
 
-def _status(fig: fm.Figure, rows: Sequence[dict]) -> str:
-    """A figure's status: its own, else the worst input its family's sized links
-    noted, else :data:`~families.UNRECORDED`."""
-    if fig.status:
-        return fig.status
-    noted = [lk["input"] for lk in rows if lk["state"] == "sized" and lk["input"]]
-    return fm.worst_status(noted) or fm.UNRECORDED
-
-
 def _figures(
     figures: Iterable[fm.Figure], rows: Sequence[dict]
 ) -> tuple[fm.Figure, ...]:
     return tuple(
-        fm.Figure(f.part, f.value, f.unit, _status(f, rows), f.words)
+        fm.Figure(f.part, f.value, f.unit, fm.figure_status(f.status, rows), f.words)
         for f in figures
         if f.value
     )

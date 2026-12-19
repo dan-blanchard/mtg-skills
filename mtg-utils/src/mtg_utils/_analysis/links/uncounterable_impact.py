@@ -163,7 +163,8 @@ def _info(words: Sequence[str]) -> bool:
 def own_figures(card: dict, board: Board) -> tuple[tuple[str, float, str, str], ...]:
     """(part, value, unit, status) of every number of the card's own on ``board``:
     every other family's figures but INFO ones, the protection family's own left
-    out (it reads this module)."""
+    out (it reads this module). A figure's status is the one the readout reads
+    (``families.figure_status``)."""
     # the registry reads this module through the protection number: read it at call time
     from mtg_utils._analysis.links import families as fm
 
@@ -173,8 +174,14 @@ def own_figures(card: dict, board: Board) -> tuple[tuple[str, float, str, str], 
             continue
         if not any(fam.built(card, side) for side in fam.sides):
             continue
+        rows = [r for _link, r in fm.link_rows(fam, card, board)]
         out += [
-            (f"{fam.name}: {f.part}", f.value, f.unit, f.status or fm.UNRECORDED)
+            (
+                f"{fam.name}: {f.part}",
+                f.value,
+                f.unit,
+                fm.figure_status(f.status, rows),
+            )
             for f in fam.read(card, board, None)
             if f.value and not _info(f.words)
         ]
