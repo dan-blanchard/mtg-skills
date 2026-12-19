@@ -85,8 +85,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (unread, the number reads low); opposing counter supply on Brawl and Commander from Brawl
   lists (carried, decision 86); Swallowed by Leviathan and every counter phase types that
   `card_countering_links` misses; Run Away Together's bounce, Reprieve's return of a spell and
-  Time Stop's end of turn, read by no link; a quick-pass status switch for P5's input (a
-  text-only step once main holds one); a back-face "can't be countered" and a colour group
+  Time Stop's end of turn, read by no link; a quick-pass status switch for P5's input (one
+  definition, `protection_impact.WARD_STATUS`, once main holds one); a back-face "can't be countered" and a colour group
   (Allosaurus Shepherd, Destiny Spinner); a creature whose body reads unread (Famished
   Worldsire, Harmonious Grovestrider, Zoanthrope) keeps its ward at 0 with the body's word.
 - **The one-shot saves: what slice P3a left** (2026-12-19, ADR-0070's amendment "one-shot
@@ -7379,3 +7379,8 @@ from Open)**
 - The random and by-name conjures (Change the Narrative, Undercity Plunder, Clone Crafter, Roalesk, Lae'zel) stay parked: phase's `Conjure` has only `name` and `duplicate_of` entries, no random field (ruling 1(a), parked-conjure); their prismatic riders stay parked with them.
 - Type Thoughtsteal Sprites' draft with its opponent's-turn condition (parked-conjure, ruling G262): phase drops "during an opponent's turn" from its trigger (`condition: null`, `constraint: OncePerTurn`), so `misparsed_shapes._parked_conjures` leaves the clause parked and its card-draw figure stays main's 0.5625 on limited; typed with the condition it could read at the opponent's-turn cast rate, not the rate of any cast of yours.
 - Five lane losers of the parked-conjure slice no test pins (Chomping Mastasaur, Solitary Defiance, Thayan Evokers, Gravitic Herald, Preponderant Pearl): proven by the quick run and by their paper kin only, not in the snapshot.
+- **PHASE ISSUE (the owner's to file):** "Spells you cast ... can't be countered" on a permanent
+  typed `CantBeCountered, affected: SelfRef` (Thryx, the Sudden Storm; Cunning Nightbonder;
+  Spider-Punk): a group's line typed as the card's own. The correction layer rewrites it
+  (`misparsed_shapes` `_group_uncounterable_lines`, canary
+  `test_a_group_line_typed_as_the_cards_own_canary`); retire the row when phase types it right.
