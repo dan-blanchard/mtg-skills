@@ -38,7 +38,9 @@ function that reads it, its file and key, its status on limited and on Brawl and
 The whole change is one diff (its path and sha256, `git apply --check` clean on the base):
 transcribe it by applying it. A table: file, change. No card name, no clause text, no numeric
 literal but 0 and 1 in the code. Whether CLAUDE.md changes (only for a new module, public
-entry or unit).
+entry or unit). For a NEW link family: name the terms-readers guard
+(`test_links_read_the_tree_guard.py`) and the registry row in `links/families.py` among the
+files the slice touches.
 
 ## 4. The tests
 
@@ -54,6 +56,8 @@ inputs script and what it prints; the pinned digest; the targeted tests; lint, f
 the commits (each with its message); the census against the plan's; the mutations (each block
 needs a `FAILED:` line and no `SURVIVED`); `df -h /System/Volumes/Data`; the whole suites; the
 quick comparison and its expected lines; the standing checks; the coverage; list your shells.
+The expected census: state every predicted count as NONLAND or ALL CARDS: the census counts
+lands too (a builder stopped on 115 against a plan's 106: seven were lands).
 
 ## 6. Stop conditions (stop, report the command and its output; decide nothing)
 
