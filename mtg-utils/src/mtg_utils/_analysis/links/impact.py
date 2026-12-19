@@ -1412,8 +1412,9 @@ class Board:
     #: (the coordinator's G263, offer 1 (a), under the owner's decision 88: a
     #: QUICK PASS reading; ``draw_impact.hit_share``): a 40-card limited deck's 17
     #: lands, STATED on every board (Brawl and Commander decks run about as many
-    #: lands a card, a little fewer: read there as limited's).
-    hand_land_share: float = 17 / 40
+    #: lands a card, a little fewer: read there as limited's): the pinned input
+    #: ``general_inputs.json`` ``stated.hand_land_share`` (G293.6).
+    hand_land_share: float = float(_figure("stated", "hand_land_share", "value"))
     your_greatest_power: tuple[float, ...] = (
         *(0.0, 1.1, 1.69, 2.07, 2.44, 2.79, 3.06, 3.24),
         *(3.35, 3.44, 3.49, 3.53, 3.56, 3.59, 3.61),

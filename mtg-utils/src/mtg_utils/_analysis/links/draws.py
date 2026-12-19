@@ -70,8 +70,12 @@ from mtg_utils._card_ir.crosswalk.reads import (
     counted_cast_zones,
     drawing_players,
     effect_child_items,
+    effect_delayed_on_attack,
+    effect_in_choice,
+    effect_owner_optional,
     effect_owner_player_scope,
     effect_player_reach,
+    effect_scope_failed,
     effect_wrapper_field,
     exclusive_arms,
     filter_controller,
@@ -874,6 +878,23 @@ class DrawLink:
     #: opponent ("Each opponent discards a card": a wrapper's player scope,
     #: ``reads.effect_owner_player_scope``).
     one_player: bool = False
+    #: For a ``discard`` link: why the card is not given up on every use, a
+    #: word of the tree's own form (``""`` where it is): ``scope_failed`` (an
+    #: arm for the players who could not do the instruction before it, "each
+    #: player who can't discards a card": ``reads.effect_scope_failed``),
+    #: ``choice`` (one arm of a choice: ``reads.effect_in_choice``), ``attack``
+    #: (only if an opponent attacks: ``reads.effect_delayed_on_attack``).
+    avoided: str = ""
+    #: For a ``discard`` link: whether its player may decline the discard ("you
+    #: may discard a card. If you do …": the owner wrapper's ``optional``,
+    #: ``reads.effect_owner_optional``); :attr:`optional` is the terms record's
+    #: and reads a discard as none.
+    declinable: bool = False
+    #: For a ``discard`` link that exiles a card from a hand: whether a later
+    #: instruction of the same body lets the card's OWNER play it from exile
+    #: ("For as long as that card remains exiled, its owner may play it": a
+    #: ``GrantCastingPermission`` to the ``ObjectOwner``): taxed, not lost.
+    owner_plays: bool = False
 
     @property
     def mana(self) -> int | None:
@@ -1753,6 +1774,30 @@ def takes_filter(filt: object) -> tuple[str, ...]:
     return tuple(dict.fromkeys(out))
 
 
+def _avoided(read: _Read, node: object) -> str:
+    """:attr:`DrawLink.avoided` of the discard ``node``: the first of the
+    tree's three forms it sits in, else ``""``."""
+    if effect_scope_failed(read.root, node) is not None:
+        return "scope_failed"
+    if effect_in_choice(read.root, node):
+        return "choice"
+    if effect_delayed_on_attack(read.root, node):
+        return "attack"
+    return ""
+
+
+def _owner_may_play_after(steps: list[_Step], at: int) -> bool:
+    """Whether a later instruction of the same body lets the exiled card's
+    owner play it from exile (:attr:`DrawLink.owner_plays`): a
+    ``GrantCastingPermission`` whose grantee is the object's owner."""
+    return any(
+        step.body == steps[at].body
+        and tag_of(step.node) == "GrantCastingPermission"
+        and tag_of(getattr(step.node, "grantee", None)) == "ObjectOwner"
+        for step in steps[at + 1 :]
+    )
+
+
 def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]:
     """The cards a player's hand loses by the unit's instructions that no gain of
     that player's in the same body carries (``_takes``: a loot's, a rummage's, a
@@ -1768,6 +1813,12 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
             continue
         holder, slot, chooser, filt = found
         whose = _whose(read.tree, read.unit, read.root, holder, slot)
+        avoided = _avoided(read, step.node)
+        if avoided == "scope_failed" and (
+            effect_scope_failed(read.root, step.node) == "Opponent"
+        ):
+            # "Each opponent who can't discards a card": the opponents' arm
+            whose = "theirs"
         if any(
             body == step.body and who == whose and not other_arm(step.branch, branch)
             for body, branch, who in hands
@@ -1797,6 +1848,9 @@ def _discard_links(read: _Read, hands: _Hands) -> Iterator[tuple[int, DrawLink]]
                 takes_filter=takes_filter(filt) if chooser else (),
                 one_player=effect_owner_player_scope(read.root, holder) is None
                 and whose not in ("yours", "each"),
+                avoided=avoided,
+                declinable=effect_owner_optional(read.root, node),
+                owner_plays=tag == "ChangeZone" and _owner_may_play_after(steps, at),
                 **facts,
             ),
         )

@@ -103,7 +103,7 @@ def test_the_data_file_is_the_scripts_byte_for_byte():
     its ``reads_rule``), copied unchanged: its digest is pinned."""
     raw = files("mtg_utils").joinpath("data/general_inputs.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "68244d7e437a173f0f05120c4e96c8490f9f66d70b470bd5d49116bef3cfa4c1"
+        "52df275a84af67f823578f9ba55513add5a0177ca68f5f7019b0f3a9c6d37548"
     )
 
 

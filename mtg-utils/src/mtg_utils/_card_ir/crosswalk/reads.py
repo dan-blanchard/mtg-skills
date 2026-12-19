@@ -7503,6 +7503,62 @@ def effect_wrapper_field(root: object, effect_node: object, name: str) -> object
     return value if _present(value) else None
 
 
+def effect_scope_failed(root: object, effect_node: object) -> str | None:
+    """``None`` unless ``effect_node`` is the arm for the players who could NOT
+    do the instruction before it ("Each player who can't discards a card" —
+    Plaguecrafter: phase's owner wrapper condition, an ``And`` of a ``Not`` of
+    ``EffectOutcome`` ``CurrentScopeSucceeded`` and a ``ScopedPlayerMatches``);
+    then the tag of the players it matches (``All``, ``Opponent``), ``""`` where
+    the wrapper names none."""
+    cond = effect_wrapper_field(root, effect_node, "condition")
+    parts = list_field(cond, "conditions") if tag_of(cond) == "And" else [cond]
+    failed = any(
+        tag_of(part) == "Not"
+        and tag_of(getattr(part, "condition", None)) == "EffectOutcome"
+        and getattr(part.condition, "signal", None) == "CurrentScopeSucceeded"
+        for part in parts
+    )
+    if not failed:
+        return None
+    for part in parts:
+        if tag_of(part) == "ScopedPlayerMatches":
+            return str(tag_of(getattr(part, "filter", None)) or "")
+    return ""
+
+
+def effect_in_choice(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node`` is one arm of a ``ChooseOneOf`` under ``root``
+    ("You may sacrifice a land or discard a card"; "each opponent may discard a
+    card or sacrifice a permanent"): the one who chooses takes one arm, never
+    every one."""
+    for choice in _iter_typed_nodes(root):
+        if tag_of(choice) != "ChooseOneOf":
+            continue
+        for arm in list_field(choice, BRANCH_LISTS["ChooseOneOf"]):
+            if any(node is effect_node for node in _iter_typed_nodes(arm)):
+                return True
+    return False
+
+
+def effect_delayed_on_attack(root: object, effect_node: object) -> bool:
+    """Whether ``effect_node`` sits in a delayed triggered ability that
+    watches an OPPONENT's creatures attack ("Until your next turn, whenever an
+    opponent attacks you … they discard a card" — Davriel, Soul Broker): it
+    happens only if they attack (:func:`attack_trigger_side`)."""
+    cond = delayed_trigger_conditions(root).get(id(effect_node))
+    if tag_of(cond) != "WheneverEvent":
+        return False
+    trig = getattr(cond, "trigger", None)
+    if getattr(trig, "mode", None) == "AttackersDeclared":
+        # "whenever an opponent attacks you": an opponent's creatures, or the
+        # watched attack aimed at you (``valid_target`` the controller)
+        return (
+            filter_controller(getattr(trig, "valid_source", None)) == "Opponent"
+            or tag_of(getattr(trig, "valid_target", None)) == "Controller"
+        )
+    return attack_trigger_side(trig) == "opponents"
+
+
 def effect_owner_player_scope(root: object, effect_node: object) -> str | None:
     """The actor tag on the ability wrapper that DIRECTLY owns ``effect_node``
     (the wrapper whose ``.effect`` IS it — :func:`_owner_index`), or ``None``

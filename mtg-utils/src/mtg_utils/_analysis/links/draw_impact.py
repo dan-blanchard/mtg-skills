@@ -117,6 +117,8 @@ def input_status(name: str, board: Board, link: DrawLink | None = None) -> str:
     link outside the population it was measured on (:func:`_measured_on`)."""
     if name in _ELSEWHERE:
         return _ELSEWHERE[name]
+    if name in _BY_BOARD:
+        return _BY_BOARD[name][board.name]
     node: Any = inputs()
     status = ""
     for key in name.split("/"):
@@ -891,9 +893,28 @@ EVERY_PLAYERS_STEP = (
 )
 UNREAD_PLAYER = "unsized: whose hand is not read"
 AN_OUTCOME = "unsized: an exclusive outcome the quick pass does not weigh"
+OWNER_MAY_PLAY = "unsized: its owner may still play it: taxed, not lost"
+PRICE_ONLY = "unsized: its price is read, its effect is not"
 #: Words: a sized reading's stated choices.
-TARGET_PLAYER = "quick pass: a target player read as one opponent"
-EXILED = "quick pass: a card exiled from a revealed hand read as lost (it may return)"
+TARGET_PLAYER = "quick pass: a player the card names, read as one opponent"
+EXILED = (
+    "quick pass: a card exiled from a revealed hand read as lost "
+    "(a later return, where the card has one, unread)"
+)
+
+#: The inputs a discard part reads, by the name :func:`input_status` is asked
+#: for: the land share is the file's (``stated.hand_land_share``, stated on every
+#: board), the opposing cast mix and one opponent's hand are read off the board
+#: and stand by board (G293.6: the mix measured on limited, carried on Brawl and
+#: Commander; the hand measured on limited, the engine's rough counts on Brawl and
+#: Commander, which this module's three statuses can only call stated).
+LAND_SHARE = "stated/hand_land_share"
+CAST_MIX = "the opposing cast mix"
+OPPOSING_HAND = "Board.their_hand"
+_BY_BOARD: dict[str, dict[str, str]] = {
+    CAST_MIX: {"limited": "measured", "brawl": "carried", "commander": "carried"},
+    OPPOSING_HAND: {"limited": "measured", "brawl": "stated", "commander": "stated"},
+}
 
 #: The opposing cast mix's columns a filter's kind reads (``counter_input()["mix"]``:
 #: an opponent's mean casts by kind on their own turn t).
@@ -970,8 +991,10 @@ def lost_word(card: dict, link: DrawLink, board: Board) -> str:  # noqa: ARG001
     """Why a discard link counts 0, ``""`` where it is sized."""
     if link.amount is None:
         return X_OR_COUNTED
-    if link.branch:
+    if link.branch or link.avoided:
         return AN_OUTCOME
+    if link.owner_plays:
+        return OWNER_MAY_PLAY
     if link.whose in ("controller_of", "either") and not link.one_player:
         return UNREAD_PLAYER
     if link.whose == "each" and link.delivery == "triggered:phase":
@@ -1000,6 +1023,43 @@ def _taken(link: DrawLink, hand: float, board: Board, turn: int) -> float:
     return min(float(link.amount or 0), hand)
 
 
+def _given_profile(
+    link: DrawLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """When a discard link is used over a game, ``(turn, uses)``
+    (``life_impact.uses`` on ``life_impact.reading``, offer 8); a discard that is
+    the ``spends`` supply of another link of the same ability (Party Thrasher's
+    "you may discard a card. If you do, exile the top two cards": the play's
+    cost) is used no more often than THAT link is (:func:`_use_profile`, the
+    play's own profile: its supply and its hold cap it), never more cards given
+    up than uses of what they pay for (G293.5)."""
+    read = reading(cast("LifeLink", link), card, board)
+    own = life_uses(read, printed_value(card), board, stays_as(card))
+    paid = [
+        other
+        for other in card_draw_links(card)
+        if other.route != "discard"
+        and other.unit == link.unit
+        and any(kind == "discard" for kind, _each in other.spends)
+    ]
+    if not paid:
+        return own
+    cap = dict(_use_profile(paid[0], card, board))
+    return tuple((turn, min(count, cap.get(turn, 0.0))) for turn, count in own)
+
+
+def price_only(card: dict, link: DrawLink, board: Board) -> bool:
+    """Whether a discard link's only figure is a price: an optional discard of
+    yours ("you may discard a card. If you do …") with no part of an opponent's,
+    which pays for an effect this number does not read (G293.4): the coverage row
+    does not count its unit by itself (:data:`PRICE_ONLY`). A discard you must
+    make (a drawback) covers its unit."""
+    if not link.declinable or lost_word(card, link, board):
+        return False
+    got = link_lost(card, link, board)
+    return got.yours > 0 and not got.theirs
+
+
 def link_lost(card: dict, link: DrawLink, board: Board, *, note: Note = None) -> Lost:
     """The cards ``link`` takes over a game on ``board``, per seen copy (module
     notes): 0 where :func:`lost_word` names why."""
@@ -1007,9 +1067,14 @@ def link_lost(card: dict, link: DrawLink, board: Board, *, note: Note = None) ->
         return Lost()
     _note(note, LOST_READING)
     theirs, yours = _players(link, board)
-    read = reading(cast("LifeLink", link), card, board)
-    profile = life_uses(read, printed_value(card), board, stays_as(card))
+    profile = _given_profile(link, card, board)
     share = delivered_share(link, note=note)
+    if link.chooser and link.takes_filter:
+        _note(note, LAND_SHARE)
+        if any(word != "nonland" for word in link.takes_filter):
+            _note(note, CAST_MIX)
+    if theirs:
+        _note(note, OPPOSING_HAND)
     lost_theirs = sum(
         count * _taken(link, board.on_turn(board.their_hand, turn), board, turn)
         for turn, count in profile

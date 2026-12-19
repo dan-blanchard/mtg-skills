@@ -317,6 +317,11 @@
    "play_off_the_top": {
     "value": 0.5,
     "per": "cards played a turn the permanent is in play"
+   },
+   "hand_land_share": {
+    "value": 0.425,
+    "per": "the share of lands among an opponent's held cards",
+    "source": "G263 offer 1 (a), decision 88 (the quick pass); G293.6"
    }
   },
   "crack": {

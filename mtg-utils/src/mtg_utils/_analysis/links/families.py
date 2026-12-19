@@ -453,6 +453,10 @@ def _draw_value(
     if link.route == "discard":
         # a discard's two parts, never added: the row reads the larger
         lost = di.link_lost(card, link, board, note=note)
+        # an optional discard of yours that pays for an effect no number reads
+        # counts nothing by itself (G293.4); its figure stays in the readout
+        if di.price_only(card, link, board):
+            return 0.0
         return max(lost.theirs, lost.yours)
     got = di.link_draws(link, card, board, note=note)
     return max(abs(got.worth), got.gained)
@@ -473,7 +477,11 @@ def _gained_status(card: dict, board: Board) -> str | None:
 
 def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     """A discard link's word where it counts 0 (``draw_impact.lost_word``)."""
-    return di.lost_word(card, link, board) if link.route == "discard" else ""
+    if link.route != "discard":
+        return ""
+    if di.price_only(card, link, board):
+        return di.PRICE_ONLY
+    return di.lost_word(card, link, board)
 
 
 def _life_value(
