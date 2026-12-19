@@ -9,6 +9,7 @@ the factor taken twice (x 0.7). Then the mark, the coverage row, the conditions 
 with their words, the pinned file and the module's numbers."""
 
 import ast
+import dataclasses
 import hashlib
 import json
 from pathlib import Path
@@ -27,11 +28,13 @@ from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import BOARDS, _figure
+from mtg_utils._card_ir.crosswalk import reads
+from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
 from mtg_utils._proof_kit import coverage as cv
 
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
-#: sha256 of data/quick_pass.json as impact/quick-pass/q1/quick_pass_table_fix1.py writes it
-TABLE_SHA256 = "078a3ba0df52e8a53e3485d24dc682921c2d2017ff7f34b4dce251524d83fbf7"
+#: sha256 of data/quick_pass.json as impact/quick-pass/q1/quick_pass_table_fix2.py writes it
+TABLE_SHA256 = "0c27e103b70b4d09f765334cd25d135e8c24a416e71195836e3082136683a7b5"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -120,7 +123,7 @@ def test_the_table_is_the_scripts_byte_for_byte():
     assert hashlib.sha256(TABLE.read_bytes()).hexdigest() == TABLE_SHA256
     meta = json.loads(TABLE.read_text())["meta"]
     assert meta["sources"] == []
-    assert meta["written_by"].endswith("quick_pass_table_fix1.py")
+    assert meta["written_by"].endswith("quick_pass_table_fix2.py")
 
 
 @pytest.mark.parametrize("row", _rows())
@@ -293,6 +296,14 @@ def _unit_parts(name: str, family: str, board):
             6,
         ),
         ("Essence Flux", "boost", "G291.6 a creature type", qp.TYPE_MATCH, None),
+        (
+            "Sarek, Federation Ambassador",
+            "boost",
+            "G296.1 an earlier effect's amount above one",
+            qp.EARLIER_AMOUNT,
+            None,
+        ),
+        ("Nalia de'Arnise", "boost", "G296.2 a full party", qp.TYPE_MATCH, 0),
         ("Righteous Valkyrie", "boost", "G291.7 +7 life", qp.HIGH_THRESHOLD, 1),
         (
             "Beastmaster Ascension",
@@ -318,6 +329,22 @@ def test_a_kind_ruled_out_keeps_its_word_holds_no_quick_part_and_is_class_z(
         assert all(a.cls == "Z" and a.input != qp.QUICK for a in abilities), kind
 
 
+def test_sareks_abilities_hold_no_quick_input_any_more():
+    """Its draw unit stays counted by the draw link (stated)."""
+    card = testkit.test_card("Sarek, Federation Ambassador")
+    abilities = ac.classify(fm.card_row(card))
+    assert abilities
+    assert all(a.input != qp.QUICK for a in abilities)
+
+
+@pytest.mark.parametrize("board", BOARD_NAMES)
+@pytest.mark.parametrize("name", ["Sarek, Federation Ambassador", "Nalia de'Arnise"])
+def test_a_card_ruled_out_by_g296_holds_no_quick_part(name, board):
+    got = bi.boosted(testkit.test_card(name), BOARDS[board])
+    assert got.status != qp.QUICK
+    assert all(p.status != qp.QUICK for p in got.parts)
+
+
 #: the cards beside them that must STAY quick: (card, what it stays beside)
 
 
@@ -330,6 +357,7 @@ def test_a_kind_ruled_out_keeps_its_word_holds_no_quick_part_and_is_class_z(
         ("Caretaker's Talent", "G291.7: a Class's last level (G291.8)"),
         ("Sylvan Advocate", "G291.7: six lands, under the bar"),
         ("Ancient Animus", "G291.6: a supertype match, not a creature type"),
+        ("Coralhelm Commander", "G296.3: a level counter it pays for, as a Class's"),
     ],
 )
 def test_a_card_beside_the_ruled_kinds_stays_quick(name, beside, board):
@@ -383,3 +411,92 @@ def test_a_counted_ritual_under_a_condition_reads_its_counted_word_and_no_negati
         for link in mi.counted_links(card):
             value, word = mu.link_used(link, card, BOARDS[board])
             assert (value, word) == (0.0, mu.RITUAL_COUNTED)
+
+
+# G296.1 / G296.2 / G296.4 on small hand-built conditions: machinery only, fictional names
+
+
+def _node(tag, **fields):
+    """A typed node of the mirror's own base class, tagged ``tag`` (fictional
+    quantities are fine: the reads look at tags and fixed numbers only)."""
+    cls = dataclasses.make_dataclass(
+        tag,
+        [(k, object) for k in fields],
+        bases=(TypedMirrorNode,),
+        namespace={"_tag": tag},
+        eq=False,
+        frozen=True,
+    )
+    return cls(**fields)
+
+
+def _count(comparator, number, qty="Zorp", *, flipped=False):
+    """A count of yours (``qty``) against a printed number: ``count >= number``, or
+    flipped, ``number <= count``."""
+    ref = _node("Ref", qty=_node(qty))
+    fixed = _node("Fixed", value=number)
+    lhs, rhs = (fixed, ref) if flipped else (ref, fixed)
+    return _node("QuantityCheck", comparator=comparator, lhs=lhs, rhs=rhs)
+
+
+def _thresholds(cond):
+    return sorted(
+        n for k, n in reads.condition_reads(cond) if k == reads.COND_THRESHOLD
+    )
+
+
+def test_a_strict_greater_than_is_a_bar_of_one_more():
+    assert _thresholds(_count("GT", 6)) == [7]
+    assert _thresholds(_count("GE", 6)) == [6]
+    assert _thresholds(_count("EQ", 6)) == [6]
+
+
+def test_a_strict_less_than_with_the_number_on_the_left_is_a_bar_of_one_more():
+    assert _thresholds(_count("LT", 6, flipped=True)) == [7]
+    assert _thresholds(_count("LE", 6, flipped=True)) == [6]
+
+
+def test_an_or_of_thresholds_takes_its_lowest_arm():
+    cond = _node("Or", conditions=[_count("GE", 9), _count("GE", 3), _count("GE", 5)])
+    assert _thresholds(cond) == [3]
+    both = _node("And", conditions=[_count("GE", 9), _count("GE", 3)])
+    assert _thresholds(both) == [3, 9]
+
+
+def test_an_or_with_an_arm_of_no_threshold_has_none():
+    cond = _node("Or", conditions=[_count("GE", 9), _node("IsMonarch")])
+    assert _thresholds(cond) == []
+
+
+def test_a_threshold_under_a_not_is_not_a_bar():
+    assert _thresholds(_node("Not", condition=_count("GE", 7))) == []
+    counters = _node("HasCounters", minimum=9, maximum=MISSING)
+    assert _thresholds(counters) == [9]
+    assert _thresholds(_node("Not", condition=counters)) == []
+
+
+def test_an_earlier_effects_amount_above_one_is_out_and_one_or_less_is_not():
+    kinds = lambda cond: {k for k, _n in reads.condition_reads(cond)}  # noqa: E731
+    above = _count("GE", 3, "PreviousEffectAmount")
+    assert reads.COND_EARLIER_AMOUNT in kinds(above)
+    assert reads.COND_EARLIER_AMOUNT in kinds(_count("GT", 1, "PreviousEffectAmount"))
+    assert reads.COND_EARLIER_AMOUNT in kinds(
+        _count("LE", 3, "PreviousEffectAmount", flipped=True)
+    )
+    if_you_do = _count("GE", 1, "PreviousEffectAmount")
+    assert kinds(if_you_do) == {reads.COND_THRESHOLD}
+    assert kinds(_count("GE", 3, "Zorp")) == {reads.COND_THRESHOLD}
+
+
+def test_a_full_party_is_out_and_a_smaller_party_is_not():
+    kinds = lambda cond: {k for k, _n in reads.condition_reads(cond)}  # noqa: E731
+    assert kinds(_count("GE", len(reads.PARTY_TYPES), "PartySize")) == {
+        reads.COND_FULL_PARTY
+    }
+    assert kinds(_count("GE", 2, "PartySize")) == {reads.COND_THRESHOLD}
+
+
+def test_the_new_kinds_are_keys_of_the_tables_out_block_with_their_whys():
+    out = qp.table()["out"]
+    assert "G296.1" in out[reads.COND_EARLIER_AMOUNT]
+    assert "CR 700.8" in out[reads.COND_FULL_PARTY]

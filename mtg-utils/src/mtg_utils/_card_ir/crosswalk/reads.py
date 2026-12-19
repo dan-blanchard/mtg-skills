@@ -21113,6 +21113,19 @@ COND_CREATURE_TYPE = "creature_subtype"
 COND_THRESHOLD = "threshold"
 #: A cap on counters ("fewer than N counters on it"): the number is the cap.
 COND_COUNTER_CAP = "counter_cap"
+#: A comparison of an EARLIER EFFECT'S AMOUNT with a number above one ("if you draw
+#: three or more cards this way"): a count of a counted effect.
+COND_EARLIER_AMOUNT = "earlier_effect_amount"
+#: A full party: one each of a Cleric, a Rogue, a Warrior and a Wizard (CR 700.8).
+COND_FULL_PARTY = "full_party"
+#: The creature types of a party (CR 700.8): a party's size reaches its full count
+#: only with one of each.
+PARTY_TYPES: tuple[str, ...] = ("cleric", "rogue", "warrior", "wizard")
+#: The reads that are a bar a condition must reach (an Or of them takes its easiest
+#: arm; none is read under a Not).
+_BAR_KINDS: frozenset[str] = frozenset(
+    {COND_THRESHOLD, COND_EARLIER_AMOUNT, COND_FULL_PARTY}
+)
 #: The quantities that count players, whoever's.
 _PLAYER_COUNTS: frozenset[str] = frozenset(
     {"PlayerCount", "OpponentSpellsCastSinceLastTurn"}
@@ -21168,23 +21181,54 @@ def _leaf_reads(leaf: object, *, negated: bool) -> set[tuple[str, int]]:
         lhs, rhs = getattr(leaf, "lhs", None), getattr(leaf, "rhs", None)
         if _qty_on_opponents(_operand_qty(lhs)) or _qty_on_opponents(_operand_qty(rhs)):
             out.add((COND_OPPONENT, 0))
-        else:
+        elif not negated:
             comparator = getattr(leaf, "comparator", None)
             fixed_rhs, fixed_lhs = _operand_fixed(rhs), _operand_fixed(lhs)
+            bar: int | None = None
+            qty = _operand_qty(lhs)
             if fixed_rhs is not None and comparator in _REACHES_UP_LHS:
-                out.add((COND_THRESHOLD, fixed_rhs))
+                bar = fixed_rhs + (1 if comparator == "GT" else 0)
             elif fixed_lhs is not None and comparator in _REACHES_UP_RHS:
-                out.add((COND_THRESHOLD, fixed_lhs))
+                bar = fixed_lhs + (1 if comparator == "LT" else 0)
+                qty = _operand_qty(rhs)
+            if bar is not None:
+                if tag_of(qty) == "PreviousEffectAmount" and bar > 1:
+                    out.add((COND_EARLIER_AMOUNT, 0))
+                elif tag_of(qty) == "PartySize" and bar >= len(PARTY_TYPES):
+                    out.add((COND_FULL_PARTY, 0))
+                else:
+                    out.add((COND_THRESHOLD, bar))
     elif tag == "HasCounters":
         minimum, maximum = (
             _bound(getattr(leaf, "minimum", None)),
             _bound(getattr(leaf, "maximum", None)),
         )
-        if minimum:
+        if minimum and not negated:
             out.add((COND_THRESHOLD, minimum))
         if maximum is not None:
             out.add((COND_COUNTER_CAP, maximum))
     return out
+
+
+def _or_reads(
+    parts: list[set[tuple[str, int]]], out: set[tuple[str, int]]
+) -> set[tuple[str, int]]:
+    """An Or's reads: an easy arm makes an Or easy, so a bar counts only where every
+    arm has one, and the easiest arm decides. An arm of a printed number is easier
+    than an arm of a count or a party; among numbers the LOWEST arm (an arm's own
+    number its highest, an And) is the bar."""
+    if not all(any(n in _BAR_KINDS for n, _v in p) for p in parts):
+        return {r for r in out if r[0] not in _BAR_KINDS}
+    rest = {r for r in out if r[0] not in _BAR_KINDS}
+    numbers = [
+        max(v for n, v in p if n == COND_THRESHOLD)
+        for p in parts
+        if any(n == COND_THRESHOLD for n, _v in p)
+        and not any(n in (COND_EARLIER_AMOUNT, COND_FULL_PARTY) for n, _v in p)
+    ]
+    if numbers:
+        return rest | {(COND_THRESHOLD, min(numbers))}
+    return rest | {r for r in out if r[0] in (COND_EARLIER_AMOUNT, COND_FULL_PARTY)}
 
 
 def _condition_leaf_reads(cond: object, *, negated: bool) -> set[tuple[str, int]]:
@@ -21199,11 +21243,8 @@ def _condition_leaf_reads(cond: object, *, negated: bool) -> set[tuple[str, int]
             for p in list_field(cond, "conditions")
         ]
         out: set[tuple[str, int]] = set().union(*parts) if parts else set()
-        # an easy arm makes an Or easy: a threshold counts only where every arm has one
-        if tag == "Or" and not all(
-            any(n == COND_THRESHOLD for n, _v in p) for p in parts
-        ):
-            out = {r for r in out if r[0] != COND_THRESHOLD}
+        if tag == "Or":
+            out = _or_reads(parts, out)
         return out
     if tag == "ConditionInstead":
         return _condition_leaf_reads(getattr(cond, "inner", None), negated=negated)
@@ -21220,7 +21261,9 @@ def condition_reads(cond: object) -> tuple[tuple[str, int], ...]:
     a card exiled with the source (:data:`COND_EXILED_KEYWORD`), a creature
     subtype in any filter (:data:`COND_CREATURE_TYPE`), a count of yours that
     must reach a printed number (:data:`COND_THRESHOLD`, its number) and a cap on
-    counters (:data:`COND_COUNTER_CAP`). Sorted; empty for none."""
+    counters (:data:`COND_COUNTER_CAP`), an earlier effect's amount above one
+    (:data:`COND_EARLIER_AMOUNT`) and a full party
+    (:data:`COND_FULL_PARTY`). Sorted; empty for none."""
     out = _condition_leaf_reads(cond, negated=False)
     exiled = keyword = False
     for node in iter_typed_nodes(cond):

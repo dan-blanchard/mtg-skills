@@ -24,11 +24,17 @@ game's state. OUT, keeping the number's word: a clause phase parked (``parked``,
 trigger's ``residue`` gate); another player's choice (``opponent_decides``); a
 condition the counted cast never meets (``cast_elsewhere``); a condition the
 outcomes machinery weighs as an exclusive arm (``branch``); and the condition
-kinds the file's ``out`` table names, by the tags of the link's ``condition``
-(``terms.condition_leaf``'s signature): untyped, met or never met on the counted
-cast, true on its arrival turn only, met by the card's own choice as it enters, an
-opponent's payment. A lifted reading the family still leaves unsized (another word
-behind the condition: an X amount, a ward, a narrowed pick) keeps the first word.
+kinds the file's ``out`` table names (each a tag of the link's ``condition``
+(``terms.condition_leaf``'s signature) or a typed read of it,
+``reads.condition_reads``): untyped, met or never met on the counted cast, true on
+its arrival turn only, met by the card's own choice as it enters, an opponent's
+payment (decisions 13, 80); the source met only in another zone, an opponent's
+state, a use count this turn, a static's exclusive otherwise arm, a cap on the
+card's own counters, a keyword of a card it exiled, a creature subtype, a count of
+yours at or above the table's bar (G291); a count of an earlier, counted effect
+above one and a full party (G296). A lifted reading the family still leaves
+unsized (another word behind the condition: an X amount, a ward, a narrowed pick)
+keeps the first word.
 """
 
 from __future__ import annotations
@@ -43,6 +49,8 @@ from mtg_utils._analysis.links.impact import _CONDITION_WORDS, _figure
 from mtg_utils._card_ir.crosswalk.reads import (
     COND_COUNTER_CAP,
     COND_CREATURE_TYPE,
+    COND_EARLIER_AMOUNT,
+    COND_FULL_PARTY,
     COND_THRESHOLD,
 )
 
@@ -57,11 +65,16 @@ LIFTED = "lifted"
 BOOST = "boost"
 PROTECTION = "protection"
 MANA = "mana"
-#: The words a link read at the one condition value would NOT be given (G291.6 and
-#: .7): its condition names a creature subtype (the narrowed share of decision 77,
-#: a later row's), or a count of yours at or above the table's bar.
+#: The words a link read at the one condition value would NOT be given (G291.6,
+#: .7 and G296): its condition names a creature subtype or a full party (the
+#: narrowed share of decision 77, a later row's), a count of yours at or above the
+#: table's bar, or a count of an earlier effect above one.
 TYPE_MATCH = "a type match in the condition: the narrowed share's, a later row"
 HIGH_THRESHOLD = "a high threshold: unread"
+#: G296.1: a condition comparing an earlier effect's amount with a number above one.
+EARLIER_AMOUNT = (
+    "a count of an earlier, counted effect: the condition value cannot read it"
+)
 #: The ``out`` block's row for the bar (``{"value": N, "why": ...}``).
 _BAR = "threshold_at_least"
 #: A trigger's gate for a clause phase parked in it (``reads.trigger_gates``).
@@ -150,15 +163,18 @@ def admits(link: object, *, ignore: frozenset[str] = frozenset()) -> bool:
 def out_word(family: str, word: str, *links: object) -> str:
     """The word a link a row reads keeps when the row does not: ``word``, but the
     type-match word where the condition names a creature subtype and the
-    high-threshold word where it reaches the bar (G291.6, .7), when nothing else
-    keeps it out; ``word`` for any other word or kind."""
+    high-threshold word where it reaches the bar (G291.6, .7), the type-match word
+    for a full party and the earlier-amount word for a count of an earlier effect
+    (G296), when nothing else keeps it out; ``word`` for any other word or kind."""
     if (family, word) not in _rows():
         return word
-    ignore = frozenset({COND_CREATURE_TYPE, _BAR})
+    ignore = frozenset({COND_CREATURE_TYPE, COND_FULL_PARTY, COND_EARLIER_AMOUNT, _BAR})
     if not all(admits(link, ignore=ignore) for link in links):
         return word
-    if any(COND_CREATURE_TYPE in _out_kinds(link) for link in links):
+    if any({COND_CREATURE_TYPE, COND_FULL_PARTY} & _out_kinds(link) for link in links):
         return TYPE_MATCH
+    if any(COND_EARLIER_AMOUNT in _out_kinds(link) for link in links):
+        return EARLIER_AMOUNT
     if any(_high(link) for link in links):
         return HIGH_THRESHOLD
     return word
@@ -219,6 +235,7 @@ def reread[P, Q](
 
 __all__ = [
     "BOOST",
+    "EARLIER_AMOUNT",
     "HIGH_THRESHOLD",
     "LIFTED",
     "MANA",
