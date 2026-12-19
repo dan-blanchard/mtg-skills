@@ -6,6 +6,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The mill events' follow-ups** (2026-12-18; ADR-0070's amendment "the mill events"). (1) A
+  mill's WORTH (M3): your mill as graveyard fill for your readers, their mill as a deck-out
+  clock; a measurement plan checked first. (2) X, counted amounts, half a library and
+  replacements (M2): unsized now (nonland 23 + 8 + 6 + 2 cards). (3) `other_families` reads the
+  registry at call time: each new family changes the boost, trick and ambush populations (taps:
+  four cards; mill: Kagha, Shadow Archdruid); K.trig has no hand-valued card in the snapshot.
+  (4) The library cap (CR 701.17b) for large mills.
+
 - **The tap events' follow-ups** (2026-12-18, the count of taps; ADR-0070's amendment "the count
   of taps"). (1) Control-change Auras (Tractor Beam, Kitnap): their `ChangeController` is read by
   no family. (2) Three parse gaps for the correction layer (`misparsed_shapes` with a

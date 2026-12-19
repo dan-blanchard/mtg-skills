@@ -21,6 +21,9 @@ update this page in the commit that moves it.
   `card_tap_links`) carries the use facts by name (`boosts.BoostLink`'s) and fills them by
   `boosts._with_use_facts`, so `life_impact.uses` and `impact.timed` read the link as it is; its
   events number `links/tap_impact.py` (`permanents_tapped`: three units never added).
+- The newest events family (2026-12-18): `links/mill.py` (`MillLink` :99, `card_mill_links`
+  :304) reads whose library by `reads.mill_reaches_you` / `mill_reaches_opponent`; its number
+  `links/mill_impact.py` (`cards_milled` :236: yours and theirs, one unit, never added).
 - RULE: link code reads the TREE, never a clause's text, `.raw` or `.description`. Guard:
   `tests/mtg-utils/test_links_read_the_tree_guard.py` (`test_the_links_read_no_clause_text`
   :187, `test_the_links_keep_the_rule` :195, `test_the_rest_only_shrinks` :229). A parse gap is
