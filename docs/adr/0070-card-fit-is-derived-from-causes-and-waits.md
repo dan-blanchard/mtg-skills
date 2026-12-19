@@ -320,6 +320,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-19: [the parked conjures typed](0070/2026-12-18-the-parked-conjures-typed.md)
 - 2026-12-19: [the mill events](0070/2026-12-18-the-mill-events.md)
 - 2026-12-19: [the boost number: narrowed groups a card prints](0070/2026-12-18-the-boost-number-narrowed-groups-a-card-prints.md)
+- 2026-12-19: [can't be countered: the countered share; ward by the direct figure](0070/2026-12-19-cant-be-countered-and-ward.md)
 
 ## Consequences
 

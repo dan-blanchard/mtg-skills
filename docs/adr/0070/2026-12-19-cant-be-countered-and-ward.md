@@ -159,3 +159,26 @@ noncreature's ward.
     its text): the slice is SCORED.
 17. A kept part's status order is stated (worst), unrecorded, carried, inferred, measured: the
     coverage summary's.
+
+## Merged (2026-12-19)
+
+- The merge gate on `566858634` (on main `2cbd42dc2`) passed: VERDICT: TUNER-READ VALUES MOVED (scoring run needed): lanes on 1 cards.
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 2348; protection 2348; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 372; protection 372 cards, 2795 cells (changed status 1, changed word 372, gained a figure 228, moved 8); cards whose readout raised: base 0, head 0 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 1 ['Cunning Nightbonder']; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (4afb2ed08d5e)
+- CI's checks (run the way CI sees the machine): 9 suites done, 22329 tests passed (18851, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 48.6% (5,414), the land drop 0.3% (30), partly 42.9% (4,780), unread 8.2% (918), other 0.0% (0)
+  - nonland, play-weighted: covered 54.2%, the land drop 1.7%, partly 36.3%, unread 7.7%, other 0.0%
+  - lands, cards (726): covered 1.4% (10), the land drop 66.7% (484), partly 28.2% (205), unread 3.7% (27), other 0.0% (0)
+  - lands, play-weighted: covered 1.3%, the land drop 83.8%, partly 12.8%, unread 2.1%, other 0.0%
+  - nonland: 58 cards changed class (0.79% of play weight); covered +57 (0.75%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- The slice is SCORED (one lane key: Cunning Nightbonder gains `keyword_tribe: Flash`): `precon-score quick` N218 against N217: 0 changed swaps on the 25, the held-out 20 and the fresh 10 precons and on the 40 Brawl lists; decks under the removal floor unchanged (12, 7, 4, 14).
+- The first gate (head 9d1038681) failed one test of main's that pinned ward as unsized; re-pinned (G289's rule: the whole suite on a rebased slice before its gate). A kept part does not yet rank the quick-pass status: batch 1's round adds it (G289).

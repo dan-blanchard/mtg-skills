@@ -7388,3 +7388,6 @@ from Open)**
 - The `misparsed_shapes` row for a group's "can't be countered" line reads its qualifier
   fail-open (an unread word, "and abilities" today, is dropped and the filter widens): make it
   read every word or mark the node unread.
+  At merge (2026-12-19): `uncounterable_impact._ORDER` does not rank the `quick pass` status (a kept
+  part of a quick-pass figure would take the share's better status): the quick pass's batch 1 adds it
+  with a test (G289); ward's own status becomes quick pass in the "quick-pass switch".
