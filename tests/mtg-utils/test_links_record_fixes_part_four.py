@@ -379,7 +379,12 @@ def test_fix_7_a_draw_with_its_own_removal_goes_off_once():
     sacrifice this creature and draw a card." (Lim-Dûl's Paladin): the draw comes only
     with the sacrifice, so once; no count-once word is needed."""
     assert "L2f" not in {dep.flag for dep in legacy.DRAW}
-    (link,) = card_draw_links(test_card("Lim-Dûl's Paladin"))
+    # the quick pass's discard link (the card given up) is beside the draw link
+    (link,) = [
+        link
+        for link in card_draw_links(test_card("Lim-Dûl's Paladin"))
+        if link.route != "discard"
+    ]
     assert (link.repeatable, link.unpriced) == (False, ())
     # main's reading kept: one card, once, 0.577 on Commander (the number's own:
     # the share of games its first upkeep comes, times 0.95 delivered)

@@ -297,7 +297,12 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
     a = found.record.after
     assert a is not None
     assert (a.waits_on, a.what, a.supply) == ("action", ("discard",), ("measured",))
-    (play,) = card_draw_links(test_card("Party Thrasher"))
+    # the quick pass's discard link (the card given up) is beside the play link
+    (play,) = [
+        link
+        for link in card_draw_links(test_card("Party Thrasher"))
+        if link.route != "discard"
+    ]
     assert (play.conditional, play.spends, play.unpriced) == (
         False,
         (("discard", 1),),

@@ -311,6 +311,7 @@ def test_nothing_reads_the_number():
     # the coverage classes read this module's WORDS, never a figure (the quick pass's Q0)
     assert readers == [
         "_analysis/links/ability_classes.py",
+        "_analysis/links/draw_impact.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
     ]
