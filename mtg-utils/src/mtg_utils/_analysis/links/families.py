@@ -208,6 +208,11 @@ EQUIPS_INFO = (
 #: The mana a one-turn boost's activations spend that had a use
 #: (``ability_boost_impact.AbilityBoosts.asked``, slice B5), in the mana family's
 #: unit and sign (spent: negative), never added to the points.
+#: A one-shot save's events (``save_impact.Saves``, slice P3a): your creatures
+#: kept, opposing creatures killed in the saved combat, your life kept and the
+#: opponent's life lost, per seen copy, each in its own unit, never added to the
+#: points or to one another.
+SAVE_INFO = "INFO: a save's events per seen copy (stated), never added to the points"
 ABILITIES_MANA_INFO = (
     "INFO: the boosting abilities' mana that had a use (stated), never added to"
     " the points"
@@ -855,9 +860,10 @@ def _protection_read(
     body's and its grants to others', slices P1 and P2), the busy turns' split
     (stated) and the redirected answer (stated, at most 0) apart and never netted
     (the owner's decision 38), the answers stopped beside, in their own unit,
-    never added (decision 40), and two INFO figures of the grants (slice P2): the
+    never added (decision 40), two INFO figures of the grants (slice P2): the
     second order (stated, an upper end) and an Equipment's equips' mana that had a
-    use, spent (negative), where the boost number prices none."""
+    use, spent (negative), where the boost number prices none; and a one-shot save's
+    four events (slice P3a, ``save_impact``), each in its own unit, never added."""
     got = pi.protected(card, board)
     return (
         Figure("yours", got.yours, WIN_POINTS, got.status or None, got.words),
@@ -885,6 +891,34 @@ def _protection_read(
             MANA_WITH_A_USE,
             pi.STATED if got.asked else None,
             (EQUIPS_INFO,),
+        ),
+        Figure(
+            "yours, kept by a save",
+            got.kept,
+            CREATURES_KEPT,
+            pi.STATED if got.kept else None,
+            (SAVE_INFO,),
+        ),
+        Figure(
+            "theirs, killed in the saved combat",
+            got.kills,
+            CREATURES_REMOVED,
+            pi.STATED if got.kills else None,
+            (SAVE_INFO,),
+        ),
+        Figure(
+            "your life kept by a save",
+            got.life,
+            LIFE_POINTS,
+            pi.STATED if got.life else None,
+            (SAVE_INFO,),
+        ),
+        Figure(
+            "their life lost in the saved combat",
+            got.damage,
+            LIFE_POINTS,
+            pi.STATED if got.damage else None,
+            (SAVE_INFO,),
         ),
     )
 
@@ -1218,13 +1252,21 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "protection",
-        units=(ANSWERS_STOPPED, WIN_POINTS, MANA_WITH_A_USE),
+        units=(
+            ANSWERS_STOPPED,
+            WIN_POINTS,
+            MANA_WITH_A_USE,
+            CREATURES_KEPT,
+            CREATURES_REMOVED,
+            LIFE_POINTS,
+        ),
         built=lambda card, _side: pr.card_protection_links(card),
         # every link is counted (slices P1, P2): a lasting protective keyword on
         # a creature card's own body and a lasting grant to a group of yours, an
         # Equipment's or an Aura's creature sized on M-P1's cause shares (an
-        # equip's mirror reads its static's worth, the card counting it once),
-        # each other link read 0 with its word (``protection_impact.unsized_word``)
+        # equip's mirror reads its static's worth, the card counting it once), a
+        # one-shot instant saving one chosen creature on M-P3 (slice P3a), each
+        # other link read 0 with its word (``protection_impact.unsized_word``)
         counted=lambda card, _side: pr.card_protection_links(card),
         value=_protection_value,
         status=lambda name, _link, _board: name,

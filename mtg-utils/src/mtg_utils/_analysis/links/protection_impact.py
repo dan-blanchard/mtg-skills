@@ -295,6 +295,13 @@ class Protected:
     #: an Equipment's equips' mana that had a use, where the boost number prices
     #: none (INFO, the mana family's unit, never added)
     asked: float = 0.0
+    #: a one-shot save's events per seen copy (slice P3a, ``save_impact``), each in
+    #: its own unit, beside the points and never added: your creatures kept,
+    #: opposing creatures killed, your life points kept, the opponent's life points
+    kept: float = 0.0
+    kills: float = 0.0
+    life: float = 0.0
+    damage: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -325,6 +332,11 @@ class _Stay:
 def unsized_word(link: ProtectionLink, card: dict) -> str:
     """Why the number reads ``link`` at 0 (``""``: it is sized)."""
     word = pr.link_word(link)
+    if word == pr.ONE_SHOT:
+        # the save number imports this module: read it at call time
+        from mtg_utils._analysis.links import save_impact
+
+        return save_impact.save_row(link, card)[1]
     if word == pr.A_GRANT:
         return grant_word(link, card)
     if word != pr.OWN_BODY:
@@ -569,6 +581,16 @@ def _goes_on(board: Board, turn: int) -> float:
     return reaches[turn + 1] / reaches[turn]
 
 
+def kept_worth(board: Board, turn: int) -> float:
+    """``V(t)``: your average creature kept on the opponent's turn after own turn
+    ``turn``, at its kind's stock from the next own turn on the board's mix cell,
+    times the share of games that go on (:func:`_first_order`'s first-order
+    worth, :func:`_goes_on`)."""
+    cell = boost_inputs()["mix"]["board"][_turn_key(turn)]
+    worth = {k: stock(k, turn + 1) for k in _kinds()}
+    return _on_cell(cell, worth) * _goes_on(board, turn)
+
+
 def _first_order(
     links: Sequence[ProtectionLink],
     rows: Sequence[tuple[int, float, Mapping[str, Any], float]],
@@ -770,6 +792,7 @@ def _grant_units(card: dict) -> dict[str, tuple[ProtectionLink, ...]]:
         if (
             link.protects != "self"
             and not link.mirrors
+            and pr.link_word(link) != pr.ONE_SHOT
             and not unsized_word(link, card)
         ):
             units.setdefault(link.unit, []).append(link)
@@ -797,6 +820,14 @@ def link_protected(
     word = unsized_word(link, card)
     if word:
         return Part(link.unit, link.ability, link.verb, word=word)
+    if pr.link_word(link) == pr.ONE_SHOT:
+        # the save number imports this module: read it at call time
+        from mtg_utils._analysis.links import save_impact
+
+        got = save_impact.link_save(link, card, board)
+        return Part(
+            link.unit, link.ability, link.verb, value=got.points, status=got.status
+        )
     if link.protects != "self":
         unit = link.mirrors or link.unit
         got = (grants or {}).get(unit) or _grant(_grant_units(card)[unit], card, board)
@@ -823,7 +854,7 @@ def protected(card: dict, board: Board) -> Protected:
     }
     parts = tuple(link_protected(link, card, board, grants) for link in links)
     words = tuple(dict.fromkeys(p.word for p in parts if p.word))
-    own = _protected_self(card, board, parts, words)
+    own = _with_saves(card, board, _protected_self(card, board, parts, words))
     if not grants:
         return own
     return Protected(
@@ -844,6 +875,32 @@ def protected(card: dict, board: Board) -> Protected:
         ),
         second=sum(g.second for g in grants.values()),
         asked=min((g.asked for g in grants.values() if g.asked), default=0.0),
+        kept=own.kept,
+        kills=own.kills,
+        life=own.life,
+        damage=own.damage,
+    )
+
+
+def _with_saves(card: dict, board: Board, own: Protected) -> Protected:
+    """``own`` with the card's one-shot saves (slice P3a, ``save_impact.saves``):
+    their points added to ``yours``, their events beside."""
+    # the save number imports this module: read it at call time
+    from mtg_utils._analysis.links import save_impact
+
+    got = save_impact.saves(card, board)
+    if not got.status:
+        return own
+    return replace(
+        own,
+        yours=own.yours + got.points,
+        status=STATED,
+        marks=tuple(dict.fromkeys([*own.marks, *got.marks])),
+        inputs=tuple(dict.fromkeys([*own.inputs, *got.inputs])),
+        kept=got.kept,
+        kills=got.kills,
+        life=got.life,
+        damage=got.damage,
     )
 
 
@@ -893,6 +950,7 @@ __all__ = [
     "grant_word",
     "kept_stay",
     "kept_step",
+    "kept_worth",
     "link_protected",
     "protected",
     "protection_inputs",

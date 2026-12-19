@@ -297,7 +297,15 @@ def test_the_registry_reads_the_grants_two_info_figures():
     by part, the second order and the equips' mana (spent, negative) as INFO,
     stated; a card with no grant holds neither."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
-    assert fam.units == (fm.ANSWERS_STOPPED, fm.WIN_POINTS, fm.MANA_WITH_A_USE)
+    # the one-shot saves' events (slice P3a) beside
+    assert fam.units == (
+        fm.ANSWERS_STOPPED,
+        fm.WIN_POINTS,
+        fm.MANA_WITH_A_USE,
+        fm.CREATURES_KEPT,
+        fm.CREATURES_REMOVED,
+        fm.LIFE_POINTS,
+    )
     assert fam.read is not None
     figures = {f.part: f for f in fam.read(test_card("Swiftfoot Boots"), LIMITED, None)}
     assert _between(figures["yours"].value, 1.5944)

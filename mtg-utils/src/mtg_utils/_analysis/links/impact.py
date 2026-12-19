@@ -3159,17 +3159,25 @@ def reach_at(turn: float, board: Board) -> float:
     return on(low) * (1 - frac) + on(low + 1) * frac
 
 
-def cast_by(mana_value: float, board: Board, stays: Stays | None = None) -> float:
-    """The share of seen copies of a card of ``mana_value`` that are cast
-    (:attr:`Board.arrival`, by the card's class from ``stays``; with no
-    class, on curve: the share of games that reach the turn it can first be
-    cast)."""
+def cast_turns(
+    mana_value: float, board: Board, stays: Stays | None = None
+) -> tuple[tuple[int, float], ...]:
+    """``(turn, share)``: the share of seen copies of a card of ``mana_value``
+    cast on each own turn (:attr:`Board.arrival`, by the card's class from
+    ``stays``; with no class, on curve: the share of games that reach the turn
+    it can first be cast). :func:`cast_by` is their sum."""
     cls = arrival_class(stays) if stays is not None else "-"
-    return sum(
-        share * board.reaches[turn]
+    return tuple(
+        (turn, share * board.reaches[turn])
         for turn, share in board.arrival.turns(mana_value, board.reaches, cls)
         if turn < len(board.reaches)
     )
+
+
+def cast_by(mana_value: float, board: Board, stays: Stays | None = None) -> float:
+    """The share of seen copies of a card of ``mana_value`` that are cast
+    (:func:`cast_turns` summed)."""
+    return sum(q for _turn, q in cast_turns(mana_value, board, stays))
 
 
 #: What a card is while it is out, for how long it stays (``stays``):

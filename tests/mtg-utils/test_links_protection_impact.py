@@ -22,6 +22,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import save_impact as si
 from mtg_utils.testkit import test_card
 
 LIMITED = im.BOARDS["limited"]
@@ -173,7 +174,7 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
         ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),
         ("Monica Rambeau // Photon, Living Light", pi.BACK_FACE),
         ("The One Ring", pi.NONCREATURE),
-        ("Adanto Vanguard", pr.ONE_SHOT),
+        ("Adanto Vanguard", si.ACTIVATED_SELF),
     ],
 )
 # invariant: a body's own unsized links read 0 with their words as in slice P1 (the
@@ -270,4 +271,8 @@ def test_nothing_reads_the_number():
         if path.name != "protection_impact.py"
         and "protection_impact" in path.read_text(encoding="utf-8")
     )
-    assert readers == ["_analysis/links/families.py"]
+    # the one-shot saves (slice P3a) read its first-order worth
+    assert readers == [
+        "_analysis/links/families.py",
+        "_analysis/links/save_impact.py",
+    ]

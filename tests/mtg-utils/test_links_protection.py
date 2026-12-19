@@ -197,7 +197,15 @@ def test_the_registry_sizes_a_bodys_own_keyword_and_words_the_rest():
     family's unit is the equips' INFO figure's."""
     (fam,) = [f for f in fm.FAMILIES if f.name == "protection"]
     assert fam.read is not None
-    assert fam.units == (fm.ANSWERS_STOPPED, fm.WIN_POINTS, fm.MANA_WITH_A_USE)
+    # the one-shot saves' events (slice P3a) beside
+    assert fam.units == (
+        fm.ANSWERS_STOPPED,
+        fm.WIN_POINTS,
+        fm.MANA_WITH_A_USE,
+        fm.CREATURES_KEPT,
+        fm.CREATURES_REMOVED,
+        fm.LIFE_POINTS,
+    )
     rows = fm.link_rows(fam, test_card("Avacyn, Angel of Hope"))
     assert [(r["state"], r["why"]) for _l, r in rows] == [("sized", "")] * 2
 

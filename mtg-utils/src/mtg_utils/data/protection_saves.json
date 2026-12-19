@@ -1,0 +1,2401 @@
+{
+ "cells": {
+  "ONE|ALL|ALL": {
+   "cast_per_seen": 0.6743434570494291,
+   "n_seen": 1423555,
+   "per_seen": {
+    "damage": -0.009919812399763262,
+    "kept": 0.05027642276161263,
+    "kills": 0.07020406999934957,
+    "life_kept": 0.30654794439811667
+   },
+   "share": {
+    "B|oppo_attack": 0.018500163323510507,
+    "B|oppo_noattack": 0.008352329203999845,
+    "B|own_attack": 0.009417268739177621,
+    "B|own_noattack": 0.0009230412593823211,
+    "C|oppo_attack": 0.13462282806073528,
+    "C|oppo_noattack": 0.017493528525417003,
+    "C|own_attack": 0.24849057465289365,
+    "C|own_noattack": 0.007368875807397677,
+    "R2|oppo_attack": 0.007625978623937957,
+    "R2|oppo_noattack": 0.0037961301108843703,
+    "R2|own_attack": 0.0023019834147609327,
+    "R2|own_noattack": 0.00054230430155491,
+    "RB|oppo_attack": 0.01746191752338336,
+    "RB|oppo_noattack": 0.013559714939008328,
+    "RB|own_attack": 0.0014864195622929918,
+    "RB|own_noattack": 0.0002564003498284225,
+    "R|oppo_attack": 0.059621862169006466,
+    "R|oppo_noattack": 0.04793070868354225,
+    "R|own_attack": 0.056620221909234277,
+    "R|own_noattack": 0.010886829100386004,
+    "SW|oppo_attack": 0.0032011408059400585,
+    "SW|oppo_noattack": 0.0026103663012668984,
+    "SW|own_attack": 0.00038986902508157396,
+    "SW|own_noattack": 4.6362802982673654e-05,
+    "|oppo_attack": 0.00028801135186206365,
+    "|oppo_noattack": 0.00011379960732110806,
+    "|own_attack": 0.0003884640916578566,
+    "|own_noattack": 4.6362802982673654e-05
+   }
+  },
+  "ONE|ALL|aimed": {
+   "cast_per_seen": 0.6617763161203052,
+   "n_seen": 795444,
+   "per_seen": {
+    "damage": 0.008025231767168338,
+    "kept": 0.04430861183054914,
+    "kills": 0.06366306383477681,
+    "life_kept": 0.16898333478855893
+   },
+   "share": {
+    "B|oppo_attack": 0.016095413379194512,
+    "B|oppo_noattack": 0.012061188468327122,
+    "B|own_attack": 0.008458169274015518,
+    "B|own_noattack": 0.0013351034139424019,
+    "C|oppo_attack": 0.12514520192496265,
+    "C|oppo_noattack": 0.027334419519161622,
+    "C|own_attack": 0.18864432945625337,
+    "C|own_noattack": 0.0098133872403337,
+    "R2|oppo_attack": 0.009076691759570755,
+    "R2|oppo_noattack": 0.004484288020275468,
+    "R2|own_attack": 0.0026086060112339776,
+    "R2|own_noattack": 0.0006801233022060635,
+    "RB|oppo_attack": 0.01912642499031987,
+    "RB|oppo_noattack": 0.018453844645254725,
+    "RB|own_attack": 0.0015224201829418537,
+    "RB|own_noattack": 0.0003532618260996374,
+    "R|oppo_attack": 0.07055682109614253,
+    "R|oppo_noattack": 0.061023780429546266,
+    "R|own_attack": 0.0629044910766817,
+    "R|own_noattack": 0.014950141053298536,
+    "SW|oppo_attack": 0.0033855305967484825,
+    "SW|oppo_noattack": 0.0025696340660059038,
+    "SW|own_attack": 0.00028160373326092096,
+    "SW|own_noattack": 4.4000583322018894e-05,
+    "|oppo_attack": 0.00028411805230789346,
+    "|oppo_noattack": 0.0001646878975766993,
+    "|own_attack": 0.0003595476237170687,
+    "|own_noattack": 5.908649760385395e-05
+   }
+  },
+  "ONE|ALL|destroy": {
+   "cast_per_seen": 0.6902585689472084,
+   "n_seen": 628111,
+   "per_seen": {
+    "damage": -0.023989965842003084,
+    "kept": 0.056617694682615585,
+    "kills": 0.08101788063559527,
+    "life_kept": 0.4773002522200737
+   },
+   "share": {
+    "B|oppo_attack": 0.021545554846197565,
+    "B|oppo_noattack": 0.003655404856784868,
+    "B|own_attack": 0.010631878760282817,
+    "B|own_noattack": 0.00040120297208614403,
+    "C|oppo_attack": 0.14662535761991113,
+    "C|oppo_noattack": 0.0050309579039373616,
+    "C|own_attack": 0.32428026256505615,
+    "C|own_noattack": 0.004273130067774645,
+    "R2|oppo_attack": 0.005788785740100078,
+    "R2|oppo_noattack": 0.0029246423004851054,
+    "R2|own_attack": 0.0019136744938394647,
+    "R2|own_noattack": 0.0003677693910789654,
+    "RB|oppo_attack": 0.01535397405872529,
+    "RB|oppo_noattack": 0.0073617561227235315,
+    "RB|own_attack": 0.0014408281338807948,
+    "RB|own_noattack": 0.00013373432402871466,
+    "R|oppo_attack": 0.04577375654939971,
+    "R|oppo_noattack": 0.0313495544577312,
+    "R|own_attack": 0.04866178111830552,
+    "R|own_noattack": 0.005741023481518394,
+    "SW|oppo_attack": 0.0029676283332086212,
+    "SW|oppo_noattack": 0.0026619498782858445,
+    "SW|own_attack": 0.000526976919684578,
+    "SW|own_noattack": 4.935433386773994e-05,
+    "|oppo_attack": 0.00029294185263432736,
+    "|oppo_noattack": 4.9354333867739935e-05,
+    "|own_attack": 0.0004250841013769859,
+    "|own_noattack": 3.0249430435066416e-05
+   }
+  },
+  "ONE|ctr|ALL": {
+   "cast_per_seen": 0.685940262534864,
+   "n_seen": 820691,
+   "per_seen": {
+    "damage": -0.012495360196369298,
+    "kept": 0.05070855369443929,
+    "kills": 0.0634746739535937,
+    "life_kept": 0.3248907200364605
+   },
+   "share": {
+    "B|oppo_attack": 0.01862454931271331,
+    "B|oppo_noattack": 0.008798683060981537,
+    "B|own_attack": 0.010477755939811696,
+    "B|own_noattack": 0.001012561365970871,
+    "C|oppo_attack": 0.12933247714426016,
+    "C|oppo_noattack": 0.016689594500244306,
+    "C|own_attack": 0.25889890348499006,
+    "C|own_noattack": 0.007703264687927612,
+    "R2|oppo_attack": 0.007965239048557862,
+    "R2|oppo_noattack": 0.0037943635302446353,
+    "R2|own_attack": 0.0025734411611678452,
+    "R2|own_noattack": 0.0005921839035641916,
+    "RB|oppo_attack": 0.018023836011361156,
+    "RB|oppo_noattack": 0.013404557866480806,
+    "RB|own_attack": 0.001883778425741235,
+    "RB|own_noattack": 0.00033020954293394225,
+    "R|oppo_attack": 0.061080236044991354,
+    "R|oppo_noattack": 0.045213119188586205,
+    "R|own_attack": 0.062070864673793184,
+    "R|own_noattack": 0.010900570373014933,
+    "SW|oppo_attack": 0.0027147854673683523,
+    "SW|oppo_noattack": 0.002126257019999001,
+    "SW|own_attack": 0.0005946208743607521,
+    "SW|own_noattack": 7.067215310025332e-05,
+    "|oppo_attack": 0.0003704195610771898,
+    "|oppo_noattack": 0.00014134430620050664,
+    "|own_attack": 0.0004971420424983337,
+    "|own_noattack": 5.483184292261034e-05
+   }
+  },
+  "ONE|ctr|aimed": {
+   "cast_per_seen": 0.6921760310720516,
+   "n_seen": 394953,
+   "per_seen": {
+    "damage": 0.0,
+    "kept": 0.0,
+    "kills": 0.06396821649939385,
+    "life_kept": 0.16850550833563094
+   },
+   "share": {
+    "B|oppo_attack": 0.015047360065628061,
+    "B|oppo_noattack": 0.013632001782490575,
+    "B|own_attack": 0.009421374188827531,
+    "B|own_noattack": 0.0015470195187781838,
+    "C|oppo_attack": 0.11523649649451961,
+    "C|oppo_noattack": 0.030031421460275022,
+    "C|own_attack": 0.20158347955326328,
+    "C|own_noattack": 0.012155876775211228,
+    "R2|oppo_attack": 0.010026509483406885,
+    "R2|oppo_noattack": 0.004605611300585133,
+    "R2|own_attack": 0.003147209921180495,
+    "R2|own_noattack": 0.0007697118391302257,
+    "RB|oppo_attack": 0.020293553916541966,
+    "RB|oppo_noattack": 0.01879717333454867,
+    "RB|own_attack": 0.002063536673983993,
+    "RB|own_noattack": 0.0004987935273311002,
+    "R|oppo_attack": 0.07621159986124931,
+    "R|oppo_noattack": 0.061042706347337536,
+    "R|own_attack": 0.07351507647745428,
+    "R|own_noattack": 0.01614116110018154,
+    "SW|oppo_attack": 0.0028332485131142187,
+    "SW|oppo_noattack": 0.0018483211926482391,
+    "SW|own_attack": 0.00044309069686772855,
+    "SW|own_noattack": 7.089451149883657e-05,
+    "|oppo_attack": 0.0004051114942790661,
+    "|oppo_noattack": 0.00023293910921046298,
+    "|own_attack": 0.0004937296336526118,
+    "|own_noattack": 8.102229885581322e-05
+   }
+  },
+  "ONE|ctr|destroy": {
+   "cast_per_seen": 0.6801554007394219,
+   "n_seen": 425738,
+   "per_seen": {
+    "damage": -0.026557083600855375,
+    "kept": 0.03426078109223375,
+    "kills": 0.07482586435094027,
+    "life_kept": 0.4983944942984851
+   },
+   "share": {
+    "B|oppo_attack": 0.021943072969760745,
+    "B|oppo_noattack": 0.004314860313150341,
+    "B|own_attack": 0.011457751011185282,
+    "B|own_noattack": 0.0005167497381018373,
+    "C|oppo_attack": 0.14240918123352858,
+    "C|oppo_noattack": 0.004312511450704424,
+    "C|own_attack": 0.3120698645645914,
+    "C|own_noattack": 0.0035726197802404295,
+    "R2|oppo_attack": 0.0060530185231292485,
+    "R2|oppo_noattack": 0.003041776867463088,
+    "R2|own_attack": 0.002041161465502257,
+    "R2|own_noattack": 0.0004274929651569745,
+    "RB|oppo_attack": 0.015918240795982506,
+    "RB|oppo_noattack": 0.008401880969046692,
+    "RB|own_attack": 0.0017170184479656503,
+    "RB|own_noattack": 0.00017381582099789073,
+    "R|oppo_attack": 0.04704301706683453,
+    "R|oppo_noattack": 0.030528165209588995,
+    "R|own_attack": 0.05145418074026749,
+    "R|own_noattack": 0.006038925348453744,
+    "SW|oppo_attack": 0.0026048884525224436,
+    "SW|oppo_noattack": 0.002384095382606204,
+    "SW|own_attack": 0.0007351939455721594,
+    "SW|own_noattack": 7.046587337752327e-05,
+    "|oppo_attack": 0.0003382361922121117,
+    "|oppo_noattack": 5.6372698702018614e-05,
+    "|own_attack": 0.0005003077009804152,
+    "|own_noattack": 3.053521179692675e-05
+   }
+  },
+  "ONE|kw|ALL": {
+   "cast_per_seen": 0.5733497276523454,
+   "n_seen": 168351,
+   "per_seen": {
+    "damage": -0.01616320270391961,
+    "kept": 0.026750823980131212,
+    "kills": 0.07832403395472903,
+    "life_kept": 0.2186690630921585
+   },
+   "share": {
+    "B|oppo_attack": 0.021900671810681255,
+    "B|oppo_noattack": 0.0036055621885227886,
+    "B|own_attack": 0.010216749529257326,
+    "B|own_noattack": 0.00045737774055396165,
+    "C|oppo_attack": 0.13155253013050117,
+    "C|oppo_noattack": 0.012230399581826066,
+    "C|own_attack": 0.23477734019993943,
+    "C|own_noattack": 0.006854726137652881,
+    "R2|oppo_attack": 0.005037095116750123,
+    "R2|oppo_noattack": 0.0021383894363561843,
+    "R2|own_attack": 0.0015087525467624191,
+    "R2|own_noattack": 0.0001900790610094386,
+    "RB|oppo_attack": 0.016233939804337367,
+    "RB|oppo_noattack": 0.007757601677447714,
+    "RB|own_attack": 0.0011642342486828114,
+    "RB|own_noattack": 0.00010691947181780921,
+    "R|oppo_attack": 0.04008292199036537,
+    "R|oppo_noattack": 0.028072301322831467,
+    "R|own_attack": 0.03735647545901123,
+    "R|own_noattack": 0.00482919614377105,
+    "SW|oppo_attack": 0.0039144406626631266,
+    "SW|oppo_noattack": 0.0027680263259499496,
+    "SW|own_attack": 9.50395305047193e-05,
+    "|oppo_attack": 0.00021383894363561845,
+    "|oppo_noattack": 5.9399706565449566e-05,
+    "|own_attack": 0.00018413909035289367,
+    "|own_noattack": 4.15797945958147e-05
+   }
+  },
+  "ONE|kw|aimed": {
+   "cast_per_seen": 0.3296602218583859,
+   "n_seen": 54359,
+   "per_seen": {
+    "damage": 0.0,
+    "kept": 0.0,
+    "kills": 0.0,
+    "life_kept": 0.0
+   },
+   "share": {
+    "B|oppo_attack": 0.008333486635147814,
+    "B|oppo_noattack": 0.005758016151879174,
+    "B|own_attack": 0.0059051858937802385,
+    "B|own_noattack": 0.0008830184514063908,
+    "C|oppo_attack": 0.06874666568553506,
+    "C|oppo_noattack": 0.019573575672841664,
+    "C|own_attack": 0.0906381647933185,
+    "C|own_noattack": 0.004911790135948049,
+    "R2|oppo_attack": 0.004102356555492191,
+    "R2|oppo_noattack": 0.0015452822899611842,
+    "R2|own_attack": 0.0011957541529461543,
+    "R2|own_noattack": 0.000128773524163432,
+    "RB|oppo_attack": 0.009418863481668168,
+    "RB|oppo_noattack": 0.010798579811990654,
+    "RB|own_attack": 0.0007910373627182251,
+    "RB|own_noattack": 0.00016556595963869826,
+    "R|oppo_attack": 0.031567909637778474,
+    "R|oppo_noattack": 0.0255891388730477,
+    "R|own_attack": 0.03169668316194191,
+    "R|own_noattack": 0.004249526297393256,
+    "SW|oppo_attack": 0.0018580179915009473,
+    "SW|oppo_noattack": 0.001545282289961184,
+    "SW|own_attack": 1.839621773763314e-05,
+    "|oppo_attack": 7.358487095053257e-05,
+    "|oppo_noattack": 7.358487095053257e-05,
+    "|own_attack": 7.358487095053257e-05,
+    "|own_noattack": 1.839621773763314e-05
+   }
+  },
+  "ONE|kw|destroy": {
+   "cast_per_seen": 0.6895571619060987,
+   "n_seen": 113992,
+   "per_seen": {
+    "damage": -0.022064909492785157,
+    "kept": 0.037038811500762936,
+    "kills": 0.09464719049943969,
+    "life_kept": 0.23675397291796774
+   },
+   "share": {
+    "B|oppo_attack": 0.028370411958733948,
+    "B|oppo_noattack": 0.002579128359884904,
+    "B|own_attack": 0.01227279107305776,
+    "B|own_noattack": 0.00025440381781177625,
+    "C|oppo_attack": 0.16150256158326898,
+    "C|oppo_noattack": 0.00872868271457646,
+    "C|own_attack": 0.30351252719489086,
+    "C|own_noattack": 0.00778124780686364,
+    "R2|oppo_attack": 0.005482840901115868,
+    "R2|oppo_noattack": 0.002421222541932767,
+    "R2|own_attack": 0.0016580110884974384,
+    "R2|own_noattack": 0.0002193136360446347,
+    "RB|oppo_attack": 0.01948382342620535,
+    "RB|oppo_noattack": 0.006307460172643694,
+    "RB|own_attack": 0.0013421994525931644,
+    "RB|own_noattack": 7.895290897606849e-05,
+    "R|oppo_attack": 0.04414344866306407,
+    "R|oppo_noattack": 0.02925643904835427,
+    "R|own_attack": 0.04005544248719208,
+    "R|own_noattack": 0.005105621447119096,
+    "SW|oppo_attack": 0.0048950803565162475,
+    "SW|oppo_noattack": 0.003351112358762018,
+    "SW|own_attack": 0.0001315881816267808,
+    "|oppo_attack": 0.00028072145413713247,
+    "|oppo_noattack": 5.2635272650712324e-05,
+    "|own_attack": 0.00023685872692820548,
+    "|own_noattack": 5.263527265071233e-05
+   }
+  },
+  "ONE|pt|ALL": {
+   "cast_per_seen": 0.6915696423352121,
+   "n_seen": 434513,
+   "per_seen": {
+    "damage": -0.004589513560649055,
+    "kept": 0.046772299330001314,
+    "kills": 0.09379598053427987,
+    "life_kept": 0.3454837790040071
+   },
+   "share": {
+    "B|oppo_attack": 0.01694770927452113,
+    "B|oppo_noattack": 0.009348396940943079,
+    "B|own_attack": 0.007104505503862945,
+    "B|own_noattack": 0.0009343794086713171,
+    "C|oppo_attack": 0.14580461344079465,
+    "C|oppo_noattack": 0.021051153820484083,
+    "C|own_attack": 0.2341448932483033,
+    "C|own_noattack": 0.006936501324471304,
+    "R2|oppo_attack": 0.007988253516005276,
+    "R2|oppo_noattack": 0.004441754331861187,
+    "R2|own_attack": 0.0020966001017230784,
+    "R2|own_noattack": 0.0005845624871983116,
+    "RB|oppo_attack": 0.016876365033957556,
+    "RB|oppo_noattack": 0.016100784096218065,
+    "RB|own_attack": 0.0008607337409927896,
+    "RB|own_noattack": 0.00017490846073650273,
+    "R|oppo_attack": 0.06443765779159656,
+    "R|oppo_noattack": 0.06075767583478515,
+    "R|own_attack": 0.05378895453070449,
+    "R|own_noattack": 0.013207890212720909,
+    "SW|oppo_attack": 0.0038433832819731516,
+    "SW|oppo_noattack": 0.0034636478080057446,
+    "SW|own_attack": 0.00011737278286265314,
+    "SW|own_noattack": 1.8411416919631865e-05,
+    "|oppo_attack": 0.0001610998980467788,
+    "|oppo_noattack": 8.28513761383434e-05,
+    "|own_attack": 0.0002623626911047541,
+    "|own_noattack": 3.221997960935576e-05
+   }
+  },
+  "ONE|pt|aimed": {
+   "cast_per_seen": 0.679246645788312,
+   "n_seen": 346132,
+   "per_seen": {
+    "damage": 0.0,
+    "kept": 0.0,
+    "kills": 0.09499500988129801,
+    "life_kept": 0.22589629151139548
+   },
+   "share": {
+    "B|oppo_attack": 0.018510279315405685,
+    "B|oppo_noattack": 0.011258710549732473,
+    "B|own_attack": 0.007760045300636752,
+    "B|own_noattack": 0.001164295702217651,
+    "C|oppo_attack": 0.14530872615071708,
+    "C|oppo_noattack": 0.025475830030161902,
+    "C|own_attack": 0.1892717229265136,
+    "C|own_noattack": 0.007910277004148706,
+    "R2|oppo_attack": 0.008774109299342447,
+    "R2|oppo_noattack": 0.0048074145123825586,
+    "R2|own_attack": 0.002215917626801336,
+    "R2|own_noattack": 0.0006644863809182624,
+    "RB|oppo_attack": 0.019319219257393133,
+    "RB|oppo_noattack": 0.019264326904186842,
+    "RB|own_attack": 0.0010198421411484635,
+    "RB|own_noattack": 0.00021668034160378122,
+    "R|oppo_attack": 0.07022754324939619,
+    "R|oppo_noattack": 0.06656709001190297,
+    "R|own_attack": 0.055698404077057305,
+    "R|own_noattack": 0.0152716304762345,
+    "SW|oppo_attack": 0.004255601909098263,
+    "SW|oppo_noattack": 0.003553557602302012,
+    "SW|own_attack": 0.00013867541862641998,
+    "SW|own_noattack": 2.0223498549686248e-05,
+    "|oppo_attack": 0.00017912241572579248,
+    "|oppo_noattack": 0.00010111749274843124,
+    "|own_attack": 0.0002513491962603862,
+    "|own_noattack": 4.0446997099372495e-05
+   }
+  },
+  "ONE|pt|destroy": {
+   "cast_per_seen": 0.7398309591428022,
+   "n_seen": 88381,
+   "per_seen": {
+    "damage": 0.0,
+    "kept": 0.0,
+    "kills": 0.0,
+    "life_kept": 0.0
+   },
+   "share": {
+    "B|oppo_attack": 0.010828119165884071,
+    "B|oppo_noattack": 0.001866917097566219,
+    "B|own_attack": 0.00453717427953972,
+    "B|own_noattack": 3.394394722847671e-05,
+    "C|oppo_attack": 0.14774668763648297,
+    "C|oppo_noattack": 0.003722519546056279,
+    "C|own_attack": 0.40988447743293244,
+    "C|own_noattack": 0.0031228431450198574,
+    "R2|oppo_attack": 0.004910557699052964,
+    "R2|oppo_noattack": 0.0030096966542582683,
+    "R2|own_attack": 0.001629309466966882,
+    "R2|own_noattack": 0.0002715515778278137,
+    "RB|oppo_attack": 0.007309263303198651,
+    "RB|oppo_noattack": 0.00371120489698012,
+    "RB|own_attack": 0.00023760763059933697,
+    "RB|own_noattack": 1.1314649076158903e-05,
+    "R|oppo_attack": 0.04176236974010251,
+    "R|oppo_noattack": 0.03800590624681775,
+    "R|own_attack": 0.04631085866871839,
+    "R|own_noattack": 0.005125536031499983,
+    "SW|oppo_attack": 0.0022289858680033035,
+    "SW|oppo_noattack": 0.0031115284959436986,
+    "SW|own_attack": 3.394394722847671e-05,
+    "SW|own_noattack": 1.1314649076158903e-05,
+    "|oppo_attack": 9.051719260927123e-05,
+    "|oppo_noattack": 1.1314649076158903e-05,
+    "|own_attack": 0.00030549552505629036
+   }
+  }
+ },
+ "frames": {
+  "ONE|ALL|ALL": {
+   "C|ALL": {
+    "damage": 0.021055168720684567,
+    "kept": 0.1702558785687627,
+    "kills": 0.37698371321707524,
+    "life_kept": 1.8223780986306592,
+    "n": 176605,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.09052166029558725,
+    "kept": 0.10051358452236854,
+    "kills": 0.45330605499553817,
+    "life_kept": 1.9351830439565614,
+    "n": 135935,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.10686044897954648,
+    "kept": 0.11836879905494391,
+    "kills": 0.5209213538791446,
+    "life_kept": 2.233861924588536,
+    "n": 118142,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.01796466425341021,
+    "kept": -0.018041507665993148,
+    "kills": 0.00435384678404883,
+    "life_kept": -0.04798563561533644,
+    "n": 17793,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.3939884426898734,
+    "kept": 0.4033618225372061,
+    "kills": 0.12188468371977113,
+    "life_kept": 1.4453399810285819,
+    "n": 40670,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.41689688221538534,
+    "kept": 0.4290727989259602,
+    "kills": 0.1284784192582031,
+    "life_kept": 1.5343109485853474,
+    "n": 38301,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.023614385169132637,
+    "kept": -0.012322477448302643,
+    "kills": 0.015279928608972008,
+    "life_kept": 0.006894633459279226,
+    "n": 2369,
+    "pooled": "C|own",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": true
+   },
+   "R|ALL": {
+    "damage": 0.1260455961265676,
+    "kept": 0.6424772605959599,
+    "kills": 0.09480268733926643,
+    "life_kept": 0.5881590143534071,
+    "n": 75325,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.05394539386260036,
+    "kept": 0.6327266202941383,
+    "kills": 0.0977848661779729,
+    "life_kept": 0.5734950018141776,
+    "n": 73034,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.019210238584814174,
+    "kept": 0.5366953282413413,
+    "kills": 0.1984323275670133,
+    "life_kept": 1.0354686946103675,
+    "n": 35401,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.08662041929211459,
+    "kept": 0.723062330175388,
+    "kills": 0.003106770340983559,
+    "life_kept": 0.13892080632941883,
+    "n": 37633,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": true
+   },
+   "R|own": {
+    "damage": 2.424503113431929,
+    "kept": 0.9533145647440351,
+    "kills": -0.0002651648240195295,
+    "life_kept": 1.0556280199361618,
+    "n": 2291,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.4342906830652504,
+    "kept": 0.9541228631511557,
+    "kills": -0.00022754483685849913,
+    "life_kept": 1.0599202065384774,
+    "n": 2282,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_noattack": {
+    "damage": -0.05718954248366012,
+    "kept": 0.7483660130718954,
+    "kills": -0.00980392156862745,
+    "life_kept": -0.03267973856209152,
+    "n": 9,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   }
+  },
+  "ONE|ALL|aimed": {
+   "C|ALL": {
+    "damage": 0.08956625057886891,
+    "kept": 0.05265721999395782,
+    "kills": 0.348118422751587,
+    "life_kept": 0.8626011459268487,
+    "n": 89101,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.02982013557498395,
+    "kept": 2.0046135256485612e-05,
+    "kills": 0.40423021559763167,
+    "life_kept": 1.0373166297693732,
+    "n": 72731,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.04706603053455989,
+    "kept": 0.00259205388412467,
+    "kills": 0.512211742591753,
+    "life_kept": 1.3244042987257951,
+    "n": 57311,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.03427710735810663,
+    "kept": -0.009539249331370268,
+    "kills": 0.00289887360281422,
+    "life_kept": -0.029692539851995367,
+    "n": 15420,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.6199933276317627,
+    "kept": 0.2865212573743614,
+    "kills": 0.09881684636272468,
+    "life_kept": 0.0863499635596739,
+    "n": 16370,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.6819266535224728,
+    "kept": 0.31718560927961237,
+    "kills": 0.10714848453331899,
+    "life_kept": 0.09530357509987276,
+    "n": 14854,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.013161122631361455,
+    "kept": -0.013932755290940377,
+    "kills": 0.017182180540819776,
+    "life_kept": -0.0013788925208760743,
+    "n": 1516,
+    "pooled": "C|own",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": true
+   },
+   "R|ALL": {
+    "damage": 0.14834409673092996,
+    "kept": 0.6669799501185513,
+    "kills": 0.09602293639642545,
+    "life_kept": 0.33848693742902336,
+    "n": 50046,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.08786819918917844,
+    "kept": 0.659323094832394,
+    "kills": 0.09853985997974601,
+    "life_kept": 0.3425025724446162,
+    "n": 48775,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.05661767548173199,
+    "kept": 0.5808459298642258,
+    "kills": 0.21675944060995223,
+    "life_kept": 0.6475186647834501,
+    "n": 23174,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.11615614248812631,
+    "kept": 0.7303605473136382,
+    "kills": -0.008472388038862593,
+    "life_kept": 0.06640230589799152,
+    "n": 25601,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "R|own": {
+    "damage": 2.469124507902393,
+    "kept": 0.9608140308284777,
+    "kills": -0.0005647487148730146,
+    "life_kept": 0.18438575891955103,
+    "n": 1271,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.4832909798762257,
+    "kept": 0.9607599015315953,
+    "kills": -0.0005135824095120327,
+    "life_kept": 0.18576367086938783,
+    "n": 1264,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_noattack": {
+    "damage": -0.08893557422969187,
+    "kept": 0.9705882352941176,
+    "kills": -0.00980392156862745,
+    "life_kept": -0.06442577030812327,
+    "n": 7,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   }
+  },
+  "ONE|ALL|destroy": {
+   "C|ALL": {
+    "damage": -0.04870628109470768,
+    "kept": 0.2900007825465659,
+    "kills": 0.40637581238700426,
+    "life_kept": 2.799671551076973,
+    "n": 87504,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.16037297658022429,
+    "kept": 0.2161549290643761,
+    "kills": 0.5097792983859745,
+    "life_kept": 2.968388571616969,
+    "n": 63204,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.1631948494579313,
+    "kept": 0.22744609586881875,
+    "kills": 0.529126981478423,
+    "life_kept": 3.0906935728570106,
+    "n": 60831,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": -0.08803528209063477,
+    "kept": -0.07329006372157039,
+    "kills": 0.013808413347317975,
+    "life_kept": -0.1668560682620787,
+    "n": 2373,
+    "pooled": "C|oppo",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.24173741526194215,
+    "kept": 0.4820729357765381,
+    "kills": 0.13742462188992957,
+    "life_kept": 2.3608406635786237,
+    "n": 24300,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.248996842850201,
+    "kept": 0.49995488682662337,
+    "kills": 0.14199122901652733,
+    "life_kept": 2.4459420965255205,
+    "n": 23447,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.04219251647893464,
+    "kept": -0.009460600297729601,
+    "kills": 0.011899138540178086,
+    "life_kept": 0.021598813278640813,
+    "n": 853,
+    "pooled": "C|own",
+    "printed_not_read": [],
+    "read": true
+   },
+   "R|ALL": {
+    "damage": 0.08190022798518863,
+    "kept": 0.5939681581849625,
+    "kills": 0.09238690410754916,
+    "life_kept": 1.0824463185093351,
+    "n": 25279,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": -0.014259595205532957,
+    "kept": 0.5792519079975299,
+    "kills": 0.09626688016529784,
+    "life_kept": 1.0379269958164181,
+    "n": 24259,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": -0.051688587181863956,
+    "kept": 0.4530160903245401,
+    "kills": 0.16369670004946468,
+    "life_kept": 1.7707556817052383,
+    "n": 12227,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.023776000281052742,
+    "kept": 0.707533602037394,
+    "kills": 0.027744239895707738,
+    "life_kept": 0.29322151523441975,
+    "n": 12032,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "R|own": {
+    "damage": 2.368901356204517,
+    "kept": 0.943969641809401,
+    "kills": 0.00010814020075966619,
+    "life_kept": 2.141264209889213,
+    "n": 1020,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.3734494500897374,
+    "kept": 0.9458819824901776,
+    "kills": 0.0001276137995207411,
+    "life_kept": 2.1453169266619834,
+    "n": 1018,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_noattack": {
+    "damage": 0.05392156862745098,
+    "kept": -0.02941176470588236,
+    "kills": -0.00980392156862745,
+    "life_kept": 0.0784313725490196,
+    "n": 2,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   }
+  },
+  "ONE|ctr|ALL": {
+   "C|ALL": {
+    "damage": -0.005317913496599124,
+    "kept": 0.19905677771684774,
+    "kills": 0.347948360456766,
+    "life_kept": 1.9939773907368301,
+    "n": 107860,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.1027695639527164,
+    "kept": 0.12711345918292505,
+    "kills": 0.426330865506967,
+    "life_kept": 2.1382782578956827,
+    "n": 80365,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.11846301460147553,
+    "kept": 0.1502367434715154,
+    "kills": 0.490158285402125,
+    "life_kept": 2.4709700070652216,
+    "n": 69795,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.0008562059649887446,
+    "kept": -0.02557240902163153,
+    "kills": 0.004870622216281083,
+    "life_kept": -0.058525964742725596,
+    "n": 10570,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.2795230353634069,
+    "kept": 0.40933954891083557,
+    "kills": 0.1188445227277461,
+    "life_kept": 1.5722010972572449,
+    "n": 27495,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.29529131968812883,
+    "kept": 0.4334899804224505,
+    "kills": 0.12486384240422516,
+    "life_kept": 1.6621614384474486,
+    "n": 25993,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.006643531733248757,
+    "kept": -0.008597978573456613,
+    "kills": 0.014676629018877762,
+    "life_kept": 0.015384087565522628,
+    "n": 1502,
+    "pooled": "C|own",
+    "printed_not_read": [],
+    "read": true
+   },
+   "R|ALL": {
+    "damage": 0.1173826603691352,
+    "kept": 0.6329142227637726,
+    "kills": 0.09440406460003405,
+    "life_kept": 0.6445980122777835,
+    "n": 47982,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.02655721136454841,
+    "kept": 0.6206234314858651,
+    "kills": 0.09798479400546722,
+    "life_kept": 0.6184772635441591,
+    "n": 46233,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "R|oppo_attack": {
+    "damage": -0.009026767869115188,
+    "kept": 0.5408170114208458,
+    "kills": 0.19242501012531743,
+    "life_kept": 1.0930512517775128,
+    "n": 23232,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.062498561982194285,
+    "kept": 0.701231350748094,
+    "kills": 0.0025961108657620103,
+    "life_kept": 0.13913710900143153,
+    "n": 23001,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": true
+   },
+   "R|own": {
+    "damage": 2.518259151980948,
+    "kept": 0.9578085356005384,
+    "kills": -0.0002488013813221109,
+    "life_kept": 1.3350728986137794,
+    "n": 1749,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.531580438331627,
+    "kept": 0.9588918589929278,
+    "kills": -0.00019937834587053157,
+    "life_kept": 1.3421474812198615,
+    "n": 1740,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_noattack": {
+    "damage": -0.05718954248366012,
+    "kept": 0.7483660130718954,
+    "kills": -0.00980392156862745,
+    "life_kept": -0.03267973856209152,
+    "n": 9,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   }
+  },
+  "ONE|ctr|aimed": {
+   "C|ALL": {
+    "damage": 0.06422300708779012,
+    "kept": 0.08081851937517169,
+    "kills": 0.2960234243839316,
+    "life_kept": 0.7458769910848484,
+    "n": 49756,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.021662434007559773,
+    "kept": 0.025486282640533583,
+    "kills": 0.35389188883601763,
+    "life_kept": 0.9240123707048457,
+    "n": 39016,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.03430520321170052,
+    "kept": 0.037845671873837014,
+    "kills": 0.4628771409839187,
+    "life_kept": 1.2214542065948688,
+    "n": 29769,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.019038614596102576,
+    "kept": -0.014302476750210423,
+    "kills": 0.003034100235296563,
+    "life_kept": -0.03354640647803549,
+    "n": 9247,
+    "pooled": "C|oppo",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.376225462374212,
+    "kept": 0.2818280676469259,
+    "kills": 0.08580033229244291,
+    "life_kept": 0.09875129543737987,
+    "n": 10740,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.41995174075027814,
+    "kept": 0.31443629102440906,
+    "kills": 0.09431018190200242,
+    "life_kept": 0.10980802627411745,
+    "n": 9641,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": -0.007364209894808296,
+    "kept": -0.004228239525335532,
+    "kills": 0.011147502369091473,
+    "life_kept": 0.0017558978059085588,
+    "n": 1099,
+    "pooled": "",
+    "printed_not_read": [
+     "kept",
+     "life_kept"
+    ],
+    "read": false
+   },
+   "R|ALL": {
+    "damage": 0.12989181245302997,
+    "kept": 0.6612756033766618,
+    "kills": 0.09998716874508959,
+    "life_kept": 0.32172567655843887,
+    "n": 30357,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.057661788444977775,
+    "kept": 0.6523826981967096,
+    "kills": 0.10297710228414074,
+    "life_kept": 0.3244330597832754,
+    "n": 29482,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.02700209749260789,
+    "kept": 0.5920758997432701,
+    "kills": 0.2193849862556406,
+    "life_kept": 0.6075994068981414,
+    "n": 14610,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.08778134767131747,
+    "kept": 0.7116270718791162,
+    "kills": -0.011380024183288867,
+    "life_kept": 0.04625525374856643,
+    "n": 14872,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|own": {
+    "damage": 2.5635896042306237,
+    "kept": 0.9609106096799213,
+    "kills": -0.0007547976529745206,
+    "life_kept": 0.23050387971886,
+    "n": 875,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.5849809363149814,
+    "kept": 0.9608325643120648,
+    "kills": -0.000681820847203126,
+    "life_kept": 0.23288234463843246,
+    "n": 868,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_noattack": {
+    "damage": -0.08893557422969187,
+    "kept": 0.9705882352941176,
+    "kills": -0.00980392156862745,
+    "life_kept": -0.06442577030812327,
+    "n": 7,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   }
+  },
+  "ONE|ctr|destroy": {
+   "C|ALL": {
+    "damage": -0.06486765266424457,
+    "kept": 0.3003073419129174,
+    "kills": 0.3924130637343365,
+    "life_kept": 3.062758945966831,
+    "n": 58104,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.17930045422673102,
+    "kept": 0.22300661064917443,
+    "kills": 0.49468267845997105,
+    "life_kept": 3.284032637799373,
+    "n": 41349,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.18105467720234028,
+    "kept": 0.2338266552886165,
+    "kills": 0.5104484065280328,
+    "life_kept": 3.400286847723842,
+    "n": 40026,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": -0.12622824801226717,
+    "kept": -0.10434267637902457,
+    "kills": 0.017706841988135845,
+    "life_kept": -0.23311853864566545,
+    "n": 1323,
+    "pooled": "C|oppo",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.21753651992944403,
+    "kept": 0.49107475086693164,
+    "kills": 0.1400259375457202,
+    "life_kept": 2.516686377564338,
+    "n": 16755,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.22179259662916467,
+    "kept": 0.5036830222207943,
+    "kills": 0.14287802054157406,
+    "life_kept": 2.577415795514663,
+    "n": 16352,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.04484330356757804,
+    "kept": -0.020514462975156533,
+    "kills": 0.024300723778468657,
+    "life_kept": 0.052548803560102934,
+    "n": 403,
+    "pooled": "C|own",
+    "printed_not_read": [],
+    "read": true
+   },
+   "R|ALL": {
+    "damage": 0.09583710974157243,
+    "kept": 0.5840650635430363,
+    "kills": 0.08478782105215033,
+    "life_kept": 1.2007078276214511,
+    "n": 17625,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": -0.028187289947923588,
+    "kept": 0.5647266670437947,
+    "kills": 0.08919825990769083,
+    "life_kept": 1.1359992750824774,
+    "n": 16751,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": -0.07007776797753251,
+    "kept": 0.45395870031082264,
+    "kills": 0.14674126490796394,
+    "life_kept": 1.91565058530658,
+    "n": 8622,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.016243722670023043,
+    "kept": 0.6822123859725295,
+    "kills": 0.028165440481887568,
+    "life_kept": 0.3090644003436151,
+    "n": 8129,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|own": {
+    "damage": 2.4728768342252656,
+    "kept": 0.9547029122373117,
+    "kills": 0.0002577738334328759,
+    "life_kept": 2.440905726454803,
+    "n": 874,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.4784248967610405,
+    "kept": 0.9569600559917686,
+    "kills": 0.00028085111646512437,
+    "life_kept": 2.446324245615137,
+    "n": 872,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_noattack": {
+    "damage": 0.05392156862745098,
+    "kept": -0.02941176470588236,
+    "kills": -0.00980392156862745,
+    "life_kept": 0.0784313725490196,
+    "n": 2,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   }
+  },
+  "ONE|kw|ALL": {
+   "C|ALL": {
+    "damage": -0.044477540748174525,
+    "kept": 0.22992142359287301,
+    "kills": 0.4085480702889177,
+    "life_kept": 1.1776150706266963,
+    "n": 21252,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.09996292623896952,
+    "kept": 0.16788886414560258,
+    "kills": 0.49484986672230524,
+    "life_kept": 1.3757242768236564,
+    "n": 16433,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.11357148477362766,
+    "kept": 0.18773851070588674,
+    "kills": 0.54937614867618,
+    "life_kept": 1.534317928145937,
+    "n": 14802,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.023540374453862974,
+    "kept": -0.012254893294817963,
+    "kills": 1.2919330625752662e-06,
+    "life_kept": -0.06357874394421564,
+    "n": 1631,
+    "pooled": "C|oppo",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.14473004169013926,
+    "kept": 0.4414551545322785,
+    "kills": 0.1142551836340396,
+    "life_kept": 0.5020540443899997,
+    "n": 4819,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.15550420107279472,
+    "kept": 0.487046848636219,
+    "kills": 0.1258224443343719,
+    "life_kept": 0.5539187805396761,
+    "n": 4369,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.04012492537275759,
+    "kept": -0.0011895377790903997,
+    "kills": 0.0019499347457022935,
+    "life_kept": -0.001494916138748098,
+    "n": 450,
+    "pooled": "",
+    "printed_not_read": [
+     "kept",
+     "life_kept"
+    ],
+    "read": false
+   },
+   "R|ALL": {
+    "damage": 0.09025970358443859,
+    "kept": 0.5904749111642654,
+    "kills": 0.1041975432307273,
+    "life_kept": 0.6017992237476265,
+    "n": 5868,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.04166758047653482,
+    "kept": 0.5816500639247012,
+    "kills": 0.10707344584625424,
+    "life_kept": 0.6131563872514662,
+    "n": 5712,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.010753585723549945,
+    "kept": 0.4572021203287222,
+    "kills": 0.21504962934612412,
+    "life_kept": 1.1811560513994868,
+    "n": 2856,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.07258157522951969,
+    "kept": 0.7060980075206803,
+    "kills": -0.0009027376536156649,
+    "life_kept": 0.04515672310344563,
+    "n": 2856,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own": {
+    "damage": 1.8694789804584535,
+    "kept": 0.9136000870129246,
+    "kills": -0.0011047371531818595,
+    "life_kept": 0.18595231391472836,
+    "n": 156,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 1.8694789804584535,
+    "kept": 0.9136000870129246,
+    "kills": -0.0011047371531818595,
+    "life_kept": 0.18595231391472836,
+    "n": 156,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   }
+  },
+  "ONE|kw|aimed": {
+   "C|ALL": {
+    "damage": 0.08888814073513705,
+    "kept": 0.010448027008062351,
+    "kills": 0.31297550633886984,
+    "life_kept": 1.6297766226901167,
+    "n": 3036,
+    "pooled": "",
+    "printed_not_read": [
+     "kept"
+    ],
+    "read": false
+   },
+   "C|oppo": {
+    "damage": 0.012291852152093217,
+    "kept": -0.014868601041270694,
+    "kills": 0.34701866763918726,
+    "life_kept": 1.7646274273507585,
+    "n": 2635,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": false
+   },
+   "C|oppo_attack": {
+    "damage": -0.00022978002829946315,
+    "kept": -0.022864001353713706,
+    "kills": 0.49167767187285094,
+    "life_kept": 2.487739538887402,
+    "n": 1880,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": false
+   },
+   "C|oppo_noattack": {
+    "damage": 0.043471545528435254,
+    "kept": 0.00504047523342184,
+    "kills": -0.013191832969140838,
+    "life_kept": -0.035969618594791704,
+    "n": 755,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own": {
+    "damage": 0.5922078923967842,
+    "kept": 0.17680542079856754,
+    "kills": 0.0892754314602255,
+    "life_kept": 0.7436622329624583,
+    "n": 401,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.6813632759087627,
+    "kept": 0.20756135316981597,
+    "kills": 0.10331025662181931,
+    "life_kept": 0.8642661526481245,
+    "n": 345,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.04294704754620251,
+    "kept": -0.012673091131445133,
+    "kills": 0.0028108835896922093,
+    "life_kept": 0.000655942041835789,
+    "n": 56,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   },
+   "R|ALL": {
+    "damage": 0.12171115440820829,
+    "kept": 0.6322842126164776,
+    "kills": 0.11646930616591837,
+    "life_kept": 0.6576717727393527,
+    "n": 1169,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.036742817255075416,
+    "kept": 0.6225372590875892,
+    "kills": 0.12043321536534878,
+    "life_kept": 0.6610534189773428,
+    "n": 1131,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.03895791455387821,
+    "kept": 0.5415524433092193,
+    "kills": 0.2618404987921795,
+    "life_kept": 1.3716707015658856,
+    "n": 539,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.03472603103201003,
+    "kept": 0.6962717450749902,
+    "kills": -0.008314294376309624,
+    "life_kept": 0.014055589052976906,
+    "n": 592,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|own": {
+    "damage": 2.6506371891501366,
+    "kept": 0.9223843294894463,
+    "kills": -0.0015091492171288435,
+    "life_kept": 0.5570233018139118,
+    "n": 38,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.6506371891501366,
+    "kept": 0.9223843294894463,
+    "kills": -0.0015091492171288435,
+    "life_kept": 0.5570233018139118,
+    "n": 38,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   }
+  },
+  "ONE|kw|destroy": {
+   "C|ALL": {
+    "damage": -0.06670515432872645,
+    "kept": 0.26650032302367477,
+    "kills": 0.424476830947259,
+    "life_kept": 1.1022548119494597,
+    "n": 18216,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.12140018823784257,
+    "kept": 0.20279000349677023,
+    "kills": 0.5230811473125369,
+    "life_kept": 1.3014555566005142,
+    "n": 13798,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.130061378359854,
+    "kept": 0.21837871521540916,
+    "kills": 0.5577706028156522,
+    "life_kept": 1.395606224988999,
+    "n": 12922,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.0063622532651619775,
+    "kept": -0.027161289686166195,
+    "kills": 0.011372078806536977,
+    "life_kept": -0.08737428006158446,
+    "n": 876,
+    "pooled": "C|oppo",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.10411469127516311,
+    "kept": 0.46547610139221923,
+    "kills": 0.11652247214053563,
+    "life_kept": 0.48012446457615726,
+    "n": 4418,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.11041936488531737,
+    "kept": 0.5110087015029956,
+    "kills": 0.12775253995088048,
+    "life_kept": 0.527310966579086,
+    "n": 4024,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.03972381156130349,
+    "kept": 0.0004426423928178872,
+    "kills": 0.0018275663820895135,
+    "life_kept": -0.0018006218699985997,
+    "n": 394,
+    "pooled": "",
+    "printed_not_read": [
+     "kept",
+     "life_kept"
+    ],
+    "read": false
+   },
+   "R|ALL": {
+    "damage": 0.08243532690578637,
+    "kept": 0.5800737463637471,
+    "kills": 0.1011446190189294,
+    "life_kept": 0.5878994557605381,
+    "n": 4699,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.04288345194640397,
+    "kept": 0.5715554518903798,
+    "kills": 0.10377506136118636,
+    "life_kept": 0.60133112139642,
+    "n": 4581,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.004192457868760592,
+    "kept": 0.43757983975621983,
+    "kills": 0.20416474430882425,
+    "life_kept": 1.1368369333849468,
+    "n": 2317,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.08248019809388618,
+    "kept": 0.7086674189022388,
+    "kills": 0.0010352665777601405,
+    "life_kept": 0.0532891751166424,
+    "n": 2264,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own": {
+    "damage": 1.617919557320454,
+    "kept": 0.9107712631645533,
+    "kills": -0.000974502759707407,
+    "life_kept": 0.06645487713363538,
+    "n": 118,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 1.617919557320454,
+    "kept": 0.9107712631645533,
+    "kills": -0.000974502759707407,
+    "life_kept": 0.06645487713363538,
+    "n": 118,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   }
+  },
+  "ONE|pt|ALL": {
+   "C|ALL": {
+    "damage": 0.11027467032278197,
+    "kept": 0.07814804909989694,
+    "kills": 0.42880076904079983,
+    "life_kept": 1.7211801162873381,
+    "n": 47493,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.061407239142898355,
+    "kept": 0.01760286328302394,
+    "kills": 0.49125407464811893,
+    "life_kept": 1.7530494888061292,
+    "n": 39137,
+    "pooled": "",
+    "printed_not_read": [
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.0797584123300748,
+    "kept": 0.021453203514271296,
+    "kills": 0.5723722554074755,
+    "life_kept": 2.0492052430825916,
+    "n": 33545,
+    "pooled": "",
+    "printed_not_read": [
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.048676828196843054,
+    "kept": -0.005494358293727234,
+    "kills": 0.004646532879053061,
+    "life_kept": -0.023514312553658098,
+    "n": 5592,
+    "pooled": "C|oppo",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|own": {
+    "damage": 0.9143812872158326,
+    "kept": 0.3617235561983841,
+    "kills": 0.1362882006404112,
+    "life_kept": 1.5719135255420138,
+    "n": 8356,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.9588943643520471,
+    "kept": 0.3827062008881224,
+    "kills": 0.14177450826282173,
+    "life_kept": 1.655247539995593,
+    "n": 7939,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.0669248858143757,
+    "kept": -0.03775178239114257,
+    "kills": 0.03183785000655697,
+    "life_kept": -0.01463021725646489,
+    "n": 417,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|ALL": {
+    "damage": 0.15517978010562855,
+    "kept": 0.6780536735286349,
+    "kills": 0.0931262124569733,
+    "life_kept": 0.4583291309013602,
+    "n": 21475,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.1173134393599517,
+    "kept": 0.6730943958242784,
+    "kills": 0.09483073699623035,
+    "life_kept": 0.46413890431405763,
+    "n": 21089,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.09224302442283173,
+    "kept": 0.5507915011364545,
+    "kills": 0.2083220499898994,
+    "life_kept": 0.8471468800396768,
+    "n": 9313,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.1371402714174753,
+    "kept": 0.769817124953669,
+    "kills": 0.005076610135663096,
+    "life_kept": 0.16123865992439299,
+    "n": 11776,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": true
+   },
+   "R|own": {
+    "damage": 2.223996515819565,
+    "kept": 0.9490023976404832,
+    "kills": 0.0,
+    "life_kept": 0.14091381613354642,
+    "n": 386,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.223996515819565,
+    "kept": 0.9490023976404832,
+    "kills": 0.0,
+    "life_kept": 0.14091381613354642,
+    "n": 386,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   }
+  },
+  "ONE|pt|aimed": {
+   "C|ALL": {
+    "damage": 0.12435203825210932,
+    "kept": 0.017595761344408163,
+    "kills": 0.42244524621161267,
+    "life_kept": 0.9584061061533842,
+    "n": 36309,
+    "pooled": "",
+    "printed_not_read": [
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo": {
+    "damage": -0.04363113853558465,
+    "kept": -0.03068648855521141,
+    "kills": 0.4722724480880318,
+    "life_kept": 1.117889828612187,
+    "n": 31080,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_attack": {
+    "damage": -0.06530035441913515,
+    "kept": -0.03643871418105383,
+    "kills": 0.5709462842570617,
+    "life_kept": 1.358604713391126,
+    "n": 25662,
+    "pooled": "",
+    "printed_not_read": [
+     "damage",
+     "kept"
+    ],
+    "read": true
+   },
+   "C|oppo_noattack": {
+    "damage": 0.05900367468030179,
+    "kept": -0.003441450901027544,
+    "kills": 0.004910324837820097,
+    "life_kept": -0.022240362084958786,
+    "n": 5418,
+    "pooled": "C|oppo",
+    "printed_not_read": [],
+    "read": true
+   },
+   "C|own": {
+    "damage": 1.1228062617291659,
+    "kept": 0.30457459608913495,
+    "kills": 0.12628356437586838,
+    "life_kept": 0.010470727683391919,
+    "n": 5229,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 1.2008039130363306,
+    "kept": 0.33039977231500567,
+    "kills": 0.13284656676380183,
+    "life_kept": 0.012080587625542477,
+    "n": 4868,
+    "pooled": "",
+    "printed_not_read": [
+     "life_kept"
+    ],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.07102629895000262,
+    "kept": -0.04367182459656769,
+    "kills": 0.037783022479857306,
+    "life_kept": -0.011237854583613404,
+    "n": 361,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|ALL": {
+    "damage": 0.1802711973464522,
+    "kept": 0.6785202401392565,
+    "kills": 0.0882343830665694,
+    "life_kept": 0.3458138555591831,
+    "n": 18520,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": 0.14008536737153693,
+    "kept": 0.6728800573828083,
+    "kills": 0.08997361383068303,
+    "life_kept": 0.3519973618319707,
+    "n": 18162,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": 0.11172075405633837,
+    "kept": 0.5630402388137973,
+    "kills": 0.20895160107802357,
+    "life_kept": 0.6715563482574223,
+    "n": 8025,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": 0.16254033648019517,
+    "kept": 0.7598352259747304,
+    "kills": -0.0042158256149032155,
+    "life_kept": 0.09901710474760171,
+    "n": 10137,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own": {
+    "damage": 2.218972437582236,
+    "kept": 0.9646571094761597,
+    "kills": 0.0,
+    "life_kept": 0.03211318258049775,
+    "n": 358,
+    "pooled": "",
+    "printed_not_read": [
+     "kills",
+     "life_kept"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.218972437582236,
+    "kept": 0.9646571094761597,
+    "kills": 0.0,
+    "life_kept": 0.03211318258049775,
+    "n": 358,
+    "pooled": "",
+    "printed_not_read": [
+     "kills",
+     "life_kept"
+    ],
+    "read": false
+   }
+  },
+  "ONE|pt|destroy": {
+   "C|ALL": {
+    "damage": 0.0645723140865564,
+    "kept": 0.27473183094128123,
+    "kills": 0.4494340557365221,
+    "life_kept": 4.197535761311814,
+    "n": 11184,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|oppo": {
+    "damage": -0.1299788175064716,
+    "kept": 0.2038797721985452,
+    "kills": 0.5644759877035377,
+    "life_kept": 4.203187535079895,
+    "n": 8057,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|oppo_attack": {
+    "damage": -0.126824590448879,
+    "kept": 0.20991221555250972,
+    "kills": 0.5770143043307178,
+    "life_kept": 4.297358331112832,
+    "n": 7883,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|oppo_noattack": {
+    "damage": -0.27287980540878576,
+    "kept": -0.06941764710779001,
+    "kills": -0.003567402940485996,
+    "life_kept": -0.06318249438936421,
+    "n": 174,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own": {
+    "damage": 0.5658510052426251,
+    "kept": 0.45728860653777126,
+    "kills": 0.15301805130472024,
+    "life_kept": 4.182973451989962,
+    "n": 3127,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_attack": {
+    "damage": 0.5754311005959117,
+    "kept": 0.4656198102316367,
+    "kills": 0.1559266473762144,
+    "life_kept": 4.25991596205271,
+    "n": 3071,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "C|own_noattack": {
+    "damage": 0.04048541899363787,
+    "kept": 0.0004113468259729632,
+    "kills": -0.006487279687396977,
+    "life_kept": -0.0364988409153825,
+    "n": 56,
+    "pooled": "",
+    "printed_not_read": [
+     "kept"
+    ],
+    "read": false
+   },
+   "R|ALL": {
+    "damage": -0.002076750283560408,
+    "kept": 0.6751295403209485,
+    "kills": 0.12378498751967396,
+    "life_kept": 1.1635010088496243,
+    "n": 2955,
+    "pooled": "",
+    "printed_not_read": [
+     "damage"
+    ],
+    "read": false
+   },
+   "R|oppo": {
+    "damage": -0.023986101653513014,
+    "kept": 0.674424363290619,
+    "kills": 0.12496912815874155,
+    "life_kept": 1.1599758344676834,
+    "n": 2927,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_attack": {
+    "damage": -0.029114724264195296,
+    "kept": 0.4744746378905882,
+    "kills": 0.20439957523664132,
+    "life_kept": 1.941179502363118,
+    "n": 1288,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|oppo_noattack": {
+    "damage": -0.019955799077211133,
+    "kept": 0.8315538607373788,
+    "kills": 0.06254910629398566,
+    "life_kept": 0.5460708166218505,
+    "n": 1639,
+    "pooled": "",
+    "printed_not_read": [],
+    "read": false
+   },
+   "R|own": {
+    "damage": 2.288232944711128,
+    "kept": 0.7488457248843342,
+    "kills": 0.0,
+    "life_kept": 1.532007630847526,
+    "n": 28,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   },
+   "R|own_attack": {
+    "damage": 2.288232944711128,
+    "kept": 0.7488457248843342,
+    "kills": 0.0,
+    "life_kept": 1.532007630847526,
+    "n": 28,
+    "pooled": "",
+    "printed_not_read": [
+     "kills"
+    ],
+    "read": false
+   }
+  }
+ },
+ "info": {
+  "unread_share": {
+   "ONE|ALL|ALL": 0.47429639177973454,
+   "ONE|ctr|aimed": 0.601101903264439,
+   "ONE|ctr|destroy": 0.6453147240791285,
+   "ONE|kw|aimed": 0.2157508416269615,
+   "ONE|kw|destroy": 0.4900694785598989,
+   "ONE|pt|aimed": 0.612679555776409,
+   "ONE|pt|destroy": 0.7018250528959845
+  }
+ },
+ "known_answers": [
+  "KA1 every ONE row's per_seen from its own frames: worst 5.6e-17 PASS",
+  "KA2 pt/aimed kept 0.048618 (plan 0.048618) PASS",
+  "KA2 kw/destroy kept 0.052486 (plan 0.052486) PASS",
+  "KA2 kw/destroy kills 0.093857 (plan 0.093857) PASS",
+  "KA2 ctr/aimed kept 0.043815 (plan 0.043815) PASS",
+  "KA3 F1 kept 0.723062 n 37633 PASS"
+ ],
+ "meta": {
+  "boards": {
+   "brawl": "carried",
+   "commander": "carried",
+   "limited": "measured"
+  },
+  "population": "row ONE of M-P3 (plan section 2 and the check's changes 1 to 3): an Instant face; every one-shot protection link of the face protects a chosen permanent (an Aura token's bearer with it); a save verb; no leave link on the face; not modal; no parked link; not a back face; not every save-verb link conditional. Sub-row ctr (a boost held past the turn), pt (a one-turn P/T raise), kw; verb group aimed or destroy",
+  "sets": [
+   "AFR",
+   "BLB",
+   "DFT",
+   "DMU",
+   "DSK",
+   "EOE",
+   "FDN",
+   "FIN",
+   "HOB",
+   "KTK",
+   "LCI",
+   "LTR",
+   "MH3",
+   "MKM",
+   "MOM",
+   "MSH",
+   "OTJ",
+   "PIO",
+   "SIR",
+   "SNC",
+   "SOS",
+   "TDM",
+   "TLA",
+   "TMT",
+   "WOE"
+  ],
+  "sources": [
+   {
+    "name": "measure",
+    "path": "~/mtg/tuner-work/cause-graph/impact/protection-saves/run/out/protection_saves.json",
+    "sha256": "7288a00c33246e656d41c5e3fc2f1c3e412ad20d25a351e4272d227b60438e6e"
+   },
+   {
+    "name": "report",
+    "path": "~/mtg/tuner-work/cause-graph/impact/protection-saves/run/out/report.txt",
+    "sha256": "7182989a21f2409286acabf26560fdf3346844ad511a25c3d575ad3ca30abc34"
+   },
+   {
+    "name": "reconciled",
+    "path": "~/mtg/tuner-work/cause-graph/impact/reconcile-protection-saves/reconciliation.txt",
+    "sha256": "2b930fa52b986ee5c694e7cd2a00f4a8fdc14491d270cadab323a9e69cc8ed1a"
+   }
+  ],
+  "statuses": {
+   "brawl_commander": "CARRIED (decision 73): limited's per-cast events and frame mix, times the board's own casts of a seen copy over limited's; STATED",
+   "per_cast": "MEASURED on limited: single casts with a comparator (n_ab = 0)",
+   "per_seen": "STATED (decision 25): the single-cast figure carried to multi-cast and busy turns; frames with no figure read 0 (KNOWN LOW)",
+   "share": "MEASURED on limited: every seen copy of the row's ids"
+  },
+  "unit": "events per single cast (frames); share of seen copies (cells); never added to one another",
+  "what": "one-shot protection instants on one chosen creature (row ONE): per single cast, by frame, your creatures kept, opposing creatures killed, the opponent's life points (damage) and your life points kept, and the share of a seen copy's casts in each frame",
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/protection-p3a/saves_inputs.py"
+ },
+ "population": {
+  "aimed_verbs": [
+   "hexproof",
+   "protection",
+   "shroud",
+   "untargetable",
+   "ward"
+  ],
+  "face": "Instant",
+  "fog_verbs": [
+   "prevent_damage"
+  ],
+  "phase_verbs": [
+   "phase_out"
+  ],
+  "protects": [
+   "attached",
+   "chosen"
+  ],
+  "save_verbs": [
+   "hexproof",
+   "indestructible",
+   "protection",
+   "regenerate",
+   "return",
+   "shroud",
+   "umbra armor",
+   "untargetable",
+   "ward"
+  ]
+ },
+ "read": {
+  "attack": [
+   "C|oppo_attack",
+   "C|own_attack"
+  ],
+  "by_group": [
+   "R|oppo_noattack"
+  ],
+  "by_sub_row": [
+   "C|oppo_attack",
+   "C|oppo_noattack",
+   "C|own_attack",
+   "C|own_noattack"
+  ]
+ }
+}

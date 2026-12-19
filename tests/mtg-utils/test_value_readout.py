@@ -417,6 +417,9 @@ def test_each_family_declares_its_units():
         "answers stopped",
         "points of win chance",
         "mana that had a use",
+        "your creatures kept",
+        "creatures removed",
+        "life points",
     )
     assert units["taps"] == (
         "opposing permanents tapped",
