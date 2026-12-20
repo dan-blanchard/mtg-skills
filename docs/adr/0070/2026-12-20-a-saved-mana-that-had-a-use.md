@@ -81,7 +81,15 @@ the cost family: the slice is not scored.
 
 ### The census
 
-<!-- the builder fills this from `slice-kit census` (the work order's step list) -->
+Base `f73f2d03` against head, played pool (`impact/saved-mana-use/build/census*.txt`): only the cost
+family moves, on each of limited, Brawl and Commander (the whole-pool census differs in 978 cells, all
+of them cost cells: 326 a board). 163 cards gain a cell on each board: `yours_used` on 131 (130 nonland)
+and `own_arrival_used` on 32; no lost cell; the INFO word changes on the gross `yours` (131) and
+`own_arrival` (32), their values unchanged to the bit. No other family, no tax, no gross figure moves.
+The ratio `yours_used / yours` (limited): median 0.307, range 0.213 to 0.360; `own_arrival_used /
+own_arrival`: median 0.365, range 0.265 to 0.393. Coverage (a `--noneeds` dump of the head against the
+baseline): covered nonland cards unchanged at 6,461; the cost links' inputs move toward stated
+(carried 268 to 249, stated 4,029 to 4,051, unknown 1,007 to 1,004).
 
 ### The hand examples
 
