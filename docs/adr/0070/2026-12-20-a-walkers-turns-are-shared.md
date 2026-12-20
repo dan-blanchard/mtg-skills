@@ -64,8 +64,13 @@ count, the counter placements, `draw_impact.uses`, `life_impact.uses`, `mana_imp
 Planned on main `148b8ddf3`, the plan's `impact/walker-turns/` (the builder's census
 replaces it): 236 played cards with a loyalty ability (3.87% of nonland play weight); 49
 with a face of k >= 2 (1.02%; k = 3: one card); 45 cards move a figure (0.98%), every one
-of them a k >= 2 walker; every moved figure halves (a third at k = 3) but for parts beside
-an unshared ability; no card without a loyalty ability moves.
+of them a k >= 2 walker; a moved figure halves (a third at k = 3) but for parts beside an
+unshared ability, and but where a family keeps a shared link at its once reading (held for
+a target on limited; the count-once ceiling, taken per unit) or a cap follows: Tezzeret,
+Artifice Master's draw x0.82, Kaito, Bane of Nightmares' x0.71, Sorin, Imperious
+Bloodlord's and Garruk Relentless's Brawl removal x0.80, Chandra, Legacy of Fire's Brawl
+mana that had a use x0.973 (the review's probes). 46 cards change a cell, the 46th (Ajani,
+Strength of the Pride) its status only; no card without a loyalty ability moves.
 
 ### The hand examples
 
@@ -102,7 +107,8 @@ no loyalty cost: before this slice and after).
    links): its plus and zero abilities take the share; its minus abilities are still read
    every turn.
 5. A family's status turns stated on any counted shared link, even where its figure comes
-   from another ability (on limited four removal cards, one mana, one tokens: Chandra,
+   from another ability or from the shared link read once (on limited and Commander six
+   removal cards, on Brawl four; one mana, one tokens: Chandra,
    Flameshaper's removal, whose best is its minus, among them).
 
 ### Merged (DATE)
