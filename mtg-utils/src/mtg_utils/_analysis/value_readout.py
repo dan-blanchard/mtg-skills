@@ -340,9 +340,11 @@ def _plan_json(planned: dict[str, pv.Planned]) -> dict:
 
 
 def plan_cell(planned: dict[str, pv.Planned]) -> str:
-    """The markdown cell of a card's plan value: each part as ``family value unit``."""
+    """The markdown cell of a card's plan value: each part as ``family (side) value
+    unit``, the side where the part has one."""
     return " · ".join(
-        f"{p.family} {p.value:+.3g}{MARKS.get(p.status, '')} {p.unit}"
+        f"{p.family}{f' ({p.side})' if p.side else ''} "
+        f"{p.value:+.3g}{MARKS.get(p.status, '')} {p.unit}"
         for got in planned.values()
         for p in got.parts
     )

@@ -181,6 +181,11 @@ Shared machinery (each the ONE place):
   (`deaths.feeds`, no target picked), `DEATH_EVENTS`; `plan_value`'s `events=`
   (`CAST_EVENTS`, `DEATH_EVENTS`), `_caused` (the removal number on your side),
   `_creature_casts` (the deaths anyway scaled); the registry row `PlanFamily("deaths")`.
+  A part carries its side (the amendment "a plan part carries its side"): each family's
+  `Family.parts` (`card_row(..., parts=True)`, read by `plan_value._worths` alone; life,
+  draw, mill, graveyard, cost, effect events), an `any` wait read on your side
+  (`plan_value._any`, `_opponents`: `cost_impact.their_casts`, `Board.your_deaths` any
+  player's), a Curse's cast wait `WaitLink.carrier`; the readout's cell names the side.
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.

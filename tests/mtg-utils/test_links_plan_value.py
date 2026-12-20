@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import ast
 import inspect
+import json
+from importlib.resources import files
 
 import pytest
 
 from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import plan_value as pv
-from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
 from mtg_utils.testkit import test_card
 
 #: A 40-card limited deck of sixteen instants (the hand values' SPELLS).
@@ -52,9 +56,20 @@ def _deck(spec: tuple[tuple[str, int], ...]) -> list[dict]:
     return [test_card(name) for name, copies in spec for _ in range(copies)]
 
 
-def _part(name, spec, family, board=LIMITED, commanders=()) -> float:
+def _part(name, spec, family, board=LIMITED, commanders=(), side=None) -> float:
+    """A family's plan part on ``side``; with no side, the sum of the family's parts
+    on every side: the slices' single figure before a part carried its side (a check
+    that the split only splits, never a reading)."""
     got = pv.plan_value(test_card(name), _deck(spec), board, commanders=commanders)
-    (value,) = [p.value for p in got.parts if p.family == family]
+    return _side(got, family, side)
+
+
+def _side(got: pv.Planned, family: str, side: str | None) -> float:
+    values = [p.value for p in got.parts if p.family == family]
+    if side is None:
+        assert values
+        return sum(values)
+    (value,) = [p.value for p in got.parts if p.family == family and p.side == side]
     return value
 
 
@@ -119,7 +134,8 @@ def test_a_commander_is_seen_every_game_and_out_on_curve():
     ("name", "word"),
     [
         ("Esper Sentinel", pv.THEIRS_CAST),
-        ("Aether Barrier", pv.ANY_CAST),
+        # "Whenever enchanted player casts": the player the Aura is attached to
+        ("Curse of Silence", pv.CARRIER_CAST),
         ("Aragorn, the Uniter", pv.KIND_UNREAD),  # "a white spell": no own kind row
         ("Baral and Kari Zev", pv.LIMIT_UNREAD),  # "your first ... each turn"
         ("Kozilek's Return", pv.ZONE_UNREAD),  # works from the graveyard
@@ -194,7 +210,7 @@ DEATHS_BRAWL = (
 )
 
 
-def _death_part(name, spec, family, board=LIMITED, commanders=()) -> float:
+def _death_part(name, spec, family, board=LIMITED, commanders=(), side=None) -> float:
     got = pv.plan_value(
         test_card(name),
         _deck(spec),
@@ -202,8 +218,7 @@ def _death_part(name, spec, family, board=LIMITED, commanders=()) -> float:
         commanders=commanders,
         events=pv.DEATH_EVENTS,
     )
-    (value,) = [p.value for p in got.parts if p.family == family]
-    return value
+    return _side(got, family, side)
 
 
 @pytest.mark.parametrize(
@@ -231,6 +246,8 @@ def _death_part(name, spec, family, board=LIMITED, commanders=()) -> float:
         ("Sakura-Tribe Elder", DEATHS_POS, "draw", 0.071, 0.075),
     ],
 )
+# invariant: the sum of a family's parts is the single figure slice 2 read (the
+# split into sides only splits; the parts are tested by side below)
 def test_the_deaths_plan_value_against_the_hand_value(name, spec, family, low, high):
     assert low < _death_part(name, spec, family) < high
 
@@ -264,7 +281,6 @@ def test_a_death_payoff_as_commander_is_seen_every_game_and_out_on_curve():
     [
         ("Doomed Traveler", pv.OWN_DEATH),  # "When this creature dies"
         ("Yahenni, Undying Partisan", pv.THEIRS_DEATH),  # "an opponent controls"
-        ("Blood Artist", pv.ANY_DEATH),  # "this or another creature dies"
         ("Savra, Queen of the Golgari", pv.DYING_UNREAD),  # "a black creature"
         ("Skullclamp", pv.CARRIER_DEATH),  # "equipped creature dies"
         # an Aura's "When enchanted creature dies": the carrier word, not the
@@ -298,6 +314,191 @@ def test_each_wait_family_reads_its_own_events():
         [test_card(name) for name in names], "limited", plan_deck=deck
     )
     (row,) = [c for c in block["cards"] if c["name"] == "Zulaport Cutthroat"]
-    (life,) = row["plan"]["deaths"]["parts"]
-    assert 1.76 < life["value"] < 1.84
+    parts = row["plan"]["deaths"]["parts"]
+    # a part carries its side: your life gained and the opponents' lost
+    assert sorted(p["side"] for p in parts) == ["theirs", "yours"]
+    assert 1.76 < sum(p["value"] for p in parts) < 1.84
     assert not row["plan"]["casts"]["parts"]
+    assert "life (yours) +0.899" in block["markdown"]
+
+
+# ── a plan part carries its side (ADR-0073's amendment "a plan part carries its
+# side"; the hand values: impact/wait-sides/hand_values.py) ─────────────────────────
+#: Crypt Ghast's extort ("Whenever you cast a spell, you may pay {W/B}. If you do,
+#: each opponent loses 1 life and you gain that much life") in a deck of 33 spells,
+#: and in one of 7.
+GHAST_POS = (
+    ("Crypt Ghast", 1),
+    ("Grizzly Bears", 20),
+    ("Lightning Bolt", 7),
+    ("Opt", 6),
+    ("Swamp", 6),
+)
+GHAST_NEG = (("Crypt Ghast", 1), ("Grizzly Bears", 4), ("Opt", 2), ("Swamp", 33))
+#: Blood Artist ("Whenever this creature or another creature dies, target player
+#: loses 1 life and you gain 1 life") in slice 2's decks, in Zulaport's place; and in
+#: a 100-card deck on Commander (three opponents).
+BLOOD_POS = (("Blood Artist", 1), *DEATHS_POS[1:])
+BLOOD_NEG = (("Blood Artist", 1), *DEATHS_NEG[1:])
+BLOOD_100 = (("Blood Artist", 1), *DEATHS_BRAWL[1:])
+#: Niv-Mizzet, Parun ("Whenever a player casts an instant or sorcery spell, you draw
+#: a card") with sixteen instants, with one, and in a 100-card deck on Commander.
+NIV_POS = (
+    ("Niv-Mizzet, Parun", 1),
+    ("Lightning Bolt", 7),
+    ("Opt", 6),
+    ("Shock", 3),
+    ("Grizzly Bears", 6),
+    ("Island", 17),
+)
+NIV_NEG = (("Niv-Mizzet, Parun", 1), ("Opt", 1), ("Grizzly Bears", 21), ("Island", 17))
+NIV_100 = (
+    ("Niv-Mizzet, Parun", 1),
+    ("Lightning Bolt", 1),
+    ("Opt", 1),
+    ("Shock", 1),
+    ("Grizzly Bears", 1),
+    ("Island", 95),
+)
+
+
+def _sided(name, spec, events, board, family, side) -> float:
+    got = pv.plan_value(test_card(name), _deck(spec), board, events=events)
+    return _side(got, family, side)
+
+
+@pytest.mark.parametrize(
+    ("name", "spec", "events", "family", "side", "low", "high"),
+    [
+        # hand 0.898679 each: 1.797359 split by the own number's two equal sides
+        # (0.860515 each); one part of 1.797 is outside
+        (
+            "Zulaport Cutthroat",
+            DEATHS_POS,
+            pv.DEATH_EVENTS,
+            "life",
+            "yours",
+            0.88,
+            0.92,
+        ),
+        (
+            "Zulaport Cutthroat",
+            DEATHS_POS,
+            pv.DEATH_EVENTS,
+            "life",
+            "theirs",
+            0.88,
+            0.92,
+        ),
+        # hand -0.286278 each
+        (
+            "Zulaport Cutthroat",
+            DEATHS_NEG,
+            pv.DEATH_EVENTS,
+            "life",
+            "yours",
+            -0.295,
+            -0.278,
+        ),
+        # hand 0.134279 each (0.524379 / 1.980872 x (2.48812 - 1.980872))
+        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "yours", 0.130, 0.138),
+        ("Crypt Ghast", GHAST_POS, pv.CAST_EVENTS, "life", "theirs", 0.130, 0.138),
+        # hand -0.406707 each: seven spells, below the average deck (decision 104)
+        ("Crypt Ghast", GHAST_NEG, pv.CAST_EVENTS, "life", "theirs", -0.417, -0.397),
+    ],
+)
+def test_a_plan_part_carries_its_side(name, spec, events, family, side, low, high):
+    assert low < _sided(name, spec, events, LIMITED, family, side) < high
+
+
+@pytest.mark.parametrize(
+    ("name", "spec", "events", "board", "family", "low", "high"),
+    [
+        # hand 0.687250 (1.316128 / (0.905805 x 2) x (1.851783 - 0.905805)): your
+        # side's deaths, a firing worth the own number over both sides' deaths; the
+        # opponents' left out of the worth, 1.3745, is outside
+        ("Blood Artist", BLOOD_POS, pv.DEATH_EVENTS, LIMITED, "life", 0.670, 0.705),
+        # hand -0.218926
+        ("Blood Artist", BLOOD_NEG, pv.DEATH_EVENTS, LIMITED, "life", -0.225, -0.213),
+        # hand -0.223152: three opponents (F_A' 1.131488 x 4); one opponent's -0.4463
+        # is outside
+        ("Blood Artist", BLOOD_100, pv.DEATH_EVENTS, COMMANDER, "life", -0.229, -0.217),
+        # hand 0.482096 (0.563986 / 0.677652 x (0.922604 - 0.343346)); the
+        # opponents' casts left out of the worth, 0.9515, is outside
+        ("Niv-Mizzet, Parun", NIV_POS, pv.CAST_EVENTS, LIMITED, "draw", 0.470, 0.494),
+        # hand -0.237765
+        ("Niv-Mizzet, Parun", NIV_NEG, pv.CAST_EVENTS, LIMITED, "draw", -0.244, -0.232),
+        # hand -0.104896: three opponents' casts (F_A' 1.485148)
+        (
+            "Niv-Mizzet, Parun",
+            NIV_100,
+            pv.CAST_EVENTS,
+            COMMANDER,
+            "draw",
+            -0.108,
+            -0.102,
+        ),
+    ],
+)
+def test_an_any_wait_is_read_on_your_side(name, spec, events, board, family, low, high):
+    got = pv.plan_value(test_card(name), _deck(spec), board, events=events)
+    assert low < _side(got, family, "yours") < high
+    # the opponents' side: unread, with its word
+    word = pv.ANY_CAST if events == pv.CAST_EVENTS else pv.ANY_DEATH
+    assert word in got.left
+
+
+def test_every_sized_link_s_parts_hold_its_value():
+    """Each sized link's parts (``families.Family.parts``) are the parts its value
+    is the largest of, in the family's own units: the life number's sides (Zulaport
+    Cutthroat), a discard's two (Liliana of the Veil's "Each player discards a
+    card"), a mill (Glimpse the Unthinkable), a graveyard's (Tormod's Crypt), a cost
+    change's (Thalia, Guardian of Thraben), an effect event's by side (Teferi, Hero
+    of Dominaria; Rogue's Passage); a family with none, one part."""
+    units = {fam.name: fam.units for fam in fm.FAMILIES}
+    seen: dict[str, set[str]] = {}
+    for name in (
+        "Zulaport Cutthroat",
+        "Liliana of the Veil",
+        "Glimpse the Unthinkable",
+        "Tormod's Crypt",
+        "Thalia, Guardian of Thraben",
+        "Murder",
+        "Teferi, Hero of Dominaria",
+        "Rogue's Passage",
+    ):
+        row = fm.card_row(test_card(name), LIMITED, parts=True)
+        links = [lk for u in row["units"] for lk in u["links"]]
+        for lk in links:
+            if lk["state"] != "sized":
+                assert "parts" not in lk
+                continue
+            assert max(abs(v) for _p, _u, v in lk["parts"]) == pytest.approx(
+                lk["value"]
+            )
+            assert all(u in units[lk["family"]] for _p, u, _v in lk["parts"])
+            seen.setdefault(lk["family"], set()).update(p for p, _u, _v in lk["parts"])
+    assert seen["life"] == {"yours", "theirs"}
+    assert seen["draw"] >= {"theirs: cards lost", "yours: cards given up"}
+    assert "theirs" in seen["mill"]
+    assert "theirs" in seen["graveyard"]
+    assert seen["cost"] >= {"tax_theirs", "tax_yours"}
+    assert seen["leave"] >= {"theirs"}
+    assert any(p.endswith((": yours", ": theirs")) for p in seen[fm.EFFECT_EVENTS])
+    # the rows a dump writes hold no parts
+    plain = fm.card_row(test_card("Zulaport Cutthroat"), LIMITED)
+    assert all("parts" not in lk for u in plain["units"] for lk in u["links"])
+
+
+def test_the_opponents_casts_are_their_own_turns_row():
+    """``cost_impact.their_casts``: one opponent's casts of a kind on their own turn,
+    the own-cast file's ``theirs/own`` row (measured on limited), never yours."""
+    rates = json.loads(
+        files("mtg_utils").joinpath("data/own_cast_rates.json").read_text()
+    )
+    theirs = rates["theirs"]["own"]["instant_sorcery"]["mean"]
+    yours = rates["yours"]["own"]["instant_sorcery"]["mean"]
+    assert ci.their_casts("instant_sorcery", 5) == theirs[4]
+    assert theirs[4] != yours[4]
+    # past the file's last turn, its last
+    assert ci.their_casts("instant_sorcery", len(theirs) + 3) == theirs[-1]

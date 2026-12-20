@@ -188,3 +188,18 @@ def test_a_one_or_more_wait_is_batched_and_a_plain_one_is_not():
     assert not talent["sacrificed"].batched  # its level-2 "Whenever you sacrifice"
     (zulaport,) = wt.card_wait_links(test_card("Zulaport Cutthroat"))
     assert not zulaport.batched
+
+
+def test_a_cast_wait_on_the_enchanted_player_is_carried_and_a_players_is_any():
+    """Curse of Silence ("Whenever enchanted player casts a spell with the chosen
+    name"): the player the Aura is attached to (CR 303.4), phase's ``valid_target``
+    ``AttachedTo``, no caster scope of its own; Niv-Mizzet, Parun ("Whenever a
+    player casts an instant or sorcery spell"): any player's, carried by none."""
+    (curse,) = wt.card_wait_links(test_card("Curse of Silence"))
+    assert (curse.event, curse.carrier) == (wt.CAST, True)
+    (niv,) = [
+        w
+        for w in wt.card_wait_links(test_card("Niv-Mizzet, Parun"))
+        if w.event == wt.CAST
+    ]
+    assert (niv.whose, niv.carrier) == ("any", False)

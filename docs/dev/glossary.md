@@ -47,5 +47,5 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **WAIT**: one trigger of a card whose event another card of the deck can make happen
   (`links/waits.py`: a `WaitLink`, facts only); a step trigger is none (no card supplies a step).
 - **PLAN VALUE**: what a deck's cards add to its payoffs' waits beyond the average deck, per
-  seen copy, one part per family and unit; netted, so it can be negative (the owner's decision
-  104; `links/plan_value.py`).
+  seen copy, one part per family, side and unit; netted, so it can be negative (the owner's
+  decision 104; `links/plan_value.py`).

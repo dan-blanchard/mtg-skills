@@ -145,7 +145,9 @@ class WaitLink:
     death: DeathWait | None = None
     #: ``True`` when the trigger watches only the creature the card is attached to
     #: (``reads.trigger_watched``'s ``AttachedTo``: "Whenever equipped creature
-    #: dies" — Skullclamp; CR 301.5a, 303.4b)
+    #: dies" — Skullclamp; CR 301.5a, 303.4b), or a cast wait only the casts of
+    #: the player the card is attached to (the trigger's ``valid_target``
+    #: ``AttachedTo``: "Whenever enchanted player casts", a Curse; CR 303.4)
     carrier: bool = False
     #: ``True`` when phase types the trigger ``batched`` ("Whenever one or more
     #: creatures you control die": one firing for the whole group, CR 603.2c, never
@@ -194,6 +196,9 @@ def unit_cast_waits(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[Wa
             origin=":".join(origin) if origin else "",
             zones=tuple(getattr(trig, "trigger_zones", None) or ()),
             optional=bool(getattr(trig, "optional", False)),
+            # "Whenever enchanted player casts" (a Curse): the player the Aura is
+            # attached to (CR 303.4), no caster scope of its own
+            carrier=tag_of(getattr(trig, "valid_target", None)) == "AttachedTo",
         )
     ]
 

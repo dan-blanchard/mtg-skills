@@ -188,6 +188,12 @@ CARDS = "cards"
 #: opponent's hand loses, and the cards of your own hand a discard gives up.
 CARDS_LOST = "cards an opponent lost"
 CARDS_GIVEN_UP = "cards of yours given up"
+#: The parts' names the family numbers give a side by (the value readout's and the
+#: coverage row's ``parts``): yours, the opponents'; the card number's discard parts.
+YOURS = "yours"
+THEIRS = "theirs"
+DRAW_THEIRS_LOST = "theirs: cards lost"
+DRAW_YOURS_GIVEN_UP = "yours: cards given up"
 #: The token count's unit (``impact.bodies``).
 CREATURE_TOKENS = "creature tokens"
 #: The life number's unit (``life_impact.life_moved``); and haste's arrival-turn
@@ -345,6 +351,10 @@ class Figure:
 Read = Callable[[dict, Board, Sequence[dict] | None], tuple[Figure, ...]]
 
 
+#: One part of a counted link's own figure (``Family.parts``): (part, unit, value).
+LinkPart = tuple[str, str, float]
+
+
 @dataclass(frozen=True)
 class Family:
     """One family's row: how its links are built, counted, numbered and placed, and
@@ -383,6 +393,14 @@ class Family:
     #: the family's word for a built link its number does not count, by the link's
     #: own facts: (card, link, side) -> word; ``None``: :data:`NOT_COUNTED`
     left: Callable[[dict, Any, str | None], str] | None = None
+    #: a counted link's own figure by the parts its number keeps apart, each as
+    #: the family's ``read`` names it: (card, link, side, board) -> ((part, unit,
+    #: value), ...), the parts its value is the largest of, signed as the family
+    #: signs them; ``None``: one part, the link's ``side`` (``""`` for none) in
+    #: the family's first unit at the link's value (the coverage row's
+    #: ``parts``, read by plan value alone: ADR-0073's amendment "a plan part
+    #: carries its side")
+    parts: Callable[[dict, Any, str | None, Board], tuple[LinkPart, ...]] | None = None
 
 
 #: The word of a built link its family's number does not count.
@@ -523,6 +541,41 @@ def _life_value(
     return max(abs(x) for x in lim.link_moved(link, card, board, note=note))
 
 
+def _life_parts(
+    card: dict, link: LifeLink, _side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """The link's life by whose (``life_impact.Life``'s parts: yours, theirs,
+    everyone, aimed), as :func:`_life_read` names them."""
+    got = lim.link_moved(link, card, board)
+    return tuple(
+        (part, LIFE_POINTS, value)
+        for part, value in zip(got._fields, got, strict=True)
+        if value
+    )
+
+
+def _draw_parts(
+    card: dict, link: DrawLink, _side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """A discard's two parts, the cards an opponent's hand loses and the cards of
+    yours given up, each in its own unit; any other link's cards, yours (the
+    names :func:`_draw_read` gives them)."""
+    if link.route != "discard":
+        return ((YOURS, CARDS, _draw_value(card, link, None, board, _no_note)),)
+    if di.price_only(card, link, board):
+        return ()
+    lost = di.link_lost(card, link, board)
+    parts = (
+        (DRAW_THEIRS_LOST, CARDS_LOST, lost.theirs),
+        (DRAW_YOURS_GIVEN_UP, CARDS_GIVEN_UP, lost.yours),
+    )
+    return tuple(part for part in parts if part[2])
+
+
+def _no_note(_name: str) -> None:
+    return None
+
+
 #: The cost number's statuses a part's input can have (``cost_impact.Part``).
 COST_STATUSES = frozenset({"measured", "carried", "stated", QUICK})
 
@@ -543,6 +596,31 @@ def _cost_value(
         if part.status in COST_STATUSES and part.value:
             note(part.status)
     return max((abs(part.value) for _name, part in parts), default=0.0)
+
+
+def _graveyard_parts(
+    card: dict, link: GraveyardLink, _side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """The cards moved by whose graveyard (``graveyard_impact.Cards``: theirs,
+    yours), as :func:`_graveyard_read` names them."""
+    got = gi.link_moved(link, card, board)
+    return tuple(
+        (part, GRAVEYARD_CARDS, value)
+        for part, value in zip(got._fields, got, strict=True)
+        if value
+    )
+
+
+def _cost_parts(
+    card: dict, link: CostLink, _side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """The mana a change moves by part (``cost_impact.ManaSaved``'s names: yours,
+    the tax on you, the opponents'), as :func:`_cost_read` names them."""
+    return tuple(
+        (name, MANA_SAVED, part.value)
+        for name, part in ci.link_parts(card, link, board)
+        if part.value
+    )
 
 
 def _graveyard_value(
@@ -1159,6 +1237,16 @@ def _lock_read(
     )
 
 
+def _mill_parts(
+    card: dict, link: MillLink, _side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """Cards milled from your library and from the opponents' (the two parts its
+    value is the larger of), as :func:`_mill_read` names them."""
+    got = mm.link_milled(card, link, board)
+    parts = ((YOURS, MILLED, got.yours), (THEIRS, MILLED, got.theirs))
+    return tuple(part for part in parts if part[2])
+
+
 def _mill_value(
     card: dict, link: MillLink, _side: str | None, board: Board, note: Note
 ) -> float:
@@ -1247,6 +1335,18 @@ def _reconfigure_unattach(row: dict) -> set[str]:
     }
 
 
+def _effect_events_parts(
+    card: dict, link: EffectEventLink, _side: str | None, board: Board
+) -> tuple[LinkPart, ...]:
+    """The link's events on each side (the two its value is the larger of), as
+    :func:`_effect_events_read` names them: "<verb>: <side>"."""
+    got = ei.link_events(card, link, board)
+    parts = ((ei.YOURS, got.yours), (ei.THEIRS, got.theirs))
+    return tuple(
+        (f"{link.verb}: {side}", EVENTS, value) for side, value in parts if value
+    )
+
+
 def _effect_events_value(
     card: dict, link: EffectEventLink, _side: str | None, board: Board, note: Note
 ) -> float:
@@ -1280,18 +1380,16 @@ def _draw_read(
 ) -> tuple[Figure, ...]:
     lost = di.cards_lost(card, board)
     return (
+        Figure(YOURS, di.cards_gained(card, board), CARDS, _gained_status(card, board)),
         Figure(
-            "yours", di.cards_gained(card, board), CARDS, _gained_status(card, board)
-        ),
-        Figure(
-            "theirs: cards lost",
+            DRAW_THEIRS_LOST,
             lost.theirs,
             CARDS_LOST,
             QUICK if lost.theirs else None,
             (*lost.words, *lost.left),
         ),
         Figure(
-            "yours: cards given up",
+            DRAW_YOURS_GIVEN_UP,
             lost.yours,
             CARDS_GIVEN_UP,
             QUICK if lost.yours else None,
@@ -1500,6 +1598,7 @@ FAMILIES: tuple[Family, ...] = (
         built=lambda card, _side: di.card_draw_links(card),
         counted=lambda card, _side: di.family_links(card),
         value=_draw_value,
+        parts=_draw_parts,
         why=_draw_why,
         status=lambda name, link, board: di.input_status(name, board, link),
         unit=_own_unit,
@@ -1538,6 +1637,7 @@ FAMILIES: tuple[Family, ...] = (
         built=lambda card, _side: li.card_life_links(card),
         counted=lambda card, _side: lim.counted_links(card),
         value=_life_value,
+        parts=_life_parts,
         status=lambda name, link, board: lim.input_status(name, board, link),
         why=lambda _card, link, _board: lim.link_status(link),
         unit=_own_unit,
@@ -1584,6 +1684,7 @@ FAMILIES: tuple[Family, ...] = (
         # ``commander_cost``) or "unpriced"
         counted=lambda card, _side: cc.card_cost_links(card),
         value=_cost_value,
+        parts=_cost_parts,
         # a noted name is the part's own status
         status=lambda name, _link, _board: name,
         why=lambda _card, link, _board: ci.link_status(link),
@@ -1623,6 +1724,7 @@ FAMILIES: tuple[Family, ...] = (
         built=lambda card, _side: gm.card_graveyard_links(card),
         counted=lambda card, _side: gi.counted_links(card),
         value=_graveyard_value,
+        parts=_graveyard_parts,
         status=lambda _name, link, _board: gi.input_status(link),
         unit=_own_unit,
         read=_graveyard_read,
@@ -1689,6 +1791,7 @@ FAMILIES: tuple[Family, ...] = (
         # read 0 with its word (``mill_impact.zero_word``)
         counted=lambda card, _side: ml.card_mill_links(card),
         value=_mill_value,
+        parts=_mill_parts,
         status=lambda name, _link, _board: name,
         why=mm.zero_word,
         unit=_own_unit,
@@ -1718,6 +1821,7 @@ FAMILIES: tuple[Family, ...] = (
         built=lambda card, _side: effect_event_links(card),
         counted=lambda card, _side: effect_event_links(card),
         value=_effect_events_value,
+        parts=_effect_events_parts,
         status=lambda name, _link, _board: name,
         why=ei.zero_word,
         unit=_own_unit,
@@ -2052,6 +2156,14 @@ PLAN_FAMILIES: tuple[PlanFamily, ...] = (
             ("the average deck's casts by kind (own_cast_rates.json)", "measured"),
             ("the payoff unit's own number (its family's)", "its family's status"),
             ("a firing's worth: the own number over the average firings", "stated"),
+            (
+                (
+                    "an any wait's opponents' casts of the kind, its firing's worth "
+                    "alone (own_cast_rates.json theirs/own, times the opponents)"
+                ),
+                "measured on limited; carried on Brawl and Commander",
+            ),
+            ("the payoff unit's parts by side (families.Family.parts)", "stated"),
             ("a commander out on curve, seen every game", "stated"),
         ),
         words=pv.WORDS,
@@ -2086,6 +2198,15 @@ PLAN_FAMILIES: tuple[PlanFamily, ...] = (
             ("seen copies (Board.cards_seen over the deck's size)", "pinned board"),
             ("the payoff unit's own number (its family's)", "its family's status"),
             ("a firing's worth: the own number over the average firings", "stated"),
+            (
+                (
+                    "an any wait's opponents' creatures dying or leaving, its "
+                    "firing's worth alone (Board.your_deaths read as any player's, "
+                    "times the opponents)"
+                ),
+                "stated symmetry",
+            ),
+            ("the payoff unit's parts by side (families.Family.parts)", "stated"),
             ("a commander out on curve, seen every game", "stated"),
         ),
         words=pv.WORDS,
@@ -2116,9 +2237,11 @@ def positions(counted: Sequence[Any], built: Sequence[Any]) -> list[int]:
 
 
 def link_rows(
-    fam: Family, card: dict, board: Board = COVERAGE_BOARD
+    fam: Family, card: dict, board: Board = COVERAGE_BOARD, *, parts: bool = False
 ) -> list[tuple[Any, dict]]:
-    """Every built link of ``fam`` with its record (no unit yet), on ``board``."""
+    """Every built link of ``fam`` with its record (no unit yet), on ``board``;
+    with ``parts``, a sized link's record holds its ``parts`` (:attr:`Family.parts`:
+    plan value's reading; the coverage rows a dump writes hold none)."""
     out = []
     for side in fam.sides:
         built = list(fam.built(card, side))
@@ -2157,6 +2280,12 @@ def link_rows(
                     row["value"] = value
                     if value:
                         row["state"] = "sized"
+                        if parts:
+                            row["parts"] = (
+                                fam.parts(card, counted[i], side, board)
+                                if fam.parts is not None
+                                else ((side or "", fam.units[0], value),)
+                            )
                         if fam.note is not None:
                             row["inputs"] = fam.note(card, counted[i], board)
                     else:
@@ -2320,10 +2449,12 @@ def card_row(
     board: Board = COVERAGE_BOARD,
     *,
     families: Sequence[Family] | None = None,
+    parts: bool = False,
 ) -> dict:
     """One card's coverage row (the module docstring's shape), every number read on
     ``board``; ``families`` (the registry's :data:`FAMILIES` where ``None``) the link
-    families read, the card families read only with the whole registry."""
+    families read, the card families read only with the whole registry; ``parts``:
+    each sized link's ``parts`` (:func:`link_rows`)."""
     oid = str(card.get("oracle_id") or "")
     trees = trees_for(dict(card))
     faces = {x.lower() for x in phase_face_names(oid)}
@@ -2381,7 +2512,7 @@ def card_row(
     mana_seen: dict[str, dict] = {}
     for fam in FAMILIES if families is None else families:
         try:
-            pairs = link_rows(fam, card, board)
+            pairs = link_rows(fam, card, board, parts=parts)
         except LookupError as exc:
             errors[fam.name] = f"LOOSE {type(exc).__name__}: {exc}"[:200]
             continue

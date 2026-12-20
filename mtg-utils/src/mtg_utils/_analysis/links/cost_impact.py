@@ -491,6 +491,13 @@ def own_casts(which: str, turn: int) -> float:
     return _at(_series("yours", "own", which, "mean"), turn)
 
 
+def their_casts(which: str, turn: int) -> float:
+    """One opponent's mean casts of kind ``which`` on their own turn ``turn``, pooled
+    play and draw (``theirs/own``), measured on limited; past the file's last turn
+    its last. Their casts on your turn (``theirs/other``) are a floor and not read."""
+    return _at(_series("theirs", "own", which, "mean"), turn)
+
+
 def _turns_out(card: dict, board: Board) -> tuple[dict[int, float], dict[int, float]]:
     """The card's own turns out after the one it arrives (``out``) and its
     arrivals (``arrived``) by own turn, through the shared ``impact.use_turns``:

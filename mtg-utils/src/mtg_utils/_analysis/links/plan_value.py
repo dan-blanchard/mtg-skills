@@ -54,6 +54,22 @@ unit some family sizes) reads the same formula with its own supply:
     F_D    sum_t P(t) x E(t), plus the payoff's OWN supply K_p (its own links that
            feed its own wait happen while it is out: counted once, not weighted
            by P again)
+
+A PART CARRIES ITS SIDE (the amendment "a plan part carries its side"): a unit's
+figure per firing is read from each sized link's own parts (``families.Family.parts``:
+the life number's yours, theirs, everyone's and aimed; a discard's cards lost and
+given up; the mill, graveyard, cost and effect-event numbers' sides), one plan part
+per family, part and unit, never added across them (the owner's decision 11).
+
+An ``any`` WAIT (any player's casts, any player's creatures dying or leaving) is read
+on YOUR side: its own number counts both sides' firings, so a firing is worth
+V_f over the average firings of both, F_A' read with A(t) + O(t), O(t) the
+opponents' average (their casts of the kind on their own turn,
+``cost_impact.their_casts``, measured on limited and carried elsewhere; their
+creatures dying or leaving, ``Board.your_creatures_leaving`` read as any player's,
+stated, as the graveyard number reads it), times the board's opponents; F_D and F_A
+are your side's alone, so an average deck nets 0 (decision 104). The opponents' side
+is left with its word: the deck does not choose their casts or deaths.
 """
 
 from __future__ import annotations
@@ -76,7 +92,9 @@ STATED = "stated"
 
 #: The words of a wait plan value leaves at 0.
 THEIRS_CAST = "not fed: the opponents cast it"
-ANY_CAST = "unsized: a wait any player's casts set off"
+#: an ``any`` wait's opponents' side (its own side is read)
+ANY_CAST = "unread: the opponents' side of a wait on any player's casts"
+CARRIER_CAST = "unsized: a wait on the casts of the player it is attached to"
 KIND_UNREAD = "unsized: the spell's kind is unread"
 LIMIT_UNREAD = "unsized: the trigger's limit is unread"
 ZONE_UNREAD = "unsized: the wait works from outside the battlefield"
@@ -84,7 +102,8 @@ PAYOFF_UNREAD = "unsized: the payoff is unread"
 #: The words of a death or leave wait plan value leaves at 0 (the deaths slice).
 OWN_DEATH = "unsized: the card's own death"
 THEIRS_DEATH = "unsized: a wait on the opponents' creatures"
-ANY_DEATH = "unsized: a wait any player's creatures set off"
+#: an ``any`` death or leave wait's opponents' side (its own side is read)
+ANY_DEATH = "unread: the opponents' side of a wait on any player's creatures"
 DYING_UNREAD = "unsized: the kind that dies is unread"
 CARRIER_DEATH = "unsized: a wait on the creature it is attached to"
 BATCHED_DEATH = "unsized: a 'one or more' wait"
@@ -92,6 +111,7 @@ ANY_SACRIFICE = "unsized: a wait any player's sacrifices set off"
 WORDS: tuple[str, ...] = (
     THEIRS_CAST,
     ANY_CAST,
+    CARRIER_CAST,
     KIND_UNREAD,
     LIMIT_UNREAD,
     ZONE_UNREAD,
@@ -113,8 +133,10 @@ CREATURE_KIND = "creature"
 
 @dataclass(frozen=True)
 class PlanPart:
-    """One part of a card's plan value: the payoff family, its side (``""`` for a
-    family with none) and its unit, the value per seen copy, its status."""
+    """One part of a card's plan value: the payoff family, its side (the part's name
+    in the family's own reading, ``families.Family.parts``: ``yours``, ``theirs``,
+    ``everyone``, ``aimed``, ...; ``""`` for a family with none) and its unit, the
+    value per seen copy, its status."""
 
     family: str
     side: str
@@ -171,20 +193,19 @@ class _Copy:
 def _word(card: dict, link: wt.WaitLink) -> str:
     """The word a wait is left at 0 with by its own facts, ``""`` where it is read: a
     wait that works from another zone than the battlefield, or on a card that is no
-    permanent (CR 113.6), has no turns out to read."""
+    permanent (CR 113.6), has no turns out to read. An ``any`` wait is read on your
+    side (:func:`_any`; its opponents' side keeps its word in :func:`_copy`)."""
     death = link.death
+    if link.carrier:
+        return CARRIER_CAST if death is None else CARRIER_DEATH
     if death is None and link.whose == "theirs":
         return THEIRS_CAST
-    if death is None and link.whose != "yours":
-        return ANY_CAST
-    if death is not None and link.carrier:
-        return CARRIER_DEATH
     if death is not None and (death.whose == "self" or death.by_self):
         return OWN_DEATH
     if death is not None and death.whose == "theirs":
         return THEIRS_DEATH
-    if death is not None and death.whose != "yours":
-        return ANY_SACRIFICE if death.event in dt.SACRIFICE_EVENTS else ANY_DEATH
+    if death is not None and _any(link) and death.event in dt.SACRIFICE_EVENTS:
+        return ANY_SACRIFICE
     elsewhere = bool(link.zones) and wt.BATTLEFIELD not in link.zones
     if elsewhere or im.stays_as(card) == "spell":
         return ZONE_UNREAD
@@ -197,6 +218,25 @@ def _word(card: dict, link: wt.WaitLink) -> str:
     if not wt.reads_kind(link) or not _kind(link):
         return KIND_UNREAD
     return ""
+
+
+def _any(link: wt.WaitLink) -> bool:
+    """Whether any player's casts or creatures set ``link`` off."""
+    whose = link.whose if link.death is None else link.death.whose
+    return whose == "any"
+
+
+def _opponents(link: wt.WaitLink, board: Board, turn: int, kind: str) -> float:
+    """O(t): the opponents' average events of an ``any`` wait on own turn ``turn``,
+    0 for any other: their casts of ``kind`` on their own turn
+    (``cost_impact.their_casts``) or their creatures dying or leaving
+    (``Board.your_creatures_leaving``, any player's), times the board's
+    opponents."""
+    if not _any(link):
+        return 0.0
+    if link.death is None:
+        return board.opponents * ci.their_casts(kind, turn)
+    return board.opponents * board.your_creatures_leaving(link.event, turn)
 
 
 def _reads_dying(death: dt.DeathWait) -> bool:
@@ -230,11 +270,11 @@ def _kind(link: wt.WaitLink) -> str:
 
 def _worths(card: dict, link: wt.WaitLink, board: Board) -> list[tuple]:
     """The family figures of the wait's unit on ``board``: the coverage row's sized
-    links of the unit, summed by family and side, each in its family's first unit,
-    the worst of their input statuses and :data:`STATED`."""
+    links of the unit, each by its own parts (``families.Family.parts``), summed by
+    family, part and unit, the worst of their input statuses and :data:`STATED`."""
     from mtg_utils._analysis.links import families as fm
 
-    row = fm.card_row(card, board, families=fm.FAMILIES)
+    row = fm.card_row(card, board, families=fm.FAMILIES, parts=True)
     rows = [
         lk
         for u in row.get("units") or ()
@@ -246,18 +286,18 @@ def _worths(card: dict, link: wt.WaitLink, board: Board) -> list[tuple]:
         if f"{k['face']}|kw:{k['keyword']}" == link.unit
         for lk in k["links"]
     ]
-    units = {fam.name: fam.units[0] for fam in fm.FAMILIES}
-    out: dict[tuple[str, str], tuple[float, str]] = {}
+    out: dict[tuple[str, str, str], tuple[float, str]] = {}
     for lk in rows:
         if lk["state"] != "sized":
             continue
-        key = (lk["family"], lk["side"] or "")
-        value, status = out.get(key, (0.0, STATED))
-        worst = fm.worst_status((status, lk["input"] or STATED))
-        out[key] = (value + lk["value"], worst or STATED)
+        for part, unit, value in lk["parts"]:
+            key = (lk["family"], part, unit)
+            held, status = out.get(key, (0.0, STATED))
+            worst = fm.worst_status((status, lk["input"] or STATED))
+            out[key] = (held + value, worst or STATED)
     return [
-        (family, side, units[family], value, status)
-        for (family, side), (value, status) in out.items()
+        (family, side, unit, value, status)
+        for (family, side, unit), (value, status) in out.items()
     ]
 
 
@@ -329,15 +369,19 @@ def _copy(
             continue
         out = im.turn_weights(im.printed_value(card), own, im.stays_as(card))
         drawn = im.turn_weights(im.printed_value(card), board, im.stays_as(card))
+        if _any(link):
+            copy.left.append(ANY_CAST if link.death is None else ANY_DEATH)
+        kind = _kind(link) if link.death is None else ""
         if link.death is None:
-            kind = _kind(link)
             rate = tuple((turn, ci.own_casts(kind, turn)) for turn, _w in out)
             drawn_rate = {turn: ci.own_casts(kind, turn) for turn, _w in drawn}
         else:
             rate = tuple((turn, _average(link, board, turn)) for turn, _w in out)
             drawn_rate = {turn: _average(link, board, turn) for turn, _w in drawn}
+        # a firing's worth: the own number over both sides' average firings
+        both = {t: a + _opponents(link, board, t, kind) for t, a in drawn_rate.items()}
         average = sum(w * a for (_turn, w), (_t, a) in zip(out, rate, strict=True))
-        firings = sum(w * drawn_rate[turn] for turn, w in drawn)
+        firings = sum(w * both[turn] for turn, w in drawn)
         worths = _worths(card, link, board)
         if not worths or not firings:
             copy.left.append(PAYOFF_UNREAD if not worths else KIND_UNREAD)
