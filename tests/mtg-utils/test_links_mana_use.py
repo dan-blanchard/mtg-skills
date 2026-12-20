@@ -402,7 +402,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 def test_nothing_on_the_tuners_path_reads_the_number():
     """Read by the families registry alone (the coverage rows and the value readout,
     ``deck-tune --values``), and its words by the coverage classes (the quick pass's
-    Q0: a zero answer, combat-only mana on the no-value list)."""
+    Q0: a zero answer, combat-only mana on the no-value list); its share by the cost
+    number's parts with a use (decision 114: ``saved_share``)."""
     root = pathlib.Path(inspect.getfile(mu)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -412,6 +413,7 @@ def test_nothing_on_the_tuners_path_reads_the_number():
     )
     assert readers == [
         "_analysis/links/ability_classes.py",
+        "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",
     ]
 
@@ -614,11 +616,11 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
     would (the table's own shape)."""
     card = _card("Smothering Tithe")
     shares = mu._Shares(COMMANDER)
-    assert shares._spent(6, 2.0) == shares(6, 2) > 2 * shares(6, 1)
-    assert shares._spent(6, 1.5) == pytest.approx(
+    assert shares.spent(6, 2.0) == shares(6, 2) > 2 * shares(6, 1)
+    assert shares.spent(6, 1.5) == pytest.approx(
         (shares(6, 1) + shares(6, 2)) / 2, rel=1e-12
     )
-    assert shares._spent(6, 5.0) == shares(6, 3)
+    assert shares.spent(6, 5.0) == shares(6, 3)
     assert mu.FOURTH in {w for w, _v in mu.mana_with_a_use(card, COMMANDER).left}
 
 

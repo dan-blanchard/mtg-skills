@@ -39,7 +39,11 @@ from mtg_utils._analysis.links.cost_impact import (
     OWN_ARRIVAL_UNPRICED,
     PAYS_INSTEAD_CURVE_CAP,
     RATE_POPULATION,
+    SAVED_AT_USE,
+    SAVED_INFO,
     THEIRS_FLOOR,
+    USED,
+    Part,
     group,
     kind,
     link_status,
@@ -792,3 +796,106 @@ def test_an_upward_life_bar_the_base_admits_still_reads_its_figure():
     boosts = next(f for f in fm.FAMILIES if f.name == "boost")
     figs = boosts.read(test_card("Elenda, Saint of Dusk"), LIMITED, None)
     assert any(f.value and f.status == "quick pass" for f in figs)
+
+
+# ── a saved mana that had a use (the owner's decision 114; ADR-0070's amendment "a
+# saved mana that had a use"). Hand values by
+# ~/mtg/tuner-work/cause-graph/impact/saved-mana-use/hand.py (hand-head.txt): each own
+# turn's saving (your turn and the opponent's turn after it) held as that many extra
+# mana, read at data/mana_use_share.json's share between its whole rows, every product
+# and sum done from the JSON; only the turn profiles taken from the shared machinery.
+
+_RED = ("Lightning Bolt", "Shock", "Opt", "Mountain")
+
+
+@pytest.mark.parametrize(
+    ("name", "deck", "part", "board", "hand"),
+    [
+        # a colour's static cut, the deck's red share (2/3) of each turn's saving
+        ("Ruby Medallion", _RED, "yours", LIMITED, 0.474644),
+        ("Ruby Medallion", _RED, "yours", BRAWL, 0.466670),
+        # the same with no deck: the colour stand-in, your own turns only
+        ("Ruby Medallion", None, "yours", LIMITED, 0.296377),
+        ("Ruby Medallion", None, "yours", BRAWL, 0.292885),
+        # a measured kind (instants and sorceries)
+        ("Goblin Electromancer", None, "yours", LIMITED, 0.182353),
+        ("Goblin Electromancer", None, "yours", BRAWL, 0.171511),
+        # a creature type: the carried cast-trigger group's rate a turn
+        ("Goblin Warchief", None, "yours", LIMITED, 0.194133),
+        ("Goblin Warchief", None, "yours", BRAWL, 0.188015),
+        # its own cut by a count (greatest power), the count's mana held that turn
+        ("The Great Henge", None, "own_arrival", LIMITED, 0.545045),
+        ("The Great Henge", None, "own_arrival", BRAWL, 0.354096),
+    ],
+)
+def test_a_saving_is_read_as_mana_that_had_a_use(name, deck, part, board, hand):
+    """Decision 114: a mana saved on a cast is one more mana held that turn, counted
+    at the share made extra mana had a use. The range excludes the gross (about
+    three times it), the deck's share taken outside the share (Ruby Medallion 0.4792
+    on limited), the nearest whole mana (Goblin Electromancer 0) and the diagnosis's
+    k-row reading (The Great Henge 0.5478 on limited, 0.4168 on Brawl)."""
+    cards = [test_card(n) for n in deck] if deck else None
+    got = mana_saved(test_card(name), board, deck=cards)
+    used = getattr(got, USED[part])
+    assert 0.998 * hand < used.value < 1.002 * hand
+    # the gross stays beside it, never added to it
+    assert getattr(got, part).value > 2 * used.value
+
+
+def test_a_saving_with_a_use_is_stated_and_says_why():
+    """The share was measured on made mana and is borrowed for a saving (decision
+    114): stated where the gross is measured; a quick-pass own cut stays quick pass."""
+    deck = [test_card(n) for n in _RED]
+    got = mana_saved(test_card("Ruby Medallion"), LIMITED, deck=deck)
+    assert got.yours.status == "measured"
+    assert got.yours_used.status == "stated"
+    assert SAVED_AT_USE in got.yours_used.why
+    assert DECK_COLOUR in got.yours_used.why
+    henge = mana_saved(test_card("The Great Henge"), BRAWL).own_arrival_used
+    assert henge.status == "quick pass"
+
+
+def test_a_tax_keeps_its_gross_mana_alone():
+    """A tax on you or on the opponents is no extra mana for you: no part with a
+    use; its gross parts as before (the hand values above: -1.0042 and 1.1753)."""
+    got = mana_saved(test_card("Thalia, Guardian of Thraben"), LIMITED)
+    assert got.yours_used == Part()
+    assert got.own_arrival_used == Part()
+    assert -1.0062 < got.tax_yours.value < -1.0022
+    assert 1.1729 < got.tax_theirs.value < 1.1777
+
+
+# invariant: decision 114 reads the rocks' share and never changes it: a rock's mana
+# that had a use is the base's to the bit
+@pytest.mark.parametrize(
+    ("board", "base"), [(LIMITED, 1.1097107964338664), (BRAWL, 1.106765635055736)]
+)
+def test_a_rocks_mana_with_a_use_is_unchanged(board, base):
+    from mtg_utils._analysis.links.mana_use import mana_with_a_use
+
+    got = mana_with_a_use(test_card("Arcane Signet"), board).yours
+    assert got == pytest.approx(base, rel=1e-12, abs=0)
+
+
+def test_the_registry_counts_the_saving_with_a_use():
+    """The cost family's counted figure for your saving is its part with a use (its
+    coverage value and status, its plan part); the gross is a figure beside it, INFO."""
+    from mtg_utils._analysis.links import families as fm
+
+    fam = next(f for f in fm.FAMILIES if f.name == "cost")
+    assert fm.MANA_WITH_A_USE in fam.units
+    card = test_card("Ruby Medallion")
+    figs = {f.part: f for f in fam.read(card, BRAWL, None)}
+    assert figs["yours_used"].unit == fm.MANA_WITH_A_USE
+    assert figs["yours"].unit == fm.MANA_SAVED
+    assert SAVED_INFO in figs["yours"].words
+    assert SAVED_INFO not in figs["yours_used"].words
+    (link,) = card_cost_links(card)
+    noted: list[str] = []
+    value = fam.value(card, link, None, BRAWL, noted.append)
+    assert value == pytest.approx(figs["yours_used"].value)
+    assert noted == ["stated"]
+    assert fam.parts is not None
+    (part,) = fam.parts(card, link, None, BRAWL)
+    assert part[:2] == ("yours", fm.MANA_WITH_A_USE)
+    assert part[2] == pytest.approx(figs["yours_used"].value)

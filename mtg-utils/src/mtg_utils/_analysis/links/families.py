@@ -590,9 +590,16 @@ def _cost_value(
     the opponents' (``data/own_cast_rates.json``), carried on Brawl and Commander
     and for a colour's no-deck stand-in, stated for a narrowing no kind measures,
     read on the carried cast-trigger groups).
+    Your spells' saving and the card's own cut are counted in mana that had a use
+    (their ``_used`` parts, the owner's decision 114: stated), the gross beside them
+    INFO and never counted; a tax and the opponents' saving by their gross mana.
     A part it leaves at 0 (its own arrival, an ability's cost, an opponent's
     part, a counted amount) gives its word by ``cost_impact.link_status``."""
-    parts = ci.link_parts(card, link, board)
+    parts = [
+        (name, part)
+        for name, part in ci.link_parts(card, link, board)
+        if name not in ci.USED
+    ]
     for _name, part in parts:
         if part.status in COST_STATUSES and part.value:
             note(part.status)
@@ -616,11 +623,16 @@ def _cost_parts(
     card: dict, link: CostLink, _side: str | None, board: Board
 ) -> tuple[LinkPart, ...]:
     """The mana a change moves by part (``cost_impact.ManaSaved``'s names: yours,
-    the tax on you, the opponents'), as :func:`_cost_read` names them."""
+    the tax on you, the opponents'), as :func:`_cost_read` names them: your saving
+    and the card's own cut in mana that had a use (decision 114) under their gross
+    part's name, the gross INFO and left out; the rest in mana saved."""
+    used = {held: gross for gross, held in ci.USED.items()}
     return tuple(
-        (name, MANA_SAVED, part.value)
+        (used[name], MANA_WITH_A_USE, part.value)
+        if name in used
+        else (name, MANA_SAVED, part.value)
         for name, part in ci.link_parts(card, link, board)
-        if part.value
+        if part.value and name not in ci.USED
     )
 
 
@@ -1521,12 +1533,19 @@ def _counter_read(
 def _cost_read(
     card: dict, board: Board, deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
+    """The mana a card's cost changes move by part (``cost_impact.mana_saved``):
+    your saving and the card's own cut in mana that had a use (``yours_used``,
+    ``own_arrival_used``: decision 114), their gross parts beside them INFO, never
+    added; the taxes and the opponents' saving in mana saved."""
     got = ci.mana_saved(card, board, deck)
+    used = set(ci.USED.values())
     out = []
     for f in fields(got):
         part = getattr(got, f.name)
         status = part.status if part.status in COST_STATUSES else None
-        out.append(Figure(f.name, part.value, MANA_SAVED, status, part.why))
+        unit = MANA_WITH_A_USE if f.name in used else MANA_SAVED
+        words = (*part.why, ci.SAVED_INFO) if f.name in ci.USED else part.why
+        out.append(Figure(f.name, part.value, unit, status, words))
     return tuple(out)
 
 
@@ -1692,7 +1711,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "cost",
-        units=(MANA_SAVED,),
+        units=(MANA_SAVED, MANA_WITH_A_USE),
         label="cost changes",
         built=lambda card, _side: cc.card_cost_links(card),
         # every link is read: a card's own discount at 0 with its word, "its own

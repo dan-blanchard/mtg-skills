@@ -404,7 +404,10 @@ def test_each_family_declares_its_units():
     assert units["tokens"] == ("creature tokens",)
     assert units["life"] == ("life points",)
     assert units["counterspells"] == ("opposing spells stopped",)
-    assert units["cost changes"] == ("mana saved (from your side)",)
+    assert units["cost changes"] == (
+        "mana saved (from your side)",
+        "mana that had a use",
+    )
     assert units["graveyard"] == ("cards moved from a graveyard",)
     assert units["creature body"] == ("points of win chance", "life points")
     assert units["flash ambush"] == (

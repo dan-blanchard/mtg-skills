@@ -786,11 +786,12 @@ def _cost_links(name: str) -> list[dict]:
 
 def test_the_cost_number_sizes_a_reduction_and_names_its_input():
     # a colour reducer reads the measured stand-in, its saving per cast carried
-    # from every spell's: carried
+    # from every spell's, counted in mana that had a use at made mana's share
+    # (decision 114): stated
     (link,) = _cost_links("Ruby Medallion")
     assert link["state"] == "sized"
     assert link["value"] > 0
-    assert link["input"] == "carried"
+    assert link["input"] == "stated"
     assert [a.cls for a in _abilities("Ruby Medallion")] == [cv.A]
     # a creature type keeps the carried cast-trigger group: stated
     reducer = next(lk for lk in _cost_links("Goblin Warchief") if lk["value"])

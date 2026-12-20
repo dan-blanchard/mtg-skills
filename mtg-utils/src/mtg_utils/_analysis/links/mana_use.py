@@ -450,7 +450,7 @@ class _Shares:
         got = sum(self._cell(turn, k)["shares"][:k])
         return _allowed(self, turn, got)
 
-    def _spent(self, turn: int, held: float) -> float:
+    def spent(self, turn: int, held: float) -> float:
         """Of ``held`` extra mana held on own turn ``turn``, the mana spent: the
         whole rows' ``sum over j = 1..n of share_j(turn, k = n)`` for n = min(held,
         3), a fractional held read between the two whole rows (stated); past the
@@ -472,7 +472,7 @@ class _Shares:
         in them made on each own turn, per game; each is spent on the first turn
         its mana has a use. The expected held mana carried from turn to turn (in
         the games that reach the next turn, ``Board.reaches``) spends
-        :meth:`_spent` on each turn; what had a use is that spending, in every
+        :meth:`spent` on each turn; what had a use is that spending, in every
         game. Stated: the held turns are independent, and the stock is the
         expected held count."""
         adds: dict[int, float] = {}
@@ -488,11 +488,21 @@ class _Shares:
             if reach <= 0:
                 break
             stock = carried + adds.get(turn, 0.0)
-            spent = reach * self._spent(turn, stock / reach)
+            spent = reach * self.spent(turn, stock / reach)
             used += spent
             after = self.reaches[turn + 1] if turn + 1 < len(self.reaches) else 0.0
             carried = (stock - spent) * after / reach
         return used
+
+
+def saved_share(board: Board) -> _Shares:
+    """The use share a mana SAVED on a cast is read at (the owner's decision 114;
+    ADR-0070's amendment "a saved mana that had a use"; ``cost_impact``'s had-a-use
+    parts): the table's share for mana that can be spent on anything, on ``board``.
+    :meth:`_Shares.spent` of the mana saved on an own turn, held as that many extra
+    mana that turn, is the part of it that had a use; the object notes each input it
+    read (``statuses``) and a saving past the widest row (``beyond``)."""
+    return _Shares(board)
 
 
 class _RitualShares:

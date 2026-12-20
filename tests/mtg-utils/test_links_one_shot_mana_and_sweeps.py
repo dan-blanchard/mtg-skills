@@ -216,8 +216,11 @@ def test_nothing_the_tuner_reads_reads_mana_that_had_a_use():
                     node.module.endswith("_analysis.links") and "mana_use" in names
                 ):
                     readers.add(path.relative_to(src).as_posix())
+    # the cost number reads the share for a saving (decision 114), itself read by the
+    # registry alone
     assert readers <= {
         "_analysis/links/families.py",
         "_analysis/links/ability_classes.py",
+        "_analysis/links/cost_impact.py",
         "_slice_kit/prereview.py",
     }, readers
