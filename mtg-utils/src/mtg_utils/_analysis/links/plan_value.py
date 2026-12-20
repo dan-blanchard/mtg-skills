@@ -97,6 +97,7 @@ ANY_CAST = "unread: the opponents' side of a wait on any player's casts"
 CARRIER_CAST = "unsized: a wait on the casts of the player it is attached to"
 KIND_UNREAD = "unsized: the spell's kind is unread"
 LIMIT_UNREAD = "unsized: the trigger's limit is unread"
+CONDITION_UNREAD = "unsized: the trigger's condition is unread"
 ZONE_UNREAD = "unsized: the wait works from outside the battlefield"
 PAYOFF_UNREAD = "unsized: the payoff is unread"
 #: The words of a death or leave wait plan value leaves at 0 (the deaths slice).
@@ -114,6 +115,7 @@ WORDS: tuple[str, ...] = (
     CARRIER_CAST,
     KIND_UNREAD,
     LIMIT_UNREAD,
+    CONDITION_UNREAD,
     ZONE_UNREAD,
     PAYOFF_UNREAD,
     OWN_DEATH,
@@ -194,7 +196,9 @@ def _word(card: dict, link: wt.WaitLink) -> str:
     """The word a wait is left at 0 with by its own facts, ``""`` where it is read: a
     wait that works from another zone than the battlefield, or on a card that is no
     permanent (CR 113.6), has no turns out to read. An ``any`` wait is read on your
-    side (:func:`_any`; its opponents' side keeps its word in :func:`_copy`)."""
+    side (:func:`_any`; its opponents' side keeps its word in :func:`_copy`), unless
+    its trigger carries an intervening "if" (CR 603.4) no figure can answer; a cast
+    wait that names the spell's owner (CR 108.3) reads no kind of cast."""
     death = link.death
     if link.carrier:
         return CARRIER_CAST if death is None else CARRIER_DEATH
@@ -206,6 +210,10 @@ def _word(card: dict, link: wt.WaitLink) -> str:
         return THEIRS_DEATH
     if death is not None and _any(link) and death.event in dt.SACRIFICE_EVENTS:
         return ANY_SACRIFICE
+    if link.conditional and _any(link):
+        return CONDITION_UNREAD
+    if death is None and link.owner:
+        return KIND_UNREAD
     elsewhere = bool(link.zones) and wt.BATTLEFIELD not in link.zones
     if elsewhere or im.stays_as(card) == "spell":
         return ZONE_UNREAD

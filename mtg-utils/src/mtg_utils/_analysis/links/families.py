@@ -1268,11 +1268,9 @@ def _mill_read(
     got = mm.cards_milled(card, board)
     left = tuple(dict.fromkeys(word for word, _side in got.left))
     return (
+        Figure(YOURS, got.yours, MILLED, got.yours_status or None, (*got.words, *left)),
         Figure(
-            "yours", got.yours, MILLED, got.yours_status or None, (*got.words, *left)
-        ),
-        Figure(
-            "theirs",
+            THEIRS,
             got.theirs,
             MILLED,
             got.theirs_status or None,

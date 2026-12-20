@@ -49,7 +49,9 @@ average firings of both sides:
 with F_D and F_A your side's alone, exactly as for a wait of yours: an average deck nets 0
 (decision 104's identity). The opponents' side is unread with its word ("unread: the
 opponents' side of a wait on any player's casts" / "... creatures"): the deck does not
-choose their casts or deaths. Any player's SACRIFICES stay unsized with their word (7
+choose their casts. For deaths the deck's own removal of their creatures does
+fire an `any` death wait (Vein Ripper, Blood Artist) and is unread too (the deck's removal
+of their creatures has no input, as slice 2's backlog (b) said). Any player's SACRIFICES stay unsized with their word (7
 cards): their own average is the stated `event_rate`.
 
 A Curse's cast wait ("Whenever enchanted player casts": phase's `valid_target` `AttachedTo`,
@@ -62,7 +64,9 @@ no caster scope, so it read as `any`) is now `WaitLink.carrier` with its own wor
 | 303.4e: the Aura's controller and the enchanted player "need not be the same" | the enchanted player's side is not read from the Aura's controller |
 | 109.5: "you" on an object is its controller | "you draw a card" on any player's trigger is yours, whoever cast |
 | 603.2: whenever a game event matches a trigger event, the ability triggers | "a player casts" triggers on every player's casts: both sides' firings |
-| 700.4: "dies" means "is put into a graveyard from the battlefield" | "a creature dies" is any player's creature |
+| 700.4: "The term dies means 'is put into a graveyard from the battlefield.'" | it defines dying only; that an unqualified "a creature dies" names no controller, so any player's, is the lane's reading |
+| 603.4: "When the trigger event occurs, the ability checks whether the stated condition is true." | an `any` wait whose trigger carries an intervening "if" is unsized (below) |
+| 108.3: "The owner of a card in the game is the player who started the game with it in their deck." | "a spell they don't own" names an owner: no kind of cast is read |
 
 ### Hand recomputations (`impact/wait-sides/hand_values.py`, equal to the code to six places)
 
@@ -76,19 +80,34 @@ no caster scope, so it read as `any`) is now `WaitLink.carrier` with its own wor
 
 ### The census (the played pool, nonland; `impact/wait-sides/planner/wait-census-head.txt`)
 
-Cast waits sized 205 -> 216 (1.77% -> 1.83% of play weight): any player's 11 (0.05%); a
-Curse's carrier word 2 (0.10%); the other 23 of the 36 under the words their facts give
-(kind, limit, payoff). Death waits sized 83 -> 106 (0.83% -> 1.05%): any player's 23
-(0.21%); the other 34 of 57 under their words. Sized waits whose life figure is now two or
-more parts: 9 cast (0.14%), 15 death (0.28%); a draw in two parts 1. No `FAMILIES` figure
-moves.
+After the fix round (`impact/wait-sides/planner/wait-census-fix.txt`; the build's
+216 / 106 were before it): cast waits sized 205 -> 206 (1.77% -> 1.73% of play weight): any
+player's 7 (0.03%); a Curse's carrier word 2 (0.10%); the others under the words their
+facts give (kind 182, limit 78, payoff 71, the new condition word 5 (0.03%)). Death waits
+sized 83 -> 103 (0.83% -> 1.04%): any player's 20 (0.21%); the new condition word 7
+(0.02%). Sized waits whose life figure is now two or more parts: 8 cast (0.12%), 15 death
+(0.28%); a draw in two parts 1. No `FAMILIES` figure moves; the hand values are unchanged.
+
+### The fix round (an unread condition; the owner of a spell)
+
+`WaitLink.conditional` (the trigger's own intervening "if", `deaths._condition_blockers`,
+CR 603.4) and `WaitLink.owner` (`reads.filter_owned_controller` on a cast wait's spell
+filter, CR 108.3) are facts; `plan_value._word` leaves an `any` wait that carries a
+condition unsized with "unsized: the trigger's condition is unread" (a condition no
+population answers: Roiling Vortex's "if no mana was spent to cast that spell" read as
+every cast), and a cast wait that names the spell's owner (Gonti, Night Minister: "a spell
+they don't own", phase types it `Owned`) unsized with the kind word. The same gap on `yours`
+waits is a backlog line (22 sized links, 0.12%).
 
 ### What it could not read (each with its word or backlog line)
 
 - The opponents' side of an `any` wait: unread, its word.
 - A payoff that acts on the player who set it off (`TriggeringPlayer`: Roiling Vortex,
-  Oppression, Scytheclaw Raptor) keeps its family's reading of "that player" as every
-  player; your firings act on you alone.
+  Oppression, Scytheclaw Raptor, Cemetery Gatekeeper, Rug of Smothering, Gonti, Standstill,
+  Vengeance Mission) keeps its family's reading of "that player" as every player (life
+  `everyone`, a discard's both parts); your firings act on you alone. Standstill ("each of
+  that player's opponents draws three cards") reads as `draw/yours` although on your side
+  your casts make your OPPONENTS draw, and it fires once (it sacrifices itself).
 - A family whose link value picks among UNITS on one side (leave, boost, enters, taps,
   locks, protection) still gives one part in its first unit.
 

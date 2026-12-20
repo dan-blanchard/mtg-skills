@@ -203,3 +203,21 @@ def test_a_cast_wait_on_the_enchanted_player_is_carried_and_a_players_is_any():
         if w.event == wt.CAST
     ]
     assert (niv.whose, niv.carrier) == ("any", False)
+
+
+def test_a_wait_carries_its_condition_and_the_owner_its_spell_names():
+    """Roiling Vortex ("if no mana was spent to cast that spell": an intervening
+    "if", CR 603.4, ``deaths._condition_blockers``) and Gonti, Night Minister ("a
+    spell they don't own": phase's ``Owned`` property, CR 108.3) against Niv-Mizzet,
+    Parun, which has neither."""
+
+    def cast(name):
+        return next(
+            w for w in wt.card_wait_links(test_card(name)) if w.event == wt.CAST
+        )
+
+    assert cast("Roiling Vortex").conditional
+    assert not cast("Roiling Vortex").owner
+    assert cast("Gonti, Night Minister").owner == "Opponent"
+    niv = cast("Niv-Mizzet, Parun")
+    assert (niv.conditional, niv.owner) == (False, "")

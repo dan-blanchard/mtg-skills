@@ -57,6 +57,7 @@ from mtg_utils._analysis.links.deaths import (
     SACRIFICE_EVENTS,
     DeathLink,
     DeathWait,
+    _condition_blockers,
     _wait_narrowing,
     feeds,
     unit_death_waits,
@@ -67,6 +68,7 @@ from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_origin,
     filter_core_types,
+    filter_owned_controller,
     filter_subtypes,
     memo_on,
     normalised_keyword_name,
@@ -153,6 +155,14 @@ class WaitLink:
     #: creatures you control die": one firing for the whole group, CR 603.2c, never
     #: one a creature)
     batched: bool = False
+    #: ``True`` when the trigger carries an intervening "if" of its own
+    #: (``deaths._condition_blockers``: CR 603.4, the ability checks the stated
+    #: condition when the trigger event occurs), a fact the wait's reading keeps
+    #: unread
+    conditional: bool = False
+    #: the owner the watched spell's filter names (``reads.filter_owned_controller``:
+    #: ``Opponent`` for "a spell they don't own", CR 108.3); ``""`` for none
+    owner: str = ""
 
 
 @dataclass(frozen=True)
@@ -199,6 +209,8 @@ def unit_cast_waits(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[Wa
             # "Whenever enchanted player casts" (a Curse): the player the Aura is
             # attached to (CR 303.4), no caster scope of its own
             carrier=tag_of(getattr(trig, "valid_target", None)) == "AttachedTo",
+            conditional=bool(_condition_blockers(unit)),
+            owner=filter_owned_controller(valid) or "",
         )
     ]
 
@@ -230,6 +242,7 @@ def unit_death_wait_links(
             death=death,
             carrier=tag_of(trigger_watched(trig)) == "AttachedTo",
             batched=bool(getattr(trig, "batched", False)),
+            conditional=bool(_condition_blockers(unit)),
         )
         for death in held
     ]

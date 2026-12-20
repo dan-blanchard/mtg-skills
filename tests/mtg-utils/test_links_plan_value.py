@@ -139,6 +139,10 @@ def test_a_commander_is_seen_every_game_and_out_on_curve():
         ("Aragorn, the Uniter", pv.KIND_UNREAD),  # "a white spell": no own kind row
         ("Baral and Kari Zev", pv.LIMIT_UNREAD),  # "your first ... each turn"
         ("Kozilek's Return", pv.ZONE_UNREAD),  # works from the graveyard
+        # an `any` wait with an intervening "if" (CR 603.4): no figure answers it
+        ("Roiling Vortex", pv.CONDITION_UNREAD),
+        # "a spell they don't own": the owner is a typed fact, no kind of cast is read
+        ("Gonti, Night Minister", pv.KIND_UNREAD),
     ],
 )
 def test_an_unsized_wait_reads_nothing_with_its_word(name, word):
@@ -502,3 +506,15 @@ def test_the_opponents_casts_are_their_own_turns_row():
     assert theirs[4] != yours[4]
     # past the file's last turn, its last
     assert ci.their_casts("instant_sorcery", len(theirs) + 3) == theirs[-1]
+
+
+def test_a_mill_read_names_its_sides_by_the_shared_constants():
+    """One definition of the sides: ``_mill_read`` writes ``YOURS`` / ``THEIRS``, as
+    ``_mill_parts`` binds them, not the literals."""
+    tree = ast.parse(inspect.getsource(fm._mill_read))
+    literals = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+    assert not literals & {fm.YOURS, fm.THEIRS}
