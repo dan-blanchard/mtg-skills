@@ -732,5 +732,10 @@ def tune(
         # the value readout: after every decision of the tune, read by none of them
         from mtg_utils._analysis.value_readout import deck_values
 
-        result["values"] = deck_values(hd.deck_records(), hd.format.board)
+        result["values"] = deck_values(
+            hd.deck_records(),
+            hd.format.board,
+            plan_deck=[r for r, n in hd.deck_quantities() for _ in range(n)],
+            commanders=[str(c.get("name") or "") for c in hd.commanders],
+        )
     return result

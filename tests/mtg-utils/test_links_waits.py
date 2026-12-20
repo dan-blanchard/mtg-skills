@@ -1,0 +1,109 @@
+"""The cast waits (``links/waits.py``; ADR-0073's amendment "the payoff waits: casts",
+the owner's decisions 103 to 106): what a card's cast trigger waits for, as facts read
+from the typed tree, and which card's cast feeds it; on real cards."""
+
+from __future__ import annotations
+
+import ast
+import inspect
+
+import pytest
+
+from mtg_utils._analysis.links import waits as wt
+from mtg_utils.testkit import test_card
+
+
+def _wait(name: str) -> wt.WaitLink:
+    (wait,) = wt.card_wait_links(test_card(name))
+    return wait
+
+
+def _supply(name: str) -> wt.CastSupply:
+    supply = wt.card_cast_supply(test_card(name))
+    assert supply is not None
+    return supply
+
+
+@pytest.mark.parametrize(
+    ("name", "unit", "whose", "types", "narrowed", "limit"),
+    [
+        # "Whenever you cast an instant or sorcery spell, ..."
+        ("Guttersnipe", "Guttersnipe|0", "yours", ("Instant", "Sorcery"), (), ""),
+        (
+            "Young Pyromancer",
+            "Young Pyromancer|0",
+            "yours",
+            ("Instant", "Sorcery"),
+            (),
+            "",
+        ),
+        # "Whenever you cast a creature spell, draw a card."
+        ("Beast Whisperer", "Beast Whisperer|0", "yours", ("Creature",), (), ""),
+        # prowess (CR 702.108a): "Whenever you cast a noncreature spell, ..."
+        (
+            "Monastery Swiftspear",
+            "Monastery Swiftspear|kw:Prowess",
+            "yours",
+            (),
+            ("Non:Creature",),
+            "",
+        ),
+        # "Whenever an opponent casts their first noncreature spell each turn, ..."
+        (
+            "Esper Sentinel",
+            "Esper Sentinel|0",
+            "theirs",
+            (),
+            ("Non:Creature",),
+            "NthSpellThisTurn",
+        ),
+    ],
+)
+def test_a_cast_wait_is_read_from_the_tree(name, unit, whose, types, narrowed, limit):
+    wait = _wait(name)
+    assert (wait.unit, wait.event, wait.whose) == (unit, wt.CAST, whose)
+    assert (wait.types, wait.narrowed, wait.limit) == (types, narrowed, limit)
+    assert wait.zones == (wt.BATTLEFIELD,)
+
+
+def test_no_wait_on_a_card_with_no_cast_trigger():
+    assert wt.card_wait_links(test_card("Grizzly Bears")) == ()
+    assert wt.card_wait_links(test_card("Lightning Bolt")) == ()
+
+
+def test_a_land_supplies_no_cast():
+    """Playing a land is a special action, not a cast (CR 116.2a)."""
+    assert wt.card_cast_supply(test_card("Mountain")) is None
+    assert _supply("Lightning Bolt").types == ("Instant",)
+    assert _supply("Grizzly Bears").types == ("Creature",)
+
+
+@pytest.mark.parametrize(
+    ("supplier", "payoff", "fed"),
+    [
+        ("Lightning Bolt", "Young Pyromancer", True),
+        ("Opt", "Guttersnipe", True),
+        ("Lightning Bolt", "Monastery Swiftspear", True),
+        ("Grizzly Bears", "Young Pyromancer", False),  # types read
+        ("Lightning Bolt", "Beast Whisperer", False),
+        ("Llanowar Elves", "Beast Whisperer", True),
+        ("Grizzly Bears", "Monastery Swiftspear", False),  # "noncreature" read
+        ("Lightning Bolt", "Esper Sentinel", False),  # the opponents cast it
+        ("Beast Whisperer", "Beast Whisperer", False),  # never its own cast
+        ("Guttersnipe", "Beast Whisperer", True),
+    ],
+)
+def test_which_cast_feeds_which_wait(supplier, payoff, fed):
+    assert wt.feeds_cast(_supply(supplier), _wait(payoff)) is fed
+
+
+def test_the_code_holds_no_number_of_its_own():
+    tree = ast.parse(inspect.getsource(wt))
+    numbers = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, (int, float))
+        and not isinstance(node.value, bool)
+    }
+    assert numbers <= {0, 1}

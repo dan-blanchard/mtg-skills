@@ -44,3 +44,8 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
   blocking, or BLANKS it (removes all its abilities, CR 613.1f), counted as events
   (`links/lock_impact.py`: kept from attacking, kept from blocking, blanked, turns locked).
 - **count level**: one value of a counted amount, with its share over the turns it is read on.
+- **WAIT**: one trigger of a card whose event another card of the deck can make happen
+  (`links/waits.py`: a `WaitLink`, facts only); a step trigger is none (no card supplies a step).
+- **PLAN VALUE**: what a deck's cards add to its payoffs' waits beyond the average deck, per
+  seen copy, one part per family and unit; netted, so it can be negative (the owner's decision
+  104; `links/plan_value.py`).

@@ -169,6 +169,13 @@ Shared machinery (each the ONE place):
   kinds and costs `cast_turn.second_cast` :342; a body's timing (a second cast's
   included) through `body_presence.profiles`: the board's own arrival, the worth board
   `body_presence.read_on`'s (decision 94, "own timing, carried worth").
+- Plan value, the payoff waits (ADR-0073's amendment "the payoff waits: casts"): the
+  facts `links/waits.py` (`WaitLink`, `card_wait_links`, `CastSupply`, `card_cast_supply`,
+  `feeds_cast`, `FEEDS`); the number `links/plan_value.py` (`plan_value(card, deck, board,
+  commanders=)`, `deck_plan`, words `WORDS`); the registry's `PlanFamily` / `PLAN_FAMILIES`
+  in `links/families.py`, apart from `FAMILIES` (the coverage meter does not read a wait);
+  the readout's `deck_values(..., plan_deck=, commanders=)`; tests
+  `tests/mtg-utils/test_links_waits.py`, `tests/mtg-utils/test_links_plan_value.py`.
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.

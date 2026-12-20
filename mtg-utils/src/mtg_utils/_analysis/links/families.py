@@ -113,12 +113,14 @@ from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import mill as ml
 from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links import uncounterable_impact as uk
+from mtg_utils._analysis.links import waits as wt
 from mtg_utils._analysis.links.bodies import MadeBodyLink
 from mtg_utils._analysis.links.boosts import BoostLink
 from mtg_utils._analysis.links.cost_changes import CostLink
@@ -2003,6 +2005,56 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         read=_second_cast_read,
         label=SECOND_CAST,
         units=UNITS,
+    ),
+)
+
+
+# ── plan value: the payoff waits (ADR-0073) ───────────────────────────────────────
+@dataclass(frozen=True)
+class PlanFamily:
+    """One wait family of plan value (ADR-0073's amendment "the payoff waits:
+    casts"): the events it waits for, the card's waits, what a card supplies, the
+    feeding rule, the number and how each of its inputs stands. Apart from
+    :data:`FAMILIES`: a wait is no ability's number, so the coverage meter does not
+    read it; the value readout does (``value_readout.deck_values``)."""
+
+    name: str
+    events: tuple[str, ...]
+    #: the card's waits of the family
+    waits: Callable[[dict], Sequence[Any]]
+    #: what a card supplies to them (``None``: nothing)
+    supplies: Callable[[dict], Any]
+    #: can this supply set that wait off
+    feeds: Callable[[Any, Any], bool]
+    #: the card's plan value in a deck: (card, deck, board, commanders) -> Planned
+    value: Callable[[dict, Sequence[dict], Board, Sequence[str]], pv.Planned]
+    #: each input of the number and how it stands on limited (Brawl and Commander
+    #: carry a measured input: the board's own arrival, limited's kind mix)
+    inputs: tuple[tuple[str, str], ...]
+    #: the words of a wait the number counts 0
+    words: tuple[str, ...] = ()
+
+
+PLAN_FAMILIES: tuple[PlanFamily, ...] = (
+    PlanFamily(
+        "casts",
+        events=(wt.CAST,),
+        waits=wt.card_wait_links,
+        supplies=wt.card_cast_supply,
+        feeds=wt.feeds_cast,
+        value=lambda card, deck, board, commanders: pv.plan_value(
+            card, deck, board, commanders=commanders
+        ),
+        inputs=(
+            ("the payoff's turns out (impact.turn_weights)", "measured"),
+            ("a supplier's casts by turn (impact.cast_turns)", "measured"),
+            ("seen copies (Board.cards_seen over the deck's size)", "pinned board"),
+            ("the average deck's casts by kind (own_cast_rates.json)", "measured"),
+            ("the payoff unit's own number (its family's)", "its family's status"),
+            ("a firing's worth: the own number over the average firings", "stated"),
+            ("a commander out on curve, seen every game", "stated"),
+        ),
+        words=pv.WORDS,
     ),
 )
 

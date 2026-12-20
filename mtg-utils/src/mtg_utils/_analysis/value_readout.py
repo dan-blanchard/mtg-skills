@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links.impact import BOARDS, Board
 
 #: The classes of an ability the coverage counts as read: a number (A), the land drop
@@ -288,13 +289,16 @@ def render_markdown(block: dict) -> str:
         > 1
         for c in cols
     }
+    plans: dict = block.get("_plans") or {}
+    plan_head = " plan |" if plans else ""
     lines = [
         head,
         "",
         "| card | "
         + " | ".join(f"{fam}: {unit}" for fam, unit in cols)
-        + " | not read |",
-        "|---|" + "---|" * len(cols) + "---|",
+        + " | not read |"
+        + plan_head,
+        "|---|" + "---|" * len(cols) + "---|" + ("---|" if plans else ""),
     ]
     for r in readouts:
         cells = []
@@ -307,16 +311,56 @@ def render_markdown(block: dict) -> str:
                 if f.unit == c[1]
             ]
             cells.append(_cell(figs, parted=parted[c]))
-        lines.append(f"| {r.name} | " + " | ".join(cells) + f" | {len(r.not_read)} |")
+        plan = f" {plan_cell(plans.get(r.name, {}))} |" if plans else ""
+        lines.append(
+            f"| {r.name} | " + " | ".join(cells) + f" | {len(r.not_read)} |" + plan
+        )
     lines += ["", *[f"- {line}" for line in LEGEND], "", block["deck_line"]]
     return "\n".join(lines) + "\n"
 
 
-def deck_values(records: Sequence[dict], board_name: str) -> dict:
+def _plan_json(planned: dict[str, pv.Planned]) -> dict:
+    """One card's plan value by wait family, each part beside its unit."""
+    return {
+        family: {
+            "parts": [
+                {
+                    "family": p.family,
+                    "side": p.side,
+                    "value": _round(p.value),
+                    "unit": p.unit,
+                    "status": p.status,
+                }
+                for p in got.parts
+            ],
+            "left": list(got.left),
+        }
+        for family, got in planned.items()
+    }
+
+
+def plan_cell(planned: dict[str, pv.Planned]) -> str:
+    """The markdown cell of a card's plan value: each part as ``family value unit``."""
+    return " · ".join(
+        f"{p.family} {p.value:+.3g}{MARKS.get(p.status, '')} {p.unit}"
+        for got in planned.values()
+        for p in got.parts
+    )
+
+
+def deck_values(
+    records: Sequence[dict],
+    board_name: str,
+    *,
+    plan_deck: Sequence[dict] | None = None,
+    commanders: Sequence[str] = (),
+) -> dict:
     """The ``values`` block of a deck's tune: one record a deck card (``records``, the
     counted deck, commander included, one a distinct card) on the format's measured
     board, the deck line and the markdown. A format with no measured board reads
-    nothing (no figure is borrowed from another board)."""
+    nothing (no figure is borrowed from another board). ``plan_deck`` (one record a
+    copy) adds each card's PLAN VALUE by wait family (``families.PLAN_FAMILIES``),
+    ``commanders`` naming the deck's commanders; ``None`` reads none."""
     board = BOARDS.get(board_name)
     if board is None:
         block = {
@@ -334,12 +378,23 @@ def deck_values(records: Sequence[dict], board_name: str) -> dict:
         + ", ".join(f"{name} {n}" for name, n in classes.most_common())
         + " (covered: every ability has a number or is on the no-value list)."
     )
+    cards = [readout_json(r) for r in readouts]
+    plans: dict[str, dict[str, pv.Planned]] = {}
+    if plan_deck is not None:
+        read = pv.deck_plan(plan_deck, board, commanders=commanders)
+        for card in cards:
+            plans[card["name"]] = {
+                pf.name: read.get(card["name"], pv.Planned()) for pf in fm.PLAN_FAMILIES
+            }
+            card["plan"] = _plan_json(plans[card["name"]])
     block = {
         "board": board.name,
-        "cards": [readout_json(r) for r in readouts],
+        "cards": cards,
         "deck_line": deck_line,
         "classes": dict(classes),
         "legend": list(LEGEND),
     }
-    block["markdown"] = render_markdown({**block, "_readouts": readouts})
+    block["markdown"] = render_markdown(
+        {**block, "_readouts": readouts, "_plans": plans}
+    )
     return block
