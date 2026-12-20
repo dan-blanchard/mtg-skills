@@ -111,6 +111,25 @@ no loyalty cost: before this slice and after).
    removal cards, on Brawl four; one mana, one tokens: Chandra,
    Flameshaper's removal, whose best is its minus, among them).
 
-### Merged (DATE)
+## Merged (2026-12-20)
 
-(the merger's `slice-kit merge-text` section)
+- The merge gate on `2409215af` (on main `148b8ddf3`) passed: VERDICT: TUNER-READ VALUES MOVED (scoring run needed): bodies on 20 cards; events on 5 cards; theirs on 5 cards; yours on 9 cards; need pages (Commander board): 312 in order, 316 in values, 0 needs on one side only; need pages (Historic Brawl board): 187 in order, 189 in values, 0 needs on one side only.
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: bodies 20, events 5, gained 27, mana 12, theirs 5, yours 9
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 26448; body 2856, boost 10917, death 6254, draw 8008, labels (link facts under a label only) 1258, leave 9888, mana 3445; loose or errored: 0
+  - LINK VALUES: cards differing 56; body 21, draw 30, mana 13, removal 10; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 60; arrivals 1 cards, 3 cells (moved 1); boosts 4 cards, 24 cells (changed status 4, moved 4); card draw 27 cards, 81 cells (moved 27); effect events 9 cards, 27 cells (moved 9); graveyard 2 cards, 6 cells (changed status 2, moved 2); life 8 cards, 27 cells (gained a figure 1, lost a figure 1, moved 8); mana 13 cards, 67 cells (changed status 13, moved 13); mill 2 cards, 9 cells (changed status 1, moved 2); removal 13 cards, 41 cells (changed status 13, changed word 1, moved 11); tokens 21 cards, 60 cells (changed status 21, moved 20); cards whose readout raised: base 4, head 4 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 312; per-card values changed 316; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 187; per-card values changed 189; commanders' need lists differ False
+  - source stamp: equal (a99061cd018e)
+- CI's checks (run the way CI sees the machine): 9 suites done, 23228 tests passed (19750, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 58.0% (6,461), the land drop 0.3% (33), partly 36.1% (4,020), unread 5.6% (628), other 0.0% (0)
+  - nonland, play-weighted: covered 63.5%, the land drop 1.8%, partly 30.1%, unread 4.6%, other 0.0%
+  - lands, cards (726): covered 1.4% (10), the land drop 69.3% (503), partly 26.0% (189), unread 3.3% (24), other 0.0% (0)
+  - lands, play-weighted: covered 1.3%, the land drop 85.2%, partly 11.4%, unread 2.1%, other 0.0%
+  - nonland: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- The slice is SCORED: its scoring run (`precon-score`) is reported beside this section.
+- Independent review (Opus) against 240 played walker faces read from their printed lines: MERGE AFTER FIXES, three text fixes, no code (the coordinator's round, the review's words). Scored N220 against N219: three changed swaps over 111 decks, each a walker with two shared abilities losing a slot (Chandra, Acolyte of Flame; Tevesh Szat, Doom of Fools; Grist, the Hunger Tide re-paired); no Brawl deck changed.

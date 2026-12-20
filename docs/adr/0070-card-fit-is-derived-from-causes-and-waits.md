@@ -339,6 +339,7 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-19: [the quick pass: counted boosts (the counts the board carries)](0070/2026-12-19-the-quick-pass-counted-boosts.md)
 - 2026-12-19: [the quick pass: every lifted link carries its condition](0070/2026-12-19-the-quick-pass-every-lifted-link-carries-its-condition.md)
 - 2026-12-19: [a body reads the board's own cast timing](0070/2026-12-19-a-body-reads-the-boards-own-cast-timing.md)
+- 2026-12-20: [a walker's turns are shared](0070/2026-12-20-a-walkers-turns-are-shared.md)
 
 ## Consequences
 
