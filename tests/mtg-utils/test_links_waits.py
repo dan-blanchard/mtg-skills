@@ -9,6 +9,7 @@ import inspect
 
 import pytest
 
+from mtg_utils._analysis.links import deaths as dt
 from mtg_utils._analysis.links import waits as wt
 from mtg_utils.testkit import test_card
 
@@ -128,3 +129,40 @@ def test_the_code_holds_no_number_of_its_own():
         and not isinstance(node.value, bool)
     }
     assert numbers <= {0, 1}
+
+
+# ── the death and leave waits (ADR-0073's amendment "the payoff waits: deaths") ────
+def test_a_death_wait_wraps_the_death_family_s_wait():
+    """Zulaport Cutthroat ("this creature or another creature you control dies"):
+    the wrapped ``DeathWait`` is the death family's own, unchanged, and its facts are
+    the wait's; Smothering Abomination's "Whenever you sacrifice a creature"."""
+    (wait,) = wt.card_wait_links(test_card("Zulaport Cutthroat"))
+    assert (wait.event, wait.whose, wait.types) == ("dies", "yours", ("Creature",))
+    assert wait.unit == "Zulaport Cutthroat|0"
+    # the death family reads "or another" as another; the card itself is the self arm
+    assert wait.death is not None
+    assert wait.death.another
+    assert not wait.carrier
+    (sac,) = [
+        w for w in wt.card_wait_links(test_card("Smothering Abomination")) if w.death
+    ]
+    assert (sac.event, sac.whose) == ("sacrificed", "yours")
+    (clamp,) = wt.card_wait_links(test_card("Skullclamp"))
+    assert clamp.carrier
+
+
+@pytest.mark.parametrize(
+    ("supplier", "payoff", "fed"),
+    [
+        ("Viscera Seer", "Zulaport Cutthroat", True),  # sacrifice a creature
+        ("Viscera Seer", "Smothering Abomination", True),
+        ("Sakura-Tribe Elder", "Zulaport Cutthroat", True),  # it sacrifices itself
+        ("Murder", "Zulaport Cutthroat", False),  # a target picked: aimed at theirs
+        ("Murder", "Smothering Abomination", False),  # a destroy is no sacrifice
+    ],
+)
+def test_which_link_feeds_which_death_wait(supplier, payoff, fed):
+    (wait,) = [w for w in wt.card_wait_links(test_card(payoff)) if w.death]
+    links = dt.card_leave_links(test_card(supplier))
+    assert any(wt.feeds_death(link, wait) for link in links) is fed
+    assert wt.FEEDS[wait.event] is wt.feeds_death

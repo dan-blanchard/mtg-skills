@@ -176,6 +176,11 @@ Shared machinery (each the ONE place):
   in `links/families.py`, apart from `FAMILIES` (the coverage meter does not read a wait);
   the readout's `deck_values(..., plan_deck=, commanders=)`; tests
   `tests/mtg-utils/test_links_waits.py`, `tests/mtg-utils/test_links_plan_value.py`.
+  The deaths (the amendment "the payoff waits: deaths"): `waits.unit_death_wait_links`
+  wraps each `deaths.DeathWait` (`WaitLink.death`, `carrier`), `waits.feeds_death`
+  (`deaths.feeds`, no target picked), `DEATH_EVENTS`; `plan_value`'s `events=`
+  (`CAST_EVENTS`, `DEATH_EVENTS`), `_caused` (the removal number on your side),
+  `_creature_casts` (the deaths anyway scaled); the registry row `PlanFamily("deaths")`.
 - Readout `_analysis/value_readout.py`: `card_readout(card, board, deck=None)` :130 (what tests
   call), `deck_values` :321, `render_markdown` :275. Tests `tests/mtg-utils/test_value_readout.py`
   (helper :32); a pinned row goes beside `test_a_reanimation_reads_arrivals_...` :243.

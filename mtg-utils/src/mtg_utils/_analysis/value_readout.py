@@ -381,10 +381,16 @@ def deck_values(
     cards = [readout_json(r) for r in readouts]
     plans: dict[str, dict[str, pv.Planned]] = {}
     if plan_deck is not None:
-        read = pv.deck_plan(plan_deck, board, commanders=commanders)
+        read = {
+            pf.name: pv.deck_plan(
+                plan_deck, board, commanders=commanders, events=pf.events
+            )
+            for pf in fm.PLAN_FAMILIES
+        }
         for card in cards:
             plans[card["name"]] = {
-                pf.name: read.get(card["name"], pv.Planned()) for pf in fm.PLAN_FAMILIES
+                pf.name: read[pf.name].get(card["name"], pv.Planned())
+                for pf in fm.PLAN_FAMILIES
             }
             card["plan"] = _plan_json(plans[card["name"]])
     block = {

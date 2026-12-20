@@ -1,0 +1,105 @@
+## Amendment, 2026-12-20: the payoff waits: deaths
+
+Plan value's second slice. The death, leave and sacrifice waits move onto the shared wait
+links of "the payoff waits: casts": each `deaths.DeathWait` of a trigger unit is wrapped whole
+on a `WaitLink` (`links/waits.py`), and `deaths.feeds` stays the one reading of which link
+feeds it. The number, `links/plan_value.py`, gains the deaths: what a deck's cards add to its
+death payoffs' waits beyond the average deck, netted (decision 104). It lives in ADR-0073
+because ADR-0073 holds plan value; the links it reads are ADR-0070's.
+
+### The owner's decisions it builds
+
+- 103: the deaths move onto the shared wait machinery in slice 2 (this one).
+- 104: a payoff's plan value is NETTED against the average deck; it can be negative.
+- 106: the tuner's decisions read none of it (the readout and the value tests only).
+
+### The facts (`WaitLink`)
+
+`waits.unit_death_wait_links(tree, index, unit)` wraps each `DeathWait` of
+`deaths.unit_death_waits` and `unit_leave_waits` (unchanged) as `WaitLink.death`, with its
+`event` (`dies`, `leaves`, `sacrificed`, `exploited`), `whose`, `types`, `subtypes` and
+`narrowed` copied, the trigger's `limit`, `nth`, `zones` and `optional` read as a cast wait's
+are, and one new fact, `carrier`: the trigger watches only the creature the card is attached
+to (`reads.trigger_watched`'s `AttachedTo`). Its supply is a card's leave links
+(`deaths.card_leave_links`); `waits.feeds_death(link, wait)` is `deaths.feeds` on the wrapped
+wait, less a link whose creature is a target its controller picks (`DeathLink.targeted`).
+
+| rule (rules-lookup, CR of 2026-11-06) | what it settles |
+|---|---|
+| 700.4: "dies" means "is put into a graveyard from the battlefield" | a death wait is fed by a link to the graveyard (`deaths.feeds`) |
+| 603.6c: leaves-the-battlefield abilities trigger when a permanent moves from the battlefield to another zone | a leave wait is fed by every leave link (`blinks=True`) |
+| 603.10a: leaves-the-battlefield and sacrifice triggers look back in time (its example: an artifact's "whenever a creature dies" triggers for creatures destroyed with it) | a creature dying at the same time as the watcher still sets it off: no reading needed |
+| 111.7: a token that changes zones sets its triggers off before it ceases to exist | a token's death is a death (the deaths anyway include them) |
+| 701.21a: a sacrifice is its controller's own act and is not a destruction | a sacrifice wait is fed by a sacrifice alone; the payoff's own sacrifices of other creatures feed its own wait |
+| 113.6: abilities of a permanent function while it is on the battlefield | a wait off the battlefield, or on a spell, is unsized |
+| 301.5a, 303.4b: the equipped and the enchanted creature | a wait on the creature the card is attached to is unsized |
+
+### The number
+
+For a sized death wait w of payoff p: P(t) the share of seen copies of p out on own turn t
+(`impact.turn_weights`; a commander's on `impact.on_curve`); A(t) the average deck's events,
+the rate the own number of such a trigger reads: your creatures dying or leaving per round
+(`Board.your_creatures_leaving`: measured on limited, E25; E24's one rate on Brawl and
+Commander), for a sacrifice wait the board's stated `event_rate`; E(t) the deaths anyway, A(t)
+times the deck's creature casts through t over the average deck's (`cost_impact.own_casts`
+`creature`; none for a sacrifice wait), plus seen(s) x K_s x the share of s's supply on t, in
+the games that reach it, over the deck's other copies s, with K_s the removal number on your
+side (`impact.impact(s, board, "yours", accepts=waits.feeds_death)`, per seen copy). F_D =
+sum P(t) E(t) + K_p (the payoff's own links that feed its own wait, counted once: they happen
+while it is out); F_A = sum P(t) A(t); plan_w = V_f / F_A' x (F_D - F_A) as for the casts.
+`plan_value(..., events=)` and `deck_plan(..., events=)` read one wait family's events
+(`plan_value.CAST_EVENTS`, `DEATH_EVENTS`); the readout reads each family on its own.
+
+Sized: yours, no limit, a battlefield trigger of a permanent, not the card's own death, not
+the creature it is attached to, a creature of no narrower kind (a sacrifice of any type
+named), a unit some family sizes. Words: "unsized: the card's own death"; "unsized: a wait on
+the opponents' creatures"; "unsized: a wait any player's creatures set off"; "unsized: the
+kind that dies is unread"; "unsized: a wait on the creature it is attached to"; and the casts'
+"unsized: the trigger's limit is unread", "unsized: the wait works from outside the
+battlefield", "unsized: the payoff is unread".
+
+### Built from the shared reads, extended, never cloned
+
+`deaths.unit_death_waits`, `unit_leave_waits`, `feeds`, `card_leave_links` and
+`impact.impact(..., accepts=)` unchanged (the need pages' `need_reads.death_impact` reads the
+same call); `reads.trigger_constraint_tag`, `trigger_constraint_n`, `trigger_watched`.
+
+### The registry and the coverage words
+
+`families.PLAN_FAMILIES` gains `PlanFamily("deaths", ...)` (its events, waits, supplies,
+feeding rule, number, each input's standing), apart from `FAMILIES`: the coverage meter does
+not move. The casts row passes `events=CAST_EVENTS`.
+
+### The census
+
+The played pool (nonland): 687 cards with a death or leave wait (5.20% of nonland play
+weight); sized 85 (0.85%); the card's own death 354 (2.86%); the kind that dies 97 (0.50%);
+any player's creatures 78 (0.50%); the opponents' 34 (0.34%); the payoff unread 25 (0.16%);
+a limit 15 (0.08%); the creature it is attached to 11 (0.06%); off the battlefield 2 (0.00%)
+(a card under every word one of its waits has); no sized unit holds two death waits. No
+`FAMILIES` figure moves.
+
+### What the fix round changed
+
+(none yet)
+
+### Left out
+
+The card's own death; the opponents' and any player's creatures; narrowed kinds and a wait
+on the creature it is attached to; per-turn limits; tokens made as deaths anyway; a cap on
+caused deaths; a kill spell aimed at your own (backlog: "Plan value, the deaths: what slice 2
+left").
+
+### BEFORE ANYTHING READS THIS NUMBER
+
+1. The deaths anyway are scaled by the deck's creature CASTS (first casts, by arrival) over
+   the average deck's (all casts, recasts included): a deck of fifteen 2-drops reads 1.24 to
+   1.87 times the average from turn 4 to 14; tokens are unread on both sides (stated).
+2. The average deck's own sacrifices are inside `Board.your_deaths`, so a deck's sacrifices
+   are counted beyond deaths that already hold the average's (a small positive bias).
+3. A sacrifice wait nets against the stated `event_rate` (0.5 a turn) its own number reads:
+   its plan part takes back most of an own number decks rarely earn.
+4. The life parts of one unit are one plan part (your life gained and the opponents' lost
+   added: slice 1's `_worths` reads the coverage row, whose life links carry no side).
+
+### Merged (DATE)

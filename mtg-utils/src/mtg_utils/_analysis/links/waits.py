@@ -9,6 +9,12 @@ instant or sorcery spell"; phase's ``SpellCast``, ``reads.trigger_def_event``'s
 spell, this creature gets +1/+1 until end of turn"). Its supply is a card's own cast:
 :class:`CastSupply`, the types of the spell a card is cast as.
 
+Slice 2 (the amendment "the payoff waits: deaths") wraps the DEATH and LEAVE waits:
+each ``deaths.DeathWait`` of a trigger unit (``deaths.unit_death_waits`` /
+``unit_leave_waits``, unchanged) is carried whole on :attr:`WaitLink.death`, and
+``deaths.feeds`` stays the one reading of which link feeds it (:func:`feeds_death`).
+Its supply is a card's leave links (``deaths.card_leave_links``).
+
 The rules it reads (each from ``rules-lookup`` on the Comprehensive Rules of
 2026-11-06):
 
@@ -30,17 +36,32 @@ The rules it reads (each from ``rules-lookup`` on the Comprehensive Rules of
 * CR 601.2: to cast a spell is to take it from where it is (usually the hand); a
   cast from a graveyard (CR 702.34a, flashback) or the command zone (CR 903.8) is a
   cast.
+* CR 700.4: "dies" means "is put into a graveyard from the battlefield"; CR 603.6c:
+  a leaves-the-battlefield ability triggers when a permanent moves from the
+  battlefield to another zone; CR 603.10a: such a trigger (and one on a sacrifice)
+  looks back in time, so a creature dying at the same time as the watcher still
+  sets it off; CR 111.7: a token that changes zones sets its triggers off before
+  it ceases to exist, so a token's death is a death; CR 701.21a: a sacrifice is
+  its controller's own act, never a destruction.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.boosts import PROWESS
 from mtg_utils._analysis.links.creature_body import _front_tree
-from mtg_utils._analysis.links.deaths import _wait_narrowing
+from mtg_utils._analysis.links.deaths import (
+    SACRIFICE_EVENTS,
+    DeathLink,
+    DeathWait,
+    _wait_narrowing,
+    feeds,
+    unit_death_waits,
+    unit_leave_waits,
+)
 from mtg_utils._analysis.links.impact import printed_value
 from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -54,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     trigger_constraint_n,
     trigger_constraint_tag,
     trigger_def_event,
+    trigger_watched,
 )
 from mtg_utils._card_ir.trees import phase_face_names, trees_for
 
@@ -69,6 +91,8 @@ BATTLEFIELD = "Battlefield"
 #: A narrowing token that says what the spell is NOT ("noncreature": ``Non:Creature``,
 #: ``deaths._narrowing``'s spelling), the one kind of token :func:`feeds_cast` reads.
 NON = "Non"
+#: The death and leave events (``deaths.DeathWait.event``), the waits slice 2 wraps.
+DEATH_EVENTS: tuple[str, ...] = ("dies", "leaves", *sorted(SACRIFICE_EVENTS))
 #: Prowess's spell filter (CR 702.108a: "a noncreature spell").
 PROWESS_NARROWED = (f"{NON}:Creature",)
 #: A trigger's caster scope (``reads.trigger_caster_scope``) as a wait's side: "you"
@@ -113,6 +137,14 @@ class WaitLink:
     zones: tuple[str, ...] = ()
     #: "you may" (phase's typed ``optional`` flag)
     optional: bool = False
+    #: the wrapped death or leave wait (``deaths.unit_death_waits`` /
+    #: ``unit_leave_waits``, unchanged: its ``another``, ``tokens``, ``by_self``);
+    #: ``None`` for a cast wait
+    death: DeathWait | None = None
+    #: ``True`` when the trigger watches only the creature the card is attached to
+    #: (``reads.trigger_watched``'s ``AttachedTo``: "Whenever equipped creature
+    #: dies" — Skullclamp; CR 301.5a, 303.4b)
+    carrier: bool = False
 
 
 @dataclass(frozen=True)
@@ -160,6 +192,37 @@ def unit_cast_waits(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[Wa
     ]
 
 
+def unit_death_wait_links(
+    tree: ConceptTree, index: int, unit: AbilityUnit
+) -> list[WaitLink]:
+    """The death and leave waits of one trigger unit, each ``deaths.DeathWait``
+    wrapped whole (its side, types, subtypes and narrowing copied as the wait's
+    facts), with the trigger's limit, zones and "you may" read as a cast wait's
+    are. Empty for any other unit."""
+    held = [*unit_death_waits(tree, unit), *unit_leave_waits(tree, unit)]
+    if not held:
+        return []
+    trig = unit.node
+    return [
+        WaitLink(
+            card=tree.name,
+            unit=f"{tree.name}|{index}",
+            event=death.event,
+            whose=death.whose,
+            types=death.types,
+            subtypes=death.subtypes,
+            narrowed=death.narrowed,
+            limit=trigger_constraint_tag(trig) or "",
+            nth=trigger_constraint_n(trig) or 0,
+            zones=tuple(getattr(trig, "trigger_zones", None) or ()),
+            optional=bool(getattr(trig, "optional", False)),
+            death=death,
+            carrier=tag_of(trigger_watched(trig)) == "AttachedTo",
+        )
+        for death in held
+    ]
+
+
 def _prowess_waits(tree: ConceptTree) -> list[WaitLink]:
     """A printed prowess's wait, keyed on its keyword row (CR 702.108a)."""
     return [
@@ -177,13 +240,17 @@ def _prowess_waits(tree: ConceptTree) -> list[WaitLink]:
 
 
 def wait_links(tree: ConceptTree) -> list[WaitLink]:
-    """Every cast wait of one tree: its trigger units' and its printed prowess."""
+    """Every wait of one tree: its trigger units' cast, death and leave waits and
+    its printed prowess."""
 
     def build(t: ConceptTree) -> list[WaitLink]:
         out = [
             wait
             for index, unit in enumerate(t.units)
-            for wait in unit_cast_waits(t, index, unit)
+            for wait in (
+                *unit_cast_waits(t, index, unit),
+                *unit_death_wait_links(t, index, unit),
+            )
         ]
         return out + _prowess_waits(t)
 
@@ -251,5 +318,17 @@ def feeds_cast(supply: CastSupply, wait: WaitLink) -> bool:
     return not excluded & {*supply.types, *supply.subtypes}
 
 
-#: One feeding rule a wait family, by its event (slice 2 adds the deaths).
-FEEDS: dict[str, Callable[[CastSupply, WaitLink], bool]] = {CAST: feeds_cast}
+def feeds_death(link: DeathLink, wait: WaitLink) -> bool:
+    """Can ``link`` (a leave link of a card of the deck) set ``wait`` off?
+    ``deaths.feeds`` on the wrapped wait, the one reading of who feeds what, less
+    a link whose creature is a target its controller picks (``DeathLink.targeted``:
+    a kill spell is read as aimed at the opponents' creatures, the removal
+    number's own side, never as a death of yours it supplies)."""
+    return wait.death is not None and not link.targeted and feeds(link, wait.death)
+
+
+#: One feeding rule a wait family, by its event.
+FEEDS: dict[str, Callable[[Any, WaitLink], bool]] = {
+    CAST: feeds_cast,
+    **dict.fromkeys(DEATH_EVENTS, feeds_death),
+}

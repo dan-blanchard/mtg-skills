@@ -2043,13 +2043,38 @@ PLAN_FAMILIES: tuple[PlanFamily, ...] = (
         supplies=wt.card_cast_supply,
         feeds=wt.feeds_cast,
         value=lambda card, deck, board, commanders: pv.plan_value(
-            card, deck, board, commanders=commanders
+            card, deck, board, commanders=commanders, events=pv.CAST_EVENTS
         ),
         inputs=(
             ("the payoff's turns out (impact.turn_weights)", "measured"),
             ("a supplier's casts by turn (impact.cast_turns)", "measured"),
             ("seen copies (Board.cards_seen over the deck's size)", "pinned board"),
             ("the average deck's casts by kind (own_cast_rates.json)", "measured"),
+            ("the payoff unit's own number (its family's)", "its family's status"),
+            ("a firing's worth: the own number over the average firings", "stated"),
+            ("a commander out on curve, seen every game", "stated"),
+        ),
+        words=pv.WORDS,
+    ),
+    PlanFamily(
+        "deaths",
+        events=pv.DEATH_EVENTS,
+        waits=wt.card_wait_links,
+        supplies=deaths.card_leave_links,
+        feeds=wt.feeds_death,
+        value=lambda card, deck, board, commanders: pv.plan_value(
+            card, deck, board, commanders=commanders, events=pv.DEATH_EVENTS
+        ),
+        inputs=(
+            ("the payoff's turns out (impact.turn_weights)", "measured"),
+            (
+                "your creatures dying or leaving a round (Board.your_deaths)",
+                "measured (limited E25; Brawl and Commander E24)",
+            ),
+            ("the average deck's sacrifices (Board.event_rate)", "stated"),
+            ("the deaths anyway scaled by the deck's creature casts", "stated"),
+            ("a supplier's deaths of yours (impact.impact, feeds_death)", "unrecorded"),
+            ("seen copies (Board.cards_seen over the deck's size)", "pinned board"),
             ("the payoff unit's own number (its family's)", "its family's status"),
             ("a firing's worth: the own number over the average firings", "stated"),
             ("a commander out on curve, seen every game", "stated"),

@@ -1,5 +1,5 @@
-"""PLAN VALUE, the casts (ADR-0073's amendment "the payoff waits: casts"; the owner's
-decisions 103 to 106 of 2026-12-20).
+"""PLAN VALUE, the casts and the deaths (ADR-0073's amendments "the payoff waits: casts"
+and "the payoff waits: deaths"; the owner's decisions 103 to 106 of 2026-12-20).
 
 A card's PLAN VALUE in a deck: what the deck's cards add to the payoffs' waits
 (``links.waits``) beyond the average deck, per seen copy of the card, one part per
@@ -34,6 +34,26 @@ firing is worth ``V_f / F_A'`` (the planner's reading, stated). V(D) is the sum 
 the waits of the deck's cards of seen(p) x plan_w; the plan value of card ``x`` is
 (V(D with x) - V(D without x)) / seen(x): its own waits' ``plan_w`` and what its
 cast adds to the deck's other waits.
+
+A DEATH or LEAVE wait (``waits.WaitLink.death``) that the deaths slice sizes (yours,
+a battlefield trigger of a permanent, no limit, a creature of no narrower kind, a
+unit some family sizes) reads the same formula with its own supply:
+
+    A(t)   the average deck's events: your creatures dying or leaving per round
+           (``Board.your_creatures_leaving``: measured on limited, E24's rate on
+           Brawl and Commander), the rate the own number of such a trigger reads;
+           for a sacrifice wait the board's stated ``event_rate``, the rate its
+           own number reads
+    E(t)   the deaths anyway, A(t) scaled by the deck's creature casts through t
+           over the average deck's (``cost_impact.own_casts`` ``creature``), for a
+           death or leave wait (none for a sacrifice wait); plus the deaths of
+           yours the deck's other cards cause that ``waits.feeds_death`` admits,
+           seen(s) x K_s x the share of s's supply on t, in the games that reach
+           it, K_s the removal number on your side (``impact.impact(s, board,
+           "yours", accepts=...)``, per seen copy)
+    F_D    sum_t P(t) x E(t), plus the payoff's OWN supply K_p (its own links that
+           feed its own wait happen while it is out: counted once, not weighted
+           by P again)
 """
 
 from __future__ import annotations
@@ -42,11 +62,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import deaths as dt
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import waits as wt
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -60,6 +81,12 @@ KIND_UNREAD = "unsized: the spell's kind is unread"
 LIMIT_UNREAD = "unsized: the trigger's limit is unread"
 ZONE_UNREAD = "unsized: the wait works from outside the battlefield"
 PAYOFF_UNREAD = "unsized: the payoff is unread"
+#: The words of a death or leave wait plan value leaves at 0 (the deaths slice).
+OWN_DEATH = "unsized: the card's own death"
+THEIRS_DEATH = "unsized: a wait on the opponents' creatures"
+ANY_DEATH = "unsized: a wait any player's creatures set off"
+DYING_UNREAD = "unsized: the kind that dies is unread"
+CARRIER_DEATH = "unsized: a wait on the creature it is attached to"
 WORDS: tuple[str, ...] = (
     THEIRS_CAST,
     ANY_CAST,
@@ -67,7 +94,17 @@ WORDS: tuple[str, ...] = (
     LIMIT_UNREAD,
     ZONE_UNREAD,
     PAYOFF_UNREAD,
+    OWN_DEATH,
+    THEIRS_DEATH,
+    ANY_DEATH,
+    DYING_UNREAD,
+    CARRIER_DEATH,
 )
+#: The cast family's events and the deaths family's (``families.PLAN_FAMILIES``).
+CAST_EVENTS: tuple[str, ...] = (wt.CAST,)
+DEATH_EVENTS: tuple[str, ...] = wt.DEATH_EVENTS
+#: The kind of spell whose casts scale the deaths anyway (``cost_impact.own_casts``).
+CREATURE_KIND = "creature"
 
 
 @dataclass(frozen=True)
@@ -101,6 +138,8 @@ class _Wait:
     out: tuple[tuple[int, float], ...]
     average: float
     worths: tuple[tuple[str, str, str, float, str], ...]
+    #: a death wait's average events by own turn (``A(t)``), for the deaths anyway
+    anyway: tuple[tuple[int, float], ...] = ()
 
 
 @dataclass
@@ -114,24 +153,62 @@ class _Copy:
     casts: dict[int, float]
     waits: list[_Wait] = field(default_factory=list)
     left: list[str] = field(default_factory=list)
+    #: the share of its leave links' supply on each own turn, in the games that
+    #: reach it (its turns out, or a spell's casts, as a share of the game's)
+    spread: dict[int, float] = field(default_factory=dict)
+    #: the deaths of yours it causes per seen copy for each death wait of the deck
+    #: (``waits.feeds_death``), filled by :func:`_copies`
+    caused: dict[wt.WaitLink, float] = field(default_factory=dict)
+    #: the card (for :func:`_caused`) and whether it is a commander
+    card: dict = field(default_factory=dict)
+    commander: bool = False
 
 
 def _word(card: dict, link: wt.WaitLink) -> str:
     """The word a wait is left at 0 with by its own facts, ``""`` where it is read: a
     wait that works from another zone than the battlefield, or on a card that is no
     permanent (CR 113.6), has no turns out to read."""
-    if link.whose == "theirs":
+    death = link.death
+    if death is None and link.whose == "theirs":
         return THEIRS_CAST
-    if link.whose != "yours":
+    if death is None and link.whose != "yours":
         return ANY_CAST
+    if death is not None and (death.whose == "self" or death.by_self):
+        return OWN_DEATH
+    if death is not None and death.whose == "theirs":
+        return THEIRS_DEATH
+    if death is not None and death.whose != "yours":
+        return ANY_DEATH
+    if link.carrier:
+        return CARRIER_DEATH
     elsewhere = bool(link.zones) and wt.BATTLEFIELD not in link.zones
     if elsewhere or im.stays_as(card) == "spell":
         return ZONE_UNREAD
     if link.limit:
         return LIMIT_UNREAD
+    if death is not None:
+        return "" if _reads_dying(death) else DYING_UNREAD
     if not wt.reads_kind(link) or not _kind(link):
         return KIND_UNREAD
     return ""
+
+
+def _reads_dying(death: dt.DeathWait) -> bool:
+    """Whether the deaths slice reads what ``death`` watches: no subtype, no other
+    narrowing, not tokens alone, and a creature (or nothing named) for a death or
+    leave (the deaths anyway are creatures'); a sacrifice of any type named."""
+    plain = not death.subtypes and not death.narrowed and death.tokens is not True
+    creature = set(death.types) <= {"Creature"}
+    return plain and (creature or death.event in dt.SACRIFICE_EVENTS)
+
+
+def _average(link: wt.WaitLink, board: Board, turn: int) -> float:
+    """The average deck's events of a death wait on own turn ``turn``, the rate its
+    own number reads: your creatures dying or leaving per round
+    (``Board.your_creatures_leaving``), a sacrifice the board's ``event_rate``."""
+    if link.event in dt.SACRIFICE_EVENTS:
+        return board.event_rate
+    return board.your_creatures_leaving(link.event, turn)
 
 
 def _kind(link: wt.WaitLink) -> str:
@@ -178,8 +255,49 @@ def _worths(card: dict, link: wt.WaitLink, board: Board) -> list[tuple]:
     ]
 
 
-def _copy(card: dict, board: Board, seen: float, *, commander: bool) -> _Copy:
-    """One copy of ``card`` in a deck on ``board``."""
+def _spread(card: dict, own: Board, board: Board) -> dict[int, float]:
+    """The share of a card's supply on each own turn, in the games that reach it:
+    a permanent's turns out (``impact.turn_weights``), a spell's casts
+    (``impact.cast_turns``), each as a share of the game's."""
+    value, stays = im.printed_value(card), im.stays_as(card)
+    weights = (
+        im.cast_turns(value, own, stays)
+        if stays == "spell"
+        else im.turn_weights(value, own, stays)
+    )
+    total = sum(w for _turn, w in weights)
+    return {
+        turn: w / total / board.reaches[turn]
+        for turn, w in weights
+        if total and turn < len(board.reaches) and board.reaches[turn]
+    }
+
+
+def _caused(card: dict, own: Board, link: wt.WaitLink) -> float:
+    """The deaths (or leaves) of yours ``card`` causes per seen copy that ``link``
+    waits for: the removal number on your side, counting the links
+    ``waits.feeds_death`` admits."""
+    leaves = link.event == "leaves"
+    return im.impact(
+        card,
+        own,
+        "yours",
+        dies=not leaves,
+        blinks=leaves,
+        accepts=lambda lk: wt.feeds_death(lk, link),
+    )[0]
+
+
+def _copy(
+    card: dict,
+    board: Board,
+    seen: float,
+    *,
+    commander: bool,
+    events: Collection[str] | None = None,
+) -> _Copy:
+    """One copy of ``card`` in a deck on ``board`` (its waits of ``events`` alone
+    where given)."""
     own = im.on_curve(board) if commander else board
     supply = wt.card_cast_supply(card)
     casts: dict[int, float] = {}
@@ -187,41 +305,132 @@ def _copy(card: dict, board: Board, seen: float, *, commander: bool) -> _Copy:
         for turn, share in im.cast_turns(supply.mana_value, own, im.stays_as(card)):
             if board.reaches[turn]:
                 casts[turn] = share / board.reaches[turn]
-    copy = _Copy(str(card.get("name") or ""), seen, supply, casts)
+    copy = _Copy(
+        str(card.get("name") or ""),
+        seen,
+        supply,
+        casts,
+        spread=_spread(card, own, board),
+        card=card,
+        commander=commander,
+    )
     for link in wt.card_wait_links(card):
+        if events is not None and link.event not in events:
+            continue
         word = _word(card, link)
         if word:
             copy.left.append(word)
             continue
-        kind = _kind(link)
         out = im.turn_weights(im.printed_value(card), own, im.stays_as(card))
         drawn = im.turn_weights(im.printed_value(card), board, im.stays_as(card))
-        average = sum(w * ci.own_casts(kind, turn) for turn, w in out)
-        firings = sum(w * ci.own_casts(kind, turn) for turn, w in drawn)
+        if link.death is None:
+            kind = _kind(link)
+            rate = tuple((turn, ci.own_casts(kind, turn)) for turn, _w in out)
+            drawn_rate = {turn: ci.own_casts(kind, turn) for turn, _w in drawn}
+        else:
+            rate = tuple((turn, _average(link, board, turn)) for turn, _w in out)
+            drawn_rate = {turn: _average(link, board, turn) for turn, _w in drawn}
+        average = sum(w * a for (_turn, w), (_t, a) in zip(out, rate, strict=True))
+        firings = sum(w * drawn_rate[turn] for turn, w in drawn)
         worths = _worths(card, link, board)
         if not worths or not firings:
             copy.left.append(PAYOFF_UNREAD if not worths else KIND_UNREAD)
             continue
         per = tuple((f, s, u, value / firings, st) for f, s, u, value, st in worths)
-        copy.waits.append(_Wait(link, out, average, per))
+        anyway = rate if link.death is not None else ()
+        copy.waits.append(_Wait(link, out, average, per, anyway))
     return copy
 
 
 def _copies(
-    deck: Sequence[dict], board: Board, commanders: Sequence[str]
+    deck: Sequence[dict],
+    board: Board,
+    commanders: Sequence[str],
+    events: Collection[str] | None = None,
 ) -> list[_Copy]:
-    """Every copy of ``deck`` (one record a copy), each with its seen share."""
+    """Every copy of ``deck`` (one record a copy), each with its seen share and the
+    deaths it causes for each death wait of the deck."""
     size = sum(1 for card in deck if card.get("name") not in commanders)
     share = board.cards_seen / size if size else 0.0
-    return [
+    copies = [
         _copy(
             card,
             board,
             1.0 if card.get("name") in commanders else share,
             commander=card.get("name") in commanders,
+            events=events,
         )
         for card in deck
     ]
+    links = list(
+        dict.fromkeys(
+            w.link for c in copies for w in c.waits if w.link.death is not None
+        )
+    )
+    held: dict[tuple[str, bool, wt.WaitLink], float] = {}
+    for copy in copies:
+        own = im.on_curve(board) if copy.commander else board
+        for link in links:
+            key = (copy.name, copy.commander, link)
+            if key not in held:
+                held[key] = _caused(copy.card, own, link)
+            copy.caused[link] = held[key]
+    return copies
+
+
+def _creature_casts(
+    copies: Sequence[_Copy], drop: int | None, turns: Collection[int]
+) -> dict[int, float]:
+    """The deck's creature casts through each own turn over the average deck's
+    (``cost_impact.own_casts`` ``creature``), in the games that reach it: how much
+    of the deaths anyway this deck's creatures meet (the copy at ``drop`` out)."""
+    out: dict[int, float] = {}
+    deck = average = 0.0
+    for turn in range(1, max(turns, default=0) + 1):
+        deck += sum(
+            c.seen * c.casts.get(turn, 0.0)
+            for j, c in enumerate(copies)
+            if j != drop and c.supply is not None and "Creature" in c.supply.types
+        )
+        average += ci.own_casts(CREATURE_KIND, turn)
+        out[turn] = deck / average if average else 0.0
+    return out
+
+
+def _fed(
+    copies: Sequence[_Copy], i: int, drop: int | None, wait: _Wait, scale: dict
+) -> float:
+    """F_D: the deck's events that set the wait of the copy at ``i`` off, weighted
+    by its turns out (the copy at ``drop`` out)."""
+    if wait.link.death is None:
+        fed = [
+            s
+            for j, s in enumerate(copies)
+            if j not in (drop, i)  # CR 113.6: only a copy's own cast skips it
+            and s.supply is not None
+            and wt.feeds_cast(s.supply, wait.link)
+        ]
+        return sum(
+            w * sum(s.seen * s.casts.get(turn, 0.0) for s in fed)
+            for turn, w in wait.out
+        )
+    anyway = dict(wait.anyway) if wait.link.event not in dt.SACRIFICE_EVENTS else {}
+    others = [
+        s
+        for j, s in enumerate(copies)
+        if j not in (drop, i) and s.caused.get(wait.link)
+    ]
+    deck = sum(
+        w
+        * (
+            anyway.get(turn, 0.0) * scale.get(turn, 0.0)
+            + sum(
+                s.seen * s.caused[wait.link] * s.spread.get(turn, 0.0) for s in others
+            )
+        )
+        for turn, w in wait.out
+    )
+    return deck + copies[i].caused.get(wait.link, 0.0)
 
 
 def _total(copies: Sequence[_Copy], drop: int | None) -> dict[tuple, tuple]:
@@ -230,22 +439,13 @@ def _total(copies: Sequence[_Copy], drop: int | None) -> dict[tuple, tuple]:
     from mtg_utils._analysis.links import families as fm
 
     out: dict[tuple, tuple[float, str]] = {}
+    turns = {turn for c in copies for w in c.waits for turn, _w in w.out}
+    scale = _creature_casts(copies, drop, turns)
     for i, payoff in enumerate(copies):
         if i == drop:
             continue
         for wait in payoff.waits:
-            fed = [
-                s
-                for j, s in enumerate(copies)
-                if j not in (drop, i)  # CR 113.6: only a copy's own cast skips it
-                and s.supply is not None
-                and wt.feeds_cast(s.supply, wait.link)
-            ]
-            deck = sum(
-                w * sum(s.seen * s.casts.get(turn, 0.0) for s in fed)
-                for turn, w in wait.out
-            )
-            more = deck - wait.average
+            more = _fed(copies, i, drop, wait, scale) - wait.average
             for family, side, unit, value, status in wait.worths:
                 key = (family, side, unit)
                 held, was = out.get(key, (0.0, STATED))
@@ -277,25 +477,32 @@ def plan_value(
     board: Board,
     *,
     commanders: Sequence[str] = (),
+    events: Collection[str] | None = None,
 ) -> Planned:
     """``card``'s plan value in ``deck`` (one record a copy, commanders included;
     ``card`` added where the deck has no copy of it) on ``board``. ``commanders``:
     the names of the deck's commanders (a deck fact: seen in every game, out on
-    curve)."""
+    curve); ``events``: the wait family's events alone (every wait where
+    ``None``)."""
     name = card.get("name")
     held = list(deck)
     index = max((i for i, c in enumerate(held) if c.get("name") == name), default=-1)
     if index < 0:
         held.append(card)
         index = len(held) - 1
-    return _planned(_copies(held, board, commanders), index)
+    return _planned(_copies(held, board, commanders, events), index)
 
 
 def deck_plan(
-    deck: Sequence[dict], board: Board, *, commanders: Sequence[str] = ()
+    deck: Sequence[dict],
+    board: Board,
+    *,
+    commanders: Sequence[str] = (),
+    events: Collection[str] | None = None,
 ) -> dict[str, Planned]:
-    """:func:`plan_value` of every distinct card of ``deck``, the deck read once."""
-    copies = _copies(deck, board, commanders)
+    """:func:`plan_value` of every distinct card of ``deck``, the deck read once
+    (its waits of ``events`` alone where given)."""
+    copies = _copies(deck, board, commanders, events)
     last = {copy.name: i for i, copy in enumerate(copies)}
     whole = _total(copies, None)
     return {name: _planned(copies, i, whole) for name, i in last.items()}
