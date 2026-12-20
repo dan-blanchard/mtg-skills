@@ -838,6 +838,12 @@ class ManaLink:
     #: can be activated only in a turn its card attacked.
     loyalty: int | None = None
     loyalty_wait: int | None = 0
+    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
+    #: of its face that share the walker's turns, itself among them (CR 606.3:
+    #: one loyalty ability of a permanent a turn; the owner's decision 113:
+    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
+    #: link.
+    loyalty_sharers: int = 1
     x: int = 0
     attacked: bool = False
     #: The creatures of yours its activation cost sacrifices each use
@@ -2824,6 +2830,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit, gate: str) -> dict[str, ob
         facts.update(
             loyalty=paid.loyalty,
             loyalty_wait=paid.loyalty_wait,
+            loyalty_sharers=paid.loyalty_sharers,
             x=paid.x,
             attacked=paid.attacked,
             sacrifices=creatures_sacrificed(cost),

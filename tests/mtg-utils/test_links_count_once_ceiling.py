@@ -183,10 +183,12 @@ def test_a_loyalty_sacrifice_for_mana_is_priced_by_the_creatures(board):
     one-shot or repeating", and on an optional creature cost; CR 118.12): no
     condition, no ceiling. A loyalty ability each turn out (CR 606.3) fed
     half the creatures that arrive (the mana number's reading of a sacrifice
-    for mana): 3 x 0.56 x 0.5 x 1.7960 = 1.5086 on limited (it read the
-    smaller of 0.70 x that and once, 1.0560); on Commander 4.4029 (before the hold's level; repinned after slice H) (it read
+    for mana), on half its turns out (its +2 shares them: the owner's decision
+    113): 3 x 0.56 x 0.5 x 1.7960 / 2 = 0.7543 on limited (it read 1.5086
+    before the share; the smaller of 0.70 x that and once, 1.0560, before
+    that); on Commander 4.4029 (before the hold's level; repinned after slice H) (it read
     once, 1.7508)."""
-    rep = 3 * board.arrivals * 0.5 * _out(5, board, "planeswalker")
+    rep = 3 * board.arrivals * 0.5 * _out(5, board, "planeswalker") / 2
     card = test_card("Thomil, the Destroyer")
     (link,) = mana_links(card)
     assert link.sacrifices == 1
@@ -194,10 +196,10 @@ def test_a_loyalty_sacrifice_for_mana_is_priced_by_the_creatures(board):
     assert mana_made(card, board) == pytest.approx(rep, rel=WITHIN)
     assert mana_made(card, board) == pytest.approx(
         {
-            "limited": 1.5086,
-            "brawl": 1.219,
-            "commander": 3.130,
-        }[  # repinned: hold's level (slice H)
+            "limited": 0.7543,
+            "brawl": 0.6095,
+            "commander": 1.565,
+        }[  # repinned: hold's level (slice H); halved: the walker's turns shared
             board.name
         ],  # repinned: Brawl length 8.225 (slice L)
         rel=WITHIN,

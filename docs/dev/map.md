@@ -94,6 +94,10 @@ Shared machinery (each the ONE place):
 - `Board.arrival.turns(first, reaches, cls)` :583; `cast_by(mana_value, board, stays=None)`
   :3117 (here, NOT `cast_turn.py`, which holds `sweep_cast_turn` :105, `cost_feature` :193,
   `miracle_cost` :242, `suspend_turns` :277). `reaches` is the Board field (814).
+- A walker's turns (decision 113): `deaths.loyalty_sharers(tree, unit)` (k, the face's plus and
+  zero loyalty abilities; 1 for a minus, a non-loyalty ability, a face reached by transforming),
+  carried as `loyalty_sharers` by every link class with the use facts; `use_turns(...,
+  loyalty_sharers=)` reads a repeating use at 1/k; `families.shares_turns` makes the status stated.
 - `count_once_ceiling(once, again, used)` :6093: a held-back link takes the repeat reading only
   where it has fewer expected uses.
 - `life_impact.reading(link, card, board)` :590. One condition value: `draw_impact._condition

@@ -83,6 +83,12 @@ class BodyLink:
     #: one waits, its X shards, a boast's attack.
     loyalty: int | None = None
     loyalty_wait: int | None = 0
+    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
+    #: of its face that share the walker's turns, itself among them (CR 606.3:
+    #: one loyalty ability of a permanent a turn; the owner's decision 113:
+    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
+    #: link.
+    loyalty_sharers: int = 1
     x: int = 0
     attacked: bool = False
     #: For a trigger, the step it waits for, whose turns that step is on, and

@@ -510,6 +510,7 @@ def uses(
         mana=max(0, link.mana_in - link.x) if activated else None,
         loyalty=link.loyalty if link.delivery == "loyalty" else None,
         loyalty_wait=link.loyalty_wait,
+        loyalty_sharers=link.loyalty_sharers,
         x=link.x if activated else 0,
         attacked=link.attacked,
         rate=rate,

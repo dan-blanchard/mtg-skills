@@ -160,6 +160,7 @@ CR_MARK = re.compile(r"^CR (702\.\d+[a-z]?)")
 #: A status's rank, worst highest (the owner's decision 25: a number's status is its
 #: worst input): the quick pass's reading (G258) ranks below stated.
 QUICK = ac.QUICK
+STATED = ac.STATED
 RANK = {QUICK: 4, "stated": 3, "carried": 2, "measured": 1}
 
 # ── the units: one string a figure (ADR-0073's amendment "the value readout") ──────
@@ -1546,6 +1547,23 @@ def worst_status(statuses: Iterable[str]) -> str | None:
     return max(got, key=lambda s: RANK[s]) if got else None
 
 
+def shares_turns(link: object) -> bool:
+    """Whether a link is read on a share of its walker's turns
+    (``deaths.loyalty_sharers``: the owner's decision 113, stated): its family's
+    figures take the worse of their own status and stated."""
+    return int(getattr(link, "loyalty_sharers", 1)) > 1
+
+
+def family_shares_turns(fam: Family, card: dict) -> bool:
+    """Whether a link ``fam`` counts on ``card`` is read on a share of its
+    walker's turns (:func:`shares_turns`)."""
+    if fam.counted is None:
+        return False
+    return any(
+        shares_turns(link) for side in fam.sides for link in fam.counted(card, side)
+    )
+
+
 def figure_status(own: str | None, rows: Iterable[dict]) -> str:
     """A figure's status as the readout and the "can't be countered" kept parts read
     it: its own, else the worst input its family's sized links noted (``rows``: the
@@ -2290,6 +2308,8 @@ def link_rows(
                         row.update(state="unsized", why=own or "0")
                     if fam.status is not None and noted:
                         got_status = [fam.status(n, counted[i], board) for n in noted]
+                        if shares_turns(counted[i]):
+                            got_status.append(STATED)
                         row["input"] = max(
                             got_status, key=lambda s: RANK.get(s, 0), default=""
                         )

@@ -920,6 +920,12 @@ class DeathLink:
     #: printed loyalty, CR 306.5b); 0 when it can be paid as the walker
     #: arrives, ``None`` when no plus ability ever gets it there.
     loyalty_wait: int | None = 0
+    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
+    #: of its face that share the walker's turns, itself among them (CR 606.3:
+    #: one loyalty ability of a permanent a turn; the owner's decision 113:
+    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
+    #: link.
+    loyalty_sharers: int = 1
     #: The X shards in an activated ability's mana cost, which ``mana``
     #: counts 0 (CR 107.3k: X is chosen anew each activation).
     x: int = 0
@@ -1763,6 +1769,9 @@ class AbilityCost(NamedTuple):
     loyalty: int | None = None
     #: Turns of plussing a minus ability waits; ``None``: never payable.
     loyalty_wait: int | None = 0
+    #: The plus and zero loyalty abilities sharing the walker's turns with
+    #: this one (:func:`loyalty_sharers`); 1 for any other ability.
+    loyalty_sharers: int = 1
     #: X shards in its mana cost.
     x: int = 0
     #: Whether it can be activated only in a turn its card attacked (boast,
@@ -1813,7 +1822,51 @@ def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
         in terms.ATTACK_RESTRICTIONS
         for r in list_field(unit.node, "activation_restrictions")
     )
-    return AbilityCost(loyalty=loyalty, loyalty_wait=wait, x=x, attacked=attacked)
+    return AbilityCost(
+        loyalty=loyalty,
+        loyalty_wait=wait,
+        loyalty_sharers=loyalty_sharers(tree, unit),
+        x=x,
+        attacked=attacked,
+    )
+
+
+def loyalty_of(unit: AbilityUnit) -> int | None:
+    """An activated ability's loyalty cost (CR 606.4: +N, 0, -N; -1 for a -X,
+    ``supplies.loyalty_cost``), ``None`` for any other ability."""
+    if unit.origin != "ability" or unit.kind != "Activated":
+        return None
+    return next(
+        (
+            cost
+            for cnode in unit.costs
+            for leaf in iter_cost_leaves(cnode.node)
+            if (cost := _loyalty_cost(leaf)) is not None
+        ),
+        None,
+    )
+
+
+def loyalty_sharers(tree: ConceptTree, unit: AbilityUnit) -> int:
+    """How many abilities share the walker's turns with ``unit``, itself among
+    them: CR 606.3 lets a player activate a loyalty ability of a permanent "only
+    if no player has previously activated a loyalty ability of that permanent
+    that turn", and the owner's decision 113 (2026-12-20) shares the walker's
+    turns out EQUALLY among its plus and zero loyalty abilities (stated), each
+    read at that share where it is read again and again (``impact.use_turns``;
+    one read once, as a plus or zero that ends its walker is, keeps its one
+    use). A minus ability is read once as before and takes no turn from them
+    (1). A static or triggered ability shares nothing; an ability no family
+    sizes still takes its share (its player still chooses it). A face with no
+    mana cost of its own, one the card reaches by transforming (CR 202.3b: its
+    mana value is its front face's; ``ConceptTree.has_printed_cost``), keeps
+    the reading it had (1): how a transformed face is reached is its own slice."""
+    cost = loyalty_of(unit)
+    if not tree.has_printed_cost or cost is None or cost < 0:
+        return 1
+    return sum(
+        1 for other in tree.units if (got := loyalty_of(other)) is not None and got >= 0
+    )
 
 
 def unit_delivery(unit: AbilityUnit, tree: ConceptTree) -> str:
@@ -6467,6 +6520,7 @@ USE_FACTS: tuple[str, ...] = (
     "own_moment",
     "loyalty",
     "loyalty_wait",
+    "loyalty_sharers",
     "x",
     "attacked",
     "sacrifices",
@@ -7992,6 +8046,7 @@ class CounterPlacement(NamedTuple):
     mana: int | None
     loyalty: int | None
     loyalty_wait: int | None
+    loyalty_sharers: int
     x: int
     step: str
     turns: str
@@ -8049,6 +8104,7 @@ def counter_placements(tree: ConceptTree) -> tuple[CounterPlacement, ...]:
                     else None,
                     loyalty=paid.loyalty,
                     loyalty_wait=paid.loyalty_wait,
+                    loyalty_sharers=paid.loyalty_sharers,
                     x=paid.x,
                     step=str(event.get("step", "")),
                     turns=str(event.get("turns", "")),

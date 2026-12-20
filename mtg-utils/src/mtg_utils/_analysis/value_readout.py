@@ -101,13 +101,26 @@ def _left(rows: Iterable[dict]) -> tuple[str, ...]:
 
 
 def _figures(
-    figures: Iterable[fm.Figure], rows: Sequence[dict]
+    figures: Iterable[fm.Figure], rows: Sequence[dict], *, shared: bool = False
 ) -> tuple[fm.Figure, ...]:
+    """The sized figures, each with its status (``fm.figure_status``); with
+    ``shared`` (a link its family counts is read on a share of its walker's
+    turns, ``fm.shares_turns``: the owner's decision 113), the worse of it and
+    stated."""
     return tuple(
-        fm.Figure(f.part, f.value, f.unit, fm.figure_status(f.status, rows), f.words)
+        fm.Figure(
+            f.part, f.value, f.unit, _status(f.status, rows, shared=shared), f.words
+        )
         for f in figures
         if f.value
     )
+
+
+def _status(own: str | None, rows: Sequence[dict], *, shared: bool) -> str:
+    status = fm.figure_status(own, rows)
+    if not shared:
+        return status
+    return fm.worst_status((status, fm.STATED)) or fm.STATED
 
 
 def _not_read(abilities: Iterable[ac.Ability]) -> tuple[NotRead, ...]:
@@ -151,7 +164,11 @@ def card_readout(
             out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
             continue
         try:
-            figures = _figures(fam.read(card, board, deck), rows)
+            figures = _figures(
+                fam.read(card, board, deck),
+                rows,
+                shared=fm.family_shares_turns(fam, card),
+            )
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue

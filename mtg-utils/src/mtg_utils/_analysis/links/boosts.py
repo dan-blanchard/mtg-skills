@@ -49,6 +49,7 @@ from mtg_utils._analysis.links.deaths import (
     card_blockers,
     delivery_blockers,
     host_side,
+    loyalty_sharers,
     removes_own_counters,
     unit_delivery,
     unit_use_facts,
@@ -472,6 +473,12 @@ class BoostLink:
     graveyard: bool = False
     loyalty: int | None = None
     loyalty_wait: int | None = 0
+    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
+    #: of its face that share the walker's turns, itself among them (CR 606.3:
+    #: one loyalty ability of a permanent a turn; the owner's decision 113:
+    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
+    #: link.
+    loyalty_sharers: int = 1
     x: int = 0
     attacked: bool = False
     sacrifices: int = 0
@@ -1497,7 +1504,7 @@ _ONCE_A_TURN = "OnlyOnceEachTurn"
 def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     """The unit's own facts every link it delivers carries
     (:attr:`BoostLink.sorcery_speed`, ``other_cost``, ``loyalty_ability``,
-    ``gates``)."""
+    ``loyalty_sharers``, ``gates``)."""
     activated = unit.origin == "ability" and unit.kind == "Activated"
     tags = {tag_of(leaf) for c in unit.costs for leaf in iter_cost_leaves(c.node)}
     return {
@@ -1509,6 +1516,7 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         ),
         "other_cost": bool(tags - _PAID_COSTS),
         "loyalty_ability": _LOYALTY_COST in tags,
+        "loyalty_sharers": loyalty_sharers(tree, unit),
         "gates": trigger_gates(unit.node) if unit.origin == "trigger" else (),
         "watch_narrowed": _watch_narrowed(unit) if unit.origin == "trigger" else (),
         "watch_subtype": unit.origin == "trigger"
