@@ -61,6 +61,7 @@ amendment is a new file there, named `YYYY-MM-DD-<title>.md` and opening with it
 - 2026-12-19: [the quick pass: the status and the no-value list's new kinds](0073/2026-12-19-the-quick-pass-the-status-and-the-no-value-lists-new-kinds.md)
 - 2026-12-20: [the payoff waits: casts](0073/2026-12-20-the-payoff-waits-casts.md)
 - 2026-12-20: [the payoff waits: deaths](0073/2026-12-20-the-payoff-waits-deaths.md)
+- 2026-12-20: [a plan part carries its side](0073/2026-12-20-a-plan-part-carries-its-side.md)
 
 **Consequences.** The remaining ADR-0070 work is ordered by coverage, not by lane family. The
 parser pin bump is reconsidered when the census shows how much of the gap is the parser's.

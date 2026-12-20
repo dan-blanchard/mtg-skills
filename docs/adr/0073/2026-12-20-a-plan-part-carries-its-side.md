@@ -119,4 +119,25 @@ waits is a backlog line (22 sized links, 0.12%).
 3. A payoff on the player who set it off reads its family's symmetric part (life
    `everyone`), not a loss of yours.
 
-### Merged (DATE)
+## Merged (2026-12-20)
+
+- The merge gate on `db23919a1` (on main `4ac90df92`) passed: VERDICT: nothing the tuner reads moved (no scoring run needed).
+  - NUMBERS: 35447 cards, 850728 cells; cards moved per value: none
+  - CARD BASICS: type line, mana value and formats differ on 0 cards []
+  - LINK FACTS: cards differing 0; none; loose or errored: 0
+  - LINK VALUES: cards differing 0; none; loose or errored: 0 (the pieces of the numbers above: printed, not counted again)
+  - FAMILY VALUES: cards differing 0; none; cards whose readout raised: base 4, head 4 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+  - LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+  - NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 0; per-card values changed 0; commanders' need lists differ False
+  - source stamp: equal (d1ffe2497253)
+- CI's checks (run the way CI sees the machine): 9 suites done, 23203 tests passed (19725, 10, 23, 6, 13, 210, 3023, 181, 12); none failed.
+- Coverage (`proof-kit coverage --summary --against` the baseline):
+  - nonland, cards (11,142): covered 58.0% (6,461), the land drop 0.3% (33), partly 36.1% (4,020), unread 5.6% (628), other 0.0% (0)
+  - nonland, play-weighted: covered 63.5%, the land drop 1.8%, partly 30.1%, unread 4.6%, other 0.0%
+  - lands, cards (726): covered 1.4% (10), the land drop 69.3% (503), partly 26.0% (189), unread 3.3% (24), other 0.0% (0)
+  - lands, play-weighted: covered 1.3%, the land drop 85.2%, partly 11.4%, unread 2.1%, other 0.0%
+  - nonland: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+  - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
+- Unscored: nothing the tuner reads moved, so no scoring run was needed.
+- Independent review (Opus) against real cards read from their oracle text: MERGE AFTER FIXES (an any wait's unread 'if' condition; a spell its caster does not own; five texts); the fix round verified by a third agent, every card that lost its number accounted for (three cast and three death waits on a condition; seven cast waits on the ownership limit, six of them sized since slice 1).
