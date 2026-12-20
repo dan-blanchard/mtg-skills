@@ -396,7 +396,8 @@ def test_nothing_reads_the_number():
     # bands and the card's printed body (itself read by nothing on that path); the
     # protection number reads the presence on the kept stay (likewise); the one-turn
     # ability number reads the rents and the printed body (likewise); the flash
-    # ambush reads the bands and the printed body (likewise)
+    # ambush reads the bands and the printed body (likewise); the cast waits read
+    # the front-face helper alone, never the number (plan value: the readout only)
     assert readers == [
         "_analysis/card_reads.py",
         "_analysis/links/ability_boost_impact.py",
@@ -406,4 +407,5 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
         "_analysis/links/protection_impact.py",
+        "_analysis/links/waits.py",
     ]
