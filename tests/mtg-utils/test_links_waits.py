@@ -159,6 +159,13 @@ def test_a_death_wait_wraps_the_death_family_s_wait():
         ("Sakura-Tribe Elder", "Zulaport Cutthroat", True),  # it sacrifices itself
         ("Murder", "Zulaport Cutthroat", False),  # a target picked: aimed at theirs
         ("Murder", "Smothering Abomination", False),  # a destroy is no sacrifice
+        # "Target player sacrifices": the caster picks the player (CR 115.1), read as
+        # the opponent, never as a death of yours it supplies
+        ("Diabolic Edict", "Zulaport Cutthroat", False),
+        ("Diabolic Edict", "Smothering Abomination", False),
+        # "Each player sacrifices": yours among them, still fed
+        ("Fleshbag Marauder", "Zulaport Cutthroat", True),
+        ("Fleshbag Marauder", "Smothering Abomination", True),
     ],
 )
 def test_which_link_feeds_which_death_wait(supplier, payoff, fed):
@@ -166,3 +173,18 @@ def test_which_link_feeds_which_death_wait(supplier, payoff, fed):
     links = dt.card_leave_links(test_card(supplier))
     assert any(wt.feeds_death(link, wait) for link in links) is fed
     assert wt.FEEDS[wait.event] is wt.feeds_death
+
+
+def test_a_one_or_more_wait_is_batched_and_a_plain_one_is_not():
+    """Scavenger's Talent ("Whenever one or more creatures you control die": phase's
+    typed ``batched`` flag, one firing for the group, CR 603.2c) against Zulaport
+    Cutthroat's per-creature trigger."""
+    talent = {
+        w.event: w
+        for w in wt.card_wait_links(test_card("Scavenger's Talent"))
+        if w.death
+    }
+    assert talent["dies"].batched
+    assert not talent["sacrificed"].batched  # its level-2 "Whenever you sacrifice"
+    (zulaport,) = wt.card_wait_links(test_card("Zulaport Cutthroat"))
+    assert not zulaport.batched

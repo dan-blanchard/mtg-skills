@@ -93,6 +93,8 @@ BATTLEFIELD = "Battlefield"
 NON = "Non"
 #: The death and leave events (``deaths.DeathWait.event``), the waits slice 2 wraps.
 DEATH_EVENTS: tuple[str, ...] = ("dies", "leaves", *sorted(SACRIFICE_EVENTS))
+#: The edict givers (``DeathLink.giver``) whose player the caster picks.
+PICKED_GIVERS: tuple[str, ...] = ("target", "chosen")
 #: Prowess's spell filter (CR 702.108a: "a noncreature spell").
 PROWESS_NARROWED = (f"{NON}:Creature",)
 #: A trigger's caster scope (``reads.trigger_caster_scope``) as a wait's side: "you"
@@ -145,6 +147,10 @@ class WaitLink:
     #: (``reads.trigger_watched``'s ``AttachedTo``: "Whenever equipped creature
     #: dies" — Skullclamp; CR 301.5a, 303.4b)
     carrier: bool = False
+    #: ``True`` when phase types the trigger ``batched`` ("Whenever one or more
+    #: creatures you control die": one firing for the whole group, CR 603.2c, never
+    #: one a creature)
+    batched: bool = False
 
 
 @dataclass(frozen=True)
@@ -218,6 +224,7 @@ def unit_death_wait_links(
             optional=bool(getattr(trig, "optional", False)),
             death=death,
             carrier=tag_of(trigger_watched(trig)) == "AttachedTo",
+            batched=bool(getattr(trig, "batched", False)),
         )
         for death in held
     ]
@@ -323,8 +330,16 @@ def feeds_death(link: DeathLink, wait: WaitLink) -> bool:
     ``deaths.feeds`` on the wrapped wait, the one reading of who feeds what, less
     a link whose creature is a target its controller picks (``DeathLink.targeted``:
     a kill spell is read as aimed at the opponents' creatures, the removal
-    number's own side, never as a death of yours it supplies)."""
-    return wait.death is not None and not link.targeted and feeds(link, wait.death)
+    number's own side, never as a death of yours it supplies) and a link whose
+    player the caster picks (``DeathLink.giver`` ``target`` or ``chosen``: an edict
+    aimed at one player, CR 115.1, is read as the opponent's, the same reading;
+    ``each`` and ``opponents`` stay)."""
+    return (
+        wait.death is not None
+        and not link.targeted
+        and link.giver not in PICKED_GIVERS
+        and feeds(link, wait.death)
+    )
 
 
 #: One feeding rule a wait family, by its event.

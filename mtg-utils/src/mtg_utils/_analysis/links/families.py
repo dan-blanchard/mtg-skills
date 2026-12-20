@@ -2069,10 +2069,19 @@ PLAN_FAMILIES: tuple[PlanFamily, ...] = (
             ("the payoff's turns out (impact.turn_weights)", "measured"),
             (
                 "your creatures dying or leaving a round (Board.your_deaths)",
-                "measured (limited E25; Brawl and Commander E24)",
+                (
+                    "measured on limited (E25); E24's fit on the engine pilot "
+                    "on Brawl and Commander"
+                ),
             ),
             ("the average deck's sacrifices (Board.event_rate)", "stated"),
-            ("the deaths anyway scaled by the deck's creature casts", "stated"),
+            (
+                (
+                    "the deaths anyway scaled by the deck's creature casts "
+                    "(the average's denominator: limited's own_casts)"
+                ),
+                "stated; the denominator carried from limited",
+            ),
             ("a supplier's deaths of yours (impact.impact, feeds_death)", "unrecorded"),
             ("seen copies (Board.cards_seen over the deck's size)", "pinned board"),
             ("the payoff unit's own number (its family's)", "its family's status"),

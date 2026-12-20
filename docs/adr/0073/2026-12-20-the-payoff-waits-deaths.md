@@ -22,7 +22,13 @@ because ADR-0073 holds plan value; the links it reads are ADR-0070's.
 are, and one new fact, `carrier`: the trigger watches only the creature the card is attached
 to (`reads.trigger_watched`'s `AttachedTo`). Its supply is a card's leave links
 (`deaths.card_leave_links`); `waits.feeds_death(link, wait)` is `deaths.feeds` on the wrapped
-wait, less a link whose creature is a target its controller picks (`DeathLink.targeted`).
+wait, less a link whose creature is a target its controller picks (`DeathLink.targeted`) and a
+link whose player the caster picks (`DeathLink.giver` `target` or `chosen`: an edict at one
+player, CR 115.1: "The targets are object(s) and/or player(s) the spell or ability will
+affect"; read as the opponent's, the same reading; `each` and `opponents` stay). A
+`batched` trigger (phase's typed flag: "Whenever one or more creatures you control die") is
+the new fact `WaitLink.batched`: CR 603.2c, "An ability triggers only once each time its
+trigger event occurs", so it is one firing for the group, not one a creature.
 
 | rule (rules-lookup, CR of 2026-11-06) | what it settles |
 |---|---|
@@ -51,8 +57,14 @@ while it is out); F_A = sum P(t) A(t); plan_w = V_f / F_A' x (F_D - F_A) as for 
 (`plan_value.CAST_EVENTS`, `DEATH_EVENTS`); the readout reads each family on its own.
 
 Sized: yours, no limit, a battlefield trigger of a permanent, not the card's own death, not
-the creature it is attached to, a creature of no narrower kind (a sacrifice of any type
-named), a unit some family sizes. Words: "unsized: the card's own death"; "unsized: a wait on
+the creature it is attached to, not a "one or more" trigger, a creature of no narrower kind
+(a sacrifice of any type named), a unit some family sizes. A NONTOKEN narrowing is sized and
+read as any creature (Grim Haruspex, Midnight Reaper: `tokens` is False and the deaths anyway
+are counted with tokens in them, BEFORE 1). The carrier word comes before the whose words
+(an Aura's "When enchanted creature dies" reads as the creature it is attached to); a
+sacrifice wait any player's feeds has a word of its own, "permanents", not "creatures".
+Words: "unsized: a 'one or more' wait"; "unsized: a wait any player's sacrifices set off";
+"unsized: the card's own death"; "unsized: a wait on
 the opponents' creatures"; "unsized: a wait any player's creatures set off"; "unsized: the
 kind that dies is unread"; "unsized: a wait on the creature it is attached to"; and the casts'
 "unsized: the trigger's limit is unread", "unsized: the wait works from outside the
@@ -81,7 +93,12 @@ a limit 15 (0.08%); the creature it is attached to 11 (0.06%); off the battlefie
 
 ### What the fix round changed
 
-(none yet)
+- `waits.feeds_death` drops a link whose `giver` is `target` or `chosen` (Diabolic Edict
+  feeds no wait of yours now; Fleshbag Marauder's "each player" still does).
+- A `batched` trigger is unsized with its own word (`WaitLink.batched`).
+- The carrier check runs before the whose words; the sacrifice wait has its own word.
+- The registry's `your_deaths` row and the scale's denominator say where they were measured
+  (BEFORE 1, 5); the backlog item holds the denominator.
 
 ### Left out
 
@@ -94,7 +111,12 @@ left").
 
 1. The deaths anyway are scaled by the deck's creature CASTS (first casts, by arrival) over
    the average deck's (all casts, recasts included): a deck of fifteen 2-drops reads 1.24 to
-   1.87 times the average from turn 4 to 14; tokens are unread on both sides (stated).
+   1.87 times the average from turn 4 to 14. The average's deaths (`Board.your_deaths`, E25)
+   include tokens' deaths; the scale's casts do not (tokens are unread on the scale).
+   On Brawl and Commander the scale's denominator is LIMITED's average deck
+   (`own_casts`, measured on limited) against a 100-card deck on the board's own arrival
+   with the commander on curve: the ratio R reads 3.10 (turn 2) down to 0.74 (turn 14) for
+   30 two-drops and a 3-drop commander; the denominator is carried from limited.
 2. The average deck's own sacrifices are inside `Board.your_deaths`, so a deck's sacrifices
    are counted beyond deaths that already hold the average's (a small positive bias).
 3. A sacrifice wait nets against the stated `event_rate` (0.5 a turn) its own number reads:

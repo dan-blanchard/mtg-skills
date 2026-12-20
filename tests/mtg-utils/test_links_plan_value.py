@@ -267,6 +267,13 @@ def test_a_death_payoff_as_commander_is_seen_every_game_and_out_on_curve():
         ("Blood Artist", pv.ANY_DEATH),  # "this or another creature dies"
         ("Savra, Queen of the Golgari", pv.DYING_UNREAD),  # "a black creature"
         ("Skullclamp", pv.CARRIER_DEATH),  # "equipped creature dies"
+        # an Aura's "When enchanted creature dies": the carrier word, not the
+        # any-player word the whose check used to give it first
+        ("Casting of Bones", pv.CARRIER_DEATH),
+        # "Whenever one or more creatures you control die": one firing a group
+        ("Scavenger's Talent", pv.BATCHED_DEATH),
+        # "Whenever a player sacrifices a permanent": permanents, not creatures
+        ("Mayhem Devil", pv.ANY_SACRIFICE),
     ],
 )
 def test_an_unsized_death_wait_reads_nothing_with_its_word(name, word):

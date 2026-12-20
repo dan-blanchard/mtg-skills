@@ -87,6 +87,8 @@ THEIRS_DEATH = "unsized: a wait on the opponents' creatures"
 ANY_DEATH = "unsized: a wait any player's creatures set off"
 DYING_UNREAD = "unsized: the kind that dies is unread"
 CARRIER_DEATH = "unsized: a wait on the creature it is attached to"
+BATCHED_DEATH = "unsized: a 'one or more' wait"
+ANY_SACRIFICE = "unsized: a wait any player's sacrifices set off"
 WORDS: tuple[str, ...] = (
     THEIRS_CAST,
     ANY_CAST,
@@ -99,6 +101,8 @@ WORDS: tuple[str, ...] = (
     ANY_DEATH,
     DYING_UNREAD,
     CARRIER_DEATH,
+    BATCHED_DEATH,
+    ANY_SACRIFICE,
 )
 #: The cast family's events and the deaths family's (``families.PLAN_FAMILIES``).
 CAST_EVENTS: tuple[str, ...] = (wt.CAST,)
@@ -173,17 +177,19 @@ def _word(card: dict, link: wt.WaitLink) -> str:
         return THEIRS_CAST
     if death is None and link.whose != "yours":
         return ANY_CAST
+    if death is not None and link.carrier:
+        return CARRIER_DEATH
     if death is not None and (death.whose == "self" or death.by_self):
         return OWN_DEATH
     if death is not None and death.whose == "theirs":
         return THEIRS_DEATH
     if death is not None and death.whose != "yours":
-        return ANY_DEATH
-    if link.carrier:
-        return CARRIER_DEATH
+        return ANY_SACRIFICE if death.event in dt.SACRIFICE_EVENTS else ANY_DEATH
     elsewhere = bool(link.zones) and wt.BATTLEFIELD not in link.zones
     if elsewhere or im.stays_as(card) == "spell":
         return ZONE_UNREAD
+    if link.batched:
+        return BATCHED_DEATH
     if link.limit:
         return LIMIT_UNREAD
     if death is not None:
