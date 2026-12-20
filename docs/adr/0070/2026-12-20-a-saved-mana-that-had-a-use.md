@@ -110,12 +110,17 @@ reads the existing walk (whole rows, a fraction between them): 0.354.
 
 ### Left out
 
-1. A transformed face's and a modal spell's savings (not this slice).
+1. A modal spell's savings, and any change to how a transformed face is read (not this
+   slice): a back face's static cut is read from the arrival as the gross reads it, so it
+   gains the part too (Curious Homunculus // Voracious Reader's back face, "Instant and
+   sorcery spells you cast cost {1} less": `yours_used` 0.1824 limited, 0.1715 Brawl).
 2. The opponents' saving (THEIRS) and the taxes: gross only.
 3. The ability reducers (unsized as before).
 4. A saving past three mana a turn reads three (`FOURTH`).
 5. No played card is both "can't be countered" and an own cut: the change to
    `uncounterable_impact.own_figures` moves nothing played and is not pinned by a card test.
+   The gross `yours` now carries the INFO word, so for a "can't be countered" card's saving
+   `own_figures` keeps `yours_used` (mana that had a use), not the gross; no card moves.
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
@@ -123,7 +128,13 @@ reads the existing walk (whole rows, a fraction between them): 0.354.
    the owner's decision 114 (stated). A deck that holds a reducer may spend its saved mana
    more or less often than a deck holding a rock.
 2. The gross saving per turn is a MEAN over turns; reading the share at the mean is not the
-   mean of the share (concave: likely high where savings vary, stated).
+   mean of the share. The whole-row walk is CONVEX on turns 4 to 20 (each extra mana adds
+   more than the last: turn 5's increments 0.425, 0.555, 0.435; turn 8's 0.257, 0.373,
+   0.413), so reading at the mean likely reads LOW where savings vary, not high (stated; the
+   review's probe). On turns 2 and 3 the walk is not monotone: the third row sits below the
+   second (turn 2: 0.573 then 0.476; turn 3: 0.570 then 0.501), so a three-mana saving there
+   reads less than a two-mana one; the mana tokens share this and it predates the slice (the
+   backlog).
 3. Everything the gross reading left stays (the cost number's amendments' own lists: the kind
    mix carried, the colour stand-in, Commander's round, the dropped filters).
 4. The value tests' table row for a saved mana (row 7) still prices the gross figure at a

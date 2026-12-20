@@ -65,7 +65,8 @@ _INFO = "INFO"
 _PROTECTION = "protection"
 #: The cost family's part for the card's own cast (``cost_impact.mana_saved``): the
 #: saving happens at the cast, countered or not, so the spell never keeps it (its
-#: gross and its part in mana that had a use).
+#: gross and its part in mana that had a use). The gross saving for your spells carries
+#: the INFO word, so ``own_figures`` keeps ``yours_used``, never the gross ``yours``.
 _COST = "cost"
 _OWN_CAST = ("own_arrival", "own_arrival_used")
 
