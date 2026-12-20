@@ -78,6 +78,26 @@ def test_a_land_supplies_no_cast():
     assert _supply("Grizzly Bears").types == ("Creature",)
 
 
+def test_the_front_face_supplies_the_cast():
+    """CR 712.8: the front face, not the first tree (phase's trees run back face
+    first for these cards)."""
+    # a modal double-faced card, spell front, land back: the spell is cast
+    assert _supply("Fell the Profane // Fell Mire").card == "Fell the Profane"
+    # a prepared card: the creature front, not the prepare spell's tree
+    prepared = _supply("Pyre Rhymer // Molten Tide")
+    assert prepared.card == "Pyre Rhymer"
+    assert "Creature" in prepared.types
+    assert "Instant" not in prepared.types
+
+
+# invariant: an adventurer's tree order already put the creature first on the base
+def test_an_adventurer_supplies_its_creature():
+    supply = _supply("Bonecrusher Giant // Stomp")
+    assert supply.card == "Bonecrusher Giant"
+    assert supply.types == ("Creature",)
+    assert supply.mana_value == 3.0
+
+
 @pytest.mark.parametrize(
     ("supplier", "payoff", "fed"),
     [
@@ -89,7 +109,8 @@ def test_a_land_supplies_no_cast():
         ("Llanowar Elves", "Beast Whisperer", True),
         ("Grizzly Bears", "Monastery Swiftspear", False),  # "noncreature" read
         ("Lightning Bolt", "Esper Sentinel", False),  # the opponents cast it
-        ("Beast Whisperer", "Beast Whisperer", False),  # never its own cast
+        # another copy's cast is a cast (CR 113.6 skips only the payoff's own, in plan_value)
+        ("Beast Whisperer", "Beast Whisperer", True),
         ("Guttersnipe", "Beast Whisperer", True),
     ],
 )

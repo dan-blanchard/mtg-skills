@@ -80,6 +80,23 @@ def test_the_plan_value_against_the_hand_value(name, spec, family, low, high):
     assert low < _part(name, spec, family) < high
 
 
+def test_another_copy_of_the_payoff_feeds_it():
+    """Two Beast Whisperers: each copy's cast sets the other's wait off (CR 113.6
+    keeps only a copy's OWN cast from its own trigger). Hand 0.120552 a copy
+    (impact/wait-casts/hand_values_two_copies.py: own 0.481881 cards / 1.214625 x
+    [(FD - 1.214625) + seen x the other copy's weighted casts]); counting no other
+    copy, the old reading, gives 0.042179."""
+    spec = (
+        ("Guttersnipe", 1),
+        ("Beast Whisperer", 2),
+        ("Lightning Bolt", 1),
+        ("Grizzly Bears", 14),
+        ("Llanowar Elves", 5),
+        ("Forest", 17),
+    )
+    assert 0.1195 < _part("Beast Whisperer", spec, "draw") < 0.1216
+
+
 def test_a_supplier_reads_the_same_in_either_deck():
     """A supplier's part is linear in its own casts: Lightning Bolt feeds
     Guttersnipe alike in both decks (hand 0.287634)."""

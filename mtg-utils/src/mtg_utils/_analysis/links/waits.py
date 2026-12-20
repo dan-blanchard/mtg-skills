@@ -16,8 +16,11 @@ The rules it reads (each from ``rules-lookup`` on the Comprehensive Rules of
   that trigger when a spell is cast trigger at that time.
 * CR 113.6: abilities of an object other than an instant or sorcery spell usually
   function only while it is on the battlefield, so a permanent's cast trigger never
-  sees its own cast (:func:`feeds_cast`'s own-card rule); a wait that works from
+  sees its own cast (the plan value skips a payoff copy's own cast, and no other
+  copy's; :func:`feeds_cast` is the kind rule alone); a wait that works from
   another zone is kept with its ``zones``.
+* CR 712.8: a double-faced spell is cast with its front face up by default: the
+  supply reads the front face.
 * CR 109.5: "you" in a triggered ability is the controller of its object: "whenever
   you cast" is fed by the deck's own casts alone.
 * CR 707.10: a copy of a spell isn't cast (phase's ``SpellCastOrCopy`` is another
@@ -36,8 +39,10 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.boosts import PROWESS
+from mtg_utils._analysis.links.creature_body import _front_tree
 from mtg_utils._analysis.links.deaths import _wait_narrowing
 from mtg_utils._analysis.links.impact import printed_value
+from mtg_utils._card_ir.crosswalk.cost_text import mana_value_of_cost
 from mtg_utils._card_ir.crosswalk.reads import (
     cast_trigger_origin,
     filter_core_types,
@@ -199,16 +204,25 @@ def card_wait_links(card: dict) -> tuple[WaitLink, ...]:
 
 
 def card_cast_supply(card: dict) -> CastSupply | None:
-    """The spell ``card`` is cast as, by its front face; ``None`` for a land."""
-    trees = trees_for(dict(card))
-    if not trees or "Land" in trees[0].card_types:
+    """The spell ``card`` is cast as: its FRONT face (the first face's name, read by
+    ``creature_body._front_tree``, never the first tree: CR 712.8, a double-faced
+    spell is cast with its front face up); its mana value that face's printed cost
+    where the record gives one; ``None`` for a land front or no front tree."""
+    front = _front_tree(dict(card))
+    if front is None or "Land" in front.card_types:
         return None
-    front = trees[0]
+    faces = card.get("card_faces") or ()
+    cost = str(faces[0].get("mana_cost") or "") if faces else ""
+    value = mana_value_of_cost(cost)
     return CastSupply(
         card=front.name,
         types=tuple(front.card_types),
         subtypes=tuple(front.card_subtypes),
-        mana_value=printed_value(card),
+        mana_value=(
+            printed_value({"cmc": value, "mana_cost": cost})
+            if value is not None
+            else printed_value(card)
+        ),
     )
 
 
@@ -222,11 +236,10 @@ def reads_kind(wait: WaitLink) -> bool:
 
 def feeds_cast(supply: CastSupply, wait: WaitLink) -> bool:
     """Can casting ``supply``'s card set ``wait`` off? The deck casts its own spells,
-    so a wait on the opponents' casts is never fed (CR 109.5); a card never sets off
-    its own wait as it is cast (CR 113.6); the spell has one of the types and
-    subtypes the wait names and none it excludes. A narrowing token
+    so a wait on the opponents' casts is never fed (CR 109.5); the spell has one of
+    the types and subtypes the wait names and none it excludes. A narrowing token
     :func:`reads_kind` does not read feeds nothing."""
-    if wait.event != CAST or wait.whose == "theirs" or supply.card == wait.card:
+    if wait.event != CAST or wait.whose == "theirs":
         return False
     if not reads_kind(wait):
         return False

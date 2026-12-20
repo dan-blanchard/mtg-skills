@@ -237,7 +237,7 @@ def _total(copies: Sequence[_Copy], drop: int | None) -> dict[tuple, tuple]:
             fed = [
                 s
                 for j, s in enumerate(copies)
-                if j != drop
+                if j not in (drop, i)  # CR 113.6: only a copy's own cast skips it
                 and s.supply is not None
                 and wt.feeds_cast(s.supply, wait.link)
             ]

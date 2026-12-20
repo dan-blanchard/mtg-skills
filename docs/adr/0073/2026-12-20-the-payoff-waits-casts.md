@@ -26,13 +26,13 @@ plan value; the links it reads are ADR-0070's.
 spell (`reads.filter_core_types`, `filter_subtypes`),
 `narrowed` (`deaths._wait_narrowing`), `limit` and `nth` (phase's typed `constraint`),
 `origin` (`reads.cast_trigger_origin`), `zones` (`trigger_zones`), `optional`. A trigger on
-the card's own cast (`SelfRef`) is no wait. `CastSupply`: the front face's card types and
+the card's own cast (`SelfRef`) is no wait. `CastSupply`: the front face's (the first face's name, `creature_body._front_tree`; CR 712.8: a double-faced spell is cast with its front face up by default) card types and
 subtypes and its mana value; a land face supplies nothing.
 
 | rule (rules-lookup, CR of 2026-11-06) | what it settles |
 |---|---|
 | 601.2i: the spell becomes cast once the casting steps are done; cast triggers trigger then | a cast feeds a cast wait |
-| 113.6: other objects' abilities function only on the battlefield | a card never feeds its own wait; a wait off the battlefield, or on a spell, is unsized |
+| 113.6: other objects' abilities function only on the battlefield | `feeds_cast` is the kind rule alone; the plan value skips only a payoff copy's own cast, so another copy of the same name feeds it; a wait off the battlefield, or on a spell, is unsized |
 | 109.5: "you" is the object's controller | "whenever you cast" is fed by the deck's own casts |
 | 707.10: a copy of a spell isn't cast | `spellcastorcopy` is not this family |
 | 116.2a: playing a land is a special action | a land supplies nothing |
