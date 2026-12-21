@@ -40,6 +40,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links.cost_impact import _measured, kind_of
 from mtg_utils._analysis.links.draw_impact import _condition
 from mtg_utils._analysis.links.impact import Board, stays_as
@@ -180,6 +181,7 @@ def own_figures(card: dict, board: Board) -> tuple[tuple[str, float, str, str], 
     # the registry reads this module through the protection number: read it at call time
     from mtg_utils._analysis.links import families as fm
 
+    card = whole(card)  # the spell keeps every number of its card, whatever is chosen
     out: list[tuple[str, float, str, str]] = []
     for fam in fm.FAMILIES:
         if fam.name == _PROTECTION or fam.read is None:

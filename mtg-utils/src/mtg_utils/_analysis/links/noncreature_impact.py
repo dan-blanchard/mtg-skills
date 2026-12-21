@@ -130,6 +130,7 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.deaths import (
     card_leave_links,
@@ -140,16 +141,19 @@ from mtg_utils._analysis.links.impact import (
     _at_instant_speed,
     _at_its_rate,
     _chance,
+    _its_own_victim,
     _levelled,
     _readings,
     _spell_face,
     _turn_known,
     arms_held,
+    as_chosen,
     best_by_ability,
     bodies,
     cast_value,
     outcomes_weighed,
     own_stay,
+    per_use,
     side_share,
     spell_class,
     stays_as,
@@ -743,6 +747,7 @@ def _uses(
     """Each reading of ``link`` (``impact._readings``): its uses, how they fall
     over your turns, the reading, and whether its turn is known
     (``impact._turn_known``), as ``impact._card_link_impact`` reads them."""
+    card = whole(card)  # a part's link reads the whole card's facts (``as_chosen``)
     board = own_stay(card, board)
     made = bodies(card, board) if link.watched_made else None
     value, stays = cast_value(card, link), stays_as(card)
@@ -760,6 +765,30 @@ def _uses(
             by_turn = tuple((t, u * board.second_copy()) for t, u in by_turn)
         out.append((count, by_turn, read, _turn_known(read, board, stays)))
     return out
+
+
+def card_use_turns(
+    card: dict, link: DeathLink, board: Board, side: Side
+) -> tuple[tuple[float, float, float | None], ...]:
+    """When the removal numbers use ``link`` over a game, ``(own turn, uses, what one
+    use then takes)`` per seen copy, on the link's own first reading (:func:`_uses`),
+    before the count-once ceiling and the caps. The third is ``impact.per_use`` on that
+    turn's board: for a use that takes one creature, the chance that one it can take is
+    there then, with the measured kill level and the condition value in it; a timed use
+    reads the same chance on every turn (its player holds it for a target:
+    ``Board.timed_takes``). ``None`` where the turn a use falls on is not known
+    (``impact._turn_known``) and for a link that takes no creature."""
+    link = as_chosen(card, link)
+    _count, by_turn, read, known = _uses(card, link, board, side)[0]
+    if not read.creature or not known:
+        return tuple((turn, used, None) for turn, used in by_turn)
+    board = own_stay(card, board)
+    stays = spell_class(read, board, stays_as(card))
+    mine = _its_own_victim(card, read, side)
+    return tuple(
+        (turn, used, per_use(read, board, side, stays, turn, itself=mine))
+        for turn, used in by_turn
+    )
 
 
 def _held_kind(got: Admitted) -> str | None:

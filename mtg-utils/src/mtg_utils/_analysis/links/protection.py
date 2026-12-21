@@ -69,6 +69,7 @@ from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import terms
 from mtg_utils._analysis.links.boost_impact import _moves_on
 from mtg_utils._analysis.links.boosts import boost_links
+from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.cost_changes import _spell_filter_facts
 from mtg_utils._analysis.links.countering import (
     WARD,
@@ -314,6 +315,10 @@ class ProtectionLink:
     #: (``<face>|<index>`` or ``<face>|kw:<Keyword>``)
     ability: str = ""
     unit: str = ""
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
     #: printed on a face other than the card's front face
     back_face: bool = False
     #: on an equip (CR 702.6a): the unit of the static whose grant to the creature
@@ -443,6 +448,7 @@ def _base(
         "parked": bool(unit_text.parked_clauses(unit)),
         "ability": ability_key(tree, index, unit),
         "unit": f"{tree.name}|{index}",
+        "option": option_of(tree, unit, node=node),
     }
     if way.delivery in ("activated", "loyalty"):
         cost = ability_cost(getattr(unit.node, "cost", None))

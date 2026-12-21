@@ -26,8 +26,11 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
+from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links.impact import BOARDS, Board
@@ -101,26 +104,13 @@ def _left(rows: Iterable[dict]) -> tuple[str, ...]:
 
 
 def _figures(
-    figures: Iterable[fm.Figure], rows: Sequence[dict], *, shared: bool = False
+    figures: Iterable[fm.Figure], rows: Sequence[dict]
 ) -> tuple[fm.Figure, ...]:
-    """The sized figures, each with its status (``fm.figure_status``); with
-    ``shared`` (a link its family counts is read on a share of its walker's
-    turns, ``fm.shares_turns``: the owner's decision 113), the worse of it and
-    stated."""
     return tuple(
-        fm.Figure(
-            f.part, f.value, f.unit, _status(f.status, rows, shared=shared), f.words
-        )
+        fm.Figure(f.part, f.value, f.unit, fm.figure_status(f.status, rows), f.words)
         for f in figures
         if f.value
     )
-
-
-def _status(own: str | None, rows: Sequence[dict], *, shared: bool) -> str:
-    status = fm.figure_status(own, rows)
-    if not shared:
-        return status
-    return fm.worst_status((status, fm.STATED)) or fm.STATED
 
 
 def _not_read(abilities: Iterable[ac.Ability]) -> tuple[NotRead, ...]:
@@ -164,11 +154,7 @@ def card_readout(
             out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
             continue
         try:
-            figures = _figures(
-                fam.read(card, board, deck),
-                rows,
-                shared=fm.family_shares_turns(fam, card),
-            )
+            figures = _figures(fam.read(card, board, deck), rows)
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
@@ -192,6 +178,102 @@ def card_readout(
         _not_read(abilities),
         tuple(errors),
     )
+
+
+# ── a card's figures by option (the owner's decisions 122 and 125) ─────────────────
+@dataclass(frozen=True)
+class OptionUse:
+    """When one link of an option is used (``families.Family.turns``)."""
+
+    family: str
+    unit: str
+    verb: str
+    turns: tuple[fm.UseTurn, ...]
+
+
+@dataclass(frozen=True)
+class OptionReadout:
+    """What every family says about one option of a choice a card prints, or
+    (``option`` ``None``) about what happens whatever is chosen."""
+
+    option: ch.Option | None
+    families: tuple[FamilyReadout, ...]
+    uses: tuple[OptionUse, ...] = ()
+    errors: tuple[str, ...] = ()
+
+
+def option_readouts(
+    card: dict, board: Board, deck: Sequence[dict] | None = None
+) -> tuple[OptionReadout, ...]:
+    """``card``'s figures on ``board`` grouped by choice and option: first what happens
+    whatever is chosen (its static and triggered abilities, its body), then each option
+    of each choice (``links.choices``: a mode of a modal spell or ability, one of a
+    walker's loyalty abilities) read ALONE at its full number, each family's own reading
+    of that option's links (``choices.part``). Options of one choice are ALTERNATIVES:
+    one use takes ``Option.chosen`` of the ``Option.printed``. Nothing here is added up,
+    ranked or divided, and no number, lane, row or default output reads it. ``uses``:
+    when each option's links are used, where a family's number holds it.
+
+    A family's own figure for the whole card stays what it is (the best link of one
+    ability, ``impact.sum_by_ability``), so a family's figure over the options is not
+    the sum of theirs. A card with no choice has one group, its own figures."""
+    options = ch.card_options(card)
+    if not options:
+        return (_part_readout(card, card, None, board, deck),)
+    return tuple(
+        _part_readout(card, part_of(card, option), option, board, deck)
+        for option in (None, *options)
+    )
+
+
+def _part_readout(
+    card: dict,
+    part: dict,
+    option: ch.Option | None,
+    board: Board,
+    deck: Sequence[dict] | None,
+) -> OptionReadout:
+    out: list[FamilyReadout] = []
+    uses: list[OptionUse] = []
+    errors: list[str] = []
+    for fam in fm.FAMILIES:
+        try:
+            rows = fm.link_rows(fam, part, board)
+            if not rows:
+                continue
+            if fam.read is None:
+                out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
+                continue
+            stated = [row for _link, row in rows]
+            figures = _figures(fam.read(part, board, deck), stated)
+            out.append(FamilyReadout(_label(fam), figures, _left(stated)))
+            uses += _option_uses(fam, part, rows, board)
+        except Exception as exc:  # noqa: BLE001 - a readout never stops a tune
+            errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
+    for cfam in fm.CARD_FAMILIES:
+        # the body and its flash come with the card (read on the whole card); a second
+        # cast chooses again, so each option's own is read
+        again = cfam.name == fm.SECOND_CAST
+        if (option is not None and not again) or not cfam.row(card, board):
+            continue
+        figures = _figures(cfam.read(part if again else card, board, deck), ())
+        if figures:
+            out.append(FamilyReadout(_label(cfam), figures))
+    return OptionReadout(option, tuple(out), tuple(uses), tuple(errors))
+
+
+def _option_uses(
+    fam: fm.Family, part: dict, rows: Sequence[tuple[Any, dict]], board: Board
+) -> list[OptionUse]:
+    """The uses of a part's sized links, by the family's own read (``Family.turns``)."""
+    if fam.turns is None:
+        return []
+    return [
+        OptionUse(_label(fam), fam.unit(link), row["verb"], turns)
+        for link, row in rows
+        if row["state"] == "sized"
+        and (turns := fam.turns(part, link, row["side"], board))
+    ]
 
 
 # ── the deck's block (``deck-tune --values``) ─────────────────────────────────────

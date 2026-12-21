@@ -96,10 +96,13 @@ Shared machinery (each the ONE place):
 - `Board.arrival.turns(first, reaches, cls)` :583; `cast_by(mana_value, board, stays=None)`
   :3117 (here, NOT `cast_turn.py`, which holds `sweep_cast_turn` :105, `cost_feature` :193,
   `miracle_cost` :242, `suspend_turns` :277). `reaches` is the Board field (814).
-- A walker's turns (decision 113): `deaths.loyalty_sharers(tree, unit)` (k, the face's plus and
-  zero loyalty abilities; 1 for a minus, a non-loyalty ability, a face reached by transforming),
-  carried as `loyalty_sharers` by every link class with the use facts; `use_turns(...,
-  loyalty_sharers=)` reads a repeating use at 1/k; `families.shares_turns` makes the status stated.
+- The options of a choice (decisions 122 and 125): `links/choices.py` (`Option`: which choice, which
+  option, how many one use takes of how many printed; `option_of(tree, unit, mode=, node=)`,
+  `card_options(card)`, `spell_modes`, `loyalty_of`), carried as `option` by every link class but the
+  locks'; how many a use takes: `core.modal_choices`. A mark: no number divides by it. A card read for
+  one option: `card_reads.part_of` (`whole`, `of_part`; `impact.as_chosen`); its figures by option
+  `value_readout.option_readouts`, the uses by turn beside them `Family.turns` (`UseTurn`); tests
+  `tests/mtg-utils/test_links_choices.py`, `tests/mtg-utils/test_links_walker_turns.py`.
 - `count_once_ceiling(once, again, used)` :6093: a held-back link takes the repeat reading only
   where it has fewer expected uses.
 - `life_impact.reading(link, card, board)` :590. One condition value: `draw_impact._condition

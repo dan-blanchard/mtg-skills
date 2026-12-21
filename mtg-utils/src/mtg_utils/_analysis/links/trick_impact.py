@@ -57,6 +57,7 @@ import functools
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import (
@@ -273,6 +274,7 @@ def other_families(card: dict, faces: frozenset[str], unit: str = "") -> frozens
     # the registry imports this module: read it at call time
     from mtg_utils._analysis.links import families
 
+    card = whole(card)  # a fact of the whole text, whatever part is read
     return frozenset(
         fam.name
         for fam in families.FAMILIES
@@ -501,7 +503,10 @@ def _alone(link: BoostLink, card: dict, board: Board) -> Trick | None:
     if not row:
         return None
     word = trick_row(link, card)[1]
-    modes = _modes(card, link.card) if link.key_units > 1 else 0
+    # read for its own option (``card_reads.part_of``), the mode is the one each cast
+    # takes: no share
+    one_of = link.key_units > 1 and card.get(PART) is None
+    modes = _modes(card, link.card) if one_of else 0
     factor = 1 / modes if modes else 1.0
     inputs: list[tuple[str, str]] = []
     if modes:

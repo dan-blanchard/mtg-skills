@@ -1,5 +1,7 @@
 ## Amendment, 2026-12-20: a walker's turns are shared
 
+SUPERSEDED 2026-12-21 by the amendment "a choice counts as its best option" (`2026-12-21-a-choice-counts-as-its-best-option.md`; the owner's decision 122): the equal shares below are gone from the code.
+
 A planeswalker's turns out are shared EQUALLY among the plus and zero loyalty abilities of
 its face, each read at its share by every family; each minus ability is read once, as
 before, and takes no turn from them; the shared reading is STATED (the owner's decision 113,

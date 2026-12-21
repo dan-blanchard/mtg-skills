@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.boosts import (
     _record_facts,
     _with_use_facts,
 )
+from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import ability_key
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
@@ -203,12 +204,10 @@ class MillLink:
     graveyard: bool = False
     loyalty: int | None = None
     loyalty_wait: int | None = 0
-    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
-    #: of its face that share the walker's turns, itself among them (CR 606.3:
-    #: one loyalty ability of a permanent a turn; the owner's decision 113:
-    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
-    #: link.
-    loyalty_sharers: int = 1
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
     x: int = 0
     attacked: bool = False
     sacrifices: int = 0
@@ -300,6 +299,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
         out.append(
             replace(
                 base,
+                option=option_of(tree, unit, node=node),
                 side=side,
                 one_player=one_player,
                 event_player=event_player,

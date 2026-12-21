@@ -57,6 +57,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import _narrowing, ability_key, host_side
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
@@ -711,6 +712,10 @@ class CostLink:
     lasts: str = "static"
     delivery: str = ""
     repeatable: bool = False
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
     #: The card's own discount as ``commander_cost.discount_from_node`` prices it
     #: (``count:<types>`` / ``sum:<property>``), else its status: ``unmodelled
     #: (…)`` says only that ``commander_cost`` does not price this discount
@@ -1198,6 +1203,7 @@ def _tree_links(tree: ConceptTree) -> tuple[CostLink, ...]:
                 link,
                 ability=key,
                 unit=f"{tree.name}|{index}",
+                option=option_of(tree, unit),
                 symmetric=link.whose == "each",
                 names_a_card=names,
                 on_a_player=on_player,

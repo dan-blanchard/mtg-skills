@@ -377,7 +377,6 @@ def uses(
         mana=max(0, (link.mana_in or 0) - link.x) if activated else None,
         loyalty=link.loyalty if link.delivery == "loyalty" else None,
         loyalty_wait=link.loyalty_wait,
-        loyalty_sharers=link.loyalty_sharers,
         x=link.x if activated else 0,
         attacked=link.attacked,
         rate=rate,
@@ -1217,6 +1216,15 @@ def land_losses(card: dict, board: Board, *, cast_on: float | None = None) -> fl
             count * _lasting(turn, board, wait, "land") for turn, count in profile
         )
     return total
+
+
+def card_use_turns(
+    link: ManaLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """When the mana number uses ``link`` over a game, ``(own turn, uses)`` per seen
+    copy (:func:`uses`), on the link's own reading: before the count-once ceiling, the
+    wait a summoning-sick use takes and the chances of a use."""
+    return uses(link, printed_value(card), board, stays_as(card))
 
 
 def link_mana(

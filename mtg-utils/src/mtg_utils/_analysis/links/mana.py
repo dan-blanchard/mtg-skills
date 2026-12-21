@@ -39,6 +39,7 @@ from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
 from mtg_utils._analysis.links.boosts import _condition, _condition_reads
+from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
     ability_blockers,
     ability_key,
@@ -838,12 +839,10 @@ class ManaLink:
     #: can be activated only in a turn its card attacked.
     loyalty: int | None = None
     loyalty_wait: int | None = 0
-    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
-    #: of its face that share the walker's turns, itself among them (CR 606.3:
-    #: one loyalty ability of a permanent a turn; the owner's decision 113:
-    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
-    #: link.
-    loyalty_sharers: int = 1
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
     x: int = 0
     attacked: bool = False
     #: The creatures of yours its activation cost sacrifices each use
@@ -2830,7 +2829,6 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit, gate: str) -> dict[str, ob
         facts.update(
             loyalty=paid.loyalty,
             loyalty_wait=paid.loyalty_wait,
-            loyalty_sharers=paid.loyalty_sharers,
             x=paid.x,
             attacked=paid.attacked,
             sacrifices=creatures_sacrificed(cost),
@@ -3333,6 +3331,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ManaLink, ...]:
                     link,
                     **derived,
                     ability=ability_key(tree, place[id(unit)], unit),
+                    option=option_of(tree, unit, node=built.node),
                     # a keyword a static hands the card itself waits as its
                     # own attack trigger does (:func:`_granted_keyword_links`)
                     sick=sick or link.sick,

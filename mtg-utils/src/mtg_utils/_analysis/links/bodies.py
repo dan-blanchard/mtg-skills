@@ -14,8 +14,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
-from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.card_reads import card_read, of_part
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.countering import EFFECT_READS as COUNTER_EFFECTS
 from mtg_utils._analysis.links.deaths import (
     EFFECT_ROUTES,
@@ -83,12 +84,10 @@ class BodyLink:
     #: one waits, its X shards, a boast's attack.
     loyalty: int | None = None
     loyalty_wait: int | None = 0
-    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
-    #: of its face that share the walker's turns, itself among them (CR 606.3:
-    #: one loyalty ability of a permanent a turn; the owner's decision 113:
-    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
-    #: link.
-    loyalty_sharers: int = 1
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
     x: int = 0
     attacked: bool = False
     #: For a trigger, the step it waits for, whose turns that step is on, and
@@ -502,6 +501,7 @@ def body_links(tree: ConceptTree) -> tuple[BodyLink, ...]:
                     chapter=cast("int", event.get("chapter", 0)),
                     count_asks=count_asks,
                     read_ahead="ReadAhead" in tree.card_keywords,
+                    option=option_of(tree, unit, node=node),
                     **facts,
                 )
             )
@@ -594,6 +594,10 @@ class MadeBodyLink:
     cast_elsewhere: bool = False
     opponent_decides: bool = False
     branch: tuple[Branch, ...] = ()
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
 
 
 def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
@@ -602,12 +606,15 @@ def card_made_body_links(card: dict) -> tuple[MadeBodyLink, ...]:
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
     x_spell = "{X}" in str(card.get("mana_cost") or "")
-    return tuple(
-        link
-        for tree in trees_for(dict(card))
-        for link in made_body_links(
-            tree, back_face=turned and tree.name != front, x_spell=x_spell
-        )
+    return of_part(
+        card,
+        tuple(
+            link
+            for tree in trees_for(dict(card))
+            for link in made_body_links(
+                tree, back_face=turned and tree.name != front, x_spell=x_spell
+            )
+        ),
     )
 
 
@@ -677,6 +684,7 @@ def made_body_links(
                 MadeBodyLink(
                     card=tree.name,
                     unit=f"{tree.name}|{index}",
+                    option=option_of(tree, unit, node=node),
                     kind=kind,
                     count=count,
                     counters=counters,

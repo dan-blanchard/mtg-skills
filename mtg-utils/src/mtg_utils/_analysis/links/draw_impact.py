@@ -574,7 +574,6 @@ def uses(
         mana=max(0, link.mana_in - link.x) if activated else None,
         loyalty=link.loyalty if link.delivery == "loyalty" else None,
         loyalty_wait=link.loyalty_wait,
-        loyalty_sharers=link.loyalty_sharers,
         x=link.x if activated else 0,
         attacked=link.attacked,
         rate=rate,
@@ -761,6 +760,20 @@ def _over_a_game(
     for turn, count in _use_profile(link, card, board, note=note):
         total += link_cards(link, turn, deck=deck, note=note).times(count)
     return total.times(_delivered(link, board, note=note))
+
+
+def card_use_turns(
+    link: DrawLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """When the number uses ``link`` over a game, ``(own turn, uses)`` per seen copy, on
+    the reading the count-once ceiling takes (:func:`_ceilinged`), before the wait a
+    summoning-sick use takes (``impact.wait_routes``)."""
+    read = count_once_ceiling(
+        link,
+        _at_its_rate(link, board, stays_as(card)),
+        lambda one: _uses_over_a_game(one, card, board),
+    )
+    return _use_profile(read, card, board)
 
 
 def _at_its_rate(link: DrawLink, board: Board, stays: Stays) -> DrawLink | None:

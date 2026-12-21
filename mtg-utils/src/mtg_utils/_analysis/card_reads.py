@@ -73,6 +73,33 @@ def attach_card_read_sidecar(bulk_path: Path | None) -> bool:
     return CARD_READS.attach(bulk_path)
 
 
+#: The key of a card record read for one part of its text (:func:`part_of`).
+PART = "_part_read"
+
+
+def part_of(card: dict, option: object) -> dict:
+    """``card`` read for one part of its text: every read that gives the card's links
+    gives those of ``option`` alone (a link's own ``option``,
+    ``links.choices.Option``), or with ``None`` those of no option (what happens
+    whatever is chosen), so a number that takes the card reads that part by its own
+    rules. The links are the whole card's, built once: none of their facts changes.
+    A read that gives no tuple (a body's facts) gives the whole card's."""
+    return {**card, PART: option}
+
+
+def whole(card: dict) -> dict:
+    """The card a part was read from (:func:`part_of`), or ``card`` itself."""
+    return {k: v for k, v in card.items() if k != PART} if PART in card else card
+
+
+def of_part[T](card: dict, items: tuple[T, ...]) -> tuple[T, ...]:
+    """``items`` (a card's links) that ``card``'s part holds: all of them for a whole
+    card."""
+    if PART not in card:
+        return items
+    return tuple(i for i in items if getattr(i, "option", None) == card[PART])
+
+
 def card_read[F: Callable[[Any], object]](
     namespace: str, *, sidecar: WriteBackSidecar = CARD_READS
 ) -> Callable[[F], F]:
@@ -86,8 +113,7 @@ def card_read[F: Callable[[Any], object]](
     def wrap(read: F) -> F:
         memo = sidecar.memo(namespace)
 
-        @functools.wraps(read)
-        def cached(card: dict) -> object:
+        def held_whole(card: dict) -> object:
             oid = card.get("oracle_id") or ""
             if not oid:
                 return read(card)
@@ -106,6 +132,13 @@ def card_read[F: Callable[[Any], object]](
             if has_phase_records(oid):
                 memo.record(oid, value)
             return value
+
+        @functools.wraps(read)
+        def cached(card: dict) -> object:
+            if PART not in card:
+                return held_whole(card)
+            value = held_whole(whole(card))
+            return of_part(card, value) if isinstance(value, tuple) else value
 
         return cast("F", cached)
 

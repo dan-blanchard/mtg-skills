@@ -723,6 +723,10 @@ class ConceptTree:
     # reason ``card_enchant_filter`` is: the condition-population walk reads
     # them as it reads a unit's conditions.
     card_modal_conditions: tuple[object, ...] = ()
+    # How many modes one cast of a modal spell takes for its own cost alone
+    # (:func:`modal_choices`), None for a spell that is no modal one (or whose
+    # mode is chosen at random).
+    card_modal_choices: int | None = None
     # The condition of each card-root ``casting_restrictions`` entry that lets
     # you cast the card only while it holds (``RequiresCondition``, CR 601.3: a
     # player can begin to cast a spell only if no rule or effect prohibits it):
@@ -1841,6 +1845,38 @@ def _dropped_keyword_costs(
     return rows, curve
 
 
+def modal_choices(modal: object) -> int | None:
+    """How many of its modes one use of a modal spell or ability takes (``modal``:
+    phase's, a card root's or an ability's; CR 700.2a), for its own cost alone:
+    ``max_choices``, which phase writes as the count that needs nothing more where a
+    kicker or a condition raises it (its ``ConditionalMaxChoices`` holds the raised
+    one: "If this spell was kicked, choose any number instead"); the fewest it may
+    take where each mode, or a mode more, asks a cost of its own (spree CR 702.172a,
+    entwine CR 702.42a) or the count is read off the board; one where a mode may
+    repeat (CR 700.2d), whose link reads it as often as a use may choose it
+    (``ConceptTree.card_mode_times``). 0 where another player chooses (CR 700.2e);
+    ``None`` for no modal, and for a mode chosen at random, which is chance."""
+    if not isinstance(modal, TypedMirrorNode):
+        return None
+    if tag_of(getattr(modal, "selection", None)) == "Random":
+        return None
+    if tag_of(getattr(modal, "chooser", None)) not in (None, "Controller"):
+        return 0
+    if getattr(modal, "allow_repeat_modes", None) is True:
+        return 1
+    fewest, most = (
+        count if isinstance(count := getattr(modal, name, None), int) else 1
+        for name in ("min_choices", "max_choices")
+    )
+    if any(
+        getattr(modal, name, None) not in (MISSING, None, [])
+        for name in ("mode_costs", "entwine_cost", "dynamic_max_choices")
+    ):
+        most = max(1, fewest)
+    printed = getattr(modal, "mode_count", None)
+    return min(most, printed) if isinstance(printed, int) else most
+
+
 def trigger_def_unit(trig: TypedMirrorNode, index: int = -1) -> AbilityUnit:
     """The :class:`AbilityUnit` of one trigger definition: a card's own
     ``triggers`` entry, or a trigger it grants or puts on an emblem
@@ -2273,6 +2309,7 @@ def build_concept_tree(
         card_modal_mode_costs=card_modal_mode_costs,
         card_enchant_filter=card_enchant_filter,
         card_modal_conditions=tuple(card_modal_conditions),
+        card_modal_choices=modal_choices(card_modal),
         card_cast_conditions=tuple(card_cast_conditions),
         card_alt_cost_conditions=card_alt_cost_conditions,
         card_flash_options=card_flash_options,

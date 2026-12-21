@@ -77,6 +77,7 @@ import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
@@ -686,7 +687,9 @@ def link_ability_boost(
     rule where the M-T2 rows rate no use (:func:`use_rule`: decision 79) and its
     thin rate cell read as its kind's own (:data:`THIN_ROW`), both QUICK PASS;
     ``lifted`` reads the unit with its condition lifted."""
-    word = ability_word(link, card, lifted=lifted)
+    # a mode read for its own option keeps the word its ability has on the whole
+    # card: the run rated no modal ability
+    word = ability_word(link, whole(card), lifted=lifted)
     if word and word != THIN:
         got = (
             None

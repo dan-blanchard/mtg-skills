@@ -144,15 +144,12 @@ def test_a_minus_loyalty_ability_is_used_once():
     assert _theirs("Elspeth Tirel") < _theirs("Wrath of God")
 
 
-def test_a_plus_loyalty_ability_is_used_on_its_share_of_the_turns():
-    """Chandra, Pyromaster's +1 pings a creature on half your turns: its 0 takes
-    the other half (CR 606.3, one loyalty ability of a permanent a turn; the
-    owner's decision 113: shared equally)."""
+def test_a_plus_loyalty_ability_is_used_each_turn():
+    """Chandra, Pyromaster's +1 pings a creature on each of your turns."""
     pyromaster = test_card("Chandra, Pyromaster")
     (ping,) = counted_links(pyromaster)
     assert ping.loyalty == 1
-    assert ping.loyalty_sharers == 2
-    assert uses(ping, 4, COMMANDER) == turns_out(4, COMMANDER) / 2
+    assert uses(ping, 4, COMMANDER) == turns_out(4, COMMANDER)
 
 
 def test_a_minus_x_loyalty_ability_is_a_minus():

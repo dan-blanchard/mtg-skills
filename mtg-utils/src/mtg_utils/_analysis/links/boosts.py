@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     _narrowing,
@@ -49,7 +50,6 @@ from mtg_utils._analysis.links.deaths import (
     card_blockers,
     delivery_blockers,
     host_side,
-    loyalty_sharers,
     removes_own_counters,
     unit_delivery,
     unit_use_facts,
@@ -473,12 +473,10 @@ class BoostLink:
     graveyard: bool = False
     loyalty: int | None = None
     loyalty_wait: int | None = 0
-    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
-    #: of its face that share the walker's turns, itself among them (CR 606.3:
-    #: one loyalty ability of a permanent a turn; the owner's decision 113:
-    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
-    #: link.
-    loyalty_sharers: int = 1
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
     x: int = 0
     attacked: bool = False
     sacrifices: int = 0
@@ -1214,6 +1212,7 @@ def _generic_links(
                 conditional=_conditional(unit, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
+                option=option_of(tree, unit, node=node),
                 **whom,
             )
         )
@@ -1366,6 +1365,7 @@ def _unit_links(
         return out, gone
     for c in unit.effects:
         tag = tag_of(c.node) or ""
+        base = replace(base, option=option_of(tree, unit, node=c.node))
         if c.concept == "place_counter":
             if c.recovered_by:
                 out.append(_parked_link(base, c))
@@ -1504,7 +1504,7 @@ _ONCE_A_TURN = "OnlyOnceEachTurn"
 def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     """The unit's own facts every link it delivers carries
     (:attr:`BoostLink.sorcery_speed`, ``other_cost``, ``loyalty_ability``,
-    ``loyalty_sharers``, ``gates``)."""
+    ``gates``)."""
     activated = unit.origin == "ability" and unit.kind == "Activated"
     tags = {tag_of(leaf) for c in unit.costs for leaf in iter_cost_leaves(c.node)}
     return {
@@ -1516,7 +1516,6 @@ def _unit_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         ),
         "other_cost": bool(tags - _PAID_COSTS),
         "loyalty_ability": _LOYALTY_COST in tags,
-        "loyalty_sharers": loyalty_sharers(tree, unit),
         "gates": trigger_gates(unit.node) if unit.origin == "trigger" else (),
         "watch_narrowed": _watch_narrowed(unit) if unit.origin == "trigger" else (),
         "watch_subtype": unit.origin == "trigger"

@@ -31,6 +31,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
+from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import spreads
 from mtg_utils._analysis.links.bodies import (
@@ -3665,7 +3666,6 @@ def use_turns(
     mana: int | None = None,
     loyalty: int | None = None,
     loyalty_wait: int | None = 0,
-    loyalty_sharers: int = 1,
     x: int = 0,
     attacked: bool = False,
     rate: float | None = None,
@@ -3697,11 +3697,8 @@ def use_turns(
     earlier turn; stated, not measured: Dan's decision, 2026-11-29), and each X
     in its cost asks ``costs.X_COST_VALUE`` mana (stated, not measured: Dan's
     decision, 2026-11-29). A loyalty ability (CR 606.2) is used as CR 606.3
-    allows, one a turn: a plus or zero ability on its share of your turns the
-    walker is out (``loyalty_sharers``: the plus and zero abilities used
-    again and again share those turns equally, the owner's decision 113,
-    stated; ``deaths.loyalty_sharers``), a minus ability once, taking no
-    turn from them, as soon as the walker can pay it,
+    allows, one a turn: a plus or zero ability each of your turns the walker
+    is out, a minus ability once, as soon as the walker can pay it,
     ``loyalty_wait`` turns of its plus ability later (an ultimate costing more
     than the walker enters with; one no plus ability gets to is never used;
     stated: a minus ability used once a game, Dan's decision, 2026-11-29), in
@@ -3764,37 +3761,6 @@ def use_turns(
     the use waits out summoning sickness, CR 302.6), times the trigger's own
     rate in that turn."""
 
-    if repeatable and loyalty_sharers > 1:
-        # CR 606.3: one loyalty ability of a permanent a turn; the plus and zero
-        # abilities used again and again share the walker's turns equally (the
-        # owner's decision 113, stated), each family's reading of them alike
-        whole = use_turns(
-            delivery,
-            mana_value,
-            board,
-            repeatable=True,
-            mana=mana,
-            loyalty=loyalty,
-            loyalty_wait=loyalty_wait,
-            x=x,
-            attacked=attacked,
-            rate=rate,
-            stays=stays,
-            wait=wait,
-            spare=spare,
-            step=step,
-            landfall=landfall,
-            event=event,
-            use_kind=use_kind,
-            arrival_rate=arrival_rate,
-            arrival_share=arrival_share,
-            cap=cap,
-            own_tap=own_tap,
-            refill=refill,
-            exerted=exerted,
-            animation=animation,
-        )
-        return tuple((turn, used / loyalty_sharers) for turn, used in whole)
     cls = arrival_class(stays)
 
     def once(value: float) -> tuple[tuple[int, float], ...]:
@@ -3960,7 +3926,6 @@ def times(
     mana: int | None = None,
     loyalty: int | None = None,
     loyalty_wait: int | None = 0,
-    loyalty_sharers: int = 1,
     x: int = 0,
     attacked: bool = False,
     rate: float | None = None,
@@ -3984,7 +3949,6 @@ def times(
             mana=mana,
             loyalty=loyalty,
             loyalty_wait=loyalty_wait,
-            loyalty_sharers=loyalty_sharers,
             x=x,
             attacked=attacked,
             rate=rate,
@@ -4359,7 +4323,6 @@ def uses_by_turn(
         mana=link.mana,
         loyalty=link.loyalty,
         loyalty_wait=link.loyalty_wait,
-        loyalty_sharers=link.loyalty_sharers,
         x=link.x,
         attacked=link.attacked,
         rate=board.combat_rate(link.combat) if link.combat else None,
@@ -4780,7 +4743,6 @@ def _body_routes(card: dict, body: BodyLink, board: Board) -> list[tuple[float, 
             mana=read.mana,
             loyalty=read.loyalty,
             loyalty_wait=read.loyalty_wait,
-            loyalty_sharers=read.loyalty_sharers,
             x=read.x,
             stays=stays,
             attacked=read.attacked,
@@ -5202,7 +5164,9 @@ def card_link_impact(
     routes, one of which skips its summoning-sickness wait, reads each
     route's value at its weight (:func:`wait_routes`). ``yours_to_pick``:
     :func:`per_use`'s; ``leaves_once``: :func:`link_impact`'s. Kept per card
-    (:func:`card_value`)."""
+    (:func:`card_value`). Read for one option of a choice (``card_reads.part_of``) the
+    link is that option's (:func:`as_chosen`), its facts the whole card's."""
+    link, card = as_chosen(card, link), whole(card)
     return card_value(
         card,
         ("card_link_impact", link, board, side, yours_to_pick, leaves_once),
@@ -5235,8 +5199,9 @@ def card_value(card: dict, key: tuple, read: Callable[[], float]) -> float:
     ``oracle_id`` (as ``card_read`` assumes), and nothing set per deck. The
     memo lives as long as the tree: a card re-seeded with new trees reads
     afresh, and nothing is written to disk. A card with no ``oracle_id`` or no
-    trees is read live every time. :func:`bodies` is not kept: its own tests
-    replace its pieces and read the same card on the same board again."""
+    trees is read live every time.
+    :func:`bodies` is not kept: its own tests replace its pieces and read the same card
+    on the same board again."""
     if not card.get("oracle_id"):
         return read()
     trees = trees_for(dict(card))
@@ -5248,6 +5213,16 @@ def card_value(card: dict, key: tuple, read: Callable[[], float]) -> float:
     except KeyError:
         value = memo[key] = read()
         return value
+
+
+def as_chosen(card: dict, link: DeathLink) -> DeathLink:
+    """``link`` as ``card``'s read counts it: where the card is read for one option of a
+    choice (``card_reads.part_of``), that option is the one each use takes, so a modal
+    spell's sweep takes no share of casts (``Board.modal_sweep_share``: how often a cast
+    of a modal spell takes that mode, which the whole card's number reads)."""
+    if link.modal and card.get(PART) is not None:
+        return replace(link, every_mode_sweeps=True)
+    return link
 
 
 def _ceilinged(
@@ -5525,7 +5500,6 @@ def _placement_uses(placement: CounterPlacement, card: dict, board: Board) -> fl
         mana=placement.mana,
         loyalty=placement.loyalty,
         loyalty_wait=placement.loyalty_wait,
-        loyalty_sharers=placement.loyalty_sharers,
         x=placement.x,
         stays=stays_as(card),
         step=placement.step if placement.turns == "" else "",

@@ -79,8 +79,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, fields, replace
-from typing import Any
+from typing import Any, NamedTuple
 
+from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
@@ -160,7 +161,6 @@ CR_MARK = re.compile(r"^CR (702\.\d+[a-z]?)")
 #: A status's rank, worst highest (the owner's decision 25: a number's status is its
 #: worst input): the quick pass's reading (G258) ranks below stated.
 QUICK = ac.QUICK
-STATED = ac.STATED
 RANK = {QUICK: 4, "stated": 3, "carried": 2, "measured": 1}
 
 # ── the units: one string a figure (ADR-0073's amendment "the value readout") ──────
@@ -352,6 +352,19 @@ class Figure:
 Read = Callable[[dict, Board, Sequence[dict] | None], tuple[Figure, ...]]
 
 
+class UseTurn(NamedTuple):
+    """The uses of one link that fall on one of your turns (``Family.turns``)."""
+
+    #: your own turn
+    turn: float
+    #: the uses expected on it, per seen copy over a game
+    uses: float
+    #: what one use then takes, where the family's number reads it by turn (the removal
+    #: number's creatures: for one target, the chance one it can take is there);
+    #: ``None`` elsewhere
+    takes: float | None = None
+
+
 #: One part of a counted link's own figure (``Family.parts``): (part, unit, value).
 LinkPart = tuple[str, str, float]
 
@@ -402,6 +415,11 @@ class Family:
     #: ``parts``, read by plan value alone: ADR-0073's amendment "a plan part
     #: carries its side")
     parts: Callable[[dict, Any, str | None, Board], tuple[LinkPart, ...]] | None = None
+    #: when its number uses a counted link: (card, link, side, board) -> the uses by own
+    #: turn, the very read its value adds up; ``None``: the number holds none it can
+    #: hand over (a measured figure a cast, a stock, turns out). Read by
+    #: ``value_readout.option_readouts`` alone
+    turns: Callable[[dict, Any, str | None, Board], tuple[UseTurn, ...]] | None = None
 
 
 #: The word of a built link its family's number does not count.
@@ -904,6 +922,17 @@ def _leave_read(
     )
 
 
+def _machine_turns(
+    card: dict,
+    link: Any,  # noqa: ANN401 - a link the shared machinery reads by name
+    _side: str | None,
+    board: Board,
+) -> tuple[UseTurn, ...]:
+    """The uses of a link the shared machinery reads by its use facts' names (the life,
+    tap and mill links: ``life_impact.card_use_turns``)."""
+    return tuple(UseTurn(*use) for use in lim.card_use_turns(link, card, board))
+
+
 def _aimed(links: Sequence[DeathLink]) -> bool:
     """Whether every link a number counts on your own side is a target its
     controller picks (``DeathLink.targeted``)."""
@@ -1318,7 +1347,9 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     _READING.add(key)
     try:
         others = tuple(f for f in FAMILIES if f.name != EFFECT_EVENTS)
-        row = card_row(card, families=others)
+        # the whole card's units: a part of a card (``card_reads.part_of``) leaves its
+        # other units with no link, not unread
+        row = card_row(whole(card), families=others)
     finally:
         _READING.discard(key)
     unread = {f"{a.face}|{a.unit}" for a in ac.classify(row) if a.cls == ac.E}
@@ -1566,23 +1597,6 @@ def worst_status(statuses: Iterable[str]) -> str | None:
     return max(got, key=lambda s: RANK[s]) if got else None
 
 
-def shares_turns(link: object) -> bool:
-    """Whether a link is read on a share of its walker's turns
-    (``deaths.loyalty_sharers``: the owner's decision 113, stated): its family's
-    figures take the worse of their own status and stated."""
-    return int(getattr(link, "loyalty_sharers", 1)) > 1
-
-
-def family_shares_turns(fam: Family, card: dict) -> bool:
-    """Whether a link ``fam`` counts on ``card`` is read on a share of its
-    walker's turns (:func:`shares_turns`)."""
-    if fam.counted is None:
-        return False
-    return any(
-        shares_turns(link) for side in fam.sides for link in fam.counted(card, side)
-    )
-
-
 def figure_status(own: str | None, rows: Iterable[dict]) -> str:
     """A figure's status as the readout and the "can't be countered" kept parts read
     it: its own, else the worst input its family's sized links noted (``rows``: the
@@ -1624,6 +1638,9 @@ FAMILIES: tuple[Family, ...] = (
         role=lambda link: link.role,
         sides=("theirs", "yours"),
         read=_leave_read,
+        turns=lambda card, link, side, board: tuple(
+            UseTurn(*use) for use in nc.card_use_turns(card, link, board, _sided(side))
+        ),
         left=_leave_left,
     ),
     Family(
@@ -1638,6 +1655,9 @@ FAMILIES: tuple[Family, ...] = (
         status=lambda name, link, board: di.input_status(name, board, link),
         unit=_own_unit,
         read=_draw_read,
+        turns=lambda card, link, _side, board: tuple(
+            UseTurn(*use) for use in di.card_use_turns(link, card, board)
+        ),
     ),
     Family(
         "mana",
@@ -1650,6 +1670,9 @@ FAMILIES: tuple[Family, ...] = (
         why=lambda card, link, board: _mana_why(link, board, card),
         unit=lambda _link: "",  # no unit: placed by its ability key (``_mana_units``)
         read=_mana_read,
+        turns=lambda card, link, _side, board: tuple(
+            UseTurn(*use) for use in mi.card_use_turns(link, card, board)
+        ),
     ),
     Family(
         "body",
@@ -1678,6 +1701,7 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         role=lambda link: "cost" if link.surface in LIFE_COST_SURFACES else "effect",
         read=_life_read,
+        turns=_machine_turns,
     ),
     Family(
         "countering",
@@ -1801,6 +1825,7 @@ FAMILIES: tuple[Family, ...] = (
         why=ta.zero_word,
         unit=_own_unit,
         read=_tap_read,
+        turns=_machine_turns,
     ),
     Family(
         "made body",
@@ -1831,6 +1856,7 @@ FAMILIES: tuple[Family, ...] = (
         why=mm.zero_word,
         unit=_own_unit,
         read=_mill_read,
+        turns=_machine_turns,
     ),
     Family(
         "locks",
@@ -2091,8 +2117,11 @@ def _second_cast_read(
     again = im.cast_again(board, got.cost)
     out: list[Figure] = []
     reads = [(fam.label or fam.name, fam.read) for fam in FAMILIES if fam.read]
-    body = next(c for c in CARD_FAMILIES if c.read is _presence_read)
-    for label, read in (*reads, (body.label, _presence_read)):
+    if card.get(PART) is None:
+        # its body comes with the card, not with one option of a choice it prints
+        body = next(c for c in CARD_FAMILIES if c.read is _presence_read)
+        reads.append((body.label, _presence_read))
+    for label, read in reads:
         for fig in read(card, again, deck):
             if fig.value:
                 part = f"{head}: {label}: {fig.part}"
@@ -2327,8 +2356,6 @@ def link_rows(
                         row.update(state="unsized", why=own or "0")
                     if fam.status is not None and noted:
                         got_status = [fam.status(n, counted[i], board) for n in noted]
-                        if shares_turns(counted[i]):
-                            got_status.append(STATED)
                         row["input"] = max(
                             got_status, key=lambda s: RANK.get(s, 0), default=""
                         )

@@ -42,6 +42,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
     ability_blockers,
@@ -57,7 +58,6 @@ from mtg_utils._analysis.links.draws import (
     holder_whose,
     object_side,
     repeated_amount,
-    spell_modes,
     token_names,
 )
 from mtg_utils._analysis.links.outcomes import Branch, other_arm
@@ -645,12 +645,10 @@ class LifeLink:
     graveyard: bool = False
     loyalty: int | None = None
     loyalty_wait: int | None = 0
-    #: For a plus or zero loyalty ability, the plus and zero loyalty abilities
-    #: of its face that share the walker's turns, itself among them (CR 606.3:
-    #: one loyalty ability of a permanent a turn; the owner's decision 113:
-    #: shared equally, stated; ``deaths.loyalty_sharers``); 1 for every other
-    #: link.
-    loyalty_sharers: int = 1
+    #: The option of a choice it is (``choices.Option``: a mode, CR 700.2a; one of a
+    #: walker's loyalty abilities, CR 606.3), ``None`` for a part that happens
+    #: whatever is chosen: a mark, which no number reads.
+    option: Option | None = None
     x: int = 0
     attacked: bool = False
     sacrifices: int = 0
@@ -1397,6 +1395,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                     repeatable=repeatable,
                     ability=key,
                     unit=f"{tree.name}|{index}",
+                    option=option_of(tree, unit, mode=link.mode),
                     cast=unit.origin == "ability" and unit.kind == "Spell",
                     from_hand=link.from_hand or "|hand:" in key,
                     unpriced=tuple(dict.fromkeys(words)),

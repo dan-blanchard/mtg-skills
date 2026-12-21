@@ -79,6 +79,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, NamedTuple
 
+from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links.bodies import BodyLink, body_links
 from mtg_utils._analysis.links.deaths import (
@@ -510,7 +511,6 @@ def uses(
         mana=max(0, link.mana_in - link.x) if activated else None,
         loyalty=link.loyalty if link.delivery == "loyalty" else None,
         loyalty_wait=link.loyalty_wait,
-        loyalty_sharers=link.loyalty_sharers,
         x=link.x if activated else 0,
         attacked=link.attacked,
         rate=rate,
@@ -596,6 +596,15 @@ def reading(link: LifeLink, card: dict, board: Board) -> LifeLink:
     return count_once_ceiling(
         link, again, lambda one: _uses_over_a_game(one, card, board)
     )
+
+
+def card_use_turns(
+    link: LifeLink, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """When the number uses ``link`` over a game, ``(own turn, uses)`` per seen copy:
+    the uses its value adds up (:func:`uses` on the :func:`reading` the count-once
+    ceiling takes), for a reader of a card's options turn by turn."""
+    return uses(reading(link, card, board), printed_value(card), board, stays_as(card))
 
 
 def link_moved(
@@ -752,7 +761,7 @@ def _by_unit(
             if (
                 got.worth < 0
                 and all(_chosen_use(link) for _got, link in pairs)
-                and not _others_on(card, first.ability)
+                and not _others_on(whole(card), first.ability)
             ):
                 got = Life()
             if best is None or got.worth > best[0].worth:
