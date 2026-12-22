@@ -6,15 +6,17 @@ at the one condition value where a file answers it.
 
 On limited a KIND is COUNTED (ruling G471): ``data/kinds_held.json`` holds the share
 of own turns with at least one to four of it out, over all decks of the sets that
-play it, tokens in, never derived from a share (a deck holds a kind in clumps). An
-asking card that is itself of the kind reads the count without its own copies.
-Any creature of yours is the board's own counted spread (``Board.spread``).
+play it, tokens in, never derived from a share (a deck holds a kind in clumps). The
+asking card is one more card in such a deck, so every one the deck holds is
+"another". Any creature of yours is the board's own counted spread
+(``Board.spread``). Your LANDS (``data/turn_counts.json``) are counted the same way,
+carried off limited.
 
 Off limited no count was made: a creature kind is each of your creatures being one
-with its POOLED share (``data/boost_inputs.json``'s ``narrow`` cell, limited's 24
-sets as one, carried; never a home set's) over the board's own spread; a
-noncreature kind is ``data/noncreature_supply.json``'s share of turns with one, and
-two or more of it has no answer (that file's mean is not carried).
+with its share of THAT board's played creature cards (``data/kinds_played.json``;
+never limited's) over the board's own spread; a noncreature kind is as many of it
+as the board's decks play for each creature card, times the creatures out, as a
+Poisson count (stated).
 
 ``None`` where no file answers. A deck BUILT round the kind holds more: that is fit,
 not this."""
@@ -39,15 +41,21 @@ CREATURE = "Creature"
 #: How a kind's tokens are joined (``boost_inputs.json``'s ``names``).
 AND = " & "
 _SUBTYPE = "Subtype:"
-#: A noncreature kind -> its key in ``noncreature_supply.json`` (nontoken permanents).
-_PERMANENTS = {
-    "Type:Artifact": "art_incl_cre",
-    "Type:Enchantment": "ench",
-    "Type:Planeswalker": "pw",
-    "Subtype:Equipment": "equip",
-    "Subtype:Vehicle": "vehicle",
-    "Subtype:Aura": "aura",
-}
+#: The noncreature kinds both files hold.
+_PERMANENTS = frozenset(
+    {
+        "Type:Artifact",
+        "Type:Enchantment",
+        "Type:Planeswalker",
+        "Subtype:Equipment",
+        "Subtype:Vehicle",
+        "Subtype:Aura",
+    }
+)
+LANDS = "Type:Land"
+#: The event row of a kind of creature entering under your control
+#: (``turn_counts.json``'s ``enters``): this and the kind.
+ENTERS = "enters:"
 
 
 @functools.cache
@@ -55,6 +63,29 @@ def kinds_held() -> Mapping[str, Any]:
     """The pinned counts by kind (``data/kinds_held.json``)."""
     path = files("mtg_utils").joinpath("data/kinds_held.json")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def kinds_played() -> Mapping[str, Any]:
+    """The pinned composition of Brawl's and Commander's decks
+    (``data/kinds_played.json``)."""
+    path = files("mtg_utils").joinpath("data/kinds_played.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def turn_counts() -> Mapping[str, Any]:
+    """The pinned counts of your lands, your attackers, the kinds that enter and a
+    Mount's saddled attacks by own turn (``data/turn_counts.json``)."""
+    path = files("mtg_utils").joinpath("data/turn_counts.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def enters(row: str) -> Mapping[str, Any] | None:
+    """How often a round a creature of the kind an event row names enters under your
+    control (:data:`ENTERS`); ``None`` for any other row or a kind not counted."""
+    kind = row.removeprefix(ENTERS)
+    return turn_counts()["enters"].get(kind) if kind != row else None
 
 
 def _on[T](row: Mapping[str, T], turn: int) -> T | None:
@@ -67,10 +98,11 @@ def _is_creature_type(kind: str) -> bool:
     return name != kind and name in kinds_held()["creature_types"]
 
 
-def creature_share(kind: str, turn: int) -> float | None:
-    """The share of your creatures on own turn ``turn`` that are ``kind``, over
-    limited's sets as one; ``None`` where no file holds the kind. A turn too thin
-    to read is a share of 0 (G256)."""
+def creature_share(kind: str, turn: int, board: Board | None = None) -> float | None:
+    """The share of your creatures on own turn ``turn`` that are ``kind``: over
+    limited's sets as one, or of ``board``'s played creature cards where it is one
+    the kinds were not counted on; ``None`` where no file holds the kind. A turn
+    too thin to read is a share of 0 (G256)."""
     from mtg_utils._analysis.links.boost_impact import boost_inputs
 
     if kind == CREATURE:
@@ -80,21 +112,22 @@ def creature_share(kind: str, turn: int) -> float | None:
         if not _is_creature_type(kind):
             return None
         named = ("type", kind.removeprefix(_SUBTYPE))
+    if board is not None and not _counts(board):
+        return kinds_played()[board.name]["share"].get(kind, 0.0)
     group, name = named
     row = boost_inputs()["narrow"][group].get(name)
     cell = _on(row, turn) if row else None
     return cell["share"] if cell else 0.0
 
 
-def _counted(view: str, kind: str, least: int, turn: int, asker: str) -> float | None:
+def _counted(view: str, kind: str, least: int, turn: int) -> float | None:
     """The counted share of own turns with ``least`` or more of ``kind``
-    (``view``: ``held``, creatures; ``permanent``), without ``asker``'s own copies
-    where the file has that count; ``None`` past the largest number counted."""
+    (``view``: ``held``, creatures; ``permanent``); ``None`` past the largest number
+    counted."""
     data = kinds_held()
     if least > data["meta"]["most"]:
         return None
-    mine = data["without"].get(asker, {}).get(view, {})
-    cells = mine.get(kind) or data[view].get(kind)
+    cells = data[view].get(kind)
     row = _on(cells, turn) if cells else None
     return row[least - 1] if row else 0.0
 
@@ -107,12 +140,14 @@ def _tail(n: int, share: float, least: int) -> float:
     )
 
 
-def _supplied(key: str, turn: int) -> float:
-    """The share of your turns with a noncreature permanent of a kind, as limited
-    measured it (off limited: carried)."""
-    from mtg_utils._analysis.links.noncreature_impact import supply
-
-    return cast("Mapping", _on(supply()["supply"]["yours"]["end"], turn))["share"][key]
+def _supplied(kind: str, least: int, board: Board, turn: int) -> float:
+    """The chance of ``least`` or more of a noncreature ``kind`` on a board it was
+    not counted on: a Poisson count whose mean is the creatures out times the cards
+    of the kind its decks play for each creature card."""
+    each = kinds_played()[board.name]["permanent"].get(kind, 0.0)
+    mean = board.mean_on("yours", turn) * each
+    fewer = sum(mean**k / math.factorial(k) for k in range(least))
+    return 1.0 - math.exp(-mean) * fewer
 
 
 def _counts(board: Board) -> bool:
@@ -128,17 +163,16 @@ def creatures(
     *,
     out: bool,
     itself: bool,
-    asker: str = "",
 ) -> float | None:
     """:func:`chance` for a kind of CREATURE of yours alone ("target artifact
     creature" is never answered by the artifacts that are none)."""
-    share, needed = creature_share(kind, turn), least - itself
+    share, needed = creature_share(kind, turn, board), least - itself
     if share is None:
         return None
     if needed <= 0:
         return 1.0
     if kind != CREATURE and _counts(board):
-        return _counted("held", kind, needed, turn, asker)
+        return _counted("held", kind, needed, turn)
     return sum(
         q * _tail(n - out, share, needed)
         for n, q in board.spread("yours", turn, out=out)
@@ -153,22 +187,24 @@ def chance(
     *,
     out: bool,
     itself: bool,
-    asker: str = "",
 ) -> float | None:
     """The chance that you have ``least`` or more of ``kind`` at the end of own turn
     ``turn``. ``out``: the card asking is a creature that is out (one of your
     creatures is taken by it); ``itself``: it is one of the kind and counts (its
-    text does not say "another"), so it asks for one fewer; ``asker``: its name,
-    whose own copies the count leaves out. ``None`` where no file answers."""
-    if key := _PERMANENTS.get(kind):
+    text does not say "another"), so it asks for one fewer. ``None`` where no file
+    answers."""
+    if kind == LANDS:
+        row = cast("list[float]", _on(turn_counts()["lands"], turn))
+        return row[least - 1] if 0 < least <= len(row) else None
+    if kind in _PERMANENTS:
         needed = least - itself
         if needed <= 0:
             return 1.0
         if _counts(board):
-            return _counted("permanent", kind, needed, turn, asker)
-        return _supplied(key, turn) if needed == 1 else None
+            return _counted("permanent", kind, needed, turn)
+        return _supplied(kind, needed, board, turn)
     named = kind.removeprefix(CREATURE + AND)
     if named == kind and kind != CREATURE and not _is_creature_type(kind):
-        # "a land", "a red permanent": no share of your CREATURES answers it
+        # "a Gate", "a red permanent": no share of your CREATURES answers it
         return None
-    return creatures(named, least, board, turn, out=out, itself=itself, asker=asker)
+    return creatures(named, least, board, turn, out=out, itself=itself)

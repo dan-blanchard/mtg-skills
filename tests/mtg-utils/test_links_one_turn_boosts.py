@@ -97,7 +97,7 @@ def test_a_pump_no_row_reads_keeps_its_word(name, word):
         # second boosted creature
         ("Appa, Loyal Sky Bison", "B6.11", 0.406689, 0.281893),
         # nor is its "tap target creature"
-        ("Graviton, Fundamental Force", "B6.7", 0.292094, 0.229886),
+        ("Graviton, Fundamental Force", "B6.7", 0.089125, 0.081445),
         # +2/+2 and trample on up to two creatures: the second where there is one
         ("The Huntsman's Redemption", "B6.7", 1.891572, 1.107227),
     ],

@@ -183,7 +183,8 @@ Shared machinery (each the ONE place):
   `BoostLink.counts` / `count_per` (`boosts._counted`), row Q6.1
 - The chance that you have a kind (batch B8): `links/having.py` (`chance`, `creatures`, `creature_share`; inputs
   `data/kinds_held.json`, the counts on limited; `boost_inputs.json`'s `narrow`, `noncreature_supply.json` off it); asked by `BoostLink.asks`, read by
-  `boost_impact.holding` / `pick_reach` and `ability_boost_impact`; rows B8.1 and B8.2; `test_links_having.py`.
+  `boost_impact.holding` / `pick_reach` and `ability_boost_impact`; rows B8.1 to B8.4; off limited `data/kinds_played.json`;
+  lands, attackers, kinds entering and saddled attacks `data/turn_counts.json`; `test_links_having.py`.
 - The quick pass (batch Q1) `links/quick_pass.py`: `reread` (`grep -n "^def reread"`), `admits`,
   `lifted`, `quick`, `row`, `marked` (a row of another formula: batch Q2), the table
   `data/quick_pass.json` (rows, `out`); called from

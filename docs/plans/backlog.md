@@ -7613,13 +7613,15 @@ from Open)**
 - Repeating noncreature puts (Goblin Engineer) and the repeating every-graveyard ultimate (Liliana Vess) stay unsized in the arrivals number.
 - Enduring's "it's an enchantment": no read takes it yet (Enduring's link carries `with_effects=('Animate',)`), so an Enduring card's return is counted under creatures by the quick pass's Q4.2.
 - The arrivals link-reader slice (scored): phase's tree types the put card's land filter (`RevealedHasCardType`, `SearchLibrary` with a typed filter, `TrackedSetFiltered`), but the link reader `recursion_card_types` (`enters._types`) does not follow the put's revealed-type condition or a tracked set's filter, so the link carries no type. Extend that shared read (no correction-layer rows): it types the 15 land puts, Lurking Predators, Doors of Durin and Tezzeret, Master of the Bridge, and the graveyard puts (Tergrid's "permanent card", The Restoration of Eiganjo, Malakir Rebirth); Fragment Reality's put is its target's controller's (CR 110.2a; the link reads it as yours). Until then the quick pass's rows leave such a put with the word "the put card's type is not on the link (untyped in the text, or on a condition the link does not read)" (G292, G299).
-- **Whom a boost reaches and when it holds, the second half** (batch B8, 2026-12-22; `drafts/work-order-reach-and-when.md`, section 6): narrowed
-  EVENTS ("another creature with power 2 or less enters", a noncreature cast) at the counted event rate; "with a +1/+1 counter on it"; counted
-  boosts; lands and graveyards by number; N attackers (Champions from Beyond); a kind the card makes itself; lords on `kinds_held.json`'s counts;
-  the chance given the asking card is out; a Brawl / Commander count of kinds (their shares are limited's, carried).
 - The narrowed searches' reading at the narrowed share (decision 77; G291.6): a search or hand put narrowed by a subtype, a name, a shared quality or a chosen type stays unsized in Q4.1 and Q4.3; read it at the narrowed share, not 1.
 - The five links' from-zone is the hand though the card comes from the graveyard (Doctor Jane Foster, Aerith, Last Ancient, Back for Seconds, Karai, Future of the Foot, Zuko's Conviction; Court of Ardenvale the same shape): the link reader's fault, with the arrivals link-reader slice. The quick pass declines them with the word "the battlefield arm of a return to hand (an exclusive outcome)" (G302).
-
+- **Whom a boost reaches and when it holds, what is left of batch B8** (2026-12-22; `drafts/work-order-reach-and-when-2.md`, section 6): counted boosts
+  (0.89% of limited's play: a kind you control read from `kinds_held.json`'s counts first), a static on itself (0.20), seven cards in the graveyard (0.05),
+  N attackers (counted in `turn_counts.json`'s `attackers`, read by nothing yet: Champions from Beyond, Team Avatar), lords at their sets' share (G466 (2)),
+  a kind the card makes itself (Inside Source), Rooms unlocked, a counter that lands on a made body (Badgermole, Great Ugly-Looking Goblin, Emil). Bulwark
+  Ox's counter reads its attack trigger as if always saddled.
+  Next (batch B8c): a condition is read as average share x average worth, LOW for "N or more lands": Sylvan Advocate 0.842 where turn by turn gives 2.358; counted
+  boosts need the same walk by turn. The `enters` `Creature` row counts any id in the creature lists (read by nothing): filter it at the next rewrite.
 - **Quick pass Q2's left-outs** (2026-12-19; ADR-0070's amendment "the quick pass: one-turn boosts by rule").
   1. Gwaihir, Greatest of the Eagles' link is the created token's granted attack trigger, read on its end step: a misattribution in `boosts.py`.
   2. A loyalty ability's one-turn boost is unsized (`ability_boost_impact.LOYALTY_COST_UNREAD`, G297): `loyalty` / `loyalty_wait` are None or 0 on boost links. Put the loyalty cost on the link; then the plus and small minus abilities read the pooled thin cell and an ultimate stays out.

@@ -40,9 +40,9 @@ POINTS = {
     # Q2.3, a step's trigger, one use an own turn out: excludes the event rate, x 0.5
     ("Kamahl, Heart of Krosa", ab.STEP): (7.062737, 4.124157, 7.058859),
     # Q2.4, a cast trigger at Board.event_rate: excludes one use a turn, x 2
-    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (1.811027, 1.603483, 1.618648),
-    # Q2.4, another creature entering, at Board.event_rate
-    ("Ogre Battledriver", ab.EVENT_RULE): (0.440349, 0.396215, 0.405819),
+    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (1.058596, 0.920696, 0.929453),
+    # Q2.4, another creature entering, at its counted rate
+    ("Ogre Battledriver", ab.EVENT_RULE): (0.466702, 0.465973, 0.467892),
     # Q2.2, chapter III on turn a + 2: excludes it read on the arrival turn, 0.0574 /
     # 0.0307 / 0.0434
     ("History of Benalia", ab.CHAPTER): (0.074215, 0.044801, 0.062838),
@@ -294,7 +294,7 @@ def test_a_progress_toward_a_count_on_its_own_card_is_out():
         assert got.value == 0.0
         assert got.word == ab.CONDITIONAL
     near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), BOARDS["limited"])
-    assert _between(near.yours, 0.793663)
+    assert _between(near.yours, 0.877977)
     assert ab.EVENT_RULE in _rows_of(near.parts)
 
 

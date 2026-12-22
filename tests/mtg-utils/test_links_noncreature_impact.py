@@ -525,8 +525,6 @@ def test_nothing_reads_the_number():
     )
     assert readers == [
         "_analysis/links/families.py",
-        # the board's own count of a kind: its supply alone, never the number (batch B8)
-        "_analysis/links/having.py",
     ]
 
 

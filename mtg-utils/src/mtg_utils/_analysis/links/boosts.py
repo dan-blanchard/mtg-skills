@@ -1812,6 +1812,7 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     """How often a trigger's event happens (:attr:`BoostLink.event_row`,
     ``event_once``, ``event_narrowed``, ``event_after``), read from the typed
     trigger: the event it names, never wider or narrower where a row holds it."""
+    from mtg_utils._analysis.links import having
     from mtg_utils._analysis.links.cost_impact import kind_of, own_cast_rates_input
     from mtg_utils._analysis.links.waits import unit_cast_waits
 
@@ -1873,6 +1874,15 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         row = "leaves_any"
     elif row and _side_of(watched, group=True) != "yours":
         row = ""
+    kind = having.ENTERS + " & ".join(_watch_narrowed(unit))
+    if (
+        event == "enters"
+        and types in ((), ("Creature",))
+        and having.enters(kind)
+        and _side_of(watched, group=True) == "yours"
+    ):
+        # a kind of creature whose entering is counted: never a share assumed of it
+        row, narrowed = kind, False
     return {
         "event_row": row,
         "event_colours": colours,

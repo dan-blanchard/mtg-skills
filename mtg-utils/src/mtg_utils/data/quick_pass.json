@@ -1418,7 +1418,7 @@
    "status": "quick pass",
    "direction": "either",
    "decision": "decisions 74, 75, 77, 80, 81, 88; G291.6, G434, G456 (b), G459 (2); slice B8",
-   "why": "a boost under a condition that asks you to HAVE a kind ('as long as you control another Faerie', 'if you control an artifact', 'three or more creatures'): the link's own reading as if it held, on the share of its turns that you do (links/having.py: on limited the COUNTED share of own turns with that many of the kind out, any creature by the board's own counts; off limited the pooled share's formula and a noncreature kind's supply); never above the same boost without the condition",
+   "why": "a boost under a condition that asks you to HAVE a kind ('as long as you control another Faerie', 'if you control an artifact', 'three or more creatures'): the link's own reading as if it held, on the share of its turns that you do (a lands count so read is LOW until it is walked turn by turn; links/having.py: on limited the COUNTED share of own turns with that many of the kind out, any creature by the board's own counts; off limited the pooled share's formula and a noncreature kind's supply); never above the same boost without the condition",
    "example": "Barrow Naughty"
   },
   {
@@ -1487,6 +1487,38 @@
    "decision": "decisions 14, 74, 75, 88 and 156; G448, G474",
    "example": "Thousand Moons Infantry",
    "mark": "quick pass B5b.3: it untaps during each other player's untap step: vigilance's rent"
+  },
+  {
+   "id": "B8.3",
+   "word": "boost_impact.NARROWED_PICK",
+   "formula": "having",
+   "family": "boost",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the share is the number's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "decision": "decisions 32, 74, 75, 80, 81; G450, G459 (2), G466; slice B8, second half",
+   "why": "a Mount's attack trigger 'while saddled' (its one-turn boost, or its counter on a creature that saddled it): the plain attack trigger's reading on the counted share of Mounts' attacks made after their own saddle ability (data/turn_counts.json); the creatures tapped to saddle it are a cost it does not count (high)",
+   "example": "Venomsac Lagac"
+  },
+  {
+   "id": "B8.4",
+   "word": "boost_impact.NO_CELL",
+   "formula": "having",
+   "family": "boost",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the share is the number's own (links/having.py)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "decision": "decisions 32, 74, 75, 80, 81; G450, G459 (2), G466; slice B8, second half",
+   "why": "a keyword 'each creature you control with a +1/+1 counter on it' (or each modified one) has: the keyword on the creatures the card itself puts counters on, landing with the counter; other cards' counters, Auras and Equipment are unread (low), a creature that outlives the card keeps it (high)",
+   "example": "Ainok Bond-Kin"
   }
  ]
 }

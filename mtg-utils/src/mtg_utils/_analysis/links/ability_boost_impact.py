@@ -81,6 +81,7 @@ from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -97,6 +98,7 @@ from mtg_utils._analysis.links.boost_impact import (
 )
 from mtg_utils._analysis.links.boosts import (
     HASTE_WORD,
+    NO_ROW,
     PARKED_WORD,
     PROTECTION_WORD,
     PROWESS,
@@ -106,6 +108,7 @@ from mtg_utils._analysis.links.boosts import (
 )
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
+    arrival_profiles,
     printed_value,
     stays_as,
     sum_by_ability,
@@ -513,13 +516,27 @@ def _condition_word(
         and _CREATURE not in tr.face_types(card, link.card)
     ):
         return NONCREATURE
-    if link.watch_narrowed:
+    if link.watch_narrowed and not _watch_read(link):
         return bi.NARROWED_PICK
     if link.delivery in (_ACTIVATED, _LOYALTY) and _LAND in tr.face_types(
         card, link.card
     ):
         return LAND
     return ""
+
+
+def _watch_read(link: BoostLink) -> bool:
+    """Whether how often a narrowed event happens is counted or has the one rule of
+    every event (``boost_impact.event_uses``): a Mount's own "while saddled", a cast
+    or a creature entering whose row names it; a type no file counts is not."""
+    if link.delivery == _ATTACKS:
+        return link.watch_narrowed == bi.SADDLED
+    if use_rule(link) != EVENT_RULE:
+        return False
+    counted = having.enters(link.event_row) is not None
+    return counted or (
+        bool(link.event_row) and link.event_row != NO_ROW and not link.watch_subtype
+    )
 
 
 def _key(link: BoostLink, live: tuple[BoostLink, ...]) -> tuple[str, str]:
@@ -639,7 +656,7 @@ def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
     if rule == EVENT_RULE:
         if link.delivery in _OFF_BATTLEFIELD:
             return OFF_BATTLEFIELD_EVENT
-        if link.watch_subtype:
+        if link.watch_subtype and having.enters(link.event_row) is None:
             return qp.TYPE_MATCH
     return ""
 
@@ -832,6 +849,8 @@ def link_ability_boost(
         if not anyone.word:
             part = replace(part, value=min(part.value, anyone.value))
         part = qp.marked(part, qp.row(bi.PICK_ROW))
+    if link.watch_narrowed == bi.SADDLED:
+        part = bi.having_part(part, having.turn_counts()["saddled"], bi.SADDLED_ROW)
     if rule == FACE_UP:
         return qp.quick(part, qp.row(rule))
     if rule or word == THIN:
@@ -988,13 +1007,28 @@ def _by_rule(
             a * f[_OWN] * _turn_worth(unit, card, board, t, _ONCE) for t, a in turns
         )
     else:
-        s_own = 1.0 if rule == STEP else board.event_rate
+        each = {
+            u: (1.0, 0.0)
+            if rule == STEP
+            else bi.event_uses(link, board, u, stacks=_pt(unit))
+            for u, _w in turn_weights(printed_value(card), board, stays_as(card))
+        }
         if link.turns == _EACH:
             marks.append(EACH_STEP)
         turns = turn_weights(printed_value(card), board, stays_as(card))
+        # an event starts on the turn after the card arrives, as growth's counters
+        # do (only the opponent's turn counts on that one); a step keeps it
         value = sum(
-            w * f[_OWN] * s_own * _turn_worth(unit, card, board, u, _ONCE)
-            for u, w in turns
+            w
+            * (
+                f[_OWN] * (each[u][0] if u > came or rule == STEP else 0)
+                + f[_OPP] * each[u][1]
+            )
+            * _turn_worth(unit, card, board, u, _ONCE)
+            for came, out in arrival_profiles(
+                printed_value(card), board, stays_as(card)
+            )
+            for u, w in out
         )
     here = MEASURED if _measured(board) else CARRIED
     inputs: list[tuple[str, str]] = [
@@ -1005,7 +1039,9 @@ def _by_rule(
     if stacked:
         inputs.append((STACK_SHARE, STATED))
     if rule == EVENT_RULE:
-        inputs.append((EVENT_RATE, STATED))
+        inputs.append(
+            (bi.EVENT_COUNT, here) if link.event_row else (EVENT_RATE, STATED)
+        )
     if rule == PROWESS_RULE:
         inputs.append(
             (PROWESS_CASTS, ci.own_cast_rates_input()["meta"]["boards"][board.name])

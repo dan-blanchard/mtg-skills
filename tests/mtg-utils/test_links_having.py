@@ -3,8 +3,10 @@ you to have it, and a boost on one creature of it. The hand figures:
 ``~/mtg/tuner-work/cause-graph/impact/reach-and-when/hand3.py``."""
 
 import hashlib
+import math
 from dataclasses import replace
 from importlib.resources import files
+from unittest import mock
 
 import pytest
 
@@ -17,7 +19,7 @@ from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 
 KINDS = files("mtg_utils").joinpath("data/kinds_held.json")
-KINDS_SHA256 = "1ac9138abed5ddfa372f33736a47596768728968c31bee7c9bc1bfda5c1346ac"
+KINDS_SHA256 = "82ef013a50b302879573ba51054716528ee9d5d90a217065d2c7cd0d7f8873fc"
 
 
 def _asking(name):
@@ -50,7 +52,7 @@ def test_what_a_condition_asks_you_to_have(name, asks):
     ("name", "board", "want"),
     [
         ("Drover of the Mighty", LIMITED, 0.5262),
-        ("Drover of the Mighty", BRAWL, 0.0546),
+        ("Drover of the Mighty", BRAWL, 0.1244),
         # a Human asking for four Humans is one of them: three others
         ("Greymond, Avacyn's Stalwart", LIMITED, 0.2147),
         ("Wingrattle Scarecrow", LIMITED, 0.3697),
@@ -58,11 +60,11 @@ def test_what_a_condition_asks_you_to_have(name, asks):
         ("Jetmir, Nexus of Revels", BRAWL, 2.6186),
         ("Gaelicat", LIMITED, 0.9684),
         ("Gravblade Heavy", LIMITED, 2.9899),
-        ("Gravblade Heavy", BRAWL, 1.4905),
-        # "another": its own copies are no answer
-        ("Barrow Naughty", LIMITED, 0.0885),
-        ("Barrow Naughty", BRAWL, 0.01834),
-        ("Dáin's Company", LIMITED, 0.1075),
+        ("Gravblade Heavy", BRAWL, 2.685),
+        # "another": any other Faerie the average deck holds
+        ("Barrow Naughty", LIMITED, 0.104),
+        ("Barrow Naughty", BRAWL, 0.01958),
+        ("Dáin's Company", LIMITED, 0.1085),
     ],
 )
 def test_a_boost_while_you_have_a_kind(name, board, want):
@@ -99,25 +101,104 @@ def test_on_limited_a_kind_is_counted():
         assert got == pytest.approx(want, abs=1e-4), (kind, least)
 
 
-def test_the_asking_cards_own_copies_are_left_out():
-    """A second Barrow Naughty is no "another Faerie" of the average deck."""
-    everyone, mine = (
-        having.chance(
-            "Subtype:Faerie", 1, LIMITED, 5, out=True, itself=False, asker=name
-        )
-        for name in ("", "Barrow Naughty")
+def test_another_of_its_kind_is_any_other_the_average_deck_holds():
+    """No cell by a card's name: a second Barrow Naughty is "another Faerie"."""
+    card, link = _asking("Barrow Naughty")
+    held = having.kinds_held()["held"]["Subtype:Faerie"]
+    turns = bi._count_weights(qp.lifted(link), card, LIMITED)
+    want = sum(w * held[str(min(t, 12))][0] for t, w in turns if t > 1)
+    share = bi.holding(link, card, LIMITED)
+    assert share == pytest.approx(want / sum(w for _t, w in turns), rel=0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "digest"),
+    [
+        (
+            "kinds_played.json",
+            "618ce58109e08a78c560a0938dc7454952449404dfe634a71bf9fd39aa1562ae",
+        ),
+        (
+            "turn_counts.json",
+            "dabfc045b3aa73253758c0909daf9881f4a45ca3292f6cd923f7b2fbce968b21",
+        ),
+    ],
+)
+def test_the_second_halfs_files_are_the_scripts(name, digest):
+    path = files("mtg_utils").joinpath("data/" + name)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+def test_off_limited_the_boards_own_composition_is_read():
+    """Never limited's share: a Human is 23.9% of Brawl's played creature cards, a
+    Detective about 1%; artifacts are a count beside the creatures out."""
+    assert having.creature_share("Subtype:Human", 5, BRAWL) == pytest.approx(
+        0.2391, abs=1e-4
     )
-    assert (everyone, mine) == pytest.approx((0.1003, 0.0835), abs=1e-4)
+    assert having.creature_share("Subtype:Detective", 5, BRAWL) < 0.015
+    mean = BRAWL.mean_on("yours", 5) * 0.4172
+    one, two = (
+        having.chance("Type:Artifact", n, BRAWL, 5, out=True, itself=False)
+        for n in (1, 2)
+    )
+    assert one == pytest.approx(1 - math.exp(-mean), abs=1e-4)
+    assert two == pytest.approx(1 - math.exp(-mean) * (1 + mean), abs=1e-4)
 
 
-def test_off_limited_the_pooled_share_is_read():
-    """No count off limited, and never a home set's share: a Dwarf is 1.4% of the
-    24 sets' creatures, and two artifacts have no answer."""
-    assert having.creature_share("Subtype:Dwarf", 5) == pytest.approx(0.0137, abs=1e-4)
-    assert having.creature_share("Subtype:Detective", 5) < 0.05
-    for least, answered in ((1, True), (2, False)):
-        got = having.chance("Type:Artifact", least, BRAWL, 5, out=True, itself=False)
-        assert (got is not None) == answered, least
+def test_your_lands_are_counted():
+    """Six lands on own turn 5: 4.1% of turns; thirteen were never counted."""
+    for least, want in ((5, 0.6944), (6, 0.0406), (7, 0.0079), (13, None)):
+        got = having.chance("Type:Land", least, LIMITED, 5, out=True, itself=False)
+        assert got == (want and pytest.approx(want, abs=1e-4)), least
+
+
+def _turn_link(name):
+    card = testkit.test_card(name)
+    return card, next(lk for lk in bo.card_boost_links(card) if lk.held == "turn")
+
+
+def test_a_saddled_attack_is_the_counted_share_of_attacks():
+    """Mounts attack saddled on 60.8% of their attacks."""
+    card, link = _turn_link("Rambling Possum")
+    got = ab.link_ability_boost(link, card, LIMITED)
+    plain = ab.link_ability_boost(replace(link, watch_narrowed=()), card, LIMITED)
+    assert got.value == pytest.approx(0.608 * plain.value, rel=1e-6)
+    assert got.value == pytest.approx(0.521, abs=0.005)
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        ("Marketwatch Phantom", 0.1941, 0.1683),
+        ("Neighborhood Guardian", 0.4529, 0.4217),
+    ],
+)
+def test_a_kind_that_enters_is_counted(name, limited, brawl):
+    """Creatures with power 2 or less entering: 0.52 a turn of yours, never 0.7 of
+    every creature's, nor the flat half a turn."""
+    card, link = _turn_link(name)
+    assert link.event_row == "enters:Power:LE:2"
+    for board, want in ((LIMITED, limited), (BRAWL, brawl)):
+        got = ab.link_ability_boost(link, card, board)
+        assert got.value == pytest.approx(want, rel=0.01)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "want"),
+    [
+        ("Abzan Falconer", LIMITED, 0.9616),
+        ("Abzan Falconer", BRAWL, 0.8958),
+        ("Zegana, Utopian Speaker", LIMITED, 0.8837),
+        # an earthbent land's counters are another family's
+        ("Badgermole", LIMITED, 0.0),
+    ],
+)
+def test_a_keyword_your_countered_creatures_have(name, board, want):
+    """The keyword lands with each counter the card itself places: on its own body
+    once (0.518 landings, 2.04 points a landing on turn 4 for flying)."""
+    card = testkit.test_card(name)
+    link = next(lk for lk in bo.card_boost_links(card) if lk.held == "static")
+    assert bi.link_boosted(link, card, board).value == pytest.approx(want, rel=0.01)
 
 
 def test_past_the_largest_count_there_is_no_answer():
@@ -127,9 +208,10 @@ def test_past_the_largest_count_there_is_no_answer():
     assert bi.holding(link, card, LIMITED) is None
 
 
+# invariant: a kind no file holds has no chance, on the base too
 def test_a_kind_no_file_answers_has_no_chance():
-    """Lands are no land creatures, and a Gate or a Desert is counted by no file."""
-    for kind in ("Type:Land", "Subtype:Gate", "HasColor:Red"):
+    """A Gate or a Desert is counted by no file."""
+    for kind in ("Subtype:Gate", "HasColor:Red"):
         got = having.chance(kind, 1, LIMITED, 5, out=True, itself=False)
         assert got is None, kind
     card, link = _asking("Gatebreaker Ram")
@@ -185,3 +267,34 @@ def test_a_pick_waiting_on_a_type_stays_unsized():
         bi.link_boosted(lk, card, LIMITED).word for lk in bo.card_boost_links(card)
     ]
     assert bi.NARROWED_PICK in words
+
+
+def test_a_first_landing_is_never_more_than_the_counters_events():
+    """A counter its own body gets again and again brings the keyword once."""
+    card = testkit.test_card("Abzan Falconer")
+    own = next(lk for lk in bo.card_boost_links(card) if lk.held == "counter")
+    landed = sum(q for _t, q in bi._first_landings(own, card, LIMITED))
+    assert 0 < landed < bi.link_boosted(own, card, LIMITED).events
+
+
+def test_the_opponents_counters_bring_no_keyword():
+    """A counter placed on their creature gives yours nothing."""
+    card = testkit.test_card("Abzan Falconer")
+    own, static = bo.card_boost_links(card)
+    theirs = replace(own, side="theirs")
+    with mock.patch.object(bi, "card_boost_links", return_value=(theirs, static)):
+        assert bi._on_countered(static, card, LIMITED) is None
+
+
+def test_an_event_boost_starts_after_the_card_arrives():
+    """Ogre Battledriver: its boost waits on another creature entering."""
+    card, link = _turn_link("Ogre Battledriver")
+    for board, want in ((LIMITED, 0.467), (BRAWL, 0.466)):
+        got = ab.link_ability_boost(link, card, board)
+        assert got.value == pytest.approx(want, abs=0.002)
+
+
+def test_a_lands_condition_is_marked_low():
+    card = testkit.test_card("Sylvan Advocate")
+    link = next(lk for lk in bo.card_boost_links(card) if lk.asks)
+    assert bi.LANDS_LOW in bi.link_boosted(link, card, LIMITED).marks
