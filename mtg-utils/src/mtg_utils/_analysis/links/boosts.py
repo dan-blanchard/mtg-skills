@@ -42,7 +42,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links import having, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
@@ -430,6 +430,9 @@ class BoostLink:
     #: The effect tags (phase's) of the units holding the ability key, in order,
     #: once each: what else the ability does beside its boosts.
     unit_effects: tuple[str, ...] = ()
+    #: The ability asks energy (phase's ``PayEnergy``, CR 107.14): how often you have
+    #: it no file says.
+    pays_energy: bool = False
     #: How many of the tree's units hold the ability key: more than one for a
     #: modal spell's modes or a chained spell (phase writes them as several
     #: units under one key).
@@ -614,7 +617,6 @@ def _count_key(q: object) -> tuple[str, int]:
     boards carry (``mana._counts``), or a kind of permanent of yours or the creature
     cards in your graveyard (``having``); ``("", 0)`` for any other, a negative
     multiple among them (a shrink)."""
-    from mtg_utils._analysis.links import having
     from mtg_utils._analysis.links.mana import _counts
 
     times = 1
@@ -1237,10 +1239,30 @@ def _creature_first(token: str) -> tuple[bool, str]:
     return token != "Type:Creature", token
 
 
+#: A condition node that only says WHEN or INSTEAD OF WHAT the one inside it is
+#: asked, and the field that holds that one.
+_WRAPS = {"EventTime": "condition", "ConditionInstead": "inner"}
+_THIS_TURN = frozenset({"BattlefieldEntriesThisTurn", "LifeGainedThisTurn"})
+
+
+def _this_turn(qty: object, least: int | None) -> tuple[str, int, bool] | None:
+    """What a count of an event of yours this turn asks, where one is enough."""
+    if least != 1 or tag_of(getattr(qty, "player", None)) != "Controller":
+        return None
+    if tag_of(qty) == "LifeGainedThisTurn":
+        return (having.GAINED, 1, False)
+    held = _kind_held(getattr(qty, "filter", None), anyones=True)
+    return (having.ENTERS + held[0], 1, held[1]) if held else None
+
+
 def _asks(cond: object) -> tuple[str, int, bool] | None:
     """What a condition asks you to have on the battlefield (:attr:`BoostLink.asks`):
-    a presence, or a count of yours at least a printed number; ``None`` for any
-    other, one negated, joined to another, or of another player's."""
+    a presence, or a count of yours at least a printed number; that a kind entered
+    or you gained life this turn; what the link's target must be
+    (``having.TARGET``); ``None`` for any other, one negated, joined to another, or
+    of another player's."""
+    while (field_of := _WRAPS.get(tag_of(cond) or "")) is not None:
+        cond = getattr(cond, field_of, None)
     leaves = list(terms.condition_leaves(cond))
     if (
         len(leaves) != 1
@@ -1249,9 +1271,14 @@ def _asks(cond: object) -> tuple[str, int, bool] | None:
         return None
     leaf, least = cast("Any", leaves[0]), 1
     filt = getattr(leaf, "filter", None)
-    if tag_of(leaf) != "IsPresent":
+    if tag_of(leaf) == "TargetMatchesFilter":
+        held = _kind_held(filt, anyones=True)
+        return (having.TARGET + held[0], least, held[1]) if held else None
+    if tag_of(leaf) not in ("IsPresent", "ControlsType"):
         qty = getattr(getattr(leaf, "lhs", None), "qty", None)
         number = fixed_count(getattr(leaf, "rhs", None))
+        if tag_of(qty) in _THIS_TURN and getattr(leaf, "comparator", "") == "GE":
+            return _this_turn(qty, number)
         if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
             return None
         filt, least = getattr(qty, "filter", None), number or 0
@@ -1275,10 +1302,17 @@ def _mixed_words(filt: object) -> bool:
     )
 
 
-def _kind_held(filt: object) -> tuple[str, bool] | None:
+def _kind_held(filt: object, *, anyones: bool = False) -> tuple[str, bool] | None:
     """(the kind, whether it says "another") of a filter that names permanents of
-    yours on the battlefield; ``None`` for any other."""
-    if tag_of(filt) != "Typed" or filter_controller(filt) != "You":
+    yours on the battlefield ("a Goblin or Orc" the one kind ``Either``); ``None``
+    for any other. ``anyones``: whose is said beside the filter, not in it."""
+    if tag_of(filt) == "Or":
+        arms = [_kind_held(arm, anyones=anyones) for arm in cast("Any", filt).filters]
+        kinds = sorted({arm[0] for arm in arms if arm})
+        if None in arms or not all(k.startswith("Subtype:") for k in kinds):
+            return None
+        return (f"Either:{'|'.join(kinds)}", any(arm[1] for arm in arms if arm))
+    if tag_of(filt) != "Typed" or not (anyones or filter_controller(filt) == "You"):
         return None
     if set(filter_inzone_zones(filt)) - {"Battlefield"}:
         return None
@@ -1910,7 +1944,6 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
     """How often a trigger's event happens (:attr:`BoostLink.event_row`,
     ``event_once``, ``event_narrowed``, ``event_after``), read from the typed
     trigger: the event it names, never wider or narrower where a row holds it."""
-    from mtg_utils._analysis.links import having
     from mtg_utils._analysis.links.cost_impact import kind_of, own_cast_rates_input
     from mtg_utils._analysis.links.waits import unit_cast_waits
 
@@ -2107,6 +2140,7 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
         "untaps": "Untap" in tags and "Tap" not in tags,
         "sets_base": bool(tags & SETS_BASE),
         "loses_abilities": "RemoveAllAbilities" in tags,
+        "pays_energy": "PayEnergy" in tags,
     }
 
 

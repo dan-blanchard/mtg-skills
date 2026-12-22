@@ -878,6 +878,8 @@ def link_ability_boost(
     :data:`_ALONE_ROWS` (slice B6), each under its row; a unit that counts read at
     each ``level`` of its count, on that level's share of each turn (``when``:
     ``boost_impact.weighed``)."""
+    if word := bi.uncounted_ask(link, card):
+        return bi.Part(ABILITY, link.unit, link.ability, word=word)
     if level is None and (one := _one_count(link, whole(card))):
         read, sized = bi.by_level(
             one,
@@ -899,6 +901,21 @@ def link_ability_boost(
     if folded_keywords(link) == {bp.HASTE} and not _pt(link):
         given = bi.haste_part(link, card, board, ABILITY)
         return given or bi.Part(ABILITY, link.unit, link.ability, word=word)
+    met = link.delivery == _ATTACKS and link.narrowed == _ATTACKING
+    loose = None if met else bi.loose_pick(link, card, board)
+    if word == bi.NARROWED_PICK and loose is not None:
+        easy, on, row = loose
+        got = link_ability_boost(
+            easy,
+            card,
+            board,
+            lifted=lifted,
+            alone=alone,
+            level=level,
+            when=bi.both(when, on),
+        )
+        if got.value:
+            return qp.quick(got, qp.row(row))
     if word in _ALONE_ROWS and not alone:
         got = link_ability_boost(
             link, card, board, lifted=lifted, alone=True, level=level, when=when
@@ -913,6 +930,8 @@ def link_ability_boost(
             )
 
         read, there = lifted_on(None), bi.holding(link, card, board)
+        if there is not None and read.word == bi.NO_CROSSING:
+            return read
         if there is not None and read.value:
             return bi.on_its_turns(read, lifted_on(there))
     if word and word != THIN:
@@ -988,6 +1007,8 @@ def link_ability_boost(
         if not anyone.word:
             part = replace(part, value=min(part.value, anyone.value))
         part = qp.marked(part, qp.row(bi.PICK_ROW))
+    if bi.attackers_read(unit):
+        part = qp.marked(part, qp.row(bi.ATTACKERS_ROW))
     if link.watch_narrowed == bi.SADDLED:
         part = bi.having_part(part, having.turn_counts()["saddled"], bi.SADDLED_ROW)
     if unit.base_set:

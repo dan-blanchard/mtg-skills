@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import ability_boost_impact as ab
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import families
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
@@ -112,7 +113,7 @@ def test_an_abilitys_boost_by_hand(name, row, limited, brawl):
 @pytest.mark.parametrize(
     ("name", "rows"),
     [
-        ("Smelted Chargebug", {"B6.9"}),
+        ("Aerial Guide", {"B6.9"}),
         ("Ticket Booth // Tunnel of Hate", {"B6.8"}),
         ("The Huntsman's Redemption", {"B6.7", "Q2.2"}),
         ("Shredder, Unrelenting", {"B6.11"}),
@@ -146,7 +147,7 @@ def test_the_turned_up_half_is_read_at_the_condition_value():
     ("name", "word"),
     [
         # its energy pays for one use, not one a turn
-        ("Voltstorm Angel", ab.MIXED),
+        ("Voltstorm Angel", bi.ENERGY_ASKED),
         ("Ferocification", ab.MULTI_TARGET),
         ("Anax and Cymede", ab.EVENT),
         ("Pippin, Warden of Isengard", ab.MANY_GIVEN),

@@ -285,7 +285,6 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Ajani, Sleeper Agent", ab.MULTI_TARGET),
         ("Dreadhorde Invasion", ab.NONCREATURE),
         ("Inferno of the Star Mounts", ab.MIXED),
-        ("Voltstorm Angel", ab.MIXED),
         ("Turtle-Duck", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
         ("Reyav, Master Smith", bi.NARROWED_PICK),

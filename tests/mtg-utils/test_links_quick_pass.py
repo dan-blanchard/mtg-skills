@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "b305d12a52cbd46590e3ea1491e36ff226b11ae82021738bbd09ec2d761fa2d2"
+TABLE_SHA256 = "86b1907a7cbe4c9049c7423bfb3d0994d2700db763500556509cb94e17e60cf8"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -349,7 +349,7 @@ def _unit_parts(name: str, family: str, board):
             pi.CONDITIONAL,
             6,
         ),
-        ("Essence Flux", "boost", "G291.6 a creature type", qp.TYPE_MATCH, None),
+        ("Evolved Sleeper", "boost", "G291.6 a creature type", qp.TYPE_MATCH, None),
         (
             "Sarek, Federation Ambassador",
             "boost",

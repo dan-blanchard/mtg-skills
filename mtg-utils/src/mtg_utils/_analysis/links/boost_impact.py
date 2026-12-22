@@ -298,6 +298,11 @@ BEARER = "on the creature an Aura or Equipment is attached to: the attached slic
 GRANTED = "a granted ability's: its holder unread"
 ARRIVING = "each creature of yours entering with counters: your arrivals unread"
 NARROWED_PICK = "a narrowed pick: the mix has no board-weighted cell for it"
+#: What a boost asks that no file counts (G498, G502): energy paid for each use
+#: (Guide of Souls), a suspected creature, a solved Case.
+ENERGY_ASKED = "energy asked for each use: how often you have it unread"
+SUSPECTED_WORD = "a suspected creature: an average deck has none"
+SOLVED_WORD = "a solved Case's ability: the tree does not carry that it must be solved"
 NO_CELL = "a narrowing the mix has no cell for"
 THIN = "a narrowed group: thin"
 UNREAD_GROUP = (
@@ -424,6 +429,9 @@ WORDS: tuple[str, ...] = (
     GRANTED,
     ARRIVING,
     NARROWED_PICK,
+    ENERGY_ASKED,
+    SUSPECTED_WORD,
+    SOLVED_WORD,
     NO_CELL,
     THIN,
     UNREAD_GROUP,
@@ -515,6 +523,28 @@ PICK_ROW = "B8.2"
 SADDLED_ROW = "B8.3"
 #: A keyword your creatures with a counter have, on the ones the card counters.
 COUNTERED_ROW = "B8.4"
+#: Batch B8d: a static on ATTACKING creatures, on the share of turns an able creature
+#: attacks (G256); each attacking creature once, by the counted attackers; one pick
+#: among the attackers; one pick in a state no file counts; "as long as this entered
+#: this turn, creatures you control have haste" on its own body.
+ATTACK_STATIC_ROW = "B8.5"
+ATTACKERS_ROW = "B8.6"
+ATTACK_PICK_ROW = "B8.7"
+STATE_ROW = "B8.8"
+ENTERED_ROW = "B8.9"
+_ATTACKING = "Attacking"
+_ON_ATTACK = "triggered:attacks"
+#: "Attacking creature without flying": a flier gains nothing by the grant anyway.
+_GROUNDED = "WithoutKeyword:Flying"
+#: Mentor's "with lesser power" (CR 702.134a): than its own.
+_LESSER = "Power:LT:counted"
+_AT_MOST = "Power:LE:"
+_STATES = frozenset({("Modified",), ("Counters:GE:1:P1P1",)})
+_SUSPECTED = ("Suspected",)
+_TRIGGERED = "triggered:"
+#: A Case's abilities that work unsolved: its enters one, and what turns face up.
+_UNSOLVED = ("triggered:enters", "triggered:turnfaceup")
+_ENTERED = "SourceEnteredThisTurn"
 #: A trigger's "while saddled", its "creature that saddled it".
 SADDLED, _SADDLER = ("IsSaddled",), ("SaddledSource",)
 #: The narrowings a creature the card's own counter lands on meets (CR 700.9).
@@ -771,16 +801,26 @@ def _count(board: Board, turn: int) -> Mapping[str, float]:
     }
 
 
+def attackers_read(link: BoostLink) -> bool:
+    """Whether a link changes each of your ATTACKING creatures once (a spell's, a
+    trigger's): read by the counted attackers of the turn. A static's is not: it
+    lasts, and reads the attack share of its turns."""
+    return link.who == GROUP and link.held != STATIC and _ATTACKING in link.narrowed
+
+
 def _narrow_cells(link: BoostLink) -> tuple[Mapping[str, Any] | None, str]:
     """A group's narrowed cells by turn and the word where it has none: no
     narrowing reads the general mix (``None``, ``""``). The cell is named by
     the link's tokens joined (:data:`_AND`); a cell thin only on own turns at
     or before the inputs' ``thin_zero_through`` reads (those turns 0, G256),
     one thin later reads nothing (:data:`THIN`)."""
-    if not link.narrowed:
+    tokens = link.narrowed
+    if attackers_read(link):
+        tokens = tuple(t for t in tokens if t != _ATTACKING)
+    if not tokens:
         return None, ""
     inputs = boost_inputs()
-    named = inputs["names"].get(_AND.join(link.narrowed))
+    named = inputs["names"].get(_AND.join(tokens))
     if named is None:
         return None, NO_CELL
     group, name = named
@@ -870,10 +910,27 @@ def _its_body(link: BoostLink, card: dict) -> bool:
     return face == front and index in map(str, card_body(card).read_units)
 
 
+def uncounted_ask(link: BoostLink, card: dict) -> str:
+    """What a link asks that no file counts, ``""`` where nothing: energy for each
+    use of a triggered ability; a suspected creature; on a Case, a triggered
+    ability other than its enters or turned-face-up one with no condition in the
+    tree (phase drops "Solved" from the trigger)."""
+    triggered = link.delivery.startswith(_TRIGGERED)
+    if link.pays_energy and triggered:
+        return ENERGY_ASKED
+    if link.narrowed == _SUSPECTED:
+        return SUSPECTED_WORD
+    case = "Case" in str(card.get("type_line") or "").split()
+    later = triggered and link.delivery not in _UNSOLVED
+    return SOLVED_WORD if case and later and not link.conditional else ""
+
+
 def unsized_word(link: BoostLink, card: dict) -> str:
     """Why a boost link reads 0, ``""`` where the number sizes it."""
     if link.parked:
         return PARKED_WORD
+    if word := uncounted_ask(link, card):
+        return word
     if _its_body(link, card):
         return ITS_BODY
     if _attached(link):
@@ -1606,6 +1663,9 @@ def group_reach(
         n = count["e_others_given_1" if link.others else "e_n_given_1"]
     else:
         n = count["p_at_least_1"] * count["e_n_given_1"]
+    if attackers_read(link):
+        beside = link.others and _own_creature(link, card)
+        n = min(n if beside else count["e_n_given_1"], having.attackers(turn) - beside)
     cell = boost_inputs()["mix"]["entry"][key]
     cells, _word = _narrow_cells(link)
     if cells is None:
@@ -1646,6 +1706,90 @@ def pick_kind(link: BoostLink) -> str:
     return kind if one and having.creature_share(kind, 1) is not None else ""
 
 
+def loose_pick(
+    link: BoostLink, card: dict, board: Board
+) -> tuple[BoostLink, When | None, str] | None:
+    """A pick narrowed by a STATE, as (the link without it, the chance by turn that
+    one is there, its row): an attacking creature on an attack trigger is there
+    (G256: read as 1), one with lesser power than the source's own by the counted
+    attackers beside it (:func:`having.beside`), at any other time on the board's
+    attack share; modified or countered by no file: the row's one
+    condition value. ``None`` for any other."""
+    if link.who != "one":
+        return None
+    if link.narrowed in _STATES:
+        return replace(link, narrowed=()), None, STATE_ROW
+    if _ATTACKING not in link.narrowed:
+        return None
+    rest = tuple(t for t in link.narrowed if t not in (_ATTACKING, _GROUNDED))
+    if link.delivery != _ON_ATTACK:
+        easy = replace(link, narrowed=rest)
+        return easy, lambda _turn: board.attack_rate, ATTACK_PICK_ROW
+    if rest != (_LESSER,):
+        if rest or not link.others:
+            return replace(link, narrowed=rest), None, ATTACK_PICK_ROW
+        # "another target attacking creature": one that attacks beside it
+        alone = replace(link, narrowed=(), others=False)
+        there = cast("When", lambda t: having.beside(having.CREATURE, t))
+        return alone, there, ATTACK_PICK_ROW
+    kind = f"{_AT_MOST}{(card_body(card).power or 0) - 1}"
+    if having.beside(kind, 1) is None:
+        return None
+    there = cast("When", lambda turn: having.beside(kind, turn))
+    return replace(link, narrowed=()), there, ATTACK_PICK_ROW
+
+
+def answered(link: BoostLink) -> BoostLink:
+    """``link`` without the condition a counted chance answers, an "instead" arm's
+    share among it: the chance alone weighs it."""
+    return replace(qp.lifted(link), branch=())
+
+
+def both(when: When | None, on: When | None) -> When | None:
+    """The share of a turn on which both hold, read as independent."""
+    if when is None or on is None:
+        return when or on
+    return lambda turn: when(turn) * on(turn)
+
+
+def aimed_at(link: BoostLink) -> BoostLink | None:
+    """ "Put a counter on target creature. If it's a Bear, …": the link as if it said
+    "target Bear" (you pick the one it asks for where you have one); ``None`` where
+    its condition is not on its target's kind or no file holds the kind."""
+    if not link.targets:
+        # "put a counter on it. If it's a Unicorn": the creature that entered, unpicked
+        return None
+    kind, _least, others = link.asks or ("", 0, False)
+    if not (kind.startswith(having.TARGET) and link.conditional and not link.narrowed):
+        return None
+    aimed = replace(
+        answered(link),
+        narrowed=tuple(kind.removeprefix(having.TARGET).split(_AND)),
+        others=link.others or others,
+        asks=None,
+    )
+    return aimed if pick_kind(aimed) else None
+
+
+def _entered_haste(link: BoostLink, card: dict, board: Board, kind: str) -> Part | None:
+    """ "As long as this creature entered this turn, creatures you control have
+    haste": its own body's arrival-turn attack; ``None`` for any other link."""
+    if link.condition != _ENTERED or link.narrowed or not _own_creature(link, card):
+        return None
+    life, status = own_haste(link, card, board)
+    if not life:
+        return None
+    part = Part(
+        kind,
+        link.unit,
+        link.ability,
+        status=STATED,
+        inputs=((OWN_HASTE, status),),
+        life=life * chance(_as_life(answered(link))),
+    )
+    return qp.marked(part, qp.row(ENTERED_ROW))
+
+
 def holding(link: BoostLink, card: dict, board: Board) -> When | None:
     """The chance on each own turn that you have what a conditional link asks
     (``link.asks``, :func:`having.chance`); ``None`` where it asks another thing or
@@ -1654,6 +1798,12 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
         return None
     kind, least, others = link.asks
     out = _own_creature(link, card)
+    if kind == having.GAINED or kind.startswith(having.ENTERS):
+        # an attack, and haste, ask it on your own turn alone
+        mine = link.delivery == _ON_ATTACK or folded_keywords(link) == {bp.HASTE}
+        if least != 1 or having.this_turn(kind, 1, own=mine) is None:
+            return None
+        return cast("When", lambda turn: having.this_turn(kind, turn, own=mine))
     tokens = tuple(t for t in kind.split(_AND) if t != having.CREATURE)
     itself = not others and _is_one(tokens, link, card)
 
@@ -2605,6 +2755,8 @@ def link_boosted(
     read on that share of each own turn alone (:func:`weighed`)."""
     if link.token:
         return _token_part(link, card, board)
+    if word := uncounted_ask(link, card):
+        return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     if link.held == COUNTER and (word := UNCOUNTED_ROWS.get(link.event_row)):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     counted = link.amount == "counted" and link.counts and not link.parked
@@ -2613,6 +2765,13 @@ def link_boosted(
     if row := _grows(link, card, board):
         return _growth_part(link, card, board, row, when)
     kind = _kind_of_link(link, card)
+    if link.held == COUNTER and (loose := loose_pick(link, card, board)):
+        easy, there, row = loose
+        read = link_boosted(easy, card, board, both(when, there))
+        if read.value:
+            return qp.quick(read, qp.row(row))
+    if (aimed := aimed_at(link)) is not None and not link.parked:
+        return link_boosted(aimed, card, board, when)
     word = unsized_word(link, card)
     if word == HASTE_GRANT and link.held == "static" and when is None:
         given = haste_part(link, card, board, kind)
@@ -2648,15 +2807,24 @@ def link_boosted(
             if read.value:
                 share = having.turn_counts()["saddled"]
                 return having_part(read, share, SADDLED_ROW)
+        if word == NO_CELL and link.held == STATIC and _ATTACKING in link.narrowed:
+            rest = tuple(t for t in link.narrowed if t != _ATTACKING)
+            read = link_boosted(replace(link, narrowed=rest), card, board, when)
+            if read.value:
+                return having_part(read, board.attack_rate, ATTACK_STATIC_ROW)
+        if word == CONDITIONAL_STATIC:
+            read = _entered_haste(link, card, board, kind)
+            if read is not None:
+                return read
         if word in _CONDITIONS and link.asks:
-            read = recompute(qp.lifted(link))
+            # a haste is worth its arrival turn: the chance on that turn is counted
+            read = link_boosted(answered(link), card, board, when)
             if read.word in _NOTHING:
                 return read
             held = holding(link, card, board)
             if held is not None and (read.value or read.life) and not read.word:
-                part = on_its_turns(read, recompute(qp.lifted(link), held))
-                return replace(part, word=CONDITIONAL_HASTE if cut else "")
-            cut = False
+                now = link_boosted(answered(link), card, board, both(when, held))
+                return on_its_turns(read, now)
         got = qp.reread(qp.BOOST, word, link, recompute)
         if got is not None:
             return replace(got, word=CONDITIONAL_HASTE) if cut else got
@@ -2770,6 +2938,8 @@ def link_boosted(
         if not anyone.word:
             part = replace(part, value=min(part.value, anyone.value))
         part = qp.marked(part, qp.row(PICK_ROW))
+    if attackers_read(link):
+        part = qp.marked(part, qp.row(ATTACKERS_ROW))
     was = _quick_word(link, kind, card)
     if not was:
         return bp.on_its_body(part, card) if link.who == "self" else part

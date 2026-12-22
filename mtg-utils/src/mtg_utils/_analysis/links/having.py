@@ -60,6 +60,13 @@ ENTERS = "enters:"
 #: control, all of them or the others (``Another``), as this and the kind.
 YOURS = "yours:"
 OTHERS = "yours:others:"
+#: What a condition asks happened THIS TURN: a kind of creature entered under your
+#: control (:data:`ENTERS` and the kind), you gained life (``event_rates.json``).
+GAINED = "gained"
+#: Two creature types a text joins by "or", as one kind.
+EITHER = "Either:Subtype:"
+#: What a condition asks of the creature a link TARGETS: this and the kind.
+TARGET = "target:"
 #: A counted amount's key: the creature cards in your graveyard.
 BURIED = "buried:Creature"
 
@@ -92,6 +99,46 @@ def enters(row: str) -> Mapping[str, Any] | None:
     control (:data:`ENTERS`); ``None`` for any other row or a kind not counted."""
     kind = row.removeprefix(ENTERS)
     return turn_counts()["enters"].get(kind) if kind != row else None
+
+
+def this_turn(event: str, turn: int, *, own: bool = False) -> float | None:
+    """The share of the round of own turn ``turn`` on which ``event`` has happened
+    this turn: the mean of your own turn's counted share and the opponent's turn's
+    after it; ``None`` for an event no file counts. Read as if it had happened
+    before what asks for it (high). ``own``: your own turn's share alone, for what
+    asks it as you attack. Limited's counts, carried elsewhere."""
+    from mtg_utils._analysis.links.boost_impact import event_rates
+
+    row = enters(event) or event_rates()["events"].get(event)
+    if row is None:
+        return None
+    sides = [row[side]["share"] for side in (("own",) if own else ("own", "after"))]
+    return sum(s[min(turn, len(s)) - 1] for s in sides) / len(sides)
+
+
+def attackers(turn: int) -> float:
+    """How many of your creatures attack on own turn ``turn`` where any does."""
+    row = cast("list[float]", _on(turn_counts()["attackers"], turn))
+    return sum(row) / row[0]
+
+
+def beside(kind: str, turn: int) -> float | None:
+    """The chance that, where one of your creatures attacks on own turn ``turn``,
+    another that attacks beside it is ``kind``: each other counted attacker one with
+    the kind's share of your creatures entering that turn; ``None`` where that share
+    is not counted."""
+    rows = turn_counts()["enters"]
+    if kind not in rows:
+        return None
+    fits, every = (
+        rows[k]["own"]["mean"][min(turn, len(rows[k]["own"]["mean"])) - 1]
+        for k in (kind, CREATURE)
+    )
+    row = cast("list[float]", _on(turn_counts()["attackers"], turn))
+    return sum(
+        (p - more) / row[0] * (1 - (1 - fits / every) ** others)
+        for others, (p, more) in enumerate(zip(row, [*row[1:], 0.0], strict=True))
+    )
 
 
 def _on[T](row: Mapping[str, T], turn: int) -> T | None:
@@ -233,6 +280,8 @@ def chance(
     creatures is taken by it); ``itself``: it is one of the kind and counts (its
     text does not say "another"), so it asks for one fewer. ``None`` where no file
     answers."""
+    if kind == GAINED or kind.startswith(ENTERS):
+        return this_turn(kind, turn) if least == 1 else None
     if kind == LANDS:
         row = cast("list[float]", _on(turn_counts()["lands"], turn))
         return row[least - 1] if 0 < least <= len(row) else None
@@ -244,7 +293,9 @@ def chance(
             return _counted("permanent", kind, needed, turn)
         return _supplied(kind, needed, board, turn)
     named = kind.removeprefix(CREATURE + AND)
-    if named == kind and kind != CREATURE and not _is_creature_type(kind):
+    # "a Goblin or Orc" is counted as one kind of creature
+    either = kind.startswith(EITHER) and kind in kinds_held()["held"]
+    if named == kind and not (kind == CREATURE or either or _is_creature_type(kind)):
         # "a Gate", "a red permanent": no share of your CREATURES answers it
         return None
     return creatures(named, least, board, turn, out=out, itself=itself)

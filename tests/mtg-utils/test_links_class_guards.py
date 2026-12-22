@@ -190,6 +190,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("B5.1", "B5.2"),
         # a condition that asks you to have a kind: read by id (``having_part``)
         "B8.1",
+        # attackers, picks in a state, a haste on the arrival turn: read by id too
+        *(f"B8.{i}" for i in range(5, 10)),
         # the body's evasion and untap rows, found by id (``body_presence``)
         *("B5b.1", "B5b.2", "B5b.3"),
     },
