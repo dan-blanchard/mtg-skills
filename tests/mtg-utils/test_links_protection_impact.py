@@ -179,7 +179,6 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Kappa Cannoneer", pi.WARD_ABOVE),
         # Emrakul's quality left this list in slice P4: its "can't be countered"
         # is read
         ("White Knight", pi.QUALITY),
@@ -188,7 +187,7 @@ def test_an_answer_is_stopped_only_when_every_kind_it_can_be_is():
         ("Etali, Primal Conqueror // Etali, Primal Sickness", pi.BACK_FACE),
         ("Monica Rambeau // Photon, Living Light", pi.BACK_FACE),
         ("The One Ring", pi.NONCREATURE),
-        ("Adanto Vanguard", si.ACTIVATED_SELF),
+        ("Adanto Vanguard", si.GIVES_UP),
     ],
 )
 # invariant: a body's own unsized links read 0 with their words as in slice P1 (the

@@ -77,7 +77,7 @@ from mtg_utils._analysis.links.countering import (
     countering_links,
     ward_cost,
 )
-from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.deaths import ability_key, instructions
 from mtg_utils._analysis.links.life import _unit_way
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.protection import (
@@ -90,9 +90,12 @@ from mtg_utils._card_ir.crosswalk.protection import (
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     condition_reads,
+    counter_kind,
     effect_targets,
     effect_wrapper_field,
     filter_controller_side,
+    fixed_count,
+    iter_cost_leaves,
     iter_typed_nodes,
     memo_on,
     names_attached_object,
@@ -185,6 +188,7 @@ STOPS: dict[str, tuple[tuple[str, ...], tuple[str, ...], str]] = {
     "indestructible": (DESTRUCTION, (), "CR 702.12b"),
     "umbra armor": (DESTRUCTION, (), "CR 702.89a"),
     "regenerate": (DESTRUCTION, (), "CR 701.19a, 701.19c"),
+    "shield counter": (DESTRUCTION, (), "CR 122.1c"),
     "phase_out": (
         (*AIMED, SWEEP_DESTROY, SWEEP_DAMAGE, SWEEP_OTHER, EDICT, COMBAT),
         (AIMED_AT_YOU, DAMAGE_TO_YOU),
@@ -216,8 +220,9 @@ AIMED_BY: dict[str, str] = {
 #: The verbs that stop one answer and are gone (the Aura goes instead, CR
 #: 702.89a; a regeneration shield is used, 701.19a), except a regeneration a
 #: replacement of the card's own makes each time (CR 701.19b: "If ~ would be
-#: destroyed, regenerate it" — Mossbridge Troll).
-ONCE: frozenset[str] = frozenset({"umbra armor", "regenerate"})
+#: destroyed, regenerate it" — Mossbridge Troll); a shield counter is removed
+#: instead (122.1c), one an answer (:attr:`ProtectionLink.counters`).
+ONCE: frozenset[str] = frozenset({"umbra armor", "regenerate", "shield counter"})
 
 #: The printed keywords a link is built for, by their folded name
 #: (``reads.normalised_keyword_name``); ward's comes from its countering link.
@@ -290,6 +295,8 @@ class ProtectionLink:
     repeatable: bool
     #: whether it ends after stopping one answer (:data:`ONCE`)
     once: bool = False
+    #: the shield counters it enters with (CR 122.1c), one gone an answer; 0: none
+    counters: int = 0
     #: the answers that pass it though they are of a kind it stops (:data:`PASSES`)
     passes: tuple[str, ...] = ()
     #: whether a condition gates it, and the condition's words (``terms``' leaves,
@@ -303,6 +310,9 @@ class ProtectionLink:
     #: prices it later); ``None`` where nothing is activated
     mana: int | None = None
     tap: bool = False
+    #: whether each use gives something up past its mana and {T} (itself, another
+    #: permanent, a card, life: ``reads.AbilityCost``)
+    gives_up: bool = False
     #: the tax the OPPONENT pays to aim at it: ward's or a becomes-target
     #: counter's "unless" (phase's cost tag: ``Mana``, ``PayLife``, ...), its mana
     tax: str = ""
@@ -451,8 +461,15 @@ def _base(
         "option": option_of(tree, unit, node=node),
     }
     if way.delivery in ("activated", "loyalty"):
-        cost = ability_cost(getattr(unit.node, "cost", None))
-        facts.update(mana=cost.mana, tap=cost.tap)
+        paid = getattr(unit.node, "cost", None)
+        cost = ability_cost(paid)
+        facts.update(
+            mana=cost.mana,
+            tap=cost.tap,
+            gives_up=cost.spends_itself
+            or cost.needs_other
+            or any(tag_of(leaf) in _PAID_LIFE for leaf in iter_cost_leaves(paid)),
+        )
     return facts
 
 
@@ -582,6 +599,30 @@ def _save_links(tree: ConceptTree) -> list[ProtectionLink]:
     return out
 
 
+def _shield_links(tree: ConceptTree) -> list[ProtectionLink]:
+    """The shield counters the card enters with ("~ enters with a shield counter on
+    it": CR 122.1c, 614.1c): a replacement of its own entering that puts a fixed
+    count of them on itself."""
+    out: list[ProtectionLink] = []
+    for index, unit in enumerate(tree.units):
+        if getattr(unit.node, "event", None) != _ENTERING:
+            continue
+        for _cnode, node in instructions(unit.effects):
+            count = fixed_count(getattr(node, "count", None))
+            if (
+                tag_of(node) == "PutCounter"
+                and counter_kind(node).casefold() == _SHIELD_KIND
+                and tag_of(getattr(node, "target", None)) == "SelfRef"
+                and count
+            ):
+                facts = _base(tree, index, unit, node)
+                facts.update(lasting="static", counters=count)
+                out.append(
+                    _link("shield counter", "self", "yours", quality="", **facts)
+                )
+    return out
+
+
 def _combat_only(link: ProtectionLink, node: object) -> ProtectionLink:
     """A prevention of COMBAT damage only (phase's ``scope`` ``CombatDamage``:
     "Prevent all combat damage that would be dealt this turn" — Fog) stops
@@ -660,6 +701,12 @@ def _uncounterable_links(tree: ConceptTree) -> list[ProtectionLink]:
         )
     return out
 
+
+#: phase's event of a card's own entering replacement, and its shield counter.
+_ENTERING = "Moved"
+_SHIELD_KIND = "shield"
+#: a cost leaf that pays life (Adanto Vanguard's "Pay 4 life").
+_PAID_LIFE: frozenset[str] = frozenset({"PayLife", "LoseLife"})
 
 #: The verb of a cast lock (:data:`STOPS`).
 CAST_LOCK = "cast_lock"
@@ -810,6 +857,7 @@ def _tree_links(tree: ConceptTree) -> tuple[ProtectionLink, ...]:
         *_countering_links(tree),
         *_grant_links(tree),
         *_save_links(tree),
+        *_shield_links(tree),
         *_uncounterable_links(tree),
         *_cast_lock_links(tree),
     ]

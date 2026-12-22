@@ -235,9 +235,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   design); it raises every ONE card's figure. (2) M-P3c, a removal frame with an attack (6.0% of
   seen copies, 34.5% out): a relaxed attack key to bring the out share under 30%. (3) The group
   saves (19 cards, 0.37%; Heroic Intervention): a larger sample or the sweep frame measured for
-  groups; word "a group save: thin (M-P3), a larger sample first". (4) The activated saves (75
-  cards, 0.79%; Mother of Runes, Kogla): a design first (G249.9: worth by the turns it is
-  AVAILABLE, not used; decision 61's share of turns used does not transfer). (5) The modal saves
+  groups; word "a group save: thin (M-P3), a larger sample first". (4) The activated saves are read by
+  the turns their mana is there since batch B9 (the amendment "saves an ability brings"); what it
+  left: a save paid by giving something up (Selfless Spirit, Adanto Vanguard; `save_impact.GIVES_UP`:
+  the design is the trade, never below 0: the saved creature's stock less what is given up), a
+  narrowed single target (`NARROWED`), the power a save gives with it (the boost number's
+  `ability_boost_impact`: "protection: its own slice"), a condition that asks for the keyword
+  itself (Odric, Lunarch Marshal: read at 0.7, HIGH). (5) The modal saves
   (23 cards, 0.28%): `u_mana_spent` names a tier or an overload per cast; a per-mode read needs
   that split measured. (6) A split card's cast timing reads the combined mana value (CR 709.4;
   `impact.printed_value`, shared with the trick and the ambush): Destined // Lead's V-bar at mana

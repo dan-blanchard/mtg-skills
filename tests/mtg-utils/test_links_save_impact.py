@@ -203,10 +203,10 @@ def test_a_life_link_of_its_own_reads_no_life_kept():
     ("name", "word"),
     [
         ("Heroic Intervention", si.GROUP),
-        ("Mother of Runes", si.ACTIVATED_OTHERS),
-        ("Adanto Vanguard", si.ACTIVATED_SELF),
+        ("Mother of Runes", pi.QUALITY),
+        ("Adanto Vanguard", si.GIVES_UP),
         ("Nissa, Who Shakes the World", si.LOYALTY),
-        ("Basri, Tomorrow's Champion", si.TRIGGERED),
+        ("Basri, Tomorrow's Champion", si.WHEN),
         ("Blizzard Brawl", si.NOT_INSTANT),
         ("Akroma's Will", si.MODAL),
         ("Flare of Fortitude", si.WITH_LEAVE),

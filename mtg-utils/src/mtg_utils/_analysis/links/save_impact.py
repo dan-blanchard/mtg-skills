@@ -56,20 +56,40 @@ import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from mtg_utils._analysis.links import ability_boost_impact as abi
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import protection as pr
-from mtg_utils._analysis.links.boosts import ONE_TURN, card_boost_links
+from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.ability_boost_impact import _ENDING
+from mtg_utils._analysis.links.arrivals_impact import arrival_rows
+from mtg_utils._analysis.links.boost_impact import _narrow_cells
+from mtg_utils._analysis.links.boosts import (
+    ONE_TURN,
+    BoostLink,
+    card_boost_links,
+    folded_keywords,
+)
+from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     cast_by,
     cast_turns,
     printed_value,
     stays_as,
+    turn_weights,
 )
-from mtg_utils._analysis.links.protection_impact import kept_worth
+from mtg_utils._analysis.links.protection_impact import (
+    _first_order,
+    _gain,
+    _goes_on,
+    kept_worth,
+)
 from mtg_utils._analysis.links.trick_impact import face_types, other_families
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.protection import ProtectionLink
@@ -128,7 +148,16 @@ NO_SAVE_VERB = "no save verb: outside M-P3's row"
 CONDITIONAL = "a conditional save: its condition unread"
 GROUP = "a group save: thin (M-P3), a larger sample first"
 NOT_ONE = "not one chosen creature: M-P3 measured one"
+#: Why a save an ability brings stays unread (batch B9: each waits for its half).
+GIVES_UP = "a save paid by giving something up: the trade unread"
+WHOM = "a save an ability brings: whom it saves unread"
+WHEN = "a save an ability brings: when it comes unread"
+NARROWED = "a save an ability brings for a kind of creature: the share there unread"
 WORDS: tuple[str, ...] = (
+    GIVES_UP,
+    WHOM,
+    WHEN,
+    NARROWED,
     ACTIVATED_SELF,
     ACTIVATED_OTHERS,
     LOYALTY,
@@ -166,6 +195,30 @@ KICKED_OR_X = "a kicked or X part: read by the row's facts, the one-creature fig
 ONE_OPPONENT = (
     "one opponent's removal: with more opponents more answers meet it (a lower end)"
 )
+
+# ── a save an ability brings (batch B9) ──────────────────────────────────────────
+HALF_ROUND = "a save for a turn covers half a round of the lasting keyword's reading"
+HELD_MANA = "its mana held on the opponent's turn: a share of your lands' (spare_mana)"
+RULE_USES = "how often it comes, by rule (decision 79) or the attack rows (M-T2)"
+HELD_LOW = "its save on your own turn unread (its mana goes on your casts), LOW"
+PUMP_UNREAD = "what else it gives for the turn (power, a keyword) unread, LOW"
+REDIRECT_UNREAD = "the answer it turns elsewhere unread, HIGH"
+#: the save verbs a use is read for: those the cause shares hold.
+_USE_VERBS: frozenset[str] = frozenset(
+    {"hexproof", "shroud", "untargetable", "indestructible", "regenerate"}
+)
+#: the M-T2 row of an attack trigger's uses, by whom it reaches.
+_ATTACK_ROWS: dict[str, str] = {
+    "self": "K.trig|attacks",
+    "one": "T2.one",
+    "group": "T2.group",
+}
+#: a narrowing that leaves none out where such a save is used (none attacks yet).
+_INERT: frozenset[str] = frozenset({"Non:Attacking"})
+_ATTACKS = "triggered:attacks"
+_OWN, _OPP = "own", "opp"
+_THEIRS = "theirs"
+_TURN = "turn"
 
 _ONE = "ONE"
 _ALL = "ALL"
@@ -304,6 +357,169 @@ def save_row(link: ProtectionLink, card: dict) -> tuple[str, str]:
     return f"{_ONE}|{_sub_row(face, card)}|{group}", ""
 
 
+def _beside(link: ProtectionLink, card: dict) -> BoostLink | None:
+    """The one-turn boost link of the save's own use that hands its keyword out: whom
+    it reaches, its side and its event are that link's facts."""
+    return next(
+        (
+            b
+            for b in card_boost_links(card)
+            if b.unit == link.unit
+            and b.held in ONE_TURN
+            and link.verb in folded_keywords(b)
+        ),
+        None,
+    )
+
+
+def use_word(link: ProtectionLink, card: dict) -> str:
+    """Why a save an ability brings (activated, triggered) is not read (``""``: it
+    is, by its row of ``data/quick_pass.json``)."""
+    word = _activated_word(link) if link.lasting == _ACTIVATED else TRIGGERED
+    if word == LOYALTY:
+        return word
+    if link.back_face:
+        return BACK_FACE
+    if link.quality or link.verb == "protection":
+        return pi.QUALITY
+    if link.verb not in _USE_VERBS:
+        return FOG if link.verb == "prevent_damage" else NO_SAVE_VERB
+    if link.gives_up:
+        return GIVES_UP
+    b = _beside(link, card)
+    if link.protects != _SELF or link.lasting == _TRIGGERED:
+        if b is None or b.side == _THEIRS or b.who not in (*_ATTACK_ROWS, "bearer"):
+            return WHOM
+        if _narrow_cells(b)[1] if b.who == _GROUP else set(b.narrowed) - _INERT:
+            return NARROWED
+    if link.lasting == _TRIGGERED and b is not None and _comes(b) is None:
+        return WHEN
+    if link.protects == _SELF and bp.kind_of(card_body(card)) is None:
+        return pi.UNREAD_BODY if card_body(card).creature else pi.NONCREATURE
+    known = [x for x in (link, b) if x is not None]
+    return "" if qp.row_for(qp.PROTECTION, word, *known) else word
+
+
+def save_word(link: ProtectionLink, card: dict) -> str:
+    """Why a save for a turn reads 0 (``""``: M-P3's row or a use reads it)."""
+    if link.lasting in (_ACTIVATED, _TRIGGERED):
+        return use_word(link, card)
+    return save_row(link, card)[1]
+
+
+def _comes(b: BoostLink) -> tuple[float, float, int] | None:
+    """(uses on the turn its source arrives, uses each later own turn, a chapter's
+    lag) of a trigger: decision 79's rules and the M-T2 attack rows; ``None`` where
+    neither says. Below 0 stands for the board's own event rate."""
+    attack = _ATTACK_ROWS.get(b.who, "")
+    rate = (
+        float(abi.ability_boost_rates()["rows"][attack][_OWN]["rate"])
+        if attack
+        else 0.0
+    )
+    if b.delivery == _ATTACKS:
+        return (0.0, rate, 0) if attack else None
+    rule = abi.use_rule(b)
+    if rule == abi.CHAPTER:
+        return 1.0, 0.0, max(b.chapter - 1, 0)
+    if rule == abi.ARRIVAL:
+        return 1.0, 0.0, 0
+    if rule == abi.FACE_UP:
+        return qp.factor(qp.row(abi.FACE_UP)), 0.0, 0
+    if rule == abi.ENTERS_ATTACKS and attack:
+        return 1.0, rate, 0
+    if rule == abi.STEP and b.step not in _ENDING:
+        return 0.0, 1.0, 0
+    return (0.0, -1.0, 0) if rule == abi.EVENT_RULE else None
+
+
+def _covers(
+    link: ProtectionLink, b: BoostLink | None, board: Board
+) -> tuple[float, Callable[[int], float], int]:
+    """(the share of a round the save covers on the turn its source arrives, on own
+    turn ``u`` after it, a chapter's lag). An activation's mana is held on the
+    opponent's turn alone and goes on the source itself as it arrives: the share of
+    your lands' mana a held ability may take (``Board.spare_mana``) over what it
+    asks. A trigger covers the turn it comes on. A condition is at the board's one
+    condition value."""
+    half = abi.ability_boost_rates()["read"]["half_round"][_TURN]
+    held = (link, b) if b is not None else (link,)
+    given = board.conditional if any(x.conditional for x in held) else 1.0
+    if link.lasting == _ACTIVATED or b is None:
+        asked = float(link.mana or 0)
+        f = half[_OPP] * given
+        return (
+            0.0,
+            lambda u: f * (min(1.0, u * board.spare_mana / asked) if asked else 1.0),
+            0,
+        )
+    first, later, lag = _comes(b) or (0.0, 0.0, 0)
+    f = half[_OWN] * given
+    each = f * (later if later >= 0 else board.event_rate)
+    return f * first, lambda _u: each, lag
+
+
+def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
+    """A save an ability brings on ``board``: the lasting keyword's reading (its
+    share of the departures, ``protection_impact``) times the share of each round it
+    covers (:func:`_covers`): on the card's own body its kept stay, on another
+    creature of yours the grants' first order on whom it reaches."""
+    word = _activated_word(link) if link.lasting == _ACTIVATED else TRIGGERED
+    b = _beside(link, card)
+    row = qp.row_for(qp.PROTECTION, word, link)
+    if row is None:  # never: a read use has its row (:func:`use_word`)
+        return Save("", link.unit, link.ability, word=word)
+    unit = tuple(
+        lk
+        for lk in pr.card_protection_links(card)
+        if (lk.ability, lk.protects) == (link.ability, link.protects)
+        and not use_word(lk, card)
+    )
+    first, later, lag = _covers(link, b, board)
+    marks = [PUMP_UNREAD] if b is not None else []
+    if link.protects == _SELF:
+        kind = str(bp.kind_of(card_body(card)))
+        phi = pi.shares(unit, kind, "attributed")
+        stay = pi.kept_stay(
+            card, board, phi, lambda came, u: first if u == came else later(u)
+        )
+        points, kept = _gain(card, board, stay), stay.stops
+    else:
+        reach = bi.group_reach if b is not None and b.who == _GROUP else bi.pick_reach
+        came = [(t + lag, a * first) for t, a in arrival_rows(card, board)]
+        out = turn_weights(printed_value(card), board, stays_as(card))
+        rows = []
+        for u, x in [*came, *((u, w * later(u)) for u, w in out)]:
+            if x and b is not None and u < len(board.reaches):
+                n, cell = reach(b, card, board, u)
+                rows.append((u, x * n * _goes_on(board, u), cell, 0.0))
+        points, _split, _turned, kept, _second = _first_order(unit, rows)
+        marks.append(REDIRECT_UNREAD)
+    if link.lasting == _ACTIVATED:
+        marks.append(HELD_LOW)
+    here = MEASURED if _measured(board) else CARRIED
+    got = Save(
+        str(row["id"]),
+        link.unit,
+        link.ability,
+        points=points,
+        kept=kept,
+        status=STATED,
+        inputs=(
+            (pi.SHARES, here),
+            (HALF_ROUND, STATED),
+            (HELD_MANA if link.lasting == _ACTIVATED else RULE_USES, STATED),
+            (STOCKS, here),
+        ),
+        marks=tuple(marks),
+    )
+    return (
+        bp.on_its_body(qp.marked(got, row), card)
+        if link.protects == _SELF
+        else (qp.marked(got, row))
+    )
+
+
 def _figure(row: str, frame: str, event: str) -> tuple[float, bool]:
     """The row's events per single cast in ``frame`` (0 where unread or printed
     without being read; a frame pooled over a whose-turn reads that frame), and
@@ -373,7 +589,13 @@ def _marks(link: ProtectionLink, card: dict, sub: str, board: Board) -> list[str
 
 def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
     """One one-shot protection link's :class:`Save` on ``board``: 0 with its word
-    where the run's row leaves it out (:func:`save_row`)."""
+    where the run's row leaves it out (:func:`save_row`); a save an ability brings
+    by its uses (:func:`_by_use`)."""
+    if link.lasting in (_ACTIVATED, _TRIGGERED):
+        word = use_word(link, card)
+        if word:
+            return Save("", link.unit, link.ability, word=word)
+        return _by_use(link, card, board)
     cell, word = save_row(link, card)
     if not cell:
         return Save("", link.unit, link.ability, word=word)
@@ -439,7 +661,11 @@ def saves(card: dict, board: Board) -> Saves:
         damage=sum(p.damage for p in once.values()),
         parts=parts,
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
-        status=STATED if once else "",
+        status=(
+            qp.QUICK if any(p.status == qp.QUICK for p in once.values()) else STATED
+        )
+        if once
+        else "",
         inputs=tuple(dict.fromkeys(r for p in once.values() for r in p.inputs)),
         marks=tuple(dict.fromkeys(m for p in once.values() for m in p.marks)),
     )
@@ -457,5 +683,6 @@ __all__ = [
     "per_seen",
     "save_inputs",
     "save_row",
+    "save_word",
     "saves",
 ]

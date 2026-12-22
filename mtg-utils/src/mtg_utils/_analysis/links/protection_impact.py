@@ -194,6 +194,7 @@ GRANTED_WARD = "a granted ward: its figure was read on printed ward alone (decis
 QUALITY = "protection or hexproof from a quality: the answers' qualities unread"
 CONDITIONAL = "a conditional self-grant: its condition unread"
 BACK_FACE = "on a face other than the front: that face's body unread"
+SHIELD = "a shield counter on itself: one answer stopped, then gone (CR 122.1c)"
 NOT_READ = "a save on itself no measured cause share reads"
 NONCREATURE = "a noncreature's protected stay: unread"
 UNREAD_BODY = "an unread body: the body family's unread kind"
@@ -213,6 +214,7 @@ LOCK_EVERYONE = "a cast lock on every player: its sides unread"
 LOCK_WINDOW = "a cast lock in a window the cast rates do not split: unread"
 LOCK_CONDITIONAL = "a conditional cast lock: its condition unread"
 WORDS: tuple[str, ...] = (
+    SHIELD,
     WARD_TAX,
     WARD_ABOVE,
     ON_TARGET,
@@ -283,6 +285,17 @@ WARD_SHARE = (
 #: The status of the ward share, in one place (decision 87's quick pass: stated): the
 #: part's status, the card's, and the input row's.
 WARD_STATUS = STATED
+#: a ward paid otherwise read at a measured mana ward's share (row B9.5)
+WARD_AS_READ = (
+    "a ward paid otherwise read at a mana ward's share: its own unmeasured, LOW"
+)
+SHIELD_SPENT = (
+    "a shield counter spent on damage that would not have killed: unread, HIGH"
+)
+#: the formulas of this number's own quick-pass rows (``data/quick_pass.json``)
+_WARD_ROW = "ward as a mana ward"
+_SHIELD_ROW = "one answer a counter"
+_READ_HERE: frozenset[str] = frozenset({"lifted", _WARD_ROW, _SHIELD_ROW})
 
 
 def ward_thin(cost: str, data: Mapping[str, Any]) -> str:
@@ -298,7 +311,7 @@ WARD_TAX_INFO = (
 
 #: The verbs whose stops the measured causes read.
 SIZED: frozenset[str] = frozenset(
-    {"hexproof", "shroud", "untargetable", "indestructible", "ward"}
+    {"hexproof", "shroud", "untargetable", "indestructible", "ward", "shield counter"}
 )
 #: phase's cost tag of a ward paid in mana (``ProtectionLink.tax``)
 _MANA_TAX = "Mana"
@@ -444,7 +457,7 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
         # the save number imports this module: read it at call time
         from mtg_utils._analysis.links import save_impact
 
-        return save_impact.save_row(link, card)[1]
+        return save_impact.save_word(link, card)
     if word == pr.A_GRANT:
         return grant_word(link, card)
     if word == pr.CANT_BE_COUNTERED:
@@ -459,6 +472,8 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
         return ward_word(link)
     if link.quality or link.verb == "protection":
         return QUALITY
+    if link.once and link.counters:
+        return SHIELD
     if link.verb not in SIZED or link.once:
         return NOT_READ
     body = card_body(card)
@@ -634,35 +649,42 @@ def kept_stay(
     board: Board,
     phi: Sequence[float],
     holds: Callable[[int, int], float] = lambda _cast, _turn: 1.0,
+    counters: int = 0,
 ) -> _Stay:
     """The copy's weights by own turn as built and on the protected stay (the
     module's formula), on the body family's board, and the answers stopped.
     ``holds``: the share of the copies cast on a turn that still have the protection
-    after own turn ``turn`` (all, but for a face-down creature's ward)."""
+    after own turn ``turn`` (all, but for a face-down creature's ward, and the share
+    of a round a save an ability brings covers: ``save_impact``). ``counters``: the
+    answers it stops before it is gone (a shield counter, CR 122.1c); 0: no limit."""
     on = bp.read_on(board)
     base: dict[int, float] = {}
     kept: dict[int, float] = {}
     stops = 0.0
     for cast, profile in bp.profiles(card, board):
         before: float | None = None
-        held = 0.0
+        # the copies by the counters they have spent (one row where none is spent)
+        rows = [0.0] * (counters + 1)
         for turn, weight in profile:
             reach = on.reaches[turn]
             out = weight / reach if reach else 0.0
             if before is None:
-                held = out
+                rows[0] = out
             else:
                 ratio = out / before if before else 0.0
-                held, saved = kept_step(
-                    held,
-                    ratio,
-                    max(0.0, 1 - ratio),
-                    phi[min(turn - cast, len(phi)) - 1] * holds(cast, turn - 1),
-                )
-                stops += saved * reach
+                share = phi[min(turn - cast, len(phi)) - 1] * holds(cast, turn - 1)
+                came = 0.0
+                for spent, held in enumerate(rows):
+                    stopped_here = 0.0 if counters and spent == counters else share
+                    after, saved = kept_step(
+                        held, ratio, max(0.0, 1 - ratio), stopped_here
+                    )
+                    rows[spent] = after - saved + came if counters else after
+                    came = saved
+                    stops += saved * reach
             before = out
             base[turn] = base.get(turn, 0.0) + weight
-            kept[turn] = kept.get(turn, 0.0) + held * reach
+            kept[turn] = kept.get(turn, 0.0) + sum(rows) * reach
     return _Stay(tuple(sorted(base.items())), tuple(sorted(kept.items())), stops)
 
 
@@ -981,7 +1003,9 @@ def _sized(card: dict) -> tuple[ProtectionLink, ...]:
     return tuple(
         link
         for link in pr.card_protection_links(card)
-        if link.protects == "self" and not unsized_word(link, card)
+        if link.protects == "self"
+        and pr.link_word(link) != pr.ONE_SHOT
+        and not unsized_word(link, card)
     )
 
 
@@ -999,7 +1023,20 @@ def _quick_row(link: ProtectionLink, card: dict) -> Mapping[str, Any] | None:
     if not word:
         return None
     b = _paired(_static_of(link) if link.mirrors else link, card)
-    return qp.row_for(qp.PROTECTION, word, link, *([b] if b is not None else []))
+    row = qp.row_for(qp.PROTECTION, word, link, *([b] if b is not None else []))
+    return row if row is not None and row["formula"] in _READ_HERE else None
+
+
+def _as_the_row_reads(link: ProtectionLink, row: Mapping[str, Any]) -> ProtectionLink:
+    """``link`` as its row sizes it: a ward paid otherwise as the row's mana ward (its
+    ``ward_as`` by the tax's tag, ``other`` for every other), a shield counter as one
+    that stops its count, else its condition lifted."""
+    if row["formula"] == _WARD_ROW:
+        by = row["ward_as"]
+        return replace(link, tax=_MANA_TAX, tax_mana=int(by.get(link.tax, by["other"])))
+    if row["formula"] == _SHIELD_ROW:
+        return replace(link, once=False)
+    return qp.lifted(link)
 
 
 def _lifted_part(link: ProtectionLink, card: dict, board: Board) -> Part:
@@ -1024,7 +1061,7 @@ def _quick_read(link: ProtectionLink, card: dict, board: Board) -> Part | None:
     row = _quick_row(link, card)
     if row is None:
         return None
-    got = _lifted_part(qp.lifted(link), card, board)
+    got = _lifted_part(_as_the_row_reads(link, row), card, board)
     return qp.quick(got, row) if got.value and not got.word else None
 
 
@@ -1038,7 +1075,7 @@ def _quick_links(
         row = None if link.mirrors else _quick_row(link, card)
         if row is None:
             continue
-        lk = qp.lifted(link)
+        lk = _as_the_row_reads(link, row)
         word = (
             grant_word(lk, card, lifted=True)
             if _granted(lk)
@@ -1062,14 +1099,17 @@ def _scaled(got: _Grant, row: Mapping[str, Any]) -> _Grant:
     """``got`` as a quick-pass reading: its points and answers stopped times the
     row's factor, the row's id among its inputs (``quick_pass.quick``)."""
     f = qp.factor(row)
+    noted = {_WARD_ROW: WARD_AS_READ, _SHIELD_ROW: SHIELD_SPENT}.get(row["formula"], "")
     return replace(
         got,
+        marks=(*got.marks, *([noted] if noted else [])),
         yours=got.yours * f,
         split=got.split * f,
         redirected=got.redirected * f,
         stops=got.stops * f,
         second=got.second * f,
-        tax=got.tax * f,
+        # what a ward paid otherwise costs them is no mana: unread
+        tax=0.0 if row["formula"] == _WARD_ROW else got.tax * f,
         inputs=(*got.inputs, (str(row["id"]), qp.QUICK)),
     )
 
@@ -1080,10 +1120,13 @@ def _quick_grants(card: dict, board: Board) -> dict[str, _Grant]:
     and each grant unit, their conditions lifted, times the row's factor."""
     out: dict[str, _Grant] = {}
     pairs = _quick_links(card)
-    own = [(link, row) for link, row in pairs if link.protects == "self"]
-    if own:
-        got = _self_reading(card, board, tuple(link for link, _row in own))
-        out[f"{qp.QUICK}|self"] = _scaled(got, own[0][1])
+    own: dict[str, list[tuple[ProtectionLink, Mapping[str, Any]]]] = {}
+    for link, row in pairs:
+        if link.protects == "self":
+            own.setdefault(str(row["id"]), []).append((link, row))
+    for row_id, read in own.items():
+        got = _self_reading(card, board, tuple(link for link, _row in read))
+        out[f"{qp.QUICK}|self|{row_id}"] = _scaled(got, read[0][1])
     rows = {link.unit: row for link, row in pairs}
     for unit, unit_links in _quick_units(card).items():
         got = _grant(unit_links, card, board, lifted=True)
@@ -1220,7 +1263,7 @@ def _with_saves(card: dict, board: Board, own: Protected) -> Protected:
     return replace(
         own,
         yours=own.yours + got.points,
-        status=STATED,
+        status=uk.worst(own.status, got.status),
         marks=tuple(dict.fromkeys([*own.marks, *got.marks])),
         inputs=tuple(dict.fromkeys([*own.inputs, *got.inputs])),
         kept=got.kept,
@@ -1261,9 +1304,15 @@ def _self_reading(card: dict, board: Board, links: Sequence[ProtectionLink]) -> 
     answer, the answers stopped, marks and inputs."""
     kind = str(bp.kind_of(card_body(card)))
     status = bp.board_status(board)
-    attributed = kept_stay(card, board, shares(links, kind, _ATTRIBUTED))
-    split = kept_stay(card, board, shares(links, kind, _SPLIT))
-    aimed = kept_stay(card, board, shares(links, kind, _SPLIT, aimed=True))
+    counters = sum(link.counters for link in links)
+
+    def stay(reading: str, *, aimed: bool = False) -> _Stay:
+        phi = shares(links, kind, reading, aimed=aimed)
+        return kept_stay(card, board, phi, counters=counters)
+
+    attributed = stay(_ATTRIBUTED)
+    split = stay(_SPLIT)
+    aimed = stay(_SPLIT, aimed=True)
     gain = _gain(card, board, attributed)
     marks = [GROSS, TOKEN_OUT, NEVER_STOPPED]
     wards = [link for link in links if ward_drop(link)]

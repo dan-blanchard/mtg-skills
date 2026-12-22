@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -1278,6 +1278,116 @@
    "decision": "decisions 14, 25, 74, 75, 87, 88, 125 and 156; the road's class 27 for B5.2",
    "example": "Diminished Returner",
    "mark": "quick pass B5.2: it enters tapped: half its first turn's rent taken off"
+  },
+  {
+   "id": "B9.1",
+   "word": "save_impact.TRIGGERED",
+   "family": "protection",
+   "formula": "a save's uses",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the uses are decision 79's rules and the M-T2 attack rows, each half a round"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a keyword a trigger gives until end of turn (indestructible, hexproof) to the card itself, to one creature of yours or to a group: the lasting keyword's reading times the share of each round it covers; what else it gives that turn is unread (LOW), the answer it turns elsewhere too (HIGH)",
+   "decision": "decisions 37 to 40, 61, 79, 80 and 87; the road's batch B9",
+   "example": "Foot Elite",
+   "mark": "quick pass B9.1: a triggered save at its uses, half a round each"
+  },
+  {
+   "id": "B9.2",
+   "word": "save_impact.ACTIVATED_SELF",
+   "family": "protection",
+   "formula": "a save's uses",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the share of your mana a held ability may take (Board.spare_mana) over what it asks"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"{2}: Regenerate this creature\", \"{2}: gains indestructible until end of turn\": worth by the turns it is AVAILABLE: the lasting keyword's reading times half a round (its mana held on the opponent's turn alone) times the share of the mana there; one that gives something up is out",
+   "decision": "decisions 37 to 40, 61, 79, 80 and 87; the road's batch B9",
+   "example": "Kin-Tree Warden",
+   "mark": "quick pass B9.2: its save held up on the opponent's turn"
+  },
+  {
+   "id": "B9.3",
+   "word": "save_impact.ACTIVATED_OTHERS",
+   "family": "protection",
+   "formula": "a save's uses",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: as B9.2"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "\"{2}, {T}: another target creature you control gains hexproof\": as B9.2, on one other creature of yours; one that gives something up is out",
+   "decision": "decisions 37 to 40, 61, 79, 80 and 87; the road's batch B9",
+   "example": "Patriot, Shield Wielder",
+   "mark": "quick pass B9.3: its save held up for another creature"
+  },
+  {
+   "id": "B9.4",
+   "word": "protection_impact.SHIELD",
+   "family": "protection",
+   "formula": "one answer a counter",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a creature that enters with a shield counter (CR 122.1c): indestructible's shares, each counter gone with the first answer it stops; damage that would not have killed spends one too: unread, HIGH",
+   "decision": "decisions 37 to 40, 61, 79, 80 and 87; the road's batch B9",
+   "example": "Dapper Shieldmate",
+   "mark": "quick pass B9.4: a shield counter: indestructible until its first answer"
+  },
+  {
+   "id": "B9.5",
+   "word": "protection_impact.WARD_TAX",
+   "family": "protection",
+   "formula": "ward as a mana ward",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none"
+   },
+   "ward_as": {
+    "PayLife": 2,
+    "PayLifeEqualToPower": 2,
+    "other": 3
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a ward paid in life reads ward {2}'s share (the one cell that is not thin, and the smallest); one paid by a card, a permanent, poison counters or a mixed cost ward {3}'s: decision 87's figures by stated match; what it costs them is unread",
+   "decision": "decisions 37 to 40, 61, 79, 80 and 87; the road's batch B9",
+   "example": "Spectral Snatcher",
+   "mark": "quick pass B9.5: a ward paid otherwise at a mana ward's share"
+  },
+  {
+   "id": "B9.6",
+   "word": "protection_impact.WARD_ABOVE",
+   "family": "protection",
+   "formula": "ward as a mana ward",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none"
+   },
+   "ward_as": {
+    "other": 3
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a mana ward above {3} reads ward {3}'s share: it stops at least what {3} does",
+   "decision": "decisions 37 to 40, 61, 79, 80 and 87; the road's batch B9",
+   "example": "Koma, World-Eater",
+   "mark": "quick pass B9.6: a ward above {3} at ward {3}'s share"
   }
  ]
 }
