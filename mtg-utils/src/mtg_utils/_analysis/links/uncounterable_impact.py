@@ -201,6 +201,10 @@ def own_figures(card: dict, board: Board) -> tuple[tuple[str, float, str, str], 
             and not _info(f.words)
             and not (fam.name == _COST and f.part in _OWN_CAST)
         ]
+    from mtg_utils._analysis.card_reads import part_of
+    from mtg_utils._analysis.links import choices as ch
+
+    face_up = next((o for o in ch.card_options(card) if ch.is_casting(o)), None)
     for cfam in fm.CARD_FAMILIES:
         # a second cast reads every family again on its own board, this one among
         # them: its kept part is counted there, never here (and never in a loop)
@@ -208,7 +212,11 @@ def own_figures(card: dict, board: Board) -> tuple[tuple[str, float, str, str], 
             continue
         out += [
             (f"{cfam.name}: {f.part}", f.value, f.unit, f.status or fm.UNRECORDED)
-            for f in cfam.read(card, board, None)
+            for f in cfam.read(
+                part_of(card, face_up) if face_up and cfam.name == fm.BODY else card,
+                board,
+                None,
+            )
             if f.value and not _info(f.words)
         ]
     return tuple(out)

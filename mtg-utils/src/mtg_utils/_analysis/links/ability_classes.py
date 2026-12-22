@@ -1407,7 +1407,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         ):
             # the ability is the body's size, or the tier that makes it a creature:
             # the body presence reads it whole (``creature_body.read_units``)
-            out.append(replace(body, unit=u["unit"], keyword=""))
+            told = u["unit"] in (card["body"].get("stated_units") or ())
+            worst = STATED if told and body.input != QUICK else body.input
+            out.append(replace(body, unit=u["unit"], keyword="", input=worst))
             continue
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"

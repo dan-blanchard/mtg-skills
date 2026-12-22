@@ -63,7 +63,9 @@ never below 0: a player crews only when it pays. B1.4, a Spacecraft: its body fr
 the turn your greatest power a turn has charged it (CR 702.184a, 722.2b) less the
 creature tapped each turn until then, never below 0 a copy. B1.5, "can't attack
 (or block) unless …": on the share of the time the condition fails (one less the
-one condition value), a defender (no attack) or nothing (neither).
+one condition value), a defender (no attack) or nothing (neither). B5.2, a creature
+that enters tapped: half the rent of the own turn it arrives on taken off (no block on
+the opponent's next turn, CR 509.1a). A card cast face down is ``links.face_down``'s.
 
 Read by nothing: no lane, number, need page or swap reads it. The token count's
 tokens are not bodies here: a made token's presence is slice 5's, through its
@@ -182,6 +184,9 @@ COUNTED_ROW = "B1.2"
 CREW_ROW = "B1.3"
 STATION_ROW = "B1.4"
 UNLESS_ROW = "B1.5"
+#: The row of a body that enters tapped, and the breakdown's key for what it loses.
+TAPPED_ROW = "B5.2"
+UNTAPS_NEXT = "it enters tapped"
 #: A Vehicle's or Spacecraft's answer of 0: its body is worth no more than the
 #: creatures that would have to be tapped for it, so they are not.
 NO_BETTER = "its body is worth no more than the creatures tapped for it"
@@ -251,7 +256,7 @@ def quick_rows(body: CreatureBody) -> tuple[str, ...]:
 # ── a counted size ────────────────────────────────────────────────────────────
 
 
-def _split(mean: float) -> tuple[tuple[int, float], ...]:
+def split_levels(mean: float) -> tuple[tuple[int, float], ...]:
     """A mean count as the two whole counts around it, with their shares."""
     low = math.floor(mean)
     return ((low, 1 - (mean - low)), (low + 1, mean - low))
@@ -269,7 +274,7 @@ def levels_on(
         return tuple(
             (n - less, share) for n, share in board.spread("yours", turn, out=True)
         )
-    return _split(count_on(key, board, turn, card))
+    return split_levels(count_on(key, board, turn, card))
 
 
 def _size_levels(
@@ -282,9 +287,9 @@ def _size_levels(
     never the card's colour identity (a cost elsewhere on it is not spent)."""
     if count.key == X_PAID:
         spare = board.on_turn(board.your_mana, turn) - count.mana_value
-        return _split(max(0.0, spare) / count.x_symbols)
+        return split_levels(max(0.0, spare) / count.x_symbols)
     if count.key == _COLOURS:
-        return _split(qp.factor(qp.row(COUNTED_ROW)))
+        return split_levels(qp.factor(qp.row(COUNTED_ROW)))
     card = {"color_identity": count.colours}
     return levels_on(count.key, card, board, turn)
 
@@ -559,6 +564,11 @@ class Presence:
     #: that sums the points can sum it (the value layer prices a life point);
     #: ``None`` for a card that prints no haste.
     arrival_attack: ArrivalAttack | None = None
+    #: A card that can be cast face down (``links.face_down``): the points of each of
+    #: its two castings (``choices.CASTINGS``), alternatives and never added, and the
+    #: one :attr:`value` reads; ``None`` and ``""`` for any other card.
+    castings: Mapping[str, float] | None = None
+    casting: str = ""
 
 
 #: The status of a card with no presence.
@@ -957,6 +967,53 @@ def _rents(
     return rows
 
 
+def waits_untapped(body: CreatureBody) -> bool:
+    """Whether entering tapped costs the body its first block (row B5.2): a creature
+    with a unit that says only that, and that can block at all (CR 509.1a)."""
+    return body.creature and bool(body.tapped_units) and not body.cant_block
+
+
+def _entered_tapped(
+    side: str, card: dict, body: CreatureBody, board: Board, held_back: float
+) -> list[tuple[str, str, float]]:
+    """What a body loses by entering tapped (row B5.2): the row's half of the rents
+    of the own turn it arrives on, its block on the opponent's next turn."""
+    lost = qp.factor(qp.row(TAPPED_ROW))
+    return [
+        (UNTAPS_NEXT, part, -lost * points * share * weight)
+        for cast, profile in profiles(card, board)
+        for turn, weight in profile
+        if turn == cast
+        for at, share in _bodies(body, board, turn)
+        for _source, part, points in _rents(side, at, turn, held_back)
+    ]
+
+
+def rents_on(
+    body: CreatureBody, board: Board, turn: int, side: str = "yours"
+) -> list[tuple[str, str, float]]:
+    """(source, its cell's status, points) of a creature's body on own turn ``turn``,
+    whatever turn it arrived on: its rents at each size it can have there."""
+    held_back, able = _held_back(body, read_on(board))
+    return [
+        (source, part, points * share * able)
+        for at, share in _bodies(body, board, turn)
+        for source, part, points in _rents(side, at, turn, held_back)
+    ]
+
+
+def tally(
+    rows: Iterable[tuple[str, str, float]],
+) -> tuple[dict[str, float], dict[str, float]]:
+    """A reading's rows summed by the status of their cells, and by source."""
+    parts: dict[str, float] = {}
+    sources: dict[str, float] = {KIND_SOURCE: 0}
+    for source, part, points in rows:
+        parts[part] = parts.get(part, 0) + points
+        sources[source] = sources.get(source, 0) + points
+    return parts, sources
+
+
 def _bodies(
     body: CreatureBody, board: Board, turn: int
 ) -> tuple[tuple[CreatureBody, float], ...]:
@@ -1042,7 +1099,7 @@ def presence(
     measured), quick pass for a body that is not the creature printed
     (:func:`quick_rows`: the module's rows B1). ``turns_out``: the copy's weights
     by own turn in place of :func:`weights` (the protection number's protected
-    stay); its haste attack is then not read."""
+    stay); its haste attack and its arrival's own loss (row B5.2) are then not read."""
     if side not in SIDES:
         raise ValueError(side)
     body = card_body(card)
@@ -1066,11 +1123,10 @@ def presence(
                 else _crewed(side, at, at.crew, board, turn, held_back)
             )
         ]
-    parts: dict[str, float] = {}
-    sources: dict[str, float] = {KIND_SOURCE: 0}
-    for source, part, points in rows:
-        parts[part] = parts.get(part, 0) + points
-        sources[source] = sources.get(source, 0) + points
+    tapped = turns_out is None and waits_untapped(body)
+    if tapped:
+        rows += _entered_tapped(side, card, body, board, held_back)
+    parts, sources = tally(rows)
     columns = keyword_columns(body)
     marks = [str(body_presence_input()["meta"]["label"]), "gross"]
     if columns:
@@ -1091,9 +1147,14 @@ def presence(
     if body.cant_block:
         marks.append(CANT_BLOCK_MARK)
     marks += [str(qp.row(row)["mark"]) for row in quick_rows(body)]
+    status = status_on(body, board)
+    if tapped:
+        row = qp.row(TAPPED_ROW)
+        status = str(row["status"])
+        marks.append(str(row["mark"]))
     return Presence(
         value=sum(parts.values()),
-        status=status_on(body, board),
+        status=status,
         kind=_kind(usual(body)),
         parts=parts,
         marks=tuple(marks),

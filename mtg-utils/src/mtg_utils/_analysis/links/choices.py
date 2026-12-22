@@ -35,13 +35,18 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from mtg_utils._analysis.links.supplies import loyalty_cost
-from mtg_utils._card_ir.crosswalk.core import modal_choices
+from mtg_utils._card_ir.crosswalk.core import modal_choices, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    is_self_enters_trigger,
     iter_cost_leaves,
     iter_typed_nodes,
     list_field,
     memo_on,
     owner_index,
+    replacement_event_tag,
+    static_mode_tag,
+    triggers_once_an_object,
+    watches_itself,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -56,7 +61,7 @@ class Option(NamedTuple):
 
     #: Which choice: ``<face>|modes`` (a modal spell's), ``<face>|loyalty`` (a walker's
     #: plus and zero abilities), ``<face>|<unit>`` (a modal ability's, by its unit; a
-    #: minus ability's own).
+    #: minus ability's own), ``<face>|cast`` (its two castings, :data:`CASTINGS`).
     choice: str
     #: Which of its options, in printed order, from 0.
     option: int
@@ -65,6 +70,9 @@ class Option(NamedTuple):
     #: How many are printed.
     printed: int
 
+
+#: The choice of a card's two castings: ``<face>|cast``.
+_CAST = "cast"
 
 #: The keyword whose cost buys each mode past the first (CR 702.120a), which phase keeps
 #: on the keyword and not on the modal.
@@ -85,6 +93,82 @@ def loyalty_of(unit: AbilityUnit) -> int | None:
         ),
         None,
     )
+
+
+#: The two ways to cast a card with morph, megamorph or disguise (CR 702.37a, 702.168a),
+#: in the order of their options.
+CASTINGS = ("face up", "face down")
+#: The suffix of the tree's row of a morph-family keyword's turning cost
+#: (``cost_text.face_down_rows``).
+_FACE_UP = " (face up)"
+#: The trigger of a card's own turning face up.
+_TURNED_UP = "turnfaceup"
+#: The replacement's event of the same ("As this is turned face up, ...").
+_TURNING_UP = "TurnFaceUp"
+#: The static mode of "This spell can't be countered".
+_UNCOUNTERABLE = "CantBeCountered"
+
+
+def turning_cost(tree: ConceptTree) -> tuple[str, str] | None:
+    """(its keyword, the mana that turns it face up) of a creature card that can be cast
+    face down, ``None`` for any other card and for one whose turning cost is no mana
+    ("Morph—Pay 5 life")."""
+    if not tree.is_type("Creature"):
+        return None
+    return next(
+        (
+            (alt.kind.removesuffix(_FACE_UP), str(alt.cost))
+            for alt in tree.card_alt_costs
+            if alt.kind.endswith(_FACE_UP) and str(alt.cost).startswith("{")
+        ),
+        None,
+    )
+
+
+def is_casting(option: object) -> bool:
+    """Whether ``option`` is one of a card's two castings (:data:`CASTINGS`)."""
+    return isinstance(option, Option) and option.choice.endswith(f"|{_CAST}")
+
+
+def _cast_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """A card cast face up or face down. The face-up casting alone has "when this
+    creature enters" (CR 708.8: turned face up, it has already entered) and "this spell
+    can't be countered" (cast face down it has no text: CR 702.37c, 708.4). The
+    face-down casting alone has what happens when or as it is turned face up. Every
+    other ability happens whatever is chosen."""
+    if turning_cost(tree) is None:
+        return
+    up, down = (
+        Option(f"{tree.name}|{_CAST}", at, 1, len(CASTINGS))
+        for at in range(len(CASTINGS))
+    )
+    yield (_CAST, up.option), up
+    yield (_CAST, down.option), down
+    for unit in tree.units:
+        option = _casting_of(unit, up, down)
+        if option is not None:
+            yield id(unit), option
+
+
+def _casting_of(unit: AbilityUnit, up: Option, down: Option) -> Option | None:
+    """The casting ``unit`` belongs to, ``None`` for one that both have."""
+    if unit.origin == "trigger":
+        if triggers_once_an_object(unit) and unit.trigger_event == _TURNED_UP:
+            return down
+        return up if is_self_enters_trigger(unit) else None
+    if (
+        unit.origin == "replacement"
+        and replacement_event_tag(unit.node) == _TURNING_UP
+        and watches_itself(unit.node)
+    ):
+        return down
+    if (
+        unit.origin == "static"
+        and static_mode_tag(unit.node) == _UNCOUNTERABLE
+        and tag_of(getattr(unit.node, "affected", None)) == "SelfRef"
+    ):
+        return up
+    return None
 
 
 def spell_modes(tree: ConceptTree) -> dict[int, int]:
@@ -149,6 +233,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
         tree,
         "_xw_options",
         lambda t: {
+            **dict(_cast_options(t)),
             **dict(_ability_options(t)),
             **dict(_loyalty_options(t)),
             **dict(_spell_options(t)),

@@ -402,6 +402,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/ambush_impact.py",
         "_analysis/links/arrivals_impact.py",
         "_analysis/links/boost_impact.py",
+        "_analysis/links/face_down.py",
         "_analysis/links/families.py",
         "_analysis/links/impact.py",
         # the locked body, on their kinds' stocks (batch B3)

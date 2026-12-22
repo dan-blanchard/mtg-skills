@@ -20992,6 +20992,20 @@ def lets_itself_attack(tree: ConceptTree) -> str:
     return found
 
 
+def lone_attack_grants(tree: ConceptTree) -> tuple[int, ...]:
+    """The units whose WHOLE text lets the card itself attack though it has defender
+    (:func:`lets_itself_attack`'s statics with no other modification: Shipwreck
+    Sentry; never one that also changes its size)."""
+    return tuple(
+        index
+        for index, unit in enumerate(tree.units)
+        if unit.origin == "static"
+        and static_mode_tag(unit.node) == "CanAttackWithDefender"
+        and tag_of(getattr(unit.node, "affected", None)) == "SelfRef"
+        and not list_field(unit.node, "modifications")
+    )
+
+
 #: The defender keyword, folded (:func:`normalised_keyword_name`).
 _DEFENDER = "defender"
 

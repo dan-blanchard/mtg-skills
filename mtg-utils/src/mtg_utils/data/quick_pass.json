@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -1237,6 +1237,47 @@
    "why": "evolve (CR 702.100a: your creatures entering with a greater power or toughness) and increment (CR 702.191a: your spells cast for more mana than its power or toughness, mana value for mana spent), counted against the body as it has grown so far",
    "decision": "29, 30, 74, 75, 88, 146; G434 (6)",
    "example": "Cloudfin Raptor"
+  },
+  {
+   "id": "B5.1",
+   "word": "face_down.DOWN_SOURCE",
+   "family": "presence",
+   "formula": "the better of two castings",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the body presence's own rents (data/body_presence.json)"
+   },
+   "body": {
+    "power": 2,
+    "toughness": 2,
+    "mana": 3,
+    "ward": 2,
+    "rule": "CR 702.37a, 702.168a, 708.2a"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "morph, megamorph and disguise (CR 702.37a, 702.37b, 702.168a): the better of the printed body at its mana value and a 2/2 for {3} that takes the printed body from the turn the turning cost fits the mana you have (Board.your_mana by own turn, split between the two whole amounts around its mean; less {3} on the turn it is cast); disguise's ward {2} at decision 87's figure while it is face down; megamorph's counter from then on. HIGH: the mana that turns it up is not charged. A turning cost that is no mana, a printed body with no presence and one that enters with counters keep the keyword unread",
+   "decision": "decisions 14, 25, 74, 75, 87, 88, 125 and 156; the road's class 27 for B5.2",
+   "example": "Abzan Guide",
+   "mark": "quick pass B5.1: the better of two castings, face up or face down"
+  },
+  {
+   "id": "B5.2",
+   "word": "body_presence.UNTAPS_NEXT",
+   "family": "presence",
+   "formula": "enters tapped",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round: the block it can't make on the opponent's next turn (CR 509.1a), stated"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature that enters tapped, with no condition: half the rents of the own turn it arrives on taken off its body; a body that can't block loses nothing. \"Tapped with a stun counter\", \"unless\" and a noncreature are out",
+   "decision": "decisions 14, 25, 74, 75, 87, 88, 125 and 156; the road's class 27 for B5.2",
+   "example": "Diminished Returner",
+   "mark": "quick pass B5.2: it enters tapped: half its first turn's rent taken off"
   }
  ]
 }

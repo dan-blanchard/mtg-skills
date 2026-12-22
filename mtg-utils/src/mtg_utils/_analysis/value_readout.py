@@ -33,6 +33,7 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import plan_value as pv
+from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
 
 #: The classes of an ability the coverage counts as read: a number (A), the land drop
@@ -251,13 +252,17 @@ def _part_readout(
             uses += _option_uses(fam, part, rows, board)
         except Exception as exc:  # noqa: BLE001 - a readout never stops a tune
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
+    turned = turning(card) is not None
     for cfam in fm.CARD_FAMILIES:
         # the body and its flash come with the card (read on the whole card); a second
-        # cast chooses again, so each option's own is read
+        # cast chooses again, so each option's own is read; a card cast face up or face
+        # down has a body for each casting, and none beside them
         again = cfam.name == fm.SECOND_CAST
-        if (option is not None and not again) or not cfam.row(card, board):
+        cast = cfam.name == fm.BODY and turned
+        own = again or (cast and ch.is_casting(option))
+        if ((option is not None or cast) and not own) or not cfam.row(card, board):
             continue
-        figures = _figures(cfam.read(part if again else card, board, deck), ())
+        figures = _figures(cfam.read(part if own else card, board, deck), ())
         if figures:
             out.append(FamilyReadout(_label(cfam), figures))
     return OptionReadout(option, tuple(out), tuple(uses), tuple(errors))

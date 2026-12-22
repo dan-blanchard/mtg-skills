@@ -92,6 +92,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cast_turn as ct
+from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
@@ -101,6 +102,7 @@ from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import effect_events as ev
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import enters as en
+from mtg_utils._analysis.links import face_down as fd
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import graveyard_moves as gm
 from mtg_utils._analysis.links import impact as im
@@ -118,6 +120,7 @@ from mtg_utils._analysis.links import noncreature_impact as nc
 from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import trick_impact as tr
@@ -142,6 +145,7 @@ from mtg_utils._analysis.links.taps import TapLink
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
+    ATTACKS_CONDITIONALLY,
     entry_condition,
     iter_static_defs,
     taps_itself_entering,
@@ -1978,7 +1982,7 @@ def _body(card: dict, board: Board) -> dict | None:
     face, its number on the board, its status: measured / carried / unread, its kind,
     why it is unread, its marks, and whether the kind reads flying or reach), and the
     classes make it one row of kind "body"."""
-    got = bp.presence(card, board, "yours")
+    got = fd.presence(card, board)
     if got.unread == bp.NOT_A_CREATURE:
         return None
     body = bp.card_body(card)
@@ -1994,7 +1998,19 @@ def _body(card: dict, board: Board) -> dict | None:
         "reach": bool(body.reach),
         # the abilities whose whole text the body reads (its size, a station tier),
         # and why a body it reads is worth 0
-        "units": list(body.read_units) if got.status != bp.UNREAD else [],
+        "units": (
+            [*body.read_units, *body.attack_units]
+            + (list(body.tapped_units) if bp.waits_untapped(body) else [])
+            if got.status != bp.UNREAD
+            else []
+        ),
+        # a "can attack as though it didn't have defender" under a condition reads the
+        # one condition value, stated, whatever the body's own input
+        "stated_units": (
+            list(body.attack_units)
+            if body.attacks_with_defender == ATTACKS_CONDITIONALLY
+            else []
+        ),
         "answer": bp.NO_BETTER if got.status != bp.UNREAD and not got.value else "",
         **_body_keywords(card, body, got, board),
     }
@@ -2070,6 +2086,10 @@ def _body_keywords(
     if body.crew is not None:
         # crew is what the reading is net of (CR 702.122a)
         inputs["crew"] = got.status
+    turns = fd.turning(card)
+    if turns is not None:
+        # the keyword is the body's second casting (``face_down``, row B5.1)
+        inputs[turns[0]] = str(qp.row(fd.ROW)["status"])
     return {"keywords": {**inputs, **haste}, "keyword_reasons": reasons}
 
 
@@ -2078,7 +2098,7 @@ def _presence_read(
 ) -> tuple[Figure, ...]:
     """The body's presence in points of win chance, and haste's arrival-turn attack
     apart in one opponent's life points (never added: ``Presence.arrival_attack``)."""
-    got = bp.presence(card, board, "yours")
+    got = fd.presence(card, board)
     if got.unread == bp.NOT_A_CREATURE:
         return ()
     words = (f"unread: {got.unread}",) if got.unread else ()
@@ -2086,7 +2106,9 @@ def _presence_read(
         words = (bp.NO_BETTER,)
     status = got.status if got.status != bp.UNREAD else None
     out = [Figure("yours", got.value, WIN_POINTS, status, words)]
-    attack = bp.arrival_attack(card, board)
+    # cast face down it has no haste as it arrives (CR 708.2a)
+    down = got.casting == ch.CASTINGS[1]
+    attack = None if down else bp.arrival_attack(whole(card), board)
     if attack is not None:
         out.append(
             Figure(
@@ -2223,9 +2245,11 @@ def _second_cast(card: dict, board: Board) -> dict | None:
     }
 
 
+#: The body's family.
+BODY = "body"
 CARD_FAMILIES: tuple[CardFamily, ...] = (
     CardFamily(
-        "body",
+        BODY,
         row=_body,
         read=_presence_read,
         label="creature body",

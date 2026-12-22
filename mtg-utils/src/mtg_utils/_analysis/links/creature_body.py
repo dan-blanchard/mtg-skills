@@ -59,13 +59,16 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_reads,
     entering_puts,
     enters_tapped_itself,
+    entry_condition,
     iter_typed_nodes,
     lets_itself_attack,
     list_field,
+    lone_attack_grants,
     normalised_keyword_name,
     own_static_handicaps,
     present,
     tag_of,
+    taps_itself_entering,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -191,6 +194,12 @@ class CreatureBody:
     #: The front face's units whose whole text this body's facts read: its size,
     #: the station tier that makes it a creature and that tier's keywords.
     read_units: tuple[int, ...] = ()
+    #: The front face's units that say only that it enters tapped, with no condition
+    #: (``enters tapped with a stun counter`` says more, and is no such unit).
+    tapped_units: tuple[int, ...] = ()
+    #: The front face's units that say only that it may attack though it has defender
+    #: (``reads.lone_attack_grants``): defender's rent reads them already.
+    attack_units: tuple[int, ...] = ()
 
     @property
     def size(self) -> int | None:
@@ -282,6 +291,8 @@ def card_body(card: dict) -> CreatureBody:
         attacks_with_defender=lets_itself_attack(tree),
         enters_tapped=enters_tapped_itself(tree),
         read_units=(*size.units, *tier_units),
+        tapped_units=_tapped_units(tree),
+        attack_units=lone_attack_grants(tree),
     )
     if body.size is None:
         return replace(body, unread=STAR_SIZE)
@@ -304,6 +315,17 @@ def card_body(card: dict) -> CreatureBody:
             unless=_lifted_by(tree) if drawbacks == (CANT_ATTACK,) else None,
         )
     return body
+
+
+def _tapped_units(tree: ConceptTree) -> tuple[int, ...]:
+    """The units that say the card enters tapped, whatever else holds, and no more."""
+    return tuple(
+        index
+        for index, unit in enumerate(tree.units)
+        if taps_itself_entering(unit)
+        and entry_condition(unit) is None
+        and len(unit.effects) <= 1
+    )
 
 
 #: The modifications that set or raise a stat, and the stat each one names.

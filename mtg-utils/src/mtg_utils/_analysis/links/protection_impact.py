@@ -113,7 +113,7 @@ number but 0 and 1.
 from __future__ import annotations
 
 import functools
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -629,9 +629,16 @@ def kept_step(
     return held * stays + saved, saved
 
 
-def kept_stay(card: dict, board: Board, phi: Sequence[float]) -> _Stay:
+def kept_stay(
+    card: dict,
+    board: Board,
+    phi: Sequence[float],
+    holds: Callable[[int, int], float] = lambda _cast, _turn: 1.0,
+) -> _Stay:
     """The copy's weights by own turn as built and on the protected stay (the
-    module's formula), on the body family's board, and the answers stopped."""
+    module's formula), on the body family's board, and the answers stopped.
+    ``holds``: the share of the copies cast on a turn that still have the protection
+    after own turn ``turn`` (all, but for a face-down creature's ward)."""
     on = bp.read_on(board)
     base: dict[int, float] = {}
     kept: dict[int, float] = {}
@@ -650,7 +657,7 @@ def kept_stay(card: dict, board: Board, phi: Sequence[float]) -> _Stay:
                     held,
                     ratio,
                     max(0.0, 1 - ratio),
-                    phi[min(turn - cast, len(phi)) - 1],
+                    phi[min(turn - cast, len(phi)) - 1] * holds(cast, turn - 1),
                 )
                 stops += saved * reach
             before = out

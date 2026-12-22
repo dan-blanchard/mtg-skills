@@ -721,6 +721,23 @@ def _ward(tree: ConceptTree, c: CounteringLink) -> ProtectionLink:
     )
 
 
+def printed_ward(mana: int) -> ProtectionLink:
+    """Ward {mana} as a creature prints it, on no card: a face-down disguise
+    creature's (CR 702.168a), read by ``links.face_down`` alone."""
+    return _link(
+        "ward",
+        "self",
+        "yours",
+        card="",
+        quality="",
+        lasting="printed",
+        delivery="keyword",
+        repeatable=True,
+        tax="Mana",
+        tax_mana=mana,
+    )
+
+
 def _on_target(tree: ConceptTree, c: CounteringLink) -> ProtectionLink:
     """A "when it becomes the target, counter that" trigger: the card's own
     (``targeting`` ``self``), one it grants (``holder``: the group or bearer its

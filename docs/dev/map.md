@@ -151,6 +151,9 @@ Shared machinery (each the ONE place):
   (`bodies._counted_bodies`, `made_body_impact._army`, `use_profile`; the use facts on `MadeBodyLink.use`); an Aura's
   lock in points `links/lock_impact.py` `body_locked` (times the share of the turns its Aura stays,
   `data/lock_auras.json` by `lock_inputs`); tests `tests/mtg-utils/test_links_bodies_made_locked.py`.
+- Cast face down (batch B5): `links/face_down.py` (`presence(card, board)`, the registry's body: the better of a morph's two castings,
+  `Presence.castings`; `turning`, `turned_up`), row B5.1; the castings as options `choices.CASTINGS`, `turning_cost`, `_cast_options`; a creature that
+  enters tapped `body_presence._entered_tapped` (row B5.2); tests `tests/mtg-utils/test_links_face_down.py`.
 - The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :419, `link_save`
   :369, the row rule `save_row` :262 (words `WORDS` :126), the per-seen read `per_seen` :320,
   inputs `data/protection_saves.json` (`save_inputs` :189); dispatched from
