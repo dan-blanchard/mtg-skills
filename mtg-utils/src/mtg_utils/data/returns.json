@@ -5,6 +5,10 @@
   "unit": "first returns a game with a cast; share: over the model's chances (see the script), one number a card",
   "sources": [
    {
+    "path": "impact/arriving-bodies/attached.LCI.json",
+    "sha256": "6c2e9c58c991863b0e700d02ea549d35e32456397a38c19b0f0645cee6496cd5"
+   },
+   {
     "path": "impact/arriving-bodies/returns.AFR.json",
     "sha256": "5d42bb6d915796b2327811832411adbbca4d52e295b09a213db65ae85b36a91c"
    },
@@ -526,6 +530,14 @@
    "cards": {
     "Perigee Beckoner": {
      "counted": 0.326
+    }
+   }
+  },
+  "attached": {
+   "share": 0.6266,
+   "cards": {
+    "Fungal Fortitude": {
+     "counted": 0.6266
     }
    }
   }

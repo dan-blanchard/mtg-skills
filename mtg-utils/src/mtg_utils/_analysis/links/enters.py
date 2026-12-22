@@ -77,6 +77,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_core_types,
     filter_named_zones,
     filter_owners,
+    filter_subtypes,
     graveyard_recursion,
     iter_cost_leaves,
     iter_static_defs,
@@ -460,6 +461,11 @@ class EnterLink:
     counters: tuple[str, ...] = ()
     #: The ability's cost holds a discard or a sacrifice (Haunted Dead).
     gives_up: bool = False
+    #: A count of your own sacrifices above one gates the put, and nobody counts
+    #: how often it is met: the cost gives up that many permanents of one subtype
+    #: (Magda's five Treasures), or the trigger asks that many were sacrificed this turn
+    #: (Briarbridge Patrol's three Clues).
+    nobody_counts: bool = False
     #: The mana a payment in the same trigger asks (Forsaken Miner 1).
     pays: int = 0
     #: What a return of the card itself leaves in play where it is not the creature
@@ -979,6 +985,7 @@ class _Later(NamedTuple):
     exiled_if_it_leaves: bool
     animated: bool = False
     noncreature: bool = False
+    face_up: bool = False
 
 
 #: The names a later instruction calls the card a put moved by: what the put
@@ -1009,7 +1016,19 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
             condition = tag_of(getattr(node, "condition", None)) or ""
         elif tag == "GenericEffect":
             for sdef in list_field(node, "static_abilities"):
-                if not _names_it(getattr(sdef, "affected", None), itself=itself):
+                affected = getattr(sdef, "affected", None)
+                named = _names_it(affected, itself=itself)
+                # "It's a land named Moon", "It's a Treasure artifact ... and it
+                # loses all other card types": the types are set, with no creature
+                noncreature = noncreature or (
+                    (named or tag_of(affected) == "TriggeringSource")
+                    and any(
+                        tag_of(m) == "SetCardTypes"
+                        and "Creature" not in list_field(m, "core_types")
+                        for m in list_field(sdef, "modifications")
+                    )
+                )
+                if not named:
                     continue
                 mods = list_field(sdef, "modifications")
                 # a type given with a size: "if it's a Vehicle, it becomes an
@@ -1026,6 +1045,8 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
                     keyword = getattr(mod, "keyword", None)
                     if tag_of(mod) == "AddKeyword" and isinstance(keyword, str):
                         grants.append(keyword)
+        elif tag == "ReturnAsAura":  # "It's an Aura enchantment": CR 205.1a
+            noncreature = True
         elif tag == "Animate":
             noncreature = noncreature or "Creature" in list_field(node, "remove_types")
         elif tag == "AddTargetReplacement" and _names_it(
@@ -1045,7 +1066,13 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
             elif condition.startswith(_LEAVES_PLAY):
                 leaves = leaves or tag
     return _Later(
-        tuple(dict.fromkeys(grants)), lasts, leaves, exiled, animated, noncreature
+        tuple(dict.fromkeys(grants)),
+        lasts,
+        leaves,
+        exiled,
+        animated,
+        noncreature,
+        any(tag_of(s.node) == "TurnFaceUp" for s in steps[at + 1 :]),
     )
 
 
@@ -1072,9 +1099,33 @@ def _gives_up(unit: AbilityUnit) -> bool:
     return any(tag_of(n) in ("Discard", "Sacrifice") for n in iter_cost_leaves(cost))
 
 
+def _nobody_counts(unit: AbilityUnit) -> bool:
+    cost = getattr(unit.node, "cost", None)
+    if any(
+        tag_of(n) == "Sacrifice"
+        and getattr(n, "count", 1) > 1
+        and filter_subtypes(getattr(n, "target", None))
+        for n in iter_cost_leaves(cost)
+    ):
+        return True
+    condition = getattr(unit.node, "condition", None)
+    if tag_of(condition) != "QuantityComparison":
+        return False
+    qty = getattr(getattr(condition, "lhs", None), "qty", None)
+    return (
+        tag_of(qty) == "SacrificedThisTurn"
+        and getattr(getattr(condition, "rhs", None), "value", 1) > 1
+    )
+
+
 def _returns_as(tree: ConceptTree, node: object, later: _Later) -> str:
     if later.noncreature:
         return "noncreature"
+    hidden = getattr(node, "face_down_profile", None)
+    if hidden is not None and hidden is not MISSING:
+        if getattr(hidden, "body", None) == "Noncreature":
+            return "noncreature"
+        return "" if later.face_up else "face down"
     turned = getattr(node, "enter_transformed", None) is True
     return "other face" if turned and "Craft" not in tree.card_keywords else ""
 
@@ -1183,9 +1234,10 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         animated=later.animated and not _is_creature(read, node, found),
         counters=counters,
         gives_up=_gives_up(read.unit),
+        nobody_counts=_nobody_counts(read.unit),
         pays=_pays(steps),
         returns_as=_returns_as(read.tree, node, later)
-        if found.named_by == "self"
+        if found.named_by in ("self", "trigger")
         else "",
         grants=later.grants,
         lasts=later.lasts,

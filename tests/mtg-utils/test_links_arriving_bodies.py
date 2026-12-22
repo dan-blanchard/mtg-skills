@@ -22,7 +22,7 @@ POINTS = "yours, the arrivals' presence"
 MANA = "a return's mana"
 HAND_CARDS = "cards put from your hand"
 FILE = Path(ar.__file__).parents[2] / "data" / "returns.json"
-FILE_SHA256 = "8dc366c18c7ac40430a9a723d16a8c51b9086756b6a2860d64cdce2fcbb26368"
+FILE_SHA256 = "98e5805c6bce33eb496b6f48187ad120c4e917c92f59f6e52d6b658fa84ca11b"
 
 EXAMPLES = {
     "tunnel": testkit.test_card("Tunnel Rats"),
@@ -45,6 +45,25 @@ EXAMPLES = {
     "iceberg": testkit.test_card("Inverted Iceberg"),
     "nahiri": testkit.test_card("Nahiri, the Harbinger"),
     "velocity": testkit.test_card("Terminal Velocity"),
+    "shadowfax": testkit.test_card("Shadowfax, Lord of Horses"),
+    "troll": testkit.test_card("Old-Growth Troll"),
+    "lion": testkit.test_card("Bronzehide Lion"),
+    "yue": testkit.test_card("Princess Yue"),
+    "yedora": testkit.test_card("Yedora, Grave Gardener"),
+    "vraska": testkit.test_card("Vraska, the Silencer"),
+    "ashcloud": testkit.test_card("Ashcloud Phoenix"),
+    "quicksilver": testkit.test_card("Quicksilver, Brash Blur"),
+    "kaito": testkit.test_card("Kaito Shizuki"),
+    "garruk": testkit.test_card("Garruk, Unleashed"),
+    "surprise": testkit.test_card("Smuggler's Surprise"),
+    "magda": testkit.test_card("Magda, Brazen Outlaw"),
+    "ghostform": testkit.test_card("Kaya's Ghostform"),
+    "fortitude": testkit.test_card("Fungal Fortitude"),
+    "minion": testkit.test_card("Minion's Return"),
+    "forebear": testkit.test_card("Falkenrath Forebear"),
+    "troll_king": testkit.test_card("Feasting Troll King"),
+    "limit_break": testkit.test_card("Vincent's Limit Break"),
+    "akul": testkit.test_card("Akul the Unrepentant"),
 }
 #: (card, board) -> (returns or puts, points, the returns' mana, cards from hand)
 HAND = {
@@ -62,8 +81,10 @@ HAND = {
     ("fake", "brawl"): (0.437, 3.82, 0, 0),
     ("stamina", "limited"): (0.557, 4.88, 0, 0),
     ("stamina", "brawl"): (0.462, 4.09, 0, 0),
-    ("patrol", "limited"): (0.524, 5.47, 0, -0.524),
-    ("patrol", "brawl"): (0.385, 4.16, 0, -0.385),
+    # an attached creature's death at the counted share (count_attached.py)
+    ("ghostform", "limited"): (0.524, 5.33, 0, 0),
+    ("fortitude", "limited"): (0.494, 4.57, 0, 0),
+    ("minion", "limited"): (0.480, 4.19, 0, 0),
     ("company", "limited"): (0.701, 7.08, 0, 0),
     ("company", "brawl"): (0.497, 5.14, 0, 0),
     # craft (CR 702.167a): impact/arriving-bodies/hand_craft2.py, at the artifact's
@@ -170,6 +191,83 @@ def test_an_enduring_card_is_not_owed_and_a_body_that_leaves_still_is():
     assert FAMILY.learned(whip, None) == ac.MISSING_BODY
     assert FAMILY.worth is not None
     assert not FAMILY.worth(EXAMPLES["whip"], whip, None, LIMITED)
+
+
+@pytest.mark.parametrize("card", ["troll", "lion", "yue", "yedora", "vraska"])
+def test_a_return_as_no_creature_has_no_body_and_is_not_owed(card):
+    """An Aura (CR 205.1a), a land and a Treasure, each typed in the tree."""
+    links = [x for x in ar.counted_links(EXAMPLES[card]) if x.returns_as]
+    assert links
+    assert {x.returns_as for x in links} == {"noncreature"}
+    assert _read(card)[POINTS] == 0
+    assert FAMILY.learned is not None
+    assert {FAMILY.learned(x, None) for x in links} == {"put into play"}
+
+
+def test_a_face_down_return_has_no_body_and_is_owed():
+    links = [x for x in ar.counted_links(EXAMPLES["ashcloud"]) if x.returns_as]
+    assert {x.returns_as for x in links} == {"face down"}
+    assert _read("ashcloud")[POINTS] == 0
+    assert FAMILY.learned is not None
+    assert {FAMILY.learned(x, None) for x in links} == {ac.MISSING_BODY}
+
+
+def test_a_card_that_begins_in_play_is_priced_once():
+    (link,) = ar.counted_links(EXAMPLES["quicksilver"])
+    assert link.delivery == "begin_game"
+    assert _read("quicksilver")[POINTS] == 0
+    assert FAMILY.learned is not None
+    assert FAMILY.learned(link, None) == "put into play"
+
+
+@pytest.mark.parametrize("card", ["kaito", "garruk"])
+def test_an_emblems_put_has_no_body_and_is_owed(card):
+    links = [x for x in ar.counted_links(EXAMPLES[card]) if x.delivery == "emblem"]
+    assert links
+    assert all(arb.way(x, EXAMPLES[card]) == "" for x in links)
+    assert all(
+        arb.link_arrived(x, EXAMPLES[card], LIMITED).events.presence == 0 for x in links
+    )
+    assert FAMILY.learned is not None
+    assert {FAMILY.learned(x, None) for x in links} == {ac.MISSING_BODY}
+
+
+@pytest.mark.parametrize(
+    ("card", "why"),
+    [
+        ("patrol", arb.NOBODY_COUNTS),
+        ("magda", arb.NOBODY_COUNTS),
+        ("surprise", arb.MODE_WAITS),
+    ],
+)
+def test_a_put_nobody_counted_reads_no_points_and_stays_owed(card, why):
+    (link,) = ar.counted_links(EXAMPLES[card])
+    got = arb.link_arrived(link, EXAMPLES[card], LIMITED)
+    assert got.events.yours_creature > 0
+    assert got.events.presence == 0
+    assert why in got.marks
+    assert FAMILY.learned is not None
+    assert FAMILY.learned(link, None) == ac.MISSING_BODY
+
+
+@pytest.mark.parametrize("card", ["forebear", "troll_king", "limit_break", "akul"])
+def test_an_own_return_and_a_tiered_mode_keep_their_bodies(card):
+    """The card's own return for tokens has a counted share, tiered is not spree, and
+    a cost of three creatures is not the ruling's count of one subtype."""
+    assert _read(card)[POINTS] > 0
+
+
+def test_a_priced_put_no_longer_says_its_worth_is_unread():
+    (link,) = ar.counted_links(EXAMPLES["company"])
+    got = arb.link_arrived(link, EXAMPLES["company"], LIMITED)
+    assert got.events.presence > 0
+    assert ar.EVENTS_ONLY not in got.marks
+
+
+def test_a_put_from_hand_names_the_card_given_up():
+    got = _read("shadowfax")
+    assert got[POINTS] > 0
+    assert got[HAND_CARDS] == pytest.approx(-got[YOURS])
 
 
 def test_the_returns_line_is_priced():

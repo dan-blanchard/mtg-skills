@@ -17,7 +17,8 @@ of the games going on, times the share of such creatures still out, times its re
 * a put from hand, library or graveyard: your average graveyard creature.
 
 Every figure is quick pass. A body that leaves the same turn, a return as no creature
-and a return as another face stay unread.
+and a return as another face stay unread; so does a put whose condition nobody
+counts, and a creature mode of a spree card, which waits for its own cost.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import creature_body as cb
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import _bound, _mix
+from mtg_utils._analysis.links.cast_turn import mode_cost
 from mtg_utils._analysis.links.creature_body import _front_tree
 from mtg_utils._analysis.links.impact import (
     arrival_class,
@@ -54,12 +56,15 @@ CRAFT = "craft"
 GRANTED = "granted"
 ARRIVAL = "arrival"
 WATCHED = "watched"
+ATTACHED = "attached"
+#: The unpriced word of an Aura's or Equipment's event (``deaths``' own).
+ATTACHED_EVENT = "an enchanted or equipped object's event"
 AVERAGE = "average"
 ANIMATED = "animated"
 #: The readings that put the card itself back: its own body, once a copy.
 _ITSELF = (DIES, PAID, CARDS, TRIGGER, CRAFT)
 #: The readings that give another creature its return (the file's ``kinds``).
-_GIVEN = (GRANTED, ARRIVAL)
+_GIVEN = (GRANTED, ARRIVAL, ATTACHED)
 _ROWS = {
     DIES: "AB.1",
     PAID: "AB.2",
@@ -69,6 +74,7 @@ _ROWS = {
     GRANTED: "AB.6",
     ARRIVAL: "AB.6",
     WATCHED: "AB.6",
+    ATTACHED: "AB.6",
     AVERAGE: "AB.7",
     ANIMATED: "AB.7",
 }
@@ -79,12 +85,35 @@ RETURN_MANA = "INFO: the mana the returns ask, its own negative figure, never ad
 FROM_HAND = "INFO: the cards put from your hand, their own negative figure, never added"
 MATERIALS = "the materials a craft exiles are not charged (reads high)"
 _PUT_FROM_HAND = "hand"
+NOBODY_COUNTS = "no points: its condition is counted by nobody"
+MODE_WAITS = "no points: a creature mode of a spree card waits for its own cost"
+
+
+def waits(link: EnterLink, card: dict) -> str:
+    """Why a put of a creature has no points yet, ``""`` where nothing holds it."""
+    # the card's own return has a counted share of its own, whatever it gives up
+    if link.nobody_counts and not link.itself:
+        return NOBODY_COUNTS
+    # a spree mode asks its own cost beyond the card's (CR 702.172a)
+    front = _front_tree(card)
+    if (
+        front
+        and "Spree" in front.card_keywords
+        and link.mode is not None
+        and mode_cost(card, link.card, link.mode) is not None
+    ):
+        return MODE_WAITS
+    return ""
 
 
 def way(link: EnterLink, card: dict) -> str:
     """The reading of a quick put's body, ``""`` for none."""
     if link.lasts or link.returns_as or not link.creature:
         return ANIMATED if link.animated and not link.lasts else ""
+    # an emblem waits for its ultimate, which nothing counts; a card that begins the
+    # game in play is its own body, the body number's
+    if link.delivery in ("emblem", "begin_game") or waits(link, card):
+        return ""
     if returns_itself(link):
         if link.own_death:
             return "" if link.back_face else DIES
@@ -97,7 +126,9 @@ def way(link: EnterLink, card: dict) -> str:
     if link.named_by == "holder":
         front = _front_tree(card)
         return GRANTED if front and front.is_type("Instant") else ARRIVAL
-    return WATCHED if link.named_by == "trigger" else AVERAGE
+    if link.named_by == "trigger":
+        return ATTACHED if ATTACHED_EVENT in link.unpriced else WATCHED
+    return AVERAGE
 
 
 def _cost(kind: str, link: EnterLink) -> int:
@@ -226,7 +257,8 @@ def link_arrived(
         return got
     kind = way(link, card)
     if not kind:
-        return got
+        why = waits(link, card) if link.creature else ""
+        return got._replace(marks=(*got.marks, why)) if why else got
     marks: list[str] = []
     if kind in _ITSELF:
         own = _own_returns(kind, link, card, board)
@@ -249,7 +281,11 @@ def link_arrived(
     return got._replace(
         events=got.events._replace(yours_creature=events, presence=points),
         presence_status=qp.QUICK,
-        marks=(str(row["mark"]), *got.marks[1:], *marks),
+        marks=(
+            str(row["mark"]),
+            *(m for m in got.marks[1:] if m != ar.EVENTS_ONLY),
+            *marks,
+        ),
         inputs=inputs,
         presence_inputs=inputs,
     )

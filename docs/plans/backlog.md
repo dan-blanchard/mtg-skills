@@ -7803,12 +7803,17 @@ from Open)**
   went anywhere (Yahenni would read 0.869 / 0.613).
 
 - **Creatures put into play still owed a body: BEFORE THE REFIT** (the slice `arriving-bodies`, its amendment "a creature put into play has a body"):
-  17 limited cards. A body that leaves the same turn (its attack is the worth, in life points: Molten Gatekeeper, Push // Pull,
+  21 of the 109 limited cards. A body that leaves the same turn (its attack is the worth, in life points: Molten Gatekeeper, Push // Pull,
   Balduvian Atrocity, Whip of Erebos, Ayara, Kheru Lich Lord, Coalstoke Gearhulk, Cityscape Leveler, Sneak Attack, Terminal Velocity,
   Nahiri); a return as another face (Garland, Startled Awake, Vincent Valentine); a star or self-shrinking body (Geralf's Masterpiece
-  needs your cards in hand; Saheeli's Lattice and Sunbird Standard the materials exiled); a return face down or as a land
-  (Ashcloud Phoenix, Yedora). A craft's materials are not charged (with the refit's "permanents you pay", G489).
-  Kaito Shizuki's emblem (a planeswalker's last ability) puts 0.77 creatures a seen copy in the events: check the loyalty it asks. Also: a returned creature's counters need their number as a link fact; repeats are not read.
+  needs your cards in hand; Saheeli's Lattice and Sunbird Standard the materials exiled); a return face down (Ashcloud Phoenix); a
+  condition nobody counts (Briarbridge Patrol; outside the 109, Magda, Brazen Outlaw); a spree mode's own cost (Smuggler's Surprise,
+  slice W-C's second part); an emblem (Garruk, Caller of Beasts; outside the 109, Kaito Shizuki and Garruk, Unleashed).
+  Akul the Unrepentant (sacrifice three creatures) still reads points on a count nobody counted: the ruling names Patrol and Magda only.
+  A craft's materials are not charged (with the refit's "permanents you pay", G489). A returned creature's counters need their number
+  as a link fact; repeats are not read. Counted uses against our puts a seen copy (`impact/arriving-bodies/review/puts.txt`): low
+  Shadowfax, Oviya, Whiskervale Forerunner, Valkyrie's Call; high Yarus, Garruk, Caller of Beasts' -3. Birthing Ritual and Whiskervale
+  Forerunner also count the put creature as a card drawn (the draw number's reading).
 - **A creature's own attack trigger counts a use on the turn it arrives: BEFORE THE REFIT**
   (G484 (A); its own small slice right after B8c, whose walk by turn it uses). CR 302.6 forbids
   that attack without haste; `link.sick` tells these from "whenever you attack". 60 cards (on main

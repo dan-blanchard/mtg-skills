@@ -1955,7 +1955,9 @@ FAMILIES: tuple[Family, ...] = (
         ),
         learned=lambda link, _part: (
             ac.MISSING_BODY
-            if link.creature and link.returns_as != "noncreature"
+            if link.creature
+            and link.returns_as != "noncreature"
+            and link.delivery != "begin_game"
             else "put into play"
         ),
     ),
