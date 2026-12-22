@@ -164,7 +164,7 @@ def test_the_unit_is_covered_quick_pass():
 
 
 def test_a_static_no_family_reads_keeps_its_word():
-    abilities = ac.classify(fm.card_row(test_card("Questing Beast")))
+    abilities = ac.classify(fm.card_row(test_card("Enchanted Evening")))
     assert any(
         a.cls == ac.E and a.sub == ac.STATIC_NO_FAMILY and a.group.startswith("static:")
         for a in abilities
