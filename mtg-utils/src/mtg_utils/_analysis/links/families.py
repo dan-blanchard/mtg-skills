@@ -1200,7 +1200,7 @@ def _protection_read(
             "yours, kept by a save",
             got.kept,
             CREATURES_KEPT,
-            pi.STATED if got.kept else None,
+            got.kept_status if got.kept else None,
             (SAVE_INFO,),
         ),
         Figure(

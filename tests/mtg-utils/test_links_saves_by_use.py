@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
@@ -32,6 +33,19 @@ def _lasting(name: str, verb: str) -> float:
         ("Bark-Knuckle Boxer", 0.6461, 0.5939),
         ("Dapper Shieldmate", 1.795, 1.4742),
         ("Spectral Snatcher", 0.1116, 0.0885),
+        # one use, turned face up or entering: the larger, never both
+        ("Rakish Scoundrel", 0.4463, 0.3313),
+        # its own death is no event at a rate
+        ("Bronzehide Lion", 1.3118, 1.2082),
+        # a condition at the board's one value
+        ("Luke Cage, Power Man", 0.1686, 0.1471),
+        # turned face up, at its factor
+        ("Mistfire Weaver", 0.1725, 0.1261),
+        # a group, by the creatures it reaches
+        ("Archangel Avacyn", 1.055, 0.749),
+        # chapter III, two own turns late: by hand 1.14 / 0.80 on the board's own mix
+        # of creatures, 0.98 / 0.62 with no lag
+        ("Song of Freyalise", 1.101, 0.7732),
     ],
 )
 def test_a_save_by_hand(name, limited, brawl):
@@ -83,12 +97,45 @@ def test_a_ward_paid_otherwise_reads_a_mana_wards_share(name, mana):
 
 @pytest.mark.parametrize(
     ("name", "word"),
-    [("Selfless Spirit", si.GIVES_UP), ("Old Hob, Alleycat Blues", si.NARROWED)],
+    [
+        ("Selfless Spirit", si.GIVES_UP),
+        ("Old Hob, Alleycat Blues", si.NARROWED),
+        ("Odric, Lunarch Marshal", si.ASKS_KEYWORD),
+        ("Old Fat Spider Can't See Me", si.HOW_LONG),
+        ("Tale of Tinúviel", si.HOW_LONG),
+        ("Tenth District Hero", si.WHEN),
+        ("Tyvar, the Pummeler", si.TAPS),
+        ("King of the Oathbreakers", si.PHASE_GONE),
+        ("Guardian of Faith", si.PHASE_GONE),
+        ("Blink Dog", si.PHASE_GONE),
+        ("Robe of Stars", si.PHASE_GONE),
+    ],
 )
 def test_a_save_that_stays_unread_says_why(name, word):
     got = pi.protected(test_card(name), LIMITED)
     assert got.yours == 0
     assert word in got.words
+
+
+@pytest.mark.parametrize(
+    ("name", "mark"),
+    [
+        ("Strife Scholar", pi.WARD_LIFE_AS_READ),
+        ("Spectral Snatcher", pi.WARD_AS_READ),
+    ],
+)
+def test_a_ward_paid_in_life_is_marked_high(name, mark):
+    assert mark in pi.protected(test_card(name), LIMITED).marks
+
+
+@pytest.mark.parametrize(
+    ("name", "status"), [("Foot Elite", qp.QUICK), ("Snakeskin Veil", pi.STATED)]
+)
+def test_creatures_kept_by_a_save_show_their_status(name, status):
+    (family,) = (f for f in fm.FAMILIES if f.name == qp.PROTECTION)
+    figures = {f.part: f for f in family.read(test_card(name), LIMITED, None)}
+    figure = figures["yours, kept by a save"]
+    assert figure.status == status
 
 
 # invariant: the readings beside this batch's stay as they were

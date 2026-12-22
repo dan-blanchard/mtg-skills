@@ -1363,8 +1363,8 @@
     "other": 3
    },
    "status": "quick pass",
-   "direction": "low",
-   "why": "a ward paid in life reads ward {2}'s share (the one cell that is not thin, and the smallest); one paid by a card, a permanent, poison counters or a mixed cost ward {3}'s: decision 87's figures by stated match; what it costs them is unread",
+   "direction": "either",
+   "why": "a ward paid in life reads ward {2}'s share (the one cell that is not thin, and the smallest); one paid by a card, a permanent, poison counters or a mixed cost ward {3}'s: decision 87's figures by stated match; what it costs them is unread; paid in life: HIGH (life can nearly always be paid); the rest LOW",
    "decision": "decisions 37 to 40, 61, 79, 80 and 87; the road's batch B9",
    "example": "Spectral Snatcher",
    "mark": "quick pass B9.5: a ward paid otherwise at a mana ward's share"

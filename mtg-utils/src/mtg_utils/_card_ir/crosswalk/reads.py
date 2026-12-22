@@ -21306,6 +21306,8 @@ COND_OTHER_ZONE = "source_in_other_zone"
 COND_OPPONENT = "opponent_state"
 #: A condition on a keyword of a card exiled with the source.
 COND_EXILED_KEYWORD = "exiled_with_keyword"
+#: A condition whose filter asks for a KEYWORD ("if a creature you control has flying").
+COND_KEYWORD = "creature_with_keyword"
 #: A condition whose filter names a CREATURE subtype (CR 205.3m).
 COND_CREATURE_TYPE = "creature_subtype"
 #: A count (or a counter minimum) of yours compared with a printed number it
@@ -21621,6 +21623,6 @@ def condition_reads(cond: object) -> tuple[tuple[str, int], ...]:
             exiled = True
         elif tag == "WithKeyword":
             keyword = True
-    if exiled and keyword:
-        out.add((COND_EXILED_KEYWORD, 0))
+    if keyword:
+        out.add((COND_EXILED_KEYWORD if exiled else COND_KEYWORD, 0))
     return tuple(sorted(out))

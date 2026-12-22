@@ -289,6 +289,9 @@ WARD_STATUS = STATED
 WARD_AS_READ = (
     "a ward paid otherwise read at a mana ward's share: its own unmeasured, LOW"
 )
+WARD_LIFE_AS_READ = (
+    "a ward paid in life read at ward {2}'s share: life can nearly always be paid, HIGH"
+)
 SHIELD_SPENT = (
     "a shield counter spent on damage that would not have killed: unread, HIGH"
 )
@@ -416,6 +419,8 @@ class Protected:
     kills: float = 0.0
     life: float = 0.0
     damage: float = 0.0
+    #: the status of those events (``save_impact.saves``'s)
+    kept_status: str = ""
     #: a cast lock's events per seen copy (batch A6, quick pass): the opposing casts
     #: its window forbids, beside the points and the answers stopped, never added
     locks: float = 0.0
@@ -1095,11 +1100,22 @@ def _quick_units(card: dict) -> dict[str, tuple[ProtectionLink, ...]]:
     return {unit: tuple(links) for unit, links in units.items()}
 
 
-def _scaled(got: _Grant, row: Mapping[str, Any]) -> _Grant:
+def _ward_note(card: dict, row: Mapping[str, Any]) -> str:
+    """The mark of a ward paid otherwise: life's (a tax ``ward_as`` names) its own."""
+    life = any(
+        link.verb in _WARDS and link.protects == "self" and link.tax in row["ward_as"]
+        for link in pr.card_protection_links(card)
+    )
+    return WARD_LIFE_AS_READ if life else WARD_AS_READ
+
+
+def _scaled(got: _Grant, row: Mapping[str, Any], card: dict) -> _Grant:
     """``got`` as a quick-pass reading: its points and answers stopped times the
     row's factor, the row's id among its inputs (``quick_pass.quick``)."""
     f = qp.factor(row)
-    noted = {_WARD_ROW: WARD_AS_READ, _SHIELD_ROW: SHIELD_SPENT}.get(row["formula"], "")
+    noted = SHIELD_SPENT if row["formula"] == _SHIELD_ROW else ""
+    if row["formula"] == _WARD_ROW:
+        noted = _ward_note(card, row)
     return replace(
         got,
         marks=(*got.marks, *([noted] if noted else [])),
@@ -1126,11 +1142,11 @@ def _quick_grants(card: dict, board: Board) -> dict[str, _Grant]:
             own.setdefault(str(row["id"]), []).append((link, row))
     for row_id, read in own.items():
         got = _self_reading(card, board, tuple(link for link, _row in read))
-        out[f"{qp.QUICK}|self|{row_id}"] = _scaled(got, read[0][1])
+        out[f"{qp.QUICK}|self|{row_id}"] = _scaled(got, read[0][1], card)
     rows = {link.unit: row for link, row in pairs}
     for unit, unit_links in _quick_units(card).items():
         got = _grant(unit_links, card, board, lifted=True)
-        out[f"{qp.QUICK}|{unit}"] = _scaled(got, rows[unit])
+        out[f"{qp.QUICK}|{unit}"] = _scaled(got, rows[unit], card)
     return out
 
 
@@ -1267,6 +1283,7 @@ def _with_saves(card: dict, board: Board, own: Protected) -> Protected:
         marks=tuple(dict.fromkeys([*own.marks, *got.marks])),
         inputs=tuple(dict.fromkeys([*own.inputs, *got.inputs])),
         kept=got.kept,
+        kept_status=got.status,
         kills=got.kills,
         life=got.life,
         damage=got.damage,

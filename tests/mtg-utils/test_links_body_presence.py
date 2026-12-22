@@ -395,7 +395,9 @@ def test_nothing_reads_the_number():
     # protection number reads the presence on the kept stay (likewise); the one-turn
     # ability number reads the rents and the printed body (likewise); the flash
     # ambush reads the bands and the printed body (likewise); the cast waits read
-    # the front-face helper alone, never the number (plan value: the readout only)
+    # the front-face helper alone, never the number (plan value: the readout only);
+    # a save an ability brings reads the body's kind, for the kept stay on the
+    # card's own body (batch B9; itself read by the protection number alone)
     assert readers == [
         "_analysis/card_reads.py",
         "_analysis/links/ability_boost_impact.py",
@@ -410,5 +412,6 @@ def test_nothing_reads_the_number():
         # an amass of X, X the card's own power: its printed power (batch B3)
         "_analysis/links/made_body_impact.py",
         "_analysis/links/protection_impact.py",
+        "_analysis/links/save_impact.py",
         "_analysis/links/waits.py",
     ]

@@ -241,7 +241,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   the design is the trade, never below 0: the saved creature's stock less what is given up), a
   narrowed single target (`NARROWED`), the power a save gives with it (the boost number's
   `ability_boost_impact`: "protection: its own slice"), a condition that asks for the keyword
-  itself (Odric, Lunarch Marshal: read at 0.7, HIGH). (5) The modal saves
+  itself (Odric, Lunarch Marshal: NOTHING, `save_impact.ASKS_KEYWORD`). (5) The modal saves
   (23 cards, 0.28%): `u_mana_spent` names a tier or an overload per cast; a per-mode read needs
   that split measured. (6) A split card's cast timing reads the combined mana value (CR 709.4;
   `impact.printed_value`, shared with the trick and the ambush): Destined // Lead's V-bar at mana

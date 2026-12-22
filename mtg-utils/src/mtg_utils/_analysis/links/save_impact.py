@@ -87,6 +87,7 @@ from mtg_utils._analysis.links.protection_impact import (
     kept_worth,
 )
 from mtg_utils._analysis.links.trick_impact import face_types, other_families
+from mtg_utils._card_ir.crosswalk.reads import COND_KEYWORD
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -152,12 +153,20 @@ NOT_ONE = "not one chosen creature: M-P3 measured one"
 GIVES_UP = "a save paid by giving something up: the trade unread"
 WHOM = "a save an ability brings: whom it saves unread"
 WHEN = "a save an ability brings: when it comes unread"
+HOW_LONG = "a save for as long as its source stays: how long unread"
+TAPS = "a save paid by tapping another creature: the creature tapped unread"
+PHASE_GONE = "phases out: the turn it is gone unread"
 NARROWED = "a save an ability brings for a kind of creature: the share there unread"
+ASKS_KEYWORD = "a save whose condition asks for the keyword itself: its share unread"
 WORDS: tuple[str, ...] = (
     GIVES_UP,
     WHOM,
     WHEN,
+    HOW_LONG,
+    TAPS,
+    PHASE_GONE,
     NARROWED,
+    ASKS_KEYWORD,
     ACTIVATED_SELF,
     ACTIVATED_OTHERS,
     LOYALTY,
@@ -216,8 +225,12 @@ _ATTACK_ROWS: dict[str, str] = {
 #: a narrowing that leaves none out where such a save is used (none attacks yet).
 _INERT: frozenset[str] = frozenset({"Non:Attacking"})
 _ATTACKS = "triggered:attacks"
+_DIES = "triggered:dies"
+#: one use a copy: a face-down copy turned up never entered (CR 708.8)
+_CAME: frozenset[str] = frozenset({"triggered:enters", "triggered:turnfaceup"})
 _OWN, _OPP = "own", "opp"
 _THEIRS = "theirs"
+_YOURS, _STATIC, _TAPPED = "yours", "static", "tapped"
 _TURN = "turn"
 
 _ONE = "ONE"
@@ -372,6 +385,18 @@ def _beside(link: ProtectionLink, card: dict) -> BoostLink | None:
     )
 
 
+def _while_source(link: ProtectionLink, card: dict) -> bool:
+    """A boost of the save's own use hands its keyword to a creature of yours for as
+    long as its source stays: whom is read."""
+    return any(
+        b.unit == link.unit
+        and b.held == _STATIC
+        and b.side == _YOURS
+        and link.verb in folded_keywords(b)
+        for b in card_boost_links(card)
+    )
+
+
 def use_word(link: ProtectionLink, card: dict) -> str:
     """Why a save an ability brings (activated, triggered) is not read (``""``: it
     is, by its row of ``data/quick_pass.json``)."""
@@ -382,16 +407,26 @@ def use_word(link: ProtectionLink, card: dict) -> str:
         return BACK_FACE
     if link.quality or link.verb == "protection":
         return pi.QUALITY
+    if link.verb in save_inputs()["population"]["phase_verbs"]:
+        return PHASE_GONE
     if link.verb not in _USE_VERBS:
         return FOG if link.verb == "prevent_damage" else NO_SAVE_VERB
-    if link.gives_up:
-        return GIVES_UP
     b = _beside(link, card)
+    if link.gives_up:
+        spent = {kind for kind, _n in b.spends} if b is not None else set()
+        return TAPS if spent == {_TAPPED} else GIVES_UP
+    if b is None and _while_source(link, card):
+        return HOW_LONG
+    # a group is read off the save's own link: what is left is when it comes
+    if b is None and link.protects == _GROUP and link.lasting == _ACTIVATED:
+        return WHEN
     if link.protects != _SELF or link.lasting == _TRIGGERED:
         if b is None or b.side == _THEIRS or b.who not in (*_ATTACK_ROWS, "bearer"):
             return WHOM
         if _narrow_cells(b)[1] if b.who == _GROUP else set(b.narrowed) - _INERT:
             return NARROWED
+    if any(name == COND_KEYWORD for name, _n in link.condition_reads):
+        return ASKS_KEYWORD
     if link.lasting == _TRIGGERED and b is not None and _comes(b) is None:
         return WHEN
     if link.protects == _SELF and bp.kind_of(card_body(card)) is None:
@@ -419,6 +454,8 @@ def _comes(b: BoostLink) -> tuple[float, float, int] | None:
     )
     if b.delivery == _ATTACKS:
         return (0.0, rate, 0) if attack else None
+    if b.delivery == _DIES:  # its own death: once, its source gone
+        return None
     rule = abi.use_rule(b)
     if rule == abi.CHAPTER:
         return 1.0, 0.0, max(b.chapter - 1, 0)
@@ -643,6 +680,21 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
     )
 
 
+def _one_use(once: Mapping[str, Save], links: Mapping[str, ProtectionLink]) -> dict:
+    """The sized saves with one of each pair that is ONE use kept, the larger: "enters
+    or is turned face up" (row B6.10), two activations of one verb on one creature."""
+    out: dict[tuple[str, ...], Save] = {}
+    for ability, part in once.items():
+        lk = links[ability]
+        way = "came" if lk.delivery in _CAME else lk.lasting
+        key = (lk.verb, lk.protects, way)
+        if way not in ("came", _ACTIVATED):
+            key = (ability,)
+        if key not in out or part.points > out[key].points:
+            out[key] = part
+    return out
+
+
 def saves(card: dict, board: Board) -> Saves:
     """``card``'s one-shot saves on ``board``: every one-shot protection link's
     :class:`Save`; the sized ones counted once an ability (its links read the same
@@ -652,7 +704,8 @@ def saves(card: dict, board: Board) -> Saves:
         for lk in pr.card_protection_links(card)
         if pr.link_word(lk) == pr.ONE_SHOT
     )
-    once = {p.ability: p for p in reversed(parts) if p.cell}
+    links = {lk.ability: lk for lk in reversed(pr.card_protection_links(card))}
+    once = _one_use({p.ability: p for p in reversed(parts) if p.cell}, links)
     return Saves(
         points=sum(p.points for p in once.values()),
         kept=sum(p.kept for p in once.values()),
