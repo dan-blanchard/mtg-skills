@@ -71,7 +71,7 @@ def test_a_granted_prowess_stays_unsized():
     card = testkit.test_card("Narset, Enlightened Exile")
     got = bi.boosted(card, BOARDS["limited"])
     assert got.yours == 0
-    assert bi.NO_COLUMN in got.words
+    assert bi.TRIGGER_KEYWORD_HELD in got.words
 
 
 def test_adapt_puts_its_counters_once():

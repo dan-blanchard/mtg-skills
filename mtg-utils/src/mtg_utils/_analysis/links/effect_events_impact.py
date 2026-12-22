@@ -47,6 +47,7 @@ from mtg_utils._analysis.links.effect_events import (
 )
 from mtg_utils._analysis.links.impact import printed_value, stays_as, sum_by_ability
 from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -66,6 +67,9 @@ COUNTERPART = "unsized: needs the other card of its meld pair: the deck's other 
 TARGET_PLAYER = "stated: a target player read as an opponent (one player)"
 GROUP_AS_ONE = "stated: an effect on a group read as one event"
 COUNTED_ONCE = "stated: counted once"
+PAID_EACH_TIME = (
+    "stated: an optional payment read as paid at the condition value (HIGH)"
+)
 
 WORDS: tuple[str, ...] = (
     UNREAD_SIDE,
@@ -78,6 +82,7 @@ WORDS: tuple[str, ...] = (
     TARGET_PLAYER,
     GROUP_AS_ONE,
     COUNTED_ONCE,
+    PAID_EACH_TIME,
 )
 
 #: Every sized part's status (``quick_pass.QUICK``).
@@ -128,17 +133,19 @@ def link_words(link: EffectEventLink) -> frozenset[str]:
         out.add(TARGET_PLAYER)
     if link.how_many == GROUP:
         out.add(GROUP_AS_ONE)
+    if link.pays:
+        out.add(PAID_EACH_TIME)
     read = qp.lifted(link) if link.conditional else link
     out.update(f"{COUNTED_ONCE}: {why}" for why in read.unpriced)
     return frozenset(out)
 
 
-def _used(link: EffectEventLink, card: dict, board: Board) -> float:
-    """``sum_t q(t)`` on the link (its condition lifted where it states one) times
-    the one condition value for that condition; 0 for a use gated on a cast from
-    another zone than the hand."""
+def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
+    """``(turn, q)`` of the link's uses (its condition lifted where it states one),
+    with the one condition value for that condition; none for a use gated on a cast
+    from another zone than the hand."""
     if link.cast_elsewhere:
-        return 0.0
+        return ()
     read = qp.lifted(link) if link.conditional else link
     got = uses(
         reading(cast("LifeLink", read), card, board),
@@ -146,8 +153,25 @@ def _used(link: EffectEventLink, card: dict, board: Board) -> float:
         board,
         stays_as(card),
     )
-    each = sum(count for _turn, count in got)
-    return each * (board.conditional if link.conditional else 1.0)
+    f = board.conditional if link.conditional else 1.0
+    return tuple((turn, count * f) for turn, count in got)
+
+
+def _used(link: EffectEventLink, card: dict, board: Board) -> float:
+    """``sum_t q(t)`` on the link (:func:`_uses`)."""
+    return sum(count for _turn, count in _uses(link, card, board))
+
+
+def link_asked(card: dict, link: EffectEventLink, board: Board) -> float:
+    """The mana the link's optional payments take over a game, in mana that had a
+    use: what each asks, at each use, at the price of one mana asked on that turn
+    (``mana_impact.tapped_price_on``, the equips' and pump abilities' call); 0
+    where the link is left unsized."""
+    if not link.asked or zero_word(card, link, board):
+        return 0.0
+    return link.asked * sum(
+        q * tapped_price_on(turn, "use") for turn, q in _uses(link, card, board)
+    )
 
 
 def link_events(card: dict, link: EffectEventLink, board: Board) -> LinkEvents:
@@ -177,6 +201,8 @@ class Events:
     words: tuple[str, ...] = ()
     #: (word, effect) of each link counted 0 with a word
     left: tuple[tuple[str, str], ...] = ()
+    #: the mana the payments ask (:func:`link_asked`), each unit's once
+    asked: float = 0.0
 
 
 def events(
@@ -206,12 +232,17 @@ def events(
             if link.verb == verb and getattr(got, side)
         ]
         parts.append(((verb, side), sum_by_ability(sized, event_rate=board.event_rate)))
+    asked: dict[str, float] = {}
+    for link, _got in read:
+        # one payment a unit, however many effects it buys
+        asked[link.unit] = max(asked.get(link.unit, 0.0), link_asked(card, link, board))
     words = {w for _link, got in read for w in got.words}
     left = [(got.word, link.verb) for link, got in read if got.word]
     return Events(
         parts=tuple(parts),
         words=tuple(sorted(words)),
         left=tuple(dict.fromkeys(left)),
+        asked=sum(asked.values()),
     )
 
 
@@ -231,6 +262,7 @@ __all__ = [
     "GRANTED",
     "GROUP_AS_ONE",
     "OPPONENT_DECIDES",
+    "PAID_EACH_TIME",
     "QUICK",
     "TARGET_PLAYER",
     "UNREAD_SIDE",

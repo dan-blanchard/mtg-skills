@@ -168,6 +168,7 @@ from mtg_utils._analysis.links.life_impact import (
     uses,
 )
 from mtg_utils._analysis.links.mana_impact import count_on, tapped_price_on
+from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 from mtg_utils._card_ir.trees import trees_for
 
@@ -368,6 +369,22 @@ HASTE_GRANT = (
     " kind unmeasured"
 )
 NO_COLUMN = "a keyword with no measured column"
+#: and its two kinds the refit learns: reach alone handed out for a turn (it stops one
+#: flier's attack: G482 (3)), and keywords that ARE triggered abilities (CR 702.83a
+#: exalted, 702.91a battle cry, 702.100a evolve, 702.108a prowess, 702.123a fabricate).
+TURN_REACH = "a turn's reach: learned"
+TRIGGER_KEYWORD = "a keyword that is a triggered ability, handed out: learned"
+TRIGGER_KEYWORD_HELD = (
+    "a keyword that is a triggered ability, held by a static: learned"
+)
+#: an Aura that moves itself to another creature by its own ability and gives it no
+#: boost (the lock it carries is counted once a cast): learned
+MOVES_ITSELF = "an Aura moved to another creature by its own ability: learned"
+#: an attach of the card onto a player (an Aura that enchants one): no creature's boost
+PLAYER_BEARER = "attaches to a player: no creature's boost"
+TRIGGER_KEYWORDS = frozenset(
+    {"exalted", "battle cry", "evolve", "prowess", "fabricate"}
+)
 REACH_GRANT = (
     "a reach grant: the reach kind's rent pools every size, so a figure would read"
     " size, not reach (unsized)"
@@ -433,6 +450,11 @@ WORDS: tuple[str, ...] = (
     HASTE_GRANT,
     REACH_GRANT,
     NO_COLUMN,
+    TURN_REACH,
+    TRIGGER_KEYWORD,
+    TRIGGER_KEYWORD_HELD,
+    MOVES_ITSELF,
+    PLAYER_BEARER,
     MOVES_ANOTHER,
     OWN_BEARER,
     TOKEN_EQUIPMENT,
@@ -948,6 +970,16 @@ def _itself_word(link: BoostLink, card: dict) -> str:
     return CONDITIONAL_SELF if link.conditional else ""
 
 
+def no_column(link: BoostLink) -> str:
+    """:data:`NO_COLUMN`, or the kind of it the refit learns."""
+    kws = folded_keywords(link)
+    if kws == {_REACH}:
+        return TURN_REACH
+    if not (kws and kws <= TRIGGER_KEYWORDS):
+        return NO_COLUMN
+    return TRIGGER_KEYWORD_HELD if link.delivery == "static" else TRIGGER_KEYWORD
+
+
 def _keyword_counter_word(link: BoostLink, card: dict) -> str:
     """Why a keyword counter (CR 122.1b: the object gains that keyword) reads 0
     (the quick pass, batch Q3), ``""`` where the number sizes it: on a measured
@@ -959,7 +991,7 @@ def _keyword_counter_word(link: BoostLink, card: dict) -> str:
     if kws <= PROTECTIVE_KEYWORDS:
         return PROTECTION_WORD
     if not (bp.columns_of(kws) or _to_kind(link)):
-        return REACH_GRANT if _REACH in kws else NO_COLUMN
+        return REACH_GRANT if _REACH in kws else no_column(link)
     if link.loses_abilities:
         return LOSES_ABILITIES
     if link.who == "self":
@@ -1885,7 +1917,7 @@ def _static_word(link: BoostLink) -> str:
         return HASTE_GRANT
     if _REACH in kws and all(_protective(k) for k in kws - {_REACH, bp.HASTE}):
         return REACH_GRANT
-    return NO_COLUMN
+    return no_column(link)
 
 
 def _anthem_marks(link: BoostLink) -> tuple[str, ...]:
@@ -2014,6 +2046,16 @@ def _attached_kind(card: dict) -> str:
     return EQUIPMENT if any(_moves_on(lk) for lk in card_boost_links(card)) else AURA
 
 
+def _enchants_a_player(card: dict) -> bool:
+    """Whether the card is an Aura whose Enchant line names a player (CR 303.4):
+    whatever it attaches to, itself included, is no creature."""
+    return any(
+        tag_of(tree.card_enchant_filter) == "Player"
+        for tree in trees_for(dict(card))
+        if tree.card_enchant_filter is not None
+    )
+
+
 def bearer_word(link: BoostLink, card: dict, *, first: bool = False) -> str:
     """Why the creature an attached static or an attach reaches is unread
     (a token's, another card's move, the card's own token, a creature that is
@@ -2023,6 +2065,8 @@ def bearer_word(link: BoostLink, card: dict, *, first: bool = False) -> str:
     (then read as a plain Equipment), is read (batch B4, the boosts' alone)."""
     if link.token_unread:
         return link_word(link)
+    if link.verb == _ATTACH_VERB and _enchants_a_player(card):
+        return PLAYER_BEARER
     if link.verb == _ATTACH_VERB and link.moves != _ITSELF:
         return MOVES_ANOTHER
     if _own_bearer(card):
@@ -2280,7 +2324,14 @@ def _mirror(link: BoostLink, card: dict, board: Board, kind: str) -> Part:
     parts = [link_boosted(lk, card, board) for lk in statics]
     sized = [p for p in parts if p.value]
     if not sized:
-        word = next((p.word for p in parts if p.word), NOTHING_HELD)
+        # a static that hands a triggered ability out is that line's own, not the
+        # attach's: the equip falls to what its creature gets from it
+        word = next(
+            (p.word for p in parts if p.word and p.word != TRIGGER_KEYWORD_HELD),
+            NOTHING_HELD,
+        )
+        if word == NOTHING_HELD and kind == AURA and link.delivery == "activated":
+            word = MOVES_ITSELF
         return Part(kind, link.unit, link.ability, word=word)
     asked = 0.0
     inputs = [row for p in sized for row in p.inputs]

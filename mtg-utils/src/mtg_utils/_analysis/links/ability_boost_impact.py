@@ -639,7 +639,7 @@ def _reach_word(unit: BoostLink, card: dict, *, alone: bool = False) -> str:
         if word:
             return word
     if not unit.base_set and not _sizable(unit):
-        return bi.NO_COLUMN
+        return bi.no_column(unit)
     if unit.who == _SELF:
         body = card_body(card)
         if not body.creature:
@@ -1326,6 +1326,9 @@ ALL_WORDS: tuple[str, ...] = (
     bi.THIN,
     LAND,
     bi.NO_COLUMN,
+    bi.TURN_REACH,
+    bi.TRIGGER_KEYWORD,
+    bi.TRIGGER_KEYWORD_HELD,
     bi.NO_CREATURE,
     bi.UNREAD_BODY,
     bi.NO_CROSSING,

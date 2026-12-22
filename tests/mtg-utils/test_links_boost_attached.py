@@ -176,7 +176,7 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
         ("Sigarda's Aid", "MOVES_ANOTHER"),
         ("Mjölnir, Hammer of Thor", "NOTHING_HELD"),
         ("Springheart Nantuko", "CREATURE_OR_ATTACHED"),
-        ("Radiant Grace", "OPPONENTS_BEARER"),
+        ("Radiant Grace", "PLAYER_BEARER"),  # its back face enchants a player
         ("Cori-Steel Cutter", "WHOM_UNREAD"),
         ("Mithril Coat", "PROTECTION_WORD"),
     ],
@@ -190,7 +190,7 @@ def test_an_attached_link_the_number_does_not_size_reads_nothing_with_its_word(
     bodies read by nothing); a lowering of yours; a counted amount; an attach of
     another card's Equipment; an attach of a card whose statics change no body; a
     creature card attached only sometimes (bestow, reconfigure); an attach to an
-    opponent's creature; an attach to a token the tree does not name; a
+    opponent; an attach to a token the tree does not name; a
     protection grant (its own slice)."""
     text = getattr(bi, word, None) or getattr(bo, word)
     got = bi.boosted(testkit.test_card(name), board)

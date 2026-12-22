@@ -7761,3 +7761,11 @@ from Open)**
 
 - **"For each Mountain / Forest / Swamp" on a one-coloured card counts nearly all your lands as that type: BEFORE THE REFIT** (G492; the slice `own-turns`: two
   colours at least there too, as `count_on` divides by the card's colours). Desert Were-Worm 2.547, Blanchwood Armor 3.865, Lashwrithe 6.324.
+- **The long tail after its first sweep** (2026-12-22, the amendment "the long tail, first sweep"): phase types "tap it"
+  (Ray of Frost) and "Non-Human Werewolves you control can't transform" (Immerwolf) as the card itself: two typed rows in
+  the correction layer; flash on a creature under a condition (Bard's Company, Serpent of the Pass) needs the ambush
+  number at that condition; an equip whose Equipment gives no boost charges no mana (`boost_impact.NOTHING_HELD`);
+  the events number charges no activated ability's own mana ("{1}{U}: Untap this", Staff of Domination: `mana_in` is
+  on the link); a payment whose "if you do" the tree types no condition for (Aziza) reads at every trigger, where
+  other optional payments read at the condition value; a trigger of each of your turns with no counted rate reads
+  once a card (Weapons Vendor, Blacksmith's Talent); +2 Mace, Sting and Aettir and Priwen give a boost nobody reads.

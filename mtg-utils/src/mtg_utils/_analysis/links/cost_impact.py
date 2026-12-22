@@ -181,6 +181,11 @@ ABILITIES_UNREAD = (
     "unsized: which abilities the deck holds, and how often each is used beside "
     "the reducer, is unread"
 )
+#: Your other cards' abilities made cheaper, and abilities made dearer by a static
+#: that names no activator (a chosen name's): learned. The card's OWN ability cut
+#: keeps :data:`ABILITIES_UNREAD`: the ability itself has to be read first.
+ABILITIES_CUT = "your other abilities cost less: learned"
+ABILITIES_TAXED = "abilities cost more: learned"
 OWN_ARRIVAL_CAST_TURN = "its own arrival: read by links.cast_turn"
 OWN_ARRIVAL_COMMANDER = "its own arrival: priced by commander_cost"
 OWN_ARRIVAL_UNPRICED = "its own arrival: unpriced"
@@ -272,7 +277,8 @@ _UNPLACED: frozenset[str] = frozenset({"Targets", "Granted", "CastThisWay"})
 _OTHERS: tuple[str, ...] = ("spells", "abilities", "ability:", "action:")
 
 #: The "what" of an ability's cost (not a spell's).
-_ABILITIES: tuple[str, ...] = ("abilities", "ability:", "action:", "its_ability")
+_OWN_ABILITY = "its_ability"
+_ABILITIES: tuple[str, ...] = ("abilities", "ability:", "action:", _OWN_ABILITY)
 
 
 @dataclass(frozen=True)
@@ -1183,6 +1189,16 @@ def mana_saved(
     return ManaSaved(**{name: _sum(found) for name, found in best.items()})
 
 
+def _abilities_word(link: CostLink) -> str:
+    """The word of a change to what abilities cost, by whose they are and which
+    way it goes."""
+    if link.what == _OWN_ABILITY:
+        return ABILITIES_UNREAD
+    if link.direction == "raise":
+        return ABILITIES_TAXED
+    return ABILITIES_CUT if link.whose == "yours" else ABILITIES_UNREAD
+
+
 def link_status(link: CostLink) -> str:
     """The word a link's number gives where it sizes the link at 0, read off the
     link's facts alone (as ``life_impact.link_status``): its own arrival and where
@@ -1191,7 +1207,7 @@ def link_status(link: CostLink) -> str:
     if link.what == "itself":
         return own_cut_word(link)
     if link.what.startswith(_ABILITIES):
-        return ABILITIES_UNREAD
+        return _abilities_word(link)
     if link.direction == "minimum":
         return MINIMUM
     if link.direction == "reduce" and link.whose not in ("yours", "each"):
@@ -1293,7 +1309,8 @@ def _link_parts(
             (
                 "abilities",
                 Part(
-                    status="unsized", why=(ABILITIES_UNREAD, *([fact] if fact else ()))
+                    status="unsized",
+                    why=(_abilities_word(link), *([fact] if fact else ())),
                 ),
             )
         ]

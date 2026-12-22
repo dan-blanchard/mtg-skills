@@ -434,6 +434,12 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N14": Elsewhere("becoming prepared", "the prepared spell's face"),
     "N16": Elsewhere("a choice another unit reads", "that unit"),
     "N17": Elsewhere("a conjured card's prismatic rider", "the conjured card's count"),
+    "N19": Elsewhere(
+        "an attach that gives its creature no boost", "the attached card's other lines"
+    ),
+    "N20": Elsewhere(
+        "an action another line waits on", "the line that waits on that action"
+    ),
 }
 
 
@@ -512,7 +518,19 @@ NO_VALUE_LINKS = {
     ci.OWN_ARRIVAL_COMMANDER: "N8",
     ci.OWN_CUT_PAID: "N8",
     mu.COMBAT: "N9",
+    # THE SWEEP (the amendment "the long tail, first sweep"): each word's kind
+    bi.NOTHING_HELD: "N19",
+    bi.MOVES_ANOTHER: "moves-equipment",
+    bi.TURN_REACH: "turn-reach",
+    bi.TRIGGER_KEYWORD: "GenericEffect/GrantTrigger",
+    bi.TRIGGER_KEYWORD_HELD: "static:Continuous/GrantTrigger",
+    bi.MOVES_ITSELF: "moves-equipment",
+    pi.NONCREATURE: "protected-stay",
+    ci.ABILITIES_CUT: "static:AlternativeKeywordCost",
+    ci.ABILITIES_TAXED: "abilities-taxed",
 }
+#: the list's key of an attach counted on the attached card's other lines
+ATTACH_CARRIED = "N19"
 #: THE ZERO ANSWERS (the quick pass, batch Q0; the Z design's (a) rows): a family's
 #: word for a link its number reads at 0 because 0 IS the number's answer, not a gap:
 #: a counter or band step that crosses no band of the body's rent (the owner's
@@ -560,6 +578,13 @@ MOVE_WRAPPERS = frozenset({"CreateDelayedTrigger", "PayCost"}) | GLUE
 KEYWORD_COUNTERS = frozenset({"PutCounter", "RemoveCounter"})
 #: The typed permission an other cost's keyword unit holds beside its cost link
 OTHER_COST_PERMISSIONS = frozenset({"GrantCastingPermission", "MadnessCast"})
+#: What a unit whose mana reads 0 net (``mana_use.NO_NET``) types to make that mana:
+#: a Treasure-like token, or a mana ability it hands to a land while its card waits in
+#: exile to be cast (the "{2}, Exile this card from your hand: Target land gains"
+#: cycle: the card's own cast is its other lines')
+FILTER_MAKES = frozenset({"Token"})
+FILTER_GRANTS = frozenset({"GenericEffect", "GrantCastingPermission"})
+GRANTED_ABILITY = frozenset({"GrantAbility"})
 #: A search's own tail: the put of what it found (a link on the search reads it)
 SEARCH = "SearchLibrary"
 SEARCH_TAIL = frozenset({"ChangeZone"})
@@ -654,6 +679,11 @@ CHOOSE = "Choose"
 #: specialized faces' abilities have no rows yet).
 SET_DAY_NIGHT = "SetDayNight"
 DAY_NIGHT_KEYWORDS = frozenset(norm(k) for k in ("Daybound", "Nightbound"))
+#: The actions a line only performs for another line of its card that waits on them
+#: ("Whenever you forage", "Whenever you collect evidence"): forage (CR 701.61a) and
+#: collect evidence (CR 701.59a), N20; and that wait's modes.
+PLAYER_ACTIONS = frozenset({"Forage", "CollectEvidence"})
+ACTIONS_DONE = frozenset({"PlayerPerformedAction", "CollectEvidence"})
 ONE_INSTRUCTION_NO_VALUE = {
     SET_DAY_NIGHT: "N7",
     "SetClassLevel": "N11",
@@ -686,6 +716,9 @@ class Rules:
     self_wait_is_effect: bool = True
     #: the owner's no-value list (else the census's proposed C1 to C3)
     owner_list: bool = True
+    #: an attach that gives no boost is counted on the attached card's other lines
+    #: (N19): only where every one of them is read
+    attach_carried: bool = True
     #: a keyword counted once: phase's duplicate dropped, and a keyword its own unit
     #: carries told by CR 702's number (else the census's U2)
     keyword_once: bool = True
@@ -754,6 +787,8 @@ WORST = (QUICK, STATED, "unknown", "carried", "measured")
 
 def _no_value_link(lk: dict, rules: Rules) -> bool:
     """A link the owner's no-value list holds (:data:`NO_VALUE_LINKS`)."""
+    if lk.get("why") == bi.NOTHING_HELD and not rules.attach_carried:
+        return False
     return rules.owner_list and lk["state"] == "unsized" and lk["why"] in NO_VALUE_LINKS
 
 
@@ -790,7 +825,12 @@ def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
 
 
 def _only_the_move(
-    excused: list[dict], effects: list[str] | None, *, cr: str, parked: bool
+    excused: list[dict],
+    effects: list[str] | None,
+    *,
+    cr: str,
+    parked: bool,
+    statics: Iterable[str] = (),
 ) -> bool:
     """Whether a unit whose every link the number reads is on the no-value list types
     nothing but their move (:data:`MOVE_WRAPPERS`, :data:`KEYWORD_COUNTERS`) and holds
@@ -804,6 +844,10 @@ def _only_the_move(
     allowed = {lk["verb"] for lk in excused} | MOVE_WRAPPERS
     if all(lk["why"] == ci.NOT_CHEAPER for lk in excused):
         allowed |= OTHER_COST_PERMISSIONS  # plot's and madness's own instruction
+    if all(lk["why"] == mu.NO_NET for lk in excused):
+        allowed |= FILTER_MAKES
+        if set(statics) == GRANTED_ABILITY:
+            allowed |= FILTER_GRANTS
     if SEARCH in allowed:
         allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:
@@ -831,6 +875,7 @@ def _a_class(
     parked: bool = False,
     origin: str = "",
     into_library: bool = False,
+    statics: Iterable[str] = (),
 ) -> tuple[str, str, str, float, str] | None:
     """(cls, sub, families, number, input) for a unit's links, or ``None``. A: a
     link reading the ability's own effect with a number that counts it (sized, a
@@ -850,7 +895,7 @@ def _a_class(
     if (
         rules.owner_list
         and all(_zero_answer(lk) for lk in reading)
-        and _only_the_move(links, effects, cr=cr, parked=parked)
+        and _only_the_move(links, effects, cr=cr, parked=parked, statics=statics)
     ):
         # every link reads 0 as its number's own answer and the unit's links (of any
         # role) type every effect it has: counted (the Q0 batch)
@@ -1056,6 +1101,8 @@ def _learned_static(u: dict) -> str:
     group = _e_group(u)
     if u.get("variant") == "unread":
         return ""
+    if u.get("variant") == TAPPED and {"Creature", "Land"} & set(u.get("types") or ()):
+        return ""  # its body's to read; a land's is the mana number's
     if group == "replacement:Choose" and "Saga" not in (u.get("subtypes") or ()):
         return ""
     if group == "replacement:DamageDone" and u.get("shield"):
@@ -1063,6 +1110,13 @@ def _learned_static(u: dict) -> str:
     table = learned_table()["statics"]
     variant = u.get("variant") or ""
     return table.get(f"{group}/{variant}" if variant else group, table.get(group, ""))
+
+
+#: ``families._static_variant``'s name for a permanent that enters tapped.
+TAPPED = "tapped"
+#: The other way to cast a face that gives it flash on a condition or at a price
+#: (phase's casting option).
+FLASH_OPTION = "AsThoughHadFlash"
 
 
 #: The second cast's family (``families.CARD_FAMILIES``, the owner's decision 83):
@@ -1351,6 +1405,14 @@ def _no_value_kind(
         return ONE_INSTRUCTION_NO_VALUE[eff[0]]
     if _fuel(u, face_units):
         return "N10"
+    if (
+        len(eff) == 1
+        and eff[0] in PLAYER_ACTIONS
+        and any(
+            o["face"] == u["face"] and o["mode"] in ACTIONS_DONE for o in face_units
+        )
+    ):
+        return "N20"
     if self_static and u["statics"] and set(u["statics"]) <= OWN_KIND_STATICS:
         return "N12"
     if u["origin"] == "static" and u["mode"] == NO_MAXIMUM_HAND_SIZE:
@@ -1689,6 +1751,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             parked=parked_any,
             origin=u["origin"],
             into_library=_into_library(u),
+            statics=u["statics"],
         )
         if a is not None:
             cls, sub, fams, total, best = a
@@ -1873,6 +1936,18 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         # pitch cost): an ability no family reads yet
         for face, kind in card.get("casting_options") or ():
             group = f"casting option: {kind}"
+            types = {t for u in face_units if u["face"] == face for t in u["types"]}
+            if (
+                rules.owner_list
+                and kind == FLASH_OPTION
+                and types
+                and "Creature" not in types
+            ):
+                # flash the card has on a condition or at a price (decision 168)
+                out.append(
+                    _learned_line(face, -1, _FLASH, keyword=group, conditional=True)
+                )
+                continue
             out.append(Ability(face, -1, E, "E", group, keyword=group))
     if (
         rules.owner_list
@@ -1885,6 +1960,13 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         return [Ability("", -1, V, "V no abilities", "V no abilities (vanilla)")]
     if not rules.owner_list:  # the census's C is the corrected reading's N
         out = [replace(a, cls=N) if a.cls == "C" else a for a in out]
+    if (
+        rules.attach_carried
+        and any(a.key == ATTACH_CARRIED for a in out)
+        and any(a.key != ATTACH_CARRIED and (a.parked or a.cls in (E, Z)) for a in out)
+    ):
+        # a carrier must count: a line of the card nobody reads leaves the attach open
+        return classify(card, replace(rules, attach_carried=False))
     return out
 
 

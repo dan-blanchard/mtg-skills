@@ -86,19 +86,19 @@ def test_a_condition_is_lifted_and_read_at_the_condition_value():
     assert not any(w.startswith(ei.COUNTED_ONCE) for w in got.words)
 
 
+# invariant: a side the reads cannot place stays unread
 def test_an_unread_side_is_left_with_its_word():
-    got = ei.events(test_card("Virulent Silencer"), LIMITED)
+    got = ei.events(test_card("Mirrorwing Dragon"), LIMITED)
     assert got.parts == ()
-    assert (ei.UNREAD_SIDE, "GivePlayerCounter") in got.left
+    assert (ei.UNREAD_SIDE, "CopySpell") in got.left
 
 
 def test_what_is_never_read_here():
-    """A permanent's line typed as a spell's effect (a static by the rules), an
-    untap of the card itself (G306: its own slice), and a kind the table leaves
-    out make no link."""
+    """A permanent's line typed as a spell's effect (a static by the rules) and a
+    kind the table leaves out make no link; an untap of the card itself does."""
     assert ev.card_effect_event_links(test_card("Frenzied Baloth")) == ()
     staff = ev.card_effect_event_links(test_card("Staff of Compleation"))
-    assert [lk.verb for lk in staff] == ["Proliferate"]
+    assert sorted(lk.verb for lk in staff) == ["Proliferate", "SetTapState/Untap"]
 
 
 def test_a_unit_another_family_reads_is_not_read_here():
@@ -184,7 +184,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "3264c0c1ccd5577b09dfc47e0c5ad5725326e9ccc67c3a57dfe92767d8aa2143"
+TABLE_SHA256 = "c2a31db60c05d8d335d15575f9284f9edd044d2abc67624bb5a31732bf81f1a9"
 
 
 def test_the_table_is_pinned():
@@ -310,7 +310,7 @@ def test_a_meld_is_unsized_with_its_counterpart_word_and_not_covered():
         ("Orim's Chant", "AddRestriction", "target_player", True),
         ("Silence", "AddRestriction", "theirs", False),
         ("Replication Technique", "CopySpell", "theirs", True),
-        ("Wild Slash", "AddRestriction", "", False),
+        ("Wild Slash", "AddRestriction", "theirs", True),
         ("Stigma Lasher", "GenericEffect/AddStaticMode", "", False),
         ("Mirrorwing Dragon", "CopySpell", "", False),
     ],

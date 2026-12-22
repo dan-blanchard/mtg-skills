@@ -55,7 +55,10 @@
     "UnattachAll": "everything attached unattached",
     "Untap": "another permanent untapped (CR 701.26b; G306)",
     "VentureIntoDungeon": "a venture into the dungeon (CR 701.49a)",
-    "WinTheGame": "a player wins the game"
+    "WinTheGame": "a player wins the game",
+    "Detain": "a permanent detained (CR 701.35a)",
+    "SetTapState/Untap": "the card itself untapped (CR 701.26b)",
+    "SetTapState/Tap": "the card itself tapped by its own trigger (CR 701.26a)"
   },
   "resolution": {
     "BlightEffect": "its count is the counters put: one event a resolution (G322.7)",
@@ -67,7 +70,7 @@
     "Meld": "needs the other card of its meld pair (CR 713.1a: its counterpart), the deck's other card: counted 0 with the COUNTERPART word, never a no-value key (CR 713.1c: meld cards cannot be transformed or converted)"
   },
   "out": {
-    "SetTapState": "an untap or tap of the card itself: the self untaps' own slice (G306, A4b)",
+    "SetTapState": "a tap of another permanent: the taps family's",
     "Token": "a body made: the bodies batch's (A5)",
     "CopyTokenOf": "a body made: the bodies batch's (A5)",
     "Animate": "a body made: the bodies batch's (A5)",

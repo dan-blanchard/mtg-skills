@@ -15,7 +15,7 @@ import pytest
 from mtg_utils._analysis.links import cost_impact
 from mtg_utils._analysis.links.cost_changes import card_cost_links
 from mtg_utils._analysis.links.cost_impact import (
-    ABILITIES_UNREAD,
+    ABILITIES_CUT,
     ABOVE_FOUR,
     CEILING,
     COLOUR_STAND_IN,
@@ -232,7 +232,7 @@ def test_a_symmetric_tax_costs_you_and_the_opponents_apart():
 def test_an_ability_reducer_is_unsized_and_counts_the_decks_abilities():
     alone = mana_saved(test_card("Training Grounds"), COMMANDER).abilities
     assert alone.status == "unsized"
-    assert alone.why == (ABILITIES_UNREAD,)
+    assert alone.why == (ABILITIES_CUT,)
     deck = [test_card(n) for n in ("Mother of Runes", "Grizzly Bears")]
     held = mana_saved(test_card("Training Grounds"), COMMANDER, deck=deck).abilities
     assert held.value == 0
@@ -314,7 +314,7 @@ def test_the_module_holds_no_number_but_zero_and_one():
         ("Blasphemous Act", OWN_ARRIVAL_CAST_TURN),
         ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
         ("Frogmite", OWN_ARRIVAL_CURVE_CAP),
-        ("Training Grounds", ABILITIES_UNREAD),
+        ("Training Grounds", ABILITIES_CUT),
         ("Aura of Silence", NO_OPPOSING_CASTS),
         ("Thalia, Guardian of Thraben", ""),
         ("God-Pharaoh's Statue", ""),

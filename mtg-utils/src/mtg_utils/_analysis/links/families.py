@@ -79,7 +79,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, fields, replace
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.links import ability_boost_impact as ab
@@ -151,6 +151,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     evasion_keyword_kind,
     iter_static_defs,
     replacement_shield_kind,
+    settap_state,
     taps_itself_entering,
 )
 from mtg_utils._card_ir.mirror.runtime import MISSING
@@ -274,6 +275,7 @@ TURNING_INFO = (
 )
 #: The {2} of the incubators a card makes (``made_body_impact.Made.asked``, batch B3),
 #: in the mana family's unit and sign (spent: negative), never added to the points.
+PAYMENTS_INFO = "INFO: the optional payments' mana that had a use, never added"
 INCUBATORS_INFO = (
     "INFO: the incubators' mana that had a use (stated), never added to the points"
 )
@@ -555,7 +557,7 @@ def _mana_why(link: ManaLink, _board: Board, card: dict) -> str:
     if _land_drop(link):
         return LAND_DROP
     if mu.no_net(link):
-        return mu.NO_NET
+        return mu.net_word(link)
     if (
         link.kind == "token"
         and mu.shared(link)
@@ -688,6 +690,10 @@ def _graveyard_parts(
         for part, value in zip(got._fields, got, strict=True)
         if value
     )
+
+
+#: the cost part that is a tax on the opponents (``cost_impact.ManaSaved``)
+TAX_THEIRS = "tax_theirs"
 
 
 def _cost_parts(
@@ -1515,7 +1521,17 @@ def _effect_events_read(
         for (verb, side), value in got.parts
     )
     if left and not figs:
-        return (Figure(EVENTS, 0.0, EVENTS, None, left),)
+        figs = (Figure(EVENTS, 0.0, EVENTS, None, left),)
+    if got.asked:
+        figs += (
+            Figure(
+                "payments' mana",
+                -got.asked,
+                MANA_WITH_A_USE,
+                QUICK,
+                (PAYMENTS_INFO,),
+            ),
+        )
     return figs
 
 
@@ -1929,6 +1945,15 @@ FAMILIES: tuple[Family, ...] = (
         why=lambda _card, link, _board: ci.link_status(link),
         unit=_own_unit,
         read=_cost_read,
+        worth=lambda card, link, _side, board: (
+            not any(
+                name == TAX_THEIRS and part.value
+                for name, part in ci.link_parts(card, link, board)
+            )
+        ),
+        learned=lambda _link, part: (
+            "opponents taxed" if part == TAX_THEIRS else "price"
+        ),
     ),
     Family(
         "boost",
@@ -2725,6 +2750,12 @@ def mode_name(m: object) -> str:
 _EXTRA_GRANTS = frozenset({"Cascade", "Storm", "Casualty"})
 
 
+def _on_the_enchanted(node: object) -> bool:
+    """A static on the creature its Aura is put on."""
+    held = getattr(getattr(node, "affected", None), "properties", None) or ()
+    return any(tag_of(p) == "EnchantedBy" for p in held)
+
+
 def _static_variant(node: object, origin: str) -> str:
     """Whom a static or a replacement binds, where its class name says it wrong
     (``learned_lines.json``' ``<kind>/<variant>``), else ``""``."""
@@ -2736,6 +2767,19 @@ def _static_variant(node: object, origin: str) -> str:
     inner = getattr(getattr(mode, "inner", None), "inner", None)
     if key == "CantBeCast":
         return "yours" if str(inner) == "Controller" else ""
+    if key == "Other" and _on_the_enchanted(node):
+        return str(getattr(mode, "inner", ""))
+    if origin == "replacement":
+        effect = getattr(getattr(node, "execute", None), "effect", None)
+        state = (
+            settap_state(cast("Any", effect))
+            if tag_of(effect) == "SetTapState"
+            else None
+        )
+        if state == "Untap":
+            return "untapped"
+        if state == "Tap" and tag_of(getattr(effect, "target", None)) == "SelfRef":
+            return ac.TAPPED
     if key == "CastWithKeyword":
         word = str(getattr(inner, "key", inner))
         if word == "Flash":

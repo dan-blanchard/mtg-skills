@@ -173,7 +173,7 @@ def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, ant
     [
         ("Avacyn, Angel of Hope", bo.PROTECTION_WORD),
         ("Mass Hysteria", bi.HASTE_GRANT),
-        ("Sublime Archangel", bi.NO_COLUMN),
+        ("Sublime Archangel", bi.TRIGGER_KEYWORD_HELD),
         ("Coat of Arms", bi.COUNTED_WORD),
         # a condition the quick pass leaves unread (an opponent's poison: OUT, G291.2)
         ("Skrelv's Hive", bi.CONDITIONAL_STATIC),

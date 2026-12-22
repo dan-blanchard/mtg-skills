@@ -149,6 +149,10 @@ def test_a_tapped_entry_no_mana_number_reads_stays_open(name, entry):
         assert _ability(name, name, entry).cls == cv.A
         return
     assert not u["links"]
+    if name in ("Karn's Sylex", "Terrarion"):
+        # a card that is no creature and enters tapped: a drawback the refit learns
+        assert _ability(name, name, entry).cls == cv.W
+        return
     if name == "Alley Assailant":
         # covered by the creature body's number (half its first turn's rent, as it
         # cannot block on the next turn), still not the mana number's

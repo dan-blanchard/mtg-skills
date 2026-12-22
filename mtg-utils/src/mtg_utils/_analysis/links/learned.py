@@ -10,11 +10,16 @@ events.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_impact as mi
-from mtg_utils._analysis.links.impact import Board
+from mtg_utils._analysis.links.impact import Board, printed_value, stays_as
+from mtg_utils._analysis.links.life_impact import reading, uses
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.life import LifeLink
 
 
 @dataclass(frozen=True)
@@ -24,6 +29,21 @@ class LearnedLine:
     side: str
     measure: str
     amount: float
+
+
+def _boost_uses(card: dict, board: Board, a: ac.Ability, kind: str) -> float:
+    """The uses over a game of the ability's boost links whose word files ``kind``."""
+    boosts = next(f for f in fm.FAMILIES if f.name == "boost")
+    total = 0.0
+    for link, got in fm.link_rows(boosts, card, board):
+        if link.unit != f"{a.face}|{a.unit}":
+            continue
+        if ac.NO_VALUE_LINKS.get(got["why"]) != kind:
+            continue
+        read = reading(cast("LifeLink", link), card, board)
+        each = uses(read, printed_value(card), board, stays_as(card))
+        total = max(total, sum(count for _turn, count in each))
+    return total
 
 
 def _events(
@@ -39,6 +59,8 @@ def _events(
                 for _turn, uses in mi.card_use_turns(link, card, board)
             ),
         )
+    if a.cls == ac.W:  # filed by a boost link's word: that link's uses
+        return (_boost_uses(card, board, a, kind),)
     rows = [
         lk
         for u in row["units" if a.unit >= 0 else "keywords"]
@@ -69,7 +91,7 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
                     row["in_force"] * (row["condition"] if a.conditional else 1.0),
                 )
             elif kind.measure == "a card":
-                amounts = (1.0,)
+                amounts = (row["condition"] if a.conditional else 1.0,)
             else:
                 amounts = _events(card, board, row, a, key)
             out += [

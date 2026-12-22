@@ -197,6 +197,7 @@ BACK_FACE = "on a face other than the front: that face's body unread"
 SHIELD = "a shield counter on itself: one answer stopped, then gone (CR 122.1c)"
 NOT_READ = "a save on itself no measured cause share reads"
 NONCREATURE = "a noncreature's protected stay: unread"
+SPELL_STAY = "a spell's protection of your permanents for a time: unread"
 UNREAD_BODY = "an unread body: the body family's unread kind"
 GRANT_NOT_READ = (
     "a grant no measured cause share reads: umbra armor, regeneration, a damage shield"
@@ -224,6 +225,7 @@ WORDS: tuple[str, ...] = (
     BACK_FACE,
     NOT_READ,
     NONCREATURE,
+    SPELL_STAY,
     UNREAD_BODY,
     GRANT_NOT_READ,
     CONDITIONAL_GRANT,
@@ -483,7 +485,10 @@ def unsized_word(link: ProtectionLink, card: dict) -> str:
         return NOT_READ
     body = card_body(card)
     if bp.kind_of(body) is None:
-        return UNREAD_BODY if body.creature else NONCREATURE
+        if body.creature:
+            return UNREAD_BODY
+        # a spell has no stay of its own to protect
+        return SPELL_STAY if stays_as(card) == "spell" else NONCREATURE
     return ""
 
 

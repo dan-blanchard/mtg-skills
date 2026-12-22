@@ -455,6 +455,20 @@ def _stated_condition(tree: ConceptTree, node: object) -> bool:
     return terms.conditional(site)
 
 
+def _may_pay(tree: ConceptTree, node: object) -> bool:
+    """Whether the instruction is the "if you do" of a payment its controller may
+    decline: a condition here even where the board prices what is paid (Aziza's
+    three tapped creatures)."""
+    found = terms.site(tree, node)
+    after = None if found is None else found.record.after
+    return (
+        after is not None
+        and after.relation == "did"
+        and after.waits_on == "payment"
+        and after.decider == "you"
+    )
+
+
 def _decided(tree: ConceptTree, node: object) -> bool:
     """Whether another player decides whether the tap happens, on the tap's own
     record read on no share (``terms.decided``): the record facts above are read on

@@ -204,6 +204,9 @@ SWAP = "a land given up for each land put: no extra land"
 #: that already taps for one of its own (``on_land``: Abundant Growth's): the number's
 #: answer is 0, it fixes colours (the quick pass's Q0: a zero answer).
 NO_NET = "no net mana: a filter or a land's own mana in another colour"
+#: A mana token that stays on the battlefield and makes less than its use asked (an
+#: Icy Manalith, a Planet): it taps for one every later turn, so 0 is not its answer
+STAYS_TOKEN = "a mana token that stays: its later turns unread"
 #: A counted amount (a sacrificed creature's mana value, lands given up for as many,
 #: up to X lands) that reads 0: the count and what it gives up or asks are not
 #: netted against each other.
@@ -314,6 +317,14 @@ def link_word(link: ManaLink) -> str:
     ):
         return SWAP
     return ""
+
+
+def net_word(link: ManaLink) -> str:
+    """The word of a link that makes no mana beyond what it asks (:func:`no_net`):
+    :data:`NO_NET`, but :data:`STAYS_TOKEN` for a token that does not spend itself."""
+    if link.kind == "token" and not link.spends_itself:
+        return STAYS_TOKEN
+    return NO_NET
 
 
 def shared(link: ManaLink) -> bool:

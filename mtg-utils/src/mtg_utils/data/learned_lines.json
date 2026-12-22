@@ -44,8 +44,8 @@
   },
   "N1t": {
    "name": "goes back into your library when it leaves",
-   "group": "",
-   "side": "none",
+   "group": "graveyard",
+   "side": "benefit",
    "measure": "a card"
   },
   "N9": {
@@ -181,7 +181,7 @@
    "measure": "turns"
   },
   "GenericEffect/GrantTrigger": {
-   "name": "gives another card a triggered ability for a turn",
+   "name": "gives another card a triggered ability, for a turn or longer",
    "group": "extra",
    "side": "benefit",
    "measure": "events"
@@ -415,7 +415,7 @@
    "measure": "turns"
   },
   "static:AlternativeKeywordCost": {
-   "name": "your equips or like costs are free or cheaper",
+   "name": "your equips or other abilities are free or cheaper",
    "group": "extra",
    "side": "benefit",
    "measure": "turns"
@@ -695,6 +695,72 @@
    "group": "drawback",
    "side": "drawback",
    "measure": "turns"
+  },
+  "protected-stay": {
+   "name": "their removal can't destroy it or aim at it, or costs more to aim at it (a card that is no creature)",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "abilities-taxed": {
+   "name": "abilities of the opponent, or of a card you name, cost more to use",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "turn-reach": {
+   "name": "gives reach for a turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "Detain": {
+   "name": "detains an opposing permanent until your next turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "AddRestriction/prevent": {
+   "name": "damage can't be prevented for a turn",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "static:Other/CantTransform": {
+   "name": "the creature it enchants can't transform",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "moves-equipment": {
+   "name": "moves an Equipment or Aura of yours to a creature without its equip cost",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "replacement:SetTapState/untapped": {
+   "name": "your lands enter untapped",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "turns"
+  },
+  "replacement:SetTapState/tapped": {
+   "name": "a card that is no creature enters tapped",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "a card"
+  },
+  "SetTapState/Tap": {
+   "name": "taps itself",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "opponents-taxed": {
+   "name": "your opponents' spells cost more",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
   }
  },
  "statics": {
@@ -737,7 +803,10 @@
   "static:MustBeBlocked": "static:MustBeBlocked",
   "static:MustBeBlockedByAll": "static:MustBeBlockedByAll",
   "static:CantBeBlockedByMoreThan": "static:CantBeBlockedByMoreThan",
-  "static:BlockRestriction/self": "static:BlockRestriction/self"
+  "static:BlockRestriction/self": "static:BlockRestriction/self",
+  "static:Other/CantTransform": "static:Other/CantTransform",
+  "replacement:SetTapState/untapped": "replacement:SetTapState/untapped",
+  "replacement:SetTapState/tapped": "replacement:SetTapState/tapped"
  },
  "events": {
   "CopySpell": "CopySpell",
@@ -806,6 +875,12 @@
   "GenericEffect/AddStaticMode/spend": "GenericEffect/AddStaticMode/spend",
   "graveyard price": "",
   "graveyard lost": "graveyard lost",
-  "graveyard all": "graveyard all"
+  "graveyard all": "graveyard all",
+  "Detain": "Detain",
+  "AddRestriction/prevent": "AddRestriction/prevent",
+  "SetTapState/Tap": "SetTapState/Tap",
+  "SetTapState/Untap": "Untap",
+  "opponents taxed": "opponents-taxed",
+  "price": ""
  }
 }

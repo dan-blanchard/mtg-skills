@@ -1,0 +1,229 @@
+"""The long tail, first sweep (ADR-0070's amendment of that name): each small class of
+unread line on a real card, by the public entries (the coverage row's class, the
+learned lines' amounts), and the lines that must stay open."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import effect_events_impact as ei
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import learned, mana, mana_use
+from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils.testkit import test_card
+
+LIMITED = BOARDS["limited"]
+
+
+def _line(name: str, unit: int, *, keyword: str = "") -> ac.Ability:
+    (got,) = [
+        a
+        for a in ac.classify(fm.card_row(test_card(name), LIMITED))
+        if a.unit == unit and (not keyword or a.keyword == keyword)
+    ]
+    return got
+
+
+def _amounts(name: str) -> dict[str, float]:
+    return {x.kind: x.amount for x in learned.learned_lines(test_card(name), LIMITED)}
+
+
+@pytest.mark.parametrize(
+    ("name", "unit"),
+    [("Spara's Adjudicators", 0), ("Glamorous Outlaw", 0), ("Halo Scarab", 0)],
+)
+def test_mana_that_nets_nothing_is_a_zero_answer(name, unit):
+    got = _line(name, unit)
+    assert got.cls == ac.A
+    assert got.sub.startswith(ac.ZERO)
+
+
+@pytest.mark.parametrize(
+    ("name", "unit", "key"),
+    [
+        ("Reaper's Talisman", 0, "N19"),
+        ("Corpseberry Cultivator", 0, "N20"),
+        ("Surveillance Monitor", 0, "N20"),
+    ],
+)
+def test_a_line_another_line_carries_names_it(name, unit, key):
+    got = _line(name, unit)
+    assert (got.cls, got.key, got.worth) == (ac.N, key, True)
+    assert ac.COUNTED_ELSEWHERE[key].carrier
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "low", "high"),
+    [
+        # turns out: a two-drop's to a four-drop's
+        ("The One Ring", "protected-stay", 1.0, 3.5),
+        ("Training Grounds", "static:AlternativeKeywordCost", 2.0, 4.0),
+        ("Skyseer's Chariot", "abilities-taxed", 2.0, 4.0),
+        ("Bound by Moonsilver", "static:Other/CantTransform", 2.0, 3.5),
+        ("Bound by Moonsilver", "moves-equipment", 0.6, 1.0),
+        ("Spelunking", "replacement:SetTapState/untapped", 2.0, 3.5),
+        # events: a cast's once, a trigger's at its rate, an ability's uses
+        ("Lyev Skyknight", "Detain", 0.6, 1.0),
+        ("Wild Slash", "AddRestriction/prevent", 0.6, 1.0),
+        ("Fynn, the Fangbearer", "GivePlayerCounter", 0.6, 1.0),
+        ("Thermo-Alchemist", "Untap", 0.6, 1.0),
+        ("Electrozoa", "SetTapState/Tap", 1.0, 2.5),
+        ("Raubahn, Bull of Ala Mhigo", "moves-equipment", 0.5, 1.2),
+        ("Frog Butler", "turn-reach", 0.4, 1.0),
+        ("Emissary of Soulfire", "GenericEffect/GrantTrigger", 0.5, 1.2),
+        ("Frenzied Goblin", "GenericEffect/AddStaticMode", 0.5, 1.2),
+        # one a card, and flash at its condition's one chance
+        ("Terrarion", "replacement:SetTapState/tapped", 1.0, 1.0),
+        ("Molten Exhale", "flash", 0.7, 0.7),
+        ("Take for a Ride", "flash", 0.7, 0.7),
+    ],
+)
+def test_a_line_no_number_holds_is_learned(name, kind, low, high):
+    assert low <= _amounts(name)[kind] <= high
+
+
+def test_an_optional_payment_is_read_and_says_so():
+    got = ei.events(test_card("Frenzied Goblin"), LIMITED)
+    assert got.parts
+    assert ei.PAID_EACH_TIME in got.words
+
+
+# invariant: these stay open, each for what it waits on
+@pytest.mark.parametrize(
+    ("name", "unit"),
+    [
+        ("Eddymurk Crab", 2),  # a creature's tapped entry: its body's
+        ("Ray of Frost", 0),  # "tap it" is the enchanted creature, typed as the card
+        ("Mirrorwing Dragon", 0),  # any player casts: whose copies are unread
+    ],
+)
+def test_what_the_sweep_leaves_open(name, unit):
+    assert _line(name, unit).cls in (ac.E, ac.Z)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Propagator Drone",
+        "Cayth, Famed Mechanist",
+        "Narset, Enlightened Exile",
+        "Bria, Riptide Rogue",
+        "Zarda, the Power Princess",
+        "Tyranid Prime",
+        "Sublime Archangel",
+        "Order of Sacred Dusk",
+        "Wizard's Staff",
+    ],
+)
+def test_a_triggered_ability_held_by_a_static_is_read_in_turns(name):
+    lines = learned.learned_lines(test_card(name), LIMITED)
+    gifts = [x for x in lines if x.kind.endswith("GrantTrigger")]
+    assert [(x.kind, x.measure) for x in gifts] == [
+        ("static:Continuous/GrantTrigger", "turns")
+    ]
+
+
+def _keys(name: str) -> set[str]:
+    return {a.key for a in ac.classify(fm.card_row(test_card(name), LIMITED))}
+
+
+# invariant: a line whose carrier is unread stays open
+@pytest.mark.parametrize(
+    "name",
+    [
+        "+2 Mace",
+        "Sting, the Glinting Dagger",
+        "Aettir and Priwen",
+    ],
+)
+def test_an_attach_beside_an_unread_boost_is_not_carried(name):
+    assert "N19" not in _keys(name)
+
+
+# invariant: an attach onto a player is no moved Equipment
+def test_an_attach_to_a_player_moves_no_equipment():
+    got = _line("Curse of Leeches // Leeching Lurker", 0)
+    assert got.cls in (ac.E, ac.Z)
+
+
+# invariant: a spell's grant is no permanent's protected stay
+def test_a_spells_grant_to_your_lands_is_no_protected_stay():
+    assert "protected-stay" not in _keys("Sylvan Awakening")
+
+
+def test_a_mana_token_that_stays_is_no_zero_answer():
+    assert _line("Svella, Ice Shaper", 0).cls == ac.Z
+    (planet,) = mana.card_mana_links(test_card("Saurian Explorer"))
+    assert mana_use.net_word(planet) == mana_use.STAYS_TOKEN
+
+
+# invariant: a land's tapped entry is the mana number's
+@pytest.mark.parametrize("name", ["Vesuva", "Echoing Deeps"])
+def test_a_lands_tapped_entry_is_no_drawback(name):
+    assert "replacement:SetTapState/tapped" not in _amounts(name)
+
+
+@pytest.mark.parametrize(
+    ("name", "tax"),
+    [("Thalia, Guardian of Thraben", 1.175), ("Paladin Class", 0.186)],
+)
+def test_a_tax_on_the_opponents_limits_them(name, tax):
+    (got,) = [
+        x
+        for x in learned.learned_lines(test_card(name), LIMITED)
+        if x.kind == "opponents-taxed"
+    ]
+    assert (got.group, got.side) == ("limits", "benefit")
+    assert got.amount == pytest.approx(tax, abs=0.02)
+
+
+def test_going_back_into_your_library_is_your_graveyards():
+    (got,) = [
+        x
+        for x in learned.learned_lines(
+            test_card("Fell Horseman // Deathly Ride"), LIMITED
+        )
+        if x.kind == "N1t"
+    ]
+    assert got.group == "graveyard"
+
+
+@pytest.mark.parametrize(
+    ("name", "mana_asked"),
+    [
+        ("Frenzied Goblin", 0.375),
+        ("Krydle of Baldur's Gate", 0.804),
+        ("Najal, the Storm Runner", 0.190),
+        ("Ty Lee, Artful Acrobat", 0.180),
+        ("Speed, Young Avenger", 0.347),
+        ("Mendicant Core, Guidelight", 0.347),
+        ("Ulalek, Fused Atrocity", 0.444),
+        ("Balthier and Fran", 0.924),
+        ("Venomous Brutalizer", 0.526),
+        ("Ezuri, Stalker of Spheres", 0.789),
+        ("Chandra's Regulator", 0.310),
+    ],
+)
+def test_the_payments_mana_is_charged(name, mana_asked):
+    got = ei.events(test_card(name), LIMITED)
+    assert got.asked == pytest.approx(mana_asked, abs=0.02)
+    (family,) = [f for f in fm.FAMILIES if f.label == "effect events"]
+    assert any(
+        f.part == "payments' mana" and f.value == -got.asked
+        for f in family.read(test_card(name), LIMITED, None)
+    )
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Tidal Terror", "Aziza, Mage Tower Captain", "Tester of the Tangential"],
+)
+def test_a_payment_that_is_no_fixed_mana_charges_none(name):
+    assert ei.events(test_card(name), LIMITED).asked == 0
+
+
+def test_a_payment_of_tapped_creatures_is_one_you_may_decline():
+    # read at the board's condition value, as the other "if you do" payments are
+    (part,) = ei.events(test_card("Aziza, Mage Tower Captain"), LIMITED).parts
+    assert 0.55 <= part[1] <= 0.67

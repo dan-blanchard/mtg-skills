@@ -46,12 +46,12 @@ from mtg_utils._analysis.links.boosts import (
     _with_use_facts,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
-from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.deaths import ability_key, ability_mana
 from mtg_utils._analysis.links.draws import repeated_amount
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
-from mtg_utils._analysis.links.taps import _decided, _stated_condition
+from mtg_utils._analysis.links.taps import _decided, _may_pay, _stated_condition
 from mtg_utils._card_ir.crosswalk.reads import (
     FLIP_OUTCOME_FIELDS,
     ability_cost,
@@ -94,10 +94,14 @@ def table() -> Mapping[str, Any]:
 #: self untaps are their own slice).
 UNTAP = "Untap"
 #: phase's wrappers around an effect, no event of their own: the glue tags, a
-#: delayed trigger (its own effects are read), a cost paid inside an effect is NOT
-#: one (a unit typing it keeps its class).
+#: delayed trigger (its own effects are read), an optional payment inside an effect
+#: ("you may pay {1}. If you do, ..."): what it buys is read at the board's one
+#: condition value where the "if you do" is read as a condition, like every other
+#: "you may" (:attr:`EffectEventLink.pays`: HIGH by the payment), and the mana the
+#: payments ask is charged (:attr:`EffectEventLink.asked`).
+PAID = "PayCost"
 WRAPPERS: frozenset[str] = frozenset(
-    {"TargetOnly", "Shuffle", "", "CreateDelayedTrigger"}
+    {"TargetOnly", "Shuffle", "", "CreateDelayedTrigger", PAID}
 )
 #: The tag of an effect that hands out a static (its mode names the kind).
 GENERIC = "GenericEffect"
@@ -111,6 +115,7 @@ _X_PAID = "CostXPaid"
 _SELF = "SelfRef"
 _ALL = "All"
 _ONE_SHOT_TYPES = frozenset({"Instant", "Sorcery"})
+_ATTACHED_TYPES = frozenset({"Aura", "Equipment"})
 #: ``effect_player_reach``'s answers that reach every opponent.
 _EVERY_OPPONENT = frozenset({"opponents", "per_opponent"})
 _OPPONENTS = "opponents"
@@ -157,6 +162,10 @@ class EffectEventLink:
     how_many: str = FIXED
     #: The effect's ability states a condition (``taps._stated_condition``).
     conditional: bool = False
+    #: The unit asks an optional payment for it (:data:`PAID`).
+    pays: bool = False
+    #: The mana those payments ask (``deaths.ability_mana``).
+    asked: int = 0
     #: That condition's signature and typed reads (``boosts._condition``,
     #: ``boosts._condition_reads``): what ``quick_pass.admits`` reads.
     condition: str = ""
@@ -245,12 +254,11 @@ def _name(unit: AbilityUnit, node: object) -> str:
         return f"{GENERIC}/{statics[0]}" if statics and statics[0] else tag
     if tag in _OWN_COUNTERS and tag_of(getattr(node, "target", None)) == _SELF:
         return f"{tag}/self"
-    if (
-        tag == "SetTapState"
-        and settap_state(cast("Any", node)) == UNTAP
-        and tag_of(getattr(node, "target", None)) != _SELF
-    ):
-        return UNTAP
+    if tag == "SetTapState":
+        state = settap_state(cast("Any", node))
+        if tag_of(getattr(node, "target", None)) == _SELF:
+            return f"{tag}/{state}"
+        return UNTAP if state == UNTAP else tag
     return tag
 
 
@@ -263,12 +271,35 @@ def _wrapper(node: object) -> bool:
     return tag == "ChangeZone" and tag_of(getattr(node, "target", None)) == _SELF
 
 
+def _unpreventable(node: object) -> bool:
+    """ "Damage can't be prevented this turn" (CR 615.12)."""
+    return tag_of(getattr(node, "restriction", None)) == "DamagePreventionDisabled"
+
+
+def _hit_in_combat(unit: AbilityUnit, node: object) -> bool:
+    """ "That player" of a creature of yours dealing combat damage to a player."""
+    trigger = unit.node
+    source = getattr(trigger, "valid_source", None)
+    return (
+        unit.origin == "trigger"
+        and getattr(trigger, "mode", None) == "DamageDone"
+        and getattr(trigger, "damage_kind", None) == "CombatOnly"
+        and tag_of(getattr(trigger, "valid_target", None)) == "Player"
+        and tag_of(getattr(node, "target", None)) == _TRIGGERING
+        and getattr(source, "controller", None) == "You"
+    )
+
+
 def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
     """(side, one_player) of an effect whose player is typed off its ``target``:
     a restriction's own ``affected_players`` (``reads.restriction_player_reach``), the
     chosen opponent of a copy (``copier``: demonstrate, CR 702.144a), a handed-out
     static's "that player" (``TriggeringPlayer``); ``None`` where the effect names no
     such slot (the record's docstring)."""
+    if _unpreventable(node):
+        return "theirs", True  # what a preventer could have stopped (CR 615.12)
+    if _hit_in_combat(unit, node):
+        return "theirs", True  # the player your creature attacked (CR 510.1b)
     reach = restriction_player_reach(node)
     if reach is not None:
         return _RESTRICTION_SIDE.get(reach, ("", False))
@@ -332,6 +363,8 @@ def _variant(tree: ConceptTree, node: object, side: str) -> str:
     if tag == "GivePlayerCounter":
         kind = str(getattr(node, "counter_kind", ""))
         return "fuel" if side == "yours" and kind == "Experience" else ""
+    if _unpreventable(node):
+        return "prevent"
     if tag != "GenericEffect":
         return ""
     for static in getattr(node, "static_abilities", None) or ():
@@ -455,6 +488,13 @@ def _unit_links(
     nodes = [c.node for c in unit.effects if not _wrapper(c.node)]
     if not nodes or any(_name(unit, node) not in took for node in nodes):
         return []
+    if _ATTACHED_TYPES & set(tree.card_subtypes) and any(
+        tag_of(node) == "SetTapState" and tag_of(getattr(node, "target", None)) == _SELF
+        for node in nodes
+    ):
+        # an Aura's or Equipment's "tap it" is its creature's, typed as the card's
+        # own (Ray of Frost): whom it taps is unread
+        return []
     # the unit is read whole: an instruction nested under an IN one (a coin flip's
     # outcomes, a vote's) is tested as the top ones are
     if any(
@@ -479,7 +519,13 @@ def _unit_links(
                 one_player=one_player,
                 count=count,
                 how_many=how_many,
-                conditional=_stated_condition(tree, node),
+                pays=any(tag_of(c.node) == PAID for c in unit.effects),
+                asked=sum(
+                    ability_mana(getattr(c.node, "cost", None))
+                    for c in unit.effects
+                    if tag_of(c.node) == PAID
+                ),
+                conditional=_stated_condition(tree, node) or _may_pay(tree, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
                 **{
