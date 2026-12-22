@@ -1891,6 +1891,24 @@ def _worth_of(
     }
 
 
+def _with_beside(a: Ability, links: list[dict]) -> Ability:
+    """``a``, a line another family counts, with the effects read BESIDE its own
+    (``EffectEventLink.alongside``): their learned kinds, their family and their input.
+    They never decide its class."""
+    beside = [lk for lk in links if lk.get("alongside") and lk["state"] == "sized"]
+    if not beside or a.cls not in (A, G, W):
+        return a
+    kinds = _worth_of(A, "A", beside).get("kinds", ())
+    families = {*filter(None, a.families.split(",")), *(lk["family"] for lk in beside)}
+    return replace(
+        a,
+        families=",".join(sorted(families)),
+        input=_worst((a.input, *(lk["input"] for lk in beside))) if a.cls == A else "",
+        kinds=tuple(dict.fromkeys((*a.kinds, *kinds))),
+        worth=a.worth and not kinds,
+    )
+
+
 def _front(card: dict) -> str:
     return str(card.get("name") or "").split(" // ")[0]
 
@@ -1998,8 +2016,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if rules.owner_list and _keyword_rule(u, printed.get(u["face"], set())):
             out.append(Ability(u["face"], u["unit"], R, KEYWORD_RULE, KEYWORD_RULE))
             continue
+        own = [lk for lk in links if not lk.get("alongside")]
         a = _a_class(
-            links,
+            own,
             rules,
             u["effects"],
             cr=u["cr"],
@@ -2010,21 +2029,20 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         )
         if a is not None:
             cls, sub, fams, total, best = a
-            out.append(
-                Ability(
-                    u["face"],
-                    u["unit"],
-                    cls,
-                    sub,
-                    sub if cls in (L, Z, G, N) else cls,
-                    fams,
-                    total,
-                    best,
-                    parked_any,
-                    reasons=_z_reasons(links, rules) if cls in (Z, L) else (),
-                    **_worth_of(cls, sub, links, u),
-                )
+            line = Ability(
+                u["face"],
+                u["unit"],
+                cls,
+                sub,
+                sub if cls in (L, Z, G, N) else cls,
+                fams,
+                total,
+                best,
+                parked_any,
+                reasons=_z_reasons(links, rules) if cls in (Z, L) else (),
+                **_worth_of(cls, sub, own, u),
             )
+            out.append(_with_beside(line, links))
             continue
         own_waits = [
             w for w in u["waits"] if not (rules.self_wait_is_effect and w[1] == "self")

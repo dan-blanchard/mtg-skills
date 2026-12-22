@@ -857,6 +857,36 @@
    "group": "drawback",
    "side": "drawback",
    "measure": "a card"
+  },
+  "GenericEffect/AssignDamageFromToughness/rules": {
+   "name": "damage dealt by toughness",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "Unsuspect": {
+   "name": "a creature no longer suspected",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "BlightEffect/yours": {
+   "name": "-1/-1 counters on your own creature",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "ChangeSpeed": {
+   "name": "your speed raised",
+   "group": "extra",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GenericEffect/AssignDamageFromToughness": {
+   "name": "damage dealt by toughness",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "events"
   }
  },
  "statics": {
@@ -984,6 +1014,11 @@
   "PutCounter/shield": "PutCounter/shield",
   "PutCounter/loyalty": "PutCounter/loyalty",
   "RemoveCounter/theirs": "RemoveCounter/theirs",
-  "GainEnergy": "energy-left"
+  "GainEnergy": "energy-left",
+  "GenericEffect/AssignDamageFromToughness/rules": "GenericEffect/AssignDamageFromToughness/rules",
+  "Unsuspect": "Unsuspect",
+  "BlightEffect/yours": "BlightEffect/yours",
+  "ChangeSpeed": "ChangeSpeed",
+  "GenericEffect/AssignDamageFromToughness": "GenericEffect/AssignDamageFromToughness"
  }
 }

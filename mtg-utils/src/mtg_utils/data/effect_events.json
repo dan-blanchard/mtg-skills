@@ -1,5 +1,6 @@
 {
   "meta": {
+    "open": "an ability whose condition phase dropped with no warning of its own, keyed on phase's reading of it (_card_ir.dropped_conditions.reading): its events beside are never read as certain",
     "what": "the generic events family's kinds (ADR-0070's amendment 'the quick pass: the generic events family'; the owner's decision 82): IN, an effect counted as an event where no other family reads its unit; OUT, a kind never counted here, with why",
     "unit": "events per seen copy (no figure here: a table of kinds)",
     "census": "impact/quick-pass/events/census.txt on the base 4db44aff6; the E design's section 2 (triage-e.tsv, kind b) and G306 (untaps)",
@@ -9,6 +10,9 @@
     "answers": "who answers for an effect of a line a number counts (ADR-0070's amendment 'silent clauses'; G553): `by`, a family, or one verb of its links, or `spent` (another ability of the card spends it); empty: a step of its line; `said`: its plain words. The `in` kinds are the events family's own. A row speaks for its refinements (`ChangeZone/Hand`) that have none"
   },
   "in": {
+    "Unsuspect": "a creature no longer suspected",
+    "ChangeSpeed": "your speed raised",
+    "GenericEffect/AssignDamageFromToughness": "damage dealt by toughness",
     "AdditionalPhase": "an extra combat or phase (CR 500.8): extra combats",
     "AddRestriction": "a restriction for a while on a one-shot ('target player can't cast spells this turn')",
     "ApplyPerpetual": "a perpetual change (digital)",
@@ -65,6 +69,14 @@
     "PutCounter/stun": "a stun counter the card puts on itself (CR 122.1d)",
     "RemoveCounter/theirs": "counters removed from another permanent, not one of yours by the text"
   },
+  "beside_out": {
+    "MayPlayAdditionalLand": "an extra land play: the mana family's",
+    "CantAttack": "on the card's own returned creature a drawback, on theirs a limit: the tree does not say whose",
+    "MustAttack": "on the card's own token a drawback, on theirs a limit: the tree does not say whose"
+  },
+  "open": [
+    {"card": "Central Elevator // Promising Stairs", "field": "triggers", "said": "At the beginning of your upkeep, surveil 1. You win the game if there are eight or more different names among unlocked doors of Rooms you control.", "read": "887132758b6c0ce9018986798d299c17ce230716b6dd91b91cdebaea73c05094", "word": "a condition the parser could not read"}
+  ],
   "resolution": {
     "BlightEffect": "its count is the counters put: one event a resolution (G322.7)",
     "EmpowerJace": "its count is the loyalty counters put: one event a resolution (G322.7)",
@@ -271,6 +283,7 @@
     "Intensify": {"by": [], "said": "a step of its own line"},
     "Investigate": {"by": ["draw:Clue"], "said": "a Clue made"},
     "LoseLife": {"by": ["life:LoseLife"], "said": "life lost"},
+    "GenericEffect/GrantStaticAbility": {"by": ["cost:ModifyCost"], "said": "a rule or a cost change handed out"},
     "MadnessCast": {"by": ["cost:Madness"], "said": "its madness cast"},
     "Mana": {"by": ["mana"], "said": "mana made"},
     "Manifest": {"by": ["made body"], "said": "a face-down creature made"},

@@ -21,25 +21,33 @@ def _silent(card: dict) -> set[str]:
     return {s for a in ac.classify(card_row(card, LIMITED)) for s in a.silent}
 
 
-def test_a_card_taken_from_the_milled_ones_is_silent():
-    assert _silent(test_card("Dredger's Insight")) == {"ChangeZone/Hand"}
+def test_a_card_taken_from_the_milled_ones_is_answered_by_the_draw():
+    assert _silent(test_card("Dredger's Insight")) == set()
 
 
-def test_an_untap_beside_a_counted_boost_is_silent():
-    assert _silent(test_card("Shore Up")) == {"Untap"}
+def test_a_found_card_put_into_a_hand_beside_the_battlefield_is_silent():
+    assert _silent(test_card("Archdruid's Charm")) == {"ChangeZone/Hand"}
 
 
+def test_an_untap_beside_a_counted_boost_is_answered():
+    assert _silent(test_card("Shore Up")) == set()
+
+
+# invariant: true on the base on purpose, the slice must not break it
 def test_an_effect_silent_beside_a_counted_one_opens_the_card():
-    row = card_row(test_card("Shore Up"), LIMITED)
+    row = card_row(test_card("Archdruid's Charm"), LIMITED)
     got = ac.classify(row)
     assert ac.card_class(got) == "partly"
     heard = [ac.replace(a, silent=()) for a in got]
     assert ac.card_class(heard) == "covered"
 
 
+# invariant: true on the base on purpose, the slice must not break it
 def test_the_readout_says_it_in_plain_words():
-    why = {n.why for n in card_readout(test_card("Shore Up"), LIMITED).not_read}
-    assert "silent: another permanent untapped" in why
+    why = {
+        n.why for n in card_readout(test_card("Archdruid's Charm"), LIMITED).not_read
+    }
+    assert "silent: a card put into a hand" in why
 
 
 # invariant: a line whose every effect is answered for stays read on both

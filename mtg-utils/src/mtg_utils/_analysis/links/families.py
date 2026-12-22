@@ -1694,7 +1694,9 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     """The card's generic event links on the units NO OTHER FAMILY reads: class E by
     the coverage classes (``ability_classes.classify``) on the card's row built from
     every other family of :data:`FAMILIES` read at call time, so a unit a later
-    family reads leaves this family by itself. Read again inside that row (the
+    family reads leaves this family by itself; and, BESIDE an effect another family
+    counts, the effects that row says nobody answers for (``Ability.silent``), with
+    the payment, if any, left to the counted effect. Read again inside that row (the
     protection number reading every family), it reads none."""
     links = ev.card_effect_event_links(card)
     key = str(card.get("oracle_id") or card.get("name") or "")
@@ -1714,11 +1716,15 @@ def effect_event_links(card: dict) -> tuple[EffectEventLink, ...]:
     # a payoff wait no family links ("whenever a creature you control dies, ..."): its
     # own effect, unless what it waits for is narrowed (no rate of ours says how often)
     waits = {f"{a.face}|{a.unit}" for a in left if a.cls == ac.B}
-    return tuple(
-        link
-        for link in links
-        if link.unit in unread or (link.unit in waits and not link.watch_narrowed)
-    )
+    silent = {f"{a.face}|{a.unit}": a.silent for a in left if a.silent}
+    out = []
+    for link in links:
+        alone = link.unit in unread or (link.unit in waits and not link.watch_narrowed)
+        if link.whole and alone:
+            out.append(link)
+        elif link.verb in silent.get(link.unit, ()) and not link.misnamed:
+            out.append(replace(link, alongside=True, pays=False, asked=0))
+    return tuple(out)
 
 
 def _reconfigure_unattach(row: dict) -> set[str]:
@@ -1747,9 +1753,12 @@ def _effect_events_parts(
     """The link's events on each side (the two its value is the larger of), as
     :func:`_effect_events_read` names them: "<verb>: <side>"."""
     got = ei.link_events(card, link, board)
+    chance = ei.outcome_chance(link, board)
     parts = ((ei.YOURS, got.yours), (ei.THEIRS, got.theirs))
     return tuple(
-        (f"{link.verb}: {side}", EVENTS, value) for side, value in parts if value
+        (f"{link.verb}: {side}", EVENTS, value * chance)
+        for side, value in parts
+        if value
     )
 
 
@@ -3042,6 +3051,8 @@ def link_rows(
                         row["input"] = on_its_turn(row["input"], board)
                     if value and _one_event(card, link):
                         row["input"], row["once"] = QUICK, energy.ONE_EVENT
+            if getattr(link, "alongside", False):
+                row["alongside"] = True
             if fam.folds is not None and (held := fam.folds(link)):
                 row["folds"] = list(held)
             out.append((link, row))

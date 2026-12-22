@@ -184,7 +184,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "fa4ca14ad863bf7ca9743a42cc05eff77ff96cc0331cd65d230b37ed26267569"
+TABLE_SHA256 = "f6e23471ad0db3d8bac19778fc0330802c69d10a2ae6a42bfbc43834e6e4bcaa"
 
 
 def test_the_table_is_pinned():
@@ -265,11 +265,15 @@ def test_a_repeat_by_a_count_is_counted_not_one(name, verb, how_many, word):
     assert fm.effect_event_links(test_card(name))
 
 
+# invariant: true on the base on purpose, the slice must not break it
 def test_a_flip_of_one_coin_and_its_own_part_stay_read():
     """Ral Zarek's flip itself is one event a use; only the instruction an outcome
     repeats by the heads is counted."""
     assert _link("Ral Zarek", "FlipCoins").count == 1
-    assert ev.card_effect_event_links(test_card("Mana Crypt")) == ()
+    assert not any(
+        lk.whole for lk in ev.card_effect_event_links(test_card("Mana Crypt"))
+    )
+    assert fm.effect_event_links(test_card("Mana Crypt")) == ()
 
 
 @pytest.mark.parametrize("name", ["Mana Crypt", "Council's Judgment"])

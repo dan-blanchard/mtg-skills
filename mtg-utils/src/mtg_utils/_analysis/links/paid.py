@@ -95,6 +95,8 @@ def bought(card: dict, link: Any, board: Board) -> Bought:  # noqa: ANN401
                 mine = at == unit if at else getattr(got, "ability", "") == link.ability
                 if not mine or fam.role(got) == "cost" or _pays(got):
                     continue
+                if getattr(got, "alongside", False):
+                    continue  # an event beside: the payment is the counted effect's
                 if not fam.value(card, got, side, board, lambda _status: None):
                     continue
                 what.append(fam.label or fam.name)

@@ -19,7 +19,12 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from mtg_utils._analysis.links.effect_events import GENERIC, event_name, table
+from mtg_utils._analysis.links.effect_events import (
+    GENERIC,
+    event_name,
+    own_changes,
+    table,
+)
 from mtg_utils._card_ir.crosswalk.core import iter_nested_granted_effect_concepts
 from mtg_utils._card_ir.crosswalk.reads import tag_of
 
@@ -86,10 +91,13 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
         for c in unit.effects
         if tag_of(c.node) != GENERIC and not (handed and tag_of(c.node) == EMBLEM)
     ]
+    own = own_changes(unit)
     out += [
         f"{GENERIC}/{mod}"
         for c in unit.statics
-        if (mod := tag_of(c.node)) and not (handed and mod in _HANDED)
+        if (mod := tag_of(c.node))
+        and not (handed and mod in _HANDED)
+        and id(c.node) not in own
     ]
     return tuple(dict.fromkeys(name for name in (*out, *handed) if name))
 
@@ -112,7 +120,13 @@ def said(name: str) -> str:
 
 def _answered(name: str, links: Sequence[Mapping[str, Any]], *, spent: bool) -> bool:
     if any(
-        name in lk.get("folds", ()) or (lk["family"] == EVENTS and lk["verb"] == name)
+        name in lk.get("folds", ())
+        or (
+            lk["family"] == EVENTS
+            and lk["verb"] == name
+            # beside a counted effect only a figure answers: a word leaves it open
+            and (not lk.get("alongside") or lk["state"] == "sized")
+        )
         for lk in links
     ):
         return True

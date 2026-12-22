@@ -32,7 +32,7 @@ faces of one card, two abilities that share the card's tap (CR 107.5)."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.links.supplies import loyalty_cost
 from mtg_utils._card_ir.crosswalk.core import modal_choices, tag_of
@@ -44,6 +44,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     owner_index,
     replacement_event_tag,
+    settap_state,
     static_mode_tag,
     triggers_once_an_object,
     watches_itself,
@@ -233,6 +234,24 @@ def _ability_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
                 yield id(node), option
 
 
+def _either_options(tree: ConceptTree) -> Iterator[tuple[object, Option]]:
+    """ "Tap or untap target ..." (G581): the two branches are two options."""
+    for index, unit in enumerate(tree.units):
+        for node in iter_typed_nodes(unit.node):
+            if tag_of(node) != "ChooseOneOf":
+                continue
+            effects = [getattr(b, "effect", None) for b in list_field(node, "branches")]
+            states = sorted(
+                str(settap_state(cast("Any", e)))
+                for e in effects
+                if tag_of(e) == "SetTapState"
+            )
+            if len(effects) != len(states) or states != ["Tap", "Untap"]:
+                continue
+            for at, effect in enumerate(effects):
+                yield id(effect), Option(f"{tree.name}|{index}|either", at, 1, 2)
+
+
 def _options(tree: ConceptTree) -> dict[object, Option]:
     """Every option of one face, keyed by its unit, its unit and mode, its nodes. Walked
     once a tree (``reads.memo_on``)."""
@@ -244,6 +263,7 @@ def _options(tree: ConceptTree) -> dict[object, Option]:
             **dict(_ability_options(t)),
             **dict(_loyalty_options(t)),
             **dict(_spell_options(t)),
+            **dict(_either_options(t)),
         },
     )
 

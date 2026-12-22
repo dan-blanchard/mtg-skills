@@ -338,8 +338,10 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   on the played pool (`impact/blink-events/integration/count.txt`), and the leave-words plan's
   mutation m1 (no blink word) no longer fails a test. Check the whole pool: delete the two
   branches of `_leave_left` if nothing reaches them, or pin each with a card that does.
-- **The silent kinds, by play on limited (`answers`; the amendment "silent clauses", 2026-12-22)**: events beside a counted
-  effect (untap, the Ring, "can't block" for a turn: about 1.8%) for the events family to read beside another link; a
+- **The silent kinds, by play on limited (`answers`; the amendment "silent clauses", 2026-12-22)**: what the events
+  family does not read beside another link: an extra land play, "can't attack" or "must attack" for a turn (the tree
+  does not say whose creature), a rider hung outside its condition (Arrow Storm), kinds with no IN row (`Unsuspect`,
+  `ChangeSpeed`, damage by toughness, other cards' abilities or a replacement handed out: under 0.1%); a
   card put into a hand (0.45%) and a later cast (0.22%) for the draws; a made token's own ability and its counters
   (0.56%) for the bodies; an opponent's gift for a family on their side. Two effects of one kind in a line are told
   apart by nothing yet; a made token's own static is not typed (Synapse Necromage). For `misreads-2`: airbend's leave
@@ -6511,6 +6513,14 @@ headroom and parked items.
 - B5: an ability that sets base power or toughness (an animation: manlands, Turtle-Duck, Werewolf Pack Leader, Reptil) and an ability beside another family's effect on the same unit (MIXED: a sacrifice cost, a token) are left out of B5, as the measurement left them out: each reads 0 with its word, no number yet.
 - B5: a pump whose worth the bands cannot see (power alone on a small body: Blazing Rootwalla) reads 0 and its mana 0 (G234: kept; a cost is counted only beside a worth it bought).
 - B5: the animation fact (`BoostLink.sets_base`) reads every unit of the ability key, so a planeswalker's loyalty abilities share it (Tezzeret the Schemer's -2 reads ANIMATION from its -7): read it on the link's own unit; and a once-a-turn part's `K_SHARES` should print stated, not measured (its k is the restriction's).
+
+- **Events beside a counted effect (after review, 2026-12-22).** (1) A dropped condition is named only on a beside event:
+  other links on such a line, and events standing alone, still read it as certain where phase's warning is not placed
+  on its unit (`families` matches the description's first 40 characters, which "~" breaks): place by the gap's `guard`,
+  as `_card_ir/dropped_conditions.py` does. (2) Backup's grant read at every cast; The Deck of Many Things' "loses the
+  game" row at every use; Jaded Analyst and Chandra, Flame's Catalyst sit under "limits" and belong with the rules bent.
+  (3) A coin flip with no branch reads 1 (Invert Polarity). (4) Tests survive dropping the payment left off an event
+  beside (`pays=False, asked=0`) and `learned._events`' order.
 
 ## Settled: don't re-suggest
 

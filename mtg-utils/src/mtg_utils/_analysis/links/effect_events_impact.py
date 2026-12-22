@@ -39,6 +39,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.answers import NO_CONDITION
 from mtg_utils._analysis.links.effect_events import (
     GROUP,
     X_AMOUNT,
@@ -49,6 +50,7 @@ from mtg_utils._analysis.links.effect_events import (
 from mtg_utils._analysis.links.impact import printed_value, stays_as, sum_by_ability
 from mtg_utils._analysis.links.life_impact import reading, uses
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._analysis.links.outcomes import arm_chance, arm_value, taken
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -115,6 +117,9 @@ def zero_word(_card: dict, link: EffectEventLink, _board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.delivery == _STATIC:
         return GRANTED
+    if link.alongside and link.dropped_condition:
+        # never read as certain: the line stays open
+        return NO_CONDITION
     if link.verb in table()["unsized"]:
         return COUNTERPART
     if not link.side:
@@ -156,6 +161,9 @@ def _uses(link: EffectEventLink, card: dict, board: Board) -> tuple:
         stays_as(card),
     )
     f = board.conditional if link.conditional else 1.0
+    if not link.conditional and (arm := taken(link.branch)) is not None:
+        # the arm an "instead" or an "if you don't" gives: the condition's value, once
+        f = arm_value(arm, board.conditional)
     return tuple((turn, count * f) for turn, count in got)
 
 
@@ -258,11 +266,23 @@ def events(
     )
 
 
+def outcome_chance(link: EffectEventLink, board: Board) -> float:
+    """The chance of the exclusive outcomes the link sits in (a die's row, CR 706.1a;
+    a coin's side, CR 705.1; ``outcomes.arm_chance``), for a link read by itself: the
+    card's own sum (``impact.sum_by_ability``) weighs its arms."""
+    chance = 1.0
+    for arm in link.branch:
+        chance *= arm_chance(arm, value=board.conditional)
+    return chance
+
+
 def link_value(card: dict, link: EffectEventLink, board: Board) -> tuple[float, str]:
     """One link's number for the coverage row, with its status: the larger of its
-    two sides, never their sum; QUICK PASS where sized, 0 where unsized."""
+    two sides, never their sum, at :func:`outcome_chance`; QUICK PASS where sized, 0
+    where unsized."""
     got = link_events(card, link, board)
     value = max(got.yours, got.theirs)
+    value *= outcome_chance(link, board)
     return value, (QUICK if value else "")
 
 
@@ -286,5 +306,6 @@ __all__ = [
     "link_events",
     "link_value",
     "link_words",
+    "outcome_chance",
     "zero_word",
 ]
