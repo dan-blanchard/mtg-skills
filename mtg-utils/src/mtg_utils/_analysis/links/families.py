@@ -2448,9 +2448,11 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_take_read,
         label="creatures taken",
-        # its one attack is an untapped creature's (CR 508.1a): the untap is that step
+        # its one attack is an untapped creature's (CR 508.1a): the untap is that step;
+        # a creature that can neither attack nor block for you gains you no body
         folds=lambda link: (
-            ("Untap",) if link.hasty and link.lasts == tks.ONE_TURN else ()
+            *(("Untap",) if link.hasty and link.lasts == tks.ONE_TURN else ()),
+            *(() if link.fights else ("GenericEffect/AddStaticMode",)),
         ),
         worth=lambda card, link, _side, board: bool(
             tki.link_taken(card, link, board).events
@@ -3680,13 +3682,12 @@ def paid_casts(card: dict, given: Given) -> float:
 
 def gift_word(card: dict) -> str:
     """The word of the gift ``card`` may promise (CR 702.174a), "" for none: what the
-    opponent gets is no family's figure."""
+    opponent gets is a learned drawback, no family's figure."""
     records = phase_records_for(split_id(str(card.get("oracle_id") or ""))[0])
     for held in next(iter(records), {}).get("keywords") or ():
         if isinstance(held, dict) and (gift := held.get("Gift")):
             return (
-                f"theirs: a gift ({gift.get('type')}) on every cast, "
-                "which no family reads"
+                f"theirs: a gift ({gift.get('type')}) on every cast, a learned drawback"
             )
     return ""
 

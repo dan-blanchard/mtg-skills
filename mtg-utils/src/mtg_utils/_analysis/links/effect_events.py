@@ -69,6 +69,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     ref_qty_tag,
     restriction_player_reach,
+    search_filter_land_facts,
     settap_state,
     tag_of,
     triggering_player_side,
@@ -301,8 +302,76 @@ def event_name(unit: AbilityUnit, node: object) -> str:
         state = settap_state(cast("Any", node))
         if tag_of(getattr(node, "target", None)) == _SELF:
             return f"{tag}/{state}"
+        if state != UNTAP and _back_on_itself(unit, node):
+            return TAPS_ITSELF
         return UNTAP if state == UNTAP else tag
+    if _their_land(node):
+        return THEIR_SEARCH
+    if tag == "ExileTop" and _their_cards_gone(unit, node):
+        return THEIR_TOP
+    if tag == "CastFromZone" and _as_though_flash(unit, node):
+        return AT_INSTANT_SPEED
     return tag
+
+
+#: "Its controller may search their library": the controller of what the line removes.
+_ITS_CONTROLLER = "ParentTargetController"
+_PARENT = "ParentTarget"
+THEIR_SEARCH = "SearchLibrary/theirs"
+THEIR_TOP = "ExileTop/theirs"
+TAPS_ITSELF = "SetTapState/itself"
+AT_INSTANT_SPEED = "CastFromZone/flash"
+_CASTS = frozenset({"CastFromZone", "GrantCastingPermission"})
+
+
+def _their_land(node: object) -> bool:
+    """Whether the controller of what the line removes searches for a land and nothing
+    else. Arcum Dagsson's "that player" is you: your own artifact is the price."""
+    if tag_of(node) != "SearchLibrary":
+        return False
+    if tag_of(getattr(node, "target_player", None)) != _ITS_CONTROLLER:
+        return False
+    facts = search_filter_land_facts(getattr(node, "filter", None))
+    return facts is not None and facts[1]
+
+
+def _back_on_itself(unit: AbilityUnit, node: object) -> bool:
+    """Whether a "tap it" points back at the card itself: its parent is a static the
+    line hands to its own card, and no instruction of the line picks a target
+    ("This creature gains indestructible until end of turn. Tap it.")."""
+    if tag_of(getattr(node, "target", None)) != _PARENT:
+        return False
+    others = [c.node for c in unit.effects if c.node is not node]
+    handed = [d for n in others if tag_of(n) == GENERIC for d in iter_static_defs(n)]
+    return (
+        bool(handed)
+        and all(tag_of(getattr(d, "affected", None)) == _SELF for d in handed)
+        and all(
+            tag_of(getattr(n, "target", None)) in (None, "", _SELF, _PARENT)
+            for n in others
+        )
+    )
+
+
+def _their_cards_gone(unit: AbilityUnit, node: object) -> bool:
+    """Whether the top cards exiled are an opponent's and nobody may cast them."""
+    if any(tag_of(c.node) in _CASTS for c in unit.effects):
+        return False
+    return _side(unit, node)[0] == "theirs"
+
+
+def _as_though_flash(unit: AbilityUnit, node: object) -> bool:
+    """Whether a spell's own line lets the spell itself be cast at instant speed
+    ("You may cast this spell as though it had flash if ..."): phase types a cast
+    with no card named, before every other instruction of the spell."""
+    return (
+        unit.origin == "ability"
+        and unit.kind == "Spell"
+        and tag_of(getattr(node, "target", None)) == "Any"
+        and bool(unit.effects)
+        and unit.effects[0].node is node
+        and len(unit.effects) > 1
+    )
 
 
 def _changes(root: object) -> Iterator[object]:
@@ -354,14 +423,37 @@ def effect_names(unit: AbilityUnit, node: object) -> tuple[str, ...]:
     return tuple(dict.fromkeys(f"{GENERIC}/{tag}" for tag in changes if tag))
 
 
-def _misnamed(node: object) -> bool:
-    """Whether a static ``node`` hands out has a mode of the table's ``beside_out``."""
-    modes = [
-        getattr(change, "mode", None)
-        for static in iter_static_defs(node)
-        for change in getattr(static, "modifications", None) or ()
-    ]
-    return any(str(getattr(m, "key", m)) in table()["beside_out"] for m in modes)
+def _on_yours(unit: AbilityUnit, node: object) -> bool:
+    """Whether a rule a line hands to "that creature" binds one it has just put under
+    your control: a token it made, a card it returned. A creature it TOOK is the takes
+    family's (``TakeLink.fights``)."""
+    if tag_of(node) != GENERIC:
+        return False
+    bound = {tag_of(getattr(d, "affected", None)) for d in iter_static_defs(node)}
+    before = []
+    for c in unit.effects:
+        if c.node is node:
+            break
+        before.append(c.node)
+    if bound == {"LastCreated"}:
+        return any(
+            tag_of(n) == "Token"
+            and tag_of(getattr(n, "owner", None)) in (None, "", "Controller")
+            for n in before
+        )
+    return bound == {_PARENT} and any(
+        tag_of(n) == "ChangeZone"
+        and str(getattr(n, "destination", "")) == "Battlefield"
+        for n in before
+    )
+
+
+def _misnamed(unit: AbilityUnit, node: object) -> bool:
+    """Whether a static ``node`` hands out has a mode of the table's ``beside_out``,
+    on a creature the line does not say is yours (:func:`_on_yours`)."""
+    if _on_yours(unit, node):
+        return False
+    return any(mode in table()["beside_out"] for mode in _modes(node))
 
 
 def _wrapper(node: object) -> bool:
@@ -417,6 +509,8 @@ def _typed_player(unit: AbilityUnit, node: object) -> tuple[str, bool] | None:
     chosen opponent of a copy (``copier``: demonstrate, CR 702.144a), a handed-out
     static's "that player" (``TriggeringPlayer``); ``None`` where the effect names no
     such slot (the record's docstring)."""
+    if tag_of(node) == "GiftDelivery" or _their_land(node):
+        return "theirs", True  # the one opponent chosen (CR 702.174a); the finder
     if _unpreventable(node):
         return "theirs", True  # what a preventer could have stopped (CR 615.12)
     if _hit_in_combat(unit, node):
@@ -475,6 +569,20 @@ def _side(unit: AbilityUnit, node: object) -> tuple[str, bool]:
             return "theirs", True
         return ("yours", False) if side == "you" else ("", False)
     return "yours", False
+
+
+#: Rules that bind your own creature against you.
+_DRAWBACK_MODES = frozenset({"CantAttack", "CantBlock", "MustAttack"})
+
+
+def _modes(node: object) -> list[str]:
+    """The modes of the rules a static ``node`` hands out."""
+    found = [
+        getattr(change, "mode", None)
+        for static in iter_static_defs(node)
+        for change in getattr(static, "modifications", None) or ()
+    ]
+    return [str(getattr(m, "key", m)) for m in found]
 
 
 _RULES_MODES = frozenset({"CanAttackWithDefender", "MayLookAtFaceDown"})
@@ -625,6 +733,10 @@ def _unit_links(
         and tag_of(node) == "SetTapState"
         and tag_of(getattr(node, "target", None)) == _SELF
     }
+    # their cards exiled for you to play by another ability of the card (Lobelia,
+    # Defender of Bag End): cards for you, the draws' number, no limit on them
+    if any(tag_of(c.node) in _CASTS for u in tree.units for c in u.effects):
+        unread |= {id(n) for n in nodes if event_name(unit, n) == THEIR_TOP}
     # read whole: an instruction nested under an IN one (a coin flip's outcomes, a
     # vote's) is tested as the top ones are
     whole = (
@@ -648,14 +760,20 @@ def _unit_links(
     for node, name in named:
         side, one_player = _side(unit, node)
         count, how_many = _how_many(unit, node, repeated)
+        if name == THEIR_SEARCH:
+            count, how_many = 1, FIXED  # "that many" lands read as one (G602): LOW
         out.append(
             replace(
                 base,
                 option=option_of(tree, unit, node=node),
                 verb=name,
                 whole=whole,
-                misnamed=tag_of(node) == GENERIC and _misnamed(node),
-                variant=_variant(tree, node, side),
+                misnamed=tag_of(node) == GENERIC and _misnamed(unit, node),
+                variant="yours"
+                if _on_yours(unit, node)
+                and tag_of(node) == GENERIC
+                and set(_modes(node)) & _DRAWBACK_MODES
+                else _variant(tree, node, side),
                 side=side,
                 one_player=one_player,
                 count=count,
@@ -671,7 +789,8 @@ def _unit_links(
                 condition_reads=_condition_reads(unit, node),
                 **{
                     **_record_facts(tree, node),
-                    "opponent_decides": _decided(tree, node),
+                    # a land found is the finder's gain: they say yes
+                    "opponent_decides": name != THEIR_SEARCH and _decided(tree, node),
                 },
             )
         )

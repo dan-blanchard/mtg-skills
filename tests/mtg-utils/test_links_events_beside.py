@@ -71,15 +71,14 @@ def test_an_answered_effect_makes_no_event(name):
     assert fm.effect_event_links(test_card(name)) == ()
 
 
-def test_a_rule_its_kind_names_wrong_stays_silent():
-    """An extra land play, and "that creature can't attack or block" on the creature
-    the card itself brings, are not a limit on the opponent: the link is built, never
-    read beside, and the line stays open."""
-    for name in ("Escape to the Wilds", "Possession Engine"):
-        card = test_card(name)
-        assert any(lk.misnamed for lk in fm.ev.card_effect_event_links(card)), name
-        assert not any(lk.misnamed for lk in fm.effect_event_links(card)), name
-        assert "GenericEffect/AddStaticMode" in _silent(name), name
+def test_an_extra_land_play_is_the_mana_familys_and_no_event():
+    """The events link of an extra land play is built and never read beside: the mana
+    family's own link answers for it."""
+    name = "Escape to the Wilds"
+    card = test_card(name)
+    assert any(lk.misnamed for lk in fm.ev.card_effect_event_links(card))
+    assert not any(lk.misnamed for lk in fm.effect_event_links(card))
+    assert "GenericEffect/AddStaticMode" not in _silent(name)
 
 
 def test_a_word_beside_a_counted_effect_leaves_the_line_open():

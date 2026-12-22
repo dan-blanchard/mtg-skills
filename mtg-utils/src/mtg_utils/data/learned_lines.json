@@ -495,6 +495,30 @@
    "side": "benefit",
    "measure": "events"
   },
+  "CastFromZone/flash": {
+   "name": "may be cast at instant speed under a condition of its own",
+   "group": "rules",
+   "side": "benefit",
+   "measure": "events"
+  },
+  "GiftDelivery": {
+   "name": "a gift an opponent gets, whatever it is",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "SearchLibrary/theirs": {
+   "name": "an opponent may find a basic land",
+   "group": "drawback",
+   "side": "drawback",
+   "measure": "events"
+  },
+  "ExileTop/theirs": {
+   "name": "exiles cards from the top of an opponent's library",
+   "group": "limits",
+   "side": "benefit",
+   "measure": "events"
+  },
   "FlipCoins": {
    "name": "flips coins",
    "group": "extra",
@@ -646,7 +670,7 @@
    "measure": "events"
   },
   "GenericEffect/AddStaticMode/yours": {
-   "name": "a creature of yours doesn't untap",
+   "name": "a creature of yours doesn't untap, or can't attack or block, or must attack",
    "group": "drawback",
    "side": "drawback",
    "measure": "events"
@@ -979,6 +1003,11 @@
   "TimeTravel": "TimeTravel",
   "Suspect": "Suspect",
   "SetRoomDoorLock": "SetRoomDoorLock",
+  "GiftDelivery": "GiftDelivery",
+  "SearchLibrary/theirs": "SearchLibrary/theirs",
+  "ExileTop/theirs": "ExileTop/theirs",
+  "CastFromZone/flash": "CastFromZone/flash",
+  "SetTapState/itself": "SetTapState/Tap",
   "FlipCoins": "FlipCoins",
   "WinTheGame": "WinTheGame",
   "LoseTheGame": "LoseTheGame",

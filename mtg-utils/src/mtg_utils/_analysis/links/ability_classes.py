@@ -2173,7 +2173,17 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     if rules.owner_list:
         by_unit = {(u["face"], u["unit"]): u for u in face_units}
         out = [
-            replace(a, silent=_silent(by_unit[(a.face, a.unit)], face_units, a.kinds))
+            replace(
+                a,
+                silent=_silent(
+                    by_unit[(a.face, a.unit)],
+                    face_units,
+                    # the energy its uses leave is learned (``_with_energy``)
+                    (*a.kinds, ENERGY_LEFT)
+                    if by_unit[(a.face, a.unit)].get("energy")
+                    else a.kinds,
+                ),
+            )
             if a.cls in (A, G, W) and (a.face, a.unit) in by_unit.keys() - whole
             else a
             for a in out

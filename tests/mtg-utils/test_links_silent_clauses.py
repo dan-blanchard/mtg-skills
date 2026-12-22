@@ -84,12 +84,12 @@ def test_the_untap_of_a_creature_taken_for_a_turn_is_its_attacks_step():
     assert _silent(test_card("Act of Treason")) == set()
 
 
-def test_an_opponents_gift_nobody_reads_is_silent():
-    assert _silent(test_card("Longstalk Brawl")) == {"GiftDelivery"}
+def test_an_opponents_gift_is_read_as_a_drawback():
+    assert not _silent(test_card("Longstalk Brawl"))
 
 
-def test_the_land_the_exile_hands_its_controller_is_silent():
-    assert "SearchLibrary" in _silent(test_card("Path to Exile"))
+def test_the_land_the_exile_hands_its_controller_is_read():
+    assert not _silent(test_card("Path to Exile"))
 
 
 def test_a_slice_may_declare_the_silent_family():
@@ -100,8 +100,8 @@ def test_a_condition_the_parser_left_out_is_silent():
     assert answers.NO_CONDITION in _silent(test_card("Long Rest"))
 
 
-def test_energy_no_ability_of_the_card_spends_is_silent():
-    assert "GainEnergy" in _silent(test_card("Tune the Narrative"))
+def test_energy_no_ability_of_the_card_spends_is_learned():
+    assert not _silent(test_card("Tune the Narrative"))
 
 
 def test_a_discard_under_an_unless_that_no_link_holds_is_open():

@@ -832,6 +832,11 @@ class DeathLink:
     #: of the card leaves the cards exiled); ``""`` where it does not come
     #: back. Read by nothing yet.
     returns: str = ""
+    #: Whether the owner of the permanent an exile takes may cast that card again from
+    #: exile (airbend, CR 701.65a; "its owner may play it"): the body goes and the card
+    #: is kept, as by a return to hand, so whoever prices the removal prices it as one.
+    #: Read by nothing in the repo yet.
+    recast: bool = False
     #: Under whose control it comes back (``reads.return_control``): ``owner``
     #: (the return names its owner — CR 610.3c for an "until" return — or
     #: names no controller, which CR 110.2a puts under the ability's
@@ -1369,6 +1374,7 @@ def _death_link(
     to: str = "graveyard",
     back: str = "",
     returns: str = "",
+    recast: bool = False,
     under: str = "",
     transformed: bool = False,
     creature: bool = True,
@@ -1434,6 +1440,7 @@ def _death_link(
         to=to,
         back=back,
         returns=returns,
+        recast=recast,
         under=under,
         transformed=transformed,
         creature=creature,
@@ -2486,6 +2493,7 @@ def _link(
         types=types,
         to=to,
         **(_comes_back(tree, unit, node, root)._asdict() if to == "exile" else {}),
+        recast=to == "exile" and _owner_may_cast(unit, root),
         creature=bool(hit),
         # a move of "a creature" by each player: one each
         amount=1 if moved_by_each and amount is None else amount,
@@ -5172,6 +5180,23 @@ def kept_by_you(link: DeathLink) -> bool:
         link.back == "blink"
         and link.under == UNDER_YOU
         and link.whose in _CAN_BE_THEIRS
+    )
+
+
+def _owner_may_cast(unit: AbilityUnit | None, root: object) -> bool:
+    """Whether the ability lets the owner of what it exiled cast the card again
+    (:attr:`DeathLink.recast`): a ``GrantCastingPermission`` whose grantee is the
+    object's owner (CR 701.65a)."""
+    if unit is not None:
+        effects: Iterable[ConceptNode] = unit.effects
+    elif isinstance(root, TypedMirrorNode):
+        effects = walk_effect_chain(root)
+    else:
+        return False
+    return any(
+        tag_of(c.node) == "GrantCastingPermission"
+        and tag_of(getattr(c.node, "grantee", None)) == "ObjectOwner"
+        for c in effects
     )
 
 

@@ -6,6 +6,14 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **The last second effects: what slice `silent-last` left** (2026-12-22; ADR-0070's amendment "the last second effects"). A land a TARGET PLAYER
+  searches out (Fertilid's Favor, Restorative Technique: you aim at yourself): the mana family's, a number, SCORED. Norin's own creature exiled to be
+  cast again. A cast from another zone (Hama, Jetsam, Malcolm, Kaervek, Buster Sword): the draws'. Stun counters behind evidence or a kicker
+  (Crimestopper Sprite, Stall for Time): the paid way's.
+  Lobelia, Defender of Bag End and The Madcap Jester: an opponent's top cards exiled for you to play: open. Arcum Dagsson: the artifact "that
+  player" finds is yours: no enters view. Mind Spiral's tap and stun: the taps' word alone ("the object tapped is not read").
+  Extraction Specialist's arrival counts 4.23 points for a creature that can neither attack nor block while the Specialist lives: a line known to be
+  wrong does not stand (G555, G612), so the arrival is to gain no body there, as the takes read it: `small-families`, before the refit.
 - **A counter put by one trigger and spent by the next (ADR-0070's amendment "which attack a later counter reaches").** The shape is `ChooseCounterAdjustment` on the use's unit (Immard, the Stormcleaver; Guile, Sonic Soldier): the save can happen only every second time, and is read every time, marked HIGH.
 
 - **Boosts still open after `boosts-tail`**: base power and toughness set (0.14% of limited's play), "for each" counts of attackers, Equipment, mana from Treasures, a doubling, shrinks by a graveyard, a first instant or sorcery each turn, keyword Flying on a card with no sized body; the list by play: `impact/boosts-tail/cards.txt`. Love on the Battlefield: one creature's hit a turn at the combat rate times 0.7, not two attackers' hits. "Each of up to X target creatures" reads one, X unread (`boosts._each_of`: Thrive, Elrond, Master of Healing; low).
@@ -341,9 +349,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   does not say whose creature), a rider hung outside its condition (Arrow Storm), kinds with no IN row (`Unsuspect`,
   `ChangeSpeed`, damage by toughness, other cards' abilities or a replacement handed out: under 0.1%); a
   card put into a hand (0.45%) and a later cast (0.22%) for the draws; a made token's own ability and its counters
-  (0.56%) for the bodies; an opponent's gift for a family on their side. Two effects of one kind in a line are told
-  apart by nothing yet; a made token's own static is not typed (Synapse Necromage). For `misreads-2`: airbend's leave
-  link needs the fact "its owner may cast it again" (the figure is too high; the line stays open till then).
+  (0.56%) for the bodies. Two effects of one kind in a line are told
+  apart by nothing yet; a made token's own static is not typed (Synapse Necromage).
   A MADE TOKEN'S OWN STATIC is a miss (Synapse Necromage reads as READ, its Fungus tokens' "can't block" unread):
   `answers.typed` takes a line's effects, statics and handed-out bodies, never the `static_abilities` of a `Token`
   effect node, where the shape can be seen; the body number ignores it too. About 25 cards on limited print a
@@ -7976,6 +7983,19 @@ from Open)**
     Reclamation (two returns on the second cast; a floor, may stand).
   - OPEN, with the word: a token copying an artifact, creature or land (Relm's Sketching, Doppelgang); a cast copy (the
     first part's word); Unleash the Inferno's excess damage.
+  - MEND: Glimpse the Impossible (the tokens are 3 less the cards played of the 3, about 1.2 for 0.76); Colossus of the
+    Blood Age (one card gained where it dies: the discarded cards are filtered); Oviya (the two counters x an artifact's share
+    of the creature cards, about 0.15 points for 1.38); Enduring Tenacity (returns as no
+    creature: "other permanent", 0 creature arrivals for 0.38); Waterbending Lesson (the discard x the share that does not pay
+    {2} more, `paid_costs`); an opponent's piles (half the cards, rounded down, stated LOW); Sevinne's Reclamation (two returns
+    on the second cast; a floor, may stand).
+  - OPEN, with the word: Refurbished Familiar (0.54) and Aclazotz (0.26: how often an opponent has no card to discard is
+    uncounted); Oblivious Bookworm (a discard unless a condition); a token copying an artifact, creature or land (Relm's
+    Sketching, Doppelgang); a back-face planeswalker's loyalty abilities from the front's cast (Sorin of House Markov, Ral;
+    `NO_TURNING`); a cast copy (the first part's word); Standstill (which player casts first); Unleash the Inferno's excess
+    damage and Glorfindel's +1/+1 beside a choice (Zuko too: the line stands as a floor, its rider open by name).
+  - Town Greeter's 1.16 life for "if you put a Town card into your hand" reads the one condition value: HIGH; the Town's own
+    share of a deck is the reading.
   - Fractal Tender: its counters are read on 0.49 tokens (one use, held back) where the token count says 1.13 are made: the
     counters LOW by about 2.3 times.
 - From the same slice: phase drops the number of "up to two" cards taken from the milled ones (Silvan Rally, Rickety Gazebo,

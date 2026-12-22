@@ -125,7 +125,7 @@ def test_a_gift_is_promised_on_every_cast() -> None:
     assert not _part(give, "life points")
     assert give.gives is None
     read = vr.card_readout(test_card("Nocturnal Hunger"), LIMITED)
-    word = "theirs: a gift (Food) on every cast, which no family reads"
+    word = "theirs: a gift (Food) on every cast, a learned drawback"
     assert read.gift == give.gift == word
     assert not never.gift
 

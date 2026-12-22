@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.links.effect_events import (
     GENERIC,
+    THEIR_SEARCH,
     event_name,
     own_changes,
     table,
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit
 
 _SELF = "SelfRef"
+#: The Equipment or Aura that hands a creature the ability ("sacrifice <this>").
+_HANDED_BY = "GrantingObject"
 _MOVES = frozenset({"ChangeZone", "ChangeZoneAll"})
 _COUNTERS = frozenset({"PutCounter", "PutCounterAll"})
 _SIZES = frozenset({"P1P1", "M1M1"})
@@ -64,6 +67,8 @@ def _name(unit: AbilityUnit, node: object) -> str:
     target = tag_of(getattr(node, "target", None)) or ""
     if tag in _MOVES:
         to = str(getattr(node, "destination", None) or "")
+        if to == "Battlefield" and target == "Any" and _found_by_them(unit, node):
+            return THEIR_SEARCH  # the land they find, put where they find it
         own = target == _SELF and to != "Battlefield"
         return "ChangeZone/self" if own else f"ChangeZone/{to}"
     if tag in _COUNTERS:
@@ -76,13 +81,36 @@ def _name(unit: AbilityUnit, node: object) -> str:
         if kind in ("stun", "shield"):
             return f"PutCounter/{kind}"
         return "PutCounter/own" if target == _SELF else "PutCounter/other"
-    if tag == "Sacrifice" and target == _SELF:
+    if tag == "Sacrifice" and target in (_SELF, _HANDED_BY):
         return f"{tag}/self"  # what the line spends of its own card
+    if tag == "RevealHand" and target == "Controller":
+        return f"{tag}/yours"  # a card of your own hand shown: no effect
+    if tag == "GrantCastingPermission" and (
+        tag_of(getattr(node, "grantee", None)) == "ObjectOwner"
+    ):
+        return f"{tag}/owner"
     if tag == "PutAtLibraryPosition" and (
         target == _SELF or target.startswith(_TRACKED)
     ):
         return f"{tag}/rest"
     return event_name(unit, node)
+
+
+def _found_by_them(unit: AbilityUnit, node: object) -> bool:
+    """Whether a card put onto the battlefield from a library is the one another
+    player's search of the same line found."""
+    return str(getattr(node, "origin", "")) == "Library" and any(
+        event_name(unit, c.node) == THEIR_SEARCH for c in unit.effects
+    )
+
+
+def _change(change: object) -> str:
+    """One change of a static handed out, by its name in the table: an extra land play
+    is the mana family's own kind."""
+    mode = getattr(change, "mode", None)
+    if str(getattr(mode, "key", mode)) == "MayPlayAdditionalLand":
+        return "AdditionalLandDrop"
+    return f"{GENERIC}/{tag_of(change)}"
 
 
 def typed(unit: AbilityUnit) -> tuple[str, ...]:
@@ -99,7 +127,7 @@ def typed(unit: AbilityUnit) -> tuple[str, ...]:
     ]
     own = own_changes(unit)
     out += [
-        f"{GENERIC}/{mod}"
+        _change(c.node)
         for c in unit.statics
         if (mod := tag_of(c.node))
         and not (handed and mod in _HANDED)
