@@ -1278,6 +1278,11 @@ def _profile(
     """``q(t)`` by own turn by the shared machinery, and whether it is counted
     once (not repeatable, or held back by the conservative rule)."""
     read = cast("BoostLink", reading(_as_life(link), card, board))
+    if read.loyalty is not None:
+        # the shared uses ask a loyalty ability's cost by its delivery's name; HIGH for
+        # an ultimate (``loyalty_wait``): they read it on the cast turns of a card of
+        # the walker's mana value plus the wait, too early (backlog: slice `walkers`)
+        read = replace(read, delivery="loyalty")
     profile = uses(
         _as_life(read), printed_value(card), board, stays_as(card), note=noted.append
     )
@@ -2145,15 +2150,43 @@ def pick_reach(
         out = there and _own_creature(link, card)
         itself = there and not link.others and _is_one(link.narrowed, link, card)
         n = having.creatures(kind, 1, board, turn, out=out, itself=itself)
+        if link.each_of > 1:
+            # "each of up to two": a second one where two of the kind are out
+            n = cast("float", n) + sum(
+                having.creatures(kind, 1 + k, board, turn, out=out, itself=itself)
+                or 0.0
+                for k in range(1, link.each_of)
+            )
         cells, _word = _narrow_cells(link)
         here = cells[_turn_key(turn)] if cells else None
         mix = here["mix"] if here else boost_inputs()["mix"]["board"][_turn_key(turn)]
         return cast("float", n), mix
-    if _own_creature(link, card):
-        n = count["p_others_given_1"] if link.others else 1.0
+    itself = _own_creature(link, card)
+    # a creature that died is never its own target (CR 109.2)
+    beside = link.others or link.own_death
+    if itself:
+        n = count["p_others_given_1"] if beside else 1.0
     else:
         n = count["p_at_least_1"]
+    if link.each_of > 1:
+        n = _several(link, board, turn, but=int(itself and beside), first=n)
     return n, boost_inputs()["mix"]["board"][_turn_key(turn)]
+
+
+def _several(
+    link: BoostLink, board: Board, turn: int, *, but: int, first: float
+) -> float:
+    """The creatures a placement on each of ``BoostLink.each_of`` targets reaches: the
+    ``first`` where there is one, and each further one where as many creatures are out
+    (``but`` 1: "other" ones beside the card's own), at your creature count."""
+    out = board.spread("yours", turn, out=True)
+    there = first if but == 0 else 1.0
+    second = _count(board, turn)["p_others_given_1"]
+    n = first
+    for k in range(1, link.each_of):
+        more = sum(share for c, share in out if c > k + but)
+        n += there * (second if k + but == 1 else more)
+    return n
 
 
 def _on_others(

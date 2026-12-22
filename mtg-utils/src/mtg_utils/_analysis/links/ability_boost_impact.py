@@ -93,6 +93,7 @@ from mtg_utils._analysis.links.boost_impact import (
     _body_word,
     _count,
     _narrow_cells,
+    _profile,
     _rent,
     _sizable,
     _size_of,
@@ -241,6 +242,11 @@ ONE_A_TURN = "one use a turn: two events in a turn read once (reads low)"
 
 _ACTIVATED = "activated"
 _LOYALTY = "loyalty"
+#: A loyalty ability used by the rules of its cost (quick pass): a plus or a zero once
+#: each turn the walker is out (CR 606.3), a minus once, an ultimate after the turns of
+#: plus that pay for it, where the walker is still out: the removal family's reading.
+LOYALTY_RULE = "TL.1"
+WALKER_USES = "a plus or a zero each turn out, a minus once (CR 606.3, 606.4)"
 _ATTACKS = "triggered:attacks"
 _PHASE = "triggered:phase"
 _TRIGGERED = "triggered:"
@@ -453,6 +459,8 @@ def use_rule(link: BoostLink) -> str:
     turns only)."""
     if link.energy:
         return ENERGY_RULE
+    if link.loyalty is not None and link.delivery == _ACTIVATED:
+        return LOYALTY_RULE
     if not link.delivery.startswith(_TRIGGERED) or link.delivery == _ATTACKS:
         return ""
     if link.verb == PROWESS:
@@ -1350,6 +1358,15 @@ def _by_rule(
             a * _on_arrival(unit, card, board, t, _ONCE, sick=sick) for t, a in turns
         )
         used = sum(a for _t, a in turns)
+    elif rule == LOYALTY_RULE:
+        marks = [WALKER_USES]
+        turns, _once = _profile(link, card, board, [], when)
+        # used on your own turn ``u``: its combat ends round ``u - 1``
+        # (:func:`_on_arrival`)
+        value = sum(
+            w * _on_arrival(unit, card, board, u, _ONCE, sick=False) for u, w in turns
+        )
+        used = sum(w for _u, w in turns)
     else:
         if link.turns == _EACH:
             marks.append(EACH_STEP)

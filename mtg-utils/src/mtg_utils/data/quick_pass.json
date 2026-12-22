@@ -2405,6 +2405,21 @@
    "why": "'look at the top N cards of your library. You may reveal a <kind> card from among them and put it into your hand' (Ingenious Smith, Silundi Vision; CR 701.20e): the cards of the kind among the N, as many as it may keep, by the same chance as a milled take's (MT.1; the ruling G576): 1 - (1 - s) ** N for one. s is the average deck's for a core type and a mana value (data/card_kinds.json, the stated land share), a subtype's in the decks of the sets that play it (data/kinds_in_decks.json), and a power bound's of a deck's creature cards (data/kinds_in_decks.json); limited's, carried on Brawl and Commander. A look that keeps any card is certain, as before. Low: a deck built round the kind holds more of it (decision 77: the rest is fit); the instruction of an 'if you don't' reads the condition value. A look at as many cards as you have lands is weighed over the lands you have (data/turn_counts.json). A kind no share says (a colour, historic) has no number. High: a term nothing reads beside a kind that is read (an {X} cost, a chosen type) is dropped",
    "decision": "61, 74, 75, 88",
    "example": "Ingenious Smith"
+  },
+  {
+   "id": "TL.1",
+   "word": "ability_boost_impact.LOYALTY_COST_UNREAD",
+   "family": "boost",
+   "formula": "by rule: a loyalty ability",
+   "lift": null,
+   "factor": {
+    "rule": "a plus or a zero one use each turn the walker is out (CR 606.3); a minus one use, an ultimate after the turns of plus that pay for it, in the share of games the walker is still out (CR 306.5b, 606.4)"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a one-turn boost by a loyalty ability: its uses by the rules of its cost, as the removal family reads them, half a round of the lasting reading each; reads high (every use has a creature worth the boost, no turn goes to the walker's other abilities, and an ultimate is read too early, on the cast turns of a card of the walker's mana value plus its wait)",
+   "decision": "79 (by rule), 87",
+   "example": "Ajani Steadfast"
   }
  ]
 }

@@ -170,6 +170,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "MT.1",
         "LK.1",
         "BT.1",
+        # a loyalty ability's uses by the rules of its cost: read by its rule, no word
+        # a card shows since the cost is on the link
+        "TL.1",
         "CG.2",
         "CM.1",
         # a turned card's body (``back_face``): the body presence reads no link

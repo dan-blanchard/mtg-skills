@@ -203,18 +203,22 @@ def test_a_thin_abilitys_mana_takes_its_status():
     "name",
     ["Elspeth, Storm Slayer", "Garruk, Wrath of the Wilds", "The Wandering Emperor"],
 )
-def test_a_loyalty_abilitys_thin_cell_is_left_out_with_its_word(name):
-    """G297: a loyalty ability's rate cell is thin and its loyalty cost is not on the
-    link (an ultimate cannot read the pooled rate): unsized on every board."""
+def test_a_loyalty_abilitys_uses_are_read_by_the_rules_of_its_cost(name):
+    """G297 left it unsized until its loyalty cost was on the link; it is now: a plus or
+    a zero each turn out, a minus once (CR 606.3, 606.4), quick pass on every board."""
     card = testkit.test_card(name)
     link = next(
-        lk for lk in bo.card_boost_links(card) if lk.loyalty_ability and not lk.step
+        lk
+        for lk in bo.card_boost_links(card)
+        if lk.loyalty is not None and lk.held != "counter"
     )
-    assert ab.ability_word(link, card) == ab.LOYALTY_COST_UNREAD
+    assert link.loyalty is not None
+    assert not ab.ability_word(link, card)
     for board in BOARDS.values():
         got = ab.link_ability_boost(link, card, board)
-        assert got.value == 0.0
-        assert got.word == ab.LOYALTY_COST_UNREAD
+        assert got.value > 0
+        assert (ab.LOYALTY_RULE, qp.QUICK) in got.inputs
+        assert got.uses < 1 if link.loyalty < 0 else got.uses > 1
 
 
 # ── the fix round (G309): a kind taken OUT of the Q2 rows, each with its word ─────────

@@ -58,6 +58,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_delivery,
     unit_use_facts,
 )
+from mtg_utils._analysis.links.deaths import ability_cost as walker_cost
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Refill, Uses, add_spends, fewer_uses
@@ -441,6 +442,10 @@ class BoostLink:
     #: The most creatures ONE effect of the ability's units chooses as targets
     #: (not added up).
     chosen_by_one: int = 0
+    #: The creatures ONE placement of counters puts its ``count`` on EACH of ("on each
+    #: of up to two target creatures"); 1 for any other link, and for counters divided
+    #: among their targets (``distribute``, CR 601.2d: ``count`` is what they share).
+    each_of: int = 1
     #: The effect tags (phase's) of the units holding the ability key, in order,
     #: once each: what else the ability does beside its boosts.
     unit_effects: tuple[str, ...] = ()
@@ -1229,6 +1234,15 @@ def _pump_pt(
     return out[0], out[1], _worst_how(*hows), (signs[0], signs[1])
 
 
+def _one_a_card(unit: AbilityUnit, count: object) -> bool:
+    """Whether a trigger on your discards puts THAT MANY counters: one a card, so the
+    count of cards discarded a turn is the count of its uses."""
+    return (
+        tag_of(getattr(count, "qty", None)) == "EventContextAmount"
+        and trigger_def_event(unit.node) == _DISCARDED
+    )
+
+
 def _placement_link(
     tree: ConceptTree,
     unit: AbilityUnit,
@@ -1280,6 +1294,8 @@ def _placement_link(
     times = 0
     if how == "counted":
         counts, times = _count_key(getattr(node, "count", MISSING))
+        if _one_a_card(unit, getattr(node, "count", MISSING)):
+            count, how, counts, times = 1, "fixed", "", 0
     enters = unit.origin == "replacement"
     obj = _object(unit, node)
     if enters and recipient != "self":
@@ -1312,6 +1328,7 @@ def _placement_link(
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             on_made=made,
+            each_of=_each_of(unit, c),
             **whom,
             **_record_facts(tree, node),
         )
@@ -2090,6 +2107,9 @@ _LOYALTY_COST = "Loyalty"
 _PAID_COSTS: frozenset[str] = frozenset({"Mana", "Tap", _LOYALTY_COST})
 
 
+#: The event a "that many" counter reads one a card (:func:`_one_a_card`).
+_DISCARDED = "discarded"
+
 #: phase's tag for "Activate only once each turn" (an ``activation_restrictions``
 #: entry; ``deaths._PRICED_RESTRICTIONS`` lists it among the timings).
 _ONCE_A_TURN = "OnlyOnceEachTurn"
@@ -2209,6 +2229,10 @@ def _event_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
         # yours or an opponent's: the one row, by symmetry
         row = "discarded"
         narrowed = narrowed or any(t != "Card" for t in types)
+        # "that many" of "one or more": one a card, so the cards' count, not the turns'
+        once = once and not any(
+            _one_a_card(unit, getattr(c.node, "count", None)) for c in unit.effects
+        )
     elif event in _PLAYER_EVENTS:
         row = row if trigger_scope(trig) != "opponents" else ""
     elif event == "leaves" and not types and _side_of(watched, group=True) == "each":
@@ -2267,6 +2291,13 @@ def _with_use_facts(
     once = triggers_once_an_object(unit, own_moves=True)
     held = set(card_blockers(tree))
     own_facts = _unit_facts(tree, unit)
+    # what a use costs in loyalty, and the turns of plus an ultimate waits for (CR
+    # 306.5b, 606.4): the removal family's own reading, on the ability's own links
+    walker = walker_cost(tree, unit)
+    paid: dict[str, Any] = {
+        "loyalty": walker.loyalty,
+        "loyalty_wait": walker.loyalty_wait,
+    }
     out: list[BoostLink] = []
     for link in links:
         delivery = "activated" if link.delivery == "loyalty" else link.delivery
@@ -2303,9 +2334,34 @@ def _with_use_facts(
                 from_hand="|hand:" in link.ability,
                 unpriced=tuple(dict.fromkeys(words)),
                 **own_facts,
+                **(paid if delivery == "activated" else {}),
             )
         )
     return out
+
+
+def _targets_of(unit: AbilityUnit, node: TypedMirrorNode) -> int:
+    """The creatures one effect of ``unit`` targets, at least two where its ability's
+    count is variable; 0 where it targets none."""
+    if tag_of(getattr(node, "target", None)) not in _TARGET_DESCRIPTIONS:
+        return 0
+    if not effect_targets(unit.node, node, unit):
+        return 0
+    count = effect_target_count(unit.node, node)
+    if has_variable_target_count(find_owner_wrapper(unit.node, node)):
+        count = max(count, _VARIABLE_TARGETS)
+    return count
+
+
+def _each_of(unit: AbilityUnit, c: ConceptNode) -> int:
+    """:attr:`BoostLink.each_of` of a placement."""
+    if tag_of(effect_wrapper_field(unit.node, c.node, "distribute")) == "Counters":
+        return 1
+    most = getattr(effect_wrapper_field(unit.node, c.node, "multi_target"), "max", None)
+    if tag_of(most) not in (None, "", "Fixed"):
+        # "each of up to X": X unread, so the first alone (low)
+        return 1
+    return max(1, _targets_of(unit, c.node))
 
 
 def _unit_targets(unit: AbilityUnit, *, most: bool = False) -> int:
@@ -2314,14 +2370,7 @@ def _unit_targets(unit: AbilityUnit, *, most: bool = False) -> int:
     variable."""
     total = 0
     for c in unit.effects:
-        target = getattr(c.node, "target", None)
-        if tag_of(target) not in _TARGET_DESCRIPTIONS or not effect_targets(
-            unit.node, c.node, unit
-        ):
-            continue
-        count = effect_target_count(unit.node, c.node)
-        if has_variable_target_count(find_owner_wrapper(unit.node, c.node)):
-            count = max(count, _VARIABLE_TARGETS)
+        count = _targets_of(unit, c.node)
         total = max(total, count) if most else total + count
     return total
 

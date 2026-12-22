@@ -1667,6 +1667,12 @@ def _place(card: dict, rules: Rules) -> dict[tuple[str, int], list[dict]]:
     return {k: moved.get(k, []) for k in out}
 
 
+#: What increment's trigger holds and no other clause of a cast trigger that puts a
+#: counter does: the mana spent on the spell against the card's own power and
+#: toughness (CR 702.191a).
+INCREMENT_TAGS = frozenset({"ManaSpentToCast", "Power", "Toughness", "SelfRef"})
+
+
 def _carriers(face_units: list[dict], keywords: set[tuple[str, str]]) -> dict:
     """(face, keyword) -> the unit key of the face unit phase built for that printed
     keyword: its "CR 702.N" marker names the keyword's section; the static that gives
@@ -1691,6 +1697,14 @@ def _carriers(face_units: list[dict], keywords: set[tuple[str, str]]) -> dict:
             # partner with's own trigger (CR 702.124j: a search for the named partner
             # as the card enters), which phase writes with no mark
             names.append("Partner")
+        if (
+            u["origin"] == "trigger"
+            and u["effects"] == ["PutCounter"]
+            and set(u["deep"]) >= INCREMENT_TAGS
+        ):
+            # increment's own trigger (:data:`INCREMENT_TAGS`), which phase writes with
+            # no mark: its counters are the keyword's
+            names.append("Increment")
         if (
             u["origin"] == "trigger"
             and u["event"] == "attacks"
