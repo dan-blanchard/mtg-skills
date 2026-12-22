@@ -29,7 +29,6 @@ missing one is a one-line message naming the variable.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import shlex
 import sys
 from pathlib import Path
@@ -173,9 +172,7 @@ def cmd_pre_review(a: argparse.Namespace) -> int:
             "REFUSED: no declaration: give --slice <slice.toml> (slice-kit init writes one)"
         )
     decl = declaration.load(slice_file, head=a.head, repo=gitutil.checkout())
-    pool_file = None
-    with contextlib.suppress(KitError):  # no pool: the census is NOT CHECKED, said so
-        pool_file = _pool(a)
+    pool_file = _pool(a)  # refused: the census is never left out in silence
     return prereview.run(
         gitutil.checkout(),
         root,

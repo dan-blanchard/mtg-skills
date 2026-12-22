@@ -136,7 +136,7 @@ slice declares it moves, by the census's own names, checked at load against the 
 
 ## The hard findings
 
-`pre-review` ends with exit 0 (2 when its census ran and failed; with no played pool the census is NOT CHECKED and the exit is 0), or with exit 3 and a first line `SEND BACK: ...` on:
+`pre-review` ends with exit 0 (2 when its census ran and failed, or when refused: with no played pool, `--pool` / `$MTG_SKILLS_PLAYED_POOL`, it does not start), or with exit 3 and a first line `SEND BACK: ...` on:
 
 - (a) a new or changed test that still passes on the base's code. Changed means its parsed
   code differs (`ast.dump` of the function and of the module-level names it reads; comments,
