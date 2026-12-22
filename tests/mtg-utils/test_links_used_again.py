@@ -56,7 +56,8 @@ def test_a_free_cast_saves_its_mana_beside_the_card():
 def test_a_cast_on_a_back_that_is_no_creature_has_no_figure():
     card = test_card("Jace, Vryn's Prodigy")
     assert 0.183 < di.cards_gained(card, LIMITED) < 0.193
-    assert di.NO_TURNING in str(families.card_row(card, LIMITED))
+    opened = [u.get("open") for u in families.card_row(card, LIMITED)["units"]]
+    assert [f"unsized: {word}" for word in opened if word] == [di.NO_TURNING] * 3
 
 
 # invariant: a creature card (Zul Ashur) and an exiled spell its owner casts (Spell

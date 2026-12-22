@@ -375,7 +375,10 @@ def link_cards(
         taken += UNCOUNTED
     if link.returned:
         taken += float(link.returned)
-    if link.hand and not link.discarded_later:
+    # "discard your hand, then draw that many cards plus one": the hand is made
+    # good, and ``amount`` is the cards past it (``draws._own_count``)
+    made_good = link.counts == "Offset" and link.amount is not None
+    if link.hand and not link.discarded_later and not made_good:
         taken += _given_up(link, turn, note)
     if link.route == "select":
         return Cards(taken=taken, filtered=filtered)

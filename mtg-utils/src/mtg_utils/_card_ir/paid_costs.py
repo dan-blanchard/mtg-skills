@@ -73,6 +73,9 @@ _ON_EACH: dict[str, tuple[str, tuple[str, ...]]] = {
 _OVERLOAD = "Overload"
 #: Between a card's oracle id and the way it is read on (:func:`way_id`).
 _MARK = "#way:"
+#: Ends an id that names lines taken out of the card's trees, each ``<tree>.<unit>``
+#: (``links.opened.as_read``).
+HIDDEN = "#without:"
 #: phase's count of a cost that takes any number (its u32 maximum).
 ANY_NUMBER = 0xFFFF_FFFF
 
@@ -99,12 +102,13 @@ _INSTRUCTIONS = (
 
 def way_id(oid: str, way: str) -> str:
     """The id the trees and records of ``oid`` read on ``way`` answer to."""
-    return f"{oid}{_MARK}{way}"
+    own, mark, taken = oid.partition(HIDDEN)
+    return f"{own}{_MARK}{way}{mark}{taken}"
 
 
 def split_id(oid: str) -> tuple[str, str]:
     """The card's own oracle id and the way, ``""`` for the card as printed."""
-    own, _, way = oid.partition(_MARK)
+    own, _, way = oid.partition(HIDDEN)[0].partition(_MARK)
     return own, way
 
 

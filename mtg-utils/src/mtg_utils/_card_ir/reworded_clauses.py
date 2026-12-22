@@ -50,7 +50,7 @@ REWORDED_SHA256 = "7064390687887eb2f32910a6e512481162c8d023b9637e82a8764452adaff
 MISREAD_SHA256 = "8170cce734f26eece983c030023d4d0d492ce5400f1e1970e6ae1c370e852fbb"
 
 #: The same for the lines read wrongly that are left open.
-OPEN_SHA256 = "99e12eae6b84c956d39d9ccda08c69dcd7f671754545f5a582febbed7657b598"
+OPEN_SHA256 = "66b6d0475bf7233485002911e6c3fb926fc4ecaca5505faa966b9765114fed2c"
 
 #: The lists of a face record that hold abilities.
 FIELDS = ("abilities", "triggers", "static_abilities", "replacements")
@@ -97,11 +97,18 @@ def misread_rows() -> tuple[dict, ...]:
 
 
 @cache
+def open_rows() -> dict[str, dict]:
+    """The rows of ``open_lines.json`` by the reading they key on. ``stands``: the
+    families whose figure on the line is right as far as it goes, ``*`` for all."""
+    return {row["read"]: row for row in _table("open_lines.json", OPEN_SHA256)}
+
+
+@cache
 def open_words() -> dict[str, str]:
     """The word of each line that is read wrongly and left open, by phase's reading
     of its ability (:func:`reading`), or, for a face phase has no record for, the
     digest of the face's printed text (:func:`text_reading`)."""
-    return {r["read"]: r["word"] for r in _table("open_lines.json", OPEN_SHA256)}
+    return {read: row["word"] for read, row in open_rows().items()}
 
 
 def text_reading(text: str) -> str:

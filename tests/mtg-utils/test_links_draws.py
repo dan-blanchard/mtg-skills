@@ -431,9 +431,9 @@ def test_an_explore_puts_a_land_into_your_hand_by_its_own_rule():
         )
 
 
-def test_a_pile_split_names_no_amount():
+def test_a_pile_split_is_the_smaller_half():
     link = _one("Fact or Fiction")
-    assert (link.route, link.amount, link.amount_kind) == ("to_hand", None, "unknown")
+    assert (link.route, link.amount, link.amount_kind) == ("to_hand", 2, "fixed")
 
 
 # ── route: play ────────────────────────────────────────────────────────────────
@@ -887,10 +887,10 @@ def test_a_pile_an_opponent_picks_is_from_the_library():
         "to_hand",
         "Library",
         "yours",
-        5,
-        None,
+        2,  # half of the five, rounded down: no choice of yours among them
+        2,
     )
-    assert (link.chooser, link.filters) == ("opponent", None)
+    assert (link.chooser, link.filters) == ("opponent", 0)
 
 
 def test_graveyard_cards_chosen_then_returned():
@@ -905,9 +905,9 @@ def test_graveyard_cards_chosen_then_returned():
     )
 
 
-def test_a_pile_split_reads_the_cards_revealed():
+def test_a_pile_split_filters_none():
     link = _one("Fact or Fiction")
-    assert (link.looked, link.amount, link.filters) == (5, None, None)
+    assert (link.looked, link.amount, link.filters) == (2, 2, 0)
 
 
 def test_a_dig_of_x_names_no_filtered_count():
@@ -1039,20 +1039,19 @@ def test_the_chooser_is_as_phase_types_it():
     assert (link.chooser, link.amount, link.looked, link.filters) == ("you", 1, 3, 2)
 
 
-def test_an_opponents_split_with_one_put_names_no_count():
+def test_an_opponents_split_with_one_put_reads_the_smaller_half():
     """Murmurs from Beyond ("An opponent chooses one of them. Put that card into
     your graveyard and the rest into your hand") and Steam Augury (a pile into
     your hand) are typed alike: a choice by an opponent, one put to a hand. The
-    rule (``draws._split``): no count where the parse does not fix one."""
-    for name in ("Murmurs from Beyond", "Steam Augury"):
+    count (``draws._own_count``) is the smaller half, a floor for Murmurs."""
+    for name, half in (("Murmurs from Beyond", 1), ("Steam Augury", 2)):
         link = _one(name)
         assert (link.route, link.chooser, link.amount, link.filters) == (
             "to_hand",
             "opponent",
-            None,
-            None,
+            half,
+            0,
         )
-        assert link.looked in (3, 5)
 
 
 def test_a_damage_sources_controller_draws_in_the_own_target_view():
@@ -1124,9 +1123,9 @@ def test_unread_reveal_until_default_pin(name):
 @pytest.mark.retirement_canary
 def test_unread_split_pin():
     """Murmurs from Beyond is really 2 to hand and 1 filtered; typed like Steam
-    Augury's pile, it reads no count."""
+    Augury's pile, it reads the smaller half: one, a floor."""
     link = _one("Murmurs from Beyond")
-    assert link.amount is None, (
+    assert link.amount == 1, (
         "UNREAD_SHAPES split: RETIRE-READY — Murmurs from Beyond reads a count; "
         "check it is 2 kept, 1 filtered, and update or delete the row."
     )

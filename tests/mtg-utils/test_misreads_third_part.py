@@ -1,0 +1,169 @@
+"""Cards read wrongly, third part (ADR-0070's amendment "read wrongly, third part"): an
+opened line gives no number in any family, the shapes opened, two counts mended. A hand
+figure is casts per seen copy times the delivered share 0.95 times the cards one use
+gives: 0.594 x 0.95 = 0.564 at six mana, 0.738 x 0.95 = 0.701 at four (limited)."""
+
+from __future__ import annotations
+
+import pytest
+
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import draw_impact as di
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import opened as op
+from mtg_utils._analysis.links.draws import card_draw_links
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
+from mtg_utils._analysis.links.labels import is_removal
+from mtg_utils.testkit import test_card
+
+RAL = "Ral, Monsoon Mage // Ral, Leyline Prodigy"
+GLYPHBRIDGE = "Unstable Glyphbridge // Sandswirl Wanderglyph"
+
+
+def _figures(name: str, family: str) -> dict[str, float]:
+    fam = fm.by_name(family)
+    got = fm.figures_of(fam, test_card(name), LIMITED, None)
+    return {f.part: f.value for f in got if f.value}
+
+
+def _words(name: str) -> set[str]:
+    return {line.word for line in op.open_lines(test_card(name)).values()}
+
+
+@pytest.mark.parametrize(
+    ("name", "family"),
+    [
+        ("Rosheen, Roaring Prophet", "draw"),
+        ("Nahiri's Wrath", "leave"),
+        (GLYPHBRIDGE, "leave"),
+        ("Oblivious Bookworm", "draw"),
+        ("Standstill", "draw"),
+        (RAL, "leave"),
+        ("Town Greeter", "life"),
+        ("Spelunking", "life"),
+        ("Enduring Tenacity", "enters"),
+    ],
+)
+def test_an_opened_line_gives_no_number(name: str, family: str) -> None:
+    assert not _figures(name, family)
+
+
+@pytest.mark.parametrize("name", ["Nahiri's Wrath", GLYPHBRIDGE, RAL])
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_nor_to_the_tuner(name: str, board) -> None:
+    assert impact(test_card(name), board, "theirs")[0] == 0
+
+
+def test_nor_a_token_to_the_tuner() -> None:
+    """The front's Cat alone (2.77 with the back's 0 ability)."""
+    cat = bodies(test_card("Ajani, Nacatl Pariah"), LIMITED)
+    assert cat == pytest.approx(0.87, abs=0.02)
+
+
+# invariant: the labels read the card itself, on both trees
+def test_what_the_line_is_about_stays_known() -> None:
+    assert is_removal(test_card("Nahiri's Wrath"))
+
+
+# invariant: a figure that is right as far as it goes stood on the base too
+@pytest.mark.parametrize(
+    ("name", "family"),
+    [
+        ("Rosheen, Roaring Prophet", "mill"),
+        ("Mikey & Don, Party Planners", "draw"),
+        ("Tamiyo, Field Researcher", "draw"),
+        ("Zuko, Conflicted", "draw"),
+        ("Town Greeter", "draw"),
+        ("Momentum Breaker", "leave"),
+        ("Spelunking", "draw"),
+        ("Murder", "leave"),
+    ],
+)
+def test_a_floor_stands(name: str, family: str) -> None:
+    assert _figures(name, family)
+
+
+@pytest.mark.parametrize(
+    ("name", "word"),
+    [
+        ("Momentum Breaker", op.NOTHING_TO_GIVE),
+        ("Oblivious Bookworm", op.UNLESS),
+        ("Standstill", op.WHO_CASTS),
+        (RAL, op.NO_TURNING),
+        ("Town Greeter", op.KIND_THIS_WAY),
+        ("Spelunking", op.KIND_THIS_WAY),
+        ("Enduring Innocence", op.NO_CREATURE),
+        ("Oviya, Automech Artisan", op.COUNTERS_IF),
+        ("Glorfindel, Dauntless Rescuer", "the +1/+1 beside its choice"),
+        ("Zuko, Conflicted", "the 2 life lost beside its choice"),
+    ],
+)
+def test_the_line_is_open_with_its_word(name: str, word: str) -> None:
+    assert _words(name) == {word}
+    row = fm.card_row(test_card(name))
+    assert not row["errors"]
+    assert word in {u.get("open") for u in row["units"]}
+
+
+@pytest.mark.parametrize("name", ["Murder", "Waterbending Lesson", "Bounty Board"])
+def test_a_line_read_rightly_is_whole(name: str) -> None:
+    card = test_card(name)
+    assert op.as_read(card, "draw") is card
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        ("Curator of Destinies", 1.13, 0.81),
+        ("Steam Augury", 1.40, 0.99),
+        ("Fact or Fiction", 1.40, 0.99),
+    ],
+)
+def test_a_split_pile_is_half_the_cards(
+    name: str, limited: float, brawl: float
+) -> None:
+    card = test_card(name)
+    assert di.cards_gained(card, LIMITED) == pytest.approx(limited, rel=0.02)
+    assert di.cards_gained(card, BRAWL) == pytest.approx(brawl, rel=0.02)
+
+
+def test_what_is_discarded_and_one_more_is_one_card() -> None:
+    celes = test_card("Celes, Rune Knight")  # 0.789 casts x 0.95; Brawl 0.579 x 0.95
+    assert di.cards_gained(celes, LIMITED) == pytest.approx(0.75, rel=0.02)
+    assert di.cards_gained(celes, BRAWL) == pytest.approx(0.55, rel=0.02)
+
+
+# invariant: "that many cards minus one" is no count of cards gained
+@pytest.mark.parametrize("name", ["Dark Deal", "Sycorax Commander"])
+def test_one_fewer_than_discarded_is_no_card(name: str) -> None:
+    assert all(link.amount is None for link in card_draw_links(test_card(name)))
+
+
+# invariant: the refit read the take's mill before the line was opened
+@pytest.mark.parametrize("name", ["Town Greeter", "Rosheen, Roaring Prophet"])
+def test_what_stands_on_an_opened_line_is_still_learned(name: str) -> None:
+    got = ac.classify(fm.card_row(test_card(name), LIMITED))
+    assert [a.kinds for a in got if a.cls == "D"] == [("mill",)]
+
+
+# invariant: the discard every opponent makes was read before the line was opened
+@pytest.mark.parametrize(
+    ("name", "lost"),
+    [("Entropic Battlecruiser", 0.458), ("Liliana, Waker of the Dead", 1.857)],
+)
+def test_the_discard_before_who_cannot_stands(name: str, lost: float) -> None:
+    got = _figures(name, "draw")["theirs: cards lost"]
+    assert got == pytest.approx(lost, rel=0.02)
+
+
+# invariant: what is discarded is made good, so the card gains its one more
+@pytest.mark.parametrize(
+    ("name", "gained"),
+    [
+        ("Heartwarming Redemption", 0.70),
+        ("Path of the Pyromancer", 0.64),
+        ("Chandra, Flamecaller", 0.52),
+    ],
+)
+def test_the_hand_and_one_more_is_one_card(name: str, gained: float) -> None:
+    assert _figures(name, "draw")["yours"] == pytest.approx(gained, rel=0.02)

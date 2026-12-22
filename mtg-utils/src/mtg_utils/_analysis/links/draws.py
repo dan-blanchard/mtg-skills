@@ -348,7 +348,7 @@ UNREAD_SHAPES: dict[str, str] = {
     "a choice by another player with one put after it": (
         "a pile into your hand (Steam Augury) and the chosen card to the "
         "graveyard, the rest to your hand (Murmurs from Beyond) are typed "
-        "alike: no count (draws._split)"
+        "alike: the smaller half, a floor for Murmurs (draws._own_count)"
     ),
     "a chooser typed as the controller": (
         '"Target opponent chooses" (Intuition) and "Defending player '
@@ -3875,6 +3875,45 @@ def _number_words(link: DrawLink, reads: tuple[legacy.DrawRead, ...]) -> list[st
 _USE_FIELDS: frozenset[str] = frozenset(USE_FACTS)
 
 
+def _own_count(unit: AbilityUnit, link: DrawLink) -> DrawLink:
+    """``link`` with the count its own instruction settles: the smaller half of the
+    cards split into two piles, whoever splits and picks (CR 700.3d: a pile can hold
+    none, so stated LOW), none of the rest counted as a choice of yours; the cards
+    drawn past those you choose to discard ("that many cards plus one": none need be,
+    and what is discarded is made good)."""
+    nodes = [c.node for c in unit.effects]
+    look = next((n for n in nodes if tag_of(n) in ("Dig", "RevealTop")), None)
+    count = getattr(look, "count", None)
+    seen = count if isinstance(count, int) else count_amount(count)[0]
+    after = nodes[nodes.index(look) + 1 :] if look is not None else []
+    if link.verb == "SeparateIntoPiles":  # phase's own form (Fact or Fiction)
+        piled, seen = link.amount is None, link.looked
+    else:
+        piled = any(
+            tag_of(n) == "ChangeZone"
+            and getattr(n, "origin", None) == "Graveyard"
+            and getattr(n, "destination", None) == "Hand"
+            and tag_of(getattr(n, "target", None)) == "ParentTarget"
+            for n in after
+        )
+    if piled and seen and link.route == "to_hand":
+        half = max(1, seen // 2)
+        looked = None if link.looked is None else half
+        return replace(link, amount=half, amount_kind="fixed", looked=looked)
+    if link.verb == "Draw" and link.counts == "Offset" and link.discard_when:
+        for node in nodes:
+            count = getattr(node, "count", None)
+            inner = getattr(getattr(count, "inner", None), "qty", None)
+            if tag_of(node) == "Draw" and tag_of(inner) == "EventContextAmount":
+                past = int(getattr(count, "offset", 0))
+                if past <= 0:  # "that many cards minus one": fewer than you gave up
+                    return link
+                return replace(
+                    link, amount=past, amount_kind="fixed", discard_when="", discards=0
+                )
+    return link
+
+
 def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
     """Every unit's links, the statics', the keywords'; then each link's
     filters, its ability key and the conservative rule's words. A trigger on
@@ -3955,6 +3994,7 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             if waits:
                 words.append(WAITS_NTH)
+            link = _own_count(unit, link)  # noqa: PLW2901
             repeatable = link.repeatable and not link.spends_itself
             if once and link.delivery == own:
                 repeatable = False

@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from mtg_utils._analysis.links import ability_classes as ac
-from mtg_utils._analysis.links import answers
+from mtg_utils._analysis.links import answers, opened
 from mtg_utils._analysis.links.effect_events import table
 from mtg_utils._analysis.links.families import FAMILIES, card_row
 from mtg_utils._analysis.links.impact import BOARDS
@@ -104,8 +104,9 @@ def test_energy_no_ability_of_the_card_spends_is_silent():
     assert "GainEnergy" in _silent(test_card("Tune the Narrative"))
 
 
-def test_a_discard_under_an_unless_that_no_link_holds_is_silent():
-    assert "Discard" in _silent(test_card("Oblivious Bookworm"))
+def test_a_discard_under_an_unless_that_no_link_holds_is_open():
+    got = ac.classify(card_row(test_card("Oblivious Bookworm"), LIMITED))
+    assert opened.UNLESS in {a.sub for a in got}
 
 
 # invariant: the draw of this one holds its discard, so the parked "unless" is read

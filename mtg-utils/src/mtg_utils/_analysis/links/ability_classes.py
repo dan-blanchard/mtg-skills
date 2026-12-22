@@ -1993,8 +1993,20 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     whole: set[tuple[str, int]] = set()  # the units the body reads, whole
     for u in face_units:
         if word := u.get("open"):
-            # a line read wrongly, whatever its links say
-            out.append(Ability(u["face"], u["unit"], D, word, word))
+            # a line read wrongly, whatever its links say; what stands on it (a mill)
+            # is learned still
+            links = placed[(u["face"], u["unit"])]
+            read = _a_class(
+                links,
+                rules,
+                u["effects"],
+                cr=u["cr"],
+                origin=u["origin"],
+                into_library=_into_library(u),
+                statics=u["statics"],
+            )
+            kinds = _worth_of(*read[:2], links, u).get("kinds", ()) if read else ()
+            out.append(Ability(u["face"], u["unit"], D, word, word, kinds=kinds))
             continue
         lines = [ln for p in u["parked"] if (ln := _ledger_line(p, rules))]
         parked = [

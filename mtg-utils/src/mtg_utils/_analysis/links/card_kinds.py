@@ -115,3 +115,8 @@ def of_lands(word: str) -> float:
     the decks that play them."""
     names = word.partition(":")[2].split("|")
     return min(1.0, sum(in_decks()["lands"].get(one, 0.0) for one in names))
+
+
+def subtype_counted(kind: str) -> bool:
+    """Whether the table holds how much of a deck is of the subtype ``kind``."""
+    return kind in table()["subtypes"]

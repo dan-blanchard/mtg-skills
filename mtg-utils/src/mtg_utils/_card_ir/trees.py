@@ -32,10 +32,11 @@ from __future__ import annotations
 
 import functools
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from mtg_utils._card_ir.paid_costs import settled, split_id
+from mtg_utils._card_ir.paid_costs import HIDDEN, settled, split_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
@@ -1156,6 +1157,29 @@ def _tree_store() -> TreeStore | None:
     return TreeStore(card_data.with_name(card_data.name + ".trees.sqlite"), key)
 
 
+def _without(trees: tuple[ConceptTree, ...], taken: str) -> tuple[ConceptTree, ...]:
+    """``trees`` with the units ``taken`` names (``paid_costs.HIDDEN``) emptied, each
+    in its place: a unit's index is its key."""
+    gone = {tuple(map(int, at.split("."))) for at in taken.split(",")}
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit
+    from mtg_utils._card_ir.mirror.runtime import TypedMirrorNode
+
+    def empty(unit: AbilityUnit) -> AbilityUnit:
+        node = TypedMirrorNode()
+        return AbilityUnit(unit.origin, unit.index, node, None, None, (), (), ())
+
+    return tuple(
+        replace(
+            tree,
+            units=tuple(
+                empty(unit) if (ti, index) in gone else unit
+                for index, unit in enumerate(tree.units)
+            ),
+        )
+        for ti, tree in enumerate(trees)
+    )
+
+
 def trees_for(
     card: dict,
     bulk: dict | None = None,
@@ -1207,6 +1231,14 @@ def trees_for(
     oid = card.get("oracle_id") or ""
     if not oid:
         return ()
+    if HIDDEN in oid:
+        # the card without the lines read wrongly (``links.opened``)
+        held = _TREES_MEMO.get(oid)
+        if held is None:
+            plain, _, taken = oid.partition(HIDDEN)
+            whole = trees_for({**card, "oracle_id": plain})
+            held = _TREES_MEMO[oid] = _without(whole, taken)
+        return held
     own, way = split_id(oid)
     if way:
         # one way to cast the card: its own records, settled as each tree is built

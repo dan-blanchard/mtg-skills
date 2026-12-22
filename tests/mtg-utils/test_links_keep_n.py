@@ -135,14 +135,9 @@ def test_each_players_keep_takes_either():
     assert link.whose == "either"
 
 
-def test_ajanis_ultimate_takes_none_of_yours():
-    """Ajani, Nacatl Avenger's -4 no longer reads your creatures: your side
-    is its 0 ability's damage alone (0.99 before, 0.52 now), the opponents'
-    side unchanged."""
+def test_ajanis_back_face_gives_the_tuner_no_number():
+    """Nobody counted how often Ajani, Nacatl Pariah turns: the planeswalker's
+    lines are open (``links.opened.NO_TURNING``) on both sides."""
     card = test_card("Ajani, Nacatl Pariah")
-    assert impact(card, COMMANDER, "yours")[0] == pytest.approx(
-        0.434, abs=0.02
-    )  # repinned: hold's level (slice H)
-    assert impact(card, COMMANDER, "theirs")[0] == pytest.approx(
-        1.427, abs=0.02
-    )  # repinned: hold's level (slice H)
+    assert impact(card, COMMANDER, "yours")[0] == 0
+    assert impact(card, COMMANDER, "theirs")[0] == 0

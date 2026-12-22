@@ -152,6 +152,7 @@ from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.locks import LockLink
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, counts_as_yours
 from mtg_utils._analysis.links.mill import MillLink
+from mtg_utils._analysis.links.opened import as_read, open_lines
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._analysis.links.taps import TapLink
@@ -193,9 +194,7 @@ from mtg_utils._card_ir.paid_costs import (
     way_id,
 )
 from mtg_utils._card_ir.reworded_clauses import (
-    FIELDS,
     open_words,
-    reading,
     text_reading,
 )
 from mtg_utils._card_ir.trees import phase_face_names, phase_records_for, trees_for
@@ -2154,7 +2153,12 @@ FAMILIES: tuple[Family, ...] = (
         turns=lambda card, link, _side, board: tuple(
             UseTurn(*use) for use in di.card_use_turns(link, card, board)
         ),
-        folds=lambda link: ("Discard",) if link.discards != 0 or link.hand else (),
+        # "that many cards plus one": the draw makes good what is discarded
+        folds=lambda link: (
+            ("Discard",)
+            if link.discards != 0 or link.hand or link.counts == "Offset"
+            else ()
+        ),
     ),
     Family(
         "mana",
@@ -3029,6 +3033,7 @@ def link_rows(
     with ``parts``, a sized link's record holds its ``parts`` (:attr:`Family.parts`:
     plan value's reading; the coverage rows a dump writes hold none)."""
     out = []
+    card = as_read(card, fam.name)
     for side in fam.sides:
         built = list(fam.built(card, side))
         counted = {}
@@ -3134,6 +3139,7 @@ def read_by_face(
     """``fam.read``, a card that turns over read a face at a time (``faces.reads``):
     the back's parts named apart, never added to the front's; a figure that differs
     from the card's read whole is QUICK (an INFO part keeps its status)."""
+    card = as_read(card, fam.name)
     faces = fc.reads(card, board)
     if fam.read is None:
         return ()
@@ -3305,21 +3311,6 @@ def _open_shape(unit: AbilityUnit) -> str:
     if any(tag_of(n) == "CastCopyOfCard" for n in unit.iter_typed()):
         return ac.FREE_COPY
     return ""
-
-
-def _open_by_reading(oid: str, units: list[dict]) -> None:
-    """The lines ``open_words`` leaves open, on their face units."""
-    words = open_words()
-    for rec in phase_records_for(oid):
-        name = str(rec.get("name") or "").casefold()
-        for field in FIELDS:
-            for ability in rec.get(field) or ():
-                if word := words.get(reading(ability)):
-                    for u in units:
-                        if u["face"].casefold() == name and u["_desc"] == ability.get(
-                            "description"
-                        ):
-                            u["open"] = word
 
 
 def _open_faces(card: dict, faces: set[str]) -> list[list[str]]:
@@ -3798,6 +3789,7 @@ def card_row(
     board = as_cast(card, board)
     oid = str(card.get("oracle_id") or "")
     trees = trees_for(dict(card))
+    opened, made = open_lines(card), trees_for(as_read(card, "body"))
     faces = {x.lower() for x in phase_face_names(oid)}
     units: list[dict] = []
     body_slots: list[str] = []  # the unit of each body link, in the built order
@@ -3812,9 +3804,11 @@ def card_row(
                 f"{tree.name}|{idx}" for idx in _own_tapped_entries(tree)
             ]
         seen_kw: set[str] = set()
-        body_slots += _body_slots(tree)
+        body_slots += _body_slots(made[ti])
         for idx, unit in enumerate(tree.units):
             units.append(unit_row(tree, ti, idx, unit, is_face=is_face))
+            if (ti, idx) in opened:
+                units[-1]["open"] = opened[ti, idx].word
         if is_face:
             for kw in tree.card_keywords:
                 norm = re.sub(r"[^a-z]", "", kw.lower())
@@ -3902,7 +3896,6 @@ def card_row(
                     by_key[entry]["links"].append(
                         {**row, "why": row["why"] or OWN_ENTRY_WAIT}
                     )
-    _open_by_reading(oid, units)
     unplaced_conditions = 0
     casting: list[list[str]] = []  # an other way to cast a face that no keyword names
     for rec in phase_records_for(oid):

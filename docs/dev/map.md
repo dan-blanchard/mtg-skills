@@ -39,7 +39,8 @@ update this page in the commit that moves it.
   whole, + `retirement_canary`, else a recovery mark).
 - Lines read wrongly (`_card_ir/reworded_clauses.py`): `data/misread_abilities.json` types one
   right; `data/open_lines.json` (`open_words`, keyed on phase's whole reading) leaves one open
-  with its word (`families._open_by_reading`, `_open_faces`).
+  with its word (`links/opened.py`: `open_lines`, by row or by shape; `as_read` takes them out of
+  every number; `families._open_faces`); tests `tests/mtg-utils/test_misreads_third_part.py`.
 - Shared reads: `_card_ir/crosswalk/{reads,boosts,protection,core,perpetual}.py`. `reads.py` has
   ~800 defs: never Read it; `grep -n "^def .*<word>" SRC/_card_ir/crosswalk/*.py`. Examples:
   `graveyard_recursion` (reads.py:3096), `puts_under_your_control` (:3046),

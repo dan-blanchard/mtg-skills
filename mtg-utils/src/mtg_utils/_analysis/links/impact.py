@@ -4739,12 +4739,13 @@ def bodies(card: dict, board: Board) -> float:
     (:func:`use_value`). The token count's own rule stays: the best of the
     card's links, never a sum over its abilities. ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
+    from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
 
     ways = best_ways(card, board, bodies)
     if len(ways) > 1:  # the ways to cast it share out one cast: they add
         return sum(bodies(way, read_on) for way, read_on in ways)
-    card, board = ways[0]
+    card, board = as_read(ways[0][0], "body"), ways[0][1]
     links = arms_held(list(card_body_links(card)), body_arms_read(card))
     if not links:
         return 0.0
@@ -5713,6 +5714,7 @@ def impact(
     ``counted``: what one link counts, of its own reading (one side only), a payment's
     by what it buys and what a use gives up (``paid.counted``: the readout's loss; the
     readers that want the permanent gone give none)."""
+    from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
 
     def read(way: dict, on: Board) -> tuple[float, DeathLink | None]:
@@ -5727,7 +5729,7 @@ def impact(
     if len(ways) > 1:  # the ways to cast it share out one cast: they add
         reads = [read(way, read_on) for way, read_on in ways]
         return sum(got for got, _ in reads), max(reads, key=lambda r: r[0])[1]
-    card, board = ways[0]
+    card, board = as_read(ways[0][0], "leave"), ways[0][1]
     share = side_share(side)
     links = counted_links(card, dies=dies, blinks=blinks, accepts=accepts, share=share)
     if side == "any":

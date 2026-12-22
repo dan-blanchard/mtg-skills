@@ -31,8 +31,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   limited; the newer phase parks them all still); Sonic Shrieker's "if a player is dealt damage this way" dropped from
   its discard (0.022%; phase's form is Play with Fire's `PreviousEffectAmount` and `TargetMatchesFilter`); Outlaws'
   Merriment (the newer phase's three `Token` modes); the LOW mark for the riders that only add; the rest of
-  `plan-road-to-100.md` section 4. Waterbending Lesson and Oblivious Bookworm are no gap: `unless_discard` reads both
-  and G58 charges the discard in full. `lanes.mana_and_wipes._resource_token_matters`'s recovered-reading arm lost its only pinned
+  `plan-road-to-100.md` section 4. `lanes.mana_and_wipes._resource_token_matters`'s recovered-reading arm lost its only pinned
   card (Jetmir's Fixer): census it, then delete it.
 - **Parked shapes batches P and P3 did not reach** (2026-12-22): Wumpus Aberration (a creature the OPPONENT may put:
   typed in Iwamori's form it gained `cheat_into_play` as yours and no arrivals figure; the lane and `enters` must read
@@ -2070,8 +2069,7 @@ labels: the link gaps the census found", 2026-12-13; census
   conditional discard read as mandatory*: Thirst for Knowledge, Rush of Inspiration, Tainted
   Indulgence, Hypothesizzle, Shoreline Looter (threshold). (b) *A typed "you may reveal an X
   card" dig read as unconditional*: Astor, Pulsar Squadron Ace, Squad Rallier, Bucolic Ranch
-  and about eight more. (c) *A pile or split read as one card*: Sauron's Ransom, Riddles in the
-  Dark, Atris (read as a graveyard return; it takes a pile of the library's top three).
+  and about eight more.
   (d) *Alternatives read as both, or not carried*: The Deck of Many Things (its subtracted
   d20 now read at the smaller row), World Map's two abilities, door alternatives (Ghostly
   Dancers), casualty (Rooftop Nuisance, A Little Chat). (d20 tables, kicker and Mount
@@ -5362,8 +5360,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
     the rules allow.
   - **`links.draws.UNREAD_SHAPES`**: a reveal-until with nothing after it (phase's default
     kept-in-hand: Kaboom!, Chaos Mutation, Chaotic Transformation read as a card to hand);
-    a choice by another player with one put after it (Steam Augury's pile and Murmurs
-    from Beyond's "the rest into your hand" are typed alike: no count); a chooser typed as
+    a chooser typed as
     the controller where the text names an opponent (Intuition, The Celestial Toymaker).
   - **Links whose side is unknown (`either`, 8 at d6d99798+)**: a player back-reference
     (`ParentTarget`) the read does not trace to the player an earlier clause named (Head
@@ -5371,7 +5368,7 @@ verification `drafts/verify-slice-b-fix1.md`). Nothing reads
     Breathstealer's Crypt); the damaged player of a combat-damage trigger (Shocker, Barbed
     Shocker); an enchanted player's investigate (Overencumbered, really theirs).
   - **Murmurs from Beyond** is 2 to hand and 1 filtered; phase types it like Steam Augury's
-    pile, so it reads no count (`UNREAD_SHAPES`, pinned by a test).
+    pile, so it reads the smaller half, one card (LOW).
   - **Midnight Clock**'s draw of seven reads `repeatable` though the same ability exiles
     the card.
   - **Opposition Agent**'s play of the cards it exiles while you control their searches is
@@ -7732,7 +7729,6 @@ from Open)**
 - The arrivals words the quick pass leaves (batch Q4): `OWN_EXILE` (the card's own exile holds another family's events of mixed kinds, and no input reads their creature share) and `NO_VIEW` (the zones the tree leaves unread: a delayed "return it", Chaos Warp's owner; no defensible supply).
 - An each-player put from a hand or library has no snapshot card without lands, so the `_uses_reads` each-player rule in `arrivals_impact.py` has no failing test (mutation M6 survived and was dropped).
 - Repeating noncreature puts (Goblin Engineer) and the repeating every-graveyard ultimate (Liliana Vess) stay unsized in the arrivals number.
-- Enduring's "it's an enchantment": no read takes it yet (Enduring's link carries `with_effects=('Animate',)`), so an Enduring card's return is counted under creatures by the quick pass's Q4.2.
 - The arrivals link-reader slice (scored): phase's tree types the put card's land filter (`RevealedHasCardType`, `SearchLibrary` with a typed filter, `TrackedSetFiltered`), but the link reader `recursion_card_types` (`enters._types`) does not follow the put's revealed-type condition or a tracked set's filter, so the link carries no type. Extend that shared read (no correction-layer rows): it types the 15 land puts, Lurking Predators, Doors of Durin and Tezzeret, Master of the Bridge, and the graveyard puts (Tergrid's "permanent card", The Restoration of Eiganjo, Malakir Rebirth); Fragment Reality's put is its target's controller's (CR 110.2a; the link reads it as yours). Until then the quick pass's rows leave such a put with the word "the put card's type is not on the link (untyped in the text, or on a condition the link does not read)" (G292, G299).
 - The narrowed searches' reading at the narrowed share (decision 77; G291.6): a search or hand put narrowed by a subtype, a name, a shared quality or a chosen type stays unsized in Q4.1 and Q4.3; read it at the narrowed share, not 1.
 - The five links' from-zone is the hand though the card comes from the graveyard (Doctor Jane Foster, Aerith, Last Ancient, Back for Seconds, Karai, Future of the Foot, Zuko's Conviction; Court of Ardenvale the same shape): the link reader's fault, with the arrivals link-reader slice. The quick pass declines them with the word "the battlefield arm of a return to hand (an exclusive outcome)" (G302).
@@ -7952,29 +7948,20 @@ from Open)**
   Political Triumph, Shang-Chi and the Ten Rings, Midnight Clock, Construct a Cosmic Cube, Claim the Kingdom (HIGH).
 - A Saga on the back face that a flashback
   brings (Esper Origins); a spell that copies itself from the graveyard (Sevinne's Reclamation).
-- "Discard unless": never charged where a face-down event excuses it (Oblivious Bookworm, HIGH), always charged where {2} does
-  (Waterbending Lesson, LOW).
+- "Discard unless": always charged where {2} excuses it (Waterbending Lesson, LOW).
 - A copy of a card cast for free (Shiko, Roving Actuator, Reenact the Crime); an extra turn or an emblem beside a counted effect
-  (Emrakul, Tamiyo); a rider beside "choose one" (Zuko, Glorfindel); "+1/+1 for each of its creature types" (Diligent Zookeeper).
+  (Emrakul, Tamiyo); "+1/+1 for each of its creature types" (Diligent Zookeeper).
 - Typed, read by no number: tokens another player gets (Soul of Emancipation), stun counters on a tapped target (Crashing Wave).
 - No link: Death to Our Enemies' damage, Oblivion's discard. Parked beside a counted line: Unleash the Inferno, Nahiri's Wrath, Unstable Glyphbridge, Mikey & Don.
 
 - Read wrongly, LEFT by `misreads-2` (ADR-0070's amendment "read wrongly, second part"), each still counted and wrong,
   as its review sorts them for `misreads-3`.
-  - MEND: Glimpse the Impossible (the tokens are 3 less the cards played of the 3, about 1.2 for 0.76); Colossus of the
-    Blood Age (one card gained where it dies: the discarded cards are filtered); Oviya (the two counters x an artifact's share
-    of the creature cards, about 0.15 points for 1.38); AIRBEND (CR 701.65a; Airbending Lesson's 0.725 creatures removed: the
-    reading a bounce has, its owner casting it again for {2}; a token is gone for good); Enduring Tenacity (returns as no
-    creature: "other permanent", 0 creature arrivals for 0.38); Waterbending Lesson (the discard x the share that does not pay
-    {2} more, `paid_costs`); an opponent's piles (half the cards, rounded down, stated LOW); Sevinne's Reclamation (two returns
-    on the second cast; a floor, may stand).
-  - OPEN, with the word: Refurbished Familiar (0.54) and Aclazotz (0.26: how often an opponent has no card to discard is
-    uncounted); Oblivious Bookworm (a discard unless a condition); a token copying an artifact, creature or land (Relm's
-    Sketching, Doppelgang); a back-face planeswalker's loyalty abilities from the front's cast (Sorin of House Markov, Ral;
-    `NO_TURNING`); a cast copy (the first part's word); Standstill (which player casts first); Unleash the Inferno's excess
-    damage and Glorfindel's +1/+1 beside a choice (Zuko too: the line stands as a floor, its rider open by name).
-  - Town Greeter's 1.16 life for "if you put a Town card into your hand" reads the one condition value: HIGH; the Town's own
-    share of a deck is the reading.
+  - MEND: Glimpse the Impossible (the tokens are 3 less the cards played of the 3, about 1.2 for 0.76); AIRBEND (CR 701.65a;
+    Airbending Lesson's 0.725 creatures removed: the reading a bounce has, its owner casting it again for {2}; a token is
+    gone for good); Waterbending Lesson (the discard x the share that does not pay {2} more, `paid_costs`); Sevinne's
+    Reclamation (two returns on the second cast; a floor, may stand).
+  - OPEN, with the word: a token copying an artifact, creature or land (Relm's Sketching, Doppelgang); a cast copy (the
+    first part's word); Unleash the Inferno's excess damage.
   - Fractal Tender: its counters are read on 0.49 tokens (one use, held back) where the token count says 1.13 are made: the
     counters LOW by about 2.3 times.
 - From the same slice: phase drops the number of "up to two" cards taken from the milled ones (Silvan Rally, Rickety Gazebo,
@@ -8017,3 +8004,17 @@ from Open)**
   saves (CG.2) is information, not yet mana that had a use; a kind no share says (a colour, "historic", a chosen type) or that phase loses (You Meet in a Tavern: `SelfRef` for
   "any number of creature cards") has no number (Explore the Vastlands, whose look phase types as keeping none and its kind as `ParentTarget`, is still certain); a split look's own `select` link counts one filtered card more than the same look in one instruction;
   "a creature card and/or a land card" keeps one where the text keeps two (In the Presence of Ages); the filtered cards of a look that misses count one too few.
+### Left by `misreads-3` (2026-12-22)
+
+- Airbend (10 cards, 0.075% of limited: Airbending Lesson, Aang the Last Airbender, Glider Staff, Airbender's Reversal,
+  Aang, Swift Savior, two Appas, The Legend of Yangchen, Airbender Ascension, Avatar's Wrath): the figure is a bounce's
+  already (0.725 beside Unsummon's 0.723), but the line stays open on "a card you may cast later": a fact on the
+  `DeathLink` (`GrantCastingPermission`, `ExileWithAltCost`, grantee `ObjectOwner`; CR 701.65a) folded by the removal
+  family closes it; a token is gone for good.
+- Glimpse the Impossible: tokens for the cards not played. Enduring glimmers: the return as an enchantment. Waterbending
+  Lesson: the discard times the share that does not pay {2}. Sevinne's Reclamation: two returns on the second cast.
+- "If you put a card of kind K this way", K's share held (`card_kinds.json`; Cache Grab 1.09 life, Chrome Courier 1.67,
+  Renegade Reaper 2.23, Sparring Dummy 0.79): the kind's own chance, not the condition value (HIGH).
+- `impact()` still reads a noncreature back face's removal from the front's cast (0.029% of limited): Dire Flail 0.43,
+  Invasion of Kaldheim, Arlinn Kord, Vorinclex, Jin-Gitaxias, Invasion of Alara, Elesh Norn, Urabrask.
+- Murmurs from Beyond reads the smaller half as Steam Augury does (one card for two, LOW).

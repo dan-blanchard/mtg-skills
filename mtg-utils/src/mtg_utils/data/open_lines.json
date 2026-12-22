@@ -1,13 +1,84 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slice forge-misreads",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3",
  "phase": "v0.133.0",
  "rows": [
-  {"card": "Nahiri's Wrath", "field": "abilities", "said": "~ deals damage equal to the total mana value of the discarded cards to each of up to X target creatures and/or planeswalkers.", "read": "116c7623cd626373cec60ce861ae768c9be3ece54e456e2dda642d298f2193b6", "word": "X cards discarded, damage by their mana value"},
-  {"card": "Unstable Glyphbridge", "field": "triggers", "said": "When ~ enters, if you cast it, for each player, choose a creature with power 2 or less that player controls. Then destroy all creatures except creatures chosen this way.", "read": "10c044bb1d7b09ea0a150130ccc967943622b5c29e3171e54b9df7894257d746", "word": "spares one small creature a side"},
-  {"card": "Mikey & Don, Party Planners", "field": "static_abilities", "said": "You may play lands and cast Mutant, Ninja, or Turtle spells from the top of your library. If you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it.", "read": "c626a1293715e18380ca72e4c45dabca53332122e537b82f09b71402132808cf", "word": "a counter on what is cast from the top"},
-  {"card": "Emrakul, the Promised End", "field": "triggers", "said": "When you cast this spell, you gain control of target opponent during that player's next turn. After that turn, that player takes an extra turn.", "read": "99637d5af0aba116639cbde43f6eeb2f02a720d0348b5ea085b909d29a6147f6", "word": "the opponent's extra turn"},
-  {"card": "Tamiyo, Field Researcher", "field": "abilities", "said": "[−7]: Draw three cards. You get an emblem with \"You may cast spells from your hand without paying their mana costs.\"", "read": "590f0d0764861ba1e3589e29623ab5942faeb4f5a3183082a944d2e283cc9293", "word": "an emblem"},
-  {"card": "Consign // Oblivion", "field": "face", "said": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nTarget opponent discards two cards.", "read": "1ee118dc5aff638019455a079950f031513b8c100ab9e4ff304cd85ca7e38629", "word": "the second half's discard"},
-  {"card": "Rosheen, Roaring Prophet", "field": "triggers", "said": "When ~ enters, mill six cards. You may put a card with {X} in its mana cost from among them into your hand.", "read": "9e4da9ef80611880df4a5741c10adda2086ba92397d0d897fa5ea8582e8d8858", "word": "any card taken where one with {X} in its cost is asked"}
+  {
+   "card": "Nahiri's Wrath",
+   "field": "abilities",
+   "said": "~ deals damage equal to the total mana value of the discarded cards to each of up to X target creatures and/or planeswalkers.",
+   "read": "116c7623cd626373cec60ce861ae768c9be3ece54e456e2dda642d298f2193b6",
+   "word": "X cards discarded, damage by their mana value"
+  },
+  {
+   "card": "Unstable Glyphbridge",
+   "field": "triggers",
+   "said": "When ~ enters, if you cast it, for each player, choose a creature with power 2 or less that player controls. Then destroy all creatures except creatures chosen this way.",
+   "read": "10c044bb1d7b09ea0a150130ccc967943622b5c29e3171e54b9df7894257d746",
+   "word": "spares one small creature a side"
+  },
+  {
+   "card": "Mikey & Don, Party Planners",
+   "field": "static_abilities",
+   "said": "You may play lands and cast Mutant, Ninja, or Turtle spells from the top of your library. If you cast a creature spell this way, that creature enters with an additional +1/+1 counter on it.",
+   "read": "c626a1293715e18380ca72e4c45dabca53332122e537b82f09b71402132808cf",
+   "word": "a counter on what is cast from the top",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Emrakul, the Promised End",
+   "field": "triggers",
+   "said": "When you cast this spell, you gain control of target opponent during that player's next turn. After that turn, that player takes an extra turn.",
+   "read": "99637d5af0aba116639cbde43f6eeb2f02a720d0348b5ea085b909d29a6147f6",
+   "word": "the opponent's extra turn"
+  },
+  {
+   "card": "Tamiyo, Field Researcher",
+   "field": "abilities",
+   "said": "[−7]: Draw three cards. You get an emblem with \"You may cast spells from your hand without paying their mana costs.\"",
+   "read": "590f0d0764861ba1e3589e29623ab5942faeb4f5a3183082a944d2e283cc9293",
+   "word": "an emblem",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Consign // Oblivion",
+   "field": "face",
+   "said": "Aftermath (Cast this spell only from your graveyard. Then exile it.)\nTarget opponent discards two cards.",
+   "read": "1ee118dc5aff638019455a079950f031513b8c100ab9e4ff304cd85ca7e38629",
+   "word": "the second half's discard"
+  },
+  {
+   "card": "Rosheen, Roaring Prophet",
+   "field": "triggers",
+   "said": "When ~ enters, mill six cards. You may put a card with {X} in its mana cost from among them into your hand.",
+   "read": "9e4da9ef80611880df4a5741c10adda2086ba92397d0d897fa5ea8582e8d8858",
+   "word": "any card taken where one with {X} in its cost is asked",
+   "stands": [
+    "mill"
+   ]
+  },
+  {
+   "card": "Glorfindel, Dauntless Rescuer",
+   "field": "triggers",
+   "said": "Whenever you scry",
+   "read": "a1d56d87adea211aba780770c04ce37305eda1eccde203872834254130c3a051",
+   "word": "the +1/+1 beside its choice",
+   "stands": [
+    "*"
+   ]
+  },
+  {
+   "card": "Zuko, Conflicted",
+   "field": "triggers",
+   "said": "At the beginning of your first main phase",
+   "read": "a2bf7b0171d48ed055a25ba8ac074acc68394c0298c325251f427665e88c91fe",
+   "word": "the 2 life lost beside its choice",
+   "stands": [
+    "*"
+   ]
+  }
  ]
 }
