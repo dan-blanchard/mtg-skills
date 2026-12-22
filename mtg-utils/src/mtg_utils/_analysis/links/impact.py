@@ -467,6 +467,27 @@ def land_lead_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def loyalty_uses_input() -> Mapping[str, Any]:
+    """How often a walker's ultimate is used once its plus abilities could have
+    paid for it (``data/loyalty_uses.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/walkers/loyalty_inputs.py`` from its count,
+    each source named with its sha256 in ``meta.sources``): ``ultimate.share`` of the
+    copies still out that turn which had used no other minus. Counted on limited,
+    carried to Brawl and Commander."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/loyalty_uses.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def ultimate_share() -> float:
+    """The counted share of the walkers still out that use the ultimate their plus
+    abilities could have paid for (:func:`loyalty_uses_input`)."""
+    return float(loyalty_uses_input()["ultimate"]["share"])
+
+
+@functools.cache
 def counter_input() -> Mapping[str, Any]:
     """The counterspell number's inputs (``data/counterspell_inputs.json``,
     written by ``~/mtg/tuner-work/cause-graph/impact/counterspell-inputs/
@@ -3756,6 +3777,39 @@ def wait_routes[L: _Sick](
     return ((taken, replace(link, sick=False)), (1.0 - taken, link))
 
 
+def used_again[T: (int, float)](
+    profile: tuple[tuple[T, float], ...], loyalty: int | None, board: Board
+) -> tuple[tuple[T, float], ...]:
+    """``profile``, the uses of a minus loyalty ability on the turns it lands,
+    with the later uses counted beside them: where the printed loyalty pays it
+    once, twice, or three times or more (``LoyaltyCost.paid``), its uses over the
+    walker's life are the counted figure (decision 212, amending 113;
+    ``data/loyalty_uses.json``), the uses past the first spread over your later
+    turns as the count found them, on the turns the board has and never more
+    than the walker is still out. LOW: a use a copy makes past the board's last
+    turn is not read. Another ability's ``profile`` comes back as it is."""
+    times = getattr(loyalty, "paid", 0)
+    if loyalty is None or loyalty >= 0 or not times:
+        return profile
+    rows = loyalty_uses_input()["minus"]["times"]
+    row = rows[str(min(times, len(rows)))]
+    more = float(row["uses"]) - 1
+    later = {int(k): count for k, count in row["later"].items()}
+    out: dict[T, float] = {}
+    for turn, used in profile:
+        out[turn] = out.get(turn, 0.0) + used
+        left = {
+            k: n for k, n in later.items() if turn + k < len(board.reaches) and n > 0
+        }
+        total = sum(left.values())
+        for k, n in left.items():
+            still = _still_out(board, "planeswalker", k)
+            lasts = reach_at(turn + k, board) / reach_at(turn, board)
+            again = used * min(more * n / total, lasts * still)
+            out[turn + k] = out.get(turn + k, 0.0) + again
+    return tuple(sorted(out.items()))
+
+
 def use_turns(
     delivery: str,
     mana_value: float,
@@ -3797,11 +3851,12 @@ def use_turns(
     in its cost asks ``costs.X_COST_VALUE`` mana (stated, not measured: Dan's
     decision, 2026-11-29). A loyalty ability (CR 606.2) is used as CR 606.3
     allows, one a turn: a plus or zero ability each of your turns the walker
-    is out, a minus ability once, as soon as the walker can pay it,
-    ``loyalty_wait`` turns of its plus ability later (an ultimate costing more
-    than the walker enters with; one no plus ability gets to is never used;
-    stated: a minus ability used once a game, Dan's decision, 2026-11-29), in
-    the share of games the walker is still out that many turns after the cast
+    is out; a minus the walker can pay as it lands as often as counted
+    (:func:`used_again`, decision 212); one it must first save for once, as soon
+    as the walker can pay it, ``loyalty_wait`` turns of its plus ability later,
+    and an ultimate (costing more than the walker enters with, and no minus of
+    the card's costs more; one no plus ability gets to is never used) in the
+    share of games the walker is still out that many turns after the cast
     (``stays``: its own stay, Dan's decision, 2026-11-30). ``rate`` is how
     often per turn a trigger goes off where its link says more than its
     delivery does (the
@@ -3881,11 +3936,17 @@ def use_turns(
         if loyalty_wait is None:
             return ()
         # an ultimate is reached only after the turns of plus that pay for
-        # it, and only if the walker is still out by then (its own stay,
-        # ``Board.survives_planeswalker``; Dan's decision, 2026-11-30)
+        # it, each copy that many of your turns after its own arrival, and
+        # only if the walker is still out by then (its own stay,
+        # ``Board.survives_planeswalker``; Dan's decision, 2026-11-30); of
+        # those, the counted share that uses it (:func:`loyalty_uses_input`)
+        if not loyalty_wait:
+            return used_again(once(mana_value), loyalty, board)
+        # one it must first save for that is not the costliest minus: once
+        used = ultimate_share() if getattr(loyalty, "ultimate", True) else 1
         return tuple(
-            (turn, share * _still_out(board, stays, loyalty_wait))
-            for turn, share in once(mana_value + loyalty_wait)
+            (turn, weight * used)
+            for turn, weight in once_after(mana_value, board, stays, loyalty_wait)
         )
 
     def after(base: int, more: int = 0) -> Wait:
@@ -4271,15 +4332,33 @@ def at_chapter(
     )
 
 
-def transformed_once(mana_value: float, board: Board) -> tuple[tuple[int, float], ...]:
+def transformed_once(
+    mana_value: float,
+    board: Board,
+    loyalty_wait: int | None = 0,
+    loyalty: int | None = None,
+) -> tuple[tuple[int, float], ...]:
     """A link on a face the card reaches only by transforming: once, on the
     turn after the front face's mana value at the earliest, in the share of
     seen copies cast by then (stated: Dan's decision, 2026-11-30, the
     conservative rule's reading that what a number cannot price counts once;
-    the mana and card-draw numbers)."""
+    the mana and card-draw numbers). A back-face walker's ultimate waits
+    ``loyalty_wait`` of your turns more, while the walker is still out, and is
+    used as often as :func:`use_turns` reads one; one no plus ability gets to
+    is never used."""
     turn = board.arrival.first(mana_value) + 1
     share = cast_by(turn, board)
-    return ((turn, share),) if share else ()
+    if loyalty_wait is None or not share:
+        return ()
+    if not loyalty_wait:
+        return used_again(((turn, share),), loyalty, board)
+    later = turn + loyalty_wait
+    if later >= len(board.reaches):
+        return ()
+    still = _still_out(board, "planeswalker", loyalty_wait)
+    lasts = board.reaches[later] / board.reaches[turn]
+    used = ultimate_share() if getattr(loyalty, "ultimate", True) else 1
+    return ((later, share * lasts * still * used),)
 
 
 def on_its_leaving(
@@ -4373,6 +4452,15 @@ def uses(
     return uses_by_turn(link, mana_value, board, side, stays, made)[0]
 
 
+def _swept(
+    profile: tuple[tuple[float, float], ...], link: DeathLink, board: Board
+) -> tuple[float, tuple[tuple[float, float], ...]]:
+    """A timed sweep's uses and their turns (:func:`uses_by_turn`), a walker's
+    minus used again as counted (:func:`used_again`)."""
+    profile = used_again(profile, link.loyalty, board)
+    return (sum(used for _t, used in profile), profile)
+
+
 def uses_by_turn(
     link: DeathLink,
     mana_value: float,
@@ -4388,7 +4476,10 @@ def uses_by_turn(
     flash card is priced at the same turn: the simplest reading, stated)."""
     repeatable = _repeats(link, board)
     start = mana_value if link.hosted is None else max(mana_value, link.hosted)
-    if _timed_sweep(link, board):
+    if _timed_sweep(link, board) and link.loyalty_wait == 0:
+        # a walker's ultimate is no sweep spell held for a full board: it comes
+        # when its plus abilities have paid for it (:func:`use_turns`)
+        #
         # rule C (Dan's decision of 2026-11-30): cast the measured delay after
         # the turn it can first be (``cast_turn.sweep_cast_turn`` reads that
         # turn off the card's costs), in the games that reach that turn, the
@@ -4409,7 +4500,7 @@ def uses_by_turn(
                 )
                 if t + shift < len(board.reaches)
             )
-            return (sum(used for _t, used in profile), profile)
+            return _swept(profile, link, board)
         turn += shift
         if board.arrival.rows:
             # the sweep's class's own arrival from its first castable turn
@@ -4421,11 +4512,11 @@ def uses_by_turn(
                     turn, board.reaches, arrival_class(stays)
                 )
             )
-            return (sum(used for _t, used in profile), profile)
+            return _swept(profile, link, board)
         reached = reach_at(turn, board)
         if reached <= 0:
             return (0.0, ())
-        return (reached, ((turn, reached),))
+        return _swept(((turn, reached),), link, board)
     wait, arrival_share = sick_wait(link, board)
     if repeatable and side is not None and not link.via:
         # counted on every player's turn (:func:`_turns`): the arrival turn's

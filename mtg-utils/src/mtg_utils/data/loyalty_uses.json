@@ -1,0 +1,157 @@
+{
+  "minus": {
+    "what": "uses over its life of a minus used the turn the walker lands, by how many times the printed loyalty pays it (3: three or more); later: the counted uses after the first by own turns after the cast; the owner's decision 212",
+    "times": {
+      "1": {
+        "uses": 1.13,
+        "casts": 44008,
+        "total": 49782,
+        "review_user": {
+          "casts": 36787,
+          "uses": 1.129
+        },
+        "review_opponent": {
+          "casts": 36923,
+          "uses": 1.121
+        },
+        "later": {
+          "1": 963,
+          "2": 1770,
+          "3": 1558,
+          "4": 703,
+          "5": 370,
+          "6": 205,
+          "7": 99,
+          "8": 52,
+          "9": 29,
+          "10": 13,
+          "11": 4,
+          "12": 3,
+          "13": 2,
+          "15": 1,
+          "17": 1,
+          "18": 1
+        }
+      },
+      "2": {
+        "uses": 1.27,
+        "casts": 18200,
+        "total": 23100,
+        "review_user": {
+          "casts": 19849,
+          "uses": 1.268
+        },
+        "review_opponent": {
+          "casts": 19830,
+          "uses": 1.251
+        },
+        "later": {
+          "1": 2037,
+          "2": 1624,
+          "3": 503,
+          "4": 386,
+          "5": 184,
+          "6": 76,
+          "7": 46,
+          "8": 22,
+          "9": 10,
+          "10": 5,
+          "11": 1,
+          "12": 3,
+          "13": 1,
+          "16": 1,
+          "19": 1
+        }
+      },
+      "3": {
+        "uses": 1.54,
+        "casts": 11984,
+        "total": 18415,
+        "review_user": {
+          "casts": 11907,
+          "uses": 1.543
+        },
+        "review_opponent": {
+          "casts": 11830,
+          "uses": 1.542
+        },
+        "later": {
+          "1": 3775,
+          "2": 1209,
+          "3": 824,
+          "4": 334,
+          "5": 167,
+          "6": 67,
+          "7": 35,
+          "8": 13,
+          "9": 6,
+          "10": 1
+        }
+      }
+    }
+  },
+  "meta": {
+    "what": "how often a planeswalker's ultimate is used once the walker could pay it",
+    "unit": "uses (0 or 1) a copy still on the battlefield at the start of the own turn its plus abilities first pay for the ultimate",
+    "population": "one-faced walkers with a printed loyalty cast once by the user on their own turn, 17 sets of 17Lands' replays; copies that had used no other minus before that turn; a card whose other text adds loyalty (The Aetherspark) left out",
+    "boards": {
+      "limited": "measured",
+      "brawl": "carried",
+      "commander": "carried"
+    },
+    "range": "0.193 to 0.291 by turns waited, 0.228 to 0.241 with any one card left out",
+    "status": "counted twice: the review's blind recount (review/rv_count.py)",
+    "written_by": "~/mtg/tuner-work/cause-graph/impact/walkers/loyalty_inputs.py",
+    "sources": [
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/PLAN.txt",
+        "sha256": "7f6039eacb911ca29009db58a77ec20ee4af34dde59d8135fc052538d0cd7b46"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/dims.py",
+        "sha256": "535a4a8ae6518b4eed91a8c5770f4ee8cf741c2ab6689601da1146dbd48b59f2"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/dims.json",
+        "sha256": "9a9a646a05d9d45326ab83be1e630ecd1d8ceaec8ec4c9abb4716b345704b62f"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/steps.py",
+        "sha256": "3d82843c54c4adadd204c9a2652e51124515eafa2e4e8ff4b8e2f7fd4160b592"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/count.py",
+        "sha256": "25e26aca39928e92ad32e145cea2551eb1885006a1a680eaa3516c2c547132a3"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/cut2.py",
+        "sha256": "1a628ae048e01246b8c0307b29b664603701597c931a40fa801c0525d9a89994"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/cut2.json",
+        "sha256": "3ed69a64aea08bdb0e1a1d158ab16174323a4ebfee425d584bc4caed13d5181f"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/review/rv_pull.py",
+        "sha256": "b0be25b374426e6849cb3dd14e390c68fe4e0e51d400bae1d7281cd1e3d23dd7"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/review/rv_count.py",
+        "sha256": "d90981de7072d71a53f2349db574b922bb5af145490547e8f03f87d287ca759b"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/review/rv_count.user.txt",
+        "sha256": "15d972190a658a431cb9d49a688930f4d025a88275d3eff8109f92e762af2c33"
+      },
+      {
+        "path": "~/mtg/tuner-work/cause-graph/impact/walkers/review/rv_count.oppo.txt",
+        "sha256": "2e9b255558022cddf0dfe395174a6bce24c7f96b9e144f3042a4946d6e451c09"
+      }
+    ]
+  },
+  "ultimate": {
+    "used": 6621,
+    "there": 28163,
+    "share": 0.2351
+  }
+}

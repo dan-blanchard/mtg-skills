@@ -139,8 +139,8 @@ def test_every_family_reads_an_option_whole(
         (
             "Liliana, Dreadhorde General",
             "removal theirs",
-            0.8877806990014263,
-            0.7176871064616615,
+            1.0031292724679026,
+            0.8103122190627166,
         ),
         (
             "Ajani, Strength of the Pride",
@@ -157,8 +157,8 @@ def test_every_family_reads_an_option_whole(
         (
             "Nahiri, Storm of Stone",
             "removal theirs",
-            0.5905546975499998,
-            0.49662899816237127,
+            0.6673000587554998,
+            0.5608211714491322,
         ),
         ("Mind Stone", "mana made", 3.779256682778159, 3.623948283455111),
         ("Mind Stone", "cards gained", 0.7884619999999998, 0.7436232362169499),

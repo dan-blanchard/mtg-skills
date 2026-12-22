@@ -11,7 +11,7 @@ same (the whole-pool identity of every link fact and number proves it).
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, Self
 
 from mtg_utils._analysis._subtypes import LAND_SUBTYPES
 from mtg_utils._analysis.costs import X_COST_VALUE
@@ -57,6 +57,31 @@ def loyalty_cost(leaf: object) -> int | None:
         fixed = isinstance(count, int) and 0 < count < UNBOUNDED_COUNT
         return -count if fixed else -1
     return None
+
+
+def loyalty_is_x(leaf: object) -> bool:
+    """Whether a loyalty cost leaf (:func:`loyalty_cost`) is a -X: no printed
+    number."""
+    if tag_of(leaf) == "Loyalty":
+        return not isinstance(getattr(leaf, "amount", None), int)
+    count = getattr(leaf, "count", None)
+    return not (isinstance(count, int) and 0 < count < UNBOUNDED_COUNT)
+
+
+class LoyaltyCost(int):
+    """A minus loyalty cost (CR 606.4) with the two facts of its walker a number
+    reads it by: ``paid``, how many times the printed loyalty pays it (1 for a -X
+    or an unprinted loyalty), and ``ultimate``, whether no minus of the card's
+    costs more."""
+
+    paid: int
+    ultimate: bool
+
+    def __new__(cls, cost: int, paid: int = 1, *, ultimate: bool = True) -> Self:
+        self = super().__new__(cls, cost)
+        self.paid = paid
+        self.ultimate = ultimate
+        return self
 
 
 def entering_counters(

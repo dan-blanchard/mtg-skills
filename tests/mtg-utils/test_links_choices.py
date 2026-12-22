@@ -96,7 +96,7 @@ BY_HAND = [
     ("Chandra, Torch of Defiance", ("loyalty", 0), "life/theirs", 3.7134, 2.5463),
     # her other +1: T(4) x 2; and her -7's emblem, used once
     ("Chandra, Torch of Defiance", ("loyalty", 1), "mana/made", 3.9088, 2.6803),
-    ("Chandra, Torch of Defiance", ("3", 0), "life/aimed", 3.2718, 2.7515),
+    ("Chandra, Torch of Defiance", ("3", 0), "life/aimed", 0.2247, 0.1257),
     # a modal trigger's modes
     ("Shambling Ghast", ("0", 1), "mana/made", 0.4820, 0.4542),
 ]

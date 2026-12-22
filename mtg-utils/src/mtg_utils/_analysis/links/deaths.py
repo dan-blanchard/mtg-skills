@@ -48,11 +48,13 @@ from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 from mtg_utils._analysis.links.supplies import (
     OPEN_COUNTS,
     SUPPLIES,  # noqa: F401
+    LoyaltyCost,
     Refill,
     Uses,
     add_spends,
     exiles_your_creature,
     fewer_uses,
+    loyalty_is_x,
 )
 from mtg_utils._analysis.links.supplies import (
     UNBOUNDED_COUNT as _UNBOUNDED_COUNT,
@@ -1876,35 +1878,37 @@ def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
     loyalty), and the X shards in its mana cost."""
     loyalty: int | None = None
     x = 0
+    loyalty_x = False
     for cnode in unit.costs:
         for leaf in iter_cost_leaves(cnode.node):
             cost = _loyalty_cost(leaf)
             if cost is not None:
                 loyalty = cost
+                loyalty_x = loyalty_is_x(leaf)
             elif tag_of(leaf) == "Mana":
                 shards = getattr(getattr(leaf, "cost", None), "shards", None)
                 if isinstance(shards, (list, tuple)):
                     x += sum(1 for shard in shards if shard == "X")
     wait: int | None = 0
+    paid, ultimate = 1, True
     if loyalty is not None and loyalty < 0 and tree.card_loyalty:
         # A walker whose loyalty the face doesn't print (an X — Dakkon, Shadow
         # Slayer —, a back face that keeps the counters it transformed with —
         # Garruk, the Veil-Cursed —, one that enters with counters counted —
         # Jeska, Thrice Reborn) is read as able to pay a minus as it arrives.
         short = -loyalty - tree.card_loyalty
-        plus = max(
-            [
-                0,
-                *(
-                    cost
-                    for other in tree.units
-                    if other.kind == "Activated"
-                    for cnode in other.costs
-                    for leaf in iter_cost_leaves(cnode.node)
-                    if (cost := _loyalty_cost(leaf)) is not None
-                ),
-            ]
-        )
+        costs = [
+            cost
+            for other in tree.units
+            if other.kind == "Activated"
+            for cnode in other.costs
+            for leaf in iter_cost_leaves(cnode.node)
+            if (cost := _loyalty_cost(leaf)) is not None
+        ]
+        plus = max([0, *costs])
+        ultimate = loyalty <= min(costs, default=loyalty)
+        if short <= 0 and not loyalty_x:
+            paid = tree.card_loyalty // -loyalty
         if short > 0:
             wait = -(-short // plus) if plus > 0 else None
     attacked = any(
@@ -1912,6 +1916,8 @@ def ability_cost(tree: ConceptTree, unit: AbilityUnit) -> AbilityCost:
         in terms.ATTACK_RESTRICTIONS
         for r in list_field(unit.node, "activation_restrictions")
     )
+    if loyalty is not None and loyalty < 0:
+        loyalty = LoyaltyCost(loyalty, paid, ultimate=ultimate)
     return AbilityCost(loyalty=loyalty, loyalty_wait=wait, x=x, attacked=attacked)
 
 
@@ -6912,6 +6918,20 @@ def unit_use_facts(tree: ConceptTree, unit: AbilityUnit) -> dict[str, object]:
         needs_copy=discards_its_namesake(tree, cost),
     )
     return facts
+
+
+def ultimate_cost(tree: ConceptTree, unit: AbilityUnit) -> dict[str, Any]:
+    """The loyalty cost and wait of an ability its walker cannot pay as it lands
+    (:func:`ability_cost`), for a link that ability only brings about: an emblem's
+    trigger, an ability it grants, a token's own. That link's unit delivers it
+    another way than the loyalty ability does, but it starts no sooner than the
+    ultimate is used. Empty for any other ability."""
+    if unit.origin != "ability" or unit.kind != "Activated":
+        return {}
+    paid = ability_cost(tree, unit)
+    if paid.loyalty is None or paid.loyalty_wait == 0:
+        return {}
+    return {"loyalty": paid.loyalty, "loyalty_wait": paid.loyalty_wait}
 
 
 def ability_key(tree: ConceptTree, index: int, unit: AbilityUnit) -> str:

@@ -736,17 +736,17 @@ def test_a_recovered_damage_clause_carries_the_amount_it_states(name, amount):
         # a typed 1 damage takes, Mogg Fanatic's own per use (0.4274 / 0.5309
         # / 0.5795 (before the hold's level; repinned after slice H) of theirs). Was 0.2667 / 0.2114 / 0.3812, a full kill:
         # now under the two-player boards' 0.20 removal line.
-        (LIMITED, "theirs", 0.2914 * 0.4274),
+        (LIMITED, "theirs", 0.0473 * 0.4274),
         (
             BRAWL,
             "theirs",
-            0.084966,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+            0.0265 * 0.5307,
+        ),  # an ultimate's uses, by hand, times the kill share
         (
             COMMANDER,
             "theirs",
-            0.190,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+            0.0563 * 0.5793,
+        ),  # an ultimate's uses, by hand, times the kill share
     ],
     ids=_id,
 )

@@ -124,23 +124,25 @@ def test_a_one_target_kill_counts_once_for_a_wait_on_any_creature():
     )
 
 
-def test_a_minus_loyalty_ability_is_used_once():
+def test_a_minus_loyalty_ability_is_not_used_each_turn():
     """One loyalty ability of a permanent a turn (CR 606.3), and a minus one
-    takes loyalty away (606.4): Ob Nixilis Reignited's -3 destroys one
+    takes loyalty away (606.4): Ob Nixilis Reignited's -3 destroys about one
     creature a game, not one each turn, as a kill spell does (both at the
     measured level, carried to the minus); Elspeth Tirel's -5 waits a turn of
     +2 before it can be paid (she enters with 4), and takes less than Wrath
     of God."""
     ob = test_card("Ob Nixilis Reignited")
-    assert _theirs("Ob Nixilis Reignited") <= 1
+    assert _theirs("Ob Nixilis Reignited") <= 1.13
     assert impact(ob, COMMANDER, "theirs")[0] == pytest.approx(
-        _theirs("Doom Blade"), abs=0.05
+        _theirs("Doom Blade") * 1.13, abs=0.06
     )
     tirel = test_card("Elspeth Tirel")
     (sweep,) = [link for link in counted_links(tirel) if link.reach == "all"]
-    # -5 against 4 printed: one turn of +2 first
+    # -5 against 4 printed: one turn of +2 first, then the counted share of the
+    # walkers still out (ADR-0070, "a walker's ultimate, at its own turn")
     assert (sweep.loyalty, sweep.loyalty_wait) == (-5, 1)
-    assert uses(sweep, 5, COMMANDER) == cast_by(6, COMMANDER)
+    used = uses(sweep, 5, COMMANDER, stays="planeswalker")
+    assert used == pytest.approx(0.1780, abs=0.002)  # 0.978 x 0.774 x 0.2351
     assert _theirs("Elspeth Tirel") < _theirs("Wrath of God")
 
 
@@ -152,12 +154,13 @@ def test_a_plus_loyalty_ability_is_used_each_turn():
     assert uses(ping, 4, COMMANDER) == turns_out(4, COMMANDER)
 
 
+# invariant: a -X is read as a minus, not each turn
 def test_a_minus_x_loyalty_ability_is_a_minus():
     """phase writes Chandra Nalaar's -X as removing X loyalty counters."""
     nalaar = test_card("Chandra Nalaar")
     link = next(link for link in counted_links(nalaar) if link.verb == "DealDamage")
     assert link.loyalty == -1
-    assert link_impact(link, 4, COMMANDER, "theirs") <= 1
+    assert link_impact(link, 4, COMMANDER, "theirs") <= 1.13
 
 
 def test_an_x_in_an_ability_cost_is_mana_it_asks():
@@ -474,11 +477,12 @@ def test_a_counter_narrowing_reads_with_and_without():
     assert COMMANDER.names(("Counters:GE:1:M1M1",)) == COMMANDER.with_counter
 
 
+# invariant: a minus is not used each turn
 def test_a_walkers_minus_that_makes_tokens_is_counted_once():
     """Elspeth Tirel's -2 makes three Soldiers once a game, not each turn."""
     from mtg_utils._analysis.links.impact import bodies
 
-    assert bodies(test_card("Elspeth Tirel"), COMMANDER) <= 3
+    assert bodies(test_card("Elspeth Tirel"), COMMANDER) <= 3 * 1.27
 
 
 # ── the 2026-11-29 verification of the number ──────────────────────────────────
@@ -1358,9 +1362,9 @@ def test_an_ultimate_waits_on_the_walkers_stay():
     """A minus that costs more loyalty than the walker starts with comes after
     the turns of plus that pay for it, and only while the walker is out
     (``Board.survives_planeswalker``)."""
-    from mtg_utils._analysis.links.impact import _still_out, use_turns
+    from mtg_utils._analysis.links.impact import use_turns
 
-    ((turn, share),) = use_turns(
+    got = use_turns(
         "activated",
         3,
         COMMANDER,
@@ -1369,10 +1373,11 @@ def test_an_ultimate_waits_on_the_walkers_stay():
         loyalty_wait=3,
         stays="planeswalker",
     )
+    # three of your turns after its arrival, the walkers still out then, the counted
+    # share that uses it: 0.978 x 0.531 x 0.2351
+    ((turn, share),) = got
     assert turn == 6
-    assert share == pytest.approx(
-        cast_by(6, COMMANDER) * _still_out(COMMANDER, "planeswalker", 3)
-    )
+    assert share == pytest.approx(0.1221, abs=0.0005)
 
 
 @pytest.mark.parametrize(

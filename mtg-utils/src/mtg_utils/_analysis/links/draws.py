@@ -51,6 +51,7 @@ from mtg_utils._analysis.links.deaths import (
     card_blockers,
     delivery_blockers,
     host_side,
+    ultimate_cost,
     unit_delivery,
     unit_use_facts,
 )
@@ -3984,6 +3985,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                         "counter_uses": uses,
                     }
                 link = replace(link, **used, spells=spells)  # type: ignore[arg-type]  # noqa: PLW2901
+            elif late := ultimate_cost(tree, unit):
+                link = replace(link, **late)  # noqa: PLW2901
             if link.conditional or legacy.A_CONDITION in link.unpriced:
                 # a gain read in each arm of its discards' "unless" carries
                 # the word already (:func:`_in_each_arm`)

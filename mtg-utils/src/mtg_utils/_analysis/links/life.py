@@ -49,6 +49,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_blockers,
     delivery_blockers,
+    ultimate_cost,
     unit_delivery,
     unit_use_facts,
 )
@@ -1416,6 +1417,8 @@ def _tree_links(tree: ConceptTree) -> tuple[LifeLink, ...]:
                     rated_by=f"draws:{rated}" if rated else "",
                     combat_damage=combat_damage or link.combat in _COMBAT_DAMAGE,
                 )
+            elif late := ultimate_cost(tree, unit):
+                link = replace(link, **late)  # noqa: PLW2901
             if link.conditional:
                 words.append(legacy.A_CONDITION)
             repeatable = link.repeatable and not link.spends_itself

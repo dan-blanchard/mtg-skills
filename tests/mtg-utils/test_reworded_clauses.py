@@ -203,7 +203,8 @@ def test_what_the_words_add_elsewhere():
     ("name", "board", "family", "part", "low", "high"),
     [
         # words the shared patterns added: a sweep of one player's creatures
-        ("Chandra, Bold Pyromancer", LIMITED, "removal", "theirs", 1.40, 1.80),
+        # her -7 is an ultimate, seldom used (the reading is mostly her -3)
+        ("Chandra, Bold Pyromancer", LIMITED, "removal", "theirs", 0.45, 0.60),
         # one card drawn by a target player, then a creature connives
         ("Unstable Experiment", LIMITED, "card draw", "yours", 0.80, 1.05),
         # an equipped attacker's own damage to the defending player, once a block

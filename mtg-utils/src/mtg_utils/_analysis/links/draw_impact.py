@@ -702,7 +702,7 @@ def uses(
     leaving on the turn it leaves (``impact.leave_turns``); a Saga's chapter
     on its chapter's turn (``impact.at_chapter``, the removal number's)."""
     if link.back_face:
-        return transformed_once(mana_value, board)
+        return transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
     if on_its_leaving(link, stays):
         # on the card's own leaving; an ability of a permanent that works
         # only from the graveyard, once, when it is there
@@ -740,7 +740,11 @@ def uses(
         board,
         repeatable=repeatable,
         mana=max(0, link.mana_in - link.x) if activated else None,
-        loyalty=link.loyalty if link.delivery == "loyalty" else None,
+        loyalty=(
+            link.loyalty
+            if link.delivery == "loyalty" or link.loyalty_wait != 0
+            else None
+        ),
         loyalty_wait=link.loyalty_wait,
         x=link.x if activated else 0,
         attacked=link.attacked,

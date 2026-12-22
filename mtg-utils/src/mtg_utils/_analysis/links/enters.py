@@ -52,6 +52,7 @@ from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_blockers,
     delivery_blockers,
+    ultimate_cost,
     unit_use_facts,
 )
 from mtg_utils._analysis.links.life import (
@@ -1428,6 +1429,8 @@ def _tree_links(tree: ConceptTree) -> tuple[EnterLink, ...]:
                         ),
                     }
                 link = replace(link, **used)  # type: ignore[arg-type]  # noqa: PLW2901
+            elif late := ultimate_cost(tree, unit):
+                link = replace(link, **late)  # noqa: PLW2901
             if link.conditional:
                 words.append(legacy.A_CONDITION)
             repeatable = link.repeatable and not link.spends_itself

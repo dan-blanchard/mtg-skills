@@ -46,9 +46,9 @@ def test_a_counter_on_each_target_is_told_from_counters_divided_among_them():
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 4.277), (BRAWL, 2.615)], ids=["limited", "brawl"]
+    ("board", "hand"), [(LIMITED, 5.532), (BRAWL, 3.355)], ids=["limited", "brawl"]
 )
-def test_a_minus_is_used_once_and_not_each_turn(board, hand):
+def test_a_minus_is_used_as_counted_and_not_each_turn(board, hand):
     minus = next(
         p for p in bi.boosted(test_card("Ajani Steadfast"), board).parts if p.value
     )

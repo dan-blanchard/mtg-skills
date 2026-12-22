@@ -73,7 +73,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Grist, the Hunger Tide",
             "theirs",
-            (0.7372, 0.6153, 0.6566),  # repinned: hold's level (slice H)
+            (0.8330, 0.6949, 0.7419),  # repinned: a minus 1.13 uses (decision 212)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Grist on your side: the destroy can take your own creature; per ability the
         # best of its links (the sacrifice itself, unchanged: 0.6564 / 0.5846 /
@@ -82,7 +82,7 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Grist, the Hunger Tide",
             "yours",
-            (0.8057, 0.6724, 0.7176),  # repinned: hold's level (slice H)
+            (0.9104, 0.7594, 0.8108),  # repinned: a minus 1.13 uses (decision 212)
         ),  # repinned: Brawl length 8.225 (slice L)
         # Cavalier of Night: "When this creature enters, you may sacrifice another
         # creature. When you do, destroy target creature an opponent controls."
@@ -233,7 +233,7 @@ def test_item_2_an_optional_creature_cost_on_any_unit(name, value, hand, board):
         (
             "Garruk Relentless // Garruk, the Veil-Cursed",
             "gained",
-            (0.9272, 0.8879, 0.9490),  # repinned: Brawl length 8.225 (slice L)
+            (1.0477, 1.0033, 1.0724),  # repinned: a minus 1.13 uses (decision 212)
         ),
         # Aang's Iceberg: "Waterbend {3}: Sacrifice this enchantment. If you do,
         # scry 2." main: 0.2679, 0.2777, 0.2890

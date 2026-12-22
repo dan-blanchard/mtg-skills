@@ -334,7 +334,7 @@ def uses(
     one-shot {T} ability of a creature waits out summoning sickness as a
     repeatable one does (CR 302.6)."""
     if link.back_face:
-        return transformed_once(mana_value, board)
+        return transformed_once(mana_value, board, link.loyalty_wait, link.loyalty)
     if on_its_leaving(link, stays):
         # a made token's own death waits on the token (a creature token: the
         # creature curve), counted from the turn the card is cast (stated);
