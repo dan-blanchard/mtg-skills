@@ -210,6 +210,8 @@ def test_nothing_reads_the_number():
         "_analysis/links/ability_boost_impact.py",
         "_analysis/links/ability_classes.py",
         "_analysis/links/families.py",
+        # the chance of a kind reads its input file (batch B8)
+        "_analysis/links/having.py",
         # the locked body is read on the same mix of a board's creatures (batch B3)
         "_analysis/links/lock_impact.py",
         "_analysis/links/protection.py",

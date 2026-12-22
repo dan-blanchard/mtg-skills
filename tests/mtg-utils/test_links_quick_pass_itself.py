@@ -296,12 +296,13 @@ def test_an_attached_objects_state_is_no_opponents_state():
 
 @pytest.mark.parametrize(
     ("board", "want"),
-    [("limited", 2.111144), ("brawl", 1.803577), ("commander", 1.655218)],
+    [("limited", 1.334788), ("brawl", 0.650248), ("commander", 0.620267)],
 )
 def test_a_presence_of_your_own_permanent_still_reads(board, want):
     """G324 F3: Inventor's Apprentice's "as long as you control an artifact" is YOUR
-    state, so it must keep its number (the reviewer's hand value, recomputed by
-    review-quick-pass-3/hand.py on the base tree: 2.111144 on limited)."""
+    state, so it must keep its number: its reading as if it held (3.015920 on
+    limited) at the counted chance of an artifact over its turns out (0.4426 by
+    hand, batch B8), no longer at the one condition value (2.111144)."""
     got = bi.boosted(testkit.test_card("Inventor's Apprentice"), BOARDS[board])
     assert _within(got.yours, want), (board, got.yours, want)
 

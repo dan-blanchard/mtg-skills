@@ -37,7 +37,7 @@ from mtg_utils._proof_kit import coverage as cv
 TABLE = Path(qp.__file__).parents[2] / "data" / "quick_pass.json"
 #: sha256 of data/quick_pass.json: batch 1's rows as fixed, then each later batch's rows
 #: and `out` keys appended by tools/box/merge_quick_pass_table.py (re-pinned at each batch)
-TABLE_SHA256 = "5d01d4e9eeec30a849d46d6891062aab61a08668b62a71ef5a243a1b98aaa176"
+TABLE_SHA256 = "d48aae00cb79416b20295fa563171c2a57a2a2e618868efaf11a60e52d16758f"
 BOARD_NAMES = ("limited", "brawl", "commander")
 
 #: (row, board) -> the hand value (hand.py's last column), its family's card entry
@@ -422,7 +422,8 @@ def test_a_card_beside_the_ruled_kinds_stays_quick(name, beside, board):
 
 def test_jetmirs_nine_creature_arm_is_out_and_its_lower_arms_stay_in():
     """One card, three thresholds (three, six, nine creatures): the bar (seven) takes
-    the nine OUT with the high-threshold word and leaves three and six at 0.7."""
+    the nine OUT of the one condition value; each arm is read at the chance of that
+    many creatures (batch B8: ``test_links_having.py``)."""
     card = testkit.test_card("Jetmir, Nexus of Revels")
     links = {
         dict(lk.condition_reads)["threshold"]: lk
@@ -432,7 +433,7 @@ def test_jetmirs_nine_creature_arm_is_out_and_its_lower_arms_stay_in():
     assert sorted(links) == [3, 6, 9]
     assert [qp.admits(links[n]) for n in (3, 6, 9)] == [True, True, False]
     got = bi.boosted(card, BOARDS["limited"])
-    assert qp.HIGH_THRESHOLD in got.words
+    assert qp.HIGH_THRESHOLD not in got.words
     assert got.status == qp.QUICK
 
 

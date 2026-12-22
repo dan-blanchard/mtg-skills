@@ -96,6 +96,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_predicates,
     filter_subtypes,
     find_owner_wrapper,
+    fixed_count,
     group_grant_statics,
     has_variable_target_count,
     iter_cost_leaves,
@@ -369,6 +370,10 @@ class BoostLink:
     #: a keyword of an exiled card) and, of a static, its exclusive "otherwise"
     #: arm (:data:`EXCLUSIVE_ARM`): the quick pass's OUT kinds, as (kind, number).
     condition_reads: tuple[tuple[str, int], ...] = ()
+    #: What that condition asks you to HAVE on the battlefield, where it asks that and
+    #: nothing else: (the kind, how many, whether the card itself is left out), the
+    #: kind as :mod:`having` names it; ``None`` for any other condition.
+    asks: tuple[str, int, bool] | None = None
     #: The mana an activated ability's cost asks each use (an equip's).
     mana_in: int = 0
     #: A clause phase left unparsed (a recovered node): no other fact is read.
@@ -879,6 +884,7 @@ def _static_links(
             if conditional
             else ()
         )
+        asks = _asks(getattr(sdef, "condition", None)) if conditional else None
         affected = getattr(sdef, "affected", None)
         for mod in mods:
             if tag_of(mod) in ABILITY_GRANT_MOD_TAGS and _has_mana(mod):
@@ -908,6 +914,7 @@ def _static_links(
                         conditional=conditional,
                         condition=condition,
                         condition_reads=reads,
+                        asks=asks,
                         **whom,
                     )
                 )
@@ -1105,6 +1112,7 @@ def _placement_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             condition_reads=_condition_reads(unit, node),
+            asks=_unit_asks(unit, node),
             **whom,
             **_record_facts(tree, node),
         )
@@ -1158,6 +1166,47 @@ def _condition_reads(unit: AbilityUnit, node: object) -> tuple[tuple[str, int], 
     return ()
 
 
+def _creature_first(token: str) -> tuple[bool, str]:
+    return token != "Type:Creature", token
+
+
+def _asks(cond: object) -> tuple[str, int, bool] | None:
+    """What a condition asks you to have on the battlefield (:attr:`BoostLink.asks`):
+    a presence, or a count of yours at least a printed number; ``None`` for any
+    other, one negated, joined to another, or of another player's."""
+    leaves = list(terms.condition_leaves(cond))
+    if (
+        len(leaves) != 1
+        or tag_of(leaves[0]) != terms.condition_leaf(cond).split("[")[0]
+    ):
+        return None
+    leaf, least = cast("Any", leaves[0]), 1
+    filt = getattr(leaf, "filter", None)
+    if tag_of(leaf) != "IsPresent":
+        qty = getattr(getattr(leaf, "lhs", None), "qty", None)
+        number = fixed_count(getattr(leaf, "rhs", None))
+        if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
+            return None
+        filt, least = getattr(qty, "filter", None), number or 0
+    if not least or tag_of(filt) != "Typed" or filter_controller(filt) != "You":
+        return None
+    if set(filter_inzone_zones(filt)) - {"Battlefield"}:
+        return None
+    types = [f"Type:{t}" for t in filter_core_types(filt) if t != "Permanent"]
+    # a CREATURE of a kind opens with "Creature": "a land" is no land creature
+    kind = " & ".join(sorted((*types, *_narrowing(filt)), key=_creature_first))
+    kind = kind.replace("Type:Creature", "Creature", 1)
+    return (kind, least, "Another" in filter_predicates(filt)) if kind else None
+
+
+def _unit_asks(unit: AbilityUnit, node: object) -> tuple[str, int, bool] | None:
+    """What the same condition asks you to have (:func:`_asks`)."""
+    for cond in _conditions(unit, node):
+        if cond is not None and cond is not MISSING:
+            return _asks(cond)
+    return None
+
+
 def _condition(unit: AbilityUnit, node: object) -> str:
     """The signature (``terms.condition_leaf``) of the condition
     :func:`_conditional` finds, the wrapper's first; ``""`` with none."""
@@ -1209,6 +1258,7 @@ def _pump_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             condition_reads=_condition_reads(unit, node),
+            asks=_unit_asks(unit, node),
             **whom,
         )
     )
@@ -1265,6 +1315,7 @@ def _generic_links(
                 conditional=_conditional(unit, node),
                 condition=_condition(unit, node),
                 condition_reads=_condition_reads(unit, node),
+                asks=_unit_asks(unit, node),
                 option=option_of(tree, unit, node=node),
                 **whom,
             )
@@ -1534,6 +1585,7 @@ def _double_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             condition_reads=_condition_reads(unit, node),
+            asks=_unit_asks(unit, node),
             **whom,
         )
     )
@@ -1630,6 +1682,7 @@ def _action_link(
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             condition_reads=_condition_reads(unit, node),
+            asks=_unit_asks(unit, node),
         )
     )
 

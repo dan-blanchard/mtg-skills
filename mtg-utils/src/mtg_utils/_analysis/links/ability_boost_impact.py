@@ -573,7 +573,7 @@ def _reach_word(unit: BoostLink, card: dict, *, alone: bool = False) -> str:
     ``alone``, an attack trigger's attacking creature is any it could pick."""
     if unit.who == _ONE and unit.narrowed:
         met = unit.delivery == _ATTACKS and unit.narrowed == _ATTACKING
-        if not (alone and met):
+        if not (alone and met) and not bi.pick_kind(unit):
             return bi.NARROWED_PICK
     if unit.who == _GROUP:
         word = _narrow_cells(unit)[1]
@@ -763,6 +763,14 @@ def link_ability_boost(
         got = link_ability_boost(link, card, board, lifted=lifted, alone=True)
         if got.value:
             return qp.marked(got, qp.row(_ALONE_ROWS[word]))
+    if word == CONDITIONAL and link.asks and not lifted:
+        # a condition that asks you to have a kind is answered, never assumed (B8)
+        read = link_ability_boost(link, card, board, lifted=True, alone=alone)
+        came = arrival_rows(card, board) if use_rule(link) == ARRIVAL else None
+        weights = came or turn_weights(printed_value(card), board, stays_as(card))
+        share = bi.holding(link, card, board, weights)
+        if share is not None and read.value:
+            return bi.having_part(read, share)
     if word and word != THIN:
         got = (
             None
@@ -816,6 +824,14 @@ def link_ability_boost(
                 return qp.marked(part, qp.row(STACK_ROW))
             fallback = PROWESS_STACKS
         return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
+    if bi.pick_kind(unit):
+        # whoever may pick any creature may pick one of the kind: never above it
+        anyone = link_ability_boost(
+            replace(link, narrowed=()), card, board, lifted=lifted, alone=alone
+        )
+        if not anyone.word:
+            part = replace(part, value=min(part.value, anyone.value))
+        part = qp.marked(part, qp.row(bi.PICK_ROW))
     if rule == FACE_UP:
         return qp.quick(part, qp.row(rule))
     if rule or word == THIN:

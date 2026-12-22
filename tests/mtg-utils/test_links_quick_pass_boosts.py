@@ -232,7 +232,8 @@ def _unsized(name: str, word: str) -> None:
         assert got.word == word
 
 
-@pytest.mark.parametrize("name", ["Angelic Page", "Pia Nalaar"])
+# invariant: Pia Nalaar left the list (her pick is read, batch B8), the rest holds
+@pytest.mark.parametrize("name", ["Angelic Page"])
 def test_a_thin_cell_reads_the_reach_word_first(name):
     """F1: a narrowed pick the mix has no cell for ("attacking or blocking", "artifact
     creature") is not read as any creature by the thin cell."""

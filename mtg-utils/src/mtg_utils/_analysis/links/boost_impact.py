@@ -126,6 +126,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_impact as ci
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
@@ -454,6 +455,13 @@ EVENT_STATED = "an event no table holds, at Board.event_rate"
 EVENT_CONDITION = "the event's own condition at the one condition value"
 GROWTH_ROW = "B4.5"
 OUTGROWN_ROW = "B4.6"
+#: Batch B8: a condition that asks you to have a kind, and one creature of a kind.
+HAVING_ROW = "B8.1"
+PICK_ROW = "B8.2"
+#: The words of a link held back by its condition alone.
+_CONDITIONS = frozenset({CONDITIONAL, CONDITIONAL_STATIC, CONDITIONAL_SELF})
+#: What a boost gains nothing for whatever its condition does (zero answers).
+_NOTHING = frozenset({NO_CROSSING, TOP_BAND, REACH})
 _EVOLVES = "triggered:evolve"
 #: Increment's comparison, as ``terms.condition_leaf`` signs it (CR 702.191a).
 _INCREMENTS = (
@@ -838,7 +846,11 @@ def unsized_word(link: BoostLink, card: dict) -> str:
         word = _arriving_word(link)
     elif link.conditional:
         word = _zero_anyway(link, card) or CONDITIONAL
-    elif link.who == "one" and link.narrowed:
+    elif (
+        link.who == "one"
+        and link.narrowed
+        and (not pick_kind(link) or link.watch_subtype)
+    ):
         word = NARROWED_PICK
     elif link.who == "group":
         word = _narrow_cells(link)[1]
@@ -1416,14 +1428,102 @@ def group_reach(
     return (others + 1 if itself else others), here["mix"]
 
 
+def _is_one(tokens: tuple[str, ...], link: BoostLink, card: dict) -> bool:
+    """Whether the card is a creature of yours that its own text names (CR 611.3a)."""
+    if not _own_creature(link, card):
+        return False
+    if not tokens:
+        return True
+    tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
+    if tree is None:
+        return False
+    colours = _face_colours(card, tree.name)
+    return bool(card_meets_narrowing(tree, tokens, colours, types=True))
+
+
+def pick_kind(link: BoostLink) -> str:
+    """The kind of the one creature a link narrows its pick to, where a file holds
+    its share of your creatures (``having``); ``""`` for any other pick."""
+    kind = _AND.join(link.narrowed)
+    one = link.who == "one" and bool(kind)
+    return kind if one and having.creature_share(kind, 1) is not None else ""
+
+
+def holding(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    weights: tuple[tuple[int, float], ...] | None = None,
+) -> float | None:
+    """The share of the turns a conditional link is read on (``weights``, else
+    :func:`_count_weights`) that you have what its condition asks (``link.asks``,
+    :func:`having.chance`); ``None`` where it asks another thing or no file
+    answers."""
+    if link.asks is None:
+        return None
+    kind, least, others = link.asks
+    if weights is None:
+        weights = _count_weights(qp.lifted(link), card, board)
+    out = _own_creature(link, card)
+    tokens = tuple(t for t in kind.split(_AND) if t != having.CREATURE)
+    itself = not others and _is_one(tokens, link, card)
+    held = [
+        (
+            w,
+            having.chance(
+                kind,
+                least,
+                board,
+                turn,
+                out=out,
+                itself=itself,
+                asker=card["name"],
+            ),
+        )
+        for turn, w in weights
+    ]
+    total = sum(w for w, _p in held)
+    if not total or any(p is None for _w, p in held):
+        return None
+    return sum(w * cast("float", p) for w, p in held) / total
+
+
+def having_part(part: Part, share: float) -> Part:
+    """``part`` (a link read as if its condition held) on the ``share`` of its turns
+    that it does (row :data:`HAVING_ROW`)."""
+    part = replace(
+        part,
+        value=part.value * share,
+        events=part.events * share,
+        asked=part.asked * share,
+        life=part.life * share,
+    )
+    return qp.marked(part, qp.row(HAVING_ROW))
+
+
 def pick_reach(
     link: BoostLink, card: dict, board: Board, turn: int
 ) -> tuple[float, Mapping[str, Any]]:
     """(the chance there is one, its mix cell) at the end of own turn ``turn``
     for one creature of yours a link names: 1 for a creature's own ability (it
     can name itself), ``P(N >= 2 | N >= 1)`` where it says "another", ``P(N >=
-    1)`` otherwise; the board-weighted mix (one creature picked, ruling 10)."""
+    1)`` otherwise; the board-weighted mix (one creature picked, ruling 10). A pick
+    narrowed to a kind a file holds (:func:`pick_kind`): the chance you have one of
+    it, its own mix where it has a cell (else your average creature's)."""
     count = _count(board, turn)
+    if kind := pick_kind(link):
+        # "target Knight" is on the battlefield (CR 109.2): a card that died or is
+        # in the graveyard is never its own target
+        there = not (link.own_death or link.graveyard)
+        out = there and _own_creature(link, card)
+        itself = there and not link.others and _is_one(link.narrowed, link, card)
+        n = having.creatures(
+            kind, 1, board, turn, out=out, itself=itself, asker=card["name"]
+        )
+        cells, _word = _narrow_cells(link)
+        here = cells[_turn_key(turn)] if cells else None
+        mix = here["mix"] if here else boost_inputs()["mix"]["board"][_turn_key(turn)]
+        return cast("float", n), mix
     if _own_creature(link, card):
         n = count["p_others_given_1"] if link.others else 1.0
     else:
@@ -2152,6 +2252,16 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
                 part = replace(part, life=0.0, inputs=inputs)
             return part
 
+        if word in _CONDITIONS and link.asks:
+            read = recompute(qp.lifted(link))
+            if read.word in _NOTHING:
+                return read
+            share = holding(link, card, board)
+            if share is not None and (read.value or read.life) and not read.word:
+                return replace(
+                    having_part(read, share), word=CONDITIONAL_HASTE if cut else ""
+                )
+            cut = False
         got = qp.reread(qp.BOOST, word, link, recompute)
         if got is not None:
             return replace(got, word=CONDITIONAL_HASTE) if cut else got
@@ -2231,7 +2341,9 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     if kind in (ITSELF, ENTERS):
         marks.append(PAST_TOP)
     if not value and not life:
-        if not events:
+        if kind == ON_ITSELF and any(w for _turn, w in profile):
+            word = NO_CROSSING
+        elif not events:
             word = NO_USE
             if link.narrowed and _mostly_unread(link):
                 word = UNREAD_GROUP
@@ -2254,6 +2366,12 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
         marks=tuple(marks),
         life=life,
     )
+    if pick_kind(link):
+        # whoever may pick any creature may pick one of the kind: never above it
+        anyone = link_boosted(replace(link, narrowed=()), card, board)
+        if not anyone.word:
+            part = replace(part, value=min(part.value, anyone.value))
+        part = qp.marked(part, qp.row(PICK_ROW))
     was = _quick_word(link, kind, card)
     if not was:
         return bp.on_its_body(part, card) if link.who == "self" else part

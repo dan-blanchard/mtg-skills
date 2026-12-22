@@ -173,6 +173,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         *(f"B3.{i}" for i in range(1, 7)),
         "B10.1",
         *("B5.1", "B5.2"),
+        # a condition that asks you to have a kind: read by id (``having_part``)
+        "B8.1",
     }
 )
 
