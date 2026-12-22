@@ -155,8 +155,9 @@ def _bodies_without(
         # been 'kicked'"): "When Josu Vess enters, if he was kicked, create
         # eight 2/2 black Zombie Knight creature tokens with menace." (Josu
         # Vess, Lich Knight, a creature of mana value 4, 7.065 before): 8 x
-        # 0.88311 x 0.70
-        ("Josu Vess, Lich Knight", 3.5105),  # repinned: hold's level (slice H)
+        # 0.88311 x 0.70. Now read on the kicked casts alone, at no condition
+        # value (a card cast for more is two ways): 0.4209.
+        ("Josu Vess, Lich Knight", 0.4209),  # repinned: the kicked casts
         # a conditional repeating maker at the value, no one-use cap (the
         # owner's ruling of 2026-12-09, "Condition value, no one-use cap",
         # which departs for the token count from G55's ceiling): "At the
@@ -255,7 +256,10 @@ def _bodies_without(
         # 5, 6.8651 before, the twelve at the value alone): the kicked twelve
         # at the value, the six at the rest, the kicker read once: 0.81727 x
         # (0.70 x 12 + 0.30 x 6)
-        ("Conqueror's Pledge", 5.6445),  # repinned: hold's level (slice H)
+        (
+            "Conqueror's Pledge",
+            3.4485,
+        ),  # repinned: a card's ways to cast it: 6 x 0.5534 casts, 6 more on 0.0214
         # an "otherwise" (either/or outcomes' S5), L1n deleted in the token
         # count's slice 3: "If you control an Eldrazi Spawn, create three 0/1
         # colorless Eldrazi Spawn creature tokens. (...) Otherwise, create one

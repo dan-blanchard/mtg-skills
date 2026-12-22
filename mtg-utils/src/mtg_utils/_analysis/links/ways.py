@@ -48,9 +48,11 @@ from mtg_utils._analysis.links.impact import (
     Board,
 )
 from mtg_utils._analysis.links.ways_inputs import table
+from mtg_utils._card_ir.paid_costs import PAID, WAYS, split_id, way_id
+from mtg_utils._card_ir.trees import phase_records_for
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Mapping
 
 #: The counts a cut reads, each a table of ``data/ways_to_cast.json``.
 CREATURES = "creatures"
@@ -228,20 +230,49 @@ class AsCast(Arrival):
     floor: float = 0
     #: By own turn (index 0 unused), the chances of each number of mana off.
     off: tuple[Spread, ...] = ()
+    #: By own turn (index 0 unused), the share of that turn's casts made on this way
+    #: (:func:`paid_shares`); ``()`` for a card with one way: all of them.
+    share: tuple[float, ...] = ()
 
     def _off(self, turn: int) -> Spread:
-        return self.off[min(turn, len(self.off) - 1)]
+        return self.off[min(turn, len(self.off) - 1)] if self.off else ((0, 1.0),)
+
+    def turns(
+        self, mana_value: float, reaches: tuple[float, ...], cls: str = ""
+    ) -> tuple[tuple[int, float], ...]:
+        cast = self._casts(mana_value, reaches, cls)
+        if not self.share:
+            return cast
+        last = len(self.share) - 1
+        return tuple(
+            (turn, cast_then * self.share[min(turn, last)])
+            for turn, cast_then in cast
+            if self.share[min(turn, last)] > 0
+        )
+
+    def of_casts(self, by_turn: Mapping[int, float]) -> float:
+        casts = sum(by_turn.values())
+        if not self.share or not casts:
+            return 1.0
+        last = len(self.share) - 1
+        return sum(n * self.share[min(t, last)] for t, n in by_turn.items()) / casts
 
     def asks(self, value: float, turn: int) -> tuple[tuple[float, float], ...]:
         """What a cost of ``value`` asks on ``turn``, by mana, with the chances."""
         low = min(self.floor, value)
         return tuple((max(low, value - k), share) for k, share in self._off(turn))
 
-    def turns(
-        self, mana_value: float, reaches: tuple[float, ...], cls: str = ""
+    def _casts(
+        self, mana_value: float, reaches: tuple[float, ...], cls: str
     ) -> tuple[tuple[int, float], ...]:
+        """Every cast by own turn, on whichever way."""
         row = self._row(mana_value, cls)
-        if row is None or mana_value < self.printed or cls == "adventure":
+        if (
+            not self.off
+            or row is None
+            or mana_value < self.printed
+            or cls == "adventure"
+        ):
             return self.first_cast.turns(mana_value, reaches, cls)
         printed = _chances(row)
         left, out = 1.0, []
@@ -300,7 +331,7 @@ def as_cast(card: dict, board: Board) -> Board:
     if not arrival.rows or is_read(arrival):
         return board
     cuts = card_cuts(card)
-    if not cuts:
+    if not cuts and not split_id(str(card.get("oracle_id") or ""))[1]:
         return board
     if isinstance(arrival, Again):
         first = as_cast(card, replace(board, arrival=arrival.first_cast)).arrival
@@ -311,31 +342,158 @@ def as_cast(card: dict, board: Board) -> Board:
 def _arrival(cuts: tuple[Cut, ...], card: dict, board: Board) -> AsCast:
     from mtg_utils._analysis.links.cast_turn import card_pips
 
-    off: list[Spread] = [((0, 1.0),)]
-    for turn in range(1, len(board.reaches)):
+    off: list[Spread] = [((0, 1.0),)] if cuts else []
+    for turn in range(1, len(board.reaches) if cuts else 1):
         spread: Spread = ((0, 1.0),)
         for cut in cuts:
             each = count_spread(cut.count, board, turn, card)
             spread = _both(spread, tuple((n * cut.unit, share) for n, share in each))
         off.append(spread)
+    way = split_id(str(card.get("oracle_id") or ""))[1]
+    paid = paid_shares(card, board) if way else ()
     return AsCast(
-        name=f"cast for less: {board.arrival.name}",
+        name=f"cast {way or 'for less'}: {board.arrival.name}",
         rows=board.arrival.rows,
         first_cast=board.arrival,
         printed=float(card.get("cmc") or 0),
         floor=0 if any(cut.coloured for cut in cuts) else card_pips(card),
         off=tuple(off),
+        share=paid if way == PAID else tuple(1 - share for share in paid),
     )
+
+
+# ── a card cast for more ───────────────────────────────────────────────────────────
+class Extra(NamedTuple):
+    """The one optional extra cost of a card that is mana alone."""
+
+    mana: int
+    #: Its coloured symbols the card's own cost does not hold, by letter.
+    colours: tuple[tuple[str, int], ...]
+
+
+#: phase's names of the coloured symbols.
+_LETTERS = {"White": "W", "Blue": "U", "Black": "B", "Red": "R", "Green": "G"}
+#: The shards whose payment nobody has counted: {C} takes colourless mana alone (CR
+#: 107.4c) and no deck's colourless sources are counted; {X} is no fixed amount. Such
+#: a cost is owed, never read at another kind's figures.
+_UNCOUNTED = frozenset({"Colorless", "X"})
+#: The costs that buy a second cast (``cast_turn.SECOND_CAST_COSTS``'s own family) or a
+#: gift to an opponent: no bigger way of this cast (the check's changes 6 and 7).
+_NO_WAY = frozenset({"Buyback", "Gift"})
+
+
+def _names(keywords: Iterable[object]) -> set[str]:
+    return {next(iter(k)) if isinstance(k, dict) else str(k) for k in keywords}
+
+
+def extra_cost(card: dict) -> Extra | None:
+    """The extra mana ``card`` may be cast for, off its front face's typed record:
+    ``Kicker`` with one cost, or an ``Optional`` one (offspring), paid once at most.
+    ``None``: another cost, more than one, nothing to pay ({0}: certain already), or
+    mana nobody counts ({C}, {X})."""
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    front = next(iter(phase_records_for(oid)), {})
+    root = front.get("additional_cost") or {}
+    data = root.get("data")
+    if not isinstance(data, dict) or data.get("repeatable"):
+        return None
+    if _names(front.get("keywords") or ()) & _NO_WAY:
+        return None
+    costs = data.get("costs") if root.get("type") == "Kicker" else [data.get("cost")]
+    if root.get("type") not in ("Kicker", "Optional") or not costs or len(costs) > 1:
+        return None
+    mana = (costs[0] or {}).get("cost")
+    if (costs[0] or {}).get("type") != "Mana" or not isinstance(mana, dict):
+        return None
+    shards = [str(shard) for shard in mana.get("shards") or ()]
+    asked = int(mana.get("generic") or 0) + len(shards)
+    if not asked or _UNCOUNTED & set(shards):
+        return None
+    printed = str(card.get("mana_cost") or "")
+    beyond = [
+        _LETTERS[s] for s in shards if s in _LETTERS and _LETTERS[s] not in printed
+    ]
+    return Extra(asked, tuple(sorted((c, beyond.count(c)) for c in set(beyond))))
+
+
+def _on_turn(rows: Iterable[float], turn: int) -> float:
+    held = tuple(rows)
+    return held[min(turn, len(held)) - 1]
+
+
+def _joint(card: dict, extra: Extra, turn: int, by_lands: float) -> float:
+    """Of limited's turns with the card's own lands, those with the extra mana and the
+    kicker's colour too: the counted cell of this colour, mana value and kicker, else
+    ``by_lands`` times what the colour leaves of it over the counted cells."""
+    value = int(card.get("cmc") or 0)
+    colour = "".join(c for c in "WUBRG" if c in str(card.get("mana_cost") or ""))
+    cells = [cell for rows in table()["off_colour"].values() for cell in rows]
+    for cell in cells:
+        mine = (cell["colour"], cell["mana_value"], cell["extra"])
+        if mine == (colour, value, extra.mana) and cell["kicker"] == dict(
+            extra.colours
+        ):
+            return _on_turn(cell["by_turn"], turn)
+    left = []
+    for cell in cells:
+        lands = _row(_LANDS, turn)
+        full = lands[min(cell["mana_value"] + cell["extra"], len(lands) - 1)]
+        own = lands[min(cell["mana_value"], len(lands) - 1)]
+        if full > 0 and own > 0:
+            left.append(min(1.0, _on_turn(cell["by_turn"], turn) * own / full))
+    return by_lands * (sum(left) / len(left) if left else 0.0)
+
+
+def paid_shares(card: dict, board: Board) -> tuple[float, ...]:
+    """By own turn (index 0 unused), the share of ``card``'s casts that pay its extra
+    mana (the module docstring)."""
+    extra = extra_cost(card)
+    if extra is None:
+        return ()
+    value = float(card.get("cmc") or 0)
+    spell = {"Instant", "Sorcery"} & set(
+        str(card.get("type_line") or "").partition(" // ")[0].split()
+    )
+    rates = table()["use_rate"]["instants_sorceries"]["all"]["by_turn"]
+    out = [0.0]
+    for turn in range(1, len(board.reaches)):
+        own = lands_at_least(value, board, turn)
+        share = (
+            lands_at_least(value + extra.mana, board, turn) / own if own > 0 else 0.0
+        )
+        share = min(1.0, share)
+        if extra.colours and measured(board):
+            share = _joint(card, extra, turn, share)
+        if spell:
+            share *= rates[str(min(turn, len(rates)))]["rate"]
+        out.append(share)
+    return tuple(out)
+
+
+def card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
+    """``card`` on each way to cast it, with the board that way is read on: itself and
+    :func:`as_cast`'s board for a card with one way, on a board with no arrival table
+    and for a card already read on one, so a number and the numbers it calls split a
+    cast once."""
+    oid = str(card.get("oracle_id") or "")
+    if not board.arrival.rows or split_id(oid)[1] or extra_cost(card) is None:
+        return ((card, as_cast(card, board)),)
+    ways = ({**card, "oracle_id": way_id(oid, way)} for way in WAYS)
+    return tuple((way, as_cast(way, board)) for way in ways)
 
 
 __all__ = [
     "AsCast",
     "Cut",
+    "Extra",
     "as_cast",
     "card_cuts",
+    "card_ways",
     "count_spread",
+    "extra_cost",
     "is_read",
     "lands_at_least",
     "link_cut",
+    "paid_shares",
     "printed_mana",
 ]

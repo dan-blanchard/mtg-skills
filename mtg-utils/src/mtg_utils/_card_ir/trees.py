@@ -35,6 +35,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from mtg_utils._card_ir.paid_costs import settled, split_id
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
 
@@ -894,8 +896,10 @@ def face_tree(rec: dict, schema: MirrorSchema, *, oracle_id: str) -> ConceptTree
     from mtg_utils._card_ir.overlay_corrections import apply_overlay_corrections
 
     nm = rec.get("name") or ""
+    way = split_id(oracle_id)[1]
+    rec = corrected_record(rec)
     try:
-        root = strict_load_card(corrected_record(rec), schema, name=nm)
+        root = strict_load_card(settled(rec, way) if way else rec, schema, name=nm)
     except MirrorDriftError:
         return None
     if root is None:
@@ -1021,7 +1025,12 @@ def seed_records(oid: str, recs: Sequence[dict]) -> None:
 
 def phase_records_for(oid: str) -> tuple[dict, ...]:
     """The phase face records for ``oid`` — the testkit's seeded ones
-    (:func:`seed_records`), else production's ``_phase_record_index`` — or ``()``."""
+    (:func:`seed_records`), else production's ``_phase_record_index`` — or ``()``;
+    for a card read on one way to cast it (``paid_costs.way_id``) its records with that
+    way's additional cost settled."""
+    oid, way = split_id(oid)
+    if way:
+        return tuple(settled(rec, way) for rec in phase_records_for(oid))
     recs = _RECORDS_MEMO.get(oid)
     if recs is None:
         index = _phase_record_index()
@@ -1076,6 +1085,7 @@ def phase_face_names(oid: str) -> frozenset[str]:
     one, so a warm process never loads the records index for them. These are
     the card's own faces: a predefined token's tree :func:`trees_for` adds
     beside a face's (:func:`_known_token_trees`) is none of them."""
+    oid = split_id(oid)[0]
     names = _known_face_names(oid)
     if names is None:
         names = _face_names(phase_records_for(oid))
@@ -1102,7 +1112,10 @@ def _known_face_names(oid: str) -> frozenset[str] | None:
 def has_phase_records(oid: str) -> bool:
     """Whether :func:`phase_records_for` has records for ``oid``, without decoding
     them: the gate a persisted per-card read keeps, so a process with no phase
-    data never stores its empty answers (``_analysis.card_reads``)."""
+    data never stores its empty answers (``_analysis.card_reads``). A card read on one
+    way to cast it is not stored: its trees are its own card's, settled."""
+    if split_id(oid)[1]:
+        return False
     names = _known_face_names(oid)
     if names is not None:
         return bool(names)
@@ -1191,6 +1204,14 @@ def trees_for(
     oid = card.get("oracle_id") or ""
     if not oid:
         return ()
+    own, way = split_id(oid)
+    if way:
+        # one way to cast the card: its own records, settled as each tree is built
+        # (:func:`face_tree`), beside its own trees and in no store
+        held = _TREES_MEMO.get(oid)
+        if held is None:
+            held = _TREES_MEMO[oid] = build_trees(oid, phase_records_for(own))
+        return held
     if text_only_fallback:
         # ADR-0025 folded objects ONLY (the fold path is the sole caller that
         # opts in): a phase-uncovered object gets full text-only trees. Its

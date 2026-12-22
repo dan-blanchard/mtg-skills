@@ -693,6 +693,12 @@ def link_parts(
     share = counter_input()["groups"][group]["stop_share_per_cast"]
     own_turn = share["own_turn"]
     chance, marks = _chance(link, curve, board)
+    # a card cast on one of its ways (``ways.card_ways``): that way's casts alone
+    casts: dict[int, float] = {}
+    for held in (curve.opp, curve.own):
+        for turn, share_then in held.items():
+            casts[int(turn)] = casts.get(int(turn), 0) + share_then
+    chance *= board.arrival.of_casts(casts)
 
     def terms(opp: float, own: float) -> tuple[float, float]:
         return (

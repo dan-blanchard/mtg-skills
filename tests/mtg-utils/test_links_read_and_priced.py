@@ -147,11 +147,11 @@ def test_firebending_is_a_learned_benefit_of_events():
     assert ac.card_class(_classed("Fire Sages")) == "covered"
 
 
-# invariant: only its example card changed
+# invariant: a bargain's cost and an earlier cast stay owed, before this slice and after
 @pytest.mark.parametrize(
     ("name", "why"),
     [
-        ("Burst Lightning", "the extra cost"),
+        ("Agatha's Champion", "the extra cost"),
         ("Elder Deep-Fiend", "the earlier cast"),
     ],
 )
@@ -180,10 +180,11 @@ def test_a_creature_put_into_play_is_owed_its_body_and_stands_in_no_group():
     assert "put into play" not in kinds
 
 
+# invariant: the meter prints what is owed apart, on a card still owed
 def test_the_meter_prints_owed_apart():
     pool = {}
     rows = {}
-    for name in ("Burst Lightning", "Celestial Regulator"):
+    for name in ("Agatha's Champion", "Celestial Regulator"):
         rows[name] = fm.card_row(test_card(name), im.BOARDS["limited"])
         pool[name] = cv.PoolCard(0.5, land=False)
     cen = cv.Census.of(rows, pool)

@@ -858,11 +858,20 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   (0.016% / 0.008%). (d) is closed (Hold for Ransom, `_card_ir/parked_sentences.py`). (e) Clive, Dion, Jill, Joshua and Terra's Sagas exile themselves
   on the last chapter and return, so the sacrifice of CR 715.4 never comes (0.028% / 0.029%).
 
-- **The optional costs of casting read HIGH** (the coordinator's ruling G442): kicker, bargain,
-  casualty, evoke, blitz and emerge are not charged as a loss though what they buy is counted (about
-  100 cards, 1.56% of limited's nonland play, 0.86% of Commander and Brawl's), and "sacrifice any
+- **The optional costs of casting read HIGH** (the coordinator's ruling G442): bargain,
+  casualty, evoke, blitz and emerge are not charged as a loss though what they buy is counted (kicker
+  with one payment and offspring are done: ADR-0070's amendment "a card cast for more is two ways"), and "sacrifice any
   number, draw that many" likewise (God-Eternal Bontu, Pitiless Carnage, Angelic Aberration). A slice
   of its own: the option of the better mode has to be priced with its cost, not the loss alone.
+
+- **Ways to cast: a card cast for more, the second part** (slice W-C; the first part, one optional
+  payment in mana, is built). Left: modes with their own cost (spree, tiered, escalate, entwine: 36
+  cards, 0.54% of play; `sweep_cast_turn`'s tier branch still asks base plus mode), overload, two
+  kickers (6, 0.05%; spree, overload, escalate and entwine cards carry no owed word for their own cost), a kicker in
+  {C} or {X} (Sowing Mycospawn, Voidpouncer, Depth Defiler, Thieving Skydiver: owed until the decks' colourless
+  sources are counted), repeated payments (multikicker, squad, replicate: read once), the limit on modes
+  under a kick (Inscription's kin, Depth Defiler), Monstrous War-Leech (phase types no condition). No
+  spree card has been worked by hand: do that first.
 
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,

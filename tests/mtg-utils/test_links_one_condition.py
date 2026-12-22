@@ -137,10 +137,9 @@ def test_a_conditional_sweep(board):
 def test_a_kicked_kill(board):
     """Tear Asunder: "Kicker {1}{B} … Exile target artifact or enchantment. If
     this spell was kicked, exile target nonland permanent instead." The
-    kicked exile (an additional cost, the controller's own) reads the one
-    value TIMES the level, no longer divided by it: 0.70 x 0.915 x 0.7891 =
-    0.5054 on limited (was 0.86 x 0.7891 = 0.6786)."""
-    hand = COND * board.kill_level * cast_by(2, board, "removal_spell")
+    kicked exile is read on the casts that pay the kicker, at no condition
+    value (a card cast for more is two ways; was 0.5054 on limited)."""
+    hand = {"limited": 0.2168, "brawl": 0.2130, "commander": 0.2649}[board.name]
     assert _theirs("Tear Asunder", board) == pytest.approx(hand, rel=WITHIN)
 
 

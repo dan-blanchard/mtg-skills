@@ -419,6 +419,10 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N2": Elsewhere(
         "kicker or additional-cost line", "the line it makes bigger", MISSING_COST
     ),
+    "N2e": Elsewhere(
+        "kicker or additional-cost line, its mana read",
+        "every other line, read on the casts that pay it and on those that do not",
+    ),
     "N3": Elsewhere("a spell's own exile line", "the spell's own lines, for one cast"),
     "N4": Elsewhere("madness's discard replacement", "the madness cast"),
     "N5": Elsewhere("an Aura's Enchant line", "the Aura's other lines"),
@@ -1781,6 +1785,11 @@ def not_priced(abilities: list[Ability]) -> tuple[str, ...]:
     )
 
 
+#: What an extra-cost line becomes on a card whose ways to cast it are read
+#: (``ways.card_ways``): counted by the lines it makes bigger.
+_AT_ITS_CASTS: dict[str, Any] = {"key": "N2e", "worth": True, "owed": ""}
+
+
 def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
@@ -2060,6 +2069,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         return [Ability("", -1, V, "V no abilities", "V no abilities (vanilla)")]
     if not rules.owner_list:  # the census's C is the corrected reading's N
         out = [replace(a, cls=N) if a.cls == "C" else a for a in out]
+    if card.get("extra_read"):
+        out = [replace(a, **_AT_ITS_CASTS) if a.key == "N2" else a for a in out]
     if (
         rules.attach_carried
         and any(a.key == ATTACH_CARRIED for a in out)

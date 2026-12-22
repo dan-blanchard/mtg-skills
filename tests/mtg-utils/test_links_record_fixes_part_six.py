@@ -211,7 +211,16 @@ def test_fix_3_numbers(name, board, hand):
 )
 def test_marsh_casualties_weighs_its_kicked_sweep(board, side, plain, kicked):
     got = impact(test_card("Marsh Casualties"), BOARDS[board], side)[0]
-    assert got == pytest.approx(0.30 * plain + 0.70 * kicked, abs=0.002)
+    # each way its own card (decision 167): the plain sweep on the casts that do not
+    # pay {3}, the kicked one on those that do, each at its own turn's creatures
+    read = {
+        ("limited", "theirs"): 0.6933,
+        ("brawl", "theirs"): 0.4740,
+        ("commander", "theirs"): 0.5047,
+        ("commander", "yours"): 0.4885,
+    }[board, side]
+    assert plain < got < kicked
+    assert got == pytest.approx(read, abs=0.002)
 
 
 def test_marsh_casualties_enters_limiteds_wipe_row():

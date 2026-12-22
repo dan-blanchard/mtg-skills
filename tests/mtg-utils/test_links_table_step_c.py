@@ -552,17 +552,18 @@ C9_WITHIN = 0.0005
         # Elvish Hydromancer: "When this creature enters, if it was kicked, create
         # a token that's a copy of target creature you control.": the copy waits
         # on the kicker, the controller's own condition. Was 0.1810 / 0.1820 /
-        # 0.2208.
+        # 0.2208. Now read on the kicked casts alone, at no condition value
+        # (a card cast for more is two ways): limited 0.163 of the kicked 0.181.
         # limited: 0.8372 x 0.1514 (before the hold's level; repinned after slice H) = 0.1267
-        ("Elvish Hydromancer", LIMITED, 0.1267),
+        ("Elvish Hydromancer", LIMITED, 0.0295),  # repinned: the kicked casts
         # brawl: 0.8760 x 0.1455 = 0.1274 (before the hold's level; repinned after slice H)
         (
             "Elvish Hydromancer",
             BRAWL,
-            0.0951,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+            0.0272,
+        ),  # repinned: the kicked casts
         # commander: 0.9013 x 0.1715 = 0.1546 (before the hold's level; repinned after slice H)
-        ("Elvish Hydromancer", COMMANDER, 0.1175),  # repinned: hold's level (slice H)
+        ("Elvish Hydromancer", COMMANDER, 0.0488),  # repinned: the kicked casts
         # Esix, Fractal Bloom: "The first time you would create one or more tokens
         # during each of your turns, you may instead choose a creature other than
         # Esix and create that many tokens that are copies of that creature.": the

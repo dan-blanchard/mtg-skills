@@ -780,8 +780,9 @@ def link_save(link: ProtectionLink, card: dict, board: Board) -> Save:
         marks.append(POOLED)
     worth, ratio = _worth(card, board)
     measured = _measured(board)
-    if not measured:
-        kept, kills, life, damage = (e * ratio for e in (kept, kills, life, damage))
+    # 1 on limited for a card cast once, one way: a second cast and each way to cast
+    # have casts of their own
+    kept, kills, life, damage = (e * ratio for e in (kept, kills, life, damage))
     here = MEASURED if measured else CARRIED
     inputs = [
         (PER_CAST, here),

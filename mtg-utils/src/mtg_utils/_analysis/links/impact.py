@@ -649,6 +649,13 @@ class Arrival:
             if turn >= 1 and share > 0 and turn < len(reaches) and reaches[turn] > 0
         )
 
+    def of_casts(self, by_turn: Mapping[int, float]) -> float:
+        """Of a card's casts by own turn counted elsewhere than in :meth:`turns` (a
+        counterspell's own curve), the share this arrival reads: all of them, but on
+        one way to cast it (``ways.AsCast``)."""
+        del by_turn
+        return 1.0
+
     def sweep_turn(self, first: float, delay: float) -> float:
         """The turn a timed sweep that can first be cast on ``first`` is
         cast: on curve, the measured delay later (rule C); with a table,
@@ -4645,9 +4652,12 @@ def bodies(card: dict, board: Board) -> float:
     (:func:`use_value`). The token count's own rule stays: the best of the
     card's links, never a sum over its abilities. ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
-    from mtg_utils._analysis.links.ways import as_cast
+    from mtg_utils._analysis.links.ways import card_ways
 
-    board = as_cast(card, board)
+    ways = card_ways(card, board)
+    if len(ways) > 1:  # the ways to cast it share out one cast: they add
+        return sum(bodies(way, read_on) for way, read_on in ways)
+    board = ways[0][1]
     links = arms_held(list(card_body_links(card)), body_arms_read(card))
     if not links:
         return 0.0
@@ -5559,9 +5569,16 @@ def impact(
     share (:func:`side_share`); on the ``"any"`` side a link each player
     decides for their own permanents is read on each share
     (:func:`_each_share`)."""
-    from mtg_utils._analysis.links.ways import as_cast
+    from mtg_utils._analysis.links.ways import card_ways
 
-    board = as_cast(card, board)
+    ways = card_ways(card, board)
+    if len(ways) > 1:  # the ways to cast it share out one cast: they add
+        reads = [
+            impact(way, read_on, side, dies=dies, blinks=blinks, accepts=accepts)
+            for way, read_on in ways
+        ]
+        return sum(got for got, _ in reads), max(reads, key=lambda r: r[0])[1]
+    board = ways[0][1]
     share = side_share(side)
     links = counted_links(card, dies=dies, blinks=blinks, accepts=accepts, share=share)
     if side == "any":

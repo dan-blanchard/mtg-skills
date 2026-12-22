@@ -186,6 +186,9 @@ Shared machinery (each the ONE place):
 - The ways to cast: `links/ways.py` (`as_cast(card, board)`: the board with the arrival of a card cast for less, `AsCast`;
   `link_cut`, `card_cuts`, `count_spread`, `printed_mana`), its counted inputs `links/ways_inputs.py` (`table`), data
   `data/ways_to_cast.json`; tests `tests/mtg-utils/test_links_ways.py`, `tests/mtg-utils/test_links_ways_inputs.py`.
+  A card cast for more: `ways.card_ways(card, board)` (each way as a card and its board), `extra_cost`, `paid_shares`; its record on a way
+  `_card_ir/paid_costs.py` (`settled`, `way_id`), built by `trees.trees_for`; summed by `families.rows_by_way`, `figures_by_way`; tests
+  `tests/mtg-utils/test_links_ways_paid.py`.
 - The quick pass's counters (Q5a): `links/counter_impact.py` `plain_parts`, `arm_shares` (rows Q5.1, Q5.2 of
   `data/quick_pass.json`); `link_inferred` and `families._counter_value` (a quick reading's sized inferred
   part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.
