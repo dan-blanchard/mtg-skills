@@ -2,6 +2,7 @@
  "what": "the share of casts of a card that returns a card of this kind from your graveyard to your hand on which the graveyard held one",
  "written_by": "impact/returns-at-the-cast/make_data.py",
  "source_sha256": "fd0d82adbea4464f6f7c6be9f8487dca6bc68dd1e14c5a19c604e5419e6f8692",
+ "count_sha256": "997d9296cb598d85185e7994296b16e45b77319510f54bc662dd886e9bf22543",
  "kinds": {
   "creature": {
    "share": 0.926,
@@ -14,6 +15,36 @@
    "casts": 2454,
    "source": "drafts/check-returns.md:19",
    "status": "counted on limited; carried on Brawl and Commander"
+  },
+  "permanent": {
+   "share": 0.926,
+   "source": "impact/returns-at-the-cast/count.txt:35",
+   "status": "stated: such a card is there whenever a creature card is; permanent counted 0.886 at the turn's start, 116,485 casts; counted on limited; carried on Brawl and Commander"
+  },
+  "creature+land": {
+   "share": 0.926,
+   "source": "drafts/check-returns.md:15",
+   "status": "stated: such a card is there whenever a creature card is; permanent counted 0.886 at the turn's start, 116,485 casts; counted on limited; carried on Brawl and Commander"
+  },
+  "all": {
+   "share": 0.965,
+   "source": "drafts/check-returns.md:19",
+   "status": "stated: the larger of the kinds it contains; Auroral Procession .967, 2,390 casts; counted on limited; carried on Brawl and Commander"
+  },
+  "noncreature": {
+   "share": 0.965,
+   "source": "drafts/check-returns.md:19",
+   "status": "stated: it contains the instants and sorceries; counted on limited; carried on Brawl and Commander"
+  },
+  "creaturex2": {
+   "share": 0.849,
+   "source": "impact/returns-at-the-cast/count.txt:27",
+   "status": "stated: the mean of 0.947 (one or more) and 0.751 (both), 51,030 casts, the turn's start, so a little LOW; counted on limited; carried on Brawl and Commander"
+  },
+  "permanentx2": {
+   "share": 0.849,
+   "source": "impact/returns-at-the-cast/count.txt:27",
+   "status": "stated: the mean of 0.947 (one or more) and 0.751 (both), 51,030 casts, the turn's start, so a little LOW; counted on limited; carried on Brawl and Commander"
   }
  }
 }

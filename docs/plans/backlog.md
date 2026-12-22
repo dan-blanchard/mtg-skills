@@ -7952,9 +7952,29 @@ from Open)**
   return made at the cast reads the plain card's casts times the share at the cast, HIGH by 11 to 13% (such cards
   are cast less often than a plain card of their cost): count their own cast rate. The other returns (two cards, X or all,
   a permanent, any card, a land, a later use) still read the share of all turns (LOW: players wait).
-- **A walker's ultimate that is a timed sweep** (removal leftovers, 2026-12-22): it now waits its turns of plus and
-  asks the walker to be out, but is held by the delay measured on sweep spells in hand (HIGH: a walker on the board
-  may die while its player waits, beyond its own stay).
+- **A walker's ultimate that is a timed sweep** (removal leftovers, 2026-12-22): its uses are the walkers' own; its
+  board is still read 1.233 times fuller, as a sweep held in hand (HIGH).
+- **A walker's sweeping ultimate reads the held sweep's timing** (1.233, measured on sweeps held in hand): a figure
+  outside its kind; mend for Elspeth Tirel and Chandra, Bold Pyromancer in one slice (Elspeth .196 without it).
+- Vraska, Betrayal's Sting's -2 (Minimus Containment's sentence) is outside the removal row. The artifact The Measure
+  of a Man exiles is counted for good (HIGH). A transformation its player pays for is not read as timed (Voldaren
+  Pariah .165, .236 if timed: LOW).
+- A return whose own line mills first reads as always there; the right reading is the share s of the turn before
+  joined with the milled takes' chance, `1 - (1 - s) * (1 - having.tail(fed, take_share, 1))`: Pothole Mole .69 / .54,
+  Witherbloom Command .64 / .50, Grapple with the Past about .74 / .58.
+- HIGH: Blot Out the Sky's sweep asks X of 6 or more and is read as unconditional.
+- Hamza, Guardian of Arashin (the ninth stack's reader, F5): `ways.count_spread` reads the creatures with a +1/+1
+  counter at the END of the cast turn where affinity reads the turn before (mean .46 against .37 on turn 5; HIGH by
+  about a tenth of a mana). The turn every count is read at is one question.
+- `having.spread` and `having.levels` do one job (Brawl and Commander differ by at most .004); so does
+  `having.lands_out` beside `or_more` of the turn counts' lands.
+- The token count's faults main already has: Georgiou, Terran Emperor 52.0; Resplendent Angel 35.2; Killer Service
+  30.2.
+- Intrude on the Mind's Thopter reads one counter where about three are left. Domesticated Hydra's trample while
+  monstrous and Vronos's keywords are unread.
+- Night Nurse, Healer of Heroes: a `dropped_conditions` row to put "put there this turn" back (its line is opened).
+- Returns at the cast: a by-turn row on the board's own cast turns; a cap by the graveyard's own count; Rise from
+  the Wreck (2.79 cards: a Mount and a Vehicle card always there); Memorial to Folly (the player picks the turn).
 - Still open of the batch (work order `again-2`, section 3): a land put when the top card is one (no unit
   carries lands put by a repeating, conditional trigger, and no file holds the library's land share);
   Fleshwheeler, Sunmare, Elspeth, Jolted Awake (no hand figure; no library supply; a bound by energy);

@@ -9,23 +9,24 @@ Seven readings a review found wrong and left for one scored slice, each by the t
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
-1. HIGH: the returned creature's enters ability, and that it returns untapped and free, are not charged; an exile until its card leaves is one whole removal though the card may leave.
-2. LOW: a return whose own ability mills first (Grapple with the Past) reads the graveyard of the turn before; so does every return the share at the cast does not cover, which reads no player waiting.
+1. HIGH: the returned creature's enters ability, and that it returns untapped and free, are not charged; an exile until its card leaves is one whole removal though the card may leave. The artifact The Measure of a Man exiles is counted for good.
+2. HIGH by 1 to 14%: a return whose own ability mills first (Grapple with the Past) is read as always there, as before this slice (it reads no graveyard count). A Saga that leaves before its last chapter never returns the creature.
 3. HIGH: a bound on mana value, a subtype beside the card type, an instant alone; a kind the file does not count (an artifact card) is still read as always there.
 4. Nothing: a back that is no creature, craft, a modal card: as before.
+5. Brawl and Commander read limited's share at the cast, CARRIED: HIGH by 6 to 17% where their casts come earlier.
+6. HIGH: a repeating return (nothing takes the returned card out: five upkeeps read 4.27 creature cards of the 2.96 there); modal and conditional returns, by 13 to 17%; a rebound's second cast.
+7. A targeted spell's share at its cast is 1; what it loses is the wait, unread.
+8. A sweep of noncreature nonland permanents (Filter Out, Blot Out the Sky) is read on Brawl and Commander by the quick-pass row Q5.5, off the board's own count; its creature number is 0.
+9. A return's found share scales the cards gained, never the discard beside them (Macabre Waltz .705 / .552).
 
-The census over the played pool, base `4eb58b30b` against the built tree (limited / Brawl / Commander):
-card draw 158 / 158 / 158 cards; removal 39 / 41 / 42; second cast 6 / 6 / 6; locks 1 / 1 / 1 (Imprisoned
+The census over the played pool, base `61b7e8c76` against the built tree (limited / Brawl / Commander):
+card draw 160 / 160 / 160 cards; removal 34 / 37 / 37; second cast 6 / 6 / 6; locks 1 / 1 / 1 (Imprisoned
 in the Moon, now the removal number's). The census reads two-faced cards a face at a time already, so reading 3's
 third bullet shows in `impact.impact` alone: 20 of 561 two-faced cards of the pool move on limited or Brawl (18
 down, Voldaren Pariah .997 to .165; The Legend of Yangchen .611 to .868 and Ill-Tempered Loner up, the back face's
 own removal now added to the front's on the turns it is up: .611 front and .258 back).
 
-**A walker's ultimate in a timed sweep** (found by the repins: Elspeth Tirel's -5 became timed by the second
-reading, and the timed path read no wait). It is first payable the turns of plus after the cast
-(`cast_turn.sweep_cast_turn`), and counts only where the walker is still out by then. Six planeswalkers move
-(Elspeth Tirel 1.49 to 1.02, Chandra, Bold Pyromancer 1.61 to 1.09): their player is taken to hold the ultimate as a
-sweep spell is held, stated and HIGH.
+**A walker's ultimate in a timed sweep.** A walker's sweeping ultimate comes on the turn, and as often, as the walkers' slice reads it (`use_turns`: the turns of plus, the walker still out, the counted share that uses it). A sweep of nonland permanents now reads the opponents' board of that turn times the timing of a sweep (`Board.timed_sweep`), as Chandra, Bold Pyromancer's did: Elspeth Tirel .133 to .242 (Brawl .067 to .111, Commander .338 to .591), the only walker that moves. HIGH by that timing (1.233), which was measured on sweeps held in hand: .196 on limited without it.
 
 Added by the finishing build (each known answer met on limited and Brawl by the code):
 a creature handed back as the exiler leaves is an exile until it leaves (Fear of

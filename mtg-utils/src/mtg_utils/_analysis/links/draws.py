@@ -714,15 +714,11 @@ class DrawLink:
     #: Whose graveyard such a cast may take its card from, by the typed filter:
     #: ``yours``, ``theirs``, or ``every`` ("from a graveyard"); ``""`` elsewhere.
     grave: str = ""
-    #: Which cards of it the card is one of, as ``data/graveyard_counts.json`` counts a
-    #: graveyard (``creature``, ``permanent``, ``noncreature``, ``all``): ``spells``
-    #: (instants and sorceries) for any other filter and for a cast from one.
-    grave_kind: str = "spells"
-    #: The kind of card a return from your graveyard to your hand takes, by the kinds
-    #: ``data/graveyard_counts.json`` counts (``creature``, ``spells``, ``land``,
-    #: ``permanent``, ``all``; two joined by ``+``); ``""`` for a kind it does not
-    #: count, for the card itself and for every other route.
-    found: str = ""
+    #: Which cards of a graveyard the card is one of, as ``data/graveyard_counts.json``
+    #: counts it (``creature``, ``spells``, ``land``, ``permanent``, ``noncreature``,
+    #: ``all``; two joined by ``+``): for a return to your hand and for a cast or play
+    #: from a graveyard; ``""`` elsewhere and for a kind it does not count.
+    grave_kind: str = ""
     #: ``play`` (a land or a spell) or ``cast`` (a spell only, no land).
     play_mode: str = ""
     #: Whether a play is limited to cards a filter names (Mystic Forge's
@@ -2752,12 +2748,43 @@ _FOUND: dict[frozenset[str], str] = {
 }
 
 
-def _found_kind(target: object) -> str:
-    """The kind of card a return from your graveyard takes (:attr:`DrawLink.found`)."""
+def _grave_kind(target: object) -> str:
+    """The card kind of a graveyard ``target`` names (:attr:`DrawLink.grave_kind`)."""
     arms = list_field(target, "filters") if tag_of(target) == "Or" else [target]
-    words = [w for arm in arms for w in list_field(arm, "type_filters")]
-    core = frozenset(w for w in words if isinstance(w, str))
+    core = frozenset(
+        word
+        for arm in arms
+        for word in list_field(arm, "type_filters")
+        if isinstance(word, str)
+    )
+    non = {w for arm in arms for w in filter_non_types(arm)}
+    # "noncreature, nonland card": a lone "nonland" keeps the wider kind
+    if core == {"Card"} and {"Creature", "Land"} <= non:
+        return "noncreature"
     return _FOUND.get(core, "")
+
+
+def _mills_first(read: _Read, at: int) -> bool:
+    """Whether an earlier step of the ability is a mill of a fixed number that your
+    library takes part in, a target player's you may choose among them ("mill three
+    cards, then return a land card from your graveyard to your hand": Pothole Mole).
+    Such a return reads the graveyard after its own mill, which neither share of it
+    does: it carries no kind, so it is read as always there (HIGH; the right reading is
+    a slice of its own)."""
+    return any(
+        tag_of(step.node) == "Mill"
+        and step.body == read.steps[at].body
+        and count_amount(getattr(step.node, "count", None))[1] == "fixed"
+        and _whose(
+            read.tree,
+            read.unit,
+            read.root,
+            step.node,
+            getattr(step.node, "target", None),
+        )
+        in YOURS
+        for step in read.steps[:at]
+    )
 
 
 def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
@@ -2789,8 +2816,10 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = "Graveyard"
-    if whose == "yours":
-        facts["found"] = _found_kind(chose)
+    if whose == "yours" and not _mills_first(read, at):
+        facts["grave_kind"] = _grave_kind(chose)
+    if "ZoneChangedThisTurn" in filter_predicates(chose):
+        facts["unpriced"] = (PUT_THIS_TURN,)
     return DrawLink(
         whose=whose,
         amount=amount,
@@ -2887,6 +2916,11 @@ def _conjured(node: object) -> tuple[int | None, str, str]:
 #: gained are no gain of yours the parse can size; the link is kept out of the
 #: gaining label (:func:`labels.gains_cards`) with this word.
 SEEKS_AS_MANY = "a seek of as many cards as the same instruction discards"
+#: "Return ... card in your graveyard that was put there from the battlefield this
+#: turn": the graveyard's count is not its supply, so it has no number.
+PUT_THIS_TURN = (
+    "unsized: a card put there this turn: the graveyard's count is not its supply"
+)
 
 
 def _seeks_what_was_discarded(read: _Read, at: int) -> bool:
@@ -3019,8 +3053,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
-    if zone == "Graveyard" and whose == "yours" and mill is None:
-        facts["found"] = _found_kind(target)
+    if zone == "Graveyard" and whose == "yours" and not _mills_first(read, at):
+        facts["grave_kind"] = _grave_kind(target)
+    if "ZoneChangedThisTurn" in filter_predicates(target):
+        facts["unpriced"] = (PUT_THIS_TURN,)
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
         facts["takes"] = take_arms(getattr(target, "filter", None))
@@ -3290,33 +3326,13 @@ def _bound(filt: object) -> int | None:
 
 #: What a card set aside from a graveyard is, by the types its filter asks for, as
 #: ``data/graveyard_counts.json`` counts a graveyard.
-_STOCKS = {
-    ("Card",): "all",
-    ("Creature",): "creature",
-    ("Permanent",): "permanent",
-    ("Card", "Creature", "Land"): "noncreature",
-}
-
-
-def _stock_of(filt: object) -> str:
-    """The counted kind of graveyard card ``filt`` admits (:data:`_STOCKS`), its
-    "noncreature" and "nonland" beside its types; ``spells`` for any other filter (a
-    floor for "Equipment, instant, or sorcery": Thor, God of Thunder)."""
-    entries = list_field(filt, "type_filters")
-    non = filter_non_types(filt)
-    names = [one for one in entries if isinstance(one, str)]
-    if len(names) + len(non) != len(entries) or (non and names != ["Card"]):
-        return "spells"
-    return _STOCKS.get((*names, *sorted(non)), "spells")
-
-
 def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
     """Where a permission's card came from when the instruction right before it took it
     from nowhere a library's exile does: one card exiled from your graveyard
     ("exile target noncreature, nonland card from your graveyard. Until the end of your
     next turn, you may cast that card": Practiced Scrollsmith) or the cards just milled
     ("mill a card. You may play that card this turn": Tablet of Discovery; CR 701.17c),
-    as its zone, how many, whose graveyard and which of its cards (:func:`_stock_of`);
+    as its zone, how many, whose graveyard and which of its cards (:func:`_grave_kind`);
     ``None`` for any other card, an opponent's and a permanent's among them."""
     node = read.steps[at].node
     before = read.steps[at - 1] if at else None
@@ -3337,7 +3353,7 @@ def _just_set_aside(read: _Read, at: int) -> tuple[str, int, str, str] | None:
         and _zone_of(target) == "Graveyard"
         and _graveyard_of(target) == "yours"
     ):
-        return ("Graveyard", 1, "yours", _stock_of(target))
+        return ("Graveyard", 1, "yours", _grave_kind(target) or "spells")
     return None
 
 
@@ -3483,7 +3499,11 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         else _graveyard_of(target)
         if zone == "Graveyard"
         else "",
-        grave_kind=aside[3] if aside is not None else "spells",
+        grave_kind=aside[3]
+        if aside is not None
+        else "spells"
+        if zone == "Graveyard"
+        else "",
         play_mode=mode,
         source=source,
         narrowed=narrowed,
@@ -4024,6 +4044,8 @@ def _tree_links(tree: ConceptTree) -> tuple[DrawLink, ...]:
                 words.append(legacy.A_CONDITION)
             if SEEKS_AS_MANY in link.unpriced:
                 words.append(SEEKS_AS_MANY)
+            if PUT_THIS_TURN in link.unpriced:
+                words.append(PUT_THIS_TURN)
             # the records its facts were read at: its unit's, at its verb
             words += _number_words(link, tuple(d for d in seen if d.verb == link.verb))
             if waits:

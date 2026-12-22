@@ -177,9 +177,8 @@ def test_an_optional_return_reads_as_unconditional(board):
     """Eternal Witness: "When this creature enters, you may return target card
     from your graveyard to your hand." The controller's "you may" is no
     condition: one card at the delivered share (no longer 0.90):
-    0.95 x 0.8372 = 0.7954 on limited, times the share of turns the graveyard
-    holds a card (removal leftovers, reading 6): 0.5796 there."""
-    held = {"limited": 0.5796, "brawl": 0.4970, "commander": 0.5654}[board.name]
-    hand = DELIVERED * cast_by(3, board, "creature") * held
+    0.95 x 0.8372 = 0.7954 on limited, times the share of casts whose graveyard
+    held a card of any kind, 0.965 (a return made at the cast): 0.768 there."""
+    hand = DELIVERED * cast_by(3, board, "creature") * 0.965
     got = cards_gained(test_card("Eternal Witness"), board)
     assert got == pytest.approx(hand, rel=WITHIN)

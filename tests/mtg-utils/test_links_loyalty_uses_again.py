@@ -7,7 +7,7 @@ import pytest
 
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.deaths import card_death_links
-from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.draw_impact import card_use_turns, cards_gained
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.supplies import LoyaltyCost
 from mtg_utils.testkit import test_card
@@ -71,9 +71,15 @@ def test_a_minus_of_x_is_paid_once():
 
 def test_a_minus_saved_for_that_is_no_ultimate_is_used_once():
     # Tamiyo, Seasoned Scholar: -3 on 2 printed, the -7 costlier: once when she has
-    # plussed, not the share that use an ultimate (0.705 read so)
+    # plussed, not the share that use an ultimate. The uses say so: the card's
+    # figure alone reads the same either way since its -3, a return of an instant
+    # or sorcery card, reads the share that was there
     card = test_card("Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar")
-    assert cards_gained(card, im.LIMITED) == pytest.approx(0.735, abs=0.005)
+    (link,) = [k for k in card_draw_links(card) if k.loyalty == -3]
+    assert (link.loyalty.ultimate, link.loyalty_wait) == (False, 1)
+    uses = sum(u for _t, u in card_use_turns(link, card, im.LIMITED))
+    assert uses == pytest.approx(0.773, abs=0.005)  # 0.182 at the ultimates' share
+    assert cards_gained(card, im.LIMITED) == pytest.approx(0.705, abs=0.005)
 
 
 def test_a_use_on_the_boards_last_turn_has_no_later_one():

@@ -144,11 +144,10 @@ def test_a_minus_loyalty_ability_is_not_used_each_turn():
     assert (sweep.loyalty, sweep.loyalty_wait) == (-5, 1)
     used = uses(sweep, 5, COMMANDER, stays="planeswalker")
     assert used == pytest.approx(0.1780, abs=0.002)  # 0.978 x 0.774 x 0.2351
-    # its sweep of nonland permanents is timed (removal leftovers, reading 3):
-    # used once, from the turn the plus has paid for it, when its player picks
+    # the turn an X or a count would be read at; the uses above are the walker's own
+    # (``use_turns``)
     turn, _why = sweep_cast_turn(tirel, sweep, COMMANDER)
     assert turn == COMMANDER.arrival.sweep_turn(6, COMMANDER.timed_sweep_delay)
-    assert 0 < uses(sweep, 5, COMMANDER) < cast_by(6, COMMANDER)
     assert _theirs("Elspeth Tirel") < _theirs("Wrath of God")
 
 

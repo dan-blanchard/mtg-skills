@@ -826,7 +826,7 @@ class DeathLink:
     to: str = "graveyard"
     #: Whether the permanent comes back: ``blink`` (the same ability returns
     #: it), ``until_leaves`` (the card returns what it exiled — Oblivion Ring),
-    #: or ``""``.
+    #: ``chapters`` (a later chapter of the Saga returns it), or ``""``.
     back: str = ""
     #: When a permanent the link exiles comes back (``reads.return_timing``):
     #: ``now`` (the same resolution — Cloudshift), ``<whose>:<step>`` at the
@@ -4755,7 +4755,8 @@ def _static_links(
 def _retypes_its_host(tree: ConceptTree, sdef: object, affected: object) -> bool:
     """Whether a static of an Aura that may enchant a creature sets the card types of
     what it is on to others than creature, with no condition ("Enchanted permanent is
-    a colorless land ... and loses all other card types" — Imprisoned in the Moon)."""
+    a colorless land ... and loses all other card types" — Imprisoned in the Moon), not
+    to a Vehicle, which crewing makes a creature again (CR 702.122a)."""
     enchant = tree.card_enchant_filter
     return (
         "Aura" in tree.card_subtypes
@@ -4769,6 +4770,10 @@ def _retypes_its_host(tree: ConceptTree, sdef: object, affected: object) -> bool
         and any(
             tag_of(mod) == "SetCardTypes"
             and "Creature" not in list_field(mod, "core_types")
+            for mod in list_field(sdef, "modifications")
+        )
+        and not any(
+            tag_of(mod) == "AddSubtype" and getattr(mod, "subtype", None) == "Vehicle"
             for mod in list_field(sdef, "modifications")
         )
     )

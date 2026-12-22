@@ -1769,15 +1769,16 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
         # The Last Ronin: "II — Mill four cards. When you do, return target
         # creature card from your graveyard to your hand." 0.2894 / 0.70 =
         # 0.4134
-        ("The Last Ronin", LIMITED, 0.3274),  # repinned: the graveyard's share (G594)
+        # (its own line mills first: read as always there, all three boards)
+        ("The Last Ronin", LIMITED, 0.4134),
         # brawl: 0.3798 / 0.70 = 0.5426 (before the hold's level; repinned after slice H)
         (
             "The Last Ronin",
             BRAWL,
-            0.2549,
-        ),  # repinned: the graveyard's share (G594)
+            0.3491,
+        ),
         # commander: 0.4578 / 0.70 = 0.6540 (before the hold's level; repinned after slice H)
-        ("The Last Ronin", COMMANDER, 0.3661),  # repinned: the graveyard's share (G594)
+        ("The Last Ronin", COMMANDER, 0.4801),
         # Glissa's Retriever: "Corrupted — When this creature dies, exile it.
         # When you do, return up to X target cards from your graveyard to your
         # hand, where X is the number of opponents who have three or more

@@ -1,5 +1,5 @@
 {
- "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3",
+ "written_by": "by hand with reworded_clauses.reading; slices forge-misreads, misreads-3, removal-leftovers",
  "phase": "v0.133.0",
  "rows": [
   {
@@ -79,6 +79,13 @@
    "stands": [
     "*"
    ]
+  },
+  {
+   "card": "Night Nurse, Healer of Heroes",
+   "field": "triggers",
+   "said": "When ~ enters, choose target permanent card in your graveyard that was put there from anywhere this turn. Return it to your hand.",
+   "read": "2233900e43bb2a37325f53a05ea69299be90e59dcf0451633dd48526f7829388",
+   "word": "a card put there this turn: the graveyard's count is not its supply"
   }
  ]
 }

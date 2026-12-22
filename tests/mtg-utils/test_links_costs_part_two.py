@@ -204,8 +204,8 @@ def _value(name: str, value: str, board: str) -> float:
         (
             "Eden, Seat of the Sanctum",
             "gained",
-            (0.437, 0.408, 0.5187),
-        ),  # repinned: the graveyard's share (G594)
+            (0.6353, 0.6843, 0.7920),
+        ),  # its own line mills first: read as always there
         # Servant of the Stinger: "Whenever this creature deals combat damage to a
         # player, if you've committed a crime this turn, you may sacrifice this
         # creature. If you do, search your library for a card ..." keeps its

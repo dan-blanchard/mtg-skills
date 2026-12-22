@@ -4487,23 +4487,17 @@ def uses_by_turn(
         # the turn it can first be (``cast_turn.sweep_cast_turn`` reads that
         # turn off the card's costs), in the games that reach that turn, the
         # turn read as it falls, not rounded (the fourth review)
-        # a walker's ultimate is first payable the turns of plus later, and
-        # only if the walker is still out by then (``use_turns``)
-        wait = link.loyalty_wait
-        if wait is None:
-            return (0.0, ())
         turn = (
-            board.arrival.sweep_turn(start + wait, board.timed_sweep_delay)
+            board.arrival.sweep_turn(start, board.timed_sweep_delay)
             if cast_turn is None
             else cast_turn
         )
-        held = _still_out(board, stays, wait) if wait else 1.0
         shift = link.cast_shift
         if board.arrival.rows and shift:
             # the row of the card's own cost (a suspend cost's), the cast
             # ``shift`` own turns after each turn it is paid on
             profile = tuple(
-                (t + shift, held * share * board.reaches[t + shift])
+                (t + shift, share * board.reaches[t + shift])
                 for t, share in board.arrival.turns(
                     turn, board.reaches, arrival_class(stays)
                 )
@@ -4516,13 +4510,13 @@ def uses_by_turn(
             # (E29), each cast turn with the board it finds (``per_use``),
             # in place of rule C's delay
             profile = tuple(
-                (t, held * share * board.reaches[t])
+                (t, share * board.reaches[t])
                 for t, share in board.arrival.turns(
                     turn, board.reaches, arrival_class(stays)
                 )
             )
             return _swept(profile, link, board)
-        reached = held * reach_at(turn, board)
+        reached = reach_at(turn, board)
         if reached <= 0:
             return (0.0, ())
         return _swept(((turn, reached),), link, board)
@@ -4659,9 +4653,13 @@ def _sweeps_creatures(link: DeathLink) -> bool:
     """Whether a sweep takes creatures as a sweep of creatures does: it names them,
     or every nonland permanent (Cyclonic Rift overloaded, River's Rebuke: its player
     waits for the opponents' creatures as with Evacuation). "Destroy all permanents"
-    takes your lands too, and is timed by other things (Eye of Singularity)."""
+    takes your lands too, and is timed by other things (Eye of Singularity); a sweep of
+    noncreature permanents, or of what entered this turn, waits for no full board."""
     return "Creature" in link.types or (
-        "Permanent" in link.types and "Non:Land" in link.narrowed
+        link.creature
+        and "Permanent" in link.types
+        and "Non:Land" in link.narrowed
+        and "EnteredThisTurn" not in link.narrowed
     )
 
 

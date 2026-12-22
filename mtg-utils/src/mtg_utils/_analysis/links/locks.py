@@ -447,7 +447,7 @@ def _kept_links(tree: ConceptTree) -> list[LockLink]:
 def _tree_links(tree: ConceptTree) -> tuple[LockLink, ...]:
     links: list[LockLink] = []
     boosts = _boosts_bearer(tree)
-    # the removal number's event: a leave link of the host's the static itself GRANTS
+    # the removal number's event: a retyping Aura's own link
     ends = any(link.on_host and link.route == RETYPE for link in leave_links(tree))
     opponent_ends = _opponent_ends_it(tree)
     leaves = _leaves(tree)

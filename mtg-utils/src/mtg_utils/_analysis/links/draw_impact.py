@@ -70,6 +70,7 @@ from mtg_utils._analysis.links.draws import (
     DIGITAL_TO_HAND,
     LANDS_LOOKED,
     LOOK_VERBS,
+    PUT_THIS_TURN,
     TAKES_KINDS,
     TAKES_POWER,
     TAKES_TYPES,
@@ -488,9 +489,12 @@ def take_share(link: DrawLink) -> float | None:
 
 
 def milled_word(link: DrawLink) -> str:
-    """Why a take from the milled cards or the cards looked at has no number
-    (:data:`MILLED_X`, :data:`MILLED_KIND`, :data:`LOOKED_KIND`, :data:`LOOKED_X`),
-    ``""`` where it has one or is no such take."""
+    """Why a take from the milled cards or the cards looked at has no number, or a
+    return of a card put there this turn (:data:`MILLED_X`, :data:`MILLED_KIND`,
+    :data:`LOOKED_KIND`, :data:`LOOKED_X`, :data:`PUT_THIS_TURN`), ``""`` where it has
+    one or is no such link."""
+    if PUT_THIS_TURN in link.unpriced:
+        return PUT_THIS_TURN
     if link.milled is None:
         return MILLED_X
     if link.milled:
@@ -933,29 +937,40 @@ def _over_a_game(
     total = Cards()
     for turn, count in _use_profile(link, card, board, note=note):
         got = link_cards(link, turn, deck=deck, note=note)
-        total += got.times(count * _found(link, board, turn, note=note))
+        found = _found(link, board, turn, note=note)
+        if link.route == "to_hand" and link.grave_kind:
+            # a return: what the same use discards is given up whatever was there
+            total += got._replace(gained=got.gained * found).times(count)
+        else:
+            total += got.times(count * found)
     return total.times(_delivered(link, board, note=note))
 
 
 def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> float:
     """The chance a use on own turn ``turn`` finds its card: for a cast from a
     graveyard, that the turn before left one there. For a return from your graveyard to
-    your hand made as the card is cast (a spell's, or its own enters), of one card of a
-    kind ``data/returns_at_the_cast.json`` holds, the counted share of such casts that
-    had one (players wait for it: the owner's ruling G605; HIGH against such cards' own
-    cast rate); any other return reads the share of the cards it asks for that were
+    your hand made as the card is cast (a spell's, or its own enters), of a kind and a
+    number of cards ``data/returns_at_the_cast.json`` holds, the share of such casts
+    that had one (players wait for it: the owner's ruling G605; HIGH against such cards'
+    own cast rate); any other return reads the share of the cards it asks for that were
     there at the end of the turn before (LOW: it reads no waiting)."""
-    if link.found:
+    if link.route == "to_hand" and link.grave_kind:
         asked = link.amount if isinstance(link.amount, int) and link.amount > 0 else 1
-        at_cast = bp.returns_at_the_cast_input()["kinds"].get(link.found)
-        as_cast = not link.repeatable and (link.delivery == "spell" or link.own_moment)
-        if at_cast and as_cast and link.amount == 1:
+        key = link.grave_kind if asked == 1 else f"{link.grave_kind}x{asked}"
+        at_cast = bp.returns_at_the_cast_input()["kinds"].get(key)
+        if (
+            at_cast
+            and isinstance(link.amount, int)
+            and (link.delivery == "spell" or link.own_moment)
+        ):
+            _note(note, "returns_at_the_cast")
             return at_cast["share"]
         _note(note, "found_at_the_end_of_the_turn_before")
-        return bp.buried_share(link.found, asked, board, turn - 1)
+        return bp.buried_share(link.grave_kind, asked, board, turn - 1)
     if link.route != "play" or link.from_zone != "Graveyard" or _off_the_top(link):
         return 1.0
-    return bp.buried_any(f"{GRAVE}{link.grave}:{link.grave_kind}", board, turn - 1)
+    kind = link.grave_kind or "spells"
+    return bp.buried_any(f"{GRAVE}{link.grave}:{kind}", board, turn - 1)
 
 
 def card_use_turns(

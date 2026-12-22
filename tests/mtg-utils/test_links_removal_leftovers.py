@@ -7,10 +7,13 @@ from importlib.resources import files
 
 import pytest
 
-from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.deaths import card_leave_links, feeds, unit_leave_waits
+from mtg_utils._analysis.links.draw_impact import cards_gained, milled_word
+from mtg_utils._analysis.links.draws import PUT_THIS_TURN, card_draw_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, impact
 from mtg_utils._analysis.links.noncreature_impact import permanents_removed
 from mtg_utils._card_ir.misparsed_shapes import correct_misparsed_shapes
+from mtg_utils._card_ir.trees import trees_for
 from mtg_utils.testkit import test_card, test_phase_records
 
 BOARDS = (LIMITED, BRAWL)
@@ -24,7 +27,7 @@ def _near(value: float, hand: float) -> bool:
     ("name", "hand"),
     [
         # a Saga's exile it returns two chapters later: two turns of the creature's stay
-        ("The Princess Takes Flight", (0.42, 0.335)),
+        ("The Princess Takes Flight", (0.433, 0.344)),
         # the overload alone at seven mana, as Evacuation there
         ("Cyclonic Rift", (1.383, 0.984)),
         # the back's sweep from the turn it turns, not from the cast
@@ -51,28 +54,84 @@ def test_a_return_made_at_the_cast_reads_the_share_at_the_cast(name, hand):
 
 
 @pytest.mark.parametrize(
-    ("name", "limited"),
+    ("name", "limited", "brawl"),
     [
-        # two creature cards: the share of all turns, as before
-        ("Macabre Waltz", 0.344),
-        # X cards: not the one card the share was counted on
-        ("Divergent Equation", 1.274),
-        # any card: the file holds no such kind
-        ("Eternal Witness", 0.461),
-        # an ability used later, not at the cast
-        ("Memorial to Folly", 0.349),
+        # the card's casts times the share at the cast: any card .965, a permanent
+        # card .926, two creature cards .849 a card
+        ("Eternal Witness", 0.768, 0.599),
+        ("Regrowth", 0.717, 0.562),
+        ("Bala Ged Recovery // Bala Ged Sanctuary", 0.699, 0.545),
+        ("Elvish Regrower", 0.694, 0.509),
+        ("Fight On!", 1.230, 0.960),
+        ("Dutiful Return", 1.191, 0.844),
+        # .743 casts x (2 cards x .849 found - .75 the discard): the found share
+        # scales the return alone, never the discard beside it
+        ("Macabre Waltz", 0.705, 0.552),
+        # "noncreature, nonland card": the instants and sorceries' row
+        ("Warden of the Eye", 0.669, 0.469),
     ],
 )
-# invariant: these returns keep the base's share
-def test_other_returns_keep_the_share_of_all_turns(name, limited):
+def test_the_wider_kinds_at_the_cast(name, limited, brawl):
+    got = [cards_gained(test_card(name), board) for board in BOARDS]
+    assert got == [pytest.approx(h, abs=2e-3) for h in (limited, brawl)], got
+
+
+@pytest.mark.parametrize(
+    ("name", "limited"),
+    [
+        # X cards: not a number of cards the share was counted on
+        ("Divergent Equation", 1.274),
+        # an ability used later, not at the cast
+        ("Memorial to Folly", 0.349),
+        # its own line mills first: read as always there
+        ("Pothole Mole", 0.795),
+    ],
+)
+def test_returns_that_do_not_read_the_cast_share(name, limited):
     got = cards_gained(test_card(name), LIMITED)
     assert got == pytest.approx(limited, abs=2e-3)
+
+
+@pytest.mark.parametrize("name", ["Lore Drakkis", "Boneyard Lurker"])
+def test_a_mutate_return_is_made_at_the_cast(name):
+    link = next(k for k in card_draw_links(test_card(name)) if k.route == "to_hand")
+    assert link.repeatable
+    assert link.own_moment
+
+
+@pytest.mark.parametrize("name", ["Samwise the Stouthearted", "Salvager of Ruin"])
+def test_a_card_put_there_this_turn_is_unsized(name):
+    assert cards_gained(test_card(name), LIMITED) == 0
+    link = next(k for k in card_draw_links(test_card(name)) if k.route == "to_hand")
+    assert milled_word(link) == PUT_THIS_TURN
+
+
+@pytest.mark.parametrize(
+    ("name", "limited"),
+    [
+        # both faces' kills added: front .611, back .258 on the turns it is up
+        ("The Legend of Yangchen // Avatar Yangchen", 0.868),
+        ("Renet, Temporal Apprentice", 0.409),
+    ],
+)
+def test_more_creatures_removed_by_hand(name, limited):
+    got = impact(test_card(name), LIMITED, "theirs")[0]
+    assert got == pytest.approx(limited, abs=2e-3)
+
+
+def test_a_retype_to_a_vehicle_removes_nothing():
+    assert not card_leave_links(test_card("Swift Reconfiguration"))
+
+
+def test_a_noncreature_sweep_waits_for_no_full_board():
+    taken = permanents_removed(test_card("Filter Out"), LIMITED).theirs
+    assert taken.kinds.artifact == pytest.approx(0.187, abs=2e-3)
 
 
 def test_the_returns_at_the_cast_file_is_pinned():
     path = files("mtg_utils").joinpath("data", "returns_at_the_cast.json")
     assert hashlib.sha256(path.read_bytes()).hexdigest() == (
-        "5ac7dd36627cf5ce762e688259d3d1a268d777b89930306c43845b7f8a7f5153"
+        "eda9164cd1297f2b6c7c129d7ebaf3842a8eb2b202e7272eabac51a1f76cc6d7"
     )
 
 
@@ -134,3 +193,19 @@ def test_energy_paid_damage_canary():
         effect = after["sub_ability"]["sub_ability"]["effect"]
         assert effect["target"] == {"type": "ParentTarget"}
         assert effect["amount"] == {"type": "Fixed", "value": 3}
+
+
+def test_a_retyped_creature_leaves_no_battlefield():
+    # Imprisoned in the Moon makes its creature a land: a removal, and nothing
+    # left for a "leaves the battlefield" trigger to see (CR 603.6c)
+    waits = [
+        wait
+        for tree in trees_for(test_card("Extractor Demon"))
+        for unit in tree.units
+        for wait in unit_leave_waits(tree, unit)
+        if not wait.by_self
+    ]
+    links = card_leave_links(test_card("Imprisoned in the Moon"))
+    assert waits
+    assert links
+    assert not any(feeds(link, wait) for link in links for wait in waits)
