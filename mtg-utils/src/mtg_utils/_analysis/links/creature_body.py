@@ -271,11 +271,31 @@ def _front_tree(card: dict) -> ConceptTree | None:
     return next((t for t in trees if t.name.strip().casefold() == front), None)
 
 
+def _back_tree(card: dict) -> ConceptTree | None:
+    """The tree of the card's second face, ``None`` for a card with one face."""
+    behind = (card.get("card_faces") or ())[1:]
+    if not behind:
+        return None
+    back = str(behind[0].get("name") or "").strip().casefold()
+    return next((t for t in trees_for(card) if t.name.strip().casefold() == back), None)
+
+
 @card_read("creature_body")
 def card_body(card: dict) -> CreatureBody:
     """The body of ``card``'s front face (:class:`CreatureBody`): a creature's, a
     Vehicle's with crew, a Spacecraft's at its station tier."""
-    tree = _front_tree(card)
+    return _body_of(card, _front_tree(card))
+
+
+@card_read("back_body")
+def back_body(card: dict) -> CreatureBody:
+    """The body of ``card``'s second face, by the front's own reads; what turns the
+    card to it, and when, is ``links.back_face``'s."""
+    return _body_of(card, _back_tree(card))
+
+
+def _body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
+    """The body one face of ``card`` prints."""
     if tree is None:
         return CreatureBody(unread=NO_TREES)
     creature = tree.is_type("Creature")

@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -1615,6 +1615,125 @@
    "why": "a pump whose only keyword is haste: its P/T's row, the haste itself unread",
    "decision": "decisions 13, 74, 75, 79, 88; G434, G446, G477, G482, G484; batch B6b",
    "example": "Wild Ride"
+  },
+  {
+   "id": "BB.1",
+   "word": "back_face.PAID",
+   "family": "presence",
+   "formula": "one permanent, two faces",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted shares (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "an ability of mana (and {T}) that turns the card over (CR 701.27a): from the first own turn your mana fits it (Board.your_mana by own turn, a Phyrexian symbol paid with 2 life, CR 107.4f; less the card's own mana value on its arrival turn), the counted share of the copies still out that stand turned over, by own turns since. The back's rents replace the front's (CR 701.27c: one permanent), never below the front's. HIGH: the mana and the life are not charged; Bruce Banner, whom the games find turned on 0.05 of his turns. On the third own turn card by card .10 (Bruce Banner) to .80 (Venat); the pool .57",
+   "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
+   "example": "Blightreaper Thallid",
+   "mark": "quick pass BB.1: it turns over for mana: the back's rents for the front's on the counted share of turns"
+  },
+  {
+   "id": "BB.2",
+   "word": "back_face.NIGHT",
+   "family": "presence",
+   "formula": "one permanent, two faces",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted shares (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "turned over by a turn with no spell cast (CR 701.27a): the counted share of the copies still out that stand turned over, by own turns after the cast (ten Werewolves of SIR). Daybound (CR 702.145b, 732.2a) reads the same count, borrowed: LOW, since night asks nothing of the player whose turn it was not",
+   "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
+   "example": "Kruin Outlaw",
+   "mark": "quick pass BB.2: it turns over at night: the back's rents for the front's on the counted share of turns"
+  },
+  {
+   "id": "BB.3",
+   "word": "back_face.OWN",
+   "family": "presence",
+   "formula": "one permanent, two faces",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted shares (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "turned over by a trigger, a count or a cost of its own that is not mana alone: the counted share pooled over the twenty such cards, by own turns after the cast. HIGH for one that hardly ever turns (Emet-Selch, Avatar Aang), LOW for one that soon does (Town Gossipmonger, Kuja). On the third own turn card by card .01 (Avatar Aang) and .04 (Emet-Selch) to .84 (Town Gossipmonger) and .92 (Kuja); the pool .33",
+   "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
+   "example": "Archangel Avacyn",
+   "mark": "quick pass BB.3: it turns over by its own trigger or count: the back's rents for the front's on the counted share of turns"
+  },
+  {
+   "id": "BB.4",
+   "word": "back_face.SIEGE",
+   "family": "presence",
+   "formula": "a body behind another permanent",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted shares (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a Siege defeated is exiled and cast transformed (CR 310.12b): the counted share of all casts with the back out, by own turns after the cast, over 23 Sieges. HIGH: the attacks spent on it are not charged",
+   "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
+   "example": "Invasion of Mercadia",
+   "mark": "quick pass BB.4: a Siege's back: its rents on the counted share of turns"
+  },
+  {
+   "id": "BB.5",
+   "word": "back_face.CHAPTER",
+   "family": "presence",
+   "formula": "a body behind another permanent",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted shares (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a Saga whose last chapter returns it transformed: the counted share of all casts with the back out, by own turns after the cast (five Sagas of TLA)",
+   "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
+   "example": "The Legend of Roku",
+   "mark": "quick pass BB.5: a Saga's back: its rents on the counted share of turns"
+  },
+  {
+   "id": "BB.6",
+   "word": "back_face.PERMANENT",
+   "family": "presence",
+   "formula": "a body behind another permanent",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted shares (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "another permanent that is no creature in front and turns over: the counted share of all casts with the back out, pooled over four cards. LOW for Sidequest: Hunt the Mark, HIGH for Sidequest: Raise a Chocobo. On the third own turn card by card .01 (Raise a Chocobo) to .19 (Hunt the Mark); the pool .10",
+   "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
+   "example": "Cryptolith Fragment",
+   "mark": "quick pass BB.6: a permanent's creature on the back: its rents on the counted share of turns"
+  },
+  {
+   "id": "BB.7",
+   "word": "back_face.SAGA_BACK",
+   "family": "presence",
+   "formula": "one permanent, two faces",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counted shares (data/back_faces.json) and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a back that is a Saga creature leaves its face again after its last chapter (CR 715.4, or by its own words): the counted share of the copies still out that stand turned over, by own turns after the cast, over six such cards of FIN",
+   "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
+   "example": "Dion, Bahamut's Dominant",
+   "mark": "quick pass BB.7: a back that is a Saga: its rents for the front's on the counted share of turns"
   }
  ]
 }

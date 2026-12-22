@@ -400,8 +400,14 @@ MISSING_COST = "the extra cost"
 MISSING_CUT = "the earlier cast"
 MISSING_BODY = "its body's worth"
 MISSING_BACK = "the back creature"
+#: A back with a word of its own (``back_face.unread_back``).
+MISSING_RETURN = "the creature it returns as"
+MISSING_LAND_BACK = "the creature behind a land"
+_BACKS = (MISSING_BACK, MISSING_RETURN, MISSING_LAND_BACK)
+#: ``back_face.unread_back``'s reasons, in order, to their words.
+_BACK_WORDS = {"returns": MISSING_RETURN, "land front": MISSING_LAND_BACK}
 #: What an OWED line is owed: a number of our own to make, never a learned worth.
-OWED = (MISSING_COST, MISSING_CUT, MISSING_BODY, MISSING_BACK)
+OWED = (MISSING_COST, MISSING_CUT, MISSING_BODY, *_BACKS)
 
 COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N1d": Elsewhere("restriction on the card itself", "the body (a measured keyword)"),
@@ -948,7 +954,12 @@ def _body_keyword(
     record's and the tree cannot tell them apart (the body slice 2 amendment's
     stop). Every other keyword row is not the body family's."""
     b = card.get("body")
-    if body is None or not b or face != body.face:
+    if body is None or not b:
+        return None
+    back = b.get("back")
+    if back and face == back["face"]:
+        b, body = back, replace(body, face=face)
+    if face != body.face:
         return None
     n = norm(kw)
     if body.cls == A:
@@ -1644,7 +1655,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     for k in card["keywords"]:
         printed[k["face"]].add(norm(k["keyword"]))
     body = _body(card, rules)
-    own_body = set((card.get("body") or {}).get("units") or ())
+    # the body's units by the face they stand on (a turned card's back: ``back_face``)
+    front_body = card.get("body") or {}
+    bodies = {b["face"]: b for b in (front_body, front_body.get("back") or {}) if b}
     for u in face_units:
         parked = [p for p in u["parked"] if not _no_value_clause(p, rules)]
         parked_any = any(p[0] != "unparsed_quantity" for p in parked)
@@ -1652,14 +1665,14 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         if (
             body is not None
             and body.cls == A
-            and u["face"] == body.face
-            and u["unit"] in own_body
+            and u["unit"] in (bodies.get(u["face"], {}).get("units") or ())
         ):
             # the ability is the body's size, or the tier that makes it a creature:
             # the body presence reads it whole (``creature_body.read_units``)
-            told = u["unit"] in (card["body"].get("stated_units") or ())
+            told = u["unit"] in (bodies[u["face"]].get("stated_units") or ())
             worst = STATED if told and body.input != QUICK else body.input
-            out.append(replace(body, unit=u["unit"], keyword="", input=worst))
+            row = replace(body, face=u["face"], unit=u["unit"], keyword="", input=worst)
+            out.append(row)
             continue
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"
@@ -1864,6 +1877,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     if (
         rules.owner_list
         and card.get("back_creature")
+        and not front_body.get("back")  # read with the front's (``back_face``)
         and not (body is not None and body.cls == A and body.face != _front(card))
     ):
         out = _owe_the_back(card, out)
@@ -1878,7 +1892,7 @@ def _owe_the_back(card: dict, out: list[Ability]) -> list[Ability]:
     """The card turns into a creature nothing reads: the line that turns or
     defeats it is OWED (its turning line, else the unit that transforms or casts
     it, else its first ability)."""
-    if any(a.owed in (MISSING_BODY, MISSING_BACK) for a in out):
+    if any(a.owed in (MISSING_BODY, *_BACKS) for a in out):
         return out
     turns = {
         (u["face"], u["unit"])
@@ -1888,9 +1902,9 @@ def _owe_the_back(card: dict, out: list[Ability]) -> list[Ability]:
     at = [i for i, a in enumerate(out) if a.key == "N7"]
     at = at or [i for i, a in enumerate(out) if (a.face, a.unit) in turns][:1]
     at = at or [0]
+    word = _BACK_WORDS.get(card.get("back_unread") or "", MISSING_BACK)
     return [
-        replace(a, owed=MISSING_BACK, worth=False) if i in at else a
-        for i, a in enumerate(out)
+        replace(a, owed=word, worth=False) if i in at else a for i, a in enumerate(out)
     ]
 
 

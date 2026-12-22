@@ -1,0 +1,387 @@
+"""The creature on the BACK FACE of a double-faced card (batch BB; ADR-0070's amendment
+"the creature on the back face"; QUICK PASS, rows BB.1 to BB.7 of
+``data/quick_pass.json``).
+
+A card with two faces is one card, never two bodies at once (CR 701.27a; one that
+transforms is no new object, CR 701.27c, one exiled to return is): on the
+turns it stands turned over the back's rents REPLACE the front's; the two are never both
+there. How often it stands so is COUNTED in the games (``data/back_faces.json``: the
+face up at the end of each own turn, no result read), one curve for each KIND of
+turning, never a card's own: paid for with mana, by own turns since your mana fits the
+cost (the board's own mana, so each board has its own turn); night; the card's own
+trigger or count; a back that is a Saga, which leaves its face again. A card whose
+front is no creature (a Siege defeated, CR 310.12b; a Saga's last chapter; another
+permanent) has the back's body alone, on the counted share of ALL its casts: that count
+holds the back's own stay. A turning its controller pays for never takes the body below
+the front's where its controller chooses the turning.
+
+The mana a turning asks (where its cost holds mana, with anything else beside it) is
+its own negative figure, never added to the points (``asked``): the mana times each new
+share turned, at the price of a mana that had a use (``mana_impact.tapped_price_on``),
+as an Equipment's equips are charged; a Phyrexian symbol is paid in life (CR 107.4f),
+a figure of its own. The back's size and keywords are read by the front's own reads
+(``creature_body.back_body``).
+
+Unread, and still owed: a back with a drawback or a size no board carries, craft (CR
+702.167a), an instant or sorcery in front, a land in front, and a card that turns only
+by dying (the creature comes back: an arrival, not a share of the front's stay). The
+other families' numbers read the front's
+body as before. This module holds no number but 0 and 1.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
+from functools import lru_cache
+from importlib.resources import files
+from typing import TYPE_CHECKING, Any
+
+from mtg_utils._analysis.card_reads import card_read, whole
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import face_down as fd
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.creature_body import (
+    CreatureBody,
+    _back_tree,
+    _front_tree,
+    back_body,
+    card_body,
+)
+from mtg_utils._analysis.links.deaths import unit_use_facts
+from mtg_utils._analysis.links.impact import (
+    Board,
+    arrival_class,
+    from_turn,
+    printed_value,
+    stays_as,
+)
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._analysis.links.terms import MISSING, restriction_condition
+from mtg_utils._card_ir.crosswalk.core import tag_of
+from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves, iter_typed_nodes
+
+if TYPE_CHECKING:
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+#: What turns a card over, each a curve of ``data/back_faces.json``.
+PAID = "paid"
+NIGHT = "night"
+OWN = "own"
+SIEGE = "siege"
+CHAPTER = "chapter"
+PERMANENT = "permanent"
+SAGA_BACK = "saga_back"
+#: Each kind's row of the quick pass.
+ROWS = {
+    PAID: "BB.1",
+    NIGHT: "BB.2",
+    OWN: "BB.3",
+    SIEGE: "BB.4",
+    CHAPTER: "BB.5",
+    PERMANENT: "BB.6",
+    SAGA_BACK: "BB.7",
+}
+#: Why a back that is a creature is still unread, where there is a word for it.
+RETURNS = "returns"
+LAND_FRONT = "land front"
+#: The breakdown's key of what the back adds to the front's body.
+BACK_SOURCE = "once it has turned over"
+_ITSELF = (None, "", "SelfRef", "ParentTarget")
+_PHYREXIAN = "Phyrexian"
+
+
+@dataclass(frozen=True)
+class Turning:
+    """What turns a card to its back face: the ``kind``, the ``mana`` its cost asks with
+    each Phyrexian symbol paid in ``life`` (the count of symbols), whether that cost
+    ``taps`` the card, and whether its controller chooses to turn it."""
+
+    kind: str
+    mana: int = 0
+    taps: bool = False
+    life: int = 0
+    chosen: bool = False
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What a card's turnings ask over a game: the ``mana`` that had a use and the
+    ``life`` paid for its Phyrexian symbols."""
+
+    mana: float
+    life: float
+
+
+@lru_cache(maxsize=1)
+def back_faces_input() -> Mapping[str, Any]:
+    """The counted shares (``data/back_faces.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/back-faces/inputs.py``)."""
+    path = files("mtg_utils").joinpath("data", "back_faces.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _turns_over(unit: AbilityUnit) -> bool:
+    """Whether an ability turns its own card over: transforms it, or returns it to the
+    battlefield transformed."""
+    return any(
+        (
+            tag_of(c.node) == "Transform"
+            and tag_of(getattr(c.node, "target", None)) in _ITSELF
+        )
+        or getattr(c.node, "enter_transformed", None) is True
+        for c in unit.effects
+    )
+
+
+def _at_night(unit: AbilityUnit) -> bool:
+    """A trigger on how many spells were cast last turn."""
+    condition = getattr(unit.node, "condition", None)
+    return condition is not None and any(
+        tag_of(n) == "SpellsCast" and getattr(n, "window", None) == "LastTurn"
+        for n in iter_typed_nodes(condition)
+    )
+
+
+def _cost_leaves(unit: AbilityUnit) -> list[object]:
+    return list(iter_cost_leaves(getattr(unit.node, "cost", None)))
+
+
+def _asks(unit: AbilityUnit) -> Turning:
+    """The mana, {T} and Phyrexian symbols an ability's cost holds (kind unset)."""
+    leaves = _cost_leaves(unit)
+    mana = life = 0
+    for cost in (getattr(leaf, "cost", None) for leaf in leaves):
+        if tag_of(cost) != "Cost":
+            continue
+        mana += int(getattr(cost, "generic", 0))
+        shards: Iterable[object] = getattr(cost, "shards", ()) or ()
+        for shard in shards:
+            if str(shard).startswith(_PHYREXIAN):
+                life += 1
+            else:
+                mana += 1
+    taps = any(tag_of(leaf) == "Tap" for leaf in leaves)
+    return Turning(OWN, mana, taps, life)
+
+
+def _under_a_condition(unit: AbilityUnit) -> bool:
+    """An "activate only if", or a condition of its own on the way to the turning."""
+    held = getattr(unit.node, "activation_restrictions", None)
+    if isinstance(held, (list, tuple)) and any(
+        restriction_condition(one) is not MISSING for one in held
+    ):
+        return True
+    return any(
+        tag_of(getattr(node, "condition", None)) is not None
+        for node in iter_typed_nodes(unit.node)
+    )
+
+
+def _paid(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """An ability whose whole cost is mana, with or without {T}, and that nothing else
+    holds back."""
+    tags = {str(tag_of(leaf)) for leaf in _cost_leaves(unit)}
+    if "Mana" not in tags or tags - {"Mana", "Tap"}:
+        return False
+    return not (
+        unit_use_facts(tree, unit).get("conditional") or _under_a_condition(unit)
+    )
+
+
+def _chosen(unit: AbilityUnit) -> bool:
+    """An activated ability, or a trigger its controller may decline."""
+    return unit.origin == "ability" or any(
+        getattr(node, "optional", None) is True for node in iter_typed_nodes(unit.node)
+    )
+
+
+def unread_back(card: dict) -> str:
+    """Why a creature on a back face is left unread, where there is a word for it."""
+    front = _front_tree(whole(card))
+    if front is None:
+        return ""
+    if front.is_type("Land"):
+        return LAND_FRONT
+    if any(
+        unit_use_facts(front, unit).get("own_death")
+        for unit in front.units
+        if _turns_over(unit)
+    ):
+        return RETURNS
+    return ""
+
+
+@card_read("back_face_turning")
+def turning(card: dict) -> Turning | None:
+    """What turns ``card`` to a creature on its back whose body is read, ``None`` where
+    nothing does, the back or a creature in front has no body here, or the way is not
+    read (craft; an instant or sorcery in front)."""
+    front, behind = _front_tree(card), _back_tree(card)
+    if front is None or behind is None or not behind.is_type("Creature"):
+        return None
+    if unread_back(card):
+        return None
+    body = card_body(card)
+    if bp.unread(back_body(card)) or (body.creature and bp.unread(body)):
+        return None
+    turns = [unit for unit in front.units if _turns_over(unit)]
+    daybound = "Daybound" in front.card_keywords
+    costed = [_asks(unit) for unit in turns]
+    asks = next((one for one in costed if one.mana or one.life), Turning(OWN))
+    asks = replace(asks, chosen=any(_chosen(unit) for unit in turns))
+    if body.creature:
+        if not turns and not daybound:
+            return None
+        if "Saga" in behind.card_subtypes:
+            return replace(asks, kind=SAGA_BACK)
+        if daybound or any(_at_night(unit) for unit in turns):
+            return replace(asks, kind=NIGHT)
+        for unit in turns:
+            if _paid(front, unit):
+                return replace(_asks(unit), kind=PAID, chosen=True)
+        return asks
+    if not bp.unread(body) or "Craft" in front.card_keywords:
+        return None
+    if "Siege" in front.card_subtypes:
+        return replace(asks, kind=SIEGE)
+    if not turns or front.is_type("Instant") or front.is_type("Sorcery"):
+        return None
+    return replace(asks, kind=CHAPTER if "Saga" in front.card_subtypes else PERMANENT)
+
+
+def back(card: dict) -> CreatureBody | None:
+    """The body on the back face, where this module reads it."""
+    card = whole(card)
+    return back_body(card) if turning(card) is not None else None
+
+
+def _share(kind: str, turns: int) -> float:
+    """The counted share at ``turns`` own turns, the last cell for every later one."""
+    curve = back_faces_input()["kinds"][kind]["share"]
+    return float(curve[min(turns, len(curve) - 1)])
+
+
+def turned(
+    how: Turning, board: Board, cast: int, turn: int, mana_value: float
+) -> float:
+    """The share of the copies cast on own turn ``cast`` and still out at the end of own
+    turn ``turn`` that stand turned over. Paid for: by own turns since the mana you have
+    first fits the cost (``Board.your_mana``, split between the two whole amounts around
+    its mean), less the card's own on the turn it is cast; a cost with {T} waits a turn
+    (CR 302.6)."""
+    if how.kind != PAID:
+        return _share(how.kind, turn - cast)
+    out = before = 0.0
+    for at in range(cast + 1 if how.taps else cast, turn + 1):
+        mana = board.on_turn(board.your_mana, at) - (mana_value if at == cast else 0)
+        levels = bp.split_levels(max(0.0, mana))
+        fits = max(before, sum(share for level, share in levels if level >= how.mana))
+        out += (fits - before) * _share(PAID, turn - at + 1)
+        before = fits
+    return out
+
+
+def _points(body: CreatureBody, board: Board, turn: int) -> float:
+    return sum(points for _source, _part, points in bp.rents_on(body, board, turn))
+
+
+def _gained(card: dict, how: Turning, board: Board) -> float:
+    """What the back's rents bring over the front's while it stands turned over."""
+    front, behind = card_body(card), back_body(card)
+    total = 0.0
+    for cast, profile in bp.profiles(card, board):
+        for turn, weight in profile:
+            gain = _points(behind, board, turn) - _points(front, board, turn)
+            if how.chosen:
+                gain = max(0.0, gain)
+            total += weight * turned(how, board, cast, turn, printed_value(card)) * gain
+    return total
+
+
+def _stock(card: dict, board: Board) -> list[tuple[int, list[tuple[int, float]]]]:
+    """Each seen copy's casts by own turn for a card whose front is no creature, on the
+    turns the games reach (the worth's own board's)."""
+    on = bp.read_on(board)
+    value, cls = printed_value(card), arrival_class(stays_as(card))
+    return [
+        (
+            cast,
+            list(
+                from_turn(
+                    cast,
+                    on,
+                    "",
+                    share=share * board.reaches[cast] / on.reaches[cast],
+                )
+            ),
+        )
+        for cast, share in board.arrival.turns(value, board.reaches, cls)
+        if cast < len(on.reaches) and on.reaches[cast] > 0
+    ]
+
+
+def _behind(card: dict, how: Turning, board: Board) -> float:
+    """The back's rents alone, for a card whose front is no creature: its casts times
+    the counted share of all casts with the back out."""
+    behind = back_body(card)
+    return sum(
+        weight * _share(how.kind, turn - cast) * _points(behind, board, turn)
+        for cast, profile in _stock(card, board)
+        for turn, weight in profile
+    )
+
+
+def asked(card: dict, board: Board) -> Asked:
+    """What the turnings ask over a game: each new share turned, once."""
+    card = whole(card)
+    how = turning(card)
+    if how is None or not (how.mana or how.life):
+        return Asked(0, 0)
+    casts = (
+        bp.profiles(card, board) if card_body(card).creature else _stock(card, board)
+    )
+    value, used, paid = printed_value(card), 0.0, 0.0
+    for cast, profile in casts:
+        before = 0.0
+        for turn, weight in profile:
+            now = turned(how, board, cast, turn, value)
+            new = weight * max(0.0, now - before)
+            used += new * tapped_price_on(turn, "use")
+            paid += new
+            before = now
+    rules = back_faces_input()["rules"]
+    return Asked(how.mana * used, how.life * rules["phyrexian_life"] * paid)
+
+
+def presence(card: dict, board: Board) -> bp.Presence:
+    """The body of ``card``: with a creature on its back the card's two faces as one
+    permanent, or the back alone where the front is no creature; any other card's as
+    ``face_down.presence`` reads it."""
+    got = fd.presence(card, board)
+    card = whole(card)
+    how = turning(card)
+    if how is None:
+        return got
+    row = qp.row(ROWS[how.kind])
+    marks = [str(row["mark"])]
+    if card_body(card).creature:
+        points = _gained(card, how, board)
+    else:
+        points = _behind(card, how, board)
+        got = bp.Presence(0, str(row["status"]), kind=bp.kind_of(back_body(card)))
+        marks.append(str(bp.body_presence_input()["meta"]["label"]))
+        if bp.read_on(board) is not board:
+            marks.append(bp.CARRIED_WORTH_MARK)
+    parts, sources = dict(got.parts or {}), dict(got.sources or {})
+    parts[bp.STATED] = parts.get(bp.STATED, 0) + points
+    sources[BACK_SOURCE] = points
+    return replace(
+        got,
+        value=got.value + points,
+        status=str(row["status"]),
+        parts=parts,
+        sources=sources,
+        marks=(*got.marks, *marks),
+    )

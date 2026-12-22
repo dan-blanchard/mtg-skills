@@ -1,0 +1,243 @@
+{
+ "meta": {
+  "what": "how often a double-faced card stands with its back face up at the end of its controller's own turns, by what turns it",
+  "unit": "a share of copies",
+  "population": "the user's copies in strict Premier Draft games in which one front copy arrived by a cast; own turns cast .. the game's last; no result read",
+  "boards": "limited, counted; Brawl and Commander carried",
+  "sets": [
+   "FIN",
+   "LCI",
+   "MOM",
+   "MSH",
+   "PIO",
+   "SIR",
+   "TLA"
+  ],
+  "written_by": "impact/back-faces/inputs.py",
+  "sources": [
+   {
+    "path": "impact/back-faces/cells.FIN.json",
+    "sha256": "250db7aae7c2647746ccb90aa8e7d023206070ca509cc6cd4972c9993c547d91"
+   },
+   {
+    "path": "impact/back-faces/cells.LCI.json",
+    "sha256": "c4febdb448f8e16badc1afbc63e8d874a6aaca76f84068fcb8cae7d9dffbf6eb"
+   },
+   {
+    "path": "impact/back-faces/cells.MOM.json",
+    "sha256": "bf295ed18c98d54e9be1fbe498c77d497a7ff60541e5dde8ae20ca8c4a6c05ea"
+   },
+   {
+    "path": "impact/back-faces/cells.MSH.json",
+    "sha256": "5800c4bb95e2131b9ba9a0769573fd5d9139371d227bc58e7ddd91f0cbf2514d"
+   },
+   {
+    "path": "impact/back-faces/cells.PIO.json",
+    "sha256": "56ee8768eda39e9f9e324be0de0713642b1f9fa8f4a9c867ee37404714746c5d"
+   },
+   {
+    "path": "impact/back-faces/cells.SIR.json",
+    "sha256": "2d9519aa0e9f05fac1e19a5838602ffd2d1f7b87f57eca736b856d7e8750c9a0"
+   },
+   {
+    "path": "impact/back-faces/cells.TLA.json",
+    "sha256": "a44cebdfd2ac66c496a7e3dbaee12689794135cc67a6cf06056954cf62a68ca6"
+   }
+  ]
+ },
+ "rules": {
+  "phyrexian_life": 2
+ },
+ "kinds": {
+  "paid": {
+   "share": [
+    0.0,
+    0.2988,
+    0.4646,
+    0.5696,
+    0.6442,
+    0.6978,
+    0.7312,
+    0.7536,
+    0.7747
+   ],
+   "of": "the copies still out",
+   "at": "own turns so far with the lands for it, this one in",
+   "turns": [
+    1023986,
+    637492,
+    452391,
+    306601,
+    196269,
+    117574,
+    66354,
+    36492,
+    40171
+   ],
+   "cards": 29,
+   "short": 0.0177
+  },
+  "saga_back": {
+   "share": [
+    0.0004,
+    0.2452,
+    0.3687,
+    0.2776,
+    0.2839,
+    0.3053,
+    0.2742,
+    0.2974,
+    0.2729
+   ],
+   "of": "the copies still out",
+   "at": "own turns after the turn it is cast",
+   "turns": [
+    50011,
+    30933,
+    19350,
+    11169,
+    6445,
+    3583,
+    1893,
+    965,
+    850
+   ],
+   "cards": 6
+  },
+  "night": {
+   "share": [
+    0.004,
+    0.1669,
+    0.3546,
+    0.3897,
+    0.3951,
+    0.4113,
+    0.4405,
+    0.4459,
+    0.5075
+   ],
+   "of": "the copies still out",
+   "at": "own turns after the turn it is cast",
+   "turns": [
+    60054,
+    42792,
+    30328,
+    21090,
+    14183,
+    9071,
+    5534,
+    3328,
+    4146
+   ],
+   "cards": 10
+  },
+  "own": {
+   "share": [
+    0.0533,
+    0.1568,
+    0.2679,
+    0.3304,
+    0.3994,
+    0.4651,
+    0.5058,
+    0.5424,
+    0.5962
+   ],
+   "of": "the copies still out",
+   "at": "own turns after the turn it is cast",
+   "turns": [
+    178498,
+    123259,
+    85873,
+    57465,
+    36916,
+    22393,
+    12948,
+    7168,
+    8110
+   ],
+   "cards": 21
+  },
+  "siege": {
+   "share": [
+    0.1331,
+    0.2604,
+    0.329,
+    0.3672,
+    0.3754,
+    0.3668,
+    0.3491,
+    0.3298,
+    0.2932
+   ],
+   "of": "every cast",
+   "at": "own turns after the turn it is cast",
+   "turns": [
+    510324,
+    454211,
+    383652,
+    307862,
+    234821,
+    168390,
+    114662,
+    75021,
+    103505
+   ],
+   "cards": 23
+  },
+  "chapter": {
+   "share": [
+    0.0,
+    0.0006,
+    0.8388,
+    0.4829,
+    0.3143,
+    0.1981,
+    0.136,
+    0.092,
+    0.0558
+   ],
+   "of": "every cast",
+   "at": "own turns after the turn it is cast",
+   "turns": [
+    29032,
+    25628,
+    20523,
+    14318,
+    8896,
+    5067,
+    2779,
+    1511,
+    1291
+   ],
+   "cards": 5
+  },
+  "permanent": {
+   "share": [
+    0.0096,
+    0.0365,
+    0.0756,
+    0.1001,
+    0.1141,
+    0.1187,
+    0.1278,
+    0.1403,
+    0.124
+   ],
+   "of": "every cast",
+   "at": "own turns after the turn it is cast",
+   "turns": [
+    61756,
+    55562,
+    47244,
+    38308,
+    29423,
+    21288,
+    14713,
+    9560,
+    13005
+   ],
+   "cards": 4
+  }
+ }
+}

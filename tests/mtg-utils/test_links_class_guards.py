@@ -146,6 +146,14 @@ def test_every_class_built_from_the_shared_facts_holds_every_key(monkeypatch):
 #: table did not list them. B10.1 (a counted-kill ambush's life kept) is read by id.
 _READ_WITHOUT_A_LINK = frozenset(
     {
+        # a turned card's body (``back_face``): the body presence reads no link
+        "BB.1",
+        "BB.2",
+        "BB.3",
+        "BB.4",
+        "BB.5",
+        "BB.6",
+        "BB.7",
         *(f"Q4.{i}" for i in range(1, 9)),
         "A5.1",
         "A5.2",
@@ -183,7 +191,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         "B8.1",
         # the body's evasion and untap rows, found by id (``body_presence``)
         *("B5b.1", "B5b.2", "B5b.3"),
-    }
+    },
 )
 
 _TESTS = Path(__file__).parent

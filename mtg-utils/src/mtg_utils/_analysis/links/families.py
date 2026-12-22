@@ -86,6 +86,7 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import arrivals_impact as ar
+from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
@@ -266,6 +267,10 @@ EVENTS = "events"
 #: to the points.
 EQUIPS_INFO = (
     "INFO: the equips' mana that had a use (stated), never added to the points"
+)
+#: What a double-faced card's turning asks (``back_face.asked``).
+TURNING_INFO = (
+    "INFO: the turning's mana that had a use and its life, never added to the points"
 )
 #: The {2} of the incubators a card makes (``made_body_impact.Made.asked``, batch B3),
 #: in the mana family's unit and sign (spent: negative), never added to the points.
@@ -2115,12 +2120,16 @@ def _body(card: dict, board: Board) -> dict | None:
     face, its number on the board, its status: measured / carried / unread, its kind,
     why it is unread, its marks, and whether the kind reads flying or reach), and the
     classes make it one row of kind "body"."""
-    got = fd.presence(card, board)
+    got = bf.presence(card, board)
     if got.unread == bp.NOT_A_CREATURE:
         return None
     body = bp.card_body(card)
-    face = str(card.get("name") or "").split(" // ")[0]
+    face, _, other = str(card.get("name") or "").partition(" // ")
+    behind = bf.back(card)
+    if behind is not None and not body.creature:
+        return _back_row(other, behind, got)
     return {
+        **({"back": _back_row(other, behind, got)} if behind is not None else {}),
         "face": face,
         "value": got.value,
         "status": got.status,
@@ -2152,6 +2161,34 @@ def _body(card: dict, board: Board) -> dict | None:
         + _evasion_units(body),
         "answer": bp.NO_BETTER if got.status != bp.UNREAD and not got.value else "",
         **_body_keywords(card, body, got, board),
+    }
+
+
+def _back_row(face: str, body: bp.CreatureBody, got: bp.Presence) -> dict:
+    """The body on a card's back face (``back_face``), in :func:`_body`'s fields: the
+    number is the card's, one for both faces; its haste is left unread (whether it
+    attacks the turn it is there is not counted)."""
+    read = set(bp.keyword_columns(body))
+    kinds = {k: evasion_keyword_kind(k) for k in body.keywords}
+    names = {k for k in body.keywords if bp.KEYWORD_COLUMNS.get(k) in read}
+    names |= {
+        n for k, kind in kinds.items() if kind and kind != _MENACE for n in (k, kind)
+    }
+    haste = f"{PRESENCE}: {bp.HASTE_MARK}"
+    return {
+        "face": face,
+        "value": got.value,
+        "status": got.status,
+        "kind": bp.kind_of(body) or "",
+        "unread": "",
+        "marks": list(got.marks),
+        "flying": bool(body.flying),
+        "reach": bool(body.reach),
+        "units": [*body.read_units, *body.attack_units, *_evasion_units(body)],
+        "stated_units": _evasion_units(body),
+        "answer": bp.NO_BETTER if not got.value else "",
+        "keywords": dict.fromkeys(sorted(names), got.status),
+        "keyword_reasons": {k: haste for k in body.keywords if k == bp.HASTE},
     }
 
 
@@ -2253,7 +2290,7 @@ def _presence_read(
 ) -> tuple[Figure, ...]:
     """The body's presence in points of win chance, and haste's arrival-turn attack
     apart in one opponent's life points (never added: ``Presence.arrival_attack``)."""
-    got = fd.presence(card, board)
+    got = bf.presence(card, board)
     if got.unread == bp.NOT_A_CREATURE:
         return ()
     words = (f"unread: {got.unread}",) if got.unread else ()
@@ -2272,6 +2309,23 @@ def _presence_read(
                 LIFE_POINTS,
                 attack.status if attack.status in RANK else None,
                 (f"haste: {attack.reason}",) if attack.reason else (),
+            )
+        )
+    turning = bf.asked(card, board)
+    if turning.mana:
+        out.append(
+            Figure(
+                "turning's mana",
+                -turning.mana,
+                MANA_WITH_A_USE,
+                qp.QUICK,
+                (TURNING_INFO,),
+            )
+        )
+    if turning.life:
+        out.append(
+            Figure(
+                "turning's life", -turning.life, LIFE_POINTS, qp.QUICK, (TURNING_INFO,)
             )
         )
     return tuple(out)
@@ -2408,7 +2462,7 @@ CARD_FAMILIES: tuple[CardFamily, ...] = (
         row=_body,
         read=_presence_read,
         label="creature body",
-        units=(WIN_POINTS, LIFE_POINTS),
+        units=(WIN_POINTS, MANA_WITH_A_USE, LIFE_POINTS),
     ),
     CardFamily(
         "ambush",
@@ -3029,6 +3083,7 @@ def card_row(
             for face in str(card.get("type_line") or "").split(" // ")[1:]
         ),
         "land": "Land" in front.split(),
+        "back_unread": bf.unread_back(card),
         "trees": face_trees,
         "units": units,
         "keywords": keywords,

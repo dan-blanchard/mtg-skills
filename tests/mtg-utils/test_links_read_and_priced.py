@@ -85,10 +85,10 @@ def test_an_arrival_that_is_a_creature_is_owed(name):
     assert "put into play" not in _kinds(name)
 
 
-def test_a_siege_whose_back_creature_nothing_reads_is_owed():
+def test_a_siege_whose_back_creature_is_read_is_priced():
+    # read by ``back_face`` (row BB.4): owed before batch BB
     abilities = _classed("Invasion of Mercadia")
-    assert not ac.priced(abilities)
-    assert ac.MISSING_BACK in ac.not_priced(abilities)
+    assert ac.priced(abilities)
 
 
 def test_turning_another_card_is_not_the_card_turning():
@@ -150,9 +150,10 @@ def test_a_line_owed_is_read_and_not_priced(name, why):
     assert [a.kinds for a in abilities if a.owed == why] == [()]
 
 
+# invariant: a back no reading turns to stays owed, before batch BB and after
 def test_a_back_creature_nothing_reads_is_owed():
-    abilities = _classed("Blightreaper Thallid")
-    assert ac.card_class(abilities) == "covered"
+    # disturb: the back is cast from the graveyard (CR 702.146a), no turning over
+    abilities = _classed("Baithook Angler // Hook-Haunt Drifter")
     assert not ac.priced(abilities)
     assert ac.MISSING_BACK in ac.not_priced(abilities)
 

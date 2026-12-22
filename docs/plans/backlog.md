@@ -315,9 +315,16 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   yours; Questing Beast's "target planeswalker that player controls" built `whose` either;
   Etching of Kumano's "exile it instead" built `whose` self and read as removal (yours
   0.822).
-- **The back face's numbers should read when it arrives** (the owner's decision 62): the
-  transform line is on the no-value list (N7) because its worth is the back face's, whose
-  abilities have rows of their own; no number reads WHEN the back face arrives (Fable's
+- **The back face's numbers should read when it arrives** (the owner's decision 62): since
+  batch BB the BODY on the back reads it (`links/back_face.py`, `data/back_faces.json`: the
+  counted share of turns the card stands turned over, by what turns it). Left: (a) the back's
+  own ABILITIES still read once, on the turn after the front's mana value
+  (`impact.transformed_once`): they should read `back_face.turned`; (b) craft and the four
+  owed cards of batch BB (Exdeath, Sage of Ancient Lore, Esper Origins, Throne of the Grim
+  Captain), disturb; (c) the removal number's own loss of a Saga creature on the back (Jecht,
+  Crystal Fragments) beside a stay that holds its end; (d) row BB.3's one pooled share for
+  twenty cards that differ much; (e) the turning's mana charged. The transform line itself is
+  N7 because its worth is the back face's, whose abilities have rows of their own (Fable's
   chapter III, Sheoldred's and Vorinclex's activations, the flips: 44 played cards,
   0.66%). Three keep the word because their unit has a payoff of its own beside the turn
   (The Great Work, The Great Synthesis's parked clause, Shiva's tap).
