@@ -45,7 +45,11 @@ from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import tap_impact
 from mtg_utils._analysis.links import trick_impact as tr
-from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER, ParkedLine
+from mtg_utils._card_ir.parked_marks import (
+    PRISMATIC_RIDER,
+    READ_BESIDE,
+    ParkedLine,
+)
 
 # ── CR 702's section names (comprehensive-rules-20261106.txt, "702.N. <Name>") ─────
 # A keyword's name as CR 702 heads its section: phase's "CR 702.Nx: ..." marker on a
@@ -821,13 +825,12 @@ def _no_value_link(lk: dict, rules: Rules) -> bool:
 
 
 def _no_value_clause(parked: list[str], rules: Rules) -> bool:
-    """A parked clause the owner's no-value list holds (:data:`NO_VALUE_CLAUSES`)."""
-    return (
-        rules.owner_list
-        and len(parked) > 2
-        and isinstance(parked[2], str)
-        and parked[2] in NO_VALUE_CLAUSES
-    )
+    """A parked clause the owner's no-value list holds (:data:`NO_VALUE_CLAUSES`), or
+    one a shared read already weighs (``parked_marks.READ_BESIDE``)."""
+    mark = parked[2] if len(parked) > 2 else ""
+    if not isinstance(mark, str):  # the ledger's row
+        return False
+    return mark == READ_BESIDE or (rules.owner_list and mark in NO_VALUE_CLAUSES)
 
 
 def _ledger_line(parked: list, rules: Rules) -> ParkedLine | None:

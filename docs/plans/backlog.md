@@ -26,9 +26,18 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   its discard (0.022%; phase's form is Play with Fire's `PreviousEffectAmount` and `TargetMatchesFilter`); Outlaws'
   Merriment (the newer phase's three `Token` modes); the LOW mark for the riders that only add; the rest of
   `plan-road-to-100.md` section 4. Waterbending Lesson and Oblivious Bookworm are no gap: `unless_discard` reads both
-  and G58 charges the discard in full; nor is a parked "Otherwise," (`reads.exclusive_arms` reads it; the meter still
-  says "parked clause"). `lanes.mana_and_wipes._resource_token_matters`'s recovered-reading arm lost its only pinned
+  and G58 charges the discard in full. `lanes.mana_and_wipes._resource_token_matters`'s recovered-reading arm lost its only pinned
   card (Jetmir's Fixer): census it, then delete it.
+- **Parked shapes batches P and P3 did not reach** (2026-12-22): Wumpus Aberration (a creature the OPPONENT may put:
+  typed in Iwamori's form it gained `cheat_into_play` as yours and no arrivals figure; the lane and `enters` must read
+  `player_scope` first);
+  Hold for Ransom's {7} (the opponent's exit, a drawback of the lock); Hog-Monkey Rampage's "if it has power 4 or
+  greater"; the wards of Titania, Rugged Rumbler and Axebane Ferox (no typed cost in this pin); Sonic Shrieker's "if a
+  player is dealt damage this way" dropped from its discard (0.022%; phase's form is Play with Fire's
+  `PreviousEffectAmount` and `TargetMatchesFilter`); Outlaws' Merriment (the newer phase's three `Token` modes); the LOW
+  mark for the riders that only add; the rest of `plan-road-to-100.md` section 4.
+- **"If {C} was spent" is read at the general condition share** (2026-12-22, batch P3): Drowner of Truth's guard holds as
+  often as the deck makes {C}, Sandstalker Moloch's only against blue or black on their turn: both HIGH.
 - **A base size on your turn has no reading** (2026-12-22): Circle of the Moon Druid (4/2, printed 2/4) and Snowmelt
   Stag are typed alike and the body number reads the printed size (`static:Continuous/SetPower` on the meter).
 - **A damage of no known size reads HIGH** (2026-12-22): a recovered damage clause beside a sized one takes the board's
@@ -1521,7 +1530,7 @@ labels, part three: the removal key", 2026-12-14; outputs
   God of Storms, Porcuparrot, Gimli, Mournful Avenger, Prepare // Fight, Dispatch, Hixus,
   Prison Warden, Choice of Damnations, Barrin's Spite, Argentum Masticore, Sonar Strike,
   Zenith Flare, Malik; Chaos Defiler, a gap with no key), and Galvanic Discharge,
-  Harnessed Lightning, Beastie Beatdown, Flourishing Grapple, Trial of Agony, Spark of
+  Harnessed Lightning, Flourishing Grapple, Trial of Agony, Spark of
   Creativity, Case of the Gateway Express, Heretic's Punishment, Spiked Pit Trap, Voracious
   Dragon, Behemoth of Vault 0, Pit Spawn, Sword of Kaldra and Wooden Stake. The taxes and
   drawbacks a granted trigger's sacrifice hands out are no answer (Kataki, War's Wage,

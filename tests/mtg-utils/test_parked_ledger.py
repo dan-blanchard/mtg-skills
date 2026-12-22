@@ -53,9 +53,9 @@ def test_a_parked_clause_is_filed_by_its_row(name, unit, want):
     assert _classes(name)[unit] == want
 
 
-# invariant: a clause a number prices has no row, before and after the ledger
+# invariant: an "Otherwise" no row files and no read weighs stays parked
 def test_the_same_word_in_another_ability_sets_no_mark():
-    assert _classes("Grisly Sigil")[0][2] is True
+    assert _classes("Matter Reshaper")[0][2] is True
 
 
 def test_a_step_of_its_own_line_needs_a_counted_line():

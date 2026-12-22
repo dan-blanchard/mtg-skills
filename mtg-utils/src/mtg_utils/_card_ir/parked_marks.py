@@ -18,6 +18,12 @@ from typing import Literal
 #: owner's decision 71: a rider on that card, no value of its own).
 PRISMATIC_RIDER = "prismatic rider"
 
+#: The coverage rows' mark of a parked clause a shared read already weighs, so its
+#: number stands on it: the "Otherwise" between two typed arms (``reads.
+#: parked_otherwise_weighed``), a discard under an "unless" (``reads.
+#: parked_unless_discard``). Written by ``unit_text.parked_clauses``.
+READ_BESIDE = "read beside it"
+
 #: Who adds the mana a parked add names, as the clause's subject says (CR 106.3:
 #: a spell or ability "instructs a player to add that mana"): ``you`` (the
 #: instruction's own, or "you add"), ``chosen`` (a player the controller picks:

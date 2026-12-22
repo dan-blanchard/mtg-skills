@@ -19,7 +19,7 @@ from mtg_utils import testkit
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import families
-from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER
+from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER, READ_BESIDE
 from mtg_utils._proof_kit import coverage as cv
 
 FABLE = "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"
@@ -275,3 +275,28 @@ def test_a_prismatic_rider_not_after_a_typed_conjure_stays_parked(name):
     marks = [p[2:] for u in _row(name)["units"] for p in u["parked"]]
     assert marks
     assert all(m == [] for m in marks)
+
+
+@pytest.mark.parametrize(
+    "name", ["Grisly Sigil", "Waterbending Lesson", "Oblivious Bookworm"]
+)
+def test_a_parked_clause_a_read_weighs_leaves_its_card_covered(name):
+    """The "Otherwise" between two typed arms and a discard under an "unless" are
+    weighed by ``reads.exclusive_arms`` and ``reads.parked_unless_discard``."""
+    row = _row(name)
+    marks = [p[2:] for u in row["units"] for p in u["parked"]]
+    assert marks == [[READ_BESIDE]]
+    assert cv.card_class(cv.classify(row)) == "covered"
+
+
+# invariant: a clause no read weighs stays parked, with this mark or without it
+def test_a_parked_grant_nothing_reads_stays_parked():
+    marks = [p[2:] for u in _row("Hold for Ransom")["units"] for p in u["parked"]]
+    assert marks == [[]]
+
+
+def test_a_clause_the_ledger_files_keeps_its_row_alone():
+    """Portent Tracker's "Otherwise" has its row in the ledger: one clause, one mark."""
+    marks = [p[2:] for u in _row("Portent Tracker")["units"] for p in u["parked"]]
+    assert [len(m) for m in marks] == [1]
+    assert isinstance(marks[0][0], list)

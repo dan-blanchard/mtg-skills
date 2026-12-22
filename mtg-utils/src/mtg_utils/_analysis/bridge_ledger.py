@@ -6045,7 +6045,8 @@ BRIDGES.update(
                 ),
                 pins=(
                     "Call the Coppercoats",
-                    "Drowner of Truth // Drowned Jungle",
+                    # Drowner of Truth's Spawn are typed by ``_card_ir.
+                    # parked_sentences`` (its own canary), before this read.
                     "Hazezon Tamar",
                     "Notorious Throng",
                     "Regna, the Redeemer",

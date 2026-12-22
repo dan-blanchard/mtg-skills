@@ -47,17 +47,34 @@ the canary that fails once phase types the sentence itself.
 * **A mill before "then" dropped.** "mill two cards, then this creature gets +X/+X"
   (Stubborn Burrowfiend) keeps the pump alone: the ``Mill`` is written before it, the
   pump on the card itself. ``test_mill_before_a_pump_canary``.
+* **A trigger's "if <guard>, <instruction>" parked whole.** "When you cast this spell,
+  if {C} was spent to cast it, create two ..." (Drowner of Truth), "if an opponent
+  cast a blue and/or black spell this turn, look at the top four cards ..."
+  (Sandstalker Moloch): an intervening "if" (CR 603.4), so the guard is the trigger's
+  ``condition`` (the paid mana in phase's own worded ``ManaSpentCondition``,
+  Boromir's; the opponents' spells counted, Veil of Summer's), the instruction its
+  body (Basking Broodscale's token, Boughside Wanderers' ``Dig``).
+  ``test_a_guarded_instruction_canary``.
+* **A chosen pair split from what it does.** "Choose target creature you control and
+  target creature an opponent controls. Delirium: ... put two +1/+1 counters on the
+  creature you control. The creature you control deals damage equal to its power to the
+  creature an opponent controls" (Beastie Beatdown) is two abilities: one chain again,
+  as Hog-Monkey Rampage's, each instruction on its slot of the pair.
+  ``test_a_chosen_pair_canary``.
 """
 
 from __future__ import annotations
 
 import copy
+import itertools
 import json
 import re
 from collections.abc import Iterator
 
 from mtg_utils._card_ir.clause_grammar import (
     ParkedInstead,
+    counters_on_the_chosen,
+    guarded_instruction,
     lock_beside_a_grant,
     mill_then,
     parked_instead,
@@ -429,6 +446,123 @@ def _type_chosen_recipient(head: dict) -> bool:
     return done
 
 
+def _spent_or_cast(guard: str, colors: tuple[str, ...]) -> dict:
+    """A trigger's own condition: how its spell was paid (phase keeps such a guard's
+    words, Boromir's ``ManaSpentCondition``), or an opponent's spell of a colour this
+    turn (Veil of Summer's count)."""
+    if guard:
+        return {"type": "ManaSpentCondition", "text": guard}
+    kinds = [_typed(["Card"], [{"type": "HasColor", "color": c}]) for c in colors]
+    cast = {"type": "SpellsCast", "scope": "Opponents"}
+    qty = {**cast, "filter": {"type": "Or", "filters": kinds}}
+    return {
+        "type": "QuantityComparison",
+        "lhs": {"type": "Ref", "qty": qty},
+        "comparator": "GE",
+        "rhs": _fixed(1),
+    }
+
+
+def _spawn(count: int) -> dict:
+    """Eldrazi Spawn tokens as phase writes them (Basking Broodscale)."""
+    mana = {"type": "Mana", "produced": {"type": "Colorless", "count": _fixed(1)}}
+    cost = {"type": "Sacrifice", "target": {"type": "SelfRef"}, "count": 1}
+    gives = _body(mana, kind="Activated", cost=cost, is_mana_ability=True)
+    return {
+        "type": "Token",
+        "name": "Eldrazi Spawn",
+        "power": _fixed(0),
+        "toughness": _fixed(1),
+        "types": ["Creature", "Eldrazi", "Spawn"],
+        "colors": [],
+        "keywords": [],
+        "tapped": False,
+        "count": _fixed(count),
+        "owner": {"type": "Controller"},
+        "enters_attacking": False,
+        "static_abilities": [
+            {
+                **_STATIC,
+                "mode": "Continuous",
+                "affected": {"type": "SelfRef"},
+                "modifications": [{"type": "GrantAbility", "definition": gives}],
+                "condition": None,
+                "description": None,
+            }
+        ],
+    }
+
+
+def _dig(count: int) -> dict:
+    """The one permanent card kept of the top few (Boughside Wanderers)."""
+    return {
+        "type": "Dig",
+        "player": {"type": "Controller"},
+        "count": _fixed(count),
+        "destination": "Hand",
+        "keep_count": 1,
+        "up_to": True,
+        "filter": _typed(["Permanent"], []),
+        "rest_destination": "Library",
+        "rest_order": "random",
+        "reveal": True,
+        "enter_tapped": False,
+        "enters_attacking": False,
+    }
+
+
+def _type_guarded_instruction(trig: dict | None) -> bool:
+    """The guard goes to the trigger's ``condition``, the instruction to its body."""
+    head = (trig or {}).get("execute") or {}
+    words = _parked(head, {"unparsed_condition"})
+    read = guarded_instruction(words) if words else None
+    if trig is None or read is None or trig.get("condition") or head.get("sub_ability"):
+        return False
+    trig["condition"] = _spent_or_cast(read.guard, read.colors)
+    head["effect"] = (_spawn if read.verb == "spawn" else _dig)(read.count)
+    return True
+
+
+def _type_chosen_pair(rec: dict) -> bool:
+    """A spell's chosen pair phase splits off from what the pair does: one chain
+    again (Hog-Monkey Rampage), the counters on the first of the two, its damage
+    dealt by it to the second."""
+    bodies = [b for b in rec.get("abilities") or () if isinstance(b, dict)]
+    done = False
+    for pair, does in itertools.pairwise(bodies):
+        second = pair.get("sub_ability") or {}
+        chosen = [(b.get("effect") or {}) for b in (pair, second)]
+        sides = [(e.get("target") or {}).get("controller") for e in chosen]
+        words = _parked(does, {"put_counter_tail"})
+        count = counters_on_the_chosen(words) if words else None
+        hit = (does.get("sub_ability") or {}).get("effect") or {}
+        if (
+            count is None
+            or [e.get("type") for e in chosen] != ["TargetOnly"] * 2
+            or sides != ["You", "Opponent"]
+            or second.get("sub_ability")
+            or hit.get("type") != "DealDamage"
+            or hit.get("target") != {"type": "ParentTarget"}
+        ):
+            continue
+        does["effect"] = {
+            "type": "PutCounter",
+            "counter_type": "P1P1",
+            "count": _fixed(count),
+            "target": {"type": "ParentTargetSlot", "index": 0},
+        }
+        hit["damage_source"] = "Target"
+        hit["target"] = {"type": "ParentTargetSlot", "index": 1}
+        does["sub_link"] = "SequentialSibling"
+        second["sub_ability"] = does
+        said = [str(b.get("description") or "") for b in (pair, does)]
+        pair["description"] = "\n".join(said)
+        rec["abilities"].remove(does)
+        done = True
+        break
+    return done
+
+
 #: What a record holds for a row to look at it: a parked label or a sentence's word.
 _WORTH_READING_RX = re.compile(
     r"instead_condition|target_has_unknown_keyword_condition"
@@ -436,6 +570,7 @@ _WORTH_READING_RX = re.compile(
     r"|Equipped creature gets ~/~|During your turn, ~ is an? "
     r'|Otherwise, |"EachSourceDealsDamage"'
     r"|[Mm]ill \w+ cards?, then"
+    r"|unparsed_condition|put_counter_tail"
 )
 
 
@@ -448,6 +583,7 @@ def correct_parked_sentences(rec: dict) -> dict:
         _type_two_armed_static(out),
         _type_lock_beside_a_grant(out),
         _type_parked_size(out),
+        _type_chosen_pair(out),
     ]
     for head, said, trig in list(_heads(out)):
         done += [
@@ -456,5 +592,8 @@ def correct_parked_sentences(rec: dict) -> dict:
             _type_reflexive_return(head),
             _type_pairs(head, trig),
             _type_mill_before_a_pump(head, said),
+            _type_guarded_instruction(
+                trig if trig and trig["execute"] is head else None
+            ),
         ]
     return out if any(done) else rec

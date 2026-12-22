@@ -4515,3 +4515,55 @@ def printed_boost(clause: str, oracle_text: str) -> tuple[int, int] | None:
         return None
     found = _EQUIPPED_BOOST_RX.search(oracle_text)
     return (int(found[1]), int(found[2])) if found else None
+
+
+@dataclass(frozen=True)
+class GuardedInstruction:
+    """A trigger's "if <guard>, <instruction>" phase parks whole: the ``guard``'s own
+    words where it asks what mana was spent, the ``colors`` of a spell an opponent
+    cast this turn where it asks that, and the instruction by its ``verb`` and
+    ``count``."""
+
+    guard: str
+    colors: tuple[str, ...]
+    verb: Literal["spawn", "dig"]
+    count: int
+
+
+_GUARDED_RX = re.compile(
+    r"if (?:(?P<mana>\{C\} was spent to cast it)"
+    r"|an opponent cast an? (?P<one>\w+) and/or (?P<two>\w+) spell this turn), (?:"
+    r"create (?P<spawn>\w+) 0/1 colorless Eldrazi Spawn creature tokens with"
+    r' "Sacrifice ~: Add \{C\}\."'
+    r"|look at the top (?P<dig>\w+) cards of your library\. You may reveal a permanent"
+    r" card from among them and put it into your hand\. Put the rest on the bottom of"
+    r" your library in a random order)"
+)
+
+
+def guarded_instruction(clause: str) -> GuardedInstruction | None:
+    """What "if {C} was spent to cast it, create two ..." (Drowner of Truth) and "if an
+    opponent cast a blue and/or black spell this turn, look at the top four cards ..."
+    (Sandstalker Moloch) say; ``None`` for any other: "target opponent may put a
+    creature card from their hand onto the battlefield" (Wumpus Aberration) stays
+    parked, since the lanes would read it as a put of yours."""
+    found = _GUARDED_RX.fullmatch(clause.strip().rstrip("."))
+    if found is None:
+        return None
+    colors = (found["one"].title(), found["two"].title()) if found["one"] else ()
+    guard = found["mana"] or ""
+    count = _count_word(found["spawn"] or found["dig"])
+    verb = "spawn" if found["spawn"] else "dig"
+    return GuardedInstruction(guard, colors, verb, count) if count else None
+
+
+_ON_YOURS_RX = re.compile(r"[Pp]ut (\w+) \+1/\+1 counters? on the creature you control")
+
+
+def counters_on_the_chosen(clause: str) -> int | None:
+    """How many +1/+1 counters go on "the creature you control", the first of a chosen
+    pair (Beastie Beatdown), else ``None``."""
+    found = _ON_YOURS_RX.fullmatch(clause.strip(" ."))
+    if found is None:
+        return None
+    return 1 if found[1] == "a" else _count_word(found[1])

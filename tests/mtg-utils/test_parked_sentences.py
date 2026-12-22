@@ -9,7 +9,8 @@ import pytest
 
 from mtg_utils._analysis.links.boost_impact import boosted
 from mtg_utils._analysis.links.deaths import card_death_links
-from mtg_utils._analysis.links.impact import BRAWL, LIMITED, impact
+from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED, bodies, impact
 from mtg_utils._analysis.links.life_impact import life_moved
 from mtg_utils._analysis.links.lock_impact import creatures_locked
 from mtg_utils._analysis.links.mill_impact import cards_milled
@@ -443,3 +444,76 @@ def test_the_mace_reads_as_a_plus_two_equipment():
     )
     assert mace.yours == pytest.approx(star.yours)
     assert 4.0 < mace.yours < 5.2
+
+
+# ── The third part: guarded entries, a chosen pair ─────────────────────
+
+
+@pytest.mark.retirement_canary
+@pytest.mark.parametrize(
+    ("name", "condition", "effect"),
+    [
+        (
+            "Drowner of Truth // Drowned Jungle",
+            {"type": "ManaSpentCondition", "text": "{C} was spent to cast it"},
+            "Token",
+        ),
+        ("Sandstalker Moloch", None, "Dig"),
+    ],
+)
+def test_a_guarded_instruction_canary(name, condition, effect):
+    (rec,) = [r for r in test_phase_records(name) if r["triggers"]]
+    parked = rec["triggers"][0]["execute"]["effect"]
+    assert parked.get("name") == "unparsed_condition", _retire(
+        name, "guarded instruction"
+    )
+    trig = correct_parked_sentences(rec)["triggers"][0]
+    assert trig["execute"]["effect"]["type"] == effect
+    if condition is not None:
+        assert trig["condition"] == condition
+        return
+    qty = trig["condition"]["lhs"]["qty"]
+    assert (qty["type"], qty["scope"]) == ("SpellsCast", "Opponents")
+    assert trig["condition"]["comparator"] == "GE"
+    assert trig["condition"]["rhs"] == {"type": "Fixed", "value": 1}
+    colors = [f["properties"][0]["color"] for f in qty["filter"]["filters"]]
+    assert colors == ["Blue", "Black"]
+
+
+def test_a_guarded_entry_reads_at_the_condition_share():
+    # Contagious Vorrac looks at four and keeps one too, at the same mana, unguarded
+    guarded = cards_gained(test_card("Sandstalker Moloch"), LIMITED)
+    plain = cards_gained(test_card("Contagious Vorrac"), LIMITED)
+    assert float(guarded) == pytest.approx(LIMITED.conditional * float(plain), rel=1e-6)
+
+
+def test_the_spawn_of_a_guarded_cast_are_yours():
+    # two tokens, about 0.6 casts of a seven-mana card a copy seen, the guard's 0.7
+    card = test_card("Drowner of Truth // Drowned Jungle")
+    assert 0.6 < bodies(card, LIMITED) < 1.0
+
+
+# invariant: the guard alone is no reason to type an instruction the lanes read as yours
+def test_a_creature_the_opponent_puts_is_no_put_of_yours():
+    keys = {s.key for s in test_signals("Wumpus Aberration")}
+    assert "cheat_into_play" not in keys
+
+
+@pytest.mark.retirement_canary
+def test_a_chosen_pair_canary():
+    (rec,) = test_phase_records("Beastie Beatdown")
+    assert len(rec["abilities"]) == 2, _retire("Beastie Beatdown", "chosen pair")
+    (head,) = correct_parked_sentences(rec)["abilities"]
+    counters = head["sub_ability"]["sub_ability"]
+    assert counters["condition"]["type"] == "QuantityCheck"
+    assert counters["effect"]["target"] == {"type": "ParentTargetSlot", "index": 0}
+    hit = counters["sub_ability"]["effect"]
+    assert hit["target"] == {"type": "ParentTargetSlot", "index": 1}
+    assert hit["damage_source"] == "Target"
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_the_chosen_pair_reads_as_a_bite(board):
+    assert _removed("Beastie Beatdown", board) == pytest.approx(
+        _removed("Bite Down", board), rel=1e-3
+    )
