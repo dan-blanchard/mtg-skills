@@ -605,7 +605,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   0.122%) and one-shot mana a permanent adds in any other shape (51, 0.514%: a face
   reached by transforming 16, a trigger 16, a filter 7, a creature 4, more than one mana
   3, granted 2, other 3) read 0 with their words (read by the stock: Malevolent Rumble
-  0.529 / 0.599); a Lander (17) and a token giving lands up (1) are no slice's yet; Cabal
+  0.529 / 0.599); a token giving lands up (1) is no slice's yet (a Lander: row B7.3 since batch B7b); Cabal
   Ritual's threshold extra (+2) keeps its word, its plain arm read on every cast (G201).
   Restricted mana (M4, decision 20) reads the unrestricted reading times limited's share
   of your casts of its kind (`own_cast_rates.json`), stated; known wrong: a deck built
@@ -7666,3 +7666,11 @@ from Open)**
 - A readout error on four counterspells that name a colour (Flashfreeze, Gainsay, Jace's Defeat, Precise Redaction):
   `countering: LOOSE KeyError: 'colour:...'`, found by the review of the face-down castings on both of its trees: the
   family gives no figure for them. A fault, not a reading: mend it before the refit.
+- **Answers, the second half (batch B7b, ADR-0070's amendment "answers, the second half"), what it left**: class 55 ("whenever ..., untap this": Thermo-Alchemist, Unruly Catapult, Kindlespark Duo at the cast-rate row; Rona at the legendary share; Hardbristle Bandit and Ragost at decision 79's 0.5) is unread: the extra uses are the life, card-draw and mana families' own {T} uses, so it needs those modules (or one reading in `impact.use_turns`). `mana_made` takes a Lander's use on the turn the token is made, a turn before mana that had a use does. Sunstar Expansionist's "an opponent controls more lands than you" reads nothing (G291.2) and could be counted: both players' lands by turn are in the fact tables.
+- **Answers, the second half: what batch B7b's review left.** (a) The count of a mana token a spell
+  makes is lost: Cataclysmic Prospecting's link says one Treasure where it makes one for each Desert
+  mana spent, Culmination of Studies' one for each land card exiled; both read 0 with no word. (b) The
+  Gold Saucer's word "beside another outcome" is not true of a coin flip: a lost flip gives nothing.
+  (c) Reckless Lackey, Dungeoneer's Pack, Instrument of the Bards and Boneyard Desecrator buy a mana
+  token and something else with one cost: unsized; sizing them needs the other outcome's worth.
+  (d) When Lander tokens are used is unmeasured (the reading is the average price on the next turn).

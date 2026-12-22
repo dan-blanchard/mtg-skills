@@ -920,6 +920,10 @@ class ManaLink:
     #: ``mana_impact.WEIGHED`` (``mana_impact.link_mana``,
     #: ``impact.outcomes_weighed``).
     branch: tuple[Branch, ...] = ()
+    #: Whether the ability that makes a token does something else too (Reckless
+    #: Lackey's "Draw a card and create a Treasure token"): what the use asks buys
+    #: both. ``False`` for every other kind.
+    beside: bool = False
     #: The lands of yours the same use takes: its own ability's costs and its
     #: instructions (Harrow's additional cost, Dreamscape Artist's "Sacrifice a
     #: land", Springbloom Druid's "you may sacrifice a land. If you do, …": a
@@ -2397,9 +2401,14 @@ def _unit_links(
         )
 
     # Tokens it makes, and the tokens their abilities make.
+    beside = any(tag_of(c.node) != "Token" for c in unit.effects)
     for token in tokens:
         if id(token) not in in_token and id(token) not in claimed:
-            yield from _token_links(tree, unit, token, way, root=root)
+            for built in _token_links(tree, unit, token, way, root=root):
+                # not a token its token's own ability makes (another use)
+                # a spell's own cost is its cast's, never a token's (G469)
+                own = built.link.delivery == way.delivery != "spell"
+                yield built._replace(link=replace(built.link, beside=own and beside))
     # A mana token a clause phase parks makes.
     for cnode in unit.effects:
         if id(cnode.node) in claimed:

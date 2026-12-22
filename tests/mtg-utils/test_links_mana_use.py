@@ -341,7 +341,6 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Dauntless Scrapbot", mu.LANDER),
         ("Pit Automaton", mu.ABILITIES),
         ("Basalt Monolith", mu.ONE_SHOT),
         ("Eldrazi Temple", mu.LAND_EXTRA),
@@ -360,6 +359,7 @@ def test_a_tapped_land_that_puts_lands_keeps_two_parts():
         ("Knight of the Reliquary", mu.SWAP),
     ],
 )
+# invariant: B7b only took the Lander's row out; the other rows' words held before it
 def test_a_link_the_table_does_not_hold_reads_nothing_with_its_word(name, word):
     """Every other mana link reads 0 with its slice's word, whatever mana it makes
     (the owner's decision 13: never a borrowed share)."""
@@ -628,12 +628,12 @@ def test_tokens_held_at_once_spend_by_the_wider_rows():
     ("name", "word"),
     [
         ("Malevolent Rumble", mu.CREATURE_TOKEN),
-        ("Dauntless Scrapbot", mu.LANDER),
         ("Cabal Ritual", mu.RITUAL_CONDITION),
         ("Basalt Monolith", mu.ONE_SHOT),
         ("Cryptolith Fragment // Aurora of Emrakul", mu.ONE_SHOT),
     ],
 )
+# invariant: B7b only took the Lander's row out; the other rows' words held before it
 def test_what_m2_leaves_unsized_keeps_its_word(name, word):
     """An Eldrazi Spawn (a body
     the run never counted as extra mana), a Lander, Cabal Ritual's threshold arm, and

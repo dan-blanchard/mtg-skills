@@ -119,8 +119,9 @@ HELD = "stated: mana tokens held as one stock"
 #: 13: no borrowed share).
 CREATURE_TOKEN = "unsized: a creature token sacrificed for mana: not in the table"
 #: A token that puts a land onto the battlefield (a Lander, CR 111.10u): a land
-#: put, not mana; no slice reads it yet.
-LANDER = "unsized: a token that puts a land (a Lander): not in this slice"
+#: put, not mana; row B7.3 reads it (:func:`_as_a_land_put`), and this is its word
+#: where that reads nothing.
+LANDER = "unsized: a token that puts a land (a Lander): reads nothing"
 #: A mana token whose use gives lands up: its net in lands is no slice's yet.
 TOKEN_LANDS = "unsized: a mana token that gives lands up: not in this slice"
 #: A part of a sized link: a ritual's mana read at its measured share, pooled over
@@ -203,6 +204,19 @@ SWAP = "a land given up for each land put: no extra land"
 #: that already taps for one of its own (``on_land``: Abundant Growth's): the number's
 #: answer is 0, it fixes colours (the quick pass's Q0: a zero answer).
 NO_NET = "no net mana: a filter or a land's own mana in another colour"
+#: A counted amount (a sacrificed creature's mana value, lands given up for as many,
+#: up to X lands) that reads 0: the count and what it gives up or asks are not
+#: netted against each other.
+COUNTED_NOTHING = (
+    "unsized: a counted amount that reads no mana: its count unread, or not netted "
+    "against what it gives up"
+)
+#: A token made beside another outcome of a use that asks as much as the token makes
+#: or more (Spiked Pit Trap's other die rows, Reckless Lackey's card): what is asked
+#: pays for the other outcome too.
+BESIDE_ANOTHER = (
+    "unsized: a mana token beside another outcome of a use that asks as much or more"
+)
 #: Lands there for one turn (Will Riker, First in the Field): the run counts out the
 #: lands that arrived that turn, so their mana is not in the table.
 ONE_TURN = "a land put for one turn: not in the table"
@@ -254,7 +268,9 @@ def link_word(link: ManaLink) -> str:
             return LAND_EXTRA
         return ""
     if link.whose == "each":
-        return SYMMETRIC
+        # mana handed to a land that already taps for one is nothing whoever's
+        # land it is (:data:`NO_NET`)
+        return NO_NET if link.on_land and no_net(link) else SYMMETRIC
     if link.restricted:
         word = spend(link).word
         if word:
@@ -269,7 +285,7 @@ def link_word(link: ManaLink) -> str:
         # a mana token (the design's 2.4): one that spends itself held as a stock,
         # one that stays a source of mana; restricted, symmetric, combat-only and
         # X tokens keep the words above
-        if link.net is None and link.basic:
+        if mi.is_lander(link):
             return LANDER
         if link.creature and link.spends_itself:
             return CREATURE_TOKEN
@@ -283,7 +299,8 @@ def link_word(link: ManaLink) -> str:
         if mi.spent_as_a_treasure(link):
             return ""
         if link.delivery != "spell":
-            return ONE_SHOT
+            # a use that asks as much as it makes: declining it is worth as much
+            return NO_NET if no_net(link) else ONE_SHOT
         if link.conditional:
             return RITUAL_COUNTED if link.counted else RITUAL_CONDITION
         return ""
@@ -299,11 +316,24 @@ def link_word(link: ManaLink) -> str:
     return ""
 
 
+def shared(link: ManaLink) -> bool:
+    """Whether what a token link's use asks buys another outcome too: an outcome
+    it excludes (``branch``) or another instruction of the same ability
+    (``beside``)."""
+    return bool(link.branch) or link.beside
+
+
 def no_net(link: ManaLink) -> bool:
     """Whether ``link`` makes no mana beyond what it asks (:data:`NO_NET`): a fixed
     amount, no X and no count, and a net of 0 or less, or one mana handed to a land
-    as a {T} ability (the land taps for one of its own)."""
-    if link.kind != "mana" or link.amount is None or link.x or link.counted:
+    as a {T} ability (the land taps for one of its own). A mana token the same, but
+    for one made beside another outcome (:data:`BESIDE_ANOTHER`) and one a spell
+    makes (the spell's cost is its cast's, not the token's)."""
+    if link.kind not in ("mana", "token") or link.amount is None:
+        return False
+    if link.x or link.counted or (link.kind == "token" and shared(link)):
+        return False
+    if link.kind == "token" and link.delivery == "spell":
         return False
     if link.net is not None and link.net <= 0:
         return True
@@ -428,6 +458,23 @@ def _by_what_is_played(
     if note is not None:
         note(qp.QUICK)
     return got, KIND_SHARE
+
+
+def _as_a_land_put(
+    link: ManaLink, card: dict, board: Board, note: Callable[[str], None] | None
+) -> tuple[float, str]:
+    """Row B7.3's reading of a Lander token: a basic land put tapped by the token's
+    own use (``mana_impact._lander_put``), made as often as the card makes the token
+    (a repeating trigger at its event's rate); ``(0, LANDER)`` where it reads
+    nothing."""
+    if link.repeatable:
+        link = replace(link, unpriced=())
+    got = mi.link_mana(link, card, board, share=_Shares(board))
+    if not got:
+        return 0.0, LANDER
+    if note is not None:
+        note(qp.QUICK)
+    return got, ""
 
 
 def _beside_plain_mana(link: ManaLink, links: Iterable[ManaLink]) -> bool:
@@ -773,6 +820,8 @@ def link_used(
             return _as_a_ritual(link, card, board, note)
         if word == NO_ROW:
             return _by_what_is_played(link, card, board, note)
+        if word == LANDER:
+            return _as_a_land_put(link, card, board, note)
         got, why = link_used(qp.lifted(link), card, board, note)
         if not got:
             return 0.0, word

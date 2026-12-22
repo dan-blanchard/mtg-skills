@@ -138,7 +138,7 @@ from mtg_utils._analysis.links.enters import EnterLink
 from mtg_utils._analysis.links.graveyard_moves import GraveyardLink
 from mtg_utils._analysis.links.life import LifeLink
 from mtg_utils._analysis.links.locks import LockLink
-from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink
+from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, counts_as_yours
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.taps import TapLink
@@ -522,6 +522,15 @@ def _mana_why(link: ManaLink, _board: Board, card: dict) -> str:
         return LAND_DROP
     if mu.no_net(link):
         return mu.NO_NET
+    if (
+        link.kind == "token"
+        and mu.shared(link)
+        and link.net is not None
+        and link.net <= 0
+    ):
+        return mu.BESIDE_ANOTHER
+    if link.counted and counts_as_yours(link):
+        return mu.COUNTED_NOTHING
     if link.kind == TAPPED_ENTRY and link.unpriced:
         return str(link.unpriced[0])
     return ""

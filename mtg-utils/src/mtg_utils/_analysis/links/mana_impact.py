@@ -751,6 +751,8 @@ def _had_a_use(
     play or a land put from the hand reads the land lead (:func:`_land_lead`)."""
     if is_early_land(link):
         return (lambda _turn: 0.0) if card is None else _land_lead(link, card, board)
+    if is_lander(link):
+        return _lander_put(link, board, share, asked, card)
     if link.kind == "land" and link.from_zone != "Hand":
         kept = _amount(link, board) - link.lands_lost
         return lambda turn: (
@@ -775,6 +777,42 @@ def _had_a_use(
 
         return lambda turn: stays(turn) - asked * tapped_price_on(turn, "use")
     return lambda _turn: 0.0
+
+
+def is_lander(link: ManaLink) -> bool:
+    """A Lander token (CR 111.10u): its own use asks mana and puts a basic land onto
+    the battlefield tapped, so it makes no mana itself (``net`` unread)."""
+    return link.kind == "token" and link.net is None and link.basic
+
+
+def _lander_put(
+    link: ManaLink,
+    board: Board,
+    share: UseShare,
+    asked: float,
+    card: dict | None,
+) -> Callable[[int], float]:
+    """A Lander made on a turn, in mana that had a use: read on your next turn
+    (stated; in the games that reach it), a land put tapped from then
+    (:func:`_had_a_use`'s land put), less the mana its use asks at the forced share
+    of that turn. The use is its controller's choice (CR 117.1b), so never below 0.
+    ``asked``, what making it costs past a spell's own cost (:func:`_each_use`), is
+    taken off after that floor, at the turn it is made."""
+    own_in = _own_mana_in(link, card or {})
+    reaches = board.reaches
+
+    def put(turn: int) -> float:
+        at = turn + 1
+        if at >= len(reaches) or reaches[at] <= 0 or reaches[turn] <= 0:
+            return 0.0
+        lands = _amount(link, board)
+        gained = _lasting(at, board, 1, "land", per_turn=lambda on: share(on, lands))
+        paid = own_in * tapped_price_on(at, "use")
+        return max(0.0, gained - paid) * reaches[at] / reaches[
+            turn
+        ] - asked * tapped_price_on(turn, "use")
+
+    return put
 
 
 #: The land lead's two kinds of early land (``data/land_lead.json``; ADR-0070's
