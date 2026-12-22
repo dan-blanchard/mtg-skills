@@ -1369,11 +1369,13 @@ def _held_optional(
 
 def _returns_from(zone: str) -> Callable[[DrawRead], bool]:
     """A return of a card to a hand from ``zone`` (W1: a graveyard; W2:
-    exile, the cards the card exiled itself)."""
+    exile, the cards the card exiled itself). A card taken from the cards the
+    same instruction just milled (``DrawLink.milled``) is no return: its supply
+    is its own mill, which the take's share reads (Bristlebud Farmer)."""
 
     def test(d: DrawRead) -> bool:
         link = _link_of(d)
-        return link.route == "to_hand" and link.from_zone == zone
+        return link.route == "to_hand" and link.from_zone == zone and link.milled == 0
 
     return test
 

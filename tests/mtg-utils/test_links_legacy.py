@@ -307,6 +307,29 @@ def test_l2_an_optional_trigger_is_no_count_once_reason():
     assert "a condition" in full.unpriced
 
 
+def _takes(name: str) -> list[draws.DrawLink]:
+    return [k for k in _links(name, legacy.DRAW) if k.route == "to_hand"]
+
+
+@pytest.mark.parametrize("name", ["Bristlebud Farmer", "Barrowgoyf"])
+def test_a_card_taken_from_the_milled_ones_is_not_held_to_one_use(name):
+    """ "Whenever this creature attacks, you may sacrifice a Food. If you do, mill
+    three cards. You may put a permanent card from among them into your hand."
+    (Bristlebud Farmer): L2a holds an optional repeating RETURN from a graveyard to
+    one use because nothing counts the cards of the kind lying there; a take from
+    the cards just milled asks no such supply, so the row does not hold it."""
+    (take,) = _takes(name)
+    assert take.milled != 0
+    assert legacy.R6 not in take.unpriced
+
+
+# invariant: true on the base on purpose, the fix must not break it
+def test_a_return_from_the_graveyard_is_still_held_to_one_use():
+    (back,) = _takes("Ravos, Soultender")
+    assert back.milled == 0
+    assert legacy.R6 in back.unpriced
+
+
 # ── slice 3: mana ──────────────────────────────────────────────────────────────
 
 
