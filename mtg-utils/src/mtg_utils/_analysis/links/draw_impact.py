@@ -938,8 +938,10 @@ def _over_a_game(
     for turn, count in _use_profile(link, card, board, note=note):
         got = link_cards(link, turn, deck=deck, note=note)
         found = _found(link, board, turn, note=note)
-        if link.route == "to_hand" and link.grave_kind:
-            # a return: what the same use discards is given up whatever was there
+        if link.route == "to_hand" and link.grave_kind and link.discard_when == "after":
+            # a return, THEN a discard: the discard is made whatever was there. One
+            # paid as a cost, or made first as the return's price, is paid only where
+            # the return has its card (targets before costs: CR 601.2c, 601.2h, 602.2b)
             total += got._replace(gained=got.gained * found).times(count)
         else:
             total += got.times(count * found)

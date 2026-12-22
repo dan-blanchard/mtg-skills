@@ -17,7 +17,7 @@ Seven readings a review found wrong and left for one scored slice, each by the t
 6. HIGH: a repeating return (nothing takes the returned card out: five upkeeps read 4.27 creature cards of the 2.96 there); modal and conditional returns, by 13 to 17%; a rebound's second cast.
 7. A targeted spell's share at its cast is 1; what it loses is the wait, unread.
 8. A sweep of noncreature nonland permanents (Filter Out, Blot Out the Sky) is read on Brawl and Commander by the quick-pass row Q5.5, off the board's own count; its creature number is 0.
-9. A return's found share scales the cards gained, never the discard beside them (Macabre Waltz .705 / .552).
+9. A return's found share scales the cards gained, never a discard the same line makes AFTER the return (Macabre Waltz .705 / .552, Shreds of Sanity .855 / .667): that discard is made whatever was there. A discard paid as a COST, or made first as the return's price ("discard a card. If you do"), is given up only where the return has its card (targets are chosen before costs are paid: CR 601.2c, 601.2h, 602.2b): the whole use takes the found share, as before this slice (Tortured Existence, Undertaker, Toph, Hardheaded Teacher, Awaken the Honored Dead, Nostalgic Dreams, Restless Dreams: unmoved).
 
 The census over the played pool, base `61b7e8c76` against the built tree (limited / Brawl / Commander):
 card draw 160 / 160 / 160 cards; removal 34 / 37 / 37; second cast 6 / 6 / 6; locks 1 / 1 / 1 (Imprisoned

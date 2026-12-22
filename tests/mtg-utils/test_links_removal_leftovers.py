@@ -92,6 +92,39 @@ def test_returns_that_do_not_read_the_cast_share(name, limited):
     assert got == pytest.approx(limited, abs=2e-3)
 
 
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        # "..., then discard a card": the discard is made whatever the return found
+        # (the instant's return carries it; the sorcery's has none)
+        ("Shreds of Sanity", 0.855, 0.667),
+        # "you may discard a card. If you do, return ...": the discard is the
+        # return's price, paid only where the return has its card: the whole use
+        # takes the found share, as before the mend (targets before costs:
+        # CR 601.2c, 601.2h)
+        ("Toph, Hardheaded Teacher", 0.181, 0.133),
+    ],
+)
+def test_the_found_share_scales_the_gain_alone_only_before_a_later_discard(
+    name, limited, brawl
+):
+    got = [cards_gained(test_card(name), board) for board in BOARDS]
+    assert got == [pytest.approx(h, abs=2e-3) for h in (limited, brawl)], got
+
+
+def test_a_discard_that_is_a_price_is_not_given_up_where_nothing_was_found():
+    """A return bought by a discard (a cost, or "discard a card. If you do") is
+    never worth less than nothing: the discard is not made without the return."""
+    from mtg_utils._analysis.links.draws import card_draw_links
+
+    card = test_card("Toph, Hardheaded Teacher")
+    (link,) = [
+        k for k in card_draw_links(card) if k.route == "to_hand" and k.grave_kind
+    ]
+    assert link.discard_when == "before"
+    assert cards_gained(card, LIMITED) > 0
+
+
 @pytest.mark.parametrize("name", ["Lore Drakkis", "Boneyard Lurker"])
 def test_a_mutate_return_is_made_at_the_cast(name):
     link = next(k for k in card_draw_links(test_card(name)) if k.route == "to_hand")
