@@ -72,6 +72,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     drawing_players,
     effect_child_items,
     effect_delayed_on_attack,
+    effect_doer,
     effect_in_choice,
     effect_owner_optional,
     effect_owner_player_scope,
@@ -1699,6 +1700,20 @@ def _revealed_before(steps: list[_Step], at: int) -> _Step | None:
     return None
 
 
+def _named_player_before(steps: list[_Step], at: int) -> _Step | None:
+    """The instruction of the same body that targets the player who then exiles a
+    card from their own hand ("target opponent exiles a card from their hand":
+    phase's ``TargetOnly``, the exile's ``actor`` that target), else ``None``."""
+    node = steps[at].node
+    whose = {tag_of(p) for p in list_field(getattr(node, "target", None), "properties")}
+    if effect_doer(node) != "ParentTarget" or not {"Owned", "InZone"} <= whose:
+        return None
+    for step in reversed(steps[:at]):
+        if _together(step, steps[at]) and tag_of(step.node) == "TargetOnly":
+            return step
+    return None
+
+
 def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | None:
     """``(the node whose player slot names the player, that slot, who chooses,
     the filter of the card chosen)`` of an instruction that takes cards from a
@@ -1725,6 +1740,11 @@ def _hand_take(read: _Read, at: int) -> tuple[object, object, str, object] | Non
         return None
     if target == "Typed" and tag != "ChangeZone":
         return None
+    if tag == "ChangeZone" and getattr(node, "origin", None) == "Hand":
+        # its owner picks it (no hand is revealed): a card of their choice, lost
+        named = _named_player_before(read.steps, at)
+        if named is not None:
+            return named.node, getattr(named.node, "target", None), "", None
     reveal = _revealed_before(read.steps, at)
     if reveal is None:
         return None

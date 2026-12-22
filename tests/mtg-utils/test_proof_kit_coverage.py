@@ -151,6 +151,7 @@ def test_the_registry_is_one_row_a_family():
     assert names == [
         "leave", "draw", "mana", "body", "life", "countering", "enters", "cost", "boost",
         "graveyard", "protection", "taps", "made body", "mill", "locks",
+        "taken",
         "effect_events",
     ]  # fmt: skip
     assert len(set(names)) == len(names)

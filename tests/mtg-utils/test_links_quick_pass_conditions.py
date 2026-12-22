@@ -48,6 +48,7 @@ ROW_CLASSES: dict[str, type | None] = {
     "made body": None,
     "presence": None,
     "locks": None,
+    "taken": None,
     "ambush": None,
 }
 #: The facts ``quick_pass._out_kinds`` reads.

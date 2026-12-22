@@ -1156,7 +1156,7 @@ def cards_lost(card: dict, board: Board) -> CardsLost:
     for link, got in read:
         if got.theirs and (link.whose in ("chosen", "either")):
             words.append(TARGET_PLAYER)
-        if got.theirs and link.verb == "ChangeZone":
+        if got.theirs and link.verb == "ChangeZone" and link.chooser:
             words.append(EXILED)
     left = [lost_word(card, link, board) for link, _got in read]
     return CardsLost(

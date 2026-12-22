@@ -1,0 +1,164 @@
+"""An opponent's creature TAKEN: the number (ADR-0070's amendment "a creature taken").
+
+Per seen copy over a game, parts NEVER added to each other:
+
+- THEIRS, TAKEN: the opposing creatures taken (events);
+- THEIRS, THE BODY GONE: ``sum_a A(a) h H(a) sum_k m_k(a) r'_k(a)`` in points of win
+  chance: ``A(a)`` the copies cast (or the ability's uses) on own turn ``a``, ``h``
+  the chance a use its player times finds a creature and is not answered
+  (``Board.timed_takes``, ``Board.kill_level``: a kill spell's), ``m_k`` the
+  opposing creatures by kind (limited's mix), ``r'_k`` their creature's measured
+  stock (``lock_impact``), ``H`` the share of that stock's turns you hold it;
+- YOURS, THE BODY GAINED: the same with your creature's stock; 0 where the card keeps
+  it from fighting for you; the size an Aura sets it to;
+- THEIRS, ITS ATTACK: a creature taken for ONE turn with haste attacks once
+  (``boost_impact._attack_life``), in life points; it goes home, so no body moves.
+
+The average creature, never the best one: LOW. QUICK PASS on every board; Brawl and
+Commander on their own cast turns, limited's worth carried. THE TUNER READS NONE OF
+IT: the removal number does not count a creature taken.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.arrivals_impact import stock
+from mtg_utils._analysis.links.boost_impact import (
+    _attack_life,
+    _turn_key,
+    boost_inputs,
+)
+from mtg_utils._analysis.links.impact import (
+    printed_value,
+    stays_as,
+)
+from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.lock_impact import (
+    _removal_rows,
+    _stock,
+    lock_inputs,
+)
+from mtg_utils._analysis.links.protection_impact import _kinds, _on_cell
+from mtg_utils._analysis.links.takes import (
+    ONE_TURN,
+    UNREAD,
+    WHILE_AURA,
+    WHILE_HOST,
+    TakeLink,
+    card_take_links,
+)
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
+
+_THEIRS, _NEITHER = "theirs", "neither"
+#: The rows (``data/quick_pass.json``): a creature kept, a creature for one turn.
+KEPT_ROW, TURN_ROW = "CT.1", "CT.2"
+#: Words: the readings the rows name.
+TAKEN_BODY = "quick pass: the average opposing creature taken"
+TAKEN_TURN = "quick pass: the average opposing creature's one attack"
+#: Words: why a link counts 0.
+NO_CREATURE = "unsized: what is taken is not simply a creature"
+A_NARROWING = "unsized: a narrowing of whom it takes, unread"
+A_DURATION = "unsized: how long the creature is held: unread"
+A_SAGA = "unsized: held while a Saga stays: its last chapter ends it"
+NO_HASTE = "unsized: taken for a turn with no haste: it cannot attack"
+WORDS: tuple[str, ...] = (NO_CREATURE, A_NARROWING, A_DURATION, A_SAGA, NO_HASTE)
+
+
+@dataclass(frozen=True)
+class Taken:
+    """What a card's takes are worth over a game, per seen copy (module notes)."""
+
+    events: float = 0.0
+    gone: float = 0.0
+    gained: float = 0.0
+    life: float = 0.0
+    status: str = ""
+    words: tuple[str, ...] = ()
+    left: tuple[str, ...] = ()
+
+
+def zero_word(card: dict, link: TakeLink, board: Board) -> str:  # noqa: ARG001
+    """Why this number counts ``link`` 0, or ``""``."""
+    if not link.creature:
+        return NO_CREATURE
+    if link.narrowed:
+        return A_NARROWING
+    if link.lasts == UNREAD:
+        return A_DURATION
+    if link.lasts == WHILE_HOST and "Saga" in str(card.get("type_line")):
+        return A_SAGA
+    if link.lasts == ONE_TURN and not link.hasty:
+        return NO_HASTE
+    return ""
+
+
+def _rows(card: dict, link: TakeLink, board: Board) -> tuple[tuple[int, float], ...]:
+    """The takes by own turn: a card held for a target on the removal spells' turns
+    (an Aura, an instant, a sorcery), an ability's on its uses."""
+    if stays_as(card) == "spell" or link.lasts == WHILE_AURA:
+        return _removal_rows(card, board)
+    read = reading(cast("LifeLink", link), card, board)
+    return uses(read, printed_value(card), board, stays_as(card))
+
+
+def held_share(card: dict, link: TakeLink, board: Board, turn: int) -> float:
+    """``H(a)``: the share of the taken creature's turns you hold it: all of them; an
+    Aura's counted share (``data/lock_auras.json``); while the card that took it
+    stays, both stays multiplied over the creature's own."""
+    if link.lasts == WHILE_AURA:
+        return float(lock_inputs()["held_share"]["value"])
+    if link.lasts != WHILE_HOST:
+        return 1.0
+    body = board.survives_creature
+    host = body if stays_as(card) == "creature" else board.survives_other
+    out = board.reaches[turn:]
+    alone = [b * go for b, go in zip(body, out, strict=False)]
+    both = [b * h for b, h in zip(alone, host, strict=False)]
+    return sum(both) / sum(alone) if sum(alone) else 0.0
+
+
+def link_taken(card: dict, link: TakeLink, board: Board) -> Taken:
+    """``link``'s parts over a game on ``board``, per seen copy."""
+    word = zero_word(card, link, board)
+    if word:
+        return Taken(left=(word,))
+    found = board.timed_takes(((_THEIRS, board.opponents),), 1, 1) * board.kill_level
+    found *= board.conditional if link.conditional else 1.0
+    row = qp.row(TURN_ROW if link.lasts == ONE_TURN else KEPT_ROW)
+    found *= qp.factor(row)
+    events = gone = gained = life = 0.0
+    for turn, share in _rows(card, link, board):
+        took = share * found
+        events += took
+        mix = boost_inputs()["mix"]["board"][_turn_key(turn)]
+        if link.lasts == ONE_TURN:
+            life += took * _attack_life(mix)
+            continue
+        kept = took * held_share(card, link, board, turn)
+        gone += kept * _on_cell(mix, {k: _stock(k, turn) for k in _kinds()})
+        if not link.fights:
+            continue
+        if link.left_size is None:
+            gained += kept * _on_cell(mix, {k: stock(k, turn) for k in _kinds()})
+        else:
+            gained += kept * stock(f"{_NEITHER} {bp.band(link.left_size)}", turn)
+    said = TAKEN_TURN if link.lasts == ONE_TURN else TAKEN_BODY
+    return qp.marked(Taken(events, gone, gained, life, words=(said,)), row)
+
+
+def creatures_taken(card: dict, board: Board) -> Taken:
+    """``card``'s takes over a game on ``board`` (:class:`Taken`): the best of its
+    links, never their sum (a copy takes one creature at a time)."""
+    read = [link_taken(card, link, board) for link in card_take_links(card)]
+    best = max(read, key=lambda got: (got.gone, got.life), default=Taken())
+    left = tuple(dict.fromkeys(word for got in read for word in got.left))
+    return Taken(
+        best.events, best.gone, best.gained, best.life, best.status, best.words, left
+    )

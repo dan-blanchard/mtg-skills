@@ -579,6 +579,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/protection_impact.py",
         # a save's first turn: the arrival rows alone (batch B9)
         "_analysis/links/save_impact.py",
+        "_analysis/links/takes_impact.py",
     ]
 
 

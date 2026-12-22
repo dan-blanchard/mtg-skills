@@ -296,5 +296,6 @@ def test_nothing_reads_the_number():
         # the mill links read a mill's condition and who decides by the tap
         # links' two record reads (``taps._stated_condition``, ``taps._decided``)
         "_analysis/links/mill.py",
+        "_analysis/links/takes.py",
         "_analysis/links/tap_impact.py",
     ]

@@ -2116,6 +2116,38 @@
    "decision": "G500",
    "example": "Collected Company",
    "mark": "quick pass AB.7: the put creature is your average graveyard creature (stated, reads low)"
+  },
+  {
+   "id": "CT.1",
+   "word": "takes_impact.TAKEN_BODY",
+   "family": "taken",
+   "formula": "taken body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one creature a use"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "an opposing creature you gain control of (Mind Flayer, Control Magic; CR 613.1b): the average opposing creature's stock gone from their side and, a second part never added, your average creature's stock on yours, for the share of its turns you hold it (all; an Aura's counted share; while the card stays, both stays). The creatures-taken count beside them (opposing creatures taken) is INFORMATION: the same creature is already in the two point parts, so it is never priced a second time and the refit gives it no column; a one-turn theft's count (CT.2) is in that unit too, though that creature goes home. Low: the best creature is taken, not the average one. High for Duskmourn's Domination (its -3/-0 and lost abilities unread)",
+   "decision": "13, 14, 74, 75, 88; G488 (c)",
+   "example": "Mind Flayer"
+  },
+  {
+   "id": "CT.2",
+   "word": "takes_impact.TAKEN_TURN",
+   "family": "taken",
+   "formula": "taken turn",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one attack a use"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "an opposing creature taken until end of turn with haste (Act of Treason; CR 302.6, 702.10b): one attack of the average creature, at the share that attacks and is not blocked, half its power plus toughness, in their life. Low: the best creature is taken, it is always sent in, their blocker is gone that turn, a sacrifice outlet unread",
+   "decision": "61, 74, 75, 88",
+   "example": "Act of Treason"
   }
  ]
 }

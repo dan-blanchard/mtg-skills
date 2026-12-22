@@ -124,6 +124,8 @@ from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import takes as tks
+from mtg_utils._analysis.links import takes_impact as tki
 from mtg_utils._analysis.links import tap_impact as ta
 from mtg_utils._analysis.links import taps as tp
 from mtg_utils._analysis.links import trick_impact as tr
@@ -261,6 +263,8 @@ MILLED = "cards milled"
 KEPT_FROM_ATTACKING = "opposing creatures kept from attacking"
 KEPT_FROM_BLOCKING = "opposing creatures kept from blocking"
 BLANKED = "opposing creatures blanked"
+#: The unit of the creatures taken (``takes_impact.creatures_taken``).
+TAKEN = "opposing creatures taken"
 TURNS_LOCKED = "turns an attached lock holds an opposing creature"
 #: The generic events family's unit (decision 82): an effect no family reads, the
 #: times it happened per seen copy; each part one effect on one side, never added
@@ -324,6 +328,7 @@ UNITS: tuple[str, ...] = (
     KEPT_FROM_ATTACKING,
     KEPT_FROM_BLOCKING,
     BLANKED,
+    TAKEN,
     TURNS_LOCKED,
 )
 
@@ -1355,6 +1360,40 @@ def _tap_read(
     )
 
 
+def _take_value(
+    card: dict, link: tks.TakeLink, _side: str | None, board: Board, note: Note
+) -> float:
+    """A take's opposing creatures taken (``takes_impact.link_taken``); 0 where
+    unsized."""
+    got = tki.link_taken(card, link, board)
+    if got.events:
+        note(got.status)
+    return got.events
+
+
+def _take_read(
+    card: dict, board: Board, _deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """The takes' four parts, each in its own unit, never added."""
+    got = tki.creatures_taken(card, board)
+    status = got.status or None
+    return (
+        Figure("theirs: taken", got.events, TAKEN, status, (*got.words, *got.left)),
+        Figure(
+            "theirs: the body gone", got.gone, WIN_POINTS, status if got.gone else None
+        ),
+        Figure(
+            "yours: the body gained",
+            got.gained,
+            WIN_POINTS,
+            status if got.gained else None,
+        ),
+        Figure(
+            "theirs: its attack", got.life, LIFE_POINTS, status if got.life else None
+        ),
+    )
+
+
 def _lock_value(
     card: dict, link: LockLink, _side: str | None, board: Board, note: Note
 ) -> float:
@@ -2122,6 +2161,23 @@ FAMILIES: tuple[Family, ...] = (
         label="locks",
         worth=lambda card, _link, _side, board: bool(
             lki.body_locked(card, board).value
+        ),
+    ),
+    Family(
+        "taken",
+        units=(TAKEN, WIN_POINTS, LIFE_POINTS),
+        built=lambda card, _side: tks.card_take_links(card),
+        # every link is counted: a creature taken for good, while an Aura or the card
+        # stays, or for a turn with haste sized; each other read 0 with its word
+        counted=lambda card, _side: tks.card_take_links(card),
+        value=_take_value,
+        status=lambda name, _link, _board: name,
+        why=tki.zero_word,
+        unit=_own_unit,
+        read=_take_read,
+        label="creatures taken",
+        worth=lambda card, link, _side, board: bool(
+            tki.link_taken(card, link, board).events
         ),
     ),
     Family(

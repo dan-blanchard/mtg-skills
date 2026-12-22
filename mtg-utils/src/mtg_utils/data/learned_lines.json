@@ -396,8 +396,8 @@
   },
   "ExchangeControl": {
    "name": "swaps two permanents between players",
-   "group": "",
-   "side": "none",
+   "group": "extra",
+   "side": "benefit",
    "measure": "events"
   },
   "static:StepEndUnspentMana": {

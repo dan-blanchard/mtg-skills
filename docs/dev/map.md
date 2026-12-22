@@ -156,6 +156,9 @@ Shared machinery (each the ONE place):
 - Cast face down (batch B5): `links/face_down.py` (`presence(card, board)`, the registry's body: the better of a morph's two castings,
   `Presence.castings`; `turning`, `turned_up`), row B5.1; the castings as options `choices.CASTINGS`, `turning_cost`, `_cast_options`; a creature that
   enters tapped `body_presence._entered_tapped` (row B5.2); tests `tests/mtg-utils/test_links_face_down.py`.
+- An opponent's creature taken (batch CT): the facts `links/takes.py` (`TakeLink`, `card_take_links`: how long it is held, whether it
+  fights), the number `links/takes_impact.py` (`creatures_taken(card, board)`: four parts never added; `held_share`; `zero_word`), rows
+  CT.1 and CT.2; a card exiled from an opponent's own hand `draws._named_player_before`; tests `tests/mtg-utils/test_links_takes.py`.
 - A size by the cards in graveyards (batch BB, second part): `creature_body._buried` (the key `grave:<whose>:<kind>`), `_laid` (Toph's own
   counters); `body_presence.buried` reads `data/graveyard_counts.json`; rows BD.1, BD.2; tests `tests/mtg-utils/test_links_body_counts.py`.
 - A permanent that becomes a creature, a copy (batch BB, third part): `links/animated.py` (`presence(card, board)`, the registry's body in front of

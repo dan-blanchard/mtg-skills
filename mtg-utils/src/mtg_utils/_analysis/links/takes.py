@@ -1,0 +1,201 @@
+"""An opponent's creature TAKEN: the facts (ADR-0070's amendment "a creature taken").
+
+A creature changes its controller by an instruction ("gain control of target
+creature": phase's ``GainControl``) or by a static of an Aura on the creature it
+enchants ("you control enchanted creature": ``ChangeController``, CR 613.1b, layer
+2). It leaves nobody's battlefield (CR 700.4 calls only a graveyard "dies"), so no
+death link reads it. The one walk reads the tree: how long you hold it
+(:attr:`TakeLink.lasts`), whether it can fight for you (:attr:`TakeLink.fights`),
+whether it can attack at once (:attr:`TakeLink.hasty`, CR 302.6) and the size an
+Aura sets it to. It reads no clause text. The use facts are a mill link's, by
+inheritance: one list of fields, no third copy. Out: a swap (``ExchangeControl``:
+learned), a permanent given away (``GiveControl``), every creature at once
+(``GainControlAll``).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, cast
+
+from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links.boosts import (
+    BoostLink,
+    _record_facts,
+    _with_use_facts,
+)
+from mtg_utils._analysis.links.choices import option_of
+from mtg_utils._analysis.links.deaths import ability_key
+from mtg_utils._analysis.links.life import _unit_way
+from mtg_utils._analysis.links.locks import _leaves
+from mtg_utils._analysis.links.mill import MillLink
+from mtg_utils._analysis.links.taps import _object_facts, _stated_condition
+from mtg_utils._card_ir.crosswalk.reads import (
+    ability_cost,
+    effect_wrapper_field,
+    iter_static_defs,
+    iter_typed_nodes,
+    list_field,
+    memo_on,
+    static_mode_tag,
+    tag_of,
+)
+from mtg_utils._card_ir.trees import trees_for
+
+if TYPE_CHECKING:
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
+
+RULE = "613.1b"
+#: :attr:`TakeLink.lasts`: for good; while an Aura stays on it; while you control the
+#: card (or it stays on the battlefield); until this turn ends; anything else.
+FOR_GOOD, WHILE_AURA, WHILE_HOST, ONE_TURN, UNREAD = (
+    "for good",
+    "aura",
+    "host",
+    "one turn",
+    "unread",
+)
+_LASTS: dict[str, str] = {
+    "WhileControllingHost": WHILE_HOST,
+    "WhileHostOnBattlefield": WHILE_HOST,
+    "UntilEndOfTurn": ONE_TURN,
+}
+
+
+@dataclass(frozen=True)
+class TakeLink(MillLink):
+    """One way a card's text takes an opponent's creature. Facts, never a verdict."""
+
+    #: How long you hold it (:data:`FOR_GOOD` and its kin).
+    lasts: str = UNREAD
+    #: Whether it can attack or block for you: the card does not forbid both, nor
+    #: keep it tapped (Tractor Beam, Possession Engine).
+    fights: bool = True
+    #: Whether the same ability gives it haste (CR 302.6, 702.10b).
+    hasty: bool = False
+    #: Power plus toughness where the card sets them, else ``None``.
+    left_size: int | None = None
+    #: Whether what is taken is a creature, and only that.
+    creature: bool = True
+    #: The narrowing of whom it takes (``taps._narrowing``'s tokens).
+    narrowed: tuple[str, ...] = ()
+
+
+def _modes(node: object) -> set[str]:
+    """The static modes the statics under ``node`` set."""
+    return {static_mode_tag(static) or "" for static in iter_static_defs(node)}
+
+
+def _barred(modes: set[str]) -> bool:
+    return "CantUntap" in modes or {"CantAttack", "CantBlock"} <= modes
+
+
+def _enchants_a_creature(tree: ConceptTree, unit: AbilityUnit) -> bool:
+    """Whether the creature is what the Aura's Enchant line names (Steal Artifact:
+    an artifact; Confiscate: any permanent). A line phase drops ("Enchant creature or
+    Spacecraft", Tractor Beam) leaves no filter and reads as a creature."""
+    host = tree.card_enchant_filter
+    return host is None or _object_facts(tree, unit, host, group=False)["types"] == (
+        "Creature",
+    )
+
+
+def _gives_haste(unit: AbilityUnit) -> bool:
+    """Whether the unit gives the creature it takes haste."""
+    return any(
+        tag_of(node) == "AddKeyword" and str(getattr(node, "keyword", "")) == "Haste"
+        for node in iter_typed_nodes(unit.node)
+    )
+
+
+def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[TakeLink]:
+    way = _unit_way(tree, unit)
+    paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
+    base = TakeLink(
+        card=tree.name,
+        rule=RULE,
+        verb="GainControl",
+        side="theirs",
+        one_player=True,
+        count=1,
+        delivery=way.delivery,
+        repeatable=way.repeatable,
+        mana_in=paid.mana if paid else 0,
+        unit=f"{tree.name}|{index}",
+        ability=ability_key(tree, index, unit),
+    )
+    out: list[TakeLink] = []
+    # an emblem's own trigger is the emblem's (Dack Fayden: the event is the emblem)
+    emblems = {
+        id(node)
+        for made in iter_typed_nodes(unit.node)
+        if tag_of(made) == "CreateEmblem"
+        for node in iter_typed_nodes(made)
+    }
+    for node in iter_typed_nodes(unit.node):
+        if tag_of(node) != "GainControl" or id(node) in emblems:
+            continue
+        target = getattr(node, "target", None)
+        held = effect_wrapper_field(unit.node, node, "duration")
+        facts = _object_facts(tree, unit, target, group=False)
+        out.append(
+            replace(
+                base,
+                option=option_of(tree, unit, node=node),
+                lasts=FOR_GOOD
+                if held is None
+                else _LASTS.get(tag_of(held) or str(held), UNREAD),
+                fights=not _barred(_modes(unit.node)),
+                hasty=_gives_haste(unit),
+                creature=tag_of(target) == "Typed" and facts["types"] == ("Creature",),
+                narrowed=tuple(facts["narrowed"]),
+                conditional=_stated_condition(tree, node),
+                **_record_facts(tree, node),
+            )
+        )
+    if any(
+        tag_of(mod) == "ChangeController"
+        for static in iter_static_defs(unit.node)
+        for mod in list_field(static, "modifications")
+    ):
+        everywhere = {m for u in tree.units for m in _modes(u.node)}
+        out.append(
+            replace(
+                base,
+                verb="ChangeController",
+                lasts=WHILE_AURA,
+                fights=not _barred(everywhere),
+                creature=_enchants_a_creature(tree, unit),
+                left_size=_leaves(tree)["left_size"],
+            )
+        )
+    return out
+
+
+def _tree_links(tree: ConceptTree) -> tuple[TakeLink, ...]:
+    links: list[TakeLink] = []
+    for index, unit in enumerate(tree.units):
+        got = _unit_links(tree, index, unit)
+        links += cast(
+            "list[TakeLink]",
+            _with_use_facts(tree, unit, cast("list[BoostLink]", got)),
+        )
+    return tuple(links)
+
+
+def take_links(tree: ConceptTree) -> tuple[TakeLink, ...]:
+    """Every take one tree's text makes, walked once a tree (``reads.memo_on``)."""
+    return memo_on(tree, "_xw_take_links", _tree_links)
+
+
+@card_read("take_links")
+def card_take_links(card: dict) -> tuple[TakeLink, ...]:
+    """:func:`take_links` over ``card``'s front face; a take on another face builds
+    no link (its arrival is unread)."""
+    front = str(card.get("name") or "").split(" // ")[0]
+    return tuple(
+        link
+        for tree in trees_for(card)
+        if tree.name == front
+        for link in take_links(tree)
+    )

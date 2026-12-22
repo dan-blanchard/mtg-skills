@@ -43,6 +43,7 @@ from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import tap_impact
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._card_ir.parked_marks import PRISMATIC_RIDER, ParkedLine
 
@@ -439,6 +440,7 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N14": Elsewhere("becoming prepared", "the prepared spell's face"),
     "N16": Elsewhere("a choice another unit reads", "that unit"),
     "N17": Elsewhere("a conjured card's prismatic rider", "the conjured card's count"),
+    "N22": Elsewhere("the tap of a creature the same card takes", "the creature taken"),
     "N19": Elsewhere(
         "an attach that gives its creature no boost", "the attached card's other lines"
     ),
@@ -531,6 +533,7 @@ NO_VALUE_LINKS = {
     mu.COMBAT: "N9",
     # THE SWEEP (the amendment "the long tail, first sweep"): each word's kind
     bi.NOTHING_HELD: "N19",
+    tap_impact.STOLEN: "N22",
     bi.MOVES_ANOTHER: "moves-equipment",
     bi.TURN_REACH: "turn-reach",
     bi.TRIGGER_KEYWORD: "GenericEffect/GrantTrigger",
@@ -898,6 +901,10 @@ def _sorted_out(reading: list[dict], rules: Rules) -> list[dict]:
     return [lk for lk in out if not _zero_answer(lk)]
 
 
+#: The instruction of a tap whose link names it by its own verb (``taps.TapLink``).
+THE_TAP = frozenset({"SetTapState"})
+
+
 def _only_the_move(
     excused: list[dict],
     effects: list[str] | None,
@@ -922,6 +929,8 @@ def _only_the_move(
         allowed |= FILTER_MAKES
         if set(statics) == GRANTED_ABILITY:
             allowed |= FILTER_GRANTS
+    if all(lk["why"] == tap_impact.STOLEN for lk in excused):
+        allowed |= THE_TAP
     if SEARCH in allowed:
         allowed |= SEARCH_TAIL
     if cr and section(cr) in KEYWORD_SECTIONS:

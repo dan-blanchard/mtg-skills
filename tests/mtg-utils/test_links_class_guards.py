@@ -154,6 +154,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "AB.5",
         "AB.6",
         "AB.7",
+        # the creatures taken: read by the row's id, no link handed over
+        "CT.1",
+        "CT.2",
         # a turned card's body (``back_face``): the body presence reads no link
         "BB.1",
         "BB.2",

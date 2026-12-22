@@ -204,8 +204,12 @@ def test_nothing_reads_the_number():
             and any(word in path.read_text(encoding="utf-8") for word in imports)
         )
 
-    assert readers("lock_impact") == ["_analysis/links/families.py"]
+    assert readers("lock_impact") == [
+        "_analysis/links/families.py",
+        "_analysis/links/takes_impact.py",
+    ]
     assert readers("locks") == [
         "_analysis/links/families.py",
         "_analysis/links/lock_impact.py",
+        "_analysis/links/takes.py",
     ]

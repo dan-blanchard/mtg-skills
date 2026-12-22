@@ -298,6 +298,7 @@ def test_nothing_reads_the_number():
         # the locked body averages its kinds by the same walk of a mix (batch B3)
         "_analysis/links/lock_impact.py",
         "_analysis/links/save_impact.py",
+        "_analysis/links/takes_impact.py",
     ]
 
 

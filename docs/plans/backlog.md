@@ -7831,3 +7831,7 @@ from Open)**
   once a card (Weapons Vendor, Blacksmith's Talent); +2 Mace, Sting and Aettir and Priwen give a boost nobody reads.
 
 - **Narrowed boosts still unread after batch B8d** (each with its reading in `drafts/work-order-narrowed-boosts.md`, section "Left"): counters on creatures the card itself MAKES (Badgermole, Great Ugly-Looking Goblin, Emil), "if you don't, put a +1/+1 counter" (Fallaji Archaeologist, Ostrich-Horse), threshold's seven cards (Dreadwing Scavenger), a chosen type or colour (Patchwork Banner), unlocking a Room (Erratic Apparition), Lesson casts, enchanted or equipped creatures (Syr Armont). Guide of Souls reads HIGH: energy it has not got is read as paid.
+
+- **A creature taken (batch CT, 2026-12-22).** The tuner's removal number reads none (Mind Flayer, Control Magic): a scored slice, with
+  "two creatures returned" (Run Away Together). Unread by `takes_impact`: a narrowing by power (Vodalian Mindsinger, Rangers of
+  Ithilien), "creature or planeswalker" (Dragonlord Silumgar), any permanent (Agent of Treachery), a Saga's hold, Kitnap's stun counters.

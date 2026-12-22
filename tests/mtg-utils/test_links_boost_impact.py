@@ -220,6 +220,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/protection_impact.py",
         # whom an ability's save reaches (batch B9)
         "_analysis/links/save_impact.py",
+        "_analysis/links/takes_impact.py",
         "_analysis/links/trick_impact.py",
     ]
 
