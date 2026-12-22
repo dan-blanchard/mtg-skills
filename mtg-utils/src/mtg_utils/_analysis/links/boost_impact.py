@@ -2517,8 +2517,11 @@ def _before_you_attack(link: BoostLink, board: Board) -> float:
     walker's ability and a sorcery-speed activation (a main phase of yours, CR 606.3,
     602.5d), a land drop (CR 305.1) and your attack (CR 508.3a); a step of every
     player's turns gives your own turn's share of the round's uses. 0 for any other:
-    after the attack, on their turn, at a time no file holds, or on an attack whose
-    target the trigger names (it may be their attack)."""
+    after the attack, on their turn, at a time no file holds, in a delayed trigger (it
+    comes later than its event), or on an attack whose target the trigger names (it may
+    be their attack)."""
+    if link.delayed:
+        return 0.0
     if link.delivery == "triggered:phase":
         if link.step not in _BEFORE_ATTACKERS or link.turns not in ("", "each"):
             return 0.0

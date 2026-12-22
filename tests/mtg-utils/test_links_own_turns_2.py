@@ -217,3 +217,26 @@ def test_a_save_on_a_counter_the_next_trigger_spends_is_marked_high():
     assert si.SPENT_BY_NEXT in marks
     other = si.link_save(*_save_of("Rampaging Spiketail"), LIMITED).marks
     assert si.SPENT_BY_NEXT not in other
+
+
+@pytest.mark.parametrize(
+    ("name", "unit", "delayed", "before"),
+    [
+        # "At the beginning of the next end step ... put a +1/+1 counter on Phelia"
+        ("Phelia, Exuberant Shepherd", "|0", True, 0.0),
+        # "Whenever either of those creatures deals combat damage ... this combat"
+        ("Love on the Battlefield", "|0", True, 0.0),
+        # "Whenever a creature attacks this turn, put a +1/+1 counter on it"
+        ("Basri, Devoted Paladin", "|1", False, 1.0),
+    ],
+)
+def test_a_delayed_counter_counts_the_attack_only_where_it_comes_before_it(
+    name, unit, delayed, before
+):
+    links = [
+        link
+        for link in card_boost_links(testkit.test_card(name))
+        if link.held == "counter" and link.unit.endswith(unit)
+    ]
+    assert [link.delayed for link in links] == [delayed]
+    assert [bi._before_you_attack(link, LIMITED) for link in links] == [before]

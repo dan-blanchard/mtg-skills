@@ -74,7 +74,7 @@ def test_misread_canary(name, count):
 
 def test_the_table_is_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/misread_abilities.json").read_bytes()
-    digest = "19ebda393a3375d2ce26e8143ebea096f079d25b10967c41b03a722e4da537d3"
+    digest = "8170cce734f26eece983c030023d4d0d492ce5400f1e1970e6ae1c370e852fbb"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.MISREAD_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
     assert len(json.loads(raw)["rows"]) == 13

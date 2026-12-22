@@ -86,6 +86,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     condition_reads,
     counter_keyword,
     counter_kind,
+    delayed_trigger_conditions,
     earthbend_effects,
     effect_owner_duration,
     effect_owner_rebinds_kind,
@@ -551,6 +552,9 @@ class BoostLink:
     rate_event: str = ""
     use_kind: str = ""
     sick: bool = False
+    #: Placed past the turn's combat by a delayed trigger its ability sets up
+    #: (:func:`_past_combat`; CR 603.7: "at the beginning of the next end step")
+    delayed: bool = False
     animation: tuple[int, str] | None = None
     own_death: bool = False
     own_moment: bool = False
@@ -1285,6 +1289,7 @@ def _placement_link(
             keywords=(normalised_keyword_name(keyword),) if keyword else (),
             held=COUNTER,
             enters_with=enters,
+            delayed=_past_combat(unit, node),
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             condition_reads=_condition_reads(unit, node),
@@ -1292,6 +1297,23 @@ def _placement_link(
             **whom,
             **_record_facts(tree, node),
         )
+    )
+
+
+#: A delayed trigger that waits for a later step of the turn or a turn to come
+_LATER_STEP = ("AtNextPhase", "AtNextPhaseForPlayer")
+
+
+def _past_combat(unit: AbilityUnit, node: object) -> bool:
+    """Whether a delayed trigger (CR 603.7) puts a counter on past the turn's combat
+    damage: at a later step, or as damage is dealt. One that waits for an attack or a
+    cast comes before it."""
+    if not in_delayed_trigger(unit, node):
+        return False
+    waits = delayed_trigger_conditions(unit.node).get(id(node))
+    event = getattr(waits, "trigger", None)
+    return tag_of(waits) in _LATER_STEP or (
+        event is not None and trigger_def_event(event) == "deals_damage"
     )
 
 
