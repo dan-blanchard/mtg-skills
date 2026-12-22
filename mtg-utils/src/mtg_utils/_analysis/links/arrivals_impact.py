@@ -926,8 +926,20 @@ def link_arrivals(
     one-shot's. A link the number words is read by the quick pass's row for its
     word where one reads it (:func:`quick_reading`), else 0."""
     if link_word(link):
-        return quick_reading(link, card, board) or LinkArrived(Events())
-    return _sized(link, card, board, timed=timed, repeat=repeat)
+        got = quick_reading(link, card, board) or LinkArrived(Events())
+    else:
+        got = _sized(link, card, board, timed=timed, repeat=repeat)
+    return _as_creatures(got) if link.animated else got
+
+
+def _as_creatures(got: LinkArrived) -> LinkArrived:
+    """``got`` with your noncreature cards filed as the creatures they arrive
+    as (:attr:`EnterLink.animated`): the count is the same supply's."""
+    e = got.events
+    events = e._replace(
+        yours_creature=e.yours_creature + e.yours_noncreature, yours_noncreature=0
+    )
+    return got._replace(events=events)
 
 
 def _sized(
@@ -1352,7 +1364,7 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
         if word and quick is None:
             left.append((left_word(link), link.unit or link.ability))
             continue
-        read = quick or link_arrivals(
+        read = link_arrivals(
             link, card, board, timed=timed, repeat=repeats.get(id(link))
         )
         scored.append((read.events, link))

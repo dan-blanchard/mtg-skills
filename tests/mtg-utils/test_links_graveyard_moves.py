@@ -311,3 +311,9 @@ def test_a_replacement_of_creatures_this_card_damaged_is_unsized():
     got = graveyard_cards_moved(test_card("Frostwielder"), COMMANDER)
     assert got.theirs == got.yours == 0
     assert got.left == ((NO_FLOW, "Replacement"),)
+
+
+def test_exiling_itself_from_your_graveyard_is_yours():
+    """CR 400.3: the card's graveyard is its owner's, never an opponent's."""
+    links = card_graveyard_links(test_card("Council's Deliberation"))
+    assert {link.zone_whose for link in links} == {"yours"}

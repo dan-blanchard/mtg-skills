@@ -78,6 +78,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     acts_on_a_group,
     at_instant_speed,
+    attacking_player_side,
     chosen_x_sign,
     condition_reads,
     counter_keyword,
@@ -661,14 +662,21 @@ def _recipient(unit: AbilityUnit, c: ConceptNode) -> str:
     return found
 
 
-def _side_of(filt: object, *, group: bool) -> str:
+def _side_of(filt: object, *, group: bool, attacking: bool = False) -> str:
     """Whose creatures a filter names: an uncontrolled group is each side's, an
     uncontrolled one creature either side's (``crosswalk.controller_reach`` for a
-    controlled one)."""
+    controlled one). ``attacking``: a trigger on your own attacker, whose
+    defending player is an opponent."""
     ctl = filter_controller(filt)
     if ctl is None:
         return "each" if group else "either"
-    return "theirs" if controller_reach(ctl) == "opponents" else "yours"
+    # in an attacker's own ability "defending player" is the one it attacks
+    # (CR 508.5); a spell may be cast while that is you (Yare), so only your
+    # attacker's trigger says whose
+    theirs = controller_reach(ctl) == "opponents" or (
+        attacking and ctl == "DefendingPlayer"
+    )
+    return "theirs" if theirs else "yours"
 
 
 def _whom(
@@ -706,7 +714,9 @@ def _whom(
     target = getattr(node, "target", None)
     return {
         "who": "group" if group else "one",
-        "side": _side_of(obj, group=group),
+        "side": _side_of(
+            obj, group=group, attacking=attacking_player_side(unit) == "you"
+        ),
         "narrowed": tuple(_narrowing(obj)),
         "others": "Another" in filter_predicates(obj),
         "targeted": not group and _targeted(unit, node, target),

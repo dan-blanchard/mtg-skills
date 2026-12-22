@@ -1949,7 +1949,13 @@ def _object_side(read: _Read, at: int) -> str:
     return object_side(read.root, [step.node for step in read.steps[:at]])
 
 
-def object_side(root: object, earlier: Sequence[TypedMirrorNode]) -> str:
+#: The zones whose cards have no controller (CR 109.4).
+_UNCONTROLLED: frozenset[str] = frozenset({"Graveyard", "Hand", "Library", "Exile"})
+
+
+def object_side(
+    root: object, earlier: Sequence[TypedMirrorNode], *, controller: bool = False
+) -> str:
     """Whose the object an instruction's "its controller" or "its owner" refers
     to can be: the nearest earlier instruction of the ability that names an
     object by a filter (its ``target``), its owner or controller side read by
@@ -1964,8 +1970,16 @@ def object_side(root: object, earlier: Sequence[TypedMirrorNode]) -> str:
     Cover-Up destroys all creatures before the exile whose owner draws.
     ``earlier`` is the ability's instructions before this one, in order.
     Shared by the card links (``DrawLink.target_side``) and the life links
-    (``LifeLink.target_side``)."""
-    for node in reversed(earlier):
+    (``LifeLink.target_side``). ``controller``: the reference asks for a
+    controller, which only an object on the battlefield or the stack has
+    (CR 109.4), so a card moved out of another zone is passed over (Heated
+    Argument's "that creature's controller", after "exile a card from your
+    graveyard")."""
+    order = list(reversed(earlier))
+    if controller:
+        # a card moved out of a zone where none is controlled is read last
+        order.sort(key=lambda node: getattr(node, "origin", None) in _UNCONTROLLED)
+    for node in order:
         target = getattr(node, "target", None)
         if tag_of(target) not in ("Typed", "Or", "And"):
             continue

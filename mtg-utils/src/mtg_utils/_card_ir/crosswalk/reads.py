@@ -13689,7 +13689,7 @@ def attacking_player_side(unit: AbilityUnit) -> str | None:
     creature"), the controller of the creature the trigger watches
     (``valid_card``: the card itself is yours — Rakdos Roustabout). The
     player or planeswalker that creature attacks is then the defending
-    player's (CR 506.2, 508.1b). Read by the life links alone."""
+    player's (CR 506.2, 508.1b). Read by the life and the boost links."""
     if unit.origin == "trigger" and unit.trigger_event == "becomes_blocked":
         card = getattr(unit.node, "valid_card", MISSING)
         if tag_of(card) == "SelfRef":

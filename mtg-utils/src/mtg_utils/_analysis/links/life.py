@@ -1073,7 +1073,12 @@ def _object_sided(read: _Read, steps: list[_Step], at: int, link: LifeLink) -> L
     names, with whose that object can be (:attr:`LifeLink.target_side`)."""
     if link.whose != "controller_of":
         return link
-    side = object_side(read.root, [step.node for step in steps[:at]])
+    earlier = [prior.node for prior in steps[:at]]
+    controller = any(
+        tag_of(getattr(steps[at].node, name, None)) == "ParentTargetController"
+        for name in ("target", "player")
+    )
+    side = object_side(read.root, earlier, controller=controller)
     return replace(link, target_side=side)
 
 

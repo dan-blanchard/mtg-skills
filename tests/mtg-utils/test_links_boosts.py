@@ -484,3 +484,17 @@ def test_a_card_that_removes_its_own_counters_says_so():
     assert lk.spends_own_counters
     (other,) = _links("Luminarch Aspirant")
     assert not other.spends_own_counters
+
+
+def test_the_defending_players_creature_is_theirs():
+    """CR 508.5: your attacker's defending player is the one it attacks."""
+    links = card_boost_links(test_card("Fear of Falling"))
+    assert {link.side for link in links} == {"theirs"}
+
+
+# invariant: the spell's side is as it was before the trigger's mend
+def test_a_spell_cast_while_you_defend_keeps_its_creature_yours():
+    """The defending player may be you (CR 506.2); only your own attacker's
+    trigger (CR 508.5) says the defending player is an opponent."""
+    links = card_boost_links(test_card("Yare"))
+    assert {link.side for link in links} == {"yours"}

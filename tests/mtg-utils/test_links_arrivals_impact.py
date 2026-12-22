@@ -577,3 +577,49 @@ def test_nothing_reads_the_number():
         # a save's first turn: the arrival rows alone (batch B9)
         "_analysis/links/save_impact.py",
     ]
+
+
+@pytest.mark.parametrize(
+    ("name", "creature"),
+    [("Visage of Dread", True), ("Vengeful Strangler", False)],
+)
+def test_a_card_that_returns_transformed_arrives_as_its_back_face(name, creature):
+    """CR 712.11a: it enters back face up, so the back face says what arrives."""
+    (link,) = [x for x in card_enter_links(test_card(name)) if x.transformed]
+    assert link.creature is creature
+    for board in (LIMITED, BRAWL):
+        got = arrivals(test_card(name), board)
+        hit, miss = got.yours_creature, got.yours_noncreature
+        if not creature:
+            hit, miss = miss, hit
+        assert 0.3 < hit.value < 0.8
+        assert miss.value == 0
+
+
+def test_a_card_that_returns_as_a_land_is_no_arrival_of_this_family():
+    links = card_enter_links(test_card("Ojer Taq, Deepest Foundation"))
+    assert not [x for x in links if x.transformed]
+
+
+@pytest.mark.parametrize("name", ["Brilliance Unleashed", "Relive the Past"])
+def test_a_card_its_rider_makes_a_creature_arrives_as_one(name):
+    """The rider's added type and size; the count stays the noncreature supply's."""
+    for board in (LIMITED, BRAWL):
+        got = arrivals(test_card(name), board)
+        assert got.yours_creature.value > 0
+        assert got.yours_noncreature.value == 0
+
+
+def test_a_rider_under_a_condition_is_not_certain():
+    (lk,) = card_enter_links(test_card("Dance of the Manse"))
+    assert not lk.animated
+
+
+# invariant: the base filed it as a noncreature too
+def test_a_rider_with_a_type_and_no_size_stays_noncreature():
+    """Tune Up: "if it's a Vehicle, it becomes an artifact creature" keeps no
+    condition in the tree, and no size."""
+    for board in (LIMITED, BRAWL):
+        got = arrivals(test_card("Tune Up"), board)
+        assert got.yours_noncreature.value > 0
+        assert got.yours_creature.value == 0

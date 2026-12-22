@@ -15,6 +15,7 @@ from mtg_utils._analysis.links import draw_impact, life_impact
 from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.impact import (
     BOARDS,
+    BRAWL,
     _figure,
     arrival_class,
     printed_value,
@@ -367,3 +368,24 @@ def test_an_alternative_cost_of_life_is_paid_on_every_cast():
     4 life at the share of seen copies cast, no delivered share."""
     moved = _moved("Snuff Out")
     assert moved.yours == pytest.approx(-4 * _cast("Snuff Out"), rel=1e-9)
+
+
+@pytest.mark.parametrize("board", [LIMITED, BRAWL])
+def test_the_damaged_creatures_controller_is_not_the_card_exiled_before_it(board):
+    """CR 109.4: a card in your graveyard has no controller, so "that
+    creature's controller" after exiling one is still the creature's."""
+    got = life_moved(test_card("Heated Argument"), board)
+    assert got.yours == 0
+    assert 0.5 < got.theirs < 2
+
+
+# invariant: the base read them so too; the first mend skipped the card
+def test_that_player_whose_graveyard_was_exiled_is_the_opponent():
+    from mtg_utils._analysis.links.life import card_life_links
+
+    lk = next(
+        x
+        for x in card_life_links(test_card("Disciple of Perdition"))
+        if x.whose == "controller_of"
+    )
+    assert lk.target_side == "opponents"

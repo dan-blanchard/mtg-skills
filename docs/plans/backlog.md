@@ -7678,3 +7678,19 @@ from Open)**
   (c) Reckless Lackey, Dungeoneer's Pack, Instrument of the Bards and Boneyard Desecrator buy a mana
   token and something else with one cost: unsized; sizing them needs the other outcome's worth.
   (d) When Lander tokens are used is unmeasured (the reading is the average price on the next turn).
+- **Links read wrongly, not yet mended** (from `read-forge-differences.md`, unchecked by a second
+  reader): the second cast's "if cast from a graveyard" rider; a back-face Saga's own end; Patched
+  Plaything's own -1/-1 counters; Morgul-Knife Wound's granted "you"; the Nth-counter waits;
+  Valgavoth's replacement exile; Old-Growth Troll's and Bronzehide Lion's return as an Aura.
+- **What the review of "cards the link code read wrongly" left** (2026-12-22). (1) The mana family
+  reads nothing of a card that returns as a land (the Ojer gods, Aclazotz: `mana._land_put` reads
+  only a move whose filter is exactly Land). (2) Five returns of "it" transformed are read by the
+  front face (Biolume Egg, Loyal Cathar, Ral, Monsoon Mage, Golden Guardian, Conqueror's Galleon):
+  `enters.py` asks `link.itself`. (3) Touch of Moonglove's "its controller loses 2 life" reads your
+  life; it is theirs (a delayed trigger's own creature). (4) Relive the Past's land, a 5/5
+  creature too, is dropped by the arrivals family. (5) Five cards that kill and count only as
+  events (Moonlight Hunt, Graceful Takedown and kin: your creatures "deal damage equal to their
+  power"): new leave links in `deaths.py`, a SCORED slice of its own, before the refit. (6) The
+  Ojer gods' return is read by no family. (7) Retrieve the Esper's "if this spell was cast from a
+  graveyard" counters belong with the second cast's rider, not read on the second cast; until then
+  the card counts as covered and nothing names them.

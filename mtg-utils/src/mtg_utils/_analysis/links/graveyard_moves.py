@@ -556,7 +556,9 @@ def _zone_whose(read: _Read, node: object, filt: object) -> tuple[str, bool]:
     scope = effect_owner_player_scope(read.root, node)
     if tag in _PICKED or _actor(node) in _PICKED:
         return "target_player", False
-    if tag == "Controller":
+    if tag in ("Controller", "SelfRef"):
+        # ``SelfRef``: "exile this card from your graveyard", its owner's
+        # graveyard (CR 400.3), yours
         return "yours", False
     if (
         tag in _OWN_OBJECT_OWNER

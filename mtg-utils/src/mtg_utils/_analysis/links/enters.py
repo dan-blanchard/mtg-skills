@@ -451,6 +451,10 @@ class EnterLink:
     attacking: bool = False
     #: Whether it enters transformed (CR 712.11; phase's ``enter_transformed``).
     transformed: bool = False
+    #: Its own rider makes a card that is no creature one as it arrives, with a
+    #: size ("It's a 1/1 Spirit creature"); :attr:`creature` stays the card's
+    #: own, which says whose supply it is counted from.
+    animated: bool = False
     #: The counters it enters with (phase's kinds), ``()`` for none.
     counters: tuple[str, ...] = ()
     #: The keywords the same ability gives it (``Haste``, ``Decayed``).
@@ -963,6 +967,7 @@ class _Later(NamedTuple):
     lasts: str
     leaves_with_it: str
     exiled_if_it_leaves: bool
+    animated: bool = False
 
 
 #: The names a later instruction calls the card a put moved by: what the put
@@ -984,7 +989,7 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
     leave (:attr:`EnterLink.exiled_if_it_leaves`)."""
     grants: list[str] = []
     lasts = leaves = ""
-    exiled = False
+    exiled = animated = False
     condition = ""
     for step in steps[at + 1 :]:
         node = step.node
@@ -995,7 +1000,15 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
             for sdef in list_field(node, "static_abilities"):
                 if not _names_it(getattr(sdef, "affected", None), itself=itself):
                     continue
-                for mod in list_field(sdef, "modifications"):
+                mods = list_field(sdef, "modifications")
+                # a type given with a size: "if it's a Vehicle, it becomes an
+                # artifact creature" keeps no condition in the tree, and no size
+                animated = animated or (
+                    getattr(sdef, "condition", None) is None
+                    and any(getattr(m, "core_type", None) == "Creature" for m in mods)
+                    and any(tag_of(m) == "SetPower" for m in mods)
+                )
+                for mod in mods:
                     keyword = getattr(mod, "keyword", None)
                     if tag_of(mod) == "AddKeyword" and isinstance(keyword, str):
                         grants.append(keyword)
@@ -1015,7 +1028,7 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
                 lasts = lasts or tag
             elif condition.startswith(_LEAVES_PLAY):
                 leaves = leaves or tag
-    return _Later(tuple(dict.fromkeys(grants)), lasts, leaves, exiled)
+    return _Later(tuple(dict.fromkeys(grants)), lasts, leaves, exiled, animated)
 
 
 #: A delayed trigger's condition at the beginning of a next step ("at the
@@ -1119,6 +1132,7 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         tapped=getattr(node, "enter_tapped", None) is True,
         attacking=getattr(node, "enters_attacking", None) is True,
         transformed=getattr(node, "enter_transformed", None) is True,
+        animated=later.animated and not _is_creature(read, node, found),
         counters=counters,
         grants=later.grants,
         lasts=later.lasts,
@@ -1259,14 +1273,26 @@ def card_enter_links(card: dict) -> tuple[EnterLink, ...]:
     the card reaches only by transforming says so (``back_face``)."""
     front = str(card.get("name") or "").split(" // ")[0]
     turned = card.get("layout") in _TURNED_LAYOUTS
-    return tuple(
-        replace(
-            link,
-            back_face=True,
-            unpriced=tuple(dict.fromkeys((*link.unpriced, "it transforms first"))),
-        )
-        if turned and tree.name != front
-        else link
-        for tree in trees_for(dict(card))
-        for link in enter_links(tree)
-    )
+    trees = trees_for(dict(card))
+    back = next((t for t in trees if t.name != front), None) if turned else None
+    out: list[EnterLink] = []
+    for tree in trees:
+        away = turned and tree.name != front
+        for link in enter_links(tree):
+            if away:
+                unpriced = (*link.unpriced, "it transforms first")
+                out.append(
+                    replace(
+                        link, back_face=True, unpriced=tuple(dict.fromkeys(unpriced))
+                    )
+                )
+            elif back is not None and link.transformed and link.itself:
+                # the card arrives back face up (CR 712.11a): it is what that
+                # face is; a land alone is no card this family puts
+                types = tuple(back.card_types)
+                if not _lands_only(types):
+                    creature = back.is_type("Creature")
+                    out.append(replace(link, types=types, creature=creature))
+            else:
+                out.append(link)
+    return tuple(out)
