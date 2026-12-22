@@ -412,11 +412,11 @@ def _size_levels(
         return split_levels(qp.factor(qp.row(COUNTED_ROW)))
     if count.key.startswith(how_many.NEW):
         return how_many.levels(count.key, board, turn, out=True, itself=count.itself)
-    if count.key.startswith(having.YOURS):
-        others = count.key.startswith(having.OTHERS)
-        kind = count.key.removeprefix(having.OTHERS if others else having.YOURS)
-        return having.levels(kind, board, turn, out=True, itself=count.itself)
     card = {"color_identity": count.colours}
+    if count.key.startswith(having.YOURS):
+        return how_many.levels_of(
+            count.key, card, board, turn, out=True, itself=count.itself
+        )
     return levels_on(count.key, card, board, turn)
 
 

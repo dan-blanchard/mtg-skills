@@ -505,7 +505,8 @@ def _counts_itself(key: str, tree: ConceptTree) -> bool:
         return False
     how, _, name = key.removeprefix(having.YOURS).partition(":")
     subtypes = {str(s).lower() for s in tree.card_subtypes}
-    return tree.is_type(name) if how == "Type" else name.lower() in subtypes
+    # a token's face holds its other types among its subtypes (``token_face``)
+    return name.lower() in subtypes or (how == "Type" and tree.is_type(name))
 
 
 def _own_size(card: dict, tree: ConceptTree) -> _Size:

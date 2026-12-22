@@ -3025,6 +3025,9 @@ def _levels_on(
         kind, _others = _kind_counted(key)
         tokens = tuple(t for t in kind.split(_AND) if t != having.CREATURE)
         itself = is_named(tokens, link, card)
+    elif there and key.startswith(how_many.PERMANENT):
+        # "the number of Shrines you control" on a Shrine: never none of them
+        itself = is_named((key.removeprefix(how_many.PERMANENT),), link, card)
     return how_many.levels_of(key, card, board, turn, out=out, itself=itself)
 
 
@@ -3176,6 +3179,8 @@ def levels_joined(link: BoostLink, kind: str, sized: list[Part]) -> Part:
         asked=sum(p.asked for p in sized),
         life=sum(p.life for p in sized),
     )
+    if link.counts.endswith(how_many.SOME):
+        part = replace(part, marks=(*part.marks, how_many.SOME_IS_ONE))
     return qp.marked(part, qp.row(COUNT_ROW))
 
 

@@ -9,8 +9,8 @@ Counted (``data/board_counts.json``): nonland permanents, cards in hand, names a
 your lands, cards drawn this turn, the life the opponent lost this turn, your creatures
 that died this turn, noncreature permanents of a subtype (Food, Shrine), tokens in.
 Stated: a creature "with a +1/+1 counter" at ``Board.with_counter``; "that many" of
-"one or more" is ONE (LOW: the text names no number); another creature's power is a
-creature's mean power (``Board.mean_power``)."""
+anything is ONE, a floor (the least the text can mean; QUICK PASS); another
+creature's power is a creature's mean power (``Board.mean_power``)."""
 
 from __future__ import annotations
 
@@ -50,8 +50,10 @@ WITH_COUNTER = NEW + "with_counter"
 OTHERS_WITH_COUNTER = WITH_COUNTER + ":others"
 #: Another creature's power: the creature an event or a target names.
 POWER = NEW + "power"
-#: "That many" of what happened "one or more" times.
+#: "That many" of what happened: events, life gained, damage dealt or prevented.
 SOME = NEW + "some"
+#: What a part read at :data:`SOME` says: one is the least the text can mean.
+SOME_IS_ONE = "'that many' read as ONE, a floor (the amount is not read)"
 #: The X you pay: the mana you have that turn less the cost's other mana, over its
 #: ``{X}`` (the coordinator's G258).
 PAID_X = NEW + "x"
@@ -228,7 +230,7 @@ def levels_of(
     if key.startswith((having.GRAVEYARD, having.ATTACKING)):
         return having.counted(key, turn)
     if key.startswith(NEW):
-        return levels(key, board, turn, out=out, itself=False)
+        return levels(key, board, turn, out=out, itself=itself)
     if key == "colours":
         two = qp.factor(qp.row(bp.COUNTED_ROW))
         return bp.split_levels(max(two, count_on(key, board, turn, card)))

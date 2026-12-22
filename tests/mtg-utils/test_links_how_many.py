@@ -15,8 +15,10 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import how_many, ways
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.boosts import card_boost_links
 from mtg_utils._analysis.links.impact import BRAWL, COMMANDER, LIMITED
+from mtg_utils._analysis.links.token_body_impact import token_bodies
 
 DIGEST = "5923b7ce0c6ab6f572e85bd9716f55b3d1f6f15ea9fa41d0afd6a41df550e178"
 
@@ -196,3 +198,34 @@ def test_an_x_that_is_always_three_is_the_printed_three(board, monkeypatch):
     fixed = bi.link_boosted(printed, card, board).value
     monkeypatch.setattr(how_many, "x_paid", lambda *_: ((3, 1.0),))
     assert bi.link_boosted(link, card, board).value == pytest.approx(fixed)
+
+
+@pytest.mark.parametrize(
+    ("board", "low", "high"), [(LIMITED, 6.6, 6.85), (BRAWL, 2.5, 2.75)]
+)
+def test_a_shrine_that_counts_shrines_counts_itself(board, low, high):
+    assert low < _x_part("Southern Air Temple", board).value < high
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        # by hand: one and the artifacts beside (the counted chances of N or more),
+        # each level at its body's rents
+        ("Karn, Scion of Urza", LIMITED, 7.174),
+        ("Karn, Scion of Urza", BRAWL, 6.253),
+        ("Simulacrum Synthesizer", LIMITED, 11.377),
+        ("Simulacrum Synthesizer", BRAWL, 9.894),
+        ("Urza, Lord High Artificer", LIMITED, 6.904),
+        ("Urza, Lord High Artificer", BRAWL, 5.274),
+    ],
+)
+def test_a_construct_that_counts_artifacts_counts_itself(name, board, hand):
+    got = token_bodies(testkit.test_card(name), board)
+    assert got.body == pytest.approx(hand, abs=0.05)
+
+
+def test_that_many_says_it_is_read_as_one():
+    part = _part("Nykthos Paragon", LIMITED)
+    assert part.status == qp.QUICK
+    assert how_many.SOME_IS_ONE in part.marks

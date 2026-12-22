@@ -36,6 +36,7 @@ from mtg_utils._analysis.links.creature_body import (
     SACRIFICES_ITSELF,
     CreatureBody,
     SizeCount,
+    _counts_itself,
     _front_tree,
     _quantity,
     card_body,
@@ -179,7 +180,9 @@ def _awake(
     counted = None
     if keys:
         (key,) = keys
-        counted = SizeCount(key, each["power"], each["toughness"])
+        counted = SizeCount(
+            key, each["power"], each["toughness"], itself=_counts_itself(key, tree)
+        )
     return CreatureBody(
         creature=True,
         power=power + counters,
