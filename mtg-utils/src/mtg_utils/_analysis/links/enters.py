@@ -78,6 +78,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_named_zones,
     filter_owners,
     graveyard_recursion,
+    iter_cost_leaves,
     iter_static_defs,
     list_field,
     memo_on,
@@ -457,6 +458,15 @@ class EnterLink:
     animated: bool = False
     #: The counters it enters with (phase's kinds), ``()`` for none.
     counters: tuple[str, ...] = ()
+    #: The ability's cost holds a discard or a sacrifice (Haunted Dead).
+    gives_up: bool = False
+    #: The mana a payment in the same trigger asks (Forsaken Miner 1).
+    pays: int = 0
+    #: What a return of the card itself leaves in play where it is not the creature
+    #: that left: ``"other face"`` (it enters transformed and has no craft),
+    #: ``"noncreature"`` (an ``Animate`` beside it removes the creature type: the
+    #: Enduring five); else ``""``.
+    returns_as: str = ""
     #: The keywords the same ability gives it (``Haste``, ``Decayed``).
     grants: tuple[str, ...] = ()
     #: What ends its stay with the TURN where the same ability says so: a delayed
@@ -968,6 +978,7 @@ class _Later(NamedTuple):
     leaves_with_it: str
     exiled_if_it_leaves: bool
     animated: bool = False
+    noncreature: bool = False
 
 
 #: The names a later instruction calls the card a put moved by: what the put
@@ -989,7 +1000,7 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
     leave (:attr:`EnterLink.exiled_if_it_leaves`)."""
     grants: list[str] = []
     lasts = leaves = ""
-    exiled = animated = False
+    exiled = animated = noncreature = False
     condition = ""
     for step in steps[at + 1 :]:
         node = step.node
@@ -1009,9 +1020,14 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
                     and any(tag_of(m) == "SetPower" for m in mods)
                 )
                 for mod in mods:
+                    # a granted "at the beginning of your end step, sacrifice it"
+                    if _sacrificed_at_a_step(mod):
+                        lasts = lasts or "Sacrifice"
                     keyword = getattr(mod, "keyword", None)
                     if tag_of(mod) == "AddKeyword" and isinstance(keyword, str):
                         grants.append(keyword)
+        elif tag == "Animate":
+            noncreature = noncreature or "Creature" in list_field(node, "remove_types")
         elif tag == "AddTargetReplacement" and _names_it(
             getattr(node, "target", None), itself=itself
         ):
@@ -1021,14 +1037,46 @@ def _later_on_it(steps: list[_Step], at: int, *, itself: bool) -> _Later:
             )
         elif (
             step.delayed
-            and tag in ("Sacrifice", "ChangeZone")
+            and tag in ("Sacrifice", "ChangeZone", "Bounce")
             and _names_it(getattr(node, "target", None), itself=itself)
         ):
             if condition.startswith(_NEXT_STEP):
                 lasts = lasts or tag
             elif condition.startswith(_LEAVES_PLAY):
                 leaves = leaves or tag
-    return _Later(tuple(dict.fromkeys(grants)), lasts, leaves, exiled, animated)
+    return _Later(
+        tuple(dict.fromkeys(grants)), lasts, leaves, exiled, animated, noncreature
+    )
+
+
+def _sacrificed_at_a_step(mod: object) -> bool:
+    """A granted trigger that sacrifices its own permanent at a step."""
+    trigger = getattr(mod, "trigger", None)
+    effect = getattr(getattr(trigger, "execute", None), "effect", None)
+    return (
+        tag_of(mod) == "GrantTrigger"
+        and getattr(trigger, "mode", None) == "Phase"
+        and tag_of(effect) == "Sacrifice"
+        and tag_of(getattr(effect, "target", None)) == "SelfRef"
+    )
+
+
+def _pays(steps: list[_Step]) -> int:
+    """The mana the payments among the instructions ask."""
+    paid = (s.node for s in steps if tag_of(s.node) == "PayCost")
+    return sum(ability_cost(getattr(n, "cost", None)).mana for n in paid)
+
+
+def _gives_up(unit: AbilityUnit) -> bool:
+    cost = getattr(unit.node, "cost", None)
+    return any(tag_of(n) in ("Discard", "Sacrifice") for n in iter_cost_leaves(cost))
+
+
+def _returns_as(tree: ConceptTree, node: object, later: _Later) -> str:
+    if later.noncreature:
+        return "noncreature"
+    turned = getattr(node, "enter_transformed", None) is True
+    return "other face" if turned and "Craft" not in tree.card_keywords else ""
 
 
 #: A delayed trigger's condition at the beginning of a next step ("at the
@@ -1134,6 +1182,11 @@ def _link(read: _Read, steps: list[_Step], at: int) -> EnterLink | None:
         transformed=getattr(node, "enter_transformed", None) is True,
         animated=later.animated and not _is_creature(read, node, found),
         counters=counters,
+        gives_up=_gives_up(read.unit),
+        pays=_pays(steps),
+        returns_as=_returns_as(read.tree, node, later)
+        if found.named_by == "self"
+        else "",
         grants=later.grants,
         lasts=later.lasts,
         leaves_with_it=later.leaves_with_it,

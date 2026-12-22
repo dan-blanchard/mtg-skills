@@ -87,6 +87,7 @@ from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import animated as an
 from mtg_utils._analysis.links import arrivals_impact as ar
+from mtg_utils._analysis.links import arriving_bodies as arb
 from mtg_utils._analysis.links import back_face as bf
 from mtg_utils._analysis.links import blink_impact as bk
 from mtg_utils._analysis.links import bodies as bl
@@ -846,7 +847,7 @@ def _arrivals_inputs(card: dict, link: EnterLink, board: Board) -> str:
     """The part read's inputs, each with its own status, the worst first ("stated:
     the delivered share (0.95, the owner's G6); the supply measured on limited,
     carried elsewhere")."""
-    got = ar.link_arrivals(link, card, board)
+    got = arb.link_arrived(link, card, board)
     return ar.input_line(got.presence_inputs if got.events.presence else got.inputs)
 
 
@@ -909,7 +910,7 @@ def _arrivals_value(
     """The presence where it has one (points), else the largest event part (cards);
     its input the status of the part read (the supply's on the Brawl board: carried;
     the presence's: stated, the kind mix read low)."""
-    got = ar.link_arrivals(link, card, board)
+    got = arb.link_arrived(link, card, board)
     if got.events.presence:
         note(got.presence_status)
         return got.events.presence
@@ -1087,7 +1088,8 @@ def _arrivals_read(
     """Arrivals as events, creatures and noncreatures, yours and theirs apart, and the
     presence of the creatures arriving under your control beside them in points of
     win chance: two units never added (the owner's decision 6)."""
-    got = ar.arrivals(card, board)
+    got = arb.arrivals(card, board)
+    mana, from_hand = arb.asked(card, board)
     parts = (
         ("yours creature", got.yours_creature, ARRIVALS),
         ("yours noncreature", got.yours_noncreature, ARRIVALS),
@@ -1095,15 +1097,31 @@ def _arrivals_read(
         ("theirs noncreature", got.theirs_noncreature, ARRIVALS),
         ("yours, the arrivals' presence", got.presence, WIN_POINTS),
     )
-    return tuple(
+    return (
+        *(
+            Figure(
+                name,
+                part.value,
+                unit,
+                part.status if part.status in RANK else None,
+                part.why,
+            )
+            for name, part, unit in parts
+        ),
         Figure(
-            name,
-            part.value,
-            unit,
-            part.status if part.status in RANK else None,
-            part.why,
-        )
-        for name, part, unit in parts
+            "a return's mana",
+            -mana,
+            MANA_WITH_A_USE,
+            QUICK if mana else None,
+            (arb.RETURN_MANA,),
+        ),
+        Figure(
+            "cards put from your hand",
+            -from_hand,
+            CARDS,
+            QUICK if from_hand else None,
+            (arb.FROM_HAND,),
+        ),
     )
 
 
@@ -1933,10 +1951,12 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_arrivals_read,
         worth=lambda card, link, _side, board: bool(
-            ar.link_arrivals(link, card, board).events.presence
+            arb.link_arrived(link, card, board).events.presence
         ),
         learned=lambda link, _part: (
-            ac.MISSING_BODY if link.creature else "put into play"
+            ac.MISSING_BODY
+            if link.creature and link.returns_as != "noncreature"
+            else "put into play"
         ),
     ),
     Family(

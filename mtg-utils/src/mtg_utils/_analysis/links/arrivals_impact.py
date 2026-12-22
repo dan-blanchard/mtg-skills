@@ -717,7 +717,7 @@ class _Repeat:
     theirs: float = 0.0
 
 
-def _plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
+def use_plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
     """A repeating link's reading by the count-once ceiling
     (``life_impact.reading``) and its uses by the shared machinery
     (``life_impact.uses``), by own turn. The machinery reads a link with no
@@ -741,7 +741,7 @@ def _plan(link: EnterLink, card: dict, board: Board) -> _Repeat:
 
 def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat]:
     """Every repeating link of ``card`` at once (the design's B2.2 and B2.9),
-    each at its reading and uses (:func:`_plan`): each use, on its own turn,
+    each at its reading and uses (:func:`use_plan`): each use, on its own turn,
     takes ``min(p(t) c(t), left / out)`` cards times its uses that turn (what
     one of the games the card is out finds, at most what that game's
     graveyards hold), the uses together no more than ``left`` (:func:`_cap`,
@@ -749,7 +749,7 @@ def _repeating(links: list[EnterLink], card: dict, board: Board) -> list[_Repeat
     cap carries across the card's uses and its links, turn by turn. An
     each-player put's opponents read their own graveyards (one opponent's cap,
     times ``n`` by the caller); its presence is yours alone."""
-    plans = [_plan(link, card, board) for link in links]
+    plans = [use_plan(link, card, board) for link in links]
     caps: dict[tuple[str, str], Callable[[int], tuple[float, float]]] = {}
     taken: dict[tuple[str, str], float] = {}
     steps = sorted(
@@ -1157,10 +1157,10 @@ def _by_uses(
 ) -> LinkArrived:
     """The :data:`USES` formula: the link's expected uses over a game per seen
     copy by the shared machinery (``life_impact.reading`` and ``uses``, as a
-    repeating reanimation reads them: :func:`_plan`), each putting
+    repeating reanimation reads them: :func:`use_plan`), each putting
     :func:`_per_use` cards, times the row's stated share where it names one
     (a find or hold share) and the link's chance; events only."""
-    plan = _plan(link, card, board)
+    plan = use_plan(link, card, board)
     used: list[str] = []
     share = chance(_as_life(plan.read), note=used.append)
     if row.get("factor"):
@@ -1339,14 +1339,22 @@ def _worst(statuses: Iterable[str]) -> str:
     return max(statuses, key=_ORDER.index, default="")
 
 
-def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
+def arrivals(
+    card: dict,
+    board: Board,
+    *,
+    timed: bool = TIMED,
+    read: Callable[..., LinkArrived] | None = None,
+) -> Arrived:
     """The cards ``card`` is expected to put onto the battlefield without
     casting them, over a game on ``board``, per seen copy (:class:`Arrived`):
     each sized link's arrivals (:func:`link_arrivals`), added within its
     ability unit (the best of its modes), then over the card's abilities by
     the shared summing rule (``impact.best_by_ability``: separate abilities
     added, the best within one, the best face). ``timed``: Q4's reading
-    (:data:`TIMED`); ``False`` the supply at the cast turn alone."""
+    (:data:`TIMED`); ``False`` the supply at the cast turn alone. ``read``: a link's
+    reading in place of :func:`link_arrivals` (``arriving_bodies.link_arrived``,
+    which gives a quick put's events their body)."""
     links = counted_links(card)
     scored: list[tuple[Events, EnterLink]] = []
     left: list[tuple[str, str]] = []
@@ -1364,20 +1372,20 @@ def arrivals(card: dict, board: Board, *, timed: bool = TIMED) -> Arrived:
         if word and quick is None:
             left.append((left_word(link), link.unit or link.ability))
             continue
-        read = link_arrivals(
+        got = (read or link_arrivals)(
             link, card, board, timed=timed, repeat=repeats.get(id(link))
         )
-        scored.append((read.events, link))
-        for name, value in zip(Events._fields, read.events, strict=True):
+        scored.append((got.events, link))
+        for name, value in zip(Events._fields, got.events, strict=True):
             if not value:
                 continue
             if name == "presence":
-                by_part[name].append(read.presence_status)
-                inputs_of[name].extend(read.presence_inputs)
+                by_part[name].append(got.presence_status)
+                inputs_of[name].extend(got.presence_inputs)
             else:
-                by_part[name].append(read.status)
-                inputs_of[name].extend(read.inputs)
-            marks_of[name].extend(read.marks)
+                by_part[name].append(got.status)
+                inputs_of[name].extend(got.inputs)
+            marks_of[name].extend(got.marks)
     total = best_by_ability(
         _by_unit(scored),
         board.event_rate,

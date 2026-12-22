@@ -1,0 +1,533 @@
+{
+ "meta": {
+  "label": "M-AB: how often a creature comes back (counts of resolved abilities; no result read)",
+  "written_by": "impact/arriving-bodies/make_returns.py",
+  "unit": "first returns a game with a cast; share: over the model's chances (see the script), one number a card",
+  "sources": [
+   {
+    "path": "impact/arriving-bodies/returns.AFR.json",
+    "sha256": "5d42bb6d915796b2327811832411adbbca4d52e295b09a213db65ae85b36a91c"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.BLB.json",
+    "sha256": "04f54f0d5a89450a00752574d604e88d2a9f4a45555401d2f3b2a48c3c8a6d3c"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.DFT.json",
+    "sha256": "7931ff6d8ee189814149b2bdf001114ab8ad88ce3b7705b470d71a8c1d74f04a"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.DMU.json",
+    "sha256": "84c357d162c9b5220463eef9605fe2616a4a5b6a9e4bce316905312730040946"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.DSK.json",
+    "sha256": "20b40520cbc0b150ee9fa125e1f0bfba0833ae4b91c0894e23f7cb565fbe36b3"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.EOE.json",
+    "sha256": "0c9b429c16cce07e7ffb65fc0efdec5a85bc1cf8f975090da078eaa756d9ea09"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.FDN.json",
+    "sha256": "c13c82be1d7c7bb6bfeedbb133a0a1f4073cad0633f2e6fe0d496ff8c7ec310f"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.FIN.json",
+    "sha256": "c7aaf4aa391d3e92ba78a4a09f42e2952673837a79c233e757bbc2da41d68e1f"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.HOB.json",
+    "sha256": "83e886a8cc77d011921902fd9921eb988dfed01dc8435abd782b51506971ea4f"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.KTK.json",
+    "sha256": "443afc8fd7b2d7b62b366b908baf51f9cbc429cbb6ecb7b235aa8dfae8d50e6a"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.LCI.json",
+    "sha256": "a2df6cec222fd49aafc0872393f0ecde8e24c321051b40d06eee3324ffdbc7b9"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.LTR.json",
+    "sha256": "60f2302aab184de2a541230f389b858248cbe81a767846606a6e60546797de4a"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.MH3.json",
+    "sha256": "183a2b61f5aae5e9c880dc53f1a6da042b89e58b57d79f2ab778f97e92c59a3c"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.MKM.json",
+    "sha256": "dc9425f21eb18836ce53d4cc075ac3225685cb9327916a88fbaaa58f1d04322b"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.MOM.json",
+    "sha256": "a19159c2302a888b73169aa7544d8161eacb0f070c738ed84857b898d303b599"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.MSH.json",
+    "sha256": "910a68a81f20fff26d05a0b1f451603d4b0ab5347a7cdce731a3d8a92a5ac199"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.OTJ.json",
+    "sha256": "d3a147da5ee7697b6c528c4d0acd8e8860310cb2bafa9947102ba590a200deab"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.PIO.json",
+    "sha256": "48adb1959f35375c9945af46f2fc09aed298cd84377c06d94d1ea6b49bc2856d"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.SIR.json",
+    "sha256": "6396de90a3b0e3c0eed6bbbcfb3e7cbe17d04370495dbc6bddf1c96c5217bb2a"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.SNC.json",
+    "sha256": "de894db203d2c3840244075a0ad6877ea0a568a58f3ebf12e7010d6e379bbdad"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.SOS.json",
+    "sha256": "8853ec144607558ca0a287a73b89d2b99e7ca253f21bef39e6c5d6cbcb11364d"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.STX.json",
+    "sha256": "c606265c8d72b9564efbe20dfa40af93f818e5411036be9df2efa80e74a8870d"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.TDM.json",
+    "sha256": "55cb33e2230043cf656185c2e2cc047e3426f4cdd5085ccaa7884e2ac3975484"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.TLA.json",
+    "sha256": "dc3e56562eb8d21ae810711db283d33297a0653bbe653a5201999144727b0da1"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.TMT.json",
+    "sha256": "146d471a4cd8189ceb66fdb46b8515dd88adcba72870ca2eb2b73e4afdea5e93"
+   },
+   {
+    "path": "impact/arriving-bodies/returns.WOE.json",
+    "sha256": "031230aa71da0dfe58fe2d11555465fc1a29e67b750411eb686a72ad7c8f42d2"
+   }
+  ]
+ },
+ "kinds": {
+  "paid": {
+   "share": 0.838,
+   "wait": 1,
+   "least": 0.5783,
+   "most": 1.3816,
+   "cards": {
+    "Tunnel Rats": {
+     "counted": 0.2936,
+     "uses": 0.3991,
+     "model": 0.4391,
+     "ratio": 0.6687,
+     "lag": 4.4,
+     "model_lag": 2.96
+    },
+    "Haunt of the Dead Marshes": {
+     "counted": 0.3826,
+     "uses": 0.5706,
+     "model": 0.4527,
+     "ratio": 0.8451,
+     "lag": 4.49,
+     "model_lag": 3.08
+    },
+    "Retrofitted Transmogrant": {
+     "counted": 0.3816,
+     "uses": 0.4985,
+     "model": 0.4517,
+     "ratio": 0.8449,
+     "lag": 3.87,
+     "model_lag": 3.22
+    },
+    "Cult Conscript": {
+     "counted": 0.4204,
+     "uses": 0.6157,
+     "model": 0.4528,
+     "ratio": 0.9284,
+     "lag": 4.76,
+     "model_lag": 3.04
+    },
+    "Reassembling Skeleton": {
+     "counted": 0.6197,
+     "uses": 1.4035,
+     "model": 0.4485,
+     "ratio": 1.3816,
+     "lag": 2.5,
+     "model_lag": 2.51
+    },
+    "Teacher's Pest": {
+     "counted": 0.4637,
+     "uses": 0.7555,
+     "model": 0.4485,
+     "ratio": 1.0338,
+     "lag": 3.22,
+     "model_lag": 2.51
+    },
+    "Bloodsoaked Champion": {
+     "counted": 0.372,
+     "uses": 0.5869,
+     "model": 0.4528,
+     "ratio": 0.8215,
+     "lag": 4.23,
+     "model_lag": 3.04
+    },
+    "Relentless X-ATM092": {
+     "counted": 0.1705,
+     "uses": 0.1655,
+     "model": 0.1856,
+     "ratio": 0.9186,
+     "lag": 2.71,
+     "model_lag": 4.28
+    },
+    "Winter Soldier, Icy Assassin": {
+     "counted": 0.2842,
+     "uses": 0.2706,
+     "model": 0.4391,
+     "ratio": 0.6473,
+     "lag": 4.1,
+     "model_lag": 2.96
+    },
+    "Resurrected Cultist": {
+     "counted": 0.3491,
+     "uses": 0.3445,
+     "model": 0.4338,
+     "ratio": 0.8048,
+     "lag": 3.77,
+     "model_lag": 2.22
+    },
+    "Uchbenbak, the Great Mistake": {
+     "counted": 0.2199,
+     "uses": 0.2118,
+     "model": 0.358,
+     "ratio": 0.6141,
+     "lag": 3.4,
+     "model_lag": 2.27
+    },
+    "Balustrade Wurm": {
+     "counted": 0.2303,
+     "uses": 0.2243,
+     "model": 0.3684,
+     "ratio": 0.6251,
+     "lag": 2.45,
+     "model_lag": 2.05
+    },
+    "Garland, Knight of Cornelia": {
+     "counted": 0.292,
+     "uses": 0.2838,
+     "model": 0.3044,
+     "ratio": 0.9592,
+     "lag": 4.46,
+     "model_lag": 4.85
+    },
+    "Molten Gatekeeper": {
+     "counted": 0.2509,
+     "uses": 0.2348,
+     "model": 0.4338,
+     "ratio": 0.5783,
+     "lag": 3.53,
+     "model_lag": 2.22
+    },
+    "Postmortem Professor": {
+     "counted": 0.4028,
+     "uses": 0.5792,
+     "model": 0.4485,
+     "ratio": 0.8981,
+     "lag": 3.39,
+     "model_lag": 2.51
+    }
+   }
+  },
+  "cards": {
+   "share": 0.7159,
+   "wait": 2,
+   "least": 0.3748,
+   "most": 1.1365,
+   "cards": {
+    "Haunted Dead": {
+     "counted": 0.3513,
+     "uses": 0.4247,
+     "model": 0.3091,
+     "ratio": 1.1365,
+     "lag": 2.93,
+     "model_lag": 2.86
+    },
+    "Advanced Stitchwing": {
+     "counted": 0.2149,
+     "uses": 0.2305,
+     "model": 0.2699,
+     "ratio": 0.7959,
+     "lag": 2.81,
+     "model_lag": 2.83
+    },
+    "Geralf's Masterpiece": {
+     "counted": 0.1012,
+     "uses": 0.1018,
+     "model": 0.2699,
+     "ratio": 0.3748,
+     "lag": 2.78,
+     "model_lag": 2.83
+    },
+    "Grafted Butcher": {
+     "counted": 0.2022,
+     "uses": 0.2366,
+     "model": 0.3634,
+     "ratio": 0.5565,
+     "lag": 4.75,
+     "model_lag": 3.31
+    }
+   }
+  },
+  "trigger": {
+   "share": 0.7867,
+   "wait": 2,
+   "least": 0.2363,
+   "most": 1.1782,
+   "cards": {
+    "Sneaky Snacker": {
+     "counted": 0.421,
+     "uses": 0.5382,
+     "model": 0.3659,
+     "ratio": 1.1504,
+     "lag": 2.95,
+     "model_lag": 3.17
+    },
+    "Persistent Marshstalker": {
+     "counted": 0.209,
+     "uses": 0.3422,
+     "model": 0.3659,
+     "ratio": 0.5711,
+     "lag": 5.14,
+     "model_lag": 3.17
+    },
+    "Forsaken Miner": {
+     "counted": 0.2744,
+     "uses": 0.4103,
+     "model": 0.3714,
+     "ratio": 0.7388,
+     "lag": 4.01,
+     "model_lag": 3.68
+    },
+    "Phoenix Chick": {
+     "counted": 0.0878,
+     "uses": 0.0974,
+     "model": 0.3714,
+     "ratio": 0.2363,
+     "lag": 5.63,
+     "model_lag": 3.68
+    },
+    "Bloodghast": {
+     "counted": 0.4311,
+     "uses": 0.6859,
+     "model": 0.3659,
+     "ratio": 1.1782,
+     "lag": 2.89,
+     "model_lag": 3.17
+    },
+    "Flamewake Phoenix": {
+     "counted": 0.2474,
+     "uses": 0.3636,
+     "model": 0.344,
+     "ratio": 0.7191,
+     "lag": 2.99,
+     "model_lag": 2.92
+    },
+    "Wolfbat": {
+     "counted": 0.3141,
+     "uses": 0.3365,
+     "model": 0.344,
+     "ratio": 0.9131,
+     "lag": 3.29,
+     "model_lag": 2.92
+    }
+   }
+  },
+  "dies": {
+   "share": 0.981,
+   "wait": 0,
+   "least": 0.7979,
+   "most": 1.3531,
+   "cards": {
+    "Infernal Vessel": {
+     "counted": 0.711,
+     "uses": 0.6977,
+     "model": 0.5254,
+     "ratio": 1.3531,
+     "lag": 1.53,
+     "model_lag": 1.55
+    },
+    "Obstinate Gargoyle": {
+     "counted": 0.5566,
+     "uses": 0.6024,
+     "model": 0.5254,
+     "ratio": 1.0594,
+     "lag": 1.47,
+     "model_lag": 1.55
+    },
+    "Hellcat, Undying Vigilante": {
+     "counted": 0.5349,
+     "uses": 0.5288,
+     "model": 0.5316,
+     "ratio": 1.0062,
+     "lag": 2.06,
+     "model_lag": 1.87
+    },
+    "Young Wolf": {
+     "counted": 0.5024,
+     "uses": 0.4679,
+     "model": 0.5345,
+     "ratio": 0.9398,
+     "lag": 2.66,
+     "model_lag": 2.4
+    },
+    "Enduring Curiosity": {
+     "counted": 0.4472,
+     "uses": 0.4461,
+     "model": 0.5074,
+     "ratio": 0.8814,
+     "lag": 0.94,
+     "model_lag": 1.39
+    },
+    "Enduring Courage": {
+     "counted": 0.4048,
+     "uses": 0.3976,
+     "model": 0.5074,
+     "ratio": 0.7979,
+     "lag": 0.94,
+     "model_lag": 1.39
+    },
+    "Enduring Innocence": {
+     "counted": 0.5085,
+     "uses": 0.5053,
+     "model": 0.5254,
+     "ratio": 0.9677,
+     "lag": 1.27,
+     "model_lag": 1.55
+    },
+    "Enduring Vitality": {
+     "counted": 0.4278,
+     "uses": 0.425,
+     "model": 0.5254,
+     "ratio": 0.8141,
+     "lag": 1.4,
+     "model_lag": 1.55
+    },
+    "Enduring Tenacity": {
+     "counted": 0.5121,
+     "uses": 0.5077,
+     "model": 0.5074,
+     "ratio": 1.0094,
+     "lag": 0.95,
+     "model_lag": 1.39
+    }
+   }
+  },
+  "craft": {
+   "share": 0.8636,
+   "wait": 2,
+   "least": 0.4593,
+   "most": 1.3758,
+   "cards": {
+    "Inverted Iceberg": {
+     "counted": 0.4995,
+     "uses": 0.5025,
+     "model": 0.5151,
+     "ratio": 0.9698,
+     "lag": 2.92,
+     "model_lag": 3.7
+    },
+    "Jade Seedstones": {
+     "counted": 0.382,
+     "uses": 0.3949,
+     "model": 0.3447,
+     "ratio": 1.1081,
+     "lag": 2.37,
+     "model_lag": 4.09
+    },
+    "Kaslem's Stonetree": {
+     "counted": 0.3381,
+     "uses": 0.3524,
+     "model": 0.5009,
+     "ratio": 0.6749,
+     "lag": 3.48,
+     "model_lag": 3.25
+    },
+    "Oteclan Landmark": {
+     "counted": 0.5887,
+     "uses": 0.6036,
+     "model": 0.687,
+     "ratio": 0.857,
+     "lag": 2.93,
+     "model_lag": 2.1
+    },
+    "Saheeli's Lattice": {
+     "counted": 0.2823,
+     "uses": 0.2906,
+     "model": 0.6147,
+     "ratio": 0.4593,
+     "lag": 3.16,
+     "model_lag": 2.78
+    },
+    "Sunbird Standard": {
+     "counted": 0.4264,
+     "uses": 0.4431,
+     "model": 0.5831,
+     "ratio": 0.7313,
+     "lag": 3.34,
+     "model_lag": 2.43
+    },
+    "Unstable Glyphbridge": {
+     "counted": 0.6751,
+     "uses": 0.6927,
+     "model": 0.4907,
+     "ratio": 1.3758,
+     "lag": 1.73,
+     "model_lag": 2.27
+    },
+    "Visage of Dread": {
+     "counted": 0.3772,
+     "uses": 0.3952,
+     "model": 0.5151,
+     "ratio": 0.7323,
+     "lag": 3.76,
+     "model_lag": 3.7
+    }
+   }
+  },
+  "granted": {
+   "share": 0.7505,
+   "cards": {
+    "Fake Your Own Death": {
+     "counted": 0.6926
+    },
+    "Feign Death": {
+     "counted": 0.8276
+    },
+    "Supernatural Stamina": {
+     "counted": 0.7913
+    },
+    "Not Dead After All": {
+     "counted": 0.6768
+    },
+    "Pain 101": {
+     "counted": 0.8537
+    },
+    "Vincent's Limit Break": {
+     "counted": 0.704
+    },
+    "Presumed Dead": {
+     "counted": 0.7074
+    }
+   }
+  },
+  "arrival": {
+   "share": 0.326,
+   "cards": {
+    "Perigee Beckoner": {
+     "counted": 0.326
+    }
+   }
+  }
+ }
+}

@@ -7802,6 +7802,13 @@ from Open)**
 - **A free save reads on the round its creature arrives: BEFORE THE REFIT** (G508 B; the slice `own-turns`): no mana
   went anywhere (Yahenni would read 0.869 / 0.613).
 
+- **Creatures put into play still owed a body: BEFORE THE REFIT** (the slice `arriving-bodies`, its amendment "a creature put into play has a body"):
+  17 limited cards. A body that leaves the same turn (its attack is the worth, in life points: Molten Gatekeeper, Push // Pull,
+  Balduvian Atrocity, Whip of Erebos, Ayara, Kheru Lich Lord, Coalstoke Gearhulk, Cityscape Leveler, Sneak Attack, Terminal Velocity,
+  Nahiri); a return as another face (Garland, Startled Awake, Vincent Valentine); a star or self-shrinking body (Geralf's Masterpiece
+  needs your cards in hand; Saheeli's Lattice and Sunbird Standard the materials exiled); a return face down or as a land
+  (Ashcloud Phoenix, Yedora). A craft's materials are not charged (with the refit's "permanents you pay", G489).
+  Kaito Shizuki's emblem (a planeswalker's last ability) puts 0.77 creatures a seen copy in the events: check the loyalty it asks. Also: a returned creature's counters need their number as a link fact; repeats are not read.
 - **A creature's own attack trigger counts a use on the turn it arrives: BEFORE THE REFIT**
   (G484 (A); its own small slice right after B8c, whose walk by turn it uses). CR 302.6 forbids
   that attack without haste; `link.sick` tells these from "whenever you attack". 60 cards (on main

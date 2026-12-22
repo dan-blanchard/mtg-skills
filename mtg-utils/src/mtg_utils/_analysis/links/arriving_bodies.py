@@ -1,0 +1,301 @@
+"""The body of a creature PUT INTO PLAY by a quick-pass reading (rows AB.1 to AB.7;
+ADR-0070's amendment "a creature put into play has a body"): points of win chance
+beside the arrivals number's events, for the links it read as events only.
+
+The worth of a body arriving on own turn ``t`` is the sum over the own turns from ``t``
+of the games going on, times the share of such creatures still out, times its rent
+(``body_presence``). By the reading (:func:`way`):
+
+* the card itself coming back (``paid``, ``cards``, ``trigger``) and dying to return
+  (``dies``): one return a copy, at the counted share (``data/returns.json``), from the
+  turns the card leaves play (CR 700.4; a new object, CR 400.7), its own printed body;
+* craft (CR 702.167a, ``craft``): the artifact is cast at its own class's share and
+  wait, the return comes at the counted share from the next own turn the mana fits, its
+  body is the back face's; the materials given up are not charged;
+* a spell that gives the return to another (``granted``, ``arrival``): your average
+  creature kept (``protection_impact.kept_worth``);
+* a put from hand, library or graveyard: your average graveyard creature.
+
+Every figure is quick pass. A body that leaves the same turn, a return as no creature
+and a return as another face stay unread.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from mtg_utils._analysis.links import arrivals_impact as ar
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import creature_body as cb
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.arrivals_impact import _bound, _mix
+from mtg_utils._analysis.links.creature_body import _front_tree
+from mtg_utils._analysis.links.impact import (
+    arrival_class,
+    from_turn,
+    leave_turns,
+    printed_value,
+    returns_input,
+    stays_as,
+)
+from mtg_utils._analysis.links.labels import returns_itself
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
+from mtg_utils._analysis.links.protection_impact import kept_worth
+
+if TYPE_CHECKING:
+    from mtg_utils._analysis.links.enters import EnterLink
+    from mtg_utils._analysis.links.impact import Board
+
+DIES = "dies"
+PAID = "paid"
+CARDS = "cards"
+TRIGGER = "trigger"
+CRAFT = "craft"
+GRANTED = "granted"
+ARRIVAL = "arrival"
+WATCHED = "watched"
+AVERAGE = "average"
+ANIMATED = "animated"
+#: The readings that put the card itself back: its own body, once a copy.
+_ITSELF = (DIES, PAID, CARDS, TRIGGER, CRAFT)
+#: The readings that give another creature its return (the file's ``kinds``).
+_GIVEN = (GRANTED, ARRIVAL)
+_ROWS = {
+    DIES: "AB.1",
+    PAID: "AB.2",
+    CARDS: "AB.3",
+    TRIGGER: "AB.4",
+    CRAFT: "AB.5",
+    GRANTED: "AB.6",
+    ARRIVAL: "AB.6",
+    WATCHED: "AB.6",
+    AVERAGE: "AB.7",
+    ANIMATED: "AB.7",
+}
+
+REPEATS = "one return a copy: its repeats are not read (reads low)"
+#: The two figures a reading asks beside the body, never added to it.
+RETURN_MANA = "INFO: the mana the returns ask, its own negative figure, never added"
+FROM_HAND = "INFO: the cards put from your hand, their own negative figure, never added"
+MATERIALS = "the materials a craft exiles are not charged (reads high)"
+_PUT_FROM_HAND = "hand"
+
+
+def way(link: EnterLink, card: dict) -> str:
+    """The reading of a quick put's body, ``""`` for none."""
+    if link.lasts or link.returns_as or not link.creature:
+        return ANIMATED if link.animated and not link.lasts else ""
+    if returns_itself(link):
+        if link.own_death:
+            return "" if link.back_face else DIES
+        if link.from_zone == "exile":
+            front = _front_tree(card)
+            return CRAFT if front and "Craft" in front.card_keywords else ""
+        if link.delivery == "activated":
+            return CARDS if link.gives_up else PAID
+        return TRIGGER
+    if link.named_by == "holder":
+        front = _front_tree(card)
+        return GRANTED if front and front.is_type("Instant") else ARRIVAL
+    return WATCHED if link.named_by == "trigger" else AVERAGE
+
+
+def _cost(kind: str, link: EnterLink) -> int:
+    """The mana one return asks: the ability's, or the trigger's payment."""
+    if kind == DIES:
+        return 0
+    return link.pays if kind == TRIGGER else link.mana_in
+
+
+def _starts(kind: str, card: dict, board: Board) -> list[tuple[int, float]]:
+    """``(turn, share)``: the own turns from which a return can be asked, each with the
+    share of seen copies (among the games that reach it): the turns the card leaves
+    play, or for a craft the turn after its cast at its own class's arrival."""
+    if kind != CRAFT:
+        return list(leave_turns(printed_value(card), board, "creature"))
+    reaches = board.reaches
+    casts = board.arrival.turns(
+        printed_value(card), reaches, arrival_class(stays_as(card))
+    )
+    return [
+        (cast + 1, share * reaches[cast + 1])
+        for cast, share in casts
+        if cast + 1 < len(reaches)
+    ]
+
+
+def returns(
+    kind: str, cost: int, card: dict, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """Own turns and first returns on them, per seen copy (the readings that put the
+    card itself back)."""
+    row = returns_input()["kinds"][kind]
+    reaches, last = board.reaches, len(board.reaches) - 1
+    starts = _starts(kind, card, board)
+    out: dict[int, float] = {}
+    for start, share in starts:
+        before = 0.0
+        for turn in range(start, last + 1):
+            fits = bp.share_at_least(board.on_turn(board.your_mana, turn), cost)
+            now = max(before, fits)
+            at = turn + int(row["wait"])
+            if at <= last and reaches[start] > 0:
+                out[at] = out.get(at, 0.0) + (
+                    float(row["share"])
+                    * share
+                    * (now - before)
+                    * reaches[at]
+                    / reaches[start]
+                )
+            before = now
+    return tuple(sorted(out.items()))
+
+
+def body_worth(
+    body: cb.CreatureBody,
+    card: dict,
+    board: Board,
+    turn: int,
+    *,
+    tapped: bool = False,
+) -> float:
+    """``W(t)``: what ``body``, arriving on own turn ``turn``, is worth over the rest
+    of the game; ``tapped`` takes row B5.2's share of its first turn's rent off (it is
+    untapped unless the text says so, CR 110.5b)."""
+    on = bp.read_on(board)
+    if turn >= len(on.reaches) or on.reaches[turn] <= 0:
+        return 0.0
+
+    def rent(at: int) -> float:
+        return sum(points for _src, _part, points in bp.rents_on(body, board, at))
+
+    stay = from_turn(turn, on, "creature", 0, printed_value(card), 1 / on.reaches[turn])
+    total = sum(weight * rent(at) for at, weight in stay)
+    if tapped:
+        total -= qp.factor(qp.row(bp.TAPPED_ROW)) * rent(turn)
+    return total
+
+
+def _own_returns(
+    kind: str, link: EnterLink, card: dict, board: Board
+) -> tuple[float, float] | None:
+    """(returns, points) of the card itself coming back; ``None`` where its body is
+    unread."""
+    body = cb.back_body(card) if kind == CRAFT else cb.card_body(card)
+    if bp.unread(body):
+        return None
+    turns = returns(kind, _cost(kind, link), card, board)
+    points = sum(
+        x * body_worth(body, card, board, t, tapped=link.tapped) for t, x in turns
+    )
+    return sum(x for _t, x in turns), points
+
+
+def _by_profile(
+    kind: str, link: EnterLink, card: dict, board: Board, events: float
+) -> float:
+    """``events`` arrivals of another creature, each at its worth on the turns the
+    link's uses fall (``arrivals_impact.use_plan``)."""
+    profile = ar.use_plan(link, card, board).profile
+    total = sum(x for _t, x in profile)
+    if total <= 0:
+        return 0.0
+    bound = _bound(link)[0]
+
+    def worth(turn: int) -> float:
+        if kind in (AVERAGE, ANIMATED):
+            mix = _mix(ar.supply_cell("yours", turn), bound)
+            return ar.average_worth(mix, turn)
+        return kept_worth(board, turn)
+
+    return events * sum(x * worth(t) for t, x in profile) / total
+
+
+def link_arrived(
+    link: EnterLink,
+    card: dict,
+    board: Board,
+    *,
+    timed: bool = ar.TIMED,
+    repeat: ar._Repeat | None = None,
+) -> ar.LinkArrived:
+    """``arrivals_impact.link_arrivals`` with the put creature's body where the quick
+    pass read the link as events alone; every other reading unchanged."""
+    got = ar.link_arrivals(link, card, board, timed=timed, repeat=repeat)
+    if got.status != qp.QUICK or got.events.presence:
+        return got
+    kind = way(link, card)
+    if not kind:
+        return got
+    marks: list[str] = []
+    if kind in _ITSELF:
+        own = _own_returns(kind, link, card, board)
+        if own is None:
+            return got
+        events, points = own
+        marks += [REPEATS] if kind == PAID else []
+        marks += [MATERIALS] if kind == CRAFT else []
+    else:
+        events = got.events.yours_creature
+        if kind in _GIVEN:
+            events *= float(returns_input()["kinds"][kind]["share"])
+        points = _by_profile(kind, link, card, board, events)
+    if not events:
+        return got
+    row = qp.row(_ROWS[kind])
+    marks += [ar.ENTERS_WITH] if link.counters else []
+    inputs = (*got.inputs, (str(row["id"]), qp.QUICK))
+    # the first mark is the events-only row's: the body's row takes its place
+    return got._replace(
+        events=got.events._replace(yours_creature=events, presence=points),
+        presence_status=qp.QUICK,
+        marks=(str(row["mark"]), *got.marks[1:], *marks),
+        inputs=inputs,
+        presence_inputs=inputs,
+    )
+
+
+def arrivals(card: dict, board: Board) -> ar.Arrived:
+    """``arrivals_impact.arrivals`` with the bodies (:func:`link_arrived`)."""
+    return ar.arrivals(card, board, read=link_arrived)
+
+
+def asked(card: dict, board: Board) -> tuple[float, float]:
+    """(the mana that had a use the returns ask, the cards put from your hand), per
+    seen copy, the best of an ability's modes and abilities added."""
+    units: dict[str, tuple[float, float]] = {}
+    for link in ar.counted_links(card):
+        got = link_arrived(link, card, board)
+        kind = way(link, card)
+        if got.status != qp.QUICK or not got.events.presence:
+            continue
+        mana = cards = 0.0
+        if kind in _ITSELF:
+            cost = _cost(kind, link)
+            mana = sum(
+                x * cost * tapped_price_on(t, "use")
+                for t, x in returns(kind, cost, card, board)
+            )
+        elif link.from_zone == _PUT_FROM_HAND and not link.itself:
+            cards = got.events.yours_creature
+        key = link.unit or link.ability
+        best = units.get(key, (0.0, 0.0))
+        units[key] = (max(best[0], mana), max(best[1], cards))
+    return (
+        sum(mana for mana, _cards in units.values()),
+        sum(cards for _mana, cards in units.values()),
+    )
+
+
+__all__ = [
+    "FROM_HAND",
+    "MATERIALS",
+    "REPEATS",
+    "RETURN_MANA",
+    "arrivals",
+    "asked",
+    "body_worth",
+    "link_arrived",
+    "returns",
+    "way",
+]

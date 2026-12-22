@@ -79,7 +79,8 @@ def test_your_experience_counter_is_fuel():
     assert "GivePlayerCounter" not in _kinds("Ezuri, Claw of Progress")
 
 
-@pytest.mark.parametrize("name", ["Inverted Iceberg", "Brilliance Unleashed"])
+# invariant: a body that leaves the same turn stays owed
+@pytest.mark.parametrize("name", ["Nahiri, the Harbinger", "Whip of Erebos"])
 def test_an_arrival_that_is_a_creature_is_owed(name):
     assert ac.MISSING_BODY in [a.owed for a in _classed(name)]
     assert "put into play" not in _kinds(name)
@@ -170,8 +171,9 @@ def test_a_back_creature_nothing_reads_is_owed():
     assert ac.MISSING_BACK in ac.not_priced(abilities)
 
 
+# invariant: an unread body is owed and stands in no group
 def test_a_creature_put_into_play_is_owed_its_body_and_stands_in_no_group():
-    name = "Fake Your Own Death"
+    name = "Whip of Erebos"
     abilities = _classed(name)
     assert ac.MISSING_BODY in [a.owed for a in abilities]
     kinds = [x.kind for x in learned.learned_lines(test_card(name), im.LIMITED)]

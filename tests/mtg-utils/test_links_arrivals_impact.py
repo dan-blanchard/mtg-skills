@@ -566,6 +566,7 @@ def test_nothing_reads_the_number():
     # supply (a cut by the creature cards in your graveyard; likewise)
     assert readers == [
         "_analysis/links/ability_boost_impact.py",
+        "_analysis/links/arriving_bodies.py",
         "_analysis/links/boost_impact.py",
         "_analysis/links/cost_impact.py",
         "_analysis/links/families.py",

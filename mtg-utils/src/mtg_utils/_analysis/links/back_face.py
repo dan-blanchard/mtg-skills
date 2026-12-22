@@ -276,8 +276,7 @@ def turned(
     out = before = 0.0
     for at in range(cast + 1 if how.taps else cast, turn + 1):
         mana = board.on_turn(board.your_mana, at) - (mana_value if at == cast else 0)
-        levels = bp.split_levels(max(0.0, mana))
-        fits = max(before, sum(share for level, share in levels if level >= how.mana))
+        fits = max(before, bp.share_at_least(mana, how.mana))
         out += (fits - before) * _share(PAID, turn - at + 1)
         before = fits
     return out

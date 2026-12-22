@@ -106,6 +106,8 @@ def test_the_readout_marks_a_quick_pass_reading():
 QUICK_READERS = frozenset(
     {
         "families.py",
+        # a put creature's body (rows AB)
+        "arriving_bodies.py",
         "ability_classes.py",
         "quick_pass.py",
         "boost_impact.py",

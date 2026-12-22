@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -176,7 +176,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a put from your own library (a search, a dig, a reveal; CR 701.23a): its uses by the shared use machinery, each finding what it names (find share 1: a deck holds a card the search can take; reads high), one card a use where the count is not fixed; events only (the found card's worth is the deck's, which no input reads); a land put stays the mana family's",
+   "why": "a put from your own library (a search, a dig, a reveal; CR 701.23a): its uses by the shared use machinery, each finding what it names (find share 1: a deck holds a card the search can take; reads high), one card a use where the count is not fixed; its body: AB.6 and AB.7; a land put stays the mana family's",
    "decision": "74, 75, 88; G258",
    "example": "Green Sun's Zenith",
    "mark": "quick pass Q4.1: a put from your library at find share 1 (stated, reads high)"
@@ -190,7 +190,7 @@
    "factor": null,
    "status": "quick pass",
    "direction": "low",
-   "why": "a card returning itself from a graveyard or exile (CR 400.7: a new object): the return's uses by the shared use machinery (a death trigger once a death: the board's own stay; an activation by the board's use rate), one return a use; events only (its body's worth on return: its returned characteristics are read by no fact); reads low (a return that loops is read once)",
+   "why": "a card returning itself from a graveyard or exile (CR 400.7: a new object): the return's uses by the shared use machinery (a death trigger once a death: the board's own stay; an activation by the board's use rate), one return a use; its body: AB.1 to AB.5; reads low (a return that loops is read once)",
    "decision": "74, 75, 88; G258",
    "example": "Reassembling Skeleton",
    "mark": "quick pass Q4.2: the card's own return, once a use by the use machinery (stated, reads low)"
@@ -207,7 +207,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "a put from your hand without casting it: its uses by the shared use machinery, each with a card to put (hold share 1, G258's offer 2 (a): reads high); events only (the held card's worth is the deck's, which no input reads)",
+   "why": "a put from your hand without casting it: its uses by the shared use machinery, each with a card to put (hold share 1, G258's offer 2 (a): reads high); its body: AB.7",
    "decision": "74, 75, 88; G258",
    "example": "Sneak Attack",
    "mark": "quick pass Q4.3: a put from your hand at hold share 1 (stated, reads high)"
@@ -221,7 +221,7 @@
    "factor": null,
    "status": "quick pass",
    "direction": "either",
-   "why": "a return of the card a trigger watched (its death, a sacrifice, a discard): one a firing of the trigger, the firings by the shared use machinery (Board.your_deaths for a death, the stated event rate for another event, the count-once ceiling); events only (the watched card is the event's, not the graveyard supply's average card)",
+   "why": "a return of the card a trigger watched (its death, a sacrifice, a discard): one a firing of the trigger, the firings by the shared use machinery (Board.your_deaths for a death, the stated event rate for another event, the count-once ceiling); its body: AB.6",
    "decision": "74, 75, 88; G258",
    "example": "Luminous Broodmoth",
    "mark": "quick pass Q4.4: the watched card's return at the trigger's own rate (stated)"
@@ -277,7 +277,7 @@
    "factor": null,
    "status": "quick pass",
    "direction": "high",
-   "why": "a one-shot put of a named noncreature permanent type (artifact, enchantment, planeswalker, battle) from your graveyard as its card arrives: the mean noncreature nonland permanent cards your graveyard holds then (graveyard_supply.json nonland_permanent's mean less its creature cards' mean: the measured cells of the noncreature kind, every such type pooled, so a ceiling for one type), at most the count named; untimed; events only",
+   "why": "a one-shot put of a named noncreature permanent type (artifact, enchantment, planeswalker, battle) from your graveyard as its card arrives: the mean noncreature nonland permanent cards your graveyard holds then (graveyard_supply.json nonland_permanent's mean less its creature cards' mean: the measured cells of the noncreature kind, every such type pooled, so a ceiling for one type), at most the count named; untimed; its body: AB.7",
    "decision": "74, 75, 88; G258",
    "example": "Argivian Restoration",
    "mark": "quick pass Q4.8: the noncreature permanents' mean, pooled types (stated, reads high)"
@@ -2018,6 +2018,104 @@
    "decision": "decisions 13, 37 to 40, 61, 80, 122 and 125; the road's batch B9, second half",
    "example": "Dragon's Disciple",
    "mark": "quick pass B9.11: a granted ward at a printed ward's share"
+  },
+  {
+   "id": "AB.1",
+   "word": "arriving_bodies.DIES",
+   "family": "enters",
+   "formula": "body",
+   "lift": null,
+   "factor": null,
+   "status": "quick pass",
+   "direction": "low",
+   "why": "it dies and returns (CR 700.4, 400.7): one return a copy at the counted share (data/returns.json), from the turns the card leaves play; its own printed body; counters it returns with are not read",
+   "decision": "G500",
+   "example": "Young Wolf",
+   "mark": "quick pass AB.1: it dies and returns: its own body on the return, once a copy (stated)"
+  },
+  {
+   "id": "AB.2",
+   "word": "arriving_bodies.PAID",
+   "family": "enters",
+   "formula": "body",
+   "lift": null,
+   "factor": null,
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the card returns itself for mana: one return a copy at the counted share, from the first own turn after it left that its mana fits; the repeats are not read",
+   "decision": "G500",
+   "example": "Reassembling Skeleton",
+   "mark": "quick pass AB.2: its return for mana: its own body, once a copy (stated, reads low)"
+  },
+  {
+   "id": "AB.3",
+   "word": "arriving_bodies.CARDS",
+   "family": "enters",
+   "formula": "body",
+   "lift": null,
+   "factor": null,
+   "status": "quick pass",
+   "direction": "high",
+   "why": "the card returns itself for a discard or a sacrifice beside the mana: the counted share; the cards given up are not charged",
+   "decision": "G500",
+   "example": "Haunted Dead",
+   "mark": "quick pass AB.3: its return for cards: its own body, once a copy (stated)"
+  },
+  {
+   "id": "AB.4",
+   "word": "arriving_bodies.TRIGGER",
+   "family": "enters",
+   "formula": "body",
+   "lift": null,
+   "factor": null,
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a trigger returns the card: the counted share, its payment charged; reads high for a narrow event, low for a landfall return",
+   "decision": "G500",
+   "example": "Bloodghast",
+   "mark": "quick pass AB.4: its triggered return: its own body, once a copy (stated)"
+  },
+  {
+   "id": "AB.5",
+   "word": "arriving_bodies.CRAFT",
+   "family": "enters",
+   "formula": "body",
+   "lift": null,
+   "factor": null,
+   "status": "quick pass",
+   "direction": "high",
+   "why": "craft (CR 702.167a): the artifact is cast at its own class's share and wait; the return at the counted share (data/returns.json) from the next own turn its mana fits; the back face's body; the materials exiled are not charged",
+   "decision": "G500",
+   "example": "Inverted Iceberg",
+   "mark": "quick pass AB.5: its craft: the back face's body on the return, once a copy (stated; materials not charged)"
+  },
+  {
+   "id": "AB.6",
+   "word": "arriving_bodies.GRANTED",
+   "family": "enters",
+   "formula": "body",
+   "lift": null,
+   "factor": null,
+   "status": "quick pass",
+   "direction": "either",
+   "why": "another creature's return that a spell or an arrival gives, and a watched card's: your average creature kept, a granted one times the counted share",
+   "decision": "G500",
+   "example": "Supernatural Stamina",
+   "mark": "quick pass AB.6: the returned creature is your average creature kept (stated)"
+  },
+  {
+   "id": "AB.7",
+   "word": "arriving_bodies.AVERAGE",
+   "family": "enters",
+   "formula": "body",
+   "lift": null,
+   "factor": null,
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a put from hand, library or graveyard, and an animated card: your average graveyard creature of the turn, at the text's mana value bound where read; a search takes the best card",
+   "decision": "G500",
+   "example": "Collected Company",
+   "mark": "quick pass AB.7: the put creature is your average graveyard creature (stated, reads low)"
   }
  ]
 }

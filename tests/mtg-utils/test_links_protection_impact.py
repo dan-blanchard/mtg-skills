@@ -292,6 +292,7 @@ def test_nothing_reads_the_number():
     # read this module's WORDS, never a figure (the quick pass's Q0)
     assert readers == [
         "_analysis/links/ability_classes.py",
+        "_analysis/links/arriving_bodies.py",
         "_analysis/links/face_down.py",
         "_analysis/links/families.py",
         # the locked body averages its kinds by the same walk of a mix (batch B3)

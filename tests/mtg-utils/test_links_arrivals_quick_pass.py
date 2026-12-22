@@ -75,7 +75,11 @@ FORMULAS = {
 
 
 def _q4_rows() -> list[dict]:
-    return [r for r in qp.table()["rows"] if r["family"] == ar.ENTERS]
+    return [
+        r
+        for r in qp.table()["rows"]
+        if r["family"] == ar.ENTERS and r["id"].startswith("Q4.")
+    ]
 
 
 def _within(value: float, hand: float) -> bool:
@@ -99,6 +103,7 @@ def test_a_rows_example_reads_its_hand_value(row, board):
     assert any(w.startswith(f"quick pass {row}:") for w in getattr(got, part).why)
 
 
+# invariant: the Q4 rows' own words are unchanged; the AB rows are left out
 def test_every_q4_row_names_its_word_formula_and_mark():
     rows = _q4_rows()
     assert [r["id"] for r in rows] == list(EXAMPLES)
@@ -180,7 +185,7 @@ def test_a_count_the_text_names_is_put_each_use():
     hold share 1; a dig's kept cards (Turntimber Symbiosis) one a use, marked."""
     card = test_card("Tooth and Nail")
     (link,) = (lk for lk in card_enter_links(card) if ar.link_word(lk) == ar.HAND)
-    plan = ar._plan(link, card, LIMITED)
+    plan = ar.use_plan(link, card, LIMITED)
     uses = sum(count for _turn, count in plan.profile)
     want = 2 * uses * chance(ar._as_life(plan.read))
     got = ar.arrivals(card, LIMITED).yours_creature

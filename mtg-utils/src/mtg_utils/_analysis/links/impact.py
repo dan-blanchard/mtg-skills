@@ -390,6 +390,19 @@ def evasion_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def returns_input() -> Mapping[str, Any]:
+    """How often a creature comes back (``data/returns.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/arriving-bodies/make_returns.py`` from
+    resolved-ability counts, no result read): by the kind of return, the share of the
+    model's chances taken and the own turns the returns come late (``wait``)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/returns.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def graveyard_supply_input() -> Mapping[str, Any]:
     """The measured graveyard supply (``data/graveyard_supply.json``, written by
     ``~/mtg/tuner-work/cause-graph/impact/graveyard-supply/arrivals_inputs.py``

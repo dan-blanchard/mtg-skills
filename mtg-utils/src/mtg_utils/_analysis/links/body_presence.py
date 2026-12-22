@@ -336,6 +336,12 @@ def _premium(side: str, body: CreatureBody, turn: int, share: float) -> float:
 # ── a counted size ────────────────────────────────────────────────────────────
 
 
+def share_at_least(mean: float, cost: float) -> float:
+    """The share of games whose whole amount, split around ``mean``, is ``cost`` or
+    more (1 at a cost of 0)."""
+    return sum(share for level, share in split_levels(max(0.0, mean)) if level >= cost)
+
+
 def split_levels(mean: float) -> tuple[tuple[int, float], ...]:
     """A mean count as the two whole counts around it, with their shares."""
     low = math.floor(mean)

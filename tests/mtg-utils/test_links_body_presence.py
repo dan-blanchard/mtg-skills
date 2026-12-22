@@ -406,6 +406,7 @@ def test_nothing_reads_the_number():
         "_analysis/links/animated.py",
         "_analysis/links/arrivals_impact.py",
         # the card's two faces, one permanent (batch BB)
+        "_analysis/links/arriving_bodies.py",
         "_analysis/links/back_face.py",
         "_analysis/links/boost_impact.py",
         "_analysis/links/face_down.py",
