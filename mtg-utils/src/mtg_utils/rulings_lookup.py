@@ -53,6 +53,8 @@ from mtg_utils.bulk_loader import default_bulk_path
 from mtg_utils.scryfall_lookup import lookup_single
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mtg_utils.card_pool import CardPool
 
 #: The rulings cache's directory under the Scryfall cache (``_scryfall.cache_dir()``).
@@ -254,7 +256,6 @@ _GENERIC_CARDS = 10
 
 #: Keyword actions and keyword abilities (CR 701, 702), and the digital supplement.
 _KEYWORD_RULE_RE = re.compile(r"^(70[12]\.\d+|DD\d+(\.\d+)?)")
-_SEE_TERM_RE = re.compile(r"^See (.+?)\.$")
 
 
 def _local_data(bulk_path: Path | None) -> tuple[CardPool, RulingsIndex]:
@@ -323,31 +324,84 @@ def read_card(
     }
 
 
-def keyword_rules(parsed: dict[str, Any], keyword: str) -> dict[str, Any]:
-    """``{keyword, rules, definition}``: the defining subrules the glossary's own
-    references lead to, else the glossary's definition, else neither (no entry)."""
-    entry = rules_lookup.lookup_term(parsed, keyword)
-    if entry and not entry["see_rules"]:
-        # "See Typecycling." is the glossary's reference to another term.
-        see = _SEE_TERM_RE.match(entry["definition"])
-        if see:
-            entry = rules_lookup.lookup_term(parsed, see.group(1)) or entry
-    out: dict[str, Any] = {"keyword": keyword, "rules": [], "definition": ""}
-    if not entry:
-        return out
+def _plain(text: str) -> str:
+    """*text* in lower case with straight quotation marks."""
+    for curly, straight in (("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"')):
+        text = text.replace(curly, straight)
+    return text.lower()
+
+
+def _ability_words(parsed: dict[str, Any]) -> list[str]:
+    """CR 207.2c's list of the ability words, in lower case."""
+    text = (rules_lookup.lookup_rule(parsed, "207.2c") or {}).get("text", "")
+    listed = _plain(text).split("the ability words are ", 1)[-1].split(".", 1)[0]
+    return [w.strip().removeprefix("and ") for w in listed.split(",")]
+
+
+def _titled_rule(parsed: dict[str, Any], word: str) -> str | None:
+    """The keyword rule whose own title is *word* ("Daybound and Nightbound" is two)."""
+    titles = (
+        (number, re.split(r", | and ", _plain(rule["text"]).rstrip(".")))
+        for number, rule in parsed["rules"].items()
+        if rule["kind"] == "rule" and _KEYWORD_RULE_RE.fullmatch(number)
+    )
+    return next((number for number, names in titles if word in names), None)
+
+
+def _subrules(
+    parsed: dict[str, Any], says: Callable[[str], bool], under: str = ""
+) -> list[str]:
+    """The keyword (CR 701, 702) and token (CR 111.10) subrules whose text *says* so."""
+    return [
+        number
+        for number, rule in parsed["rules"].items()
+        if rule["kind"] == "subrule"
+        and number.startswith((under,) if under else ("701.", "702.", "111.10"))
+        and says(_plain(rule["text"]))
+    ]
+
+
+def _referred_rule(parsed: dict[str, Any], entry: dict[str, Any], word: str) -> list:
+    """The subrules of the rule a glossary *entry* names: those that open with *word*
+    where the rule is about another one (CR 702.29e under "Cycling"), else its first."""
     refs = sorted(entry["see_rules"], key=lambda r: not _KEYWORD_RULE_RE.match(r))
-    if refs:
-        keyword_rule = _KEYWORD_RULE_RE.match(refs[0])
-        ref = keyword_rule.group(1) if keyword_rule else refs[0]
-        numbers = [ref + "a", ref + "b"]
-        if not rules_lookup.lookup_rule(parsed, numbers[0]):
-            own = rules_lookup.lookup_rule(parsed, ref)
-            numbers = [ref] if own and own.get("text") else [ref + ".1"]
-        for number in numbers:
-            rule = rules_lookup.lookup_rule(parsed, number)
-            if rule:
-                out["rules"].append({"number": number, "text": rule["text"]})
-    if not out["rules"]:
+    if not refs:
+        return []
+    keyword_rule = _KEYWORD_RULE_RE.match(refs[0])
+    ref = keyword_rule.group(1) if keyword_rule else refs[0]
+    if opens := _subrules(parsed, lambda text: text.startswith(word), ref):
+        return opens[:2]
+    if not rules_lookup.lookup_rule(parsed, ref + "a"):
+        own = rules_lookup.lookup_rule(parsed, ref)
+        return [ref] if own and own.get("text") else [ref + ".1"]
+    return [ref + "a", ref + "b"]
+
+
+def keyword_rules(parsed: dict[str, Any], keyword: str) -> dict[str, Any]:
+    """``{keyword, rules, definition}``: the subrules that say what *keyword* means (the
+    rule it titles, the rule its glossary entry names, the subrule that quotes it or
+    defines its token), else the glossary's definition, else neither."""
+    word = _plain(keyword)
+    out: dict[str, Any] = {"keyword": keyword, "rules": [], "definition": ""}
+    # "[Type]cycling" is CR 702.29e's: "Landcycling" and its kin have no entry.
+    variant = "typecycling" if word.endswith("cycling") and word != "cycling" else word
+    entry = rules_lookup.lookup_term(parsed, variant)
+    if titled := _titled_rule(parsed, word):
+        numbers = [titled + "a", titled + "b"]
+    elif entry and entry["see_rules"]:
+        numbers = _referred_rule(parsed, entry, variant)
+    else:
+        numbers = _subrules(
+            parsed,
+            lambda text: (
+                f'"{word}' in text or text.startswith((f"a {word} t", f"an {word} t"))
+            ),
+        )[:2]
+    for number in numbers:
+        rule = rules_lookup.lookup_rule(parsed, number)
+        if rule:
+            out["rules"].append({"number": number, "text": rule["text"]})
+    if not out["rules"] and entry:
         out["definition"] = entry["definition"]
     return out
 
@@ -378,6 +432,7 @@ def read_cards(
             for key, word in words.items()
             if key not in known
         ],
+        "ability_words": _ability_words(parsed),
         "seen": sorted(known | set(words)),
     }
 
@@ -409,8 +464,9 @@ def render_cards(result: dict[str, Any]) -> str:
         said = " ".join(f"[{r['number']}] {r['text']}" for r in word["rules"])
         said = said or word["definition"].replace("\n", " ")
         said = said or (
-            "no glossary entry (an ability word has no rules text, CR 207.2c): "
-            "read what the card says"
+            "an ability word: it has no rules text (CR 207.2c), read what the card says"
+            if word["keyword"].lower() in result["ability_words"]
+            else "not in the rules' keywords or glossary: try rules-lookup --grep"
         )
         lines.append(f"- {word['keyword']}: {said}")
     if result["seen"]:

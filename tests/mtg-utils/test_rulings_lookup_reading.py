@@ -41,6 +41,18 @@ _RULES = textwrap.dedent(
 
     1. Game Concepts
 
+    111. Tokens
+
+    111.10. Some effects create predefined tokens.
+
+    111.10a A Treasure token is a colorless artifact token.
+
+    207. Text Box
+
+    207.2. The text box may contain italicized text.
+
+    207.2c An ability word has no rules text. The ability words are adamant, landfall, and will of the council.
+
     303. Enchantments
 
     303.1. A player may cast an enchantment card during their main phase.
@@ -62,6 +74,20 @@ _RULES = textwrap.dedent(
     702.29. Cycling
 
     702.29a Cycling is an activated ability.
+
+    702.29e Typecycling is a variant of the cycling ability.
+
+    702.33. Kicker
+
+    702.33a Kicker is a static ability.
+
+    702.124. Partner
+
+    702.124j \u201cPartner with [name]\u201d represents two abilities.
+
+    702.145. Daybound and Nightbound
+
+    702.145a Daybound and nightbound are found on opposite faces.
 
     Glossary
 
@@ -154,7 +180,7 @@ class TestReadCards:
 
     def test_an_ability_word_has_no_rules_text(self):
         report = render_cards(_read(["Lotus Cobra"]))
-        assert "- Landfall: no glossary entry" in report
+        assert "- Landfall: an ability word" in report
         assert "CR 207.2c" in report
 
     def test_unknown_card(self):
@@ -169,8 +195,24 @@ class TestKeywordRules:
     def test_the_keyword_rule_wins_over_an_earlier_reference(self):
         assert self._numbers("Enchant") == ["702.5a"]
 
-    def test_a_see_term_reference_is_followed(self):
-        assert self._numbers("Plainscycling") == ["702.29a"]
+    @pytest.mark.parametrize(
+        ("word", "number"),
+        [
+            ("Cycling", "702.29a"),
+            ("Plainscycling", "702.29e"),
+            ("Landcycling", "702.29e"),
+            ("Kicker", "702.33a"),
+            ("Partner with", "702.124j"),
+            ("Nightbound", "702.145a"),
+            ("Treasure", "111.10a"),
+        ],
+    )
+    def test_the_subrule_that_says_what_the_word_means(self, word, number):
+        assert self._numbers(word) == [number]
+
+    def test_a_word_the_rules_do_not_hold_says_nothing(self):
+        word = keyword_rules(parse_rules(_RULES), "Madeupword")
+        assert (word["rules"], word["definition"]) == ([], "")
 
     def test_an_entry_without_a_rule_gives_its_definition(self):
         word = keyword_rules(parse_rules(_RULES), "Vigilance")
