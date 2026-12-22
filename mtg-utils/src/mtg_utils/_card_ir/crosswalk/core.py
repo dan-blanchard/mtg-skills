@@ -37,6 +37,7 @@ lives at Layer 3 in ``_analysis.lanes``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -715,6 +716,11 @@ class ConceptTree:
     # from phase's records and never persisted, so the node holds no stale
     # shape.
     card_enchant_filter: object | None = None
+    # A printed Enchant line that narrows the creature ("with power 3 or less",
+    # "red or green") on a face whose record gives no ``Enchant`` keyword: no node
+    # holds the restriction, so this mark says one is there
+    # (:func:`_enchant_unread`; ``test_enchant_unread_canary``).
+    card_enchant_unread: bool = False
     # The condition of each card-root ``modal.constraints`` entry that raises
     # how many modes you may choose (``ConditionalMaxChoices``, CR 700.2): Soul
     # Transfer's "If you control an artifact and an enchantment as you cast
@@ -1901,6 +1907,25 @@ def trigger_def_unit(trig: TypedMirrorNode, index: int = -1) -> AbilityUnit:
     )
 
 
+#: An "Enchant ..." line that asks no more of a creature than being one, or whose
+#: controller alone is narrowed (CR 303.4a).
+_WHOLE_CREATURE_ENCHANT = re.compile(
+    r"(artifact or )?creature( or (planeswalker|Vehicle))?"
+    r"( (you (don't )?control|an opponent controls))?"
+)
+
+
+def _enchant_unread(oracle: object) -> bool:
+    """Whether a printed line "Enchant ..." names a creature and asks more of it
+    (:data:`_WHOLE_CREATURE_ENCHANT`); read only where phase gives no filter."""
+    return any(
+        line.startswith("Enchant ")
+        and "creature" in line
+        and not _WHOLE_CREATURE_ENCHANT.fullmatch(line.removeprefix("Enchant "))
+        for line in str(oracle or "").split("\n")
+    )
+
+
 def build_concept_tree(
     root: TypedMirrorNode, *, name: str = "", oracle_id: str = ""
 ) -> ConceptTree:
@@ -2317,6 +2342,8 @@ def build_concept_tree(
         card_mode_times=card_mode_times,
         card_modal_mode_costs=card_modal_mode_costs,
         card_enchant_filter=card_enchant_filter,
+        card_enchant_unread=card_enchant_filter is None
+        and _enchant_unread(getattr(root, "oracle_text", None)),
         card_modal_conditions=tuple(card_modal_conditions),
         card_modal_choices=modal_choices(card_modal),
         card_cast_conditions=tuple(card_cast_conditions),

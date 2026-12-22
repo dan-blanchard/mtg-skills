@@ -226,14 +226,18 @@ def zero_word(card: dict, link: TapLink, board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.verb == KEEPS_DOWN:
         if link.kept_by == STUN and TAPPED in link.narrowed:
-            return TARGET_TAPPED
+            return "" if link.kept and board.reads(link.narrowed) else TARGET_TAPPED
         if link.kept_by != ATTACHED:
             return UNTAPPED_UNREAD
         if link.stolen:
             return STOLEN
+        # an Aura that enchants no creature and taps nothing: the tapped share is
+        # of creatures alone
+        if not link.creature and not _taps_its_bearer(card):
+            return UNTAPPED_UNREAD
         if legacy.A_CONDITION in link.unpriced:
             return CONDITIONAL_LOCK
-        return "" if _taps_its_bearer(card) else UNTAPPED_UNREAD
+        return OWN_TAP if link.side == "yours" else ""
     if link.granted:
         return GRANTED
     if link.who == "unknown":
@@ -261,6 +265,17 @@ def _taps_its_bearer(card: dict) -> bool:
         link.verb == TAP and link.who == "bearer" and not link.stolen
         for link in card_tap_links(card)
     )
+
+
+def bearer_tapped(card: dict, link: TapLink, board: Board) -> float:
+    """The share of an Aura lock's casts that hold their creature TAPPED: all where the
+    card taps it itself, else the chance the player finds a tapped creature to put it
+    on, as a "target tapped creature" is read (``Board.timed_takes`` on
+    ``Board.names``' tapped share; low: a creature that taps later is held too)."""
+    if _taps_its_bearer(card):
+        return 1.0
+    players = _players(link, board)
+    return board.timed_takes(((_THEIRS, players),), board.names((TAPPED,)), 1)
 
 
 def link_words(link: TapLink) -> frozenset[str]:
@@ -317,8 +332,13 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
         return LinkTapped(word=word)
     words = link_words(link)
     mana_value, stays = printed_value(card), stays_as(card)
+    if link.verb == KEEPS_DOWN and link.kept_by == STUN:
+        # a stun counter on a target that is tapped already: no tap of its own
+        kept = _tapped(link, card, board) * (link.kept or 0)
+        return LinkTapped(kept=kept, words=words)
     if link.verb == KEEPS_DOWN:
-        return LinkTapped(kept=turns_out(mana_value, board, stays, 1), words=words)
+        held = turns_out(mana_value, board, stays, 1) * bearer_tapped(card, link, board)
+        return LinkTapped(kept=held, words=words)
     if link.verb == ENTERS_TAPPED:
         entered = (
             _players(link, board)

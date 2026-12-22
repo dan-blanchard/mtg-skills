@@ -62,13 +62,14 @@ def test_the_link_carries_the_kind_and_the_earthbends_counters(name, kind, count
 
 @pytest.mark.parametrize(
     "name",
-    ["Unidentified Hovership", "Whisperwood Elemental", "Abhorrent Oculus"],
+    ["Whisperwood Elemental", "Abhorrent Oculus", "Etrata, Deadly Fugitive"],
 )
-def test_a_body_made_later_than_the_arrival_reads_zero_with_its_word(name):
+def test_a_body_made_later_than_the_arrival_reads_its_uses(name):
+    """Batch B3 (row B3.4): each use the shared machinery expects, a body from its own
+    turn (the hand figures: ``test_links_bodies_made_locked``)."""
     got = mb.made_bodies(testkit.test_card(name), BOARDS["limited"])
-    assert got.value == 0
-    assert got.left == (mb.LATER,)
-    assert got.status == ""
+    assert got.value > 0
+    assert (got.left, got.rows) == ((), ("A5.2", mb.LATER_ROW))
 
 
 @pytest.mark.parametrize(
@@ -89,18 +90,14 @@ def test_a_body_for_another_player_or_a_later_trigger_reads_zero(name, word):
         ("Unwanted Remake", mb.RECIPIENT_UNREAD),
         ("Valgavoth's Onslaught", mb.COUNTED),
         ("Expose the Culprit", mb.NO_NEW_BODY),
-        ("Etrata, Deadly Fugitive", mb.LATER),
-        ("Cybership", mb.LATER),
-        ("Verdant Dread", mb.LATER),
-        ("Moldering Gym // Weight Room", mb.LATER),
+        ("Unidentified Hovership", mb.RECIPIENT_UNREAD),
     ],
 )
 def test_the_kinds_the_review_took_out_read_zero_with_their_word(name, word):
     """The review's F1 (the counter's or removal's "its controller manifests dread":
     phase writes no recipient), F2 ("X times": phase drops the X; the spell's cost
-    holds {X}), F3 (cloak of creatures already on the battlefield) and the four
-    wrong words (a body under YOUR control from another player's library is not
-    ``OTHER_PLAYER``)."""
+    holds {X}), F3 (cloak of creatures already on the battlefield); the exiled
+    card's owner as the card leaves (batch B3)."""
     for board in BOARDS.values():
         got = mb.made_bodies(testkit.test_card(name), board)
         assert (got.value, got.status, got.left) == (0, "", (word,)), board

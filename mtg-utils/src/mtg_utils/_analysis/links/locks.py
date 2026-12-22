@@ -40,17 +40,29 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links.boosts import BoostLink, _with_use_facts, boost_links
-from mtg_utils._analysis.links.deaths import ability_key, leave_links
+from mtg_utils._analysis.links.deaths import _narrowing, ability_key, leave_links
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
-from mtg_utils._analysis.links.taps import _object_facts, _stolen
+from mtg_utils._analysis.links.taps import (
+    ATTACHED as KEPT_BY_ATTACHED,
+)
+from mtg_utils._analysis.links.taps import (
+    KEEPS_DOWN,
+    _names_creatures,
+    _object_facts,
+    _stolen,
+    tap_links,
+)
 from mtg_utils._card_ir.crosswalk.protection import _taxes_attacks_on_you
 from mtg_utils._card_ir.crosswalk.reads import (
     ability_cost,
     iter_static_defs,
+    list_field,
     memo_on,
+    or_arms,
     static_mode_tag,
     tag_of,
 )
@@ -64,6 +76,15 @@ ATTACK = "attack"
 BLOCK = "block"
 BOTH = "both"
 ABILITIES = "abilities"
+#: A static on the bearer that locks nothing alone: its activated abilities can't be
+#: activated (CR 602.5), or only its size, types, colours or name are set (batch B3).
+RIDES = "rides a lock"
+#: An Aura that keeps its creature from untapping and prints no lock: no event of
+#: this family's (the taps family has it), the link its points are read by (CR
+#: 502.3).
+KEPT = "kept down"
+#: The kinds of link that count no event here.
+EVENTLESS: frozenset[str] = frozenset({RIDES, KEPT})
 #: The static modes of a combat restriction, by :attr:`LockLink.what`.
 _MODES: dict[str, str] = {
     "CantAttack": ATTACK,
@@ -72,11 +93,31 @@ _MODES: dict[str, str] = {
 }
 #: phase's modification that removes every ability (CR 613.1f, layer 6).
 _BLANK = "RemoveAllAbilities"
+#: phase's static mode of "its activated abilities can't be activated".
+_NOT_ACTIVATED = "CantBeActivated"
+#: phase's modifications that change only what the bearer looks like (CR 613.1c to
+#: 613.1e, 613.4b): what a lock leaves of it, no event of their own.
+_LOOKS: frozenset[str] = frozenset(
+    {
+        "AddSubtype",
+        "AddType",
+        "RemoveAllSubtypes",
+        "SetCardTypes",
+        "SetColor",
+        "SetPower",
+        "SetTextName",
+        "SetToughness",
+    }
+)
+#: The keyword that keeps a creature from attacking (CR 702.3b).
+_DEFENDER = "defender"
 RULES: dict[str, str] = {
     ATTACK: "508.1c",
     BLOCK: "509.1b",
     BOTH: "508.1c",
     ABILITIES: "613.1f",
+    RIDES: "602.5",
+    KEPT: "502.3",
 }
 
 # ── how a lock is held (:attr:`LockLink.held`) ────────────────────────────────────
@@ -94,7 +135,8 @@ class LockLink:
     card: str
     #: The rule of :attr:`what` (the module docstring's table).
     rule: str
-    #: :data:`ATTACK`, :data:`BLOCK`, :data:`BOTH` or :data:`ABILITIES`.
+    #: :data:`ATTACK`, :data:`BLOCK`, :data:`BOTH`, :data:`ABILITIES`,
+    #: :data:`RIDES` or :data:`KEPT`.
     what: str
     #: :data:`ATTACHED` or :data:`STATIC`.
     held: str = ""
@@ -129,6 +171,14 @@ class LockLink:
     #: on the host (Minimus Containment's Treasure sacrifice): the removal number's
     #: event, read there.
     ends_creature: bool = False
+    #: What the card's statics leave of the creature an Aura is attached to
+    #: (:func:`_leaves`): its power plus toughness where they set both (CR 613.4b),
+    #: its power, whether it keeps the creature type (a ``SetCardTypes`` that names no
+    #: ``Creature`` ends it: Imprisoned in the Moon) and whether it gains defender.
+    left_size: int | None = None
+    left_power: int | None = None
+    left_creature: bool = True
+    left_defender: bool = False
     unit: str = ""
     ability: str = ""
     back_face: bool = False
@@ -173,6 +223,9 @@ class LockLink:
     gates: tuple[str, ...] = ()
     watch_narrowed: tuple[str, ...] = ()
     watch_subtype: bool = False
+    #: The Aura's Enchant line asks more of the creature than being one
+    #: (:func:`_host_narrowed`).
+    host_narrowed: bool = False
     combat: str = ""
     watched: tuple[str, ...] = ()
     hosted: int | None = None
@@ -209,6 +262,55 @@ def _what(static: object) -> str:
     return ""
 
 
+def _rides(static: object) -> bool:
+    """Whether a static on the bearer is one that locks nothing alone
+    (:data:`RIDES`)."""
+    if static_mode_tag(static) == _NOT_ACTIVATED:
+        return True
+    mods = getattr(static, "modifications", None)
+    return (
+        isinstance(mods, (list, tuple))
+        and bool(mods)
+        and all(tag_of(m) in _LOOKS for m in mods)
+    )
+
+
+def _leaves(tree: ConceptTree) -> dict[str, Any]:
+    """What the card's unconditional statics leave of the creature it is attached to
+    (:attr:`LockLink.left_size` and its three companions)."""
+    power = toughness = None
+    creature, defender = True, False
+    for unit in tree.units:
+        for static in iter_static_defs(unit.node):
+            affected = getattr(static, "affected", None)
+            if (
+                static is not unit.node
+                or affected is None
+                or getattr(static, "condition", None) is not None
+                or _object_facts(tree, unit, affected, group=True)["who"] != "bearer"
+            ):
+                continue
+            for mod in getattr(static, "modifications", None) or ():
+                tag, value = tag_of(mod), getattr(mod, "value", None)
+                if tag == "SetPower" and isinstance(value, int):
+                    power = value
+                elif tag == "SetToughness" and isinstance(value, int):
+                    toughness = value
+                elif tag == "SetCardTypes":
+                    creature = "Creature" in list_field(mod, "core_types")
+                elif tag == "AddKeyword":
+                    named = str(getattr(mod, "keyword", "")).lower()
+                    defender = defender or named == _DEFENDER
+    return {
+        "left_size": (
+            None if power is None or toughness is None else power + toughness
+        ),
+        "left_power": power,
+        "left_creature": creature,
+        "left_defender": defender,
+    }
+
+
 def _condition_facts(static: object) -> dict[str, Any]:
     cond = getattr(static, "condition", None)
     tag = tag_of(cond) or ""
@@ -238,10 +340,14 @@ def _static_links(
     out: list[LockLink] = []
     for static in iter_static_defs(unit.node):
         what = _what(static) if static is unit.node else ""
+        if not what and static is unit.node and _rides(static):
+            what = RIDES
         affected = getattr(static, "affected", None)
         if not what or affected is None or tag_of(affected) == "SelfRef":
             continue
         facts = _object_facts(tree, unit, affected, group=True)
+        if what == RIDES and facts["who"] != "bearer":
+            continue
         # "can't attack you" binds the opponents' creatures alone: the creatures
         # that may attack are the active player's (CR 506.2, 508.1a), so your own
         # never attack you
@@ -288,6 +394,51 @@ def _boosts_bearer(tree: ConceptTree) -> bool:
     )
 
 
+def _host_narrowed(tree: ConceptTree) -> bool:
+    """Whether the card's Enchant filter narrows the creature beyond "creature" or
+    who controls it: every creature arm asks something ("nonland permanent" asks
+    nothing of a creature), or phase gives no filter for a line that does."""
+    enchant = tree.card_enchant_filter
+    if enchant is None:
+        return tree.card_enchant_unread
+    arms = [arm for arm in or_arms(enchant) if _names_creatures(arm)]
+    return bool(arms) and all(set(_narrowing(arm)) - {"Non:Land"} for arm in arms)
+
+
+def _kept_links(tree: ConceptTree) -> list[LockLink]:
+    """The link of a card whose Aura keeps an opposing creature from untapping by
+    an unconditional static (:data:`KEPT`), at most one."""
+    for tap in tap_links(tree):
+        if (
+            tap.verb != KEEPS_DOWN
+            or tap.kept_by != KEPT_BY_ATTACHED
+            or not tap.creature
+            or tap.stolen
+            or tap.side == "yours"
+            or legacy.A_CONDITION in tap.unpriced
+        ):
+            continue
+        index = int(tap.unit.rsplit("|", 1)[1])
+        unit = tree.units[index]
+        link = replace(
+            _base(tree, index, unit),
+            rule=RULES[KEPT],
+            what=KEPT,
+            held=ATTACHED,
+            who="bearer",
+            side=tap.side,
+            types=tap.types,
+            creature=True,
+            narrowed=tap.narrowed,
+            on_host=True,
+        )
+        return cast(
+            "list[LockLink]",
+            _with_use_facts(tree, unit, cast("list[BoostLink]", [link])),
+        )
+    return []
+
+
 def _tree_links(tree: ConceptTree) -> tuple[LockLink, ...]:
     links: list[LockLink] = []
     boosts = _boosts_bearer(tree)
@@ -297,6 +448,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LockLink, ...]:
         for link in leave_links(tree)
     )
     opponent_ends = _opponent_ends_it(tree)
+    leaves = _leaves(tree)
     for index, unit in enumerate(tree.units):
         base = _base(tree, index, unit)
         got = _static_links(tree, unit, base)
@@ -314,9 +466,22 @@ def _tree_links(tree: ConceptTree) -> tuple[LockLink, ...]:
                     ends_creature=attached and link.what == ABILITIES and ends,
                     opponent_decides=link.opponent_decides
                     or (attached and opponent_ends),
+                    **(leaves if attached else {}),
                 )
             )
-    return tuple(links)
+    # a static that locks nothing alone is a link only beside a lock or a keep-down
+    locked = any(link.held == ATTACHED and link.what != RIDES for link in links) or any(
+        link.verb == KEEPS_DOWN and link.kept_by == KEPT_BY_ATTACHED
+        for link in tap_links(tree)
+    )
+    links = [link for link in links if locked or link.what != RIDES]
+    if not any(link.held == ATTACHED for link in links):
+        links += _kept_links(tree)
+    narrowed = _host_narrowed(tree)
+    return tuple(
+        replace(link, host_narrowed=narrowed) if link.held == ATTACHED else link
+        for link in links
+    )
 
 
 def lock_links(tree: ConceptTree) -> tuple[LockLink, ...]:
@@ -350,6 +515,9 @@ __all__ = [
     "ATTACK",
     "BLOCK",
     "BOTH",
+    "EVENTLESS",
+    "KEPT",
+    "RIDES",
     "RULES",
     "STATIC",
     "LockLink",

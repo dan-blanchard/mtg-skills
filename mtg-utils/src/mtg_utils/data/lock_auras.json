@@ -1,0 +1,64 @@
+{
+ "meta": {
+  "written_by": "impact/bodies-made-locked/counts/write_inputs.py",
+  "counted_by": "impact/bodies-made-locked/counts/counts.py",
+  "source": "counts-2.json",
+  "source_sha256": "638a0aeb6389054e87ac6d30789b0e6c7f78adef519384126270e4d32c7d121b",
+  "rule": "rulings digest G441 (1), (2), G451, G453 (b)",
+  "population": "the user's casts of lock Auras of lock_cards.txt, every replay set but STX",
+  "held_share_in": "the casts that LANDED of 24 lock Auras: the lock points' level per cast already holds the casts that failed (G451)",
+  "held_share_cards": [
+   "Amphibian Downpour",
+   "Bitter Chill",
+   "Bound by Moonsilver",
+   "Charmed Sleep",
+   "Eaten by Piranhas",
+   "Enchanted River's Grasp",
+   "Flood the Engine",
+   "Fog on the Barrow-Downs",
+   "Frozen in Ice",
+   "Honest Work",
+   "Imprisoned in the Moon",
+   "Petrify",
+   "Ray of Frost",
+   "Realmbreaker's Grasp",
+   "Retro-Mutation",
+   "Ringing Strike Mastery",
+   "Singing Bell Strike",
+   "Sleep Magic",
+   "Sleep with the Fishes",
+   "Stasis Field",
+   "Stop Cold",
+   "Stuck in Summoner's Sanctum",
+   "Unable to Scream",
+   "Witness Protection"
+  ],
+  "held_share_out": {
+   "cards": [
+    "Cooped Up",
+    "Path to Redemption",
+    "Stay Hidden, Stay Silent",
+    "Uneasy Alliance",
+    "Utter Insignificance"
+   ],
+   "why": "each removes the creature itself, so the Aura leaving ends no lock (G453 (b)); these cards read the share as a LOWER END; casts that never landed are out too (G451)"
+  },
+  "arrival_in": "every cast of all 29 lock Auras, landed or not"
+ },
+ "held_share": {
+  "value": 0.7728827723726699,
+  "casts": 944067,
+  "turn_ends_out": 6266668,
+  "turn_ends_left": 8108174,
+  "status": "measured"
+ },
+ "arrival": {
+  "class": "removal_spell",
+  "sum_of_differences": {
+   "removal": 0.14119434921419544,
+   "other permanent": 1.036490669565158
+  },
+  "casts": 1314313,
+  "status": "measured"
+ }
+}

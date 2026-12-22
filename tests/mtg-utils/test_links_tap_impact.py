@@ -279,11 +279,17 @@ def test_nothing_reads_the_number():
             and any(word in path.read_text(encoding="utf-8") for word in imports)
         )
 
-    assert readers("tap_impact") == ["_analysis/links/families.py"]
+    assert readers("tap_impact") == [
+        "_analysis/links/families.py",
+        # an Aura that keeps its creature tapped is a lock (batch B3)
+        "_analysis/links/lock_impact.py",
+    ]
     assert readers("taps") == [
         # the generic event links read the same two record reads
         "_analysis/links/effect_events.py",
         "_analysis/links/families.py",
+        # an Aura that keeps its creature tapped is a lock (batch B3)
+        "_analysis/links/lock_impact.py",
         # the lock links read whose creature an Aura holds and its stolen bearer by
         # the tap links' two object reads (``taps._object_facts``, ``taps._stolen``)
         "_analysis/links/locks.py",

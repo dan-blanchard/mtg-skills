@@ -156,6 +156,8 @@ _READ_WITHOUT_A_LINK = frozenset(
         "Q6.1",
         # the bodies' rows, found by id (``body_presence.quick_rows``)
         *("B1.1", "B1.2", "B1.3", "B1.4", "B1.5"),
+        # the made bodies' and the locks' rows of batch B3, read by id as A5's are
+        *(f"B3.{i}" for i in range(1, 7)),
     }
 )
 
@@ -172,7 +174,8 @@ def _example_names() -> list[str]:
     return sorted(names)
 
 
-# invariant: every link a quick-pass row reads carries its condition
+# invariant: every link a quick-pass row reads carries its condition; the walked
+# list grows with each batch's rows
 def test_every_object_the_quick_pass_reads_carries_its_condition(monkeypatch):
     links: list[tuple[str, object]] = []
     no_link_rows: set[str] = set()

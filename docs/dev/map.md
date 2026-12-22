@@ -147,6 +147,10 @@ Shared machinery (each the ONE place):
 - Bodies that are not the creature printed (batch B1): facts `creature_body._own_size`, `_station_tier`, `_lifted_by`; readings `body_presence`
   `_bodies`, `_crewed` (`crewable`, `crew_rent`), `_charged`, `_held_back`, the one fixed body others read `usual`; rows B1.1 to B1.5; tests
   `tests/mtg-utils/test_links_bodies_unread.py`.
+- Batch B3 (rows `B3.1`-`B3.6`): amass, incubate, a target player's token and later bodies in the same two modules
+  (`bodies._counted_bodies`, `made_body_impact._army`, `use_profile`; the use facts on `MadeBodyLink.use`); an Aura's
+  lock in points `links/lock_impact.py` `body_locked` (times the share of the turns its Aura stays,
+  `data/lock_auras.json` by `lock_inputs`); tests `tests/mtg-utils/test_links_bodies_made_locked.py`.
 - The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :419, `link_save`
   :369, the row rule `save_row` :262 (words `WORDS` :126), the per-seen read `per_seen` :320,
   inputs `data/protection_saves.json` (`save_inputs` :189); dispatched from

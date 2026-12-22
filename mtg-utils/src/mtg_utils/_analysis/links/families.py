@@ -260,6 +260,11 @@ EVENTS = "events"
 EQUIPS_INFO = (
     "INFO: the equips' mana that had a use (stated), never added to the points"
 )
+#: The {2} of the incubators a card makes (``made_body_impact.Made.asked``, batch B3),
+#: in the mana family's unit and sign (spent: negative), never added to the points.
+INCUBATORS_INFO = (
+    "INFO: the incubators' mana that had a use (stated), never added to the points"
+)
 #: A one-shot save's events (``save_impact.Saves``, slice P3a): your creatures
 #: kept, opposing creatures killed in the saved combat, your life kept and the
 #: opponent's life lost, per seen copy, each in its own unit, never added to the
@@ -1306,6 +1311,13 @@ def _lock_read(
             TURNS_LOCKED,
             status if got.turns else None,
         ),
+        Figure(
+            "theirs: the body locked",
+            got.body.value,
+            WIN_POINTS,
+            got.body.status or None,
+            tuple(word for word in (got.body.word,) if word),
+        ),
     )
 
 
@@ -1529,6 +1541,13 @@ def _made_body_read(
     return (
         Figure(
             "yours", got.value, WIN_POINTS, got.status or None, (*got.rows, *got.left)
+        ),
+        Figure(
+            "incubators' mana",
+            -got.asked,
+            MANA_WITH_A_USE,
+            got.status if got.asked else None,
+            (INCUBATORS_INFO,),
         ),
     )
 
@@ -1860,11 +1879,12 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "made body",
-        units=(WIN_POINTS,),
+        units=(WIN_POINTS, MANA_WITH_A_USE),
         label="bodies made (no token)",
         built=lambda card, _side: bl.card_made_body_links(card),
-        # every link is counted: an earthbend or a face-down body made as the card
-        # arrives sized (quick pass), each other read 0 with its word
+        # every link is counted: an earthbend's, a face-down, an amassed or incubated
+        # body or a target player's token sized (quick pass), each other read 0 with
+        # its word
         # (``made_body_impact.zero_word``)
         counted=lambda card, _side: bl.card_made_body_links(card),
         value=_made_body_value,
@@ -1891,7 +1911,13 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "locks",
-        units=(KEPT_FROM_ATTACKING, KEPT_FROM_BLOCKING, BLANKED, TURNS_LOCKED),
+        units=(
+            KEPT_FROM_ATTACKING,
+            KEPT_FROM_BLOCKING,
+            BLANKED,
+            TURNS_LOCKED,
+            WIN_POINTS,
+        ),
         built=lambda card, _side: lk.card_lock_links(card),
         # every link is counted (decisions 67 and 88): an Aura's lock or blank of
         # the creature it is attached to sized; a one-shot builds no link; each other

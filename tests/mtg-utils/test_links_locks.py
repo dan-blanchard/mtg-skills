@@ -150,8 +150,9 @@ def test_the_links_say_what_is_restricted_and_whom():
     assert {(link.held, link.who, link.side) for link in pacifism} == {
         (lk.ATTACHED, "bearer", "either")
     }
-    (fetters,) = lk.card_lock_links(test_card("Faith's Fetters"))
+    fetters, rides = lk.card_lock_links(test_card("Faith's Fetters"))
     assert (fetters.what, fetters.rule) == (lk.BOTH, "508.1c")
+    assert (rides.what, rides.rule) == (lk.RIDES, "602.5")
     (scream,) = lk.card_lock_links(test_card("Unable to Scream"))
     assert (scream.what, scream.rule) == (lk.ABILITIES, "613.1f")
     (prison,) = lk.card_lock_links(test_card("Ghostly Prison"))
@@ -167,6 +168,7 @@ def test_the_locks_row_reads_each_part_in_its_own_unit():
         fm.KEPT_FROM_BLOCKING,
         fm.BLANKED,
         fm.TURNS_LOCKED,
+        fm.WIN_POINTS,
     ]
     assert _between(figures[0].value, 0.82996)
     assert figures[2].status is None  # no blank, no status

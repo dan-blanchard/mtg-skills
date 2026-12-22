@@ -23,11 +23,23 @@ arrival), times the bodies a use makes and the link's chance
 condition or another player's decision). On Brawl and Commander own timing,
 carried worth (the owner's decision 14): the board's arrival, limited's rents.
 
+THREE MORE KINDS AND THE LATER USES (batch B3, the rows ``B3.1`` to ``B3.4``, decision
+74's quick pass, the coordinator's G434). An AMASS's Army (CR 701.47a): the card's
+first amass is one N/N body, each later one of the same card N +1/+1 counters on it,
+the grown body's stock less the one before (:func:`_army`; no other card's Army is
+read). An INCUBATE's Phyrexian (CR 701.53a, 111.10i): an N/N body one own turn after
+the use, its {2} paid then, the mana beside (:func:`asked_mana`) and never added. A
+creature token a TARGET PLAYER creates: a body of its printed size, yours (you pick the
+player). A body made at another moment than the card's arrival (a death, a chapter, an
+attack, a cast of yours, an activation): the uses the shared machinery gives the link
+(``life_impact.uses`` on its ``reading``, the count-once ceiling), each a body from its
+own turn. The options of one choice are alternatives: the best alone (decision 125).
+
 Read HIGH where the body is a land that taps for mana (it attacks less) and LOW where
 it has haste (an earthbend's: not read, as the body presence leaves haste), ward
 (cloak's {2}: the ward number's, not read) or a face-up side (a manifested creature
-card turned up: unread). Any other made body (a repeating or later maker, a counted
-or X earthbend or count; a face-down body that may be the other player's, made of
+card turned up: unread). Any other made body (a delayed trigger's, a counted or X
+earthbend, amass, incubate or count; a body that may be the other player's, made of
 permanents already on the battlefield, or made by a spell with {X} in its cost) reads
 0 with its word (:data:`WORDS`), unsized. This module holds no number but 0 and 1.
 """
@@ -42,15 +54,26 @@ from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.bodies import (
+    AMASS,
     EARTHBEND,
     FACE_DOWN,
+    INCUBATE,
+    PLAYER_TOKEN,
     MadeBodyLink,
     card_made_body_links,
 )
-from mtg_utils._analysis.links.life_impact import chance
+from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.impact import printed_value, stays_as
+from mtg_utils._analysis.links.life_impact import (
+    chance,
+    held_back,
+    reading,
+    uses,
+)
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
@@ -59,18 +82,19 @@ if TYPE_CHECKING:
 #: more creature of its kind.
 EARTHBEND_BODY = "an earthbend's land creature: one more creature of its band"
 FACE_DOWN_BODY = "a face-down 2/2: one more creature of its band"
+ARMY_BODY = "an amass's Army: one N/N body, then N counters on it"
+INCUBATED_BODY = "an incubate's Phyrexian: an N/N body once its {2} is paid"
+PLAYER_TOKEN_BODY = "a creature token a target player creates: a body of its size"
+LATER_BODY = (
+    "a body made at another moment than the card's arrival: each use's own turn"
+)
 
 #: Why a made-body link reads 0 (unsized, not covered).
-LATER = (
-    "a body made later than the card's arrival, or by a trigger whose own arrival the"
-    " card's own-moment read does not take (a repeating, combat, leaving or"
-    " graveyard trigger, an activation; an enters trigger that names other cards, a"
-    " door's unlock): its turns unread"
-)
+LATER = "a body made by a delayed trigger the use creates: its turns unread"
 COUNTED = "an X or counted number of bodies or counters: unread"
 OTHER_PLAYER = (
-    "a face-down body under another player's control or a target player's: its side"
-    " unread"
+    "a body under another player's control (or a face-down one under a target"
+    " player's): its side unread"
 )
 RECIPIENT_UNREAD = (
     "a face-down body made with a spell's counter or a permanent's removal: the body"
@@ -83,7 +107,15 @@ NO_NEW_BODY = (
 WORDS = (LATER, COUNTED, OTHER_PLAYER, RECIPIENT_UNREAD, NO_NEW_BODY)
 
 #: The row of each kind (``data/quick_pass.json``).
-ROWS: dict[str, str] = {EARTHBEND: "A5.1", FACE_DOWN: "A5.2"}
+ROWS: dict[str, str] = {
+    EARTHBEND: "A5.1",
+    FACE_DOWN: "A5.2",
+    AMASS: "B3.1",
+    INCUBATE: "B3.2",
+    PLAYER_TOKEN: "B3.3",
+}
+#: The row of a body made at another moment than the card's arrival, whatever its kind.
+LATER_ROW = "B3.4"
 
 #: The status of every reading here.
 QUICK = qp.QUICK
@@ -99,6 +131,9 @@ class Made:
     status: str = ""
     rows: tuple[str, ...] = ()
     left: tuple[str, ...] = ()
+    #: The mana its incubators ask that had a use (:func:`asked_mana`), beside the
+    #: points and never added to them.
+    asked: float = 0.0
 
 
 @functools.cache
@@ -114,28 +149,41 @@ def row_of(link: MadeBodyLink) -> Mapping[str, Any]:
 def at_arrival(link: MadeBodyLink) -> bool:
     """Whether a one-shot is used as its card arrives, by its player's timing: a
     spell, or a trigger on the card's own entering or cast, not from the graveyard
-    (``arrivals_impact``'s rule). No played or legal card's made body sits on a back
-    face or on its own leaving, so neither is guarded here (the links still carry
-    ``back_face`` and ``own_death`` as facts)."""
+    (``arrivals_impact``'s rule). A body made on a back face or on the card's own
+    leaving is read by its use facts (:func:`use_profile`)."""
     return (
-        link.delivery == "spell"
-        or (link.own_moment and link.delivery.startswith("triggered"))
-    ) and not link.graveyard
+        not link.back_face
+        and (
+            link.delivery == "spell"
+            or (link.own_moment and link.delivery.startswith("triggered"))
+        )
+        and not link.graveyard
+    )
 
 
-def size(link: MadeBodyLink) -> int | None:
-    """The body's power plus toughness: an earthbend's printed 0/0 plus its N
-    counters on each; the face-down body's, the row's (CR 708.2a); ``None`` where
-    the counters are X or counted."""
-    if link.kind == EARTHBEND:
-        if link.counters is None:
-            return None
-        return link.base + link.counters + link.counters
-    body = row_of(link)["body"]
-    return int(body["power"]) + int(body["toughness"])
+def counters(card: dict, link: MadeBodyLink) -> int | None:
+    """The +1/+1 counters one use puts: the printed N; the card's own printed power
+    where X is it (its counters and pumps unread: low); ``None`` where X or counted."""
+    if link.counters is None and link.own_power:
+        return card_body(card).power
+    return link.counters
 
 
-def zero_word(_card: dict, link: MadeBodyLink, _board: Board) -> str:
+def size(card: dict, link: MadeBodyLink) -> int | None:
+    """The body's power plus toughness: a printed 0/0 (an earthbend's land, an Army,
+    an Incubator's back face) plus its N counters on each; a target player's token's,
+    printed; the face-down body's, the row's (CR 708.2a); ``None`` where any is X or
+    counted."""
+    if link.kind == FACE_DOWN:
+        body = row_of(link)["body"]
+        return int(body["power"]) + int(body["toughness"])
+    put = counters(card, link)
+    if link.base is None or put is None:
+        return None
+    return link.base + put + put
+
+
+def zero_word(card: dict, link: MadeBodyLink, _board: Board) -> str:
     """Why this number reads ``link`` 0 by its own facts, or ``""``."""
     if link.other_player:
         return OTHER_PLAYER
@@ -143,44 +191,173 @@ def zero_word(_card: dict, link: MadeBodyLink, _board: Board) -> str:
         return RECIPIENT_UNREAD
     if link.from_battlefield:
         return NO_NEW_BODY
-    if link.delayed or not at_arrival(link):
+    if link.delayed:
         return LATER
-    if link.count is None or size(link) is None:
+    if link.count is None or not size(card, link):
         return COUNTED
     return ""
 
 
-def kind_of(link: MadeBodyLink) -> str:
-    """The body file's kind: the row's kind by the body's band."""
-    body_size = size(link)
-    if body_size is None:
-        raise ValueError(link)
-    return f"{row_of(link)['body']['kind']} {bp.band(body_size)}"
+def kind_at(link: MadeBodyLink, body_size: int) -> str:
+    """The body file's kind of a body of ``body_size`` = power plus toughness: a
+    token's own flying class, else the row's, by its band (reach is one kind)."""
+    fly = link.fly if link.kind == PLAYER_TOKEN else row_of(link)["body"]["kind"]
+    return fly if fly == "reach" else f"{fly} {bp.band(body_size)}"
+
+
+def use_profile(
+    card: dict, link: MadeBodyLink, board: Board
+) -> tuple[tuple[tuple[int, float], ...], bool]:
+    """``q(t)``, the uses by own turn per seen copy, and whether it is counted once:
+    the card's own arrival (:func:`at_arrival`), else the shared use machinery on the
+    link's use facts, on the reading the count-once ceiling takes."""
+    if at_arrival(link) or link.use is None:
+        return arrival_rows(card, board), True
+    read = reading(cast("LifeLink", link.use), card, board)
+    profile = uses(read, printed_value(card), board, stays_as(card))
+    return profile, not read.repeatable or bool(held_back(read, board))
+
+
+def _lag(link: MadeBodyLink) -> int:
+    """The own turns the body stands after its use (an incubate's {2})."""
+    return int(row_of(link)["body"].get("turns_later", 0))
+
+
+def _reached(turn: int, lag: int, board: Board) -> float:
+    """The share of the games that reach own turn ``turn`` that reach ``lag`` more."""
+    last = turn + lag
+    if last >= len(board.reaches) or not board.reaches[turn]:
+        return 0.0
+    return board.reaches[last] / board.reaches[turn]
+
+
+def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
+    """Each use a body of its own: ``n * chance * sum_t q(t) r_k(t + lag)``."""
+    kind, lag = kind_at(link, size(card, link) or 0), _lag(link)
+    profile, _once = use_profile(card, link, board)
+    worth = sum(
+        q * _reached(turn, lag, board) * stock(kind, turn + lag) for turn, q in profile
+    )
+    return (link.count or 0) * chance(cast("LifeLink", link)) * worth
+
+
+def _army(card: dict, links: Sequence[MadeBodyLink], board: Board) -> tuple[float, ...]:
+    """The points of each of the card's amasses, in the card's order (CR 701.47a): the
+    first a body, each later one N counters on it, ``r(t; s + N) - r(t; s)``, ``s`` the
+    Army's size so far, no Army 0. A link counted once happens at one of its turns or
+    never; a repeating one once a turn at its rate, each turn apart from the others
+    (stated); the Army is read as staying (low: a new body after its death)."""
+    seen = sum(share for _turn, share in arrival_rows(card, board))
+    held, out = {0: 1.0}, []
+    for link in links:
+        if zero_word(card, link, board) or not seen:
+            out.append(0.0)
+            continue
+        step = size(card, link) or 0
+        share = chance(cast("LifeLink", link))
+        profile, once = use_profile(card, link, board)
+
+        def worth(at: int, turn: int, *, of: MadeBodyLink = link) -> float:
+            return stock(kind_at(of, at), turn) if at else 0.0
+
+        gained = 0.0
+        for uses_of in [profile] if once else [(use,) for use in profile]:
+            happens = min(1.0, share * sum(q for _turn, q in uses_of) / seen)
+            after: dict[int, float] = {}
+            for at, weight in held.items():
+                gained += (
+                    weight
+                    * share
+                    * sum(
+                        q * (worth(at + step, turn) - worth(at, turn))
+                        for turn, q in uses_of
+                    )
+                )
+                after[at] = after.get(at, 0.0) + weight * (1 - happens)
+                after[at + step] = after.get(at + step, 0.0) + weight * happens
+            held = after
+        out.append(gained)
+    return tuple(out)
+
+
+def _values(card: dict, board: Board) -> tuple[tuple[MadeBodyLink, float], ...]:
+    """Each made-body link of the card with its points."""
+    links = card_made_body_links(card)
+    armies = [link for link in links if link.kind == AMASS]
+    grown = iter(_army(card, armies, board))
+    return tuple(
+        (
+            link,
+            next(grown)
+            if link.kind == AMASS
+            else 0.0
+            if zero_word(card, link, board)
+            else _bodies_worth(card, link, board),
+        )
+        for link in links
+    )
 
 
 def link_value(card: dict, link: MadeBodyLink, board: Board) -> float:
-    """One link's points of win chance per seen copy: ``n * chance * sum_a A(a)
-    r_k(a)``; 0 where :func:`zero_word` names a word."""
-    if zero_word(card, link, board):
+    """One link's points of win chance per seen copy; 0 where :func:`zero_word` names
+    a word."""
+    return next((value for lk, value in _values(card, board) if lk == link), 0.0)
+
+
+def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
+    """The mana an incubator's transform asks that had a use, over a game: the row's
+    {2} on the own turn it is paid, at the measured share (``mana_impact.
+    tapped_price_on``, as an equip's is: decision 24)."""
+    mana = row_of(link)["body"].get("mana", 0)
+    if not mana or zero_word(card, link, board):
         return 0.0
-    kind = kind_of(link)
-    worth = sum(share * stock(kind, turn) for turn, share in arrival_rows(card, board))
-    return (link.count or 0) * chance(cast("LifeLink", link)) * worth
+    lag = _lag(link)
+    profile, _once = use_profile(card, link, board)
+    return (
+        mana
+        * (link.count or 0)
+        * chance(cast("LifeLink", link))
+        * sum(
+            q * _reached(turn, lag, board) * tapped_price_on(turn + lag, "use")
+            for turn, q in profile
+        )
+    )
+
+
+def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
+    """The rows a sized link reads: its kind's, and the later uses' where it is one."""
+    return (ROWS[link.kind], *(() if at_arrival(link) else (LATER_ROW,)))
+
+
+def _best_options(scored: Sequence[tuple[MadeBodyLink, float]]) -> float:
+    """The values added, the options of one choice the best alone (decision 125)."""
+    best: dict[str, float] = {}
+    total = 0.0
+    for link, value in scored:
+        if link.option is None:
+            total += value
+        else:
+            choice = link.option.choice
+            best[choice] = max(best.get(choice, 0.0), value)
+    return total + sum(best.values())
 
 
 def made_bodies(card: dict, board: Board) -> Made:
     """The card's made bodies over a game, per seen copy (points of win chance): each
-    link's :func:`link_value`, added (each is a body of its own)."""
-    value, rows, left = 0.0, [], []
-    for link in card_made_body_links(card):
+    link's points, added (each is a body of its own; one Army grows, :func:`_army`),
+    the options of one choice the best alone."""
+    scored, rows, left = [], [], []
+    for link, value in _values(card, board):
         word = zero_word(card, link, board)
         if word:
             left.append(word)
             continue
-        value += link_value(card, link, board)
-        rows.append(ROWS[link.kind])
+        scored.append((link, value))
+        rows += _row_read(link)
+    asked = _best_options([(lk, asked_mana(card, lk, board)) for lk, _v in scored])
     return Made(
-        value=value,
+        value=_best_options(scored),
+        asked=asked,
         status=QUICK if rows else "",
         rows=tuple(dict.fromkeys(rows)),
         left=tuple(dict.fromkeys(left)),
