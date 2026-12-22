@@ -159,6 +159,11 @@ def _apart(held: list[float]) -> tuple[tuple[int, float], ...]:
     return tuple((n, p - more) for n, (p, more) in enumerate(pairwise([*row, 0.0])))
 
 
+def or_more(rows: Mapping[str, Any], turn: int) -> tuple[tuple[int, float], ...]:
+    """A by-turn table of "N or more" on own turn ``turn``, as (number, share)."""
+    return _apart(cast("list[float]", _on(rows, turn)))
+
+
 def counted(key: str, turn: int) -> tuple[tuple[int, float], ...]:
     """The levels of a graveyard's count, and of your attackers where any attacks (one
     fewer for the others), on own turn ``turn``; ``()`` for any other count."""

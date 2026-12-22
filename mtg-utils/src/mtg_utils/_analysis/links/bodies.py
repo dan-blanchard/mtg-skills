@@ -624,6 +624,10 @@ class MadeBodyLink:
     own_death: bool = False
     #: The tree is not the card's first face (a back face, an adventure's spell).
     back_face: bool = False
+    #: What a counted N counts (``boosts._count_key``'s key) and how many counters
+    #: each one of it is; ``""`` where N is printed or nothing names the count.
+    counts: str = ""
+    count_times: int = 1
     #: The instruction sits in a delayed trigger the use creates ("When it dies
     #: this turn, manifest dread": ``reads.effect_is_delayed``).
     delayed: bool = False
@@ -724,6 +728,7 @@ def made_body_links(
         delivery = unit_delivery(unit, tree)
         for node in found:
             facts = _record_facts(tree, unit, node)
+            counts, times = "", 1
             if tag_of(node) == "Animate":
                 put = next(
                     (
@@ -734,6 +739,8 @@ def made_body_links(
                     None,
                 )
                 kind, count = EARTHBEND, 1
+                if put is not None and not has_fixed_count(put, "count"):
+                    counts, times = _counted_by(put)
                 counters = (
                     amount_factor(put, "count")
                     if put is not None and has_fixed_count(put, "count")
@@ -761,6 +768,8 @@ def made_body_links(
                     card=tree.name,
                     unit=f"{tree.name}|{index}",
                     option=option_of(tree, unit, node=node),
+                    counts=counts,
+                    count_times=times,
                     kind=kind,
                     count=count,
                     counters=counters,
@@ -842,6 +851,13 @@ def _fixed_repeat(repeat: object) -> int | None:
     return value if tag_of(repeat) == "Fixed" and isinstance(value, int) else None
 
 
+def _counted_by(put: object) -> tuple[str, int]:
+    """(what an instruction's counted ``count`` counts, how many times each):
+    ``boosts._count_key``, ``""`` where nothing names it."""
+    key, times = boosts._count_key(getattr(put, "count", None))  # noqa: SLF001
+    return (key, times) if key else ("", 1)
+
+
 def _counted_bodies(
     tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
 ) -> list[MadeBodyLink]:
@@ -868,11 +884,15 @@ def _counted_bodies(
         # "Incubate 2 twice" is two bodies; "3 X times" a counted number
         repeat = effect_wrapper_field(unit.node, node, "repeat_for")
         incubators = 1 if repeat is None or tag != "Incubate" else _fixed_repeat(repeat)
+        incubated = tag == "Incubate" and fixed is None
+        counts, times = _counted_by(node) if incubated else ("", 1)
         out.append(
             MadeBodyLink(
                 card=tree.name,
                 unit=f"{tree.name}|{index}",
                 option=option_of(tree, unit, node=node),
+                counts=counts,
+                count_times=times,
                 kind=PLAYER_TOKEN if token else COUNTED_BODY_TAGS[tag],
                 count=fixed if token else incubators,
                 counters=0 if token else fixed,

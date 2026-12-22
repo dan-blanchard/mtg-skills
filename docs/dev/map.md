@@ -222,6 +222,9 @@ Shared machinery (each the ONE place):
 - Counts by the turn (slice `counts-tail`): `links/having.py` (`counted`, `chance`, `chosen_share`) reads
   `data/graveyard_levels.json` (cards in a graveyard) and `data/kinds_of_land.json` (lands of a nonbasic type, the
   chosen creature type); tests `tests/mtg-utils/test_links_counts_tail.py`.
+- How many of a kind you have, for every family (slice `board-counts`): `links/how_many.py` (`key_of`, `levels`, `levels_of`, `x_paid`, `answered`; data
+  `data/board_counts.json`), asked by `boosts._count_key`, `boost_impact._levels_on` and `x_counters`, `body_presence._size_levels`,
+  `made_body_impact.levels`, `cost_changes._kind_count`, `ways.count_spread`; tests `tests/mtg-utils/test_links_how_many*.py`.
 - The chance that you have a kind (batch B8): `links/having.py` (`chance`, `creatures`, `creature_share`; inputs
   `data/kinds_held.json`, the counts on limited; `boost_inputs.json`'s `narrow`, `noncreature_supply.json` off it); asked by `BoostLink.asks`, read by
   `boost_impact.holding` / `pick_reach` and `ability_boost_impact`; rows B8.1 to B8.4; off limited `data/kinds_played.json`;

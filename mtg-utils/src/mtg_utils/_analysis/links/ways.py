@@ -36,6 +36,7 @@ from dataclasses import dataclass, replace
 from itertools import combinations, pairwise
 from typing import TYPE_CHECKING, NamedTuple
 
+from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links.cost_changes import (
     GRAVEYARD_SPELLS,
     CostLink,
@@ -204,6 +205,10 @@ def count_spread(count: str, board: Board, turn: int, card: dict) -> Spread:
         # (``Board.graveyard_per_turn``), which would fill it from the first turn
         name = GRAVEYARD if count == GRAVEYARD else SPELLS
         return tuple(enumerate(_row(name, turn)))
+    if count.startswith((how_many.NEW, having.YOURS)):
+        # the card is in your hand: never one of what it counts
+        spread = how_many.levels_of(count, card, board, turn, out=False, itself=False)
+        return spread or ((0, 1.0),)
     if count not in (CREATURES, ARTIFACTS, NONLAND_ARTIFACTS):
         return _around(own_count(count, board, turn, card))
     if measured(board):

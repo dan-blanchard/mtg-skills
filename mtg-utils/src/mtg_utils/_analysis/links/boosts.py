@@ -42,7 +42,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import having, legacy, terms
+from mtg_utils._analysis.links import having, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
@@ -59,6 +59,7 @@ from mtg_utils._analysis.links.deaths import (
     unit_use_facts,
 )
 from mtg_utils._analysis.links.deaths import ability_cost as walker_cost
+from mtg_utils._analysis.links.deaths import ability_mana as walker_mana
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Refill, Uses, add_spends, fewer_uses
@@ -391,6 +392,10 @@ class BoostLink:
     asks: tuple[str, int, bool] | None = None
     #: The mana an activated ability's cost asks each use (an equip's).
     mana_in: int = 0
+    #: An activated ability's ``{X}`` symbols and the rest of its mana (X counting
+    #: 0); 0 where its cost holds no X.
+    x_symbols: int = 0
+    x_other: int = 0
     #: A clause phase left unparsed (a recovered node): no other fact is read.
     parked: bool = False
     #: The ability unit (``<tree name>|<index>``) and its ability key
@@ -662,6 +667,11 @@ def _count_key(q: object) -> tuple[str, int]:
         times, q = getattr(q, "factor", 0), getattr(q, "inner", None)
         if times < 1:
             return "", 0
+    more = getattr(q, "offset", 0) if tag_of(q) == "Offset" else 0
+    if more > 0:
+        key, each = _count_key(getattr(q, "inner", None))
+        read = key.startswith(how_many.NEW) and each == 1
+        return (f"{how_many.PLUS}{more}:{key}", times) if read else ("", 0)
     key = _counts(q, others=True)
     if key and key != "tribe":
         return key, times
@@ -674,6 +684,8 @@ def _count_key(q: object) -> tuple[str, int]:
         for arm in arms if None not in arms else ():
             if arm and arm[0] == having.CREATURE:
                 return "creatures:others" if arm[1] else "creatures", times
+    if (new := how_many.key_of(qty)) in how_many.BEFORE_A_KIND:
+        return new, times
     if tag_of(qty) == "ObjectCount" and (kind := _kind_held(qty.filter)):
         name, others = kind
         subtypes = {
@@ -692,6 +704,7 @@ def _count_key(q: object) -> tuple[str, int]:
         and list(qty.card_types) == ["Creature"]
     ):
         return having.BURIED, times
+    key = key or new
     return key, times if key else 0
 
 
@@ -1969,6 +1982,8 @@ def _unit_links(
         else "replacement",
         repeatable=way.repeatable,
         mana_in=paid.mana if paid else 0,
+        x_symbols=walker_cost(tree, unit).x if way.ability else 0,
+        x_other=walker_mana(getattr(way.ability, "cost", None)) if way.ability else 0,
         unit=f"{tree.name}|{index}",
         ability=ability_key(tree, index, unit),
     )

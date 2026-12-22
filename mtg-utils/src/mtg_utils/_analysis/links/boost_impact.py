@@ -127,7 +127,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import energy, having
+from mtg_utils._analysis.links import energy, having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
@@ -176,7 +176,7 @@ from mtg_utils._analysis.links.life_impact import (
     reading,
     uses,
 )
-from mtg_utils._analysis.links.mana_impact import count_on, tapped_price_on
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 from mtg_utils._card_ir.trees import trees_for
@@ -264,7 +264,6 @@ _READ_COUNTS = frozenset(
 )
 _BASIC = "basic:"
 _COLOURS = "colours"
-_LANDS = "lands"
 _THEIRS_COUNTS = frozenset({"their_hand", "power:all"})
 _YOUR_CREATURES = frozenset({"creatures", "creatures:others"})
 #: The counts ``having`` answers whatever their kind: a graveyard's, your attackers',
@@ -1870,10 +1869,10 @@ def _kind_share(
 
 def _is_one(tokens: tuple[str, ...], link: BoostLink, card: dict) -> bool:
     """Whether the card is a creature of yours that its own text names (CR 611.3a)."""
-    return _own_creature(link, card) and (not tokens or _is_named(tokens, link, card))
+    return _own_creature(link, card) and (not tokens or is_named(tokens, link, card))
 
 
-def _is_named(tokens: tuple[str, ...], link: BoostLink, card: dict) -> bool:
+def is_named(tokens: tuple[str, ...], link: BoostLink, card: dict) -> bool:
     """Whether the link's own face is of the kind ``tokens`` name."""
     tree = next((t for t in trees_for(dict(card)) if t.name == link.card), None)
     if tree is None:
@@ -2974,6 +2973,8 @@ def count_word(link: BoostLink) -> str:
         return COUNT_CONDITION
     if key in _READ_COUNTS or key.startswith((_BASIC, *_ANSWERED)):
         return ""
+    if key.startswith(how_many.NEW):
+        return "" if how_many.answered(key, LIMITED) else COUNT_KIND
     if key.startswith(having.YOURS):
         kind = _kind_counted(key)[0]
         there = having.chance(kind, 1, LIMITED, 1, out=False, itself=False)
@@ -3009,34 +3010,22 @@ def _kind_counted(key: str) -> tuple[str, bool]:
 def _levels_on(
     link: BoostLink, card: dict, board: Board, turn: int
 ) -> tuple[tuple[int, float], ...]:
-    """A count's levels on own turn ``turn``: a kind of permanent of yours and the
-    creature cards in your graveyard at their counted shares (``having``), the card
-    itself one more where it is of the kind and the text does not say "other"; the
-    basic land types and colours of the average deck's two colours at least (the
-    row's stated two: a card's own are too few); any other by
-    ``body_presence.levels_on``."""
+    """A count's levels on own turn ``turn`` (``how_many.levels_of``): an amount the
+    card itself states read here, and the card counted among what it counts where it
+    stands and is of the kind."""
     key = link.counts
-    if key == having.BURIED:
-        return having.buried(turn)
+    if key == how_many.PAID_X:
+        return how_many.x_paid(link.x_other, link.x_symbols, board, turn)
     if key.startswith(having.OWN):
         return ((stated_amount(key, card), 1.0),)
-    if key.startswith((having.GRAVEYARD, having.ATTACKING)):
-        return having.counted(key, turn)
-    if key == _COLOURS:
-        two = qp.factor(qp.row(bp.COUNTED_ROW))
-        return bp.split_levels(max(two, count_on(key, board, turn, card)))
-    if key == _LANDS and board.name == LIMITED.name:
-        return having.levels(having.LANDS, board, turn, out=False, itself=False)
-    if not key.startswith(having.YOURS):
-        return bp.levels_on(key, card, board, turn)
-    kind, others = _kind_counted(key)
-    tokens = tuple(t for t in kind.split(_AND) if t != having.CREATURE)
     there = not (link.own_death or link.graveyard or link.from_hand)
     out = there and _own_creature(link, card)
-    itself = there and not others and _is_named(tokens, link, card)
-    if kind not in having.PERMANENTS:
-        itself = itself and out
-    return having.levels(kind, board, turn, out=out, itself=itself)
+    itself = False
+    if there and key.startswith(having.YOURS):
+        kind, _others = _kind_counted(key)
+        tokens = tuple(t for t in kind.split(_AND) if t != having.CREATURE)
+        itself = is_named(tokens, link, card)
+    return how_many.levels_of(key, card, board, turn, out=out, itself=itself)
 
 
 def stated_amount(key: str, card: dict) -> int:
@@ -3109,6 +3098,10 @@ def _counted_part(
         yours = _kind_counted(link.counts)[0]
         if having.chance(yours, 1, board, 1, out=False, itself=False) is None:
             word = COUNT_KIND
+    if link.counts.startswith(how_many.NEW) and not how_many.answered(
+        link.counts, board
+    ):
+        word = COUNT_KIND
     if word:
         return Part(kind, link.unit, link.ability, word=word)
     if link.held == COUNTER and link.who == "self" and not link.enters_with:
@@ -3139,6 +3132,30 @@ def _counted_part(
         word = next((p.word for _s, p in likeliest if p.word), NO_USE)
         return Part(kind, link.unit, link.ability, word=word)
     return levels_joined(link, kind, sized)
+
+
+def x_counters(link: BoostLink, card: dict) -> BoostLink | None:
+    """Counters an ``{X}`` you pay places, as a counted link of that X
+    (``how_many.x_paid``): by the ability's own cost for an activated one, by its
+    face's mana cost for a spell; ``None`` for any other link, and where the cost
+    holds no ``{X}``."""
+    if link.held != COUNTER or link.amount != "x" or link.verb == "MoveCounters":
+        return None
+    symbols, other = link.x_symbols, link.x_other
+    if link.delivery == "spell":
+        faces = card.get("card_faces") or (card,)
+        face = next((f for f in faces if f.get("name") == link.card), card)
+        cost = str(face.get("mana_cost") or "")
+        symbols, other = cost.count("{X}"), int(_cost_value(cost))
+    if not symbols:
+        return None
+    return replace(
+        link,
+        amount="counted",
+        counts=how_many.PAID_X,
+        x_symbols=symbols,
+        x_other=other,
+    )
 
 
 def levels_joined(link: BoostLink, kind: str, sized: list[Part]) -> Part:
@@ -3349,7 +3366,7 @@ def _shrunk(link: BoostLink, card: dict, board: Board) -> Part:
 
 def _held_count(link: BoostLink) -> bool:
     """Whether the count is one of ``having``'s counted ones."""
-    return link.counts.startswith((having.YOURS, *_ANSWERED))
+    return link.counts.startswith((having.YOURS, how_many.NEW, *_ANSWERED))
 
 
 def link_boosted(
@@ -3372,6 +3389,7 @@ def link_boosted(
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     if link.held == COUNTER and (word := UNCOUNTED_ROWS.get(link.event_row)):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
+    link = x_counters(link, card) or link
     counted = link.amount == "counted" and link.counts and not link.parked
     if counted and not _its_body(link, card):
         return _counted_part(link, card, board, when)

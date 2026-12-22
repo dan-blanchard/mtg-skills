@@ -56,7 +56,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.card_reads import card_read
-from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links import having, how_many, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.deaths import _narrowing, ability_key, host_side
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
@@ -860,7 +860,40 @@ def _board_count(qty: object) -> str:
     from the average deck's play (:func:`_deck_count`)."""
     from mtg_utils._analysis.links.mana import _counts
 
-    return _counts(qty, bare=True) or _deck_count(qty)
+    return _counts(qty, bare=True) or _deck_count(qty) or _kind_count(qty)
+
+
+def _kind_count(qty: object) -> str:
+    """The count ``how_many`` answers that a quantity names, or ``""``: its own keys;
+    your creatures of a size, or your lands of a subtype (of "a Cave you control and
+    a Cave card in your graveyard" the ones you control alone, LOW); the instant and
+    sorcery cards in your graveyard where cards with an Adventure count too (those
+    unseen, LOW)."""
+    from mtg_utils._analysis.links.boosts import _kind_held
+
+    ref = getattr(qty, "qty", qty)
+    if found := how_many.key_of(ref):
+        return found
+    tag, filt = tag_of(ref), getattr(ref, "filter", None)
+    arms = list(cast("Any", filt).filters) if tag_of(filt) == "Or" else [filt]
+    if tag == "ZoneCardCount":
+        mine = (getattr(ref, "zone", ""), getattr(ref, "scope", None))
+        spells = any(
+            getattr(w, "key", "") == "AnyOf" and list(w.inner) == ["Instant", "Sorcery"]
+            for arm in arms
+            for w in list_field(arm, "type_filters")
+        )
+        return (
+            GRAVEYARD_SPELLS if spells and mine == ("Graveyard", "Controller") else ""
+        )
+    if tag != "ObjectCount":
+        return ""
+    for name, others in filter(None, (_kind_held(arm) for arm in arms)):
+        lands = name in having.kinds_of_land()["lands"]
+        sized = name.startswith(having.CREATURE) and "Power" in name
+        if (len(arms) == 1 and sized) or lands:
+            return (having.OTHERS if others else having.YOURS) + name
+    return ""
 
 
 #: The counts of the average deck's play (``cost_impact.deck_count`` reads each):

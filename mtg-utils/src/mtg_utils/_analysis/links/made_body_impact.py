@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.bodies import (
@@ -62,6 +63,7 @@ from mtg_utils._analysis.links.bodies import (
     MadeBodyLink,
     card_made_body_links,
 )
+from mtg_utils._analysis.links.boost_impact import is_named
 from mtg_utils._analysis.links.creature_body import card_body
 from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.life_impact import (
@@ -75,6 +77,7 @@ from mtg_utils._analysis.links.mana_impact import tapped_price_on
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from mtg_utils._analysis.links.boosts import BoostLink
     from mtg_utils._analysis.links.impact import Board
     from mtg_utils._analysis.links.life import LifeLink
 
@@ -183,7 +186,33 @@ def size(card: dict, link: MadeBodyLink) -> int | None:
     return link.base + put + put
 
 
-def zero_word(card: dict, link: MadeBodyLink, _board: Board) -> str:
+def levels(
+    card: dict, link: MadeBodyLink, board: Board, turn: int
+) -> tuple[tuple[int, float], ...]:
+    """A counted N's levels on own turn ``turn``, as (counters, share): what it counts
+    (``how_many.levels_of``), the card itself among them where it is a creature out
+    and of the kind; ``()`` where nothing answers."""
+    if not link.counts or link.base is None:
+        return ()
+    used = link.use
+    stands = not (link.own_death or link.graveyard or used is None or used.from_hand)
+    out = stands and stays_as(card) == "creature" and not cast("Any", used).cast
+    itself = False
+    if out and link.counts.startswith(having.YOURS):
+        others = link.counts.startswith(having.OTHERS)
+        kind = link.counts.removeprefix(having.OTHERS if others else having.YOURS)
+        tokens = tuple(t for t in kind.split(" & ") if t != having.CREATURE)
+        itself = is_named(tokens, cast("BoostLink", used), card)
+    found = how_many.levels_of(link.counts, card, board, turn, out=out, itself=itself)
+    return tuple((n * link.count_times, share) for n, share in found)
+
+
+def _answered(card: dict, link: MadeBodyLink, board: Board) -> bool:
+    """Whether the board answers the count on some own turn."""
+    return any(levels(card, link, board, turn) for turn in range(1, len(board.reaches)))
+
+
+def zero_word(card: dict, link: MadeBodyLink, board: Board) -> str:
     """Why this number reads ``link`` 0 by its own facts, or ``""``."""
     if link.other_player:
         return OTHER_PLAYER
@@ -193,7 +222,9 @@ def zero_word(card: dict, link: MadeBodyLink, _board: Board) -> str:
         return NO_NEW_BODY
     if link.delayed:
         return LATER
-    if link.count is None or not size(card, link):
+    if link.count is None or (
+        not size(card, link) and not _answered(card, link, board)
+    ):
         return COUNTED
     return ""
 
@@ -233,11 +264,26 @@ def _reached(turn: int, lag: int, board: Board) -> float:
 
 def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
     """Each use a body of its own: ``n * chance * sum_t q(t) r_k(t + lag)``."""
-    kind, lag = kind_at(link, size(card, link) or 0), _lag(link)
+    lag, whole = _lag(link), size(card, link)
     profile, _once = use_profile(card, link, board)
-    worth = sum(
-        q * _reached(turn, lag, board) * stock(kind, turn + lag) for turn, q in profile
-    )
+    worth = 0.0
+    for turn, q in profile:
+        # a counted N: each level its own size, a body of 0/0 nothing (CR 704.5f)
+        sizes = (
+            [(whole, 1.0)]
+            if whole
+            else [
+                ((link.base or 0) + n + n, share)
+                for n, share in levels(card, link, board, turn)
+            ]
+        )
+        worth += (
+            q
+            * _reached(turn, lag, board)
+            * sum(
+                share * stock(kind_at(link, s), turn + lag) for s, share in sizes if s
+            )
+        )
     return (link.count or 0) * chance(cast("LifeLink", link)) * worth
 
 

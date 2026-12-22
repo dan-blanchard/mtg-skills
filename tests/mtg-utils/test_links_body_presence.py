@@ -417,6 +417,7 @@ def test_nothing_reads_the_number():
         # the faces of a card that turns over, each read by every family
         "_analysis/links/faces.py",
         "_analysis/links/families.py",
+        "_analysis/links/how_many.py",
         "_analysis/links/impact.py",
         # the locked body, on their kinds' stocks (batch B3)
         "_analysis/links/lock_impact.py",

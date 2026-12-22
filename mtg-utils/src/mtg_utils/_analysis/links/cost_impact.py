@@ -83,7 +83,7 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
@@ -998,6 +998,9 @@ def own_count(count: str, board: Board, turn: int, card: dict) -> float:
     """A cut's count on the cast turn: the average deck's play
     (:func:`deck_count`), else the board's own (``mana_impact.count_on``)."""
     found = deck_count(count, turn)
+    if count.startswith((how_many.NEW, having.YOURS)):
+        spread = how_many.levels_of(count, card, board, turn, out=False, itself=False)
+        found = sum(n * share for n, share in spread)
     if found is not None:
         return found
     name = "attackers" if count == ATTACKING else count

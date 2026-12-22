@@ -85,7 +85,7 @@ from importlib.resources import files
 from typing import Any
 
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     GRAVE,
@@ -403,14 +403,19 @@ def _size_levels(
     the colours of mana spent are the row's stated two (an average deck's),
     never the card's colour identity (a cost elsewhere on it is not spent)."""
     if count.key == X_PAID:
-        spare = board.on_turn(board.your_mana, turn) - count.mana_value
-        return split_levels(max(0.0, spare) / count.x_symbols)
+        return how_many.x_paid(count.mana_value, count.x_symbols, board, turn)
     if count.key.startswith(LAID):
         return ((int(count.key.removeprefix(LAID)), 1),)
     if count.key.startswith(GRAVE):
         return split_levels(buried(count.key, board, turn))
     if count.key == _COLOURS:
         return split_levels(qp.factor(qp.row(COUNTED_ROW)))
+    if count.key.startswith(how_many.NEW):
+        return how_many.levels(count.key, board, turn, out=True, itself=count.itself)
+    if count.key.startswith(having.YOURS):
+        others = count.key.startswith(having.OTHERS)
+        kind = count.key.removeprefix(having.OTHERS if others else having.YOURS)
+        return having.levels(kind, board, turn, out=True, itself=count.itself)
     card = {"color_identity": count.colours}
     return levels_on(count.key, card, board, turn)
 

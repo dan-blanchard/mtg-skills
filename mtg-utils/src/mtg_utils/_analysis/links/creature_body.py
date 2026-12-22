@@ -48,6 +48,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
+from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
 from mtg_utils._analysis.links.mana import _counts
 from mtg_utils._analysis.links.supplies import entering_counters
@@ -107,6 +108,8 @@ _SIZE_COUNTS = frozenset(
     {"lands", "creatures", "creatures:others", "devotion", "colours"}
 )
 _BASIC = "basic:"
+#: What ``how_many`` counts of a body's size on every turn it is out.
+_ON_EVERY_TURN = (how_many.NONLAND, how_many.HAND, how_many.DRAWN)
 #: The cards in graveyards (``data/graveyard_counts.json``): this, whose and which kind.
 GRAVE = "grave:"
 _WHOSE = {"Controller": "yours", "Opponents": "theirs", "All": "every"}
@@ -140,6 +143,9 @@ class SizeCount:
     mana_value: float = 0
     x_symbols: int = 0
     colours: tuple[str, ...] = ()
+    #: The body is itself one of what it counts ("the number of artifacts you control"
+    #: on an artifact creature; a nonland permanent always is).
+    itself: bool = False
 
 
 @dataclass(frozen=True)
@@ -474,7 +480,14 @@ def _quantity(value: object) -> tuple[int, int, str] | None:
     if tag_of(getattr(value, "qty", None)) == "CostXPaid":
         return 1, 0, X_PAID
     key = _buried(getattr(value, "qty", None)) or _counts(value, others=True)
-    read = key in _SIZE_COUNTS or key.startswith((_BASIC, GRAVE))
+    if key in _SIZE_COUNTS or key.startswith((_BASIC, GRAVE)):
+        return 1, 0, key
+    from mtg_utils._analysis.links.boosts import _count_key
+
+    # what a body counts on every turn it is out ("that many", another creature's
+    # power are an event's: no size)
+    key, each = _count_key(value)
+    read = key.startswith((having.YOURS, *_ON_EVERY_TURN)) and each == 1
     return (1, 0, key) if read else None
 
 
@@ -482,6 +495,17 @@ def _front_cost(card: dict) -> str:
     """The mana cost of the card's front face."""
     faces = card.get("card_faces") or (card,)
     return str(faces[0].get("mana_cost") or card.get("mana_cost") or "")
+
+
+def _counts_itself(key: str, tree: ConceptTree) -> bool:
+    """:attr:`SizeCount.itself`: ``key`` names a kind the front face is."""
+    if key == how_many.NONLAND:
+        return True
+    if not key.startswith(having.YOURS) or key.startswith(having.OTHERS):
+        return False
+    how, _, name = key.removeprefix(having.YOURS).partition(":")
+    subtypes = {str(s).lower() for s in tree.card_subtypes}
+    return tree.is_type(name) if how == "Type" else name.lower() in subtypes
 
 
 def _own_size(card: dict, tree: ConceptTree) -> _Size:
@@ -557,6 +581,7 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
     counted = None
     if counts:
         ((key, entering),) = counts
+        itself = _counts_itself(key, tree)
         counted = SizeCount(
             key,
             each["power"],
@@ -565,6 +590,7 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
             float(card.get("cmc") or 0),
             x_symbols,
             tuple(card.get("color_identity") or ()),
+            itself,
         )
     return _Size(
         fixed["power"], fixed["toughness"], counted, from_counters, tuple(units)
