@@ -6,6 +6,18 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **Reworded rows still to make** (`_card_ir/reworded_clauses.py`; `impact/reworded-clauses/`: `say.json`, the tries `t1` to `t4`). Read by
+  phase in other words but refused, each with its reason: Rogues' Gallery (five returns counted full, 3.6 cards), Ghostfire Blade
+  (every equip read at {1}), Suppression Ray (its kept-down figure lost), Titania, Rugged Rumbler (ward written out reads as a
+  counterspell in `counter_control` and `target_redirect`), Exotic Pets (`own_target_spell` with no target), Kami of Jealous Thirst (the
+  discount said of every ability), The Balrog, Durin's Bane (`SacrificedThisTurn` is not in the mirror schema where phase writes it), Say
+  Its Name (one other copy asked, not two), Nine-Lives Familiar and Aegar (a condition lost), Monstrous War-Leech ("as this creature
+  enters" is no trigger, CR 603.6d), Old Fat Spider Can't See Me (said as a granted ability it does not have). Phase drops conditions without a
+  word: "if that creature is equipped", "if it's attacking a battle". The tail under 0.005% of play each is untried.
+- **What the reworded rows show the families** (2026-12-22): a restriction of three kinds reads less mana with a use than two of them (Volshe Tideturner 0.10, Vodalian Arcanist 0.19, LOW);
+  mana added at the next main phase is "not in the table" (Conduit of Storms).
+- **Glimpse the Impossible reads one Spawn a cast** (2026-12-22, LOW): the count of cards put into the graveyard is unread (0.76; about 1.14 by hand).
+- **Lord Skitter's Blessing reads one use** (2026-12-22, LOW): the draw family's rule for a conditional trigger (0.41; about 1.5 by hand).
 - **Parked shapes batch P did not reach** (2026-12-22, both halves): "if <condition>, <effect>" as a trigger's whole
   body (Sandstalker Moloch, Drowner of Truth, Wumpus Aberration, whose gift is the OPPONENT's; 10 cards, 0.096% of
   limited; the newer phase parks them all still); Sonic Shrieker's "if a player is dealt damage this way" dropped from

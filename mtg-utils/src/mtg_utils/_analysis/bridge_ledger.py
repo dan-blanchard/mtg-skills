@@ -2277,19 +2277,6 @@ def _lore_saga_gap(tree: ConceptTree) -> bool:
     return _says(_LORE_SAGA_RX, tree.residues("put_counter_tail"))
 
 
-# ── unparsed_verb_arguments ──────────────────────────────────────────────────
-# Trail of Mystery's "Whenever a permanent you control is turned face up, if it's
-# a creature, it gets +2/+2 until end of turn" → effect_boost.
-_FACE_UP_PUMP_RX = re.compile(
-    r"\bif it's a creature, it gets \+\d+/\+\d+ until end of turn\b",
-    re.IGNORECASE,
-)
-
-
-def _face_up_pump_gap(tree: ConceptTree) -> bool:
-    return _says(_FACE_UP_PUMP_RX, tree.residues("unparsed_verb_arguments"))
-
-
 # ── perpetual_modify_pt: Alchemy's "perpetually gets" ────────────────────────
 # (The combat-frame perpetual pump row — By Elspeth's Command's begin-combat "Up
 # to one target Soldier perpetually gets +1/+1", Hurkyl's Prodigy's attack "~
@@ -3998,16 +3985,6 @@ BRIDGES: dict[str, Bridge] = {
             gap=_second_verb_reveal_hand_gap,
             match=_oracle_match(_SECOND_VERB_REVEAL_HAND_RX),
             scope="opponents",
-        ),
-        _residue_row(
-            "face_up_creature_pump_parked",
-            "effect_boost",
-            "unparsed_verb_arguments",
-            "'if it's a creature, it gets +N/+N until end of turn'",
-            ("Trail of Mystery",),
-            _face_up_pump_gap,
-            _oracle_match(_FACE_UP_PUMP_RX),
-            hits=1,
         ),
         # perpetual_modify_pt
         _residue_row(
@@ -6384,9 +6361,6 @@ _PERPETUAL_DRAGON_GRANT_RX = re.compile(
 _PERPETUAL_DRAGON_RX = re.compile(
     r"\bDragon cards in your hand perpetually\b", re.IGNORECASE
 )
-_SHARES_A_TYPE_WITH_IT_RX = re.compile(
-    r"\bcreature you control that shares a creature type with it\b", re.IGNORECASE
-)
 _SHARES_A_TYPE_WITH_TAPPED_RX = re.compile(
     r"\bshares a creature type with each creature tapped this way\b", re.IGNORECASE
 )
@@ -6439,10 +6413,6 @@ def _perpetual_dragon_grant_parked(tree: ConceptTree) -> bool:
 
 def _perpetual_dragon_parked(tree: ConceptTree) -> bool:
     return _parked_says(tree, _PERPETUAL_DRAGON_RX)
-
-
-def _shares_a_type_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _SHARES_A_TYPE_WITH_IT_RX)
 
 
 def _no_shares_a_type_filter(tree: ConceptTree) -> bool:
@@ -6599,16 +6569,6 @@ BRIDGES.update(
                 _oracle_match(_PERPETUAL_DRAGON_RX),
             ),
             # "Shares a creature type" payoffs for any tribe (Coat of Arms' kin).
-            _reference_row(
-                "shares_a_type_parked",
-                "shared",
-                "upstream_parse_failure",
-                "Holy Frazzle-Cannon's 'each other creature you control that shares "
-                "a creature type with it'",
-                ("Invasion of New Capenna // Holy Frazzle-Cannon",),
-                _shares_a_type_parked,
-                _oracle_match(_SHARES_A_TYPE_WITH_IT_RX),
-            ),
             _reference_row(
                 "shares_a_type_dropped",
                 "shared",

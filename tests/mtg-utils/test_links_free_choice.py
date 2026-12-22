@@ -299,12 +299,13 @@ def test_item_1_the_record_holds_each_give_up(name, tag, waits, what, priced):
     assert tm.priced_option(tt, after) is priced
 
 
+# invariant: an option phase parks is unknown, never free
 def test_item_1_an_option_phase_could_not_parse_is_unknown():
-    """ "Whenever Old Man Willow attacks, you may sacrifice another creature or a
-    token. When you do, target creature an opponent controls gets -2/-2 until end
-    of turn.": phase parks the sacrifice, so what it gives up is unknown, never a
+    """ "You may unattach an Equipment from a creature you control. If you do, tap
+    that creature and it gains indestructible until end of turn." (Akiri, Fearless
+    Voyager): phase parks the unattaching, so what it gives up is unknown, never a
     free option."""
-    after, _tt = _wait("Old Man Willow", "Pump")
+    after, _tt = _wait("Akiri, Fearless Voyager", "SetTapState")
     assert (after.waits_on, after.decider) == ("unknown", None)
 
 
