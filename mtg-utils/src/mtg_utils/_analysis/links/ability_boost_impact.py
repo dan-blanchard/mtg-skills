@@ -87,6 +87,7 @@ from mtg_utils._analysis.links.arrivals_impact import arrival_rows
 from mtg_utils._analysis.links.boost_impact import (
     _anthem_marks,
     _body_word,
+    _count,
     _narrow_cells,
     _rent,
     _sizable,
@@ -141,6 +142,11 @@ EVENT = (
     "a one-turn boost on an arrival, a cast or another event: no use rate (decision 61)"
 )
 PHASE = "a one-turn boost on a step's trigger: its step unread (M-T2)"
+#: "{T}, Sacrifice four Foods" is not paid as often as a cost of one.
+MANY_GIVEN = (
+    "its cost gives up two or more permanents: M-T2's use rate is of costs"
+    " that give up one"
+)
 CONDITIONAL = (
     "a conditional one-turn boost (an intervening if, an attack's target):"
     " its condition unread"
@@ -242,6 +248,30 @@ THIN_ROW = "Q2.5"
 #: one use each noncreature spell you cast, your own turns' and the opponent's, at
 #: the measured rates of your noncreature casts a turn (``data/own_cast_rates.json``).
 PROWESS_RULE = "A1.1"
+#: Slice B6's rows: the four words an ability's boost is read past (its unit's own
+#: links alone: :data:`_ALONE_ROWS`), being turned face up, "enters or attacks", and
+#: a prowess whose single cast crosses no band.
+MIXED_ROW = "B6.6"
+TARGETS_ROW = "B6.7"
+NONCREATURE_ROW = "B6.8"
+ATTACKING_ROW = "B6.9"
+FACE_UP = "B6.10"
+ENTERS_ATTACKS = "B6.11"
+STACK_ROW = "B6.12"
+STACK_SHARE = "a cast's share of the fewest that cross a band together"
+_ALONE_ROWS: dict[str, str] = {
+    MIXED: MIXED_ROW,
+    MULTI_TARGET: TARGETS_ROW,
+    NONCREATURE: NONCREATURE_ROW,
+    bi.NARROWED_PICK: ATTACKING_ROW,
+}
+_ATTACKING: tuple[str, ...] = ("Attacking",)
+_PAID = "PayCost"
+_MOMENTS: dict[str, str] = {
+    "triggered:enters": ARRIVAL,
+    "triggered:turnfaceup": FACE_UP,
+    "triggered:entersorattacks": ENTERS_ATTACKS,
+}
 #: The row A1.1's word and its input: your noncreature casts a turn.
 PROWESS_CASTS = (
     "prowess: your noncreature casts a turn, yours and the opponent's"
@@ -255,6 +285,8 @@ PROWESS_STACKS = "prowess: one cast crosses no band, its casts stacked in a turn
 CASTS_EACH = "each noncreature cast one use: two in a turn read as two single uses"
 _NONCREATURE = "noncreature"
 _OTHER = "other"
+#: One past the last count tried, one past the body's size.
+_INCLUSIVE = 1 + 1
 _GRANTED = "granted"
 _FIXED = "fixed"
 _SELF = "self"
@@ -342,12 +374,17 @@ def ability_link(link: BoostLink, card: dict) -> bool:
 
 
 def _held(
-    card: dict, link: BoostLink, *, lifted: bool = False
+    card: dict, link: BoostLink, *, lifted: bool = False, alone: bool = False
 ) -> tuple[BoostLink, ...]:
     """The one-turn links of the link's ability unit (one use delivers them all),
-    each with its condition lifted where ``lifted`` (:func:`_lift`)."""
+    each with its condition lifted where ``lifted`` (:func:`_lift`); with ``alone``,
+    only those that reach the same creatures as ``link`` (:data:`MIXED_ROW`)."""
     held = tuple(
-        lk for lk in card_boost_links(card) if lk.unit == link.unit and tr.one_turn(lk)
+        lk
+        for lk in card_boost_links(card)
+        if lk.unit == link.unit
+        and tr.one_turn(lk)
+        and (not alone or lk.who == link.who)
     )
     return tuple(_lift(lk) for lk in held) if lifted else held
 
@@ -365,11 +402,12 @@ def use_rule(link: BoostLink) -> str:
     """The quick pass's use rule for a trigger the M-T2 rows do not rate (the
     owner's decision 79), its ``data/quick_pass.json`` row's id: a Saga's chapter
     (:data:`CHAPTER`), a step's trigger on your own or every player's turns
-    (:data:`STEP`), the card's own entering (:data:`ARRIVAL`), a printed prowess
+    (:data:`STEP`), the card's own entering (:data:`ARRIVAL`), being turned face up
+    (:data:`FACE_UP`) or "enters or attacks" (:data:`ENTERS_ATTACKS`), a printed prowess
     (:data:`PROWESS_RULE`), any other event not
     a moment the card picks (:data:`EVENT_RULE`); ``""`` for an activation, an
-    attack trigger, or a trigger no rule reads (its own cast, its own attack beside
-    its arrival, being turned face up; a step on opponents' turns only)."""
+    attack trigger, or a trigger no rule reads (its own cast; a step on opponents'
+    turns only)."""
     if not link.delivery.startswith(_TRIGGERED) or link.delivery == _ATTACKS:
         return ""
     if link.verb == PROWESS:
@@ -379,7 +417,7 @@ def use_rule(link: BoostLink) -> str:
     if link.delivery == _PHASE:
         return STEP if link.turns in ("", _EACH) else ""
     if link.own_moment:
-        return ARRIVAL if link.delivery == _ENTERS else ""
+        return _MOMENTS.get(link.delivery, "")
     return EVENT_RULE
 
 
@@ -407,9 +445,13 @@ def _lowers(link: BoostLink) -> bool:
     return (link.power or 0) < 0 or (link.toughness or 0) < 0 or min(link.x_signs) < 0
 
 
-def _out_word(link: BoostLink, card: dict, held: tuple[BoostLink, ...]) -> str:
+def _out_word(
+    link: BoostLink, card: dict, held: tuple[BoostLink, ...], *, alone: bool = False
+) -> str:
     """Why the unit is outside the run's rows, ``""`` where it is in one (the run's
-    out-reasons, in their order, on the unit's one-turn links)."""
+    out-reasons, in their order, on the unit's one-turn links); with ``alone``,
+    one boost on several targets and one beside another family's effect pass, but a
+    step's boost paid for each time does not (its payment's supply is unread)."""
     if any(lk.granted or lk.delivery.startswith(_GRANTED) for lk in held):
         return bi.GRANTED
     if any(lk.who == _BEARER for lk in held):
@@ -418,6 +460,8 @@ def _out_word(link: BoostLink, card: dict, held: tuple[BoostLink, ...]) -> str:
         return PHASE if link.delivery == _PHASE else EVENT
     if link.from_hand or link.graveyard or any(z in link.ability for z in _ZONES):
         return OTHER_ZONE
+    if any(lk.permanents_given > 1 for lk in held):
+        return MANY_GIVEN
     if (
         link.animation is not None
         or link.sets_base
@@ -448,7 +492,9 @@ def _out_word(link: BoostLink, card: dict, held: tuple[BoostLink, ...]) -> str:
     ) > 1:
         word = MODAL
     elif any(lk.who == _ONE and lk.targets > 1 for lk in held):
-        word = MULTI_TARGET
+        word = "" if alone and len(held) == 1 else MULTI_TARGET
+    elif alone:
+        word = MIXED if _PAID in link.unit_effects and use_rule(link) else ""
     elif len({lk.who for lk in held}) > 1 or tr.other_families(
         card, frozenset({link.card}), link.unit
     ):
@@ -456,10 +502,16 @@ def _out_word(link: BoostLink, card: dict, held: tuple[BoostLink, ...]) -> str:
     return word
 
 
-def _condition_word(link: BoostLink, card: dict, live: tuple[BoostLink, ...]) -> str:
+def _condition_word(
+    link: BoostLink, card: dict, live: tuple[BoostLink, ...], *, alone: bool = False
+) -> str:
     if not live or set(link.gates) & _CONDITION_GATES:
         return CONDITIONAL
-    if link.delivery == _ATTACKS and _CREATURE not in tr.face_types(card, link.card):
+    if (
+        link.delivery == _ATTACKS
+        and not alone
+        and _CREATURE not in tr.face_types(card, link.card)
+    ):
         return NONCREATURE
     if link.watch_narrowed:
         return bi.NARROWED_PICK
@@ -515,11 +567,14 @@ def _unit_link(link: BoostLink, live: tuple[BoostLink, ...]) -> BoostLink:
     )
 
 
-def _reach_word(unit: BoostLink, card: dict) -> str:
+def _reach_word(unit: BoostLink, card: dict, *, alone: bool = False) -> str:
     """The boost number's word for what it cannot read of the unit's reach: a
-    narrowed pick or group, no measured column, an unread or ungrowable body."""
+    narrowed pick or group, no measured column, an unread or ungrowable body; with
+    ``alone``, an attack trigger's attacking creature is any it could pick."""
     if unit.who == _ONE and unit.narrowed:
-        return bi.NARROWED_PICK
+        met = unit.delivery == _ATTACKS and unit.narrowed == _ATTACKING
+        if not (alone and met):
+            return bi.NARROWED_PICK
     if unit.who == _GROUP:
         word = _narrow_cells(unit)[1]
         if word:
@@ -535,17 +590,20 @@ def _reach_word(unit: BoostLink, card: dict) -> str:
     return ""
 
 
-def ability_word(link: BoostLink, card: dict, *, lifted: bool = False) -> str:
+def ability_word(
+    link: BoostLink, card: dict, *, lifted: bool = False, alone: bool = False
+) -> str:
     """Why a one-turn ability link reads 0, ``""`` where the number sizes it; with
-    ``lifted``, its unit's condition lifted (the quick pass's reading)."""
+    ``lifted``, its unit's condition lifted (the quick pass's reading); with
+    ``alone``, read past the words of :data:`_ALONE_ROWS`."""
     if lifted:
         link = _lift(link)
-    held = _held(card, link, lifted=lifted)
-    word = _out_word(link, card, held)
+    held = _held(card, link, lifted=lifted, alone=alone)
+    word = _out_word(link, card, held, alone=alone)
     if word:
         return word
     live = tuple(lk for lk in held if not lk.conditional)
-    word = _condition_word(link, card, live)
+    word = _condition_word(link, card, live, alone=alone)
     if word:
         return word
     unit = _unit_link(link, live)
@@ -558,10 +616,12 @@ def ability_word(link: BoostLink, card: dict, *, lifted: bool = False) -> str:
         word = word or _quick_word(link, unit, rule)
         if word:
             return word
-        return _reach_word(unit, card) or (THIN if not rule else "")
+        return _reach_word(unit, card, alone=alone) or (THIN if not rule else "")
     if word:
         return word
-    return _reach_word(unit, card)
+    if alone and _quick_word(link, unit, rule):
+        return _quick_word(link, unit, rule)
+    return _reach_word(unit, card, alone=alone)
 
 
 def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
@@ -612,6 +672,9 @@ def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float
         return _self_gain(unit, card, turn, k)
     reach = bi.group_reach if unit.who == _GROUP else bi.pick_reach
     n, cell = reach(unit, card, board, turn)
+    if unit.who == _ONE and unit.chosen_by_one > 1:
+        # its second target is there where a second creature is
+        n += n * _count(board, turn)["p_others_given_1"]
     gain = ((unit.power or 0) + (unit.toughness or 0)) * k
     return n * bi.cell_gain(
         cell,
@@ -678,7 +741,12 @@ def _arrival_shares(
 
 
 def link_ability_boost(
-    link: BoostLink, card: dict, board: Board, *, lifted: bool = False
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    *,
+    lifted: bool = False,
+    alone: bool = False,
 ) -> bi.Part:
     """One one-turn ability link's :class:`boost_impact.Part` on ``board``: its
     unit's worth (each link of the unit reads it; the card counts the unit once),
@@ -686,10 +754,15 @@ def link_ability_boost(
     reading where one reads the word (``quick_pass``: decision 80), its uses by
     rule where the M-T2 rows rate no use (:func:`use_rule`: decision 79) and its
     thin rate cell read as its kind's own (:data:`THIN_ROW`), both QUICK PASS;
-    ``lifted`` reads the unit with its condition lifted."""
+    ``lifted`` reads the unit with its condition lifted, ``alone`` past the words of
+    :data:`_ALONE_ROWS` (slice B6), each under its row."""
     # a mode read for its own option keeps the word its ability has on the whole
     # card: the run rated no modal ability
-    word = ability_word(link, whole(card), lifted=lifted)
+    word = ability_word(link, whole(card), lifted=lifted, alone=alone)
+    if word in _ALONE_ROWS and not alone:
+        got = link_ability_boost(link, card, board, lifted=lifted, alone=True)
+        if got.value:
+            return qp.marked(got, qp.row(_ALONE_ROWS[word]))
     if word and word != THIN:
         got = (
             None
@@ -698,7 +771,9 @@ def link_ability_boost(
                 qp.BOOST,
                 word,
                 link,
-                lambda lk: link_ability_boost(lk, card, board, lifted=True),
+                lambda lk: link_ability_boost(
+                    lk, card, board, lifted=True, alone=alone
+                ),
                 *_held(card, link),
             )
         )
@@ -714,7 +789,8 @@ def link_ability_boost(
         )
     if lifted:
         link = _lift(link)
-    live = tuple(lk for lk in _held(card, link, lifted=lifted) if not lk.conditional)
+    held = _held(card, link, lifted=lifted, alone=alone)
+    live = tuple(lk for lk in held if not lk.conditional)
     unit = _unit_link(link, live)
     rule = use_rule(link)
     part = (
@@ -735,11 +811,28 @@ def link_ability_boost(
             else bi.NO_CROSSING
         )
         if rule == PROWESS_RULE and not word and _stacks_cross(unit, card):
+            part = _by_rule(link, card, board, unit, rule, stacked=True)
+            if part.value:
+                return qp.marked(part, qp.row(STACK_ROW))
             fallback = PROWESS_STACKS
         return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
+    if rule == FACE_UP:
+        return qp.quick(part, qp.row(rule))
     if rule or word == THIN:
         return qp.marked(part, qp.row(rule or THIN_ROW))
     return bp.on_its_body(part, card) if unit.who == _SELF else part
+
+
+def _stack_worth(unit: BoostLink, card: dict, turn: int) -> float:
+    """One prowess cast's worth where it crosses no band alone: the worth of the
+    fewest casts that cross one together, shared among them (:data:`STACK_ROW`)."""
+    body = card_body(card)
+    size = (body.power or 0) + (body.toughness or 0)
+    for k in range(1, size + _INCLUSIVE):
+        got = _self_gain(unit, card, turn, k)
+        if got:
+            return got / k
+    return 0.0
 
 
 def _stacks_cross(unit: BoostLink, card: dict) -> bool:
@@ -822,14 +915,32 @@ def _rated(
 
 
 def _by_rule(
-    link: BoostLink, card: dict, board: Board, unit: BoostLink, rule: str
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    unit: BoostLink,
+    rule: str,
+    *,
+    stacked: bool = False,
 ) -> bi.Part:
     """The unit's worth with its uses given by rule (decision 79), one use a
     use-turn, half a round each (G223.1): the card's own entering one use on each
     arrival turn, on your other creatures where it can't attack yet (CR 302.6);
     a Saga's chapter ``N`` one use on turn ``a + N - 1`` of each arrival ``a`` (CR
     715.3c); a step's trigger one use on each own turn out; any other event
-    ``Board.event_rate`` uses on each own turn out."""
+    ``Board.event_rate`` uses on each own turn out; being turned face up as its
+    entering, "enters or attacks" as its entering and an attack trigger's measured
+    uses after (slice B6); ``stacked``, a prowess cast at :func:`_stack_worth`."""
+    if rule == ENTERS_ATTACKS:
+        came = _by_rule(link, card, board, unit, ARRIVAL)
+        attack, unit = (replace(x, delivery=_ATTACKS) for x in (link, unit))
+        went = _rated(attack, card, board, unit, (unit,), thin=True)
+        return replace(
+            came,
+            value=came.value + went.value,
+            inputs=tuple(dict.fromkeys((*came.inputs, *went.inputs))),
+            marks=tuple(dict.fromkeys((*came.marks, *went.marks))),
+        )
     f = ability_boost_rates()["read"]["half_round"][link.held]
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]
     if rule == PROWESS_RULE:
@@ -842,12 +953,16 @@ def _by_rule(
         value = sum(
             w
             * (f[_OWN] * _casts_on(own, u + 1) + f[_OPP] * _casts_on(other, u))
-            * _turn_worth(unit, card, board, u, _ONCE)
+            * (
+                _stack_worth(unit, card, u)
+                if stacked
+                else _turn_worth(unit, card, board, u, _ONCE)
+            )
             for u, w in turns
         )
-    elif rule in (ARRIVAL, CHAPTER):
+    elif rule in (ARRIVAL, CHAPTER, FACE_UP):
         lag = max(link.chapter - 1, 0)
-        if rule == ARRIVAL and _sick(card, unit):
+        if rule != CHAPTER and _sick(card, unit):
             unit = replace(unit, others=True)
             marks.append(ARRIVAL_OTHERS)
         if rule == CHAPTER:
@@ -871,6 +986,8 @@ def _by_rule(
         (HALF_ROUND, STATED),
         (TURNS_OUT, MEASURED if _measured(board) else STATED),
     ]
+    if stacked:
+        inputs.append((STACK_SHARE, STATED))
     if rule == EVENT_RULE:
         inputs.append((EVENT_RATE, STATED))
     if rule == PROWESS_RULE:

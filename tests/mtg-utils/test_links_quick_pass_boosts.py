@@ -112,7 +112,7 @@ LEFT = [
     # "creatures you control get +X/+X where X is ...": the counted amount
     ("Craterhoof Behemoth", bi.COUNTED_WORD),
     # a sorcery pump-all: alone it is a sorcery, its attack matched away
-    ("Overrun", tr.GROUP_PUMP),
+    ("Sozin's Comet", tr.GROUP_PUMP),
     # cycling's trigger from the hand
     ("Agonasaur Rex", ab.EVENT),
     # a pump-all narrowed to a colour of yours: no attackers' count reads it

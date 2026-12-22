@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -941,6 +941,225 @@
    "why": "a second static on the creature an Aura already locks (its activated abilities can't be activated, its size, types or colours set: Arrest): one event with the lock and no second one, added to no part; the lock's points carry its set size",
    "decision": "67, 88; G434 (9)",
    "example": "Arrest"
+  },
+  {
+   "id": "B6.1",
+   "word": "trick_impact.SORCERY",
+   "family": "boost",
+   "formula": "wide",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the run's row as it is"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a sorcery's pump: the instant's row for the same change; HIGH: the opponent sees it before blocks, and it answers nothing outside your own attack",
+   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
+   "example": "Compelled Duel"
+  },
+  {
+   "id": "B6.2",
+   "word": "trick_impact.MULTI_TARGET",
+   "family": "boost",
+   "formula": "wide",
+   "lift": null,
+   "factor": {
+    "board": [
+     "your_creatures",
+     "attack_rate"
+    ],
+    "floor": 1,
+    "what": "the creatures it names, at most those a pump-all reaches"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a pump on two or more targets: the run's row for what ONE of them gets, times the creatures it reaches (as many as it names, at most a pump-all's); a modal spell's targets are counted over its modes, so its mode reads one creature (low)",
+   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
+   "example": "Mabel's Mettle"
+  },
+  {
+   "id": "B6.3",
+   "word": "trick_impact.UNREAD_AMOUNT",
+   "family": "boost",
+   "formula": "wide",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the run's row over all sizes"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "an X, counted or doubled pump: the run's row over ALL sizes (R1 pooled; with a keyword, its keyword's row, itself over all sizes): the three events hardly turn on the size, so no count is read; low for a deck built on the count",
+   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
+   "example": "Gaea's Might"
+  },
+  {
+   "id": "B6.4",
+   "word": "trick_impact.KEYWORD_ONLY",
+   "family": "boost",
+   "formula": "wide",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the parts its keyword can bring, whole"
+   },
+   "parts": {
+    "strike": [
+     "kills",
+     "kept"
+    ],
+    "deathtouch": [
+     "kills"
+    ],
+    "evasion": [
+     "damage"
+    ],
+    "doublestrike": [
+     "kills",
+     "kept",
+     "damage"
+    ]
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a keyword alone, or with a P+T under the run's lowest band: its keyword's row, only the parts that keyword brings: first strike kills and keeps (CR 702.7b), double strike also brings damage (CR 702.4b), deathtouch kills (CR 702.2b), flying, menace and trample bring damage; those parts HIGH (the run's pumps gave P/T too), the rest left out; lifelink, vigilance and the rest: none",
+   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
+   "example": "Widow's Bite"
+  },
+  {
+   "id": "B6.5",
+   "word": "trick_impact.SHRINK",
+   "family": "boost",
+   "formula": "wide",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "your creature kept"
+   },
+   "parts": [
+    "kept"
+   ],
+   "status": "quick pass",
+   "direction": "low",
+   "why": "an opposing creature's power lowered for a turn (toughness untouched: a lowered toughness is the removal number's): your creature that meets it is kept as by a pump of the same size; its kills and the life it saves you are left out",
+   "decision": "decisions 13, 74, 75, 88, 122, 125; G434; slice B6",
+   "example": "Deceive the Messenger"
+  },
+  {
+   "id": "B6.6",
+   "word": "ability_boost_impact.MIXED",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the boost alone"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "an ability's boost beside another family's effect (a creature sacrificed, life paid, a card discarded, its cost cut): the boost ALONE at the M-T2 rate of its own cost's kind; the other effect stays its own family's; links that reach other creatures are read apart, one counted a use",
+   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
+   "example": "Sepulcher Ghoul"
+  },
+  {
+   "id": "B6.7",
+   "word": "ability_boost_impact.MULTI_TARGET",
+   "family": "boost",
+   "formula": "targets",
+   "lift": null,
+   "factor": {
+    "board": "creature count",
+    "what": "1 + the chance of a second creature where there is one"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "an ability's boost on up to two targets: the worth on one, and again where a second creature is out",
+   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
+   "example": "The Huntsman's Redemption"
+  },
+  {
+   "id": "B6.8",
+   "word": "ability_boost_impact.NONCREATURE",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the boost alone"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "an attack trigger on a noncreature ('whenever you attack' on a Room or a Class, 'whenever equipped creature attacks'): the attack triggers' measured rate over the card's own turns out; LOW for 'whenever you attack' (any attacker opens it), HIGH for a Room's second door or an unattached Equipment",
+   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
+   "example": "Ticket Booth // Tunnel of Hate"
+  },
+  {
+   "id": "B6.9",
+   "word": "boost_impact.NARROWED_PICK",
+   "family": "boost",
+   "formula": "alone",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the boost alone"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'target attacking creature' on an attack trigger: some creature attacks whenever the trigger happens, so the pick is your average creature's (G256)",
+   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
+   "example": "Smelted Chargebug"
+  },
+  {
+   "id": "B6.10",
+   "word": "ability_boost_impact.EVENT",
+   "family": "boost",
+   "formula": "by rule: turned face up",
+   "lift": null,
+   "factor": {
+    "ref": [
+     "condition",
+     "value"
+    ],
+    "what": "the one condition value"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "'when this is turned face up': one use a copy, as its entering is read, at the one condition value (it was cast face down and lived); beside the same boost on entering it is that one use, never a second",
+   "decision": "decisions 13, 74, 75, 79, 80, 88; G434; slice B6",
+   "example": "Sanguine Savior"
+  },
+  {
+   "id": "B6.11",
+   "word": "ability_boost_impact.EVENT",
+   "family": "boost",
+   "formula": "by rule: enters or attacks",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the boost alone"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "'whenever this enters or attacks': one use as it enters (decision 79) and an attack trigger's measured uses after",
+   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
+   "example": "Shredder, Unrelenting"
+  },
+  {
+   "id": "B6.12",
+   "word": "ability_boost_impact.PROWESS_STACKS",
+   "family": "boost",
+   "formula": "by rule: prowess shared",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the crossing's worth over the casts it takes"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a prowess whose single +1/+1 crosses no band on its body: each cast its share of the fewest casts that cross one together (a band is a step of our table, not of the game: three points of size are worth three thirds of the step)",
+   "decision": "decisions 13, 74, 75, 79, 88; G434; slice B6",
+   "example": "Ingenious Skaab"
   }
  ]
 }

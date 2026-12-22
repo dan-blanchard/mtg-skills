@@ -123,19 +123,17 @@ def test_the_rows_name_their_words():
         "Elsha, Threefold Master",
     ],
 )
-def test_a_prowess_that_stacks_across_a_band_is_not_a_zero_answer(name):
-    """One cast crosses no band but two in a turn would: the stacked casts are
-    unread (the base's REPEATS_UNREAD case), a word NOT in the zero answers, so
-    the unit is not covered."""
+def test_a_prowess_that_stacks_across_a_band_reads_its_share(name):
+    """One cast crosses no band but two in a turn would: each cast reads its
+    share of that step (row B6.12), so the unit is covered, as a quick reading."""
     card = testkit.test_card(name)
     for board in BOARD_NAMES:
         got = ab.ability_boosts(card, BOARDS[board])
-        words = {p.word for p in got.parts if p.word}
-        assert ab.PROWESS_STACKS in words, (name, board, words)
-        assert not words & ac.ZERO_ANSWERS, (name, board, words)
+        assert ab.PROWESS_STACKS not in got.words, (name, board)
+        assert any((ab.STACK_ROW, "quick pass") in p.inputs for p in got.parts)
     rows = [a for a in ac.classify(fm.card_row(card)) if a.keyword == "Prowess"]
     assert rows
-    assert all(a.cls != "A" for a in rows), [a.cls for a in rows]
+    assert all(a.cls == "A" for a in rows), [a.cls for a in rows]
 
 
 def test_a_top_band_prowess_keeps_its_zero_answer():

@@ -299,11 +299,10 @@ def test_a_yours_only_mandatory_discard_unit_is_covered():
     assert cv.covered_input([unit]) == fm.QUICK
 
 
+# invariant: these two cards' price is read and their effect is not, on the base too
 @pytest.mark.parametrize(
     "name",
     [
-        "Inti, Seneschal of the Sun",
-        "Furyblade Vampire",
         "The Restoration of Eiganjo",
         "Ghitu Embercoiler",
     ],
@@ -333,6 +332,11 @@ def test_the_price_only_word_says_its_price_is_read_and_its_effect_is_not():
         # its counter under "if you do" is read by the quick pass's condition value
         # (batch Q1), so the unit is counted beside the price
         "Olivia, Mobilized for War",
+        # its "if you do, +3/+0" has its own number (slice B6); the discard is
+        # still charged apart
+        "Furyblade Vampire",
+        # only its trample is read; the +1/+1 counter keeps its word
+        "Inti, Seneschal of the Sun",
     ],
 )
 def test_an_optional_price_beside_a_counted_link_keeps_its_unit_covered(name):

@@ -107,6 +107,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     names_attached_object,
     node_duration,
     normalised_keyword_name,
+    permanents_given_up,
     tag_of,
     trigger_gates,
     triggers_once_an_object,
@@ -410,6 +411,9 @@ class BoostLink:
     #: two target creatures", CR 601.2c); the largest over the units holding the
     #: key; 0 where none targets.
     targets: int = 0
+    #: The most creatures ONE effect of the ability's units chooses as targets
+    #: (not added up).
+    chosen_by_one: int = 0
     #: The effect tags (phase's) of the units holding the ability key, in order,
     #: once each: what else the ability does beside its boosts.
     unit_effects: tuple[str, ...] = ()
@@ -440,6 +444,9 @@ class BoostLink:
     #: Its cost asks something past mana, {T} and loyalty (a sacrifice, a
     #: discard, life, tapping others, removing counters: the cost leaves' tags).
     other_cost: bool = False
+    #: The permanents its cost gives up (``reads.permanents_given_up``): "{T},
+    #: Sacrifice four Foods" is four.
+    permanents_given: int = 0
     #: A loyalty ability: its cost puts on or removes loyalty counters (CR 606.4;
     #: a ``Loyalty`` cost leaf).
     loyalty_ability: bool = False
@@ -1750,7 +1757,7 @@ def _with_use_facts(
     return out
 
 
-def _unit_targets(unit: AbilityUnit) -> int:
+def _unit_targets(unit: AbilityUnit, *, most: bool = False) -> int:
     """The creatures one unit targets (:attr:`BoostLink.targets`): its effects'
     target counts added, each at least two where its ability's count is
     variable."""
@@ -1764,7 +1771,7 @@ def _unit_targets(unit: AbilityUnit) -> int:
         count = effect_target_count(unit.node, c.node)
         if has_variable_target_count(find_owner_wrapper(unit.node, c.node)):
             count = max(count, _VARIABLE_TARGETS)
-        total += count
+        total = max(total, count) if most else total + count
     return total
 
 
@@ -1780,6 +1787,11 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
     tags = {t for u in held for n in u.iter_typed() if (t := tag_of(n))}
     return {
         "targets": max((_unit_targets(u) for u in held), default=0),
+        "chosen_by_one": max((_unit_targets(u, most=True) for u in held), default=0),
+        "permanents_given": max(
+            (sum(permanents_given_up(c.node) for c in u.costs) for u in held),
+            default=0,
+        ),
         "unit_effects": tuple(
             dict.fromkeys(tag_of(c.node) or "" for u in held for c in u.effects)
         ),

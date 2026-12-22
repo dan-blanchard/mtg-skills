@@ -240,7 +240,7 @@ def test_the_family_counts_every_link_counters_sized_the_rest_by_word():
                 " their power and kind unmeasured"
             ),
         ),
-        ("Overrun", "boost: a pump-all: M-T measured one creature (INFO)"),
+        ("Sozin's Comet", "boost: a pump-all: M-T measured one creature (INFO)"),
     ],
 )
 # invariant: a unit no number counts stays Z with the boost family's word (Swiftfoot

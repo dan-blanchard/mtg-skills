@@ -180,17 +180,15 @@ def test_an_attack_trigger_reads_its_fire_rate(name, board, hand):
     assert got.asked == 0.0
 
 
-def test_a_mill_beside_the_boost_makes_the_ability_mixed():
+def test_a_mill_beside_the_boost_leaves_the_boost_its_figure():
     """Kagha, Shadow Archdruid ("Whenever Kagha attacks, it gains deathtouch until end
     of turn. Mill two cards."): since the count of mills (ADR-0070, "the mill events")
-    its attack trigger holds another family's link beside the boost, read as MIXED
-    and unsized (``trick_impact.other_families`` reads the registry; the tap events'
-    precedent: disclosed, the amendment's BEFORE ANYTHING READS THIS NUMBER). It read
-    0.3287 / 0.2828 / 0.2987 before."""
-    for board in (LIMITED, BRAWL, COMMANDER):
+    its attack trigger holds another family's link beside the boost; row B6.6 reads
+    the boost alone again, at the figure it had before that slice (quick pass)."""
+    for board, was in ((LIMITED, 0.3287), (BRAWL, 0.2828), (COMMANDER, 0.2987)):
         got = _read("Kagha, Shadow Archdruid", board)
-        assert got.yours == 0.0
-        assert ab.MIXED in got.words
+        assert got.yours == pytest.approx(was, abs=1e-4)
+        assert got.status == "quick pass"
 
 
 def test_a_group_trigger_is_a_lower_bound():
@@ -288,7 +286,7 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
         ("Ajani, Sleeper Agent", ab.MULTI_TARGET),
         ("Dreadhorde Invasion", ab.NONCREATURE),
         ("Inferno of the Star Mounts", ab.MIXED),
-        ("Body Dropper", ab.MIXED),
+        ("Voltstorm Angel", ab.MIXED),
         ("Turtle-Duck", ab.ANIMATION),
         ("Werewolf Pack Leader", ab.ANIMATION),
         ("Duskana, the Rage Mother", bi.NARROWED_PICK),
@@ -322,11 +320,12 @@ def test_mixed_sees_a_leave_link_on_the_pumps_own_unit():
     """Fault 1 of the review: a sacrifice cost on the pump's ability is a leave link
     whose unit the registry reads from its index (``fam.unit``), not from a ``unit``
     field; Body Dropper (a sacrifice cost on its pump: one unit, two
-    families) is MIXED and sized nothing, a plain pump still sizes."""
+    families) is MIXED, its boost read alone as a quick reading; a plain pump sizes."""
     card = testkit.test_card("Body Dropper")
     link = next(lk for lk in bo.card_boost_links(card) if tr.one_turn(lk))
     assert "leave" in tr.other_families(card, frozenset({link.card}), link.unit)
-    assert _read("Body Dropper", LIMITED).yours == 0.0
+    assert ab.ability_word(link, card) == ab.MIXED
+    assert _read("Body Dropper", LIMITED).status == "quick pass"
     assert _read("Knight of Dusk's Shadow", LIMITED).yours > 0.0
 
 

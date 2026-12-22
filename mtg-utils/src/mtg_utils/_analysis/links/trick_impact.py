@@ -183,6 +183,35 @@ _ALONE: dict[str, str] = {
     GROUP_PUMP: GROUP_ROW,
     NOT_ALONE: BESIDE_ROW,
 }
+#: The rows a pump the run's rules leave out is read by (``data/quick_pass.json``,
+#: slice B6): what of the spell departs from the run, a row each.
+SORCERY_ROW = "B6.1"
+TARGETS_ROW = "B6.2"
+AMOUNT_ROW = "B6.3"
+KEYWORD_ROW = "B6.4"
+SHRINK_ROW = "B6.5"
+#: The words :func:`_wide` reads: the spells' own departures and the three above.
+_WIDE: frozenset[str] = frozenset(
+    {
+        *_ALONE,
+        SORCERY,
+        MULTI_TARGET,
+        UNREAD_AMOUNT,
+        KEYWORD_ONLY,
+        NO_BAND,
+        SHRINK,
+    }
+)
+#: The narrowings a pump-all's count of attackers already answers: "attacking
+#: creatures", "each other creature you control" (one fewer: reads high by it).
+_REACHED: frozenset[tuple[str, ...]] = frozenset(
+    {(), ("Attacking",), ("DistinctFrom",)}
+)
+_ATTACKING = "Attacking"
+TARGETS_REACHED = (
+    "the target creatures it reaches: as many as it names, at most those of a"
+    " pump-all (Board.your_creatures x Board.attack_rate)"
+)
 MODE_SHARE = "its mode's share: one mode of the face's typed modes, each alike"
 ATTACKERS = (
     "the creatures it reaches that attack: Board.your_creatures x"
@@ -427,6 +456,8 @@ def link_trick(link: BoostLink, card: dict, board: Board) -> Trick:
     row, word = trick_row(link, card)
     if not row:
         got = _alone(link, card, board) if word in _ALONE else None
+        if got is None and word in _WIDE:
+            got = _wide(link, card, board, word)
         if got is not None:
             word = _alone_word(link)
         return (
@@ -524,6 +555,117 @@ def _alone(link: BoostLink, card: dict, board: Board) -> Trick | None:
         marks=(*got.marks, ALONE_MARK),
     )
     return qp.marked(got, qp.row(_ALONE[word]))
+
+
+def _reaches(link: BoostLink) -> bool:
+    """Whether a pump-all's link reaches your creatures as the count of attackers
+    reads them: yours (or everyone's that attack: on your turn, yours), with no
+    narrowing but :data:`_REACHED`'s."""
+    yours = link.side == _YOURS or _ATTACKING in link.narrowed
+    return link.who == _GROUP and yours and link.narrowed in _REACHED
+
+
+def _wide_pump(link: BoostLink, card: dict) -> tuple[BoostLink, ...]:
+    """The links of ``link``'s unit that :func:`_wide` reads as its pump: a
+    pump-all's where the unit has one (its riders on fewer creatures left out:
+    reads low), else the ones on one creature; none where the unit is no instant's
+    or sorcery's, shares its cast with a removal, or has only links outside the
+    reading (a condition, a type of creature, a parked one)."""
+    pop = trick_inputs()["population"]
+    types = set(face_types(card, link.card))
+    if link.back_face or not {pop["instant"], pop["sorcery"]} & types:
+        return ()
+    held = [
+        lk
+        for lk in card_boost_links(card)
+        if lk.unit == link.unit and one_turn(lk) and not (lk.conditional or lk.parked)
+    ]
+    if (
+        any(lk.delivery != _SPELL for lk in held)
+        or any((lk.toughness or 0) < 0 for lk in held)
+        or _LEAVE in other_families(card, _faces(card, link), link.unit)
+    ):
+        return ()
+    return tuple(lk for lk in held if _reaches(lk)) or tuple(
+        lk for lk in held if lk.who == _ONE and lk.side in _SIDES and not lk.narrowed
+    )
+
+
+def _wide_row(pump: tuple[BoostLink, ...], targets: int) -> tuple[str, str]:
+    """(the inputs row a pump outside the run reads, the quick row of its size):
+    an X, counted or doubled amount its row over all sizes (:data:`AMOUNT_ROW`), a
+    keyword with a P+T under the run's bands its keyword's (:data:`KEYWORD_ROW`), a
+    power shrink the row of its size (:data:`SHRINK_ROW`), any other its own band's
+    (``""``); ``("", "")`` where none reads it."""
+    read = trick_inputs()["read"]
+    kws = frozenset(k for lk in pump for k in folded_keywords(lk))
+    if kws & PROTECTIVE_KEYWORDS or kws == {"haste"}:
+        return "", ""
+    keyed = read["R2"][_group(kws)] if kws else ""
+    if any(lk.amount not in (_FIXED, "") for lk in pump):
+        return keyed or "R1", AMOUNT_ROW
+    sizes = [(lk.power or 0) + (lk.toughness or 0) for lk in pump]
+    if min(sizes) < 0:
+        band = _band(-sum(sizes))
+        return (read["R1"][band], SHRINK_ROW) if band and not kws else ("", "")
+    # targets named apart, each its own change: one creature's share of them
+    size = sum(sizes) // (targets if sum(map(bool, sizes)) > 1 else 1)
+    band = _band(size)
+    if band:
+        return keyed or read["R1"][band], ""
+    known = kws and _group(kws) in qp.row(KEYWORD_ROW)["parts"]
+    return (keyed, KEYWORD_ROW) if known else ("", "")
+
+
+def _wide(link: BoostLink, card: dict, board: Board, word: str) -> Trick | None:
+    """The quick pass's reading of a pump the run left out for its speed, its
+    targets, its amount, its bare keyword or its direction (slice B6): the run's
+    row for what it gives (:func:`_wide_row`), times the creatures it reaches and
+    its mode's share, only the parts its row keeps; ``None`` where none reads it."""
+    pump = _wide_pump(link, card)
+    # a modal spell's targets are counted over its modes: one creature (reads low)
+    targets = link.targets if link.key_units == 1 else 1
+    row, sized = _wide_row(pump, max(1, targets)) if pump else ("", "")
+    if not row:
+        return None
+    kws = frozenset(k for lk in pump for k in folded_keywords(lk))
+    rows = [_ALONE[word]] if word in _ALONE else []
+    rows += [sized] if sized else []
+    inputs: list[tuple[str, str]] = []
+    factor = 1.0
+    if trick_inputs()["population"]["instant"] not in face_types(card, link.card):
+        rows.append(SORCERY_ROW)
+    attackers = max(1.0, board.your_creatures * board.attack_rate)
+    if pump[0].who == _GROUP:
+        factor *= attackers
+        inputs.append((ATTACKERS, STATED))
+    elif targets > 1:
+        factor *= min(float(targets), attackers)
+        inputs.append((TARGETS_REACHED, STATED))
+        rows.append(TARGETS_ROW)
+    modes = _modes(card, link.card) if link.key_units > 1 else 0
+    if modes and card.get(PART) is None:
+        factor /= modes
+        inputs.append((MODE_SHARE, STATED))
+    kept = qp.row(sized).get("parts") if sized else None
+    if isinstance(kept, dict):
+        kept = kept["doublestrike" if "doublestrike" in kws else _group(kws)]
+
+    def part(name: str, value: float) -> float:
+        return value * factor if kept is None or name in kept else 0.0
+
+    got = _read(link, card, board, row)
+    got = replace(
+        got,
+        kills=part("kills", got.kills),
+        kept=part("kept", got.kept),
+        damage=part("damage", got.damage),
+        inputs=(*got.inputs, *inputs),
+        marks=(*got.marks, ALONE_MARK),
+    )
+    for name in rows:
+        got = qp.marked(got, qp.row(name))
+    return got
 
 
 def tricks(card: dict, board: Board) -> Tricks:

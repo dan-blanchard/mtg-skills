@@ -112,12 +112,12 @@ def test_each_option_reads_its_full_number_by_hand(
 
 
 def test_an_options_figures_are_no_other_options() -> None:
-    """Mardu Charm's three modes land in three families, one each, and nothing of the
+    """Mardu Charm's three modes land in three families, and nothing of the
     card happens whatever is chosen; Shambling Ghast's body does."""
     charm = _options("Mardu Charm", im.LIMITED)
     assert charm[None] == {}
     families = [{k.partition("/")[0] for k in charm["modes", i]} for i in range(3)]
-    assert families == [{"removal"}, {"tokens"}, {"card draw"}]
+    assert families == [{"removal"}, {"tokens", "boosts"}, {"card draw"}]
     ghast = _options("Shambling Ghast", im.LIMITED)
     assert set(ghast[None]) == {"creature body/yours"}
     assert not any("creature body" in k for i in (0, 1) for k in ghast["0", i])

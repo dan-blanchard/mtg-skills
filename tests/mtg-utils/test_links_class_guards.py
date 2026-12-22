@@ -152,6 +152,19 @@ _READ_WITHOUT_A_LINK = frozenset(
         *(f"Q2.{i}" for i in range(1, 9)),
         "Q5.6",
         "A1.1",
+        # one-turn boosts, slice B6: each read by its own number's function
+        "B6.1",
+        "B6.2",
+        "B6.3",
+        "B6.4",
+        "B6.5",
+        "B6.6",
+        "B6.7",
+        "B6.8",
+        "B6.9",
+        "B6.10",
+        "B6.11",
+        "B6.12",
         "Q5.3",
         "Q6.1",
         # the bodies' rows, found by id (``body_presence.quick_rows``)
@@ -176,6 +189,7 @@ def _example_names() -> list[str]:
 
 # invariant: every link a quick-pass row reads carries its condition; the walked
 # list grows with each batch's rows
+# invariant: a guard over every object the quick pass reads
 def test_every_object_the_quick_pass_reads_carries_its_condition(monkeypatch):
     links: list[tuple[str, object]] = []
     no_link_rows: set[str] = set()

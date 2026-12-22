@@ -812,6 +812,21 @@ def ability_cost(cost: object) -> AbilityCost:
     )
 
 
+def permanents_given_up(cost: object) -> int:
+    """How many permanents an ability's cost gives up: its sacrifices and its
+    exiles and returns to hand from the battlefield, by each leaf's count, the
+    card itself left out. An X ("Sacrifice X Foods") is no count here."""
+    total = 0
+    for leaf in iter_cost_leaves(cost):
+        tag = tag_of(leaf)
+        if tag not in ("Sacrifice", "Exile", "ReturnToHand") or _names_the_source(leaf):
+            continue
+        zone = getattr(leaf, "zone", None) or getattr(leaf, "from_zone", None)
+        if zone in (None, MISSING, "Battlefield"):
+            total += fixed_count(getattr(leaf, "count", 1)) or 0
+    return total
+
+
 def mana_value_paying_life(parts: Iterable[tuple[str, int | None]]) -> int | None:
     """The mana value of a cost made of mana and life payments, or ``None`` when a
     part is neither (an exile or sacrifice is a condition a deck can't always

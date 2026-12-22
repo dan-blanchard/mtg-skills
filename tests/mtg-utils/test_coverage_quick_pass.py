@@ -378,7 +378,7 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Michelangelo, the Heart", "N13", "Partner", "covered"),
         ("Yorion, Sky Nomad", "N13", "Companion", "covered"),
         ("Bloodline Recollector // Ancestral Craving", "N14", 0, "covered"),
-        ("Variable Chaser // Arc of Fortune", "N14", 0, "partly"),
+        ("Variable Chaser // Arc of Fortune", "N14", 0, "covered"),
         ("Niv-Mizzet, Visionary", "N15", 1, "covered"),
         ("Proft's Eidetic Memory", "N15", 2, "partly"),
         ("Stalking Leonin", "N16", 1, "partly"),
