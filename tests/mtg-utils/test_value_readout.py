@@ -410,7 +410,11 @@ def test_each_family_declares_its_units():
         "mana that had a use",
     )
     assert units["graveyard"] == ("cards moved from a graveyard",)
-    assert units["creature body"] == ("points of win chance", "life points")
+    assert units["creature body"] == (
+        "points of win chance",
+        "mana that had a use",  # asked to turn a two-faced card
+        "life points",
+    )
     assert units["flash ambush"] == (
         "creatures removed",
         "your creatures kept",

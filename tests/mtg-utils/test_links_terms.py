@@ -825,6 +825,7 @@ def test_the_link_families_read_the_record():
         in _parse_mtg_imports(path.read_bytes(), str(path))
     }
     assert readers == {
+        "_analysis/links/back_face.py",  # the condition a card turns under
         "_analysis/links/bodies.py",
         "_analysis/links/boosts.py",
         "_analysis/links/cost_changes.py",
@@ -844,6 +845,7 @@ def test_the_link_families_read_the_record():
     stops = {
         _module_file(f"{links}.{family}")
         for family in (
+            "back_face",
             "deaths",
             "draws",
             "mana",
