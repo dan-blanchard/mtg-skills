@@ -105,8 +105,66 @@ slice's field `loyalty_sharers`, its argument of `impact.use_turns` / `times`,
 
 ### The census
 
-<BUILDER: the quick comparison's lines as printed, the census by family and by row (step 9 of
-the work order).>
+The quick comparison against baseline `7b5d9816c`, its lines as printed:
+
+```
+NUMBERS: 35447 cards, 850728 cells; cards moved per value: bodies 20, events 5, gained 27, mana 12, theirs 5, yours 9
+LINK FACTS: cards differing 27247; body 2856, boost 10917, death 6254, draw 8008, labels (link facts under a label only) 1258, leave 9888, mana 3445, protection 2366; loose or errored: 0
+NEED-READ NUMBERS: not in head (quick): not compared (no difference)
+FAMILY VALUES: cards differing 60; arrivals 1 cards, 3 cells (moved 1); boosts 4 cards, 24 cells (changed status 4, moved 4); card draw 27 cards, 81 cells (moved 27); effect events 9 cards, 27 cells (moved 9); graveyard 2 cards, 6 cells (changed status 2, moved 2); life 8 cards, 27 cells (gained a figure 1, lost a figure 1, moved 8); mana 13 cards, 67 cells (changed status 13, moved 13); mill 2 cards, 9 cells (changed status 1, moved 2); removal 13 cards, 41 cells (changed status 13, changed word 1, moved 11); tokens 21 cards, 60 cells (changed status 21, moved 20); cards whose readout raised: base 4, head 4 (every family's figures, the five families the lines above count among them: printed, not counted again; the tuner never reads the readout)
+LANES: 35447 cards; changed 0 []; cards with an ERR value in base 0, in head 0
+NEED PAGES (Commander board): 503 needs; needs on one side only 0; pages changed in order 312; per-card values changed 316; commanders' need lists differ False
+NEED PAGES (Historic Brawl board): 342 needs; needs on one side only 0; pages changed in order 187; per-card values changed 189; commanders' need lists differ False
+```
+
+The removal and wipe rows: no card differs on limited, Brawl or Commander. Every card whose
+value moved has a loyalty ability.
+
+`slice-kit census 38d93efcb <the build> --played`: 46 cards, every one on the planner's
+list of walkers. By family and board:
+
+```
+cells compared 105913, differ 303
+family         board      cells  differ  cards  med_rel  max_rel  gained  lost  status_chg  word_chg
+boosts         brawl      4895   4       2      1        1        0       0     2           0
+boosts         commander  4895   4       2      1        1        0       0     2           0
+boosts         limited    4895   4       2      1        1        0       0     2           0
+card draw      brawl      3599   20      20     1        1        0       0     0           0
+card draw      commander  3600   20      20     1        1        0       0     0           0
+card draw      limited    3600   20      20     1        1        0       0     0           0
+effect events  brawl      596    6       6      1        2        0       0     0           0
+effect events  commander  596    6       6      1        2        0       0     0           0
+effect events  limited    596    6       6      1        2        0       0     0           0
+graveyard      brawl      283    1       1      1        1        0       0     1           0
+graveyard      commander  283    1       1      1        1        0       0     1           0
+graveyard      limited    283    1       1      0.9983   0.998    0       0     1           0
+life           brawl      2257   8       7      1        1        0       0     0           0
+life           commander  2258   9       8      1        1        0       0     0           0
+life           limited    2258   10      8      1        1        1       1     0           0
+mana           brawl      2911   22      12     1        1        0       0     19          0
+mana           commander  2913   22      12     1        1        0       0     19          0
+mana           limited    2912   22      12     1        1        0       0     18          0
+mill           brawl      335    2       1      1        1        0       0     0           0
+mill           commander  335    2       1      1        1        0       0     0           0
+mill           limited    335    2       1      1        1        0       0     0           0
+removal        brawl      7476   21      10     0.2522   1        0       0     20          0
+removal        commander  7476   21      10     0        1        0       0     20          2
+removal        limited    8045   21      10     0        1        0       0     20          0
+tokens         brawl      1408   16      16     1        1        0       0     16          0
+tokens         commander  1408   16      16     1        1        0       0     16          0
+tokens         limited    1408   16      16     1        1        0       0     16          0
+```
+
+`slice-kit census 148b8ddf3 <the build> --played` (against the figures before decision 113):
+only `cost changes` moves, parts gained and words changed by decision 114's slice.
+
+```
+cells compared 105912, differ 978
+family        board      cells  differ  cards  med_rel  max_rel  gained  lost  status_chg  word_chg
+cost changes  brawl      675    326     163    0        0        163     0     0           326
+cost changes  commander  675    326     163    0        0        163     0     0           326
+cost changes  limited    675    326     163    0        0        163     0     0           326
+```
 
 Planned on main `38d93efcb` (`impact/best-option/`): 707 played cards print a choice; 52 have a
 walker's face with two or more plus or zero abilities. 46 played cards move a figure or a
