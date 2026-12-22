@@ -59,6 +59,10 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **STRENGTH**: what a card is worth on its own in a format, whatever deck it is in (ADR-0073's own
   value); shown as 0 to 100 among the cards played in that format, in five tiers.
 - **FIT**: what a card adds to this deck beyond its strength: the PAIRINGS it completes and the deck's SHAPE.
+- **READ (strict)**: every effect of every line of the card is answered for: priced, learned, or counted elsewhere.
+- **SILENT**: an effect of a counted line that nobody reads; it makes the line, and so the card, not read.
+- **READ-THROUGH**: agents compare a card's own text, its rulings beside it, with what the code says the card does.
+- **LINKED**: a card that waits for something is linked when the cards that supply it are found from their parsed text.
 - **PAIRING**: two cards of a deck, one of which supplies what the other wants; a KIND of pairing (one theme, one
   wait) has one worth, learned from games.
 - **CLASH**: a kind of pairing named, before any result is read, as one that may hurt (a board wipe beside your own token

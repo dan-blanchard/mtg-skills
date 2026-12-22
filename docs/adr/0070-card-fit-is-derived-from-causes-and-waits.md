@@ -391,6 +391,11 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [which attack a later counter reaches](0070/2026-12-22-which-attack-a-later-counter-reaches.md)
 - 2026-12-22: [read wrongly without a word](0070/2026-12-22-read-wrongly-without-a-word.md)
 - 2026-12-22: [a card paid for by giving something up](0070/2026-12-22-a-card-paid-for-by-giving-something-up.md)
+- 2026-12-22: [silent clauses](0070/2026-12-22-silent-clauses.md)
+- 2026-12-22: [read wrongly, second part](0070/2026-12-22-read-wrongly-second-part.md)
+- 2026-12-22: [what a trigger asks before it is a use](0070/2026-12-22-what-a-trigger-asks-before-it-is-a-use.md)
+- 2026-12-22: [wordings that follow a pattern](0070/2026-12-22-wordings-that-follow-a-pattern.md)
+- 2026-12-22: [events beside a counted effect](0070/2026-12-22-events-beside-a-counted-effect.md)
 
 ## Consequences
 

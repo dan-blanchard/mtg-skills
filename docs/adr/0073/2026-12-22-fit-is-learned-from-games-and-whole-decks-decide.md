@@ -40,3 +40,14 @@ kinds.
 **Considered and rejected by the owner.** Asking for a clear gain before limited switches (no worse is enough: the new values can
 explain a choice); a learned model that finds pairings with no links (it cannot say why, and cannot be carried to Brawl, which has
 no game records); waiting for fit before limited switches; blending the two crowds; learning from strong players only.
+
+**Made sharper the same day (the owner's decisions 214 and 215), after the test's plan was checked on made-up games.** Whole decks
+compared BETWEEN players cannot see half a point of win rate: the comparison's true error is about half a point, and players who
+judge cards well make an equally good builder read up to 1.3 points worse. So the verdict is read INSIDE each real deck: the games
+in which the new builder's picks were drawn against the games in which today's builder's picks were drawn. The shuffle chose
+them, so a player's skill cannot move it, and its error is about a tenth of a point. The comparison between players and the two
+versions of one deck can only veto. On made-up games an equally good builder passes 96 times in 100, one half a point worse 5
+times, one a full point worse never. The sets: the thirteen kept aside are not untouched (their results were read three times
+when older tables were accepted), so eight sets never used are fetched from 17Lands; the verdict reads all twenty-one, and the
+eight are also shown alone. Not judged by it: the choice of colours and the number of lands (both builders take the player's),
+sealed, and best of three (Premier Draft, best of one, is what the data hold).
