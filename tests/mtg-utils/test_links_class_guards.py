@@ -187,6 +187,13 @@ _READ_WITHOUT_A_LINK = frozenset(
         "BB.6",
         "BB.7",
         # what a permanent becomes (``animated``): the body presence reads no link
+        # bodies: a permanent made a creature, a Vehicle woken another way, a crafted
+        # back, another size on your turn (read by the kind of body, no condition)
+        "BC.1",
+        "BC.2",
+        "BC.3",
+        "BC.4",
+        "BC.5",
         "BF.1",
         "BF.2",
         "BF.3",

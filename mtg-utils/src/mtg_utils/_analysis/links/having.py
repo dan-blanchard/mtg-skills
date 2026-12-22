@@ -147,6 +147,14 @@ def _or_more(kind: str, turn: int, board: Board | None = None) -> list[float] | 
     return _on(rows, turn) if rows else None
 
 
+def buried_at_least(key: str, least: int, turn: int) -> float | None:
+    """The counted chance that the graveyard ``key`` names (:data:`GRAVEYARD`) holds
+    ``least`` or more at the end of own turn ``turn``; ``None`` for a level the file
+    does not hold."""
+    held = _or_more(key, turn) if key.startswith(GRAVEYARD) else None
+    return held[least - 1] if held and 0 < least <= len(held) else None
+
+
 def chosen_share(turn: int) -> float:
     """The share of your creatures on own turn ``turn`` that are of the creature type
     most of the deck's creature cards have: what "the chosen type" reaches."""

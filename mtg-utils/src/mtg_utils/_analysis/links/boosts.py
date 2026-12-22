@@ -266,10 +266,14 @@ ENDURE_OTHER = "endure on another permanent: unread"
 SELF_COUNTER_ACTIONS: dict[str, tuple[str, str]] = {
     "Adapt": ("CR 701.46a", "count"),
     "Endure": ("CR 701.63a", "amount"),
+    "Monstrosity": ("CR 701.37a", "count"),
 }
 #: Adapt's verb: its counters go on only while the permanent has none (CR 701.46a), so
 #: a second use does nothing while they stay: one use a game (:func:`_action_link`).
 ADAPT = "Adapt"
+#: Monstrosity's verb: once a permanent is monstrous a second use does nothing (CR
+#: 701.37a).
+MONSTROSITY = "Monstrosity"
 #: The +1/+1 counter, in phase's spelling.
 P1P1 = "P1P1"
 #: Prowess (CR 702.108a: "Whenever you cast a noncreature spell, this creature gets
@@ -676,7 +680,7 @@ def _count_key(q: object) -> tuple[str, int]:
     if key and key != "tribe":
         return key, times
     qty = cast("Any", getattr(q, "qty", None) if tag_of(q) == "Ref" else None)
-    if found := _stated_count(qty) or _buried_kind(qty):
+    if found := _stated_count(qty) or buried_kind(qty):
         return found, times
     if tag_of(qty) == "ObjectCount" and tag_of(qty.filter) == "Or":
         # "each creature and/or artifact you control": the creatures alone (LOW)
@@ -717,7 +721,7 @@ _CARD_WORDS = {
 _WHOSE = {"Controller": "yours", "Opponent": "theirs"}
 
 
-def _buried_kind(qty: object) -> str:
+def buried_kind(qty: object) -> str:
     """The key of a count of a graveyard's cards (``having.GRAVEYARD``: yours, or an
     opponent's, all of them or of a kind a file counts), or of the graveyards that hold
     seven or more; ``""`` for any other. Your creature cards keep ``having.BURIED``."""
@@ -1500,7 +1504,7 @@ def asked(cond: object) -> tuple[str, int, bool] | None:
         if tag_of(qty) in _THIS_TURN and getattr(leaf, "comparator", "") == "GE":
             return _this_turn(qty, number)
         at_least = number if getattr(leaf, "comparator", "") == "GE" else None
-        if at_least and (buried := _buried_kind(qty)):
+        if at_least and (buried := buried_kind(qty)):
             return (buried, at_least, False)
         if tag_of(qty) != "ObjectCount" or getattr(leaf, "comparator", "") != "GE":
             return None
@@ -2057,7 +2061,7 @@ def _action_link(
             held=COUNTER,
             who="self",
             side="yours",
-            repeatable=base.repeatable and tag != ADAPT,
+            repeatable=base.repeatable and tag not in (ADAPT, MONSTROSITY),
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
             price=price_of(unit, node),

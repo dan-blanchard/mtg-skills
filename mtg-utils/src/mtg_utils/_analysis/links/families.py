@@ -333,6 +333,12 @@ PAYMENTS_INFO = "INFO: the optional payments' mana that had a use, never added"
 INCUBATORS_INFO = (
     "INFO: the incubators' mana that had a use (stated), never added to the points"
 )
+#: The mana of the abilities that make a permanent of yours a creature (rows BC.1
+#: and BC.2).
+ANIMATED_INFO = (
+    "INFO: the mana the abilities that make it a creature ask (stated), never added "
+    "to the points"
+)
 #: A one-shot save's events (``save_impact.Saves``, slice P3a): your creatures
 #: kept, opposing creatures killed in the saved combat, your life kept and the
 #: opponent's life lost, per seen copy, each in its own unit, never added to the
@@ -1913,16 +1919,17 @@ def _made_body_read(
 ) -> tuple[Figure, ...]:
     """The bodies made that are no token, in points of win chance (quick pass)."""
     got = mb.made_bodies(card, board)
+    animates = bool({mb.ROWS[bl.ANIMATED], mb.TURN_ROW} & set(got.rows))
     return (
         Figure(
             "yours", got.value, WIN_POINTS, got.status or None, (*got.rows, *got.left)
         ),
         Figure(
-            "incubators' mana",
+            "the bodies' mana" if animates else "incubators' mana",
             -got.asked,
             MANA_WITH_A_USE,
             got.status if got.asked else None,
-            (INCUBATORS_INFO,),
+            (ANIMATED_INFO if animates else INCUBATORS_INFO,),
         ),
     )
 
@@ -2397,7 +2404,13 @@ FAMILIES: tuple[Family, ...] = (
         why=mb.zero_word,
         unit=lambda link: link.unit,
         read=_made_body_read,
-        folds=lambda link: () if link.counters is None else ("PutCounter/size",),
+        folds=lambda link: (
+            link.body_effects
+            if link.kind == bl.ANIMATED
+            else ()
+            if link.counters is None
+            else ("PutCounter/size",)
+        ),
     ),
     Family(
         "mill",
@@ -2514,16 +2527,16 @@ def _body(card: dict, board: Board) -> dict | None:
     why it is unread, its marks, and whether the kind reads flying or reach), and the
     classes make it one row of kind "body"."""
     got = an.presence(card, board)
-    if got.unread == bp.NOT_A_CREATURE:
+    if got.unread == bp.NOT_A_CREATURE and bf.NO_MATERIAL not in got.marks:
         return None
     woken = an.becomes(card)
     body = bp.card_body(card)
     face, _, other = str(card.get("name") or "").partition(" // ")
     behind = bf.back(card)
     if behind is not None and not body.creature:
-        return _back_row(other, behind, got)
+        return _back_row(card, other, behind, got)
     return {
-        **({"back": _back_row(other, behind, got)} if behind is not None else {}),
+        **({"back": _back_row(card, other, behind, got)} if behind is not None else {}),
         "face": face,
         "value": got.value,
         "status": got.status,
@@ -2561,7 +2574,7 @@ def _body(card: dict, board: Board) -> dict | None:
     }
 
 
-def _back_row(face: str, body: bp.CreatureBody, got: bp.Presence) -> dict:
+def _back_row(card: dict, face: str, body: bp.CreatureBody, got: bp.Presence) -> dict:
     """The body on a card's back face (``back_face``), in :func:`_body`'s fields: the
     number is the card's, one for both faces; its haste is left unread (whether it
     attacks the turn it is there is not counted)."""
@@ -2571,19 +2584,30 @@ def _back_row(face: str, body: bp.CreatureBody, got: bp.Presence) -> dict:
     names |= {
         n for k, kind in kinds.items() if kind and kind != _MENACE for n in (k, kind)
     }
+    # crew is what a Vehicle's reading is net of (CR 702.122a)
+    names |= {"crew"} if body.crew is not None else set()
     haste = f"{PRESENCE}: {bp.HASTE_MARK}"
+    # a craft whose material no file counts leaves the line open with its word
+    word = bf.NO_MATERIAL if not got.value and bf.NO_MATERIAL in got.marks else ""
     return {
         "face": face,
         "value": got.value,
-        "status": got.status,
+        "status": bp.UNREAD if word else got.status,
         "kind": bp.kind_of(body) or "",
-        "unread": "",
+        "unread": word,
         "marks": list(got.marks),
         "flying": bool(body.flying),
         "reach": bool(body.reach),
-        "units": [*body.read_units, *body.attack_units, *_evasion_units(body)],
+        "units": []
+        if word
+        else [
+            *body.read_units,
+            *body.attack_units,
+            *_evasion_units(body),
+            *(an.woken_behind(whole(card)) if body.crew is not None else ()),
+        ],
         "stated_units": _evasion_units(body),
-        "answer": bp.NO_BETTER if not got.value else "",
+        "answer": "" if got.value or word else bp.NO_BETTER,
         "keywords": dict.fromkeys(sorted(names), got.status),
         "keyword_reasons": {k: haste for k in body.keywords if k == bp.HASTE},
     }
@@ -2595,7 +2619,8 @@ _MENACE = "menace"
 def _evasion_units(body: bp.CreatureBody) -> list[int]:
     """The units the body's evasion and untap readings read whole (a printed
     keyword has none)."""
-    units = [e.unit for e in body.evasions if e.unit >= 0]
+    uncounted = {unit for unit, key, _least in body.evasion_levels if not key}
+    units = [e.unit for e in body.evasions if e.unit >= 0 and e.unit not in uncounted]
     return sorted({*units, *body.untap_units, *body.each_step_units})
 
 

@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any
 from mtg_utils._analysis.card_reads import card_read, whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import face_down as fd
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     CreatureBody,
@@ -60,7 +61,11 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._analysis.links.terms import MISSING, restriction_condition
 from mtg_utils._card_ir.crosswalk.core import tag_of
-from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves, iter_typed_nodes
+from mtg_utils._card_ir.crosswalk.reads import (
+    iter_cost_leaves,
+    iter_typed_nodes,
+    list_field,
+)
 
 if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
@@ -73,6 +78,12 @@ SIEGE = "siege"
 CHAPTER = "chapter"
 PERMANENT = "permanent"
 SAGA_BACK = "saga_back"
+#: Turned over by crafting (CR 702.167a): a price of mana and materials, read on the
+#: paid kind's counted curve.
+CRAFT = "craft"
+_CURVES = {CRAFT: PAID}
+#: Why a crafted back is unread: no file counts what it exiles beside itself.
+NO_MATERIAL = "how often you have its craft's materials is not counted"
 #: Each kind's row of the quick pass.
 ROWS = {
     PAID: "BB.1",
@@ -84,12 +95,24 @@ ROWS = {
     SAGA_BACK: "BB.7",
 }
 #: Why a back that is a creature is still unread, where there is a word for it.
+ROWS[CRAFT] = "BC.4"
 RETURNS = "returns"
 LAND_FRONT = "land front"
 #: The breakdown's key of what the back adds to the front's body.
 BACK_SOURCE = "once it has turned over"
 _ITSELF = (None, "", "SelfRef", "ParentTarget")
 _PHYREXIAN = "Phyrexian"
+
+
+@dataclass(frozen=True)
+class Material:
+    """What a craft exiles beside the card (CR 702.167a): ``count`` or more of ``kind``
+    (``having``'s name; ``""`` where the text names none it holds), for a card of
+    ``colours``."""
+
+    kind: str
+    count: int
+    colours: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -103,6 +126,7 @@ class Turning:
     taps: bool = False
     life: int = 0
     chosen: bool = False
+    material: Material | None = None
 
 
 @dataclass(frozen=True)
@@ -237,9 +261,12 @@ def turning(card: dict) -> Turning | None:
 def way(card: dict) -> Turning | None:
     """What turns ``card`` to a creature on its back, whether or not a body is read:
     ``None`` where the back is no creature (the games count none), or the way is not
-    read (:func:`unread_back`; craft; an instant or sorcery in front)."""
+    read (:func:`unread_back`; an instant or sorcery in front). A craft is read, on the
+    counted chance of its material (:func:`material_chance`)."""
     front, behind = _front_tree(card), _back_tree(card)
-    if front is None or behind is None or not behind.is_type("Creature"):
+    if front is None or behind is None:
+        return None
+    if not behind.is_type("Creature") and back_body(card).crew is None:
         return None
     if unread_back(card):
         return None
@@ -264,7 +291,17 @@ def way(card: dict) -> Turning | None:
                 return replace(_asks(unit), kind=PAID, chosen=True)
         return asks
     if "Craft" in front.card_keywords:
-        return None
+        crafts = next((unit for unit in turns if _asks(unit).mana), None)
+        return (
+            replace(
+                _asks(crafts),
+                kind=CRAFT,
+                chosen=True,
+                material=_material(card, crafts),
+            )
+            if crafts is not None
+            else None
+        )
     if "Siege" in front.card_subtypes:
         return replace(asks, kind=SIEGE)
     if not turns or front.is_type("Instant") or front.is_type("Sorcery"):
@@ -274,7 +311,8 @@ def way(card: dict) -> Turning | None:
 
 def of_every_cast(how: Turning) -> bool:
     """Whether the kind's share is of all casts, the back's own stay inside it."""
-    return back_faces_input()["kinds"][how.kind]["of"] == "every cast"
+    kind = _CURVES.get(how.kind, how.kind)
+    return back_faces_input()["kinds"][kind]["of"] == "every cast"
 
 
 def back(card: dict) -> CreatureBody | None:
@@ -289,6 +327,58 @@ def _share(kind: str, turns: int) -> float:
     return float(curve[min(turns, len(curve) - 1)])
 
 
+def _material(card: dict, unit: AbilityUnit) -> Material:
+    """What the craft of ``unit`` exiles beside ``card``."""
+    colours = tuple(card.get("color_identity") or ())
+    for leaf in _cost_leaves(unit):
+        if tag_of(leaf) != "ExileMaterials":
+            continue
+        wanted = getattr(leaf, "materials", None)
+        arms = list_field(wanted, "filters") or [wanted]
+        kinds = {
+            word
+            if isinstance(word, str)
+            else f"{getattr(word, 'key', '')}:{getattr(word, 'inner', '')}"
+            for arm in arms
+            for word in list_field(arm, "type_filters")
+        } - {"Permanent", "Card"}
+        count = getattr(getattr(leaf, "count", None), "count", None)
+        if len(kinds) == 1 and isinstance(count, int):
+            return Material(kinds.pop(), count, colours)
+    return Material("", 1, colours)
+
+
+def material_chance(material: Material, board: Board, turn: int) -> float | None:
+    """The counted chance that you have ``material`` on own turn ``turn``: on the
+    battlefield, a creature card in your graveyard beside it (the two apart, stated);
+    ``None`` where no file holds the kind on that board. LOW for an artifact card in a
+    graveyard, which none counts."""
+    kind, least = material.kind, material.count
+    turn = max(turn, 1)
+    if kind == having.CREATURE:
+        buried = having.counted(f"{having.GRAVEYARD}yours:creature", turn)
+        return sum(
+            p * q
+            for n, p in board.spread("yours", turn, out=False)
+            for m, q in buried
+            if n + m >= least
+        )
+    if kind == "Artifact":
+        kind = f"Type:{kind}"
+    if got := having.own_basics(
+        having.BASIC + kind.removeprefix("Subtype:"), material.colours, turn, board
+    ):
+        return sum(share for n, share in got if n >= least)
+    return having.chance(kind, least, board, turn, out=False, itself=False)
+
+
+def unread_on(how: Turning, board: Board) -> str:
+    """Why a turning is unread on ``board`` alone (:data:`NO_MATERIAL`)."""
+    if how.material is None or material_chance(how.material, board, 1) is not None:
+        return ""
+    return NO_MATERIAL
+
+
 def turned(
     how: Turning, board: Board, cast: int, turn: int, mana_value: float
 ) -> float:
@@ -297,18 +387,25 @@ def turned(
     first fits the cost (``Board.your_mana``, split between the two whole amounts around
     its mean), less the card's own on the turn it is cast; a cost with {T} waits a turn
     (CR 302.6)."""
-    if how.kind != PAID:
+    if _CURVES.get(how.kind, how.kind) != PAID:
         return _share(how.kind, turn - cast)
     out = before = 0.0
     for at in range(cast + 1 if how.taps else cast, turn + 1):
         mana = board.on_turn(board.your_mana, at) - (mana_value if at == cast else 0)
-        fits = max(before, bp.share_at_least(mana, how.mana))
+        ready = bp.share_at_least(mana, how.mana)
+        if how.material is not None:
+            ready *= material_chance(how.material, board, at) or 0.0
+        fits = max(before, ready)
         out += (fits - before) * _share(PAID, turn - at + 1)
         before = fits
     return out
 
 
 def _points(body: CreatureBody, board: Board, turn: int) -> float:
+    if body.crew is not None and not body.creature:
+        # a Vehicle on the back is worth what it is crewed
+        rows = bp._crewed("yours", body, body.crew, board, turn, 0.0)  # noqa: SLF001
+        return sum(points for _source, _part, points in rows)
     return sum(points for _source, _part, points in bp.rents_on(body, board, turn))
 
 
@@ -351,6 +448,14 @@ def _behind(card: dict, how: Turning, board: Board) -> float:
     """The back's rents alone, for a card whose front is no creature: its casts times
     the counted share of all casts with the back out."""
     behind = back_body(card)
+    if not of_every_cast(how):
+        return sum(
+            weight
+            * turned(how, board, cast, turn, printed_value(card))
+            * _points(behind, board, turn)
+            for cast, profile in bp.profiles(card, board)
+            for turn, weight in profile
+        )
     return sum(
         weight * _share(how.kind, turn - cast) * _points(behind, board, turn)
         for cast, profile in _stock(card, board)
@@ -365,7 +470,9 @@ def asked(card: dict, board: Board) -> Asked:
     if how is None or not (how.mana or how.life):
         return Asked(0, 0)
     casts = (
-        bp.profiles(card, board) if card_body(card).creature else _stock(card, board)
+        bp.profiles(card, board)
+        if card_body(card).creature or not of_every_cast(how)
+        else _stock(card, board)
     )
     value, used, paid = printed_value(card), 0.0, 0.0
     for cast, profile in casts:
@@ -389,6 +496,8 @@ def presence(card: dict, board: Board) -> bp.Presence:
     how = turning(card)
     if how is None:
         return got
+    if word := unread_on(how, board):
+        return replace(got, marks=(*got.marks, word))
     row = qp.row(ROWS[how.kind])
     marks = [str(row["mark"])]
     if card_body(card).creature:

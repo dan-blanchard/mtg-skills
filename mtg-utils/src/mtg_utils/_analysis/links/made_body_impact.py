@@ -50,12 +50,15 @@ import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
+from mtg_utils._analysis.links import back_face as bf
+from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import having, how_many
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.bodies import (
     AMASS,
+    ANIMATED,
     EARTHBEND,
     FACE_DOWN,
     INCUBATE,
@@ -88,6 +91,8 @@ FACE_DOWN_BODY = "a face-down 2/2: one more creature of its band"
 ARMY_BODY = "an amass's Army: one N/N body, then N counters on it"
 INCUBATED_BODY = "an incubate's Phyrexian: an N/N body once its {2} is paid"
 PLAYER_TOKEN_BODY = "a creature token a target player creates: a body of its size"
+ANIMATED_BODY = "a permanent of yours made a creature: one more creature of its band"
+FOR_A_TURN = "a permanent of yours a creature for one turn: half a round of its rent"
 LATER_BODY = (
     "a body made at another moment than the card's arrival: each use's own turn"
 )
@@ -116,7 +121,10 @@ ROWS: dict[str, str] = {
     AMASS: "B3.1",
     INCUBATE: "B3.2",
     PLAYER_TOKEN: "B3.3",
+    ANIMATED: "BC.1",
 }
+#: The row of a body that is a creature for one turn.
+TURN_ROW = "BC.2"
 #: The row of a body made at another moment than the card's arrival, whatever its kind.
 LATER_ROW = "B3.4"
 
@@ -232,7 +240,8 @@ def zero_word(card: dict, link: MadeBodyLink, board: Board) -> str:
 def kind_at(link: MadeBodyLink, body_size: int) -> str:
     """The body file's kind of a body of ``body_size`` = power plus toughness: a
     token's own flying class, else the row's, by its band (reach is one kind)."""
-    fly = link.fly if link.kind == PLAYER_TOKEN else row_of(link)["body"]["kind"]
+    own = link.kind in (PLAYER_TOKEN, ANIMATED)
+    fly = link.fly if own else row_of(link)["body"]["kind"]
     return fly if fly == "reach" else f"{fly} {bp.band(body_size)}"
 
 
@@ -242,11 +251,60 @@ def use_profile(
     """``q(t)``, the uses by own turn per seen copy, and whether it is counted once:
     the card's own arrival (:func:`at_arrival`), else the shared use machinery on the
     link's use facts, on the reading the count-once ceiling takes."""
+    if link.lands_gate:
+        return _past_the_gate(card, link.lands_gate, board), False
     if at_arrival(link) or link.use is None:
-        return arrival_rows(card, board), True
+        return _with_what_it_asks(card, link, board, arrival_rows(card, board)), True
     read = reading(cast("LifeLink", link.use), card, board)
     profile = uses(read, printed_value(card), board, stays_as(card))
-    return profile, not read.repeatable or bool(held_back(read, board))
+    return (
+        _with_what_it_asks(card, link, board, profile),
+        not read.repeatable or bool(held_back(read, board)),
+    )
+
+
+def _with_what_it_asks(
+    card: dict,
+    link: MadeBodyLink,
+    board: Board,
+    profile: tuple[tuple[int, float], ...],
+) -> tuple[tuple[int, float], ...]:
+    """``profile`` times the counted chance that you hold what the link asks, on each
+    turn: the k-th use of a copy that was cast asks for k of them."""
+    seen = sum(share for _turn, share in arrival_rows(card, board))
+    if not link.asks or not seen:
+        return profile
+    out, done = [], 0.0
+    for turn, q in profile:
+        end, held, k = done + q / seen, 0.0, int(done) + 1
+        while done < end:
+            upto = min(end, k)
+            chance_of = bf.material_chance(bf.Material(link.asks, k), board, turn)
+            held += (upto - done) * (chance_of or 0.0)
+            done, k = upto, k + 1
+        out.append((turn, held * seen))
+    return tuple(out)
+
+
+def _past_the_gate(
+    card: dict, gate: int, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """The uses by own turn of a trigger on a land entering with ``gate`` lands or
+    more: the turns the card is out, times the counted lands that enter that turn as
+    the ``gate``-th or later (``turn_counts.json``' ``lands``)."""
+
+    def past(turn: int) -> float:
+        total, at = 0.0, gate
+        while turn and (
+            got := having.chance(having.LANDS, at, board, turn, out=False, itself=False)
+        ):
+            total, at = total + got, at + 1
+        return total
+
+    return tuple(
+        (turn, weight * max(0.0, past(turn) - past(turn - 1)))
+        for turn, weight in bp.weights(card, board)
+    )
 
 
 def _lag(link: MadeBodyLink) -> int:
@@ -266,6 +324,15 @@ def _bodies_worth(card: dict, link: MadeBodyLink, board: Board) -> float:
     """Each use a body of its own: ``n * chance * sum_t q(t) r_k(t + lag)``."""
     lag, whole = _lag(link), size(card, link)
     profile, _once = use_profile(card, link, board)
+    if link.lasts:
+        # until end of turn half a round (it attacks, or it blocks), else a whole one
+        held = qp.factor(_row(TURN_ROW)) if link.lasts == bl.FOR_A_TURN else 1
+        kind = kind_at(link, whole or 0)
+        return (
+            held
+            * chance(cast("LifeLink", link))
+            * sum(q * bp.rent("yours", kind, turn) for turn, q in profile)
+        )
     worth = 0.0
     for turn, q in profile:
         # a counted N: each level its own size, a body of 0/0 nothing (CR 704.5f)
@@ -355,6 +422,8 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
     {2} on the own turn it is paid, at the measured share (``mana_impact.
     tapped_price_on``, as an equip's is: decision 24)."""
     mana = row_of(link)["body"].get("mana", 0)
+    if link.kind == ANIMATED and link.use is not None and not at_arrival(link):
+        mana = link.use.mana_in
     if not mana or zero_word(card, link, board):
         return 0.0
     lag = _lag(link)
@@ -372,7 +441,8 @@ def asked_mana(card: dict, link: MadeBodyLink, board: Board) -> float:
 
 def _row_read(link: MadeBodyLink) -> tuple[str, ...]:
     """The rows a sized link reads: its kind's, and the later uses' where it is one."""
-    return (ROWS[link.kind], *(() if at_arrival(link) else (LATER_ROW,)))
+    kind = TURN_ROW if link.lasts else ROWS[link.kind]
+    return (kind, *(() if at_arrival(link) else (LATER_ROW,)))
 
 
 def _best_options(scored: Sequence[tuple[MadeBodyLink, float]]) -> float:

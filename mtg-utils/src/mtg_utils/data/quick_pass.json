@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py + ~/mtg/tuner-work/cause-graph/impact/cards-later/write_rows.py + impact/owed-last/write_rows.py + impact/becomes/rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -2462,6 +2462,99 @@
    "decision": "decisions 74, 75, 158 and 161",
    "example": "Startled Awake",
    "mark": "quick pass AB.10: its return as its other face: the back's body, once a copy (stated)"
+  },
+  {
+   "id": "BC.1",
+   "word": "made_body_impact.ANIMATED_BODY",
+   "family": "made body",
+   "formula": "made body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one body a use"
+   },
+   "body": {
+    "kind": "neither",
+    "rule": "the size its own text sets"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a land or a noncreature artifact of yours that becomes a creature of a printed size with no end, for as long as a thing holds, or while an Aura of yours is on it (CR 613.1d, 613.4b; Brave the Wilds, Hedge Whisperer, Zoetic Glyph): one more creature of its band and its flying from the turn of the use, as an earthbend's land (row A5.1). HIGH: a land that attacks makes no mana, a held one ends with its holder, there may be no artifact to animate, and the land lost with it is not charged; LOW for its haste, vigilance and what the artifact did anyway",
+   "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
+   "example": "Brave the Wilds",
+   "mark": "quick pass BC.1: a permanent of yours made a creature reads as one more creature of its size"
+  },
+  {
+   "id": "BC.2",
+   "word": "made_body_impact.FOR_A_TURN",
+   "family": "made body",
+   "formula": "a body for a turn",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round: until end of turn it attacks or it blocks, not both (as row B5.2 and the boosts an ability delivers)"
+   },
+   "body": {
+    "kind": "neither",
+    "rule": "the size its own text sets"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "the same for one turn (Tough Cookie, The Mechanist, Llanowar Loamspeaker): each use the shared machinery expects (life_impact.uses) brings half of that turn's rent of a creature of its band; the ability's mana is its own negative figure (decision 24). HIGH where the permanent is wanted for its mana or already tapped, LOW as a surprise blocker and with haste",
+   "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
+   "example": "Tough Cookie",
+   "mark": "quick pass BC.2: a permanent of yours a creature for one turn reads half a round of its rent a use"
+  },
+  {
+   "id": "BC.3",
+   "word": "animated.WOKEN",
+   "family": "presence",
+   "formula": "a Vehicle woken another way",
+   "lift": null,
+   "factor": {
+    "value": 0.5,
+    "what": "half a round a use: it attacks or it blocks, as row BC.2"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a Vehicle an ability or a trigger of its own makes a creature until end of turn beside its crew (Earthrumbler, Capenna Express, Gastal Thrillroller): each use brings half of what its body's rents are worth over what it is worth crewed that turn (the turns no crew is there, and the crew's own rents on the others), never more than one use a turn. What the way asks is read by the shared uses alone: a stock of its own (cards in a graveyard, energy, Treasures) is not counted out, HIGH; the crew it frees on both halves of the round, LOW",
+   "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
+   "example": "Earthrumbler",
+   "mark": "quick pass BC.3: a Vehicle woken without its crew reads half a round of its body a use, less what it is worth crewed"
+  },
+  {
+   "id": "BC.4",
+   "word": "back_face.CRAFT",
+   "family": "presence",
+   "formula": "crafted",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the paid turning's counted curve and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a card crafted (CR 702.167a: mana, itself and the materials exiled, it returns transformed; Oteclan Landmark, Spring-Loaded Sawblades): the counted share of the cards turned over for mana (data/back_faces.json, paid), by own turns since your mana fits the cost, CARRIED; a Vehicle on the back is worth what it is crewed. HIGH: the materials are not asked for nor charged, and it stays as the artifact in front does; the mana is its own figure",
+   "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
+   "example": "Oteclan Landmark // Oteclan Levitator",
+   "mark": "quick pass BC.4: a crafted card's back reads on the counted curve of cards turned over for mana"
+  },
+  {
+   "id": "BC.5",
+   "word": "body_presence.OWN_TURN_SOURCE",
+   "family": "presence",
+   "formula": "its size on your turn",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a creature with another base size on your turn (CR 613.4b; Circle of the Moon Druid, Snowmelt Stag): what a kind's attacks bring is its rent less a defender's of that kind, so on your turn the other size's attacks stand for the printed one's, and the blocks stay the printed size's. Where the two sizes share a band the answer is 0: LOW, the bands add power and toughness and a 4/2 attacks better than a 2/4",
+   "decision": "decisions 14, 24, 74, 75, 79, 88 and 125; the brief of 2026-12-22 (becomes)",
+   "example": "Circle of the Moon Druid",
+   "mark": "quick pass BC.5: another size on your own turn reads that size's attacks and the printed size's blocks"
   }
  ]
 }

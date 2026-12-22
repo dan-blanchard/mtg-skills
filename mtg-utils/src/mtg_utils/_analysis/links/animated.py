@@ -25,24 +25,27 @@ and a copy of anything but a creature. This module holds no number but 0 and 1.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import back_face as bf
+from mtg_utils._analysis.links import bodies as bl
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import life_impact as lim
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     SACRIFICES_ITSELF,
     CreatureBody,
     SizeCount,
+    _back_tree,
     _counts_itself,
     _front_tree,
     _quantity,
     card_body,
     own_drawbacks,
 )
-from mtg_utils._analysis.links.impact import printed_value
+from mtg_utils._analysis.links.impact import printed_value, stays_as
 from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.core import tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -52,17 +55,20 @@ from mtg_utils._card_ir.crosswalk.reads import (
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 FOR_GOOD = "for good"
 OTHERS_TURNS = "on others' turns"
 COPY = "a copy"
-ROWS = {FOR_GOOD: "BF.1", OTHERS_TURNS: "BF.2", COPY: "BF.3"}
+WOKEN = "woken another way"
+ROWS = {FOR_GOOD: "BF.1", OTHERS_TURNS: "BF.2", COPY: "BF.3", WOKEN: "BC.3"}
 #: The breakdown's keys.
 SOURCES = {
     FOR_GOOD: "once it has become a creature",
     OTHERS_TURNS: "a creature on others' turns",
     COPY: "the creature it copies",
+    WOKEN: "a creature without its crew",
 }
 #: Why a permanent that becomes a creature is still unread.
 MANY_COLOURS = "its cost asks more than two colours"
@@ -272,6 +278,31 @@ def _on_others_turns(tree: ConceptTree) -> Becomes | None:
     return None
 
 
+def _woken_units(tree: ConceptTree) -> tuple[int, ...]:
+    """The units that only make a Vehicle a creature until end of turn: another way
+    to what its crew does (CR 702.122a)."""
+    return tuple(
+        index
+        for index, unit in enumerate(tree.units)
+        if unit.origin in ("ability", "trigger")
+        and len(unit.effects) == 1
+        and tag_of(node := unit.effects[0].node) == "GenericEffect"
+        and getattr(node, "duration", None) == "UntilEndOfTurn"
+        and (statics := list_field(node, "static_abilities"))
+        and all(
+            _makes_creature(static)
+            and all(tag_of(mod) == "AddType" for mod in _mods(static))
+            for static in statics
+        )
+    )
+
+
+def woken_behind(card: dict) -> tuple[int, ...]:
+    """The same units of a Vehicle on the card's back: its crewed body reads them."""
+    tree = _back_tree(card)
+    return () if tree is None else _woken_units(tree)
+
+
 def _added_keywords(extra: list[object]) -> frozenset[str]:
     """The keywords a copy has whatever it copies."""
     words = (
@@ -351,6 +382,9 @@ def becomes(card: dict) -> Becomes | None:
         other = _on_others_turns(tree)
         if other is not None:
             return other
+        woken = _woken_units(tree)
+        if woken:
+            return Becomes(WOKEN, units=woken)
     return _by_ability(tree) or _by_counters(tree)
 
 
@@ -367,10 +401,10 @@ def _for_good(card: dict, how: Becomes, body: CreatureBody, board: Board) -> flo
     base = card_body(card)
     paid = bf.Turning(bf.PAID, how.mana, chosen=True)
     total = 0.0
-    for cast, profile in bp.profiles(card, board):
+    for cast_on, profile in bp.profiles(card, board):
         for turn, weight in profile:
             gain = bf._points(body, board, turn) - _crewed(base, board, turn)  # noqa: SLF001
-            share = bf.turned(paid, board, cast, turn, printed_value(card))
+            share = bf.turned(paid, board, cast_on, turn, printed_value(card))
             total += weight * share * max(0.0, gain)
     return total
 
@@ -394,6 +428,32 @@ def _others(card: dict, board: Board) -> float:
     return total
 
 
+def _woken(card: dict, how: Becomes, board: Board) -> float:
+    """What a Vehicle's other ways to wake bring over its crew: each use half a round
+    (it attacks, or it blocks) of its body's rents, less what it is worth crewed."""
+    base, tree = card_body(card), _front_tree(card)
+    if tree is None:
+        return 0
+    used: dict[int, float] = {}
+    for index in how.units:
+        unit = tree.units[index]
+        link = cast("LifeLink", bl.unit_use(tree, index, unit, unit.effects[0].node))
+        read = lim.reading(link, card, board)
+        for turn, q in lim.uses(read, printed_value(card), board, stays_as(card)):
+            used[turn] = used.get(turn, 0.0) + q * lim.chance(link)
+    total = 0.0
+    for turn, weight in bp.weights(card, board):
+        whole = sum(
+            points
+            for _s, _p, points in bp._rents(  # noqa: SLF001
+                "yours", base, turn, 0.0, board.conditional
+            )
+        )
+        over = max(0.0, whole - _crewed(base, board, turn))
+        total += min(weight, used.get(turn, 0.0)) * over
+    return qp.factor(qp.row(ROWS[WOKEN])) * total
+
+
 def _average(mix: dict, turn: int, *, flies: bool = False) -> float:
     """The rent at ``turn`` of the average creature of ``mix``, with ``flies`` each
     one with a size a flier (a reach creature's size is not in the mix)."""
@@ -413,12 +473,12 @@ def _average(mix: dict, turn: int, *, flies: bool = False) -> float:
 def _copied(card: dict, how: Becomes, board: Board) -> float:
     mixes = bi.boost_inputs()["mix"]["board"]
     total = 0.0
-    for cast, profile in bp.profiles(card, board):
+    for cast_on, profile in bp.profiles(card, board):
         none = 1.0
         for side in how.sides:
             players = 1 if side == "yours" else board.opponents
-            none *= (1 - board.at_least(side, 1, cast)) ** players
-        mix = mixes[bi._turn_key(cast)]  # noqa: SLF001
+            none *= (1 - board.at_least(side, 1, cast_on)) ** players
+        mix = mixes[bi._turn_key(cast_on)]  # noqa: SLF001
         total += (1 - none) * sum(
             weight * _average(mix, turn, flies=how.flies) for turn, weight in profile
         )
@@ -432,10 +492,10 @@ def asked(card: dict, board: Board) -> float:
         return 0
     paid = bf.Turning(bf.PAID, how.mana, chosen=True)
     used = 0.0
-    for cast, profile in bp.profiles(card, board):
+    for cast_on, profile in bp.profiles(card, board):
         before = 0.0
         for turn, weight in profile:
-            now = bf.turned(paid, board, cast, turn, printed_value(card))
+            now = bf.turned(paid, board, cast_on, turn, printed_value(card))
             used += weight * max(0.0, now - before) * tapped_price_on(turn, "use")
             before = now
     return how.mana * used
@@ -454,11 +514,15 @@ def presence(card: dict, board: Board) -> bp.Presence:
         return replace(got, marks=(*got.marks, how.unread))
     row = qp.row(ROWS[how.kind])
     kind = got.kind
-    if how.kind == FOR_GOOD and how.body is not None:
-        points = _for_good(card, how, how.body, board)
+    if how.kind == WOKEN or how.body is not None:
+        points = (
+            _woken(card, how, board)
+            if how.body is None
+            else _for_good(card, how, how.body, board)
+        )
         whole = got.value + points
         parts, sources = dict(got.parts or {}), dict(got.sources or {})
-        kind = bp.kind_of(how.body)
+        kind = kind if how.body is None else bp.kind_of(how.body)
     else:
         whole = points = (
             _others(card, board)

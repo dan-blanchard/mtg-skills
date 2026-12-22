@@ -192,6 +192,9 @@ LAID_ROW = "BD.2"
 CREW_ROW = "B1.3"
 STATION_ROW = "B1.4"
 UNLESS_ROW = "B1.5"
+#: A body of another size on your own turn (row BC.5).
+OWN_TURN_ROW = "BC.5"
+OWN_TURN_SOURCE = "its size on your turn"
 #: The row of a body that enters tapped, and the breakdown's key for what it loses.
 TAPPED_ROW = "B5.2"
 UNTAPS_NEXT = "it enters tapped"
@@ -287,15 +290,26 @@ def _counted_row(count: SizeCount | None) -> str:
     return GRAVE_ROW if key.startswith(GRAVE) else COUNTED_ROW
 
 
-def evasion_share(body: CreatureBody, condition: float) -> float:
+def evasion_share(body: CreatureBody, condition: float, turn: int = 0) -> float:
     """The greatest ``x`` among the body's own evasions, never two added: the
     share of the premium it reads (0 with none, or with kinds that read 0); a
     partial kind under a condition at ``condition`` of its ``x``, the share of
-    the time it holds (``Board.conditional``)."""
+    the time it holds (``Board.conditional``), or where it asks a level of a
+    graveyard's cards at the counted chance of it on own turn ``turn``
+    (``CreatureBody.evasion_levels``; 0 for a level no file holds)."""
     kinds = evasion_input()["kinds"]
+    levels = {unit: (key, least) for unit, key, least in body.evasion_levels}
+
+    def holds(unit: int) -> float:
+        if unit not in levels:
+            return condition
+        got = having.buried_at_least(*levels[unit], turn) if turn else 1
+        return got or 0
+
     return max(
         (
-            float(kinds[e.kind]["x"]) * (condition if e.conditional else 1)
+            float(kinds[e.kind]["x"])
+            * (holds(e.unit) if e.conditional or e.unit in levels else 1)
             for e in body.evasions
         ),
         default=0,
@@ -1122,9 +1136,18 @@ def _rents(
         if column == defender:
             points *= held_back
         rows.append((column, keyword_status(side, column, turn), points))
-    share = evasion_share(body, condition)
+    share = evasion_share(body, condition, turn)
     if share:
         rows.append((EVASION_SOURCE, STATED, _premium(side, body, turn, share)))
+    if body.own_turn is not None and held_back < 1:
+        # what a kind's attacks bring is its rent less a defender's of that kind: on
+        # your turn the other size's attacks, on theirs the printed size's blocks
+        power, toughness = body.own_turn
+        other = _kind(replace(body, power=power, toughness=toughness))
+        attacks = keyword_rent(side, defender, kind, turn) - keyword_rent(
+            side, defender, other, turn
+        )
+        rows.append((OWN_TURN_SOURCE, STATED, attacks * (1 - held_back)))
     return rows
 
 

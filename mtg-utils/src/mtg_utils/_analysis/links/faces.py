@@ -17,9 +17,10 @@ The conservative rule that a card which turns has no ability every turn (the own
 "doesn't untap", levels and crew hold as before, and the tuner's own reads, which take
 the card whole, see no change.
 
-Not read here, each with its word as before: a back that is no creature, craft, a land
+Not read here, each with its word as before: a back that is no creature, a land
 in front, a card that turns only by dying (``back_face.unread_back``); a modal
-double-faced card (CR 712.3: each face is its own cast). This module holds no number but
+double-faced card (CR 712.3: each face is its own cast). A craft is read, on the counted
+chance of its material (``back_face.material_chance``). This module holds no number but
 0 and 1.
 """
 

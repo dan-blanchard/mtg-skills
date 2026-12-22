@@ -49,6 +49,7 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import having, how_many
+from mtg_utils._analysis.links.boosts import buried_kind
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
 from mtg_utils._analysis.links.mana import _counts
 from mtg_utils._analysis.links.supplies import entering_counters
@@ -229,12 +230,19 @@ class CreatureBody:
     attack_units: tuple[int, ...] = ()
     #: The evasions of its own body (``reads.own_evasions``).
     evasions: tuple[OwnEvasion, ...] = ()
+    #: (unit, the graveyard's key, the number it asks) of an evasion under a count of
+    #: a graveyard's cards; the key is ``""`` where no file holds that kind.
+    evasion_levels: tuple[tuple[int, str, int], ...] = ()
     #: The front face's units of a card that doesn't untap during its untap step
     #: (``reads.own_untap_units``).
     untap_units: tuple[int, ...] = ()
     #: The units of one that untaps during each other player's untap step
     #: (``reads.untaps_each_step``).
     each_step_units: tuple[int, ...] = ()
+
+    #: The base power and toughness its own text sets on your turn alone ("During
+    #: your turn, this creature has base power and toughness 5/2", CR 613.4b).
+    own_turn: tuple[int, int] | None = None
 
     @property
     def size(self) -> int | None:
@@ -331,6 +339,7 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         )
     keywords = {normalised_keyword_name(k) for k in (*tree.card_keywords, *tier)}
     size = _own_size(card, tree)
+    own_turn, turn_units = _own_turn(tree)
     body = CreatureBody(
         creature=creature,
         vehicle=vehicle,
@@ -345,10 +354,12 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
         keywords=frozenset(keywords),
         attacks_with_defender=lets_itself_attack(tree),
         enters_tapped=enters_tapped_itself(tree),
-        read_units=(*size.units, *tier_units),
+        read_units=(*size.units, *tier_units, *turn_units),
+        own_turn=own_turn,
         tapped_units=_tapped_units(tree),
         attack_units=lone_attack_grants(tree),
         evasions=own_evasions(tree),
+        evasion_levels=_evasion_levels(tree),
         untap_units=own_untap_units(tree),
         each_step_units=untaps_each_step(tree),
     )
@@ -378,6 +389,54 @@ def body_of(card: dict, tree: ConceptTree | None) -> CreatureBody:
             unless=_lifted_by(tree) if drawbacks == (CANT_ATTACK,) else None,
         )
     return body
+
+
+def _evasion_levels(tree: ConceptTree) -> tuple[tuple[int, str, int], ...]:
+    """The own evasions under "as long as there are N or more ... cards in your
+    graveyard" (descend, threshold): read by the counted level."""
+    out = []
+    for evasion in own_evasions(tree):
+        if evasion.unit < 0:
+            continue
+        condition = getattr(tree.units[evasion.unit].node, "condition", None)
+        if (
+            tag_of(condition) != "QuantityComparison"
+            or getattr(condition, "comparator", None) != "GE"
+        ):
+            continue
+        qty = getattr(getattr(condition, "lhs", None), "qty", None)
+        zone = getattr(qty, "zone", None)
+        if tag_of(qty) != "GraveyardSize" and zone != "Graveyard":
+            continue
+        least = getattr(getattr(condition, "rhs", None), "value", None)
+        if isinstance(least, int):
+            out.append((evasion.unit, buried_kind(qty), least))
+    return tuple(out)
+
+
+def _own_turn(tree: ConceptTree) -> tuple[tuple[int, int] | None, tuple[int, ...]]:
+    """The size a static of the card's own sets on it during your turn and nothing
+    else but its types, and the unit that says so."""
+    for index, unit in enumerate(tree.units):
+        node = unit.node
+        if (
+            unit.origin != "static"
+            or tag_of(getattr(node, "affected", None)) != "SelfRef"
+            or tag_of(getattr(node, "condition", None)) != "DuringYourTurn"
+        ):
+            continue
+        sides = {
+            str(tag_of(mod)): getattr(mod, "value", None)
+            for mod in list_field(node, "modifications")
+        }
+        power, toughness = sides.pop("SetPower", None), sides.pop("SetToughness", None)
+        if (
+            isinstance(power, int)
+            and isinstance(toughness, int)
+            and all("Subtype" in other for other in sides)
+        ):
+            return (power, toughness), (index,)
+    return None, ()
 
 
 def _tapped_units(tree: ConceptTree) -> tuple[int, ...]:

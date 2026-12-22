@@ -10,7 +10,7 @@ the token count does not read yet back to none). Facts, never a verdict.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, cast
 
@@ -50,6 +50,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_named_zones,
     filter_predicates,
     has_fixed_count,
+    iter_typed_nodes,
     list_field,
     replacement_event_tag,
     tag_of,
@@ -545,6 +546,12 @@ def links_of(
 #: 2/2 creature (manifest CR 701.40a, manifest dread CR 701.62a: one of the top two
 #: cards, cloak CR 701.58a: with ward {2}).
 EARTHBEND = "earthbend"
+#: A noncreature permanent of yours an effect, or an Aura of yours on it, makes a
+#: creature of a printed size (CR 613.1d, 613.4b).
+ANIMATED = "a permanent of yours made a creature"
+#: How long it is one (:attr:`MadeBodyLink.lasts`).
+FOR_A_TURN = "for a turn"
+FOR_A_ROUND = "for a round"
 FACE_DOWN = "face down"
 #: Three more that no token count reads (batch B3): an AMASS's Army (CR 701.47a: "If
 #: you don't control an Army creature, create a 0/0 black [subtype] Army creature
@@ -664,6 +671,18 @@ class MadeBodyLink:
     #: The body's flying class (:data:`FLIES`, else :data:`NEITHER`): a token's
     #: printed keywords.
     fly: str = NEITHER
+    #: How long an animated body is a creature: :data:`FOR_A_TURN` (until end of
+    #: turn), :data:`FOR_A_ROUND` (until your next turn), ``""`` for good, or for as
+    #: long as something holds.
+    lasts: str = ""
+    #: What an animated body asks you to hold to be made: ``"Artifact"`` where its
+    #: target or bearer is an artifact of yours and no text of the card makes one.
+    asks: str = ""
+    #: An animation a land of yours entering sets off only with this many lands or
+    #: more (0 for none).
+    lands_gate: int = 0
+    #: The effects of its unit that are this body's own (``answers``' names).
+    body_effects: tuple[str, ...] = ()
     #: When and how often it is used: the use facts every family's links carry, in the
     #: boost family's record (``boosts._with_use_facts``, one shared walk), read by
     #: ``life_impact.uses`` by name.
@@ -697,6 +716,7 @@ def made_body_links(
     out: list[MadeBodyLink] = []
     for index, unit in enumerate(tree.units):
         out += _counted_bodies(tree, index, unit, back_face=back_face)
+        out += _animated_bodies(tree, index, unit, back_face=back_face)
         bend = earthbend_effects(unit)
         found = [
             node
@@ -832,6 +852,14 @@ def _use(
     return replace(used, back_face=back_face)
 
 
+def unit_use(
+    tree: ConceptTree, index: int, unit: AbilityUnit, node: TypedMirrorNode
+) -> boosts.BoostLink:
+    """The use facts of the instruction ``node`` of a front face's unit, for a body's
+    own reading (``animated``'s Vehicle woken another way)."""
+    return _use(tree, index, unit, _record_facts(tree, unit, node), back_face=False)
+
+
 def _own_power(node: object) -> bool:
     """Whether an amass's or incubate's count is the power of the card itself."""
     qty = getattr(getattr(node, "count", None), "qty", None)
@@ -856,6 +884,178 @@ def _counted_by(put: object) -> tuple[str, int]:
     ``boosts._count_key``, ``""`` where nothing names it."""
     key, times = boosts._count_key(getattr(put, "count", None))  # noqa: SLF001
     return (key, times) if key else ("", 1)
+
+
+def _set_size(mods: Sequence[object]) -> int | None:
+    """The power plus toughness a static sets on what it makes a creature, ``None``
+    where it makes none or sets no fixed one."""
+    if not any(
+        tag_of(mod) == "AddType" and getattr(mod, "core_type", None) == "Creature"
+        for mod in mods
+    ):
+        return None
+    sides = {tag_of(mod): getattr(mod, "value", None) for mod in mods}
+    power, toughness = sides.get("SetPower"), sides.get("SetToughness")
+    if not isinstance(power, int) or not isinstance(toughness, int):
+        return None
+    return power + toughness
+
+
+def _lasts(duration: object) -> str:
+    """How long an effect of that ``duration`` lasts (:attr:`MadeBodyLink.lasts`)."""
+    if duration == "UntilEndOfTurn":
+        return FOR_A_TURN
+    held = str(getattr(duration, "key", None) or tag_of(duration) or duration)
+    return "" if held in ("Permanent", "ForAsLongAs") else FOR_A_ROUND
+
+
+def _yours_and_no_creature(target: object) -> bool:
+    """Whether an animated permanent is another one, yours, and no creature yet: a
+    noncreature artifact, an artifact token, a land."""
+    kinds = list_field(target, "type_filters")
+    return (
+        tag_of(target) == "Typed"
+        and getattr(target, "controller", None) == "You"
+        and bool(kinds)
+        and "Creature" not in kinds
+    )
+
+
+def _makes_artifacts(tree: ConceptTree) -> bool:
+    """Whether a text of the card creates an artifact token of its own."""
+    return any(
+        tag_of(node) == "Investigate"
+        or (tag_of(node) == "Token" and "Artifact" in list_field(node, "types"))
+        for unit in tree.units
+        for _cnode, node in instructions(unit.effects)
+    )
+
+
+def _until_the_next_end_step(unit: AbilityUnit) -> bool:
+    """Whether the unit has what it made sacrificed by a delayed trigger."""
+    return any(
+        tag_of(node) == "CreateDelayedTrigger"
+        and any(tag_of(inner) == "Sacrifice" for inner in iter_typed_nodes(node))
+        for node in iter_typed_nodes(unit.node)
+    )
+
+
+def _lands_gate(unit: AbilityUnit) -> int:
+    """The lands a trigger on a land entering asks you to control, 0 for none."""
+    condition = getattr(unit.node, "condition", None)
+    if (
+        tag_of(condition) != "QuantityComparison"
+        or getattr(condition, "comparator", None) != "GE"
+    ):
+        return 0
+    qty = getattr(getattr(condition, "lhs", None), "qty", None)
+    counted = getattr(qty, "filter", None)
+    if (
+        tag_of(qty) != "ObjectCount"
+        or list_field(counted, "type_filters") != ["Land"]
+        or getattr(counted, "controller", None) != "You"
+    ):
+        return 0
+    return int(getattr(getattr(condition, "rhs", None), "value", 0))
+
+
+def _lands_fly(tree: ConceptTree) -> bool:
+    """Whether a static of the card's own gives your land creatures flying."""
+    return any(
+        unit.origin == "static"
+        and set(list_field(getattr(unit.node, "affected", None), "type_filters"))
+        == {"Creature", "Land"}
+        and any(
+            tag_of(mod) == "AddKeyword"
+            and str(getattr(mod, "keyword", "")).lower() == "flying"
+            for mod in list_field(unit.node, "modifications")
+        )
+        for unit in tree.units
+    )
+
+
+def _animated_bodies(
+    tree: ConceptTree, index: int, unit: AbilityUnit, *, back_face: bool
+) -> list[MadeBodyLink]:
+    """The permanents of yours the unit makes creatures of a printed size
+    (:data:`ANIMATED`): a land, an artifact, by an effect ("target land you control
+    becomes a 3/3"), or the artifact an Aura of yours is on while it stays there."""
+    found: list[tuple[TypedMirrorNode, object, str, object]] = []
+    if unit.origin == "static":
+        on = getattr(unit.node, "affected", None)
+        if (
+            any(tag_of(p) == "EnchantedBy" for p in list_field(on, "properties"))
+            and "Creature" not in list_field(on, "type_filters")
+            and getattr(unit.node, "condition", None) is None
+        ):
+            found.append((unit.node, unit.node, "", on))
+    else:
+        for _cnode, node in instructions(unit.effects):
+            if tag_of(node) == "GenericEffect" and _yours_and_no_creature(
+                getattr(node, "target", None)
+            ):
+                lasts = _lasts(getattr(node, "duration", None))
+                if _until_the_next_end_step(unit):
+                    lasts = FOR_A_TURN
+                found += [
+                    (node, static, lasts, getattr(node, "target", None))
+                    for static in list_field(node, "static_abilities")
+                ]
+    out: list[MadeBodyLink] = []
+    for node, static, lasts, target in found:
+        mods = list_field(static, "modifications")
+        size = _set_size(mods)
+        if size is None:
+            continue
+        event = event_facts(tree, unit)
+        facts = _record_facts(tree, unit, node)
+        words = {
+            str(getattr(mod, "keyword", "")).lower()
+            for mod in mods
+            if tag_of(mod) == "AddKeyword"
+        }
+        # an Aura's bearer is a creature from the Aura's own cast
+        attached = unit.origin == "static"
+        kinds = list_field(target, "type_filters")
+        own = event.get("own_moment", False)
+        enters = not attached and unit_delivery(unit, tree) == "triggered:enters"
+        fly = next((f for f in FLIES if f in words), NEITHER)
+        if fly == NEITHER and "Land" in kinds and _lands_fly(tree):
+            fly = FLIES[0]
+        gate = _lands_gate(unit) if enters and not own else 0
+        out.append(
+            MadeBodyLink(
+                card=tree.name,
+                unit=f"{tree.name}|{index}",
+                option=option_of(tree, unit, node=node),
+                kind=ANIMATED,
+                count=1,
+                counters=0,
+                base=size,
+                delivery="spell" if attached else unit_delivery(unit, tree),
+                own_moment=bool(event.get("own_moment", False)),
+                graveyard=bool(event.get("graveyard", False)),
+                own_death=bool(event.get("own_death", False)),
+                back_face=back_face,
+                delayed=not attached and effect_is_delayed(unit.node, node),
+                fly=fly,
+                asks="Artifact"
+                if "Artifact" in kinds and not _makes_artifacts(tree)
+                else "",
+                lands_gate=gate,
+                # the gate's lands are counted by the uses, never charged twice
+                conditional=bool(facts["conditional"]) and not gate,
+                cast_elsewhere=bool(facts["cast_elsewhere"]),
+                opponent_decides=bool(facts["opponent_decides"]),
+                branch=tuple(facts["branch"]),
+                lasts=lasts,
+                body_effects=()
+                if attached
+                else tuple(f"GenericEffect/{tag_of(mod)}" for mod in mods),
+                use=_use(tree, index, unit, facts, back_face=back_face),
+            )
+        )
+    return out
 
 
 def _counted_bodies(
