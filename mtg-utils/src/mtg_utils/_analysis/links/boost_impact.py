@@ -222,7 +222,7 @@ _ITSELF = "itself"
 _AS_IT_COMES = frozenset({"spell", "triggered:enters"})
 #: Conditions a static cannot meet on the turn its card comes: a Class's next level, its
 #: own counters (a Spacecraft's station, growth counters). LOW where the mana pays both.
-_NOT_AS_IT_COMES = frozenset({"ClassLevelGE", "HasCounters"})
+NOT_AS_IT_COMES = frozenset({"ClassLevelGE", "HasCounters"})
 #: The steps of your own turn before attackers are declared (CR 503.1a, 505.1, 506.1).
 _BEFORE_ATTACKERS = PASSED_STEPS | {"BeginCombat"}
 #: A trigger's gate for an attack it names the target of: who attacks is not read.
@@ -3489,7 +3489,7 @@ def link_boosted(
         profile, once = _profile(link, card, board, noted, when)
         came = (
             0.0
-            if link.back_face or link.condition in _NOT_AS_IT_COMES
+            if link.back_face or link.condition in NOT_AS_IT_COMES
             else _own_turns_attack(
                 link,
                 card,

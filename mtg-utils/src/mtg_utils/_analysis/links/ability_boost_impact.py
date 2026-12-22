@@ -138,7 +138,10 @@ STATED = "stated"
 # ── the inputs a sized part names ──────────────────────────────────────────────────
 USE_RATE = "the ability's use-turns per round out, by row, mana band and speed (M-T2)"
 K_SHARES = "the share of use-turns with k uses (M-T2)"
-ARRIVAL_RATE = "uses on the arrival turn per arrival, by row (M-T2)"
+ARRIVAL_RATE = "uses on the arrival turn per arrival, by row and class (M-T2)"
+PRICE_WORD = "a price on its trigger: how often it is paid is not counted"
+PRICE_PAID = "paid as often as a discard was: one card's count, an upper end (thin)"
+PRICE_SHARE = "the share of firings on which a trigger's price is paid"
 HALF_ROUND = "a one-turn use read as half a round of the lasting reading (G223.1)"
 TURNS_OUT = "the card's turns out and arrival (the board's own)"
 USE_PRICE = "a use's mana at the seam's forced share (decision 24)"
@@ -214,6 +217,7 @@ WORDS: tuple[str, ...] = (
     BACK_FACE,
     KEYWORD_CHOICE,
     OFF_BATTLEFIELD_EVENT,
+    PRICE_WORD,
 )
 
 # ── the marks: what a sized part states or leaves out ───────────────────────────────
@@ -222,7 +226,13 @@ K_POOLED = "its k shares from its row pooled (under the 200 use-turn floor)"
 LOWER_BOUND = "its rate a lower bound: fewer fires logged than attacks (M-T2 KA6)"
 SORCERY = "sorcery speed: no use on an opponent's turn (CR 602.5d)"
 CONDITIONAL_PART = "a conditional part of its ability: unread"
-ARRIVAL_POOLED = "its arrival-turn uses at its row's rate, over bands and speeds"
+ARRIVAL_POOLED = (
+    "its arrival-turn uses at its row's and class's rate, over bands and speeds"
+)
+#: The class ``idle``: a use as the card comes that no combat can use.
+ARRIVAL_IDLE = (
+    "its uses as it comes pump a body that cannot attack yet: their mana alone"
+)
 SPENDS = "its uses' mana that had a use beside, never added"
 ARRIVAL_OTHERS = "its arrival turn read on your other creatures (CR 302.6)"
 EACH_STEP = "an every-player step read on your own turns only (reads low)"
@@ -243,6 +253,18 @@ _OFF_BATTLEFIELD: frozenset[str] = frozenset({"triggered:becomesplotted"})
 _CHOICE = "ChooseOneOf"
 _EACH = "each"
 _STAYS_CREATURE = "creature"
+#: The classes of the uses on the turn a card comes (:func:`arrival_class_of`).
+WAITS = "waits"
+IDLE = "idle"
+ABLE = "able"
+#: An arrival cell's ``reads``: its own, or the pool of its kind.
+_OWN_CELL = "own"
+_ATTACK_POOL = "attack"
+_NARROWED_POOL = "attack_narrowed"
+#: What a predicate on an attacker names when it asks a state of it.
+_ATTACKED_STATES = ("Attach", "Equipped", "Enchanted")
+#: The price that keeps its own reading (``energy``).
+_ENERGY_PRICE = "energy"
 _TURN = "turn"
 #: The steps after the combat phase (CR 500.1): an "until end of turn" boost begun
 #: there meets no combat.
@@ -462,6 +484,50 @@ def _sick(card: dict, unit: BoostLink) -> bool:
     )
 
 
+def arrival_class_of(
+    link: BoostLink, card: dict, unit: BoostLink, live: tuple[BoostLink, ...]
+) -> str:
+    """The class of a unit's uses on the turn its card comes: ``waits`` (its own
+    attack or {T}, no haste: CR 302.6), ``idle`` (a pump of its own body alone, on a
+    body that cannot attack yet: a creature without haste, or no creature as it
+    comes), ``able`` (all others). An ability its card does not have as it comes (a
+    Class's level, CR 717.2a; a counter's) waits too. A step's trigger is read by
+    rule."""
+    if link.sick or link.condition in bi.NOT_AS_IT_COMES:
+        return WAITS
+    own = all(lk.who == _SELF for lk in live)
+    cannot = _sick(card, unit) or stays_as(card) != _STAYS_CREATURE
+    return IDLE if own and cannot else ABLE
+
+
+def attacker_narrowed(link: BoostLink) -> bool:
+    """Whether the attack a trigger waits for, or its pick, is of an attacker in a
+    state: enchanted or equipped (an attached bearer is one)."""
+    states = (*link.watch_narrowed, *link.narrowed)
+    return link.who == _BEARER or any(
+        word in state for state in states for word in _ATTACKED_STATES
+    )
+
+
+def _arrival_cell(
+    link: BoostLink, card: dict, unit: BoostLink, live: tuple[BoostLink, ...], row: str
+) -> tuple[Mapping[str, Any], bool, str] | None:
+    """(the arrival cell read, whether it is marked thin, the class) of the unit's
+    ``row``; ``None`` where nothing is read. A thin cell reads its kind's pool
+    (``reads``), an attack's narrowed by a state apart from a plain one."""
+    data = ability_boost_rates()
+    cls = arrival_class_of(link, card, unit, live)
+    entry = data["arrival"][row].get(cls)
+    if entry is None:
+        return None
+    reads = entry["reads"]
+    if reads == _OWN_CELL:
+        return entry, entry["thin"], cls
+    if reads == _ATTACK_POOL and attacker_narrowed(link):
+        reads = _NARROWED_POOL
+    return data["arrival_pools"][reads][cls], True, cls
+
+
 def _own_attack(link: BoostLink, card: dict) -> BoostLink:
     """The half of ``link`` that is the card's own attack, read as an attack trigger:
     it waits out summoning sickness (CR 302.6) unless the card prints haste."""
@@ -655,6 +721,31 @@ def _reach_word(unit: BoostLink, card: dict, *, alone: bool = False) -> str:
     return ""
 
 
+def price_word(link: BoostLink) -> str:
+    """:data:`PRICE_WORD` where the trigger's price has no counted share; energy keeps
+    its own reading. The counted share is an attack trigger's (:data:`_ATTACKS`): no
+    other event's price reads it."""
+    counted = ability_boost_rates()["price_paid"] if link.delivery == _ATTACKS else ()
+    return "" if link.price in ("", _ENERGY_PRICE, *counted) else PRICE_WORD
+
+
+def _paid_share(part: bi.Part, price: str) -> bi.Part:
+    """``part`` times the share of firings on which the trigger's price is paid: its
+    worth, its uses and their mana by the one share (one use, one payment)."""
+    row = ability_boost_rates()["price_paid"].get(price)
+    if row is None:
+        return part
+    share = float(row["share"])
+    return replace(
+        part,
+        value=part.value * share,
+        uses=part.uses * share,
+        asked=part.asked * share,
+        inputs=(*part.inputs, (PRICE_SHARE, STATED), (THIN_CELL, STATED)),
+        marks=(*part.marks, PRICE_PAID),
+    )
+
+
 def _one_count(link: BoostLink, card: dict) -> BoostLink | None:
     """The unit's counted link where every counted change of the unit is by the one
     count a file or the board carries (``boost_impact``): what its levels are read
@@ -678,7 +769,7 @@ def ability_word(
     if lifted:
         link = _lift(link)
     held = _held(card, link, lifted=lifted, alone=alone, level=level)
-    word = _out_word(link, card, held, alone=alone)
+    word = _out_word(link, card, held, alone=alone) or price_word(link)
     if word:
         return word
     live = tuple(lk for lk in held if not lk.conditional)
@@ -891,11 +982,11 @@ def _kbar(shares: tuple[tuple[float, float], ...]) -> float:
 
 
 def _arrival_shares(
-    row: str, side: Mapping[str, Any]
+    cell: Mapping[str, Any], side: Mapping[str, Any]
 ) -> tuple[tuple[float, float], ...]:
     """The arrival-turn uses' ``k`` shares, the 4+ share at the cell's own 4+ mean
     on your turn (stated; none: that share unread)."""
-    k = ability_boost_rates()["arrival"][row]["k"]
+    k = cell["k"]
     return _shares({"k": k, "mean_k_4plus": side["mean_k_4plus"]})
 
 
@@ -1031,6 +1122,7 @@ def link_ability_boost(
         if rule
         else _rated(link, card, board, unit, live, thin=word == THIN, when=when)
     )
+    part = _paid_share(part, link.price)
     if not part.value:
         body = card_body(card)
         word = (
@@ -1122,8 +1214,12 @@ def _rated(
     s_opp = 0.0 if link.sorcery_speed else float(cell[_OPP]["rate"])
     own, opp = _shares(cell[_OWN]), _shares(cell[_OPP])
     row = key.split("|")[0]
-    s_arr = float(data["arrival"][row]["per_arrival"])
-    arr = _arrival_shares(row, cell[_OWN])
+    came_as = _arrival_cell(link, card, unit, live, row)
+    s_arr, arr, arr_thin, cls = 0.0, _ONCE, False, WAITS
+    if came_as:
+        found, arr_thin, cls = came_as
+        s_arr = float(found["per_arrival"])
+        arr = _arrival_shares(found, cell[_OWN])
     if unit.once_a_turn or (unit.base_set and unit.who == _SELF):
         # "Activate only once each turn": a use-turn holds one use, never k stacked
         own = opp = arr = _ONCE
@@ -1131,11 +1227,10 @@ def _rated(
     c = min(1.0, 1 / denom) if denom else 1.0
     mv, stays = printed_value(card), stays_as(card)
     out = bi.weighed(turn_weights(mv, board, stays), when)
-    # a use that waits out summoning sickness (its own attack, its own {T}) has none
-    # on the turn it arrives (CR 302.6). The other uses read the row's arrival rate,
-    # which POOLS cards that cannot attack or tap the turn they come with cards that
-    # can: LOW for exalted, "whenever you attack" and haste
-    came = () if link.sick else arrival_rows(card, board)
+    # a use that waits out summoning sickness has none on the turn it arrives (CR
+    # 302.6): no cell reads it. An idle one's uses are worth nothing, their mana
+    # counted
+    came = arrival_rows(card, board) if came_as else ()
     arrived = bi.weighed(came, when)
     value = sum(
         w
@@ -1145,10 +1240,12 @@ def _rated(
             + (f[_OPP] * s_opp * _turn_worth(unit, card, board, u, opp) if s_opp else 0)
         )
         for u, w in out
-    ) + sum(
-        a * s_arr * _on_arrival(unit, card, board, t, arr, sick=_sick(card, unit))
-        for t, a in arrived
     )
+    if cls == ABLE:
+        value += sum(
+            a * s_arr * _on_arrival(unit, card, board, t, arr, sick=_sick(card, unit))
+            for t, a in arrived
+        )
     used = sum(w * (s_own * _kbar(own) + s_opp * _kbar(opp)) for _u, w in out) + sum(
         a * s_arr * _kbar(arr) for _t, a in arrived
     )
@@ -1168,6 +1265,8 @@ def _rated(
             )
         )
     marks = _marks(unit, link, card, key, live)
+    if cls == IDLE:
+        marks += (ARRIVAL_IDLE,)
     return bi.Part(
         ABILITY,
         link.unit,
@@ -1175,7 +1274,7 @@ def _rated(
         value=value,
         status=STATED,
         inputs=_inputs(unit, board, out, asked=bool(asked))
-        + (((THIN_CELL, STATED),) if thin else ()),
+        + (((THIN_CELL, STATED),) if thin or arr_thin else ()),
         marks=marks,
         asked=asked,
         uses=used,

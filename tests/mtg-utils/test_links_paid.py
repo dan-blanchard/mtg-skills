@@ -57,11 +57,11 @@ def test_a_price_of_n_creatures_is_n_creatures(name, creatures, want):
     assert got == pytest.approx(creatures * uses, rel=0.01)
 
 
-def test_a_card_given_up_for_a_boost_is_paid_on_the_boosts_turns():
-    # Furyblade Vampire: 2.77 combats out, 0.95 with a card to discard, 0.7 taken
-    for board, want in ((LIMITED, 1.842), (BRAWL, 1.720)):
-        got = _figures("Furyblade Vampire", board, GIVEN_UP)
-        assert sum(f.value for f in got.values()) == pytest.approx(want, rel=0.01)
+def test_a_price_nobody_counted_gives_up_nothing():
+    # Furyblade Vampire's step ("you may discard a card. If you do") is no attack
+    # trigger: the share counted on one attack trigger (Inti) is not its own
+    for board in (LIMITED, BRAWL):
+        assert not _figures("Furyblade Vampire", board, GIVEN_UP)
 
 
 def test_the_card_itself_leaves_once_whichever_way():
@@ -134,3 +134,18 @@ def paid_links(card):
     from mtg_utils._analysis.links.impact import counted_links
 
     return [lk for lk in counted_links(card, share="you") if paid.is_payment(lk)]
+
+
+@pytest.mark.parametrize("name", ["Swashbuckler Extraordinaire", "Provisions Merchant"])
+def test_a_price_nobody_counted_takes_nothing_of_yours(name):
+    # "whenever this attacks, you may sacrifice a Treasure / a Food. If you do, ...":
+    # what it buys reads nothing, so what it gives up is not paid on every attack
+    for board in (LIMITED, BRAWL):
+        read = vr.card_readout(test_card(name), board)
+        assert not read.errors
+        assert not [
+            f.value
+            for fr in read.families
+            for f in fr.figures
+            if f.part.startswith(paid.PAID) and f.value
+        ]

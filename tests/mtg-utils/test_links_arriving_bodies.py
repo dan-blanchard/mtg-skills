@@ -22,7 +22,7 @@ POINTS = "yours, the arrivals' presence"
 MANA = "a return's mana"
 HAND_CARDS = "cards put from your hand"
 FILE = Path(ar.__file__).parents[2] / "data" / "returns.json"
-FILE_SHA256 = "98e5805c6bce33eb496b6f48187ad120c4e917c92f59f6e52d6b658fa84ca11b"
+FILE_SHA256 = "447a39099121022a8b9d59b2fb10f760dacfe4f899a463b959f3395447d76cef"
 
 EXAMPLES = {
     "tunnel": testkit.test_card("Tunnel Rats"),
@@ -291,3 +291,56 @@ def test_the_file_is_pinned_and_its_ratios_come_from_their_own_cells():
     ):
         cell = returns_input()["kinds"][kind]["cards"][name]
         assert cell["ratio"] == pytest.approx(cell["counted"] / cell["model"], rel=0.01)
+
+
+# ── a return that asks a price (trigger-rates-2, G547) ─────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "priced"),
+    [
+        ("Forsaken Miner", True),
+        ("Persistent Marshstalker", True),
+        ("Bloodghast", False),
+    ],
+)
+def test_a_priced_return_trigger_reads_its_own_row(name, priced):
+    """ "You may pay ... If you do, return this card" reads the file's
+    ``trigger_paid`` share; a free one reads the ``trigger`` row, the free cards'
+    ratio held at 1."""
+    card = testkit.test_card(name)
+    link = next(
+        lk for lk in ar.card_enter_links(card) if arb.way(lk, card) == "trigger"
+    )
+    assert arb._share_row("trigger", link) == ("trigger_paid" if priced else "trigger")
+    marks = " ".join(arb.link_arrived(link, card, LIMITED).marks)
+    assert (arb.PRICED_RETURN in marks) is priced
+
+
+def test_the_free_return_row_is_the_free_cards_ratio_held_at_one():
+    row = returns_input()["kinds"]["trigger"]
+    assert row["free_cards"] == ["Sneaky Snacker", "Bloodghast"]
+    assert row["share"] == 1.0
+    # the number read before the split, kept as information
+    assert row["share_all_cards"] == 0.7867
+
+
+def test_the_priced_return_row_is_an_upper_end_under_the_activated_one():
+    """The five priced cards' own ids, logged paid or not (G578): their plain mean,
+    under an activated return's share, with a trigger's wait."""
+    kinds = returns_input()["kinds"]
+    row = kinds["trigger_paid"]
+    ratios = [c["ratio"] for c in row["cards"].values()]
+    assert row["share"] == pytest.approx(sum(ratios) / len(ratios), abs=1e-4)
+    assert row["share"] < kinds["paid"]["share"]
+    assert row["wait"] == kinds["trigger"]["wait"]
+
+
+def test_persistent_marshstalkers_priced_return_in_events():
+    """By hand: what it read on the free and priced cards' one row (.251 / .197, share
+    .7867), times .6357 over .7867: 0.203 / 0.159 returns per seen copy."""
+    card = testkit.test_card("Persistent Marshstalker")
+    link = next(
+        lk for lk in ar.card_enter_links(card) if arb.way(lk, card) == "trigger"
+    )
+    for board, want in ((LIMITED, 0.203), (BRAWL, 0.159)):
+        got = arb.link_arrived(link, card, board).events.yours_creature
+        assert got == pytest.approx(want, rel=0.01)

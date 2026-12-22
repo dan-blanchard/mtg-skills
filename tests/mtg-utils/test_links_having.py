@@ -227,7 +227,7 @@ def _pick(name):
 
 @pytest.mark.parametrize(
     ("name", "want"),
-    [("Heart Wolf", 0.00757), ("Enslaved Dwarf", 0.1359)],  # own-turns and own-kinds
+    [("Heart Wolf", 0.00757), ("Enslaved Dwarf", 0.14529)],  # trigger-rates-2
 )
 def test_a_pick_of_a_kind(name, want):
     """ "Target Dwarf creature", "target black creature": the chance there is one,

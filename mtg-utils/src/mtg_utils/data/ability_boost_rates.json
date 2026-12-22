@@ -1,7 +1,38 @@
 {
  "arrival": {
   "A.cost": {
+   "able": {
+    "arrivals": 84228,
+    "card_sets": 5,
+    "k": {
+     "1": 0.6968691127657666,
+     "2": 0.23176639454561765,
+     "3": 0.05714542029245537,
+     "4+": 0.014219072396160402
+    },
+    "per_arrival": 0.2646863275870257,
+    "reads": "own",
+    "thin": false,
+    "top_share": 0.3496818160231752,
+    "use_turns": 22294
+   },
    "arrivals": 154009,
+   "idle": {
+    "arrivals": 69781,
+    "card_sets": 5,
+    "k": {
+     "1": 0.9151398264223722,
+     "2": 0.06750241080038573,
+     "3": 0.013500482160077145,
+     "4+": 0.003857280617164899
+    },
+    "per_arrival": 0.014860778722001691,
+    "reads": "own",
+    "thin": false,
+    "top_share": 0.3725799286338688,
+    "use_turns": 1037
+   },
+   "info": {},
    "k": {
     "1": 0.7065706570657065,
     "2": 0.22446530367322445,
@@ -12,7 +43,38 @@
    "use_turns": 23331
   },
   "A1": {
+   "able": {
+    "arrivals": 63608,
+    "card_sets": 4,
+    "k": {
+     "1": 0.8642302594205643,
+     "2": 0.11569778451050937,
+     "3": 0.017042226850975194,
+     "4+": 0.0030297292179511455
+    },
+    "per_arrival": 0.08302414790592379,
+    "reads": "activated",
+    "thin": true,
+    "top_share": 0.3391868947302226,
+    "use_turns": 5281
+   },
    "arrivals": 693043,
+   "idle": {
+    "arrivals": 629435,
+    "card_sets": 24,
+    "k": {
+     "1": 0.7999150382327952,
+     "2": 0.14103653355989804,
+     "3": 0.044604927782497875,
+     "4+": 0.014443500424808835
+    },
+    "per_arrival": 0.003739861939676059,
+    "reads": "own",
+    "thin": false,
+    "top_share": 0.12833731838871368,
+    "use_turns": 2354
+   },
+   "info": {},
    "k": {
     "1": 0.8444007858546169,
     "2": 0.1235101506221349,
@@ -23,7 +85,38 @@
    "use_turns": 7635
   },
   "A2": {
+   "able": {
+    "arrivals": 87786,
+    "card_sets": 5,
+    "k": {
+     "1": 0.9686301060708644,
+     "2": 0.02798465357707064,
+     "3": 0.002708192281651997,
+     "4+": 0.0006770480704129993
+    },
+    "per_arrival": 0.050475018795707746,
+    "reads": "activated",
+    "thin": true,
+    "top_share": 0.6424600733602169,
+    "use_turns": 4431
+   },
    "arrivals": 383831,
+   "info": {
+    "waits": {
+     "arrivals": 296045,
+     "card_sets": 5,
+     "k": {
+      "1": 0.9787234042553191,
+      "2": 0.02127659574468085,
+      "3": 0.0,
+      "4+": 0.0
+     },
+     "per_arrival": 0.0009525578881588948,
+     "thin": true,
+     "top_share": 0.40854599807461706,
+     "use_turns": 282
+    }
+   },
    "k": {
     "1": 0.9692340335242945,
     "2": 0.027583280288563546,
@@ -34,7 +127,23 @@
    "use_turns": 4713
   },
   "A3": {
+   "able": {
+    "arrivals": 396047,
+    "card_sets": 13,
+    "k": {
+     "1": 0.9583047121857398,
+     "2": 0.04011540046709713,
+     "3": 0.001442505838714109,
+     "4+": 0.00013738150844896276
+    },
+    "per_arrival": 0.036758263539428404,
+    "reads": "own",
+    "thin": false,
+    "top_share": 0.23223758796304478,
+    "use_turns": 14558
+   },
    "arrivals": 396047,
+   "info": {},
    "k": {
     "1": 0.9583047121857398,
     "2": 0.04011540046709713,
@@ -45,7 +154,53 @@
    "use_turns": 14558
   },
   "K.act": {
+   "able": {
+    "arrivals": 197180,
+    "card_sets": 11,
+    "k": {
+     "1": 0.9674422362255615,
+     "2": 0.029083858458555503,
+     "3": 0.002746808854419131,
+     "4+": 0.0007270964614638875
+    },
+    "per_arrival": 0.0627751293234608,
+    "reads": "own",
+    "thin": false,
+    "top_share": 0.25938736180139976,
+    "use_turns": 12378
+   },
    "arrivals": 617949,
+   "idle": {
+    "arrivals": 411603,
+    "card_sets": 14,
+    "k": {
+     "1": 0.9864864864864865,
+     "2": 0.013513513513513514,
+     "3": 0.0,
+     "4+": 0.0
+    },
+    "per_arrival": 0.0014382791184709537,
+    "reads": "own",
+    "thin": false,
+    "top_share": 0.17138116097307357,
+    "use_turns": 592
+   },
+   "info": {
+    "waits": {
+     "arrivals": 9166,
+     "card_sets": 1,
+     "k": {
+      "1": 0.8333333333333334,
+      "2": 0.16666666666666666,
+      "3": 0.0,
+      "4+": 0.0
+     },
+     "per_arrival": 0.0006545930613135501,
+     "thin": true,
+     "top_share": 1.0,
+     "use_turns": 6
+    }
+   },
    "k": {
     "1": 0.968249075215783,
     "2": 0.02843711467324291,
@@ -56,7 +211,52 @@
    "use_turns": 12976
   },
   "K.trig": {
+   "able": {
+    "arrivals": 91706,
+    "card_sets": 5,
+    "k": {
+     "1": 0.9942198789298965,
+     "2": 0.005702011325912908,
+     "3": 3.905487209529389e-05,
+     "4+": 3.905487209529389e-05
+    },
+    "per_arrival": 0.27920746734128626,
+    "reads": "attack",
+    "thin": true,
+    "top_share": 0.5029769044555427,
+    "use_turns": 25605
+   },
    "arrivals": 441101,
+   "info": {
+    "step": {
+     "arrivals": 41553,
+     "card_sets": 3,
+     "k": {
+      "1": 0.7584772023019035,
+      "2": 0.2396340563671241,
+      "3": 0.0016526486646008557,
+      "4+": 0.00023609266637155082
+     },
+     "per_arrival": 0.815464587394412,
+     "thin": true,
+     "top_share": 0.5279041224460328,
+     "use_turns": 33885
+    },
+    "waits": {
+     "arrivals": 307842,
+     "card_sets": 8,
+     "k": {
+      "1": 0.997792937399679,
+      "2": 0.0022070626003210273,
+      "3": 0.0,
+      "4+": 0.0
+     },
+     "per_arrival": 0.01619012350491486,
+     "thin": false,
+     "top_share": 0.2962071452238486,
+     "use_turns": 4984
+    }
+   },
    "k": {
     "1": 0.8705990011477495,
     "2": 0.1283773303967491,
@@ -67,7 +267,23 @@
    "use_turns": 64474
   },
   "L": {
+   "able": {
+    "arrivals": 15932,
+    "card_sets": 5,
+    "k": {
+     "1": 0.995576526098496,
+     "2": 0.0044234739015039815,
+     "3": 0.0,
+     "4+": 0.0
+    },
+    "per_arrival": 0.21284207883504896,
+    "reads": "own",
+    "thin": false,
+    "top_share": 0.37917398945518455,
+    "use_turns": 3391
+   },
    "arrivals": 15932,
+   "info": {},
    "k": {
     "1": 0.995576526098496,
     "2": 0.0044234739015039815,
@@ -78,7 +294,33 @@
    "use_turns": 3391
   },
   "T1": {
+   "able": {
+    "arrivals": 0,
+    "card_sets": 0,
+    "k": null,
+    "per_arrival": null,
+    "reads": "attack",
+    "thin": true,
+    "top_share": null,
+    "use_turns": 0
+   },
    "arrivals": 32325,
+   "info": {
+    "waits": {
+     "arrivals": 32325,
+     "card_sets": 3,
+     "k": {
+      "1": 1.0,
+      "2": 0.0,
+      "3": 0.0,
+      "4+": 0.0
+     },
+     "per_arrival": 0.004949729311678267,
+     "thin": true,
+     "top_share": 0.6901469450889405,
+     "use_turns": 160
+    }
+   },
    "k": {
     "1": 1.0,
     "2": 0.0,
@@ -89,7 +331,38 @@
    "use_turns": 160
   },
   "T2.group": {
+   "able": {
+    "arrivals": 27617,
+    "card_sets": 1,
+    "k": {
+     "1": 0.9934087727484834,
+     "2": 0.006416238917405506,
+     "3": 5.832944470368642e-05,
+     "4+": 0.00011665888940737284
+    },
+    "per_arrival": 0.6207770576094435,
+    "reads": "attack",
+    "thin": true,
+    "top_share": 1.0,
+    "use_turns": 17144
+   },
    "arrivals": 108220,
+   "info": {
+    "waits": {
+     "arrivals": 80603,
+     "card_sets": 6,
+     "k": {
+      "1": 0.9954682779456193,
+      "2": 0.004531722054380665,
+      "3": 0.0,
+      "4+": 0.0
+     },
+     "per_arrival": 0.008213093805441486,
+     "thin": false,
+     "top_share": 0.39453866481396477,
+     "use_turns": 662
+    }
+   },
    "k": {
     "1": 0.993485342019544,
     "2": 0.006346175446478715,
@@ -100,7 +373,38 @@
    "use_turns": 17806
   },
   "T2.one": {
+   "able": {
+    "arrivals": 143285,
+    "card_sets": 3,
+    "k": {
+     "1": 0.993065078993433,
+     "2": 0.006823427099709001,
+     "3": 6.689634411479413e-05,
+     "4+": 4.4597562743196084e-05
+    },
+    "per_arrival": 0.6259622430819695,
+    "reads": "attack",
+    "thin": true,
+    "top_share": 0.6819834595386817,
+    "use_turns": 89691
+   },
    "arrivals": 265723,
+   "info": {
+    "waits": {
+     "arrivals": 122438,
+     "card_sets": 3,
+     "k": {
+      "1": 0.9993794601303134,
+      "2": 0.0006205398696866273,
+      "3": 0.0,
+      "4+": 0.0
+     },
+     "per_arrival": 0.026323527009588527,
+     "thin": true,
+     "top_share": 0.4101912804848168,
+     "use_turns": 3223
+    }
+   },
    "k": {
     "1": 0.9932841121897669,
     "2": 0.006608261403017845,
@@ -111,7 +415,88 @@
    "use_turns": 92914
   }
  },
+ "arrival_pools": {
+  "activated": {
+   "able": {
+    "arrivals": 744621,
+    "card_sets": 33,
+    "k": {
+     "1": 0.9490831696136215,
+     "2": 0.04581423270028378,
+     "3": 0.0042839991268282035,
+     "4+": 0.0008185985592665357
+    },
+    "per_arrival": 0.04921698421075957,
+    "thin": false,
+    "top_share": 0.12352189906005874,
+    "use_turns": 36648
+   },
+   "idle": {
+    "arrivals": 1041038,
+    "card_sets": 38,
+    "k": {
+     "1": 0.8374066530889341,
+     "2": 0.11541072640868975,
+     "3": 0.035641547861507125,
+     "4+": 0.011541072640868975
+    },
+    "per_arrival": 0.0028298678818640625,
+    "thin": false,
+    "top_share": 0.07759563051492838,
+    "use_turns": 2946
+   }
+  },
+  "attack": {
+   "able": {
+    "arrivals": 170902,
+    "card_sets": 4,
+    "k": {
+     "1": 0.9931202321336641,
+     "2": 0.006758084897271493,
+     "3": 6.552159872700894e-05,
+     "4+": 5.6161370337436234e-05
+    },
+    "per_arrival": 0.6251243402651813,
+    "thin": true,
+    "top_share": 0.5717779780224924,
+    "use_turns": 106835
+   }
+  },
+  "attack_narrowed": {
+   "able": {
+    "arrivals": 29685,
+    "card_sets": 2,
+    "k": {
+     "1": 0.994809469553108,
+     "2": 0.004937333839726547,
+     "3": 0.000126598303582732,
+     "4+": 0.000126598303582732
+    },
+    "per_arrival": 0.26609398686205155,
+    "thin": true,
+    "top_share": 0.5845039582280613,
+    "use_turns": 7899
+   }
+  }
+ },
  "meta": {
+  "arrival_split": {
+   "classes": "able; idle (a pump of its own body on a body that cannot attack as it comes: its mana alone); waits and step under info, read by nothing",
+   "pools": "a thin able or idle cell of an activated row reads the activated rows of its class; a thin able cell of an attack row reads its kind of attack: a plain \"whenever you attack\" (no price, not the card's own attack) apart from an attacker narrowed by a state (enchanted, equipped), thin or not; A.cost and L pool with nothing",
+   "sources": [
+    {
+     "name": "classes",
+     "path": "~/mtg/tuner-work/cause-graph/impact/arrival-split/out/classes2.json",
+     "sha256": "eab372b28c513e0bc6f532217b67b249353a35c28aee3cef86fd5c0954a54a21"
+    },
+    {
+     "name": "price",
+     "path": "~/mtg/tuner-work/cause-graph/impact/arrival-split/out/b2.txt",
+     "sha256": "818e026845f873ec98194b42042f63b4d0e16ca54e83e18f5f020506b2dccafd"
+    }
+   ],
+   "written_by": "~/mtg/tuner-work/cause-graph/impact/arrival-split/inputs.py"
+  },
   "boards": {
    "brawl": "carried",
    "commander": "carried",
@@ -188,6 +573,18 @@
   "unit": "use-turns per round out; per arrival (the arrival rows)",
   "what": "one-turn boosts delivered by an ability: use-turns per ROUND out (the opponent's turn u that starts with the card out, and the own turn u+1), own and opponent's turns apart, with the share of use-turns by k uses; the arrival-turn uses per arrival",
   "written_by": "~/mtg/tuner-work/cause-graph/impact/boost-number-b5/plan/make_inputs.py"
+ },
+ "price_paid": {
+  "card": {
+   "cards": [
+    "Inti, Seneschal of the Sun"
+   ],
+   "firings": 19014,
+   "note": "firings with a discard that turn (LCI): an upper end, one card (G547); no other kind of price is counted",
+   "paid": 15525,
+   "share": 0.8165036289050174,
+   "thin": true
+  }
  },
  "read": {
   "half_round": {

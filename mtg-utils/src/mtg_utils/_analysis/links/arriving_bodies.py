@@ -9,6 +9,8 @@ of the games going on, times the share of such creatures still out, times its re
 * the card itself coming back (``paid``, ``cards``, ``trigger``) and dying to return
   (``dies``): one return a copy, at the counted share (``data/returns.json``), from the
   turns the card leaves play (CR 700.4; a new object, CR 400.7), its own printed body;
+  a ``trigger`` that asks a price reads the ``paid`` share and wait, a free one the
+  free cards' own ratio held at 1;
 * craft (CR 702.167a, ``craft``): the artifact is cast at its own class's share and
   wait, the return comes at the counted share from the next own turn the mana fits, its
   body is the back face's; the materials given up are not charged;
@@ -53,6 +55,8 @@ DIES = "dies"
 PAID = "paid"
 CARDS = "cards"
 TRIGGER = "trigger"
+#: The file's row for a return trigger that asks a price (no reading of its own).
+TRIGGER_PAID = "trigger_paid"
 CRAFT = "craft"
 GRANTED = "granted"
 ARRIVAL = "arrival"
@@ -85,6 +89,9 @@ GIVES_PERMANENT = "a cast from the graveyard also gives up a permanent, not take
 RETURN_DISCARDS = "the cards a cast from the graveyard discards"
 RETURN_LIFE = "the life a cast from the graveyard pays"
 REPEATS = "one return a copy: its repeats are not read (reads low)"
+PRICED_RETURN = (
+    "its return trigger asks a price: its share is logged paid or not (reads high)"
+)
 #: A blitzed body's word: its one turn, and what it leaves unread.
 ONE_TURN = "its body one turn's; the card it draws when it dies is unread (low)"
 #: The two figures a reading asks beside the body, never added to it.
@@ -145,6 +152,12 @@ def _cost(kind: str, link: EnterLink) -> int:
     return link.pays if kind == TRIGGER else link.mana_in
 
 
+def _share_row(kind: str, link: EnterLink | None) -> str:
+    """The file's kind that answers how often ``kind`` comes back: a return trigger
+    that asks a price has its own, an upper end (G578)."""
+    return TRIGGER_PAID if kind == TRIGGER and link and link.pays else kind
+
+
 def _starts(kind: str, card: dict, board: Board) -> list[tuple[int, float]]:
     """``(turn, share)``: the own turns from which a return can be asked, each with the
     share of seen copies (among the games that reach it): the turns the card leaves
@@ -189,7 +202,7 @@ def returns(
     anew each turn, a permanent of a kind as often as it was ever there."""
     asks = link.asks if link and link.route == CAST else None
     event = asks is not None and asks[0].startswith((having.GAINED, having.ENTERS))
-    row = returns_input()["kinds"][kind]
+    row = returns_input()["kinds"][_share_row(kind, link)]
     reaches, last = board.reaches, len(board.reaches) - 1
     starts = _starts(kind, card, board)
     out: dict[int, float] = {}
@@ -306,6 +319,7 @@ def link_arrived(
             return got
         events, points = own
         marks += [REPEATS] if kind == PAID else []
+        marks += [PRICED_RETURN] if _share_row(kind, link) != kind else []
         marks += [ONE_TURN] if link.one_turn else []
         marks += [MATERIALS] if kind == CRAFT else []
     else:
@@ -385,6 +399,7 @@ __all__ = [
     "FROM_HAND",
     "GIVES_PERMANENT",
     "MATERIALS",
+    "PRICED_RETURN",
     "REPEATS",
     "RETURN_MANA",
     "arrivals",

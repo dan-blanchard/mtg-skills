@@ -53,7 +53,7 @@ def _figures(name: str, board: im.Board) -> dict[str, families.Figure]:
 def test_the_data_file_is_the_scripts_byte_for_byte():
     raw = files("mtg_utils").joinpath("data/ability_boost_rates.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "413d905cc677d8f8004f0ba076298b6ca55b5701b4da89d8c73fb2a1801b8c4e"
+        "c2094f650d38fb65a99afa3bac266229fc137a6ce33c3280c5d1b583c28205e0"
     )
 
 
@@ -120,10 +120,10 @@ def test_a_one_turn_link_carries_its_units_facts(name, field, value):
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
-        ("Knight of Dusk's Shadow", LIMITED, 0.545709, 0.729701),  # own-turns
-        ("Knight of Dusk's Shadow", BRAWL, 0.501670, 0.695183),  # own-turns
-        ("Knight of Dusk's Shadow", COMMANDER, 0.465865, 0.608381),  # own-turns
-        ("Heir to Dragonfire", LIMITED, 0.361675, 0.318238),  # own-turns
+        ("Knight of Dusk's Shadow", LIMITED, 0.545709, 0.721379),  # trigger-rates-2
+        ("Knight of Dusk's Shadow", BRAWL, 0.501670, 0.687785),  # trigger-rates-2
+        ("Knight of Dusk's Shadow", COMMANDER, 0.465865, 0.601466),  # trigger-rates-2
+        ("Heir to Dragonfire", LIMITED, 0.361675, 0.314077),  # trigger-rates-2
     ],
 )
 def test_a_self_pump_stacks_its_uses_in_its_band(name, board, hand, mana):
@@ -141,11 +141,11 @@ def test_a_self_pump_stacks_its_uses_in_its_band(name, board, hand, mana):
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
-        ("Zookeeper Mechan", LIMITED, 0.380777, 1.382939),  # own-turns
+        ("Zookeeper Mechan", LIMITED, 0.397795, 1.519294),  # trigger-rates-2
         ("Purphoros, God of the Forge", LIMITED, 0.199781, 0.328613),  # own-turns
         ("Purphoros, God of the Forge", BRAWL, 0.164603, 0.305024),  # own-turns
         ("Purphoros, God of the Forge", COMMANDER, 0.187643, 0.304284),  # own-turns
-        ("Poison Dart Frog", LIMITED, 0.089451, 0.272607),  # own-turns
+        ("Poison Dart Frog", LIMITED, 0.089451, 0.252499),  # trigger-rates-2
         ("Psychic Frog", LIMITED, 0.148547, 0.0),  # own-turns
     ],
 )
@@ -246,7 +246,7 @@ def test_the_readout_adds_the_ability_part_to_the_counters_and_keeps_its_mana_ap
     assert _between(frog["yours"].value, 2.431028 + 0.148547)
     assert frog["abilities' mana"].value == 0.0
     mech = _figures("Zookeeper Mechan", LIMITED)
-    assert _between(mech["abilities' mana"].value, -1.382939)
+    assert _between(mech["abilities' mana"].value, -1.519294)
     assert mech["abilities' mana"].status == "stated"
     mana = next(f for f in families.FAMILIES if f.name == "mana")
     had = {
@@ -347,7 +347,7 @@ def test_an_ability_that_sets_base_power_is_an_animation():
     ("name", "hand", "mana"),
     [
         ("Blazing Rootwalla", 0.0, 0.0),
-        ("Snarling Wolf", 0.424244, 0.616187),  # own-turns
+        ("Snarling Wolf", 0.424244, 0.610749),  # trigger-rates-2
     ],
 )
 def test_activate_only_once_each_turn_reads_one_use_a_turn(name, hand, mana):
@@ -393,13 +393,19 @@ def test_a_use_every_turn_never_reads_more_than_the_lasting_boost(
         "own": {**every, **one, "rate": own},
         "opp": {**every, **one, "rate": opp},
     }
+    none = {"per_arrival": 0.0}
     arrival = {
-        row: {**cell, "per_arrival": 0.0} for row, cell in data["arrival"].items()
+        row: {**cell, "able": {**cell["able"], **none}} if "able" in cell else cell
+        for row, cell in data["arrival"].items()
+    }
+    pools = {
+        name: {cls: {**cell, **none} for cls, cell in pool.items()}
+        for name, pool in data["arrival_pools"].items()
     }
     monkeypatch.setattr(
         ab,
         "ability_boost_rates",
-        lambda: {**data, "rows": rows, "arrival": arrival},
+        lambda: {**data, "rows": rows, "arrival": arrival, "arrival_pools": pools},
     )
     monkeypatch.setattr(
         ab, "card_boost_links", lambda _card: (replace(link, held=held),)
@@ -432,3 +438,148 @@ def test_the_code_holds_no_input_number_of_its_own():
         and not isinstance(node.value, bool)
     }
     assert numbers <= {0, 1}
+
+
+# ── the arrival uses split by class (trigger-rates-2; G547, G549, G567) ────────────
+def _one_turn(name: str) -> tuple[dict, bo.BoostLink]:
+    card = testkit.test_card(name)
+    link = next(lk for lk in bo.card_boost_links(card) if lk.held in bo.ONE_TURN)
+    return card, link
+
+
+@pytest.mark.parametrize(
+    ("name", "row", "cls", "per_arrival", "thin"),
+    [
+        # a plain "whenever you attack" and exalted: the plain attack pool
+        ("Battlesong Berserker", "T2.one", "able", 0.625124, True),
+        ("Noble Hierarch", "T2.one", "able", 0.625124, True),
+        # an attacker narrowed by a state: its own pool, never the plain one
+        ("Item Shopkeep", "K.trig", "able", 0.266094, True),
+        ("Reyav, Master Smith", "K.trig", "able", 0.266094, True),
+        # a pump of another creature with no {T}: a thin cell reads the activated pool
+        ("Zookeeper Mechan", "A2", "able", 0.049217, True),
+        # its own body, which cannot attack as it comes: idle
+        ("Knight of Dusk's Shadow", "A1", "idle", 0.00374, False),
+        ("Debris Field Crusher", "A1", "idle", 0.00374, False),
+    ],
+)
+def test_the_arrival_cell_a_unit_reads(name, row, cls, per_arrival, thin):
+    card, link = _one_turn(name)
+    cell, marked, got = ab._arrival_cell(link, card, link, (link,), row)
+    assert got == cls
+    assert marked is thin
+    assert _between(cell["per_arrival"], per_arrival)
+
+
+def test_a_use_that_waits_out_sickness_reads_no_arrival_cell():
+    """Goblin Motivator's {T}: no use on the turn it comes (CR 302.6)."""
+    card, link = _one_turn("Goblin Motivator")
+    assert ab.arrival_class_of(link, card, link, (link,)) == ab.WAITS
+    assert ab._arrival_cell(link, card, link, (link,), "A2") is None
+
+
+def test_the_classes_add_up_to_each_pinned_row():
+    """The plan's A1: able, idle, waits and step together are the row, as integers."""
+    for name, row in ab.ability_boost_rates()["arrival"].items():
+        parts = [row[c] for c in ("able", "idle") if c in row]
+        parts += row["info"].values()
+        for field in ("arrivals", "use_turns"):
+            assert sum(p[field] for p in parts) == row[field], (name, field)
+
+
+def test_the_two_attack_pools_are_apart():
+    pools = ab.ability_boost_rates()["arrival_pools"]
+    plain, narrowed = pools["attack"]["able"], pools["attack_narrowed"]["able"]
+    assert (plain["use_turns"], plain["arrivals"]) == (106835, 170902)
+    assert (narrowed["use_turns"], narrowed["arrivals"]) == (7899, 29685)
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "points"),
+    [
+        ("Battlesong Berserker", LIMITED, 0.654387),
+        ("Battlesong Berserker", BRAWL, 0.502473),
+        ("Noble Hierarch", LIMITED, 0.497962),
+        ("Noble Hierarch", BRAWL, 0.411614),
+        ("Rafiq of the Many", LIMITED, 1.073999),
+        ("Rafiq of the Many", BRAWL, 0.803020),
+    ],
+)
+def test_an_attack_trigger_reads_its_pools_arrival_uses(name, board, points):
+    """The figure the code gives; with the row's old pooled cell read in its place it
+    gives the base figure (``impact/trigger-rates-2/lin.py``): a change of the arrival
+    rate alone."""
+    assert _between(sum(p.value for p in _read(name, board).parts), points)
+
+
+def test_an_idle_unit_keeps_its_mana_and_says_so():
+    part = _sized("Knight of Dusk's Shadow", LIMITED)
+    assert ab.ARRIVAL_IDLE in part.marks
+
+
+# ── a trigger with a price (G547) ──────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    ("name", "price"),
+    [
+        ("Inti, Seneschal of the Sun", "card"),
+        ("Moku, Meandering Drummer", "mana"),
+        ("Valentin, Dean of the Vein", "mana"),
+        ("Kitt Kanto, Mayhem Diva", "tap"),
+        ("Riddle Gate Gargoyle", "energy"),
+        ("Battlesong Berserker", ""),
+    ],
+)
+def test_a_link_carries_the_price_its_trigger_asks(name, price):
+    assert _one_turn(name)[1].price == price
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Moku, Meandering Drummer",
+        "Valentin, Dean of the Vein",
+        "Kitt Kanto, Mayhem Diva",
+    ],
+)
+def test_a_price_nobody_counted_reads_nothing(name):
+    parts = _read(name, LIMITED).parts
+    assert [(p.value, p.word) for p in parts] == [(0.0, ab.PRICE_WORD)]
+
+
+def test_a_discard_price_is_paid_on_the_counted_share(monkeypatch):
+    paid = _sized("Inti, Seneschal of the Sun", LIMITED)
+    assert ab.PRICE_PAID in paid.marks
+    data = ab.ability_boost_rates()
+    share = data["price_paid"]["card"]["share"]
+    assert _between(share, 0.8165)
+    every = {"card": {**data["price_paid"]["card"], "share": 1.0}}
+    monkeypatch.setattr(
+        ab, "ability_boost_rates", lambda: {**data, "price_paid": every}
+    )
+    assert _between(
+        _sized("Inti, Seneschal of the Sun", LIMITED).value * share, paid.value
+    )
+
+
+def test_a_class_level_is_not_there_as_the_class_comes():
+    # Hunter's Talent enters at level 1 (CR 717.2a): its attack trigger has no use on
+    # the turn it comes; by hand 0.510 / 0.369, the rounds out alone
+    from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+    from mtg_utils.testkit import test_card
+
+    card = test_card("Hunter's Talent")
+    for board, want in ((LIMITED, 0.5098), (BRAWL, 0.3693)):
+        got = sum(p.value for p in ab.ability_boosts(card, board).parts)
+        assert got == pytest.approx(want, rel=0.01)
+
+
+def test_the_counted_share_is_an_attack_triggers_alone():
+    # Inti discards as they attack, Furyblade Vampire at a step (G547 names Inti alone)
+    for name, word in (
+        ("Inti, Seneschal of the Sun", ""),
+        ("Furyblade Vampire", ab.PRICE_WORD),
+    ):
+        card = testkit.test_card(name)
+        links = [lk for lk in bo.card_boost_links(card) if ab.ability_link(lk, card)]
+        assert links
+        assert {ab.price_word(lk) for lk in links if lk.price} == {word}

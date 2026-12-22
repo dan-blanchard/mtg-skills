@@ -332,13 +332,11 @@ def test_the_price_only_word_says_its_price_is_read_and_its_effect_is_not():
         # its counter under "if you do" is read by the quick pass's condition value
         # (batch Q1), so the unit is counted beside the price
         "Olivia, Mobilized for War",
-        # its "if you do, +3/+0" has its own number (slice B6); the discard is
-        # still charged apart
-        "Furyblade Vampire",
         # only its trample is read; the +1/+1 counter keeps its word
         "Inti, Seneschal of the Sun",
     ],
 )
+# invariant: the rows left of the list; Furyblade Vampire's line is open now
 def test_an_optional_price_beside_a_counted_link_keeps_its_unit_covered(name):
     rows = cv.classify(fm.card_row(_card(name)))
     assert any(unit.cls == cv.A and "draw" in unit.families for unit in rows), name

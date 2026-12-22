@@ -447,6 +447,11 @@ class BoostLink:
     #: The ability asks energy (phase's ``PayEnergy``, CR 107.14): how often you have
     #: it no file says.
     pays_energy: bool = False
+    #: The price a triggered ability asks before this instruction happens ("you may
+    #: pay / discard / tap / sacrifice ... If you do / When you do"; CR 118.12,
+    #: 603.12): ``mana``, ``card``, ``permanent``, ``life``, ``tap``, ``energy``,
+    #: ``compound`` for two kinds, another cost's own tag; ``""`` for none.
+    price: str = ""
     #: The counted curve of a trigger that asks energy (``deaths.energy_curve``): how
     #: often its own energy pays a use, by turn out; ``""`` where none is counted.
     energy: str = ""
@@ -1303,6 +1308,7 @@ def _placement_link(
             delayed=_past_combat(unit, node),
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
+            price=price_of(unit, node),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             on_made=made,
@@ -1349,6 +1355,48 @@ def _record_facts(tree: ConceptTree, node: object) -> dict[str, Any]:
         "counter_uses": terms.counters_given(site),
         "branch": legacy.branches(site),
     }
+
+
+#: A cost leaf's tag -> the kind of price it is (:attr:`BoostLink.price`).
+_PRICE_KINDS: Mapping[str, str] = {
+    "Mana": "mana",
+    "PayLife": "life",
+    "PayEnergy": "energy",
+    "TapCreatures": "tap",
+    "Discard": "card",
+    "Sacrifice": "permanent",
+}
+
+
+def price_of(unit: AbilityUnit, node: object) -> str:
+    """:attr:`BoostLink.price` of the instruction ``node``: it sits under a wrapper
+    that asks whether you paid (:data:`_PAID_THEN`), in a trigger whose payment is a
+    ``PayCost``'s cost leaves or an optional discard or sacrifice."""
+    if unit.origin != "trigger":
+        return ""
+    nodes = tuple(iter_typed_nodes(unit.node))
+    paid_first = any(
+        (cond := getattr(wrap, "condition", None)) not in (None, MISSING)
+        and terms.condition_leaf(cond) in _PAID_THEN
+        and any(inside is node for inside in iter_typed_nodes(wrap))
+        for wrap in nodes
+    )
+    if not paid_first:
+        return ""
+    kinds: list[str] = []
+    for made in nodes:
+        tag = tag_of(made) or ""
+        if tag == "PayCost":
+            leaves = iter_cost_leaves(getattr(made, "cost", None))
+            kinds += [
+                _PRICE_KINDS.get(t, t.lower()) for n in leaves if (t := tag_of(n))
+            ]
+        elif tag in ("Discard", "Sacrifice") and effect_wrapper_field(
+            unit.node, made, "optional"
+        ):
+            kinds.append(_PRICE_KINDS[tag])
+    found = tuple(dict.fromkeys(kinds))
+    return found[0] if len(found) == 1 else "compound" if found else ""
 
 
 def _conditional(unit: AbilityUnit, node: object) -> bool:
@@ -1537,6 +1585,7 @@ def _pump_link(
             duration=duration,
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
+            price=price_of(unit, node),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             **whom,
@@ -1597,6 +1646,7 @@ def _generic_links(
                 base_set=base_set,
                 conditional=_conditional(unit, node),
                 condition=_condition(unit, node),
+                price=price_of(unit, node),
                 condition_reads=_condition_reads(unit, node),
                 asks=_unit_asks(unit, node),
                 option=option_of(tree, unit, node=node),
@@ -1876,6 +1926,7 @@ def _double_link(
             duration=duration,
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
+            price=price_of(unit, node),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
             **whom,
@@ -1977,6 +2028,7 @@ def _action_link(
             repeatable=base.repeatable and tag != ADAPT,
             conditional=_conditional(unit, node),
             condition=_condition(unit, node),
+            price=price_of(unit, node),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
         )

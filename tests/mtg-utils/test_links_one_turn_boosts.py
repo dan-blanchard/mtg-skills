@@ -109,6 +109,7 @@ def test_an_abilitys_boost_by_hand(name, row, limited, brawl):
     assert any(row in _rows(part) for _lk, part in _ability(name))
 
 
+# invariant: the rows left of the list; Furyblade Vampire's line is open now
 @pytest.mark.parametrize(
     ("name", "rows"),
     [
@@ -117,7 +118,6 @@ def test_an_abilitys_boost_by_hand(name, row, limited, brawl):
         ("The Huntsman's Redemption", {"B6.7", "Q2.2"}),
         ("Shredder, Unrelenting", {"B6.11"}),
         ("Sanguine Savior", {"B6.10"}),
-        ("Furyblade Vampire", {"B6.6", "Q2.3"}),
     ],
 )
 def test_an_abilitys_boost_reads_its_rows(name, rows):

@@ -112,7 +112,21 @@
     "path": "impact/arriving-bodies/returns.WOE.json",
     "sha256": "031230aa71da0dfe58fe2d11555465fc1a29e67b750411eb686a72ad7c8f42d2"
    }
-  ]
+  ],
+  "trigger": {
+   "written_by": "impact/arrival-split/returns.py",
+   "why": "a return trigger's ability id is logged on turns with no return (the card already out), so no count of ids says how often a card came back (G547). A PRICED return trigger (a payment on the tree) reads the kind trigger_paid, an upper end (G578); a free one reads the free cards' own ratio, held at 1, stated, high"
+  },
+  "trigger_paid": {
+   "written_by": "impact/trigger-rates-2/fix/add_trigger_paid.py",
+   "source": {
+    "path": "impact/trigger-rates-2/fix/paid_returns.json",
+    "sha256": "de4fa5c8dd54b596fa9f59c8edb3ef8a0356c663eadb10c0b4f482338216d889",
+    "written_by": "impact/trigger-rates-2/fix/count_paid_returns.py"
+   },
+   "what": "a return trigger that asks a price: games with a logged use of the card's return id over games with a cast, over the model's chances (the values of kind trigger), the plain mean of the five priced cards",
+   "why": "an UPPER END, reads HIGH: the id is logged whether the price was paid or not, and on turns with no return (the card already out), so no plain count of returns paid for exists (G547, G578)"
+  }
  },
  "kinds": {
   "paid": {
@@ -284,9 +298,9 @@
    }
   },
   "trigger": {
-   "share": 0.7867,
+   "share": 1.0,
    "wait": 2,
-   "least": 0.2363,
+   "least": 1.1504,
    "most": 1.1782,
    "cards": {
     "Sneaky Snacker": {
@@ -345,7 +359,12 @@
      "lag": 3.29,
      "model_lag": 2.92
     }
-   }
+   },
+   "share_all_cards": 0.7867,
+   "free_cards": [
+    "Sneaky Snacker",
+    "Bloodghast"
+   ]
   },
   "dies": {
    "share": 0.981,
@@ -538,6 +557,59 @@
    "cards": {
     "Fungal Fortitude": {
      "counted": 0.6266
+    }
+   }
+  },
+  "trigger_paid": {
+   "share": 0.6357,
+   "wait": 2,
+   "least": 0.2363,
+   "most": 0.913,
+   "cards": {
+    "Persistent Marshstalker": {
+     "set": "BLB",
+     "ability_id": 173964,
+     "games_with_cast": 27923,
+     "games_with_use": 5835,
+     "counted": 0.209,
+     "model": 0.3659,
+     "ratio": 0.5711
+    },
+    "Forsaken Miner": {
+     "set": "OTJ",
+     "ability_id": 171815,
+     "games_with_cast": 29386,
+     "games_with_use": 8064,
+     "counted": 0.2744,
+     "model": 0.3714,
+     "ratio": 0.7389
+    },
+    "Phoenix Chick": {
+     "set": "DMU",
+     "ability_id": 152827,
+     "games_with_cast": 19677,
+     "games_with_use": 1727,
+     "counted": 0.0878,
+     "model": 0.3714,
+     "ratio": 0.2363
+    },
+    "Flamewake Phoenix": {
+     "set": "FDN",
+     "ability_id": 188560,
+     "games_with_cast": 8364,
+     "games_with_use": 2069,
+     "counted": 0.2474,
+     "model": 0.344,
+     "ratio": 0.7191
+    },
+    "Wolfbat": {
+     "set": "TLA",
+     "ability_id": 192693,
+     "games_with_cast": 8326,
+     "games_with_use": 2615,
+     "counted": 0.3141,
+     "model": 0.344,
+     "ratio": 0.913
     }
    }
   }

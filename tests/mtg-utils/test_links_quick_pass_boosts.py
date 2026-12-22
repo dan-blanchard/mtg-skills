@@ -49,7 +49,11 @@ POINTS = {
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
     ("Lightfoot Rogue", ab.THIN_ROW): (1.721990, 1.578792, 1.480641),
-    ("Wildheart Invoker", ab.THIN_ROW): (0.188696, 0.161035, 0.164329),
+    ("Wildheart Invoker", ab.THIN_ROW): (
+        0.223139,
+        0.179867,
+        0.192606,
+    ),  # trigger-rates-2
 }
 #: (card, its row) -> per board the hand's (kills, kept, damage) per seen copy
 EVENTS = {

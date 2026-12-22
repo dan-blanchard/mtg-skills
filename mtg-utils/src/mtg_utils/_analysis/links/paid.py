@@ -126,6 +126,8 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
         if not is_payment(link):
             return own
         uses = bought(card, link, board).uses
+        if uses is None and _uncounted(card, link):
+            return 0.0
         most = _NOTHING if uses is None else uses * (link.amount or 1)
         got = min(own, most)
         parts = split(card, link, board)
@@ -215,6 +217,23 @@ def _netted(card: dict, link: DeathLink) -> bool:
     )
 
 
+def _uncounted(card: dict, link: Any) -> bool:  # noqa: ANN401
+    """Whether the payment is the price of a trigger whose share of firings paid no
+    file counts (``ability_boost_impact.PRICE_WORD``): what it buys reads nothing, so
+    what it gives up reads nothing too (one use, one payment)."""
+    from mtg_utils._analysis.links import ability_boost_impact as ab
+    from mtg_utils._analysis.links import families as fa
+    from mtg_utils._analysis.links.boosts import card_boost_links
+
+    row = fa.by_name("leave" if hasattr(link, "role") else "draw")
+    unit = row.unit(link)
+    return any(
+        lk.unit == unit and ab.price_word(lk)
+        for lk in card_boost_links(card)
+        if ab.ability_link(lk, card)
+    )
+
+
 def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
     """What one payment gives up over a game by kind, before :func:`price`;
     :data:`CREATURE` is what is left for one. Empty: no price this reads."""
@@ -228,6 +247,8 @@ def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
     if kinds.land and not link.creature and _netted(card, link):
         return {}
     uses = bought(card, link, board).uses
+    if uses is None and _uncounted(card, link):
+        return {}
     made = (own if uses is None else min(own, uses)) * (link.amount or 1)
     if not link.creature and not (kinds.land and kinds.artifact):
         if kinds.token:
@@ -266,6 +287,8 @@ def given(card: dict, board: Board) -> dict[str, tuple[float, list[DeathLink]]]:
 def share(card: dict, link: Any, board: Board, own: float) -> float:  # noqa: ANN401
     """The share of a payment's ``own`` uses that what it buys counts."""
     uses = bought(card, link, board).uses
+    if uses is None and _uncounted(card, link):
+        return 0.0
     return 1.0 if uses is None or own <= uses else uses / own
 
 

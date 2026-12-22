@@ -7852,9 +7852,15 @@ from Open)**
 - **A free save reads on the round its creature arrives: BEFORE THE REFIT** (G508 B; the slice `own-turns`): no mana
   went anywhere (Yahenni would read 0.869 / 0.613).
 
-- **Rates that took an unpaid trigger for a use: BEFORE THE REFIT** (slug `priced-triggers`; `drafts/check-optional-triggers.md` beside the
-  measurements): the logs hold a "you may PAY ... If you do" trigger's id paid or not. HIGH: `data/returns.json` `trigger` 0.787; a trigger with a
-  price that reads `data/ability_boost_rates.json` `K.trig|attacks` 0.340 (right as a rate of attacks). Nine data files' scripts are not checked yet.
+- **What a trigger's price still leaves as it was: BEFORE THE REFIT** (the slice `trigger-rates-2`, which closed `priced-triggers`): only the
+  uses of a one-turn boost are paid on the share. NOT repriced: a priced trigger that PUTS COUNTERS (read at a use every time), the permanents a
+  priced sacrifice trigger gives up in the removal figures (Swashbuckler Extraordinaire), and the cards Inti,
+  Seneschal of the Sun discards and exiles to play. A discard is the one price counted (one card, .8165, an upper end); a mana, tapping,
+  permanent or life price reads nothing. Nine data files' scripts are not checked for ids logged on unpaid triggers.
+  STILL READ AS PAID EVERY TIME (slice `use-costs`): 28 played cards (0.06% of play) whose priced trigger is no
+  one-turn boost, "paid at the ability's own rate: no number counts how often it is paid": outlets paid with a
+  permanent at a step or an event (Gut, True Soul Zealot; Scavenger's Talent; Brood Astronomer; Cacophony Scamp;
+  Daretti) and kin. A priced return's share (`data/returns.json` `trigger_paid`) is an upper end.
 - **A waterbend cost is unread: BEFORE THE REFIT** (the review of `back-lines`; the slice `given-up`): Avatar Kuruk's "Exhaust, Waterbend {20}: take
   an extra turn" reads 0.406 extra turns a seen copy: its cost is mana your untapped artifacts and creatures may pay, like convoke's cut: read it so,
   or unsize the line.
