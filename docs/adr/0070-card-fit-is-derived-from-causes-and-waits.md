@@ -348,6 +348,12 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [the card's own cast made cheaper](0070/2026-12-21-its-own-cast-made-cheaper.md)
 - 2026-12-22: [bodies made, and bodies locked](0070/2026-12-21-bodies-made-and-bodies-locked.md)
 - 2026-12-22: [what a card brings](0070/2026-12-22-what-a-card-brings.md)
+- 2026-12-22: [one-turn boosts the runs left out](0070/2026-12-22-one-turn-boosts-the-runs-left-out.md)
+- 2026-12-22: [the life a counted-kill ambush keeps](0070/2026-12-22-the-life-a-counted-kill-ambush-keeps.md)
+- 2026-12-22: [answers of a kind](0070/2026-12-22-answers-of-a-kind.md)
+- 2026-12-22: [what grows](0070/2026-12-22-what-grows.md)
+- 2026-12-22: [face down, and tapped](0070/2026-12-22-face-down-and-tapped.md)
+- 2026-12-22: [saves an ability brings, shield counters and wards paid otherwise](0070/2026-12-22-saves-an-ability-brings-shield-counters-and-wards-paid-otherwise.md)
 
 ## Consequences
 
