@@ -60,10 +60,11 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, cast
 
-from mtg_utils._analysis.links import legacy
+from mtg_utils._analysis.links import energy, legacy
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     printed_value,
+    refill_of,
     stays_as,
     sum_by_ability,
     timed,
@@ -354,6 +355,12 @@ def link_tapped(card: dict, link: TapLink, board: Board) -> LinkTapped:
     return LinkTapped(tapped=tapped, kept=tapped * link.kept, words=words)
 
 
+def _lifted(link: TapLink) -> bool:
+    """Whether the link's uses are a counted energy curve lifted by a stated share."""
+    refill = refill_of(link)
+    return bool(refill and refill.counted and energy.lifted(refill.counted))
+
+
 def link_status(link: TapLink, board: Board, part: str) -> str:
     """MEASURED on the limited board for a repeating, unconditional, unnarrowed,
     priced tap of creatures alone (``part`` ``tapped``) and an unconditional "enter
@@ -370,6 +377,7 @@ def link_status(link: TapLink, board: Board, part: str) -> str:
         or link.x_targets
         or link.side == "target_player"
         or _timed(link, board)
+        or _lifted(link)
     ):
         return STATED
     return MEASURED

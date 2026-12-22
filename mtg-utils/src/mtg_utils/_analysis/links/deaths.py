@@ -38,7 +38,7 @@ from mtg_utils._analysis._subtypes import LAND_SUBTYPES, subtype_card_type
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.lanes._shared import sacrificing_side
-from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links import energy, legacy, terms
 from mtg_utils._analysis.links.choices import Option, option_of
 from mtg_utils._analysis.links.outcomes import Branch, GroupKey, other_arm
 
@@ -86,6 +86,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ObjectFacts,
     acts_on_a_group,
     affected_tag,
+    aggregate_filter,
     amount_factor,
     animates,
     attack_trigger_side,
@@ -6061,7 +6062,205 @@ def _own_refills(tree: ConceptTree) -> tuple[tuple[object, Refill | None], ...]:
 
 
 def _read_refill(tree: ConceptTree, leaf: object) -> Refill | None:
-    """:func:`own_refill`, read for one leaf."""
+    """:func:`own_refill`, read for one leaf. A cost of a fixed amount of energy is
+    paid by the card's own energy or not at all (the owner's G85, decision 77): where
+    no read says what the card gives, a refill that never pays (:attr:`Refill.never`);
+    where the energy count holds the card, its counted curve."""
+    found = _refill_made(tree, leaf)
+    spent = _refill_spent(leaf)
+    if tag_of(leaf) != "PayEnergy" or spent is None:
+        return found
+    counted = energy.counted(tree.oracle_id, spent[0])
+    if found is None and not counted:
+        # no read says how often: one happening pays one use (the count-once reading);
+        # or what it gives waits on your other creatures (:func:`_others_needed`)
+        if _happening_pays(tree, spent[0]):
+            return None
+        if _others_needed(tree, spent[0]) is not None:
+            return None
+    return (found or Refill(each=spent[0]))._replace(counted=counted)
+
+
+def _happening_pays(tree: ConceptTree, each: int, *, unrated: bool = False) -> bool:
+    """Whether one happening of the card's own text gives ``each`` energy at once, an
+    amount that is at least the card's own printed power read as that power
+    (:func:`_floored_energy`); with ``unrated``, a happening the board has no rate
+    for: of its event (:func:`_refill_event` reads none, or a condition holds it) or
+    of its amount (the floored one)."""
+    for unit in tree.units:
+        rated = (
+            _refill_event(tree, unit) is not None
+            and getattr(unit.node, "condition", None) is None
+        )
+        for c in unit.effects:
+            given = _gives_energy(c.node)
+            if given >= each and not (unrated and rated):
+                return True
+            if _floored_energy(tree, unit, c.node) >= each:
+                return True
+    return False
+
+
+def _bare_creatures_of_yours(filt: object) -> bool:
+    """Whether a filter is "creatures you control" and nothing narrower."""
+    return (
+        tag_of(filt) == "Typed"
+        and getattr(filt, "controller", None) == "You"
+        and list(getattr(filt, "type_filters", ())) == ["Creature"]
+        and not getattr(filt, "properties", None)
+    )
+
+
+def _floored_energy(tree: ConceptTree, unit: AbilityUnit, node: object) -> int:
+    """The least energy the card's own entering gives where the amount is "the
+    greatest power among creatures you control": its printed power, itself being one
+    of them (CR 107.14 for the energy); ``-1`` for anything else."""
+    qty = getattr(getattr(node, "amount", None), "qty", None)
+    if (
+        tag_of(node) != "GainEnergy"
+        or not is_self_enters_trigger(unit)
+        or tag_of(qty) != "PropertyAggregate"
+        or getattr(qty, "function", None) != "Max"
+        or getattr(qty, "property", None) != "Power"
+        or not _bare_creatures_of_yours(aggregate_filter(qty))
+        or not isinstance(tree.power, int)
+    ):
+        return -1
+    return tree.power
+
+
+def _own_bodies(tree: ConceptTree, unit: AbilityUnit) -> int:
+    """The creatures the card itself certainly has beside an amount its trigger
+    counts: the fixed number of creature tokens the same trigger makes for you, and
+    the card where it is a creature."""
+    made = sum(
+        max(_fixed_amount(getattr(c.node, "count", None)), 0)
+        for c in unit.effects
+        if tag_of(c.node) == "Token"
+        and "Creature" in getattr(c.node, "types", ())
+        and tag_of(getattr(c.node, "owner", None)) in (None, "Controller")
+    )
+    return made + tree.is_type("Creature")
+
+
+def _others_needed(tree: ConceptTree, each: int) -> int | None:
+    """How many creatures beside its own certain ones (:func:`_own_bodies`) you must
+    control for the card's own entering to give ``each`` energy, where it gives
+    "an amount of {E} equal to the number of creatures you control" (G557); ``None``
+    for any other card."""
+    for unit in tree.units:
+        if not is_self_enters_trigger(unit) or getattr(unit.node, "condition", None):
+            continue
+        for c in unit.effects:
+            qty = getattr(getattr(c.node, "amount", None), "qty", None)
+            if (
+                tag_of(c.node) == "GainEnergy"
+                and tag_of(qty) == "ObjectCount"
+                and _bare_creatures_of_yours(getattr(qty, "filter", None))
+            ):
+                return max(each - _own_bodies(tree, unit), 0)
+    return None
+
+
+def energy_others(tree: ConceptTree, unit: AbilityUnit) -> int | None:
+    """:func:`_others_needed` for an activated ability that asks energy on a card
+    nobody counted; ``None`` for any other ability."""
+    if unit.origin != "ability" or unit.kind != "Activated":
+        return None
+    for cnode in unit.costs:
+        for leaf in iter_cost_leaves(cnode.node):
+            spent = _refill_spent(leaf)
+            if (
+                tag_of(leaf) == "PayEnergy"
+                and spent is not None
+                and not energy.counted(tree.oracle_id, spent[0])
+                and _refill_made(tree, leaf) is None
+            ):
+                return _others_needed(tree, spent[0])
+    return None
+
+
+def energy_given(unit: AbilityUnit) -> int:
+    """The fixed energy one firing of the ability gives its controller; 0 for none or
+    an amount no read carries."""
+    return sum(max(_gives_energy(c.node), 0) for c in unit.effects)
+
+
+def energy_asked(unit: AbilityUnit) -> int:
+    """The fixed energy one use of the ability asks; 0 for none. One price each amount:
+    the modes of a choice repeat it in the tree (Voltstorm Angel)."""
+    return sum(
+        {
+            spent[0]
+            for node in unit.iter_typed()
+            if tag_of(node) == "PayEnergy"
+            and (spent := _refill_spent(node)) is not None
+        }
+    )
+
+
+def one_event_energy(tree: ConceptTree) -> bool:
+    """Whether an activated ability asks energy that one happening of an event no
+    read rates pays for, on a card nobody counted: its count-once reading is the
+    quick pass's, under its own word (``energy.ONE_EVENT``)."""
+    return any(
+        tag_of(leaf) == "PayEnergy"
+        and (spent := _refill_spent(leaf)) is not None
+        and own_refill(tree, leaf) is None
+        and _happening_pays(tree, spent[0], unrated=True)
+        for unit in tree.units
+        if unit.origin == "ability" and unit.kind == "Activated"
+        for cnode in unit.costs
+        for leaf in iter_cost_leaves(cnode.node)
+    )
+
+
+def energy_curve(tree: ConceptTree, unit: AbilityUnit) -> str:
+    """The curve of a TRIGGER that asks a fixed amount of energy as it resolves ("you
+    may pay {E}. If you do, ..."): its card's own where the energy count holds it, else
+    its event's (:data:`_PAID_EVENTS`) at the uses the energy its card gives as it
+    enters pays for; ``""`` for any other unit, an amount left open, a card that gives
+    none or that gives it on an event."""
+    if unit.origin != "trigger":
+        return ""
+    asked = {
+        spent[0]
+        for node in unit.iter_typed()
+        if tag_of(node) == "PayEnergy" and (spent := _refill_spent(node)) is not None
+    }
+    if len(asked) != 1:
+        return ""
+    each = asked.pop()
+    another_attacks = (
+        unit.trigger_event == "attacks" and tag_of(_watched(unit)) != "SelfRef"
+    )
+    if own := energy.counted(tree.oracle_id, each):
+        return own
+    given = [
+        _gives_energy(c.node)
+        for other in tree.units
+        if _refill_event(tree, other) == ""
+        and getattr(other.node, "condition", None) is None
+        for c in other.effects
+    ]
+    if another_attacks or any(n < 0 for n in given):
+        # an event's curve is of the card's own attack, never another's
+        return ""
+    step = event_facts(tree, unit).get("step")
+    return energy.by_event(
+        _PAID_EVENTS.get(str(step or unit.trigger_event), ""), sum(given) // each
+    )
+
+
+#: The card's own combat damage to a player, as :func:`_refill_event` names it.
+_HITS_A_PLAYER = "combat:damage_player"
+#: A trigger's step or event, as the energy count names the event of its curves.
+_PAID_EVENTS: dict[str, str] = {"BeginCombat": "combat step", "attacks": "attacks"}
+
+
+def _refill_made(tree: ConceptTree, leaf: object) -> Refill | None:
+    """What the card's own text makes of one leaf's supply, on an event the board
+    rates; ``None`` where it makes none, or an amount or an event no read carries."""
     spent = _refill_spent(leaf)
     if spent is None:
         return None
@@ -6077,7 +6276,10 @@ def _read_refill(tree: ConceptTree, leaf: object) -> Refill | None:
         event = _refill_event(tree, unit)
         if event is None or getattr(unit.node, "condition", None) is not None:
             return None
-        for node, amount in made:
+        for node, fixed in made:
+            amount = fixed
+            if fixed < 0 and event == _HITS_A_PLAYER:
+                amount = _that_many(tree, node)
             if amount < 0 or effect_conditional(unit.node, node):
                 return None
             sources.append(node)
@@ -6170,6 +6372,16 @@ def _gives_energy(node: object) -> int:
     if tag_of(node) != "GainEnergy":
         return 0
     return _fixed_amount(getattr(node, "amount", None))
+
+
+def _that_many(tree: ConceptTree, node: object) -> int:
+    """The energy a trigger on the card's own combat damage to a player gives as "that
+    many": the damage dealt, its printed power (CR 510.1a); ``-1`` for another count
+    or a power the card does not print."""
+    amount = getattr(getattr(node, "amount", None), "qty", None)
+    if tag_of(amount) != "EventContextAmount" or not isinstance(tree.power, int):
+        return -1
+    return tree.power
 
 
 def _makes_named(node: object, named: object) -> int:

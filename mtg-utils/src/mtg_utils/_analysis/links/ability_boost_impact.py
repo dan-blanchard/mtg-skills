@@ -83,7 +83,7 @@ from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import energy, having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links import trick_impact as tr
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows
@@ -253,6 +253,9 @@ CHAPTER = "Q2.2"
 STEP = "Q2.3"
 EVENT_RULE = "Q2.4"
 THIN_ROW = "Q2.5"
+#: A trigger that asks energy: a counted card's own curve; nobody's counted, its
+#: event's, the quick pass's row.
+ENERGY_RULE = "EN1.1"
 #: The quick pass's batch A1: a printed prowess (``boosts.PROWESS``, CR 702.108a)
 #: one use each noncreature spell you cast, your own turns' and the opponent's, at
 #: the measured rates of your noncreature casts a turn (``data/own_cast_rates.json``).
@@ -272,6 +275,8 @@ STACK_SHARE = "a cast's share of the fewest that cross a band together"
 #: (CR 613.4b), and the P/T half of a line that also saves.
 ENLIST_ROW = "B6b.1"
 BASE_ROW = "B6b.3"
+#: The one use your other creatures pay for as the card enters (G557).
+OTHERS_ROW = "EN1.3"
 SAVE_ROW = "B6b.4"
 _ALONE_ROWS: dict[str, str] = {
     PROTECTION_WORD: SAVE_ROW,
@@ -419,10 +424,13 @@ def use_rule(link: BoostLink) -> str:
     (:data:`CHAPTER`), a step's trigger on your own or every player's turns
     (:data:`STEP`), the card's own entering (:data:`ARRIVAL`), being turned face up
     (:data:`FACE_UP`) or "enters or attacks" (:data:`ENTERS_ATTACKS`), a printed prowess
-    (:data:`PROWESS_RULE`), any other event not
+    (:data:`PROWESS_RULE`), one that asks energy its card gives (:data:`ENERGY_RULE`:
+    the counted curve of its uses by turn out), any other event not
     a moment the card picks (:data:`EVENT_RULE`); ``""`` for an activation, an
     attack trigger, or a trigger no rule reads (its own cast; a step on opponents'
     turns only)."""
+    if link.energy:
+        return ENERGY_RULE
     if not link.delivery.startswith(_TRIGGERED) or link.delivery == _ATTACKS:
         return ""
     if link.verb == PROWESS:
@@ -530,7 +538,9 @@ def _out_word(
     elif any(lk.who == _ONE and lk.targets > 1 for lk in held):
         word = "" if alone and len(held) == 1 else MULTI_TARGET
     elif alone:
-        word = MIXED if _PAID in link.unit_effects and use_rule(link) else ""
+        # a price it pays as it resolves: read where it is energy the count holds
+        paid = _PAID in link.unit_effects and use_rule(link) and not link.energy
+        word = MIXED if paid else ""
     elif len({lk.who for lk in held}) > 1 or tr.other_families(
         card, frozenset({link.card}), link.unit
     ):
@@ -889,6 +899,21 @@ def _arrival_shares(
     return _shares({"k": k, "mean_k_4plus": side["mean_k_4plus"]})
 
 
+def _others_out(link: BoostLink, card: dict, board: Board) -> bi.When | None:
+    """By own turn, the counted share with the creatures an entering's energy still
+    needs (``BoostLink.energy_others``); ``None`` for any other ability."""
+    need = link.energy_others
+    if need is None:
+        return None
+    out = "Creature" in str(card.get("type_line", ""))
+
+    def at(turn: int) -> float:
+        share = having.chance(having.CREATURE, need, board, turn, out=out, itself=False)
+        return 0.0 if share is None else share
+
+    return at
+
+
 def link_ability_boost(
     link: BoostLink,
     card: dict,
@@ -1000,7 +1025,7 @@ def link_ability_boost(
     held = _held(card, link, lifted=lifted, alone=alone, level=level)
     live = tuple(lk for lk in held if not lk.conditional)
     unit = _unit_link(link, live)
-    rule = use_rule(link)
+    rule = ARRIVAL if link.energy_others is not None else use_rule(link)
     part = (
         _by_rule(link, card, board, unit, rule, when=when)
         if rule
@@ -1044,8 +1069,12 @@ def link_ability_boost(
         part = bi.having_part(part, having.turn_counts()["saddled"], bi.SADDLED_ROW)
     if unit.base_set:
         part = qp.marked(part, qp.row(BASE_ROW))
+    if link.energy_others is not None:
+        return qp.quick(part, qp.row(OTHERS_ROW))
     if rule == FACE_UP:
         return qp.quick(part, qp.row(rule))
+    if rule == ENERGY_RULE and not energy.is_event(link.energy):
+        return part
     if rule or word == THIN:
         return qp.marked(part, qp.row(rule or THIN_ROW))
     return bp.on_its_body(part, card) if unit.who == _SELF else part
@@ -1215,7 +1244,8 @@ def _by_rule(
         if rule == CHAPTER:
             marks.append(CHAPTER_KEPT)
         turns = bi.weighed(
-            tuple((t + lag, a) for t, a in arrival_rows(card, board)), when
+            tuple((t + lag, a) for t, a in arrival_rows(card, board)),
+            bi.both(when, _others_out(link, card, board)),
         )
         value = sum(
             a * _on_arrival(unit, card, board, t, _ONCE, sick=sick) for t, a in turns
@@ -1231,6 +1261,8 @@ def _by_rule(
             """The uses of own turn ``u`` and of the opponent's after it: a step's one;
             an event's as counted, your own turn's from the turn after the card
             arrives."""
+            if link.energy:
+                return energy.uses_on(link.energy, u - came), 0.0
             if rule == STEP:
                 return 1.0, 0.0
             own, after = bi.event_uses(link, board, u, stacks=_pt(unit))
@@ -1240,7 +1272,7 @@ def _by_rule(
             """The worth of those uses. A round is the opponent's turn ``u``, then your
             turn ``u + 1``: a step's use is that round's; an event is counted a turn at
             a time, so your own turn ``u``'s are round ``u - 1``'s."""
-            if rule == STEP:
+            if rule in (STEP, ENERGY_RULE):
                 return f[_OWN] * own * worth[u]
             before = f[_OWN] * own * worth[u - 1] if own else 0.0
             return before + f[_OPP] * after * worth[u]
@@ -1252,8 +1284,10 @@ def _by_rule(
                 value += w * on(u, own, after)
                 used += w * (own + after)
     here = MEASURED if _measured(board) else CARRIED
+    counted = link.energy and not energy.is_event(link.energy)
+    paid = (energy.PAID, STATED if counted else qp.QUICK)
     inputs: list[tuple[str, str]] = [
-        (RULE_USES, qp.QUICK),
+        paid if link.energy else (RULE_USES, qp.QUICK),
         (HALF_ROUND, STATED),
         (TURNS_OUT, MEASURED if _measured(board) else STATED),
     ]

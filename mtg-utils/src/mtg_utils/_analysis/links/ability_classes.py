@@ -1849,6 +1849,22 @@ def not_priced(abilities: list[Ability]) -> tuple[str, ...]:
 _AT_ITS_CASTS: dict[str, Any] = {"key": "N2e", "worth": True, "owed": ""}
 
 
+#: The learned kind of the energy a line gives that the card's own uses leave unpaid.
+ENERGY_LEFT = "energy-left"
+
+
+def _with_energy(a: Ability) -> Ability:
+    """``a``, a line that gives energy, with its energy left over to learn beside
+    what it already is: a number's own line stays counted, no longer wholly priced;
+    a line nothing else reads is filed by it."""
+    if a.cls in (A, W, N):
+        # N: fuel for its own ability (:func:`_fuel`): only what that leaves is learned
+        return replace(a, kinds=(*a.kinds, ENERGY_LEFT), worth=False)
+    if a.cls == E:
+        return _learned_line(a.face, a.unit, ENERGY_LEFT)
+    return a
+
+
 def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     """One card's abilities, each classed: the first that applies of A (a link with a
     number), L (a link of a family with no number yet), B (a payoff wait with no link),
@@ -2039,6 +2055,9 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
         _with_ledger(a, *marked[(a.face, a.unit)]) if (a.face, a.unit) in marked else a
         for a in out
     ]
+    if rules.owner_list:
+        given = {(u["face"], u["unit"]) for u in face_units if u.get("energy")}
+        out = [_with_energy(a) if (a.face, a.unit) in given else a for a in out]
     for k, row_links in keyword_rows:
         kw, face = k["keyword"], k["face"]
         priced = (

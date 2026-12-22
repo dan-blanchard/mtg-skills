@@ -13,19 +13,24 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import deaths, energy
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.impact import Board, printed_value, stays_as
 from mtg_utils._analysis.links.life_impact import reading, uses
 from mtg_utils._analysis.links.ways import as_cast
+from mtg_utils._card_ir.crosswalk.reads import iter_cost_leaves
+from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.life import LifeLink
     from mtg_utils._analysis.links.mana import ManaLink
+    from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree
 
 
 @dataclass(frozen=True)
@@ -111,6 +116,43 @@ def _events(
     return tuple(apart.values())
 
 
+def _spent(card: dict, board: Board, tree: ConceptTree, unit: AbilityUnit) -> float:
+    """The energy a seen copy's own uses of one ability pay: the counted curve's uses
+    where one reads it, else the ability's own uses; none where nothing pays it."""
+    asked = deaths.energy_asked(unit)
+    if not asked:
+        return 0.0
+    mana_value, stays = printed_value(card), stays_as(card)
+    curve = energy.counted(tree.oracle_id, asked) or deaths.energy_curve(tree, unit)
+    if curve:
+        turns = im.energy_turns(curve, mana_value, board, stays)
+        return asked * sum(n for _turn, n in turns)
+    leaves = [leaf for cost in unit.costs for leaf in iter_cost_leaves(cost.node)]
+    refills = [deaths.own_refill(tree, leaf) for leaf in leaves]
+    if unit.origin == "trigger" or any(r is not None and r.never for r in refills):
+        return 0.0
+    return asked * ei.unit_uses(card, tree.name, tree.units.index(unit), board)
+
+
+def energy_left(card: dict, board: Board, face: str, index: int) -> float:
+    """The energy the ability ``index`` gives a seen copy that the card's own uses do
+    not pay (CR 107.14): what its lines give (the ability's uses times the fixed
+    amount) less what the card's uses pay, never below 0, shared among the lines that
+    give by what each gives."""
+    trees = trees_for(dict(card))
+    given = {
+        (tree.name, i): ei.unit_uses(card, tree.name, i, board) * amount
+        for tree in trees
+        for i, unit in enumerate(tree.units)
+        if (amount := deaths.energy_given(unit))
+    }
+    total = sum(given.values())
+    if not total:
+        return 0.0
+    spent = sum(_spent(card, board, tree, u) for tree in trees for u in tree.units)
+    return max(total - spent, 0.0) * given.get((face, index), 0.0) / total
+
+
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
     board = as_cast(card, board)
@@ -123,7 +165,9 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
         in_force = row["in_force_by_face"].get(a.face, row["in_force"])
         for key in a.kinds:
             kind = ac.LEARNED[key]
-            if kind.measure == "turns":
+            if key == ac.ENERGY_LEFT:
+                amounts = (energy_left(its_card, its_board, a.face, a.unit),)
+            elif kind.measure == "turns":
                 amounts = (in_force * (row["condition"] if a.conditional else 1.0),)
             elif kind.measure == "a card":
                 amounts = (row["condition"] if a.conditional else 1.0,)

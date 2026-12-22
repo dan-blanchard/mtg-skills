@@ -267,6 +267,8 @@ Shared machinery (each the ONE place):
   (`ZERO_ANSWERS`, `LISTED_ELSEWHERE`, `_sorted_out`), the counter keywords' own rule (`_keyword_rule`), the status
   `QUICK` (`WORST`; `families.RANK`).
 - A card's learned lines and their amounts for the refit: `links/learned.py` (`learned_lines(card, board)`).
+- Uses that ask energy: `links/energy.py` (`data/energy_uses.json`; `counted`, `by_event`, `uses_on`;
+  `supplies.Refill.counted`, read by `impact.use_turns`); energy left over: `learned.energy_left`.
 ## 6. Tests
 - `from mtg_utils import testkit` (`SRC/testkit.py`): `test_card` :158, `test_card_ir` :298,
   `test_phase_records` :320, `test_signals` :336; data `tests/fixtures/card_snapshot.json`. A NEW

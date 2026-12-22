@@ -431,6 +431,15 @@ class Refill(NamedTuple):
     #: (``deaths.summoning_sick`` on the producer: an attack without haste;
     #: a block never waits, CR 302.6), as a link's ``sick`` is.
     sick: bool = False
+    #: The counted curve of a use that asks energy (``energy.counted``): the uses by
+    #: turn out are the count's, in place of a use rate held to a delay; ``""`` none.
+    counted: str = ""
+
+    @property
+    def never(self) -> bool:
+        """Whether nothing the card gives ever pays a use: too little as it arrives,
+        an amount or an event no read carries, no energy of its own at all."""
+        return not (self.counted or self.event) and self.start < self.each
 
 
 #: What a cost's uses are bounded by (``DeathLink.counter_uses``): a number of
@@ -560,7 +569,8 @@ def cost_blockers(
         if activation:
             from mtg_utils._analysis.links.deaths import own_refill
 
-            if own_refill(tree, leaf) is not None:
+            refill = own_refill(tree, leaf)
+            if refill is not None and not refill.never:
                 continue
         read = unparsed_cost_read(leaf)
         out.append(cost_word(read[1] if read is not None else tag))

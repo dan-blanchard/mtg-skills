@@ -51,6 +51,8 @@ from mtg_utils._analysis.links.deaths import (
     ability_key,
     card_blockers,
     delivery_blockers,
+    energy_curve,
+    energy_others,
     host_side,
     removes_own_counters,
     unit_delivery,
@@ -58,7 +60,7 @@ from mtg_utils._analysis.links.deaths import (
 )
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
-from mtg_utils._analysis.links.supplies import Uses, add_spends, fewer_uses
+from mtg_utils._analysis.links.supplies import Refill, Uses, add_spends, fewer_uses
 from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.crosswalk.boosts import (
     MADE_TOKEN,
@@ -437,6 +439,15 @@ class BoostLink:
     #: The ability asks energy (phase's ``PayEnergy``, CR 107.14): how often you have
     #: it no file says.
     pays_energy: bool = False
+    #: The counted curve of a trigger that asks energy (``deaths.energy_curve``): how
+    #: often its own energy pays a use, by turn out; ``""`` where none is counted.
+    energy: str = ""
+    #: The creatures beside its own an energy ability needs out as the card enters
+    #: (``deaths.energy_others``); ``None`` for any other ability.
+    energy_others: int | None = None
+    #: ``<which choice>:<which branch>`` of an instruction inside an "X or Y"
+    #: (phase's ``ChooseOneOf``): one use does one branch; ``""`` outside one.
+    either: str = ""
     #: How many of the tree's units hold the ability key: more than one for a
     #: modal spell's modes or a chained spell (phase writes them as several
     #: units under one key).
@@ -1855,7 +1866,11 @@ def _unit_links(
         return out, gone
     for c in unit.effects:
         tag = tag_of(c.node) or ""
-        base = replace(base, option=option_of(tree, unit, node=c.node))
+        base = replace(
+            base,
+            option=option_of(tree, unit, node=c.node),
+            either=_branch_of(unit, c.node),
+        )
         if c.concept == "place_counter":
             if c.recovered_by:
                 out.append(_parked_link(base, c))
@@ -2219,6 +2234,21 @@ def _unit_targets(unit: AbilityUnit, *, most: bool = False) -> int:
 SETS_BASE: frozenset[str] = frozenset({"SetPower", "SetToughness", "SetPowerToughness"})
 
 
+#: The conditions phase gives "you may pay ... If you do" and "When you do".
+_PAID_THEN: frozenset[str] = frozenset(
+    {"EffectOutcome[OptionalEffectPerformed]", "WhenYouDo"}
+)
+
+
+def _paid_as_counted(link: BoostLink) -> BoostLink:
+    """A link whose trigger's energy is counted has no "If you do" left to weigh: the
+    count holds only the uses that were paid (CR 118.12). Another condition stays."""
+    if not link.energy or link.condition not in _PAID_THEN:
+        return link
+    paid = Refill(each=1, counted=link.energy)
+    return replace(link, conditional=False, condition="", counter_uses=paid)
+
+
 def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
     """The facts of the units holding the ability key ``key``
     (:attr:`BoostLink.targets`, ``unit_effects``, ``key_units``, ``untaps``)."""
@@ -2239,7 +2269,22 @@ def _key_facts(tree: ConceptTree, keys: list[str], key: str) -> dict[str, Any]:
         "sets_base": bool(tags & SETS_BASE),
         "loses_abilities": "RemoveAllAbilities" in tags,
         "pays_energy": "PayEnergy" in tags,
+        "energy": next(filter(None, (energy_curve(tree, u) for u in held)), ""),
+        "energy_others": next(
+            (n for u in held if (n := energy_others(tree, u)) is not None), None
+        ),
     }
+
+
+def _branch_of(unit: AbilityUnit, node: object) -> str:
+    """:attr:`BoostLink.either` of the instruction ``node``."""
+    for at, choice in enumerate(iter_typed_nodes(unit.node)):
+        if tag_of(choice) != "ChooseOneOf":
+            continue
+        for branch, one in enumerate(getattr(choice, "branches", ())):
+            if any(inside is node for inside in iter_typed_nodes(one)):
+                return f"{at}:{branch}"
+    return ""
 
 
 def _same_instruction_uncounted(tree: ConceptTree, unit: AbilityUnit) -> str:
@@ -2288,7 +2333,7 @@ def _tree_read(tree: ConceptTree) -> tuple[tuple[BoostLink, ...], tuple[LeftOut,
         key: _key_facts(tree, keys, key)
         for key in dict.fromkeys(link.ability for link in links)
     }
-    links = [replace(link, **facts[link.ability]) for link in links]
+    links = [_paid_as_counted(replace(link, **facts[link.ability])) for link in links]
     links = [
         replace(link, spends_own_counters=True)
         if link.who == "self"

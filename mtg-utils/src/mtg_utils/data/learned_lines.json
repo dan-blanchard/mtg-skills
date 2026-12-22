@@ -1,7 +1,7 @@
 {
  "meta": {
   "what": "the lines whose worth the refit learns (decisions 159 to 170, G465): each kind's name, group, side and measure; the statics and event kinds that fall in each; a kind/variant is the same class name binding another side (G476)",
-  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503)"
+  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py"
  },
  "groups": {
   "taps": {
@@ -825,6 +825,12 @@
    "group": "limits",
    "side": "benefit",
    "measure": "events"
+  },
+  "energy-left": {
+   "name": "energy left over",
+   "group": "spend",
+   "side": "benefit",
+   "measure": "events"
   }
  },
  "statics": {
@@ -950,6 +956,7 @@
   "PutCounter/stun": "PutCounter/stun",
   "PutCounter/shield": "PutCounter/shield",
   "PutCounter/loyalty": "PutCounter/loyalty",
-  "RemoveCounter/theirs": "RemoveCounter/theirs"
+  "RemoveCounter/theirs": "RemoveCounter/theirs",
+  "GainEnergy": "energy-left"
  }
 }

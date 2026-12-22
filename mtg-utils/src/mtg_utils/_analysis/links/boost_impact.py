@@ -127,7 +127,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import cost_impact as ci
-from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links import energy, having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import arrival_rows, stock
 from mtg_utils._analysis.links.boosts import (
@@ -163,6 +163,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_profiles,
     from_turn,
     printed_value,
+    refill_of,
     stays_as,
     sum_by_ability,
     turn_weights,
@@ -456,6 +457,7 @@ WORDS: tuple[str, ...] = (
     ARRIVING,
     NARROWED_PICK,
     ENERGY_ASKED,
+    energy.NOT_GIVEN,
     SUSPECTED_WORD,
     SOLVED_WORD,
     NO_CELL,
@@ -562,6 +564,8 @@ COUNTERED_ROW = "B8.4"
 #: this turn, creatures you control have haste" on its own body.
 ATTACK_STATIC_ROW = "B8.5"
 ATTACKERS_ROW = "B8.6"
+#: The row of a use that asks energy, on a card nobody counted.
+ENERGY_ROW = "EN1.1"
 ATTACK_PICK_ROW = "B8.7"
 STATE_ROW = "B8.8"
 #: The same of a creature "with a +1/+1 counter on it", at the board's stated share.
@@ -1042,8 +1046,10 @@ def uncounted_ask(link: BoostLink, card: dict) -> str:
     ability other than its enters or turned-face-up one with no condition in the
     tree (phase drops "Solved" from the trigger)."""
     triggered = link.delivery.startswith(_TRIGGERED)
-    if link.pays_energy and triggered:
+    if link.pays_energy and triggered and not link.energy:
         return ENERGY_ASKED
+    if (refill := refill_of(link)) is not None and refill.never:
+        return energy.NOT_GIVEN
     if link.narrowed == _SUSPECTED:
         return SUSPECTED_WORD
     case = "Case" in str(card.get("type_line") or "").split()
@@ -3454,6 +3460,9 @@ def link_boosted(
         part = qp.marked(part, qp.row(PICK_ROW))
     if attackers_read(link):
         part = qp.marked(part, qp.row(ATTACKERS_ROW))
+    if link.held == COUNTER and energy.is_event(link.energy):
+        # counters bought at its event's curve, not its own card's (nobody counted it)
+        part = qp.marked(part, qp.row(ENERGY_ROW))
     was = _quick_word(link, kind, card)
     if not was:
         return bp.on_its_body(part, card) if link.who == "self" else part
@@ -3496,6 +3505,23 @@ def counter_links(card: dict) -> tuple[BoostLink, ...]:
     return card_boost_links(card)
 
 
+def _placed(parts: tuple[Part, ...], links: tuple[BoostLink, ...]) -> float:
+    """The counters the sized parts place, the branches of one "X or Y" never added:
+    the most of one branch (the owner's decisions 122 and 125)."""
+    total = 0.0
+    choices: dict[tuple[str, str], dict[str, float]] = {}
+    for p, link in zip(parts, links, strict=True):
+        if not p.value:
+            continue
+        if not link.either:
+            total += p.events
+            continue
+        choice, _, branch = link.either.partition(":")
+        branches = choices.setdefault((link.unit, choice), {})
+        branches[branch] = branches.get(branch, 0.0) + p.events
+    return total + sum(max(branches.values()) for branches in choices.values())
+
+
 def boosted(card: dict, board: Board) -> Boosted:
     """``card``'s boost number for +1/+1 counters on ``board``: every boost
     link's :class:`Part`, the sized ones' points added over separate abilities
@@ -3529,7 +3555,7 @@ def boosted(card: dict, board: Board) -> Boosted:
         yours=(sum_by_ability(sized) if sized else 0.0)
         + (sum_by_ability(own) if own else 0.0),
         parts=parts,
-        events=sum(p.events for p in parts if p.value),
+        events=_placed(parts, links),
         words=tuple(dict.fromkeys(p.word for p in parts if p.word)),
         status=(status_of(parts) if sized or own or any(p.life for p in parts) else ""),
         asked=min((p.asked for p in parts if p.asked), default=0.0),

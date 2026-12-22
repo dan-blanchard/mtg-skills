@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
 from mtg_utils._analysis.costs import X_COST_VALUE
-from mtg_utils._analysis.links import spreads
+from mtg_utils._analysis.links import energy, spreads
 from mtg_utils._analysis.links.bodies import (
     BodyLink,
     body_arms_read,
@@ -3859,6 +3859,8 @@ def use_turns(
     the use waits out summoning sickness, CR 302.6), times the trigger's own
     rate in that turn."""
 
+    if refill is not None and refill.counted:
+        return energy_turns(refill.counted, mana_value, board, stays)
     cls = arrival_class(stays)
 
     def once(value: float) -> tuple[tuple[int, float], ...]:
@@ -4135,6 +4137,10 @@ def counter_bound(
     spends), each use it pays for on the turn it has paid for it, while the
     copy is still out (:func:`refill_paid`)."""
     if isinstance(uses, Refill):
+        if uses.counted and (uses.event or not uses.start):
+            # energy an event brings, or no read carries (its own {T} ability's): the
+            # count holds only uses the card's own energy paid, its own bound
+            return math.inf
         return sum(
             share
             * board.reaches[turn]
@@ -4209,6 +4215,20 @@ def refill_paid(refill: Refill, cast: int, board: Board) -> tuple[tuple[int, int
             out.append((turn, now - paid))
             paid = now
     return tuple(out)
+
+
+def energy_turns(
+    curve: str, mana_value: float, board: Board, stays: Stays = ""
+) -> tuple[tuple[int, float], ...]:
+    """The uses by turn of an ability that asks energy, for a card the energy count
+    holds (``energy.uses_on``): each copy's share still out on a turn times the uses
+    the count has that many own turns after it arrived."""
+    used: dict[int, float] = {}
+    for cast, weights in arrival_profiles(mana_value, board, stays):
+        for turn, weight in weights:
+            each = energy.uses_on(curve, turn - cast)
+            used[turn] = used.get(turn, 0.0) + weight * each
+    return tuple(sorted(used.items()))
 
 
 def refill_of(link: Paced | BodyLink) -> Refill | None:

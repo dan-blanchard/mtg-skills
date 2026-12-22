@@ -219,6 +219,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "B4.7",
         # the body's evasion and untap rows, found by id (``body_presence``)
         *("B5b.1", "B5b.2", "B5b.3"),
+        # a use that asks energy: the rule's row by id (``boost_impact``,
+        # ``ability_boost_impact``), the one-event row by its word (``families``)
+        *("EN1.1", "EN1.2", "EN1.3"),
     },
 )
 

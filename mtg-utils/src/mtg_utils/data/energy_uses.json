@@ -1,0 +1,486 @@
+{
+ "meta": {
+  "what": "how often one ability that asks energy is paid out of the energy its own card gave",
+  "unit": "own-paid uses of the ability per copy out, on the k-th of its controller's own turns the copy is out (k = 0 the turn it arrives, the last cell 5 and later); uses on opponents' turns are NOT in `u`: `opponents` is their share of a cast copy's whole count, and a reader lifts `u` by 1 / (1 - opponents) (stated: they fall over the stay as your own turns' do)",
+  "population": "MH3, strict games, the user's cast copies, every deck that cast the card; games with two copies of the name out are left out. Stays whose cast is only inferred on an opponent's turn are left out (4,400 of Inventor's Axe's 22,228: with them its second turn reads .179, not .183). A sole game (the bound's test) may hold a card cast twice with one stay. The energy a name has given is counted from its stays: a copy gone the turn it came gives none, so `u` is a little LOW",
+  "own_first": "a card's own energy pays its own ability first; uses other cards' energy paid are information, in no cell (decision 77, G534)",
+  "classes": {
+   "A": "an activated ability: its logged id is a payment; measured",
+   "R": "a `When you do` trigger: its logged id is a payment, some are not logged: measured, LOW",
+   "T": "an `If you do` trigger: only the opportunity is logged; opportunities x the share taken carried from the class R card of the same event (all games' share, by the copy's j-th opportunity, j running on after a payment, the lender's arrival turn apart: G539): STATED, LOW; `upper` in the count's report is every opportunity paid"
+  },
+  "events": "the curve a trigger of the same event and the same number of paid uses reads where nobody counted its card: the cards named, weighed by copies out: quick pass",
+  "boards": {
+   "limited": "measured",
+   "brawl": "carried",
+   "commander": "carried"
+  },
+  "out": {
+   "Scurry of Gremlins": "energy by the creatures you control as it enters: unrecorded",
+   "Guide of Souls": "energy by creatures entering: the arrival count is not the log's",
+   "Emissary of Soulfire": "83 sole games on the first eighth, under 200, and an excess nobody explained",
+   "Cyclops Superconductor": "its share paid is .660 over all games and .825 alone: lends to nobody (G539)"
+  },
+  "sources": [
+   {
+    "path": "impact/energy/out.json",
+    "sha256": "ad3ec4ee3ae2e27f2c4109285a798adc89a330f8dce942d8665fddf3cbee533a"
+   },
+   {
+    "path": "impact/energy/rederive/out/ifyoudo_arr.txt",
+    "sha256": "0cc4d18fa743cdaeefe49432f5150e6317392a8868012bd134d0d806d175db74"
+   }
+  ],
+  "written_by": "impact/energy-uses/write_energy_uses.py"
+ },
+ "cards": {
+  "5c0ffe37-16ce-4788-a434-58b6fc34bd9c": {
+   "card": "Tempest Harvester",
+   "class": "A",
+   "status": "measured",
+   "opponents": 0.4193,
+   "by_asked": {
+    "1": {
+     "u": [
+      0.001,
+      0.2746,
+      0.2505,
+      0.14,
+      0.096,
+      0.0544
+     ],
+     "copies": [
+      49986,
+      38545,
+      28572,
+      20414,
+      13984,
+      20739
+     ]
+    }
+   }
+  },
+  "1ec63280-ae5b-4892-8854-de2d8127ea83": {
+   "card": "Solstice Zealot",
+   "class": "A",
+   "status": "measured",
+   "opponents": 0.7031,
+   "by_asked": {
+    "1": {
+     "u": [
+      0.0113,
+      0.1124,
+      0.1086,
+      0.0776,
+      0.0635,
+      0.0354
+     ],
+     "copies": [
+      46141,
+      33975,
+      24437,
+      16256,
+      9658,
+      11256
+     ]
+    }
+   }
+  },
+  "f3d4f5ab-0ff4-48e1-8cf0-163b290804a5": {
+   "card": "Unstable Amulet",
+   "class": "A",
+   "status": "measured",
+   "opponents": 0.2288,
+   "by_asked": {
+    "2": {
+     "u": [
+      0.5892,
+      0.1127,
+      0.0308,
+      0.0151,
+      0.009,
+      0.004
+     ],
+     "copies": [
+      24799,
+      21719,
+      17773,
+      13883,
+      10300,
+      17684
+     ]
+    }
+   }
+  },
+  "364fc1a7-b91d-470b-80fe-275828f36cfc": {
+   "card": "Inventor's Axe",
+   "class": "A",
+   "status": "measured",
+   "opponents": 0.0,
+   "by_asked": {
+    "2": {
+     "u": [
+      0.0312,
+      0.1833,
+      0.1856,
+      0.1378,
+      0.0963,
+      0.0527
+     ],
+     "copies": [
+      16115,
+      13466,
+      10495,
+      7567,
+      5101,
+      7476
+     ]
+    }
+   }
+  },
+  "cdfcfd2b-966a-4e03-8ed5-4fa7fab423d0": {
+   "card": "Bespoke Battlewagon",
+   "class": "A",
+   "status": "measured",
+   "opponents": 0.6841,
+   "by_asked": {
+    "2": {
+     "u": [
+      0.0008,
+      0.0176,
+      0.0184,
+      0.0234,
+      0.0244,
+      0.029
+     ],
+     "copies": [
+      17209,
+      14035,
+      10402,
+      7208,
+      4759,
+      6856
+     ]
+    },
+    "3": {
+     "u": [
+      0.0,
+      0.0025,
+      0.0203,
+      0.0268,
+      0.024,
+      0.0279
+     ],
+     "copies": [
+      17209,
+      14035,
+      10402,
+      7208,
+      4759,
+      6856
+     ]
+    },
+    "4": {
+     "u": [
+      0.0003,
+      0.0011,
+      0.0334,
+      0.0343,
+      0.0464,
+      0.0365
+     ],
+     "copies": [
+      17209,
+      14035,
+      10402,
+      7208,
+      4759,
+      6856
+     ]
+    }
+   }
+  },
+  "3cd7ef87-4cb4-42ff-842f-e9a465dab165": {
+   "card": "Roil Cartographer",
+   "class": "A",
+   "status": "measured",
+   "opponents": 0.3754,
+   "by_asked": {
+    "6": {
+     "u": [
+      0.0,
+      0.0027,
+      0.0017,
+      0.0069,
+      0.0345,
+      0.0703
+     ],
+     "copies": [
+      28914,
+      22004,
+      16900,
+      12443,
+      8771,
+      13696
+     ]
+    }
+   }
+  },
+  "b3c87cb9-a37a-428e-95d1-e6dd90b31097": {
+   "card": "Phyrexian Ironworks",
+   "class": "A",
+   "status": "measured",
+   "opponents": 0.0,
+   "by_asked": {
+    "3": {
+     "u": [
+      0.0009,
+      0.0012,
+      0.1906,
+      0.1603,
+      0.129,
+      0.1318
+     ],
+     "copies": [
+      18075,
+      15840,
+      12631,
+      9260,
+      6146,
+      8823
+     ]
+    }
+   }
+  },
+  "c5830515-9316-4b08-a990-3026ee15ffea": {
+   "card": "Riddle Gate Gargoyle",
+   "class": "R",
+   "status": "measured",
+   "opponents": 0.0,
+   "by_asked": {
+    "2": {
+     "u": [
+      0.1368,
+      0.2131,
+      0.1488,
+      0.1174,
+      0.0916,
+      0.0686
+     ],
+     "copies": [
+      37385,
+      25516,
+      17279,
+      11023,
+      6549,
+      6456
+     ]
+    }
+   }
+  },
+  "836609f7-48b8-47b0-9af6-94150b048251": {
+   "card": "Voltstorm Angel",
+   "class": "R",
+   "status": "measured",
+   "opponents": 0.0,
+   "by_asked": {
+    "2": {
+     "u": [
+      0.2704,
+      0.4458,
+      0.1371,
+      0.084,
+      0.0444,
+      0.0444
+     ],
+     "copies": [
+      18353,
+      9735,
+      4808,
+      2238,
+      1755,
+      0
+     ]
+    }
+   }
+  },
+  "0d3a38ff-4b75-4e97-9d8f-c54f441f8208": {
+   "card": "Conduit Goblin",
+   "class": "T",
+   "status": "stated",
+   "opponents": 0.0,
+   "by_asked": {
+    "1": {
+     "u": [
+      0.1425,
+      0.4889,
+      0.4341,
+      0.2534,
+      0.1576,
+      0.0932
+     ],
+     "copies": [
+      56844,
+      41934,
+      28329,
+      18306,
+      10234,
+      9322
+     ]
+    }
+   }
+  },
+  "8bc30bd5-554e-4fcf-9dec-c7634921858a": {
+   "card": "Smelted Chargebug",
+   "class": "T",
+   "status": "stated",
+   "opponents": 0.0,
+   "by_asked": {
+    "1": {
+     "u": [
+      0.028,
+      0.0896,
+      0.1035,
+      0.0947,
+      0.0819,
+      0.0617
+     ],
+     "copies": [
+      62085,
+      49358,
+      36279,
+      25402,
+      16726,
+      19547
+     ]
+    }
+   }
+  },
+  "0a467e75-f68d-4ad0-85ff-b8516de8d5bc": {
+   "card": "Hexgold Slith",
+   "class": "T",
+   "status": "stated",
+   "opponents": 0.0,
+   "by_asked": {
+    "2": {
+     "u": [
+      0.0282,
+      0.1845,
+      0.1102,
+      0.0718,
+      0.0503,
+      0.0314
+     ],
+     "copies": [
+      61988,
+      48402,
+      33269,
+      21017,
+      12286,
+      12674
+     ]
+    }
+   }
+  },
+  "d268143f-27f0-4f14-8cd3-481923aaff6d": {
+   "card": "Thriving Skyclaw",
+   "class": "T",
+   "status": "stated",
+   "opponents": 0.0,
+   "by_asked": {
+    "3": {
+     "u": [
+      0.0385,
+      0.1779,
+      0.1038,
+      0.0654,
+      0.0455,
+      0.0303
+     ],
+     "copies": [
+      25226,
+      14985,
+      7744,
+      3533,
+      1399,
+      1146
+     ]
+    }
+   }
+  }
+ },
+ "events": {
+  "you attack": {
+   "1": {
+    "cards": [
+     "Riddle Gate Gargoyle"
+    ],
+    "u": [
+     0.1368,
+     0.2131,
+     0.1488,
+     0.1174,
+     0.0916,
+     0.0686
+    ]
+   }
+  },
+  "combat step": {
+   "1": {
+    "cards": [
+     "Voltstorm Angel"
+    ],
+    "u": [
+     0.2704,
+     0.4458,
+     0.1371,
+     0.084,
+     0.0444,
+     0.0444
+    ]
+   },
+   "2": {
+    "cards": [
+     "Conduit Goblin"
+    ],
+    "u": [
+     0.1425,
+     0.4889,
+     0.4341,
+     0.2534,
+     0.1576,
+     0.0932
+    ]
+   }
+  },
+  "attacks": {
+   "2": {
+    "cards": [
+     "Smelted Chargebug"
+    ],
+    "u": [
+     0.028,
+     0.0896,
+     0.1035,
+     0.0947,
+     0.0819,
+     0.0617
+    ]
+   },
+   "1": {
+    "cards": [
+     "Hexgold Slith",
+     "Thriving Skyclaw"
+    ],
+    "u": [
+     0.0312,
+     0.1829,
+     0.109,
+     0.0709,
+     0.0498,
+     0.0313
+    ]
+   }
+  }
+ }
+}

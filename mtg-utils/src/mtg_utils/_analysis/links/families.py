@@ -101,7 +101,7 @@ from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import countering as co
-from mtg_utils._analysis.links import deaths
+from mtg_utils._analysis.links import deaths, energy
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import effect_events as ev
 from mtg_utils._analysis.links import effect_events_impact as ei
@@ -150,6 +150,7 @@ from mtg_utils._analysis.links.locks import LockLink
 from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, counts_as_yours
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.protection import ProtectionLink
+from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._analysis.links.taps import TapLink
 from mtg_utils._analysis.links.ways import (
     as_cast,
@@ -2971,13 +2972,15 @@ def link_rows(
                         if fam.note is not None:
                             row["inputs"] = fam.note(card, counted[i], board)
                     else:
-                        row.update(state="unsized", why=own or "0")
+                        row.update(state="unsized", why=own or _unpaid(link) or "0")
                     if fam.status is not None and noted:
                         got_status = [fam.status(n, counted[i], board) for n in noted]
                         row["input"] = max(
                             got_status, key=lambda s: RANK.get(s, 0), default=""
                         )
                         row["input"] = on_its_turn(row["input"], board)
+                    if value and _one_event(card, link):
+                        row["input"], row["once"] = QUICK, energy.ONE_EVENT
             out.append((link, row))
     return out
 
@@ -3021,6 +3024,11 @@ def read_by_face(
     if fam.read is None:
         return ()
     whole = fam.read(card, board, deck)
+    if any(_one_event(card, lk) for side in fam.sides for lk in fam.built(card, side)):
+        whole = tuple(
+            replace(fig, status=QUICK) if fig.value and not _info(fig) else fig
+            for fig in whole
+        )
     if not faces:
         return whole
     out: list[Figure] = []
@@ -3033,6 +3041,21 @@ def read_by_face(
             status = fig.status if same or _info(fig) or not fig.value else QUICK
             out.append(replace(fig, part=part, status=status))
     return tuple(out)
+
+
+def _one_event(card: dict, link: object) -> bool:
+    """Whether a link's cost is energy one happening of an unrated event pays
+    (``deaths.one_event_energy``): its figures are the quick pass's."""
+    return "energy" in getattr(link, "unpriced", ()) and any(
+        deaths.one_event_energy(tree) for tree in trees_for(dict(card))
+    )
+
+
+def _unpaid(link: object) -> str:
+    """The word of an ability whose energy its card's own text never pays
+    (``supplies.Refill.never``), ``""`` for any other."""
+    refill = getattr(link, "counter_uses", None)
+    return energy.NOT_GIVEN if isinstance(refill, Refill) and refill.never else ""
 
 
 def _learned_parts(
@@ -3192,6 +3215,7 @@ def unit_row(
         "effects": [tag_of(c.node) or "" for c in unit.effects],
         "statics": [tag_of(c.node) or "" for c in unit.statics],
         "costs": [tag_of(c.node) or "" for c in unit.costs],
+        "energy": deaths.energy_given(unit),
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
         "affected": str(tag_of(aff) or "") if aff is not None else "",
         "types": list(tree.card_types),
