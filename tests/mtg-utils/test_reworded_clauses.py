@@ -78,6 +78,28 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
         ("Trail of Mystery", 1),
         ("Volshe Tideturner", 1),
         ("Éowyn, Lady of Rohan", 1),
+        ("Aether Refinery", 1),
+        ("Chandra, Bold Pyromancer", 1),
+        ("Chandra, Flame's Fury", 1),
+        ("Daxos the Returned", 1),
+        ("Emrakul, the World Anew", 1),
+        ("Gideon of the Trials", 1),
+        ("Monstrous War-Leech", 1),
+        ("Pia Nalaar, Chief Mechanic", 1),
+        ("Rampaging Aetherhood", 1),
+        ("Rise and Shine", 1),
+        ("Shaile, Dean of Radiance", 1),
+        ("Shatterskull Charger", 1),
+        ("Shivan Sand-Mage", 1),
+        ("Simian Sling", 1),
+        ("Smoldering Stagecoach", 1),
+        ("Territorial Aetherkite", 1),
+        ("The Lord of Pain", 1),
+        ("Tormentor's Helm", 1),
+        ("Unstable Experiment", 1),
+        ("Urborg Lhurgoyf", 1),
+        ("Ursine Monstrosity", 1),
+        ("Venerable Warsinger", 1),
     ],
 )
 def test_reworded_canary(name, count):
@@ -98,7 +120,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "ab23f7d81f408d69e5f19e93e3ccc7c294c595541b5ac5b98c2f71c8582d3048"
+        "7064390687887eb2f32910a6e512481162c8d023b9637e82a8764452adaffab4"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "
@@ -180,6 +202,12 @@ def test_what_the_words_add_elsewhere():
 @pytest.mark.parametrize(
     ("name", "board", "family", "part", "low", "high"),
     [
+        # words the shared patterns added: a sweep of one player's creatures
+        ("Chandra, Bold Pyromancer", LIMITED, "removal", "theirs", 1.40, 1.80),
+        # one card drawn by a target player, then a creature connives
+        ("Unstable Experiment", LIMITED, "card draw", "yours", 0.80, 1.05),
+        # an equipped attacker's own damage to the defending player, once a block
+        ("Simian Sling", LIMITED, "life", "theirs", 0.22, 0.35),
         # a counterspell at its board's own rate: Spell Rupture reads 0.492 and 0.476
         ("Repulsive Mutation", LIMITED, "counterspells", "measured", 0.44, 0.53),
         ("Repulsive Mutation", BRAWL, "counterspells", "measured", 0.42, 0.52),
@@ -212,3 +240,31 @@ def test_the_families_read_the_typed_ability(name, board, family, part, low, hig
 )
 def test_the_lanes_read_the_typed_ability(name, key):
     assert key in {s.key for s in test_signals(name)}
+
+
+@pytest.mark.parametrize(
+    "name", ["Chandra, Bold Pyromancer", "Chandra, Flame's Fury", "The Fall of Kroog"]
+)
+def test_a_one_player_sweep_takes_nothing_of_yours(name):
+    """One player's creatures: theirs, and yours only if aimed at your own."""
+    assert _figure(name, LIMITED, "removal", "yours") == 0.0
+    assert _figure(name, LIMITED, "removal", "theirs") > 0.0
+
+
+# invariant: the words that would type it lose "If X is 1", so it stays parked
+def test_a_wording_that_loses_its_condition_has_no_row():
+    assert not _held("Multiple Choice")
+
+
+def test_a_return_only_the_unkicked_cast_makes_is_unsized():
+    name = "Shatterskull Charger"
+    (_, row), *_ = _held(name)
+    (trigger,) = row["typed"]["triggers"]
+    assert trigger["execute"]["effect"]["target"] == {"type": "SelfRef"}
+    assert _figure(name, LIMITED, "removal", "yours") == 0.0
+    words = [
+        word
+        for fam in card_readout(test_card(name), LIMITED).families
+        for word in fam.left
+    ]
+    assert any("how often it is kicked is not read" in word for word in words)

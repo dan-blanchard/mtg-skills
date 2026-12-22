@@ -1767,6 +1767,9 @@ _ONE_PLAYER: frozenset[str] = frozenset(
         "DefendingPlayer",
         "TriggeringPlayer",
         "ParentTargetController",
+        # the player a clause of the ability declares ("target player and each
+        # creature that player controls" - Chandra, Flame's Fury)
+        "DeclaredPlayer",
     }
 )
 
@@ -5522,8 +5525,16 @@ def _combat_event(tree: ConceptTree, unit: AbilityUnit) -> str:
     """The event of the card's own combat (or its Equipment's or Aura's
     creature's) a trigger waits for (:data:`COMBAT_EVENTS`), or ``""``."""
     watched = _watched(unit)
-    own = tag_of(watched) in (None, "SelfRef") or (
-        tag_of(watched) == "AttachedTo" and _carries_a_creature(tree)
+    # "this creature or equipped creature" (a reconfigure body): one of the two fights
+    arms = (
+        getattr(watched, "filters", (watched,))
+        if tag_of(watched) == "Or"
+        else (watched,)
+    )
+    own = all(
+        tag_of(arm) in (None, "SelfRef")
+        or (tag_of(arm) == "AttachedTo" and _carries_a_creature(tree))
+        for arm in arms
     )
     if not own:
         return ""
@@ -8295,6 +8306,36 @@ def leave_links(
         )
     return memo_on(
         tree, "_xw_leave_links", lambda t: tuple(death_links(t, leaves=True))
+    )
+
+
+def waits_on_an_unpaid_cost(card: dict, link: DeathLink) -> bool:
+    """The card returns itself only while it has no counters, and the counters it
+    comes with are a paid cost's ("if it was kicked, it enters with a counter";
+    CR 702.33a): the paid cast never returns, and how often the cost is paid is
+    not on the line, so no number sizes the return (G585)."""
+    if (
+        link.whose != "self"
+        or link.condition != "HasCounters"
+        or ("counter_cap", 0) not in link.condition_reads
+    ):
+        return False
+    # a way to cast it has the kicker's condition settled: ask the printed card
+    printed = dict(card)
+    printed["oracle_id"] = split_id(str(card.get("oracle_id") or ""))[0]
+    return any(
+        tree.name == link.card
+        and any(
+            tag_of(getattr(unit.node, "condition", None))
+            in ("CastViaKicker", "AdditionalCostPaid")
+            and any(
+                tag_of(c.node) == "PutCounter"
+                and tag_of(getattr(c.node, "target", None)) == "SelfRef"
+                for c in unit.effects
+            )
+            for unit in tree.iter_units("replacement")
+        )
+        for tree in trees_for(printed)
     )
 
 

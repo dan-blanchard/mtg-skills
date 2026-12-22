@@ -7981,3 +7981,12 @@ from Open)**
 - Bounding Felidar's one count is read two ways (life beside counters).
 
 - **Ways that give something up, the rest** (slice `ways-give`): evoke, blitz and emerge as ways of their own (`ways.given_ways`); the arms that discard (Lightning Axe), forage, exile from a graveyard or show a kind (`ways.mana_arm` leaves those cards as they were); casualty X; the scorer outside reads `value_readout.way_readouts`; casualty's counted share for a card asking power 3 rests on 272 casts that could pay (two SNC cards), and Cut of the Profits and Illicit Shipment carry it.
+
+## From slice `parser-patterns`
+
+- Parked wordings phase cannot be made to type without losing part of the line: each needs a mark or a correction
+  row, not a rewording. By fault: a filter lost (Localized Destruction, Matter Reshaper); a count lost or wrong ("any
+  number of spells", Necromantic Selection, Zero Point Ballad, Become Brutes, Sage's Reverie); a cost lost (Salvation
+  Colossus); a condition lost (Multiple Choice's "If X is 1", Sorin of House Markov); a permission read as a cast
+  (Final-Word Phantom).
+- Shatterskull Charger's self-return is unsized until the kicked share is on the line.

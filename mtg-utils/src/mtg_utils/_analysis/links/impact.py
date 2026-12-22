@@ -52,6 +52,7 @@ from mtg_utils._analysis.links.deaths import (
     leave_arms_read,
     names_its_own_tokens,
     sacrificer_unread,
+    waits_on_an_unpaid_cost,
 )
 from mtg_utils._analysis.links.outcomes import (
     CONDITIONED,
@@ -5212,6 +5213,7 @@ def counted_links(
         if link.creature
         and (blinks or link.back != "blink" or kept_by_you(link))
         and not link.tokens_only
+        and not waits_on_an_unpaid_cost(card, link)
     ]
     from mtg_utils._analysis.links.ways import price_share
 
