@@ -2,7 +2,7 @@
 
 The readout's removal figures on YOUR side say `"yours"`, a loss, only over the permanents a
 card takes of yours WHATEVER YOU CHOOSE, and those you pay for a payoff that waits on it ("you may
-[do something]. If you do"). What it takes only where you pick your own, or choose
+[do something]. If you do", "When you do"). What it takes only where you pick your own, or choose
 to give one up for nothing that waits on it, is `"yours, if aimed at your own"`: an option, which the value table reads as
 0. Before, one link that was no picked target named the whole side a loss, at the best of all
 its links: Dead Weight (an Aura you put on an opponent's creature) was charged with your own,
@@ -25,7 +25,7 @@ A leave link takes a permanent of yours whatever you choose, in a use the number
 | the link is on | it is a LOSS unless | read from |
 |---|---|---|
 | either side's permanents (`whose` either) | you pick whose | `targeted`; the permanent an Aura is on (`on_host` on an Aura face); a player you pick (`giver` target or chosen, `one_player`); a target the same instruction already has ("it deals 5 damage to it instead"; `rider` "with the same name") |
-| your own (`whose` yours, self) | you can do without it, and no "if you do" waits on it (`paid_on_resolution`) | `targeted`; `avoidable` (below); a copy of a legendary creature you chose to copy (`route` legend with a `narrowed`); a pump of its own you stop short of its toughness ("{U}: This creature gets +1/-1") |
+| your own (`whose` yours, self) | you can do without it, and no "if you do" or "when you do" waits on it (`paid_on_resolution`) | `targeted`; `avoidable` (below); a copy of a legendary creature you chose to copy (`route` legend with a `narrowed`); a pump of its own you stop short of its toughness ("{U}: This creature gets +1/-1") |
 | the opponents' | never one of yours | `whose` theirs |
 
 - A SYMMETRIC EFFECT (a sweep, an edict on each player) stays a loss whether you may cause it or
@@ -36,6 +36,10 @@ A leave link takes a permanent of yours whatever you choose, in a use the number
 - A COST PAID AS THE ABILITY RESOLVES is a loss, for the same reason as an activation's: the payoff
   it buys is counted. "You may [do something]. If you do, [effect]": CR 118.12, "The action [do
   something] is a cost, paid when the spell or ability resolves" (the coordinator's ruling G435).
+- A REFLEXIVE "WHEN YOU DO" keeps the loss as an "if you do" does (the coordinator's ruling): by CR
+  603.12's own example, Heart-Piercer Manticore's trigger "triggers only when you sacrifice another
+  creature due to the original triggered ability", and the numbers count that effect, so every
+  counted use gave the creature up. It is no "cost" in 118.12's word, but is paid in the same way.
 - A FORCED COST BESIDE AN AIMED KILL is charged ALONE: the two parts are counted each over its own
   links (`families._your_side`), never added to each other.
 - An Equipment is on a creature of yours (CR 702.6a), and "Enchant creature you control" says
@@ -63,10 +67,10 @@ whole pool every card builds as many links as before, on each share.
 
 `terms.paid_on_resolution`, a view beside `avoidable`, read from the terms record's waits
 (`asked_by`): the link's instruction is an option of yours that a TYPED instruction of the same
-ability waits on with an "if you do", or one that "you may" is carried to before the wait ("you may
+ability waits on with an "if you do" or a "when you do", or one that "you may" is carried to before the wait ("you may
 pay {3} and sacrifice it. If you do": Canoptek Wraith). Not read, and so no loss as before: a wait
-phase left parked (Whispering Specter's discard); an "if you don't" (it asks about no payment); a
-reflexive "when you do" (CR 603.12, a separate triggered ability: Boilerbilges Ripper); the optional
+phase left parked (Whispering Specter's discard); an "if you don't" or "when you don't" (it asks about no payment); a
+reflexive wait on an option that gives nothing up (Superior Spider-Man's copy); the optional
 and alternative costs of the spell itself (kicker, bargain, casualty, evoke, blitz, emerge), which
 have no such wait. No part of equality, as `avoidable` is not; read by `taken_from_you` alone.
 

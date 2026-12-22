@@ -5614,17 +5614,27 @@ def avoidable(s: Site, *, share: Share | None = None) -> bool:
 
 def paid_on_resolution(s: Site, *, share: Share | None = None) -> bool:
     """Whether the instruction is an option of the controller's that a typed
-    instruction of the same ability waits on with an "if you do": "you may
-    sacrifice another creature. If you do, draw a card" (CR 118.12: "The
-    action [do something] is a cost, paid when the spell or ability
-    resolves"), or one that "you may" is carried to before the wait ("you may
-    pay {3} and sacrifice it. If you do"). A wait phase left parked
-    (``Unimplemented``) is not typed; an "if you don't" asks about no payment;
-    a reflexive "when you do" (CR 603.12) is not read here. A cost of casting
-    the spell (kicker, bargain, casualty) has no such wait."""
+    instruction of the same ability waits on with an "if you do" or a "when you
+    do": "you may sacrifice another creature. If you do, draw a card" (CR
+    118.12: "The action [do something] is a cost, paid when the spell or
+    ability resolves"), or one that "you may" is carried to before the wait
+    ("you may pay {3} and sacrifice it. If you do"). A reflexive "when you do"
+    (CR 603.12: an ability that "triggers "when [a player] [does or
+    doesn't]" take that action"; its example, Heart-Piercer
+    Manticore's, "triggers only when you sacrifice another creature due to the
+    original triggered ability") is no "cost" in 118.12's word, but is paid in
+    the same way: every counted use of its effect gave the permanent up, so it is
+    read only where the option gives something up (Superior Spider-Man's "When
+    you do" waits on a copy, which gives up nothing). A wait
+    phase left parked (``Unimplemented``) is not typed; an "if you don't" or
+    "when you don't" asks about no payment. A cost of casting the spell (kicker,
+    bargain, casualty) has no such wait."""
     s = _at(s, share)
     return any(
-        w.relation == "did"
+        (
+            w.relation == "did"
+            or (w.relation == "when_did" and w.waits_on in GIVING_UP_WAITS)
+        )
         and w.decider == "you"
         and s.terms.typed_wait(on, w)
         and (on == s.key or s.key in s.terms.carried_before_wait(on))

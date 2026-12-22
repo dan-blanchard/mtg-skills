@@ -60,8 +60,6 @@ def _removal(name: str, board=LIMITED) -> tuple:
         "Feed the Cycle",
         # "you may return another permanent you control to its owner's hand"
         "Aviary Mechanic",
-        # "you may sacrifice another creature or enchantment. When you do"
-        "Boilerbilges Ripper",
         # evoke (CR 702.74a), blitz (CR 702.152a), emerge (CR 702.119a)
         "Fury",
         "Caldaia Strongarm",
@@ -78,6 +76,9 @@ def _removal(name: str, board=LIMITED) -> tuple:
         "Lim-Dûl's Paladin",
         # a copy of a legendary creature you chose to copy (CR 704.5j)
         "The Fire Crystal",
+        # "you may have ~ enter as a copy of a creature card in a graveyard. When
+        # you do, exile that card": the option gives up nothing of yours
+        "Superior Spider-Man",
         # "{1}: This creature gets +1/-1"
         "Aetherling",
     ],
@@ -125,6 +126,12 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
         # at your own, a 1-mana removal spell's casts (0.7905 / 0.6327) x 1
         ("Bone Splinters", LIMITED, 0.7808, 0.7905),
         ("Bone Splinters", BRAWL, 0.6484, 0.6327),
+        # "you may sacrifice another creature. When you do, ...": the reflexive
+        # trigger fires only for that sacrifice (CR 603.12), so it is charged on a
+        # 4-mana creature's casts (0.7885 / 0.5785) x 1; the damage "to any target"
+        # aimed at your own is apart
+        ("Heart-Piercer Manticore", LIMITED, 0.7885, 0.6424),
+        ("Heart-Piercer Manticore", BRAWL, 0.5785, 0.4838),
         # both ways to pay give up a creature: "sacrifice a creature or sacrifice a
         # modified creature"
         ("Lethal Throwdown", LIMITED, 0.7808, 0.7905),
@@ -295,8 +302,6 @@ def test_a_cost_an_if_you_do_waits_on_is_a_loss(name):
         # "if you do, that player discards ...": phase left the discard unread, so
         # nothing typed waits on the sacrifice
         "Whispering Specter",
-        # "When you do": a reflexive trigger (CR 603.12), not read as the cost
-        "Boilerbilges Ripper",
     ],
 )
 def test_an_option_nothing_typed_waits_on_is_no_loss(name):

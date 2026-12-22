@@ -726,9 +726,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   0.04% / 0.10%); "another target creature you control" phase writes with `selection: at_resolution`, so no
   target (5, 0.02%: Dour Port-Mage). (c) "Exile it instead" of dying, on the card itself, is read as the card
   leaving (26, 0.10% / 0.28%: Possessed Skaab, Dauthi Voidwalker): no loss at all. (d) A target of your own you
-  must take is named aimed (35, 0.11% / 0.24%: Reckless Rage, Soulstinger). (e) A reflexive "when you do"
-  (CR 603.12) is not read as a cost, so its payoff is counted while the sacrifice costs nothing (Heart-Piercer
-  Manticore, Cavalier of Night); a spell whose other way to pay asks mana is cast at its printed mana value (Eaten Alive). (f)
+  must take is named aimed (35, 0.11% / 0.24%: Reckless Rage, Soulstinger). (e) Old Man Willow's "you may
+  sacrifice another creature or a token. When you do" is left unread by phase, so no loss; a spell whose other way to pay asks mana is cast at its printed mana value (Eaten Alive). (f)
   Phlage's, Uro's and Kroxa's second cast (escape) still sacrifices them "unless it escaped". (g) phase writes no
   `Enchant` keyword on Minimus Containment, so `labels.removes_its_aura_target` misses it (the entry on
   "non-…" enchant restrictions).

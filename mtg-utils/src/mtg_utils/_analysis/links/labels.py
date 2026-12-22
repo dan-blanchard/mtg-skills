@@ -1165,9 +1165,9 @@ def _need_not(link: DeathLink) -> bool:
     copy of the card itself carries no ``narrowed``); a pump of the card's own they
     stop short of its toughness ("{U}: This creature gets +1/-1", CR 704.5f).
 
-    None of these where an "if you do" of the same ability waits on the option
-    (``paid_on_resolution``, CR 118.12): it is a cost, paid as the ability resolves,
-    and the payoff it buys is counted."""
+    None of these where an "if you do" or "when you do" of the same ability waits on
+    the option (``paid_on_resolution``, CR 118.12, 603.12): it is paid as the ability
+    resolves, and the payoff it buys is counted."""
     if link.paid_on_resolution:
         return False
     return (
@@ -1194,7 +1194,7 @@ def taken_from_you(card: dict) -> Callable[[DeathLink], bool]:
       sacrifices a creature") makes it no less a loss.
     * A link on your own (``whose`` yours or self) is a loss where you cannot do without
       it (:func:`_need_not`): what a use pays, the cost of an activation and an option
-      an "if you do" waits on among them
+      an "if you do" or "when you do" waits on among them
       ("{1}, Sacrifice this creature: Destroy target artifact"), and what it does
       unasked ("sacrifice another creature")."""
     auras = {t.name for t in trees_for(dict(card)) if "Aura" in t.card_subtypes}
