@@ -161,6 +161,10 @@ _READ_WITHOUT_A_LINK = frozenset(
         "CT.2",
         # spells cast from a graveyard and counted mills: read by the row's id
         "CG.1",
+        # slice misreads-2: a take from the milled cards, counters on the token just
+        # made: read on the link's own fields, no condition admitted
+        "MT.1",
+        "BT.1",
         "CG.2",
         "CM.1",
         # a turned card's body (``back_face``): the body presence reads no link

@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts-2/rows.py + ~/mtg/tuner-work/cause-graph/impact/back-faces/quick_rows.py + ~/mtg/tuner-work/cause-graph/impact/narrowed-boosts/edit.py + ~/mtg/tuner-work/cause-graph/impact/last-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/saves-2/planner/quick_pass_table_b9b.py + impact/arriving-bodies/write_rows.py + impact/counts-tail/write_rows.py + impact/energy-uses/write_quick_pass.py + impact/misreads-2/write_rows.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -2309,6 +2309,38 @@
    "decision": "decisions 74, 75, 77; G546, G557; slice energy-uses",
    "why": "an entering that gives energy equal to the creatures you control (CR 107.14: a player removes one energy counter from themselves to pay {E}), its own creature tokens certain: one use on the turn the card comes, where enough others of yours are out; low, the energy stays for a later turn",
    "example": "Scurry of Gremlins"
+  },
+  {
+   "id": "MT.1",
+   "word": "draw_impact.MILLED_TAKE",
+   "family": "draw",
+   "formula": "a card taken from the cards just milled",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one card, where one of the kind is there"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a card put into your hand from among the cards the same instruction milled (Ainok Wayfarer, Town Greeter; CR 701.17c): one card gained times the chance that one of the N milled cards is of its kind, 1 - (1 - s) ** N: s the stated land share of a deck (0.425) for a land, else that share's rest times the kind's share of a limited deck's nonland cards (data/card_kinds.json), carried on Brawl and Commander. Low: 'up to two' reads one (phase drops the number: Silvan Rally); a named creature type beside other kinds is left out; the best of several is no more than one",
+   "decision": "61, 74, 75, 88",
+   "example": "Ainok Wayfarer"
+  },
+  {
+   "id": "BT.1",
+   "word": "boost_impact.MADE_ROW",
+   "family": "boost",
+   "formula": "counters on a token just made",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the board's own rents and the token's printed size"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "+1/+1 counters put on the token the same ability just made (Additive Evolution's 0/0 Fractal with three; CR 122.1a, 122.6): the band step of the body's rent from the token's printed size to its size with them, over its stay from the turn it is made, the counters placed beside it. The token count already says one token made, of no size. Low: a 0/0 is read at the lowest band, where without the counters it would die (CR 704.5f); an X or a counted number stays open with its word",
+   "decision": "61, 74, 75, 88",
+   "example": "Additive Evolution"
   }
  ]
 }

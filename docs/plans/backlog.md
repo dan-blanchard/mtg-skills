@@ -7937,7 +7937,7 @@ from Open)**
 **Read wrongly without a word: the shapes left** (ADR-0070's amendment of that name, 2026-12-22; BEFORE THE REFIT):
 - "When the Nth counter is put on this" reads as if it always comes: Doom Reigns Supreme, Rewrite History, Robot Domination,
   Political Triumph, Shang-Chi and the Ten Rings, Midnight Clock, Construct a Cosmic Cube, Claim the Kingdom (HIGH).
-- Counters on a token just made (Retrieve the Esper's second cast, Fractal Tender); a Saga on the back face that a flashback
+- A Saga on the back face that a flashback
   brings (Esper Origins); a spell that copies itself from the graveyard (Sevinne's Reclamation).
 - "Discard unless": never charged where a face-down event excuses it (Oblivious Bookworm, HIGH), always charged where {2} does
   (Waterbending Lesson, LOW).
@@ -7946,9 +7946,28 @@ from Open)**
 - Typed, read by no number: tokens another player gets (Soul of Emancipation), stun counters on a tapped target (Crashing Wave).
 - No link: Death to Our Enemies' damage, Oblivion's discard. Parked beside a counted line: Unleash the Inferno, Nahiri's Wrath, Unstable Glyphbridge, Mikey & Don.
 
-- Read wrongly, for `misreads-2` (forge-misreads review): counters on what was just made or put (Retrieve the Esper, Fractal
-  Tender, Oviya); "discard unless" (Waterbending Lesson, Oblivious Bookworm); Sevinne's Reclamation's copy on the second cast;
-  Unleash the Inferno's ready row; a rider beside a choice (Glorfindel, Zuko).
+- Read wrongly, LEFT by `misreads-2` (ADR-0070's amendment "read wrongly, second part"), each still counted and wrong,
+  as its review sorts them for `misreads-3`.
+  - MEND: Glimpse the Impossible (the tokens are 3 less the cards played of the 3, about 1.2 for 0.76); Colossus of the
+    Blood Age (one card gained where it dies: the discarded cards are filtered); Oviya (the two counters x an artifact's share
+    of the creature cards, about 0.15 points for 1.38); AIRBEND (CR 701.65a; Airbending Lesson's 0.725 creatures removed: the
+    reading a bounce has, its owner casting it again for {2}; a token is gone for good); Enduring Tenacity (returns as no
+    creature: "other permanent", 0 creature arrivals for 0.38); Waterbending Lesson (the discard x the share that does not pay
+    {2} more, `paid_costs`); an opponent's piles (half the cards, rounded down, stated LOW); Sevinne's Reclamation (two returns
+    on the second cast; a floor, may stand).
+  - OPEN, with the word: Refurbished Familiar (0.54) and Aclazotz (0.26: how often an opponent has no card to discard is
+    uncounted); Oblivious Bookworm (a discard unless a condition); a token copying an artifact, creature or land (Relm's
+    Sketching, Doppelgang); a back-face planeswalker's loyalty abilities from the front's cast (Sorin of House Markov, Ral;
+    `NO_TURNING`); a cast copy (the first part's word); Standstill (which player casts first); Unleash the Inferno's excess
+    damage and Glorfindel's +1/+1 beside a choice (Zuko too: the line stands as a floor, its rider open by name).
+  - Town Greeter's 1.16 life for "if you put a Town card into your hand" reads the one condition value: HIGH; the Town's own
+    share of a deck is the reading.
+  - Fractal Tender: its counters are read on 0.49 tokens (one use, held back) where the token count says 1.13 are made: the
+    counters LOW by about 2.3 times.
+- From the same slice: phase drops the number of "up to two" cards taken from the milled ones (Silvan Rally, Rickety Gazebo,
+  Smuggler's Surprise: one read) and Rosheen's "with {X} in its mana cost" (any card read); a typed look at the top cards is still
+  read as found (`draw_impact._found_dig`), where a mill that takes a land now reads the chance one is there: the same chance fits it; the
+  arm "if you can't / if you don't" beside a take reads the one condition value, not the rest of that chance (Patient Naturalist).
 - A face phase has no record for (every aftermath second half; 12 in the played pool) is unread with no word; only Consign //
   Oblivion has one. A card-level word by that shape would open the other 11.
 - An emblem beside a counted effect in one ability (about 50 pool cards) is silent; only Tamiyo, Field Researcher is open.

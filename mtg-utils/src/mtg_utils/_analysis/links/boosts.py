@@ -221,8 +221,10 @@ _IT: frozenset[str] = frozenset({"ParentTarget", "ParentTargetSlot"})
 #: A counter that changes neither power nor toughness nor grants a keyword (charge,
 #: loyalty, quest, time, stun ...): CR 122.1a covers +X/+Y counters only.
 NOT_A_BODY_COUNTER = "a counter that changes no power or toughness (CR 122.1a)"
-#: Counters on a token the same ability makes: the token's arrival size, the token
-#: count's (``impact.bodies``), never a boost (the design's section 5.2).
+#: Counters on a token the same ability makes, where no one size is printed for it (an
+#: army, a die, a choice of makers) or the counter raises nothing: left to the token's
+#: count (``impact.bodies``). Any other is a boost of that token
+#: (:attr:`BoostLink.on_made`): the count says one token, never its size.
 TOKEN_COUNTERS = "counters on a token the same ability makes: the token count's"
 #: A -1/-1 counter that can land on a creature of yours: the leave family's kill
 #: (``deaths._shrinks``) or a drawback, never a boost.
@@ -414,6 +416,10 @@ class BoostLink:
     #: select's 1/1, CR 702.182a; For Mirrodin!'s 2/2, CR 702.163a; an Army's counters,
     #: CR 701.47a; a face-down 2/2, CR 708.2a).
     first_bearer: tuple[int, int] | None = None
+    #: On +1/+1 counters put on the tokens the same ability just made (phase's
+    #: ``LastCreated``): their printed power and toughness, and how many were made
+    #: ("create a 0/0 ... Fractal creature token. Put three +1/+1 counters on it").
+    on_made: tuple[int, int, int] | None = None
     #: Whether that creature is made only if you pay (Elven Bow, Valkyrie's Sword).
     bearer_paid: bool = False
     #: A counter on the card itself where a cost or an effect of the card's own
@@ -1240,11 +1246,16 @@ def _placement_link(
         leave(EACH_KIND)
         return
     target = getattr(node, "target", None)
-    if tag_of(target) == "LastCreated" or named_object(unit, node) is MADE_TOKEN:
-        leave(TOKEN_COUNTERS)
-        return
     keyword = counter_keyword(kind)
     power, toughness = counter_pt(kind)
+    made = None
+    if tag_of(target) == "LastCreated" or named_object(unit, node) is MADE_TOKEN:
+        size = _made_bearer(unit, node, target)
+        many = _made_number(unit, node)
+        if size is None or many is None or tag != "PutCounter" or power <= 0:
+            leave(TOKEN_COUNTERS)
+            return
+        made = (*size, many)
     recipient = _recipient(unit, c)
     if not (power > 0 or toughness > 0 or keyword):
         if power < 0 or toughness < 0:
@@ -1294,6 +1305,7 @@ def _placement_link(
             condition=_condition(unit, node),
             condition_reads=_condition_reads(unit, node),
             asks=_unit_asks(unit, node),
+            on_made=made,
             **whom,
             **_record_facts(tree, node),
         )
@@ -1657,6 +1669,15 @@ def _made_bearer(
             p, t = (_fixed(getattr(made, k, None)) for k in ("power", "toughness"))
             return None if p is None or t is None else (p, t)
     return None
+
+
+def _made_number(unit: AbilityUnit, node: object) -> int | None:
+    """How many tokens the last maker before ``node`` in the ability makes, ``None``
+    for a counted number."""
+    nodes = [c.node for c in unit.effects]
+    at = next((i for i, n in enumerate(nodes) if n is node), 0)
+    makers = [n for n in nodes[:at] if tag_of(n) == "Token"]
+    return _fixed(getattr(makers[-1], "count", None)) if makers else None
 
 
 def _made_for_a_cost(unit: AbilityUnit, node: object, target: object) -> bool:

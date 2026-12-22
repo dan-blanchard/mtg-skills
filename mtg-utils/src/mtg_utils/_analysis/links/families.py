@@ -689,7 +689,7 @@ def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
     """A link's word where it counts 0: a discard's (``draw_impact.lost_word``), or
     a cast on a face no turning is counted for."""
     if link.route != "discard":
-        return di.NO_TURNING if di.unturned(link, card) else ""
+        return di.NO_TURNING if di.unturned(link, card) else di.milled_word(link)
     if di.price_only(card, link, board):
         return di.PRICE_ONLY
     return di.lost_word(card, link, board)
@@ -3157,6 +3157,18 @@ def _on_the_enchanted(node: object) -> bool:
     return any(tag_of(p) == "EnchantedBy" for p in held)
 
 
+def _exiled_instead(node: object, effect: object) -> bool:
+    """The card's own body is exiled instead of going to a graveyard (CR 614.6). An
+    exile that puts counters on it sets up a later return and is another shape."""
+    return (
+        tag_of(getattr(node, "valid_card", None)) == "SelfRef"
+        and getattr(node, "destination_zone", None) == "Graveyard"
+        and tag_of(effect) == "ChangeZone"
+        and str(getattr(effect, "destination", "")) == "Exile"
+        and getattr(effect, "enter_with_counters", MISSING) in (None, MISSING, [], ())
+    )
+
+
 def _static_variant(node: object, origin: str) -> str:
     """Whom a static or a replacement binds, where its class name says it wrong
     (``learned_lines.json``' ``<kind>/<variant>``), else ``""``."""
@@ -3181,6 +3193,8 @@ def _static_variant(node: object, origin: str) -> str:
             return "untapped"
         if state == "Tap" and tag_of(getattr(effect, "target", None)) == "SelfRef":
             return ac.TAPPED
+        if _exiled_instead(node, effect):
+            return ac.EXILED
     if key == "CastWithKeyword":
         word = str(getattr(inner, "key", inner))
         if word == "Flash":

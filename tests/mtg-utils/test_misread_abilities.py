@@ -93,10 +93,10 @@ def test_another_reading_finds_no_row():
 
 def test_the_open_lines_are_the_pinned_parsers():
     raw = files("mtg_utils").joinpath("data/open_lines.json").read_bytes()
-    digest = "133edc853ddc6b44b844b62faf45d9cae08f29b0db34c557f68eac8a1bb24d62"
+    digest = "99e12eae6b84c956d39d9ccda08c69dcd7f671754545f5a582febbed7657b598"
     assert hashlib.sha256(raw).hexdigest() == digest == rc.OPEN_SHA256
     assert json.loads(raw)["phase"] == PHASE_TAG
-    assert len(json.loads(raw)["rows"]) == 6
+    assert len(json.loads(raw)["rows"]) == 7
 
 
 @pytest.mark.retirement_canary
@@ -254,7 +254,8 @@ def test_the_back_face_ends_after_the_second_cast_alone():
 
 
 # invariant: an own replacement that exiles the card itself takes it off the battlefield
-def test_an_own_replacement_that_exiles_itself_keeps_its_link():
-    test_card_ir("Progenitus")
+def test_an_own_replacement_is_no_second_loss():
+    """ "If Progenitus would be put into a graveyard from anywhere, ... shuffle it into
+    its owner's library instead": the death never happens (CR 614.6)."""
     links = card_leave_links(test_card("Progenitus"), None)
-    assert any(lk.whose == "self" for lk in links)
+    assert not any(lk.whose == "self" for lk in links)

@@ -189,6 +189,8 @@ Shared machinery (each the ONE place):
   `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from
   `protection_impact.link_protected`. Ward (slice P5): `protection_impact.ward_drop`,
   `ward_inputs` (data `data/ward_share.json`), `shares` / `_stopped`.
+- A card taken from the milled cards (row MT.1): `draw_impact.milled_share`, `DrawLink.milled`; counters on the token just
+  made (row BT.1): `boost_impact._on_token`, `BoostLink.on_made`.
 - What a deck plays, by kind (batch B7): `links/card_kinds.py` (`played`, `spell_share`, `stands`; limited
   alone), data `data/card_kinds.json`; read by `noncreature_impact._narrowed` (a fixed mana value, row B7.1),
   `mana_use._by_what_is_played` (row B7.2) and `draw_impact._types_share`; an artifact token's own count

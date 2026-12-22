@@ -883,6 +883,12 @@ class DrawLink:
     #: A Saga chapter's number (CR 715.2b; ``deaths.event_facts``, as
     #: ``DeathLink.chapter``), 0 for any other link.
     chapter: int = 0
+    #: For a card taken into a hand from the cards the same instruction just milled
+    #: ("mill three cards. You may put a land card from among them into your hand",
+    #: ``reads.milled_set``): how many were milled, ``None`` where the text gives no
+    #: number, 0 for every other link. Which of them it may take is
+    #: ``takes_filter``.
+    milled: int | None = 0
     #: Whether a search puts the cards it finds on top of its searcher's
     #: library (a ``PutAtLibraryPosition`` at ``Top`` of the found cards:
     #: Vampiric Tutor), not third from the top (Long-Term Plans) nor a put of
@@ -1785,6 +1791,22 @@ def _one_core_type(arm: object) -> str:
     if len(core) != 1 or not bare or list_field(arm, "properties"):
         return ""
     return core[0]
+
+
+def milled_filter(filt: object) -> tuple[str, ...]:
+    """:attr:`DrawLink.takes_filter` of a card taken from the cards just milled: the
+    words :func:`takes_filter` reads, and any core types beside them as one word
+    ("an artifact, creature, or land card": ``types:Artifact|Creature|Land``). An arm
+    that names a subtype is left out of a choice whose other arms are read ("an
+    instant, sorcery, or Faerie card": a floor)."""
+    either = tag_of(filt) == "Or"
+    arms = (
+        [_one_core_type(arm) for arm in list_field(filt, "filters")] if either else []
+    )
+    core = _one_core_type(filt) if not either else "|".join(filter(None, arms))
+    if core and core not in _TAKES_TYPES and core != "Card":
+        return (TAKES_TYPES + core,)
+    return takes_filter(filt)
 
 
 def takes_filter(filt: object) -> tuple[str, ...]:
@@ -2836,6 +2858,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     dest = getattr(node, "destination", None)
     target = getattr(node, "target", None)
     zone = origin if isinstance(origin, str) else _zone_of(target)
+    # a card from among the cards just milled is in the graveyard (CR 701.17c)
+    mill = None if zone else milled_set(read.root, node)
+    if mill is not None:
+        zone = "Graveyard"
     if dest != "Hand" or zone in ("Hand", "Battlefield", "Stack", "Command"):
         return None
     if not zone:
@@ -2865,6 +2891,10 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
         whose = _whose(read.tree, read.unit, read.root, node, None)
     elif zone == "Library":
         whose = "yours"
+    elif mill is not None:
+        whose = _whose(
+            read.tree, read.unit, read.root, mill, getattr(mill, "target", None)
+        )
     elif tag_of(target) in _ASIDE_TARGETS:
         whose = _set_aside_owner(read, at)
     else:
@@ -2872,6 +2902,9 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
+    if mill is not None:
+        facts["milled"] = count_amount(getattr(mill, "count", None))[0]
+        facts["takes_filter"] = milled_filter(getattr(target, "filter", None))
     return DrawLink(
         whose=whose,
         amount=amount,

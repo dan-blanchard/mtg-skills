@@ -129,6 +129,9 @@ COMBAT = "combat: life that waits on combat damage (a later design)"
 UNSIZED = "unsized: another player's life total, or an exchange"
 TOKEN_TRIGGER = "unsized: a predefined token's own trigger (when the token dies)"
 NO_SIDE = "unsized: a player the parse names with no side"
+#: "If you would gain life, you gain that much life plus 1 instead": with no other gain
+#: nothing is gained (CR 119.10), and no card says how often a deck gains.
+MORE_LIFE = "unsized: a replacement of life you would gain: nothing without a gain"
 CHOICE = "the payer's choice: the arm that loses no life"
 
 #: The payment surfaces paid as the ability is used or the spell cast, whether
@@ -254,11 +257,13 @@ def input_status(name: str, board: Board, link: LifeLink | None = None) -> str:
 
 def link_status(link: LifeLink) -> str:
     """Why the number counts ``link`` 0 (:data:`COMBAT`, :data:`UNSIZED`,
-    :data:`NO_SIDE`, :data:`CHOICE`), ``""`` for a link it sizes."""
+    :data:`NO_SIDE`, :data:`CHOICE`, :data:`MORE_LIFE`), ``""`` for a link it sizes."""
     if link.verb in KEYWORD_ROUTES or link.combat_damage:
         return COMBAT
     if link.choice_arm:
         return CHOICE
+    if link.replaces == "GainLife":
+        return MORE_LIFE
     if link.verb in LIFE_TOKENS and not link.delivery.endswith(":activated"):
         return TOKEN_TRIGGER
     if link.route == "exchange":

@@ -8316,9 +8316,11 @@ def _leaves_nothing(link: DeathLink, tree: ConceptTree) -> bool:
     * an ability that works from the graveyard finds the card there ("Activate only if
       this card is in your graveyard: ... put this card on top of your library");
     * a replacement's own object is what the replaced event moves (CR 614.1a): another
-      card ("If a creature an opponent controls would die, exile it instead"), or the
-      card as it enters, whose -1/-1 counters are on it from its first moment (CR
-      614.12: "enters with two -1/-1 counters on it") and size its body."""
+      card ("If a creature an opponent controls would die, exile it instead"), the card
+      as it enters, whose -1/-1 counters are on it from its first moment (CR 614.12:
+      "enters with two -1/-1 counters on it") and size its body, or the card as it dies:
+      the death never happens (CR 614.6: "If this creature would die, exile it
+      instead"), and the one departure is what ended it."""
     if link.whose != "self" or link.role != "effect":
         return False
     if link.graveyard:
@@ -8329,6 +8331,7 @@ def _leaves_nothing(link: DeathLink, tree: ConceptTree) -> bool:
     return (
         link.route == "shrink"
         or tag_of(getattr(root, "valid_card", None) or None) != "SelfRef"
+        or getattr(root, "destination_zone", None) == "Graveyard"
     ) and replacement_event_tag(root) == "Moved"
 
 

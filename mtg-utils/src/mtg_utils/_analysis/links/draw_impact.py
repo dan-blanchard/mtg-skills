@@ -392,6 +392,8 @@ def link_cards(
         gained = _amount(link, turn, note) * _window_share(link, note)
         if link.from_zone == "Graveyard":
             _note(note, CAST_FROM_GRAVE)
+    elif link.milled != 0:
+        gained = _amount(link, turn, note) * milled_share(link, note)
     else:
         if link.verb in DIGITAL_TO_HAND:
             # a seek, a conjure or a draft into your hand: a card gained, as
@@ -405,6 +407,53 @@ def link_cards(
         _note(note, "stated/impulse_this_turn")
         gained *= _figure("stated", "impulse_this_turn", "value")
     return Cards(gained=gained, taken=taken, filtered=filtered)
+
+
+def _deck_share(words: tuple[str, ...]) -> float | None:
+    """The share of a deck's cards ``DrawLink.takes_filter``'s words admit: its lands
+    at the stated land share, its other cards by what a limited deck plays
+    (``card_kinds.played``); ``None`` for a term neither reads."""
+    limits = [word for word in words if word.startswith("mv<=")]
+    named = [set(w[len(TAKES_TYPES) :].split("|")) for w in words if TAKES_TYPES in w]
+    if (
+        set(words)
+        - {*limits, "creature", "noncreature", "nonland", "permanent"}
+        - {word for word in words if TAKES_TYPES in word}
+    ):
+        return None
+
+    def takes(kinds: frozenset[str], value: int) -> bool:
+        return (
+            all(value <= int(word.removeprefix("mv<=")) for word in limits)
+            and all(want & kinds for want in named)
+            and ("nonland" not in words or ck.LAND not in kinds)
+            and ("creature" not in words or ck.CREATURE in kinds)
+            and ("noncreature" not in words or ck.CREATURE not in kinds)
+            and ("permanent" not in words or not kinds & {"Instant", "Sorcery"})
+        )
+
+    land = float(_figure("stated", "hand_land_share", "value"))
+    return land * takes(frozenset({ck.LAND}), 0) + (1 - land) * ck.played(takes)
+
+
+def milled_word(link: DrawLink) -> str:
+    """Why a take from the milled cards has no number (:data:`MILLED_X`,
+    :data:`MILLED_KIND`), ``""`` where it has one or is no such take."""
+    if link.milled is None:
+        return MILLED_X
+    unread = link.milled and _deck_share(link.takes_filter) is None
+    return MILLED_KIND if unread else ""
+
+
+def milled_share(link: DrawLink, note: Note = None) -> float:
+    """The chance that one of the ``link.milled`` cards is of the kind the take asks
+    for (row MT.1): ``1 - (1 - s) ** n``, as :func:`cards_lost` reads a revealed hand,
+    with s the kind's share of a deck (:func:`_deck_share`)."""
+    share = _deck_share(link.takes_filter)
+    if not link.milled or share is None:
+        return 0.0
+    _note(note, MILLED_TAKE)
+    return qp.factor(qp.row(MILLED_ROW)) * (1 - (1 - share) ** link.milled)
 
 
 def _off_the_top(link: DrawLink) -> bool:
@@ -423,10 +472,16 @@ def _reads_its_own_doing(link: DrawLink) -> bool:
     doing it asks about at its own value (``outcomes.weighed``): one another
     player decides, a play at its window's share (Bane, Lord of Darkness's
     "target opponent may have you draw a card. If they don't, …") and a
-    dig's keep (:func:`_found_dig`). The controller's own optional link reads
-    no value of its own (the owner's ruling of 2026-12-02: a "you may" is no
+    dig's keep (:func:`_found_dig`), and a card taken from the milled cards at the
+    chance one is there (:func:`milled_share`). The controller's own optional link
+    reads no value of its own (the owner's ruling of 2026-12-02: a "you may" is no
     condition), so it is weighed."""
-    return link.opponent_decides or link.route == "play" or _found_dig(link)
+    return (
+        link.opponent_decides
+        or link.route == "play"
+        or link.milled != 0
+        or _found_dig(link)
+    )
 
 
 def _found_dig(link: DrawLink) -> bool:
@@ -668,7 +723,7 @@ def link_draws(
     of exclusive ones is weighed against the others in :func:`_by_unit`. A
     use with two routes, one of which skips its summoning-sickness wait,
     reads each route's cards at its weight (``impact.wait_routes``)."""
-    if unturned(link, card):
+    if unturned(link, card) or milled_word(link):
         return Cards()
     for branch in link.branch:
         if branch.kind in CONDITIONED and branch.arm != "taken":
@@ -923,6 +978,14 @@ QUICK = "quick pass"
 #: The quick pass's reading of a discard (its status :data:`QUICK`).
 LOST_READING = "the quick pass's reading of a card a hand loses"
 _ELSEWHERE[LOST_READING] = QUICK
+
+#: The quick pass's reading of a card taken into the hand from the cards just milled,
+#: its row, and the words of the takes it does not read.
+MILLED_TAKE = "the quick pass's reading of a card taken from the cards just milled"
+_ELSEWHERE[MILLED_TAKE] = QUICK
+MILLED_ROW = "MT.1"
+MILLED_X = "unsized: a card taken from a counted number of milled cards"
+MILLED_KIND = "unsized: a kind of milled card the deck's composition does not hold"
 
 #: The quick pass's reading of an instant or sorcery cast from a graveyard (row CG.1):
 #: a card gained, at the stated share of a card outside the hand that is played in time.

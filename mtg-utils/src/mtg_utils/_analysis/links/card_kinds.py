@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 #: The supertype the file holds a row of.
 LEGENDARY = "Legendary"
 CREATURE = "Creature"
+#: No row of the file: it holds the nonland cards alone.
+LAND = "Land"
 
 
 @cache

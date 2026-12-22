@@ -2657,8 +2657,47 @@ def _with_first(
     return total
 
 
+#: The quick pass's row of the counters on a token just made.
+MADE_ROW = "BT.1"
+
+
 def _made_body(size: tuple[int, int]) -> CreatureBody:
     return CreatureBody(creature=True, power=size[0], toughness=size[1])
+
+
+def _on_token(link: BoostLink, card: dict, board: Board) -> Part:
+    """What +1/+1 counters add to the tokens the same ability just made (row BT.1):
+    the band step from the token's printed size, over its stay from the turn it is
+    made; the counters placed beside it as events. The token itself is the token
+    count's (``impact.bodies``)."""
+    if link.amount != "fixed" or not link.count:
+        word = X_WORD if link.amount == "x" else COUNTED_WORD
+        return Part(ANOTHER, link.unit, link.ability, word=word)
+    noted: list[str] = []
+    profile, _once = _profile(link, card, board, noted)
+    power, toughness, many = cast("tuple[int, int, int]", link.on_made)
+    whole = replace(
+        link,
+        power=(link.power or 0) * link.count,
+        toughness=(link.toughness or 0) * link.count,
+        count=1,
+    )
+    body = _made_body((power, toughness))
+    value = sum(q * _on_body(whole, body, t, stocks=True) for t, q in profile)
+    share = many * chance(_as_life(link), note=noted.append)
+    if not value * share:
+        word = NO_CROSSING if share and profile else NO_USE
+        return Part(ANOTHER, link.unit, link.ability, word=word)
+    placed = link.count * sum(q for _t, q in profile)
+    part = Part(
+        ANOTHER,
+        link.unit,
+        link.ability,
+        value=value * share,
+        events=placed * share,
+        inputs=((FIRST_BEARER, STATED),),
+    )
+    return qp.quick(part, qp.row(MADE_ROW))
 
 
 def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
@@ -3294,6 +3333,8 @@ def link_boosted(
     one use of a repeating counter on its own body places (:func:`_walk`)."""
     if link.token:
         return _token_part(link, card, board)
+    if link.on_made is not None:
+        return _on_token(link, card, board)
     if word := uncounted_ask(link, card):
         return Part(_kind_of_link(link, card), link.unit, link.ability, word=word)
     if link.held == COUNTER and (word := UNCOUNTED_ROWS.get(link.event_row)):
