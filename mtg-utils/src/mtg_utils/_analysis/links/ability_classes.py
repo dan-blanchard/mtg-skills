@@ -34,6 +34,7 @@ from importlib.resources import files
 from typing import Any
 
 from mtg_utils._analysis.links import ambush_impact as am
+from mtg_utils._analysis.links import answers, tap_impact
 from mtg_utils._analysis.links import boost_impact as bi
 from mtg_utils._analysis.links import boosts as bo
 from mtg_utils._analysis.links import cast_turn as ct
@@ -43,8 +44,8 @@ from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
-from mtg_utils._analysis.links import tap_impact
 from mtg_utils._analysis.links import trick_impact as tr
+from mtg_utils._card_ir.crosswalk.reads import PARKED_UNLESS
 from mtg_utils._card_ir.parked_marks import (
     PRISMATIC_RIDER,
     READ_BESIDE,
@@ -400,6 +401,10 @@ class LearnedKind:
     side: str
     #: ``turns`` (in force) / ``events`` / ``a card`` (one a card)
     measure: str
+    #: the effects the kind is made of, by their names in ``answers``: it answers them
+    reads: tuple[str, ...] = ()
+    #: the kind is a text handed out: it answers that text's one effect
+    hands_out: bool = False
 
 
 MISSING_COST = "the extra cost"
@@ -484,7 +489,15 @@ def learned_table() -> dict:
 
 
 LEARNED: dict[str, LearnedKind] = {
-    key: LearnedKind(**row) for key, row in learned_table()["kinds"].items()
+    key: LearnedKind(
+        row["name"],
+        row["group"],
+        row["side"],
+        row["measure"],
+        tuple(row.get("reads", ())),
+        bool(row.get("hands_out")),
+    )
+    for key, row in learned_table()["kinds"].items()
 }
 #: The old list's name of a learned kind that keeps one; else the table's own.
 _OLD_NAMES = {
@@ -828,6 +841,8 @@ class Ability:
     key: str = ""
     #: it states a condition
     conditional: bool = False
+    #: a counted or learned line's effects nobody answers for (``answers``): OPEN
+    silent: tuple[str, ...] = ()
 
 
 def _links(links: Iterable[dict], rules: Rules) -> list[dict]:
@@ -881,6 +896,52 @@ def ledger_kinds(card: dict, a: Ability) -> frozenset[str]:
         for p in u["parked"]
         if (line := _ledger_line(p, DEFAULT)) is not None
     )
+
+
+def _silent(
+    u: dict, face_units: list[dict], kinds: tuple[str, ...] = ()
+) -> tuple[str, ...]:
+    """The effects of the counted or learned unit ``u`` nobody answers for
+    (``answers.unanswered``; G553), with the count or the condition the parser left
+    out of it."""
+    others = [o for o in face_units if o is not u]
+    # the line itself may pay what it gets, as it may tally its own counters
+    energy = any(
+        PAY_ENERGY in o["deep"] or PAY_ENERGY in o["costs"] for o in face_units
+    )
+    counters = any(
+        o["face"] == u["face"]
+        # its own line may count them too (a tally it then reads)
+        and (
+            COUNTER_READS & set(o["deep"])
+            or (o is not u and o["mode"] in COUNTER_MODES)
+        )
+        for o in face_units
+    )
+    names = u.get("typed") or ()
+    if set(u.get("emblem") or ()) == {NO_MAXIMUM_HAND_SIZE}:
+        names = [name for name in names if name != answers.EMBLEM]  # N15's own
+    if any(lk["verb"] == "HideawayConceal" for o in others for lk in o["links"]):
+        # the hideaway's own link counts the play this line makes (CR 607.2a)
+        names = [name for name in names if name != "CastFromZone"]
+    spent = energy if "GainEnergy" in names else counters
+    out = answers.unanswered(names, u["links"], spent=spent)
+    # the line's learned kinds answer what they are made of (G568)
+    mine = [LEARNED[key] for key in kinds]
+    out = answers.beside_learned(
+        names,
+        out,
+        reads={name for kind in mine for name in kind.reads},
+        hands_out=any(kind.hands_out for kind in mine),
+    )
+    # a discard under an "unless" is read beside its draw only where a link of the
+    # line holds it (``Family.folds``); with none, nobody reads it
+    unless = any(p[0] == PARKED_UNLESS and p[2:3] == [READ_BESIDE] for p in u["parked"])
+    if unless and not any("Discard" in lk.get("folds", ()) for lk in u["links"]):
+        out += ("Discard",)
+    if any(p[0] == "unparsed_quantity" and len(p) == 2 for p in u["parked"]):
+        out += (answers.NO_QUANTITY,)
+    return out + ((answers.NO_CONDITION,) if u["conditions"] else ())
 
 
 def _with_ledger(a: Ability, u: dict, lines: list[ParkedLine]) -> Ability:
@@ -1895,6 +1956,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     out += [
         Ability(face, -1, D, word, word) for face, word in card.get("open_faces") or ()
     ]
+    whole: set[tuple[str, int]] = set()  # the units the body reads, whole
     for u in face_units:
         if word := u.get("open"):
             # a line read wrongly, whatever its links say
@@ -1921,6 +1983,7 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             worst = STATED if told and body.input != QUICK else body.input
             row = replace(body, face=u["face"], unit=u["unit"], keyword="", input=worst)
             out.append(row)
+            whole.add((u["face"], u["unit"]))
             continue
         if u["unit"] in (bodies.get(u["face"], {}).get("open_units") or ()):
             # a family counts the copy, and the text the copy adds would hide in it
@@ -2061,6 +2124,14 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             )
             continue
         out.append(Ability(u["face"], u["unit"], E, _e_sub(u), _e_group(u)))
+    if rules.owner_list:
+        by_unit = {(u["face"], u["unit"]): u for u in face_units}
+        out = [
+            replace(a, silent=_silent(by_unit[(a.face, a.unit)], face_units, a.kinds))
+            if a.cls in (A, G, W) and (a.face, a.unit) in by_unit.keys() - whole
+            else a
+            for a in out
+        ]
     out = [
         _with_ledger(a, *marked[(a.face, a.unit)]) if (a.face, a.unit) in marked else a
         for a in out
@@ -2201,14 +2272,15 @@ def card_class(abilities: list[Ability]) -> str:
     """K1: COVERED when every ability is A, the land drop (G), a rule of the card's
     type (R), counted elsewhere (N) or learned (W), one is A, G or W, and no covered
     ability holds a parked clause; "covered (the land drop)" where one ability rests on
-    G; PARTLY with some A, G or W; UNREAD with none."""
+    G; PARTLY with some A, G or W; UNREAD with none. A line with an effect nobody
+    answers for (:attr:`Ability.silent`) is open as one with a parked clause is."""
     cl = [a.cls for a in abilities]
     if cl == [V]:
         return "vanilla"
     if X in cl:
         return "error"
     read = A in cl or G in cl or W in cl
-    parked = any(a.parked for a in abilities if a.cls in (A, G))
+    parked = any(a.parked or a.silent for a in abilities if a.cls in (A, G, W))
     if all(c in (A, G, N, R, W) for c in cl) and not parked:
         if not read:
             return "covered (counted elsewhere only)"

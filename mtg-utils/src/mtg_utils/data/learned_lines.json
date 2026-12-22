@@ -1,7 +1,7 @@
 {
  "meta": {
   "what": "the lines whose worth the refit learns (decisions 159 to 170, G465): each kind's name, group, side and measure; the statics and event kinds that fall in each; a kind/variant is the same class name binding another side (G476)",
-  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py"
+  "written_by": "impact/read-and-priced/build/gen.py from the planner's groups.py and page.py; then build/edit5.py (G480); impact/saves-2/build_fix/learned_row.py (G503); impact/energy-uses/write_learned.py; impact/silent-clauses (G568): the kinds' reads / hands_out, by hand (energy-left's too)"
  },
  "groups": {
   "taps": {
@@ -50,7 +50,10 @@
    "name": "goes back into your library when it leaves",
    "group": "graveyard",
    "side": "benefit",
-   "measure": "a card"
+   "measure": "a card",
+   "reads": [
+    "PutAtLibraryPosition"
+   ]
   },
   "N9": {
    "name": "firebending: mana that lasts through combat",
@@ -182,7 +185,11 @@
    "name": "has the abilities of other cards",
    "group": "extra",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/GrantAllActivatedAbilitiesOf",
+    "GenericEffect/GrantAllTriggeredAbilitiesOf"
+   ]
   },
   "GenericEffect/GrantTrigger": {
    "name": "gives another card a triggered ability, for a turn or longer",
@@ -260,7 +267,8 @@
    "name": "gives another card a triggered ability",
    "group": "extra",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "hands_out": true
   },
   "locks": {
    "name": "keeps opposing creatures from attacking or blocking while it stays, or takes their abilities away",
@@ -404,7 +412,10 @@
    "name": "mana you did not spend stays for later in the turn",
    "group": "spend",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "GenericEffect/AddStaticMode"
+   ]
   },
   "Untap": {
    "name": "untaps a permanent of yours",
@@ -746,13 +757,19 @@
    "name": "your lands enter untapped",
    "group": "rules",
    "side": "benefit",
-   "measure": "turns"
+   "measure": "turns",
+   "reads": [
+    "SetTapState/Untap"
+   ]
   },
   "replacement:SetTapState/tapped": {
    "name": "a card that is no creature enters tapped",
    "group": "drawback",
    "side": "drawback",
-   "measure": "a card"
+   "measure": "a card",
+   "reads": [
+    "SetTapState/Tap"
+   ]
   },
   "SetTapState/Tap": {
    "name": "taps itself",
@@ -830,7 +847,10 @@
    "name": "energy left over",
    "group": "spend",
    "side": "benefit",
-   "measure": "events"
+   "measure": "events",
+   "reads": [
+    "GainEnergy"
+   ]
   }
  },
  "statics": {

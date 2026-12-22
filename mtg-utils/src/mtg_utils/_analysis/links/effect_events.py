@@ -269,7 +269,7 @@ def _counter_name(tag: str, node: object) -> str:
 
 
 # ── one effect ────────────────────────────────────────────────────────────────────
-def _name(unit: AbilityUnit, node: object) -> str:
+def event_name(unit: AbilityUnit, node: object) -> str:
     """The effect's name (:attr:`EffectEventLink.verb`), as the coverage classes'
     E group names it; an untap of the card itself is ``SetTapState`` (not read)."""
     tag = tag_of(node) or ""
@@ -512,7 +512,7 @@ def _unit_links(
         return []
     took = {**table()["in"], **table()["unsized"]}
     nodes = [c.node for c in unit.effects if not _wrapper(c.node)]
-    if not nodes or any(_name(unit, node) not in took for node in nodes):
+    if not nodes or any(event_name(unit, node) not in took for node in nodes):
         return []
     if _ATTACHED_TYPES & set(tree.card_subtypes) and any(
         tag_of(node) == "SetTapState" and tag_of(getattr(node, "target", None)) == _SELF
@@ -524,7 +524,7 @@ def _unit_links(
     # the unit is read whole: an instruction nested under an IN one (a coin flip's
     # outcomes, a vote's) is tested as the top ones are
     if any(
-        not _wrapper(inner) and _name(unit, inner) not in took
+        not _wrapper(inner) and event_name(unit, inner) not in took
         for node in nodes
         for inner in _below(node)
     ):
@@ -539,7 +539,7 @@ def _unit_links(
             replace(
                 base,
                 option=option_of(tree, unit, node=node),
-                verb=_name(unit, node),
+                verb=event_name(unit, node),
                 variant=_variant(tree, node, side),
                 side=side,
                 one_player=one_player,
@@ -623,6 +623,7 @@ __all__ = [
     "EffectEventLink",
     "card_effect_event_links",
     "effect_event_links",
+    "event_name",
     "plain_use",
     "table",
 ]

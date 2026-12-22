@@ -164,7 +164,8 @@ def test_only_the_quick_pass_tables_readers_use_the_status():
     [
         ("Blazing Rootwalla", bi.NO_CROSSING, "covered"),
         ("Crop Rotation", mu.SWAP, "covered"),
-        ("Splinter Twin", ac.OWN_TOKENS_CLEANED_UP, "covered"),
+        # the copy it makes is silent (``answers``): the line counts, the card is open
+        ("Splinter Twin", ac.OWN_TOKENS_CLEANED_UP, "partly"),
         ("Chromatic Lantern", mu.NO_NET, "covered"),
         ("Prophetic Prism", mu.NO_NET, "covered"),
     ],
@@ -387,7 +388,8 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
         ("Proft's Eidetic Memory", "N15", 2, "partly"),
         ("Stalking Leonin", "N16", 1, "partly"),
         ("Medomai's Prophecy", "N16", 1, "partly"),
-        ("Beseech the Mirror", "N2", "Bargain", "covered"),
+        # casting the found card free is silent (``answers``)
+        ("Beseech the Mirror", "N2", "Bargain", "partly"),
         # casualty's copy is read by the generic events family (decision 82)
         ("Make Disappear", "N2", "Casualty", "covered"),
         ("Spirit Water Revival", "N2", "Waterbend", "covered"),

@@ -184,7 +184,7 @@ def test_the_table_names_each_kind_once_with_a_why():
 
 #: sha256 of data/effect_events.json (the review's T1: the table is pinned as the
 #: other inputs are; a change to a kind is a deliberate edit of this line)
-TABLE_SHA256 = "ccdc0c7093799e269d0f7e50c5e917eff1c054ea9ac5af22b4759be5a47ffb85"
+TABLE_SHA256 = "fa4ca14ad863bf7ca9743a42cc05eff77ff96cc0331cd65d230b37ed26267569"
 
 
 def test_the_table_is_pinned():
@@ -224,7 +224,9 @@ def test_nothing_reads_the_number():
         "_analysis/links/families.py",
         "_analysis/links/learned.py",
     ]
+    # answers.py: the table alone (who answers for an effect: the meter's)
     assert readers("effect_events") == [
+        "_analysis/links/answers.py",
         "_analysis/links/effect_events_impact.py",
         "_analysis/links/families.py",
     ]

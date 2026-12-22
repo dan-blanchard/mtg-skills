@@ -188,6 +188,8 @@ def test_the_meter_prints_owed_apart():
     for name in ("Sowing Mycospawn", "Celestial Regulator"):
         rows[name] = fm.card_row(test_card(name), im.BOARDS["limited"])
         pool[name] = cv.PoolCard(0.5, land=False)
+    for u in rows["Celestial Regulator"]["units"]:
+        u["typed"] = []  # its "can't block" is silent (``answers``): not this test's
     cen = cv.Census.of(rows, pool)
     assert "OWED (nonland): 50.0% of play (1 of 2 cards)" in cv.headline(cen)
     table = "\n".join(cv.read_not_priced(cen))
@@ -262,7 +264,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "ae0f0216d5cf2d44cd7174f22f626b492b74d43e1c755d5e1923265b4374e357"
+TABLE = "7ae8c1eb25756aafd63a2956cf6a61686d7090ad7af2dd7127a5bafd250c3c8c"
 
 
 def test_the_table_is_pinned():

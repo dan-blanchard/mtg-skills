@@ -278,9 +278,8 @@ def test_a_prismatic_rider_not_after_a_typed_conjure_stays_parked(name):
     assert all(m == [] for m in marks)
 
 
-@pytest.mark.parametrize(
-    "name", ["Grisly Sigil", "Waterbending Lesson", "Oblivious Bookworm"]
-)
+# invariant: these two marks are answered on the base and here
+@pytest.mark.parametrize("name", ["Grisly Sigil", "Waterbending Lesson"])
 def test_a_parked_clause_a_read_weighs_leaves_its_card_covered(name):
     """The "Otherwise" between two typed arms and a discard under an "unless" are
     weighed by ``reads.exclusive_arms`` and ``reads.parked_unless_discard``."""

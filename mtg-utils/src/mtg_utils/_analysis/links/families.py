@@ -47,8 +47,9 @@ derived event), "mode" (a static's or trigger's mode, a replacement's mode),
 "repl_event" (a replacement's event), "ability" (``deaths.ability_key``), "zone" (an
 activated ability's zone), "types" / "subtypes" (its face's card types and subtypes),
 "counters" (the counter kind of each ``PutCounter`` effect), "effects" / "statics" /
-"costs" (the role nodes' phase tags, in order), "deep" (every typed tag under the
-unit), "affected" (a static's affected filter's tag), "moves" ([origin, destination,
+"costs" (the role nodes' phase tags, in order), "typed" (every effect of the unit by
+its name in ``answers``, the text it hands out included), "deep" (every typed tag under
+the unit), "affected" (a static's affected filter's tag), "moves" ([origin, destination,
 target tag] of each ``ChangeZone`` effect), "emblem" (the modes of the static defs
 the unit's ``CreateEmblem`` effects hand out, ``"<trigger>"`` for each trigger one
 holds), "cr" (phase's "CR 702.Nx" marker of a unit it built for a keyword, the
@@ -87,6 +88,7 @@ from mtg_utils._analysis.links import ability_boost_impact as ab
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import ambush_impact as am
 from mtg_utils._analysis.links import animated as an
+from mtg_utils._analysis.links import answers, deaths, energy
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import arriving_bodies as arb
 from mtg_utils._analysis.links import back_face as bf
@@ -101,7 +103,6 @@ from mtg_utils._analysis.links import cost_changes as cc
 from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import counter_impact as cn
 from mtg_utils._analysis.links import countering as co
-from mtg_utils._analysis.links import deaths, energy
 from mtg_utils._analysis.links import draw_impact as di
 from mtg_utils._analysis.links import effect_events as ev
 from mtg_utils._analysis.links import effect_events_impact as ei
@@ -501,6 +502,10 @@ class Family:
     #: learned_lines.json``' ``events``): (link, the part's name); ``None``: the
     #: family's own name
     learned: Callable[[Any, str], str] | None = None
+    #: the effects beside its own that a link's number already holds, by their names in
+    #: ``answers`` (a loot's discard, an earthbend's counters), from the link's own
+    #: facts; ``None``: none
+    folds: Callable[[Any], tuple[str, ...]] | None = None
 
 
 #: The units whose count no number gives a worth yet: the refit learns it (decision
@@ -2109,6 +2114,7 @@ FAMILIES: tuple[Family, ...] = (
         turns=lambda card, link, _side, board: tuple(
             UseTurn(*use) for use in di.card_use_turns(link, card, board)
         ),
+        folds=lambda link: ("Discard",) if link.discards != 0 or link.hand else (),
     ),
     Family(
         "mana",
@@ -2302,6 +2308,15 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_tap_read,
         turns=_machine_turns,
+        # the riders it counts as untap steps kept down are its own numbers' parts
+        folds=lambda link: (
+            *(("PutCounter/stun",) if tp.STUN in link.kept_by else ()),
+            *(
+                ("GenericEffect/AddStaticMode",)
+                if {tp.NEXT_UNTAP, tp.WHILE_CONTROLLED} & set(link.kept_by.split("+"))
+                else ()
+            ),
+        ),
     ),
     Family(
         "made body",
@@ -2318,6 +2333,7 @@ FAMILIES: tuple[Family, ...] = (
         why=mb.zero_word,
         unit=lambda link: link.unit,
         read=_made_body_read,
+        folds=lambda link: () if link.counters is None else ("PutCounter/size",),
     ),
     Family(
         "mill",
@@ -2373,6 +2389,10 @@ FAMILIES: tuple[Family, ...] = (
         unit=_own_unit,
         read=_take_read,
         label="creatures taken",
+        # its one attack is an untapped creature's (CR 508.1a): the untap is that step
+        folds=lambda link: (
+            ("Untap",) if link.hasty and link.lasts == tks.ONE_TURN else ()
+        ),
         worth=lambda card, link, _side, board: bool(
             tki.link_taken(card, link, board).events
         ),
@@ -3016,6 +3036,8 @@ def link_rows(
                         row["input"] = on_its_turn(row["input"], board)
                     if value and _one_event(card, link):
                         row["input"], row["once"] = QUICK, energy.ONE_EVENT
+            if fam.folds is not None and (held := fam.folds(link)):
+                row["folds"] = list(held)
             out.append((link, row))
     return out
 
@@ -3289,6 +3311,7 @@ def unit_row(
         "costs": [tag_of(c.node) or "" for c in unit.costs],
         "energy": deaths.energy_given(unit),
         "deep": sorted({t for n in unit.iter_typed() if (t := tag_of(n))}),
+        "typed": list(answers.typed(unit)),
         "affected": str(tag_of(aff) or "") if aff is not None else "",
         "types": list(tree.card_types),
         "subtypes": list(tree.card_subtypes),

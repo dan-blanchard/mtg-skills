@@ -77,11 +77,17 @@ class Declaration:
 ALIASES = {"leave": "removal"}  # the link family's old name for the removal family
 
 
+#: The values table's family of the effects nobody answers for (``values_probe``): it
+#: is no family of the registry, and a slice that moves it declares it by this name.
+SILENT = "silent"
+
+
 def family_names() -> list[str]:
     """The census's own family names (the registry's labels, else its names)."""
     from mtg_utils._analysis.links import families as fm
 
-    return sorted({f.label or f.name for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)})
+    named = {f.label or f.name for f in (*fm.FAMILIES, *fm.CARD_FAMILIES)}
+    return sorted({*named, SILENT})
 
 
 _NAMES_SCRIPT = (

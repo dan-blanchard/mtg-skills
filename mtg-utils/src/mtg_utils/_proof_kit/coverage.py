@@ -72,6 +72,7 @@ from mtg_utils._analysis.links.ability_classes import (
     not_priced,
     priced,
 )
+from mtg_utils._analysis.links.answers import said
 from mtg_utils._proof_kit import duckrun
 from mtg_utils._proof_kit import dump as kit_dump
 
@@ -209,11 +210,18 @@ class Census:
 
 HEAD = ("covered", "covered (the land drop)", "partly", "unread", "other")
 PARKED_INSIDE = "D1 a parked clause inside a covered ability"
+SILENT_INSIDE = "S an effect of a covered ability nobody answers for"
 COVERED = frozenset({"covered", "covered (the land drop)"})
 
 
 def _bucket(c: str) -> str:
     return c if c in HEAD else "other"
+
+
+def _only_silent(cen: Census, name: str) -> bool:
+    """Whether the card would be READ but for effects nobody answers for (G553)."""
+    heard = [replace(a, silent=()) for a in cen.abilities[name]]
+    return cen.classes[name] not in COVERED and card_class(heard) in COVERED
 
 
 def headline(cen: Census) -> list[str]:
@@ -230,6 +238,7 @@ def headline(cen: Census) -> list[str]:
             ("READ", read),
             ("PRICED", [n for n in names if priced(cen.abilities[n])]),
             ("OWED", [n for n in read if any(a.owed for a in cen.abilities[n])]),
+            ("SILENT, left out of READ", [n for n in names if _only_silent(cen, n)]),
         ):
             share = sum(cen.pool[n].weight for n in got) / tot
             lines.append(
@@ -353,6 +362,11 @@ def worklist(cen: Census, *, land: bool = False, top: int = 40) -> list[str]:
             for a in cen.abilities[n]
             if a.cls in (A, G) and a.parked
         ]
+        open_ += [
+            replace(a, group=f"{SILENT_INSIDE}: {said(name)}")
+            for a in cen.abilities[n]
+            for name in a.silent
+        ]
         for a in open_:
             abil[a.group] += 1
             cards[a.group].add(n)
@@ -412,7 +426,7 @@ def _covered_if(
     return (
         all(ok(a) for a in abilities)
         and any(a.cls in (A, G, L, Z, W) for a in abilities)
-        and not any(a.parked for a in abilities if a.cls in (A, G, L, Z))
+        and not any(a.parked or a.silent for a in abilities if a.cls in (A, G, L, W, Z))
     )
 
 

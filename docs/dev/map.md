@@ -272,6 +272,10 @@ Shared machinery (each the ONE place):
   word in `NO_VALUE_LINKS`, by a keyword's name in `KEYWORD_NO_VALUE`; the zero answers and double listings
   (`ZERO_ANSWERS`, `LISTED_ELSEWHERE`, `_sorted_out`), the counter keywords' own rule (`_keyword_rule`), the status
   `QUICK` (`WORST`; `families.RANK`).
+- Who answers for an effect of a counted or learned line (G553): `links/answers.py` (`typed`, `unanswered`, `said`), the table
+  `data/effect_events.json`'s `answers` block, a link's `folds` (`Family.folds`); `Ability.silent` opens the card
+  (`ability_classes._silent`, `card_class`); tests `tests/mtg-utils/test_links_silent_clauses.py`.
+  What a learned kind is made of, which it answers (G568): `reads` / `hands_out` in `data/learned_lines.json`.
 - A card's learned lines and their amounts for the refit: `links/learned.py` (`learned_lines(card, board)`).
 - Uses that ask energy: `links/energy.py` (`data/energy_uses.json`; `counted`, `by_event`, `uses_on`;
   `supplies.Refill.counted`, read by `impact.use_turns`); energy left over: `learned.energy_left`.

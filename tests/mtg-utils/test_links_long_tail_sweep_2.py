@@ -51,7 +51,9 @@ def test_a_line_no_number_holds_is_learned(
     assert len(lines) == 1
     assert low < lines[0].amount < high
     assert lines[0].group == ac.LEARNED[kind].group
-    assert ac.card_class(_classed(name)) == "covered"
+    # Kaito's "can't be blocked" is silent (ADR-0070's "silent clauses"), no fault here
+    heard = [ac.replace(a, silent=()) for a in _classed(name)]
+    assert ac.card_class(heard) == "covered"
 
 
 def test_a_pump_before_its_own_spells_fight_is_a_zero_answer() -> None:

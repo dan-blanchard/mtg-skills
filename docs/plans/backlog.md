@@ -338,6 +338,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   on the played pool (`impact/blink-events/integration/count.txt`), and the leave-words plan's
   mutation m1 (no blink word) no longer fails a test. Check the whole pool: delete the two
   branches of `_leave_left` if nothing reaches them, or pin each with a card that does.
+- **The silent kinds, by play on limited (`answers`; the amendment "silent clauses", 2026-12-22)**: events beside a counted
+  effect (untap, the Ring, "can't block" for a turn: about 1.8%) for the events family to read beside another link; a
+  card put into a hand (0.45%) and a later cast (0.22%) for the draws; a made token's own ability and its counters
+  (0.56%) for the bodies; an opponent's gift for a family on their side. Two effects of one kind in a line are told
+  apart by nothing yet; a made token's own static is not typed (Synapse Necromage). For `misreads-2`: airbend's leave
+  link needs the fact "its owner may cast it again" (the figure is too high; the line stays open till then).
+  A MADE TOKEN'S OWN STATIC is a miss (Synapse Necromage reads as READ, its Fungus tokens' "can't block" unread):
+  `answers.typed` takes a line's effects, statics and handed-out bodies, never the `static_abilities` of a `Token`
+  effect node, where the shape can be seen; the body number ignores it too. About 25 cards on limited print a
+  restriction on a token they make (can't block, can't be blocked and kin), more print an ability on it: type each as
+  `Token/<mode>` with a row of the table saying whether the body number reads it, and score the meter's fall.
 - **`proof-kit coverage --against` sorts both sides with the head's code** (found by the review of
   the leave-words slice, 2026-12-18). `_proof_kit/coverage.py` classes the baseline's rows with
   the tree it runs from, so a slice that changes only the classing code (a no-value rule, a

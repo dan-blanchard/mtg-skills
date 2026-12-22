@@ -93,6 +93,13 @@ def work(i):
                             w,
                         )
                     )
+            # an effect of a counted line nobody answers for: a row of its own family,
+            # so a slice that adds one is named by the census and the pre-review
+            out += [
+                (rec["name"], oid, bn, "silent", n.why, n.ability, "", 1.0, "", "", w)
+                for n in r.not_read
+                if n.why.startswith("silent: ")
+            ]
     return out, errs
 
 

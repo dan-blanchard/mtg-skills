@@ -34,6 +34,7 @@ from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import plan_value as pv
+from mtg_utils._analysis.links.answers import said
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
 from mtg_utils._analysis.links.ways import (
@@ -48,6 +49,9 @@ from mtg_utils._analysis.links.ways import (
 #: The classes of an ability the coverage counts as read: a number (A), the land drop
 #: (G), counted elsewhere (N), learned (W), a rule of the card's type (R).
 READ = frozenset({ac.A, ac.G, ac.N, ac.R, ac.W})
+
+#: Before the plain words of an effect of a counted line nobody answers for.
+SILENT = "silent: "
 
 #: The marks a table cell carries for a figure's status (measured carries none).
 MARKS: dict[str, str] = {
@@ -134,9 +138,10 @@ def _figures(
 def _not_read(abilities: Iterable[ac.Ability]) -> tuple[NotRead, ...]:
     out = []
     for a in abilities:
+        which = a.keyword or (f"unit {a.unit}" if a.unit >= 0 else "card")
+        out += [NotRead(a.face, which, f"{SILENT}{said(name)}") for name in a.silent]
         if a.cls in READ or a.cls == ac.V:
             continue
-        which = a.keyword or (f"unit {a.unit}" if a.unit >= 0 else "card")
         out.append(NotRead(a.face, which, a.group))
     return tuple(out)
 
