@@ -234,3 +234,12 @@ as filler ("feeds only avenues nobody built toward"), the first cut.
   Linnorm …) and 184 at 20 life; no signal moves (the whole corpus, diffed
   against main). `deck-tune` on two Commander decks, a Competitive Brawl deck and
   a 60-card deck is byte-identical before and after.
+
+**Amendment (2026-12-21): the colour pairs are ranked, once limited switches.** ADR-0073's
+amendment "limited switches first" (the owner's decisions 138 to 140) changes three things
+here when the limited builder starts to order cards by strength, and none before: the best
+deck of each colour pair is built and the pairs are RANKED by what those decks are worth, the
+choice still the builder's (this ADR had them "on equal footing"); the template's interaction
+row goes, since a removal spell's worth is measured directly, while the land, creature and
+curve rows stay as limits; and a cube deck reads limited's strengths, marked as borrowed,
+until the 60-card formats are measured, then those of the format closest to its card pool.

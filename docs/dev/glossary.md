@@ -46,6 +46,13 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **count level**: one value of a counted amount, with its share over the turns it is read on.
 - **WAIT**: one trigger of a card whose event another card of the deck can make happen
   (`links/waits.py`: a `WaitLink`, facts only); a step trigger is none (no card supplies a step).
+- **STRENGTH**: what a card is worth on its own in a format, whatever deck it is in (ADR-0073's own
+  value); shown as 0 to 100 among the cards played in that format, in five tiers.
+- **FIT**: what a card adds to this deck beyond its strength (ADR-0073's plan value).
+- **VALUE**: strength and fit together. These three are the words a person sees; module names keep
+  the older ones.
+- **SWITCH**: the moment a format's tuner starts to order cards by strength or value (ADR-0073's
+  amendment "limited switches first"); before it the numbers are only shown.
 - **PLAN VALUE**: what a deck's cards add to its payoffs' waits beyond the average deck, per
   seen copy, one part per family, side and unit; netted, so it can be negative (the owner's
   decision 104; `links/plan_value.py`).
