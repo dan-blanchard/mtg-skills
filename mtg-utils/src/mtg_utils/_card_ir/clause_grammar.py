@@ -4063,6 +4063,22 @@ def opponent_has_you_create(description: str) -> bool:
     return _HAVE_YOU_CREATE_RX.search(description) is not None
 
 
+# ── One spell cast from among the cards exiled ─────────────────────────────────
+
+_CASTS_ONE_FROM_AMONG_RX = re.compile(
+    r"\byou may cast an? [^.]*?\bspell from among cards exiled with\b", re.IGNORECASE
+)
+
+
+def casts_one_from_among(description: str) -> bool:
+    """Whether an ability lets you cast ONE spell from among the cards exiled
+    with the card: "you may cast a Hero or noncreature spell from among cards
+    exiled with ~" (Scarlet Witch, Chaotic Avenger), never "cast any number of
+    spells from among cards exiled with ~" (Forger's Foundry) nor "cast
+    instant and sorcery spells from among them" (Ral, Leyline Prodigy)."""
+    return _CASTS_ONE_FROM_AMONG_RX.search(description) is not None
+
+
 # ── A return to the battlefield under an opponent's control ────────────────────
 
 _RETURN_TO_AN_OPPONENT = comb.scan(

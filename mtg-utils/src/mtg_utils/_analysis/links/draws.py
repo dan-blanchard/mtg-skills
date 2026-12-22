@@ -97,6 +97,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     memo_on,
     milled_set,
     once_with_its_removal,
+    permission_play_limit,
     replacement_event_tag,
     static_mode_tag,
     tag_of,
@@ -641,7 +642,10 @@ class DrawLink:
     #: not subtracted).
     also: str = ""
     #: For a dig or a reveal-until, the cards looked at (``amount`` is what is
-    #: kept); for a pile split, the cards revealed.
+    #: kept); for a pile split, the cards revealed; for a play of fewer cards than
+    #: the same ability exiled ("exile the top three cards of your library. Choose
+    #: one of them. You may play that card" — Case of the Burning Masks), the cards
+    #: exiled.
     looked: int | None = None
     #: Whether the player may keep fewer than ``amount`` ("up to", "you may").
     up_to: bool = False
@@ -2945,13 +2949,49 @@ def _permission_after(steps: list[_Step], at: int) -> bool:
     )
 
 
+def _plays_at_most(steps: list[_Step], at: int) -> int | None:
+    """How many of the cards set aside the play permission at ``at`` lets its
+    player play, where the tree says: the permission's own limit
+    (``reads.permission_play_limit``: "you may cast an instant or sorcery spell
+    from among those exiled cards" — Chandra, Hope's Beacon), else the count of
+    the choice among them right before it, whose cards the permission names
+    ("Choose one of them. You may play that card this turn." — Case of the
+    Burning Masks: a ``ChooseFromZone``). ``None`` where every card, or any
+    number of them, can be played ("you may play those cards"); where one is
+    chosen from each opponent's cards (Ensign Pavel Chekov: as many as the
+    opponents); and where the cards not played go to your hand ("Put the rest
+    into your hand" — Abstract Performance: every card is gained)."""
+    here = steps[at]
+    if any(
+        _together(s, here)
+        and tag_of(s.node) in _PUTS
+        and getattr(s.node, "destination", None) == "Hand"
+        and tag_of(getattr(s.node, "target", None)) in _ASIDE_TARGETS
+        for s in steps[at + 1 :]
+    ):
+        return None
+    limit = permission_play_limit(here.node)
+    if limit is not None:
+        return limit
+    choice = steps[at - 1].node
+    if (
+        tag_of(choice) != "ChooseFromZone"
+        or getattr(choice, "zone_owner", None) != "Controller"
+    ):
+        return None
+    count = getattr(choice, "count", None)
+    return count if isinstance(count, int) else None
+
+
 def _play_link(read: _Read, at: int) -> DrawLink | None:
     """A permission to play cards an earlier instruction of the same body took
     off the top of a library (impulse: ``ExileTop`` then ``PlayFromExile`` or
     ``CastFromZone``; Gonti's dig and conceal; Etali's cast while it
-    resolves), or cards a filter places in exile or a library. A play of
-    cards from a hand or a graveyard is no link (the card's own reuse, or not
-    this family)."""
+    resolves), or cards a filter places in exile or a library. Its amount is
+    the cards that can be played, not the cards exiled: where only some can
+    (:func:`_plays_at_most`), those, the cards exiled being ``looked``, as a
+    dig's keep. A play of cards from a hand or a graveyard is no link (the
+    card's own reuse, or not this family)."""
     step = read.steps[at]
     node = step.node
     tag = tag_of(node) or ""
@@ -3001,6 +3041,10 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
             # that many cards of each player's library: counted by the players
             source = "each"
             amount, kind, counts = None, "counted", "PlayerCount"
+        most = _plays_at_most(read.steps, at)
+        if most is not None and (amount is None or amount > most):
+            looked = amount if looked is None else looked
+            amount, kind, counts = most, "fixed", ""
     window, free, mode = "resolving", False, "play"
     narrowed = False
     record_at: tuple[AbilityUnit, object] | None = None

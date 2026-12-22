@@ -3712,6 +3712,27 @@ def permission_tag(node: TypedMirrorNode) -> str | None:
     return tag_of(getattr(node, "permission", None))
 
 
+def permission_play_limit(node: object) -> int | None:
+    """How many cards a permission to play or cast lets its player play in all,
+    where the permission itself says: one for a ``PlayFromExile`` phase marks
+    ``single_use`` ("you may play one of those cards" — Unlucky Witness; "you may
+    cast an instant or sorcery spell from among those exiled cards" — Chandra,
+    Hope's Beacon), and the casts a ``CastFromZone``'s ``ResolutionWindow``
+    allows (``max_casts``: "You may cast an Aura spell from among them" — Herald of
+    Amity, 1; "up to two spells" — Doom Reigns Supreme, 2). ``None`` where it
+    names no number: every card, or any number of them (a window with no
+    ``max_casts`` — Etali, Primal Storm)."""
+    if getattr(getattr(node, "permission", None), "single_use", None) is True:
+        return 1
+    # ``{"ResolutionWindow": {"bounds": {"max_casts": 1}}}``, a holder a key
+    bound = getattr(node, "driver", None)
+    while isinstance(bound, MirrorVariant):
+        if bound.key == "max_casts":
+            return bound.inner if isinstance(bound.inner, int) else None
+        bound = bound.inner
+    return None
+
+
 # Condition-wrapper fields that nest an inner condition (CR boolean glue):
 # ``Not`` carries ``condition``; ``ConditionInstead`` carries ``inner``; an
 # ``And`` / ``Or`` of conditions carries ``conditions``. Walked so a leaf

@@ -893,6 +893,23 @@ taught a special case. Keyed on phase's structure, never the card's name or text
   ``test_dropped_owned_target_canary`` fails
   once phase types the owner.
 
+* **One cast from among the cards just exiled, its limit dropped.** "exile
+  them face down. Then you may cast a Hero or noncreature spell from among
+  cards exiled with ~ without paying its mana cost." (Scarlet Witch, Chaotic
+  Avenger) is typed as a ``CastFromZone`` with no ``driver``, as "cast any
+  number of spells from among cards exiled with ~" is (Forger's Foundry).
+  Phase types the same offer elsewhere with the casts it allows
+  (``driver: {ResolutionWindow: {bounds: {max_casts: 1}}}`` — Herald of
+  Amity's "You may cast an Aura spell from among them without paying its mana
+  cost"), and that is written on. Gate: a ``CastFromZone`` with no ``driver``
+  and no ``duration`` right after an ``ExileTop``, in an ability whose
+  description lets you cast one spell from among the cards exiled with the
+  card (the shared clause grammar, :func:`~mtg_utils._card_ir.clause_grammar.
+  casts_one_from_among`; the structure alone also holds Ral, Leyline
+  Prodigy's "cast instant and sorcery spells from among them this turn"); one
+  card at v0.133.0. ``test_one_cast_from_among_canary`` fails once phase types
+  the limit.
+
 * **Damage to a spell's controller typed as damage to the spell.** "Whenever
   a red creature or spell deals damage, ~ deals that much damage to that
   creature's or spell's controller" (Justice) is typed as a ``DealDamage`` of
@@ -1047,6 +1064,7 @@ from mtg_utils._card_ir.clause_grammar import (
     attached_attackers_kind,
     basic_type_choice,
     binding_sentence,
+    casts_one_from_among,
     chooses_without_target,
     chosen_creature,
     copies_each_chosen,
@@ -3989,6 +4007,28 @@ def _dug_card_exiles(rec: dict) -> list[dict]:
     ]
 
 
+#: Phase's window of a resolving permission to cast one spell from among cards
+#: set aside ("You may cast an Aura spell from among them without paying its mana
+#: cost" — Herald of Amity).
+_ONE_CAST = {"ResolutionWindow": {"bounds": {"max_casts": 1}}}
+
+
+def _unlimited_single_casts(rec: dict) -> list[dict]:
+    """The ``CastFromZone`` right after an ``ExileTop`` that has no ``driver``
+    and no ``duration`` where the ability's description lets you cast one spell
+    from among the cards exiled with the card
+    (:func:`~mtg_utils._card_ir.clause_grammar.casts_one_from_among`): 1 card at
+    v0.133.0 (Scarlet Witch, Chaotic Avenger)."""
+    return [
+        effect
+        for body, description, _trig, earlier in _described_bodies(rec)
+        if (earlier.last or {}).get("type") == "ExileTop"
+        and (effect := body.get("effect") or {}).get("type") == "CastFromZone"
+        and not (effect.get("driver") or effect.get("duration") or body.get("duration"))
+        and casts_one_from_among(description)
+    ]
+
+
 #: Phase's ``Owned`` property of ``You`` ("target nontoken creature you own" —
 #: Time Machine; "target creature you own" — Northampton Farm).
 _OWNED_BY_YOU = {"type": "Owned", "controller": "You"}
@@ -4292,6 +4332,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     dug_exiles = _dug_card_exiles(rec)
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
+    single_casts = _unlimited_single_casts(rec)
     spell_sources = _spell_sources_damaged(rec)
     fallback_players = _fallback_players_damaged(rec)
     rests = _rest_destroyed(rec)
@@ -4313,6 +4354,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         spell_sources,
         fallback_players,
         attached_controllers,
+        single_casts,
         dropped_owned,
         milled_puts,
         dug_exiles,
@@ -4452,6 +4494,10 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         target = memo[id(effect)]
         assert isinstance(target, dict)
         target["target"] = {"type": "TrackedSet", "id": 0}
+    for effect in single_casts:
+        target = memo[id(effect)]
+        assert isinstance(target, dict)
+        target["driver"] = copy.deepcopy(_ONE_CAST)
     for filt in dropped_owned:
         target = memo[id(filt)]
         assert isinstance(target, dict)

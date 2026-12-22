@@ -3573,3 +3573,33 @@ def test_a_parked_conjure_not_read_whole_stays_parked(name):
     instruction: every other conjure or draft phase parks stays parked."""
     (rec, *_back) = test_phase_records(name)
     assert _parked_digital(correct_misparsed_shapes(rec)) == _parked_digital(rec) != []
+
+
+@pytest.mark.retirement_canary
+def test_one_cast_from_among_canary():
+    """Scarlet Witch, Chaotic Avenger's "Then you may cast a Hero or noncreature
+    spell from among cards exiled with ~ without paying its mana cost": phase
+    types the cast with no ``driver``, as it types "any number of spells". The
+    stage writes the window phase writes on Herald of Amity's "You may cast an
+    Aura spell from among them without paying its mana cost". Ral, Leyline
+    Prodigy's "cast instant and sorcery spells from among them this turn", the
+    same structure, is left alone, and so is Forger's Foundry's "any number"."""
+    (rec,) = test_phase_records("Scarlet Witch, Chaotic Avenger")
+    (trig,) = rec["triggers"]
+    cast = trig["execute"]["sub_ability"]["effect"]
+    assert cast["type"] == "CastFromZone"
+    assert not cast.get("driver"), (
+        "misparsed_shapes one cast from among: RETIRE-READY — phase types Scarlet "
+        "Witch's limit. Delete the row and this canary."
+    )
+    (fixed,) = correct_misparsed_shapes(rec)["triggers"]
+    (herald,) = test_phase_records("Herald of Amity")
+    enters = herald["triggers"][0]["execute"]["sub_ability"]["effect"]
+    assert fixed["execute"]["sub_ability"]["effect"] == {
+        **cast,
+        "driver": enters["driver"],
+    }
+    assert enters["driver"] == {"ResolutionWindow": {"bounds": {"max_casts": 1}}}
+    for name in ("Ral, Leyline Prodigy", "Forger's Foundry"):
+        for plural in test_phase_records(name):
+            assert correct_misparsed_shapes(plural) == plural

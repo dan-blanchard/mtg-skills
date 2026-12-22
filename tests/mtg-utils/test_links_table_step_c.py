@@ -685,20 +685,13 @@ def test_c9_a_kicked_copy_instead_is_conditional_beside_the_plain_one():
         # Case: Exile the top three cards of your library. Choose one of them. You
         # may play that card this turn." No mana: once on the turn the Case
         # arrives (the "other permanent|3" row summed: 0.8056 / 0.8352 / 0.8691);
-        # the number reads three cards played this turn at the stated 0.5 each
-        # (its reading of the play, unchanged). Was 1.1481 / 1.1901 / 1.2385.
-        # limited: 0.8056 x 3 x 0.5 x 0.95 x 0.70 = 0.8036 (before the hold's level; repinned after slice H)
-        ("Case of the Burning Masks", LIMITED, 0.8036),
-        (
-            "Case of the Burning Masks",
-            BRAWL,
-            0.6708,  # repinned: hold's level (slice H)
-        ),  # repinned: Brawl length 8.225 (slice L)
-        (
-            "Case of the Burning Masks",
-            COMMANDER,
-            0.7158,
-        ),  # repinned: hold's level (slice H)
+        # one card played this turn at the stated 0.5, the two seen beyond it
+        # filtered at 0.25 each (the amendment "one of the exiled cards"; it read
+        # three cards played, 1.5 a use: 0.8036 / 0.6708 / 0.7158)
+        # limited: 0.8056 x (0.5 + 2 x 0.25) x 0.95 x 0.70 = 0.5357
+        ("Case of the Burning Masks", LIMITED, 0.5357),
+        ("Case of the Burning Masks", BRAWL, 0.4472),
+        ("Case of the Burning Masks", COMMANDER, 0.4772),
         # Case of the Stashed Skeleton ({1}{B} Case): "Solved — {1}{B}, Sacrifice
         # this Case: Search your library for a card, put it into your hand, then
         # shuffle." Once as the Case arrives ("other permanent|2": 0.8300 /

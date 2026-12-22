@@ -314,20 +314,13 @@ def test_a_play_on_the_chosen_card_waits_on_the_discard():
     ("name", "board", "hand"),
     [
         # Party Thrasher: each first main phase it is out, capped by the cards
-        # you can spare (the uses are the number's own: 0.8637, 1.0573,
-        # 0.9154 (before the hold's level; repinned after slice H)) x 0.95 delivered x 1 card (the number's own window share);
-        # main read one use (0.5625, 0.6536, 0.6096)
-        ("Party Thrasher", "limited", 0.8637 * 0.95),
-        (
-            "Party Thrasher",
-            "brawl",
-            0.752153,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        (
-            "Party Thrasher",
-            "commander",
-            0.7313,
-        ),  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+        # you can spare (the uses are the number's own: 0.8637, 0.7917, 0.7698) x
+        # 0.95 delivered x one of the two cards exiled played this turn, 0.5, the
+        # other filtered, 0.25 (the amendment "one of the exiled cards"; it read
+        # both played, 1 a use); main read one use (0.5625, 0.6536, 0.6096)
+        ("Party Thrasher", "limited", 0.8637 * 0.95 * 0.75),
+        ("Party Thrasher", "brawl", 0.7917 * 0.95 * 0.75),
+        ("Party Thrasher", "commander", 0.7698 * 0.95 * 0.75),
         # Redcap Gutter-Dweller: "At the beginning of your upkeep, you may
         # sacrifice another creature. If you do, put a +1/+1 counter on this
         # creature and exile the top card of your library. You may play that
