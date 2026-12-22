@@ -1,4 +1,4 @@
-"""The counted inputs of the ways to cast (``data/ways_to_cast.json``): pinned, and read by nothing."""
+"""The counted inputs of the ways to cast (``data/ways_to_cast.json``): pinned, and read by one module."""
 
 from __future__ import annotations
 
@@ -29,8 +29,8 @@ def test_the_input_says_what_it_is():
     assert all(len(s["sha256"]) == 64 for s in meta["sources"])
 
 
-def test_nothing_reads_the_file_yet():
-    """No module imports the reader or names the file: no figure can move with it."""
+def test_one_module_reads_the_file():
+    """The ways to cast alone: a second reader is a second reading of one count."""
     readers = []
     for path in SRC.rglob("*.py"):
         if path.name == "ways_inputs.py":
@@ -48,4 +48,4 @@ def test_nothing_reads_the_file_yet():
                 names = [a.name for a in node.names]
             if any(n.rsplit(".", 1)[-1] == "ways_inputs" for n in names):
                 readers.append(path.name)
-    assert readers == []
+    assert set(readers) == {"ways.py"}

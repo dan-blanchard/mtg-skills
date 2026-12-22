@@ -67,7 +67,7 @@ def _pips(cost: str) -> int:
     return colored_pips(cost)
 
 
-def _card_pips(card: dict) -> int:
+def card_pips(card: dict) -> int:
     """The coloured symbols of the card's own printed cost (its front face's)."""
     faces = card.get("card_faces") or ()
     cost = card.get("mana_cost") or (faces[0].get("mana_cost") if faces else "")
@@ -121,6 +121,7 @@ def sweep_cast_turn(card: dict, link: DeathLink, board: Board) -> tuple[float, s
     """The turn a timed sweep of ``card`` (its ``link``) is cast on
     ``board``, and which read gave it."""
     from mtg_utils._analysis.links.impact import cast_value
+    from mtg_utils._analysis.links.ways import is_read
 
     delay = board.timed_sweep_delay
     ability = (link.ability or "|").partition("|")[2]
@@ -143,7 +144,9 @@ def sweep_cast_turn(card: dict, link: DeathLink, board: Board) -> tuple[float, s
     printed = float(card.get("cmc") or 0)
     if printed <= 0 and not card.get("mana_cost"):
         return _the_mean(card, link, board, "no mana cost: the mean")
-    turn = _discount_turn(card, board)
+    # a count of creatures on a board with an arrival table is read by the card's own
+    # arrival, once (``ways.AsCast``): the sweep is asked at its printed value there
+    turn = None if is_read(board.arrival) else _discount_turn(card, board)
     if turn is not None:
         return board.arrival.sweep_turn(
             turn, delay
@@ -381,7 +384,7 @@ def second_cast(card: dict, printed: float) -> SecondCast | None:
                 return SecondCast(tree.name, keyword, kind, 0, "")
             if how == "printed":
                 return SecondCast(
-                    tree.name, keyword, kind, printed, "", _card_pips(card)
+                    tree.name, keyword, kind, printed, "", card_pips(card)
                 )
             alt = next(
                 (
@@ -394,7 +397,7 @@ def second_cast(card: dict, printed: float) -> SecondCast | None:
             if alt is None:
                 return SecondCast(tree.name, keyword, kind, None, NO_COST)
             own = _cost_value(alt)
-            pips = _pips(alt) + (_card_pips(card) if how == "plus" else 0)
+            pips = _pips(alt) + (card_pips(card) if how == "plus" else 0)
             cost = printed + own if how == "plus" else own
             return SecondCast(tree.name, keyword, kind, cost, "", pips)
     return None

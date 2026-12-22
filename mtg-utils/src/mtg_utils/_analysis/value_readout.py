@@ -35,6 +35,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
+from mtg_utils._analysis.links.ways import as_cast
 
 #: The classes of an ability the coverage counts as read: a number (A), the land drop
 #: (G), counted elsewhere (N), learned (W), a rule of the card's type (R).
@@ -105,10 +106,16 @@ def _left(rows: Iterable[dict]) -> tuple[str, ...]:
 
 
 def _figures(
-    figures: Iterable[fm.Figure], rows: Sequence[dict]
+    figures: Iterable[fm.Figure], rows: Sequence[dict], board: Board
 ) -> tuple[fm.Figure, ...]:
     return tuple(
-        fm.Figure(f.part, f.value, f.unit, fm.figure_status(f.status, rows), f.words)
+        fm.Figure(
+            f.part,
+            f.value,
+            f.unit,
+            fm.on_its_turn(fm.figure_status(f.status, rows), board),
+            f.words,
+        )
         for f in figures
         if f.value
     )
@@ -134,6 +141,7 @@ def card_readout(
     deck's own lands, in this slice)."""
     errors: list[str] = []
     try:
+        board = as_cast(card, board)
         row = fm.card_row(card, board)
     except Exception as exc:  # noqa: BLE001 - a readout never stops a tune
         return CardReadout(
@@ -155,7 +163,7 @@ def card_readout(
             out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
             continue
         try:
-            figures = _figures(fam.read(card, board, deck), rows)
+            figures = _figures(fam.read(card, board, deck), rows, board)
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{fam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
@@ -168,7 +176,7 @@ def card_readout(
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{cfam.name}: ERR {type(exc).__name__}: {str(exc)[:160]}")
             continue
-        figures = _figures(got, ())
+        figures = _figures(got, (), board)
         words = tuple(w for f in got if not f.value for w in f.words)
         out.append(FamilyReadout(_label(cfam), figures, words))
     return CardReadout(
@@ -235,6 +243,7 @@ def _part_readout(
     board: Board,
     deck: Sequence[dict] | None,
 ) -> OptionReadout:
+    board = as_cast(card, board)
     out: list[FamilyReadout] = []
     uses: list[OptionUse] = []
     errors: list[str] = []
@@ -247,7 +256,7 @@ def _part_readout(
                 out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
                 continue
             stated = [row for _link, row in rows]
-            figures = _figures(fam.read(part, board, deck), stated)
+            figures = _figures(fam.read(part, board, deck), stated, board)
             out.append(FamilyReadout(_label(fam), figures, _left(stated)))
             uses += _option_uses(fam, part, rows, board)
         except Exception as exc:  # noqa: BLE001 - a readout never stops a tune
@@ -262,7 +271,7 @@ def _part_readout(
         own = again or (cast and ch.is_casting(option))
         if ((option is not None or cast) and not own) or not cfam.row(card, board):
             continue
-        figures = _figures(cfam.read(part if own else card, board, deck), ())
+        figures = _figures(cfam.read(part if own else card, board, deck), (), board)
         if figures:
             out.append(FamilyReadout(_label(cfam), figures))
     return OptionReadout(option, tuple(out), tuple(uses), tuple(errors))

@@ -427,6 +427,10 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
         "the curve cap (a deck's score alone)",
         MISSING_CUT,
     ),
+    "N8e": Elsewhere(
+        "its own cost cut by a count, or paid by what is counted",
+        "every other line, read on its earlier casts",
+    ),
     "N10": Elsewhere("fuel for its own ability", "the ability that spends it"),
     "N11": Elsewhere("a step that unlocks its abilities", "the lines it unlocks"),
     "N12": Elsewhere("its own colour or type", "fit"),
@@ -522,6 +526,7 @@ NO_VALUE_LINKS = {
     ci.OWN_ARRIVAL_CURVE_CAP: "N8",
     ci.OWN_ARRIVAL_COMMANDER: "N8",
     ci.OWN_CUT_PAID: "N8",
+    ci.EARLIER_CAST: "N8e",
     mu.COMBAT: "N9",
     # THE SWEEP (the amendment "the long tail, first sweep"): each word's kind
     bi.NOTHING_HELD: "N19",

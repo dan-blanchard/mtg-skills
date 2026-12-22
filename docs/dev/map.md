@@ -177,8 +177,9 @@ Shared machinery (each the ONE place):
   alone), data `data/card_kinds.json`; read by `noncreature_impact._narrowed` (a fixed mana value, row B7.1),
   `mana_use._by_what_is_played` (row B7.2) and `draw_impact._types_share`; an artifact token's own count
   `noncreature_impact._TOKEN_COLUMN`; tests `tests/mtg-utils/test_links_answers_of_a_kind.py`.
-- The ways to cast, counted inputs only (slice W-A): `links/ways_inputs.py` (`table`), data
-  `data/ways_to_cast.json`; NOTHING reads it yet (`tests/mtg-utils/test_links_ways_inputs.py` guards that).
+- The ways to cast: `links/ways.py` (`as_cast(card, board)`: the board with the arrival of a card cast for less, `AsCast`;
+  `link_cut`, `card_cuts`, `count_spread`, `printed_mana`), its counted inputs `links/ways_inputs.py` (`table`), data
+  `data/ways_to_cast.json`; tests `tests/mtg-utils/test_links_ways.py`, `tests/mtg-utils/test_links_ways_inputs.py`.
 - The quick pass's counters (Q5a): `links/counter_impact.py` `plain_parts`, `arm_shares` (rows Q5.1, Q5.2 of
   `data/quick_pass.json`); `link_inferred` and `families._counter_value` (a quick reading's sized inferred
   part counts a card whose measured part is 0); a hand or suspended return keeps `RETURNS_LATER`.

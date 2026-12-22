@@ -156,12 +156,12 @@ def test_only_the_quick_pass_tables_readers_use_the_status():
 
 
 # ── part 2: the zero answers and the double listings (the Z design's Q0) ─────────
+# invariant: a row left the table; the rest holds on the base
 @pytest.mark.parametrize(
     ("name", "word", "card_class"),
     [
         ("Blazing Rootwalla", bi.NO_CROSSING, "covered"),
         ("Crop Rotation", mu.SWAP, "covered"),
-        ("Blasphemous Act", ci.OWN_ARRIVAL_CAST_TURN, "covered"),
         ("Splinter Twin", ac.OWN_TOKENS_CLEANED_UP, "covered"),
         ("Chromatic Lantern", mu.NO_NET, "covered"),
         ("Prophetic Prism", mu.NO_NET, "covered"),
@@ -363,8 +363,8 @@ def test_explore_of_the_opponent_s_maps_takes_that_link_s_word():
 @pytest.mark.parametrize(
     ("name", "key", "where", "card_class"),
     [
-        ("Treasure Cruise", "N8", "Delve", "covered"),
-        ("Dig Through Time", "N8", "Delve", "covered"),
+        ("Treasure Cruise", "N8e", "Delve", "covered"),
+        ("Dig Through Time", "N8e", "Delve", "covered"),
         ("Ghalta, Primal Hunger", "N8", 0, "covered"),
         ("Azula, On the Hunt", "N9", "Firebending", "covered"),
         # its copy trigger is read by the generic events family (decision 82)

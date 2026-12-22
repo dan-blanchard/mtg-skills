@@ -487,15 +487,17 @@ def _alone_word(link: BoostLink) -> str:
 
 
 def _read(link: BoostLink, card: dict, board: Board, row: str) -> Trick:
-    """The row's events per seen copy on ``board`` (limited's, or carried by the
-    board's casts over limited's)."""
+    """The row's events per seen copy, times ``board``'s casts of a seen copy over
+    limited's printed ones (1 on limited for a card with no cut of its own)."""
     got = trick_inputs()["rows"][row]
     events = (got["kills"], got["saved"], got["damage"])
     inputs: list[tuple[str, str]] = [(PER_CAST, MEASURED), (CARRIED_CASTS, STATED)]
-    if not _measured(board):
-        noted: list[str] = []
-        here, there = _casts(link, card, board, noted), _casts(link, card, LIMITED, [])
-        events = tuple(e * here / there if there else 0.0 for e in events)
+    measured = _measured(board)
+    noted: list[str] = []
+    here, there = _casts(link, card, board, noted), _casts(link, card, LIMITED, [])
+    times = here / there if there else float(measured)
+    events = tuple(e * times for e in events)
+    if not measured:
         inputs = [
             (PER_CAST, CARRIED),
             (CARRIED_CASTS, STATED),

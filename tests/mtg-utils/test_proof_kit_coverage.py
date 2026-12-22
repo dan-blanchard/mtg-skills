@@ -815,13 +815,13 @@ def test_the_cost_number_sizes_a_tax_on_opponents():
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Blasphemous Act", "its own arrival: read by links.cast_turn"),
+        (
+            "Blasphemous Act",
+            ("its own cost cut by a count: read as an earlier cast (links.ways)"),
+        ),
         (
             "Frogmite",
-            (
-                "its own arrival: priced per deck by the tuner's curve cap "
-                "(costs.cast_costs)"
-            ),
+            ("its own cost cut by a count: read as an earlier cast (links.ways)"),
         ),
         (
             "Aura of Silence",

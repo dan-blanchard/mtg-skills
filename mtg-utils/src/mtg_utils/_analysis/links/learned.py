@@ -18,6 +18,7 @@ from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links.impact import Board, printed_value, stays_as
 from mtg_utils._analysis.links.life_impact import reading, uses
+from mtg_utils._analysis.links.ways import as_cast
 
 if TYPE_CHECKING:
     from mtg_utils._analysis.links.life import LifeLink
@@ -87,6 +88,7 @@ def _events(
 
 def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
+    board = as_cast(card, board)
     row = fm.card_row(card, board)
     out = []
     for a in ac.classify(row):

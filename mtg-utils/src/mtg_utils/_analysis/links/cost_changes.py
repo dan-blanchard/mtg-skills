@@ -856,6 +856,8 @@ def _board_count(qty: object) -> str:
 #: The counts of the average deck's play (``cost_impact.deck_count`` reads each):
 #: the creature cards, or the instant and sorcery cards, in your graveyard; the
 #: creatures attacking this turn; the cards you have drawn this turn.
+#: The word of a clause held for a condition (``legacy.A_CONDITION``).
+A_CONDITION = legacy.A_CONDITION
 GRAVEYARD_CREATURES = "graveyard:creatures"
 GRAVEYARD_SPELLS = "graveyard:spells"
 ATTACKING = "attacking"

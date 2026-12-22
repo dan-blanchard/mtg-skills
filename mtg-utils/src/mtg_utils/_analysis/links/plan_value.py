@@ -81,6 +81,7 @@ from mtg_utils._analysis.links import cost_impact as ci
 from mtg_utils._analysis.links import deaths as dt
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import waits as wt
+from mtg_utils._analysis.links.ways import as_cast
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
@@ -352,7 +353,7 @@ def _copy(
 ) -> _Copy:
     """One copy of ``card`` in a deck on ``board`` (its waits of ``events`` alone
     where given)."""
-    own = im.on_curve(board) if commander else board
+    own = im.on_curve(board) if commander else as_cast(card, board)
     supply = wt.card_cast_supply(card)
     casts: dict[int, float] = {}
     if supply is not None:

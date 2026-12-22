@@ -1,10 +1,9 @@
 """The counted inputs of a card's ways to cast it (``data/ways_to_cast.json``;
 ADR-0070's amendment "the counted inputs of the ways to cast").
 
-This module only opens the file. NOTHING reads it yet: no number, no registry row,
-no readout (``tests/mtg-utils/test_links_ways_inputs.py`` guards that), so no figure
-moves with it. Each table's unit and population are the file's own
-``meta.tables``; the counts are limited's, and COUNTS ONLY.
+This module only opens the file; ``links/ways.py`` alone reads it (a card cast for
+less: ``tests/mtg-utils/test_links_ways_inputs.py`` guards that). Each table's unit and
+population are the file's own ``meta.tables``; the counts are limited's: COUNTS ONLY.
 """
 
 from __future__ import annotations

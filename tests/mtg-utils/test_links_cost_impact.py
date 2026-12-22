@@ -23,6 +23,7 @@ from mtg_utils._analysis.links.cost_impact import (
     CONDITION_VALUE,
     COUNTED,
     DECK_COLOUR,
+    EARLIER_CAST,
     KIND_MIX,
     MEASURED_CASTS,
     MINIMUM,
@@ -33,11 +34,8 @@ from mtg_utils._analysis.links.cost_impact import (
     ON_A_SPELL,
     ONE_OPPONENT_TURN,
     OPPONENTS_CARRIED,
-    OWN_ARRIVAL_CAST_TURN,
     OWN_ARRIVAL_COMMANDER,
-    OWN_ARRIVAL_CURVE_CAP,
     OWN_ARRIVAL_UNPRICED,
-    PAYS_INSTEAD_CURVE_CAP,
     RATE_POPULATION,
     SAVED_AT_USE,
     SAVED_INFO,
@@ -242,11 +240,11 @@ def test_an_ability_reducer_is_unsized_and_counts_the_decks_abilities():
 @pytest.mark.parametrize(
     ("name", "why"),
     [
-        ("Blasphemous Act", OWN_ARRIVAL_CAST_TURN),
+        ("Blasphemous Act", EARLIER_CAST),
         ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
-        ("Frogmite", OWN_ARRIVAL_CURVE_CAP),
-        ("Stoke the Flames", PAYS_INSTEAD_CURVE_CAP),
-        ("Treasure Cruise", PAYS_INSTEAD_CURVE_CAP),
+        ("Frogmite", EARLIER_CAST),
+        ("Stoke the Flames", EARLIER_CAST),
+        ("Treasure Cruise", EARLIER_CAST),
         ("Patron of the Kitsune", OWN_ARRIVAL_UNPRICED),
     ],
 )
@@ -311,9 +309,9 @@ def test_the_module_holds_no_number_but_zero_and_one():
     ("name", "word"),
     [
         ("Ruby Medallion", ""),
-        ("Blasphemous Act", OWN_ARRIVAL_CAST_TURN),
+        ("Blasphemous Act", EARLIER_CAST),
         ("Ghalta, Primal Hunger", OWN_ARRIVAL_COMMANDER),
-        ("Frogmite", OWN_ARRIVAL_CURVE_CAP),
+        ("Frogmite", EARLIER_CAST),
         ("Training Grounds", ABILITIES_CUT),
         ("Aura of Silence", NO_OPPOSING_CASTS),
         ("Thalia, Guardian of Thraben", ""),
@@ -626,13 +624,13 @@ OWN_CUT_HAND = {
     ("Discontinuity", "limited"): 1.841924,
     ("Discontinuity", "brawl"): 1.213253,
     ("Discontinuity", "commander"): 1.586486,
-    ("The Great Henge", "limited"): 1.739037,
-    ("The Great Henge", "brawl"): 1.008470,
-    ("The Great Henge", "commander"): 2.526622,
+    ("The Great Henge", "limited"): 0.182046,
+    ("The Great Henge", "brawl"): 0.233312,
+    ("The Great Henge", "commander"): 0.553731,
     # the count's cap binds (devotion x 1 at most its own generic 2: R1's mutation)
-    ("Drag to the Underworld", "limited"): 1.463162,
-    ("Drag to the Underworld", "brawl"): 1.039681,
-    ("Drag to the Underworld", "commander"): 1.218762,
+    ("Drag to the Underworld", "limited"): 1.308777,
+    ("Drag to the Underworld", "brawl"): 0.980249,
+    ("Drag to the Underworld", "commander"): 1.145243,
 }
 
 
@@ -824,8 +822,8 @@ _RED = ("Lightning Bolt", "Shock", "Opt", "Mountain")
         ("Goblin Warchief", None, "yours", LIMITED, 0.194133),
         ("Goblin Warchief", None, "yours", BRAWL, 0.188015),
         # its own cut by a count (greatest power), the count's mana held that turn
-        ("The Great Henge", None, "own_arrival", LIMITED, 0.545045),
-        ("The Great Henge", None, "own_arrival", BRAWL, 0.354096),
+        ("The Great Henge", None, "own_arrival", LIMITED, 0.036410),
+        ("The Great Henge", None, "own_arrival", BRAWL, 0.060722),
     ],
 )
 def test_a_saving_is_read_as_mana_that_had_a_use(name, deck, part, board, hand):

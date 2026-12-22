@@ -39,6 +39,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   1.38 (legendary only).
 - **Bonds of Faith reads no `pacify_makers`** (2026-12-22): a Pacifism on any non-Human, but `_pacify_aura_compensates`
   vetoes on the +2/+2, which is the OTHER arm.
+- **A card cast for less: what slice W-B left** (2026-12-22; ADR-0070's amendment "a card cast for less comes down
+  earlier"). Affinity for a subtype (Frogs, Lizards, Gates, Allies ...: 0.2% of limited's play) and a cut with no board
+  count (distinct land names, life lost, a sum of powers) stay OWED: `links/having.py`'s counts by kind could read the
+  first. Arrival rows of 6, 7 and more mana without the cards that fill them by casting early; the average Brawl
+  player's own artifacts (creatures and tokens in) and graveyard by own turn; counterspells (Metallic Rebuke, Artistic
+  Refusal) read no arrival, so their cut is unread.
 - **The ways to cast: counted, not priced** (2026-12-22; ADR-0070's amendment "the counted inputs of the ways to cast"). `data/ways_to_cast.json` has no reader: the slices that price the ways (less mana first, then more mana) are next, with what their check found (the sweeps' cast turn already moves the mana value; one split made twice; `Optional` + {0} + Gift is a free gift; buyback). The "printed" arrival rows of 6 or more mana are filled partly by cards cast early. Brawl and Commander have no counts.
 - **The ledger of parked clauses: what is left** (2026-12-22; ADR-0070's amendment "a ledger of parked clauses"). Clauses a number
   prices wait for a typed row or a reworded one (list: `~/mtg/tuner-work/cause-graph/impact/parked-ledger/left-for-typed-rows.md`,

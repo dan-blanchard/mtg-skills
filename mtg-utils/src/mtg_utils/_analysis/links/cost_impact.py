@@ -83,10 +83,10 @@ from importlib.resources import files
 from typing import TYPE_CHECKING, Any, cast
 
 from mtg_utils._analysis.costs import SELF_PAYING_KEYWORDS
-from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.cast_turn import second_cast
 from mtg_utils._analysis.links.cost_changes import (
+    A_CONDITION,
     ATTACKING,
     DRAWN,
     GRAVEYARD_CREATURES,
@@ -187,6 +187,12 @@ ABILITIES_UNREAD = (
 ABILITIES_CUT = "your other abilities cost less: learned"
 ABILITIES_TAXED = "abilities cost more: learned"
 OWN_ARRIVAL_CAST_TURN = "its own arrival: read by links.cast_turn"
+#: A cut by a count the card's own arrival reads (``ways.link_cut``): the card is
+#: cast earlier, and every number of it is read on those casts.
+EARLIER_CAST = "its own cost cut by a count: read as an earlier cast (links.ways)"
+OWN_CUT_LEFT = (
+    "on the casts whose printed mana was there: the others are the earlier cast"
+)
 OWN_ARRIVAL_COMMANDER = "its own arrival: priced by commander_cost"
 OWN_ARRIVAL_UNPRICED = "its own arrival: unpriced"
 #: A keyword the tuner's curve cap prices per deck (``_analysis.costs.
@@ -834,7 +840,7 @@ def _vehicle(card: dict, link: CostLink) -> GraveyardLink:
             words = list(ability_blockers(tree, unit))
     words += list(delivery_blockers(link.delivery, repeatable=link.repeatable))
     if link.conditional:
-        words.append(legacy.A_CONDITION)
+        words.append(A_CONDITION)
     return GraveyardLink(
         card=link.card,
         rule=link.rule,
@@ -894,7 +900,13 @@ def _one_shot_value(
 def _own_arrival(link: CostLink) -> Part:
     """The card's own discount or pay-instead keyword: no mana here, the arrival
     it changes named by where it is read."""
-    if link.direction == "pay_instead":
+    from mtg_utils._analysis.links.ways import link_cut
+
+    if link_cut(link) is not None and (
+        link.verb in _CURVE_CAP_KEYWORDS or link.direction == "pay_instead"
+    ):
+        why = EARLIER_CAST
+    elif link.direction == "pay_instead":
         why = PAYS_INSTEAD_CURVE_CAP
     elif link.verb in _CURVE_CAP_KEYWORDS:
         why = OWN_ARRIVAL_CURVE_CAP
@@ -903,9 +915,11 @@ def _own_arrival(link: CostLink) -> Part:
     elif link.self_read.startswith("count:") and link.counts.startswith(
         "ObjectCount:any:Creature"
     ):
-        why = OWN_ARRIVAL_CAST_TURN
+        read = link_cut(link) is not None
+        why = EARLIER_CAST if read else OWN_ARRIVAL_CAST_TURN
     elif link.self_read.startswith(("count:", "sum:")):
-        why = OWN_ARRIVAL_COMMANDER
+        read = link_cut(link) is not None
+        why = EARLIER_CAST if read else OWN_ARRIVAL_COMMANDER
     else:
         why = OWN_ARRIVAL_UNPRICED
     return Part(status="unsized", why=(why,))
@@ -975,7 +989,7 @@ def deck_count(count: str, turn: int) -> float | None:
     return 1.0 if count == DRAWN else None
 
 
-def _own_count(count: str, board: Board, turn: int, card: dict) -> float:
+def own_count(count: str, board: Board, turn: int, card: dict) -> float:
     """A cut's count on the cast turn: the average deck's play
     (:func:`deck_count`), else the board's own (``mana_impact.count_on``)."""
     found = deck_count(count, turn)
@@ -1047,6 +1061,8 @@ def own_cut(
     times its row's factor, the one condition value. Unsized with its word
     (:func:`own_cut_word`) otherwise. With ``spent``, the cast turn's saving read as
     mana that had a use on that turn."""
+    from mtg_utils._analysis.links import ways
+
     word = own_cut_word(link)
     if word:
         return Part(status="unsized", why=(word,))
@@ -1080,14 +1096,16 @@ def own_cut(
         why: tuple[str, ...] = (OWN_CUT_ONCE,)
     else:
         read = spent if spent is not None else _held_in_full
+        early = ways.is_read(board.arrival) and not isinstance(board.arrival, Again)
         value = sum(
             share
+            * ways.printed_mana(board.arrival, board, turn)
             * read(
-                turn, min(each * _own_count(link.board_count, board, turn, card), cap)
+                turn, min(each * own_count(link.board_count, board, turn, card), cap)
             )
             for turn, share in turns
         )
-        why = (OWN_CUT_ONCE, OWN_CUT_COUNTED)
+        why = (OWN_CUT_ONCE, OWN_CUT_COUNTED, *((OWN_CUT_LEFT,) if early else ()))
     if counted:
         # the counted cut's own row: the board count, capped, factor 1
         value *= qp.factor(qp.row(COUNTED_ROW))
@@ -1177,7 +1195,10 @@ def mana_saved(
     ``board``, per seen copy, by part (:class:`ManaSaved`); each face's links
     added, the best face taken by YOURS. ``deck`` names the cards whose
     abilities an ability reducer could touch (counted, not sized)."""
+    from mtg_utils._analysis.links.ways import as_cast
+
     deck = list(deck) if deck is not None else None
+    board = as_cast(card, board)
     faces: dict[str, dict[str, list[Part]]] = {}
     for link in card_cost_links(card):
         parts = faces.setdefault(_face(link), {})
@@ -1369,6 +1390,7 @@ __all__ = [
     "COUNTED",
     "COUNTED_ROW",
     "DECK_COLOUR",
+    "EARLIER_CAST",
     "FIXED_ROW",
     "KIND_MIX",
     "LESS_RETURNED",
@@ -1390,6 +1412,7 @@ __all__ = [
     "OWN_CUT_COUNT",
     "OWN_CUT_COUNTED",
     "OWN_CUT_FREE_SECOND",
+    "OWN_CUT_LEFT",
     "OWN_CUT_ONCE",
     "OWN_CUT_OPPONENT",
     "OWN_CUT_OUT",
@@ -1418,6 +1441,7 @@ __all__ = [
     "other_cost_word",
     "own_cast_rates_input",
     "own_casts",
+    "own_count",
     "own_cut",
     "own_cut_word",
 ]

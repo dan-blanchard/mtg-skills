@@ -69,6 +69,8 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **PARKED CLAUSE / LEDGER**: text phase leaves as `Unimplemented`; the ledger
   (`_card_ir/parked_ledger.py`) says what such a clause is where no number of ours prices it,
   one row a clause, found by equality.
+- **WAY / EARLIER CAST**: one way a card can be cast and the mana it asks for on a turn; a card whose own cost a
+  count cuts (convoke, delve, affinity) has one way, whose mana falls with the count (`links/ways.py`).
 - **CHOICE / OPTION**: things a card prints of which one use does some and not the others (a modal
   spell's or ability's modes, a walker's plus and zero loyalty abilities); each is an OPTION, at
   its full number, marked on its links and never added to the others (`links/choices.py`; the

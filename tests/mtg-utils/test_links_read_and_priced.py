@@ -135,11 +135,12 @@ def test_firebending_is_a_learned_benefit_of_events():
     assert ac.card_class(_classed("Fire Sages")) == "covered"
 
 
+# invariant: only its example card changed
 @pytest.mark.parametrize(
     ("name", "why"),
     [
         ("Burst Lightning", "the extra cost"),
-        ("Treasure Cruise", "the earlier cast"),
+        ("Elder Deep-Fiend", "the earlier cast"),
     ],
 )
 def test_a_line_owed_is_read_and_not_priced(name, why):

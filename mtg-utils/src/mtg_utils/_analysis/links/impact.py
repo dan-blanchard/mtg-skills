@@ -4632,6 +4632,9 @@ def bodies(card: dict, board: Board) -> float:
     (:func:`use_value`). The token count's own rule stays: the best of the
     card's links, never a sum over its abilities. ``legacy.BODY`` turns back
     to none each fact the token count does not read yet."""
+    from mtg_utils._analysis.links.ways import as_cast
+
+    board = as_cast(card, board)
     links = arms_held(list(card_body_links(card)), body_arms_read(card))
     if not links:
         return 0.0
@@ -5543,6 +5546,9 @@ def impact(
     share (:func:`side_share`); on the ``"any"`` side a link each player
     decides for their own permanents is read on each share
     (:func:`_each_share`)."""
+    from mtg_utils._analysis.links.ways import as_cast
+
+    board = as_cast(card, board)
     share = side_share(side)
     links = counted_links(card, dies=dies, blinks=blinks, accepts=accepts, share=share)
     if side == "any":

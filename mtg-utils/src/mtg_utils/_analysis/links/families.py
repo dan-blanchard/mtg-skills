@@ -143,6 +143,7 @@ from mtg_utils._analysis.links.mana import TAPPED_ENTRY, ManaLink, counts_as_you
 from mtg_utils._analysis.links.mill import MillLink
 from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.taps import TapLink
+from mtg_utils._analysis.links.ways import as_cast, is_read
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
@@ -1722,6 +1723,14 @@ def worst_status(statuses: Iterable[str]) -> str | None:
     return max(got, key=lambda s: RANK[s]) if got else None
 
 
+def on_its_turn(status: str, board: Board) -> str:
+    """``status``, no better than stated where the card's own cut gave the cast turn
+    (``ways.as_cast``: the rule is stated; G495 (c))."""
+    if status in RANK and is_read(board.arrival):
+        return worst_status((status, "stated")) or status
+    return status
+
+
 def figure_status(own: str | None, rows: Iterable[dict]) -> str:
     """A figure's status as the readout and the "can't be countered" kept parts read
     it: its own, else the worst input its family's sized links noted (``rows``: the
@@ -2710,6 +2719,7 @@ def link_rows(
                         row["input"] = max(
                             got_status, key=lambda s: RANK.get(s, 0), default=""
                         )
+                        row["input"] = on_its_turn(row["input"], board)
             out.append((link, row))
     return out
 
@@ -2977,6 +2987,7 @@ def card_row(
     ``board``; ``families`` (the registry's :data:`FAMILIES` where ``None``) the link
     families read, the card families read only with the whole registry; ``parts``:
     each sized link's ``parts`` (:func:`link_rows`)."""
+    board = as_cast(card, board)
     oid = str(card.get("oracle_id") or "")
     trees = trees_for(dict(card))
     faces = {x.lower() for x in phase_face_names(oid)}
