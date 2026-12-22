@@ -154,8 +154,8 @@ def test_a_free_option_reads_at_its_rate(name, value):
             "L2a",
             "Ravos, Soultender",
             "ChangeZone",
-            0.3746,
-        ),  # repinned: hold's level (slice H)
+            0.2516,
+        ),  # repinned: the graveyard's share (G594)
         # W2 "At the beginning of your upkeep, you may put a card you own
         # exiled with this enchantment into your hand." (2.445)
         (

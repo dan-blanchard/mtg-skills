@@ -166,22 +166,22 @@ ONE_EACH = (
     "Beast Within",
 )
 
-# Damn, Wrath of God, Cyclonic Rift, Murder, Tragic Slip, Lightning Strike, Doom
-# Blade and Swords to Plowshares: on Commander's board just at the floor, by less than
+# Damn, Cyclonic Rift, Murder, Despark, Beast Within, Anguished Unmaking, Swords to
+# Plowshares and Path to Exile: on Commander's board just at the floor, by less than
 # a Murder-for-Shock swap's worth (0.016) and less than one removal card's worth (the
 # row's card room is one). At the floor of 2.87 (the owner's decision 58) this set
-# reads 2.876 events, eight cards. Damn and Cyclonic Rift read their sweeps alone, the
-# floor over a card's ways to cast it (the coordinator's G537, G538): Damn as Wrath of
-# God does.
+# reads 2.881 events, eight cards. Damn and Cyclonic Rift read their sweeps alone, the
+# floor over a card's ways to cast it (the coordinator's G537, G538); Rift's overload
+# is timed as a sweep of creatures (1.100 events, Damn 0.851).
 AT_FLOOR = (
     "Damn",
-    "Wrath of God",
     "Cyclonic Rift",
     "Murder",
-    "Tragic Slip",
-    "Lightning Strike",
-    "Doom Blade",
+    "Despark",
+    "Beast Within",
+    "Anguished Unmaking",
     "Swords to Plowshares",
+    "Path to Exile",
 )
 
 

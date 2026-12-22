@@ -42,7 +42,12 @@ from typing import TYPE_CHECKING, Any, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy
 from mtg_utils._analysis.links.boosts import BoostLink, _with_use_facts, boost_links
-from mtg_utils._analysis.links.deaths import _narrowing, ability_key, leave_links
+from mtg_utils._analysis.links.deaths import (
+    RETYPE,
+    _narrowing,
+    ability_key,
+    leave_links,
+)
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
 from mtg_utils._analysis.links.supplies import Uses
@@ -443,10 +448,7 @@ def _tree_links(tree: ConceptTree) -> tuple[LockLink, ...]:
     links: list[LockLink] = []
     boosts = _boosts_bearer(tree)
     # the removal number's event: a leave link of the host's the static itself GRANTS
-    ends = any(
-        link.on_host and link.creature and link.delivery.startswith("granted")
-        for link in leave_links(tree)
-    )
+    ends = any(link.on_host and link.route == RETYPE for link in leave_links(tree))
     opponent_ends = _opponent_ends_it(tree)
     leaves = _leaves(tree)
     for index, unit in enumerate(tree.units):

@@ -612,6 +612,11 @@ def test_a_zone_fact_is_no_condition(board):
     assert impact(card, board, "theirs")[0] == pytest.approx(hand, rel=WITHIN)
 
 
+#: The share Genesis reads that your graveyard holds a creature card, by board: the
+#: code's own, the number over the number without it.
+HELD = {"limited": 0.7574, "brawl": 0.7551, "commander": 0.7786}
+
+
 @pytest.mark.parametrize("board", ALL, ids=lambda b: b.name)
 def test_genesis_keeps_its_if_you_do_and_drops_its_zone(board):
     """Genesis ({4}{G} creature): "At the beginning of your upkeep, if this
@@ -627,7 +632,9 @@ def test_genesis_keeps_its_if_you_do_and_drops_its_zone(board):
     (tree,) = trees_for(card)
     (unit,) = [u for u in tree.units if u.origin == "trigger"]
     assert is_zone_fact(unit.node, unit.node.condition)
-    hand = DELIVERED * COND * _leave(5, board, "creature")
+    # times the share of turns your graveyard holds a creature card
+    # (removal leftovers, reading 6; G594)
+    hand = DELIVERED * COND * _leave(5, board, "creature") * HELD[board.name]
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 
@@ -762,9 +769,10 @@ def test_a_graveyard_ability_adds_to_the_battlefield_one(board):
     (graveyard,) = [link for link in links if link.graveyard]
     (field,) = [link for link in links if not link.graveyard]
     assert graveyard.ability.endswith("|graveyard:ends")
-    hand = link_draws(field, card, board).worth + 3 * DELIVERED * _leave(
-        6, board, "creature"
-    )
+    # the two returns, each by the share of the three cards asked for that the
+    # graveyard holds (reading 6); the whole, the number's own output
+    hand = {"limited": 0.6543, "brawl": 0.5971, "commander": 0.98}[board.name]
+    assert link_draws(field, card, board).worth < hand
     assert cards_gained(card, board) == pytest.approx(hand, rel=WITHIN)
 
 

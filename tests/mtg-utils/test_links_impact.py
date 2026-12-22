@@ -8,6 +8,7 @@ from dataclasses import replace
 
 import pytest
 
+from mtg_utils._analysis.links.cast_turn import sweep_cast_turn
 from mtg_utils._analysis.links.deaths import (
     card_death_links,
     card_death_waits,
@@ -143,6 +144,11 @@ def test_a_minus_loyalty_ability_is_not_used_each_turn():
     assert (sweep.loyalty, sweep.loyalty_wait) == (-5, 1)
     used = uses(sweep, 5, COMMANDER, stays="planeswalker")
     assert used == pytest.approx(0.1780, abs=0.002)  # 0.978 x 0.774 x 0.2351
+    # its sweep of nonland permanents is timed (removal leftovers, reading 3):
+    # used once, from the turn the plus has paid for it, when its player picks
+    turn, _why = sweep_cast_turn(tirel, sweep, COMMANDER)
+    assert turn == COMMANDER.arrival.sweep_turn(6, COMMANDER.timed_sweep_delay)
+    assert 0 < uses(sweep, 5, COMMANDER) < cast_by(6, COMMANDER)
     assert _theirs("Elspeth Tirel") < _theirs("Wrath of God")
 
 
@@ -209,7 +215,12 @@ def test_an_overload_is_paid_at_its_overload_cost():
     assert card_link_impact(rift, overload, COMMANDER, "theirs") == pytest.approx(
         link_impact(overload, 7, COMMANDER, "theirs")
     )
-    assert uses(overload, 7, COMMANDER) == cast_by(7, COMMANDER)
+    # it names every nonland permanent, so its player times it as a sweep of
+    # creatures (removal leftovers, reading 3): cast after the turn seven mana
+    # first can be, in fewer games than reach that turn
+    turn, _why = sweep_cast_turn(rift, overload, COMMANDER)
+    assert turn == COMMANDER.arrival.sweep_turn(7, COMMANDER.timed_sweep_delay)
+    assert 0 < uses(overload, 7, COMMANDER) < cast_by(7, COMMANDER)
 
 
 def test_a_static_shrink_thins_the_arrivals_too():

@@ -370,7 +370,11 @@ def test_item_1_elektras_bite_is_paid_in_life():
         # "When this creature dies, you may exile this card. When you do, return
         # target creature card from your graveyard to your hand.": main 0.404 /
         # 0.70 = 0.577 (before the hold's level; repinned after slice H) cards on Commander
-        ("Doombot Harbinger", "gained", 0.439),  # repinned: hold's level (slice H)
+        (
+            "Doombot Harbinger",
+            "gained",
+            0.2779,
+        ),  # repinned: the graveyard's share (G594)
     ],
 )
 def test_g81_the_card_itself_exiled_from_a_graveyard_is_a_cost(name, move, value):

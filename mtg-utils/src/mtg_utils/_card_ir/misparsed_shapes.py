@@ -4294,6 +4294,39 @@ def _escape_trigger(read: EscapeTrigger) -> dict:
     }
 
 
+def _energy_paid_damage(rec: dict) -> list[tuple[dict, int]]:
+    """Each ``DealDamage`` of "that much damage" at the end of "choose target X. You
+    get ``n`` energy, then you may pay any amount" (a ``TargetOnly``, a fixed
+    ``GainEnergy``, an optional ``PayCost`` of ``PayEnergy``), with ``n``: phase reads
+    the amount as the trigger's event and the victim as its source, on a spell that
+    has neither. 2 cards at v0.133.0 (Galvanic Discharge, Harnessed Lightning)."""
+    found = []
+    for body in _ability_bodies(rec):
+        chain = [body]
+        while len(chain) < 4 and isinstance(chain[-1].get("sub_ability"), dict):
+            chain.append(chain[-1]["sub_ability"])
+        effects = [step.get("effect") or {} for step in chain]
+        if [e.get("type") for e in effects] != [
+            "TargetOnly",
+            "GainEnergy",
+            "PayCost",
+            "DealDamage",
+        ]:
+            continue
+        _aim, gain, pay, damage = effects
+        amount = gain.get("amount") or {}
+        if (
+            amount.get("type") == "Fixed"
+            and chain[2].get("optional")
+            and (pay.get("cost") or {}).get("type") == "PayEnergy"
+            and (damage.get("amount") or {}).get("qty", {}).get("type")
+            == "EventContextAmount"
+            and (damage.get("target") or {}).get("type") == "TriggeringSource"
+        ):
+            found.append((damage, amount["value"]))
+    return found
+
+
 def correct_misparsed_shapes(rec: dict) -> dict:
     """``rec`` with each misparsed shape rewritten (a copy when any)."""
     sweeps = [
@@ -4390,6 +4423,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
     parked_copies = _parked_copies_exiled(rec)
     made_with_it = _tokens_made_with_it(rec)
     dug_exiles = _dug_card_exiles(rec)
+    energy_damage = _energy_paid_damage(rec)
     milled_puts = _milled_card_puts(rec)
     dropped_owned = _dropped_owned_targets(rec)
     single_casts = _unlimited_single_casts(rec)
@@ -4424,6 +4458,7 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         dropped_owned,
         milled_puts,
         dug_exiles,
+        energy_damage,
         made_with_it,
         parked_copies,
         self_transforms,
@@ -4478,6 +4513,11 @@ def correct_misparsed_shapes(rec: dict) -> dict:
         return rec
     memo: dict[int, object] = {}
     out = copy.deepcopy(rec, memo)
+    for damage, dealt in energy_damage:
+        target = memo[id(damage)]
+        assert isinstance(target, dict)
+        target["amount"] = {"type": "Fixed", "value": dealt}
+        target["target"] = {"type": "ParentTarget"}
     for repl, parity in parity_sources:
         target = memo[id(repl)]
         assert isinstance(target, dict)

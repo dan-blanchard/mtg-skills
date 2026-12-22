@@ -666,7 +666,7 @@ def test_a_flip_the_record_holds_in_part_keeps_the_condition_value(monkeypatch):
         # ceiling read min(once, 0.70 x repeating) = 0.70 x 4.104 = 2.872 (its (before the hold's level; repinned after slice H)
         # repeating reading the smaller); a flip's chance is no condition for
         # the ceiling, so the half multiplies the repeating reading.
-        ("Boompile", "theirs", 1.587, 0.01),  # repinned: hold's level (slice H)
+        ("Boompile", "theirs", 2.206, 0.01),  # repinned: timed as a sweep
         # "When this creature dies, flip a coin. If you lose the flip, it deals
         # 4 damage to each creature and each player": 3.476 at no chance, 1.738 (before the hold's level; repinned after slice H).
         ("Volatile Rig", "theirs", 1.234, 0.01),  # repinned: hold's level (slice H)
@@ -747,9 +747,10 @@ def test_coin_flips_cross_the_rows():
     out of Commander's; Crooked Scales, held by row DEATH L5b, stays in every
     removal row, as before S7 (weighed, it left limited's and Commander's),
     and Plasma Caster, its lost flip held as an outcome since record fixes,
-    part four, fix 4, stays in every one. Boompile
-    leaves Brawl's wipe row (0.68 a use at its half, under 0.75), Volatile
-    Rig Brawl's and Commander's (0.578, 1.968). Puppet's Verdict stays in
+    part four, fix 4, stays in every one. Boompile's
+    sweep of nonland permanents is timed as one of creatures now (removal
+    leftovers, reading 3) and enters Brawl's wipe row; Volatile Rig leaves
+    Brawl's and Commander's (0.578, 1.968). Puppet's Verdict stays in
     Brawl's: one use is both sweeps, 0.656 + 0.329 = 0.985 (each alone under
     the line)."""
     for name in ("Crooked Scales", "Plasma Caster"):
@@ -757,7 +758,7 @@ def test_coin_flips_cross_the_rows():
         assert all(labels.removes_for_a_row(card, b) for b in _BOARDS), name
     assert not labels.removes_for_a_row(test_card("Creepy Doll"), LIMITED)
     assert not labels.removes_for_a_row(test_card("Mogg Assassin"), COMMANDER)
-    assert not labels.sweeps_for_a_row(test_card("Boompile"), BRAWL)
+    assert labels.sweeps_for_a_row(test_card("Boompile"), BRAWL)
     rig = test_card("Volatile Rig")
     assert not labels.sweeps_for_a_row(rig, BRAWL)
     assert not labels.sweeps_for_a_row(rig, COMMANDER)

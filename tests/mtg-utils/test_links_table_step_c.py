@@ -316,13 +316,13 @@ def test_c7_an_instead_upgrade_is_weighed(board, side, hand):
         # 2.268 (counted once: 0.402 / 0.513 / 0.585). The number reads no
         # supply of creature cards in the graveyard for a return (as for every
         # return it counts; the delivered share is the one figure for a use)
-        ("Palace Siege", LIMITED, 1.0946),
+        ("Palace Siege", LIMITED, 0.8888),  # repinned: the graveyard's share (G594)
         (
             "Palace Siege",
             BRAWL,
-            1.0690,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
-        ("Palace Siege", COMMANDER, 1.6122),  # repinned: hold's level (slice H)
+            0.8407,
+        ),  # repinned: the graveyard's share (G594)
+        ("Palace Siege", COMMANDER, 1.3335),  # repinned: the graveyard's share (G594)
         # Struggle for Project Purity: "• Brotherhood — At the beginning of
         # your upkeep, each opponent draws a card. You draw a card for each
         # card drawn this way." Your draw, one card a use as the number counts
@@ -831,14 +831,14 @@ def test_g53_a_level_or_a_tier_makes_mana_at_the_condition_value(name, board, ha
         # intermediate: main's value), is below once (0.8056 x 0.95 = 0.7653) (before the hold's level; repinned after slice H)
         # and is taken. Was 0.6947 / 0.7934 / 0.8256.
         # limited: 0.70 x 0.6947 = 0.4863 (before the hold's level; repinned after slice H)
-        (LIMITED, 0.4863),
+        (LIMITED, 0.4435),  # repinned: the graveyard's share (G594)
         # brawl: 0.8352 x 0.95 x 0.70 = 0.5554 (before the hold's level; repinned after slice H)
         (
             BRAWL,
-            0.4321,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+            0.3774,
+        ),  # repinned: the graveyard's share (G594)
         # commander: 0.8691 x 0.95 x 0.70 = 0.5780 (before the hold's level; repinned after slice H)
-        (COMMANDER, 0.4772),  # repinned: hold's level (slice H)
+        (COMMANDER, 0.288),  # repinned: the graveyard's share (G594)
     ],
     ids=["limited", "brawl", "commander"],
 )
@@ -1769,28 +1769,36 @@ def test_c5_a_when_you_do_after_a_mandatory_instruction_is_no_condition():
         # The Last Ronin: "II — Mill four cards. When you do, return target
         # creature card from your graveyard to your hand." 0.2894 / 0.70 =
         # 0.4134
-        ("The Last Ronin", LIMITED, 0.4134),
+        ("The Last Ronin", LIMITED, 0.3274),  # repinned: the graveyard's share (G594)
         # brawl: 0.3798 / 0.70 = 0.5426 (before the hold's level; repinned after slice H)
         (
             "The Last Ronin",
             BRAWL,
-            0.3491,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+            0.2549,
+        ),  # repinned: the graveyard's share (G594)
         # commander: 0.4578 / 0.70 = 0.6540 (before the hold's level; repinned after slice H)
-        ("The Last Ronin", COMMANDER, 0.4801),  # repinned: hold's level (slice H)
+        ("The Last Ronin", COMMANDER, 0.3661),  # repinned: the graveyard's share (G594)
         # Glissa's Retriever: "Corrupted — When this creature dies, exile it.
         # When you do, return up to X target cards from your graveyard to your
         # hand, where X is the number of opponents who have three or more
         # poison counters." 0.1754 / 0.70 = 0.2506 (before the hold's level; repinned after slice H)
-        ("Glissa's Retriever", LIMITED, 0.2506),
+        (
+            "Glissa's Retriever",
+            LIMITED,
+            0.2372,
+        ),  # repinned: the graveyard's share (G594)
         # brawl: 0.1933 / 0.70 = 0.2761 (before the hold's level; repinned after slice H)
         (
             "Glissa's Retriever",
             BRAWL,
-            0.1438,
-        ),  # repinned: Brawl length 8.225 (slice L)  ; repinned: hold's level (slice H)
+            0.1377,
+        ),  # repinned: the graveyard's share (G594)
         # commander: 0.3105 / 0.70 = 0.4436 (before the hold's level; repinned after slice H)
-        ("Glissa's Retriever", COMMANDER, 0.2796),  # repinned: hold's level (slice H)
+        (
+            "Glissa's Retriever",
+            COMMANDER,
+            0.2694,
+        ),  # repinned: the graveyard's share (G594)
     ],
     ids=_id,
 )

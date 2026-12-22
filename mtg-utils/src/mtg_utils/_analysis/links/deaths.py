@@ -195,6 +195,9 @@ if TYPE_CHECKING:
     from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptNode, ConceptTree
     from mtg_utils._card_ir.crosswalk.reads import GrantedTrigger
 
+#: The route of an Aura that leaves a creature no creature (no permanent leaves).
+RETYPE = "retype"
+
 #: route -> (rule, certain). Every route ends in CR 700.4 ("dies" means "is put
 #: into a graveyard from the battlefield"). A route is certain when the
 #: instruction itself moves the creature there, and uncertain when a
@@ -234,6 +237,10 @@ ROUTES: dict[str, tuple[str, bool]] = {
     # isn't the source of an ability that has triggered but not yet left the
     # stack, it's put into its owner's graveyard."
     "defense": ("CR 120.3h + 704.5v + 700.4", False),
+    # An Aura that sets its creature's card types to others: 205.1a: "the new card
+    # type(s) replaces any existing card types". No zone change and no death, but the
+    # creature is gone from the board.
+    RETYPE: ("CR 205.1a", True),
 }
 
 #: The routes indestructible does not stop. 702.12b: "A permanent with
@@ -245,7 +252,7 @@ ROUTES: dict[str, tuple[str, bool]] = {
 #: (704.5j) all still put it there, and so do loyalty 0 (704.5i) and defense 0
 #: (704.5v). A fight is damage.
 PAST_INDESTRUCTIBLE: frozenset[str] = frozenset(
-    {"sacrifice", "move", "shrink", "legend", "loyalty", "defense"}
+    {"sacrifice", "move", "shrink", "legend", "loyalty", "defense", RETYPE}
 )
 
 #: The routes that only ever kill a creature: lethal damage and toughness 0
@@ -4728,8 +4735,11 @@ def _static_links(
             if link.reach == "all" and _fed_by_its_own_counters(tree, sdef):
                 link = replace(link, grows=True)
             yield link
+        retyped = leaves and _retypes_its_host(tree, sdef, affected)
+        if retyped:
+            yield _retype_link(tree, affected, unit, sdef, share=share)
         for definition, kind, trigger in _grants(list_field(sdef, "modifications")):
-            yield from _granted_links(
+            for link in _granted_links(
                 tree,
                 definition,
                 kind,
@@ -4737,7 +4747,67 @@ def _static_links(
                 leaves=leaves,
                 trigger=trigger,
                 share=share,
-            )
+            ):
+                # what the holder does to itself is no creature's end any more
+                yield replace(link, creature=False) if retyped else link
+
+
+def _retypes_its_host(tree: ConceptTree, sdef: object, affected: object) -> bool:
+    """Whether a static of an Aura that may enchant a creature sets the card types of
+    what it is on to others than creature, with no condition ("Enchanted permanent is
+    a colorless land ... and loses all other card types" — Imprisoned in the Moon)."""
+    enchant = tree.card_enchant_filter
+    return (
+        "Aura" in tree.card_subtypes
+        # "nonland permanent" is an enchant ability phase leaves untyped
+        and (
+            enchant is None
+            or bool(filter_can_name_creature(enchant, self_is_creature=False))
+        )
+        and bool(ATTACHED_OBJECT_PREDICATES & set(filter_predicates(affected)))
+        and getattr(sdef, "condition", None) is None
+        and any(
+            tag_of(mod) == "SetCardTypes"
+            and "Creature" not in list_field(mod, "core_types")
+            for mod in list_field(sdef, "modifications")
+        )
+    )
+
+
+def _retype_link(
+    tree: ConceptTree,
+    affected: object,
+    unit: AbilityUnit,
+    sdef: object,
+    *,
+    share: terms.Share | None = None,
+) -> DeathLink:
+    """The one creature such an Aura takes off the board (:data:`RETYPE`)."""
+    return _death_link(
+        tree,
+        RETYPE,
+        whose=host_side(tree, affected) or "either",
+        reach="one",
+        role="effect",
+        delivery="static",
+        repeatable=False,
+        verb="SetCardTypes",
+        to="",
+        creature=True,
+        targeted=True,
+        on_host=True,
+        **_record_facts(
+            terms.site(tree, sdef),
+            {
+                "via": legacy.VIA_STATIC,
+                "unit": unit,
+                "node": sdef,
+                "role": "static",
+                "carries": frozenset(),
+            },
+            share=share,
+        ),
+    )
 
 
 def _fed_by_its_own_counters(tree: ConceptTree, sdef: object) -> bool:
@@ -5200,6 +5270,33 @@ def _owner_may_cast(unit: AbilityUnit | None, root: object) -> bool:
     )
 
 
+#: ``DeathLink.back`` of what a Saga exiles and a later chapter of it returns.
+CHAPTERS = "chapters"
+
+
+def _chapters_away(tree: ConceptTree, unit: AbilityUnit | None) -> int:
+    """How many chapters after ``unit`` its Saga returns what ``unit`` exiled ("Return
+    the exiled card to the battlefield under its owner's control": The Princess Takes
+    Flight); 0 where none does."""
+    mine = getattr(unit.node, "saga_chapter", None) if unit is not None else None
+    if not isinstance(mine, int):
+        return 0
+    for other in tree.units:
+        theirs = getattr(other.node, "saga_chapter", None)
+        if not isinstance(theirs, int) or theirs <= mine:
+            continue
+        for effect in other.effects:
+            node = effect.node
+            if (
+                tag_of(node) == "ChangeZone"
+                and getattr(node, "destination", None) == "Battlefield"
+                and tag_of(getattr(node, "target", None))
+                in ("TrackedSet", "ExiledBySource")
+            ):
+                return theirs - mine
+    return 0
+
+
 def _comes_back(
     tree: ConceptTree,
     unit: AbilityUnit | None,
@@ -5251,6 +5348,9 @@ def _comes_back(
             UNDER_OWNER if linked is None else return_control(linked),
             getattr(linked, "enter_transformed", None) is True,
         )
+    away = _chapters_away(tree, unit)
+    if away:
+        return _Return(CHAPTERS, f"{CHAPTERS}:{away}", UNDER_OWNER)
     if returned is not None:
         return _Return(
             "",
@@ -8168,6 +8268,8 @@ def feeds(link: DeathLink, wait: DeathWait) -> bool:
         # 701.21a); destruction comes only from a "destroy" effect or the
         # lethal-damage and deathtouch state-based actions (CR 701.8b).
         return False
+    if link.route == RETYPE:
+        return False  # the permanent stays on the battlefield
     if wait.by_self and not (link.verb == "Exploit" and link.card == wait.card):
         return False
     if wait.event in ("dies", "sacrificed", "exploited") and link.to != "graveyard":

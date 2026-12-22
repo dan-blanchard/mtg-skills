@@ -64,7 +64,6 @@ def test_a_made_body_by_hand(name, board, hand):
         ("Petrify", "brawl", 5.009835),
         ("Enchanted River's Grasp", "limited", 6.313844),
         ("Enchanted River's Grasp", "brawl", 4.885205),
-        ("Imprisoned in the Moon", "limited", 6.313844),
         # no tap of its own: the chance of a tapped creature, 0.636, whatever else it blanks
         ("Ray of Frost", "limited", 4.064108),
         ("Ray of Frost", "brawl", 3.150665),
@@ -82,6 +81,7 @@ def test_a_made_body_by_hand(name, board, hand):
         ("Charmed Sleep", "brawl", 4.885205),
     ],
 )
+# invariant: these locks stay; Imprisoned left the rows (a removal now)
 def test_a_locked_body_by_hand(name, board, hand):
     got = lki.creatures_locked(testkit.test_card(name), BOARDS[board])
     assert _near(got.body.value, hand), got.body

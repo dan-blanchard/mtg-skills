@@ -718,6 +718,11 @@ class DrawLink:
     #: graveyard (``creature``, ``permanent``, ``noncreature``, ``all``): ``spells``
     #: (instants and sorceries) for any other filter and for a cast from one.
     grave_kind: str = "spells"
+    #: The kind of card a return from your graveyard to your hand takes, by the kinds
+    #: ``data/graveyard_counts.json`` counts (``creature``, ``spells``, ``land``,
+    #: ``permanent``, ``all``; two joined by ``+``); ``""`` for a kind it does not
+    #: count, for the card itself and for every other route.
+    found: str = ""
     #: ``play`` (a land or a spell) or ``cast`` (a spell only, no land).
     play_mode: str = ""
     #: Whether a play is limited to cards a filter names (Mystic Forge's
@@ -2733,6 +2738,28 @@ def _searcher(read: _Read, at: int) -> str:
     )
 
 
+#: The kinds of card ``data/graveyard_counts.json`` counts, by the types a return names.
+#: An instant alone or a sorcery alone reads the two together (HIGH).
+_FOUND: dict[frozenset[str], str] = {
+    frozenset({"Creature"}): "creature",
+    frozenset({"Instant", "Sorcery"}): "spells",
+    frozenset({"Instant"}): "spells",
+    frozenset({"Sorcery"}): "spells",
+    frozenset({"Land"}): "land",
+    frozenset({"Permanent"}): "permanent",
+    frozenset({"Card"}): "all",
+    frozenset({"Creature", "Land"}): "creature+land",
+}
+
+
+def _found_kind(target: object) -> str:
+    """The kind of card a return from your graveyard takes (:attr:`DrawLink.found`)."""
+    arms = list_field(target, "filters") if tag_of(target) == "Or" else [target]
+    words = [w for arm in arms for w in list_field(arm, "type_filters")]
+    core = frozenset(w for w in words if isinstance(w, str))
+    return _FOUND.get(core, "")
+
+
 def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     """A ``Bounce`` of cards in a graveyard (``reads.graveyard_recursion``'s
     legacy shape: its subject carries ``InZone: Graveyard``, or is the cards
@@ -2762,6 +2789,8 @@ def _graveyard_bounce(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", "Bounce", ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = "Graveyard"
+    if whose == "yours":
+        facts["found"] = _found_kind(chose)
     return DrawLink(
         whose=whose,
         amount=amount,
@@ -2990,6 +3019,8 @@ def _move_link(read: _Read, at: int, hands: _Hands) -> DrawLink | None:
     facts = _base(read, step, "to_hand", tag, ROUTES["to_hand"], whose)
     facts.update(_gain_facts(read, at, whose, hands))
     facts["from_zone"] = zone
+    if zone == "Graveyard" and whose == "yours" and mill is None:
+        facts["found"] = _found_kind(target)
     if mill is not None:
         facts["milled"] = count_amount(getattr(mill, "count", None))[0]
         facts["takes"] = take_arms(getattr(target, "filter", None))

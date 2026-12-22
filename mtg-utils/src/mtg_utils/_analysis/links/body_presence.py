@@ -374,6 +374,15 @@ def graveyard_counts_input() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@functools.lru_cache(maxsize=1)
+def returns_at_the_cast_input() -> Mapping[str, Any]:
+    """``data/returns_at_the_cast.json``: by the kind of card returned, the share of
+    casts on which your graveyard held one
+    (``impact/returns-at-the-cast/make_data.py``)."""
+    path = files("mtg_utils").joinpath("data", "returns_at_the_cast.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def buried(key: str, board: Board, turn: int) -> float:
     """The cards a :data:`creature_body.GRAVE` key counts at the end of own turn
     ``turn``: yours, every opponent's (``Board.opponents``), or all of them."""
@@ -385,6 +394,22 @@ def buried(key: str, board: Board, turn: int) -> float:
         for side, number in graves.items()
         if whose in (side, "every")
     )
+
+
+def buried_share(kinds: str, asked: int, board: Board, turn: int) -> float:
+    """The share of ``asked`` cards of one of ``kinds`` (joined by ``+``) your graveyard
+    can give at the end of own turn ``turn``: the chance of one or more, of two or more
+    and so on, meaned (Poisson's over the file's means, as :func:`buried_any`)."""
+    if turn < 1:
+        return 0
+    mean = sum(buried(f"{GRAVE}yours:{k}", board, turn) for k in kinds.split("+"))
+    term = below = math.exp(-mean)
+    got = 1 - below
+    for n in range(1, asked):
+        term *= mean / n
+        below += term
+        got += 1 - below
+    return got / asked
 
 
 def buried_any(key: str, board: Board, turn: int) -> float:

@@ -95,6 +95,9 @@ class Branch(NamedTuple):
     tie_rule: str = ""
     #: For a vote whose tie rule names an outcome: that outcome's arm.
     tie_arm: str | None = None
+    #: For an ``instead``: what its condition asks the target to be, as narrowing
+    #: tokens (``deaths._narrowing``), where it asks about the target.
+    narrows: tuple[str, ...] = ()
 
 
 def other_arm(one: Sequence[Branch], two: Sequence[Branch]) -> bool:

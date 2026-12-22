@@ -933,13 +933,26 @@ def _over_a_game(
     total = Cards()
     for turn, count in _use_profile(link, card, board, note=note):
         got = link_cards(link, turn, deck=deck, note=note)
-        total += got.times(count * _found(link, board, turn))
+        total += got.times(count * _found(link, board, turn, note=note))
     return total.times(_delivered(link, board, note=note))
 
 
-def _found(link: DrawLink, board: Board, turn: int) -> float:
+def _found(link: DrawLink, board: Board, turn: int, *, note: Note = None) -> float:
     """The chance a use on own turn ``turn`` finds its card: for a cast from a
-    graveyard, that the turn before left one there."""
+    graveyard, that the turn before left one there. For a return from your graveyard to
+    your hand made as the card is cast (a spell's, or its own enters), of one card of a
+    kind ``data/returns_at_the_cast.json`` holds, the counted share of such casts that
+    had one (players wait for it: the owner's ruling G605; HIGH against such cards' own
+    cast rate); any other return reads the share of the cards it asks for that were
+    there at the end of the turn before (LOW: it reads no waiting)."""
+    if link.found:
+        asked = link.amount if isinstance(link.amount, int) and link.amount > 0 else 1
+        at_cast = bp.returns_at_the_cast_input()["kinds"].get(link.found)
+        as_cast = not link.repeatable and (link.delivery == "spell" or link.own_moment)
+        if at_cast and as_cast and link.amount == 1:
+            return at_cast["share"]
+        _note(note, "found_at_the_end_of_the_turn_before")
+        return bp.buried_share(link.found, asked, board, turn - 1)
     if link.route != "play" or link.from_zone != "Graveyard" or _off_the_top(link):
         return 1.0
     return bp.buried_any(f"{GRAVE}{link.grave}:{link.grave_kind}", board, turn - 1)

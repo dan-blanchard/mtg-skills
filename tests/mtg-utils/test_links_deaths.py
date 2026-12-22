@@ -87,6 +87,7 @@ def test_every_effect_that_kills_nothing_is_classified_for_leaving():
     assert set().union(*tables.values()) == set(EFFECT_VARIANTS)
 
 
+# invariant: the table is whole on either side
 def test_every_rule_row_is_placed():
     """The rules gate's rows point at something that exists: a route row at a
     route, a keyword row at a keyword whose row cites that rule's family, a
@@ -106,7 +107,8 @@ def test_every_rule_row_is_placed():
         "gap",
     }
     routes = {detail for kind, detail in rows.values() if kind == "route"}
-    assert routes == set(ROUTES) - {"move", "fight"}
+    # "retype" is no rule that puts a permanent into a graveyard (CR 205.1a)
+    assert routes == set(ROUTES) - {"move", "fight", "retype"}
     keywords = {detail for kind, detail in rows.values() if kind == "keyword"}
     assert keywords == set(deaths.KEYWORD_SACRIFICES)
     for number, (kind, detail) in rows.items():
@@ -134,10 +136,15 @@ def test_death_rules_match_the_newest_local_cr():
     assert death_rules.rules_hit(load_rules(found[-1])) == set(death_rules.RULES)
 
 
+# invariant: the table is whole on either side
 def test_every_route_names_its_rule():
     assert {route for route, _reach in EFFECT_ROUTES.values()} <= set(ROUTES)
     assert set(deaths.RECOVERED_ROUTES.values()) <= set(ROUTES)
-    assert all(rule.endswith("700.4") for rule, _certain in ROUTES.values())
+    assert all(
+        rule.endswith("700.4")
+        for route, (rule, _certain) in ROUTES.items()
+        if route != "retype"
+    )
 
 
 # ── one card per route, side, reach, role and delivery ─────────────────────────

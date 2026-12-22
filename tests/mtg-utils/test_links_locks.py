@@ -59,9 +59,6 @@ def _locked(name: str, board: str) -> lki.Locked:
         ("Kenrith's Transformation", "limited", 0.0, 0.0, 0.82996, 2.33439),
         # an Aura on an opponent's creature only
         ("Honest Work", "limited", 0.0, 0.0, 0.88057, 2.23620),
-        # a blank that leaves it a creature (Imprisoned in the Moon turns it to a land;
-        # its blank stays this family's reading)
-        ("Imprisoned in the Moon", "limited", 0.0, 0.0, 0.80565, 2.11802),
         # an Aura that ends itself by its own counters is not an opponent's choice
         ("Heliod's Punishment", "limited", 0.82996, 0.82996, 0.82996, 2.33439),
         # a blank that leaves it a creature, its exile a SEPARATE paid ability: it keeps
@@ -71,6 +68,7 @@ def _locked(name: str, board: str) -> lki.Locked:
         ("Clawing Torment", "limited", 0.0, 0.88057, 0.0, 2.23620),
     ],
 )
+# invariant: these locks stay; Imprisoned left the rows (a removal now)
 def test_an_aura_lock_is_one_event_a_cast(name, board, attack, block, blanked, turns):
     got = _locked(name, board)
     for value, hand in (
@@ -99,6 +97,7 @@ def test_an_aura_lock_is_one_event_a_cast(name, board, attack, block, blanked, t
         ("Vow of Lightning", lki.BOOSTS_BEARER),
         # a blank that also ends it being a creature: the removal number's event
         ("Minimus Containment", lki.ENDS_CREATURE),
+        ("Imprisoned in the Moon", lki.ENDS_CREATURE),
         ("Sugar Coat", lki.ENDS_CREATURE),
         # the opponent may pay to destroy the Aura
         ("Detention Vortex", lki.OPPONENT_DECIDES),

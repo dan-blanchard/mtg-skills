@@ -101,7 +101,12 @@ def test_item_1_the_refill_pays_on_the_rate_of_its_event():
         # down: the same, "Return up to two target creature cards from your graveyard
         # to your hand": main 1.692, 0.8905 uses, 1.9000 a use; delayed 0.2866 uses:
         # 1.9000 x 0.2866 = 0.5445. (before the hold's level; repinned after slice H)
-        ("Soul Stair Expedition", "cards", 0.50, 0.59),
+        (
+            "Soul Stair Expedition",
+            "cards",
+            0.21,
+            0.245,
+        ),  # repinned: the graveyard's share (G594)
         # down: main 0.522 (one use). The refill pays every third upkeep from the
         # third turn after it arrives, while it is out: 0.3774 uses; its own use rate
         # binds below that, 0.2614 uses (``paced`` takes the smaller), at 0.794 a

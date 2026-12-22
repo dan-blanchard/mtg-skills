@@ -1,0 +1,19 @@
+{
+ "what": "the share of casts of a card that returns a card of this kind from your graveyard to your hand on which the graveyard held one",
+ "written_by": "impact/returns-at-the-cast/make_data.py",
+ "source_sha256": "fd0d82adbea4464f6f7c6be9f8487dca6bc68dd1e14c5a19c604e5419e6f8692",
+ "kinds": {
+  "creature": {
+   "share": 0.926,
+   "casts": 62711,
+   "source": "drafts/check-returns.md:15",
+   "status": "counted on limited; carried on Brawl and Commander"
+  },
+  "spells": {
+   "share": 0.965,
+   "casts": 2454,
+   "source": "drafts/check-returns.md:19",
+   "status": "counted on limited; carried on Brawl and Commander"
+  }
+ }
+}

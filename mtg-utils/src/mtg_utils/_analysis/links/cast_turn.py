@@ -185,6 +185,8 @@ def sweep_cast_turn(card: dict, link: DeathLink, board: Board) -> tuple[float, s
         curve = effective_mana_value(card)
         if curve < printed:
             first, why = first - printed + curve, "a cheaper curve cost"
+    # a walker's ultimate waits its turns of plus before it can first be used
+    first += link.loyalty_wait or 0
     return board.arrival.sweep_turn(first, delay), why
 
 

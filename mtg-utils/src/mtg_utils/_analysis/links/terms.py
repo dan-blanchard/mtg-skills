@@ -36,7 +36,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 from collections.abc import Collection, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, NamedTuple, cast
 
 from mtg_utils._analysis.links import supplies
@@ -382,6 +382,9 @@ class Outcome:
     #: parked as "Otherwise" gives: ``reads.flip_outcomes_missing``); ``()``
     #: where the record holds every one.
     missing: tuple[str, ...] = ()
+    #: The filter an "instead" asks its target to match ("If that creature has a
+    #: +1/+1 counter on it, … instead" — Bring Low), else ``None``.
+    asks: object = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -4667,6 +4670,7 @@ class _Builder:
                 tie_arm,
                 _SETTLED_BY.get(arm.kind, "condition"),
                 arm.missing,
+                _asked_of_target(arm.group) if arm.kind == "instead" else None,
             )
 
     def _static_outcome(self, root: object) -> Iterator[Outcome]:
@@ -5792,6 +5796,16 @@ def unmeasured_costs(s: Site) -> tuple[str, ...]:
     whose supply the count-once whitelist does not measure (§4.3 ``unpriced``
     words: a payment ``unmeasured``), in the order the cost writes them."""
     return tuple(p.leaf for p in activation_payments(s) if p.supply == "unmeasured")
+
+
+def _asked_of_target(wrapper: object) -> object:
+    """:attr:`Outcome.asks` of an "instead" sub-ability."""
+    cond = getattr(wrapper, "condition", None)
+    if tag_of(cond) == "ConditionInstead":
+        cond = getattr(cond, "inner", None)
+    if tag_of(cond) != "TargetMatchesFilter":
+        return None
+    return getattr(cond, "filter", None)
 
 
 def outcomes(s: Site) -> tuple[Outcome, ...]:

@@ -367,8 +367,9 @@ def test_an_upgrade_never_reads_under_the_spell_it_replaces(board):
 
 def test_an_upgrade_reads_between_its_two_arms():
     """Bring Low: 3 damage for {3}{R}, 5 at a condition's 0.7: 0.3 x 0.615 + 0.7 x
-    0.67 = 0.653; parked, its rider read as damage of no known size (0.684)."""
-    assert 0.64 < _removed("Bring Low") < 0.665
+    0.67 = 0.653 at the one condition value. A +1/+1 counter is counted (0.2 of the
+    creatures; removal leftovers, reading 5): 0.8 x 0.615 + 0.2 x 0.67 = 0.626."""
+    assert 0.615 < _removed("Bring Low") < 0.637
 
 
 @pytest.mark.retirement_canary

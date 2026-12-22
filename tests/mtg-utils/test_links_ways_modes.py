@@ -42,7 +42,7 @@ def _figure(name: str, family: str, part: str, board: im.Board = im.LIMITED) -> 
         ("Thunder Magic", "removal", "theirs", 0.659, 0.511),
         # one creature for two, each of them on the casts that pay seven: the sweep
         # alone reads more than the mix (0.779, 0.586), the floor
-        ("Cyclonic Rift", "removal", "theirs", 0.848, 0.619),
+        ("Cyclonic Rift", "removal", "theirs", 1.383, 0.984),
     ],
 )
 def test_each_way_is_a_card_of_its_mana(
@@ -166,7 +166,7 @@ def test_each_kicker_answers_for_its_own_line() -> None:
         # the sweep alone, as a card of its mana: Wrath of God's own figure
         ("Damn", im.COMMANDER, 4.524),
         ("Wrath of God", im.COMMANDER, 4.524),
-        ("Cyclonic Rift", im.COMMANDER, 3.171),
+        ("Cyclonic Rift", im.COMMANDER, 5.851),  # the overload timed as a sweep
         ("Winds of Abandon", im.COMMANDER, 4.908),
         ("Mizzium Mortars", im.COMMANDER, 3.926),
         # the third tier alone (the second reads 0.950, the mix 0.882)

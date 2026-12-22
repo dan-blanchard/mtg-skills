@@ -41,6 +41,7 @@ from mtg_utils._analysis.links.bodies import (
 )
 from mtg_utils._analysis.links.deaths import (
     ARMS_READ_KINDS,
+    CHAPTERS,
     EXERTED,
     ROUTES,
     CounterPlacement,
@@ -2775,7 +2776,9 @@ def _chance(link: DeathLink, board: Board) -> float:
     # creature is dealt damage this turn, it deals that much damage to each
     # other creature" — Arcbond): that event is another's condition
     later = link.delivery == "delayed" and link.counted_amount
-    chance = board.conditional if declined or later or link.conditional else 1.0
+    chance = 1.0
+    if declined or later or link.conditional:
+        chance = _asked(link.branch, board)
     # each exclusive outcome the number weighs (:data:`WEIGHED`): this arm
     # its chance of the use (a mode at random one of N, a die's row the faces
     # it covers of N, a coin flip's side a half, an "otherwise", "instead" or
@@ -4484,17 +4487,23 @@ def uses_by_turn(
         # the turn it can first be (``cast_turn.sweep_cast_turn`` reads that
         # turn off the card's costs), in the games that reach that turn, the
         # turn read as it falls, not rounded (the fourth review)
+        # a walker's ultimate is first payable the turns of plus later, and
+        # only if the walker is still out by then (``use_turns``)
+        wait = link.loyalty_wait
+        if wait is None:
+            return (0.0, ())
         turn = (
-            board.arrival.sweep_turn(start, board.timed_sweep_delay)
+            board.arrival.sweep_turn(start + wait, board.timed_sweep_delay)
             if cast_turn is None
             else cast_turn
         )
+        held = _still_out(board, stays, wait) if wait else 1.0
         shift = link.cast_shift
         if board.arrival.rows and shift:
             # the row of the card's own cost (a suspend cost's), the cast
             # ``shift`` own turns after each turn it is paid on
             profile = tuple(
-                (t + shift, share * board.reaches[t + shift])
+                (t + shift, held * share * board.reaches[t + shift])
                 for t, share in board.arrival.turns(
                     turn, board.reaches, arrival_class(stays)
                 )
@@ -4507,13 +4516,13 @@ def uses_by_turn(
             # (E29), each cast turn with the board it finds (``per_use``),
             # in place of rule C's delay
             profile = tuple(
-                (t, share * board.reaches[t])
+                (t, held * share * board.reaches[t])
                 for t, share in board.arrival.turns(
                     turn, board.reaches, arrival_class(stays)
                 )
             )
             return _swept(profile, link, board)
-        reached = reach_at(turn, board)
+        reached = held * reach_at(turn, board)
         if reached <= 0:
             return (0.0, ())
         return _swept(((turn, reached),), link, board)
@@ -4646,6 +4655,16 @@ def _placed_by_supply(
     return tuple(placed) if used > 0 else profile
 
 
+def _sweeps_creatures(link: DeathLink) -> bool:
+    """Whether a sweep takes creatures as a sweep of creatures does: it names them,
+    or every nonland permanent (Cyclonic Rift overloaded, River's Rebuke: its player
+    waits for the opponents' creatures as with Evacuation). "Destroy all permanents"
+    takes your lands too, and is timed by other things (Eye of Singularity)."""
+    return "Creature" in link.types or (
+        "Permanent" in link.types and "Non:Land" in link.narrowed
+    )
+
+
 def _timed_sweep(link: DeathLink, board: Board) -> bool:
     """Whether a link is a sweep of creatures its player times, inside the
     population ``cast_board.py`` measured the board of: it reaches all, names
@@ -4670,7 +4689,7 @@ def _timed_sweep(link: DeathLink, board: Board) -> bool:
     return (
         link.reach == "all"
         and not _kept_on(link, ("theirs",))
-        and "Creature" in link.types
+        and _sweeps_creatures(link)
         and link.whose in ("theirs", "either")
         and not link.combat
         and not ({*_ATTACKED, "Blocking", "CombatRelation"} & set(link.narrowed))
@@ -5127,8 +5146,28 @@ def link_impact(
         later = arriving * max(0.0, count - 1) / count * share
         total = once * min(1.0, count) + later
     else:
-        total = once * count
+        total = once * count * _away_share(link, board, by_turn)
     return min(total, ever)
+
+
+def _away_share(
+    link: DeathLink, board: Board, by_turn: tuple[tuple[float, float], ...]
+) -> float:
+    """The share of a creature's turns a removal that ends by itself keeps it away:
+    a Saga that returns what it exiled some chapters later (``DeathLink.back``),
+    those own turns over the turns the creature would have stayed (the stay
+    ``takes_impact``'s held share reads); 1 for every other removal."""
+    kind, _, away = link.returns.partition(":")
+    if link.back != CHAPTERS or kind != CHAPTERS:
+        return 1.0
+    got = used = 0.0
+    for turn, share in by_turn:
+        out = board.reaches[int(turn) :]
+        stay = [b * r for b, r in zip(board.survives_creature, out, strict=False)]
+        if sum(stay):
+            got += share * sum(stay[: int(away)]) / sum(stay)
+            used += share
+    return got / used if used else 1.0
 
 
 def _per_use_on(
@@ -5805,8 +5844,26 @@ def impact(
     ``counted``: what one link counts, of its own reading (one side only), a payment's
     by what it buys and what a use gives up (``paid.counted``: the readout's loss; the
     readers that want the permanent gone give none)."""
+    from mtg_utils._analysis.links import faces
     from mtg_utils._analysis.links.opened import as_read
     from mtg_utils._analysis.links.ways import best_ways
+
+    # a card that turns over by a counted turning: each face on its own turns
+    turned = [
+        impact(
+            one.card,
+            one.board,
+            side,
+            dies=dies,
+            blinks=blinks,
+            accepts=accepts,
+            counted=counted,
+        )
+        for one in faces.reads(card, board)
+    ]
+    if turned:
+        total = min(sum(got for got, _ in turned), _ever(card, board, side))
+        return total, max(turned, key=lambda r: r[0])[1]
 
     def read(way: dict, on: Board) -> tuple[float, DeathLink | None]:
         return impact(
@@ -6030,7 +6087,7 @@ def floored_upgrades(
         if not taken or not rest or any(held_back(scored[at][1]) for at in taken):
             continue
         chance = {
-            at: arm_chance(one, value=board.conditional)
+            at: arm_chance(one, value=_asked((one,), board))
             for at in rest
             for one in scored[at][1].branch
             if one.group == group
@@ -6105,9 +6162,20 @@ def outcomes_chance(
     chance = 1.0
     for one in weighed_outcomes(link, kinds):
         chance *= arm_chance(
-            one, value=board.conditional, reads_its_own_doing=reads_its_own_doing
+            one, value=_asked((one,), board), reads_its_own_doing=reads_its_own_doing
         )
     return chance
+
+
+def _asked(branches: Iterable[Branch], board: Board) -> float:
+    """The chance the condition of an outcome among ``branches`` holds: the board's
+    count of the kind an "instead" asks its target to be where it has one (a +1/+1
+    counter: ``Board.with_counter``), else the one condition value."""
+    for one in branches:
+        counted = tuple(t for t in one.narrows if t.startswith("Counters:"))
+        if counted:
+            return board.names(counted)
+    return board.conditional
 
 
 def use_value(
@@ -6131,7 +6199,7 @@ def use_value(
             (got, _Outcomes(tuple(one for one in outcomes if one.group not in held)))
             for got, _link, outcomes in found
         ],
-        value=board.conditional,
+        value=_asked((o for _g, _l, outcomes in found for o in outcomes), board),
         together=max,
         reads_its_share=_reads_its_share,
         opponents=board.opponents,

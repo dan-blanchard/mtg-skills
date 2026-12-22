@@ -782,13 +782,16 @@ def _board_sweep(
     each player keep a choice (the tree's ``ChooseAndSacrificeRest``), a turn not
     known, or a condition the quick pass leaves OUT."""
     unsized = _Take(Kinds(), Kinds(), "", frozenset({SWEEP_UNSIZED}))
+    if set(kinds) - set(_BOARD_TYPES):  # planeswalkers, battles: the board counts none
+        words = words | {SWEEP_UNSIZED}
+        kinds = {k: c for k, c in kinds.items() if k in _BOARD_TYPES}
     if (
         side != "theirs"
         or turn is None
         or link.repeatable
         or link.verb == "ChooseAndSacrificeRest"
         or not kinds
-        or any(k not in _BOARD_TYPES or c != _COLUMN[k] for k, c in kinds.items())
+        or any(c != _COLUMN[k] for k, c in kinds.items())
         or any(c != _CREATURE_COLUMN[k] for k, c in creatures.items())
         or qp.row_for(_FAMILY, SWEEP_UNSIZED, link) is None
     ):

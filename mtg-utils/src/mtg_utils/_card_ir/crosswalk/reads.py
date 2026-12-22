@@ -9134,7 +9134,8 @@ def linked_return(
     tree: ConceptTree | None, unit: AbilityUnit
 ) -> TypedMirrorNode | None:
     """The instruction of another ability of the card that returns what
-    ``unit`` exiled to the battlefield (a ``ChangeZoneAll`` of
+    ``unit`` exiled, to the battlefield or, as the card leaves it, to its
+    owner's hand (:func:`_hands_back_as_it_leaves`) (a ``ChangeZoneAll`` of
     ``ExiledBySource`` among :func:`linked_exile_uses`: "When this enchantment
     leaves the battlefield, return the exiled card to the battlefield under
     its owner's control" — Oblivion Ring), or ``None``: the older wording of
@@ -9145,11 +9146,25 @@ def linked_return(
     return next(
         (
             node
-            for _other, node in linked_exile_uses(tree, unit)
+            for other, node in linked_exile_uses(tree, unit)
             if tag_of(node) == "ChangeZoneAll"
-            and getattr(node, "destination", None) == "Battlefield"
+            and (
+                getattr(node, "destination", None) == "Battlefield"
+                or _hands_back_as_it_leaves(other, node)
+            )
         ),
         None,
+    )
+
+
+def _hands_back_as_it_leaves(unit: AbilityUnit, node: object) -> bool:
+    """Whether a trigger on the card leaving the battlefield gives what it exiled back
+    to its owner's hand ("When this creature leaves the battlefield, put each card
+    exiled with it into its owner's hand" — Fear of Abduction)."""
+    return (
+        getattr(node, "destination", None) == "Hand"
+        and getattr(node, "origin", None) == "Exile"
+        and getattr(unit.node, "mode", None) == "LeavesBattlefield"
     )
 
 

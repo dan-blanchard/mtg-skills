@@ -60,9 +60,8 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 - **Damage by several creatures: what is left** (2026-12-22): the sources' own narrowing is a condition only where it is a
   creature type (Bears of Littjara's "power 4 or greater" reads whole); Princess Snowfall, Master of the Wild Hunt and
   Sarkhan the Mad keep a plain kill's reading.
-- **Bring Low's counter condition** (2026-12-22; batch P's review, G481): read at 0.7, while the board holds a stated
-  share of creatures with a counter, 0.2 (`Board.with_counter`): 0.626, not 0.653. Its own slice; Lithomantic Barrage's
-  colours have the same question.
+- **Lithomantic Barrage's colour condition** (2026-12-22; batch P's review, G481): an "instead" that asks a colour of
+  its target reads the one condition value, while a counter condition reads the board's count (Bring Low). Its own slice.
 - **A creature that attacks you is read as yours to lose** (2026-12-22, batch P's review): Sarkhan the Masterless reads
   0.381 of YOUR creatures removed (CR 506.2), and its 1 damage from each Dragon is damage of no known size, so it kills
   anything: HIGH.
@@ -920,10 +919,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   something up (slice W-D); {C} and {X}; replicate's copies; cleave (reworded rows, G497); overload on a boost, a copy
   or an animation (no "each" form of phase's: Mizzium Skin, Scale Up, March of Progress); two modes of one cast that
   move the same removal figure (Caught in the Crossfire reads the better); Everflowing Chalice's mana by its counters;
-  the limit on modes under a kick (Inscription's kin, Depth Defiler), Monstrous War-Leech. Seen beside it, on the
-  base too: Cyclonic Rift's overload alone reads 0.848 where Evacuation at seven mana reads 1.383 (its link names
-  `Permanent`, not creatures, and `impact._timed_sweep` takes only sweeps that name creatures: River's Rebuke and
-  Planar Cleansing alike, LOW). The floor over a card's ways holds in the removal family alone; the refit reads figures
+  the limit on modes under a kick (Inscription's kin, Depth Defiler), Monstrous War-Leech. The floor over a card's ways holds in the removal family alone; the refit reads figures
   by way (G538). `noncreature_impact.permanents_removed` called alone and the coverage rows keep the mix.
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
@@ -7946,10 +7942,17 @@ from Open)**
 
 ### From batch CT's second part (2026-12-22)
 
-- The Princess Takes Flight: the removal number reads its first chapter's exile as for good; chapter III returns the creature two turns later (HIGH). Fear of Abduction: the exiled cards go to their owner's hand when it leaves; its link does not say so (HIGH). Both are the removal number's own scored slice.
-- Minimus Containment and kin: the removal number counts the creature gone by the Treasure's own sacrifice, a cost of the permanent's controller: the figure is right, its reason is not; the Treasure left to them is read by nothing.
 - Free casts from exile or the library (Etali, cascade, discover) carry no mana saved; only a free cast from a graveyard does (`draw_impact.free_mana`).
-- A return from a graveyard to the hand (Archaeomancer) and a cast from one read no chance that the graveyard holds such a card (`graveyard_counts.json`: 0.48 instants and sorceries of yours on own turn 4, 0.82 on turn 5): HIGH.
+- **`exile-until`** (removal leftovers, 2026-12-22): an exile that lasts until its card leaves (Banisher Priest, Fear of
+  Abduction) counts as one whole removal, though the card may leave and the creature come back (HIGH); an Aura's lock
+  takes its counted share. One decision for the kind.
+- **A return to the hand, its own cast rate** (removal leftovers, 2026-12-22; G605): a creature or instant/sorcery
+  return made at the cast reads the plain card's casts times the share at the cast, HIGH by 11 to 13% (such cards
+  are cast less often than a plain card of their cost): count their own cast rate. The other returns (two cards, X or all,
+  a permanent, any card, a land, a later use) still read the share of all turns (LOW: players wait).
+- **A walker's ultimate that is a timed sweep** (removal leftovers, 2026-12-22): it now waits its turns of plus and
+  asks the walker to be out, but is held by the delay measured on sweep spells in hand (HIGH: a walker on the board
+  may die while its player waits, beyond its own stay).
 - Still open of the batch (work order `again-2`, section 3): a land put when the top card is one (no unit
   carries lands put by a repeating, conditional trigger, and no file holds the library's land share);
   Fleshwheeler, Sunmare, Elspeth, Jolted Awake (no hand figure; no library supply; a bound by energy);

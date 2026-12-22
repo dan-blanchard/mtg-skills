@@ -117,7 +117,9 @@ def test_a_return_of_your_own_cards_is_not_the_removals():
 
 def test_a_creature_its_aura_turns_into_a_treasure_is_the_removals():
     assert _class(test_card("Minimus Containment")).startswith("covered")
-    assert f"N24 {ac.filed_name('N24')}" in _subs(test_card("Minimus Containment"))
+    # the removal number counts it on the static's own line (removal leftovers,
+    # reading 2), so the line is no longer counted elsewhere
+    assert _subs(test_card("Minimus Containment")) == {"A"}
 
 
 # by hand: one return at the counted "paid" share (0.838) of the leaving copies that

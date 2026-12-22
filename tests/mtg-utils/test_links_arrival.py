@@ -197,9 +197,9 @@ def test_an_x_ability_pays_x_on_the_turn_it_is_used():
     3.81 now)."""
     from mtg_utils._analysis.links.impact import impact
 
-    assert (
-        2.98 < impact(test_card("Karn's Sylex"), COMMANDER, "theirs")[0] < 3.31
-    )  # repinned: hold's level (slice H)
+    # its sweep of nonland permanents is timed as one of creatures (removal
+    # leftovers, reading 3): 4.24, X still the turn's mana less the cost
+    assert 4.03 < impact(test_card("Karn's Sylex"), COMMANDER, "theirs")[0] < 4.46
 
 
 def test_a_suspend_sweep_reads_its_suspend_costs_row_shifted():

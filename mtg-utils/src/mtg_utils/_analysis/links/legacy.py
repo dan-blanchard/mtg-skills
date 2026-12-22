@@ -1962,9 +1962,19 @@ def branches(s: tm.Site) -> tuple[Branch, ...]:
             voters=o.voters,
             tie_rule=o.tie_rule,
             tie_arm=o.tie_arm,
+            narrows=_narrows(o.asks),
         )
         for o in found
     )
+
+
+def _narrows(asks: object) -> tuple[str, ...]:
+    """:attr:`outcomes.Branch.narrows` of the filter an outcome asks."""
+    if asks is None:
+        return ()
+    from mtg_utils._analysis.links.deaths import _narrowing
+
+    return _narrowing(asks)
 
 
 def draw_outcomes(s: tm.Site, root: object, node: object) -> tuple[Branch, ...]:
