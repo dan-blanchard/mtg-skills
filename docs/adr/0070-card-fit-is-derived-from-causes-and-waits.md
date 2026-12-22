@@ -354,6 +354,11 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [what grows](0070/2026-12-22-what-grows.md)
 - 2026-12-22: [face down, and tapped](0070/2026-12-22-face-down-and-tapped.md)
 - 2026-12-22: [saves an ability brings, shield counters and wards paid otherwise](0070/2026-12-22-saves-an-ability-brings-shield-counters-and-wards-paid-otherwise.md)
+- 2026-12-22: [answers, the second half](0070/2026-12-22-answers-the-second-half.md)
+- 2026-12-22: [whom a boost reaches and when it holds: the chance that you have a kind](0070/2026-12-22-whom-a-boost-reaches-and-when-it-holds.md)
+- 2026-12-22: [cards the link code read wrongly](0070/2026-12-22-misread-links.md)
+- 2026-12-22: [hard to block, and slow to untap](0070/2026-12-22-hard-to-block-and-slow-to-untap.md)
+- 2026-12-22: [whom a boost reaches and when it holds: saddled, kinds that enter, lands by number](0070/2026-12-22-whom-a-boost-reaches-second-half.md)
 
 ## Consequences
 
