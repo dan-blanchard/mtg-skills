@@ -214,6 +214,11 @@ RULE_USES = "how often it comes, by rule (decision 79) or the attack rows (M-T2)
 HELD_LOW = "its save on your own turn unread (its mana goes on your casts), LOW"
 PUMP_UNREAD = "what else it gives for the turn (power, a keyword) unread, LOW"
 REDIRECT_UNREAD = "the answer it turns elsewhere unread, HIGH"
+SPENT_BY_NEXT = (
+    "a counter one trigger puts and the next spends: every second save at most, HIGH"
+)
+#: The instruction that puts a counter or removes one, by choice.
+_PUT_OR_REMOVE = "ChooseCounterAdjustment"
 # ── a save that gives something up, a mode, a group (batch B9's second half) ──────
 PAID_BESIDE = (
     "what each use gives up is its own family's cost (creatures, cards), never taken"
@@ -614,6 +619,18 @@ def _covers(
     return lambda _u: f * first, lambda _u: each, lag
 
 
+def _round_before(link: ProtectionLink, b: BoostLink | None, card: dict) -> bool:
+    """Whether a trigger's save comes as its source does on your own turn (its
+    entering, or a Saga's chapter), so it reads the round before that turn. A source
+    that comes at instant speed (it prints Flash, or is turned face up) keeps the
+    round it reads."""
+    if b is None or link.lasting == _ACTIVATED:
+        return False
+    if abi.use_rule(b) not in (abi.ARRIVAL, abi.ENTERS_ATTACKS, abi.CHAPTER):
+        return False
+    return "Flash" not in (card.get("keywords") or ())
+
+
 def _ready(link: ProtectionLink) -> bool:
     """Whether an activated save may be used in the round its source arrives: it asks
     no mana (what you had went on the source) and no {T} (the opponent's turn after it
@@ -635,7 +652,9 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
     """A save an ability brings on ``board``: the lasting keyword's reading (its
     share of the departures, ``protection_impact``) times the share of each round it
     covers (:func:`_covers`): on the card's own body its kept stay, on another
-    creature of yours the grants' first order on whom it reaches."""
+    creature of yours the grants' first order on whom it reaches. A trigger on your
+    own turn covers the round before (:func:`_round_before`; an
+    :data:`~ability_boost_impact.EVENT_RULE` event's later uses too)."""
     word = _word_of(link)
     b = _beside(link, card)
     itself = link.gives_itself
@@ -652,26 +671,52 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
     )
     first, later, lag = _covers(link, b, board)
     marks = [PUMP_UNREAD] if b is not None else []
+    if b is not None and _PUT_OR_REMOVE in b.unit_effects:
+        marks.append(SPENT_BY_NEXT)
     if link.protects == _SELF:
         kind = str(bp.kind_of(card_body(card)))
         phi = pi.shares(unit, kind, "attributed")
+        moved = _round_before(link, b, card)
+        held = link.lasting == _ACTIVATED or b is None
         stay = pi.kept_stay(
-            card, board, phi, lambda came, u: first(u) if u == came else later(u)
+            card,
+            board,
+            phi,
+            # round ``came`` holds your next turn too: a trigger's first later use
+            lambda came, u: (
+                (0.0 if moved else first(u)) + (0.0 if held else later(u))
+                if u == came
+                else later(u)
+            ),
         )
         points, kept = _gain(card, board, stay), stay.stops
     else:
         reach = bi.group_reach if b is not None and b.who == _GROUP else bi.pick_reach
         # an activation's arrival round is among the rounds out already
-        came = (
-            []
-            if link.lasting == _ACTIVATED
-            else [(t + lag, a * first(t)) for t, a in arrival_rows(card, board)]
-        )
+        came = []
+        if link.lasting != _ACTIVATED and b is not None:
+            arrives = replace(b, cast=True)
+            for t, a in arrival_rows(card, board):
+                x = a * first(t)
+                if not _round_before(link, b, card):
+                    came.append((t + lag, x, b))
+                    continue
+                # its games reached this turn already: ``_goes_on`` is no part of it
+                on = _goes_on(board, t + lag - 1) if not lag else 1.0
+                came.append((t + lag - 1, x / on if on else 0.0, arrives))
         out = _rounds_after(link, card, board)
+        arrived = dict(arrival_rows(card, board))
+        before = b is not None and abi.use_rule(b) == abi.EVENT_RULE
+        rounds = [
+            (u - 1, (w - arrived.get(u, 0.0)) * later(u), b)
+            if before
+            else (u, w * later(u), b)
+            for u, w in out.items()
+        ]
         rows = []
-        for u, x in [*came, *((u, w * later(u)) for u, w in out.items())]:
-            if x and b is not None and u < len(board.reaches):
-                n, cell = reach(b, card, board, u)
+        for u, x, whom in [*came, *rounds]:
+            if x > 0 and whom is not None and 0 < u < len(board.reaches):
+                n, cell = reach(whom, card, board, u)
                 rows.append((u, x * n * _goes_on(board, u), cell, 0.0))
         if itself:
             rows = _one_use_a_copy(unit, rows, out)

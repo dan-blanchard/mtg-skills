@@ -34,9 +34,9 @@ def _sized(name: str, board) -> bi.Part:
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 5.8824, 2.6323),
-        (COMMANDER, 4.926, 2.2725),
-    ],  # repinned: hold's level (slice H)
+        (LIMITED, 6.791, 2.6323),
+        (COMMANDER, 5.6873, 2.2725),
+    ],  # repinned: hold's level (slice H); the combat step before the attack
 )
 def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
     board, hand, events
@@ -145,7 +145,7 @@ def test_a_card_that_keeps_its_counters_is_sized_as_before():
     """Luminarch Aspirant removes no counter of its own: its link reads as the
     first test's, no word."""
     got = bi.boosted(testkit.test_card("Luminarch Aspirant"), LIMITED)
-    assert _between(got.yours, 5.8824)
+    assert _between(got.yours, 6.791)
     assert not got.words
 
 

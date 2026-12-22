@@ -97,3 +97,5 @@ boost keeps the turn it had (Brokers Initiate: the hand that read `u + 1` read t
   - lands: 0 cards changed class (0.00% of play weight); covered +0 (0.00%), -0 (0.00%)
 - WARNING: the slice is declared unscored but the gate says TUNER-READ VALUES MOVED.
 - Merged with five others as the sixth stack; the scored run N224 against N223 changed no swap on the 95 decks.
+- CLOSED by the amendment "which attack a later counter reaches": the attack of the turn a later
+  counter is placed.

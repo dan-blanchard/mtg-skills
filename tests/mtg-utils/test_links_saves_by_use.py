@@ -27,25 +27,26 @@ def _lasting(name: str, verb: str) -> float:
     ("name", "limited", "brawl"),
     [
         ("Foot Elite", 0.4418, 0.3342),
-        ("Rampaging Spiketail", 0.2961, 0.2149),
+        ("Rampaging Spiketail", 0.3528, 0.1935),
         ("Patriot, Shield Wielder", 0.4245, 0.3275),
         ("Kin-Tree Warden", 0.9685, 0.9762),
-        ("Bark-Knuckle Boxer", 0.6461, 0.5939),
+        ("Bark-Knuckle Boxer", 1.0644, 0.9613),
         ("Dapper Shieldmate", 1.795, 1.4742),
         ("Spectral Snatcher", 0.1116, 0.0885),
+        # as it enters or by a chapter: the round before your turn (own turns, C)
         # one use, turned face up or entering: the larger, never both
-        ("Rakish Scoundrel", 0.4463, 0.3313),
+        ("Rakish Scoundrel", 0.47, 0.237),
         # its own death is no event at a rate
         ("Bronzehide Lion", 1.3118, 1.2082),
         # a condition at the board's one value
-        ("Luke Cage, Power Man", 0.1686, 0.1471),
+        ("Luke Cage, Power Man", 0.3541, 0.2913),
         # turned face up, at its factor
         ("Mistfire Weaver", 0.1725, 0.1261),
         # a group, by the creatures it reaches
         ("Archangel Avacyn", 1.055, 0.749),
         # chapter III, two own turns late: by hand 1.14 / 0.80 on the board's own mix
         # of creatures, 0.98 / 0.62 with no lag
-        ("Song of Freyalise", 1.101, 0.7732),
+        ("Song of Freyalise", 1.0503, 0.7061),
     ],
 )
 def test_a_save_by_hand(name, limited, brawl):

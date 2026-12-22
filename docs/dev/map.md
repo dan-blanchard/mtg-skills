@@ -206,6 +206,7 @@ Shared machinery (each the ONE place):
   `data/rule_tokens.json`: one row a token the rules define); the number `boost_impact._with_first`, `_token_part`; tests `tests/mtg-utils/test_links_brought.py`.
 - One-turn boosts, the other half (B6b): enlist `ability_boost_impact._helped`, haste given `boost_impact.haste_part`, a set base `BoostLink.base_set` (`boosts._base_of_mods`), `ability_boost_impact._based`, `trick_impact._raised`; tests `tests/mtg-utils/test_links_one_turn_boosts_2.py`.
 - What grows (B4b): `boost_impact._grows`, `_growth_part`, `_walk` (a repeating trigger's +1/+1 counters on its own body, at its event's count), the facts `BoostLink.event_row` / `event_once` / `event_narrowed` (`boosts._event_facts`), `data/event_rates.json` (written by `impact/growth/event_rates.py`); tests `tests/mtg-utils/test_links_growth.py`.
+- Which attack a later counter reaches: `boost_impact._before_you_attack`, `_new_that_turn`, `_own_turns_attack`; a save's round, `save_impact._round_before`; tests `tests/mtg-utils/test_links_own_turns_2.py`.
 - Counted boosts (Q6a): `boost_impact.count_levels`, `_counted_part` (the hook at the top of `link_boosted`), the facts
   `BoostLink.counts` / `count_per` (`boosts._counted`), row Q6.1
 - Counts by the turn (slice `counts-tail`): `links/having.py` (`counted`, `chance`, `chosen_share`) reads

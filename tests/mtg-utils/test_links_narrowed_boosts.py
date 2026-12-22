@@ -31,8 +31,8 @@ def _row(name, row, board=LIMITED):
 @pytest.mark.parametrize(
     ("name", "row", "limited", "brawl"),
     [
-        ("Surgical Suite // Hospital Room", "B8.7", 1.0445, 0.7979),
-        ("Nyxborn Unicorn", "B8.7", 0.2495, 0.2336),
+        ("Surgical Suite // Hospital Room", "B8.7", 1.2971, 0.9845),
+        ("Nyxborn Unicorn", "B8.7", 0.3019, 0.2819),
         ("Stensia Masquerade", "B8.5", 2.0487, 1.0848),  # own-turns
         ("Okoye, Dora Milaje Leader", "B8.5", 0.2684, 0.1964),  # own-turns
         ("Fuss // Bother", "B8.6", 2.0362, 1.8018),  # own-turns

@@ -158,6 +158,7 @@ from mtg_utils._analysis.links.creature_body import (
 from mtg_utils._analysis.links.deaths import card_leave_links, card_meets_narrowing
 from mtg_utils._analysis.links.impact import (
     LIMITED,
+    PASSED_STEPS,
     _face_colours,
     _figure,
     arrival_profiles,
@@ -222,6 +223,10 @@ _AS_IT_COMES = frozenset({"spell", "triggered:enters"})
 #: Conditions a static cannot meet on the turn its card comes: a Class's next level, its
 #: own counters (a Spacecraft's station, growth counters). LOW where the mana pays both.
 _NOT_AS_IT_COMES = frozenset({"ClassLevelGE", "HasCounters"})
+#: The steps of your own turn before attackers are declared (CR 503.1a, 505.1, 506.1).
+_BEFORE_ATTACKERS = PASSED_STEPS | {"BeginCombat"}
+#: A trigger's gate for an attack it names the target of: who attacks is not read.
+_NAMED_TARGET = "attack_target_filter"
 
 # ── the statuses ───────────────────────────────────────────────────────────────
 MEASURED = "measured"
@@ -524,7 +529,10 @@ GIVEN_HASTE = (
 HALF_POWER = "an arriving creature's power: half its P+T"
 ARRIVALS_READ = "your creature arrivals a turn (Board.arrivals)"
 UNREAD_NO_COLUMN = "a keyword it grants with no measured column (unread)"
-CAME_TURN = "the turn it comes: half a round, on a creature that was there before it"
+CAME_TURN = (
+    "the attack of the turn it is placed on: half a round, on a creature that was"
+    " there before it"
+)
 EQUIP_MIRROR = "the equip's: its statics' worth, counted once on them"
 EQUIP_ASKED = "its equips' mana that had a use beside, never added"
 FIRST_BEARER = (
@@ -573,6 +581,7 @@ HAS_COUNTER_ROW = "OK.1"
 ENTERED_ROW = "B8.9"
 _ATTACKING = "Attacking"
 _ON_ATTACK = "triggered:attacks"
+_ENTERS_OR_ATTACKS = "triggered:entersorattacks"
 #: "Attacking creature without flying": a flier gains nothing by the grant anyway.
 _GROUNDED = "WithoutKeyword:Flying"
 #: Mentor's "with lesser power" (CR 702.134a): than its own.
@@ -1340,7 +1349,14 @@ def _itself(
         return sum(q * stock_gain(body, t, 0, 1, d) for t, q in profile)
     out = dict(turn_weights(printed_value(card), board, stays_as(card)))
     rate = {t: q / out[t] for t, q in profile if out.get(t)}
-    return _walk(card, board, d, lambda _cast, turn, _n: rate.get(turn, 0.0), many)[0]
+    return _walk(
+        card,
+        board,
+        d,
+        lambda _cast, turn, _n: rate.get(turn, 0.0),
+        many,
+        _before_you_attack(link, board),
+    )[0]
 
 
 def _walk(
@@ -1349,6 +1365,7 @@ def _walk(
     d: tuple[int, int],
     rate: Callable[[int, int, int], float],
     many: Many | None = None,
+    early: float = 0.0,
 ) -> tuple[float, float]:
     """(worth, uses) of a repeating placement of ``d`` = (power, toughness) on the
     card's own body: from each arrival, turn by turn, the uses already on it kept
@@ -1356,8 +1373,11 @@ def _walk(
     whole part and one more at its fraction. The body's stock is a step by band, so
     past the top band a use adds nothing: a ceiling, never a product. ``many(turn)``:
     how many ``d`` one use places there, as (number, share) (a counted amount), in the
-    ONE walk: a level walked alone would start again from the printed body."""
+    ONE walk: a level walked alone would start again from the printed body. ``early``:
+    the share of a turn's uses that comes before you attack (on a turn after it
+    arrived: half the round before, :func:`_before_you_attack`)."""
     body = card_body(card)
+    half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
     total = uses_made = 0.0
     for arrived, weights in arrival_profiles(
         printed_value(card), board, stays_as(card)
@@ -1378,6 +1398,11 @@ def _walk(
                         gain = stock_gain(body, turn, j, j + k, d)
                         total += weight * pj * pk * gain
                         uses_made += weight * pj * pk * k
+                        if early and turn > arrived:
+                            before = stock_gain(
+                                body, turn - 1, j, j + k, d, worth=_rent
+                            )
+                            total += weight * pj * pk * early * half * before
                     if pk:
                         nxt[j + k] = nxt.get(j + k, 0.0) + pj * pk
             held = nxt
@@ -2442,13 +2467,15 @@ def _own_turns_attack(
     board: Board,
     rows: tuple[tuple[int, float], ...],
     gain: int,
+    new: Callable[[int], float] | None = None,
 ) -> float:
     """The attack of the own turn a boost on your other creatures comes on, over
     ``rows`` ((own turn, share it comes then)): the anthem's and the placed counter's
     reading of :func:`_the_turn_it_comes` (G518 (c)). The creatures there before it
     may attack (CR 302.6), in the second half of round ``turn - 1``: half its rents,
     on those a spell's link would reach as that round began (never the card itself);
-    on turn 1 none."""
+    on turn 1 none. ``new``: the share of that turn's uses on which the card came
+    that turn (:func:`_new_that_turn`); on the others it may attack too."""
     half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
     reach = group_reach if link.who in ("", GROUP) else pick_reach
     there = replace(link, cast=True)
@@ -2458,6 +2485,8 @@ def _own_turns_attack(
         if not before:
             continue
         n, cell = reach(there, card, board, before)
+        if new and (later := 1 - new(turn)):
+            n = n * new(turn) + later * reach(link, card, board, before)[0]
         total += (
             share
             * half
@@ -2480,6 +2509,43 @@ def _comes_with_the_card(link: BoostLink) -> bool:
     """Whether a counter is put on as the card itself comes, on your own turn: by the
     spell, by its entering, or by a Saga's chapter (CR 715.3c)."""
     return bool(link.chapter) or link.delivery in _AS_IT_COMES
+
+
+def _before_you_attack(link: BoostLink, board: Board) -> float:
+    """The share of a later placement's uses that comes on your own turn before combat
+    damage, by its event's place in the turn: a step before attackers are declared, a
+    walker's ability and a sorcery-speed activation (a main phase of yours, CR 606.3,
+    602.5d), a land drop (CR 305.1) and your attack (CR 508.3a); a step of every
+    player's turns gives your own turn's share of the round's uses. 0 for any other:
+    after the attack, on their turn, at a time no file holds, or on an attack whose
+    target the trigger names (it may be their attack)."""
+    if link.delivery == "triggered:phase":
+        if link.step not in _BEFORE_ATTACKERS or link.turns not in ("", "each"):
+            return 0.0
+        return 1 / (board.opponents + 1) if link.turns else 1.0
+    if link.delivery in (_ON_ATTACK, _ENTERS_OR_ATTACKS):
+        return 0.0 if _NAMED_TARGET in link.gates else 1.0
+    if link.loyalty_ability or link.landfall:
+        return 1.0
+    if link.delivery != "activated" or not link.sorcery_speed:
+        return 0.0
+    # its own {T} (outlast, CR 702.107a) leaves its body tapped: no attack (CR 508.1a)
+    return 0.0 if link.who == "self" and link.sick else 1.0
+
+
+def _new_that_turn(
+    link: BoostLink, card: dict, board: Board, *, once: bool
+) -> Callable[[int], float]:
+    """The share of own turn ``turn``'s uses on which the card itself came that turn (so
+    it cannot attack, CR 302.6): none where the use waits or its step has passed."""
+    if link.sick or link.step in PASSED_STEPS:
+        return lambda _t: 0.0
+    if once:
+        return lambda _t: 1.0
+    came = dict(arrival_rows(card, board))
+    out = dict(turn_weights(printed_value(card), board, stays_as(card)))
+    # the two tables are summed apart: a share of them is never above 1
+    return lambda t: min(came.get(t, 0.0) / out[t], 1) if out.get(t) else 0.0
 
 
 def _on_at_once(card: dict, board: Board, turn: int) -> float:
@@ -3405,6 +3471,9 @@ def link_boosted(
         share = chance(_as_life(link), note=noted.append)
         if kind == ITSELF:
             value = _itself(link, card, board, profile, once=once, many=many) * share
+            early_too = not once and not link.keywords
+            if value and early_too and _before_you_attack(link, board):
+                noted.append(CAME_TURN)
             events = share * sum(
                 q * (count if many is None else sum(n * p for n, p in many(t)))
                 for t, q in profile
@@ -3412,9 +3481,11 @@ def link_boosted(
             marks.append(GROSS)
         else:
             worth, reached = _on_others(link, card, board, profile)
-            if once and _comes_with_the_card(link):
+            here = once and _comes_with_the_card(link)
+            if early := 1.0 if here else _before_you_attack(link, board):
                 gain = ((link.power or 0) + (link.toughness or 0)) * count
-                came = _own_turns_attack(link, card, board, profile, gain)
+                new = None if here else _new_that_turn(link, card, board, once=once)
+                came = early * _own_turns_attack(link, card, board, profile, gain, new)
                 worth += came
                 if came:
                     noted.append(CAME_TURN)

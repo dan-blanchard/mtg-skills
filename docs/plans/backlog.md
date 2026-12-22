@@ -6,6 +6,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
 
 ## Open
 
+- **A counter put by one trigger and spent by the next (ADR-0070's amendment "which attack a later counter reaches").** The shape is `ChooseCounterAdjustment` on the use's unit (Immard, the Stormcleaver; Guile, Sonic Soldier): the save can happen only every second time, and is read every time, marked HIGH.
+
+- **For `boosts-tail`, first points.** "Each of up to two target creatures" reads one (Ajani, Adversary of Tyrants: 7.941 / 3.801 by hand, 4.369 / 2.314 read, limited / Brawl). A loyalty ability that costs more than the walker starts with is read (Ajani Unyielding's [-9], on a walker that starts at 4: 28.06 on limited).
+
+- **Which attack a later counter reaches: what is owed (ADR-0070's amendment "which attack a later counter reaches").** The arrival use rates pool cards that cannot attack the turn they come with cards that can (the plan: `drafts/plan-arrival-split.md`, counts A, then B and C for priced triggers). `BoostLink` holds no fact for a trigger's price, nor the return link for who attacks: an attack trigger naming its target (`attack_target_filter`) counts no attack of the turn, LOW for Breena, the Demagogue and dethrone.
+
 - **Reworded rows still to make** (`_card_ir/reworded_clauses.py`; `impact/reworded-clauses/`: `say.json`, the tries `t1` to `t4`). Read by
   phase in other words but refused, each with its reason: Rogues' Gallery (five returns counted full, 3.6 cards), Ghostfire Blade
   (every equip read at {1}), Suppression Ray (its kept-down figure lost), Titania, Rugged Rumbler (ward written out reads as a
