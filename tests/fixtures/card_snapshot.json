@@ -224748,6 +224748,453 @@
     "type_line": "Creature — Vampire // Creature — Vampire"
    }
   },
+  "Bloodline Keeper // Lord of Lineage": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Create a 2/2 black Vampire creature token with flying.",
+       "duration": null,
+       "effect": {
+        "colors": [
+         "Black"
+        ],
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "enters_attacking": false,
+        "keywords": [
+         "Flying"
+        ],
+        "name": "Vampire",
+        "owner": {
+         "type": "Controller"
+        },
+        "power": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "tapped": false,
+        "toughness": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "type": "Token",
+        "types": [
+         "Creature",
+         "Vampire"
+        ]
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      },
+      {
+       "activation_restrictions": [
+        {
+         "data": {
+          "condition": {
+           "comparator": "GE",
+           "lhs": {
+            "qty": {
+             "filter": {
+              "controller": "You",
+              "properties": [
+               {
+                "type": "InZone",
+                "zone": "Battlefield"
+               }
+              ],
+              "type": "Typed",
+              "type_filters": [
+               {
+                "Subtype": "Vampire"
+               }
+              ]
+             },
+             "type": "ObjectCount"
+            },
+            "type": "Ref"
+           },
+           "rhs": {
+            "type": "Fixed",
+            "value": 5
+           },
+           "type": "QuantityComparison"
+          }
+         },
+         "type": "RequiresCondition"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "cost": {
+         "generic": 0,
+         "shards": [
+          "Black"
+         ],
+         "type": "Cost"
+        },
+        "type": "Mana"
+       },
+       "description": "{B}: Transform ~. Activate only if you control five or more Vampires.",
+       "duration": null,
+       "effect": {
+        "scope": {
+         "type": "Single"
+        },
+        "target": {
+         "type": "SelfRef"
+        },
+        "type": "Transform"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Vampire"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": null,
+     "defense": null,
+     "face_index": 0,
+     "flavor_name": null,
+     "keywords": [
+      "Flying"
+     ],
+     "layout": "transform",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 2,
+      "shards": [
+       "Black",
+       "Black"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "619d68af-8f5c-5606-97d1-6a7cf5543cb3",
+       "dbd2113f-ed9f-54b3-b54a-f23fb12971fd"
+      ],
+      "source_printing_ids": [
+       "13896468-e3d0-4bcb-b09e-b5c187aecb03",
+       "25f42544-79d1-48d1-884b-de3c0ccfce79",
+       "3847d9b6-dc35-43b4-a352-662f92a4e7d7",
+       "60658907-dd63-478d-a66a-123e4e9d2a00",
+       "668e8344-e6a5-4e85-bd8d-033d995917ae",
+       "b8a289a6-a310-48c2-8162-792d6d3c4fa9",
+       "e71df56a-c27f-4983-a2c7-c2412a0345b0"
+      ]
+     },
+     "name": "Bloodline Keeper",
+     "non_ability_text": null,
+     "oracle_text": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.",
+     "power": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "printings": [
+      "INR",
+      "ISD",
+      "SIS",
+      "SLD",
+      "V17"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "rulings": [
+      {
+       "date": "2016-07-13",
+       "text": "For more information on double-faced cards, see the Shadows over Innistrad mechanics article (http://magic.wizards.com/en/articles/archive/feature/shadows-over-innistrad-mechanics)."
+      }
+     ],
+     "scryfall_oracle_id": "434e82b5-abd4-41ac-a5b1-2dd01c667374",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 3
+     },
+     "triggers": []
+    },
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Create a 2/2 black Vampire creature token with flying.",
+       "duration": null,
+       "effect": {
+        "colors": [
+         "Black"
+        ],
+        "count": {
+         "type": "Fixed",
+         "value": 1
+        },
+        "enters_attacking": false,
+        "keywords": [
+         "Flying"
+        ],
+        "name": "Vampire",
+        "owner": {
+         "type": "Controller"
+        },
+        "power": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "tapped": false,
+        "toughness": {
+         "type": "Fixed",
+         "value": 2
+        },
+        "type": "Token",
+        "types": [
+         "Creature",
+         "Vampire"
+        ]
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Vampire"
+      ],
+      "supertypes": []
+     },
+     "color_identity": [
+      "Black"
+     ],
+     "color_override": [
+      "Black"
+     ],
+     "defense": null,
+     "face_index": 1,
+     "flavor_name": null,
+     "keywords": [
+      "Flying"
+     ],
+     "layout": "transform",
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "type": "NoCost"
+     },
+     "metadata": {
+      "related_token_ids": [
+       "619d68af-8f5c-5606-97d1-6a7cf5543cb3",
+       "dbd2113f-ed9f-54b3-b54a-f23fb12971fd"
+      ],
+      "source_printing_ids": [
+       "13896468-e3d0-4bcb-b09e-b5c187aecb03",
+       "25f42544-79d1-48d1-884b-de3c0ccfce79",
+       "3847d9b6-dc35-43b4-a352-662f92a4e7d7",
+       "60658907-dd63-478d-a66a-123e4e9d2a00",
+       "668e8344-e6a5-4e85-bd8d-033d995917ae",
+       "b8a289a6-a310-48c2-8162-792d6d3c4fa9",
+       "e71df56a-c27f-4983-a2c7-c2412a0345b0"
+      ]
+     },
+     "name": "Lord of Lineage",
+     "non_ability_text": null,
+     "oracle_text": "Flying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
+     "power": {
+      "type": "Fixed",
+      "value": 5
+     },
+     "printings": [
+      "INR",
+      "ISD",
+      "SIS",
+      "SLD",
+      "V17"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "434e82b5-abd4-41ac-a5b1-2dd01c667374",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": "You",
+        "properties": [
+         {
+          "type": "Another"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Creature",
+         {
+          "Subtype": "Vampire"
+         }
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Vampire creatures you control get +2/+2.",
+       "effect_zone": null,
+       "mode": "Continuous",
+       "modifications": [
+        {
+         "type": "AddPower",
+         "value": 2
+        },
+        {
+         "type": "AddToughness",
+         "value": 2
+        }
+       ]
+      }
+     ],
+     "toughness": {
+      "type": "Fixed",
+      "value": 5
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "all_parts": [
+     {
+      "component": "token",
+      "id": "c5cb4398-e180-472e-8662-2a5902bafb4f",
+      "name": "Vampire",
+      "oracle_id": "13a3ac6f-6558-4fb2-99f4-cf7a83c298ad",
+      "type_line": "Token Creature — Vampire"
+     }
+    ],
+    "arena_available": true,
+    "card_faces": [
+     {
+      "colors": [
+       "B"
+      ],
+      "keywords": [
+       "Flying",
+       "Transform"
+      ],
+      "mana_cost": "{2}{B}{B}",
+      "name": "Bloodline Keeper",
+      "oracle_text": "Flying\n{T}: Create a 2/2 black Vampire creature token with flying.\n{B}: Transform this creature. Activate only if you control five or more Vampires.",
+      "power": "3",
+      "toughness": "3",
+      "type_line": "Creature — Vampire"
+     },
+     {
+      "colors": [
+       "B"
+      ],
+      "keywords": [
+       "Flying",
+       "Transform"
+      ],
+      "mana_cost": "",
+      "name": "Lord of Lineage",
+      "oracle_text": "Flying\nOther Vampire creatures you control get +2/+2.\n{T}: Create a 2/2 black Vampire creature token with flying.",
+      "power": "5",
+      "toughness": "5",
+      "type_line": "Creature — Vampire"
+     }
+    ],
+    "cmc": 4.0,
+    "color_identity": [
+     "B"
+    ],
+    "keywords": [
+     "Flying",
+     "Transform"
+    ],
+    "layout": "transform",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "name": "Bloodline Keeper // Lord of Lineage",
+    "oracle_id": "434e82b5-abd4-41ac-a5b1-2dd01c667374",
+    "type_line": "Creature — Vampire // Creature — Vampire"
+   }
+  },
   "Bloodline Pretender": {
    "phase_records": [
     {
@@ -723384,6 +723831,245 @@
     "type_line": "Legendary Creature — Tyranid Human"
    }
   },
+  "Giada, Font of Hope": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "condition": null,
+       "cost": {
+        "type": "Tap"
+       },
+       "description": "{T}: Add {W}. Spend this mana only to cast an Angel spell.",
+       "duration": null,
+       "effect": {
+        "produced": {
+         "colors": [
+          "White"
+         ],
+         "type": "Fixed"
+        },
+        "restrictions": [
+         {
+          "SpellType": "Angel"
+         }
+        ],
+        "type": "Mana"
+       },
+       "forward_result": false,
+       "is_mana_ability": true,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "brawl_commander": true,
+     "card_type": {
+      "core_types": [
+       "Creature"
+      ],
+      "subtypes": [
+       "Angel"
+      ],
+      "supertypes": [
+       "Legendary"
+      ]
+     },
+     "color_identity": [
+      "White"
+     ],
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "is_commander": true,
+     "keywords": [
+      "Flying",
+      "Vigilance"
+     ],
+     "legalities": {
+      "brawl": "legal",
+      "commander": "legal",
+      "duel": "legal",
+      "historic": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "pioneer": "legal",
+      "standard": "legal",
+      "standardbrawl": "legal",
+      "timeless": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 1,
+      "shards": [
+       "White"
+      ],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "0b235e9f-a8a6-45d7-b301-bc6db752dda8",
+       "4ebc7622-08a1-4f43-92dd-8675d395e8f6",
+       "637ed447-aade-4fd8-8787-2330436c750f",
+       "724c26fb-6908-47e3-bc81-6c369b043d3c",
+       "80798911-6cb6-4b67-90b9-0fb83685ea92",
+       "89e2d714-2070-434a-9a81-276e72594e06",
+       "8ae6fc26-cfad-4da8-98d9-49c27c24d293",
+       "bae077bd-fc8d-44d7-8c75-8dc8699c168e",
+       "c78b6d2e-29dd-4659-a162-3de5910ce948",
+       "d0a98f22-b1ea-4ccb-8782-bf488bcd069b"
+      ]
+     },
+     "name": "Giada, Font of Hope",
+     "non_ability_text": null,
+     "oracle_text": "Flying, vigilance\nEach other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.\n{T}: Add {W}. Spend this mana only to cast an Angel spell.",
+     "power": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "printings": [
+      "FDC",
+      "FDN",
+      "J25",
+      "PFDN",
+      "PLST",
+      "PSNC",
+      "PWCS",
+      "SLD",
+      "SNC"
+     ],
+     "rarities": [
+      "rare",
+      "mythic"
+     ],
+     "replacements": [
+      {
+       "condition": null,
+       "description": "Each other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.",
+       "destination_zone": "Battlefield",
+       "event": "ChangeZone",
+       "execute": {
+        "condition": null,
+        "cost": null,
+        "description": null,
+        "duration": null,
+        "effect": {
+         "count": {
+          "qty": {
+           "filter": {
+            "controller": "You",
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             {
+              "Subtype": "Angel"
+             }
+            ]
+           },
+           "type": "ObjectCount"
+          },
+          "type": "Ref"
+         },
+         "counter_type": "P1P1",
+         "target": {
+          "type": "SelfRef"
+         },
+         "type": "PutCounter"
+        },
+        "forward_result": false,
+        "kind": "Spell",
+        "optional": false,
+        "optional_targeting": false,
+        "sub_ability": null,
+        "target_prompt": null
+       },
+       "mode": {
+        "type": "Mandatory"
+       },
+       "valid_card": {
+        "controller": "You",
+        "properties": [
+         {
+          "type": "Another"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         {
+          "Subtype": "Angel"
+         }
+        ]
+       }
+      }
+     ],
+     "rulings": [
+      {
+       "date": "2024-11-08",
+       "text": "\"Each Angel you already control\" means each Angel you control other than the Angel entering, including Giada. It doesn't matter if some or all of the Angels on the battlefield entered after Giada did."
+      }
+     ],
+     "scryfall_oracle_id": "48e6d3d8-2f27-4017-acdd-40bce8cdbc02",
+     "static_abilities": [],
+     "toughness": {
+      "type": "Fixed",
+      "value": 2
+     },
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": true,
+    "cmc": 2.0,
+    "color_identity": [
+     "W"
+    ],
+    "colors": [
+     "W"
+    ],
+    "keywords": [
+     "Flying",
+     "Vigilance"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "legal",
+     "brawl": "legal",
+     "commander": "legal",
+     "competitivebrawl": "legal",
+     "duel": "legal",
+     "future": "legal",
+     "gladiator": "legal",
+     "historic": "legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "legal",
+     "predh": "not_legal",
+     "premodern": "not_legal",
+     "standard": "legal",
+     "standardbrawl": "legal",
+     "timeless": "legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{1}{W}",
+    "name": "Giada, Font of Hope",
+    "oracle_id": "48e6d3d8-2f27-4017-acdd-40bce8cdbc02",
+    "oracle_text": "Flying, vigilance\nEach other Angel you control enters with an additional +1/+1 counter on it for each Angel you already control.\n{T}: Add {W}. Spend this mana only to cast an Angel spell.",
+    "power": "2",
+    "produced_mana": [
+     "W"
+    ],
+    "toughness": "2",
+    "type_line": "Legendary Creature — Angel"
+   }
+  },
   "Giant Albatross": {
    "phase_records": [
     {
@@ -1193190,6 +1193876,201 @@
     "power": "*",
     "toughness": "*",
     "type_line": "Creature — Nightmare Horse"
+   }
+  },
+  "Nightmare Lash": {
+   "phase_records": [
+    {
+     "abilities": [
+      {
+       "ability_tag": {
+        "type": "Equip"
+       },
+       "activation_restrictions": [
+        {
+         "type": "AsSorcery"
+        }
+       ],
+       "condition": null,
+       "cost": {
+        "amount": {
+         "type": "Fixed",
+         "value": 3
+        },
+        "type": "PayLife"
+       },
+       "description": "Equip—Pay 3 life.",
+       "duration": null,
+       "effect": {
+        "selection": {
+         "at_resolution": {}
+        },
+        "target": {
+         "controller": "You",
+         "properties": [],
+         "type": "Typed",
+         "type_filters": [
+          "Creature"
+         ]
+        },
+        "type": "Attach"
+       },
+       "forward_result": false,
+       "kind": "Activated",
+       "optional": false,
+       "optional_targeting": false,
+       "sub_ability": null,
+       "target_prompt": null
+      }
+     ],
+     "card_type": {
+      "core_types": [
+       "Artifact"
+      ],
+      "subtypes": [
+       "Equipment"
+      ],
+      "supertypes": []
+     },
+     "color_override": null,
+     "defense": null,
+     "flavor_name": null,
+     "keywords": [],
+     "legalities": {
+      "commander": "legal",
+      "duel": "legal",
+      "legacy": "legal",
+      "modern": "legal",
+      "oathbreaker": "legal",
+      "vintage": "legal"
+     },
+     "loyalty": null,
+     "mana_cost": {
+      "generic": 4,
+      "shards": [],
+      "type": "Cost"
+     },
+     "metadata": {
+      "source_printing_ids": [
+       "7f8e3fa6-494c-412f-90cc-36d45cd2b175"
+      ]
+     },
+     "name": "Nightmare Lash",
+     "non_ability_text": null,
+     "oracle_text": "Equipped creature gets +1/+1 for each Swamp you control.\nEquip—Pay 3 life. (Pay 3 life: Attach to target creature you control. Equip only as a sorcery.)",
+     "power": null,
+     "printings": [
+      "MRD"
+     ],
+     "rarities": [
+      "rare"
+     ],
+     "replacements": [],
+     "scryfall_oracle_id": "414f1c42-6b0e-49ce-8b44-17a75b996b68",
+     "static_abilities": [
+      {
+       "active_zones": [],
+       "affected": {
+        "controller": null,
+        "properties": [
+         {
+          "type": "EquippedBy"
+         }
+        ],
+        "type": "Typed",
+        "type_filters": [
+         "Creature"
+        ]
+       },
+       "affected_zone": null,
+       "characteristic_defining": false,
+       "condition": null,
+       "description": "Equipped creature gets +1/+1 for each Swamp you control.",
+       "effect_zone": null,
+       "mode": "Continuous",
+       "modifications": [
+        {
+         "type": "AddDynamicPower",
+         "value": {
+          "qty": {
+           "filter": {
+            "controller": "You",
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             {
+              "Subtype": "Swamp"
+             }
+            ]
+           },
+           "type": "ObjectCount"
+          },
+          "type": "Ref"
+         }
+        },
+        {
+         "type": "AddDynamicToughness",
+         "value": {
+          "qty": {
+           "filter": {
+            "controller": "You",
+            "properties": [],
+            "type": "Typed",
+            "type_filters": [
+             {
+              "Subtype": "Swamp"
+             }
+            ]
+           },
+           "type": "ObjectCount"
+          },
+          "type": "Ref"
+         }
+        }
+       ]
+      }
+     ],
+     "toughness": null,
+     "triggers": []
+    }
+   ],
+   "scryfall": {
+    "arena_available": false,
+    "cmc": 4.0,
+    "color_identity": [],
+    "colors": [],
+    "keywords": [
+     "Equip"
+    ],
+    "layout": "normal",
+    "legalities": {
+     "alchemy": "not_legal",
+     "brawl": "not_legal",
+     "commander": "legal",
+     "competitivebrawl": "not_legal",
+     "duel": "legal",
+     "future": "not_legal",
+     "gladiator": "not_legal",
+     "historic": "not_legal",
+     "legacy": "legal",
+     "modern": "legal",
+     "oathbreaker": "legal",
+     "pauper": "not_legal",
+     "paupercommander": "not_legal",
+     "penny": "legal",
+     "pioneer": "not_legal",
+     "predh": "legal",
+     "premodern": "not_legal",
+     "standard": "not_legal",
+     "standardbrawl": "not_legal",
+     "timeless": "not_legal",
+     "vintage": "legal"
+    },
+    "mana_cost": "{4}",
+    "name": "Nightmare Lash",
+    "oracle_id": "414f1c42-6b0e-49ce-8b44-17a75b996b68",
+    "oracle_text": "Equipped creature gets +1/+1 for each Swamp you control.\nEquip—Pay 3 life. (Pay 3 life: Attach to target creature you control. Equip only as a sorcery.)",
+    "type_line": "Artifact — Equipment"
    }
   },
   "Nightmarish End": {

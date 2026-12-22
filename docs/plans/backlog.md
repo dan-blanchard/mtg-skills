@@ -7863,6 +7863,12 @@ from Open)**
   growth on the card's own body read the counter from that turn's round, never half the round before. LOW.
 - **"For each Mountain / Forest / Swamp" on a one-coloured card counts nearly all your lands as that type: BEFORE THE REFIT** (G492; NOT the slice `own-turns`, the slice `own-kinds` closes it: two
   colours at least there too, as `count_on` divides by the card's colours). Desert Were-Worm 2.547, Blanchwood Armor 3.865, Lashwrithe 6.324.
+- **What `own-kinds` left: BEFORE THE REFIT** (ADR-0070's amendment "what stands beside it"). (a) ENERGY: one rule for triggers and
+  activated abilities: payments are COUNTABLE (`ability_uses` logs an optional trigger only when taken, a reflexive one only when paid):
+  a file of payments a turn out, `impact/own-kinds/energy_probe.py` its start (it needs one game slice at a time). (b) Bring Low's
+  counter condition at `Board.with_counter` (0.626): SCORED. (c) `kinds_beside.json`'s blind re-derivation. (d) `Board.spread(out=True)`
+  weighs a turn once, not each creature out: LOW for every "another creature": SCORED. (e) "For each Forest" on a one-coloured card on
+  Brawl and Commander, and in `mana_impact.count_on` (the mana and removal numbers, limited too): 0.6 of all lands: HIGH.
 - **The long tail after its first sweep** (2026-12-22, the amendment "the long tail, first sweep"): phase types "tap it"
   (Ray of Frost) and "Non-Human Werewolves you control can't transform" (Immerwolf) as the card itself: two typed rows in
   the correction layer; flash on a creature under a condition (Bard's Company, Serpent of the Pass) needs the ambush

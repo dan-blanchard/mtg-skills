@@ -81,8 +81,8 @@ def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 0.7190, 0.2241),  # own-turns
-        (COMMANDER, 0.6208, 0.20432),  # own-turns
+        (LIMITED, 0.9311, 0.2907),  # own-turns and own-kinds
+        (COMMANDER, 0.6545, 0.21795),  # own-turns and own-kinds
     ],  # repinned: hold's level (slice H)
 )
 def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events):

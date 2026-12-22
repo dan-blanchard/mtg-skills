@@ -242,9 +242,9 @@ def test_a_role_token_counts_the_attack_of_the_turn_it_comes():
     ("name", "limited", "brawl"),
     [
         # its back face's "Wizards you control get +2/+1 and have flying."
-        ("Docent of Perfection // Final Iteration", 0.3124, 0.2734),
+        ("Docent of Perfection // Final Iteration", 0.5496, 0.3579),
         # its back face's "Other Vampire creatures you control get +2/+2."
-        ("Bloodline Keeper // Lord of Lineage", 0.0702, 0.0854),
+        ("Bloodline Keeper // Lord of Lineage", 0.1684, 0.1406),
         # the Class's level 3: "Creatures you control get +1/+1."
         ("Paladin Class", 4.1107, 3.2639),
         # an anthem that asks counters on its own card (station)

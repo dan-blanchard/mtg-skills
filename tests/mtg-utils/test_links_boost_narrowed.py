@@ -134,7 +134,7 @@ def test_henrika_keeps_the_no_cell_word(board):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.471681), (COMMANDER, 0.465051)]
+    ("board", "hand"), [(LIMITED, 0.743855), (COMMANDER, 0.537527)]
 )
 def test_a_union_of_types_reads_the_union_cell(board, hand):
     """Lovisa Coldeyes (a Human; "Each creature that's a Barbarian, a Warrior, or a
@@ -159,7 +159,7 @@ def test_a_complement_reads_the_share_outside_the_type(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.056839), (COMMANDER, 0.066846)]
+    ("board", "hand"), [(LIMITED, 0.357044), (COMMANDER, 0.264388)]
 )
 def test_a_type_thin_only_on_its_first_two_turns_reads_the_rest(board, hand):
     """Crucible of Fire ("Dragon creatures you control get +3/+3."): the stored Dragon
@@ -211,7 +211,7 @@ def test_a_cell_is_named_by_every_token_of_the_narrowing():
     assert link.narrowed == ("Subtype:Zombie", "Token")
     assert bi.unsized_word(link, card) == ""
     n, _cell = bi.group_reach(link, card, LIMITED, 5)
-    assert 0.0054170 < n < 0.0054191
+    assert 0.034942 < n < 0.034950
     assert bi.boosted(card, LIMITED).yours > 0
 
 

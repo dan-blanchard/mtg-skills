@@ -45,7 +45,7 @@ POINTS = {
     ("Ogre Battledriver", ab.EVENT_RULE): (0.466702, 0.465973, 0.467892),
     # Q2.2, chapter III on turn a + 2: excludes it read on the arrival turn, 0.0574 /
     # 0.0307 / 0.0434
-    ("History of Benalia", ab.CHAPTER): (0.068534, 0.040457, 0.054163),
+    ("History of Benalia", ab.CHAPTER): (0.167910, 0.030797, 0.043117),
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
     ("Lightfoot Rogue", ab.THIN_ROW): (1.721990, 1.578792, 1.480641),

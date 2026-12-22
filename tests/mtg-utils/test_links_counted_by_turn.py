@@ -40,9 +40,9 @@ def _counted(name):
     [
         ("Sylvan Advocate", LIMITED, 2.3579),
         ("Sylvan Advocate", BRAWL, 2.0262),
-        ("Inventor's Apprentice", LIMITED, 2.2997),
+        ("Inventor's Apprentice", LIMITED, 2.1010),  # own-turns and own-kinds
         ("Inventor's Apprentice", BRAWL, 2.1280),
-        ("Gaelicat", LIMITED, 1.1539),
+        ("Gaelicat", LIMITED, 1.0044),  # own-turns and own-kinds
         ("Gaelicat", BRAWL, 0.8154),
     ],
 )

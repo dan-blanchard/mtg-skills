@@ -296,7 +296,7 @@ def test_an_attached_objects_state_is_no_opponents_state():
 
 @pytest.mark.parametrize(
     ("board", "want"),
-    [("limited", 2.184726), ("brawl", 2.021629), ("commander", 2.042001)],
+    [("limited", 1.995942), ("brawl", 2.021629), ("commander", 2.042001)],
 )
 def test_a_presence_of_your_own_permanent_still_reads(board, want):
     """G324 F3: Inventor's Apprentice's "as long as you control an artifact" is YOUR

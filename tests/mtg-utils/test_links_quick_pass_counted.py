@@ -49,7 +49,7 @@ POINTS = {
     ),
     # your Forests: your lands x 0.6 / its one colour, an Aura's arrival turns:
     # excludes every land counted (x1.6 the level)
-    "Blanchwood Armor": ("basic:Forest", (1, 1), (4.561983, 2.584276, 3.326254)),
+    "Blanchwood Armor": ("basic:Forest", (1, 1), (3.622685, 2.584276, 3.326254)),
 }
 
 
@@ -83,6 +83,7 @@ def test_a_count_with_a_spread_is_not_read_at_its_mean() -> None:
     ).inputs
 
 
+# invariant: the equip ability and the static are one worth, whatever the count
 def test_an_equipment_mirrors_its_counted_static_once() -> None:
     card = testkit.test_card("Blackblade Reforged")
     got = bi.boosted(card, BOARDS["limited"])

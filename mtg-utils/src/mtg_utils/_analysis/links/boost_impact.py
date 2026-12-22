@@ -549,6 +549,8 @@ ATTACK_STATIC_ROW = "B8.5"
 ATTACKERS_ROW = "B8.6"
 ATTACK_PICK_ROW = "B8.7"
 STATE_ROW = "B8.8"
+#: The same of a creature "with a +1/+1 counter on it", at the board's stated share.
+HAS_COUNTER_ROW = "OK.1"
 ENTERED_ROW = "B8.9"
 _ATTACKING = "Attacking"
 _ON_ATTACK = "triggered:attacks"
@@ -557,7 +559,8 @@ _GROUNDED = "WithoutKeyword:Flying"
 #: Mentor's "with lesser power" (CR 702.134a): than its own.
 _LESSER = "Power:LT:counted"
 _AT_MOST = "Power:LE:"
-_STATES = frozenset({("Modified",), ("Counters:GE:1:P1P1",)})
+_HAS_COUNTER = ("Counters:GE:1:P1P1",)
+_STATES = frozenset({("Modified",), _HAS_COUNTER})
 _SUSPECTED = ("Suspected",)
 _TRIGGERED = "triggered:"
 #: A Case's abilities that work unsolved: its enters one, and what turns face up.
@@ -1668,7 +1671,7 @@ def given_haste(
             here = cells[_turn_key(on)]
             if here is None:
                 continue
-            share, cell = here["share"], here["mix"]
+            share, cell = _kind_share(link, here, board, on), here["mix"]
         n = w * share * event_uses(enters, board, on, stacks=group)[0]
         used.append((on, n))
         life += n * _attack_life(cell)
@@ -1728,7 +1731,7 @@ def _arrivals(
             here = cells[key]
             if here is None:
                 continue
-            share, cell = here["share"], here["mix"]
+            share, cell = _kind_share(link, here, board, turn), here["mix"]
         n = w * board.arrivals * share
         worth += n * average_gain(cell, turn, gain)
         reached += n
@@ -1778,15 +1781,27 @@ def group_reach(
     here = cells[key]
     if here is None:
         return 0.0, cell
+    share = _kind_share(link, here, board, turn)
     itself = (
         _counts_itself(link, card)
         if _own_creature(link, card) and not link.others
         else None
     )
     if itself is None:
-        return n * here["share"], here["mix"]
-    others = count["e_others_given_1"] * here["share"]
+        return n * share, here["mix"]
+    others = count["e_others_given_1"] * share
     return (others + 1 if itself else others), here["mix"]
+
+
+def _kind_share(
+    link: BoostLink, cell: Mapping[str, Any], board: Board, turn: int
+) -> float:
+    """A narrowed group's share of your creatures on own turn ``turn``
+    (:func:`having.group_share`)."""
+    kind = _AND.join(t for t in link.narrowed if t != _ATTACKING)
+    if link.line_kind:
+        return having.line_part(kind, link.line_kind, cell["share"], turn, board)
+    return having.group_share(kind, cell["share"], turn, board)
 
 
 def _is_one(tokens: tuple[str, ...], link: BoostLink, card: dict) -> bool:
@@ -1818,10 +1833,19 @@ def loose_pick(
     one is there, its row): an attacking creature on an attack trigger is there
     (G256: read as 1), one with lesser power than the source's own by the counted
     attackers beside it (:func:`having.beside`), at any other time on the board's
-    attack share; modified or countered by no file: the row's one
-    condition value. ``None`` for any other."""
+    attack share; with a +1/+1 counter on it, the chance one of your creatures
+    has one, each at the board's stated share (``Board.with_counter``, as a kill
+    narrowed so reads it); modified, by no file: the row's one condition value.
+    ``None`` for any other."""
     if link.who != "one":
         return None
+    if link.narrowed == _HAS_COUNTER:
+        out = _own_creature(link, card) and not (link.own_death or link.graveyard)
+
+        def one_has(turn: int) -> float:
+            return 1 - board.none_named("yours", board.with_counter, out=out, turn=turn)
+
+        return replace(link, narrowed=()), one_has, HAS_COUNTER_ROW
     if link.narrowed in _STATES:
         return replace(link, narrowed=()), None, STATE_ROW
     if _ATTACKING not in link.narrowed:

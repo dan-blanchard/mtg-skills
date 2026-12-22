@@ -680,7 +680,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a size a characteristic-defining ability counts (CR 604.3), or a printed toughness of 0 raised for each of something: your lands, creatures, a basic land type, devotion or the basic land types among your lands, by own turn off the board (mana_impact.count_on, Board.spread), the band read at each level of the count. LOW in a deck built on the count (domain, tokens), HIGH for one basic land type of a one-colour card (its lands read as all of that type). A graveyard's cards read row BD.1; a hand, a type of permanent, a life total and an opponent's count keep the word",
+   "why": "a size a characteristic-defining ability counts (CR 604.3), or a printed toughness of 0 raised for each of something: your lands, creatures, a basic land type, devotion or the basic land types among your lands, by own turn off the board (mana_impact.count_on, Board.spread), the band read at each level of the count. LOW in a deck built on the count (domain, tokens), one basic land type of a one-colour card at the counted lands of that type beside a one-coloured card in limited (data/kinds_beside.json), carried nowhere: off limited HIGH (its typed lands read as all of that type). A graveyard's cards read row BD.1; a hand, a type of permanent, a life total and an opponent's count keep the word",
    "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
    "example": "Harmonious Grovestrider",
    "mark": "quick pass B1.2: its size counted by turn"
@@ -1833,7 +1833,7 @@
    "status": "quick pass",
    "direction": "either",
    "decision": "decisions 74, 75, 77, 80; G256; slice B8d",
-   "why": "one creature picked in a state no file counts (modified, with a +1/+1 counter on it): as any creature of yours at the one condition value; a card that puts its own counters on meets it itself",
+   "why": "one creature picked in a state no file counts (modified): as any creature of yours at the one condition value; a card that puts its own counters on meets it itself",
    "example": "Expanding Ooze"
   },
   {
@@ -2148,6 +2148,22 @@
    "why": "an opposing creature taken until end of turn with haste (Act of Treason; CR 302.6, 702.10b): one attack of the average creature, at the share that attacks and is not blocked, half its power plus toughness, in their life. Low: the best creature is taken, it is always sent in, their blocker is gone that turn, a sacrifice outlet unread",
    "decision": "61, 74, 75, 88",
    "example": "Act of Treason"
+  },
+  {
+   "id": "OK.1",
+   "word": "boost_impact.NARROWED_PICK",
+   "formula": "having",
+   "family": "boost",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the chance is the number's own (Board.with_counter over Board.spread)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "decision": "decisions 74, 75, 77, 80; G481; slice own-kinds",
+   "why": "one creature picked 'with a +1/+1 counter on it': as any creature of yours, times the chance by own turn that one of your creatures has a counter, each at the board's stated share (Board.with_counter, 0.2, as a kill narrowed so reads it), never the one condition value; the card's own counters on another creature are unread (low)",
+   "example": "Expanding Ooze"
   }
  ]
 }

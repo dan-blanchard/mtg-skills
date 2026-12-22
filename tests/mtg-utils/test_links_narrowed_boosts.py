@@ -38,7 +38,7 @@ def _row(name, row, board=LIMITED):
         ("Fuss // Bother", "B8.6", 2.0362, 1.8018),  # own-turns
         ("Throw from the Saddle", "B8.2", 0.4439, 0.0312),  # own-turns
         ("Swordsworn Cavalier", "B8.1", 0.0427, 0.0386),
-        ("Burning Sun Cavalry", "B8.1", 0.1199, 0.0287),  # own-turns
+        ("Burning Sun Cavalry", "B8.1", 0.0855, 0.0287),  # own-turns and own-kinds
     ],
 )
 def test_a_narrowed_boost_reads_its_hand_figure(name, row, limited, brawl):
@@ -47,7 +47,7 @@ def test_a_narrowed_boost_reads_its_hand_figure(name, row, limited, brawl):
 
 
 def test_a_haste_under_a_counted_condition_reads_its_arrival_turn():
-    for board, life in ((LIMITED, 0.1798), (BRAWL, 0.1645)):
+    for board, life in ((LIMITED, 0.1557), (BRAWL, 0.1645)):
         part = _row("Goblin Tomb Raider", "B8.1", board)
         assert part.life == pytest.approx(life, abs=0.0006)
         assert not part.word

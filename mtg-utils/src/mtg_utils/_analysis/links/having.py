@@ -6,11 +6,14 @@ at the one condition value where a file answers it.
 
 On limited a KIND is COUNTED (ruling G471): ``data/kinds_held.json`` holds the share
 of own turns with at least one to four of it out, over all decks of the sets that
-play it, tokens in, never derived from a share (a deck holds a kind in clumps). The
-asking card is one more card in such a deck, so every one the deck holds is
-"another". Any creature of yours is the board's own counted spread
-(``Board.spread``). Your LANDS (``data/turn_counts.json``) are counted the same way,
-carried off limited.
+play it, tokens in, never derived from a share (a deck holds a kind in clumps). A
+creature card that asks takes one of your creatures' places: what stands BESIDE a
+creature card of yours is counted on its own (``data/kinds_beside.json``), so "another
+Ally" is never likelier than another creature; the decks counted are all decks of those
+sets, never the ones that hold the kind (decision 77: the rest is fit). Any creature of
+yours is the board's own counted spread (``Board.spread``). Your LANDS
+(``data/turn_counts.json``) are counted the same way, carried off limited, and the
+lands of a one-coloured card's own basic type beside it (:func:`own_basics`).
 
 Off limited no count was made: a creature kind is each of your creatures being one
 with its share of THAT board's played creature cards (``data/kinds_played.json``;
@@ -27,10 +30,11 @@ import functools
 import json
 import math
 from importlib.resources import files
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Collection, Mapping
 
     from mtg_utils._analysis.links.impact import Board
 
@@ -41,6 +45,7 @@ CREATURE = "Creature"
 #: How a kind's tokens are joined (``boost_inputs.json``'s ``names``).
 AND = " & "
 _SUBTYPE = "Subtype:"
+_TOKEN = "Token"
 #: The noncreature kinds both files hold.
 PERMANENTS = frozenset(
     {
@@ -53,6 +58,9 @@ PERMANENTS = frozenset(
     }
 )
 LANDS = "Type:Land"
+#: A counted amount's key: your lands of a basic land type, this and the type.
+BASIC = "basic:"
+_BASIC_OF = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
 #: The event row of a kind of creature entering under your control
 #: (``turn_counts.json``'s ``enters``): this and the kind.
 ENTERS = "enters:"
@@ -75,6 +83,14 @@ BURIED = "buried:Creature"
 def kinds_held() -> Mapping[str, Any]:
     """The pinned counts by kind (``data/kinds_held.json``)."""
     path = files("mtg_utils").joinpath("data/kinds_held.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
+def kinds_beside() -> Mapping[str, Any]:
+    """The pinned counts of what stands beside a card of yours that is out
+    (``data/kinds_beside.json``)."""
+    path = files("mtg_utils").joinpath("data/kinds_beside.json")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -173,12 +189,73 @@ def creature_share(kind: str, turn: int, board: Board | None = None) -> float | 
     return cell["share"] if cell else 0.0
 
 
+def _names_a_type(kind: str) -> bool:
+    """Whether a narrowing names a creature type among its tokens, alone or as a
+    choice of types ("a Goblin or Orc"; an outlaw, CR 700.12, is one token of five)."""
+    return any(
+        all(
+            _is_creature_type(_SUBTYPE + arm.removeprefix(_SUBTYPE))
+            for arm in token.removeprefix("Either:").split("|")
+        )
+        for token in kind.split(AND)
+    )
+
+
+def group_share(kind: str, pooled: float, turn: int, board: Board) -> float:
+    """The share of your creatures a group narrowed to ``kind`` reaches on own turn
+    ``turn``, where ``pooled`` is its share over limited's 24 sets as one. A creature
+    type is read where its cards are played (G466 (2), G471 (2)): on limited in the
+    sets that play it, elsewhere among that board's played creature cards. Any other
+    kind (a colour, a token, a power band) keeps ``pooled``: every set prints it."""
+    if not _names_a_type(kind):
+        return pooled
+    if not _counts(board):
+        if _TOKEN in kind.split(AND):
+            return pooled  # that file reads the cards played, no tokens
+        return kinds_played()[board.name]["share"].get(kind, pooled)
+    here = kinds_beside()["share"].get(kind)
+    return (_on(here, turn) or 0.0) if here else pooled
+
+
+def line_part(kind: str, line: str, pooled: float, turn: int, board: Board) -> float:
+    """``kind``'s share on a line that names several kinds (``line``,
+    ``Either:...``): where the kinds are counted, the line's own count as ONE kind,
+    split between its arms as their own shares stand, so the arms add to a creature
+    of any of them, once. Elsewhere one composition is read and the arms add as they
+    are."""
+    share = group_share(kind, pooled, turn, board)
+    if not _counts(board):
+        return share
+    arms = line.removeprefix("Either:").split("|")
+    apart = sum(group_share(a, pooled if a == kind else 0.0, turn, board) for a in arms)
+    return group_share(line, apart, turn, board) * share / apart if apart else share
+
+
+def own_basics(
+    key: str, identity: Collection[str], turn: int, board: Board
+) -> tuple[tuple[int, float], ...]:
+    """How many lands of the basic type ``key`` names (:data:`BASIC`) you have on own
+    turn ``turn`` beside a one-coloured card of that type's colour, as (number,
+    share): counted on limited, where a deck plays two colours; a colourless card
+    reads the same count, in a deck that plays the type (stated); ``()`` for a card of
+    other or more colours, or a board it was not counted on."""
+    own = [_BASIC_OF[colour] for colour in identity if colour in _BASIC_OF]
+    named = key.removeprefix(BASIC)
+    typed = key.startswith(BASIC) and named in _BASIC_OF.values()
+    if not _counts(board) or not typed or own not in ([], [named]):
+        return ()
+    row = cast("list[float]", _on(kinds_beside()["basics"], turn))
+    held = [1.0, *row]
+    return tuple((n, p - more) for n, (p, more) in enumerate(pairwise([*held, 0.0])))
+
+
 def _counted(view: str, kind: str, least: int, turn: int) -> float | None:
     """The counted share of own turns with ``least`` or more of ``kind``
-    (``view``: ``held``, creatures; ``permanent``); ``None`` past the largest number
-    counted."""
-    data = kinds_held()
-    if least > data["meta"]["most"]:
+    (``view``: ``held``, creatures; ``permanent``; ``beside`` and
+    ``beside_permanent``, others than a creature card of yours that is out, of the
+    turns with one); ``None`` past the largest number counted."""
+    data = kinds_beside() if view.startswith("beside") else kinds_held()
+    if least > kinds_held()["meta"]["most"]:
         return None
     cells = data[view].get(kind)
     row = _on(cells, turn) if cells else None
@@ -218,17 +295,16 @@ def creatures(
     itself: bool,
 ) -> float | None:
     """:func:`chance` for a kind of CREATURE of yours alone ("target artifact
-    creature" is never answered by the artifacts that are none). A counted share is of
-    ALL own turns, the asking creature among the counted ones where it is of the kind,
-    so it is never above the chance of that many creatures of any kind, beside the
-    asker where that one is ``out`` (G503; still HIGH for "another" of its own kind)."""
+    creature" is never answered by the artifacts that are none). A counted share
+    is of all own turns, or of the turns beside a creature card of yours where the asker
+    is ``out``; never above the chance of that many creatures of any kind (G503)."""
     share, needed = creature_share(kind, turn, board), least - itself
     if share is None:
         return None
     if needed <= 0:
         return 1.0
     if kind != CREATURE and _counts(board):
-        there = _counted("held", kind, needed, turn)
+        there = _counted("beside" if out else "held", kind, needed, turn)
         some = board.at_least("yours", needed, turn)
         any_kind = board.untapped_others(needed, turn) if out else some
         return None if there is None else min(there, any_kind)
@@ -283,9 +359,9 @@ def chance(
 ) -> float | None:
     """The chance that you have ``least`` or more of ``kind`` at the end of own turn
     ``turn``. ``out``: the card asking is a creature that is out (one of your
-    creatures is taken by it); ``itself``: it is one of the kind and counts (its
-    text does not say "another"), so it asks for one fewer. ``None`` where no file
-    answers."""
+    creatures is taken by it, and what is counted stands beside it); ``itself``: it is
+    one of the kind and counts (its text does not say "another"), so it asks for one
+    fewer. ``None`` where no file answers."""
     if kind == GAINED or kind.startswith(ENTERS):
         return this_turn(kind, turn) if least == 1 else None
     if kind == LANDS:
@@ -296,7 +372,8 @@ def chance(
         if needed <= 0:
             return 1.0
         if _counts(board):
-            return _counted("permanent", kind, needed, turn)
+            view = "beside_permanent" if out else "permanent"
+            return _counted(view, kind, needed, turn)
         return _supplied(kind, needed, board, turn)
     named = kind.removeprefix(CREATURE + AND)
     # "a Goblin or Orc" is counted as one kind of creature

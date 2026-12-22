@@ -85,6 +85,7 @@ from importlib.resources import files
 from typing import Any
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
     GRAVE,
@@ -360,6 +361,8 @@ def levels_on(
         return tuple(
             (n - less, share) for n, share in board.spread("yours", turn, out=True)
         )
+    if own := having.own_basics(key, card.get("color_identity") or (), turn, board):
+        return own
     return split_levels(count_on(key, board, turn, card))
 
 

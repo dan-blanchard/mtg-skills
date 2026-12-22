@@ -51,20 +51,20 @@ def test_what_a_condition_asks_you_to_have(name, asks):
 @pytest.mark.parametrize(
     ("name", "board", "want"),
     [
-        ("Drover of the Mighty", LIMITED, 0.60564),  # own-turns
+        ("Drover of the Mighty", LIMITED, 0.41965),  # own-turns and own-kinds
         ("Drover of the Mighty", BRAWL, 0.14726),  # own-turns
         # a Human asking for four Humans is one of them: three others
-        ("Greymond, Avacyn's Stalwart", LIMITED, 0.25327),  # own-turns
-        ("Wingrattle Scarecrow", LIMITED, 0.44722),  # own-turns
+        ("Greymond, Avacyn's Stalwart", LIMITED, 0.16531),  # own-turns and own-kinds
+        ("Wingrattle Scarecrow", LIMITED, 0.33913),  # own-turns and own-kinds
         ("Jetmir, Nexus of Revels", LIMITED, 4.5328),  # own-turns
         ("Jetmir, Nexus of Revels", BRAWL, 2.8883),  # own-turns
-        ("Gaelicat", LIMITED, 1.0962),
-        ("Gravblade Heavy", LIMITED, 3.0413),  # own-turns
+        ("Gaelicat", LIMITED, 0.9542),  # own-turns and own-kinds
+        ("Gravblade Heavy", LIMITED, 2.8375),  # own-turns and own-kinds
         ("Gravblade Heavy", BRAWL, 2.8436),  # own-turns
         # "another": any other Faerie the average deck holds
-        ("Barrow Naughty", LIMITED, 0.13350),  # own-turns
+        ("Barrow Naughty", LIMITED, 0.09431),  # own-turns and own-kinds
         ("Barrow Naughty", BRAWL, 0.020581),  # own-turns
-        ("Dáin's Company", LIMITED, 0.11951),  # own-turns
+        ("Dáin's Company", LIMITED, 0.07695),  # own-turns and own-kinds
     ],
 )
 def test_a_boost_while_you_have_a_kind(name, board, want):
@@ -88,6 +88,7 @@ def test_more_of_a_kind_is_never_likelier():
     assert held[0] == pytest.approx(0.5341, abs=0.001)
 
 
+# invariant: the counts over all own turns, as the base read every asker
 def test_on_limited_a_kind_is_counted():
     """Own turn 5, over the decks of the sets that play it: a Dwarf is out on 11.3%
     of turns and two on 2.9%; two artifacts on 20.8% (a share read as independent
@@ -97,17 +98,18 @@ def test_on_limited_a_kind_is_counted():
         ("Subtype:Dwarf", 2, 0.0288),
         ("Type:Artifact", 2, 0.2075),
     ):
-        got = having.chance(kind, least, LIMITED, 5, out=True, itself=False)
+        got = having.chance(kind, least, LIMITED, 5, out=False, itself=False)
         assert got == pytest.approx(want, abs=1e-4), (kind, least)
 
 
-def test_another_of_its_kind_is_any_other_the_average_deck_holds():
-    """No cell by a card's name: a second Barrow Naughty is "another Faerie"."""
+def test_another_of_its_kind_stands_beside_it():
+    """No cell by a card's name: a second Barrow Naughty is "another Faerie", counted
+    beside a creature card of yours that is out."""
     card, link = _asking("Barrow Naughty")
-    held = having.kinds_held()["held"]["Subtype:Faerie"]
+    there = having.kinds_beside()["beside"]["Subtype:Faerie"]
     share = bi.holding(link, card, LIMITED)
     for turn in range(3, 13):
-        assert share(turn) == held[str(turn)][0]
+        assert share(turn) == there[str(turn)][0]
 
 
 @pytest.mark.parametrize(
@@ -224,7 +226,7 @@ def _pick(name):
 
 @pytest.mark.parametrize(
     ("name", "want"),
-    [("Heart Wolf", 0.01103), ("Enslaved Dwarf", 0.1913)],  # own-turns
+    [("Heart Wolf", 0.00757), ("Enslaved Dwarf", 0.1359)],  # own-turns and own-kinds
 )
 def test_a_pick_of_a_kind(name, want):
     """ "Target Dwarf creature", "target black creature": the chance there is one,
@@ -295,8 +297,8 @@ def test_an_event_boost_starts_after_the_card_arrives():
 
 
 def test_a_kind_is_never_likelier_than_any_creature():
-    """An Ally on own turn 2: 0.403 of all own turns hold one, 0.13 of those with a
-    creature out hold a second creature of any kind."""
+    """An Ally on own turn 2: 0.403 of all own turns hold one, 0.062 of the turns
+    beside a creature card of yours hold another; 0.13 a second creature of any kind."""
     for kind in having.kinds_held()["held"]:
         for turn in range(1, 13):
             for least in (1, 2):
@@ -309,4 +311,5 @@ def test_a_kind_is_never_likelier_than_any_creature():
                 assert beside <= LIMITED.untapped_others(least, turn)
                 assert there <= LIMITED.at_least("yours", least, turn)
     ally = having.creatures("Subtype:Ally", 1, LIMITED, 2, out=True, itself=False)
-    assert ally == pytest.approx(LIMITED.untapped_others(1, 2))
+    assert ally == pytest.approx(0.062, abs=0.0005)
+    assert ally < LIMITED.untapped_others(1, 2)

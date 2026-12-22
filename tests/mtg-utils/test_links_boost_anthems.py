@@ -98,8 +98,8 @@ def test_a_narrowed_anthem_reads_its_groups_share_and_own_mix(board, hand):
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Elvish Archdruid", LIMITED, 0.1121),  # own-turns
-        ("Elvish Archdruid", COMMANDER, 0.1013),  # own-turns
+        ("Elvish Archdruid", LIMITED, 0.2041),  # own-turns and own-kinds
+        ("Elvish Archdruid", COMMANDER, 0.2523),  # own-turns and own-kinds
         ("Elesh Norn, Grand Cenobite", LIMITED, 7.3712),  # own-turns
         ("Elesh Norn, Grand Cenobite", COMMANDER, 7.2126),  # own-turns
     ],
@@ -150,13 +150,15 @@ def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand)
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.2285), (COMMANDER, 0.2168)]
+    ("board", "hand"),
+    [(LIMITED, 0.5739), (COMMANDER, 0.4461)],  # own-turns and own-kinds
 )  # own-turns
 def test_the_arms_of_one_static_add(board, hand):
     """Death Baron ("Skeletons you control and other Zombies you control get +1/+1
     and have deathtouch."): one static, two arms (two links of one unit), each
     applies (CR 611.3a): added, never the best of them (best: 0.1489 /
-    0.1925)."""
+    0.1925). On limited the two kinds are one kind's share, split between the
+    arms (0.5905 with each arm read in its own sets)."""
     got = bi.boosted(testkit.test_card("Death Baron"), board)
     assert len([p for p in got.parts if p.kind == bi.ANTHEM and p.value]) == 2
     assert _between(got.yours, hand)

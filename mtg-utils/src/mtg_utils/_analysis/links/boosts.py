@@ -342,6 +342,10 @@ class BoostLink:
     #: Whether the group leaves the card itself out ("Other creatures you control":
     #: phase's ``Another``; ``deaths._narrowing`` drops it).
     others: bool = False
+    #: The one kind of a group whose filter names several creature types ("other
+    #: Spiders, Boars, Bats ..."): ``Either:Subtype:...``, as ``having`` writes it;
+    #: the link holds one of its arms. ``""`` for any other group.
+    line_kind: str = ""
     #: Whether the one creature is chosen as a TARGET as the ability is put on the
     #: stack (``crosswalk.chosen_target``: never a choice made on resolution, an
     #: attached object, or an opponent's creature only); the owner's decision 32:
@@ -961,6 +965,7 @@ def _static_links(
                 gone.append(
                     LeftOut(base.card, base.unit, tag_of(mod) or "", MANA_GRANT)
                 )
+        line = _line_kind(tree, affected)
         for arm in _arms(affected):
             whom = _arm_whom(tree, arm)
             if whom is None:
@@ -985,6 +990,7 @@ def _static_links(
                         condition=condition,
                         condition_reads=reads,
                         asks=asks,
+                        line_kind=line,
                         **whom,
                     )
                 )
@@ -995,6 +1001,22 @@ def _static_links(
                     out.append(
                         _granted_link(base, mod, n, whom, conditional=conditional)
                     )
+
+
+def _line_kind(tree: ConceptTree, affected: object) -> str:
+    """The one kind of an ``Or`` filter whose arms are groups of yours, each
+    narrowed to one creature type (a creature of any of them, once); ``""`` for any
+    other filter."""
+    kinds = set()
+    for arm in _arms(affected):
+        whom = _arm_whom(tree, arm) or {}
+        narrowed = whom.get("narrowed", ())
+        if whom.get("side") != "yours" or len(narrowed) != 1:
+            return ""
+        if not narrowed[0].startswith("Subtype:"):
+            return ""
+        kinds.add(narrowed[0])
+    return f"Either:{'|'.join(sorted(kinds))}" if len(kinds) > 1 else ""
 
 
 #: A static condition that is the other arm of an "otherwise" beside it: one

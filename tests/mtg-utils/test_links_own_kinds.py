@@ -1,0 +1,164 @@
+"""What stands beside a card of yours that is out (ADR-0070's amendment "what stands
+beside it"): another of its kind, a lord's kind, a one-coloured card's own lands. The
+hand figures are ``impact/own-kinds/hand.py``'s, from the raw counts."""
+
+import hashlib
+from pathlib import Path
+
+import pytest
+
+import mtg_utils
+from mtg_utils import testkit
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import boost_impact as bi
+from mtg_utils._analysis.links import boosts as bo
+from mtg_utils._analysis.links import having
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+
+BESIDE = Path(mtg_utils.__file__).parent / "data/kinds_beside.json"
+BESIDE_SHA256 = "a8bfca078c49276adc73ecfd1feb281aed3e3937ab48565ae2e4b8f0cc09b355"
+ALLY, RAT = "Subtype:Ally", "Subtype:Rat"
+
+
+def _another(kind, turn, board=LIMITED, least=1):
+    return having.creatures(kind, least, board, turn, out=True, itself=False)
+
+
+def test_the_beside_file_is_the_scripts():
+    assert hashlib.sha256(BESIDE.read_bytes()).hexdigest() == BESIDE_SHA256
+
+
+def test_another_ally_is_not_the_ally_that_asks():
+    """Own turn 2: an Ally is out on 0.403 of the turns, two on 0.026: beside a
+    creature card that is out one more stands on 0.062 of them."""
+    assert _another(ALLY, 2) == pytest.approx(0.062, abs=0.001)
+    assert _another(ALLY, 5) == pytest.approx(0.588, abs=0.001)
+
+
+def test_a_kind_is_never_likelier_than_another_creature():
+    for kind in having.kinds_beside()["beside"]:
+        if kind == having.CREATURE:
+            continue
+        for turn in range(1, 13):
+            for least in (1, 2, 3):
+                most = LIMITED.untapped_others(least, turn)
+                got = _another(kind, turn, least=least)  # none: no kind of creature
+                assert got is None or got <= most, (kind, turn)
+
+
+def test_the_decks_built_round_a_kind_are_not_read():
+    """Two Rats of the turns with one (0.362 on own turn 5) are the Rat decks' own:
+    the average deck of the sets that play them holds another on 0.118 (decision 77)."""
+    held = having.kinds_held()["held"][RAT]["5"]
+    assert _another(RAT, 5) == pytest.approx(0.118, abs=0.001)
+    assert _another(RAT, 5) < held[1] / held[0] / 2
+
+
+@pytest.mark.parametrize(
+    ("name", "board", "hand"),
+    [
+        ("Elvish Archdruid", LIMITED, 0.2041),  # own-turns and own-kinds
+        ("Elvish Archdruid", BRAWL, 0.2260),  # own-turns and own-kinds
+        ("Goblin King", LIMITED, 0.2428),  # own-turns and own-kinds
+        ("Goblin King", BRAWL, 0.1429),  # own-turns and own-kinds
+        ("Merfolk Mistbinder", LIMITED, 0.2429),  # own-turns and own-kinds
+        ("Merfolk Mistbinder", BRAWL, 0.0881),  # own-turns and own-kinds
+    ],
+)
+def test_a_lord_reads_its_kind_where_it_is_played(name, board, hand):
+    card = testkit.test_card(name)
+    parts = [bi.link_boosted(lk, card, board) for lk in bo.card_boost_links(card)]
+    lord = next(p for p in parts if p.kind == bi.ANTHEM and p.value)
+    assert lord.value == pytest.approx(hand, rel=0.005)
+
+
+def test_a_group_share_by_kind():
+    """A creature type its own sets', a token on Brawl (whose file holds cards alone)
+    and a colour the pooled share as given."""
+    dragon = having.group_share("Subtype:Dragon", 0.0056, 5, LIMITED)
+    assert dragon == having.kinds_beside()["share"]["Subtype:Dragon"]["5"] > 0.0056
+    assert having.group_share("Subtype:Zombie & Token", 0.01, 5, BRAWL) == 0.01
+    assert having.group_share("HasColor:White", 0.3, 5, LIMITED) == 0.3
+    # an outlaw (CR 700.12) is a choice of five types, written as one token
+    outlaw = "Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock"
+    beside = having.kinds_beside()["share"][outlaw]["5"]
+    assert having.group_share(outlaw, 0.1, 5, LIMITED) == beside > 0.2
+    assert having.group_share(outlaw, 0.1, 5, BRAWL) == 0.08898
+    assert having.group_share("Subtype:Dragon", 0.0056, 5, BRAWL) == 0.03434
+
+
+def test_a_one_coloured_cards_own_lands():
+    """Own turn 5: 2.06 lands of its own type beside a one-coloured card, where 0.6 of
+    all lands was 2.80; a card of two colours, another type and Brawl read as before."""
+    mono = {"color_identity": ["G"]}
+    levels = bp.levels_on("basic:Forest", mono, LIMITED, 5)
+    assert sum(n * share for n, share in levels) == pytest.approx(2.06, abs=0.01)
+    assert sum(share for _n, share in levels) == pytest.approx(1)
+    assert having.own_basics("basic:Island", ["G"], 5, LIMITED) == ()
+    assert having.own_basics("basic:Forest", ["G", "R"], 5, LIMITED) == ()
+    assert having.own_basics("basic:Forest", ["G"], 5, BRAWL) == ()
+
+
+def test_a_creature_with_a_counter_is_one_of_yours_at_the_boards_share():
+    """ "With a +1/+1 counter on it": each creature 0.2, never the condition's 0.7."""
+    card = testkit.test_card("Expanding Ooze")
+    link = next(lk for lk in bo.card_boost_links(card) if lk.narrowed == ("Modified",))
+    assert bi.loose_pick(link, card, LIMITED)[1:] == (None, bi.STATE_ROW)
+    asks = bi.replace(link, narrowed=("Counters:GE:1:P1P1",))
+    easy, there, row = bi.loose_pick(asks, card, LIMITED)
+    assert (easy.narrowed, row) == ((), bi.HAS_COUNTER_ROW)
+    want = 1 - sum(q * 0.8**n for n, q in LIMITED.spread("yours", 5, out=True))
+    assert there(5) == pytest.approx(want)
+    assert there(5) < 0.7
+
+
+def test_a_haste_to_a_kind_reads_the_kinds_own_share():
+    """Goblin Warchief: the arrival turn's attack by hand 0.063 of an opponent's life
+    (0.0263 at the 24 sets' share, times 2.39 as Goblin King's 0.2039 / 0.0852)."""
+    warchief = bi.boosted(testkit.test_card("Goblin Warchief"), LIMITED)
+    assert warchief.life == pytest.approx(0.063, rel=0.01)
+
+
+def test_an_arriving_creatures_counters_read_the_kinds_own_share():
+    """Giada, Font of Hope: your Angels' share in the sets that play them (the code's
+    figure, not by hand; 0.046 at the 24 sets' share)."""
+    giada = bi.boosted(testkit.test_card("Giada, Font of Hope"), LIMITED)
+    assert giada.yours == pytest.approx(0.2219, rel=0.01)
+
+
+def test_a_line_of_several_kinds_is_one_kind():
+    """Spider-Ham: his eighteen kinds are read as one (0.387 of your creatures on own
+    turn 5) and split as their own shares stand; no line, kind or turn is above 1, and
+    a board of one composition adds its kinds as they are."""
+    shares = having.kinds_beside()["share"]
+    assert all(0 <= v <= 1 for row in shares.values() for v in row.values())
+    lines = [
+        k for k in shares if k.startswith("Either:Subtype:") and having._names_a_type(k)
+    ]
+    ham = next(k for k in lines if "Boar" in k)
+    for line in lines:
+        arms = [a for a in line.removeprefix("Either:").split("|") if a in shares]
+        for turn in (int(t) for t in shares[line]):
+            parts = [having.line_part(a, line, 0.0, turn, LIMITED) for a in arms]
+            assert sum(parts) <= 1
+            assert sum(parts) == pytest.approx(
+                having.group_share(line, 0.0, turn, LIMITED)
+            )
+    spider = "Subtype:Spider"
+    assert having.line_part(spider, ham, 0.0, 5, BRAWL) == having.group_share(
+        spider, 0.0, 5, BRAWL
+    )
+    card = testkit.test_card("Spider-Ham, Peter Porker")
+    assert bi.boosted(card, LIMITED).yours == pytest.approx(
+        1.424, rel=0.01
+    )  # own-turns and own-kinds
+
+
+def test_a_colourless_card_reads_the_counted_lands_of_its_type():
+    """Nightmare Lash: the Swamps of a deck that plays them (2.06 on own turn 5),
+    not 0.6 of all lands."""
+    assert having.own_basics("basic:Swamp", [], 5, LIMITED)
+    assert not having.own_basics("basic:Swamp", ["W"], 5, LIMITED)
+    assert not having.own_basics("basic:Swamp", [], 5, BRAWL)
+    lash = bi.boosted(testkit.test_card("Nightmare Lash"), LIMITED)
+    assert lash.yours == pytest.approx(4.331, rel=0.01)
