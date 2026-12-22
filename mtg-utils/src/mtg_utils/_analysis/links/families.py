@@ -107,6 +107,7 @@ from mtg_utils._analysis.links import effect_events as ev
 from mtg_utils._analysis.links import effect_events_impact as ei
 from mtg_utils._analysis.links import enters as en
 from mtg_utils._analysis.links import face_down as fd
+from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import graveyard_impact as gi
 from mtg_utils._analysis.links import graveyard_moves as gm
 from mtg_utils._analysis.links import impact as im
@@ -2822,6 +2823,59 @@ def link_rows(
     return out
 
 
+#: A figure of a back face, and the part it names.
+TURNED_PART = "turned over"
+
+
+def rows_by_face(
+    fam: Family, card: dict, board: Board = COVERAGE_BOARD, *, parts: bool = False
+) -> list[tuple[Any, dict]]:
+    """:func:`link_rows`, a card that turns over read a face at a time by the counted
+    turning (``faces.reads``): a value that differs from the card's read whole rests on
+    the counted share, QUICK."""
+    faces = fc.reads(card, board)
+    if not faces:
+        return link_rows(fam, card, board, parts=parts)
+    plain = {
+        (row["side"], row["verb"], row["value"])
+        for _link, row in link_rows(fam, card, board)
+    }
+    out = []
+    # in the order of the card's own trees, as a reader that counts them expects
+    place = {t.name: -i for i, t in enumerate(reversed(trees_for(dict(card))))}
+    for face in sorted(faces, key=lambda f: place.get(f.name, 0)):
+        for link, row in link_rows(fam, face.card, face.board, parts=parts):
+            same = (row["side"], row["verb"], row["value"]) in plain
+            if row["value"] and (face.back or not same):
+                row["input"] = QUICK
+            out.append((link, row))
+    return out
+
+
+def read_by_face(
+    fam: Family, card: dict, board: Board, deck: Sequence[dict] | None
+) -> tuple[Figure, ...]:
+    """``fam.read``, a card that turns over read a face at a time (``faces.reads``):
+    the back's parts named apart, never added to the front's; a figure that differs
+    from the card's read whole is QUICK (an INFO part keeps its status)."""
+    faces = fc.reads(card, board)
+    if fam.read is None:
+        return ()
+    whole = fam.read(card, board, deck)
+    if not faces:
+        return whole
+    out: list[Figure] = []
+    for face in faces:
+        for fig in fam.read(face.card, face.board, deck):
+            if face.back and not fig.value:
+                continue
+            same = not face.back and fig in whole
+            part = f"{TURNED_PART}: {fig.part}" if face.back else fig.part
+            status = fig.status if same or _info(fig) or not fig.value else QUICK
+            out.append(replace(fig, part=part, status=status))
+    return tuple(out)
+
+
 def _learned_parts(
     fam: Family, card: dict, link: object, side: str | None, board: Board, value: float
 ) -> list[list]:
@@ -3146,7 +3200,7 @@ def rows_by_way(
     for card, board in floored(fam, ways)[0]:
         slots = [s for t in trees_for(dict(card)) for s in _body_slots(t)]
         seen: Counter[tuple] = Counter()
-        for i, (link, row) in enumerate(link_rows(fam, card, board, parts=parts)):
+        for i, (link, row) in enumerate(rows_by_face(fam, card, board, parts=parts)):
             unit = fam.unit(link)
             if fam.name == "body":
                 unit = slots[i] if i < len(slots) else ""
@@ -3167,15 +3221,20 @@ def figures_by_way(
 ) -> tuple[Figure, ...]:
     """A family's ``read`` over a card's ways to cast it (``ways.card_ways``), the
     figures of one part and unit added; one way: the family's own."""
-    read = cast("Read", fam.read)
+
+    def read(card: dict, board: Board) -> tuple[Figure, ...]:
+        if isinstance(fam, Family):  # each way a face at a time
+            return read_by_face(fam, card, board, deck)
+        return cast("Read", fam.read)(card, board, deck)
+
     if len(ways) == 1:
-        return read(*ways[0], deck)
+        return read(*ways[0])
     floor = False
     if isinstance(fam, Family):
         ways, floor = floored(fam, ways)
     held: dict[tuple[str, str], Figure] = {}
     for card, board in ways:
-        for fig in read(card, board, deck):
+        for fig in read(card, board):
             was = held.get((fig.part, fig.unit))
             if was is None or not (was.value and fig.value):
                 if was is None or fig.value:
@@ -3277,7 +3336,7 @@ def card_row(
             if len(ways) > 1:
                 pairs, slots = rows_by_way(fam, ways, parts=parts)
             else:
-                pairs = link_rows(fam, card, board, parts=parts)
+                pairs = rows_by_face(fam, card, board, parts=parts)
         except LookupError as exc:
             errors[fam.name] = f"LOOSE {type(exc).__name__}: {exc}"[:200]
             continue
@@ -3362,6 +3421,13 @@ def card_row(
         "in_force": im.turns_out(im.printed_value(card), board, im.stays_as(card))
         if permanent
         else 0.0,
+        # the same of a card that turns over, by the face that is up
+        "in_force_by_face": {
+            face.name: im.turns_out(
+                im.printed_value(face.card), face.board, im.stays_as(card)
+            )
+            for face in fc.reads(card, board)
+        },
         "condition": board.conditional,
         "back_creature": any(
             "Creature" in face.partition("\u2014")[0].split()

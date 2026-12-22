@@ -216,22 +216,33 @@ def unread_back(card: dict) -> str:
 @card_read("back_face_turning")
 def turning(card: dict) -> Turning | None:
     """What turns ``card`` to a creature on its back whose body is read, ``None`` where
-    nothing does, the back or a creature in front has no body here, or the way is not
-    read (craft; an instant or sorcery in front)."""
+    nothing does (:func:`way`), or the back or a creature in front has no body here."""
+    body, how = card_body(card), way(card)
+    if how is None or bp.unread(back_body(card)):
+        return None
+    front = _front_tree(card)
+    creature = front is not None and front.is_type("Creature")
+    if creature is not body.creature or bp.unread(body) is creature:
+        return None
+    return how
+
+
+@card_read("back_face_way")
+def way(card: dict) -> Turning | None:
+    """What turns ``card`` to a creature on its back, whether or not a body is read:
+    ``None`` where the back is no creature (the games count none), or the way is not
+    read (:func:`unread_back`; craft; an instant or sorcery in front)."""
     front, behind = _front_tree(card), _back_tree(card)
     if front is None or behind is None or not behind.is_type("Creature"):
         return None
     if unread_back(card):
-        return None
-    body = card_body(card)
-    if bp.unread(back_body(card)) or (body.creature and bp.unread(body)):
         return None
     turns = [unit for unit in front.units if _turns_over(unit)]
     daybound = "Daybound" in front.card_keywords
     costed = [_asks(unit) for unit in turns]
     asks = next((one for one in costed if one.mana or one.life), Turning(OWN))
     asks = replace(asks, chosen=any(_chosen(unit) for unit in turns))
-    if body.creature:
+    if front.is_type("Creature"):
         if not turns and not daybound:
             return None
         if "Saga" in behind.card_subtypes:
@@ -242,13 +253,18 @@ def turning(card: dict) -> Turning | None:
             if _paid(front, unit):
                 return replace(_asks(unit), kind=PAID, chosen=True)
         return asks
-    if not bp.unread(body) or "Craft" in front.card_keywords:
+    if "Craft" in front.card_keywords:
         return None
     if "Siege" in front.card_subtypes:
         return replace(asks, kind=SIEGE)
     if not turns or front.is_type("Instant") or front.is_type("Sorcery"):
         return None
     return replace(asks, kind=CHAPTER if "Saga" in front.card_subtypes else PERMANENT)
+
+
+def of_every_cast(how: Turning) -> bool:
+    """Whether the kind's share is of all casts, the back's own stay inside it."""
+    return back_faces_input()["kinds"][how.kind]["of"] == "every cast"
 
 
 def back(card: dict) -> CreatureBody | None:

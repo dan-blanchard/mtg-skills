@@ -6270,8 +6270,22 @@ def _card_blockers(tree: ConceptTree) -> tuple[str, ...]:
         # condition the read does not follow
         or not (tree.has_printed_cost or tree.is_type("Land"))
     ):
-        out.append("it transforms")
+        out.append(TRANSFORMS)
     return tuple(dict.fromkeys(out))
+
+
+#: The conservative rule's word for a card that turns over.
+TRANSFORMS = "it transforms"
+
+
+def turning_counted(tree: ConceptTree) -> ConceptTree:
+    """A copy of ``tree`` read for one face at the counted share of the turns it is up
+    (``links.faces``): the turn-over holds its abilities no more, every other word of
+    :func:`card_blockers` does. ``tree`` itself, and all that reads it, is unchanged."""
+    held = tuple(word for word in card_blockers(tree) if word != TRANSFORMS)
+    copy = replace(tree)
+    object.__setattr__(copy, "_xw_card_blockers", held)
+    return copy
 
 
 def _kept_by_a_payment(tree: ConceptTree) -> bool:

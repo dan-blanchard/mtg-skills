@@ -1009,6 +1009,7 @@ def profiles(
     stays = stays_as(card)
     if on is board:
         return arrival_profiles(mana_value, board, stays)
+    on = replace(on, face=board.face)
     return tuple(
         (
             cast,

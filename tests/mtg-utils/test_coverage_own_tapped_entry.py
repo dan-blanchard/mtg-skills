@@ -19,7 +19,7 @@ import pytest
 from mtg_utils import testkit
 from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import families
-from mtg_utils._analysis.links.impact import BOARDS
+from mtg_utils._analysis.links.impact import BOARDS, on_curve
 from mtg_utils._card_ir.trees import trees_for
 from mtg_utils._proof_kit import coverage as cv
 
@@ -80,16 +80,30 @@ def test_every_mana_row_of_the_face_is_read_on_the_entry_once():
 
 
 def test_an_unsized_rock_s_entry_takes_the_mana_number_s_word():
-    """Cryptolith Fragment: its mana link is unsized with its own word; the entry is Z
-    with that word (never "covered", never the slice's word), the card stays partly."""
-    row = _row(CRYPTOLITH)
+    """Cryptolith Fragment on a board with no arrival table, where no turning is counted:
+    its mana link is unsized with its own word; the entry is Z with that word (never
+    "covered", never the slice's word), the card stays partly."""
+    row = families.card_row(testkit.test_card(CRYPTOLITH), on_curve(BOARDS["limited"]))
     (placed,) = _mana(_unit(row, "Cryptolith Fragment", 0))
     assert placed["state"] == "unsized"
     assert placed["why"]
-    got = _ability(CRYPTOLITH, "Cryptolith Fragment", 2)
+    abilities = cv.classify(row)
+    (got,) = [a for a in abilities if (a.face, a.unit) == ("Cryptolith Fragment", 2)]
     assert got.cls == cv.Z
     assert got.reasons == (f"mana: {placed['why']}",)
-    assert cv.card_class(cv.classify(row)) == "partly"
+    assert cv.card_class(abilities) == "partly"
+
+
+def test_a_rock_that_turns_over_is_sized_on_the_turns_before_it_does():
+    """Cryptolith Fragment on limited, read a face at a time (``links.faces``): its mana
+    is sized, and its tapped entry is read where that number waits."""
+    row = _row(CRYPTOLITH)
+    placed = _mana(_unit(row, "Cryptolith Fragment", 0))
+    assert placed
+    assert {lk["state"] for lk in placed} == {"sized"}
+    assert _mana(_unit(row, "Cryptolith Fragment", 2)) == [
+        {**lk, "why": families.OWN_ENTRY_WAIT} for lk in placed
+    ]
 
 
 def test_the_readout_no_longer_lists_the_entry_as_unread():

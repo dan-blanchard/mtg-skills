@@ -28,7 +28,7 @@ from __future__ import annotations
 import functools
 import math
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NamedTuple, Protocol
 
 from mtg_utils._analysis.card_reads import PART, whole
@@ -942,6 +942,43 @@ def as_read(narrowed: tuple[str, ...]) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True)
+class Face:
+    """One face of a card that can turn over, as a stay (``links.faces``): each table by
+    the own turn the face arrives (the front its cast, the back its turning), then by
+    own turns later. ``turned``: the share of the copies still out that have turned over
+    (the front's reading: it holds only where they have not). ``out``: the share of the
+    faces that arrived still there (the back's, in place of the card's own stay)."""
+
+    turned: tuple[tuple[float, ...], ...] = ()
+    out: tuple[tuple[float, ...], ...] = ()
+
+    def stay(self, own: float, arrived: int, later: int) -> float:
+        """The stay ``own`` of a copy held to this face: at the end of the turn."""
+        if self.out:
+            return _cell(self.out, arrived, later)
+        return own * (1 - _cell(self.turned, arrived, later))
+
+    def used(self, own: float, arrived: int, later: int) -> float:
+        """The same for one use ON the turn ``later``: the front is up until the use
+        that turns it, so it asks the share turned before that turn."""
+        if self.out:
+            return _cell(self.out, arrived, later)
+        return own * (1 - (_cell(self.turned, arrived, later - 1) if later else 0))
+
+    def left(self, gone: float, arrived: int, later: int) -> float:
+        """The share ``gone`` on the turn ``later`` that left with this face up."""
+        if self.out:
+            before = _cell(self.out, arrived, later - 1)
+            return before - _cell(self.out, arrived, later)
+        return gone * (1 - _cell(self.turned, arrived, later - 1))
+
+
+def _cell(table: tuple[tuple[float, ...], ...], arrived: int, later: int) -> float:
+    row = table[arrived] if arrived < len(table) else ()
+    return row[later] if later < len(row) else 0.0
+
+
+@dataclass(frozen=True)
 class Board:
     """What a game looks like to the card's controller. Every boards' own
     number is set where the board is defined; the shares below carry
@@ -949,6 +986,10 @@ class Board:
     boards take where they have no measure of their own."""
 
     name: str
+    #: The face of the card this board is read for (``links.faces``); ``None``: the
+    #: whole card, or a card that never turns over. A made token's stay (no mana value)
+    #: never reads it.
+    face: Face | None = field(default=None, kw_only=True)
     #: Index N: the share of games that last at least N of your own turns
     #: (limited's from ``~/mtg/tuner-work/cause-graph/impact/board_counts.py``,
     #: ``board-counts.txt``, the phantom last turn dropped; Commander's from
@@ -3356,6 +3397,20 @@ def _still_out(
     cast: int = 0,
     mana_value: float | None = None,
 ) -> float:
+    """:func:`_own_stay`, held to the face the board is read for (:class:`Face`)."""
+    own = _own_stay(board, stays, later, cast, mana_value)
+    if board.face is None or mana_value is None:
+        return own
+    return board.face.stay(own, cast, later)
+
+
+def _own_stay(
+    board: Board,
+    stays: Stays,
+    later: int,
+    cast: int = 0,
+    mana_value: float | None = None,
+) -> float:
     """The share of permanents of that kind still in play ``later`` of your
     turns after the cast on own turn ``cast``: for a creature or another
     permanent of ``mana_value``, the share of such copies still in play by
@@ -3498,11 +3553,10 @@ def once_after(
         turn = max(cast + lag, ready)
         if turn >= len(board.reaches):
             continue
-        weight = (
-            share
-            * board.reaches[turn]
-            * _still_out(board, stays, turn - cast, cast, mana_value)
-        )
+        still = _own_stay(board, stays, turn - cast, cast, mana_value)
+        if board.face is not None:
+            still = board.face.used(still, cast, turn - cast)
+        weight = share * board.reaches[turn] * still
         if weight:
             out[turn] = out.get(turn, 0.0) + weight
     return tuple(sorted(out.items()))
@@ -4239,9 +4293,11 @@ def leave_turns(
     ):
         for turn in range(cast + 1, len(board.reaches)):
             later = turn - cast
-            gone = _still_out(board, stays, later - 1, cast, by_value) - _still_out(
+            gone = _own_stay(board, stays, later - 1, cast, by_value) - _own_stay(
                 board, stays, later, cast, by_value
             )
+            if board.face is not None and not token:
+                gone = board.face.left(gone, cast, later)
             if gone > 0 and board.reaches[turn] > 0:
                 out[turn] = out.get(turn, 0.0) + share * board.reaches[turn] * gone
     return tuple(sorted(out.items()))

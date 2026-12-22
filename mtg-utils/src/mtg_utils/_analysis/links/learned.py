@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, cast
 
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import effect_events_impact as ei
+from mtg_utils._analysis.links import faces as fc
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import mana_impact as mi
 from mtg_utils._analysis.links import mana_use as mu
@@ -114,18 +115,20 @@ def learned_lines(card: dict, board: Board) -> tuple[LearnedLine, ...]:
     """One line per (ability, kind), and one per unit of measure within it."""
     board = as_cast(card, board)
     row = fm.card_row(card, board)
+    # a card that turns over: each line on its own face's turns (``faces.reads``)
+    faces = {face.name: (face.card, face.board) for face in fc.reads(card, board)}
     out = []
     for a in ac.classify(row):
+        its_card, its_board = faces.get(a.face, (card, board))
+        in_force = row["in_force_by_face"].get(a.face, row["in_force"])
         for key in a.kinds:
             kind = ac.LEARNED[key]
             if kind.measure == "turns":
-                amounts = (
-                    row["in_force"] * (row["condition"] if a.conditional else 1.0),
-                )
+                amounts = (in_force * (row["condition"] if a.conditional else 1.0),)
             elif kind.measure == "a card":
                 amounts = (row["condition"] if a.conditional else 1.0,)
             else:
-                amounts = _events(card, board, row, a, key)
+                amounts = _events(its_card, its_board, row, a, key)
             out += [
                 LearnedLine(key, kind.group, kind.side, kind.measure, amount)
                 for amount in amounts

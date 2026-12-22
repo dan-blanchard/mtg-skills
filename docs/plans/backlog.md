@@ -347,9 +347,12 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   0.822).
 - **The back face's numbers should read when it arrives** (the owner's decision 62): since
   batch BB the BODY on the back reads it (`links/back_face.py`, `data/back_faces.json`: the
-  counted share of turns the card stands turned over, by what turns it). Left: (a) the back's
-  own ABILITIES still read once, on the turn after the front's mana value
-  (`impact.transformed_once`): they should read `back_face.turned`; (b) craft and the four
+  counted share of turns the card stands turned over, by what turns it), and since the
+  slice `back-lines` every family's lines of both faces (`links/faces.py`). Left: (a) `impact`
+  itself, which the tuner reads, still takes a back's ability once, on the turn after the
+  front's mana value (`impact.transformed_once`): a scored slice; a second cast and "can't be
+  countered" read the card whole; a modal back (The Ringhart Crest) at its own cost; a back
+  that is no creature has no count; (b) craft and the four
   owed cards of batch BB (Exdeath, Sage of Ancient Lore, Esper Origins, Throne of the Grim
   Captain), disturb; (c) the removal number's own loss of a Saga creature on the back (Jecht,
   Crystal Fragments) beside a stay that holds its end; (d) row BB.3's one pooled share for
