@@ -2602,7 +2602,9 @@ class FakeMachine:
         self.kw = kw
         self.dump_attempts = 0
         self.slept: list[float] = []
+        self.copy_state: tuple[str, int, list[str]] = ("abc123", 1, [])
         self.hooks = kit_gate.Hooks(
+            frozen_state=lambda _w: self.copy_state,
             freeze=self.freeze,
             dump=self.dump,
             run=self.run,
@@ -2629,6 +2631,7 @@ class FakeMachine:
 
     def dump(self, head, out):
         self.calls.append(("dump", head))
+        self.copy_state = self.kw.get("during_dump", self.copy_state)
         print(f"dump of {head} said this")
         print("and this on stderr", file=sys.stderr)
         self.dump_attempts += 1
@@ -2651,6 +2654,7 @@ class FakeMachine:
 
     def ci(self, tree, log):
         self.calls.append(("ci", tree.name))
+        self.copy_state = self.kw.get("during_ci", self.copy_state)
         log.write_text(self.kw.get("ci_text", CI_TEXT))
 
 
@@ -3037,6 +3041,59 @@ def test_the_cli_takes_the_gate_and_the_land():
     )  # fmt: skip
     b = parser().parse_args(["land", "abc", "/o", "--remove", "x", "--remove", "y"])
     assert (b.head, b.outputs, b.remove) == ("abc", "/o", ["x", "y"])
+
+
+@pytest.mark.parametrize(
+    ("kw", "step", "what"),
+    [
+        (
+            {"during_ci": ("fff000", 2, [])},
+            "ci",
+            "HEAD is fff000, not abc123; its HEAD reflog grew by 1",
+        ),
+        # switched away and back: the same HEAD, two more reflog entries
+        ({"during_dump": ("abc123", 3, [])}, "dump", "its HEAD reflog grew by 2"),
+        (
+            {"during_ci": ("abc123", 1, ["M x.py"])},
+            "ci",
+            "tracked files changed: M x.py",
+        ),
+    ],
+)
+def test_the_gate_fails_when_its_frozen_copy_moves(tmp_path, kw, step, what):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path, **kw)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == kit_dump.FAILED
+    out = tmp_path / "out"
+    text = (out / "coordinator-gate-abc123.txt").read_text()
+    assert f"the frozen copy moved during {step}: {what}" in text
+    doc = json.loads((out / "gate-abc123.json").read_text())
+    assert doc["ok"] is False
+    assert doc["failed_step"] == step
+    assert doc["frozen_copy_moved"] == {"step": step, "what": what}
+    if step == "dump":  # the gate stops there
+        assert [c[0] for c in m.calls] == ["freeze", "dump"]
+
+
+def test_an_untouched_frozen_copy_passes_and_says_nothing(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    m = FakeMachine(tmp_path)
+    assert kit_gate.gate(m.plan, m.hooks, lambda _s: None) == 0
+    text = (tmp_path / "out" / "coordinator-gate-abc123.txt").read_text()
+    assert "frozen copy" not in text
+
+
+def test_the_frozen_state_is_read_from_git(tmp_path):
+    from mtg_utils._proof_kit import gate as kit_gate
+
+    repo, sha, _tree = _repo(tmp_path)
+    head, n, changed = kit_gate.frozen_state(repo)
+    assert (head.startswith(sha), changed) == (True, [])
+    for args in (["checkout", "-q", "--detach"], ["checkout", "-q", "-"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True)
+    assert kit_gate.frozen_state(repo)[:2] == (head, n + 2)
 
 
 def test_every_heavy_gate_command_runs_the_slices_own_kit_for_coverage():

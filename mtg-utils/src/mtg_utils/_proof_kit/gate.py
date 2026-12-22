@@ -96,6 +96,15 @@ def git_out(repo: Path, *args: str) -> str:
     return out.stdout.strip() if out.returncode == 0 else ""
 
 
+def frozen_state(copy: Path) -> tuple[str, int, list[str]]:
+    """``copy`'`s HEAD, its HEAD reflog's length and its changed tracked files."""
+    return (
+        git_out(copy, "rev-parse", "HEAD"),
+        len(git_out(copy, "reflog", "show", "--format=%H", "HEAD").splitlines()),
+        git_out(copy, "status", "--short", "--untracked-files=no").splitlines(),
+    )
+
+
 def run_logged(
     cmd: Sequence[str], cwd: Path, log: Path, env: dict[str, str] | None = None
 ) -> int:
@@ -136,6 +145,8 @@ class Hooks:
     free: Callable[[], str] = free_space
     #: the frozen copy's tree hash (what a dump of its source stamps)
     tree_hash: Callable[[Path], str] = srchash
+    #: the frozen copy's HEAD, reflog length and changed tracked files
+    frozen_state: Callable[[Path], tuple[str, int, list[str]]] = frozen_state
     main_short: Callable[[Path], str] = lambda repo: git_out(
         repo, "rev-parse", "--short", "main"
     )
@@ -162,6 +173,20 @@ class _Gate:
         self.fields: dict = {}
         self.failed: str | None = None
         self.dump_dir = plan.outputs / f"gate-dump-{plan.head}"
+        # read at once after the freeze: the gated head, and the reflog's length
+        self.head, self.reflog, _ = hooks.frozen_state(plan.review_copy)
+
+    def moved(self) -> str:
+        """How the frozen copy differs from what was frozen (``""``: it does not)."""
+        head, reflog, changed = self.h.frozen_state(self.p.review_copy)
+        what = []
+        if head != self.head:
+            what.append(f"HEAD is {head[:9] or 'unreadable'}, not {self.head[:9]}")
+        if reflog > self.reflog:
+            what.append(f"its HEAD reflog grew by {reflog - self.reflog}")
+        if changed:
+            what.append(f"tracked files changed: {', '.join(changed[:5])}")
+        return "; ".join(what)
 
     def line(self, s: str) -> None:
         self.text.append(s)
@@ -172,6 +197,12 @@ class _Gate:
         """Run one step: its return code, seconds and the lines the text file shows."""
         t0 = time.monotonic()
         rc, lines = fn()
+        what = self.moved()
+        if what:
+            said = f"the frozen copy moved during {name}: {what}"
+            rc, lines = rc or FAILED, [*lines, said]
+            self.fields["frozen_copy_moved"] = {"step": name, "what": what}
+            self.say(said)
         self.steps.append(
             {
                 "name": name,

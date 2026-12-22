@@ -301,6 +301,11 @@ The gate, in order (a failed step stops it, says which and exits 1):
    line that says a check did not pass fails it too.
 7. With `--score`, the quick scoring run (`precon-quick-<run>.log`).
 
+**The frozen copy is checked after every step**: its HEAD, the length of its HEAD reflog
+(both noted at the freeze) and `git status --short --untracked-files=no`. Another HEAD, a
+longer reflog (switched away and back) or a changed tracked file fails the gate at that
+step (`the frozen copy moved during <step>: <what>`; `frozen_copy_moved` in the JSON).
+
 It writes `coordinator-gate-<head>.txt` (the verdict's lines, the coverage headline, CI's
 pass counts, each step's `rc=`; ends `## done`, also after a stop) and `gate-<head>.json`:
 `head`, `ok`, `exit`, `failed_step`, `baseline`, `outputs`, `review_copy`, `main`,
