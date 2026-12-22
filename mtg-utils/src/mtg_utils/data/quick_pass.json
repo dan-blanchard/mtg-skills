@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/growth-and-brought/brought_rows.py + impact/bodies-made-locked/rows.py + ~/mtg/tuner-work/cause-graph/impact/one-turn-boosts/rows.py + ~/mtg/tuner-work/cause-graph/impact/filed-lines/make_row.py + ~/mtg/tuner-work/cause-graph/impact/answers-of-a-kind/quick_pass_table_b7.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/saves/planner/quick_pass_table_b9.py + ~/mtg/tuner-work/cause-graph/impact/answers-second-half/quick_pass_table_b7b.py + ~/mtg/tuner-work/cause-graph/impact/reach-and-when/rows.py + ~/mtg/tuner-work/cause-graph/impact/evasion/quick_pass_table_b5b.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -1436,6 +1436,57 @@
    "decision": "decisions 74, 75, 77, 80, 81, 88; G291.6, G434, G456 (b), G459 (2); slice B8",
    "why": "a boost on ONE creature of a kind ('target Detective you control'): the chance you have one times the boost on the kind's average creature (your average creature where the kind has no size mix)",
    "example": "Inside Source"
+  },
+  {
+   "id": "B5b.1",
+   "word": "body_presence.EVASION_SOURCE",
+   "family": "presence",
+   "formula": "stated evasion line",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: gamma and x are data/evasion.json's"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "the card's own body is hard to block (CR 509.1b): gamma of the turn's band times its kind's counted x times the plain body's rent of its size, added beside the body's rents (a flier's or menace creature's on the attacks still blocked); two evasions read the greater, and a partial kind under a condition at the board's condition value of its x. HIGH for cheap creatures: on turns 1 and 2 the line gives a creature blocked as seldom as a flier 10.70 where the flier reads 9.61, so at one and two mana every kind but \"strong\" passes the flier of its size; HIGH for \"can't be blocked\" (Bilbo 1.7 above a flier of its size), a condition and shadow (its lost blocks unread). No result of play stands behind gamma",
+   "decision": "decisions 14, 74, 75, 88 and 156; G448, G474",
+   "example": "Bilbo, Luckwearer",
+   "mark": "quick pass B5b.1: hard to block: the stated evasion line at its kind's counted share"
+  },
+  {
+   "id": "B5b.2",
+   "word": "body_presence.SLOW_UNTAP",
+   "family": "presence",
+   "formula": "share of a plain body",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the share is data/evasion.json's"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature that doesn't untap in its untap step (CR 502.3) neither attacks nor blocks while tapped (CR 509.1a): the whole body at the counted share of a plain body's attacks and blocks, the untaps its text buys in the count. HIGH for a dear untap, LOW for a cheap one (Bombur, Grimgrin)",
+   "decision": "decisions 14, 74, 75, 88 and 156; G448, G474",
+   "example": "Lurking Roper",
+   "mark": "quick pass B5b.2: it doesn't untap: its body at the counted share of a plain one"
+  },
+  {
+   "id": "B5b.3",
+   "word": "body_presence.EACH_STEP_UNTAP",
+   "family": "presence",
+   "formula": "vigilance's rent",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: vigilance's measured rent"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a creature that untaps during each other player's untap step attacks and still can block: vigilance's measured rent (CR 702.20b) where it prints no vigilance",
+   "decision": "decisions 14, 74, 75, 88 and 156; G448, G474",
+   "example": "Thousand Moons Infantry",
+   "mark": "quick pass B5b.3: it untaps during each other player's untap step: vigilance's rent"
   }
  ]
 }

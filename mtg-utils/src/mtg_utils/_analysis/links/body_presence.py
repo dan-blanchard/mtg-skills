@@ -101,6 +101,7 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     arrival_profiles,
     body_presence_input,
+    evasion_input,
     from_turn,
     printed_value,
     stays_as,
@@ -187,6 +188,18 @@ UNLESS_ROW = "B1.5"
 #: The row of a body that enters tapped, and the breakdown's key for what it loses.
 TAPPED_ROW = "B5.2"
 UNTAPS_NEXT = "it enters tapped"
+#: The rows of the card's own evasion, of a body that doesn't untap during its
+#: untap step, and of one that untaps during each other player's (B5b).
+EVASION_ROW = "B5b.1"
+UNTAP_ROW = "B5b.2"
+EACH_STEP_ROW = "B5b.3"
+#: The words those rows read, and the breakdown's key for the evasion premium.
+EVASION_SOURCE = "evasion"
+SLOW_UNTAP = "it doesn't untap during its untap step"
+EACH_STEP_UNTAP = "it untaps during each other player's untap step"
+_VIGILANCE = "vigilance"
+_MENACE_KIND = "menace"
+_PLAIN = "plain"
 #: A Vehicle's or Spacecraft's answer of 0: its body is worth no more than the
 #: creatures that would have to be tapped for it, so they are not.
 NO_BETTER = "its body is worth no more than the creatures tapped for it"
@@ -248,9 +261,59 @@ def quick_rows(body: CreatureBody) -> tuple[str, ...]:
             (CREW_ROW, body.crew is not None),
             (STATION_ROW, body.station is not None),
             (UNLESS_ROW, body.unless is not None),
+            (EVASION_ROW, evasion_share(body, 1) > 0),
+            (UNTAP_ROW, bool(body.untap_units)),
+            (EACH_STEP_ROW, _extra_vigilance(body)),
         )
         if reads
     )
+
+
+def evasion_share(body: CreatureBody, condition: float) -> float:
+    """The greatest ``x`` among the body's own evasions, never two added: the
+    share of the premium it reads (0 with none, or with kinds that read 0); a
+    partial kind under a condition at ``condition`` of its ``x``, the share of
+    the time it holds (``Board.conditional``)."""
+    kinds = evasion_input()["kinds"]
+    return max(
+        (
+            float(kinds[e.kind]["x"]) * (condition if e.conditional else 1)
+            for e in body.evasions
+        ),
+        default=0,
+    )
+
+
+def _extra_vigilance(body: CreatureBody) -> bool:
+    """Whether untapping in each other player's untap step adds vigilance's rent
+    (CR 702.20b): the body doesn't print vigilance already."""
+    return bool(body.each_step_units) and _VIGILANCE not in keyword_columns(body)
+
+
+def _still_blocked(body: CreatureBody, size: str) -> float:
+    """The share of a plain body's blocks that a flier or a menace creature
+    still meets (the body file's ``blocked`` rows; the smaller for both): the
+    premium of its evasion is on those attacks only."""
+    rows = body_presence_input()["blocked"]["rows"]
+    kinds = [f"{_FLIER} {size}"] if body.flying else []
+    if _MENACE_KIND in body.keywords:
+        kinds.append(_MENACE_KIND)
+    if not kinds:
+        return 1.0
+    least = min(float(rows[k]["share"]) for k in kinds)
+    return least / float(rows[f"{_PLAIN} {size}"]["share"])
+
+
+def _premium(side: str, body: CreatureBody, turn: int, share: float) -> float:
+    """The points the evasion premium adds at the end of own turn ``turn``:
+    ``gamma`` of the turn's band times the kind's ``x`` times the plain body's
+    rent of its size."""
+    size = band(body.size or 0)
+    bands = evasion_input()["gamma"].values()
+    firsts = [(int(b["turns"].split("-")[0]), float(b["gamma"])) for b in bands]
+    gamma = max(f for f in firsts if f[0] <= turn)[1]
+    plain = rent(side, f"{_NEITHER} {size}", turn)
+    return gamma * share * _still_blocked(body, size) * plain
 
 
 # ── a counted size ────────────────────────────────────────────────────────────
@@ -936,41 +999,55 @@ def _held_back(body: CreatureBody, board: Board) -> tuple[float, float]:
     where it attacks under one. Row B1.5: "can't attack unless …" the same share;
     "can't attack or block unless …" the whole body at the condition value."""
     fails = 1 - board.conditional
+    untaps = 1.0
+    if body.untap_units:
+        untaps = float(evasion_input()["untaps_at_a_price"]["share"])
     if KEYWORD_COLUMNS[_DEFENDER] in keyword_columns(body):
         lets = body.attacks_with_defender
         held = {ATTACKS_ALWAYS: 0.0, ATTACKS_CONDITIONALLY: fails}
-        return held.get(lets, 1.0), 1.0
+        return held.get(lets, 1.0), untaps
     if body.unless is None:
-        return 0.0, 1.0
+        return 0.0, untaps
     if body.unless.mode == _CANT_ATTACK:
-        return fails, 1.0
-    return 0.0, board.conditional
+        return fails, untaps
+    return 0.0, board.conditional * untaps
 
 
 def _rents(
-    side: str, body: CreatureBody, turn: int, held_back: float
+    side: str, body: CreatureBody, turn: int, held_back: float, condition: float
 ) -> list[tuple[str, str, float]]:
     """(source, its cell's status, points) of ``body`` (a fixed size) at the end of
     own turn ``turn``: its kind's rent and each measured keyword's, defender's at
-    ``held_back``, the share of the time it can't attack."""
+    ``held_back``, the share of the time it can't attack, and its evasion's
+    premium (:func:`evasion_share` at ``condition``)."""
     kind = _kind(body)
     rows = [(KIND_SOURCE, rate_status(side, kind, turn), rent(side, kind, turn))]
     defender = KEYWORD_COLUMNS[_DEFENDER]
     columns = keyword_columns(body)
     if held_back and defender not in columns:
         columns = (*columns, defender)
+    if _extra_vigilance(body):
+        columns = (*columns, _VIGILANCE)
     for column in columns:
         points = keyword_rent(side, column, kind, turn)
         if column == defender:
             points *= held_back
         rows.append((column, keyword_status(side, column, turn), points))
+    share = evasion_share(body, condition)
+    if share:
+        rows.append((EVASION_SOURCE, STATED, _premium(side, body, turn, share)))
     return rows
 
 
 def waits_untapped(body: CreatureBody) -> bool:
     """Whether entering tapped costs the body its first block (row B5.2): a creature
     with a unit that says only that, and that can block at all (CR 509.1a)."""
-    return body.creature and bool(body.tapped_units) and not body.cant_block
+    return (
+        body.creature
+        and bool(body.tapped_units)
+        and not body.cant_block
+        and not body.untap_units
+    )
 
 
 def _entered_tapped(
@@ -985,7 +1062,9 @@ def _entered_tapped(
         for turn, weight in profile
         if turn == cast
         for at, share in _bodies(body, board, turn)
-        for _source, part, points in _rents(side, at, turn, held_back)
+        for _source, part, points in _rents(
+            side, at, turn, held_back, board.conditional
+        )
     ]
 
 
@@ -998,7 +1077,7 @@ def rents_on(
     return [
         (source, part, points * share * able)
         for at, share in _bodies(body, board, turn)
-        for source, part, points in _rents(side, at, turn, held_back)
+        for source, part, points in _rents(side, at, turn, held_back, board.conditional)
     ]
 
 
@@ -1045,7 +1124,7 @@ def _crewed(
     """A Vehicle's rows on own turn ``turn`` (row B1.3): its body's rents less the
     creatures that crew it, on the share of turns it can be crewed; none where it
     is worth no more than they are."""
-    rows = _rents(side, body, turn, held_back)
+    rows = _rents(side, body, turn, held_back, board.conditional)
     tapped = crew_rent(side, needed, turn)
     if sum(points for _s, _p, points in rows) <= tapped:
         return []
@@ -1076,7 +1155,9 @@ def _charged(
             if charges >= needed:
                 rows += [
                     (source, part, points * weight)
-                    for source, part, points in _rents(side, body, turn, 0.0)
+                    for source, part, points in _rents(
+                        side, body, turn, 0.0, board.conditional
+                    )
                 ]
         if charges >= needed and sum(points for _s, _p, points in rows) > 0:
             out += rows
@@ -1118,7 +1199,7 @@ def presence(
             )
             for at, share in _bodies(body, board, turn)
             for source, part, points in (
-                _rents(side, at, turn, held_back)
+                _rents(side, at, turn, held_back, board.conditional)
                 if at.crew is None
                 else _crewed(side, at, at.crew, board, turn, held_back)
             )

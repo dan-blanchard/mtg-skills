@@ -689,6 +689,17 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   string still says "held for slice 6"; dash and granted haste are the grants family's;
   Commander damage is unread.
 
+- **Hard to block: what batch B5b left** (ADR-0070's amendment "hard to block, and slow to untap"): evasion given to
+  another creature (Thieves' Tools, Tetsuko Umezawa, Delney and kin) and on back faces reads nothing; haste's
+  arrival-turn attack ignores the body's own evasion; "can block only creatures with flying", "must be blocked" and
+  "can't be blocked by more than one creature" (Bristling Boar, Hungering Hydra, Safewright Cavalry, Sunder Shaman,
+  Rocksteady) are learned kinds of the slice `read-and-priced` (LEARNED, group "limits the opponent").
+  Before the refit: fit gamma on the early turns, so that the line returns the flier on every cast turn (on turns 1
+  and 2 it reads 10.70 for a creature blocked as seldom as a flier that itself reads 9.61). Open, nobody counted
+  them: blockers filtered by colour, toughness, artifact creatures, a keyword or an empty filter (phase drops Azure
+  Fleet Admiral's "the monarch controls"). Hazezon's desertwalk is not in phase's keywords and nothing flags it.
+- **A test fails on main (`71d772a6a`):** `test_proof_kit_coverage.py`'s Dauntless Scrapbot case expects an unsized
+  Lander mana link and finds none.
 - **The body presence: what its slice left (ADR-0070's amendment "the body presence of
   a creature card", with its fix rounds 1 and 2).** `links/body_presence.py`,
   `presence`, read by nothing; Brawl and Commander read their own cast timing with

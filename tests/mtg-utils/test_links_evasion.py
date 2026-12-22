@@ -1,0 +1,277 @@
+"""A creature that is hard to block, and one that does not untap (batch B5b,
+rows B5b.1 to B5b.3; ADR-0070's amendment "hard to block, and slow to untap").
+
+The figures are the work order's, worked by hand before the code
+(``impact/evasion/hand.py`` and ``hand_fly.py``)."""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+from importlib.resources import files
+from types import SimpleNamespace
+
+import pytest
+
+from mtg_utils._analysis.links import ability_classes as ac
+from mtg_utils._analysis.links import body_presence as bp
+from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import impact as im
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.creature_body import card_body
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED
+from mtg_utils._card_ir.crosswalk import reads
+from mtg_utils._card_ir.mirror.runtime import MirrorVariant
+from mtg_utils._card_ir.trees import trees_for
+from mtg_utils.testkit import test_card
+
+#: (card, limited, Brawl)
+HAND = (
+    (test_card("Bilbo, Luckwearer"), 11.298, 10.002),
+    (test_card("Phantom Warrior"), 8.333, 7.053),
+    (test_card("Silent Hallcreeper"), 11.298, 10.002),
+    (test_card("Mystic of the Hidden Way"), 9.203, 6.857),
+    (test_card("The Mindskinner"), 17.841, 14.160),
+    (test_card("Haunting Figment"), 10.426, 9.230),
+    (test_card("Nimble Brigand"), 7.688, 6.508),
+    (test_card("April O'Neil, Kunoichi Trainee"), 9.550, 8.455),
+    (test_card("Daxos of Meletis"), 7.040, 5.961),
+    (test_card("Fogwalker"), 9.550, 8.455),
+    (test_card("Rust-Shield Rampager"), 13.832, 10.553),
+    (test_card("Prehistoric Pet"), 12.20, 12.03),
+    (test_card("Duskwatch Hunter"), 6.526, 5.527),
+    (test_card("Troll of Khazad-dûm"), 9.724, 7.337),
+    (test_card("Lifebane Zombie"), 7.447, 6.304),
+    (test_card("Pathrazer of Ulamog"), 9.889, 5.422),
+    (test_card("Sheoldred, Whispering One"), 9.390, 5.150),
+    (test_card("Slumbering Cerberus"), 9.214, 8.137),
+    (test_card("Lurking Roper"), 10.062, 7.991),
+    (test_card("Soldevi Golem"), 9.089, 6.935),
+    (test_card("Thousand Moons Infantry"), 11.708, 9.628),
+    (test_card("Endbringer"), 9.202, 6.952),
+    (test_card("Bayou Dragonfly"), 9.880, 8.654),
+)
+
+#: cards whose own body reads an evasion, with the size a plain body of theirs has
+EVASIVE = (
+    "Bilbo, Luckwearer",
+    "Haunting Figment",
+    "April O'Neil, Kunoichi Trainee",
+    "Daxos of Meletis",
+    "Fogwalker",
+    "Rust-Shield Rampager",
+    "Troll of Khazad-dûm",
+    "Lifebane Zombie",
+    "Nimble Brigand",
+)
+
+
+def _the_orders_part(card: dict, board) -> float:
+    """The body and this batch's part alone: the printed measured keywords' rents
+    (other slices') taken off."""
+    got = bp.presence(card, board)
+    printed = bp.keyword_columns(card_body(card))
+    return got.value - sum(got.sources.get(column, 0) for column in printed)
+
+
+def _body_rows(name: str) -> list[ac.Ability]:
+    return ac.classify(fm.card_row(test_card(name), LIMITED))
+
+
+@pytest.mark.parametrize(
+    ("card", "limited", "brawl"), HAND, ids=[c[0]["name"] for c in HAND]
+)
+def test_the_hand_figure_on_both_boards(card, limited, brawl):
+    for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
+        assert _the_orders_part(card, board) == pytest.approx(hand, abs=0.02), (
+            board.name
+        )
+
+
+@pytest.mark.parametrize("name", EVASIVE)
+def test_evasion_never_takes_from_a_plain_body(name):
+    card = test_card(name)
+    plain = bp.presence(card, LIMITED)
+    assert plain.sources["evasion"] > 0
+    assert plain.value > plain.sources[bp.KIND_SOURCE]
+    assert plain.status == qp.QUICK
+    assert any(m.startswith("quick pass B5b.1") for m in plain.marks)
+
+
+# invariant: it does not move; the meter's unit is what is new
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [("Juggernaut", 12.619, 9.629)],
+)
+def test_a_zero_answer_covers_the_unit_and_moves_nothing(name, limited, brawl):
+    for board, hand in ((LIMITED, limited), (BRAWL, brawl)):
+        assert _the_orders_part(test_card(name), board) == pytest.approx(hand, abs=0.02)
+        assert bp.presence(test_card(name), board).status != qp.QUICK
+    body = card_body(test_card(name))
+    (evasion,) = body.evasions
+    rows = [a for a in _body_rows(name) if a.unit == evasion.unit]
+    assert [(a.cls, a.families, a.input) for a in rows] == [
+        (ac.A, ac.PRESENCE, "stated")
+    ]
+
+
+# invariant: a plain body prints no evasion, on either tree
+def test_a_plain_bear_does_not_move():
+    for board, hand in ((LIMITED, 8.853), (BRAWL, 7.839)):
+        got = bp.presence(test_card("Grizzly Bears"), board)
+        assert got.value == pytest.approx(hand, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # blocked by more than one: learned, no zero by decree
+        "Rocksteady, Crash Courser",
+        # filters nobody counted: a colour, artifact creatures, a toughness
+        "Lightning Mare",
+        "Species 8472",
+        "Ghost of Ramirez DePietro",
+        # phase drops "the monarch controls": an empty filter, as Gadabout's
+        "Azure Fleet Admiral",
+        "Pompous Gadabout",
+    ],
+)
+def test_an_evasion_nobody_counted_stays_open(name):
+    body = card_body(test_card(name))
+    assert not body.evasions
+    blocking = {
+        i
+        for i, unit in enumerate(trees_for(test_card(name))[0].units)
+        if "CantBeBlocked" in (reads.static_mode_tag(unit.node) or "")
+    }
+    rows = [a for a in _body_rows(name) if a.unit in blocking]
+    assert rows
+    assert all(a.cls != ac.A for a in rows)
+
+
+def test_a_condition_on_a_partial_kind_is_read():
+    """Arctic Foxes: "not by power 2 or greater", only against a snow land."""
+    card = test_card("Arctic Foxes")
+    body = card_body(card)
+    assert [(e.kind, e.conditional) for e in body.evasions] == [("strong", True)]
+    gamma = im.evasion_input()["gamma"]
+    x = float(im.evasion_input()["kinds"]["strong"]["x"])
+    plain = f"neither {bp.band(body.size)}"
+    whole = sum(
+        max(
+            (int(b["turns"].split("-")[0]), float(b["gamma"]))
+            for b in gamma.values()
+            if int(b["turns"].split("-")[0]) <= turn
+        )[1]
+        * x
+        * bp.rent("yours", plain, turn)
+        * weight
+        for turn, weight in bp.weights(card, LIMITED)
+    )
+    got = bp.presence(card, LIMITED)
+    assert got.sources["evasion"] == pytest.approx(LIMITED.conditional * whole)
+
+
+def test_a_flier_with_menace_reads_the_smaller_share_still_blocked():
+    """No card flies, has menace and an evasion: a made-up body."""
+    body = dataclasses.replace(
+        card_body(test_card("Bilbo, Luckwearer")), flying=True, keywords=("menace",)
+    )
+    rows = im.body_presence_input()["blocked"]["rows"]
+    size = bp.band(body.size)
+    least = min(rows[f"flying {size}"]["share"], rows["menace"]["share"])
+    assert rows[f"flying {size}"]["share"] != rows["menace"]["share"]
+    assert bp._still_blocked(body, size) == pytest.approx(
+        least / rows[f"plain {size}"]["share"]
+    )
+
+
+@pytest.mark.parametrize(("least", "kind"), [(2, None), (3, "many")])
+def test_two_or_more_blockers_is_menace_and_no_kind_of_its_own(least, kind):
+    """A made-up static: no card spells menace as a restriction."""
+    minimum = MirrorVariant("min", None, least)
+    kind_of = MirrorVariant("MinBlockers", None, minimum)
+    mode = MirrorVariant(
+        "CantBeBlockedExceptBy", None, MirrorVariant("kind", None, kind_of)
+    )
+    node = SimpleNamespace(mode=mode)
+    assert reads._evasion_mode_kind(node, node) == kind
+
+
+def test_the_meter_reads_skulk():
+    rows = [a for a in _body_rows("Fogwalker") if a.keyword == "Skulk"]
+    assert [(a.cls, a.input) for a in rows] == [(ac.A, qp.QUICK)]
+
+
+def test_the_meter_reads_a_landwalk():
+    rows = [
+        a
+        for a in _body_rows("Bayou Dragonfly")
+        if a.keyword.lower() in ("swampwalk", "landwalk")
+    ]
+    assert rows
+    assert {a.cls for a in rows} == {ac.A}
+
+
+@pytest.mark.parametrize(
+    ("name", "kinds"),
+    [
+        ("Nightwhorl Hermit", ["condition"]),
+        ("Phantom Warrior", ["always"]),
+        ("Lifebane Zombie", ["quality"]),
+        ("Pathrazer of Ulamog", ["many"]),
+        ("Prehistoric Pet", ["strong"]),
+        ("Ant-Man, Elusive Avenger", ["strong"]),
+        ("Locke, Treasure Hunter", ["strong"]),
+        ("Juggernaut", ["named"]),
+        ("Duskwatch Hunter", ["named"]),
+    ],
+)
+def test_the_kind_each_evasion_reads(name, kinds):
+    assert [e.kind for e in card_body(test_card(name)).evasions] == kinds
+
+
+def test_an_evasion_given_to_another_creature_adds_nothing_to_its_giver():
+    body = card_body(test_card("Delney, Streetwise Lookout"))
+    assert body.creature
+    assert not body.evasions
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Bombur, Gentle Dreamer", "Traxos, Scourge of Kroog", "Grimgrin, Corpse-Born"],
+)
+def test_a_body_that_does_not_untap_reads_the_counted_share(name):
+    """It reads the share of its own untapped figure, entering tapped or not."""
+    card = test_card(name)
+    body = card_body(card)
+    assert body.untap_units
+    assert not bp.waits_untapped(body)
+    share = float(im.evasion_input()["untaps_at_a_price"]["share"])
+    got = bp.presence(card, LIMITED)
+    whole = sum(
+        bp.rent("yours", bp.kind_of(body), t) * w for t, w in bp.weights(card, LIMITED)
+    )
+    assert got.sources[bp.KIND_SOURCE] == pytest.approx(share * whole)
+    assert got.status == qp.QUICK
+
+
+def test_an_untap_trigger_of_its_own_is_read_by_the_count():
+    body = card_body(test_card("Lurking Roper"))
+    assert len(body.untap_units) == 2
+    units = {a.unit: a.cls for a in _body_rows("Lurking Roper")}
+    assert all(units[i] == ac.A for i in body.untap_units)
+
+
+def test_the_input_file_is_the_scripts():
+    raw = files("mtg_utils").joinpath("data/evasion.json").read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == (
+        "7b1ff6400b869d05940c935171a4859878bb283fd1d6c62ecd6740bbf58e80ca"
+    )
+    data = im.evasion_input()
+    assert data["meta"]["written_by"] == "impact/evasion/evasion_inputs.py"
+    assert data["kinds"]["always"]["x"] == pytest.approx(0.959392, abs=1e-6)
+    assert data["kinds"]["named"]["x"] == 0
+    assert data["kinds"]["weak"]["x"] == pytest.approx(0.332, abs=5e-4)
+    assert "by_more_than_one" not in data["kinds"]
+    assert data["untaps_at_a_price"]["share"] == pytest.approx(0.720283, abs=1e-6)

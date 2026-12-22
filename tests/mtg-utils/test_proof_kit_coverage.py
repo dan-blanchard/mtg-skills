@@ -284,7 +284,8 @@ def test_evasion_is_no_restriction_on_the_card():
     """ "Can't be blocked" is evasion (the check's pattern 5), whatever its words."""
     subs = _subs("Changeling Outcast")
     assert "N1 restriction on the card itself" in subs  # can't block
-    assert "E a static no family reads" in subs  # can't be blocked (decision 82)
+    assert "E a static no family reads" not in subs  # read by the body (B5b.1)
+    assert subs.count("A") == 2  # the body and "can't be blocked"
 
 
 def test_flash_and_enters_tapped_are_no_longer_no_value():

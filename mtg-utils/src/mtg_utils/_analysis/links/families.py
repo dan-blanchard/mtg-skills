@@ -147,6 +147,7 @@ from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
 from mtg_utils._card_ir.crosswalk.reads import (
     ATTACKS_CONDITIONALLY,
     entry_condition,
+    evasion_keyword_kind,
     iter_static_defs,
     taps_itself_entering,
 )
@@ -2008,8 +2009,12 @@ def _body(card: dict, board: Board) -> dict | None:
         # the abilities whose whole text the body reads (its size, a station tier),
         # and why a body it reads is worth 0
         "units": (
-            [*body.read_units, *body.attack_units]
-            + (list(body.tapped_units) if bp.waits_untapped(body) else [])
+            [*body.read_units, *body.attack_units, *_evasion_units(body)]
+            + (
+                list(body.tapped_units)
+                if bp.waits_untapped(body) or body.untap_units
+                else []
+            )
             if got.status != bp.UNREAD
             else []
         ),
@@ -2019,10 +2024,22 @@ def _body(card: dict, board: Board) -> dict | None:
             list(body.attack_units)
             if body.attacks_with_defender == ATTACKS_CONDITIONALLY
             else []
-        ),
+        )
+        # an evasion that reads 0 is a stated answer: the body's own status stays
+        + _evasion_units(body),
         "answer": bp.NO_BETTER if got.status != bp.UNREAD and not got.value else "",
         **_body_keywords(card, body, got, board),
     }
+
+
+_MENACE = "menace"
+
+
+def _evasion_units(body: bp.CreatureBody) -> list[int]:
+    """The units the body's evasion and untap readings read whole (a printed
+    keyword has none)."""
+    units = [e.unit for e in body.evasions if e.unit >= 0]
+    return sorted({*units, *body.untap_units, *body.each_step_units})
 
 
 def _body_keywords(
@@ -2092,6 +2109,12 @@ def _body_keywords(
             continue
         stated = any(bp.keyword_status("yours", column, t) == _STATED for t in turns)
         inputs[keyword] = _STATED if stated and got.status != QUICK else got.status
+    for keyword in body.keywords:
+        # its own evasion (menace has a rent of its own); a landwalk reads
+        # under its own name and the keyword's
+        kind = evasion_keyword_kind(keyword)
+        if kind is not None and kind != _MENACE:
+            inputs.update({keyword: got.status, kind: got.status})
     if body.crew is not None:
         # crew is what the reading is net of (CR 702.122a)
         inputs["crew"] = got.status

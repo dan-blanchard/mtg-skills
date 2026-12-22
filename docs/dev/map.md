@@ -154,6 +154,9 @@ Shared machinery (each the ONE place):
 - Cast face down (batch B5): `links/face_down.py` (`presence(card, board)`, the registry's body: the better of a morph's two castings,
   `Presence.castings`; `turning`, `turned_up`), row B5.1; the castings as options `choices.CASTINGS`, `turning_cost`, `_cast_options`; a creature that
   enters tapped `body_presence._entered_tapped` (row B5.2); tests `tests/mtg-utils/test_links_face_down.py`.
+- Hard to block, slow to untap (batch B5b): facts `reads.own_evasions`, `own_untap_units`, `untaps_each_step`; readings
+  `body_presence.evasion_share`, `_premium`, `_held_back` (rows B5b.1 to B5b.3); inputs `impact.evasion_input`
+  (`data/evasion.json`); tests `tests/mtg-utils/test_links_evasion.py`.
 - The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :646, `link_save`
   :590, the row rule `save_row` :320 (words `WORDS` :156), the per-seen read `per_seen` :541,
   inputs `data/protection_saves.json` (`save_inputs` :247); a save an ability brings `use_word` :375, `_by_use` :462 (rows B9.1 to B9.3); dispatched from

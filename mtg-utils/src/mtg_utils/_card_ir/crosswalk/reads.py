@@ -17097,6 +17097,160 @@ def evasion_sites(tree: ConceptTree) -> tuple[EvasionSite, ...]:
     return tuple(sites)
 
 
+class OwnEvasion(NamedTuple):
+    """One evasion of the card's own body (CR 509.1b). ``unit`` is the static's
+    index, -1 for a printed keyword. ``kind``: ``always`` ("can't be blocked",
+    shadow, horsemanship), ``condition`` (the same under a condition), ``many``
+    ("except by three or more"), ``quality`` ("except by ...", fear, intimidate),
+    ``strong`` / ``weak`` (not by power N or greater / less: skulk is
+    ``strong``), ``named`` (not by tokens or a subtype), ``landwalk``.
+    ``conditional``: a partial kind its static gives only under a condition."""
+
+    unit: int
+    kind: str
+    conditional: bool = False
+
+
+#: The evasion keywords a body reads as a kind (menace has a rent of its own).
+_KEYWORD_EVASION_KINDS: dict[str, str] = {
+    "skulk": "strong",
+    "intimidate": "quality",
+    "fear": "quality",
+    "landwalk": "landwalk",
+    "shadow": "always",
+    "horsemanship": "always",
+}
+_GREATER_COMPARATORS = frozenset({"GE", "GT"})
+_LESS_COMPARATORS = frozenset({"LE", "LT"})
+#: "Except by two or more creatures" is menace (CR 702.111b).
+_MENACE_BLOCKERS = 2
+_UNTAPS_EACH_STEP_MODE = "UntapsDuringEachOtherPlayersUntapStep"
+
+
+def _own_static_modes(tree: ConceptTree) -> Iterator[tuple[int, object, object]]:
+    """(unit index, static def, the node carrying a mode) for each static on the
+    card itself: the def and each modification that hands it a mode."""
+    for index, unit in enumerate(tree.units):
+        node = unit.node
+        if unit.origin != "static" or tag_of(getattr(node, "affected", None)) != (
+            "SelfRef"
+        ):
+            continue
+        yield index, node, node
+        for mod in list_field(node, "modifications"):
+            if added_static_mode(mod) is not None:
+                yield index, node, mod
+
+
+def _names_one_kind(filt: object) -> bool:
+    """Whether a filter of blockers is tokens or a subtype and nothing more: the
+    filters the ``named`` kind was counted on."""
+    if tag_of(filt) == "Or":
+        arms = list_field(filt, "filters")
+        return bool(arms) and all(_names_one_kind(arm) for arm in arms)
+    words = list_field(filt, "type_filters")
+    properties = list_field(filt, "properties")
+    return (
+        all(
+            w == "Creature" or (isinstance(w, MirrorVariant) and w.key == "Subtype")
+            for w in words
+        )
+        and all(tag_of(p) == "Token" for p in properties)
+        and bool(filter_subtypes(filt) or properties)
+    )
+
+
+def _power_bound_kind(filt: object) -> str | None:
+    """The kind of a "can't be blocked by ..." filter: by power, a relative value
+    ("less than this creature's power", "greater power") as a fixed one; else
+    ``named`` for tokens or a subtype. ``None`` for any other filter (a colour, a
+    toughness, artifact creatures, one phase left empty): nobody counted it."""
+    for node in iter_typed_nodes(filt):
+        if tag_of(node) == "PowerGTSource":
+            return "strong"
+        if tag_of(node) != "PtComparison" or getattr(node, "stat", None) != "Power":
+            continue
+        comparator = getattr(node, "comparator", None)
+        if comparator in _GREATER_COMPARATORS:
+            return "strong"
+        if comparator in _LESS_COMPARATORS:
+            return "weak"
+    return "named" if _names_one_kind(filt) else None
+
+
+def _evasion_mode_kind(sdef: object, node: object) -> str | None:
+    """The kind the mode on ``node`` of the static ``sdef`` gives, else ``None``."""
+    mode = static_mode_tag(node)
+    if mode == "CantBeBlocked":
+        return "condition" if _gating_condition(sdef) else "always"
+    if mode == "CantBeBlockedExceptBy":
+        kind = static_mode_field(node, "kind")
+        if not isinstance(kind, MirrorVariant):
+            return "quality" if tag_of(kind) == "Quality" else None
+        if kind.key == "MinBlockers":
+            # "two or more" is menace, a keyword read by its own rent: no card
+            # spells it this way
+            least = _variant_field(kind.inner, "min")
+            return None if least == _MENACE_BLOCKERS else "many"
+        return "quality" if kind.key == "Quality" else None
+    if mode == "CantBeBlockedBy":
+        return _power_bound_kind(static_mode_field(node, "filter"))
+    return None
+
+
+def own_evasions(tree: ConceptTree) -> tuple[OwnEvasion, ...]:
+    """The evasions of the card's own body: its printed evasion keywords and
+    each static on itself that restricts its blockers (CR 509.1b). Nothing it
+    gives another object. "Unless all creatures block it" is not read."""
+    out = [
+        OwnEvasion(-1, _KEYWORD_EVASION_KINDS[kind])
+        for name in tree.card_keywords
+        if (kind := evasion_keyword_kind(name)) in _KEYWORD_EVASION_KINDS
+    ]
+    for index, sdef, node in _own_static_modes(tree):
+        found = _evasion_mode_kind(sdef, node)
+        if found is not None:
+            gated = found != "condition" and _gating_condition(sdef)
+            out.append(OwnEvasion(index, found, conditional=gated))
+    return tuple(out)
+
+
+def _only_untaps_itself(unit: AbilityUnit) -> bool:
+    """Whether a trigger's whole effect is "untap this creature"."""
+    if unit.origin != "trigger" or len(unit.effects) != 1:
+        return False
+    effect = unit.effects[0].node
+    return (
+        tag_of(effect) == "SetTapState"
+        and settap_state(effect) == "Untap"
+        and tag_of(getattr(effect, "target", None)) == "SelfRef"
+    )
+
+
+def own_untap_units(tree: ConceptTree) -> tuple[int, ...]:
+    """The units of a card that doesn't untap during its untap step (CR 502.3):
+    the static on itself and, with one, the triggers whose whole effect is to
+    untap it."""
+    statics = [
+        index
+        for index, _sdef, node in _own_static_modes(tree)
+        if static_mode_tag(node) == "CantUntap"
+    ]
+    if not statics:
+        return ()
+    own = [i for i, unit in enumerate(tree.units) if _only_untaps_itself(unit)]
+    return tuple(sorted({*statics, *own}))
+
+
+def untaps_each_step(tree: ConceptTree) -> tuple[int, ...]:
+    """The statics of a card that untaps during each other player's untap step."""
+    return tuple(
+        index
+        for index, _sdef, node in _own_static_modes(tree)
+        if static_mode_tag(node) == _UNTAPS_EACH_STEP_MODE
+    )
+
+
 def makes_lands_type(tree: ConceptTree, land_type: str) -> bool:
     """Whether the card makes lands into ``land_type`` (CR 305.7: an effect that
     sets a land's subtype, or adds one "in addition to its other types"): a

@@ -1,0 +1,434 @@
+{
+ "meta": {
+  "what": "the body design's stated evasion line (drafts/design-body-slices.md 4.3) and what a creature that does not untap still does",
+  "unit": "points of win chance a turn out, per point of the plain body's rent",
+  "status": "quick pass: gamma stated from flying (less reach's part) and menace; x counted (26 sets, both sides)",
+  "plain body": "the comparison of every x: no flying, reach, menace, first or double strike, deathtouch, trample, and no text on blocking, attacking or untapping; tokens count. Another definition moves `three or more`, `quality` and `condition` by 3 to 10 points",
+  "boards": "measured on limited's plays; carried on Brawl and Commander",
+  "sources": [
+   {
+    "path": "mtg-utils/src/mtg_utils/data/body_presence.json",
+    "sha256": "b4afb0f5d1325a6c14545cfe0766347793692d509b6f79c1228eb2e5a005b8ea"
+   },
+   {
+    "path": "impact/design-body-slices/curve_points.txt",
+    "sha256": "efd3412ef228fc673734a1b1b9cc09b5d25a331f7876f47180d1a56d0c3fade4"
+   },
+   {
+    "path": "impact/design-body-slices/L_with_none_headline.txt",
+    "sha256": "0b0342e1aa4fbcdf20cf3888811f61a40c9aae937fd34146b752e53df1eea729"
+   },
+   {
+    "path": "17lands-facts/card_printed.parquet",
+    "sha256": "4badfb9da330a864ffdfd6e96cbc9e2c24ccaf35d69976c63431b2066f0cc187"
+   },
+   {
+    "path": "impact/body-followup/abtext.parquet",
+    "sha256": "a9cc2ee0ca909ae538665b8a50f98f499d1d64785c42b046018dfbaf68843131"
+   },
+   {
+    "path": "impact/body-followup/idlevel.AFR.parquet",
+    "sha256": "ab881737616f90f124b8ddc9a41ebb51c8431995df1dc5852730f5efcdc22af3"
+   },
+   {
+    "path": "impact/body-followup/idlevel.BLB.parquet",
+    "sha256": "57cebc6b149c1c66c0242be0c25afe4f27509920f6da67f1c7e614a84dc11f60"
+   },
+   {
+    "path": "impact/body-followup/idlevel.DFT.parquet",
+    "sha256": "a2bf05e0b88f490cbc1b5333a473ddbce8a781a54b8bd8f8e173b17ff93fccda"
+   },
+   {
+    "path": "impact/body-followup/idlevel.DMU.parquet",
+    "sha256": "982c7732f7e6c7811e81f87be521472847f5378f377043f10a894dc611eea40d"
+   },
+   {
+    "path": "impact/body-followup/idlevel.DSK.parquet",
+    "sha256": "3cf3310a164ee02953c4072ccfead3ed581555adb5dcc6b3193239fd95c78f13"
+   },
+   {
+    "path": "impact/body-followup/idlevel.EOE.parquet",
+    "sha256": "301ad43c2b7906b786100636c1152f7b691f5c1a651feee191b2e8de0bc9db47"
+   },
+   {
+    "path": "impact/body-followup/idlevel.FDN.parquet",
+    "sha256": "0c982874d10083e0bd013a42f44db7b2149e636a8750d00e95e2e2b89e1a6511"
+   },
+   {
+    "path": "impact/body-followup/idlevel.FIN.parquet",
+    "sha256": "e8657ddcc0aeb38ff1cdbc7c83e65d0d850f2a87e73e003e8357ed53acd1ad24"
+   },
+   {
+    "path": "impact/body-followup/idlevel.HOB.parquet",
+    "sha256": "bbe5c246864625bffd4952488b73099bd9bfe6b075e3e5a3ebcddf1698e4d668"
+   },
+   {
+    "path": "impact/body-followup/idlevel.KTK.parquet",
+    "sha256": "2eff4853e212745e61a6497290aba853e45752d5e90002c5bfb8d89891435e3a"
+   },
+   {
+    "path": "impact/body-followup/idlevel.LCI.parquet",
+    "sha256": "17c7629044b8e5489ba997808682167bc855dd0517493368de5b64af83d05978"
+   },
+   {
+    "path": "impact/body-followup/idlevel.LTR.parquet",
+    "sha256": "ce86e1a5da54d172eb958b6ee8901a77a382e333a6759b91942a416407d9788b"
+   },
+   {
+    "path": "impact/body-followup/idlevel.MH3.parquet",
+    "sha256": "9cb201b5cf098059d6943c828b8da8c2947505f452196d1e03e3ecd9ff65ea18"
+   },
+   {
+    "path": "impact/body-followup/idlevel.MKM.parquet",
+    "sha256": "1a206eb73b52ce499ba51ef7bc8a4424c9f33d88fbecbbb235916bd3ec0ab08c"
+   },
+   {
+    "path": "impact/body-followup/idlevel.MOM.parquet",
+    "sha256": "6d1d45435e2edbbcda2324491000be5901440a6eb3ff616f7c81610315f6bf3f"
+   },
+   {
+    "path": "impact/body-followup/idlevel.MSH.parquet",
+    "sha256": "712b18c2bfda5d16f5578ad61c4f36672f60cfd519c5e28f439f0701676a363a"
+   },
+   {
+    "path": "impact/body-followup/idlevel.OTJ.parquet",
+    "sha256": "3471d057cf090f45f5b13bda710c4820e97dd7a94d05844abdd024420ed248e5"
+   },
+   {
+    "path": "impact/body-followup/idlevel.PIO.parquet",
+    "sha256": "6d3dab9f4c9a1d2aefe8bf9566a9fbd77ec526a6a61e12dd99398571b56aad91"
+   },
+   {
+    "path": "impact/body-followup/idlevel.SIR.parquet",
+    "sha256": "889a45c167ac27a7ee810cd02fea619b2afc949da3baf06a1d380c5d2b4b3fc4"
+   },
+   {
+    "path": "impact/body-followup/idlevel.SNC.parquet",
+    "sha256": "fd9e266c42b3ead569c07fed1c6393fa466e7667ff2362089c5f3770c474a415"
+   },
+   {
+    "path": "impact/body-followup/idlevel.SOS.parquet",
+    "sha256": "8a04870ef9f8c57d41a0c86d398316fc3099f4865238eeb2f93b794fad186f37"
+   },
+   {
+    "path": "impact/body-followup/idlevel.STX.parquet",
+    "sha256": "f0bd95958a07c6400dea524f7cdf7c572371803159f79afbbfb17f4f5602e103"
+   },
+   {
+    "path": "impact/body-followup/idlevel.TDM.parquet",
+    "sha256": "13968175aac94a81d61553b1975d05f3600f64f935a6c93edf01d018325a6c9d"
+   },
+   {
+    "path": "impact/body-followup/idlevel.TLA.parquet",
+    "sha256": "1b82d568e637129db25d6e985267b732ccebffd6fad910602185b36053ccc734"
+   },
+   {
+    "path": "impact/body-followup/idlevel.TMT.parquet",
+    "sha256": "0f3dccf3fb2a680a74cc7f0eea0de4d0c3a9af6ec73d3e66ea36aac792a75cb7"
+   },
+   {
+    "path": "impact/body-followup/idlevel.WOE.parquet",
+    "sha256": "474854709a3205f0d6187a2f1431a5841b8c9a695d53c668e32abe6038ae56a3"
+   }
+  ],
+  "written_by": "impact/evasion/evasion_inputs.py"
+ },
+ "gamma": {
+  "1-3": {
+   "turns": "1-3",
+   "from": [
+    4,
+    5,
+    6
+   ],
+   "gamma": 0.28590902509037447,
+   "points": [
+    {
+     "kind": "flying small",
+     "x": 0.7257091050782265,
+     "premium": 0.21449492721658858
+    },
+    {
+     "kind": "flying medium",
+     "x": 0.6831347840199118,
+     "premium": 0.20782335637619953
+    },
+    {
+     "kind": "flying large",
+     "x": 0.6762134180961191,
+     "premium": 0.19549343747032277
+    },
+    {
+     "kind": "menace",
+     "x": 0.5219616140220139,
+     "premium": 0.1203226156630572
+    }
+   ]
+  },
+  "4-6": {
+   "turns": "4-6",
+   "from": [
+    4,
+    5,
+    6
+   ],
+   "gamma": 0.28590902509037447,
+   "points": [
+    {
+     "kind": "flying small",
+     "x": 0.7257091050782265,
+     "premium": 0.21449492721658858
+    },
+    {
+     "kind": "flying medium",
+     "x": 0.6831347840199118,
+     "premium": 0.20782335637619953
+    },
+    {
+     "kind": "flying large",
+     "x": 0.6762134180961191,
+     "premium": 0.19549343747032277
+    },
+    {
+     "kind": "menace",
+     "x": 0.5219616140220139,
+     "premium": 0.1203226156630572
+    }
+   ]
+  },
+  "7-9": {
+   "turns": "7-9",
+   "from": [
+    7,
+    8,
+    9
+   ],
+   "gamma": 0.27417477560517217,
+   "points": [
+    {
+     "kind": "flying small",
+     "x": 0.7257091050782265,
+     "premium": 0.17309002716496202
+    },
+    {
+     "kind": "flying medium",
+     "x": 0.6831347840199118,
+     "premium": 0.2250772040391158
+    },
+    {
+     "kind": "flying large",
+     "x": 0.6762134180961191,
+     "premium": 0.13401371634067383
+    },
+    {
+     "kind": "menace",
+     "x": 0.5219616140220139,
+     "premium": 0.19622109953976327
+    }
+   ]
+  },
+  "10-12": {
+   "turns": "10-12",
+   "from": [
+    10,
+    11,
+    12
+   ],
+   "gamma": 0.33286881852276645,
+   "points": [
+    {
+     "kind": "flying small",
+     "x": 0.7257091050782265,
+     "premium": 0.18570551684044512
+    },
+    {
+     "kind": "flying medium",
+     "x": 0.6831347840199118,
+     "premium": 0.2766135354339623
+    },
+    {
+     "kind": "flying large",
+     "x": 0.6762134180961191,
+     "premium": 0.19318845344550484
+    },
+    {
+     "kind": "menace",
+     "x": 0.5219616140220139,
+     "premium": 0.22832254693906046
+    }
+   ]
+  }
+ },
+ "check": {
+  "turn 6": 0.2641185659815106,
+  "turn 10": 0.29013504645060456,
+  "on the play": {
+   "turn 6": 0.220810728151716,
+   "turn 10": 0.3235265636721123
+  },
+  "hand": {
+   "turn 6": 0.221,
+   "turn 10": 0.324
+  }
+ },
+ "kinds": {
+  "always": {
+   "what": "can't be blocked",
+   "cards": [
+    "Bilbo, Luckwearer",
+    "Shoreline Looter",
+    "Veteran Ice Climber",
+    "Silent Hallcreeper",
+    "Mystic of the Hidden Way",
+    "The Mindskinner",
+    "Ghost, Spectral Saboteur",
+    "Flitterstep Eidolon"
+   ],
+   "attacks": 540243,
+   "blocked": 5027,
+   "plain_blocked": 123793.7,
+   "share": 0.009305071976869668,
+   "plain_share": 0.22914445746846707,
+   "counted": 0.9593921141289217,
+   "x": 0.9593921141289217
+  },
+  "condition": {
+   "what": "can't be blocked, under a condition the card states",
+   "cards": [
+    "Haunting Figment",
+    "Stature, Size Shifter",
+    "Fugitive Droid",
+    "Illvoi Infiltrator",
+    "June, Bounty Hunter",
+    "Nimble Brigand",
+    "Furtive Courier",
+    "Cephalid Inkmage",
+    "Nightwhorl Hermit"
+   ],
+   "attacks": 718000,
+   "blocked": 67809,
+   "plain_blocked": 177073.9,
+   "share": 0.09444150417827298,
+   "plain_share": 0.24662103365159152,
+   "counted": 0.6170581933749691,
+   "x": 0.6170581933749691
+  },
+  "strong": {
+   "what": "not by creatures of a power or greater (skulk among them, CR 702.118b)",
+   "cards": [
+    "April O'Neil, Kunoichi Trainee",
+    "Exit Specialist",
+    "Azure Beastbinder",
+    "Prehistoric Pet",
+    "Fogwalker",
+    "Wharf Infiltrator",
+    "Forgotten Creation"
+   ],
+   "attacks": 307179,
+   "blocked": 59113,
+   "plain_blocked": 81326.4,
+   "share": 0.19243828516923359,
+   "plain_share": 0.26475252132665883,
+   "counted": 0.2731389895554649,
+   "x": 0.2731389895554649
+  },
+  "weak": {
+   "what": "not by creatures of a power or less",
+   "cards": [
+    "Rust-Shield Rampager",
+    "Chomping Kavu",
+    "Gate Colossus",
+    "Stormkeld Vanguard",
+    "Old Fat Spider",
+    "Foggy Swamp Vinebender",
+    "Linebreaker Baloth",
+    "War-Name Aspirant",
+    "Formation Breaker",
+    "Shrill Howler",
+    "Elusive Otter"
+   ],
+   "attacks": 458755,
+   "blocked": 107851,
+   "plain_blocked": 161514.3,
+   "share": 0.23509498534075923,
+   "plain_share": 0.3520708286611324,
+   "counted": 0.33225088191831487,
+   "x": 0.33225088191831487
+  },
+  "named": {
+   "what": "not by one kind of creature (tokens, a subtype, no name)",
+   "cards": [
+    "Duskwatch Hunter",
+    "Cynical Loner",
+    "Pompous Gadabout",
+    "Juggernaut"
+   ],
+   "attacks": 146856,
+   "blocked": 59097,
+   "plain_blocked": 51042.8,
+   "share": 0.4024146102304298,
+   "plain_share": 0.34757046008086656,
+   "counted": -0.1577928979833414,
+   "x": 0.0
+  },
+  "many": {
+   "what": "except by three or more",
+   "cards": [
+    "Troll of Khazad-dûm",
+    "Rampaging Ceratops",
+    "Relentless X-ATM092"
+   ],
+   "attacks": 110684,
+   "blocked": 22569,
+   "plain_blocked": 54383.0,
+   "share": 0.2039048100899859,
+   "plain_share": 0.4913358643292805,
+   "counted": 0.5849991321754314,
+   "x": 0.5849991321754314
+  },
+  "quality": {
+   "what": "except by one kind of creature (intimidate and fear among them, CR 702.13b, 702.36b)",
+   "cards": [
+    "Lifebane Zombie",
+    "Immerwolf",
+    "The Balrog, Durin's Bane"
+   ],
+   "attacks": 33389,
+   "blocked": 6785,
+   "plain_blocked": 13278.9,
+   "share": 0.20321063823414898,
+   "plain_share": 0.39770210426471675,
+   "counted": 0.4890380612648486,
+   "x": 0.4890380612648486
+  },
+  "landwalk": {
+   "what": "while the defending player controls the land type (CR 702.14c)",
+   "x": 0.3837568456515687,
+   "stated": "two colours of the five in a limited deck (0.4) of `always`"
+  }
+ },
+ "untaps_at_a_price": {
+  "what": "attacks and blocks a creature-turn of the creatures that don't untap in their untap step, over a plain body's of their size; half each (stated)",
+  "cards": [
+   "Lurking Roper",
+   "Bombur, Gentle Dreamer",
+   "Slumbering Cerberus",
+   "Traxos, Scourge of Kroog",
+   "Grimgrin, Corpse-Born",
+   "Galvanic Juggernaut"
+  ],
+  "creature_turns": 100299.0,
+  "attacks": 0.8898346451207311,
+  "blocks": 0.5507320205218679,
+  "share": 0.7202833328212994
+ },
+ "blocks_only_fliers": {
+  "what": "blocks a creature-turn over a plain flier's of its size: the share of its blocks it keeps",
+  "cards": [
+   "Tattered Haunter",
+   "Etherium Pteramander",
+   "Brazen Borrower"
+  ],
+  "blocks": 0.20924702205319023
+ }
+}

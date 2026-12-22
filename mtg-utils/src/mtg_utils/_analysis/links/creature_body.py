@@ -55,6 +55,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     ENTERS_EVENTS,
     MISSING,
     UPKEEP_COST_KEYWORDS,
+    OwnEvasion,
     OwnHandicap,
     condition_reads,
     entering_puts,
@@ -65,10 +66,13 @@ from mtg_utils._card_ir.crosswalk.reads import (
     list_field,
     lone_attack_grants,
     normalised_keyword_name,
+    own_evasions,
     own_static_handicaps,
+    own_untap_units,
     present,
     tag_of,
     taps_itself_entering,
+    untaps_each_step,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -200,6 +204,14 @@ class CreatureBody:
     #: The front face's units that say only that it may attack though it has defender
     #: (``reads.lone_attack_grants``): defender's rent reads them already.
     attack_units: tuple[int, ...] = ()
+    #: The evasions of its own body (``reads.own_evasions``).
+    evasions: tuple[OwnEvasion, ...] = ()
+    #: The front face's units of a card that doesn't untap during its untap step
+    #: (``reads.own_untap_units``).
+    untap_units: tuple[int, ...] = ()
+    #: The units of one that untaps during each other player's untap step
+    #: (``reads.untaps_each_step``).
+    each_step_units: tuple[int, ...] = ()
 
     @property
     def size(self) -> int | None:
@@ -293,6 +305,9 @@ def card_body(card: dict) -> CreatureBody:
         read_units=(*size.units, *tier_units),
         tapped_units=_tapped_units(tree),
         attack_units=lone_attack_grants(tree),
+        evasions=own_evasions(tree),
+        untap_units=own_untap_units(tree),
+        each_step_units=untaps_each_step(tree),
     )
     if body.size is None:
         return replace(body, unread=STAR_SIZE)

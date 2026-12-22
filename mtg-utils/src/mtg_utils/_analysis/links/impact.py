@@ -376,6 +376,20 @@ def body_presence_input() -> Mapping[str, Any]:
 
 
 @functools.cache
+def evasion_input() -> Mapping[str, Any]:
+    """The evasion and slow-untap inputs (``data/evasion.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/evasion/evasion_inputs.py``, its
+    sources named with their sha256): the premium's ``gamma`` by band of own
+    turn, each kind of evasion's ``x``, and the share of a plain body a
+    creature that doesn't untap still is (``untaps_at_a_price``)."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/evasion.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@functools.cache
 def graveyard_supply_input() -> Mapping[str, Any]:
     """The measured graveyard supply (``data/graveyard_supply.json``, written by
     ``~/mtg/tuner-work/cause-graph/impact/graveyard-supply/arrivals_inputs.py``
