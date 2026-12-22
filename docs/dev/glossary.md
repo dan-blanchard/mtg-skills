@@ -22,9 +22,15 @@ One line a term. What a tool does is in [`../slice-kit.md`](../slice-kit.md).
 - **QUICK PASS**: a reading the coordinator chose for a kind with no measurement (the owner's
   decisions 74, 75 and 88); its own status "quick pass", worse than stated, counted apart on the
   coverage meter's own line.
-- **NO-VALUE LIST**: the owner's list of ability kinds the finish line excuses (class N,
-  `ability_classes.NO_VALUE`, N1 to N16); its sentence is CLAUDE.md's "Coverage is the finish
-  line's meter".
+- **RULE-CHANGING LINE**: a line that overrides a rule of the game for as long as its card is in play (cast sorceries at
+  instant speed, an extra trigger, "can't gain life").
+- **COUNTED ELSEWHERE**: said of a line whose worth another line of the card, or fit, already carries; it names which. _Avoid_:
+  no value, worthless.
+- **LEARNED WORTH**: a worth the refit takes from real games for a whole kind of line, where no number measures it.
+- **READ** and **PRICED**: the coverage meter's two numbers: a line is READ when we know what it does and how often or how long;
+  PRICED when it also has a worth, measured or learned.
+- **NO-VALUE LIST**: the old name (until 2026-12-22) for the lines that are now counted elsewhere or wait for a learned worth;
+  the code's class N still carries it. No line is worth nothing by decree (ADR-0073's amendment of that name).
 - **SCORED SLICE**: a slice that changes what the tuner reads, so a scoring run is needed.
 - **DECLARATION**: the slice's small `slice.toml` outside the repo: its name, base, the
   families it moves, whether it is scored, its amendment and its token budgets.

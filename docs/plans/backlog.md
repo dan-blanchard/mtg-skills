@@ -7619,3 +7619,12 @@ from Open)**
 - A removal or body link carries no MODE: a "choose one" card's modes are all added by anything that sums a card's figures (the value tests' rule T3 could not be built), and no key joins a link to its figure's part. `slice-kit values --all` writes about 33 thousand of 293 thousand rows two or three times.
 - A saved mana that had a use (decision 114; ADR-0070's amendment "a saved mana that had a use"; 2026-12-20), what it left: (a) the share is BORROWED from made extra mana (`data/mana_use_share.json`), stated: a measurement of how often a saving is spent, if it ever changes picks; (b) the share is read at the turn's MEAN saving (the whole-row walk is convex on turns 4 to 20: likely LOW where savings vary; on turns 2 and 3 the third row sits below the second, so a three-mana saving reads less than a two-mana one there: a fault the mana tokens share, older than the slice); (c) the value tests' table row for a saved mana (row 7) still prices the gross `yours` / `own_arrival` at a mana that had a use's worth: it must read `yours_used` / `own_arrival_used`; (d) the opponents' saving (THEIRS), the taxes and the ability reducers keep their gross or stay unsized; a transformed face's and a modal spell's savings are not read (their own slices).
 - Bodies with no number (ADR-0070's amendment of that name): phase writes "a +1/+1 counter on it for each different mana cost among nonland cards in your graveyard" (Embodiment of Agonies) as a fixed 1, so the card reads a 1/1 flier where it should keep "toughness 0" (a graveyard count is not read). One card's misparse: a bridge-ledger row or a `misparsed_shapes` row with its canary.
+
+- **No line is worth nothing by decree: the code (ADR-0073's amendment of 2026-12-22, decisions 159 to 170).** Three
+  slices, all before the refit: (a) `ability_classes`' class N split into COUNTED ELSEWHERE (each kind names its
+  carrier; a test that the carrier is read) and LEARNED (rule-changing lines in turns in force, drawbacks,
+  firebending's combat mana, the small rule changes, flash on a noncreature, every kind read only as events), and
+  `proof-kit coverage` prints READ and PRICED apart; (b) the pooled groups with their cards, one page for the owner
+  BEFORE they are locked and before any result is read; (c) kicker, bargain, casualty, teamwork and every optional
+  extra cost as its own way to cast the card, the better one each turn (decision 125's rule). The refit's plan takes
+  the new columns, held at 0 or more for a benefit and 0 or less for a drawback.

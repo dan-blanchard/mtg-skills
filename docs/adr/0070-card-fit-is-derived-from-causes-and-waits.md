@@ -344,6 +344,10 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-21: [a choice counts as its best option](0070/2026-12-21-a-choice-counts-as-its-best-option.md)
 - 2026-12-21: [one of the exiled cards](0070/2026-12-21-one-of-the-exiled-cards.md)
 - 2026-12-22: [a loss you choose is not a loss](0070/2026-12-21-a-loss-you-choose-is-not-a-loss.md)
+- 2026-12-22: [bodies with no number](0070/2026-12-21-bodies-with-no-number.md)
+- 2026-12-22: [the card's own cast made cheaper](0070/2026-12-21-its-own-cast-made-cheaper.md)
+- 2026-12-22: [bodies made, and bodies locked](0070/2026-12-21-bodies-made-and-bodies-locked.md)
+- 2026-12-22: [what a card brings](0070/2026-12-22-what-a-card-brings.md)
 
 ## Consequences
 
