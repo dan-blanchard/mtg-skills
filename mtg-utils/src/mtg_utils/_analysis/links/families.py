@@ -2132,7 +2132,12 @@ def _ambush_read(
     if not got.face:
         return ()
     parts = (
-        ("theirs, killed by an ambush", got.kills, CREATURES_REMOVED, got.word),
+        (
+            "theirs, killed by an ambush",
+            got.kills,
+            CREATURES_REMOVED,
+            got.word or am.COUNTED_KILL,
+        ),
         ("yours, kept by an ambush", got.kept, CREATURES_KEPT, am.KEPT_IN_ERROR),
         ("yours, life kept by an ambush", got.life, LIFE_POINTS, am.OWN_LIFE_LINK),
     )

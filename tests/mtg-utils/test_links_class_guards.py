@@ -143,7 +143,7 @@ def test_every_class_built_from_the_shared_facts_holds_every_key(monkeypatch):
 #: boosts' by-rule rows Q2.1 to Q2.8, the cost cut's Q5.6. May only shrink. A1.1
 #: (prowess's rule row), Q5.3 (the cost cut's fixed row) and Q6.1 (the counted
 #: boosts' row) are also read by id, found when this guard first ran; the review's
-#: table did not list them.
+#: table did not list them. B10.1 (a counted-kill ambush's life kept) is read by id.
 _READ_WITHOUT_A_LINK = frozenset(
     {
         *(f"Q4.{i}" for i in range(1, 9)),
@@ -171,6 +171,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         *("B1.1", "B1.2", "B1.3", "B1.4", "B1.5"),
         # the made bodies' and the locks' rows of batch B3, read by id as A5's are
         *(f"B3.{i}" for i in range(1, 7)),
+        "B10.1",
     }
 )
 
@@ -190,6 +191,7 @@ def _example_names() -> list[str]:
 # invariant: every link a quick-pass row reads carries its condition; the walked
 # list grows with each batch's rows
 # invariant: a guard over every object the quick pass reads
+# invariant: every object a quick-pass row reads carries its condition's facts
 def test_every_object_the_quick_pass_reads_carries_its_condition(monkeypatch):
     links: list[tuple[str, object]] = []
     no_link_rows: set[str] = set()

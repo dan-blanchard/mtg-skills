@@ -223,13 +223,14 @@ def test_an_enters_trigger_another_number_counts_stays_beside():
     assert {"card draw", "flash ambush"} <= {f.family for f in clique.families}
 
 
+# invariant: the MAIN rows' exclusions hold for a counted-kill body too
 @pytest.mark.parametrize(
     ("name", "word"),
     [
-        ("Brazen Borrower // Petty Theft", am.COUNTED_KILL),
-        ("Orcish Bowmasters", am.COUNTED_KILL),
         ("Tishana's Tidebinder", am.COUNTER_LINK),
         ("Transcendent Dragon", am.COUNTER_LINK),
+        ("Orcish Bowmasters", am.COUNTED_KILL),
+        ("Horned Loch-Whale // Lagoon Breach", am.COUNTED_KILL),
         ("Mithril Coat", am.NONCREATURE),
         ("The Wandering Emperor", am.NONCREATURE),
         ("Dog Umbra", am.NONCREATURE),
@@ -286,12 +287,14 @@ def test_a_flash_row_the_number_leaves_out_says_why(name, word):
     assert row.reasons == (f"{ac.AMBUSH}: {word}",)
 
 
-def test_a_flash_row_whose_kill_another_number_counts_stays_z_with_its_word():
-    """M-F's row K keeps a life-kept part no number reads: not a zero answer (G281.1)."""
-    for name in ("Brazen Borrower // Petty Theft", "Orcish Bowmasters"):
-        (row,) = _flash_rows(name)
-        assert row.cls == ac.Z
-        assert row.reasons == (f"{ac.AMBUSH}: {am.COUNTED_KILL}",)
+def test_a_flash_row_whose_kill_another_number_counts_is_a_quick_reading():
+    """Row K's life kept is a number (quick pass); the kill stays another number's.
+    A card with a life link of its own (Orcish Bowmasters' damage) reads none."""
+    (row,) = _flash_rows("Brazen Borrower // Petty Theft")
+    assert (row.cls, row.families, row.input) == (ac.A, ac.AMBUSH, "quick pass")
+    (row,) = _flash_rows("Orcish Bowmasters")
+    assert row.cls == ac.Z
+    assert row.reasons == (f"{ac.AMBUSH}: {am.COUNTED_KILL}",)
 
 
 def test_the_census_rules_keep_their_own_reading_of_flash():
@@ -312,7 +315,8 @@ def test_the_readout_prints_the_family_with_its_words_once():
         testkit.test_card("Brazen Borrower // Petty Theft"), LIMITED
     )
     (fam,) = [f for f in borrower.families if f.family == "flash ambush"]
-    assert (fam.figures, fam.left) == ((), (am.COUNTED_KILL,))
+    assert [f.unit for f in fam.figures] == [fm.LIFE_POINTS]
+    assert fam.left == (am.COUNTED_KILL, am.KEPT_IN_ERROR)
 
 
 # ── the house rules ────────────────────────────────────────────────────────────────

@@ -161,8 +161,7 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   a static adding a TYPE to itself (Awakened Skyclave, Phoenix Fleet Airship); time counters with
   no keyword as fuel (As Foretold); a choice inside a replacement with more (read ahead's
   `Choose`+`PutCounter`); a test card for `RULED_COUNTERS` with a reader. (5) From the
-  review's round (G281): the flash ambush's life kept per attack arrival is unread (the quick
-  pass's queue); a repeating counter trigger needs a rate (65 cards hold the `REPEATS_UNREAD` word; four of them, Zack Fair, Dockworker Drone, Clamor Shaman and Scholar of New Horizons, are one-shots that enter with a counter and must get their zero answer back; narrow the zero answer's search allowance to the found card; Gwenna's test passes without the every-effect-linked rule: pin a card that needs it);
+  review's round (G281): a repeating counter trigger needs a rate (65 cards hold the `REPEATS_UNREAD` word; four of them, Zack Fair, Dockworker Drone, Clamor Shaman and Scholar of New Horizons, are one-shots that enter with a counter and must get their zero answer back; narrow the zero answer's search allowance to the found card; Gwenna's test passes without the every-effect-linked rule: pin a card that needs it);
   specialized faces' abilities have no rows (`Specialize` is open again); `_sorted_out` should
   require that the other family is the one that counts the text (a draw link beside the body
   family's unread body drops it).
@@ -197,6 +196,13 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   Fall from Favor, Tangle Kelp, Venarian Gold) is unsized (`CONDITIONAL_LOCK`) until an input says
   how often such a condition holds; the lock branch of `tap_impact.zero_word` never reads which side
   the bearer is on (Cocoon, an Aura for your own creature, reads 0 only by the condition's word).
+- **The play permission phase drops beside the look at your top card** (2026-12-22, batch B10).
+  Phase types "you may look at the top card of your library any time, and you may play ... from
+  the top of your library" as the look alone (Radha, Heart of Keld; Case of the Lost Witness; Case
+  of the Locked Hothouse), and Lens of Clarity's "and at face-down creatures you don't control"
+  likewise. Their unit carries a parked clause (`unit_text.parked_clauses`, `LOOK_DROPPED`) and
+  stays uncovered. The fix is a `misparsed_shapes` row writing `TopOfLibraryCastPermission`
+  (it changes what the lanes see, so it is scored).
 - **The flash line where a number already moves with it (G229.1)** (2026-12-18, the flash ambush).
   Noncreature removal at instant speed and the counter as a flash creature enters (limited): at most
   about 37 cards; a slice of its own (a census with `_at_instant_speed`'s flash arm and

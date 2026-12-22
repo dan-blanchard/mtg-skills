@@ -214,6 +214,7 @@ Shared machinery (each the ONE place):
   (`terms.paid_on_resolution`: an "if you do" or "when you do" waits on it, so it stays a loss); tests
   `tests/mtg-utils/test_links_chosen_loss.py`.
 - Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N17, keyed by
+- Coverage classes `links/ability_classes.py`: the no-value list `NO_VALUE` (N1 to N18, keyed by
   structure in `_no_value` / `_no_value_kind`, by a family's word in `NO_VALUE_LINKS`, by a
   keyword's name in `KEYWORD_NO_VALUE`), the zero answers and double listings (`ZERO_ANSWERS`,
   `LISTED_ELSEWHERE`, `_sorted_out`), the counter keywords' own rule (`_keyword_rule`), the

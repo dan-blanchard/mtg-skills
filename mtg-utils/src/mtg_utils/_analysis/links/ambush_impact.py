@@ -21,7 +21,8 @@ WHICH CARDS (M-F's row MAIN, read from the card's own tree): the keyword Flash p
 on the card's front face, a creature face (``creature_body.card_body``); no removal
 figure of its own on limited on the opponents' side (the run's ``removal_links = 0``,
 read through the registry's leave family: a body whose kill another number counts is
-M-F's row K, INFO); no countering link (M-F's row C, no figure: its kills hold the
+M-F's row K, which reads its life kept alone:
+below); no countering link (M-F's row C, no figure: its kills hold the
 stop); a printed power and toughness (the run's ids held no star or X body). Its band
 is the printed power plus toughness, by the body presence file's own edges
 (``body_presence.band``: the run's small, medium, large).
@@ -38,6 +39,10 @@ mix CARRIED from limited, times the board's own casts of a seen copy over limite
 (``impact.cast_by`` over ``Board.arrival``, the card's class and mana value). Every part
 is STATED (decision 25: the single figure is carried to about a quarter of the
 arrivals). This module holds no number but 0 and 1.
+
+A COUNTED KILL (row ``B10.1`` of ``data/quick_pass.json``): a body whose kill another
+number counts reads row K's life kept alone, QUICK PASS and not STATED; its kills and
+its creatures kept stay 0.
 """
 
 from __future__ import annotations
@@ -46,6 +51,7 @@ import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.body_presence import band, usual
 from mtg_utils._analysis.links.creature_body import _front_tree, card_body
 from mtg_utils._analysis.links.impact import (
@@ -120,6 +126,9 @@ _THEIRS = "theirs"
 _LEAVE = "leave"
 _LIFE_FAMILY = "life"
 _COUNTERING = "countering"
+_INFO_ROWS = "info"
+_KILL_ROW = "K|ALL"
+_KILL_QUICK = "B10.1"
 
 
 @functools.cache
@@ -224,6 +233,56 @@ def _per_seen(row: str, event: str, share: str) -> tuple[float, bool]:
     return total, pooled
 
 
+def _on_board(card: dict, board: Board) -> tuple[float, tuple[tuple[str, str], ...]]:
+    """What limited's events are times on ``board`` (1 on limited; elsewhere the
+    board's casts of a seen copy over limited's) and the inputs that stand there."""
+    if ambush_inputs()["meta"]["boards"].get(board.name) == MEASURED:
+        return 1, (
+            (PER_ARRIVAL, MEASURED),
+            (ARRIVAL_SHARE, MEASURED),
+            (CARRIED_ARRIVALS, STATED),
+        )
+    mv, stays = printed_value(card), stays_as(card)
+    here, there = cast_by(mv, board, stays), cast_by(mv, LIMITED, stays)
+    return here / there if there else 0, (
+        (PER_ARRIVAL, CARRIED),
+        (ARRIVAL_SHARE, CARRIED),
+        (CARRIED_ARRIVALS, STATED),
+        (TIMING_MIX, CARRIED),
+        (CASTS, STATED),
+    )
+
+
+def _counted_kill(card: dict, board: Board, face: str) -> Ambush | None:
+    """The quick reading of a body whose kill another number counts (decision 66's
+    row K, the run's INFO row, never re-derived): the life it keeps you, row K's own
+    per-seen-copy figure (the MAIN rows' formula, over its ids with no life link).
+    Its kills stay 0 with the word (never counted twice), your creatures kept inside
+    the control's error. ``None`` where MAIN's other rules leave the card out, or life
+    is its own number's."""
+    body = card_body(card)
+    others = other_families(card, frozenset({face}))
+    if (
+        _COUNTERING in others
+        or _LIFE_FAMILY in others
+        or body.power is None
+        or body.toughness is None
+    ):
+        return None
+    row = ambush_inputs()[_INFO_ROWS][_KILL_ROW]
+    life = row["per_seen"][_LIFE]
+    ratio, inputs = _on_board(card, board)
+    return Ambush(
+        face,
+        _KILL_ROW,
+        life=life * ratio,
+        status=str(qp.row(_KILL_QUICK)["status"]),
+        inputs=inputs,
+        marks=(AS_PLAYED,),
+        words=(COUNTED_KILL, KEPT_IN_ERROR),
+    )
+
+
 def ambush(card: dict, board: Board) -> Ambush:
     """``card``'s ambush number on ``board`` (:class:`Ambush`): 0 with its word
     where M-F's population leaves it out; ``Ambush("")`` for a card printing no
@@ -233,7 +292,8 @@ def ambush(card: dict, board: Board) -> Ambush:
         return Ambush("")
     row, word, others = ambush_row(card)
     if not row:
-        return Ambush(face, word=word)
+        counted = _counted_kill(card, board, face) if word == COUNTED_KILL else None
+        return counted or Ambush(face, word=word)
     kills, pooled = _per_seen(row, _KILLS, _SHARE)
     words = [KEPT_IN_ERROR]
     if _LIFE_FAMILY in others:
@@ -242,30 +302,14 @@ def ambush(card: dict, board: Board) -> Ambush:
     else:
         life, thin = _per_seen(row, _LIFE, _SHARE_NOLINK)
         pooled = pooled or thin
-    inputs: list[tuple[str, str]] = [
-        (PER_ARRIVAL, MEASURED),
-        (ARRIVAL_SHARE, MEASURED),
-        (CARRIED_ARRIVALS, STATED),
-    ]
-    if ambush_inputs()["meta"]["boards"].get(board.name) != MEASURED:
-        mv, stays = printed_value(card), stays_as(card)
-        here, there = cast_by(mv, board, stays), cast_by(mv, LIMITED, stays)
-        ratio = here / there if there else 0.0
-        kills, life = kills * ratio, life * ratio
-        inputs = [
-            (PER_ARRIVAL, CARRIED),
-            (ARRIVAL_SHARE, CARRIED),
-            (CARRIED_ARRIVALS, STATED),
-            (TIMING_MIX, CARRIED),
-            (CASTS, STATED),
-        ]
+    ratio, inputs = _on_board(card, board)
     return Ambush(
         face,
         row,
-        kills=kills,
-        life=life,
+        kills=kills * ratio,
+        life=life * ratio,
         status=STATED,
-        inputs=tuple(inputs),
+        inputs=inputs,
         marks=(AS_PLAYED, POOLED) if pooled else (AS_PLAYED,),
         words=tuple(words),
     )

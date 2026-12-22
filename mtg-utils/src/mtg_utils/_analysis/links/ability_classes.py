@@ -378,6 +378,7 @@ NO_VALUE = {
     "N15": "no maximum hand size",
     "N16": "a choice another unit reads",
     "N17": "a conjured card's prismatic rider",
+    "N18": "information alone",
 }
 #: The leave family's words (``families._leave_left``, from the link's own facts) for
 #: a link its number does not count that the no-value list holds: the card exiling
@@ -510,6 +511,11 @@ COUNTER_READS = frozenset(
 COUNTER_MODES = frozenset({"CounterAdded", "CounterRemoved"})
 #: Energy paid (CR 107.14: "To pay {E}, a player removes one energy counter").
 PAY_ENERGY = "PayEnergy"
+#: The static that lets you look at the top card of your library (its mode), and
+#: does nothing else: information alone, N18 (the owner's decision 154). Playing or
+#: casting that card is its own unit; a static whose sentence goes on past the look
+#: carries a parked clause (``unit_text.parked_clauses``) and is never read here.
+LOOK_AT_TOP = "MayLookAtTopOfLibrary"
 #: CR 402.2's maximum hand size, removed for a player by a static (its mode).
 NO_MAXIMUM_HAND_SIZE = "NoMaximumHandSize"
 #: The statics that give the card itself a subtype or a colour (a subtype it adds, a
@@ -521,15 +527,19 @@ OWN_KIND_STATICS = frozenset(
 )
 #: The no-value list's keyword rows, by the keyword's name (CR 702's section): N2's
 #: additional-cost kin (702.166a bargain, 702.153a casualty, 702.56a replicate,
-#: 702.174a gift, 701.67a waterbend); N7, the day/night faces (702.145a); N11 the
-#: steps that unlock abilities (702.184a station, 702.171a saddle); N12 devoid
+#: 702.174a gift, 701.67a waterbend, 702.194a teamwork); N7, the day/night faces
+#: (702.145a); N11 the
+#: steps that unlock abilities (702.184a station, 702.171a saddle, 702.179a "start
+#: your engines!", 702.195a storied: the lines they unlock stay their own units);
+#: N12 devoid
 #: (702.114a); N13 partner (702.124a) and companion (702.139a).
 KEYWORD_NO_VALUE = {
     **{
-        norm(k): "N2" for k in ("Bargain", "Casualty", "Replicate", "Gift", "Waterbend")
+        norm(k): "N2"
+        for k in ("Bargain", "Casualty", "Replicate", "Gift", "Waterbend", "Teamwork")
     },
     **{norm(k): "N7" for k in ("Daybound", "Nightbound")},
-    **{norm(k): "N11" for k in ("Station", "Saddle")},
+    **{norm(k): "N11" for k in ("Station", "Saddle", "StartYourEngines", "Storied")},
     norm("Devoid"): "N12",
     **{norm(k): "N13" for k in ("Partner", "Companion")},
 }
@@ -1136,7 +1146,8 @@ def _no_value_kind(
     waits on: N7), its own death or exile putting it into its library (N1), a unit of
     one instruction (:data:`ONE_INSTRUCTION_NO_VALUE`), fuel for its own ability
     (:func:`_fuel`, N10), its own subtype or colour (:data:`OWN_KIND_STATICS`, N12),
-    no maximum hand size (CR 402.2, N15)."""
+    no maximum hand size (CR 402.2, N15), a look at your library's top card
+    (:data:`LOOK_AT_TOP`, N18)."""
     if (
         "Transform" in eff
         and set(eff) <= {"Transform"} | MOVE_WRAPPERS
@@ -1166,6 +1177,8 @@ def _no_value_kind(
         return "N12"
     if u["origin"] == "static" and u["mode"] == NO_MAXIMUM_HAND_SIZE:
         return "N15"
+    if u["origin"] == "static" and u["mode"] == LOOK_AT_TOP and not eff:
+        return "N18"
     # an emblem whose only content is that static (CR 114.1; CR 402.2)
     emblem = u.get("emblem") or []
     if eff == ["CreateEmblem"] and emblem and set(emblem) == {NO_MAXIMUM_HAND_SIZE}:

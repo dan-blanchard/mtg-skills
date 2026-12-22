@@ -48,6 +48,7 @@ ROW_CLASSES: dict[str, type | None] = {
     "made body": None,
     "presence": None,
     "locks": None,
+    "ambush": None,
 }
 #: The facts ``quick_pass._out_kinds`` reads.
 FACTS = frozenset({"condition", "condition_reads"})
@@ -59,6 +60,7 @@ def _fields(cls: type) -> set[str]:
 
 # invariant: every class a row hands to admits has the condition fields; the class
 # table grows with each batch's rows
+# invariant: a row's condition is read off the class the number hands it
 def test_every_class_a_row_hands_to_admits_carries_its_condition():
     families = {str(row["family"]) for row in qp.table()["rows"]}
     assert families <= set(ROW_CLASSES)
