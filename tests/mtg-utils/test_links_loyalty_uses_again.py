@@ -8,6 +8,7 @@ import pytest
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links.deaths import card_death_links
 from mtg_utils._analysis.links.draw_impact import cards_gained
+from mtg_utils._analysis.links.draws import card_draw_links
 from mtg_utils._analysis.links.supplies import LoyaltyCost
 from mtg_utils.testkit import test_card
 
@@ -22,9 +23,14 @@ def test_a_minus_paid_once_is_used_1_13_times(board, once, value):
     assert got[0] > once + 0.04
 
 
-@pytest.mark.parametrize(("board", "value"), [("LIMITED", 1.70), ("BRAWL", 1.42)])
+@pytest.mark.parametrize(("board", "value"), [("LIMITED", 1.362), ("BRAWL", 1.136)])
 def test_a_minus_paid_twice_is_used_1_27_times(board, value):
-    # Narset, Parter of Veils: -2 on 5 printed; 1.34 and 1.12 cards read once
+    # Narset, Parter of Veils: -2 on 5 printed, used 1.27 times. Her look finds a
+    # noncreature, nonland card among four with the chance the looks' own reading
+    # gives (0.651: "cards for later"), so the found card counts 0.651 a use beside
+    # the cards seen: 1.70 and 1.42 with a certain find, 1.34 and 1.12 read once
+    (look,) = card_draw_links(test_card("Narset, Parter of Veils"))
+    assert (look.loyalty, look.loyalty.paid, look.looked) == (-2, 2, 4)
     got = cards_gained(test_card("Narset, Parter of Veils"), getattr(im, board))
     assert got == pytest.approx(value, abs=0.02)
 
@@ -46,10 +52,14 @@ def test_a_sweep_paid_as_it_lands_is_used_again_too():
     assert got[0] == pytest.approx(0.2333, abs=0.002)
 
 
-def test_a_back_faces_minus_is_used_again():
-    # Chandra, Roaring Flame's -2 on 4 printed: 0.569 creatures read once
+def test_a_back_faces_minus_is_paid_twice_and_its_line_stays_open():
+    # Chandra, Roaring Flame's -2 on 4 printed is paid twice (0.722 creatures where
+    # 0.569 are read once); the number reads 0 all the same while nobody has counted
+    # how often a planeswalker's back face turns up (``links.opened``)
     card = test_card("Chandra, Fire of Kaladesh // Chandra, Roaring Flame")
-    assert im.impact(card, im.LIMITED, "theirs")[0] == pytest.approx(0.722, abs=0.005)
+    paid = {int(k.loyalty): k.loyalty.paid for k in card_death_links(card) if k.loyalty}
+    assert paid[-2] == 2
+    assert im.impact(card, im.LIMITED, "theirs")[0] == 0
 
 
 def test_a_minus_of_x_is_paid_once():
