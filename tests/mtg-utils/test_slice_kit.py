@@ -1483,3 +1483,18 @@ def test_the_kit_defaults_no_private_path():
         assert "/Users/" not in text, p
         assert "mtg-skills-work" not in text, p
         assert "tuner-work" not in text, p
+
+
+def test_a_values_table_is_another_table_under_another_probe(tmp_path, monkeypatch):
+    """The rows are the KIT's probe's: main's kit once wrote a stack's table without
+    its ``silent`` rows, and every later reader took it as the stack's."""
+    from mtg_utils._slice_kit import isolation, values
+
+    paths = []
+    for text in ("one", "two"):
+        probes = tmp_path / text
+        probes.mkdir()
+        (probes / "values_probe.py").write_text(text)
+        monkeypatch.setattr(isolation, "PROBES", probes)
+        paths.append(values.cached_path(tmp_path, "abc", "played"))
+    assert paths[0] != paths[1]

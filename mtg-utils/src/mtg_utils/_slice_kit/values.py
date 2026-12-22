@@ -2,13 +2,15 @@
 
 One parquet row per figure (name, oracle_id, board, family, part, unit, side, value,
 status, words, play_weight); a family with no figure gets one row carrying its words.
-Cached by the tree hash of ``mtg-utils/src`` under ``<root>/values/``; a worktree with
+Cached by the tree hash of ``mtg-utils/src`` AND the kit's own probe under
+``<root>/values/`` (a kit whose probe writes other rows is another table); a worktree with
 uncommitted edits in ``mtg-utils/src`` is refused. The probe runs the TARGET tree's code
 in the kit's isolation (``isolation.run_probe``); packing to parquet is a DuckDB script.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import shutil
 import time
@@ -22,7 +24,8 @@ PROGRESS = re.compile(r"^  [0-9]*/")
 
 
 def cached_path(root: Path, tree_hash: str, kind: str) -> Path:
-    return root / "values" / f"{tree_hash}-{kind}.parquet"
+    probe = hashlib.sha256((isolation.PROBES / "values_probe.py").read_bytes())
+    return root / "values" / f"{tree_hash}-{probe.hexdigest()[:8]}-{kind}.parquet"
 
 
 def build(
