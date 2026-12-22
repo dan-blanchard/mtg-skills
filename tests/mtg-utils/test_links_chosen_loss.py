@@ -8,6 +8,7 @@ public entry (``value_readout.card_readout``).
 """
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,6 +17,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import labels as lb
+from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 from mtg_utils._card_ir.crosswalk.reads import GIVER_EACH
@@ -81,6 +83,9 @@ def _removal(name: str, board=LIMITED) -> tuple:
         "Superior Spider-Man",
         # "{1}: This creature gets +1/-1"
         "Aetherling",
+        # "you may have Gogo become a copy of another target creature you control
+        # ... If you do": the option gives up nothing
+        "Gogo, Mysterious Mime",
     ],
 )
 def test_what_you_choose_is_no_loss(name):
@@ -105,6 +110,12 @@ def test_what_you_choose_is_no_loss(name):
         "Changeling Hero",
         # an opponent activates it: no pump of yours
         "Oft-Nabbed Goat",
+        # exploit (CR 702.110a, 702.110b): a sacrifice the payoff waits on
+        "Sidisi, Undead Vizier",
+        "Rot-Tide Gargantua",
+        # "return up to one other target permanent you control ... If you do": a
+        # mandatory cost (CR 118.12), though the number can be none
+        "Mirkwood Nurturer",
         # symmetric: a sweep, an edict on each player, a sweep you may cause
         "Damnation",
         "Fleshbag Marauder",
@@ -140,6 +151,9 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
         # was charged before (1.6120 / 1.2420)
         ("Phlage, Titan of Fire's Fury", LIMITED, 0.8372, 0.7747),
         ("Phlage, Titan of Fire's Fury", BRAWL, 0.6539, 0.5882),
+        # exploit's creature is charged; "destroy target non-Demon creature" aimed at
+        # your own is apart
+        ("Silumgar Butcher", LIMITED, 0.7298, 0.6753),
     ],
 )
 def test_a_forced_cost_is_charged_alone(name, board, loss, aimed):
@@ -306,3 +320,18 @@ def test_a_cost_an_if_you_do_waits_on_is_a_loss(name):
 )
 def test_an_option_nothing_typed_waits_on_is_no_loss(name):
     assert set(_own(_removal(name))) == {AIMED}
+
+
+@pytest.mark.parametrize(("decider", "price"), [("you", True), ("another", False)])
+def test_an_option_of_anothers_is_no_price(decider, price):
+    """The machinery alone, on a stand-in record: an "if you do" that waits on a
+    payment another player chooses is no price of yours. No legal card's leave link
+    meets such a wait, so no real card can show it."""
+    wait = tm.After("on", "did", "payment", (), (), decider)
+    terms = SimpleNamespace(
+        asked_by={"on": [wait]},
+        typed_wait=lambda _on, _w: True,
+        carried_before_wait=lambda _on: (),
+    )
+    site = SimpleNamespace(record=None, terms=terms, key="on")
+    assert tm.paid_on_resolution(site) is price

@@ -732,6 +732,24 @@ a review. Delete an entry when it ships; the commit or ADR records it from then 
   `Enchant` keyword on Minimus Containment, so `labels.removes_its_aura_target` misses it (the entry on
   "non-…" enchant restrictions).
 
+- **A loss you choose is not a loss: left charged, though no loss you must take** (the slice's review,
+  2026-12-22; figures are creatures removed on limited; all were a loss before the slice). (a) The
+  opponent's creature, by the event: Phyrexian Obliterator 0.79, Tasha, Unholy Archmage's +1 0.35,
+  Sarkhan the Masterless 0.54, Mikaeus, the Unhallowed 0.06, Vengeful Strangler's back face 0.15. (b)
+  Picked, but not typed as a pick: Cruel Reality 1.31 (a Curse: you choose whom it enchants), Comet,
+  Stellar Pup 0.23, Multiple Choice 0.75, The Fall of Kroog 0.38, Vraska, Betrayal's Sting 0.55 (the
+  Treasure she makes), The Eagles Are Coming! 0.78. (a) and (b): 0.011% of nonland play on limited,
+  0.183% on Commander and Brawl. (c) Already dead: Flitting Guerrilla 0.84, Cavalier of Gales 0.73
+  (0.016% / 0.008%). (d) Hold for Ransom 0.68: the Aura itself is sacrificed, by the opponent's {7},
+  and you draw (0.048% / 0.001%). (e) Clive, Dion, Jill, Joshua and Terra's Sagas exile themselves
+  on the last chapter and return, so the sacrifice of CR 715.4 never comes (0.028% / 0.029%).
+
+- **The optional costs of casting read HIGH** (the coordinator's ruling G442): kicker, bargain,
+  casualty, evoke, blitz and emerge are not charged as a loss though what they buy is counted (about
+  100 cards, 1.56% of limited's nonland play, 0.86% of Commander and Brawl's), and "sacrifice any
+  number, draw that many" likewise (God-Eternal Bontu, Pitiless Carnage, Angelic Aberration). A slice
+  of its own: the option of the better mode has to be priced with its cost, not the loss alone.
+
 - **Family code still reading a clause's text (ADR-0070's amendment "link code reads
   the tree, never a clause's text").** The links read none (the guard,
   `test_links_read_the_tree_guard.py`); every other module is pinned in its `ALLOWED`

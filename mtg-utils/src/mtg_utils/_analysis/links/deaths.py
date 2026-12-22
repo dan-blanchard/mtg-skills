@@ -869,10 +869,11 @@ class DeathLink:
     #: deal 5 damage to them": whose option), and no number may tell its links apart by
     #: it (``impact._read_by_share``).
     avoidable: bool = field(default=False, compare=False)
-    #: Whether it is an option of its controller's that an "if you do" of the same
-    #: ability waits on (``terms.paid_on_resolution``): a cost paid as it resolves
-    #: (CR 118.12), however ``avoidable``. Read by ``labels.taken_from_you`` alone,
-    #: and no part of equality, as ``avoidable`` is not.
+    #: Whether an "if you do" or "when you do" of the same ability waits on it, as
+    #: the price of what follows (``terms.paid_on_resolution``; CR 118.12, 603.12):
+    #: a mandatory instruction, or an option of its controller's that gives something
+    #: up, however ``avoidable``. Read by ``labels.taken_from_you`` alone, and no part
+    #: of equality, as ``avoidable`` is not.
     paid_on_resolution: bool = field(default=False, compare=False)
     #: The signature of the condition gating a ``conditional`` link
     #: (``terms.condition_leaf``, by ``boosts._condition``) and what it reads

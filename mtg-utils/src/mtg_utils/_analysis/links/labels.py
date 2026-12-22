@@ -1166,9 +1166,11 @@ def _need_not(link: DeathLink) -> bool:
     stop short of its toughness ("{U}: This creature gets +1/-1", CR 704.5f).
 
     None of these where an "if you do" or "when you do" of the same ability waits on
-    the option (``paid_on_resolution``, CR 118.12, 603.12): it is paid as the ability
-    resolves, and the payoff it buys is counted."""
-    if link.paid_on_resolution:
+    the instruction (``paid_on_resolution``, CR 118.12, 603.12): it is paid as the
+    ability resolves, and the payoff it buys is counted. Nor for exploit: it means
+    "you may sacrifice a creature" (CR 702.110a), and its payoff comes only where the
+    creature "exploits a creature", that is where you did (CR 702.110b)."""
+    if link.paid_on_resolution or link.verb == "Exploit":
         return False
     return (
         link.targeted

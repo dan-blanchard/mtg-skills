@@ -25,7 +25,7 @@ A leave link takes a permanent of yours whatever you choose, in a use the number
 | the link is on | it is a LOSS unless | read from |
 |---|---|---|
 | either side's permanents (`whose` either) | you pick whose | `targeted`; the permanent an Aura is on (`on_host` on an Aura face); a player you pick (`giver` target or chosen, `one_player`); a target the same instruction already has ("it deals 5 damage to it instead"; `rider` "with the same name") |
-| your own (`whose` yours, self) | you can do without it, and no "if you do" or "when you do" waits on it (`paid_on_resolution`) | `targeted`; `avoidable` (below); a copy of a legendary creature you chose to copy (`route` legend with a `narrowed`); a pump of its own you stop short of its toughness ("{U}: This creature gets +1/-1") |
+| your own (`whose` yours, self) | you can do without it, no "if you do" or "when you do" waits on it (`paid_on_resolution`), and it is not exploit's | `targeted`; `avoidable` (below); a copy of a legendary creature you chose to copy (`route` legend with a `narrowed`); a pump of its own you stop short of its toughness ("{U}: This creature gets +1/-1") |
 | the opponents' | never one of yours | `whose` theirs |
 
 - A SYMMETRIC EFFECT (a sweep, an edict on each player) stays a loss whether you may cause it or
@@ -36,6 +36,12 @@ A leave link takes a permanent of yours whatever you choose, in a use the number
 - A COST PAID AS THE ABILITY RESOLVES is a loss, for the same reason as an activation's: the payoff
   it buys is counted. "You may [do something]. If you do, [effect]": CR 118.12, "The action [do
   something] is a cost, paid when the spell or ability resolves" (the coordinator's ruling G435).
+  A MANDATORY "[Do something]. If you do" is a cost too, by 118.12's first form (G442; Mirkwood
+  Nurturer's "return up to one other target permanent").
+- EXPLOIT IS CHARGED (G442). It means "When this creature enters, you may sacrifice a creature" (CR
+  702.110a), and its payoff comes only where you did: a creature "exploits a creature" when its
+  controller "sacrifices a creature as that ability resolves" (CR 702.110b). So Fell Stinger and
+  Unscrupulous Contractor, the same ability written two ways, read alike.
 - A REFLEXIVE "WHEN YOU DO" keeps the loss as an "if you do" does (the coordinator's ruling): by CR
   603.12's own example, Heart-Piercer Manticore's trigger "triggers only when you sacrifice another
   creature due to the original triggered ability", and the numbers count that effect, so every
@@ -66,11 +72,13 @@ whole pool every card builds as many links as before, on each share.
 ### The second fact (`DeathLink.paid_on_resolution`)
 
 `terms.paid_on_resolution`, a view beside `avoidable`, read from the terms record's waits
-(`asked_by`): the link's instruction is an option of yours that a TYPED instruction of the same
-ability waits on with an "if you do" or a "when you do", or one that "you may" is carried to before the wait ("you may
-pay {3} and sacrifice it. If you do": Canoptek Wraith). Not read, and so no loss as before: a wait
-phase left parked (Whispering Specter's discard); an "if you don't" or "when you don't" (it asks about no payment); a
-reflexive wait on an option that gives nothing up (Superior Spider-Man's copy); the optional
+(`asked_by`): a TYPED instruction of the same ability waits on the link's instruction with an "if
+you do" or a "when you do", and that instruction is mandatory, or an option of yours that gives
+something up, "you may" carried to it before the wait counting ("you may pay {3} and sacrifice it.
+If you do": Canoptek Wraith). "Gives something up" is drawn once, for both waits (G442). Not read,
+and so no loss as before: a wait phase left parked (Whispering Specter's discard); an "if you don't"
+or "when you don't" (it asks about no payment); a wait on an option that gives nothing up (Superior
+Spider-Man's copy; Gogo, Mysterious Mime's); the optional
 and alternative costs of the spell itself (kicker, bargain, casualty, evoke, blitz, emerge), which
 have no such wait. No part of equality, as `avoidable` is not; read by `taken_from_you` alone.
 
@@ -82,11 +90,12 @@ have no such wait. No part of equality, as `avoidable` is not; read by `taken_fr
 | 303.4a | "An Aura spell requires a target, which is defined by its enchant ability." |
 | 702.6a | "Attach this permanent to target creature you control": an Equipment's is yours. |
 | 118.8b | "Some additional costs are optional." |
-| 118.12 | "Or “[A player] may [do something]. If [that player] [does, doesn’t, or can’t], [effect].” The action [do something] is a cost, paid when the spell or ability resolves." |
+| 118.12 | "Some spells, activated abilities, and triggered abilities read, “[Do something]. If [a player] [does, doesn’t, or can’t], [effect].” Or “[A player] may [do something]. If [that player] [does, doesn’t, or can’t], [effect].” The action [do something] is a cost, paid when the spell or ability resolves." |
 | 603.12 | a resolving spell or ability may create a triggered ability "that triggers “when [a player] [does or doesn’t]” take that action": the reflexive trigger. |
 | 118.9 | an alternative cost is one "its controller may pay rather than paying the spell's mana cost" (emerge, 702.119a; blitz, 702.152a; evoke, 702.74a: "if its evoke cost was paid, its controller sacrifices it"). |
 | 702.166a | bargain: "As an additional cost to cast this spell, you may sacrifice an artifact, enchantment, or token." (702.33a kicker, 702.153a casualty: "you may".) |
 | 702.110a, 702.82a | exploit: "you may sacrifice a creature"; devour: "you may sacrifice any number of creatures". |
+| 702.110b | a creature with exploit "exploits a creature" "when the controller of the exploit ability sacrifices a creature as that ability resolves". |
 | 118.12a | "[Do something] unless [a player does something else]" means "[A player may do something else]. If [that player doesn't], [do something]." |
 | 702.72a | champion: "sacrifice it unless you exile another [object] you control": one of yours goes either way. |
 | 603.5 | a "may" is chosen "when the ability resolves": a trigger counted is no option taken. |
@@ -110,15 +119,16 @@ named by the same rule. No unit, word, class or coverage row changes: the rows h
 
 Removal figures before and after
 (`~/mtg/tuner-work/cause-graph/impact/chosen-loss/`: `planner/own-base.jsonl`,
-`build/own-ruled.jsonl`, `build/counts.py`): 452 nonland cards of the two played pools move (4.19% of
-limited's nonland play, 3.45% of Commander and Brawl's), on your side alone:
+`fix/own-final.jsonl`, written by `build/own_links.py`; `fix/counts.py`): 443 nonland cards of the
+two played pools move (4.10% of limited's nonland play, 3.42% of Commander and Brawl's), on your side
+alone:
 
-- 346 lose the loss (3.48% / 2.55%);
+- 335 lose the loss (3.37% / 2.51%);
 - 65 keep a smaller one, the forced part alone (0.51% / 0.51%);
-- 41 keep theirs and show the aimed part beside it (0.20% / 0.39%).
+- 43 keep theirs and show the aimed part beside it (0.22% / 0.40%).
 
 No card gains a loss and no opposing figure moves. On the played pool with lands (`slice-kit census`,
-`build/census.txt`) the removal family moves on 363 cards, the second cast on 12 and protection (the
+`fix/census-vs-base.txt`) the removal family moves on 356 cards, the second cast on 12 and protection (the
 "can't be countered" parts' names) on 2 (Altered Ego; Chandra, Awakened Inferno). No card changes
 class (`build/coverage.txt`, taken before the reflexive wait was read; the rows hold no part name).
 
@@ -173,5 +183,13 @@ Phlage, Titan of Fire's Fury: 1.6120 / 1.2420 to 0.8372 / 0.6539 (the card, sacr
 5. A reader that weighs `"yours"` by the ROLE of the card's links (the value table's row 1b, "a
    sacrifice paid as a cost is 0") has to weigh the links `labels.taken_from_you` admits alone, or
    the aimed kill's share still charges the cost.
+6. AN OPTIONAL COST OF CASTING IS NOT CHARGED, though what it buys is counted (kicker, bargain,
+   casualty, evoke, blitz, emerge: about 100 cards, 1.56% of limited's nonland play, 0.86% of
+   Commander and Brawl's; Make Disappear's copy 0.55 spells, Troublemaker Ouphe's artifact 0.19
+   permanents): HIGH. So is "sacrifice any number, draw that many" (God-Eternal Bontu 0.69 cards,
+   Pitiless Carnage 0.70, Angelic Aberration 0.59 tokens).
+7. "THE PAYOFF IT BUYS IS COUNTED" is false for some charged cards, which have no other figure but
+   the body: ten (Comet Crawler, Rhovanion Rampager, Temur Sabertooth, Mirkwood Nurturer, Infernal
+   Captor, Mindleech Ghoul among them; about 0.10% / 0.02%): LOW.
 
 ### Merged (DATE)
