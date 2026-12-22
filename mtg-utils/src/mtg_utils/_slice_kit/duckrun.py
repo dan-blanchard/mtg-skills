@@ -13,6 +13,7 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
+from mtg_utils._proof_kit.duckrun import shared
 from mtg_utils._slice_kit.roots import KitError
 
 DUCK = Path(__file__).resolve().parent / "duck"
@@ -27,7 +28,7 @@ def command(script: str) -> list[str]:
         raise KitError(
             "the DuckDB scripts run with `uv run --script`: uv is not on PATH"
         )
-    return [uv, "run", "--script", str(DUCK / script)]
+    return [uv, "run", "--script", str(shared(DUCK) / script)]
 
 
 def run(
