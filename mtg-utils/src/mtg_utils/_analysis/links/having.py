@@ -164,6 +164,31 @@ def or_more(rows: Mapping[str, Any], turn: int) -> tuple[tuple[int, float], ...]
     return _apart(cast("list[float]", _on(rows, turn)))
 
 
+def is_basic(name: str) -> bool:
+    """Whether ``name`` is a basic land type."""
+    return name in _BASIC_OF.values()
+
+
+def counted_kind(kind: str) -> bool:
+    """Whether a file counts how many of ``kind`` (a land type, a creature type, a
+    named set of them) you have out."""
+    return kind in kinds_of_land()["lands"] or kind in kinds_held()["held"]
+
+
+def spread(
+    kind: str, board: Board, turn: int, most: int
+) -> tuple[tuple[int, float], ...]:
+    """The chances of each number of ``kind`` you have out at the end of own turn
+    ``turn``, up to ``most``: none before your first turn, or where no file answers."""
+    held: list[float] = []
+    for least in range(1, most + 1) if turn > 0 else ():
+        share = chance(kind, least, board, turn, out=False, itself=False)
+        if share is None:
+            break
+        held.append(share)
+    return _apart(held)
+
+
 def counted(key: str, turn: int) -> tuple[tuple[int, float], ...]:
     """The levels of a graveyard's count, and of your attackers where any attacks (one
     fewer for the others), on own turn ``turn``; ``()`` for any other count."""
@@ -239,6 +264,10 @@ def beside(kind: str, turn: int) -> float | None:
 def _on[T](row: Mapping[str, T], turn: int) -> T | None:
     """A by-turn row's own turn: past its last, the last (stated)."""
     return row.get(str(min(turn, max(int(t) for t in row))))
+
+
+#: What joins the types of a kind that is several.
+_OR = "|"
 
 
 def _is_creature_type(kind: str) -> bool:
@@ -460,7 +489,9 @@ def chance(
         return _supplied(kind, needed, board, turn)
     named = kind.removeprefix(CREATURE + AND)
     # "a Goblin or Orc" is counted as one kind of creature
-    either = kind.startswith(EITHER) and kind in kinds_held()["held"]
+    # (outlaws, CR 700.12: five types under one key)
+    several = kind.startswith(EITHER) or _OR in kind
+    either = several and kind in kinds_held()["held"]
     if named == kind and not (kind == CREATURE or either or _is_creature_type(kind)):
         # "a Gate", "a red permanent": no share of your CREATURES answers it
         return None

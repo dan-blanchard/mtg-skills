@@ -20,6 +20,14 @@ def _classed(name: str) -> list[ac.Ability]:
     return ac.classify(fm.card_row(test_card(name), im.BOARDS["limited"]))
 
 
+def _unread(name: str, flag: str) -> dict:
+    """``name``'s row as a card whose payment no way reads would have it: every
+    card of the snapshot with one is read now, so the row is built by hand."""
+    row = fm.card_row(test_card(name), im.BOARDS["limited"])
+    row[flag] = False
+    return row
+
+
 def _kinds(name: str) -> list[str]:
     return [k for a in _classed(name) for k in a.kinds]
 
@@ -79,10 +87,9 @@ def test_your_experience_counter_is_fuel():
     assert "GivePlayerCounter" not in _kinds("Ezuri, Claw of Progress")
 
 
-# invariant: a body that leaves the same turn stays owed
 @pytest.mark.parametrize("name", ["Nahiri, the Harbinger", "Whip of Erebos"])
-def test_an_arrival_that_is_a_creature_is_owed(name):
-    assert ac.MISSING_BODY in [a.owed for a in _classed(name)]
+def test_a_body_for_one_turn_is_priced_and_not_owed(name):
+    assert ac.MISSING_BODY not in [a.owed for a in _classed(name)]
     assert "put into play" not in _kinds(name)
 
 
@@ -147,17 +154,16 @@ def test_firebending_is_a_learned_benefit_of_events():
     assert ac.card_class(_classed("Fire Sages")) == "covered"
 
 
-# invariant: a bargain's cost and an earlier cast stay owed, before this slice and after
+# invariant: an earlier cast stays owed, before this slice and after
 @pytest.mark.parametrize(
-    ("name", "why"),
+    ("name", "flag", "why"),
     [
-        # a kicker of {C}, which nobody counts (a bargain is read since W-D)
-        ("Sowing Mycospawn", "the extra cost"),
-        ("Elder Deep-Fiend", "the earlier cast"),
+        ("Sowing Mycospawn", "extra_read", "the extra cost"),
+        ("Elder Deep-Fiend", "cut_paid", "the earlier cast"),
     ],
 )
-def test_a_line_owed_is_read_and_not_priced(name, why):
-    abilities = _classed(name)
+def test_a_line_owed_is_read_and_not_priced(name, flag, why):
+    abilities = ac.classify(_unread(name, flag))
     assert ac.card_class(abilities) == "covered"
     assert not ac.priced(abilities)
     assert why in ac.not_priced(abilities)
@@ -174,7 +180,7 @@ def test_a_back_creature_nothing_reads_is_owed():
 
 # invariant: an unread body is owed and stands in no group
 def test_a_creature_put_into_play_is_owed_its_body_and_stands_in_no_group():
-    name = "Whip of Erebos"
+    name = "Ashcloud Phoenix"
     abilities = _classed(name)
     assert ac.MISSING_BODY in [a.owed for a in abilities]
     kinds = [x.kind for x in learned.learned_lines(test_card(name), im.LIMITED)]
@@ -186,7 +192,11 @@ def test_the_meter_prints_owed_apart():
     pool = {}
     rows = {}
     for name in ("Sowing Mycospawn", "Celestial Regulator"):
-        rows[name] = fm.card_row(test_card(name), im.BOARDS["limited"])
+        rows[name] = (
+            _unread(name, "extra_read")
+            if name == "Sowing Mycospawn"
+            else fm.card_row(test_card(name), im.BOARDS["limited"])
+        )
         pool[name] = cv.PoolCard(0.5, land=False)
     for u in rows["Celestial Regulator"]["units"]:
         u["typed"] = []  # its "can't block" is silent (``answers``): not this test's

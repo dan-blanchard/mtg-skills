@@ -66,8 +66,17 @@ ATTACHED = "attached"
 ATTACHED_EVENT = "an enchanted or equipped object's event"
 AVERAGE = "average"
 ANIMATED = "animated"
+#: Its stay ends with the turn: the card itself (unearth, CR 702.84a), another creature.
+UNEARTH = "unearth"
+ONE_TURN_PUT = "one turn"
+#: It comes back from the graveyard as its other face (Garland, Knight of Cornelia).
+OTHER_FACE = "other face"
 #: The readings that put the card itself back: its own body, once a copy.
-_ITSELF = (DIES, PAID, CARDS, TRIGGER, CRAFT)
+_ITSELF = (DIES, PAID, CARDS, TRIGGER, CRAFT, UNEARTH, OTHER_FACE)
+#: Of them, those the back face's body comes back in, and those whose share is that
+#: of a return for mana (carried: nobody counted theirs apart).
+_AS_THE_BACK = (CRAFT, OTHER_FACE)
+_AS_PAID = (UNEARTH, OTHER_FACE)
 #: The readings that give another creature its return (the file's ``kinds``).
 _GIVEN = (GRANTED, ARRIVAL, ATTACHED)
 _ROWS = {
@@ -82,6 +91,9 @@ _ROWS = {
     ATTACHED: "AB.6",
     AVERAGE: "AB.7",
     ANIMATED: "AB.7",
+    UNEARTH: "AB.8",
+    ONE_TURN_PUT: "AB.9",
+    OTHER_FACE: "AB.10",
 }
 
 CAST = "cast"
@@ -122,6 +134,11 @@ def waits(link: EnterLink, card: dict) -> str:
 
 def way(link: EnterLink, card: dict) -> str:
     """The reading of a quick put's body, ``""`` for none."""
+    if link.creature and not waits(link, card) and link.delivery != "emblem":
+        if link.lasts and not link.returns_as:
+            return UNEARTH if returns_itself(link) else ONE_TURN_PUT
+        if link.returns_as == OTHER_FACE and link.graveyard and returns_itself(link):
+            return OTHER_FACE if link.delivery == "activated" else ""
     if link.lasts or link.returns_as or not link.creature:
         return ANIMATED if link.animated and not link.lasts else ""
     # an emblem waits for its ultimate, which nothing counts; a card that begins the
@@ -155,6 +172,8 @@ def _cost(kind: str, link: EnterLink) -> int:
 def _share_row(kind: str, link: EnterLink | None) -> str:
     """The file's kind that answers how often ``kind`` comes back: a return trigger
     that asks a price has its own, an upper end (G578)."""
+    if kind in _AS_PAID:
+        return PAID
     return TRIGGER_PAID if kind == TRIGGER and link and link.pays else kind
 
 
@@ -162,12 +181,12 @@ def _starts(kind: str, card: dict, board: Board) -> list[tuple[int, float]]:
     """``(turn, share)``: the own turns from which a return can be asked, each with the
     share of seen copies (among the games that reach it): the turns the card leaves
     play, or for a craft the turn after its cast at its own class's arrival."""
-    if kind != CRAFT:
+    cls = arrival_class(stays_as(card))
+    # a sorcery is in the graveyard once cast, as an artifact can be crafted then
+    if kind != CRAFT and cls != "instant or sorcery":
         return list(leave_turns(printed_value(card), board, "creature"))
     reaches = board.reaches
-    casts = board.arrival.turns(
-        printed_value(card), reaches, arrival_class(stays_as(card))
-    )
+    casts = board.arrival.turns(printed_value(card), reaches, cls)
     return [
         (cast + 1, share * reaches[cast + 1])
         for cast, share in casts
@@ -261,7 +280,8 @@ def _own_returns(
 ) -> tuple[float, float] | None:
     """(returns, points) of the card itself coming back; ``None`` where its body is
     unread."""
-    body = cb.back_body(card) if kind == CRAFT else cb.card_body(card)
+    body = cb.back_body(card) if kind in _AS_THE_BACK else cb.card_body(card)
+    brief = link.one_turn or bool(link.lasts)
     if bp.unread(body):
         return None
     held = _uncounted(link, board)
@@ -269,7 +289,7 @@ def _own_returns(
         (t, x * held) for t, x in returns(kind, _cost(kind, link), card, board, link)
     ]
     points = sum(
-        x * body_worth(body, card, board, t, tapped=link.tapped, one_turn=link.one_turn)
+        x * body_worth(body, card, board, t, tapped=link.tapped, one_turn=brief)
         for t, x in turns
     )
     return sum(x for _t, x in turns), points
@@ -287,6 +307,13 @@ def _by_profile(
     bound = _bound(link)[0]
 
     def worth(turn: int) -> float:
+        if kind == ONE_TURN_PUT:
+            mix = _mix(ar.supply_cell("yours", turn), bound)
+            return sum(
+                share * bp.rent("yours", body, turn)
+                for body, share in mix.items()
+                if body in bp.body_presence_input()["kinds"]["yours"]
+            )
         if kind in (AVERAGE, ANIMATED):
             mix = _mix(ar.supply_cell("yours", turn), bound)
             return ar.average_worth(mix, turn)
@@ -306,7 +333,9 @@ def link_arrived(
     """``arrivals_impact.link_arrivals`` with the put creature's body where the quick
     pass read the link as events alone; every other reading unchanged."""
     got = ar.link_arrivals(link, card, board, timed=timed, repeat=repeat)
-    if got.status != qp.QUICK or got.events.presence:
+    if not got.status or got.events.presence:
+        return got
+    if got.status != qp.QUICK and not link.lasts:
         return got
     kind = way(link, card)
     if not kind:
@@ -319,7 +348,7 @@ def link_arrived(
             return got
         events, points = own
         marks += [REPEATS] if kind == PAID else []
-        marks += [PRICED_RETURN] if _share_row(kind, link) != kind else []
+        marks += [PRICED_RETURN] if _share_row(kind, link) == TRIGGER_PAID else []
         marks += [ONE_TURN] if link.one_turn else []
         marks += [MATERIALS] if kind == CRAFT else []
     else:
@@ -343,6 +372,16 @@ def link_arrived(
         ),
         inputs=inputs,
         presence_inputs=inputs,
+    )
+
+
+def reads_the_back(card: dict, board: Board) -> bool:
+    """Whether a return of ``card`` as its other face (a craft, CR 702.167a) has that
+    creature's points: the back is counted by the arrivals number."""
+    return any(
+        way(link, card) in _AS_THE_BACK
+        and link_arrived(link, card, board).events.presence > 0
+        for link in ar.counted_links(card)
     )
 
 
@@ -407,6 +446,7 @@ __all__ = [
     "body_worth",
     "link_arrived",
     "price",
+    "reads_the_back",
     "returns",
     "way",
 ]

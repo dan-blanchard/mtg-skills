@@ -146,9 +146,9 @@ def test_the_readings():
         "beckoner": arb.ARRIVAL,
         "company": arb.AVERAGE,
         "curiosity": "",
-        "whip": "",
-        "nahiri": "",
-        "velocity": "",
+        "whip": arb.ONE_TURN_PUT,
+        "nahiri": arb.ONE_TURN_PUT,
+        "velocity": arb.ONE_TURN_PUT,
     }
     got = {
         card: {
@@ -175,22 +175,22 @@ def test_a_craft_says_its_materials_are_not_charged():
     assert FAMILY.worth(EXAMPLES["landmark"], link, None, LIMITED)
 
 
-@pytest.mark.parametrize("card", ["nahiri", "velocity"])
-def test_a_body_that_leaves_the_same_turn_has_no_body(card):
-    assert _read(card)[POINTS] == 0
+@pytest.mark.parametrize(("card", "points"), [("nahiri", 1.31), ("velocity", 2.41)])
+def test_a_body_that_leaves_the_same_turn_reads_one_turns_rent(card, points):
+    assert _read(card)[POINTS] == pytest.approx(points, rel=0.03)
     assert all(link.lasts for link in ar.counted_links(EXAMPLES[card]))
 
 
-def test_an_enduring_card_is_not_owed_and_a_body_that_leaves_still_is():
+def test_an_enduring_card_is_not_owed_and_a_body_for_one_turn_is_priced():
     (curiosity,) = ar.counted_links(EXAMPLES["curiosity"])
     assert FAMILY.learned is not None
     assert FAMILY.learned(curiosity, None) == "put into play"
     assert _read("curiosity")[POINTS] == 0
-    assert _read("whip")[POINTS] == 0
+    assert _read("whip")[POINTS] == pytest.approx(1.03, rel=0.03)
     (whip,) = [link for link in ar.counted_links(EXAMPLES["whip"]) if link.from_zone]
     assert FAMILY.learned(whip, None) == ac.MISSING_BODY
     assert FAMILY.worth is not None
-    assert not FAMILY.worth(EXAMPLES["whip"], whip, None, LIMITED)
+    assert FAMILY.worth(EXAMPLES["whip"], whip, None, LIMITED)
 
 
 @pytest.mark.parametrize("card", ["troll", "lion", "yue", "yedora", "vraska"])
@@ -221,7 +221,7 @@ def test_a_card_that_begins_in_play_is_priced_once():
 
 
 @pytest.mark.parametrize("card", ["kaito", "garruk"])
-def test_an_emblems_put_has_no_body_and_is_owed(card):
+def test_an_emblems_put_has_no_body_and_is_learned(card):
     links = [x for x in ar.counted_links(EXAMPLES[card]) if x.delivery == "emblem"]
     assert links
     assert all(arb.way(x, EXAMPLES[card]) == "" for x in links)
@@ -229,7 +229,7 @@ def test_an_emblems_put_has_no_body_and_is_owed(card):
         arb.link_arrived(x, EXAMPLES[card], LIMITED).events.presence == 0 for x in links
     )
     assert FAMILY.learned is not None
-    assert {FAMILY.learned(x, None) for x in links} == {ac.MISSING_BODY}
+    assert {FAMILY.learned(x, None) for x in links} == {"put into play"}
 
 
 @pytest.mark.parametrize(
@@ -240,14 +240,17 @@ def test_an_emblems_put_has_no_body_and_is_owed(card):
         ("surprise", arb.MODE_WAITS),
     ],
 )
-def test_a_put_nobody_counted_reads_no_points_and_stays_owed(card, why):
+def test_a_put_nobody_counted_reads_no_points_and_is_learned(card, why):
     (link,) = ar.counted_links(EXAMPLES[card])
     got = arb.link_arrived(link, EXAMPLES[card], LIMITED)
     assert got.events.yours_creature > 0
     assert got.events.presence == 0
     assert why in got.marks
     assert FAMILY.learned is not None
-    assert FAMILY.learned(link, None) == ac.MISSING_BODY
+    # a number nobody knows how to make is the games' to teach (G611 (a)); a mode
+    # that waits is not such a put
+    learned = ac.MISSING_BODY if card == "surprise" else "put into play"
+    assert FAMILY.learned(link, None) == learned
 
 
 @pytest.mark.parametrize("card", ["forebear", "troll_king", "limit_break", "akul"])

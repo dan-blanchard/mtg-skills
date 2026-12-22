@@ -165,10 +165,12 @@ from mtg_utils._analysis.links.ways import (
     card_casts,
     card_ways,
     cast_on,
+    emerge_price,
     given_ways,
     is_price,
     is_read,
     mana_arm,
+    must_pay,
     other_payment,
 )
 from mtg_utils._card_ir import unit_text
@@ -2242,7 +2244,9 @@ FAMILIES: tuple[Family, ...] = (
             ac.MISSING_BODY
             if link.creature
             and link.returns_as != "noncreature"
-            and link.delivery != "begin_game"
+            and link.delivery not in ("begin_game", "emblem")
+            # a number nobody knows how to make is the games' to teach
+            and not (link.nobody_counts and not link.itself)
             else "put into play"
         ),
     ),
@@ -3663,7 +3667,7 @@ def price_paid(card: dict, board: Board) -> Figure | None:
     a cast that pays, under ``paid.PAID``. An arm of mana's card is read on that arm,
     so it pays nothing here."""
     given = given_ways(card, board)
-    if given is None or mana_arm(card) is not None:
+    if given is None or mana_arm(card) is not None or given.price.beside:
         return None
     unit = price_unit(given.price)
     if not unit:
@@ -3784,7 +3788,7 @@ def card_row(
     ``board``; ``families`` (the registry's :data:`FAMILIES` where ``None``) the link
     families read, the card families read only with the whole registry; ``parts``:
     each sized link's ``parts`` (:func:`link_rows`)."""
-    ways, printed_on = card_ways(card, board), board
+    ways, printed_on, must = card_ways(card, board), board, must_pay(card)
     casts = card_casts(card)
     if casts:  # more ways than two: the dearest's record says whether it is read
         ways = tuple(cast_on(card, board, one, one) for one in casts)
@@ -3846,7 +3850,7 @@ def card_row(
     for fam in FAMILIES if families is None else families:
         try:
             slots = body_slots
-            if len(ways) > 1:
+            if len(ways) > 1 or must is not None:
                 pairs, slots = rows_of(fam, card, printed_on, parts=parts)
             else:
                 pairs = rows_by_face(fam, card, board, parts=parts)
@@ -3948,13 +3952,21 @@ def card_row(
         "back_creature": any(
             "Creature" in face.partition("\u2014")[0].split()
             for face in str(card.get("type_line") or "").split(" // ")[1:]
-        ),
+        )
+        and not arb.reads_the_back(card, board),
         "land": "Land" in front.split(),
         # its optional extra mana is read: the ways to cast it, each on its casts
-        "extra_read": bool(len(ways) > 1 or other_payment(card) or mana_arm(card))
+        "extra_read": bool(
+            len(ways) > 1
+            or other_payment(card)
+            or mana_arm(card)
+            or must is not None
+            or emerge_price(card) is not None
+        )
         and not any(map(still_asks, phase_records_for(str(ways[-1][0]["oracle_id"])))),
         # "costs {2} less if it's bargained": the mana of the way that pays
-        "cut_paid": bool((price := other_payment(card)) and price.cut),
+        "cut_paid": bool((price := other_payment(card)) and price.cut)
+        or emerge_price(card) is not None,
         "back_unread": bf.unread_back(card),
         "trees": face_trees,
         "units": units,
@@ -3975,8 +3987,7 @@ def card_row(
                         lambda way, on: (row(way, on) or {}).get("value") or 0.0,
                     ),
                 ),
-                card,
-                board,
+                *(ways[0] if must is not None else (card, board)),
                 errors,
                 fam.name,
             )

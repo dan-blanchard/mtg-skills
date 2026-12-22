@@ -28,7 +28,7 @@ def _figures(name, board, unit):
         # held for an artifact or enchantment to destroy, not sacrificed for nothing
         ("Cathar Commando", 0.540, 0.228),
         # an additional cost of a spell: paid at every cast, as its draw is
-        ("Village Rites", 0.781, 0.648),
+        ("Village Rites", 0.721, 0.573),  # cast only with a creature there
         # an ability used as often as its number says keeps its rate
         ("Goblin Bombardment", 0.984, 0.711),
     ],

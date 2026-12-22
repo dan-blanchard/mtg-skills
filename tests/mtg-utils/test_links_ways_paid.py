@@ -173,7 +173,8 @@ def test_a_bigger_way_with_no_number_never_lowers_the_plain_card() -> None:
         assert fm.floored(family, split)[1]
 
 
-@pytest.mark.parametrize("name", ["Sowing Mycospawn", "Thieving Skydiver"])
+# invariant: a kicker of {X} is nobody's to count
+@pytest.mark.parametrize("name", ["Thieving Skydiver"])
 def test_an_uncounted_payment_is_owed(name: str) -> None:
     card = _card(name)
     assert ways.extra_cost(card) is None

@@ -10,7 +10,7 @@ from pathlib import Path
 from mtg_utils._analysis.links import ways_inputs
 
 SRC = Path(ways_inputs.__file__).parents[2]
-DIGEST = "5ed6caece6ffc4f4a3c9cdb7e8f06c6ddb14e82a369c96603517b37c93adf415"
+DIGEST = "1d2f68d9e5d29b5c7bc2af310ec1701c5eb5baeea71034b0a3ae9feaf98fb4a3"
 
 
 def test_the_data_file_is_the_scripts_byte_for_byte():

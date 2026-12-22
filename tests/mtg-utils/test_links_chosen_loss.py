@@ -147,9 +147,10 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
     [
         # "sacrifice a creature. Destroy target creature.": the creature paid on every
         # cast, a 1-mana spell's casts a seen copy (0.7808 / 0.6484) x 1; its kill aimed
-        # at your own, a 1-mana removal spell's casts (0.7905 / 0.6327) x 1
-        ("Bone Splinters", LIMITED, 0.7808, 0.7905),
-        ("Bone Splinters", BRAWL, 0.6327, 0.6327),
+        # at your own, a 1-mana removal spell's casts (0.7905 / 0.6327) x 1; cast only
+        # where a creature is there to give up (row ``ways.must_pay``)
+        ("Bone Splinters", LIMITED, 0.7209, 0.7448),
+        ("Bone Splinters", BRAWL, 0.5725, 0.5763),
         # "you may sacrifice another creature. When you do, ...": the reflexive
         # trigger fires only for that sacrifice (CR 603.12), so it is charged on a
         # 4-mana creature's casts (0.7885 / 0.5785) x 1; the damage "to any target"

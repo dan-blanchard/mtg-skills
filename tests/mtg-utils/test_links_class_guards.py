@@ -160,6 +160,9 @@ _READ_WITHOUT_A_LINK = frozenset(
         "AB.5",
         "AB.6",
         "AB.7",
+        "AB.8",
+        "AB.9",
+        "AB.10",
         # the creatures taken: read by the row's id, no link handed over
         "CT.1",
         "CT.2",

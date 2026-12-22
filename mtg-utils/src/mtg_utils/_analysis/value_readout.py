@@ -42,7 +42,6 @@ from mtg_utils._analysis.links.ways import (
     card_ways,
     cast_on,
     given_ways,
-    mana_arm,
     option_ways,
 )
 
@@ -157,8 +156,9 @@ def card_readout(
     errors: list[str] = []
     try:
         ways = card_ways(card, board)
-        # an arm of mana's card is read at that arm's mana by the registry itself
-        if len(ways) == 1 and mana_arm(card) is None:
+        # a card read as another card (an arm of mana's, a cost every cast pays) is
+        # read on that way by the registry itself: its board alone is not enough
+        if len(ways) == 1 and ways[0][0] is card:
             board = ways[0][1]
         casts = card_casts(card)
         read_on = cast_on(card, board, casts[0], casts[0])[1] if casts else ways[0][1]
@@ -336,7 +336,8 @@ def way_readouts(
     "give whenever you can" the giving way on the casts that can pay it and the other on
     the rest, with its price. ALTERNATIVES: which is better is a matter of worth, so
     nothing here adds or picks them. The registry's own figure is the second's, or the
-    first for an arm of mana. ``()`` for a card with no such way."""
+    first for an arm of mana and for emerge (CR 702.119a), whose emerge way is only
+    handed out here. ``()`` for a card with no such way."""
     given = given_ways(card, board)
     if given is None:
         return ()

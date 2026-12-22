@@ -135,6 +135,12 @@ def _turns_over(unit: AbilityUnit) -> bool:
     )
 
 
+def _from_the_graveyard(unit: AbilityUnit) -> bool:
+    """An ability its card uses in the graveyard: what it brings back is a new object
+    (CR 400.7), an arrival (``arriving_bodies.OTHER_FACE``), not a turn of the front."""
+    return getattr(unit.node, "activation_zone", None) == "Graveyard"
+
+
 def _at_night(unit: AbilityUnit) -> bool:
     """A trigger on how many spells were cast last turn."""
     condition = getattr(unit.node, "condition", None)
@@ -237,7 +243,11 @@ def way(card: dict) -> Turning | None:
         return None
     if unread_back(card):
         return None
-    turns = [unit for unit in front.units if _turns_over(unit)]
+    turns = [
+        unit
+        for unit in front.units
+        if _turns_over(unit) and not _from_the_graveyard(unit)
+    ]
     daybound = "Daybound" in front.card_keywords
     costed = [_asks(unit) for unit in turns]
     asks = next((one for one in costed if one.mana or one.life), Turning(OWN))

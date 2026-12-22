@@ -50,7 +50,12 @@ from mtg_utils._analysis.links.impact import (
     arrival_class,
     stays_as,
 )
-from mtg_utils._analysis.links.ways_inputs import casualty_taken, given, table
+from mtg_utils._analysis.links.ways_inputs import (
+    casualty_taken,
+    emerge_given,
+    given,
+    table,
+)
 from mtg_utils._card_ir.paid_costs import (
     ANY_NUMBER,
     ARMS,
@@ -79,6 +84,10 @@ CREATURES = "creatures"
 GRAVEYARD = "graveyard"
 ARTIFACTS = "artifacts"
 NONLAND_ARTIFACTS = "artifacts_nonland"
+#: What may be tapped for a generic mana of a cost that says so (waterbend, CR 701.67a;
+#: "tap four untapped artifacts, creatures, and/or lands"): an artifact creature is
+#: counted twice (reads high).
+HELPERS = "creatures and artifacts"
 SPELLS = "graveyard_instants_sorceries"
 _LANDS = "lands"
 #: Every creature on the battlefield (Blasphemous Act), yours and each opponent's.
@@ -95,6 +104,10 @@ _OBJECTS: dict[str, str] = {
     "ObjectCount:You:Creature": CREATURES,
     "ObjectCount:any:Creature": EVERY_CREATURE,
 }
+_YOURS = "ObjectCount:You"
+_OUTLAW = "Outlaw"
+#: "Outlaws" are five creature types (CR 700.12), the file's one kind.
+_OUTLAWS = "Subtype:Assassin|Mercenary|Pirate|Rogue|Warlock"
 _MEASURED = "measured"
 
 #: Counts and their chances.
@@ -110,6 +123,21 @@ class Cut(NamedTuple):
     unit: int
     #: Whether it pays coloured mana too (convoke, CR 702.51a).
     coloured: bool = False
+    #: The most it takes off, 0 for no bound (waterbend {5}: five).
+    most: int = 0
+
+
+def _of_a_kind(counts: str) -> str:
+    """The kind of ``having``'s files an affinity's counted objects name ("ObjectCount:
+    You:Frog"), ``""`` where nobody counted that kind."""
+    mine, _, name = counts.rpartition(":")
+    if mine != _YOURS:
+        return ""
+    # a Forest is a land first: its creature type's count is not of your lands
+    if having.is_basic(name):
+        return having.BASIC + name
+    kind = _OUTLAWS if name == _OUTLAW else f"Subtype:{name}"
+    return kind if having.counted_kind(kind) else ""
 
 
 def link_cut(link: CostLink) -> Cut | None:
@@ -122,7 +150,9 @@ def link_cut(link: CostLink) -> Cut | None:
         return Cut(count, 1, link.verb == "Convoke") if count else None
     if link.direction != "reduce" or link.amount_kind != "counted" or not link.amount:
         return None
-    count = _OBJECTS.get(link.counts) or link.board_count
+    count = (
+        _OBJECTS.get(link.counts) or link.board_count or _of_a_kind(link.counts or "")
+    )
     return Cut(count, link.amount) if count else None
 
 
@@ -199,6 +229,19 @@ def count_spread(count: str, board: Board, turn: int, card: dict) -> Spread:
         for _ in range(board.players("theirs")):
             found = _both(found, _creatures("theirs", board, turn))
         return found
+    if count == HELPERS:
+        return _both(
+            *(
+                count_spread(name, board, turn, card)
+                for name in (CREATURES, NONLAND_ARTIFACTS)
+            )
+        )
+    if count.startswith(having.BASIC):
+        # beside a card of that one colour, the turn's land drop in (limited alone)
+        colours = card.get("color_identity") or ()
+        return having.own_basics(count, colours, turn, board) or ((0, 1.0),)
+    if having.counted_kind(count):
+        return having.spread(count, board, turn - 1, int(card.get("cmc") or 0))
     if count in (SPELLS, GRAVEYARD_SPELLS, GRAVEYARD):
         # the average deck's graveyard, limited's by own turn on every board, carried
         # (as ``cost_impact.deck_count``): the other boards hold one pooled rate a turn
@@ -257,6 +300,9 @@ class AsCast(Arrival):
     #: By own turn (index 0 unused), the share of that turn's casts made on this way
     #: (:func:`paid_shares`); ``()`` for a card with one way: all of them.
     share: tuple[float, ...] = ()
+    #: By own turn (index 0 unused), the chance that what every cast gives up or shows
+    #: is there (CR 118.8: a cost that must be paid); ``()`` for a card that asks none.
+    there: tuple[float, ...] = ()
 
     def _off(self, turn: int) -> Spread:
         return self.off[min(turn, len(self.off) - 1)] if self.off else ((0, 1.0),)
@@ -292,7 +338,7 @@ class AsCast(Arrival):
         """Every cast by own turn, on whichever way."""
         row = self._row(mana_value, cls)
         if (
-            not self.off
+            not (self.off or self.there)
             or row is None
             or mana_value < self.printed
             or cls == "adventure"
@@ -305,6 +351,8 @@ class AsCast(Arrival):
                 share * max(printed[turn], _chances(self._row(asked, cls) or row)[turn])
                 for asked, share in self.asks(mana_value, turn)
             )
+            if self.there:
+                chance *= self.there[min(turn, len(self.there) - 1)]
             if chance > 0 and reaches[turn] > 0:
                 out.append((turn, left * chance / reaches[turn]))
             left *= 1 - chance
@@ -393,14 +441,24 @@ class Extra(NamedTuple):
     mana: int
     #: Its coloured symbols the card's own cost does not hold, by letter.
     colours: tuple[tuple[str, int], ...]
+    #: Whether creatures and artifacts may be tapped for it (waterbend, CR 701.67a).
+    helped: bool = False
 
 
 #: phase's names of the coloured symbols.
-_LETTERS = {"White": "W", "Blue": "U", "Black": "B", "Red": "R", "Green": "G"}
-#: The shards whose payment nobody has counted: {C} takes colourless mana alone (CR
-#: 107.4c) and no deck's colourless sources are counted; {X} is no fixed amount. Such
-#: a cost is owed, never read at another kind's figures.
-_UNCOUNTED = frozenset({"Colorless", "X"})
+_LETTERS = {
+    "White": "W",
+    "Blue": "U",
+    "Black": "B",
+    "Red": "R",
+    "Green": "G",
+    # {C} (CR 107.4c): no colour of the card's. A {C} kicker reads its own count on a
+    # measured board (:func:`paid_shares`); elsewhere the lands alone
+    "Colorless": "C",
+}
+#: The shard that is no fixed amount: such a cost is owed.
+_UNCOUNTED = frozenset({"X"})
+_WATERBEND = "Waterbend"
 #: The costs that buy a second cast (``cast_turn.SECOND_CAST_COSTS``'s own family) or a
 #: gift to an opponent: no bigger way of this cast (the check's changes 6 and 7).
 _NO_WAY = frozenset({"Buyback", "Gift"})
@@ -427,12 +485,14 @@ def extra_cost(card: dict) -> Extra | None:
     if root.get("type") not in ("Kicker", "Optional") or not costs or len(costs) > 1:
         return None
     extra = _extra(card, _in_mana(costs[0]))
-    return extra if extra is not None and extra.mana else None
+    if extra is None or not extra.mana:
+        return None
+    return extra._replace(helped=costs[0].get("type") == _WATERBEND)
 
 
 def _in_mana(cost: object) -> dict | None:
     """The mana of an extra ``cost`` as phase writes it, ``None`` for another cost."""
-    if not isinstance(cost, dict) or cost.get("type") != "Mana":
+    if not isinstance(cost, dict) or cost.get("type") not in ("Mana", _WATERBEND):
         return None
     mana = cost.get("cost") or cost.get("data")
     return mana if isinstance(mana, dict) else None
@@ -489,7 +549,13 @@ def paid_shares(card: dict, board: Board) -> tuple[float, ...]:
     """By own turn (index 0 unused), the share of ``card``'s casts that pay its extra
     mana (the module docstring)."""
     extra = extra_cost(card)
-    return () if extra is None else _paid(card, extra, board)
+    if extra is None:
+        return ()
+    if "C" in dict(extra.colours) and measured(board):
+        # a {C} kicker's own count (G617): the casts that were kicked, no other colour's
+        cell = table()["colourless_kicker"]["by_turn"]
+        return (0.0, *(_on_turn(cell, turn) for turn in range(1, len(board.reaches))))
+    return _paid(card, extra, board)
 
 
 def _paid(card: dict, extra: Extra, board: Board) -> tuple[float, ...]:
@@ -502,9 +568,14 @@ def _paid(card: dict, extra: Extra, board: Board) -> tuple[float, ...]:
     out = [0.0]
     for turn in range(1, len(board.reaches)):
         own = lands_at_least(value, board, turn)
-        share = (
-            lands_at_least(value + extra.mana, board, turn) / own if own > 0 else 0.0
+        helped = (
+            count_spread(HELPERS, board, turn, card) if extra.helped else ((0, 1.0),)
         )
+        full = sum(
+            part * lands_at_least(value + max(0, extra.mana - n), board, turn)
+            for n, part in helped
+        )
+        share = full / own if own > 0 else 0.0
         share = min(1.0, share)
         if extra.colours and measured(board):
             share = _joint(card, extra, turn, share)
@@ -525,10 +596,133 @@ def card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
             return (cast_on(card, board, arm, arm),)
         if (price := other_payment(card)) is not None:
             return _two_ways(card, board, price)
+        if (must := must_pay(card)) is not None:
+            return (_must_way(card, board, must),)
     if not board.arrival.rows or split_id(oid)[1] or extra_cost(card) is None:
         return ((card, as_cast(card, board)),)
     ways = ({**card, "oracle_id": way_id(oid, way)} for way in WAYS)
     return tuple((way, as_cast(way, board)) for way in ways)
+
+
+# ── a cost every cast pays (CR 118.8) ───────────────────────────────────────────────
+class Must(NamedTuple):
+    """What a card's own text adds to every cast of it."""
+
+    #: Generic mana, each of which :attr:`by` may pay instead.
+    mana: int = 0
+    by: str = ""
+    #: The row of ``data/ways_given.json`` of what must be there to give up, ``""`` for
+    #: what never lacks (a permanent, a card in hand, life).
+    row: str = ""
+    #: The cards of your graveyard it exiles.
+    graveyard: int = 0
+
+
+def _creature_row(filt: dict) -> str:
+    """The counted row of a permanent to give up: its own, else a creature's where a
+    creature serves (reads low by the other type), ``""`` for none."""
+    own = f"Sacrifice:{_asked_types(filt)}"
+    if own in given():
+        return own
+    named = _asked_types(filt).split("+")
+    return "Sacrifice:Creature" if "Creature" in named else ""
+
+
+def _must(cost: dict) -> Must | None:
+    """One cost that every cast pays, ``None`` for one nobody can read."""
+    kind = cost.get("type")
+    if kind == _WATERBEND:
+        mana = cost.get("cost") or {}
+        # {X} is 0 but on the stack (CR 202.3e), as in every other card's own cost
+        return Must(int(mana.get("generic") or 0), HELPERS)
+    filt = cost.get("target") or cost.get("filter") or {}
+    if kind == "TapCreatures":
+        # a land tapped for the cost is a mana not had: N more, that a creature (or an
+        # artifact) may pay
+        arms = filt.get("filters") or ()
+        named = {str(k) for arm in arms for k in arm.get("type_filters") or ()}
+        if "Land" not in named or "Creature" not in named:
+            return None
+        many = (cost.get("requirement") or {}).get("count")
+        by = HELPERS if "Artifact" in named else CREATURES
+        return Must(int(many), by) if many else None
+    if kind == "Exile" and cost.get("zone") == "Graveyard" and not filt:
+        many = int(cost.get("count") or 0)
+        # "exile X cards from your graveyard": X may be 0, so nothing lacks
+        return Must(graveyard=0 if many == ANY_NUMBER else many)
+    if kind in ("Discard", "PayLife"):
+        return Must()
+    if kind in ("Sacrifice", "Exile", "ReturnToHand") and cost.get("count") == 1:
+        if _asked_types(filt) == "Permanent":
+            return Must()
+        row = _creature_row(filt)
+        return Must(row=row) if row else None
+    return None
+
+
+def must_pay(card: dict) -> Must | None:
+    """What every cast of ``card`` pays beside its mana, off its front face's typed
+    record: a ``Required`` cost, or a ``Choice`` one of whose arms is mana (that arm,
+    less where the graveyard pays) or never lacks. ``None``: none, or one unread, and
+    for a card with two faces (the cost of an adventure is not the permanent's)."""
+    records = phase_records_for(split_id(str(card.get("oracle_id") or ""))[0])
+    if len(records) != 1:
+        return None
+    root = records[0].get("additional_cost") or {}
+    if root.get("type") == "Required":
+        return _must(root.get("data") or {})
+    if root.get("type") != "Choice":
+        return None
+    arms = [arm for arm in root.get("data") or () if isinstance(arm, dict)]
+    mana = [extra for arm in arms if (extra := _extra(card, _in_mana(arm)))]
+    found = [must for arm in arms if (must := _must(arm))]
+    if len(mana) == 1 and len(found) == 1 and found[0].graveyard:
+        return Must(mana[0].mana, GRAVEYARD, graveyard=found[0].graveyard)
+    return Must() if len(found) == len(arms) and Must() in found else None
+
+
+def _must_way(card: dict, board: Board, must: Must) -> tuple[dict, Board]:
+    """``card`` as a card of the mana it asks for with ``must`` paid, cast on the turns
+    what it gives up is there: read by turn, each turn asked anew (reads high where a
+    turn without a creature is followed by another)."""
+    from mtg_utils._analysis.links.cast_turn import card_pips
+
+    whole = Cast(PLAIN, Extra(must.mana, ()))
+    way, on = cast_on(card, board, whole, whole)
+    turns = range(1, len(board.reaches))
+    off: list[Spread] = [((0, 1.0),)]
+    there: list[float] = [1.0]
+    for turn in turns:
+        spread: Spread = ((0, 1.0),)
+        chance = 1.0
+        if must.graveyard:
+            held = count_spread(GRAVEYARD, board, turn, card)
+            enough = sum(part for n, part in held if n >= must.graveyard)
+            if must.mana:  # "exile two cards from your graveyard or pay {1}{W}"
+                spread = ((0, 1 - enough), (must.mana, enough))
+            else:
+                chance = enough
+        elif must.mana:
+            each = count_spread(must.by, board, turn, card)
+            spread = tuple((min(n, must.mana), part) for n, part in each)
+        elif must.row:
+            chance = _on_turn(given()[must.row]["by_turn"], turn)
+        off.append(spread)
+        there.append(chance)
+    # a cost that must be there; one that mana may pay instead only comes later
+    gated = bool(must.row) or (must.graveyard > 0 and not must.mana)
+    return way, replace(
+        on,
+        arrival=AsCast(
+            name=on.arrival.name,
+            rows=on.arrival.rows,
+            first_cast=board.arrival,
+            printed=float(way["cmc"]),
+            floor=card_pips(card),
+            off=tuple(off) if must.mana else (),
+            there=tuple(there) if gated else (),
+        ),
+    )
 
 
 # ── a card with more ways than two ─────────────────────────────────────────────────
@@ -793,6 +987,9 @@ class Price(NamedTuple):
     copies: bool = False
     #: Of the casts that can pay it, the share that do (casualty's is counted).
     taken: float = 1.0
+    #: Whether the registry reads the plain card and this way is handed out beside it
+    #: (emerge, G611 (e)): ``card_ways`` never reads it and nothing is paid there.
+    beside: bool = False
 
     def chance(self, turn: int) -> float:
         """The share of own turns ``turn`` on which it can be paid."""
@@ -847,6 +1044,41 @@ def _price(cost: object) -> Price | None:
         return None
     gives = cost.get("type") in _GIVES
     return Price(row, gives, many if gives and isinstance(many, int) else 1)
+
+
+def emerge_price(card: dict) -> Price | None:
+    """``card``'s emerge cost (CR 702.119a) as a price: a creature (an artifact or a
+    creature for "emerge from artifact": reads high) of the STATED mana value given up,
+    which takes that much generic mana off the emerge cost; ``cut`` what the whole
+    takes off the card's own mana value. ``None``: no emerge, or no cheaper."""
+    from mtg_utils._analysis.links.cast_turn import card_pips
+
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    front = next(iter(phase_records_for(oid)), {})
+    found = next(
+        (
+            held["Emerge"]
+            for held in front.get("keywords") or ()
+            if isinstance(held, dict) and "Emerge" in held
+        ),
+        None,
+    )
+    if found is None:
+        return None
+    mana = found.get("mana_cost") or {}
+    shards = mana.get("shards") or ()
+    asked = int(mana.get("generic") or 0) + len(shards)
+    less = asked - emerge_given()
+    cut = int(float(card.get("cmc") or 0) - max(len(shards), less, card_pips(card)))
+    if cut <= 0:
+        return None
+    filt = found.get("sacrifice_filter") or {}
+    row = (
+        "Sacrifice:Creature"
+        if filt.get("type_filters") == ["Creature"]
+        else "Sacrifice:Artifact+Creature"
+    )
+    return Price(row, gives=True, cut=cut, beside=True)
 
 
 def other_payment(card: dict) -> Price | None:
@@ -1031,7 +1263,7 @@ def given_ways(card: dict, board: Board) -> Given | None:
     oid = str(card.get("oracle_id") or "")
     if not board.arrival.rows or split_id(oid)[1] or is_read(board.arrival):
         return None
-    price = other_payment(card)
+    price = other_payment(card) or emerge_price(card)
     if price is not None:
         if not price.gives:
             return None
@@ -1085,6 +1317,7 @@ __all__ = [
     "lands_at_least",
     "link_cut",
     "mana_arm",
+    "must_pay",
     "option_ways",
     "other_payment",
     "paid_shares",

@@ -302,5 +302,10 @@
     "Sacrifice:Creature:3": 0.3934
    }
   }
+ },
+ "emerge": {
+  "what": "the mana value of the creature given up for an emerge cost (CR 702.119a)",
+  "status": "stated (G611 (e)); what is really given up is not counted",
+  "given_mana_value": 2
  }
 }

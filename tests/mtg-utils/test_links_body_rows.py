@@ -167,13 +167,13 @@ def test_the_exile_before_the_return_is_the_cards_own_payment():
             "commander",
             0.9786,
         ),  # repinned: hold's level (slice H)
-        ("Riders of the Mark", "limited", 0.9172),
+        ("Riders of the Mark", "limited", 0.9813),  # affinity for Humans
         (
             "Riders of the Mark",
             "brawl",
-            0.6164,  # repinned: hold's level (slice H)
+            0.6887,  # repinned: affinity for Humans (owed-last)
         ),  # repinned: Brawl length 8.225 (slice L)
-        ("Riders of the Mark", "commander", 0.8222),  # repinned: hold's level (slice H)
+        ("Riders of the Mark", "commander", 0.8869),  # repinned: hold's level (slice H)
     ],
 )
 def test_the_l1v_cards_keep_their_token_count(name, board, hand):

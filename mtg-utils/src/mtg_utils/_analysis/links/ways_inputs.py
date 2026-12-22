@@ -34,6 +34,11 @@ def given() -> Mapping[str, Any]:
     return _given_file()["rows"]
 
 
+def emerge_given() -> int:
+    """The stated mana value of the creature an emerge cost gives up (G611 (e))."""
+    return int(_given_file()["emerge"]["given_mana_value"])
+
+
 def casualty_taken(oracle_id: str, row: str) -> float:
     """Of the casts of a casualty card that could be paid, the share that pay: the
     card's own count, else the pooled one of its ``row`` (the power it asks for)."""
@@ -42,4 +47,4 @@ def casualty_taken(oracle_id: str, row: str) -> float:
     return held["pooled"][row] if own is None else own
 
 
-__all__ = ["given", "table"]
+__all__ = ["emerge_given", "given", "table"]
