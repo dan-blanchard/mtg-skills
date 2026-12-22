@@ -7825,6 +7825,9 @@ from Open)**
 - **A free save reads on the round its creature arrives: BEFORE THE REFIT** (G508 B; the slice `own-turns`): no mana
   went anywhere (Yahenni would read 0.869 / 0.613).
 
+- **Rates that took an unpaid trigger for a use: BEFORE THE REFIT** (slug `priced-triggers`; `drafts/check-optional-triggers.md` beside the
+  measurements): the logs hold a "you may PAY ... If you do" trigger's id paid or not. HIGH: `data/returns.json` `trigger` 0.787; a trigger with a
+  price that reads `data/ability_boost_rates.json` `K.trig|attacks` 0.340 (right as a rate of attacks). Nine data files' scripts are not checked yet.
 - **Creatures put into play still owed a body: BEFORE THE REFIT** (the slice `arriving-bodies`, its amendment "a creature put into play has a body"):
   21 of the 109 limited cards. A body that leaves the same turn (its attack is the worth, in life points: Molten Gatekeeper, Push // Pull,
   Balduvian Atrocity, Whip of Erebos, Ayara, Kheru Lich Lord, Coalstoke Gearhulk, Cityscape Leveler, Sneak Attack, Terminal Velocity,

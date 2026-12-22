@@ -368,6 +368,16 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [the counted inputs of the ways to cast](0070/2026-12-22-the-counted-inputs-of-the-ways-to-cast.md)
 - 2026-12-22: [a size by the cards in graveyards](0070/2026-12-22-a-size-by-the-cards-in-graveyards.md)
 - 2026-12-22: [a ledger of parked clauses](0070/2026-12-22-a-ledger-of-parked-clauses.md)
+- 2026-12-22: [narrowed boosts, and conditions by the counted chance](0070/2026-12-22-narrowed-boosts-and-counted-conditions.md)
+- 2026-12-22: [a bestowed casting, and a loss of power](0070/2026-12-22-a-bestowed-casting-and-a-loss-of-power.md)
+- 2026-12-22: [a card cast for less comes down earlier](0070/2026-12-22-a-card-cast-for-less-comes-down-earlier.md)
+- 2026-12-22: [a permanent that becomes a creature](0070/2026-12-22-a-permanent-that-becomes-a-creature.md)
+- 2026-12-22: [a save paid for, a mode, a group and a granted ward](0070/2026-12-22-a-save-paid-for-a-mode-and-a-granted-ward.md)
+- 2026-12-22: [a creature put into play has a body](0070/2026-12-22-a-creature-put-into-play-has-a-body.md)
+- 2026-12-22: [a creature taken](0070/2026-12-22-a-creature-taken.md)
+- 2026-12-22: [a card cast for more is two ways](0070/2026-12-22-a-card-cast-for-more-is-two-ways.md)
+- 2026-12-22: [clauses said in words phase knows](0070/2026-12-22-clauses-said-in-words-phase-knows.md)
+- 2026-12-22: [the long tail, second sweep: eight small classes of line](0070/2026-12-22-the-long-tail-second-sweep.md)
 
 ## Consequences
 
