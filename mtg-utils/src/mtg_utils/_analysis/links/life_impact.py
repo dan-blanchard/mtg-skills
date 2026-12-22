@@ -806,7 +806,13 @@ def counted_links(card: dict) -> list[LifeLink]:
 _ROUND_TURNS: frozenset[str] = frozenset({"each", "opponents"})
 
 
-def life_moved(card: dict, board: Board, deck: object = None) -> LifeMoved:
+def life_moved(
+    card: dict,
+    board: Board,
+    deck: object = None,
+    *,
+    paid: Callable[[LifeLink, float], float] | None = None,
+) -> LifeMoved:
     """The life ``card`` is expected to move over a game on ``board``, per
     seen copy (:class:`LifeMoved`): each life link's life (:func:`link_moved`;
     a drain's gain at its loss half's uses and amount), added within its
@@ -814,7 +820,8 @@ def life_moved(card: dict, board: Board, deck: object = None) -> LifeMoved:
     the shared summing rule (``impact.best_by_ability``: separate abilities
     added, the best within one, a use from the hand the alternative to
     casting, the best face; a drawback taken as it is). ``deck`` is not read
-    yet (the counts are the board's)."""
+    yet (the counts are the board's). ``paid``, where given, is the share of a
+    life payment's own uses that what it buys counts (``paid.of_a_life``)."""
     del deck
     links = counted_links(card)
     if not links:
@@ -843,6 +850,13 @@ def life_moved(card: dict, board: Board, deck: object = None) -> LifeMoved:
             )
         else:
             got = link_moved(link, card, board)
+            if (
+                paid
+                and link.route == "pay"
+                and link.surface in ("activation", "resolution")
+            ):
+                own = sum(used for _turn, used in card_use_turns(link, card, board))
+                got = got.times(paid(link, own))
         scored.append((got, link))
     total = best_by_ability(
         _by_unit(scored, card, board),

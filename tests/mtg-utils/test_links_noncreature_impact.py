@@ -512,7 +512,8 @@ def test_the_code_holds_no_input_number_of_its_own():
 
 def test_nothing_reads_the_number():
     """Read by nothing on the swap loop's path: the families registry reads it for
-    the proof kit's coverage row and the value readout (``deck-tune --values``)."""
+    the proof kit's coverage row and the value readout (``deck-tune --values``), and
+    the payments module, which the registry alone imports, reads its supply."""
     root = pathlib.Path(inspect.getfile(noncreature_impact)).parents[2]
     readers = sorted(
         str(path.relative_to(root))
@@ -525,6 +526,7 @@ def test_nothing_reads_the_number():
     )
     assert readers == [
         "_analysis/links/families.py",
+        "_analysis/links/paid.py",
     ]
 
 

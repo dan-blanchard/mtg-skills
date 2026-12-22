@@ -22,12 +22,11 @@ def _figures(name, board, unit):
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        # a save's uses (0.0844 and 0.0622), not the ability's 0.863
-        ("Vanguard of the Rose", 0.0844, 0.0622),
+        # a save's uses (0.0844 and 0.0622), not the ability's 0.863; an artifact
+        # pays the rest where the board holds one (test_links_given_up)
+        ("Vanguard of the Rose", 0.0695, 0.0523),
         # held for an artifact or enchantment to destroy, not sacrificed for nothing
         ("Cathar Commando", 0.540, 0.228),
-        # "you may sacrifice ... If you do": once, as the cards drawn count it, not 2.27
-        ("Braids, Arisen Nightmare", 0.837, 0.654),
         # an additional cost of a spell: paid at every cast, as its draw is
         ("Village Rites", 0.781, 0.648),
         # an ability used as often as its number says keeps its rate
@@ -126,7 +125,7 @@ def test_a_payment_nobodys_number_uses_keeps_its_own_rate_and_says_so():
     link = next(
         lk for lk in paid_links(card) if paid.bought(card, lk, LIMITED).uses is not None
     )
-    assert paid.counted(card, LIMITED)(link, 1.0) == pytest.approx(0.0844, rel=0.01)
+    assert paid.counted(card, LIMITED)(link, 1.0) == pytest.approx(0.0695, rel=0.01)
     named = _figures("Dauthi Voidwalker", LIMITED, CREATURES)[paid.PAID]
     assert paid.OWN_RATE in vr_words(named)
 

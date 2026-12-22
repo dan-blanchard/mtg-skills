@@ -596,6 +596,12 @@ def _at(side: str, table: str, column: str, turn: float | None) -> float:
     return read(_cell(side, low)) * (1 - frac) + read(_cell(side, high)) * frac
 
 
+def yours_with(column: str, turn: float | None) -> float:
+    """The share of your boards at the start of your turn ``turn`` with what
+    ``column`` counts (:func:`_at`)."""
+    return _at("yours", "share", column, turn)
+
+
 #: The order a player aims one use at kinds in (stated): a planeswalker, a
 #: battle, an artifact or enchantment, an artifact or enchantment creature, a
 #: land.

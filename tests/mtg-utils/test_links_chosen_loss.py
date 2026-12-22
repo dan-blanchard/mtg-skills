@@ -17,6 +17,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import labels as lb
+from mtg_utils._analysis.links import paid
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
@@ -44,6 +45,7 @@ def _removal(name: str, board=LIMITED) -> tuple:
     return next(f.figures for f in read.families if f.family == "removal")
 
 
+# invariant: the price's own count of creatures was read before this slice
 @pytest.mark.parametrize(
     "name",
     [
@@ -96,7 +98,9 @@ def test_what_you_choose_is_no_loss(name):
     # findable still, at the removal number's own reading of your side
     card = testkit.test_card(name)
     whole = im.impact(card, LIMITED, "yours")[0]
-    assert own[AIMED] == pytest.approx(whole)
+    # a price of three creatures (Delraich) is three (``paid.price``)
+    several = max(map(paid.price, im.counted_links(card, share=im.side_share("yours"))))
+    assert own[AIMED] == pytest.approx(whole * several)
     assert whole > 0
 
 

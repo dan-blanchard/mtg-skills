@@ -1100,6 +1100,14 @@ class DeathLink:
     #: record's ``terms.creatures_given``): the number counts no more uses
     #: than you have creatures to give.
     sacrifices: int = 0
+    #: How many permanents of yours a sacrifice paid as a cost gives up each use
+    #: ("Sacrifice two artifacts": 2), 1 for any other link and for an X.
+    gives: int = field(default=1, compare=False)
+    #: What the arm of a sacrifice's choice that is no creature is narrowed to
+    #: ("another creature or a Treasure": ``Subtype:Treasure``; "a token or a land",
+    #: "another creature or a token": ``Token``), which :attr:`narrowed` (every
+    #: arm's) does not hold.
+    arm: tuple[str, ...] = field(default=(), compare=False)
     #: What else its activation cost spends each use (the record's measured
     #: payments, ``terms.supplies_spent``: :func:`use_record_facts`) and what
     #: it gives up as it resolves (``terms.supplies_given``), each a supply the
@@ -1388,6 +1396,8 @@ def _death_link(
     counts: str = "",
     gives_up: bool = False,
     sacrifices: int = 0,
+    gives: int = 1,
+    arm: tuple[str, ...] = (),
     spends: tuple[tuple[str, int], ...] = (),
     counter_uses: Uses | None = None,
     branch: tuple[Branch, ...] = (),
@@ -1451,6 +1461,8 @@ def _death_link(
         counts=counts,
         gives_up=gives_up,
         sacrifices=sacrifices,
+        gives=gives,
+        arm=arm,
         spends=spends,
         counter_uses=counter_uses,
         branch=branch,
@@ -2496,6 +2508,10 @@ def _link(
         rider=sweep_rider(target),
         one_combat=combat_with_one_object(event or target),
         spares=spares,
+        gives=(_cost_count(getattr(node, "count", None)) or 1)
+        if route == "sacrifice" and role == "cost"
+        else 1,
+        arm=_arm_narrowed(target) if route == "sacrifice" else (),
         amount_x=_amount_is_x(node),
         targets=effect_target_count(root, node)
         if root is not None and reach == "one" and tag != "EachDealsDamageEqualToPower"
@@ -2875,6 +2891,25 @@ def _noncreature_arms(
         if "Creature" not in kinds:
             out.extend(kinds or untyped)
     return tuple(dict.fromkeys(out))
+
+
+def _arm_narrowed(filt: object) -> tuple[str, ...]:
+    """What the arms of a choice that are no creature are narrowed to
+    (:attr:`DeathLink.arm`); empty for a filter that is no choice."""
+    arms = [arm for arm in or_arms(filt) if tag_of(arm) == "Typed"]
+    if len(arms) < 2:
+        return ()
+    others = [arm for arm in arms if "Creature" not in _filter_types(arm)]
+    return tuple(
+        dict.fromkeys(
+            one
+            for arm in others
+            for one in (
+                *(f"Subtype:{name}" for name in filter_subtypes(arm)),
+                *(("Token",) if "Token" in filter_predicates(arm) else ()),
+            )
+        )
+    )
 
 
 def _attaches(tree: ConceptTree) -> bool:

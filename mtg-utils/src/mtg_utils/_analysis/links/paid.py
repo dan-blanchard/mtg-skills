@@ -17,7 +17,17 @@ ability buys has a number, or one of the numbers hands over no uses
 
 The readers that WANT the permanent gone (a sacrifice or death theme's page, a death
 need: ``impact.impact`` with no ``counted``) read the ability's own rate: there the
-death is one more thing it buys, by the deck's own payoff."""
+death is one more thing it buys, by the deck's own payoff.
+
+A permanent that is no creature is a price too (ADR-0070's amendment "lands, tokens,
+artifacts and life given up"), read into a part of its own kind (:func:`given`):
+a use gives up what its cost counts (``DeathLink.gives``). A price that a creature or
+something else can pay takes the something else where the board holds one on the turn
+of the use, else the creature (:func:`split`). A price any permanent can pay takes a
+land where nothing cheaper is there, never a creature. A card's own end has no figure,
+nor a token given up for its own granted ability, nor a land the mana number already
+takes off what the use brings. A life payment is a price as well (:func:`of_a_life`),
+and buys nothing."""
 
 from __future__ import annotations
 
@@ -28,15 +38,24 @@ if TYPE_CHECKING:
 
     from mtg_utils._analysis.links.deaths import DeathLink
     from mtg_utils._analysis.links.impact import Board
+    from mtg_utils._analysis.links.life import LifeLink
 
 #: The part a payment's figure stands under, before its kind.
 PAID = "yours: paid"
 #: The words of a payment's figure: what it was paid for, or that it keeps its own rate.
 PAID_FOR = "paid for"
 OWN_RATE = "paid at the ability's own rate: no number counts how often it is used"
+#: The kinds of a price that is no creature, and the creature it may fall back on.
+LAND = "land"
+TOKEN = "token"
+ARTIFACT = "artifact"
+ENCHANTMENT = "enchantment"
+CREATURE = "creature"
 
 _YOURS = frozenset({"yours", "self"})
 _NOTHING = float("inf")
+#: The narrowings of a price the supply's columns still cover.
+_READ = frozenset({"Non:Land", "Non:Creature", "HasSupertype:Legendary"})
 
 
 class Bought(NamedTuple):
@@ -54,7 +73,7 @@ def is_payment(link: DeathLink) -> bool:
 
 
 def _pays(link: Any) -> bool:  # noqa: ANN401 - any family's link
-    """Whether an effect link is itself something you give up (a discard of yours)."""
+    """Whether an effect link is itself something you give up: a discard of yours."""
     return getattr(link, "route", "") == "discard" and link.whose == "yours"
 
 
@@ -95,7 +114,7 @@ def price(link: DeathLink) -> int:
     an ``amount`` already reads it, and one that is no payment is one."""
     if not is_payment(link) or link.amount is not None:
         return 1
-    return link.sacrifices or 1
+    return max(link.sacrifices, link.gives)
 
 
 def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
@@ -108,9 +127,140 @@ def counted(card: dict, board: Board) -> Callable[[DeathLink, float], float]:
             return own
         uses = bought(card, link, board).uses
         most = _NOTHING if uses is None else uses * (link.amount or 1)
-        return min(own, most) * price(link)
+        got = min(own, most)
+        parts = split(card, link, board)
+        if parts:
+            got = min(got, parts.get(CREATURE, 0.0))
+        return got * price(link)
 
     return read
+
+
+class Kinds(NamedTuple):
+    """What a price that is no plain creature can be paid with."""
+
+    token: str  # the supply's column of the token it asks for, "" for none
+    artifact: bool
+    enchantment: bool
+    land: bool
+
+
+def _kinds(link: DeathLink) -> Kinds | None:
+    """What ``link``, a price, may be paid with besides a creature. ``None``: no
+    payment of yours that loses a permanent, the card itself, a spell's own cost, a
+    granted ability's, a plain creature, or a narrowing the supply has no column for."""
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    types = set(link.types)
+    if (
+        not is_payment(link)
+        or link.whose != "yours"
+        or link.back
+        or link.to not in ("graveyard", "exile")
+        or (link.role == "cost" and link.delivery in ("spell", "on_resolution"))
+        or link.delivery.startswith("granted")
+        or types <= {"Creature", "Planeswalker"}
+    ):
+        return None
+    tokens = nc.supply()["supply"]["yours"]["start"]["1"]["tokens"]["share"]
+    token = ""
+    for one in (*link.narrowed, *link.arm):
+        kind, _colon, name = one.partition(":")
+        if one == "Token":
+            token = token or "ae_tok"
+        elif kind == "Subtype" and f"tok_{name.lower()}" in tokens:
+            token = f"tok_{name.lower()}"
+        elif one not in _READ and not (kind == "Subtype" and types == {"Land"}):
+            return None
+    wide = "Permanent" in types
+    return Kinds(
+        token,
+        wide or "Artifact" in types,
+        wide or "Enchantment" in types,
+        ("Land" in types or (wide and not token)) and "Non:Land" not in link.narrowed,
+    )
+
+
+def _there(kinds: Kinds, turn: float) -> dict[str, float]:
+    """The share of your boards on ``turn`` with a token, artifact or enchantment to
+    give (a token artifact taken as independent of a nontoken one)."""
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    def at(column: str) -> float:
+        return nc.yours_with(column, turn)
+
+    if kinds.token:
+        return {TOKEN: at(kinds.token)}
+    out: dict[str, float] = {}
+    if kinds.artifact:
+        out[ARTIFACT] = 1 - (1 - at("art")) * (1 - at("art_tok"))
+    if kinds.enchantment:
+        out[ENCHANTMENT] = (
+            at("ae_any") - out[ARTIFACT] if kinds.artifact else at("ench")
+        )
+    return out
+
+
+def _netted(card: dict, link: DeathLink) -> bool:
+    """Whether the mana number already takes the land given up off what the use
+    brings."""
+    from mtg_utils._analysis.links.mana import card_mana_links
+    from mtg_utils._analysis.links.mana_impact import is_early_land
+
+    # an extra land play beside a land given up has no number (Hearthhull): nothing
+    # there takes the land off
+    return any(
+        m.lands_lost and m.ability == link.ability and not is_early_land(m)
+        for m in card_mana_links(card)
+    )
+
+
+def split(card: dict, link: DeathLink, board: Board) -> dict[str, float]:
+    """What one payment gives up over a game by kind, before :func:`price`;
+    :data:`CREATURE` is what is left for one. Empty: no price this reads."""
+    from mtg_utils._analysis.links import noncreature_impact as nc
+
+    kinds = _kinds(link)
+    turns = nc.card_use_turns(card, link, board, "yours") if kinds else ()
+    own = sum(used for _turn, used, _takes in turns)
+    if kinds is None or not own:
+        return {}
+    if kinds.land and not link.creature and _netted(card, link):
+        return {}
+    uses = bought(card, link, board).uses
+    made = (own if uses is None else min(own, uses)) * (link.amount or 1)
+    if not link.creature and not (kinds.land and kinds.artifact):
+        if kinds.token:
+            return {TOKEN: made}
+        if kinds.land:
+            return {LAND: made}
+        return {ARTIFACT if kinds.artifact else ENCHANTMENT: made}
+    out = dict.fromkeys(_there(kinds, 1), 0.0)
+    for turn, used, _takes in turns:
+        for kind, there in _there(kinds, turn).items():
+            out[kind] += made * there * used / own
+    out[LAND if kinds.land else CREATURE] = made - sum(out.values())
+    return out
+
+
+def _payments(card: dict) -> tuple[DeathLink, ...]:
+    from mtg_utils._analysis.links import impact as im
+    from mtg_utils._analysis.links.deaths import card_leave_links
+
+    return card_leave_links(card, im.side_share("yours"))
+
+
+def given(card: dict, board: Board) -> dict[str, tuple[float, list[DeathLink]]]:
+    """:func:`split` over the card's payments by kind, a creature's part aside, each
+    times :func:`price`, with the links it reads."""
+    out: dict[str, tuple[float, list[DeathLink]]] = {}
+    for link in _payments(card):
+        for kind, value in split(card, link, board).items():
+            if kind == CREATURE:
+                continue
+            total, links = out.get(kind, (0.0, []))
+            out[kind] = (total + value * price(link), [*links, link])
+    return out
 
 
 def share(card: dict, link: Any, board: Board, own: float) -> float:  # noqa: ANN401
@@ -121,6 +271,11 @@ def share(card: dict, link: Any, board: Board, own: float) -> float:  # noqa: AN
 
 def of_a_discard(card: dict, board: Board) -> Callable[[Any, float], float]:
     """:func:`share` of ``card``'s optional discards (``draw_impact.Paid``)."""
+    return lambda link, own: share(card, link, board, own)
+
+
+def of_a_life(card: dict, board: Board) -> Callable[[LifeLink, float], float]:
+    """:func:`share` of ``card``'s life payments (``life_impact.life_moved``)."""
     return lambda link, own: share(card, link, board, own)
 
 

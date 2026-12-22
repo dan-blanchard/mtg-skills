@@ -238,6 +238,10 @@ ARRIVALS = "arrivals"
 #: .permanents_removed``): opposing artifacts, enchantments, planeswalkers, battles and
 #: lands removed, in events, by kind; never added to :data:`CREATURES_REMOVED`.
 NONCREATURE_REMOVED = "permanents removed (noncreature)"
+#: The status of a figure that rests on a stated choice; also of a measured keyword's
+#: rent standing on a "no rate offered" band cell (its cautious end, the owner's
+#: decision 2).
+_STATED = "stated"
 #: The count of blinks' unit (``blink_impact.permanents_reentered``): permanents of
 #: yours re-entered by a blink, in events; never added to any other unit.
 BLINKS = "permanents of yours re-entered"
@@ -1176,6 +1180,16 @@ def _noncreature_figures(card: dict, board: Board) -> tuple[Figure, ...]:
                 )
                 for kind, value in zip(nc.Kinds._fields, kinds, strict=True)
             )
+    out.extend(
+        Figure(
+            f"{pa.PAID} {kind}",
+            value,
+            NONCREATURE_REMOVED,
+            _STATED,
+            pa.words(card, links, board),
+        )
+        for kind, (value, links) in pa.given(card, board).items()
+    )
     return tuple(out)
 
 
@@ -1793,7 +1807,7 @@ def _life_read(
     """Kept apart (the owner's decision 11: a symmetric effect's parts): yours,
     theirs (over the opponents a use reaches), everyone's (per player), aimed (an
     "any target" use, the alternative of the removal number's reading)."""
-    got = lim.life_moved(card, board)
+    got = lim.life_moved(card, board, paid=pa.of_a_life(card, board))
     return tuple(
         Figure(part, getattr(got, part), LIFE_POINTS)
         for part in ("yours", "theirs", "everyone", "aimed")
@@ -2310,9 +2324,6 @@ FAMILIES: tuple[Family, ...] = (
 # ── the card numbers: a family whose number reads the card as a whole ─────────────
 #: The presence family's name in a reason word (the classes' ``PRESENCE``).
 PRESENCE = "presence"
-#: The input status of a measured keyword's rent that stands on a "no rate offered"
-#: band cell (its cautious end, the owner's decision 2): stated.
-_STATED = "stated"
 
 
 @dataclass(frozen=True)
