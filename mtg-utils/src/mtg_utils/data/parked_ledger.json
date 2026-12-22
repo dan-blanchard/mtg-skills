@@ -284,6 +284,33 @@
    "kind": "GrantNextSpellAbility",
    "side": "benefit",
    "measure": "events"
+  },
+  {
+   "card": "Hold for Ransom",
+   "name": "granter_reference_unreached",
+   "clause": "\"{7}: ~'s controller sacrifices it and draws a card. Activate only as a sorcery.\"",
+   "what": "the creature's controller may end the Aura for {7}; you draw a card",
+   "kind": "N1e",
+   "side": "drawback",
+   "measure": "a card",
+   "condition": true
+  },
+  {
+   "card": "Say Its Name",
+   "name": "",
+   "clause": "two other cards named Say Its Name from your graveyard",
+   "what": "three copies given up for its own search",
+   "kind": "N21",
+   "carrier": "the creature its own ability puts into play"
+  },
+  {
+   "card": "Exotic Pets",
+   "name": "unparsed_verb_arguments",
+   "clause": "put a counter of that kind on either of those tokens",
+   "what": "one counter of each kind your creatures hold, put on a new token",
+   "kind": "ReproduceEventCounters",
+   "side": "benefit",
+   "measure": "events"
   }
  ]
 }

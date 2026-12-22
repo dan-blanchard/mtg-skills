@@ -194,6 +194,7 @@ from mtg_utils._card_ir.paid_costs import (
     way_id,
 )
 from mtg_utils._card_ir.reworded_clauses import (
+    mended_words,
     open_words,
     text_reading,
 )
@@ -3905,11 +3906,14 @@ def card_row(
             for opt in rec.get("casting_options") or ():
                 if isinstance(opt, dict):
                     casting.append([rec_name, str(opt.get("kind") or "")])
+        mended = mended_words(rec)
         for w in rec.get("parse_warnings") or ():
             gap = (w.get("gap") or {}) if isinstance(w, dict) else {}
             if gap.get("kind") != "unparsed_condition":
                 continue
             text = str(w.get("description") or "")
+            if any(words[:40] in text for words in mended):
+                continue  # a row has put the condition back
             hit = next(
                 (
                     u

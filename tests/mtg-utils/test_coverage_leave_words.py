@@ -291,7 +291,7 @@ def test_a_parked_clause_a_read_weighs_leaves_its_card_covered(name):
 
 # invariant: a clause no read weighs stays parked, with this mark or without it
 def test_a_parked_grant_nothing_reads_stays_parked():
-    marks = [p[2:] for u in _row("Hold for Ransom")["units"] for p in u["parked"]]
+    marks = [p[2:] for u in _row("Blazing Torch")["units"] for p in u["parked"]]
     assert marks == [[]]
 
 

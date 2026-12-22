@@ -7,13 +7,21 @@ import hashlib
 import json
 from collections.abc import Iterator
 from importlib.resources import files
+from types import SimpleNamespace
 
 import pytest
 
+from mtg_utils._analysis.links.families import card_row
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED, Board
 from mtg_utils._analysis.value_readout import card_readout
+from mtg_utils._card_ir import dropped_conditions as dc
 from mtg_utils._card_ir import reworded_clauses as rc
-from mtg_utils._card_ir.trees import _committed_schema, corrected_record, drifted_faces
+from mtg_utils._card_ir.trees import (
+    _committed_schema,
+    corrected_record,
+    drifted_faces,
+    trees_for,
+)
 from mtg_utils._phase import PHASE_TAG
 from mtg_utils.testkit import test_card, test_card_ir, test_phase_records, test_signals
 
@@ -100,6 +108,15 @@ def _figure(name: str, board: Board, family: str, part: str) -> float:
         ("Urborg Lhurgoyf", 1),
         ("Ursine Monstrosity", 1),
         ("Venerable Warsinger", 1),
+        ("Arwen, Mortal Queen", 1),
+        ("Calamity, Galloping Inferno", 1),
+        ("Fall of Cair Andros", 1),
+        ("Iron Fist, Living Weapon", 1),
+        ("Kami of Jealous Thirst", 1),
+        ("Ms. Marvel, Kamala Khan", 1),
+        ("Nadu, Winged Wisdom", 1),
+        ("Outlaws' Merriment", 1),
+        ("Tom, Bert, and William", 1),
     ],
 )
 def test_reworded_canary(name, count):
@@ -120,7 +137,7 @@ def test_the_table_is_the_pinned_parsers():
     """The typed nodes are one parser's: at a pin bump the table is made again."""
     raw = files("mtg_utils").joinpath("data/reworded_clauses.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == (
-        "7064390687887eb2f32910a6e512481162c8d023b9637e82a8764452adaffab4"
+        "368b9f01826ca8e2e32394f0d1f4d7cc1cce9606bebc2f3a165f78fd0511ab0c"
     )
     assert json.loads(raw)["phase"] == PHASE_TAG, (
         "reworded_clauses.json was written by another phase build: set TAG in "
@@ -202,6 +219,17 @@ def test_what_the_words_add_elsewhere():
 @pytest.mark.parametrize(
     ("name", "board", "family", "part", "low", "high"),
     [
+        # one of three tokens each upkeep: 0.62 cast times about 2.5 upkeeps
+        ("Outlaws' Merriment", LIMITED, "tokens", "yours", 1.20, 1.95),
+        ("Outlaws' Merriment", BRAWL, "tokens", "yours", 1.05, 1.70),
+        # the random Rogue's one damage: one upkeep in three of its 1.57 tokens, .95
+        # delivered
+        ("Outlaws' Merriment", LIMITED, "life", "aimed", 0.45, 0.55),
+        ("Outlaws' Merriment", BRAWL, "life", "aimed", 0.39, 0.48),
+        # one use (its own counter is the price): four counters at 0.43 uses
+        ("Arwen, Mortal Queen", LIMITED, "boosts", "counters placed", 1.40, 2.10),
+        # one card a turn it watches, a conditional trigger's one use
+        ("Ms. Marvel, Kamala Khan", LIMITED, "card draw", "yours", 0.45, 0.70),
         # words the shared patterns added: a sweep of one player's creatures
         # her -7 is an ultimate, seldom used (the reading is mostly her -3)
         ("Chandra, Bold Pyromancer", LIMITED, "removal", "theirs", 0.45, 0.60),
@@ -269,3 +297,72 @@ def test_a_return_only_the_unkicked_cast_makes_is_unsized():
         for word in fam.left
     ]
     assert any("how often it is kicked is not read" in word for word in words)
+
+
+def test_a_limit_and_a_condition_are_phases_own():
+    """Nadu's trigger works twice a turn, and the Kami's ability is cheaper after three
+    draws, each in the type phase gives the words where it reads them."""
+    (nadu,) = _held("Nadu, Winged Wisdom")
+    assert '"max": 2, "type": "MaxTimesPerTurn"' in json.dumps(
+        nadu[1]["typed"], sort_keys=True
+    )
+    (kami,) = _held("Kami of Jealous Thirst")
+    cut = kami[1]["typed"]["abilities"][0]["cost_reduction"]
+    assert cut["amount_per"] == 5
+    assert cut["condition"]["lhs"]["qty"]["type"] == "CardsDrawnThisTurn"
+    assert cut["condition"]["rhs"]["value"] == 3
+
+
+# invariant: a rewording says what the card says or is not made
+def test_a_lock_a_counter_lifts_is_not_said_as_a_full_one():
+    """Bewitching Leechcraft's creature untaps for a +1/+1 counter: no row says it
+    "doesn't untap", and its line stays parked."""
+    assert not _held("Bewitching Leechcraft")
+    units = card_row(test_card("Bewitching Leechcraft"), LIMITED)["units"]
+    assert any(u["parked"] for u in units)
+
+
+@pytest.mark.parametrize("name", ["Gríma Wormtongue", "Lethal Throwdown"])
+def test_a_condition_a_row_puts_back_is_no_longer_dropped(name):
+    """Phase warns that it dropped the "if"; the row holds it again."""
+    (rec,) = test_phase_records(name)
+    assert rc.mended_words(rec)
+    units = card_row(test_card(name), LIMITED)["units"]
+    assert not any(u["conditions"] for u in units)
+
+
+def _dropped(name: str) -> set[int]:
+    test_card_ir(name)  # the trees, from the snapshot's own records
+    card = test_card(name)
+    return {
+        index
+        for tree in trees_for(card)
+        for index in dc.dropped_condition_units(card, tree, ())
+    }
+
+
+@pytest.mark.parametrize("name", ["Gríma Wormtongue", "Lethal Throwdown"])
+def test_a_row_held_ability_has_no_dropped_condition(name):
+    assert not _dropped(name)
+
+
+def test_a_row_silences_the_warning_of_its_own_ability_alone(monkeypatch):
+    """A made record: one ability a row holds and one none does, a warning on each.
+    No card of the pool has a warning beside its held ability."""
+    ((held, _),) = _held("Lethal Throwdown")
+    other = "Draw a card if the moon is full."
+    guards = ("the modified creature was sacrificed", "the moon is full")
+    record = {
+        "name": "Made Up Card",
+        "abilities": [held, {"description": other}],
+        "parse_warnings": [
+            {"gap": {"kind": "unparsed_condition", "guard": g}} for g in guards
+        ],
+    }
+    monkeypatch.setattr(dc, "phase_records_for", lambda _: [record])
+    units = [
+        SimpleNamespace(origin="ability", node=SimpleNamespace(description=words))
+        for words in (held["description"], other)
+    ]
+    tree = SimpleNamespace(name="Made Up Card", units=units)
+    assert dc.dropped_condition_units({}, tree, ()) == {1}

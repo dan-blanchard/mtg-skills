@@ -44,10 +44,10 @@ from importlib.resources import files
 
 #: The table's digest. The tree store's key hashes this module and not the table, so a
 #: changed table must change this line: :func:`reworded_rows` refuses any other.
-REWORDED_SHA256 = "7064390687887eb2f32910a6e512481162c8d023b9637e82a8764452adaffab4"
+REWORDED_SHA256 = "368b9f01826ca8e2e32394f0d1f4d7cc1cce9606bebc2f3a165f78fd0511ab0c"
 
 #: The same for the abilities phase reads wrongly.
-MISREAD_SHA256 = "8170cce734f26eece983c030023d4d0d492ce5400f1e1970e6ae1c370e852fbb"
+MISREAD_SHA256 = "1052ad15586dca289f6202a2999223b09ea2e21560b21d6e6e250bce7f5a83b8"
 
 #: The same for the lines read wrongly that are left open.
 OPEN_SHA256 = "66b6d0475bf7233485002911e6c3fb926fc4ecaca5505faa966b9765114fed2c"
@@ -155,6 +155,17 @@ def reworded_row(field: str, ability: object) -> dict | None:
         return row
     same = _by_words().get(key)
     return same.get(tuple(parked_clauses(ability))) if same else None
+
+
+def mended_words(rec: dict) -> frozenset[str]:
+    """The words of each ability of ``rec``, as phase wrote it, a row types: what
+    phase warns of there (a condition it dropped) the row has put back."""
+    return frozenset(
+        str(ability.get("description"))
+        for field in FIELDS
+        for ability in rec.get(field) or ()
+        if reworded_row(field, ability) is not None and ability.get("description")
+    )
 
 
 def correct_reworded_clauses(rec: dict) -> dict:

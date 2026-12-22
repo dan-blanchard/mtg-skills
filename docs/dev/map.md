@@ -27,7 +27,8 @@ update this page in the commit that moves it.
 - The generic events family (2026-12-19): `links/effect_events.py` (`EffectEventLink`, `card_effect_event_links`, the table
   `data/effect_events.json`); its number `links/effect_events_impact.py` (`events`); the units it reads,
   whole or, beside a counted effect, for what nobody answers (`alongside`), are `families.effect_event_links`'s (class E without it, at call time).
-  A condition phase dropped from a line: `_card_ir/dropped_conditions.py` (and the table's `open` rows).
+  A condition phase dropped from a line: `_card_ir/dropped_conditions.py` (and the table's `open` rows; an
+  ability a `reworded_clauses` or `misread_abilities` row types counts none, `mended_words`).
 - The locks family (the quick pass, 2026-12-19): `links/locks.py` (`LockLink` :90,
   `card_lock_links` :272) reads a static's combat restriction or ability removal on an Aura's
   creature or a group by `taps._object_facts`; its number `links/lock_impact.py`

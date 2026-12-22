@@ -556,6 +556,7 @@ def test_a_flattened_boon_is_a_stack_card_boost():
 # ── Phase v0.133.0's block: parked targeting payoffs, granted boost keywords ───
 
 
+# invariant: the canary of the cards phase still parks
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     ("name", "subjects"),
@@ -566,9 +567,6 @@ def test_a_flattened_boon_is_a_stack_card_boost():
         ("Skophos Maze-Warden", {"ability"}),
         # "Whenever you become the target of a spell"
         ("Dormant Gomazoa", {"spell"}),
-        # "Whenever you cast a spell that targets a creature you control"
-        ("Iron Fist, Living Weapon", {"spell", "you"}),
-        ("Ms. Marvel, Kamala Khan", {"spell", "you"}),
     ],
 )
 def test_parked_targeting_payoff_canary(name, subjects):

@@ -6346,7 +6346,6 @@ _MOST_WIZARDS_RX = re.compile(r"\bcontrols the most Wizards\b", re.IGNORECASE)
 _HUMAN_ENTERS_COUNTER_RX = re.compile(
     r"\beach Human creature you control enters with\b", re.IGNORECASE
 )
-_HUMAN_TOKEN_MODE_RX = re.compile(r"^\d+/\d+ Human \w+ with\b", re.IGNORECASE)
 _CHOSEN_TYPE_MAJORITY_RX = re.compile(
     r"\bIf you control more creatures of that type than each other player\b",
     re.IGNORECASE,
@@ -6407,10 +6406,6 @@ def _most_wizards_parked(tree: ConceptTree) -> bool:
 
 def _no_human_reference(tree: ConceptTree) -> bool:
     return not _names_yours(tree, "Human")
-
-
-def _human_token_mode_parked(tree: ConceptTree) -> bool:
-    return _parked_says(tree, _HUMAN_TOKEN_MODE_RX)
 
 
 def _no_chosen_type_payoff(tree: ConceptTree) -> bool:
@@ -6594,15 +6589,6 @@ BRIDGES.update(
                 ("Dearly Departed",),
                 _no_human_reference,
                 _oracle_match(_HUMAN_ENTERS_COUNTER_RX),
-            ),
-            _reference_row(
-                "human_token_modes_parked",
-                "Human",
-                "upstream_parse_failure",
-                "Outlaws' Merriment's random Human token modes",
-                ("Outlaws' Merriment",),
-                _human_token_mode_parked,
-                key="token_maker",
             ),
             # A chosen creature type's payoffs (any tribe).
             _reference_row(

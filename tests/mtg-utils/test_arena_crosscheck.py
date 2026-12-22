@@ -4159,6 +4159,7 @@ def test_a_cheaper_cost_after_a_discount_that_turn(card_db, tmp_path, source, st
     assert row["status"] == status
 
 
+# invariant: a parked clause is one the discount read cannot see
 def test_what_makes_a_one_shot_discount():
     from mtg_utils._card_ir.crosswalk import next_spell_discount
 
@@ -4170,10 +4171,10 @@ def test_what_makes_a_one_shot_discount():
     assert "typed" in found
     bolt = abilities_of(trees_for(_card_of("Lightning Bolt")))
     assert {next_spell_discount(a.unit.node) for a in bolt if a.unit} == {None}
-    # a clause phase parked may be one (Arwen, Mortal Queen's parked counters
+    # a clause phase parked may be one (Exotic Pets' parked counters
     # stand in for the shape: what it parks, the read can't see)
-    arwen = abilities_of(trees_for(_card_of("Arwen, Mortal Queen")))
-    assert "parked" in {next_spell_discount(a.unit.node) for a in arwen if a.unit}
+    pets = abilities_of(trees_for(_card_of("Exotic Pets")))
+    assert "parked" in {next_spell_discount(a.unit.node) for a in pets if a.unit}
 
 
 def test_an_alternative_whose_cost_is_not_compared(card_db, tmp_path):

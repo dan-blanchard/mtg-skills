@@ -125,10 +125,10 @@ def test_mask_of_the_schemer_connives():
     } <= _idents("Mask of the Schemer")
 
 
+# invariant: CR 701.47a: the Army is made, typed by a recovery or by a row
 def test_fall_of_cair_andros_amasses():
     """CR 701.47a: amass creates a 0/0 Army when you control none and puts +1/+1
-    counters on it."""
-    assert [c.concept for c in _recovered("Fall of Cair Andros")["amass"]] == ["amass"]
+    counters on it. A row of ``data/reworded_clauses.json`` types the clause."""
     assert {
         c for t in _trees("Fall of Cair Andros") for c in keyword_token_creations(t)
     } == {("Amass", "Army")}
@@ -388,7 +388,6 @@ _PARKED = [
     #  phase would emit for the clause — None where the residue is the only
     #  evidence — and what to delete once phase parses it)
     ("Mask of the Schemer", "where_x_binding", "connive", "Connive", "connive"),
-    ("Fall of Cair Andros", "where_x_binding", "amass", "Amass", "amass"),
     (
         "Officious Interrogation",
         "where_x_binding",

@@ -19,7 +19,7 @@ from mtg_utils.testkit import test_card
 
 W, A, N, D = "W", "A", "N", "D"
 #: sha256 of data/parked_ledger.json
-TABLE = "aef232e68f09188c114ca21c190e5ffeb722f4027b6c31c429a5b27149b076e7"
+TABLE = "6df54b8de6b683c4cf41ded7c79020e75635aada4339bd3a61692ff3e299fd1f"
 HAS_ABILITIES = "static:Continuous/GrantAllActivatedAbilitiesOf"
 
 
@@ -76,6 +76,9 @@ def _amounts(name: str) -> dict[str, float]:
 @pytest.mark.parametrize(
     ("name", "kind", "low", "high"),
     [
+        # counters your creatures hold, put on its tokens: a copy, no proliferate
+        # (CR 701.34a)
+        ("Exotic Pets", "ReproduceEventCounters", 0.70, 0.83),
         ("Smoke Teller", "GenericEffect/AddStaticMode/rules", 0.60, 0.66),
         ("Prairie Dog", "AddCounter/turn", 0.17, 0.21),
         ("Dúnedain Rangers", "RingTemptsYou", 0.41, 0.46),
@@ -153,6 +156,7 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
     }
 
 
+# invariant: the canary of the cards phase still parks
 @pytest.mark.retirement_canary
 @pytest.mark.parametrize(
     "name",
@@ -181,6 +185,9 @@ def test_nothing_reads_the_mark_but_the_coverage_classes():
         "Sharkey, Tyrant of the Shire",
         "Urza Assembles the Titans",
         "Izzet Generatorium",
+        "Exotic Pets",
+        "Hold for Ransom",
+        "Say Its Name",
         "Pit Automaton",
         "Narset Transcendent",
     ],

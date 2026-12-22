@@ -8054,3 +8054,26 @@ from Open)**
 - Murmurs from Beyond reads the smaller half as Steam Augury does (one card for two, LOW).
 
 - **A walker's loyalty uses: what the slice left** (2026-12-22, `impact/walkers/`): loyalty from another source (The Aetherspark's combat damage, Tezzeret's static) unread; an emblem read once, not for the rest of the game; the walker's stay re-cut on 19 sets (3 to 12% lower than the board's six). Older than the slice: (a) Ob Nixilis Reignited's emblem is the OPPONENT's (its ruling: "owned and controlled by the target opponent"), yet its life loss is filed under everyone; (b) Tezzeret, Cruel Captain's -7 reads never used; it was used on 888 of 3,665 casts (0.24), his loyalty rising by his static.
+
+## From slice `parser-last`
+
+- 92 limited cards are still open with a parked clause, by the parser's word for the fault (count, heaviest card):
+  `unparsed_verb_arguments` 17 (Suppression Ray), `static_structure` 9 (Timeline Culler), `unparsed_condition` 5
+  (Wumpus Aberration), `unknown` 7 (Titania, Rugged Rumbler), `unrecognized_clause_head` 15 (Aegar, the Freezing
+  Flame), `unparsed_replacement` 3 (Bewitching Leechcraft), `instead_condition` 2 (Rampaging Geoderm),
+  `emblem_creation` 3 (Zariel, Archduke of Avernus), `look_at_top_says_more` 2 (Case of the Locked Hothouse),
+  `unparsed_quantity` 2 (Kaya, Spirits' Justice), `unbound_subject` 3 (Invasion of Tarkir), `enters_with_clause` 2
+  (Dragon's Disciple), `effect_structure` 2 (Keen-Eared Sentry), `instead_override` 2 (See the Unwritten),
+  `where_x_binding` 2 (Officious Interrogation), `search_zone_list` 2 (Turtles Forever); one card each:
+  `prevent_damage_recipient_target_role`, `Unsupported unless clause`, `otherwise`, `replacement_structure`,
+  `enters_with_gate`, `unrepresentable_mana_spend_concession`, `block_history_partner`, `cast_target_untyped`,
+  `put_counter_tail`, `crew_history_population_count`, `granter_reference_unreached`,
+  `bidirectional_prevent_declared_target`, `zone_change_reflexive_event_source`, `reveal_any_number_card_filter`. The
+  list: `impact/parser-last/fix/open.json`.
+- Parked lines of limited looked at and left open, with why: `impact/parser-last/left-open.md` (beside the measurements).
+- Bewitching Leechcraft's lock stays open: phase parks "remove a +1/+1 counter from it instead", and "doesn't untap" is refused (a
+  counter lifts it).
+- An ability a made token carries loses its mode's share (a random mode's `branch`): said that way, Outlaws' Merriment's Rogue read
+  .65 life points for .50.
+- Suppression Ray keeps creatures down 1.532 a copy seen on limited though the card gives no energy: the energy it asks
+  is not held against it.
