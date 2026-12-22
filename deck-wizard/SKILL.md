@@ -315,7 +315,7 @@ mark-owned <deck.json> <collection.json> [--bulk-data <bulk-data-path>]
 | Research metagame/strategy | WebSearch + WebFetch (or `web-fetch` script) |
 | Run the self-grill (Step 8 hard gate) | Two parallel `Agent` calls with `subagent_type: "general-purpose"` |
 | Cite MTG Comprehensive Rules for a ruling | `rules-lookup --rule <n>` / `--term <keyword>` / `--grep "<regex>"` |
-| Fetch Scryfall per-card rulings | `rulings-lookup --card "<name>" --bulk-data <path>` |
+| Read a card before judging its text (rulings, keyword rules) | `rulings-lookup --with-rules --card "<name>" --rules-file <wd>/comprehensive-rules-*.txt` |
 | Deeper rules question (layer/timing/stack) | Invoke the `rules-lawyer` skill via the Skill tool |
 
 Only write `python3 -c` when none of these cover the need. When you do, batch every related question into a single body — each unique body is a fresh permission pattern, so one big script beats five small ones.

@@ -278,7 +278,7 @@ All cube CLIs accept this shape. Hydrated cache lives at
 | Find accidental infinites | `combo-search <cube.json>` |
 | Export to CubeCobra CSV | `export-cube <cube.json> --format csv --output <wd>/cube.csv` |
 | Cite MTG Comprehensive Rules | `rules-lookup --rule <n>` / `--term <keyword>` / `--grep "<regex>"` |
-| Fetch Scryfall per-card rulings | `rulings-lookup --card "<name>" --bulk-data <path>` |
+| Read a card before judging its text (rulings, keyword rules) | `rulings-lookup --with-rules --card "<name>" --rules-file <wd>/comprehensive-rules-*.txt` |
 | Deeper rules question (archetype legality, keyword interaction) | Invoke the `rules-lawyer` skill via the Skill tool |
 
 ### Rules Lawyer

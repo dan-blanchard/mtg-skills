@@ -31,7 +31,7 @@ honest "I couldn't find a matching rule — here's the closest neighbor."
 ```bash
 uv sync --directory <skill-install-dir>
 download-rules --output-dir <working-dir>
-download-mtgjson                                # only for local-first rulings-lookup (API fallback needs no bulk)
+download-mtgjson                                # rulings-lookup: --with-rules and --grep need it (--card alone can fall back to the API)
 ```
 
 `download-rules` fetches the current MTG Comprehensive Rules TXT with
@@ -52,7 +52,8 @@ The query mode maps 1:1 to a `rules-lookup` flag.
 | "What does rule 702.19a say?" | `rules-lookup --rule 702.19a` |
 | "What's the rule for trample?" / "Define 'library'." | `rules-lookup --term trample` |
 | "Which rules mention 'combat damage step'?" | `rules-lookup --grep "combat damage step"` |
-| "How does *Card Name* interact with X?" | `rulings-lookup --card "Card Name"` + follow up with CR lookups |
+| "How does *Card Name* interact with X?" | `rulings-lookup --with-rules --card "Card Name"` + follow up with CR lookups |
+| "Which cards have a ruling about X?" | `rulings-lookup --grep "<regex>"` |
 | "Given this deck, are there any stack/layer issues with Y?" | Use deck-wizard's `cut-check --cite-rules`, then cross-check with `rules-lookup` |
 
 **Keyword → term mapping.** Most CR keywords (trample, deathtouch,
@@ -79,14 +80,24 @@ rules-lookup --term "deathtouch" --rules-file <wd>/comprehensive-rules-*.txt
 rules-lookup --grep "can't be blocked by more than" --rules-file <wd>/comprehensive-rules-*.txt --limit 5
 ```
 
-For per-card questions, prefer rulings first, then resolve the cited
-rules:
+**A card question starts with `--with-rules`**: before judging what a card
+does, read its text, its rulings and its keywords' rules together.
 
 ```bash
-rulings-lookup --card "Sensei's Divining Top" --bulk-data <wd>/default-cards.json
-# Then for any CR rule referenced in a ruling:
-rules-lookup --rule 116.1  --rules-file <wd>/comprehensive-rules-*.txt
+# Repeat --card for an interaction; --batch <list or deck JSON> for many
+rulings-lookup --with-rules --card "Lagrella, the Magpie" --card "<other>" \
+  --rules-file <wd>/comprehensive-rules-*.txt
+# Then for any other CR rule the answer turns on:
+rules-lookup --rule 603.7 --rules-file <wd>/comprehensive-rules-*.txt
+# How other cards were ruled on the same point (--names-file narrows to a list)
+rulings-lookup --grep "delayed triggered ability" --limit 20
 ```
+
+Each card prints with every face and all its rulings, the generic ones last
+(`--max-rulings` cuts them off); then, once for the batch, the defining rule of
+each keyword and keyword action (`--known a,b` leaves out ones already read; the
+last line lists them). An ability word has no rules text (CR 207.2c). Both
+`--with-rules` and `--grep` read the local MTGJSON bulk only and never fetch.
 
 ### Phase 3: Escalate (only when needed)
 
@@ -192,6 +203,8 @@ Every answer has three required parts:
 | Look up a rule by number | `rules-lookup --rule <n>` |
 | Look up a keyword / defined term | `rules-lookup --term <name>` |
 | Search for rules mentioning a phrase | `rules-lookup --grep "<regex>"` |
+| A card with its rulings and keyword rules (start here) | `rulings-lookup --with-rules --card "<name>" --rules-file <path>` |
+| Search every card's rulings | `rulings-lookup --grep "<regex>"` |
 | Per-card rulings (Scryfall "case law") | `rulings-lookup --card "<name>" --bulk-data <path>` |
 | Batch rulings for a deck | `rulings-lookup --batch <deck.json> --bulk-data <path>` |
 | Download/refresh CR locally | `download-rules --output-dir <wd>` |

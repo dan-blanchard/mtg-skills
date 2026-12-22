@@ -118,7 +118,7 @@ uv run pytest -k "moxfield and sideboard" ../tests/mtg-utils/ -v  # filter
 ## Working conventions
 
 - **Ground rules claims in the rules, not memory: use the rules-lawyer skill.** Any rules-boundary decision (is X ramp, a blink, an edict, a sacrifice outlet?), any claim about how a specific card behaves, and any CR number written into code, comments, tests, ADRs or commit messages goes through `/rules-lawyer` or its CLIs first. The skill checks both sources: the Comprehensive Rules (statute) and the per-card rulings MTGJSON ships (case law).
-  - For a claim about a named card, run `rulings-lookup --card "<name>"` first, then resolve any CR numbers its rulings cite with `rules-lookup --rule <n>`.
+  - For a claim about a named card, run `rulings-lookup --with-rules --card "<name>"` first (text, rulings, keyword rules), then resolve any CR numbers its rulings cite with `rules-lookup --rule <n>`.
   - For a bare rule number, `rules-lookup --rule <n>` (or `--grep`) is enough; batch the lookups.
   - For interactions, layers or timing, invoke the skill itself, which escalates past a single lookup.
 

@@ -537,7 +537,7 @@ Common claim types and their verification:
 | What a keyword does (shroud, deathtouch, menace, trample, etc.) | `rules-lookup --term <keyword>` |
 | What a specific rule says (903.9, 603.8, 702.18, etc.) | `rules-lookup --rule <n>` |
 | Whether a card's oracle text matches your description | `scryfall-lookup "<name>"` |
-| Per-card rulings on edge cases | `rulings-lookup --card "<name>" --bulk-data <path>` |
+| Read a card before judging its text (rulings, keyword rules) | `rulings-lookup --with-rules --card "<name>" --rules-file <wd>/comprehensive-rules-*.txt` |
 | Stack ordering across triggered + activated abilities | `Skill(rules-lawyer, ...)` |
 | Replacement effect interaction with another replacement | `Skill(rules-lawyer, ...)` |
 | Layer reasoning (continuous effects) | `Skill(rules-lawyer, ...)` |

@@ -41,6 +41,8 @@ class TestCLIHelpSmoke:
         out = self._run_help(main)
         assert "--card" in out
         assert "--batch" in out
+        assert "--with-rules" in out
+        assert "--grep" in out
 
     def test_download_rules_help_mentions_output_dir(self):
         from mtg_utils.download_rules import main

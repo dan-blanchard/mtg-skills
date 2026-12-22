@@ -27,18 +27,25 @@ Output schema: every entry's ``rulings`` list uses the Scryfall shape —
 consumers (the CLI's text report, the JSON sidecar) don't special-case
 MTGJSON's ``{"date": ..., "text": ...}`` shape. Each entry also carries
 an additive ``source`` field (``"mtgjson-bulk"`` or ``"scryfall-api"``).
+
+Two reading modes are OFFLINE and never use the fallback (without a local
+MTGJSON bulk they say so): ``--with-rules`` prints each card's text, its
+rulings and, once a batch, the defining rules of its keywords;
+``--grep`` searches every ruling of every card.
 """
 
 from __future__ import annotations
 
 import json
+import re
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import click
 import requests
 
-from mtg_utils import _scryfall
+from mtg_utils import _scryfall, rules_lookup
 from mtg_utils._mtgjson.rulings_index import RulingsIndex, load_rulings_index
 from mtg_utils._name_index import NameIndex
 from mtg_utils._sidecar import atomic_write_json, sha_keyed_path
@@ -238,6 +245,245 @@ def render_text_report(results: list[dict]) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Offline reading: cards with their rulings and rules; a search of every ruling
+# ---------------------------------------------------------------------------
+
+#: A ruling whose text stands on at least this many cards says little of any one
+#: of them: it is printed after the card's own rulings.
+_GENERIC_CARDS = 10
+
+#: Keyword actions and keyword abilities (CR 701, 702), and the digital supplement.
+_KEYWORD_RULE_RE = re.compile(r"^(70[12]\.\d+|DD\d+(\.\d+)?)")
+_SEE_TERM_RE = re.compile(r"^See (.+?)\.$")
+
+
+def _local_data(bulk_path: Path | None) -> tuple[CardPool, RulingsIndex]:
+    """The card pool and rulings index of the local MTGJSON bulk. No fallback."""
+    from mtg_utils.card_pool import CardPool, NoBulkError
+
+    try:
+        pool = CardPool.load(bulk_path)
+    except NoBulkError as exc:
+        raise click.ClickException(str(exc)) from exc
+    index = load_rulings_index(pool.path)
+    if index is None:
+        msg = (
+            f"{pool.path} carries no rulings: this mode reads the local MTGJSON "
+            "bulk only; run `download-mtgjson` (or pass --bulk-data)."
+        )
+        raise click.ClickException(msg)
+    return pool, index
+
+
+def _find_card(pool: CardPool, name: str) -> dict | None:
+    return pool.by_name.get(name) or pool.resolve_object(name)
+
+
+def _face_of(face: dict, card: dict) -> dict[str, str]:
+    """One face's printed text; a single-faced card is its own face."""
+    size = ""
+    if face.get("power") is not None:
+        size = f"{face['power']}/{face.get('toughness')}"
+    return {
+        "name": face.get("name") or card.get("name", ""),
+        "mana_cost": face.get("mana_cost") or "",
+        "type_line": face.get("type_line") or "",
+        "size": size,
+        "oracle_text": face.get("oracle_text") or "",
+    }
+
+
+def read_card(
+    name: str,
+    pool: CardPool,
+    index: RulingsIndex,
+    spread: Counter[str],
+    max_rulings: int | None = None,
+) -> dict[str, Any]:
+    """One card's faces, keywords and rulings, the generic rulings last.
+
+    *spread* counts the cards each ruling text stands on."""
+    card = _find_card(pool, name)
+    if card is None:
+        return {"name": name, "oracle_id": None}
+    faces = card.get("card_faces") or [card]
+    keywords: dict[str, str] = {}
+    for part in (card, *faces):
+        for word in part.get("keywords") or []:
+            keywords.setdefault(word.lower(), word)
+    rulings = _normalize_local_rulings(index.get(card.get("oracle_id") or "", ()))
+    rulings.sort(key=lambda r: spread[r["comment"]] >= _GENERIC_CARDS)
+    return {
+        "name": card["name"],
+        "oracle_id": card.get("oracle_id"),
+        "faces": [_face_of(f, card) for f in faces],
+        "keywords": list(keywords.values()),
+        "ruling_count": len(rulings),
+        "rulings": rulings[:max_rulings],
+    }
+
+
+def keyword_rules(parsed: dict[str, Any], keyword: str) -> dict[str, Any]:
+    """``{keyword, rules, definition}``: the defining subrules the glossary's own
+    references lead to, else the glossary's definition, else neither (no entry)."""
+    entry = rules_lookup.lookup_term(parsed, keyword)
+    if entry and not entry["see_rules"]:
+        # "See Typecycling." is the glossary's reference to another term.
+        see = _SEE_TERM_RE.match(entry["definition"])
+        if see:
+            entry = rules_lookup.lookup_term(parsed, see.group(1)) or entry
+    out: dict[str, Any] = {"keyword": keyword, "rules": [], "definition": ""}
+    if not entry:
+        return out
+    refs = sorted(entry["see_rules"], key=lambda r: not _KEYWORD_RULE_RE.match(r))
+    if refs:
+        keyword_rule = _KEYWORD_RULE_RE.match(refs[0])
+        ref = keyword_rule.group(1) if keyword_rule else refs[0]
+        numbers = [ref + "a", ref + "b"]
+        if not rules_lookup.lookup_rule(parsed, numbers[0]):
+            own = rules_lookup.lookup_rule(parsed, ref)
+            numbers = [ref] if own and own.get("text") else [ref + ".1"]
+        for number in numbers:
+            rule = rules_lookup.lookup_rule(parsed, number)
+            if rule:
+                out["rules"].append({"number": number, "text": rule["text"]})
+    if not out["rules"]:
+        out["definition"] = entry["definition"]
+    return out
+
+
+def read_cards(
+    names: list[str],
+    *,
+    pool: CardPool,
+    index: RulingsIndex,
+    parsed: dict[str, Any],
+    max_rulings: int | None = None,
+    known: frozenset[str] = frozenset(),
+) -> dict[str, Any]:
+    """Every card of the batch, then each of their keywords' rules once.
+
+    *known* (lowercase) are keywords already read, which are left out."""
+    spread = Counter(r["text"] for rulings in index.values() for r in rulings)
+    cards = [read_card(n, pool, index, spread, max_rulings) for n in names]
+    words: dict[str, str] = {}
+    for card in cards:
+        for word in card.get("keywords", []):
+            words.setdefault(word.lower(), word)
+    return {
+        "effective_date": parsed.get("effective_date", ""),
+        "cards": cards,
+        "keywords": [
+            keyword_rules(parsed, word)
+            for key, word in words.items()
+            if key not in known
+        ],
+        "seen": sorted(known | set(words)),
+    }
+
+
+def render_cards(result: dict[str, Any]) -> str:
+    lines = [f"rulings-lookup: {len(result['cards'])} card(s)"]
+    for card in result["cards"]:
+        lines.append("")
+        if card["oracle_id"] is None:
+            lines.append(f"## {card['name']}: NOT FOUND in the local bulk")
+            continue
+        lines.append(f"## {card['name']}")
+        for face in card["faces"]:
+            head = [face["mana_cost"] or "-", face["type_line"], face["size"]]
+            if len(card["faces"]) > 1:
+                head.insert(0, face["name"])
+            lines.append(" | ".join(h for h in head if h))
+            lines.extend(f"  {t}" for t in face["oracle_text"].splitlines())
+        shown = card["rulings"]
+        if not card["ruling_count"]:
+            lines.append("  Rulings: none")
+            continue
+        lines.append(f"  Rulings ({len(shown)} of {card['ruling_count']}):")
+        lines.extend(f"   - [{r['published_at']}] {r['comment']}" for r in shown)
+    if result["keywords"]:
+        lines.append("")
+        lines.append(f"# Rules (effective {result['effective_date']})")
+    for word in result["keywords"]:
+        said = " ".join(f"[{r['number']}] {r['text']}" for r in word["rules"])
+        said = said or word["definition"].replace("\n", " ")
+        said = said or (
+            "no glossary entry (an ability word has no rules text, CR 207.2c): "
+            "read what the card says"
+        )
+        lines.append(f"- {word['keyword']}: {said}")
+    if result["seen"]:
+        lines.append("")
+        lines.append(f'Hand on: --known "{",".join(result["seen"])}"')
+    return "\n".join(lines) + "\n"
+
+
+def grep_rulings(
+    pattern: re.Pattern[str],
+    *,
+    pool: CardPool,
+    index: RulingsIndex,
+    names: list[str] | None = None,
+) -> dict[str, Any]:
+    """Every ruling *pattern* matches, of every card or only of *names*."""
+    titles: dict[str, str] = {}
+    for card in pool.cards:
+        if oid := card.get("oracle_id"):
+            titles.setdefault(oid, card.get("name", ""))
+    missing: list[str] = []
+    wanted: set[str] | None = None
+    if names is not None:
+        wanted = set()
+        for name in names:
+            found = _find_card(pool, name)
+            if found is None:
+                missing.append(name)
+            else:
+                wanted.add(found.get("oracle_id") or "")
+    hits = [
+        {
+            "name": titles.get(oid, oid),
+            "published_at": r["date"],
+            "comment": r["text"],
+        }
+        for oid, rulings in index.items()
+        if wanted is None or oid in wanted
+        for r in rulings
+        if pattern.search(r["text"])
+    ]
+    hits.sort(key=lambda h: (h["name"], h["published_at"]))
+    return {
+        "pattern": pattern.pattern,
+        "card_count": len({h["name"] for h in hits}),
+        "ruling_count": len(hits),
+        "not_found": missing,
+        "hits": hits,
+    }
+
+
+def render_grep(result: dict[str, Any], limit: int) -> str:
+    counts = f"{result['ruling_count']} ruling(s) on {result['card_count']} card(s)"
+    lines = [f"rulings-lookup: {counts} match {result['pattern']!r}"]
+    if result["not_found"]:
+        lines.append(f"NOT FOUND: {'; '.join(result['not_found'])}")
+    for hit in result["hits"][:limit]:
+        text = " ".join(hit["comment"].split())
+        lines.append(f"  {hit['name']} [{hit['published_at']}] {text}")
+    if result["ruling_count"] > limit:
+        lines.append(f"  ... {result['ruling_count'] - limit} more (raise --limit)")
+    return "\n".join(lines) + "\n"
+
+
+def _read_names_file(path: Path) -> list[str]:
+    """A JSON name list or deck JSON, or one card name a line."""
+    text = path.read_text(encoding="utf-8")
+    if text.lstrip().startswith(("[", "{")):
+        return _extract_names(json.loads(text))
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -279,15 +525,88 @@ def render_text_report(results: list[dict]) -> str:
     default=None,
     help="Override the default sha-keyed path for the full JSON sidecar.",
 )
+@click.option(
+    "--with-rules",
+    is_flag=True,
+    help=(
+        "With --card / --batch, offline: each card's text, its rulings, and once "
+        "for the batch the defining rules of their keywords."
+    ),
+)
+@click.option(
+    "--max-rulings",
+    type=click.IntRange(min=0),
+    default=None,
+    help="--with-rules: rulings per card, generic ones last. All if omitted.",
+)
+@click.option(
+    "--known",
+    default="",
+    help="--with-rules: comma-separated keywords already read, left out.",
+)
+@click.option(
+    "--rules-file",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="--with-rules: the comprehensive-rules*.txt. Defaults to newest match.",
+)
+@click.option(
+    "--grep",
+    "grep_pattern",
+    default=None,
+    help="Offline: regex (any case) over every ruling of every card.",
+)
+@click.option(
+    "--names-file",
+    type=click.Path(exists=True, path_type=Path),
+    default=None,
+    help="--grep: only these cards (JSON list, deck JSON, or a name a line).",
+)
+@click.option(
+    "--limit",
+    type=click.IntRange(min=0),
+    default=40,
+    show_default=True,
+    help="--grep: hits printed (the sidecar holds all).",
+)
 def main(
     card_names: tuple[str, ...],
     batch_path: Path | None,
     bulk_path: Path | None,
     output_path: Path | None,
+    rules_file: Path | None,
+    max_rulings: int | None,
+    known: str,
+    grep_pattern: str | None,
+    names_file: Path | None,
+    limit: int,
     *,
     refresh: bool,
+    with_rules: bool,
 ) -> None:
     """Fetch Scryfall per-card rulings for one or more cards."""
+    if not with_rules and (max_rulings is not None or known or rules_file):
+        msg = "--max-rulings, --known and --rules-file go with --with-rules"
+        raise click.UsageError(msg)
+    if grep_pattern is not None:
+        if card_names or batch_path or with_rules:
+            msg = "--grep takes no --card, --batch or --with-rules (use --names-file)"
+            raise click.UsageError(msg)
+        try:
+            pattern = re.compile(grep_pattern, re.IGNORECASE)
+        except re.error as exc:
+            msg = f"bad --grep regex: {exc}"
+            raise click.UsageError(msg) from exc
+        wanted = _read_names_file(names_file) if names_file else None
+        pool, index = _local_data(bulk_path)
+        found = grep_rulings(pattern, pool=pool, index=index, names=wanted)
+        key = ("grep", grep_pattern, pool.path, json.dumps(wanted))
+        _emit(found, render_grep(found, limit), output_path, key)
+        return
+    if names_file is not None:
+        msg = "--names-file goes with --grep"
+        raise click.UsageError(msg)
+
     names: list[str]
     batch_content: str
     if batch_path is not None:
@@ -300,6 +619,26 @@ def main(
     else:
         msg = "Specify --card NAME (repeatable) or --batch <path>"
         raise click.UsageError(msg)
+
+    if with_rules:
+        pool, index = _local_data(bulk_path)
+        try:
+            rules_path = rules_lookup.resolve_rules_path(
+                rules_file, input_path=batch_path
+            )
+        except FileNotFoundError as exc:
+            raise click.ClickException(str(exc)) from exc
+        result = read_cards(
+            names,
+            pool=pool,
+            index=index,
+            parsed=rules_lookup.load_rules(rules_path),
+            max_rulings=max_rulings,
+            known=frozenset(k.strip().lower() for k in known.split(",") if k.strip()),
+        )
+        key = ("with-rules", tuple(names), pool.path, rules_path, max_rulings, known)
+        _emit(result, render_cards(result), output_path, key)
+        return
 
     if bulk_path is None:
         bulk_path = default_bulk_path()
@@ -316,19 +655,18 @@ def main(
             ),
         ) from exc
 
+    key = (tuple(names), bulk_path, refresh, batch_content)
+    _emit(results, render_text_report(results), output_path, key)
+
+
+def _emit(data: object, report: str, output_path: Path | None, key: tuple) -> None:
+    """Write the full JSON sidecar, print the report and where the JSON is."""
     if output_path is None:
-        output_path = sha_keyed_path(
-            "rulings-lookup",
-            tuple(names),
-            bulk_path,
-            refresh,
-            batch_content,
-        )
+        output_path = sha_keyed_path("rulings-lookup", *key)
     else:
         output_path = output_path.resolve()
-    atomic_write_json(output_path, results)
-
-    click.echo(render_text_report(results), nl=False)
+    atomic_write_json(output_path, data)
+    click.echo(report, nl=False)
     click.echo(f"\nFull JSON: {output_path}")
 
 
