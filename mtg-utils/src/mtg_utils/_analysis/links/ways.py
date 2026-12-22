@@ -56,6 +56,7 @@ from mtg_utils._analysis.links.ways_inputs import (
     given,
     table,
 )
+from mtg_utils._card_ir.creature_types import CREATURE_TYPES
 from mtg_utils._card_ir.paid_costs import (
     ANY_NUMBER,
     ARMS,
@@ -137,6 +138,13 @@ def _of_a_kind(counts: str) -> str:
     if having.is_basic(name):
         return having.BASIC + name
     kind = _OUTLAWS if name == _OUTLAW else f"Subtype:{name}"
+    # a noncreature kind (a Food, a Clue) is counted among your permanents, tokens in:
+    # the kinds' file holds only the CREATURES of a kind
+    if (
+        name.lower() not in CREATURE_TYPES
+        and kind in how_many.board_counts()["permanents"]
+    ):
+        return how_many.PERMANENT + kind
     return kind if having.counted_kind(kind) else ""
 
 
@@ -687,7 +695,8 @@ def _must_way(card: dict, board: Board, must: Must) -> tuple[dict, Board]:
     turn without a creature is followed by another)."""
     from mtg_utils._analysis.links.cast_turn import card_pips
 
-    whole = Cast(PLAIN, Extra(must.mana, ()))
+    # the way that keeps the record as printed: what it promises is still asked
+    whole = Cast(cast_way(ARMS, (0,)), Extra(must.mana, ()))
     way, on = cast_on(card, board, whole, whole)
     turns = range(1, len(board.reaches))
     off: list[Spread] = [((0, 1.0),)]

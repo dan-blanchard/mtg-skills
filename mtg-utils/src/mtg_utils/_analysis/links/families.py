@@ -2408,7 +2408,7 @@ FAMILIES: tuple[Family, ...] = (
             link.body_effects
             if link.kind == bl.ANIMATED
             else ()
-            if link.counters is None
+            if link.counters is None and not link.counts
             else ("PutCounter/size",)
         ),
     ),
