@@ -42,6 +42,7 @@ uv run proof-kit card "<name>" "<name>" ...        # oracle text and rulings (be
 uv run proof-kit kithash
 uv run proof-kit coverage <dump> [--pool <pool>] [--against <dump>] [--attribute] [--summary]
 uv run proof-kit coverage-rows <source> <dump>    # the coverage rows of a finished dump
+# both take --board limited|brawl|commander (default brawl)
 uv run precon-score quick <run> <commit> <base run>
 uv run precon-score full <run> <commit> <base run> [--sb-base <run>] [--no-ci]
 uv run precon-score diff <a misses.json> <b misses.json> [--keys k1,k2]
@@ -206,7 +207,7 @@ trial of main against the last run of the old scripts in the fresh root changed 
 | `DONE` | a finished FULL dump (never written by a quick dump) |
 | `QUICK` | a quick dump's report; its `KITHASH` is then `QUICK-not-a-full-dump:<kit hash>` |
 | `COMMIT` | a baseline's commit (always written once the folder is stamped) |
-| `COVERHASH` | the coverage rows' worker (`workers/coverage.py`), sha1 of its bytes (the row it writes is the target's `families.card_row`, covered by `SRCHASH`): the rows are a readout beside a finished dump, outside `KITHASH` (below, "Coverage") |
+| `COVERHASH` | the coverage rows' worker (`workers/coverage.py`), sha1 of its bytes, then the board (the row it writes is the target's `families.card_row`, covered by `SRCHASH`): the rows are a readout beside a finished dump, outside `KITHASH` (below, "Coverage") |
 | `ADOPTED` | a baseline copied from an older kit, and the proof that allowed it |
 
 A dump REFUSES: a source of no tree (above); a cache missing the target's phase data
@@ -544,7 +545,14 @@ measured it once (`~/mtg/tuner-work/cause-graph/drafts/coverage-census.md`, chec
 
 **The rows.** After a finished dump (`dump`, `baseline`; or `coverage-rows <source>
 <dump>` for a dump made before) the kit runs `workers/coverage.py` on the same source and
-writes `coverage.jsonl.gz`, stamped `COVERHASH` and recorded in `MADE`. Neither is in
+writes `coverage.jsonl.gz`, stamped `COVERHASH` and recorded in `MADE`.
+
+**The board.** The numbers are read on the Brawl board; `--board limited|commander` on
+`coverage-rows` writes a second file, `coverage-<board>.jsonl.gz` (stamp
+`COVERHASH-<board>`), beside the same dump, and `coverage --board` reads it (and the
+same board's file of `--against`). Each row and each stamp name the board; rows of another
+board are refused (rows from before the stamp are Brawl's). The merge gate writes the
+Brawl and limited files. Neither is in
 `KITHASH`, and the verdict reads neither: a readout, so a change to the rows' worker
 invalidates no baseline, and the existing files of a dump are untouched. One line per card
 (every card the bulk holds), one row per ABILITY UNIT: an `AbilityUnit` of a face's
@@ -769,8 +777,8 @@ difference: (c) the census's rules on these rows against the census's own classe
 pool's `card_class` column), (a) the check's corrections and the owner's no-value list, (b)
 the families landed since. The pool is private data (the census's `pool.parquet`, derived
 from Untapped: `name`, `play_weight`, `is_land`) and stays outside the repo; a `.parquet`
-pool needs pyarrow (`uv run --with pyarrow proof-kit coverage ...`), a `.jsonl` or `.csv`
-one nothing. With no pool it reports over the whole bulk, each card weighted alike.
+pool is read by pyarrow where importable, else by a DuckDB script
+(`duck/pool_rows.py`, by `uv run --script`); a `.jsonl` or `.csv` one needs neither. With no pool it reports over the whole bulk, each card weighted alike.
 
 **What the families must expose.** Three things the rows need are not public in
 `_analysis/links/`, so the worker works round them (and the backlog lists them for a links

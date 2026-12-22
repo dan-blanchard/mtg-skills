@@ -12,7 +12,8 @@ its role) are the TARGET tree's: ``mtg_utils._analysis.links.families`` (``card_
 tree whose numbers it reads. A target older than that registry has no
 ``families``: this worker refuses it, and its rows are made by its own checkout's kit.
 
-    (the kit's runner: _proof_kit.dump.run_worker) coverage.py <out.jsonl.gz> [name=<card> ...]
+    (the kit's runner: _proof_kit.dump.run_worker) coverage.py <out.jsonl.gz>
+        [board=limited|brawl|commander] [name=<card> ...]
 """
 
 from __future__ import annotations
@@ -46,6 +47,13 @@ def main(argv: list[str]) -> None:
 
     out = argv[0]
     names = {a[5:] for a in argv[1:] if a.startswith("name=")}
+    board = next((a[6:] for a in argv[1:] if a.startswith("board=")), "brawl")
+    if board == "brawl":  # the target's own default, ``families.COVERAGE_BOARD``
+        on: tuple = ()
+    else:
+        from mtg_utils._analysis.links.impact import BOARDS
+
+        on = (BOARDS[board],)
     print(mtg_utils.__file__, flush=True)
     _kit_guard.check_target(mtg_utils)  # the target tree's mtg_utils, not the kit's
     write_back.detach_all()
@@ -61,12 +69,13 @@ def main(argv: list[str]) -> None:
     with gzip.open(out, "wt") as fh:
         for i, card in enumerate(cards):
             try:
-                row = card_row(card)
+                row = card_row(card, *on)
             except Exception as exc:  # noqa: BLE001
                 row = {
                     "name": card["name"],
                     "error": f"ERR {type(exc).__name__}: {str(exc)[:200]}",
                 }
+            row["board"] = board
             if row.get("error") or row.get("errors"):
                 n_bad += 1
             n_units += len(row.get("units") or ())

@@ -13,6 +13,7 @@ import importlib.util
 import json
 import sys
 from functools import cache
+from pathlib import Path
 
 import pytest
 
@@ -1018,3 +1019,94 @@ def test_a_link_the_new_unit_leaves_unsized_is_no_number_even_where_mana_made_si
     links = _mana_links(name)
     assert word in {lk["why"] for lk in links if lk["state"] == "unsized"}
     assert mi.mana_made(card, families.COVERAGE_BOARD) > 0
+
+
+# ── the board ────────────────────────────────────────────────────────────────────
+def _rows_file(d, board: str, stamped: str | None) -> None:
+    row = {"name": "Fictional Card"}
+    if stamped:
+        row["board"] = stamped
+    with gzip.open(d / cv.rows_name(board), "wt") as fh:
+        fh.write(json.dumps(row) + "\n")
+
+
+def test_rows_of_another_board_are_refused(tmp_path):
+    _rows_file(tmp_path, "brawl", None)  # rows from before the stamp are Brawl's
+    assert list(cv.read_rows(tmp_path)) == ["Fictional Card"]
+    with pytest.raises(FileNotFoundError, match="--board limited"):
+        cv.read_rows(tmp_path, "limited")
+    _rows_file(tmp_path, "limited", "brawl")
+    with pytest.raises(cv.BoardError, match="rows of the brawl board"):
+        cv.read_rows(tmp_path, "limited")
+
+
+def test_limited_rows_are_a_second_file_with_their_own_stamp(tmp_path, monkeypatch):
+    asked = []
+
+    def worker(_source, _script, args, _log, _cache):
+        asked.append(args[1])
+        with gzip.open(args[0], "wt") as fh:
+            fh.write("{}\n")
+        return 0
+
+    monkeypatch.setattr(kit_dump, "run_worker", worker)
+    monkeypatch.setattr(kit_dump, "srchash", lambda _source: "S")
+    (tmp_path / "DONE").write_text("")
+    (tmp_path / "SRCHASH").write_text("S\n")
+    for board in ("brawl", "limited", "limited"):
+        assert cv.add_rows(tmp_path, tmp_path, tmp_path, board) == 0
+    assert asked == ["board=brawl", "board=limited"]  # the third found them made
+    assert (tmp_path / "coverage.jsonl.gz").is_file()
+    assert (tmp_path / "coverage-limited.jsonl.gz").is_file()
+    assert kit_dump.stamp(tmp_path, "COVERHASH-limited").endswith(" limited")
+    assert kit_dump.stamp(tmp_path, "COVERHASH").endswith(" brawl")
+
+
+def test_the_worker_reads_every_number_on_the_board_it_is_given(tmp_path, monkeypatch):
+    from mtg_utils._analysis import write_back
+    from mtg_utils.card_pool import CardPool
+
+    worker = _worker()
+    card = testkit.test_card("Lightning Bolt")
+    pool = type("Pool", (), {"by_name": {card["name"]: card}})()
+    monkeypatch.setattr(CardPool, "load", classmethod(lambda _cls, _path: pool))
+    monkeypatch.setattr(write_back, "detach_all", lambda: None)
+    guard = type("Guard", (), {"check_target": staticmethod(lambda _m: None)})
+    monkeypatch.setattr(worker, "_kit_guard", guard, raising=False)
+    got = {}
+    for board in ("brawl", "limited"):
+        out = tmp_path / f"{board}.gz"
+        worker.main([str(out), f"board={board}"])
+        with gzip.open(out, "rt") as fh:
+            got[board] = json.loads(fh.read())
+        assert got[board]["board"] == board
+    assert got["brawl"]["units"] != got["limited"]["units"]
+
+
+def test_the_command_takes_a_board():
+    from mtg_utils.proof_kit import parser
+
+    assert parser().parse_args(["coverage", "d"]).board == "brawl"
+    got = parser().parse_args(["coverage-rows", "s", "d", "--board", "limited"])
+    assert got.board == "limited"
+
+
+def test_a_parquet_pool_without_pyarrow_is_read_by_the_duckdb_script(
+    tmp_path, monkeypatch
+):
+    import subprocess
+
+    def run(argv, **_kw):
+        assert argv[0] == "duck-pool_rows.py"
+        Path(argv[2]).write_text(
+            '{"name": "Fictional Card", "play_weight": 0.5, "is_land": false}\n'
+        )
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    monkeypatch.setitem(sys.modules, "pyarrow", None)
+    monkeypatch.setitem(sys.modules, "pyarrow.parquet", None)
+    monkeypatch.setitem(sys.modules, "duckdb", None)
+    monkeypatch.setattr(cv.duckrun, "command", lambda s: [f"duck-{s}"])
+    monkeypatch.setattr(cv.subprocess, "run", run)
+    pool, _old = cv.read_pool(tmp_path / "pool.parquet")
+    assert pool == {"Fictional Card": cv.PoolCard(0.5, land=False)}

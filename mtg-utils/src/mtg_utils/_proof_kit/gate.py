@@ -393,12 +393,14 @@ def gate(
     mu = w / "mtg-utils"
 
     def rows_step() -> tuple[int, list[str]]:
-        rc = hooks.run(
-            ["uv", "run", "proof-kit", "coverage-rows", str(w), str(g.dump_dir)],
-            mu,
-            out / f"coverage-rows-{h}.log",
-        )
-        return rc, [f"coverage-rows rc={rc}"]
+        argv = ["uv", "run", "proof-kit", "coverage-rows", str(w), str(g.dump_dir)]
+        rc = hooks.run(argv, mu, out / f"coverage-rows-{h}.log")
+        notes = [f"coverage-rows rc={rc}"]
+        if rc == 0:  # limited's rows too, for `coverage --board limited`
+            log = out / f"coverage-rows-limited-{h}.log"
+            rc = hooks.run([*argv, "--board", "limited"], mu, log)
+            notes.append(f"coverage-rows --board limited rc={rc}")
+        return rc, notes
 
     def coverage_step() -> tuple[int, list[str]]:
         cov = out / f"coverage-{h}.txt"

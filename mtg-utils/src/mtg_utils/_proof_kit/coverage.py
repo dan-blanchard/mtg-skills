@@ -13,7 +13,9 @@ module makes it a query over any full dump:
   the value readout reads too), so its ``SRCHASH`` covers them. Written beside a full
   dump as ``coverage.jsonl.gz``, stamped ``COVERHASH`` (the worker's bytes). Neither is
   in ``KITHASH`` nor compared by the verdict: a readout, so a change to it invalidates
-  no baseline (ADR-0072's amendment "coverage rows").
+  no baseline (ADR-0072's amendment "coverage rows"). ``--board limited|commander``
+  writes a second file, ``coverage-<board>.jsonl.gz`` (stamp ``COVERHASH-<board>``);
+  every row and the stamp name the board, and rows of another board are refused.
 - THE CLASSIFICATION (``classify``, ``_analysis/links/ability_classes.py``, the
   value readout's too): a pure function of one card's rows and ``Rules``.
   The default rules are the census's with its independent check's corrections and the
@@ -35,7 +37,9 @@ import csv
 import gzip
 import json
 import shutil
+import subprocess
 import sys
+import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -64,24 +68,53 @@ from mtg_utils._analysis.links.ability_classes import (
     covered_input,
     norm,
 )
+from mtg_utils._proof_kit import duckrun
 from mtg_utils._proof_kit import dump as kit_dump
 
 ROWS = "coverage.jsonl.gz"
 STAMP = "COVERHASH"
 WORKER = "coverage.py"  # in ``dump.WORKERS``
+BOARDS = ("limited", "brawl", "commander")
+DEFAULT_BOARD = "brawl"  # the target's ``families.COVERAGE_BOARD``
+
+
+class BoardError(Exception):
+    """Rows of another board than the one asked for."""
+
+
+def _suffix(board: str) -> str:
+    return "" if board == DEFAULT_BOARD else f"-{board}"
+
+
+def rows_name(board: str = DEFAULT_BOARD) -> str:
+    return ROWS.replace(".", f"{_suffix(board)}.", 1)
+
+
+def stamp_name(board: str = DEFAULT_BOARD) -> str:
+    return STAMP + _suffix(board)
 
 
 # ── the dump's rows and the pool ────────────────────────────────────────────────
-def read_rows(dump_dir: Path) -> dict[str, dict]:
-    p = Path(dump_dir) / ROWS
+def read_rows(dump_dir: Path, board: str = DEFAULT_BOARD) -> dict[str, dict]:
+    p = Path(dump_dir) / rows_name(board)
     if not p.is_file():
+        opt = "" if board == DEFAULT_BOARD else f" --board {board}"
         raise FileNotFoundError(
             f"{p} does not exist: dump the tree with this kit (`proof-kit dump`), or "
             "add "
-            f"the rows to a finished dump (`proof-kit coverage-rows <source> <dump>`)"
+            f"the rows to a finished dump (`proof-kit coverage-rows <source> <dump>"
+            f"{opt}`)"
         )
     with gzip.open(p, "rt") as fh:
-        return {(r := json.loads(line))["name"]: r for line in fh if line.strip()}
+        rows = {(r := json.loads(line))["name"]: r for line in fh if line.strip()}
+    # rows from before the board was stamped are the Brawl board's
+    other = {r.get("board", DEFAULT_BOARD) for r in rows.values()} - {board}
+    if other:
+        raise BoardError(
+            f"REFUSED: {p} holds rows of the {', '.join(sorted(other))} board, not "
+            f"{board}: rows of two boards are never compared"
+        )
+    return rows
 
 
 @dataclass(frozen=True)
@@ -92,9 +125,9 @@ class PoolCard:
 
 def read_pool(path: Path) -> tuple[dict[str, PoolCard], dict[str, str]]:
     """The played pool: ``name``, ``play_weight`` (or ``weight``) and ``is_land`` per
-    card, from .parquet (needs pyarrow or duckdb importable: ``uv run --with pyarrow
-    proof-kit coverage ...``), .jsonl or .csv; and, where the file carries it, each
-    card's ``card_class`` as an earlier census put it (its known answer)."""
+    card, from .parquet (by pyarrow where importable, else by the kit's DuckDB
+    script), .jsonl or .csv; and, where the file carries it, each card's
+    ``card_class`` as an earlier census put it (its known answer)."""
     path = Path(path)
     rows: list[dict]
     if path.suffix == ".parquet":
@@ -103,16 +136,7 @@ def read_pool(path: Path) -> tuple[dict[str, PoolCard], dict[str, str]]:
 
             rows = pq.read_table(path).to_pylist()
         except ImportError:
-            try:
-                import duckdb  # ty: ignore[import-not-found]
-            except ImportError as exc:
-                raise SystemExit(
-                    "a .parquet pool needs pyarrow or duckdb: run `uv run --with "
-                    "pyarrow "
-                    "proof-kit coverage ...`, or pass the pool as .jsonl or .csv"
-                ) from exc
-            rel = duckdb.sql(f"SELECT * FROM read_parquet('{path}')")
-            rows = [dict(zip(rel.columns, r, strict=True)) for r in rel.fetchall()]
+            rows = _parquet_by_duckdb(path)
     elif path.suffix == ".csv":
         with path.open() as fh:
             rows = list(csv.DictReader(fh))
@@ -132,6 +156,20 @@ def read_pool(path: Path) -> tuple[dict[str, PoolCard], dict[str, str]]:
                 "covered (C only)", "covered (no-value only)"
             )
     return out, old
+
+
+def _parquet_by_duckdb(path: Path) -> list[dict]:
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "pool.jsonl"
+        argv = duckrun.command("pool_rows.py")
+        if argv is None:
+            raise SystemExit(duckrun.NO_UV)
+        r = subprocess.run(
+            [*argv, str(path), str(out)], text=True, capture_output=True, check=False
+        )
+        if r.returncode or not out.is_file():
+            raise SystemExit(f"cannot read the pool {path}: {r.stderr[-200:]}")
+        return [json.loads(x) for x in out.read_text().splitlines() if x.strip()]
 
 
 def whole_bulk(rows: dict[str, dict]) -> dict[str, PoolCard]:
@@ -659,14 +697,14 @@ def report(
 
 
 # ── the step: the rows beside a full dump ──────────────────────────────────────
-def coverhash() -> str:
+def coverhash(board: str = DEFAULT_BOARD) -> str:
     """The coverage rows' stamp: the bytes of the worker that makes them (the kit
     checkout's, which every dump runs; the row of a card it writes is the target's
-    ``families.card_row``, covered by the dump's ``SRCHASH``)."""
-    return kit_dump.sha1((kit_dump.WORKERS / WORKER).read_bytes())
+    ``families.card_row``, covered by the dump's ``SRCHASH``) and the board."""
+    return f"{kit_dump.sha1((kit_dump.WORKERS / WORKER).read_bytes())} {board}"
 
 
-def add_rows(source: Path, out: Path, cache: Path) -> int:
+def add_rows(source: Path, out: Path, cache: Path, board: str = DEFAULT_BOARD) -> int:
     """Run the coverage worker on ``source`` into ``out`` (a finished dump of that
     source: ``SRCHASH`` equal), stamped ``COVERHASH`` and recorded in ``MADE``; rows of
     another worker are made again. 0 made, 1 failed, 2 refused."""
@@ -677,22 +715,24 @@ def add_rows(source: Path, out: Path, cache: Path) -> int:
         print(f"REFUSED: {out} is no finished dump of {source}", file=sys.stderr)
         return kit_dump.REFUSED
     made = out / "MADE"
-    rows = out / ROWS
+    name, mark = rows_name(board), stamp_name(board)
+    rows = out / name
     recorded = made.read_text().splitlines() if made.exists() else []
     if (
-        kit_dump.stamp(out, STAMP) == coverhash()
+        kit_dump.stamp(out, mark) == coverhash(board)
         and rows.is_file()
-        and f"{ROWS} {kit_dump.sha256_file(rows)}" in recorded
+        and f"{name} {kit_dump.sha256_file(rows)}" in recorded
     ):
         return 0
     rows.unlink(missing_ok=True)
-    (out / STAMP).unlink(missing_ok=True)
+    (out / mark).unlink(missing_ok=True)
     tmp = out / ".tmp"
     tmp.mkdir(exist_ok=True)
-    log = out / "coverage.log"
+    log = out / f"coverage{_suffix(board)}.log"
     try:
-        rc = kit_dump.run_worker(source, WORKER, [str(tmp / ROWS)], log, cache)
-        made_now = tmp / ROWS
+        args = [str(tmp / name), f"board={board}"]
+        rc = kit_dump.run_worker(source, WORKER, args, log, cache)
+        made_now = tmp / name
         if rc != 0 or not (made_now.is_file() and made_now.stat().st_size):
             print(f"FAILED: the coverage rows (see {log})", file=sys.stderr)
             return kit_dump.FAILED
@@ -700,15 +740,16 @@ def add_rows(source: Path, out: Path, cache: Path) -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     with made.open("a") as fh:
-        fh.write(f"{ROWS} {kit_dump.sha256_file(rows)}\n")
-    (out / STAMP).write_text(coverhash() + "\n")
+        fh.write(f"{name} {kit_dump.sha256_file(rows)}\n")
+    (out / mark).write_text(coverhash(board) + "\n")
     lines = log.read_text(errors="replace").splitlines() if log.exists() else []
     print((lines[-1] if lines else "")[:120], flush=True)
     return 0
 
 
-def stamps_differ(a: Path, b: Path) -> str | None:
-    x, y = kit_dump.stamp(Path(a), STAMP), kit_dump.stamp(Path(b), STAMP)
+def stamps_differ(a: Path, b: Path, board: str = DEFAULT_BOARD) -> str | None:
+    name = stamp_name(board)
+    x, y = kit_dump.stamp(Path(a), name), kit_dump.stamp(Path(b), name)
     if x != y:
         return (
             f"NOTE: the two dumps' rows were made by different coverage workers ({x} / "

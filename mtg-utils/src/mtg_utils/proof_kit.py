@@ -37,7 +37,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,6 +45,7 @@ from mtg_utils._proof_kit import adopt as kit_adopt
 from mtg_utils._proof_kit import cache as kit_cache
 from mtg_utils._proof_kit import cleanup as kit_cleanup
 from mtg_utils._proof_kit import coverage as kit_coverage
+from mtg_utils._proof_kit import duckrun
 from mtg_utils._proof_kit import dump as kit_dump
 from mtg_utils._proof_kit import gate as kit_gate
 from mtg_utils._proof_kit.cmp import cmp
@@ -58,7 +58,6 @@ from mtg_utils._proof_kit.sources import Source, SourceError, baseline
 from mtg_utils._proof_kit.verdict import verdict
 from mtg_utils._proof_kit.workers._kit_guard import real_cache_refusal
 
-DUCK = Path(__file__).resolve().parent / "_proof_kit" / "duck"
 DUCK_SCRIPTS = {
     "duck-build": "duck_build.py",
     "duck-diff": "duck_diff.py",
@@ -141,16 +140,18 @@ def cmd_coverage_rows(args: argparse.Namespace, root: Path) -> int:
     with _locked(args, root, f"coverage rows {args.source} -> {args.dump}"):
         cache = _cache(root)
         with Source(args.source, checkout(), root / "tmp") as src:
-            return kit_coverage.add_rows(src, Path(args.dump), cache)
+            return kit_coverage.add_rows(src, Path(args.dump), cache, args.board)
 
 
 def cmd_coverage(args: argparse.Namespace, _root: Path) -> int:
-    rows = kit_coverage.read_rows(Path(args.dump))
+    rows = kit_coverage.read_rows(Path(args.dump), args.board)
     pool, old = kit_coverage.read_pool(Path(args.pool)) if args.pool else (None, {})
     against = None
     if args.against:
-        against = kit_coverage.read_rows(Path(args.against))
-        note = kit_coverage.stamps_differ(Path(args.against), Path(args.dump))
+        against = kit_coverage.read_rows(Path(args.against), args.board)
+        note = kit_coverage.stamps_differ(
+            Path(args.against), Path(args.dump), args.board
+        )
         if note:
             print(note)
     show = kit_coverage.summary if args.summary else kit_coverage.report
@@ -164,6 +165,15 @@ def cmd_coverage(args: argparse.Namespace, _root: Path) -> int:
         ):
             print(line)
     return 0
+
+
+def _board(s: argparse.ArgumentParser, cov) -> None:  # noqa: ANN001
+    s.add_argument(
+        "--board",
+        choices=cov.BOARDS,
+        default=cov.DEFAULT_BOARD,
+        help="the board every number is read on (default %(default)s)",
+    )
 
 
 def cmd_quick(args: argparse.Namespace, root: Path) -> int:
@@ -202,19 +212,16 @@ def cmd_cmp(args: argparse.Namespace, _root: Path) -> int:
 
 
 def cmd_duck(args: argparse.Namespace, _root: Path) -> int:
-    uv = shutil.which("uv")
-    if uv is None:
-        print("the DuckDB scripts run with `uv run --script`: uv is not on PATH")
+    argv = duckrun.command(DUCK_SCRIPTS[args.command])
+    if argv is None:
+        print(duckrun.NO_UV)
         return 2
     if args.command == "duck-build":  # it writes beside the dump, or to --out
         for arg in args.rest:
             path = arg.split("=", 1)[1] if arg.startswith("--out=") else arg
             if not path.startswith("-"):
                 _refuse_in_the_real_cache(path, "duck-build's")
-    script = DUCK / DUCK_SCRIPTS[args.command]
-    return subprocess.run(
-        [uv, "run", "--script", str(script), *args.rest], check=False
-    ).returncode
+    return subprocess.run([*argv, *args.rest], check=False).returncode
 
 
 def cmd_adopt(args: argparse.Namespace, root: Path) -> int:
@@ -465,12 +472,14 @@ def parser() -> argparse.ArgumentParser:
         help="the census's rules beside the corrected ones, every difference "
         "attributed (the pool's card_class column, where present, is the census's own)",
     )
+    _board(s, kit_coverage)
     s.set_defaults(func=cmd_coverage)
     s = sub.add_parser(
         "coverage-rows", help="add the coverage rows to a finished dump of <source>"
     )
     s.add_argument("source")
     s.add_argument("dump")
+    _board(s, kit_coverage)
     s.set_defaults(func=cmd_coverage_rows)
     return p
 
@@ -485,7 +494,13 @@ def _main(args: argparse.Namespace) -> None:
     try:
         root = proof_kit_root(args.root)
         sys.exit(args.func(args, root))
-    except (RootError, kit_cache.CacheError, LockTimeout, SourceError) as exc:
+    except (
+        RootError,
+        kit_cache.CacheError,
+        LockTimeout,
+        SourceError,
+        kit_coverage.BoardError,
+    ) as exc:
         print(exc, file=sys.stderr)
         sys.exit(2)
     except KeyboardInterrupt:

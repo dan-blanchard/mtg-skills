@@ -2287,7 +2287,7 @@ def test_duck_build_refuses_a_database_in_the_real_cache(tmp_path, monkeypatch, 
         'touch "$a/dump.duckdb";; esac; done\n'
     )
     uv.chmod(0o755)
-    monkeypatch.setattr(proof_kit.shutil, "which", lambda _name: str(uv))
+    monkeypatch.setattr(shutil, "which", lambda _name: str(uv))
     dump_in_real = make_dump(real / "a-dump")
     elsewhere = make_dump(tmp_path / "elsewhere")
     before = _listing(real)
@@ -2664,13 +2664,14 @@ def test_the_gate_runs_every_step_in_order_and_saves_text_and_json(tmp_path):
         ("freeze", "review"),
         ("dump", "abc123"),
         ("run", "coverage-rows"),
+        ("run", "coverage-rows"),
         ("run", "coverage"),
         ("ci", "review"),
         ("run", "precon-score"),
     ]
     # the slice's own kit, in the frozen copy's mtg-utils, for the coverage steps
     assert m.calls[2][2] == ("review", "mtg-utils")
-    assert m.calls[3][3] == "0"  # PYTHONHASHSEED, as the script ran it
+    assert m.calls[4][3] == "0"  # PYTHONHASHSEED, as the script ran it
     out = tmp_path / "out"
     text = (out / "coordinator-gate-abc123.txt").read_text().splitlines()
     assert text[0].startswith("# coordinator's merge gate for abc123 on main deadbee")
@@ -2684,6 +2685,7 @@ def test_the_gate_runs_every_step_in_order_and_saves_text_and_json(tmp_path):
     assert any(x.startswith("FAMILY VALUES") or ":FAMILY VALUES" in x for x in text)
     assert "dump SRCHASH S1" in text
     assert "coverage-rows rc=0" in text
+    assert "coverage-rows --board limited rc=0" in text
     assert "ci rc=0" in text
     for f in ("verdict-abc123.txt", "coverage-abc123.txt", "ci-abc123.log",
               "coverage-rows-abc123.log", "precon-quick-N1.log"):  # fmt: skip

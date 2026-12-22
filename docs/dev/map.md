@@ -238,7 +238,8 @@ Shared machinery (each the ONE place):
   quick dump; the `QUICK READING:` line says what is left). No merge proof. It does not dump
   every family's link facts (boost links are absent).
 - Coverage: `proof-kit coverage-rows <worktree> <dump copy>`, then `proof-kit coverage <copy>
-  --pool <the played pool> --against <baseline> --summary` (`docs/proof-kit.md`).
+  --pool <the played pool> --against <baseline> --summary` (`docs/proof-kit.md`); `--board
+  limited` on both for limited's figure.
 - A builder NEVER runs `proof-kit dump / baseline / adopt / cleanup`, scoring or CI.
 - `slice-kit` (`docs/slice-kit.md`): `card`, `sample`, `values`, `census`, `mutate`,
   `pre-review` (the coordinator's, before a review), `repin`, `tune-diff`, `rebase` (replay on
