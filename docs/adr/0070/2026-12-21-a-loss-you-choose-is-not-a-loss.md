@@ -108,41 +108,22 @@ named by the same rule. No unit, word, class or coverage row changes: the rows h
 
 ### The census
 
-The counts in this section down to "No card changes class" are the planner's, of the rule BEFORE
-an "if you do" kept its loss (`paid_on_resolution`); what that changed follows them.
+Removal figures before and after
+(`~/mtg/tuner-work/cause-graph/impact/chosen-loss/`: `planner/own-base.jsonl`,
+`build/own-ruled.jsonl`, `build/counts.py`): 452 nonland cards of the two played pools move (4.19% of
+limited's nonland play, 3.45% of Commander and Brawl's), on your side alone:
 
-Every card of the two played pools, lands too, before and after
-(`~/mtg/tuner-work/cause-graph/impact/chosen-loss/planner/`: `leave_diff.py`, `moved.py`,
-`sorted.txt`): 522 cards move, 518 of them nonland (4.71% of limited's nonland play, 3.86% of
-Commander and Brawl's), all on every board, all on your side alone:
+- 346 lose the loss (3.48% / 2.55%);
+- 65 keep a smaller one, the forced part alone (0.51% / 0.51%);
+- 41 keep theirs and show the aimed part beside it (0.20% / 0.39%).
 
-- 423 nonland cards lose the loss (4.09% / 3.05%): 210 by an option or a cost they need not pay, 55
-  by one beside a picked target, 61 by a copy they choose, 29 by an Aura's host, 20 by a player they
-  pick, 12 by a second arm of the same shot, 11 by a pump of their own, 25 by two of these or a picked
-  target beside a link on the opponents' side.
-- 66 keep a smaller one, the forced part alone (0.51% / 0.51%); 29 keep theirs and show the aimed
-  part beside it. NO card gains a loss, and no opposing figure moves.
+No card gains a loss and no opposing figure moves. On the played pool with lands (`slice-kit census`,
+`build/census.txt`) the removal family moves on 363 cards, the second cast on 12 and protection (the
+"can't be countered" parts' names) on 2 (Altered Ego; Chandra, Awakened Inferno). No card changes
+class (`build/coverage.txt`, taken before the reflexive wait was read; the rows hold no part name).
 
-The refit plan's 183 names (one target, or on a creature), read by eye: 92 never a loss (2.20%), 59 a
-forced cost now charged alone (0.94%; 18 of them unchanged, Cathar Commando's own body among them),
-26 symmetric (0.22%, unchanged), 6 the typed facts cannot tell (0.11%: "Left out"). Of its 145 sweeps
-and edicts, 28 were never one (0.26%: "target player sacrifices", "target creature" beside "each
-creature your opponents control"), 4 a forced cost and 113 symmetric, unchanged.
-
-A second cast's parts move on 14 cards, the "can't be countered" parts' names on 2 (Altered Ego;
-Chandra, Awakened Inferno). No card changes class.
-
-With the cost paid as the ability resolves kept a loss: 466 nonland cards of the two pools move
-(4.33% of limited's nonland play, 3.49% of Commander and Brawl's), not 518; on the played pool with
-lands the removal family moves on 371 cards, not 415, the second cast (12) and protection (2) as
-above. Over the whole card pool the two builds differ on 105 cards, every one in the removal family,
-in `"yours"` and `"yours, if aimed at your own"` alone, and each with a "may ... If you do" in its
-text (`~/mtg/tuner-work/cause-graph/impact/chosen-loss/build/`: `census-order-vs-ruled-all.txt`,
-`diff-all.json`, `txt.py`). 26 nonland cards with a "may ... When you do" still lose the loss
-(0.24% / 0.08%: `cmp2.txt` there lists them among others).
-
-Four cards the ruling moves back, `"yours"` by the public entry, casts a seen copy x permanents a
-cast, limited / Brawl (`build/hand4.txt`); the build without the ruling named each figure aimed:
+Four cards that keep the loss by a wait, `"yours"` by the public entry, casts a seen copy x permanents a
+cast, limited / Brawl (`build/hand4.txt`); each was named aimed before the wait was read:
 
 | card | yours |
 |---|---|
@@ -182,9 +163,9 @@ Phlage, Titan of Fire's Fury: 1.6120 / 1.2420 to 0.8372 / 0.6539 (the card, sacr
 
 1. `"yours"` and `"yours, if aimed at your own"` can now BOTH stand on one card (Bone Splinters):
    two readings of the same side, never added.
-2. A "WHEN YOU DO" IS NOT CHARGED. Where "you may sacrifice another creature. When you do, destroy
-   target creature" is no loss, its payoff is still counted in full (Heart-Piercer Manticore,
-   Cavalier of Night): high.
+2. AN OPTION PHASE LEFT UNREAD IS NOT CHARGED. Old Man Willow's "you may sacrifice another
+   creature or a token. When you do" and Whispering Specter's unread payoff keep no loss, though a
+   counted use gives the permanent up: high.
 3. A cost that can be paid another way is read as if paid the other way, yet the card's casts stay
    those of its printed mana value (Eaten Alive at one mana, not at five): high.
 4. A forced cost that takes "an artifact or creature", or "a permanent", is read as a creature, the
