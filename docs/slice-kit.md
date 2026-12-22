@@ -23,7 +23,10 @@ cards, the work root's own `cache/` with the card data linked in read only (`pro
   from the newest finished baseline's coverage rows, each shown as `card` shows it.
 - `values <src> [--played | --all] [--out FILE]`: every family's figures for the whole pool,
   one parquet row per figure, cached by the tree hash of `mtg-utils/src` under
-  `<root>/values/` (a dirty worktree is refused).
+  `<root>/values/` (a dirty worktree is refused). One row a key: a card read once a name
+  (flavour names, faces) holds equal rows, kept once with the pool name's weight; two rows
+  of one key that differ are refused by name (`duck/one_row.py`, which `census` and
+  `pre-review` read through too, so an older cached file works).
 - `census <A> <B> [--family F] [--board B] [--played|--all]`: what moved between two trees (or
   values parquets): per family and board, cells compared and differing, cards, median and
   largest change, gained / lost / status / word changes; `--family` adds the top movers and a

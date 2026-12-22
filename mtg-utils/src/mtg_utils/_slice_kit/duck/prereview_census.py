@@ -8,21 +8,14 @@ import json
 import sys
 
 import duckdb
+from one_row import one_row
 
 pa, pb, fam, seed = sys.argv[1:5]
 con = duckdb.connect()
 for t, p in (("a", pa), ("b", pb)):
-    dup = con.execute(
-        f"SELECT name, board, family, coalesce(part,''), coalesce(unit,''), count(*) FROM read_parquet('{p}') "
-        "GROUP BY ALL HAVING count(*) > 1 ORDER BY ALL LIMIT 1"
-    ).fetchall()
-    if dup:
-        sys.exit(
-            f"{p}: the values file holds the key (name, board, family, part, unit) {dup[0][:5]} "
-            f"{dup[0][5]} times: a broken values file; stop"
-        )
+    one_row(con, f"read_parquet('{p}')", f"{t}_one", p)
     con.execute(
-        f"CREATE TABLE {t} AS SELECT name, board, family, coalesce(part,'') part, coalesce(unit,'') unit, value, coalesce(status,'') status, coalesce(words,'') words, play_weight w FROM read_parquet('{p}')"
+        f"CREATE TABLE {t} AS SELECT name, board, family, coalesce(part,'') part, coalesce(unit,'') unit, value, coalesce(status,'') status, coalesce(words,'') words, play_weight w FROM {t}_one"
     )
 con.execute("""CREATE TABLE d AS SELECT coalesce(a.name,b.name) name, coalesce(a.board,b.board) board, coalesce(a.family,b.family) family, coalesce(a.part,b.part) part, coalesce(a.unit,b.unit) unit, coalesce(b.w,a.w) w,
  a.value av, b.value bv, coalesce(a.status,'') ast, coalesce(b.status,'') bst, coalesce(a.words,'') aw, coalesce(b.words,'') bw
