@@ -3,7 +3,8 @@
 A developer command (ADR-0074, ``docs/slice-kit.md``) beside ``proof-kit``, which stays the
 merge proof. It reads private data and never runs in CI on real data.
 
-    slice-kit init <name> --base <commit> --outputs <dir>   # the slice's declaration
+    slice-kit init <name> --base <commit> --outputs <dir> [--proof]  # declaration, proof
+    slice-kit prove <proof.toml> --worktree W --out O [--baseline F] [--commit BRANCH --trailer F]
     slice-kit card <src> "<name>" ... [--board B] [--family F]
     slice-kit sample <src> (--word W | --family F) [--n N] [--seed S]
     slice-kit values <src> [--played | --all] [--out FILE]  # every family's figures, cached
@@ -44,6 +45,7 @@ from mtg_utils._slice_kit import (
     mergetext,
     mutate,
     prereview,
+    prove,
     rebase,
     roots,
     tokens,
@@ -69,8 +71,29 @@ def _pool(a: argparse.Namespace) -> Path:
 
 
 def cmd_init(a: argparse.Namespace) -> int:
-    print(declaration.init(a.name, a.base, a.outputs))
+    if not (a.proof and (Path(a.outputs).expanduser() / "slice.toml").is_file()):
+        print(declaration.init(a.name, a.base, a.outputs))
+    if a.proof:
+        print(prove.init_proof(a.name, a.outputs))
     return 0
+
+
+def cmd_prove(a: argparse.Namespace) -> int:
+    from mtg_utils._proof_kit.gate import DEFAULT_POOL
+
+    return prove.prove(
+        a.proof,
+        a.worktree,
+        a.out,
+        root=_root(a),
+        pool=_pool(a),
+        coverage_pool=a.coverage_pool or DEFAULT_POOL,  # the merge gate's own
+        baseline=a.baseline,
+        branch=a.commit,
+        trailer=a.trailer,
+        start=a.start,
+        only=a.only,
+    )
 
 
 def cmd_card(a: argparse.Namespace) -> int:
@@ -322,7 +345,29 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("name")
     p.add_argument("--base", required=True)
     p.add_argument("--outputs", required=True)
+    p.add_argument("--proof", action="store_true", help="also write proof.toml")
     p.set_defaults(func=cmd_init)
+
+    p = sub.add_parser(
+        "prove",
+        help="a work order's proof and build; exit 0 as expected, 3 differs, 1 a "
+        "MUST failed",
+    )
+    p.add_argument("proof", help="proof.toml")
+    p.add_argument("--worktree", required=True)
+    p.add_argument("--out", required=True)
+    p.add_argument("--baseline", help="the proof-kit baseline of the base")
+    p.add_argument(
+        "--coverage-pool",
+        help="the pool step 11 reads, with is_land (default: the merge gate's)",
+    )
+    p.add_argument("--commit", metavar="BRANCH", help="commit on BRANCH and keep it")
+    p.add_argument("--trailer", help="a file of the commit's attribution lines")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--from", dest="start", metavar="STEP")
+    g.add_argument("--only", metavar="STEP,...")
+    _common(p, pool=True)
+    p.set_defaults(func=cmd_prove)
 
     p = sub.add_parser("card", help="a card's text, every family's number, its links")
     p.add_argument("src", help="a worktree directory or a commit")

@@ -45,6 +45,7 @@ def values_census(
     top: int = 15,
     seed: int = 1,
     capture: bool = False,
+    names: Path | None = None,
 ) -> int | tuple[int, str]:
     """The DuckDB census of two values parquets: its exit code (or, captured, with its text)."""
     args: list[str | Path] = [pa, pb]
@@ -53,6 +54,8 @@ def values_census(
     if board:
         args += ["--board", board]
     args += ["--top", str(top), "--seed", str(seed)]
+    if names:
+        args += ["--names", names]
     r = duckrun.run("census_values.py", args, capture=capture)
     return (r.returncode, r.stdout) if capture else r.returncode
 

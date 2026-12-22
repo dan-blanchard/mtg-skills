@@ -36,6 +36,7 @@ ap.add_argument("--family")
 ap.add_argument("--board")
 ap.add_argument("--top", type=int, default=15)
 ap.add_argument("--seed", type=int, default=1)
+ap.add_argument("--names", help="write the names of the cards that differ, one a line")
 x = ap.parse_args()
 con = duckdb.connect()
 flt = "TRUE"
@@ -63,6 +64,12 @@ con.execute(
     "CREATE TABLE dd AS SELECT *, (gained OR lost OR stat OR word OR val) AS differs FROM d"
 )
 n = con.execute("SELECT count(*), count(*) FILTER (differs) FROM dd").fetchall()[0]
+if x.names:
+    moved = con.execute(
+        "SELECT DISTINCT name FROM dd WHERE differs ORDER BY 1"
+    ).fetchall()
+    with open(x.names, "w") as fh:
+        fh.writelines(f"{m}\n" for (m,) in moved)
 print(f"A {x.a}\nB {x.b}\ncells compared {n[0]}, differ {n[1]}")
 if n[1] == 0:
     print("no cell differs")
