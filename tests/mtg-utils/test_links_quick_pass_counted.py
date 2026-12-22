@@ -87,11 +87,11 @@ def test_an_equipment_mirrors_its_counted_static_once() -> None:
     assert _between(got.yours, POINTS["Blackblade Reforged"][2][0])
 
 
-def test_a_counted_body_the_body_family_leaves_unread_takes_its_word() -> None:
-    # Wildgrowth Archaic, a 0/0 that enters with counters by converge: the body's word
+def test_counted_counters_that_are_its_size_are_the_bodys() -> None:
+    # Wildgrowth Archaic, a 0/0 that enters with counters by converge: its own size
     card = testkit.test_card("Wildgrowth Archaic")
     words = {p.word for p in bi.boosted(card, BOARDS["limited"]).parts}
-    assert bi.UNREAD_BODY in words
+    assert bi.ITS_BODY in words
     assert bi.COUNTED_WORD not in words
 
 

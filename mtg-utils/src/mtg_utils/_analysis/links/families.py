@@ -1966,6 +1966,10 @@ def _body(card: dict, board: Board) -> dict | None:
         "marks": list(got.marks),
         "flying": bool(body.flying),
         "reach": bool(body.reach),
+        # the abilities whose whole text the body reads (its size, a station tier),
+        # and why a body it reads is worth 0
+        "units": list(body.read_units) if got.status != bp.UNREAD else [],
+        "answer": bp.NO_BETTER if got.status != bp.UNREAD and not got.value else "",
         **_body_keywords(card, body, got, board),
     }
 
@@ -2036,7 +2040,10 @@ def _body_keywords(
         if column not in read:
             continue
         stated = any(bp.keyword_status("yours", column, t) == _STATED for t in turns)
-        inputs[keyword] = _STATED if stated else got.status
+        inputs[keyword] = _STATED if stated and got.status != QUICK else got.status
+    if body.crew is not None:
+        # crew is what the reading is net of (CR 702.122a)
+        inputs["crew"] = got.status
     return {"keywords": {**inputs, **haste}, "keyword_reasons": reasons}
 
 
@@ -2049,6 +2056,8 @@ def _presence_read(
     if got.unread == bp.NOT_A_CREATURE:
         return ()
     words = (f"unread: {got.unread}",) if got.unread else ()
+    if not got.unread and not got.value:
+        words = (bp.NO_BETTER,)
     status = got.status if got.status != bp.UNREAD else None
     out = [Figure("yours", got.value, WIN_POINTS, status, words)]
     attack = bp.arrival_attack(card, board)

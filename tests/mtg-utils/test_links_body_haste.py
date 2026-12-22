@@ -169,11 +169,11 @@ def test_power_zero_deals_nothing():
 @pytest.mark.parametrize(
     ("name", "reason"),
     [
-        ("Hazoret the Fervent", "can't attack"),
         ("Halam Djinn", "shrinks itself"),
         ("Magnivore", "star or X size"),
     ],
 )
+# invariant: a body still unread has no priced attack
 def test_an_unread_body_leaves_its_attack_unread(name, reason):
     """A body the family leaves unread has no priced attack, with its word."""
     attack = arrival_attack(test_card(name), LIMITED)

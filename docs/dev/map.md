@@ -143,6 +143,9 @@ Shared machinery (each the ONE place):
   `ambush(card, board)` :224, the population `ambush_row` :192, inputs `data/flash_ambush.json`
   (`ambush_inputs` :123).
 - Bodies made that are no token (batch A5): links `links/bodies.py` (`MadeBodyLink` :539, `card_made_body_links` :593), number `links/made_body_impact.py` (`made_bodies(card, board)` :171, `link_value` :161, `zero_word` :138, words `WORDS` :83); rows A5.1 and A5.2 of `data/quick_pass.json`; reads `arrivals_impact.stock` / `arrival_rows`.
+- Bodies that are not the creature printed (batch B1): facts `creature_body._own_size`, `_station_tier`, `_lifted_by`; readings `body_presence`
+  `_bodies`, `_crewed` (`crewable`, `crew_rent`), `_charged`, `_held_back`, the one fixed body others read `usual`; rows B1.1 to B1.5; tests
+  `tests/mtg-utils/test_links_bodies_unread.py`.
 - The one-shot saves (slice P3a) `links/save_impact.py`: `saves(card, board)` :419, `link_save`
   :369, the row rule `save_row` :262 (words `WORDS` :126), the per-seen read `per_seen` :320,
   inputs `data/protection_saves.json` (`save_inputs` :189); dispatched from

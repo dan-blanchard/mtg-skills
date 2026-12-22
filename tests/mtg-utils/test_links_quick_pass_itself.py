@@ -81,7 +81,7 @@ def test_a_q3_reading_equals_the_hand_value(name, board):
     ("name", "word"),
     [
         # a station tier: its body exists only at N charge counters (CR 722.2a): unread
-        ("Extinguisher Battleship", bo.KEYWORD_WORD),
+        ("Extinguisher Battleship", bi.ITS_BODY),
         # G258's offer 3 waits: the arriving bodies' power is in no pinned file
         ("The Fire Crystal", bi.HASTE_GRANT),
         # riot (CR 702.136a): the counter or haste, the arm taken unread

@@ -46,7 +46,7 @@ import functools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from mtg_utils._analysis.links.body_presence import band
+from mtg_utils._analysis.links.body_presence import band, usual
 from mtg_utils._analysis.links.creature_body import _front_tree, card_body
 from mtg_utils._analysis.links.impact import (
     LIMITED,
@@ -195,7 +195,7 @@ def _kill_counted(card: dict) -> bool:
 def ambush_row(card: dict) -> tuple[str, str, frozenset[str]]:
     """(the inputs row the card reads, ``""`` with the word where it reads none,
     the other families with a link on its face): M-F's population rules."""
-    body = card_body(card)
+    body = usual(card_body(card))
     front = _front_tree(card)
     if front is None or not body.creature or _FLASH not in body.keywords:
         return "", NONCREATURE, frozenset()

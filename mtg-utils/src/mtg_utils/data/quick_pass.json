@@ -8,7 +8,7 @@
    "quick pass": "a reading chosen on purpose for its kind (decisions 74, 75, 80, 88): counted apart, upgradable by a measurement"
   },
   "sources": [],
-  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py"
+  "written_by": "~/mtg/tuner-work/cause-graph/impact/quick-pass/q1/quick_pass_table_fix2.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/arrivals/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q2/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/a5/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5c/fix1-quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/q5b/quick_pass_table.py + ~/mtg/tuner-work/cause-graph/impact/quick-pass/b1/quick_pass_table.py"
  },
  "out": {
   "Unrecognized": "a condition the tree does not type (phase's Unrecognized): a parse gap, closed in the tree",
@@ -650,6 +650,91 @@
    "why": "a counted boost whose count the board carries (decision 81): the family's own reading of the link with its amount fixed at each level of the count, weighted by the level's share over the turns it is read on (an Aura's and an 'enters with' placement's arrival turns, a placement's use turns, else the card's turns out); your creatures by Board.spread given one there (one fewer for 'other'), your lands, a basic land type, devotion, colours and your greatest power at mana_impact.count_on's mean split between the two levels around it; each level read as held the whole stay (either way); the board's average count, LOW for a card whose deck is built around the count (decision 77; plan value's)",
    "decision": "29, 30, 32, 77, 81, 88",
    "example": "Blackblade Reforged"
+  },
+  {
+   "id": "B1.1",
+   "word": "creature_body.TOUGHNESS_ZERO",
+   "family": "presence",
+   "formula": "counters are the size",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the body presence's own rents (data/body_presence.json)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "a body its own +1/+1 counters give: a printed toughness of 0 with the counters it enters with (a number, the colours of mana spent at B1.2's two, your creatures as it enters) and, on any printed size, the X its controller paid (G258: the mana you have on the cast turn less the card's other mana, over its {X}); the size it enters with, read as a creature printed that big; the boost number reads those counters 0 (creature_body.read_units). HIGH where the card spends its counters, LOW where it grows and the growth has no number; a copy, devour and a count no board carries keep the word",
+   "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
+   "example": "Faithful Watchdog",
+   "mark": "quick pass B1.1: its counters are its size"
+  },
+  {
+   "id": "B1.2",
+   "word": "creature_body.STAR_SIZE",
+   "family": "presence",
+   "formula": "counted size",
+   "lift": null,
+   "factor": {
+    "value": 2,
+    "what": "the basic land types among an average deck's lands, and the colours of mana it spends, at the least (stated: an average limited deck plays two colours)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a size a characteristic-defining ability counts (CR 604.3), or a printed toughness of 0 raised for each of something: your lands, creatures, a basic land type, devotion or the basic land types among your lands, by own turn off the board (mana_impact.count_on, Board.spread), the band read at each level of the count. LOW in a deck built on the count (domain, tokens), HIGH for one basic land type of a one-colour card (its lands read as all of that type). A graveyard, a hand, a type of permanent, a life total and an opponent's count keep the word",
+   "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
+   "example": "Harmonious Grovestrider",
+   "mark": "quick pass B1.2: its size counted by turn"
+  },
+  {
+   "id": "B1.3",
+   "word": "creature_body.VEHICLE",
+   "family": "presence",
+   "formula": "net of its crew",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the body presence's own rents (data/body_presence.json)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a Vehicle with crew N (CR 702.122a): on each own turn it is out (another permanent's arrival and stay), the share of turns your creatures have total power N (Board.spread by turn, Board.power_at_most) times its body's rents less the cheapest plain creatures of power N, never below 0 (decision 156). LOW: a creature that arrived this turn, or that would not have attacked, crews for less; its other ways to become a creature are unread",
+   "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
+   "example": "Veloheart Bike",
+   "mark": "quick pass B1.3: a Vehicle, net of the creatures that crew it"
+  },
+  {
+   "id": "B1.4",
+   "word": "creature_body.NOT_A_CREATURE",
+   "family": "presence",
+   "formula": "charged",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the body presence's own rents (data/body_presence.json)"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a Spacecraft (CR 702.184a, 722.2b): from the turn it arrives your creature of the greatest power (Board.your_greatest_power, on the turns there is one) is tapped to charge it; its body, with its tier's keywords, from the turn the counters are there, less a plain creature of that power on each turn it was tapped, never below 0 a copy. LOW: one creature a turn, and a small one that arrived that turn costs less",
+   "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
+   "example": "Galvanizing Sawship",
+   "mark": "quick pass B1.4: a Spacecraft, from the turn it is charged, net of the creature tapped"
+  },
+  {
+   "id": "B1.5",
+   "word": "creature_body.CANT_ATTACK",
+   "family": "presence",
+   "formula": "restricted under a condition",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none here: the board's one condition value (Board.conditional)"
+   },
+   "status": "quick pass",
+   "direction": "either",
+   "why": "\"can't attack unless ...\" (CR 508.1c) under a condition the quick pass admits: a body with defender's rent on the share of the time the condition fails (one less the one condition value, as a defender that attacks under a condition); \"can't attack or block unless ...\": the whole body at the condition value. HIGH where the condition comes late (four card types in a graveyard). No condition, seven or more of something, one creature type and an opponent's state keep the word",
+   "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
+   "example": "Mouser Mark III",
+   "mark": "quick pass B1.5: it can't attack while its condition fails, read at the condition value"
   }
  ]
 }

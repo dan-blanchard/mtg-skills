@@ -19977,6 +19977,10 @@ class OwnHandicap(NamedTuple):
     #: long as it has a time counter", CR 702.176a), or being attached by its
     #: own reconfigure (CR 702.151b).
     chosen: bool = False
+    #: What lifts a combat restriction printed with "unless" (phase's ``Not`` over
+    #: it: "can't attack unless you control another artifact"), ``None`` for one
+    #: with no condition or a condition it holds under ("as long as").
+    unless: object = None
 
 
 def own_static_handicaps(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
@@ -20002,7 +20006,14 @@ def own_static_handicaps(tree: ConceptTree) -> tuple[OwnHandicap, ...]:
         mode = static_mode_tag(node)
         if mode in COMBAT_RESTRICTION_MODES:
             defended = _present(getattr(node, "attack_defended", MISSING))
-            out.append(OwnHandicap("combat", conditional, mode, defended))
+            unless = (
+                getattr(condition, "condition", None)
+                if tag_of(condition) == "Not"
+                else None
+            )
+            out.append(
+                OwnHandicap("combat", conditional, mode, defended, unless=unless)
+            )
         if min(pt_mod_signs(node)) < 0:
             out.append(OwnHandicap("shrink", conditional))
         if any(
@@ -20544,28 +20555,35 @@ def out_of_reach(unit: AbilityUnit, tree: ConceptTree) -> bool:
     return is_ultimate(unit, tree) or pays_beyond_starting_life(unit)
 
 
-def entering_put(
+def entering_puts(
     tree: ConceptTree, kind: str | None, *, chosen: bool = False
-) -> object | None:
-    """The first instruction of the card's own replacements that puts
-    counters of ``kind`` on it as it enters ("This creature enters with X
-    +1/+1 counters on it"; CR 614.1c: "[This permanent] enters with ..." is a
-    replacement effect), or ``None``. ``kind`` ``None`` is a counter of any
-    kind. ``chosen``: only a replacement its controller may choose
+) -> Iterator[tuple[int, TypedMirrorNode]]:
+    """Each instruction of the card's own replacements that puts counters of
+    ``kind`` on it as it enters ("This creature enters with X +1/+1 counters on
+    it"; CR 614.1c: "[This permanent] enters with ..." is a replacement
+    effect), with its unit's index. ``kind`` ``None`` is a counter of any kind.
+    ``chosen``: only a replacement its controller may choose
     (:func:`_a_choice_as_it_enters`)."""
-    for unit in tree.iter_units("replacement"):
+    for index, unit in enumerate(tree.units):
+        if unit.origin != "replacement":
+            continue
         if chosen and not _a_choice_as_it_enters(unit.node):
             continue
         for cnode in unit.effects:
             node = cnode.node
             if (
-                tag_of(node) != "PutCounter"
-                or tag_of(getattr(node, "target", None)) != "SelfRef"
-                or (kind is not None and getattr(node, "counter_type", None) != kind)
+                tag_of(node) == "PutCounter"
+                and tag_of(getattr(node, "target", None)) == "SelfRef"
+                and (kind is None or getattr(node, "counter_type", None) == kind)
             ):
-                continue
-            return node
-    return None
+                yield index, node
+
+
+def entering_put(
+    tree: ConceptTree, kind: str | None, *, chosen: bool = False
+) -> object | None:
+    """The first of :func:`entering_puts`, or ``None``."""
+    return next((node for _i, node in entering_puts(tree, kind, chosen=chosen)), None)
 
 
 def _a_choice_as_it_enters(node: object) -> bool:

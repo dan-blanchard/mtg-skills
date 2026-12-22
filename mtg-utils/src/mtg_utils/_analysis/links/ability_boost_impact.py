@@ -739,7 +739,7 @@ def link_ability_boost(
         return bi.Part(ABILITY, link.unit, link.ability, word=word or fallback)
     if rule or word == THIN:
         return qp.marked(part, qp.row(rule or THIN_ROW))
-    return part
+    return bp.on_its_body(part, card) if unit.who == _SELF else part
 
 
 def _stacks_cross(unit: BoostLink, card: dict) -> bool:

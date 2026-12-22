@@ -155,7 +155,7 @@ from mtg_utils._analysis.links.life_impact import (
     reading,
     uses,
 )
-from mtg_utils._analysis.links.mana_impact import count_on, tapped_price_on
+from mtg_utils._analysis.links.mana_impact import tapped_price_on
 from mtg_utils._card_ir.crosswalk.reads import PROTECTIVE_KEYWORDS
 from mtg_utils._card_ir.trees import trees_for
 
@@ -233,6 +233,11 @@ _READ_COUNTS = frozenset(
 _BASIC = "basic:"
 _THEIRS_COUNTS = frozenset({"their_hand", "power:all"})
 _YOUR_CREATURES = frozenset({"creatures", "creatures:others"})
+#: A boost of the card's own that IS its body's size (the counters a printed 0/0
+#: enters with, an X paid, "gets +1/+1 for each …" on a printed toughness of 0) or
+#: the keywords of the station tier that makes it a creature: the body presence
+#: reads them (``creature_body.CreatureBody.read_units``), so they add nothing here.
+ITS_BODY = "its own body: the body presence reads it"
 KEYWORD_READ = "a granted keyword read at the printed keyword's rent (decision 30)"
 KEYWORD_RENTS = "the keyword rents"
 KEYWORD_SHARE = "your creatures' printed-keyword shares by kind"
@@ -713,10 +718,22 @@ def _body_word(body: CreatureBody, gain_p: int, gain_t: int) -> str:
     return ""
 
 
+def _its_body(link: BoostLink, card: dict) -> bool:
+    """Whether the body presence reads the link's unit as the card's own body
+    (:data:`ITS_BODY`)."""
+    if link.who != "self":
+        return False
+    face, _bar, index = link.unit.rpartition("|")
+    front = str(card.get("name") or "").partition(" // ")[0]
+    return face == front and index in map(str, card_body(card).read_units)
+
+
 def unsized_word(link: BoostLink, card: dict) -> str:
     """Why a boost link reads 0, ``""`` where the number sizes it."""
     if link.parked:
         return PARKED_WORD
+    if _its_body(link, card):
+        return ITS_BODY
     if _attached(link):
         return _attached_word(link, card)
     if link.held == STATIC and link.who == GROUP:
@@ -1580,34 +1597,17 @@ def _count_weights(
     return turn_weights(printed_value(card), board, stays_as(card))
 
 
-def _levels_on(
-    key: str, card: dict, board: Board, turn: int
-) -> tuple[tuple[int, float], ...]:
-    """The count's levels on own turn ``turn``: your creature count's spread
-    given one there (``Board.spread``, ``out``: the creature the boost lands on
-    is one), one fewer for "other"; any other count at its mean
-    (``mana_impact.count_on``) split between the two levels around it."""
-    if key in _YOUR_CREATURES:
-        less = 1 if key == "creatures:others" else 0
-        return tuple(
-            (n - less, share) for n, share in board.spread("yours", turn, out=True)
-        )
-    mean = count_on(key, board, turn, card)
-    low = math.floor(mean)
-    return ((low, 1 - (mean - low)), (low + 1, mean - low))
-
-
 def count_levels(
     link: BoostLink, card: dict, board: Board
 ) -> tuple[tuple[int, float], ...]:
     """A counted amount's levels and their shares (summing to one) over the
     turns it is read on (:func:`_count_weights`), each turn's levels by
-    :func:`_levels_on`; ``()`` where the link has no turn."""
+    ``body_presence.levels_on``; ``()`` where the link has no turn."""
     weights = _count_weights(link, card, board)
     total = sum(w for _t, w in weights)
     levels: dict[int, float] = {}
     for turn, weight in weights if total else ():
-        for level, share in _levels_on(link.counts, card, board, turn):
+        for level, share in bp.levels_on(link.counts, card, board, turn):
             levels[level] = levels.get(level, 0.0) + weight / total * share
     return tuple(sorted(levels.items()))
 
@@ -1655,7 +1655,8 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     """One boost link's :class:`Part` on ``board``: 0 with its word where the
     number leaves it unsized (:func:`unsized_word`); a counted amount whose
     count a key names at the levels of that count (:func:`_counted_part`)."""
-    if link.amount == "counted" and link.counts and not link.parked:
+    counted = link.amount == "counted" and link.counts and not link.parked
+    if counted and not _its_body(link, card):
         return _counted_part(link, card, board)
     kind = _kind_of_link(link, card)
     word = unsized_word(link, card)
@@ -1770,7 +1771,7 @@ def link_boosted(link: BoostLink, card: dict, board: Board) -> Part:
     )
     was = _quick_word(link, kind)
     if not was:
-        return part
+        return bp.on_its_body(part, card) if link.who == "self" else part
     # a reading of the quick pass's batch Q3 (``data/quick_pass.json``): its row's
     # mark, else the word it had
     row = qp.row_for(qp.BOOST, was, link)

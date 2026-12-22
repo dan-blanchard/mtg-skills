@@ -1123,13 +1123,14 @@ def link_protected(
         return Part(link.unit, link.ability, link.verb, value=got.yours, status=STATED)
     kind = str(bp.kind_of(card_body(card)))
     stay = kept_stay(card, board, shares((link,), kind, _ATTRIBUTED))
-    return Part(
+    part = Part(
         link.unit,
         link.ability,
         link.verb,
         value=_gain(card, board, stay),
         status=WARD_STATUS if ward_drop(link) else bp.board_status(board),
     )
+    return bp.on_its_body(part, card)
 
 
 def protected(card: dict, board: Board) -> Protected:
@@ -1230,7 +1231,7 @@ def _protected_self(
     if not sized:
         return Protected(0.0, 0.0, 0.0, 0.0, "", parts, words)
     got = _self_reading(card, board, sized)
-    return Protected(
+    own = Protected(
         yours=got.yours,
         split=got.split,
         redirected=got.redirected,
@@ -1244,6 +1245,7 @@ def _protected_self(
         inputs=got.inputs,
         tax=got.tax,
     )
+    return bp.on_its_body(own, card)
 
 
 def _self_reading(card: dict, board: Board, links: Sequence[ProtectionLink]) -> _Grant:

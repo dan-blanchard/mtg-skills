@@ -778,9 +778,11 @@ def _body(card: dict, rules: Rules) -> Ability | None:
     b = card.get("body")
     if not b or (rules.families is not None and PRESENCE not in rules.families):
         return None
-    if b["status"] != "unread" and b["value"] > 0:
+    if b["status"] != "unread" and (b["value"] > 0 or b.get("answer")):
+        # a body worth no more than the creatures tapped for it: 0 is the answer
+        sub = "A" if b["value"] > 0 else f"{ZERO}: {b['answer']}"
         return Ability(
-            b["face"], -1, A, "A", A, PRESENCE, b["value"], b["status"], keyword=BODY
+            b["face"], -1, A, sub, A, PRESENCE, b["value"], b["status"], keyword=BODY
         )
     why = f"{PRESENCE}: {b['unread'] or '0'}"
     sub = f"Z its number does not count it: {why}"
@@ -1376,10 +1378,22 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     printed: dict[str, set[str]] = defaultdict(set)
     for k in card["keywords"]:
         printed[k["face"]].add(norm(k["keyword"]))
+    body = _body(card, rules)
+    own_body = set((card.get("body") or {}).get("units") or ())
     for u in face_units:
         parked = [p for p in u["parked"] if not _no_value_clause(p, rules)]
         parked_any = any(p[0] != "unparsed_quantity" for p in parked)
         links = placed[(u["face"], u["unit"])]
+        if (
+            body is not None
+            and body.cls == A
+            and u["face"] == body.face
+            and u["unit"] in own_body
+        ):
+            # the ability is the body's size, or the tier that makes it a creature:
+            # the body presence reads it whole (``creature_body.read_units``)
+            out.append(replace(body, unit=u["unit"], keyword=""))
+            continue
         if rules.owner_list and _type_rule(u):
             sub = "R a rule of the card's type (an intrinsic ability)"
             out.append(Ability(u["face"], u["unit"], R, sub, sub))
@@ -1478,7 +1492,6 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
             out.append(Ability(u["face"], u["unit"], nv[0], nv[1], nv[1]))
             continue
         out.append(Ability(u["face"], u["unit"], E, _e_sub(u), _e_group(u)))
-    body = _body(card, rules)
     for k, row_links in keyword_rows:
         kw, face = k["keyword"], k["face"]
         priced = (

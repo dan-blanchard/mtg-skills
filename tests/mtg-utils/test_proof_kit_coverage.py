@@ -759,22 +759,23 @@ def test_a_haste_whose_sacrifice_comes_first_says_why(name, word):
     assert haste.reasons == (f"presence: haste: {word}",)
 
 
-def test_a_haste_on_a_body_that_cannot_attack_is_not_covered():
-    """Hazoret the Fervent can't attack (a drawback besides any sacrifice): its
-    Haste row keeps the body's word."""
+def test_a_haste_on_a_body_that_attacks_under_a_condition_is_a_quick_reading():
+    """Hazoret the Fervent "can't attack or block unless you have one or fewer cards in
+    hand": row B1.5 reads the body, and its Haste's arrival attack, at the condition
+    value."""
     haste = _kw("Hazoret the Fervent")["Haste"]
-    assert haste.cls == cv.Z
-    assert haste.reasons == ("presence: can't attack",)
+    assert (haste.cls, haste.input) == (cv.A, "quick pass")
 
 
 def test_an_unread_body_is_a_link_no_number_counts():
-    """Tarmogoyf's star size and Smuggler's Copter's Vehicle: the body number has no
-    reading, Z with its reason word."""
+    """Tarmogoyf's star size: the body number has no reading, Z with its reason word;
+    Smuggler's Copter's body and crew are read, net of the creature that crews it."""
     goyf = [a for a in _abilities("Tarmogoyf") if a.keyword == ac.BODY]
     assert [a.cls for a in goyf] == [cv.Z]
     assert goyf[0].reasons[0].startswith("presence: ")
-    copter = [a for a in _abilities("Smuggler's Copter") if a.keyword == ac.BODY]
-    assert copter[0].reasons == ("presence: vehicle",)
+    copter = {a.keyword: a for a in _abilities("Smuggler's Copter")}
+    for row in (copter[ac.BODY], copter["Crew"]):
+        assert (row.cls, row.families, row.input) == (cv.A, "presence", "quick pass")
 
 
 def _cost_links(name: str) -> list[dict]:

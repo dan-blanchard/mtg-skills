@@ -7,10 +7,17 @@ until it turns over), through existing reads: whether that face is a creature
 toughness as integers (``ConceptTree.power`` / ``toughness``: ``None`` for a
 ``*`` or X size), and flying and reach among its printed keywords
 (``ConceptTree.card_keywords``, compared by ``reads.normalised_keyword_name``).
-A star or X size, a printed toughness of 0 (the counters family's), a Vehicle
-(slice 7: its rent times the share of its own turns it is crewed), a front
-face that is no creature (slice 7) and a DRAWBACK BODY have no presence, and
-say why (:attr:`CreatureBody.unread`). A drawback body (the owner's decision of
+BODIES THAT ARE NOT THE CREATURE PRINTED (the slice "bodies with no number", the
+owner's decision 156): a size its own text gives (:class:`SizeCount`,
+:func:`_own_size`: a ``*`` a characteristic-defining ability fills from what the
+board carries, CR 604.3; the +1/+1 counters a printed toughness of 0 enters with,
+CR 614.1c, or the X its controller paid, CR 107.3m); a Vehicle's crew number
+(:attr:`CreatureBody.crew`, CR 702.122a); the charge counters a Spacecraft is a
+creature at (:attr:`CreatureBody.station`, CR 722.2b). ``read_units`` names the
+abilities these facts read. A star no board count fills, a printed toughness of 0
+with none of these (a copy's), a Vehicle with no crew, a front face that is no
+creature and a DRAWBACK BODY have no presence, and say why
+(:attr:`CreatureBody.unread`). A drawback body (the owner's decision of
 2026-12-15, "Unread until its drawback is read") is one whose own text, by
 structure: sacrifices it (a leave link of its own front face, ``whose``
 ``self``, by the sacrifice route, an effect its own trigger, delayed trigger,
@@ -42,15 +49,23 @@ from typing import TYPE_CHECKING
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.deaths import DeathLink, leave_links, needs_its_attack
+from mtg_utils._analysis.links.mana import _counts
 from mtg_utils._analysis.links.supplies import entering_counters
 from mtg_utils._card_ir.crosswalk.reads import (
     ENTERS_EVENTS,
+    MISSING,
     UPKEEP_COST_KEYWORDS,
     OwnHandicap,
+    condition_reads,
+    entering_puts,
     enters_tapped_itself,
+    iter_typed_nodes,
     lets_itself_attack,
+    list_field,
     normalised_keyword_name,
     own_static_handicaps,
+    present,
+    tag_of,
 )
 from mtg_utils._card_ir.trees import trees_for
 
@@ -60,10 +75,59 @@ if TYPE_CHECKING:
 #: The printed keywords that choose a kind (the measurement's evasion classes).
 _FLYING = "flying"
 _REACH = "reach"
-#: Phase's -1/-1 counter kind (CR 122.1).
+#: Phase's -1/-1 and +1/+1 counter kinds (CR 122.1a).
 _MINUS_COUNTER = "M1M1"
+_PLUS_COUNTER = "P1P1"
+#: The quantities that ask a permanent's own power, toughness or counters, and the
+#: condition that asks its counters.
+_OWN_STATE = frozenset({"Power", "Toughness", "CountersOn"})
+_HAS_COUNTERS = "HasCounters"
+#: The condition that asks what the defending player controls.
+_THEIR_BOARD = "DefendingPlayerControls"
 #: The combat restriction that holds back only its blocking.
 _CANT_BLOCK = "CantBlock"
+
+
+#: The count of a size that is the X its controller paid for the spell (CR 107.3m).
+X_PAID = "x"
+#: The counts of yours a size is read from (``mana._counts``' keys; a basic land type
+#: by :data:`_BASIC`): not one creature type's, an opponent's, or a greatest power
+#: (which the body itself may be).
+_SIZE_COUNTS = frozenset(
+    {"lands", "creatures", "creatures:others", "devotion", "colours"}
+)
+_BASIC = "basic:"
+
+
+@dataclass(frozen=True)
+class SizeCount:
+    """What a body's size counts beyond its fixed part, as facts: each one counted
+    adds ``power`` / ``toughness`` ("twice the number of basic land types": 2 / 2)."""
+
+    #: One of :data:`_SIZE_COUNTS`, ``basic:Island`` and kin, or :data:`X_PAID`.
+    key: str
+    power: int
+    toughness: int
+    #: Counted once, as it enters (counters it enters with, CR 614.1c), else on
+    #: every turn it is out (a characteristic-defining ability, CR 604.3).
+    entering: bool = False
+    #: The card's mana value (an X counts 0, CR 202.3e), the ``{X}`` in its own
+    #: mana cost and its colour identity: what the count is read with.
+    mana_value: float = 0
+    x_symbols: int = 0
+    colours: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Unless:
+    """What lifts the card's own combat restriction ("can't attack unless …", CR
+    508.1c), carried as every link carries a condition (``quick_pass.admits``):
+    the restriction's ``mode``, the condition's tags and what it reads."""
+
+    mode: str
+    condition: str
+    condition_reads: tuple[tuple[str, int], ...] = ()
+    held: str = "static"
 
 
 @dataclass(frozen=True)
@@ -111,11 +175,28 @@ class CreatureBody:
     #: block sets off), else ``later``; body slice 4b reads the first two as
     #: no "attack first, then the sacrifice".
     sacrificed_when: tuple[str, ...] = ()
+    #: What the size counts beyond ``power`` / ``toughness`` (its fixed part, the
+    #: fixed +1/+1 counters a printed toughness of 0 enters with in it), ``None``
+    #: for a fixed size.
+    counted: SizeCount | None = None
+    #: Its +1/+1 counters are its size (a printed toughness of 0, or an X paid).
+    from_counters: bool = False
+    #: A Vehicle's crew number, ``None`` with no crew (CR 702.122a).
+    crew: int | None = None
+    #: The charge counters a Spacecraft is a creature at (CR 722.2b).
+    station: int | None = None
+    #: What lifts its one drawback, a combat restriction of its own ("can't attack
+    #: unless …"), ``None`` where it has another, or the text states none.
+    unless: Unless | None = None
+    #: The front face's units whose whole text this body's facts read: its size,
+    #: the station tier that makes it a creature and that tier's keywords.
+    read_units: tuple[int, ...] = ()
 
     @property
     def size(self) -> int | None:
         """Printed power plus toughness less the -1/-1 counters it enters
-        with, ``None`` where either is unread."""
+        with (the fixed part of a :attr:`counted` size), ``None`` where either is
+        unread."""
         if self.power is None or self.toughness is None:
             return None
         # each -1/-1 counter takes one from each (CR 122.1a)
@@ -124,11 +205,11 @@ class CreatureBody:
 
 #: Why a card has no presence: its front face is no creature (no body).
 NOT_A_CREATURE = "not a creature"
-#: A front face that is no creature but a Vehicle (slice 7: crewed turns).
+#: A front face that is no creature but a Vehicle with no crew ability.
 VEHICLE = "vehicle"
-#: A ``*`` or X power or toughness (no characteristic-defining amount read).
+#: A ``*`` or X power or toughness no count the board carries fills.
 STAR_SIZE = "star or X size"
-#: A printed toughness of 0 (the counters family's).
+#: A printed toughness of 0 with no counters of its own the tree counts (a copy's).
 TOUGHNESS_ZERO = "toughness 0"
 #: No phase tree for the card.
 NO_TREES = "no trees"
@@ -171,33 +252,46 @@ def _front_tree(card: dict) -> ConceptTree | None:
 
 @card_read("creature_body")
 def card_body(card: dict) -> CreatureBody:
-    """The printed body of ``card``'s front face (:class:`CreatureBody`)."""
+    """The body of ``card``'s front face (:class:`CreatureBody`): a creature's, a
+    Vehicle's with crew, a Spacecraft's at its station tier."""
     tree = _front_tree(card)
     if tree is None:
         return CreatureBody(unread=NO_TREES)
+    creature = tree.is_type("Creature")
     vehicle = "Vehicle" in tree.card_subtypes
-    if not tree.is_type("Creature"):
+    crew = dict(tree.card_keyword_amounts).get("Crew") if vehicle else None
+    needed, tier, tier_units = (None, (), ()) if creature else _station_tier(tree)
+    if not creature and crew is None and needed is None:
         return CreatureBody(
             vehicle=vehicle, unread=VEHICLE if vehicle else NOT_A_CREATURE
         )
-    keywords = {normalised_keyword_name(k) for k in tree.card_keywords}
+    keywords = {normalised_keyword_name(k) for k in (*tree.card_keywords, *tier)}
+    size = _own_size(card, tree)
     body = CreatureBody(
-        creature=True,
+        creature=creature,
         vehicle=vehicle,
-        power=tree.power,
-        toughness=tree.toughness,
+        crew=crew,
+        station=needed,
+        power=size.power,
+        toughness=size.toughness,
+        counted=size.counted,
+        from_counters=size.from_counters,
         flying=_FLYING in keywords,
         reach=_REACH in keywords,
         keywords=frozenset(keywords),
         attacks_with_defender=lets_itself_attack(tree),
         enters_tapped=enters_tapped_itself(tree),
+        read_units=(*size.units, *tier_units),
     )
     if body.size is None:
         return replace(body, unread=STAR_SIZE)
-    if body.toughness == 0:
+    if body.toughness == 0 and body.counted is None:
         return replace(body, unread=TOUGHNESS_ZERO)
     counters = entering_counters(tree, _MINUS_COUNTER) or 0
-    if counters < 0 or counters >= (body.toughness or 0):
+    if body.counted is not None and counters:
+        return replace(body, unread=SIZE)
+    toughness = body.toughness or 0
+    if toughness < 0 or (counters and not 0 < counters < toughness):
         return replace(body, unread=SIZE)
     body = replace(body, counters=counters, cant_block=_blocks_never(tree))
     drawbacks = own_drawbacks(tree)
@@ -207,8 +301,192 @@ def card_body(card: dict) -> CreatureBody:
             unread=drawbacks[0],
             drawbacks=drawbacks,
             sacrificed_when=own_sacrifice_moments(tree),
+            unless=_lifted_by(tree) if drawbacks == (CANT_ATTACK,) else None,
         )
     return body
+
+
+#: The modifications that set or raise a stat, and the stat each one names.
+_SETS = {"SetDynamicPower": "power", "SetDynamicToughness": "toughness"}
+_RAISES = {"AddDynamicPower": "power", "AddDynamicToughness": "toughness"}
+
+
+@dataclass(frozen=True)
+class _Size:
+    """A front face's own size: the fixed part, what it counts beyond it, and the
+    units that say so (:func:`_own_size`)."""
+
+    power: int | None
+    toughness: int | None
+    counted: SizeCount | None = None
+    from_counters: bool = False
+    units: tuple[int, ...] = ()
+
+
+def _quantity(value: object) -> tuple[int, int, str] | None:
+    """(for each one counted, the fixed part, the count's key) of a phase quantity
+    ("twice the number of basic land types", "that number plus 1"), ``None`` where
+    it counts something no board carries (``mana._counts``)."""
+    tag = tag_of(value)
+    if tag == "Fixed":
+        return 0, int(getattr(value, "value", 0)), ""
+    if tag in ("Multiply", "Offset"):
+        inner = _quantity(getattr(value, "inner", None))
+        if inner is None:
+            return None
+        each, fixed, key = inner
+        if tag == "Offset":
+            return each, fixed + int(getattr(value, "offset", 0)), key
+        factor = int(getattr(value, "factor", 0))
+        return each * factor, fixed * factor, key
+    if tag_of(getattr(value, "qty", None)) == "CostXPaid":
+        return 1, 0, X_PAID
+    key = _counts(value, others=True)
+    read = key in _SIZE_COUNTS or key.startswith(_BASIC)
+    return (1, 0, key) if read else None
+
+
+def _front_cost(card: dict) -> str:
+    """The mana cost of the card's front face."""
+    faces = card.get("card_faces") or (card,)
+    return str(faces[0].get("mana_cost") or card.get("mana_cost") or "")
+
+
+def _own_size(card: dict, tree: ConceptTree) -> _Size:
+    """The size the front face's own text gives its body. Printed, but for: a
+    ``*`` its characteristic-defining ability fills (CR 604.3: a static on itself
+    that SETS a stat); on a printed toughness of 0, a body only by what its own
+    text adds (CR 704.5f), the +1/+1 counters it enters with (CR 614.1c) and its
+    own unconditional raise "for each …"; on any body, the +1/+1 counters of an X
+    its controller paid (CR 107.3m). Other counters and raises are the boost
+    number's. One count a body: two different ones are left unread."""
+    fixed = {"power": tree.power, "toughness": tree.toughness}
+    each = {"power": 0, "toughness": 0}
+    printed = _Size(tree.power, tree.toughness)
+    bare = tree.toughness == 0
+    stats = {**_SETS, **_RAISES} if bare else _SETS
+    kinds: set[tuple[str, bool]] = set()
+    units: list[int] = []
+    for index, unit in enumerate(tree.units):
+        node = unit.node
+        if (
+            unit.origin != "static"
+            or tag_of(getattr(node, "affected", None)) != "SelfRef"
+            or present(getattr(node, "condition", MISSING))
+        ):
+            continue
+        mods = list_field(node, "modifications")
+        if not mods or not all(tag_of(mod) in stats for mod in mods):
+            continue
+        for mod in mods:
+            read = _quantity(getattr(mod, "value", None))
+            if read is None:
+                return printed
+            per_one, part, key = read
+            stat = stats[str(tag_of(mod))]
+            fixed[stat] = (0 if tag_of(mod) in _SETS else fixed[stat] or 0) + part
+            each[stat] += per_one
+            kinds.add((key, False))
+        units.append(index)
+    from_counters = False
+    x_symbols = _front_cost(card).count("{X}")
+    for index, put in entering_puts(tree, _PLUS_COUNTER):
+        node = tree.units[index].node
+        if getattr(node, "destination_zone", None) != "Battlefield" or present(
+            getattr(node, "condition", MISSING)
+        ):
+            continue
+        read = _quantity(getattr(put, "count", None))
+        per_one, part, key = read or (0, 0, "")
+        if read is None or (key == X_PAID and not x_symbols):
+            if bare:
+                return printed
+            continue
+        if not bare and key != X_PAID:
+            continue
+        for stat, value in fixed.items():
+            fixed[stat] = None if value is None else value + part
+            each[stat] += per_one
+        kinds.add((key, True))
+        units.append(index)
+        from_counters = True
+    counts = {kind for kind in kinds if kind[0]}
+    if len(counts) > 1 or None in fixed.values():
+        return printed
+    counted = None
+    if counts:
+        ((key, entering),) = counts
+        counted = SizeCount(
+            key,
+            each["power"],
+            each["toughness"],
+            entering,
+            float(card.get("cmc") or 0),
+            x_symbols,
+            tuple(card.get("color_identity") or ()),
+        )
+    return _Size(
+        fixed["power"], fixed["toughness"], counted, from_counters, tuple(units)
+    )
+
+
+def _station_tier(
+    tree: ConceptTree,
+) -> tuple[int | None, tuple[str, ...], tuple[int, ...]]:
+    """The charge counters at which a station card is a creature (CR 722.2b), the
+    keywords it has with that many, and the units that say so; ``(None, (), ())``
+    for a card with no such tier."""
+    tiers: list[tuple[int, int, list[object]]] = []
+    for index, unit in enumerate(tree.units):
+        node = unit.node
+        condition = getattr(node, "condition", None)
+        needed = getattr(condition, "minimum", None)
+        kind = getattr(getattr(condition, "counters", None), "data", None)
+        if (
+            unit.origin == "static"
+            and tag_of(getattr(node, "affected", None)) == "SelfRef"
+            and tag_of(condition) == _HAS_COUNTERS
+            and kind == "charge"
+            and isinstance(needed, int)
+        ):
+            tiers.append((index, needed, list(list_field(node, "modifications"))))
+    creature = [
+        (index, needed)
+        for index, needed, mods in tiers
+        if any(getattr(mod, "core_type", None) == "Creature" for mod in mods)
+    ]
+    if not creature:
+        return None, (), ()
+    at, needed = creature[0]
+    keywords: list[str] = []
+    units = [at]
+    for index, n, mods in tiers:
+        if n > needed or not mods or any(tag_of(m) != "AddKeyword" for m in mods):
+            continue
+        granted = [getattr(m, "keyword", "") for m in mods]
+        keywords += [str(getattr(kw, "key", kw)) for kw in granted]
+        units.append(index)
+    return needed, tuple(keywords), tuple(units)
+
+
+def _lifted_by(tree: ConceptTree) -> Unless | None:
+    """What lifts the card's one combat restriction on itself, ``None`` where it
+    states none, has two, asks the body itself to have grown ("unless its power is 6
+    or greater", "unless it has five or more +1/+1 counters on it": how soon is
+    another ability's), or asks the opponent's board ("unless defending player
+    controls an Island")."""
+    held = [h for h in _held_back(tree) if h.mode != _CANT_BLOCK]
+    if len(held) != 1 or held[0].unless is None:
+        return None
+    lifts = held[0].unless
+    if any(
+        tag_of(n) in (_HAS_COUNTERS, _THEIR_BOARD)
+        or (tag_of(n) in _OWN_STATE and tag_of(getattr(n, "scope", None)) == "Source")
+        for n in iter_typed_nodes(lifts)
+    ):
+        return None
+    tags = ",".join(str(tag_of(n)) for n in iter_typed_nodes(lifts))
+    return Unless(held[0].mode, tags, condition_reads(lifts))
 
 
 def _held_back(tree: ConceptTree) -> tuple[OwnHandicap, ...]:

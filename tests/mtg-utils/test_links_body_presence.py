@@ -33,7 +33,6 @@ from mtg_utils._analysis.links.creature_body import (
     SHRINKS_ITSELF,
     STAR_SIZE,
     TOUGHNESS_ZERO,
-    VEHICLE,
     CreatureBody,
     card_body,
 )
@@ -93,15 +92,14 @@ def test_a_creature_cards_body_is_its_printed_front_face(
     [
         # "*/1+*": a characteristic-defining size, no presence, counted unread
         ("Tarmogoyf", STAR_SIZE),
-        # a printed 0/0 that enters with counters: the counters family's
-        ("Walking Ballista", TOUGHNESS_ZERO),
-        # a Vehicle is no creature until crewed (slice 7)
-        ("Smuggler's Copter", VEHICLE),
+        # a printed 0/0 that enters as a copy: no counters of its own
+        ("Clone", TOUGHNESS_ZERO),
         ("Plummet", NOT_A_CREATURE),
         # an artifact front face whose back face is a creature (slice 7)
         ("Cryptolith Fragment // Aurora of Emrakul", NOT_A_CREATURE),
     ],
 )
+# invariant: a card with no presence reads 0 and says why
 def test_a_card_with_no_presence_says_why(name, unread):
     card = test_card(name)
     assert card_body(card).unread == unread
