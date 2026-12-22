@@ -63,7 +63,7 @@ def test_every_line_keeps_its_kinds_beside_a_priced_one(name, lines):
         ("Fiery Emancipation", "replacement:DamageDone", "extra"),
         ("Fogwalker", "GenericEffect/AddStaticMode/untap", "taps"),
         ("Stalked Researcher", "GenericEffect/AddStaticMode/rules", "rules"),
-        ("The Last Agni Kai", "GenericEffect/AddStaticMode/spend", "extra"),
+        ("The Last Agni Kai", "GenericEffect/AddStaticMode/spend", "spend"),
         ("Teferi, Mage of Zhalfir", "static:CastWithFlash", "rules"),
         ("Imoti, Celebrant of Bounty", "static:CastWithKeyword/extra", "extra"),
         ("Final Act", "LoseAllPlayerCounters", "limits"),
@@ -246,7 +246,7 @@ def test_every_counted_event_kind_has_a_home():
 
 
 #: sha256 of data/learned_lines.json
-TABLE = "e8fdaa8529dd1afcd12478b6dc490efe95305e28ce62f3f5fcc695749627f909"
+TABLE = "55f5d6d3a83c5e94dea853a6e2b5e38ceea0ebf5df75ca07415a86556e92aec5"
 
 
 def test_the_table_is_pinned():
@@ -305,11 +305,10 @@ def test_the_block_statics_are_learned_by_the_turns_out(name, kind, group):
     assert ac.LEARNED[kind].measure == "turns"
 
 
-def test_the_groups_are_six_and_spend_gives_you_more():
+def test_the_groups_are_seven_and_more_to_spend_stands_alone():
+    """49 cards of the twelve sets hold a line of it (40 is the mark)."""
     groups = ac.learned_table()["groups"]
-    assert len(groups) == 6
-    assert "spend" not in groups
-    assert groups["extra"]["name"] == "Gives you more"
-    assert ac.LEARNED["N9"].group == "extra"
-    name = ac.LEARNED["static:SuppressTriggers"].name
-    assert name == "some abilities do not trigger"
+    assert len(groups) == 7
+    assert groups["extra"]["name"] == "Gives you extra effects"
+    assert groups["spend"]["name"] == "More to spend"
+    assert ac.LEARNED["N9"].group == ac.LEARNED["Untap"].group == "spend"

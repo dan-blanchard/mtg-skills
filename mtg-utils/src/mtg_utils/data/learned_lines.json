@@ -17,7 +17,11 @@
    "side": "benefit"
   },
   "extra": {
-   "name": "Gives you more",
+   "name": "Gives you extra effects",
+   "side": "benefit"
+  },
+  "spend": {
+   "name": "More to spend",
    "side": "benefit"
   },
   "rules": {
@@ -50,7 +54,7 @@
   },
   "N9": {
    "name": "firebending: mana that lasts through combat",
-   "group": "extra",
+   "group": "spend",
    "side": "benefit",
    "measure": "events"
   },
@@ -398,31 +402,31 @@
   },
   "static:StepEndUnspentMana": {
    "name": "mana you did not spend stays for later in the turn",
-   "group": "extra",
+   "group": "spend",
    "side": "benefit",
    "measure": "turns"
   },
   "Untap": {
    "name": "untaps a permanent of yours",
-   "group": "extra",
+   "group": "spend",
    "side": "benefit",
    "measure": "events"
   },
   "static:CastWithKeyword": {
    "name": "your spells have convoke, delve or affinity",
-   "group": "extra",
+   "group": "spend",
    "side": "benefit",
    "measure": "turns"
   },
   "static:AlternativeKeywordCost": {
    "name": "your equips or other abilities are free or cheaper",
-   "group": "extra",
+   "group": "spend",
    "side": "benefit",
    "measure": "turns"
   },
   "static:CrewContribution": {
    "name": "crews Vehicles as if it were stronger",
-   "group": "extra",
+   "group": "spend",
    "side": "benefit",
    "measure": "turns"
   },
@@ -650,7 +654,7 @@
   },
   "GenericEffect/AddStaticMode/spend": {
    "name": "unspent mana stays for the turn",
-   "group": "extra",
+   "group": "spend",
    "side": "benefit",
    "measure": "events"
   },

@@ -7,9 +7,10 @@ rulings G465 and G470).
 
 - A line is filed as COUNTED ELSEWHERE (class N, its carrier named) or LEARNED (class W, its kind, group, side and measure in
   `data/learned_lines.json`). A kind filed in neither raises.
-- Three states of a read line. PRICED: it has a worth. LEARNED: the refit takes it from games, by kind; six groups (taps things
-  down; your own graveyard; limits the opponent; gives you more; bends the rules for you; a drawback of its own), and a
-  few kinds in none. OWED: a number of our own is known how to make, so it stands in no group: the extra cost, the earlier cast
+- Three states of a read line. PRICED: it has a worth. LEARNED: the refit takes it from games, by kind; seven groups (taps things
+  down; your own graveyard; limits the opponent; gives you extra effects; more to spend; bends the rules for you; a
+  drawback of its own), each of 40 set-cards or more of the twelve sets but the drawbacks ("more to spend" stood in
+  "extra effects" while it had 34; the first sweep brought it to 49), and a few kinds in none. OWED: a number of our own is known how to make, so it stands in no group: the extra cost, the earlier cast
   (convoke and kin), the worth of a creature put into play, and a back creature.
 - A creature put into play is owed its body even where another link of the same line has a worth. An arrival is typed by
   what arrives: a card that returns transformed to a creature face, or is made a creature, is a creature arrival.
