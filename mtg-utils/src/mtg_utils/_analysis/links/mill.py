@@ -44,10 +44,12 @@ from typing import TYPE_CHECKING, cast
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links.boosts import (
     BoostLink,
+    _count_key,
     _record_facts,
     _with_use_facts,
 )
 from mtg_utils._analysis.links.choices import Option, option_of
+from mtg_utils._analysis.links.creature_body import _buried
 from mtg_utils._analysis.links.deaths import ability_key
 from mtg_utils._analysis.links.life import _TURNED_LAYOUTS, _unit_way
 from mtg_utils._analysis.links.outcomes import Branch
@@ -60,6 +62,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     fixed_count,
     granted_mills,
     iter_typed_nodes,
+    list_field,
     memo_on,
     mill_reaches_opponent,
     mill_reaches_you,
@@ -125,6 +128,9 @@ class MillLink:
     #: The cards milled a use where the number is printed (``reads.fixed_count``),
     #: else ``None``.
     count: int | None = None
+    #: What a counted amount counts where a board or the card carries it (row CM.1):
+    #: :data:`ITSELF`, :data:`POWER`, a graveyard's key, ``lands`` or ``creatures``.
+    counts: str = ""
     #: :data:`FIXED`, :data:`X_AMOUNT`, :data:`HALF` or :data:`COUNTED`.
     how_many: str = FIXED
     #: The instruction is a replacement's (``If ... would ..., ... instead``).
@@ -260,6 +266,46 @@ def _how_many(node: TypedMirrorNode) -> tuple[int | None, str]:
     return None, COUNTED
 
 
+#: The card itself, the one creature a narrowed count is sure of (Coral Colony).
+ITSELF = "itself"
+#: The card's own printed power (Veteran Ice Climber).
+POWER = "power"
+#: The graveyard of the player the mill names (Riverchurn Monument).
+THEIR_GRAVE = "grave:target:all"
+_ON_THE_BOARD = frozenset({"lands", "creatures"})
+
+
+def _counts_what(tree: ConceptTree, node: TypedMirrorNode) -> str:
+    """What a counted mill counts, ``""`` where nothing carries it."""
+    count = getattr(node, "count", None)
+    qty = getattr(count, "qty", None) if tag_of(count) == "Ref" else None
+    tag = tag_of(qty)
+    if tag == "Power" and tag_of(getattr(qty, "scope", None)) == "Source":
+        return POWER
+    if tag == "TargetZoneCardCount" and getattr(qty, "zone", None) == _GRAVEYARD:
+        return THEIR_GRAVE
+    if tag == "ObjectCount" and _counts_itself(tree, getattr(qty, "filter", None)):
+        return ITSELF
+    if buried := _buried(qty):
+        return buried
+    key, times = _count_key(count)
+    return key if times == 1 and key in _ON_THE_BOARD else ""
+
+
+def _counts_itself(tree: ConceptTree, filt: object) -> bool:
+    """Whether a count of your creatures with one keyword takes the card itself: it
+    prints that keyword and is a creature."""
+    held = list_field(filt, "properties")
+    return (
+        getattr(filt, "controller", None) == "You"
+        and list_field(filt, "type_filters") == ["Creature"]
+        and len(held) == 1
+        and tag_of(held[0]) == "WithKeyword"
+        and str(getattr(held[0], "value", "")) in tree.card_keywords
+        and tree.is_type("Creature")
+    )
+
+
 def _base(tree: ConceptTree, index: int, unit: AbilityUnit) -> MillLink:
     way = _unit_way(tree, unit)
     paid = ability_cost(getattr(way.ability, "cost", None)) if way.ability else None
@@ -305,6 +351,7 @@ def _unit_links(tree: ConceptTree, index: int, unit: AbilityUnit) -> list[MillLi
                 event_player=event_player,
                 count=count,
                 how_many=how_many,
+                counts=_counts_what(tree, node) if how_many == COUNTED else "",
                 granted=id(node) in granted,
                 replacement=unit.origin == "replacement",
                 then_takes=id(node) in taken,

@@ -60,7 +60,10 @@ from functools import cache
 from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.costs import X_COST_VALUE
+from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import card_kinds as ck
+from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links.creature_body import GRAVE, back_is_creature
 from mtg_utils._analysis.links.deaths import EXERTED, wait_skipped_by
 from mtg_utils._analysis.links.draws import (
     DIGITAL_TO_HAND,
@@ -379,6 +382,8 @@ def link_cards(
         gained = float(_figure("stated", "play_off_the_top", "value"))
     elif link.route == "play":
         gained = _amount(link, turn, note) * _window_share(link, note)
+        if link.from_zone == "Graveyard":
+            _note(note, CAST_FROM_GRAVE)
     else:
         if link.verb in DIGITAL_TO_HAND:
             # a seek, a conjure or a draft into your hand: a card gained, as
@@ -655,6 +660,8 @@ def link_draws(
     of exclusive ones is weighed against the others in :func:`_by_unit`. A
     use with two routes, one of which skips its summoning-sickness wait,
     reads each route's cards at its weight (``impact.wait_routes``)."""
+    if unturned(link, card):
+        return Cards()
     for branch in link.branch:
         if branch.kind in CONDITIONED and branch.arm != "taken":
             if branch.held is None and weighed(
@@ -760,8 +767,17 @@ def _over_a_game(
     cycling."""
     total = Cards()
     for turn, count in _use_profile(link, card, board, note=note):
-        total += link_cards(link, turn, deck=deck, note=note).times(count)
+        got = link_cards(link, turn, deck=deck, note=note)
+        total += got.times(count * _found(link, board, turn))
     return total.times(_delivered(link, board, note=note))
+
+
+def _found(link: DrawLink, board: Board, turn: int) -> float:
+    """The chance a use on own turn ``turn`` finds its card: for a cast from a
+    graveyard, that the turn before left one there."""
+    if link.route != "play" or link.from_zone != "Graveyard" or _off_the_top(link):
+        return 1.0
+    return bp.buried_any(f"{GRAVE}{link.grave}:{_SPELLS}", board, turn - 1)
 
 
 def card_use_turns(
@@ -899,6 +915,57 @@ QUICK = "quick pass"
 #: The quick pass's reading of a discard (its status :data:`QUICK`).
 LOST_READING = "the quick pass's reading of a card a hand loses"
 _ELSEWHERE[LOST_READING] = QUICK
+
+#: The quick pass's reading of an instant or sorcery cast from a graveyard (row CG.1):
+#: a card gained, at the stated share of a card outside the hand that is played in time.
+CAST_FROM_GRAVE = "the quick pass's reading of a spell cast from a graveyard"
+_ELSEWHERE[CAST_FROM_GRAVE] = QUICK
+#: The graveyard count it asks: the kind of its cards.
+_SPELLS = "spells"
+#: Its word on a face no turning is counted for (G527 (3)).
+NO_TURNING = "unsized: a back that is no creature: no turning of it is counted"
+
+
+def unturned(link: DrawLink, card: dict) -> bool:
+    """A spell cast from a graveyard by a back face that is no creature."""
+    return (
+        link.back_face
+        and link.route == "play"
+        and link.from_zone == "Graveyard"
+        and not back_is_creature(card)
+    )
+
+
+#: The row of the mana a free one of them saves, and the word its figure carries.
+FREE_ROW = "CG.2"
+FREE_MANA = (
+    "INFO: the mana a free cast from a graveyard saves, never added to the cards"
+)
+
+
+def free_mana(card: dict, board: Board) -> float:
+    """The mana ``card``'s free casts of spells from a graveyard save over a game, per
+    seen copy: each cast counted as a card gained times the mean mana value of the
+    instants and sorceries at or under its bound (``data/card_kinds.json``, limited's
+    composition, carried on the other boards)."""
+
+    def mean(most: int | None) -> float:
+        return ck.mean_value(
+            lambda kinds, value: (
+                bool(kinds & {"Instant", "Sorcery"}) and (most is None or value <= most)
+            )
+        )
+
+    return qp.factor(qp.row(FREE_ROW)) * sum(
+        link_draws(link, card, board).gained * mean(link.at_most)
+        for link in counted_links(card)
+        if link.free
+        and link.route == "play"
+        and link.from_zone == "Graveyard"
+        # X was paid for it, or the bound is a power nobody reads here
+        and not link.open_bound
+    )
+
 
 #: Words: why a discard link counts 0 (unsized).
 X_OR_COUNTED = "unsized: an X or counted discard"

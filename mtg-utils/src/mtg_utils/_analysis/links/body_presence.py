@@ -387,6 +387,13 @@ def buried(key: str, board: Board, turn: int) -> float:
     )
 
 
+def buried_any(key: str, board: Board, turn: int) -> float:
+    """The chance that at the end of own turn ``turn`` a :data:`creature_body.GRAVE`
+    key counts one card or more: the file holds means, read as Poisson's (stated);
+    none before your first turn."""
+    return 1 - math.exp(-buried(key, board, turn)) if turn >= 1 else 0
+
+
 def _size_levels(
     count: SizeCount, board: Board, turn: int
 ) -> tuple[tuple[int, float], ...]:

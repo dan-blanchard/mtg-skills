@@ -2164,6 +2164,54 @@
    "decision": "decisions 74, 75, 77, 80; G481; slice own-kinds",
    "why": "one creature picked 'with a +1/+1 counter on it': as any creature of yours, times the chance by own turn that one of your creatures has a counter, each at the board's stated share (Board.with_counter, 0.2, as a kill narrowed so reads it), never the one condition value; the card's own counters on another creature are unread (low)",
    "example": "Expanding Ooze"
+  },
+  {
+   "id": "CG.1",
+   "word": "draw_impact.CAST_FROM_GRAVE",
+   "family": "draw",
+   "formula": "a spell cast from a graveyard",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "one card a use"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "an instant or sorcery card cast from a graveyard as the ability resolves, or this turn (Quistis Trepe): a card gained, as Archaeomancer's return is, at the stated share of a card outside the hand that is played in time (this turn 0.5, cast free 0.75). The use is read times the chance, by own turn, that the graveyard it names (yours; or any: yours and each opponent's, by the board's count) holds an instant or sorcery card as the turn starts (data/graveyard_counts.json's means, read as Poisson's, stated; the coordinator's G543, G545). High: the printed bound on its mana value and a permission for an instant alone are unread",
+   "decision": "61, 74, 75, 88",
+   "example": "Quistis Trepe"
+  },
+  {
+   "id": "CG.2",
+   "word": "draw_impact.FREE_MANA",
+   "family": "draw",
+   "formula": "the mana a free cast from a graveyard saves",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the mean mana value of the spells at or under the bound"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "the mana a spell cast from a graveyard without paying its cost saves (Daring Waverider): the cards the same line gains times the mean mana value of the instants and sorceries at or under its bound, limited's composition; information beside the cards, never added. Low: the dearest one is chosen",
+   "decision": "61, 74, 75, 88",
+   "example": "Daring Waverider"
+  },
+  {
+   "id": "CM.1",
+   "word": "mill_impact.COUNT_READ",
+   "family": "mill",
+   "formula": "a counted number of cards milled",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "the count carried"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a mill of as many cards as something counts, at the count the card or the board carries on the turn it is used: your creatures with a keyword the card itself has: itself, one (Coral Colony); its printed power (Veteran Ice Climber); your lands (Lasyd Prowler); a graveyard's mean cards (Riverchurn Monument). Low: other creatures with the keyword, a raised power and the card's own earlier mills unread",
+   "decision": "61, 74, 75, 88",
+   "example": "Coral Colony"
   }
  ]
 }

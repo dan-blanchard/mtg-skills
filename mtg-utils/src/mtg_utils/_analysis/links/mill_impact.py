@@ -53,6 +53,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
+from mtg_utils._analysis.links import quick_pass
+from mtg_utils._analysis.links.body_presence import buried
+from mtg_utils._analysis.links.cost_impact import own_count
+from mtg_utils._analysis.links.creature_body import GRAVE
 from mtg_utils._analysis.links.impact import (
     LIMITED,
     printed_value,
@@ -62,6 +66,9 @@ from mtg_utils._analysis.links.impact import (
 from mtg_utils._analysis.links.life_impact import input_status, reading, uses
 from mtg_utils._analysis.links.mill import (
     HALF,
+    ITSELF,
+    POWER,
+    THEIR_GRAVE,
     X_AMOUNT,
     MillLink,
     card_mill_links,
@@ -100,7 +107,14 @@ TARGET_PLAYER = "stated: a target player read as an opponent (one library)"
 #: The conservative rule's once; the word names its reason.
 COUNTED_ONCE = "stated: counted once"
 
+#: A counted mill read at the count the card or the board carries (row CM.1).
+COUNT_READ = "quick pass: a counted number of cards, at the count carried"
+COUNT_ROW = "CM.1"
+#: Every card in the opponents' graveyards (``body_presence.buried``'s key).
+THEIRS_ALL = f"{GRAVE}theirs:all"
+
 WORDS: tuple[str, ...] = (
+    COUNT_READ,
     X_COUNT,
     COUNTED_AMOUNT,
     HALF_LIBRARY,
@@ -142,6 +156,34 @@ def _profile(link: MillLink, card: dict, board: Board) -> tuple[tuple[int, float
     return uses(read, printed_value(card), board, stays_as(card))
 
 
+def _printed_power(card: dict, link: MillLink) -> int | None:
+    """The printed power of the face ``link`` stands on, ``None`` for a star."""
+    faces = card.get("card_faces") or [card]
+    face = next((f for f in faces if f.get("name") == link.card), card)
+    power = str(face.get("power") or "")
+    return int(power) if power.isdigit() else None
+
+
+def _amount(link: MillLink, card: dict, board: Board, turn: int) -> float:
+    """The cards one use on own turn ``turn`` mills: its printed number, or the count
+    it reads (row CM.1): itself one creature, its printed power, a graveyard's mean
+    cards that turn (the named player's: one opponent's), your lands or creatures."""
+    if link.count is not None:
+        return link.count
+    row = quick_pass.row(COUNT_ROW)
+    if link.counts == ITSELF:
+        many = 1.0
+    elif link.counts == POWER:
+        many = _printed_power(card, link) or 0
+    elif link.counts == THEIR_GRAVE:
+        many = buried(THEIRS_ALL, board, turn) / board.opponents
+    elif link.counts.startswith(GRAVE):
+        many = buried(link.counts, board, turn)
+    else:
+        many = own_count(link.counts, board, turn, card)
+    return many * quick_pass.factor(row)
+
+
 def _chance(link: MillLink, board: Board) -> float:
     """The one condition value for a condition the ability states; none for a use
     gated on a cast from another zone than the hand."""
@@ -150,7 +192,7 @@ def _chance(link: MillLink, board: Board) -> float:
     return board.conditional if link.conditional else 1.0
 
 
-def zero_word(_card: dict, link: MillLink, _board: Board) -> str:
+def zero_word(card: dict, link: MillLink, _board: Board) -> str:
     """Why this number counts ``link`` 0 by its own facts, or ``""``."""
     if link.replacement:
         return REPLACEMENT
@@ -166,7 +208,9 @@ def zero_word(_card: dict, link: MillLink, _board: Board) -> str:
         return X_COUNT
     if link.how_many == HALF:
         return HALF_LIBRARY
-    if link.count is None:
+    if link.count is None and (
+        not link.counts or (link.counts == POWER and _printed_power(card, link) is None)
+    ):
         return COUNTED_AMOUNT
     return ""
 
@@ -177,6 +221,8 @@ def link_words(link: MillLink) -> frozenset[str]:
     if link.side == "target_player":
         out.add(TARGET_PLAYER)
     out.update(f"{COUNTED_ONCE}: {why}" for why in link.unpriced)
+    if link.count is None:
+        out.add(COUNT_READ)
     return frozenset(out)
 
 
@@ -187,8 +233,11 @@ def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
     word = zero_word(card, link, board)
     if word:
         return LinkMilled(word=word)
-    used = sum(count for _turn, count in _profile(link, card, board))
-    each = used * _chance(link, board) * cast("int", link.count)
+    used = sum(
+        count * _amount(link, card, board, turn)
+        for turn, count in _profile(link, card, board)
+    )
+    each = used * _chance(link, board)
     players = 1 if link.one_player else board.opponents
     return LinkMilled(
         yours=each if link.side in _YOURS else 0.0,
@@ -201,7 +250,10 @@ def link_milled(card: dict, link: MillLink, board: Board) -> LinkMilled:
 def link_status(link: MillLink, card: dict, board: Board) -> str:
     """MEASURED on the limited board for a link with no stated input: no
     condition, no stated reading (:func:`link_words`), no input of its uses the
-    life number's ``input_status`` calls stated; else STATED."""
+    life number's ``input_status`` calls stated; else STATED; a counted amount is the
+    quick pass's (row CM.1)."""
+    if link.count is None:
+        return QUICK
     if board.name != LIMITED.name or link.conditional or link_words(link):
         return STATED
     noted: list[str] = []

@@ -157,6 +157,10 @@ _READ_WITHOUT_A_LINK = frozenset(
         # the creatures taken: read by the row's id, no link handed over
         "CT.1",
         "CT.2",
+        # spells cast from a graveyard and counted mills: read by the row's id
+        "CG.1",
+        "CG.2",
+        "CM.1",
         # a turned card's body (``back_face``): the body presence reads no link
         "BB.1",
         "BB.2",

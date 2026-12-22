@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple, cast
 
 from mtg_utils._analysis.card_reads import card_read
 from mtg_utils._analysis.links import legacy, terms
+from mtg_utils._analysis.links.boosts import _asks
 from mtg_utils._analysis.links.choices import Option, option_of, spell_modes
 from mtg_utils._analysis.links.deaths import (
     USE_FACTS,
@@ -72,6 +73,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     effect_target_constraints,
     effect_targets,
     effect_wrapper_field,
+    enters_tapped_itself,
     filter_can_name_creature,
     filter_controller,
     filter_core_types,
@@ -91,7 +93,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     triggers_once_an_object,
     zone_change_origins,
 )
-from mtg_utils._card_ir.mirror.runtime import MISSING, TypedMirrorNode
+from mtg_utils._card_ir.mirror.runtime import MISSING, MirrorVariant, TypedMirrorNode
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -554,6 +556,16 @@ class EnterLink:
     needs_copy: bool = False
     random_modes: int = 0
     chapter: int = 0
+    #: A cast of itself from your graveyard: the cards, life and permanents its
+    #: extra cost gives up (the cost the card's own permission states).
+    gives_cards: int = 0
+    gives_life: int = 0
+    gives_permanents: int = 0
+    #: What that permission's condition asks (``BoostLink.asks``), ``None`` for one no
+    #: file can name.
+    asks: tuple[str, int, bool] | None = None
+    #: The body it brings is sacrificed at the end of the turn (blitz, CR 702.152a).
+    one_turn: bool = False
 
 
 # ── the record facts ───────────────────────────────────────────────────────────
@@ -1262,11 +1274,80 @@ def _root_links(read: _Read) -> list[EnterLink]:
     return out
 
 
+#: The static that lets a card be cast from your graveyard (the parser's mode).
+_CAST_PERMISSION = "GraveyardCastPermission"
+
+#: The extra costs a cast from your graveyard can ask that the reading takes as
+#: its price; any other cost (cards exiled, counters removed) is counted by nobody.
+_GIVEN_COSTS = frozenset({"Discard", "PayLife", "Sacrifice"})
+
+
+def _cast_itself(tree: ConceptTree, unit: AbilityUnit) -> EnterLink | None:
+    """The card's own static "you may cast this card from your graveyard" (CR
+    601.2) on a creature, as a return of itself: mana, then what its extra cost
+    gives up. ``None`` for any other unit."""
+    if unit.origin != "static" or not tree.is_type("Creature"):
+        return None
+    mode = getattr(unit.node, "mode", None)
+    if not (isinstance(mode, MirrorVariant) and mode.key == _CAST_PERMISSION):
+        return None
+    perm = mode.inner
+    if (
+        tag_of(getattr(unit.node, "affected", None)) != "SelfRef"
+        or str(getattr(perm, "play_mode", "")) != "Cast"
+        # "cast this card from exile" is the same parsed permission
+        or "Graveyard" not in list_field(unit.node, "active_zones")
+    ):
+        return None
+    keyword = getattr(perm, "required_cast_keyword", MISSING)
+    keyword = None if keyword is MISSING else keyword
+    if keyword not in (None, "Blitz") or (keyword and not tree.card_curve_costs):
+        return None
+    extra = getattr(perm, "extra_cost", MISSING)
+    given: dict[str, int] = {}
+    if extra not in (None, MISSING):
+        for leaf in iter_cost_leaves(getattr(extra, "cost", None)):
+            kind = tag_of(leaf)
+            if kind not in _GIVEN_COSTS:
+                return None
+            count = getattr(leaf, "count", getattr(leaf, "amount", None))
+            count = getattr(count, "value", count)
+            given[kind] = given.get(kind, 0) + (count if isinstance(count, int) else 1)
+    return EnterLink(
+        card=tree.name,
+        rule="CR 601.2",
+        verb=_CAST_PERMISSION,
+        from_zone="graveyard",
+        zone_whose="yours",
+        under="you",
+        itself=True,
+        types=("Creature",),
+        creature=True,
+        narrowed=(),
+        count="one",
+        named_by="self",
+        delivery="activated",
+        route="cast",
+        amount_kind="fixed",
+        mana_in=min(tree.card_curve_costs) if keyword else tree.cmc,
+        tapped=enters_tapped_itself(tree),
+        conditional=getattr(unit.node, "condition", None) is not None,
+        graveyard=True,
+        gives_cards=given.get("Discard", 0),
+        gives_life=given.get("PayLife", 0),
+        gives_permanents=given.get("Sacrifice", 0),
+        asks=_asks(getattr(unit.node, "condition", None)),
+        one_turn=keyword == "Blitz",
+    )
+
+
 def _unit_links(
     tree: ConceptTree, unit: AbilityUnit, mode: int | None
 ) -> list[EnterLink]:
     """The links of one unit: its instructions, then the abilities it hands out
     (``life.granted_roots``, shared)."""
+    if (cast_back := _cast_itself(tree, unit)) is not None:
+        return [cast_back]
     way = _unit_way(tree, unit)
     if unit.kind == "BeginGame":
         # "you may begin the game with it on the battlefield" (CR 103.6a)

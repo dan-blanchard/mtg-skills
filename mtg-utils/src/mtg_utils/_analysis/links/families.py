@@ -216,11 +216,14 @@ CARDS = "cards"
 #: opponent's hand loses, and the cards of your own hand a discard gives up.
 CARDS_LOST = "cards an opponent lost"
 CARDS_GIVEN_UP = "cards of yours given up"
+#: The mana a free cast from a graveyard saves (``draw_impact.free_mana``), information.
+FREE_CAST_MANA = "mana a free cast saves"
 #: The parts' names the family numbers give a side by (the value readout's and the
 #: coverage row's ``parts``): yours, the opponents'; the card number's discard parts.
 YOURS = "yours"
 THEIRS = "theirs"
 DRAW_THEIRS_LOST = "theirs: cards lost"
+DRAW_FREE_MANA = "mana saved by a free cast"
 DRAW_YOURS_GIVEN_UP = "yours: cards given up"
 #: The token count's unit (``impact.bodies``).
 CREATURE_TOKENS = "creature tokens"
@@ -327,6 +330,7 @@ UNITS: tuple[str, ...] = (
     CARDS,
     CARDS_LOST,
     CARDS_GIVEN_UP,
+    FREE_CAST_MANA,
     CREATURE_TOKENS,
     LIFE_POINTS,
     GRAVEYARD_CARDS,
@@ -600,6 +604,32 @@ def _mana_why(link: ManaLink, board: Board, card: dict) -> str:
     return ""
 
 
+def _ended_and_gone(card: dict, word: str) -> bool:
+    """Whether an Aura ends its permanent as a creature (``word``, the lock number's)
+    and the removal number counts that permanent gone, by the sacrifice of the ability
+    the Aura gives it (Minimus Containment's Treasure)."""
+    return word == lki.ENDS_CREATURE and any(
+        gone.on_host for gone in deaths.card_leave_links(card, _share("theirs"))
+    )
+
+
+def _lock_why(card: dict, link: LockLink, board: Board) -> str:
+    """The lock number's word, or that the removal number counts the creature gone."""
+    word = lki.zero_word(card, link, board)
+    return ac.ENDED_AND_GONE if _ended_and_gone(card, word) else word
+
+
+def _mana_left(card: dict, link: ManaLink, _side: str | None) -> str:
+    """The word of a mana link the number does not count: the one an Aura leaves on the
+    permanent it ends (:func:`_ended_and_gone`), else not counted."""
+    if link.spends_itself and any(
+        _ended_and_gone(card, lki.zero_word(card, lock, im.LIMITED))
+        for lock in lk.card_lock_links(card)
+    ):
+        return ac.LEFT_ON_THE_ENDED
+    return NOT_COUNTED
+
+
 def _draw_value(
     card: dict, link: DrawLink, _side: str | None, board: Board, note: Note
 ) -> float:
@@ -629,9 +659,10 @@ def _gained_status(card: dict, board: Board) -> str | None:
 
 
 def _draw_why(card: dict, link: DrawLink, board: Board) -> str:
-    """A discard link's word where it counts 0 (``draw_impact.lost_word``)."""
+    """A link's word where it counts 0: a discard's (``draw_impact.lost_word``), or
+    a cast on a face no turning is counted for."""
     if link.route != "discard":
-        return ""
+        return di.NO_TURNING if di.unturned(link, card) else ""
     if di.price_only(card, link, board):
         return di.PRICE_ONLY
     return di.lost_word(card, link, board)
@@ -1201,6 +1232,7 @@ def _arrivals_read(
     win chance: two units never added (the owner's decision 6)."""
     got = arb.arrivals(card, board)
     mana, from_hand = arb.asked(card, board)
+    cards, life, given = arb.price(card, board)
     parts = (
         ("yours creature", got.yours_creature, ARRIVALS),
         ("yours noncreature", got.yours_noncreature, ARRIVALS),
@@ -1232,6 +1264,20 @@ def _arrivals_read(
             CARDS,
             QUICK if from_hand else None,
             (arb.FROM_HAND,),
+        ),
+        Figure(
+            "a return's discards",
+            -cards,
+            CARDS,
+            QUICK if cards else None,
+            (arb.RETURN_DISCARDS,),
+        ),
+        Figure(
+            "a return's life",
+            -life,
+            LIFE_POINTS,
+            QUICK if life else None,
+            (arb.RETURN_LIFE, *((given,) if given else ())),
         ),
     )
 
@@ -1727,6 +1773,13 @@ def _draw_read(
             CARDS_GIVEN_UP,
             QUICK if lost.yours else None,
         ),
+        Figure(
+            DRAW_FREE_MANA,
+            saved := di.free_mana(card, board),
+            FREE_CAST_MANA,
+            QUICK if saved else None,
+            (di.FREE_MANA,) if saved else (),
+        ),
     )
 
 
@@ -2017,7 +2070,7 @@ FAMILIES: tuple[Family, ...] = (
     ),
     Family(
         "draw",
-        units=(CARDS, CARDS_LOST, CARDS_GIVEN_UP),
+        units=(CARDS, CARDS_LOST, CARDS_GIVEN_UP, FREE_CAST_MANA),
         label="card draw",
         built=lambda card, _side: di.card_draw_links(card),
         counted=lambda card, _side: di.family_links(card),
@@ -2042,6 +2095,7 @@ FAMILIES: tuple[Family, ...] = (
         why=lambda card, link, board: _mana_why(link, board, card),
         unit=lambda _link: "",  # no unit: placed by its ability key (``_mana_units``)
         read=_mana_read,
+        left=_mana_left,
         turns=lambda card, link, _side, board: tuple(
             UseTurn(*use) for use in mi.card_use_turns(link, card, board)
         ),
@@ -2272,7 +2326,7 @@ FAMILIES: tuple[Family, ...] = (
         counted=lambda card, _side: lk.card_lock_links(card),
         value=_lock_value,
         status=lambda name, _link, _board: name,
-        why=lki.zero_word,
+        why=_lock_why,
         unit=_own_unit,
         read=_lock_read,
         label="locks",
@@ -2885,6 +2939,8 @@ def link_rows(
                 "once": next(iter(getattr(link, "unpriced", ()) or ()), ""),
                 "input": "",
             }
+            if back := getattr(link, "back", ""):
+                row["back"] = back  # a removal its card's leaving ends
             if fam.value is None and fam.why is not None:
                 # a family with facts and no number: its word by kind (the boosts')
                 row["why"] = fam.why(card, link, board)

@@ -163,7 +163,7 @@ def test_a_rows_example_is_covered_by_a_quick_pass_reading(row):
         ("Commander Spock", ar.LIBRARY, ar.UNTYPED_PUT),
         ("Deep Space 9", ar.LIBRARY, ar.UNTYPED_PUT),
         # a name, a creature subtype, an Equipment search: share 1 stands for none
-        ("Elvish Clancaller", ar.LIBRARY, ar.NARROWING_UNREAD),
+        ("Elvish Clancaller", ar.LIBRARY, ar.NAMED_COPY),
         ("Gishath, Sun's Avatar", ar.LIBRARY, ar.NARROWING_UNREAD),
         ("Stoneforge Mystic", ar.HAND, ar.NARROWING_UNREAD),
     ],

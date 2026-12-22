@@ -396,6 +396,12 @@ class _Size:
     units: tuple[int, ...] = ()
 
 
+def back_is_creature(card: dict) -> bool:
+    """Whether ``card`` has a creature on its back face."""
+    back = _back_tree(card)
+    return back is not None and back.is_type("Creature")
+
+
 def _buried(qty: object) -> str:
     """A count of the cards in graveyards as its key, ``""`` for any other count or a
     kind no file holds."""

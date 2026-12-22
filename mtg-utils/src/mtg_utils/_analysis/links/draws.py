@@ -87,6 +87,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     filter_mana_value_ceiling,
     filter_non_types,
     filter_predicates,
+    fixed_count,
     instruction_player,
     is_self_cast_trigger,
     iter_cost_leaves,
@@ -701,6 +702,14 @@ class DrawLink:
     window: str = ""
     #: Whether a play is without paying its mana cost.
     free: bool = False
+    #: The greatest mana value a spell cast from a graveyard may have ("mana value 4
+    #: or less"), ``None`` where the text sets no bound.
+    at_most: int | None = None
+    #: Whether it sets one no printed number says (X, the creature's power).
+    open_bound: bool = False
+    #: Whose graveyard such a cast may take its card from, by the typed filter:
+    #: ``yours``, ``theirs``, or ``every`` ("from a graveyard"); ``""`` elsewhere.
+    grave: str = ""
     #: ``play`` (a land or a spell) or ``cast`` (a spell only, no land).
     play_mode: str = ""
     #: Whether a play is limited to cards a filter names (Mystic Forge's
@@ -3035,6 +3044,39 @@ def _plays_at_most(steps: list[_Step], at: int) -> int | None:
     return count if isinstance(count, int) else None
 
 
+_SPELLS = frozenset({"Instant", "Sorcery"})
+
+
+def _spell_from_a_graveyard(node: object) -> bool:
+    """Whether a ``CastFromZone`` casts one instant or sorcery card it chose in a
+    graveyard (Quistis Trepe): a card its controller uses once more, as a return to the
+    hand is, so long as it is cast in the time the text gives. A creature or a permanent
+    card, and a cast from a hand, are not this kind."""
+    target = getattr(node, "target", None)
+    if tag_of(node) != "CastFromZone" or tag_of(target) != "Typed":
+        return False
+    kinds: set[str] = set()
+    for word in list_field(target, "type_filters"):
+        inner = getattr(word, "inner", word)
+        kinds.update(map(str, inner if isinstance(inner, (list, tuple)) else [inner]))
+    return _zone_of(target) == "Graveyard" and bool(kinds) and kinds <= _SPELLS
+
+
+def _graveyard_of(filt: object) -> str:
+    """Whose graveyard a card filter names (:func:`_hand_owner`'s reading): one that
+    names no player takes a card from any graveyard."""
+    owner = _hand_owner(filt)
+    return "every" if owner == "chosen" else owner
+
+
+def _bound(filt: object) -> int | None:
+    """The fixed "mana value N or less" of a filter, ``None`` for none."""
+    for prop in list_field(filt, "properties"):
+        if tag_of(prop) == "Cmc" and getattr(prop, "comparator", None) == "LE":
+            return fixed_count(getattr(prop, "value", None), up_to=False)
+    return None
+
+
 def _play_link(read: _Read, at: int) -> DrawLink | None:
     """A permission to play cards an earlier instruction of the same body took
     off the top of a library (impulse: ``ExileTop`` then ``PlayFromExile`` or
@@ -3042,8 +3084,9 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
     resolves), or cards a filter places in exile or a library. Its amount is
     the cards that can be played, not the cards exiled: where only some can
     (:func:`_plays_at_most`), those, the cards exiled being ``looked``, as a
-    dig's keep. A play of cards from a hand or a graveyard is no link (the
-    card's own reuse, or not this family)."""
+    dig's keep. A play of cards from a hand is no link, nor one from a graveyard but
+    :func:`_spell_from_a_graveyard`'s (the rest the card's own reuse, or not this
+    family)."""
     step = read.steps[at]
     node = step.node
     tag = tag_of(node) or ""
@@ -3066,7 +3109,7 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         )
     ):
         zone = "Exile"
-    elif zone not in ("Exile", "Library"):
+    elif zone not in ("Exile", "Library") and not _spell_from_a_graveyard(node):
         return None
     amount: int | None = None
     looked: int | None = None
@@ -3148,7 +3191,9 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         window, free, mode = "resolving", True, "cast"
         n = getattr(node, "count", None)
         amount, kind = (n, "fixed") if isinstance(n, int) else (None, "unknown")
-    if earlier is None and tag != "FreeCastFromZones":
+    if zone == "Graveyard":
+        amount, kind = 1, "fixed"
+    elif earlier is None and tag != "FreeCastFromZones":
         kind = "counted"
     facts = _base(read, step, "play", tag, ROUTES["play"], "yours", record_at=record_at)
     facts["from_zone"] = zone
@@ -3160,6 +3205,11 @@ def _play_link(read: _Read, at: int) -> DrawLink | None:
         looked=looked,
         window=window,
         free=free,
+        at_most=_bound(target) if zone == "Graveyard" else None,
+        open_bound=zone == "Graveyard"
+        and _bound(target) is None
+        and "Cmc" in {tag_of(p) for p in list_field(target, "properties")},
+        grave=_graveyard_of(target) if zone == "Graveyard" else "",
         play_mode=mode,
         source=source,
         narrowed=narrowed,

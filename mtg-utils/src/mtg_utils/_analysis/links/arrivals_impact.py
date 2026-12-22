@@ -170,6 +170,10 @@ NO_SIDE = "unsized: a graveyard the link names no side for"
 #: the coordinator's G205, the fix a scored slice of its own).
 OWNER_UNREAD = "unsized: the graveyard's owner unread"
 NO_VIEW = "unsized: in no enters view"
+#: The narrowing the parser gives a card found by name.
+_NAMED = "Named"
+NAMED_COPY = "unsized: a card found by name (nobody counts whether a copy is left)"
+ITS_DISCARD = "unsized: an opponent's discard of this card (nobody counts it)"
 #: "All" or "any number of" cards from any graveyard: every graveyard's cards,
 #: which the design's B2 gives no reading for (its count is one graveyard's).
 ALL_GRAVEYARDS = "unsized: every graveyard's cards (the design counts one graveyard)"
@@ -1092,12 +1096,25 @@ def _uses_reads(link: EnterLink, word: str) -> bool:
     return not _uses_decline(link, word)
 
 
+def _counted_by_nobody(link: EnterLink) -> str:
+    """The true word of a put whose chance no file holds, ``""`` for any other: a
+    card found by name (is a copy left?), and a card's own discard by an
+    opponent's effect."""
+    if _NAMED in link.narrowed:
+        return NAMED_COPY
+    if link.itself and link.from_zone == "hand" and link.delivery == "replacement":
+        return ITS_DISCARD
+    return ""
+
+
 def left_word(link: EnterLink) -> str:
     """The word a link the number leaves at 0 carries: :func:`link_word`, and
     where a quick-pass row for that word declines the link, the reason it
     declines it (G292: the land, the narrowing, the zone, the untyped card, the
     watched card)."""
     word = link_word(link)
+    if word and (nobody := _counted_by_nobody(link)):
+        return nobody
     row = qp.row_for(ENTERS, word) if word else None
     if row is None:
         return word

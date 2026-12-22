@@ -449,6 +449,14 @@ COUNTED_ELSEWHERE: dict[str, Elsewhere] = {
     "N16": Elsewhere("a choice another unit reads", "that unit"),
     "N17": Elsewhere("a conjured card's prismatic rider", "the conjured card's count"),
     "N22": Elsewhere("the tap of a creature the same card takes", "the creature taken"),
+    "N23": Elsewhere(
+        "the return of what the card's own exile took",
+        "the removal, read until the card leaves",
+    ),
+    "N24": Elsewhere(
+        "the mana ability left on a creature its Aura ended",
+        "the removal number, which counts it gone",
+    ),
     "N19": Elsewhere(
         "an attach that gives its creature no boost", "the attached card's other lines"
     ),
@@ -521,6 +529,13 @@ OWN_TOKENS_CLEANED_UP = (
     "not counted: the cleanup of the card's own tokens (the token count's)"
 )
 NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
+#: The mana ability an Aura leaves on the permanent it ends as a creature: the removal
+#: number counts that permanent gone (``families._mana_left``).
+LEFT_ON_THE_ENDED = "not counted: the mana ability left on a creature its Aura ended"
+
+#: The lock that ends it: the same removal's (``families._lock_why``).
+ENDED_AND_GONE = "not counted: its Aura ends the creature: the removal number's"
+
 #: and, since the quick pass's batch Q0, a family's word for a link the no-value
 #: list holds: the card's own cost paid another way or cut by a count (convoke,
 #: delve, improvise, CR 702.51a, 702.66a, 702.126a: priced per deck by the tuner's
@@ -531,6 +546,8 @@ NOTHING_ON_THIS_SIDE = "not counted: takes nothing on this side"
 #: lasts only through combat
 #: (firebending, CR 702.189a: the owner's "not ramp"), N9
 NO_VALUE_LINKS = {
+    LEFT_ON_THE_ENDED: "N24",
+    ENDED_AND_GONE: "N24",
     TURNS_TO_ITS_OTHER_FACE: "N7",
     ITS_OWN_END: "N1e",
     ci.PAYS_INSTEAD_CURVE_CAP: "N8",
@@ -555,6 +572,8 @@ NO_VALUE_LINKS = {
     mu.ABILITIES: "narrow-mana",
     mu.NO_ROW: "narrow-mana",
 }
+#: The key of the return of what the card's own exile took (:func:`_ends_its_exile`).
+EXILE_ENDS = "N23"
 #: the list's key of an attach counted on the attached card's other lines
 ATTACH_CARRIED = "N19"
 #: THE ZERO ANSWERS (the quick pass, batch Q0; the Z design's (a) rows): a family's
@@ -1472,6 +1491,23 @@ def _no_value(
     return _filed(key) if key else None
 
 
+def _ends_its_exile(u: dict, eff: list[str], face_units: list[dict]) -> bool:
+    """Whether a unit is the second half of an older exile effect ("When this leaves the
+    battlefield, return the exiled card", Journey to Nowhere), whose first half the
+    removal number reads until the card leaves, as the one-line form's (CR 610.3)."""
+    return (
+        u["origin"] == "trigger"
+        and u["mode"] == "LeavesBattlefield"
+        and eff == ["ChangeZoneAll"]
+        and {"ExiledBySource", "SelfRef"} <= set(u["deep"])
+        and any(
+            lk.get("back") == "until_leaves"
+            for unit in face_units
+            for lk in unit["links"]
+        )
+    )
+
+
 def _no_value_kind(
     u: dict,
     eff: list[str],
@@ -1495,6 +1531,8 @@ def _no_value_kind(
         and u.get("turns_itself", True)
     ):
         return "N7"
+    if _ends_its_exile(u, eff, face_units):
+        return EXILE_ENDS
     if (
         u["origin"] == "trigger"
         and u["mode"] == "ChangesZone"

@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 from mtg_utils._analysis.links import arrivals_impact as ar
 from mtg_utils._analysis.links import body_presence as bp
 from mtg_utils._analysis.links import creature_body as cb
+from mtg_utils._analysis.links import having
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.arrivals_impact import _bound, _mix
 from mtg_utils._analysis.links.cast_turn import mode_cost
@@ -79,7 +80,13 @@ _ROWS = {
     ANIMATED: "AB.7",
 }
 
+CAST = "cast"
+GIVES_PERMANENT = "a cast from the graveyard also gives up a permanent, not taken off"
+RETURN_DISCARDS = "the cards a cast from the graveyard discards"
+RETURN_LIFE = "the life a cast from the graveyard pays"
 REPEATS = "one return a copy: its repeats are not read (reads low)"
+#: A blitzed body's word: its one turn, and what it leaves unread.
+ONE_TURN = "its body one turn's; the card it draws when it dies is unread (low)"
 #: The two figures a reading asks beside the body, never added to it.
 RETURN_MANA = "INFO: the mana the returns ask, its own negative figure, never added"
 FROM_HAND = "INFO: the cards put from your hand, their own negative figure, never added"
@@ -155,21 +162,47 @@ def _starts(kind: str, card: dict, board: Board) -> list[tuple[int, float]]:
     ]
 
 
+def _held_on(asks: tuple[str, int, bool], board: Board, turn: int) -> float | None:
+    """The counted chance on own turn ``turn`` of what a cast from the graveyard asks;
+    the card itself is in the graveyard, so it is never the one it asks for."""
+    return having.chance(asks[0], asks[1], board, turn, out=False, itself=False)
+
+
+def _uncounted(link: EnterLink, board: Board) -> float:
+    """The one condition value for a cast's condition (CR 601.3) no file counts."""
+    if link.route != CAST or not link.conditional:
+        return 1.0
+    counted = link.asks is not None and _held_on(link.asks, board, 1) is not None
+    return 1.0 if counted else board.conditional
+
+
 def returns(
-    kind: str, cost: int, card: dict, board: Board
+    kind: str,
+    cost: int,
+    card: dict,
+    board: Board,
+    link: EnterLink | None = None,
 ) -> tuple[tuple[int, float], ...]:
     """Own turns and first returns on them, per seen copy (the readings that put the
-    card itself back)."""
+    card itself back). A cast from the graveyard whose condition a file counts
+    (``having``) is made on the first turn it holds: an event of the turn is asked
+    anew each turn, a permanent of a kind as often as it was ever there."""
+    asks = link.asks if link and link.route == CAST else None
+    event = asks is not None and asks[0].startswith((having.GAINED, having.ENTERS))
     row = returns_input()["kinds"][kind]
     reaches, last = board.reaches, len(board.reaches) - 1
     starts = _starts(kind, card, board)
     out: dict[int, float] = {}
     for start, share in starts:
-        before = 0.0
+        before = most = 0.0
         for turn in range(start, last + 1):
             fits = bp.share_at_least(board.on_turn(board.your_mana, turn), cost)
-            now = max(before, fits)
             at = turn + int(row["wait"])
+            held = 1.0
+            if asks is not None:
+                held = _held_on(asks, board, min(at, last)) or 0.0
+            most = max(most, fits)
+            now = before + (most - before) * held if event else max(before, fits * held)
             if at <= last and reaches[start] > 0:
                 out[at] = out.get(at, 0.0) + (
                     float(row["share"])
@@ -189,6 +222,7 @@ def body_worth(
     turn: int,
     *,
     tapped: bool = False,
+    one_turn: bool = False,
 ) -> float:
     """``W(t)``: what ``body``, arriving on own turn ``turn``, is worth over the rest
     of the game; ``tapped`` takes row B5.2's share of its first turn's rent off (it is
@@ -200,6 +234,8 @@ def body_worth(
     def rent(at: int) -> float:
         return sum(points for _src, _part, points in bp.rents_on(body, board, at))
 
+    if one_turn:
+        return rent(turn)  # it leaves at the end of the turn (CR 702.152a)
     stay = from_turn(turn, on, "creature", 0, printed_value(card), 1 / on.reaches[turn])
     total = sum(weight * rent(at) for at, weight in stay)
     if tapped:
@@ -215,9 +251,13 @@ def _own_returns(
     body = cb.back_body(card) if kind == CRAFT else cb.card_body(card)
     if bp.unread(body):
         return None
-    turns = returns(kind, _cost(kind, link), card, board)
+    held = _uncounted(link, board)
+    turns = [
+        (t, x * held) for t, x in returns(kind, _cost(kind, link), card, board, link)
+    ]
     points = sum(
-        x * body_worth(body, card, board, t, tapped=link.tapped) for t, x in turns
+        x * body_worth(body, card, board, t, tapped=link.tapped, one_turn=link.one_turn)
+        for t, x in turns
     )
     return sum(x for _t, x in turns), points
 
@@ -266,6 +306,7 @@ def link_arrived(
             return got
         events, points = own
         marks += [REPEATS] if kind == PAID else []
+        marks += [ONE_TURN] if link.one_turn else []
         marks += [MATERIALS] if kind == CRAFT else []
     else:
         events = got.events.yours_creature
@@ -308,9 +349,9 @@ def asked(card: dict, board: Board) -> tuple[float, float]:
         mana = cards = 0.0
         if kind in _ITSELF:
             cost = _cost(kind, link)
-            mana = sum(
+            mana = _uncounted(link, board) * sum(
                 x * cost * tapped_price_on(t, "use")
-                for t, x in returns(kind, cost, card, board)
+                for t, x in returns(kind, cost, card, board, link)
             )
         elif link.from_zone == _PUT_FROM_HAND and not link.itself:
             cards = got.events.yours_creature
@@ -323,8 +364,26 @@ def asked(card: dict, board: Board) -> tuple[float, float]:
     )
 
 
+def price(card: dict, board: Board) -> tuple[float, float, str]:
+    """(the cards, the life) a cast from your graveyard gives up beside its mana, per
+    seen copy, and a word where it also gives up a permanent (nobody takes it
+    off)."""
+    cards = life = 0.0
+    word = ""
+    for link in ar.counted_links(card):
+        if link.route != CAST:
+            continue
+        returned = link_arrived(link, card, board).events.yours_creature
+        cards += returned * link.gives_cards
+        life += returned * link.gives_life
+        if returned and link.gives_permanents:
+            word = GIVES_PERMANENT
+    return cards, life, word
+
+
 __all__ = [
     "FROM_HAND",
+    "GIVES_PERMANENT",
     "MATERIALS",
     "REPEATS",
     "RETURN_MANA",
@@ -332,6 +391,7 @@ __all__ = [
     "asked",
     "body_worth",
     "link_arrived",
+    "price",
     "returns",
     "way",
 ]

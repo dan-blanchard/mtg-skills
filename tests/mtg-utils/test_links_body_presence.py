@@ -409,6 +409,9 @@ def test_nothing_reads_the_number():
         "_analysis/links/arriving_bodies.py",
         "_analysis/links/back_face.py",
         "_analysis/links/boost_impact.py",
+        # a cast from a graveyard reads the graveyard counts and the back face's
+        # type alone, never the number (row CG.1)
+        "_analysis/links/draw_impact.py",
         "_analysis/links/face_down.py",
         # the faces of a card that turns over, each read by every family
         "_analysis/links/faces.py",
@@ -418,6 +421,9 @@ def test_nothing_reads_the_number():
         "_analysis/links/lock_impact.py",
         # an amass of X, X the card's own power: its printed power (batch B3)
         "_analysis/links/made_body_impact.py",
+        # a counted mill: the cards in a graveyard (row CM.1)
+        "_analysis/links/mill.py",
+        "_analysis/links/mill_impact.py",
         "_analysis/links/protection_impact.py",
         "_analysis/links/save_impact.py",
         "_analysis/links/waits.py",

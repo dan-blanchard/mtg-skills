@@ -49,6 +49,18 @@ def played(where: Callable[[frozenset[str], int], bool]) -> float:
     )
 
 
+def mean_value(where: Callable[[frozenset[str], int], bool]) -> float:
+    """The mean mana value of the nonland cards ``where`` takes (:func:`played`), 0 for
+    none."""
+    values = {int(value) for row in table()["types"].values() for value in row}
+    taken = {
+        value: played(lambda kinds, mv, at=value: mv == at and where(kinds, mv))
+        for value in values
+    }
+    whole = sum(taken.values())
+    return sum(value * share for value, share in taken.items()) / whole if whole else 0
+
+
 def spell_share(kind: str) -> float | None:
     """The share of the nonland cards a spend restriction's spell name takes: the
     supertype ``Legendary``, or a subtype alone or before "Creature" ("Dragon
@@ -60,4 +72,12 @@ def spell_share(kind: str) -> float | None:
     return None if got is None else float(got)
 
 
-__all__ = ["CREATURE", "LEGENDARY", "played", "spell_share", "stands", "table"]
+__all__ = [
+    "CREATURE",
+    "LEGENDARY",
+    "mean_value",
+    "played",
+    "spell_share",
+    "stands",
+    "table",
+]

@@ -49,6 +49,9 @@ ROW_CLASSES: dict[str, type | None] = {
     "presence": None,
     "locks": None,
     "taken": None,
+    # rows its own number reads (CG.1, CG.2, CM.1), handed to no `admits`
+    "draw": None,
+    "mill": None,
     "ambush": None,
 }
 #: The facts ``quick_pass._out_kinds`` reads.

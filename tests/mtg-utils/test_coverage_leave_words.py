@@ -210,7 +210,8 @@ def test_a_no_value_link_beside_another_is_no_reason():
     [
         ("Static Prison", 1, "covered"),  # upkeep: sacrifice unless you pay {E}
         ("Mystic Remora", 1, "covered"),  # cumulative upkeep's age counter, 702.24a
-        ("Parallax Wave", 2, "partly"),  # fading's fade counter, 702.32a
+        # fading's fade counter (702.32a); its return the exile's own (N23)
+        ("Parallax Wave", 2, "covered"),
         ("Necromancy", 1, "partly"),  # the cleanup sacrifice, a delayed trigger
         ("Gateway Plaza", 1, "covered (the land drop)"),  # sacrifice unless you pay
     ],
