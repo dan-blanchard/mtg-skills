@@ -116,7 +116,7 @@ def test_an_unsized_link_reads_nothing_with_its_word(name, word):
 
 
 @pytest.mark.parametrize(
-    ("name", "points"), [("Vow of Duty", 4.49), ("Vow of Lightning", 4.44)]
+    ("name", "points"), [("Vow of Duty", 5.19), ("Vow of Lightning", 5.12)]
 )
 def test_an_aura_that_boosts_its_bearer_keeps_its_boosts_figure(name, points):
     """The locks family reads no figure of it (the word is the test above); the

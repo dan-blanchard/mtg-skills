@@ -19,10 +19,10 @@ from mtg_utils.testkit import test_card
 @pytest.mark.parametrize(
     ("name", "limited", "brawl", "near"),
     [
-        # another creature, by the spread (0.633 / 0.575 where nothing is asked)
-        ("Yahenni, Undying Partisan", 0.4934, 0.3526, 0.01),
-        # a card, at the board's one condition value (0.840 / 0.773 free)
-        ("Guardian of New Benalia", 0.568, 0.5224, 0.01),
+        # another creature, by the spread and no mana: it covers the round Yahenni arrives
+        ("Yahenni, Undying Partisan", 0.869, 0.613, 0.01),
+        # a card and no mana: the round it arrives too, at the one condition value
+        ("Guardian of New Benalia", 0.9495, 0.858, 0.01),
         # itself, once, for every other creature
         ("Selfless Spirit", 1.6257, 1.5787, 0.01),
         # one mode, at the figure of the instant that has it alone

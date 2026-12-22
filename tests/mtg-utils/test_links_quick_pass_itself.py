@@ -26,10 +26,10 @@ BOOT_L = 1.729562
 HAND = {
     ("Alpharael, Dreaming Acolyte", "limited"): (1.214472, 0.0),
     ("Alpharael, Dreaming Acolyte", "brawl"): (1.061065, 0.0),
-    ("Alpharael, Dreaming Acolyte", "commander"): (1.029492, 0.0),
-    ("Dragon's Rage Channeler", "limited"): (4.589890, 0.0),
-    ("Dragon's Rage Channeler", "brawl"): (3.904663, 0.0),
-    ("Dragon's Rage Channeler", "commander"): (3.829190, 0.0),
+    ("Alpharael, Dreaming Acolyte", "commander"): (1.081193, 0.0),
+    ("Dragon's Rage Channeler", "limited"): (5.810656, 0.0),
+    ("Dragon's Rage Channeler", "brawl"): (5.111807, 0.0),
+    ("Dragon's Rage Channeler", "commander"): (4.761697, 0.0),
     ("Grumgully, the Generous", "limited"): (1.812230, 0.0),
     ("Grumgully, the Generous", "brawl"): (2.170192, 0.0),
     ("Grumgully, the Generous", "commander"): (3.218036, 0.0),
@@ -126,7 +126,7 @@ def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
     """Gastal Thrillseeker's deathtouch part stays read (measured by hand: 1.0928); only
     its haste goes, with the word."""
     got = bi.boosted(testkit.test_card("Gastal Thrillseeker"), BOARDS["limited"])
-    assert _within(got.yours, 1.092807)
+    assert _within(got.yours, 1.311697)
     assert got.status == qp.QUICK
     assert bi.CONDITIONAL_HASTE in got.words
     alone = bi.boosted(testkit.test_card("Fireblade Charger"), BOARDS["limited"])
@@ -140,8 +140,8 @@ def test_a_conditional_haste_keeps_the_rest_of_its_static_and_names_the_word():
     [
         # RULE 1 (G450): one trigger, one rule, so the counted event replaces the one
         # counter (3.5778): life gained 0.767 / 0.887, a crime (stated) 2.971
-        ("Essence Channeler", 2.078),
-        ("Voice of the Blessed", 2.198),
+        ("Essence Channeler", 2.564),
+        ("Voice of the Blessed", 2.683),
         ("Vadmir, New Blood", 4.335),
     ],
 )
@@ -296,12 +296,12 @@ def test_an_attached_objects_state_is_no_opponents_state():
 
 @pytest.mark.parametrize(
     ("board", "want"),
-    [("limited", 2.025590), ("brawl", 1.913496), ("commander", 2.042001)],
+    [("limited", 2.184726), ("brawl", 2.021629), ("commander", 2.042001)],
 )
 def test_a_presence_of_your_own_permanent_still_reads(board, want):
     """G324 F3: Inventor's Apprentice's "as long as you control an artifact" is YOUR
     state, so it must keep its number: its reading as if it held (3.015920 on
-    limited) at each own turn's counted chance of an artifact (batch B8c; 2.1322 x
+    limited) at each own turn's counted chance of an artifact (batch B8c; 2.2997 x
     0.95 by hand), no longer at the one condition value (2.111144)."""
     got = bi.boosted(testkit.test_card("Inventor's Apprentice"), BOARDS[board])
     assert _within(got.yours, want), (board, got.yours, want)

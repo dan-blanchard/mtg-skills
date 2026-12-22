@@ -39,7 +39,7 @@ def _counted(name: str) -> tuple[dict, bo.BoostLink]:
 POINTS = {
     # your lands at their mean between the two levels around it, an Equipment's turns
     # out: excludes the level floored (about 3% lower) and the count read as 1
-    "Blackblade Reforged": ("lands", (1, 1), (6.121989, 4.210539, 7.208392)),
+    "Blackblade Reforged": ("lands", (1, 1), (7.515454, 5.246811, 8.195756)),
     # each OTHER creature you control (the spread given one, one fewer): excludes the
     # card itself counted (about x1.27 on limited)
     "Leonardo, Big Brother": (
@@ -49,7 +49,7 @@ POINTS = {
     ),
     # your Forests: your lands x 0.6 / its one colour, an Aura's arrival turns:
     # excludes every land counted (x1.6 the level)
-    "Blanchwood Armor": ("basic:Forest", (1, 1), (3.865060, 2.234922, 2.812028)),
+    "Blanchwood Armor": ("basic:Forest", (1, 1), (4.561983, 2.584276, 3.326254)),
 }
 
 
@@ -132,7 +132,7 @@ def test_a_count_of_one_creature_type_reads_the_kinds_own_count() -> None:
 def test_a_plain_creature_count_is_read_level_by_level_not_at_the_mean(i: int) -> None:
     # Horn of Valhalla: the value by hand (hand.txt, Q6a review); the count at its mean
     # reads 3.386 on limited (6.5% low), outside the 1% range
-    hand = (3.623166, 2.203842, 4.235064)[i]
+    hand = (3.711191, 2.316354, 4.485480)[i]
     card, link = _counted("Horn of Valhalla")
     got = bi.link_boosted(link, card, BOARDS[BOARD_NAMES[i]])
     assert hand * 0.99 < got.value < hand * 1.01

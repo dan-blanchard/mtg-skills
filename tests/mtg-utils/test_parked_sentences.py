@@ -436,14 +436,16 @@ def test_parked_size_canary(name, affected, changes, condition):
 
 
 def test_the_mace_reads_as_a_plus_two_equipment():
-    """+2/+2 for equip {3}, as Vulshok Morningstar's for {2}: 4.63 points."""
+    """+2/+2 for equip {3}, as Vulshok Morningstar's for {2}: a little under it, 5.69
+    points to 5.74 (its first turn needs the mana for the card and its equip,
+    G518 (d))."""
     test_card_ir("+2 Mace")
     test_card_ir("Vulshok Morningstar")
     mace, star = (
         boosted(test_card(n), LIMITED) for n in ("+2 Mace", "Vulshok Morningstar")
     )
-    assert mace.yours == pytest.approx(star.yours)
-    assert 4.0 < mace.yours < 5.2
+    assert 0.98 * star.yours < mace.yours < star.yours
+    assert mace.yours == pytest.approx(5.695, abs=0.01)
 
 
 # ── The third part: guarded entries, a chosen pair ─────────────────────

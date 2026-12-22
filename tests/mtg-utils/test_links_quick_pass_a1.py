@@ -29,9 +29,9 @@ def _within(value: float, hand: float, share: float = 0.01) -> bool:
 @pytest.mark.parametrize(
     ("name", "hand"),
     [
-        ("Monastery Swiftspear", (1.029784, 0.891081, 0.797448)),
+        ("Monastery Swiftspear", (1.130291, 0.986464, 0.876856)),
         ("Monastery Mentor", (0.944830, 0.856650, 0.813263)),
-        ("Abbot of Keral Keep", (1.009449, 0.922760, 0.843170)),
+        ("Abbot of Keral Keep", (1.032693, 0.947814, 0.867651)),
     ],
 )
 def test_a_printed_prowess_reads_your_noncreature_casts(name, hand):

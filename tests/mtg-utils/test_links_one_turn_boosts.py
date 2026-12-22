@@ -91,16 +91,16 @@ def test_a_pump_no_row_reads_keeps_its_word(name, word):
     ("name", "row", "limited", "brawl"),
     [
         # 2/1 to 4/3 once a turn at the sacrifice abilities' rate
-        ("Sepulcher Ghoul", "B6.6", 0.355012, 0.313285),
+        ("Sepulcher Ghoul", "B6.6", 0.309286, 0.285548),  # own-turns
         # 2/3: two casts cross a band, each half of it
-        ("Ingenious Skaab", "B6.12", 0.495683, 0.425793),
+        ("Ingenious Skaab", "B6.12", 0.555293, 0.499731),  # own-turns
         # enters 0.190 and attacks 0.217 (limited); the airbend target is no
         # second boosted creature
-        ("Appa, Loyal Sky Bison", "B6.11", 0.406689, 0.281893),
+        ("Appa, Loyal Sky Bison", "B6.11", 0.356376, 0.243405),  # own-turns
         # nor is its "tap target creature"
-        ("Graviton, Fundamental Force", "B6.7", 0.089125, 0.081445),
+        ("Graviton, Fundamental Force", "B6.7", 0.073456, 0.067088),  # own-turns
         # +2/+2 and trample on up to two creatures: the second where there is one
-        ("The Huntsman's Redemption", "B6.7", 1.891572, 1.107227),
+        ("The Huntsman's Redemption", "B6.7", 1.818292, 0.989728),  # own-turns
     ],
 )
 def test_an_abilitys_boost_by_hand(name, row, limited, brawl):
@@ -131,7 +131,9 @@ def test_an_abilitys_boost_reads_its_rows(name, rows):
 # invariant: the card's figure is its entering's, as before the slice
 def test_a_boost_on_entering_or_turning_up_is_one_use():
     card = test_card("Efreet Weaponmaster")
-    assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(0.376843, abs=CLOSE)
+    assert ab.ability_boosts(card, LIMITED).yours == pytest.approx(
+        0.425548, abs=CLOSE
+    )  # own-turns
 
 
 def test_the_turned_up_half_is_read_at_the_condition_value():
@@ -174,4 +176,4 @@ def test_a_new_reading_is_covered_as_quick_pass():
 def test_a_cost_of_one_permanent_keeps_its_rate():
     husk = test_card("Nantuko Husk")
     got = ab.ability_boosts(husk, LIMITED).yours
-    assert got == pytest.approx(0.706046, abs=CLOSE)
+    assert got == pytest.approx(0.605304, abs=CLOSE)  # own-turns

@@ -51,20 +51,20 @@ def test_what_a_condition_asks_you_to_have(name, asks):
 @pytest.mark.parametrize(
     ("name", "board", "want"),
     [
-        ("Drover of the Mighty", LIMITED, 0.60267),
-        ("Drover of the Mighty", BRAWL, 0.14633),
+        ("Drover of the Mighty", LIMITED, 0.60564),  # own-turns
+        ("Drover of the Mighty", BRAWL, 0.14726),  # own-turns
         # a Human asking for four Humans is one of them: three others
-        ("Greymond, Avacyn's Stalwart", LIMITED, 0.22208),
-        ("Wingrattle Scarecrow", LIMITED, 0.42617),
-        ("Jetmir, Nexus of Revels", LIMITED, 3.9873),
-        ("Jetmir, Nexus of Revels", BRAWL, 2.6701),
+        ("Greymond, Avacyn's Stalwart", LIMITED, 0.25327),  # own-turns
+        ("Wingrattle Scarecrow", LIMITED, 0.44722),  # own-turns
+        ("Jetmir, Nexus of Revels", LIMITED, 4.5328),  # own-turns
+        ("Jetmir, Nexus of Revels", BRAWL, 2.8883),  # own-turns
         ("Gaelicat", LIMITED, 1.0962),
-        ("Gravblade Heavy", LIMITED, 3.0228),
-        ("Gravblade Heavy", BRAWL, 2.7882),
+        ("Gravblade Heavy", LIMITED, 3.0413),  # own-turns
+        ("Gravblade Heavy", BRAWL, 2.8436),  # own-turns
         # "another": any other Faerie the average deck holds
-        ("Barrow Naughty", LIMITED, 0.12635),
-        ("Barrow Naughty", BRAWL, 0.018198),
-        ("Dáin's Company", LIMITED, 0.11201),
+        ("Barrow Naughty", LIMITED, 0.13350),  # own-turns
+        ("Barrow Naughty", BRAWL, 0.020581),  # own-turns
+        ("Dáin's Company", LIMITED, 0.11951),  # own-turns
     ],
 )
 def test_a_boost_while_you_have_a_kind(name, board, want):
@@ -162,14 +162,14 @@ def test_a_saddled_attack_is_the_counted_share_of_attacks():
     got = ab.link_ability_boost(link, card, LIMITED)
     plain = ab.link_ability_boost(replace(link, watch_narrowed=()), card, LIMITED)
     assert got.value == pytest.approx(0.608 * plain.value, rel=1e-6)
-    assert got.value == pytest.approx(0.521, abs=0.005)
+    assert got.value == pytest.approx(0.606, abs=0.005)  # own-turns
 
 
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Marketwatch Phantom", 0.1941, 0.1683),
-        ("Neighborhood Guardian", 0.4529, 0.4217),
+        ("Marketwatch Phantom", 0.1693, 0.1506),
+        ("Neighborhood Guardian", 0.4162, 0.3860),
     ],
 )
 def test_a_kind_that_enters_is_counted(name, limited, brawl):
@@ -223,7 +223,8 @@ def _pick(name):
 
 
 @pytest.mark.parametrize(
-    ("name", "want"), [("Heart Wolf", 0.0119), ("Enslaved Dwarf", 0.1862)]
+    ("name", "want"),
+    [("Heart Wolf", 0.01103), ("Enslaved Dwarf", 0.1913)],  # own-turns
 )
 def test_a_pick_of_a_kind(name, want):
     """ "Target Dwarf creature", "target black creature": the chance there is one,
@@ -288,7 +289,7 @@ def test_the_opponents_counters_bring_no_keyword():
 def test_an_event_boost_starts_after_the_card_arrives():
     """Ogre Battledriver: its boost waits on another creature entering."""
     card, link = _turn_link("Ogre Battledriver")
-    for board, want in ((LIMITED, 0.467), (BRAWL, 0.466)):
+    for board, want in ((LIMITED, 0.467), (BRAWL, 0.462)):
         got = ab.link_ability_boost(link, card, board)
         assert got.value == pytest.approx(want, abs=0.002)
 

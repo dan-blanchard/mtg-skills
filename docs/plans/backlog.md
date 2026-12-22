@@ -7815,9 +7815,6 @@ from Open)**
   half), haste on its own body by an activation or under a condition (Savage Knuckleblade, Goblin
   Tomb Raider), an artifact made a creature for a turn (Tough Cookie), a counted base (Galion).
 
-- **The turn an attached boost is cast is unread: BEFORE THE REFIT** (G504 R1; the slice `own-turns`, with G484 A,
-  G486 and G487: Auras, bestow and an Equipment's first equip together). The bearer may attack at once; half a round
-  there takes Mogis's Warhound from 0.289 to 0.78. Bestow's better of two castings is read again there.
 - **Frodo, Determined Hero's shield loses "During your turn"** (saves-2 fix round): phase's replacement has no
   condition, so it reads as always on (limited 2.853, HIGH). A `misparsed_shapes` row typing the condition, with its
   canary. Also open: the kind cap moves Mirkwood Spider UP (0.116 to 0.121), cause not found.
@@ -7861,6 +7858,10 @@ from Open)**
   too); about 19% high for Foot Elite.
 
 - **"For each Mountain / Forest / Swamp" on a one-coloured card counts nearly all your lands as that type: BEFORE THE REFIT** (G492; the slice `own-turns`: two
+- **A counter a later turn puts on a creature that could attack misses that turn's attack: BEFORE THE REFIT**
+  (G518 (c), built by `own-turns` only for the coming of the card): a repeating trigger, an activated ability and a
+  growth on the card's own body read the counter from that turn's round, never half the round before. LOW.
+- **"For each Mountain / Forest / Swamp" on a one-coloured card counts nearly all your lands as that type: BEFORE THE REFIT** (G492; NOT the slice `own-turns`, the slice `own-kinds` closes it: two
   colours at least there too, as `count_on` divides by the card's colours). Desert Were-Worm 2.547, Blanchwood Armor 3.865, Lashwrithe 6.324.
 - **The long tail after its first sweep** (2026-12-22, the amendment "the long tail, first sweep"): phase types "tap it"
   (Ray of Frost) and "Non-Human Werewolves you control can't transform" (Immerwolf) as the card itself: two typed rows in

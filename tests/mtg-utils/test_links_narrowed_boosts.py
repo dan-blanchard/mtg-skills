@@ -33,12 +33,12 @@ def _row(name, row, board=LIMITED):
     [
         ("Surgical Suite // Hospital Room", "B8.7", 1.0445, 0.7979),
         ("Nyxborn Unicorn", "B8.7", 0.2495, 0.2336),
-        ("Stensia Masquerade", "B8.5", 1.8937, 1.0113),
-        ("Okoye, Dora Milaje Leader", "B8.5", 0.2417, 0.1851),
-        ("Fuss // Bother", "B8.6", 1.6469, 1.4606),
-        ("Throw from the Saddle", "B8.2", 0.3774, 0.0266),
+        ("Stensia Masquerade", "B8.5", 2.0487, 1.0848),  # own-turns
+        ("Okoye, Dora Milaje Leader", "B8.5", 0.2684, 0.1964),  # own-turns
+        ("Fuss // Bother", "B8.6", 2.0362, 1.8018),  # own-turns
+        ("Throw from the Saddle", "B8.2", 0.4439, 0.0312),  # own-turns
         ("Swordsworn Cavalier", "B8.1", 0.0427, 0.0386),
-        ("Burning Sun Cavalry", "B8.1", 0.1255, 0.0310),
+        ("Burning Sun Cavalry", "B8.1", 0.1199, 0.0287),  # own-turns
     ],
 )
 def test_a_narrowed_boost_reads_its_hand_figure(name, row, limited, brawl):
@@ -107,7 +107,7 @@ def test_an_attack_asks_this_turn_on_your_own_turn_alone():
     card = test_card("Waterspout Warden")
     (link,) = boosts.card_boost_links(card)
     got = ab.link_ability_boost(link, card, LIMITED).value
-    assert 0.17 < got < 0.20
+    assert 0.229 < got < 0.269  # own-turns
 
 
 def test_energy_asked_for_each_use_is_unsized():

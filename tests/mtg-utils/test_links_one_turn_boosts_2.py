@@ -28,8 +28,8 @@ def _rows(parts):
     ("name", "row", "limited", "brawl"),
     [
         ("Argivian Cavalier", "B6b.1", 0.7927, 0.5791),
-        ("Brokers Initiate", "B6b.3", 0.6143, 0.5007),
-        ("Voice of the Vermin", "B6b.3", 1.6521, 1.3484),
+        ("Brokers Initiate", "B6b.3", 0.8738, 0.7636),
+        ("Voice of the Vermin", "B6b.3", 1.2948, 1.1616),
     ],
 )
 def test_an_ability_reads_its_hand_figure(name, row, limited, brawl):

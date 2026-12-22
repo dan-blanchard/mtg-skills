@@ -585,10 +585,12 @@ def _comes(b: BoostLink) -> tuple[float, float, int] | None:
 
 def _covers(
     link: ProtectionLink, b: BoostLink | None, board: Board
-) -> tuple[float, Callable[[int], float], int]:
-    """(the share of a round the save covers on the turn its source arrives, on own
-    turn ``u`` after it, a chapter's lag). An activation's mana is held on the
-    opponent's turn alone and goes on the source itself as it arrives: the share of
+) -> tuple[Callable[[int], float], Callable[[int], float], int]:
+    """(the share of a round the save covers on the own turn ``u`` its source arrives
+    on, on own turn ``u`` after it, a chapter's lag). An activation's mana is held on
+    the opponent's turn alone and goes on the source itself as it arrives, so a save
+    that asks mana covers nothing of that round; one that asks NONE covers it as any
+    other (:func:`_ready`): the share of
     your lands' mana a held ability may take (``Board.spare_mana``) over what it
     asks. A trigger covers the turn it comes on. A condition is at the board's one
     condition value."""
@@ -599,19 +601,34 @@ def _covers(
         asked = float(link.mana or 0)
         f = half[_OPP] * given
         there = _to_give(link, b, board) if link.gives_up else lambda _u: 1.0
-        return (
-            0.0,
-            lambda u: (
-                f
-                * there(u)
-                * (min(1.0, u * board.spare_mana / asked) if asked else 1.0)
-            ),
-            0,
-        )
+
+        def later_on(u: int) -> float:
+            fits = min(1.0, u * board.spare_mana / asked) if asked else 1.0
+            return f * there(u) * fits
+
+        ready = _ready(link)
+        return (lambda u: later_on(u) if ready else 0.0), later_on, 0
     first, later, lag = _comes(b) or (0.0, 0.0, 0)
     f = half[_OWN] * given
     each = f * (later if later >= 0 else board.event_rate)
-    return f * first, lambda _u: each, lag
+    return lambda _u: f * first, lambda _u: each, lag
+
+
+def _ready(link: ProtectionLink) -> bool:
+    """Whether an activated save may be used in the round its source arrives: it asks
+    no mana (what you had went on the source) and no {T} (the opponent's turn after it
+    comes still finds a creature sick, CR 302.6)."""
+    return link.lasting == _ACTIVATED and not link.mana and not link.tap
+
+
+def _rounds_after(link: ProtectionLink, card: dict, board: Board) -> dict[int, float]:
+    """The turns the source is out that a save of its covers for others, the round it
+    arrives on left out where an activation is not :func:`_ready` then."""
+    out = dict(turn_weights(printed_value(card), board, stays_as(card)))
+    if link.lasting == _ACTIVATED and not _ready(link):
+        for turn, came in arrival_rows(card, board):
+            out[turn] = max(out.get(turn, 0.0) - came, 0.0)
+    return out
 
 
 def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
@@ -639,20 +656,25 @@ def _by_use(link: ProtectionLink, card: dict, board: Board) -> Save:
         kind = str(bp.kind_of(card_body(card)))
         phi = pi.shares(unit, kind, "attributed")
         stay = pi.kept_stay(
-            card, board, phi, lambda came, u: first if u == came else later(u)
+            card, board, phi, lambda came, u: first(u) if u == came else later(u)
         )
         points, kept = _gain(card, board, stay), stay.stops
     else:
         reach = bi.group_reach if b is not None and b.who == _GROUP else bi.pick_reach
-        came = [(t + lag, a * first) for t, a in arrival_rows(card, board)]
-        out = turn_weights(printed_value(card), board, stays_as(card))
+        # an activation's arrival round is among the rounds out already
+        came = (
+            []
+            if link.lasting == _ACTIVATED
+            else [(t + lag, a * first(t)) for t, a in arrival_rows(card, board)]
+        )
+        out = _rounds_after(link, card, board)
         rows = []
-        for u, x in [*came, *((u, w * later(u)) for u, w in out)]:
+        for u, x in [*came, *((u, w * later(u)) for u, w in out.items())]:
             if x and b is not None and u < len(board.reaches):
                 n, cell = reach(b, card, board, u)
                 rows.append((u, x * n * _goes_on(board, u), cell, 0.0))
         if itself:
-            rows = _one_use_a_copy(unit, rows, dict(out))
+            rows = _one_use_a_copy(unit, rows, out)
         points, _split, _turned, kept, _second = _first_order(unit, rows)
         marks.append(REDIRECT_UNREAD)
     if link.lasting == _ACTIVATED:

@@ -30,10 +30,10 @@ def _near(value: float, hand: float) -> bool:
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Flayer Husk", 2.125, 2.111),  # a 0/0 Germ, +1/+1
+        ("Flayer Husk", 2.197, 2.200),  # a 0/0 Germ, +1/+1
         ("Batterskull", 7.865, 6.934),  # a 0/0 Germ, +4/+4, vigilance, lifelink
-        ("Iron Hills Blacksmith", 1.454, 0.879),  # an Axe token, +1/+0
-        ("Charmed Clothier", 1.188, 0.688),  # a Royal Role on another creature
+        ("Iron Hills Blacksmith", 1.509, 0.913),  # an Axe token, +1/+0
+        ("Charmed Clothier", 1.48, 0.83),  # a Royal Role on another creature
         ("Michelangelo, Weirdness to 11", 1.305, 1.156),  # a Mutagen
     ],
 )
@@ -48,7 +48,7 @@ def test_what_a_card_brings_reads_its_hand_figure(name, limited, brawl):
 # invariant: a plain Equipment (Bonesplitter) keeps its stated figure
 def test_an_equipment_that_brings_nothing_does_not_move():
     got = bi.boosted(testkit.test_card("Bonesplitter"), LIMITED)
-    assert _near(got.yours, 1.959)
+    assert _near(got.yours, 2.321)  # own-turns
     assert got.status == bi.STATED
 
 
@@ -117,11 +117,15 @@ def test_the_rule_tokens_file_is_pinned():
 @pytest.mark.parametrize(
     ("name", "limited", "brawl"),
     [
-        ("Curse of the Werefox", 2.47, 1.45),  # a Monster Role: +1/+1 and trample
+        ("Curse of the Werefox", 2.928, 1.705),  # a Monster Role: +1/+1 and trample
         ("Faunsbane Troll", 1.23, 0.91),  # nothing without the trample
-        ("Cori-Steel Cutter", 3.79, 2.71),  # its Monk comes at a flurry, not on arrival
-        ("Elven Bow", 3.16, 2.56),  # its Elf is paid for: a plain Equipment
-        ("Valkyrie's Sword", 3.72, 2.60),  # its Angel is paid for
+        (
+            "Cori-Steel Cutter",
+            4.235,
+            2.998,
+        ),  # its Monk comes at a flurry, not on arrival
+        ("Elven Bow", 3.857, 3.085),  # its Elf is paid for: a plain Equipment
+        ("Valkyrie's Sword", 4.317, 3.009),  # its Angel is paid for
         ("U.S.Agent, John Walker", 4.53, 3.36),  # a Shield token on its maker
     ],
 )

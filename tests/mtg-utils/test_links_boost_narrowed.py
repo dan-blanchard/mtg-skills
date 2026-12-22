@@ -40,7 +40,7 @@ def _group_link(name: str) -> bo.BoostLink:
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 1.496862), (BRAWL, 0.836768), (COMMANDER, 1.635548)]
+    ("board", "hand"), [(LIMITED, 1.662758), (BRAWL, 0.937819), (COMMANDER, 1.763376)]
 )
 def test_an_artifact_creature_anthem_reads_the_average_decks_artifact_share(
     board, hand
@@ -56,7 +56,7 @@ def test_an_artifact_creature_anthem_reads_the_average_decks_artifact_share(
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 1.685388), (BRAWL, 1.129129), (COMMANDER, 2.038193)]
+    ("board", "hand"), [(LIMITED, 1.865134), (BRAWL, 1.243031), (COMMANDER, 2.181562)]
 )
 def test_a_colour_anthem_reads_the_colours_share_and_its_own_mix(board, hand):
     """Honor of the Pure ("White creatures you control get +1/+1."): the white share
@@ -67,7 +67,7 @@ def test_a_colour_anthem_reads_the_colours_share_and_its_own_mix(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.025712), (BRAWL, 0.021697), (COMMANDER, 0.024892)]
+    ("board", "hand"), [(LIMITED, 0.032295), (BRAWL, 0.024949), (COMMANDER, 0.028899)]
 )
 def test_a_keyword_grant_to_a_narrowed_group_leaves_out_its_own_creature(board, hand):
     """Kwende, Pride of Femeref (a 2/2 with double strike; "Creatures you control with
@@ -134,7 +134,7 @@ def test_henrika_keeps_the_no_cell_word(board):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.367879), (COMMANDER, 0.395925)]
+    ("board", "hand"), [(LIMITED, 0.471681), (COMMANDER, 0.465051)]
 )
 def test_a_union_of_types_reads_the_union_cell(board, hand):
     """Lovisa Coldeyes (a Human; "Each creature that's a Barbarian, a Warrior, or a
@@ -148,7 +148,7 @@ def test_a_union_of_types_reads_the_union_cell(board, hand):
     assert bi.UNREAD_HASTE in part.marks
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 1.700624), (BRAWL, 1.291399)])
+@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 2.186968), (BRAWL, 1.550648)])
 def test_a_complement_reads_the_share_outside_the_type(board, hand):
     """Mikaeus, the Unhallowed ("Other non-Human creatures you control get +1/+1 and
     have undying."): the non-Human share (0.7515 at own turn 5: a changeling is a
@@ -159,7 +159,7 @@ def test_a_complement_reads_the_share_outside_the_type(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 0.051426), (COMMANDER, 0.062159)]
+    ("board", "hand"), [(LIMITED, 0.056839), (COMMANDER, 0.066846)]
 )
 def test_a_type_thin_only_on_its_first_two_turns_reads_the_rest(board, hand):
     """Crucible of Fire ("Dragon creatures you control get +3/+3."): the stored Dragon

@@ -217,6 +217,10 @@ _ATTACH_VERB = "Attach"
 #: Endure's verb on a boost link (``boosts.SELF_COUNTER_ACTIONS``).
 _ENDURE = "Endure"
 _ITSELF = "itself"
+_AS_IT_COMES = frozenset({"spell", "triggered:enters"})
+#: Conditions a static cannot meet on the turn its card comes: a Class's next level, its
+#: own counters (a Spacecraft's station, growth counters). LOW where the mana pays both.
+_NOT_AS_IT_COMES = frozenset({"ClassLevelGE", "HasCounters"})
 
 # ── the statuses ───────────────────────────────────────────────────────────────
 MEASURED = "measured"
@@ -487,7 +491,6 @@ EITHER = "either side's: read as aimed at your own"
 PAST_TOP = "past the top band a counter gains nothing more"
 #: A boost under a condition met late can read above the same boost always held (the
 #: measured rents fall with size on turns 2 and 3): it is read at the always-held one.
-CAPPED = "never above the same boost always held"
 REACH_SHARE = "a reach or unread creature in the mix gains nothing"
 ANTHEM_THEIRS = "theirs: the same static on an opponent's creatures read by nothing yet"
 UNREAD_PROTECTION = "a protection keyword it grants: the protection slice's (unread)"
@@ -504,6 +507,7 @@ GIVEN_HASTE = (
 HALF_POWER = "an arriving creature's power: half its P+T"
 ARRIVALS_READ = "your creature arrivals a turn (Board.arrivals)"
 UNREAD_NO_COLUMN = "a keyword it grants with no measured column (unread)"
+CAME_TURN = "the turn it comes: half a round, on a creature that was there before it"
 EQUIP_MIRROR = "the equip's: its statics' worth, counted once on them"
 EQUIP_ASKED = "its equips' mana that had a use beside, never added"
 FIRST_BEARER = (
@@ -623,6 +627,20 @@ def boost_inputs() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@functools.cache
+def ability_boost_rates() -> Mapping[str, Any]:
+    """The use rates (``data/ability_boost_rates.json``, written by
+    ``~/mtg/tuner-work/cause-graph/impact/boost-number-b5/plan/make_inputs.py`` from
+    the M-T2 rates run, each source named with its sha256): per cell the use-turns per
+    round out on each side and their ``k`` shares, the arrival-turn uses per row, the
+    half round; measured on limited, carried to Brawl and Commander."""
+    import json
+    from importlib.resources import files
+
+    path = files("mtg_utils").joinpath("data/ability_boost_rates.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 @dataclass(frozen=True)
 class Part:
     """One counter link's reading: its kind, its unit key, its worth (points,
@@ -689,8 +707,9 @@ def _top_band() -> str:
 
 
 def _kind(size: int, fly: str) -> str:
-    """The body file's kind of a printed P+T ``size`` of fly class ``fly``."""
-    return f"{fly} {bp.band(size)}"
+    """The body file's kind of a printed P+T ``size`` of fly class ``fly`` (reach:
+    one kind across sizes)."""
+    return _REACH if fly == _REACH else f"{fly} {bp.band(size)}"
 
 
 def _size_of(key: str) -> int:
@@ -721,7 +740,72 @@ def _grown_kind(size: int, fly: str, to_kind: str) -> str:
     return _kind(size, fly)
 
 
-def _keyword_rent(column: str, kind: str, turn: int) -> float:
+@functools.cache
+def _on_the_way(size: int, gain: int, fly: str, to_kind: str) -> tuple[str, ...]:
+    """The kinds a body of P+T ``size`` passes on the way to one ``gain`` larger (of
+    ``to_kind`` too, where the boost grants it), its own first."""
+    return tuple(
+        dict.fromkeys(
+            kind
+            for more in range(gain + 1)
+            for kind in (
+                _kind(size + more, fly),
+                _grown_kind(size + more, fly, to_kind),
+            )
+        )
+    )
+
+
+def _no_keywords(_kind: str) -> float:
+    return 0
+
+
+def risen(
+    size: int,
+    gain: int,
+    fly: str,
+    to_kind: str,
+    turn: int,
+    worth: Callable[[str, int], float],
+    keywords: Callable[[str], float] = _no_keywords,
+) -> float:
+    """THE BAND STEP of a body of P+T ``size`` made ``gain`` larger (a flier, where
+    ``to_kind`` grants it): ``worth(kind after) - worth(kind before)``, NEVER BELOW 0.
+    On own turns 2 and 3 the measured rents fall with size: they tell who casts a big
+    creature early, not what size does to one already there (G487 (2)). A grown
+    creature can do all it could before, so it is worth the most any body on its way
+    is: no boost is worth less than none, nor than a smaller one. A net loss of size
+    keeps its own step. ``keywords(kind)``: what the granted keywords add at a kind,
+    taken WITH that kind's worth, so the best kind on the way is the best of the two
+    together: a size that comes with a keyword never reads less than either alone."""
+    before = worth(_kind(size, fly), turn)
+    if gain < 0:
+        after = _grown_kind(size + gain, fly, to_kind)
+        return worth(after, turn) - before + keywords(after)
+    return max(
+        worth(k, turn) - before + keywords(k)
+        for k in _on_the_way(size, gain, fly, to_kind)
+    )
+
+
+def _fly_class(body: CreatureBody) -> str:
+    return _FLYING if body.flying else _REACH if body.reach else _NEITHER
+
+
+def body_risen(
+    body: CreatureBody,
+    gain: int,
+    to_kind: str,
+    turn: int,
+    worth: Callable[[str, int], float],
+    keywords: Callable[[str], float] = _no_keywords,
+) -> float:
+    """:func:`risen` for the card's own body (a counted size at its usual one)."""
+    size = cast("int", bp.usual(body).size)
+    return risen(size, gain, _fly_class(body), to_kind, turn, worth, keywords)
+
+
+def keyword_rent(column: str, kind: str, turn: int) -> float:
     return bp.keyword_rent(SIDE, column, kind, turn)
 
 
@@ -729,17 +813,20 @@ def _keyword_stock(column: str, _kind: str, turn: int) -> float:
     return bp.keyword_stock(SIDE, column, turn)
 
 
-def _less(
+def keyword_step(
     keyword: Callable[[str, str, int], float],
     held: Mapping[str, str],
     column: str,
     kind: str,
     turn: int,
 ) -> float:
-    """A granted keyword's rent less the rent of the one the group holds."""
-    return keyword(column, kind, turn) - (
+    """A granted keyword's rent less the rent of the one the group holds, never below
+    0 (:func:`risen`'s reason: a keyword takes nothing from the creature given it), but
+    for defender, which does (CR 702.3b)."""
+    step = keyword(column, kind, turn) - (
         keyword(held[column], kind, turn) if column in held else 0
     )
+    return step if column == _DEFENDER else max(step, 0.0)
 
 
 def _held_columns(link: BoostLink) -> dict[str, str]:
@@ -766,21 +853,33 @@ def cell_gain(
     to_kind: str = "",
     columns: tuple[str, ...] = (),
     without: Mapping[str, Mapping[str, float | None]] | None = None,
-    keyword: Callable[[str, str, int], float] = _keyword_rent,
+    keyword: Callable[[str, str, int], float] = keyword_rent,
     held: Mapping[str, str] | None = None,
 ) -> float:
     """The average creature of a mix cell, boosted: ``sum_{s,f} MIX(s,f)``
-    times ``worth(kind after) - worth(kind before)`` (a counter's stocks, an
-    anthem's rents) plus, for each measured keyword column granted, the share
-    of that printed kind without it times the column's ``keyword(column, kind
-    after, turn)`` (its rent on the kind after; an Aura's, the keyword's stock)
+    times :func:`risen` (``worth(kind after) - worth(kind before)``, never below 0: a
+    counter's stocks, an anthem's rents) with, for each measured keyword column
+    granted, the share of that printed kind without it times the column's
+    ``keyword(column, kind, turn)`` (its rent on that kind; an Aura's, the
+    keyword's stock) at each kind on the way
     (the design's 2.4; CR 702.19g and kin: a creature that prints it gains
     nothing). The kind after: P+T ``s + gain``, a flying grant to a flier by
     band. A reach creature (its size
     unread) gains its keyword columns only; an unread one nothing. ``held``: a
     granted column the group's creatures already hold the lesser keyword of
     (:data:`body_presence.INCLUDES`) gains the difference of the two rents."""
-    held = held or {}
+    holds = held or {}
+
+    def granted(before: str) -> Callable[[str], float]:
+        def at(kind: str) -> float:
+            return sum(
+                (cast("Mapping", without)[column][before] or 0)
+                * keyword_step(keyword, holds, column, kind, turn)
+                for column in columns
+            )
+
+        return at
+
     total = 0.0
     for fly in (_FLYING, _NEITHER):
         for key, share in cell[fly].items():
@@ -788,18 +887,10 @@ def cell_gain(
                 continue
             size = _size_of(key)
             before = _kind(size, fly)
-            after = _grown_kind(size + gain, fly, to_kind)
-            step = worth(after, turn) - worth(before, turn)
-            for column in columns:
-                kept = cast("Mapping", without)[column][before] or 0
-                step += kept * _less(keyword, held, column, after, turn)
+            step = risen(size, gain, fly, to_kind, turn, worth, granted(before))
             total += float(share) * step
     if columns and cell[_REACH]:
-        total += float(cell[_REACH]) * sum(
-            (cast("Mapping", without)[column][_REACH] or 0)
-            * _less(keyword, held, column, _REACH, turn)
-            for column in columns
-        )
+        total += float(cell[_REACH]) * granted(_REACH)(_REACH)
     return total
 
 
@@ -1175,10 +1266,10 @@ def stock_gain(
     by ``after`` uses less by ``before`` (each use ``d`` = (power, toughness)),
     at the kinds' ``worth`` (a counter's stocks; a one-turn boost's rents, slice
     B5); a ``flying`` grant (``to_kind``) moves a grown body to the flying kind
-    by its band (CR 702.9c: a flier gains nothing)."""
+    by its band (CR 702.9c: a flier gains nothing). Never below 0 (:func:`risen`)."""
 
     def at(n: int) -> float:
-        return worth(cast("str", bp.kind_of(grown_body(body, n, d, to_kind))), turn)
+        return body_risen(body, n * sum(d), to_kind if n else "", turn, worth)
 
     return at(after) - at(before)
 
@@ -1319,10 +1410,8 @@ def _most_gained(card: dict, board: Board, d: tuple[int, int]) -> float:
     the body's stock when it lands, which may pass it."""
     body = card_body(card)
     edge = bp.body_presence_input()["meta"]["bands"][_top_band()]["lo"]
-    top = cast("str", bp.kind_of(grown_body(body, edge, d)))
-    own = cast("str", bp.kind_of(body))
     return sum(
-        weight * (_rent(top, turn) - _rent(own, turn))
+        weight * stock_gain(body, turn, 0, edge, d, worth=_rent)
         for arrived, weights in arrival_profiles(
             printed_value(card), board, stays_as(card)
         )
@@ -1497,23 +1586,22 @@ def _own_step(
 ) -> float:
     """The card's own body changed by ``d`` = (power, toughness) and the link's
     keywords on own turn ``turn``: ``worth(k') - worth(k)`` (a flying grant moves
-    it to the flying kind, CR 702.9c a flier gains nothing) plus each measured
-    keyword column it does not print, ``keyword`` on the kind after (one it
-    prints is the presence's; double strike beside a printed first strike the
-    difference, CR 702.4b)."""
-    before = cast("str", bp.kind_of(body))
-    after = cast("str", bp.kind_of(grown_body(body, 1, d, _to_kind(link))))
+    it to the flying kind, CR 702.9c a flier gains nothing) with each measured
+    keyword column it does not print, ``keyword`` on that kind, taken together over
+    the kinds on the way (:func:`risen`; one it prints is the presence's; double
+    strike beside a printed first strike the difference, CR 702.4b)."""
     printed = set(bp.keyword_columns(body))
     held = {
         bp.KEYWORD_COLUMNS[k]: bp.KEYWORD_COLUMNS[bp.INCLUDES[k]]
         for k in folded_keywords(link)
         if bp.INCLUDES.get(k) in body.keywords
     }
-    step = worth(after, turn) - worth(before, turn)
-    for column in bp.columns_of(folded_keywords(link)):
-        if column not in printed:
-            step += _less(keyword, held, column, after, turn)
-    return step
+    granted = tuple(c for c in bp.columns_of(folded_keywords(link)) if c not in printed)
+
+    def keywords(kind: str) -> float:
+        return sum(keyword_step(keyword, held, c, kind, turn) for c in granted)
+
+    return body_risen(body, sum(d), _to_kind(link), turn, worth, keywords)
 
 
 def _on_itself(
@@ -1526,7 +1614,7 @@ def _on_itself(
     body = card_body(card)
     d = (link.power or 0, link.toughness or 0)
     return sum(
-        w * _own_step(body, turn, d, link, _rent, _keyword_rent) for turn, w in profile
+        w * _own_step(body, turn, d, link, _rent, keyword_rent) for turn, w in profile
     )
 
 
@@ -1834,14 +1922,11 @@ def holding(link: BoostLink, card: dict, board: Board) -> When | None:
 def on_its_turns(whole: Part, held: Part, row: str = HAVING_ROW) -> Part:
     """``whole`` (a link read as if it always held) with the figures of ``held``, the
     same link read on the turns it does (:func:`weighed`): its words and marks are
-    the link's, a figure of 0 its own; never above the same boost always held
-    (:data:`CAPPED`; G487 (2)) where that is above 0: below it the rent's step is at
-    fault, not the condition, and ``held``'s turns keep their weighting."""
-    capped = whole.value > 0 and held.value > whole.value
+    the link's, a figure of 0 its own. No turn's step is below 0 (:func:`risen`), so
+    its turns add up to no more than every turn's."""
     part = replace(
         whole,
-        value=whole.value if capped else held.value,
-        marks=(*whole.marks, *((CAPPED,) if capped else ())),
+        value=held.value,
         events=held.events,
         asked=held.asked,
         life=held.life,
@@ -2279,6 +2364,83 @@ def _on_creature(
     )
 
 
+def _the_turn_it_comes(link: BoostLink, turn: int, board: Board) -> float:
+    """The attack of the own turn ``turn`` an attached boost comes on: the creature it
+    goes on was there before it, so it may attack at once (CR 302.6 binds the new
+    creature). That combat is the second half of round ``turn - 1`` (the rents' rounds:
+    the opponent's turn, then yours), so half its rents, on the creatures you had as
+    it began; on turn 1 none."""
+    before = turn - 1
+    if not before:
+        return 0.0
+    half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
+    there = _count(board, before)["p_at_least_1"]
+    return half * there * _average(link, before, stocks=False)
+
+
+def _own_turns_attack(
+    link: BoostLink,
+    card: dict,
+    board: Board,
+    rows: tuple[tuple[int, float], ...],
+    gain: int,
+) -> float:
+    """The attack of the own turn a boost on your other creatures comes on, over
+    ``rows`` ((own turn, share it comes then)): the anthem's and the placed counter's
+    reading of :func:`_the_turn_it_comes` (G518 (c)). The creatures there before it
+    may attack (CR 302.6), in the second half of round ``turn - 1``: half its rents,
+    on those a spell's link would reach as that round began (never the card itself);
+    on turn 1 none."""
+    half = ability_boost_rates()["read"]["half_round"][TURN]["own"]
+    reach = group_reach if link.who in ("", GROUP) else pick_reach
+    there = replace(link, cast=True)
+    total = 0.0
+    for turn, share in rows:
+        before = turn - 1
+        if not before:
+            continue
+        n, cell = reach(there, card, board, before)
+        total += (
+            share
+            * half
+            * n
+            * cell_gain(
+                cell,
+                before,
+                gain,
+                _rent,
+                to_kind=_to_kind(link),
+                columns=bp.columns_of(folded_keywords(link)),
+                without=boost_inputs()["kw"][_turn_key(before)],
+                held=_held_columns(link),
+            )
+        )
+    return total
+
+
+def _comes_with_the_card(link: BoostLink) -> bool:
+    """Whether a counter is put on as the card itself comes, on your own turn: by the
+    spell, by its entering, or by a Saga's chapter (CR 715.3c)."""
+    return bool(link.chapter) or link.delivery in _AS_IT_COMES
+
+
+def _on_at_once(card: dict, board: Board, turn: int) -> float:
+    """The share of own turns ``turn`` on which an Equipment that arrives is on a
+    creature before you attack: always where its own arrival attaches it; else where
+    your mana pays its cost and its cheapest equip (CR 702.6a) together."""
+    moves = [lk for lk in card_boost_links(card) if lk.verb == _ATTACH_VERB]
+    if any(lk.own_moment for lk in moves):
+        return 1.0
+    paid = [
+        lk.mana_in
+        for lk in moves
+        if lk.delivery.startswith("activated") and not lk.other_cost
+    ]
+    if not paid:
+        return 0.0
+    return _mana_fits(printed_value(card) + min(paid), board, turn)
+
+
 def _average(link: BoostLink, turn: int, *, stocks: bool) -> float:
     """What the boost adds to your average creature on own turn ``turn``, one there
     (the board-weighted mix): at the rents, or at the stocks (``stocks``)."""
@@ -2291,7 +2453,7 @@ def _average(link: BoostLink, turn: int, *, stocks: bool) -> float:
         to_kind=_to_kind(link),
         columns=bp.columns_of(folded_keywords(link)),
         without=boost_inputs()["kw"][key],
-        keyword=_keyword_stock if stocks else _keyword_rent,
+        keyword=_keyword_stock if stocks else keyword_rent,
     )
 
 
@@ -2302,16 +2464,15 @@ def _on_body(link: BoostLink, body: CreatureBody, turn: int, *, stocks: bool) ->
     if kind is None:
         return 0.0
     d = (link.power or 0, link.toughness or 0)
-    to_kind = _to_kind(link)
-    after = cast("str", bp.kind_of(grown_body(body, 1, d, to_kind)))
     printed = bp.keyword_columns(body)
-    keyword = _keyword_stock if stocks else _keyword_rent
-    return stock_gain(
-        body, turn, 0, 1, d, worth=stock if stocks else _rent, to_kind=to_kind
-    ) + sum(
-        keyword(column, after, turn)
-        for column in bp.columns_of(folded_keywords(link))
-        if column not in printed
+    keyword = _keyword_stock if stocks else keyword_rent
+    granted = tuple(c for c in bp.columns_of(folded_keywords(link)) if c not in printed)
+
+    def keywords(after: str) -> float:
+        return sum(keyword_step(keyword, {}, c, after, turn) for c in granted)
+
+    return body_risen(
+        body, sum(d), _to_kind(link), turn, stock if stocks else _rent, keywords
     )
 
 
@@ -2418,6 +2579,10 @@ def _token_part(link: BoostLink, card: dict, board: Board) -> Part:
             q * pick_reach(link, card, board, t)[0] * _average(link, t, stocks=True)
             for t, q in profile
         )
+        if once and _comes_with_the_card(link):
+            # an Aura like any other: the creature it goes on may attack at once
+            value += sum(q * _the_turn_it_comes(link, t, board) for t, q in profile)
+            inputs.append((CAME_TURN, STATED))
         marks.append(TOKEN_REST)
     else:
         later = tuple((t + 1, q) for t, q in profile)
@@ -2776,8 +2941,9 @@ def _castings(
 ) -> Iterator[tuple[int, float, float]]:
     """(own turn, the card cast as a creature, the same card bestowed), points of win
     chance each, a game there and a creature of yours to enchant. Bestowed: the Aura's
-    boost by the attached reading, then the printed body from the turn its bearer
-    leaves (CR 702.103f; gone as it resolves, CR 702.103e), a creature's stay each."""
+    boost by the attached reading, the turn it comes included, then the printed body
+    from the turn its bearer leaves (CR 702.103f; gone as it resolves, CR 702.103e), a
+    creature's stay each."""
     on, body = bp.read_on(board), card_body(card)
     turns = [t for t, reach in enumerate(on.reaches) if t and reach]
     rents = {t: sum(r for *_x, r in bp.rents_on(body, on, t)) for t in turns}
@@ -2803,7 +2969,13 @@ def _castings(
             for t in turns
             if t >= cast_on and t - 1 in there
         )
-        boost = sum(_average(lk, cast_on, stocks=True) for lk in statics)
+        # its share there as the turn began, of the turns a creature is there at its end
+        now = _count(board, cast_on)["p_at_least_1"]
+        boost = sum(
+            _average(lk, cast_on, stocks=True)
+            + (_the_turn_it_comes(lk, cast_on, board) / now if now else 0.0)
+            for lk in statics
+        )
         yield cast_on, worth[cast_on], boost + after
 
 
@@ -3074,7 +3246,13 @@ def link_boosted(
             value = _with_first(link, board, profile, alive, _made_body(brought))
             noted.append(FIRST_BEARER)
         else:
-            value = _on_creature(link, board, profile, stocks=kind == AURA)
+            value = _on_creature(link, board, profile, stocks=kind == AURA) + sum(
+                share
+                * (1.0 if kind == AURA else _on_at_once(card, board, turn))
+                * _the_turn_it_comes(link, turn, board)
+                for turn, share in weighed(arrival_rows(card, board), when)
+            )
+            noted.append(CAME_TURN)
         value *= chance(_as_life(link), note=noted.append)
         events = 0.0
         marks.extend(_anthem_marks(link))
@@ -3082,9 +3260,22 @@ def link_boosted(
             marks.append(EITHER)
     elif kind == ANTHEM:
         profile, once = _profile(link, card, board, noted, when)
-        value = _anthem(link, card, board, profile) * chance(
+        came = (
+            0.0
+            if link.back_face or link.condition in _NOT_AS_IT_COMES
+            else _own_turns_attack(
+                link,
+                card,
+                board,
+                weighed(arrival_rows(card, board), when),
+                (link.power or 0) + (link.toughness or 0),
+            )
+        )
+        value = (_anthem(link, card, board, profile) + came) * chance(
             _as_life(link), note=noted.append
         )
+        if came:
+            noted.append(CAME_TURN)
         events = 0.0
         marks.extend(_anthem_marks(link))
     elif kind == ENTERS:
@@ -3101,6 +3292,12 @@ def link_boosted(
             marks.append(GROSS)
         else:
             worth, reached = _on_others(link, card, board, profile)
+            if once and _comes_with_the_card(link):
+                gain = ((link.power or 0) + (link.toughness or 0)) * count
+                came = _own_turns_attack(link, card, board, profile, gain)
+                worth += came
+                if came:
+                    noted.append(CAME_TURN)
             value, events = worth * share, reached * count * share
             marks.append(REACH_SHARE)
             if link.side == "each":

@@ -38,12 +38,12 @@ def _counted(name):
 @pytest.mark.parametrize(
     ("name", "board", "by_hand"),
     [
-        ("Sylvan Advocate", LIMITED, 2.2469),
-        ("Sylvan Advocate", BRAWL, 1.9348),
-        ("Inventor's Apprentice", LIMITED, 2.1322),
-        ("Inventor's Apprentice", BRAWL, 2.0142),
+        ("Sylvan Advocate", LIMITED, 2.3579),
+        ("Sylvan Advocate", BRAWL, 2.0262),
+        ("Inventor's Apprentice", LIMITED, 2.2997),
+        ("Inventor's Apprentice", BRAWL, 2.1280),
         ("Gaelicat", LIMITED, 1.1539),
-        ("Gaelicat", BRAWL, 0.8137),
+        ("Gaelicat", BRAWL, 0.8154),
     ],
 )
 def test_each_turns_worth_takes_that_turns_chance(name, board, by_hand):
@@ -53,7 +53,10 @@ def test_each_turns_worth_takes_that_turns_chance(name, board, by_hand):
 
 
 def test_a_condition_met_late_misses_the_early_turns():
-    """Six lands: on turns 2 and 3, where a larger body rents for less, it never holds."""
+    """Six lands: on turns 2 and 3 it never holds. Those turns are worth something too
+    (a bigger boost is never worth less than none, G518 (a)), so the figure stays well
+    under the boost always held, though above its flat share of it: the late turns
+    rent more."""
     card = testkit.test_card("Sylvan Advocate")
     link = next(lk for lk in bo.card_boost_links(card) if lk.asks)
     held = bi.holding(link, card, LIMITED)
@@ -62,7 +65,8 @@ def test_a_condition_met_late_misses_the_early_turns():
     always = bi.link_boosted(qp.lifted(link), card, LIMITED).value
     assert held(3) < 0.001
     assert held(6) > 0.4
-    assert bi.link_boosted(link, card, LIMITED).value > 2 * share * always
+    got = bi.link_boosted(link, card, LIMITED).value
+    assert 1.2 * share * always < got < 0.6 * always
 
 
 @pytest.mark.parametrize(
@@ -91,7 +95,7 @@ def test_a_count_no_file_holds_names_nothing(name):
     assert (link.counts, link.count_per) == ("", (0, 0))
 
 
-@pytest.mark.parametrize(("board", "want"), [(LIMITED, 4.1267), (BRAWL, 3.6271)])
+@pytest.mark.parametrize(("board", "want"), [(LIMITED, 4.1291), (BRAWL, 3.6296)])
 def test_a_count_of_n_is_the_band_step_of_n(board, want):
     """Wight of the Reliquary: each number of creature cards in your graveyard at its
     share of each turn, the 2/2 body's step to that size; never N steps of one."""
@@ -99,8 +103,12 @@ def test_a_count_of_n_is_the_band_step_of_n(board, want):
     body = card_body(card)
 
     def step(n, turn):
-        after = bp.kind_of(bi.grown_body(body, 1, (n, n)))
-        return bp.rent(bi.SIDE, after, turn) - bp.rent(bi.SIDE, bp.kind_of(body), turn)
+        # never below a smaller size's (G518 (a)): the most any size on the way rents
+        after = max(
+            bp.rent(bi.SIDE, bp.kind_of(bi.grown_body(body, 1, (k, k))), turn)
+            for k in range(n + 1)
+        )
+        return after - bp.rent(bi.SIDE, bp.kind_of(body), turn)
 
     rows = turn_weights(printed_value(card), board, stays_as(card))
     each = [(w * p, n, t) for t, w in rows for n, p in having.buried(t)]
@@ -179,17 +187,18 @@ def test_a_level_asks_for_its_own_turns_alone():
 
 @pytest.mark.parametrize("board", [LIMITED, BRAWL])
 def test_a_condition_is_never_worth_more_than_the_boost_always_held(board):
-    """Sylvan Advocate: six lands come late, where the step is above its average (G487 (2))."""
+    """Sylvan Advocate: six lands come late. No turn's step is below 0 (G518 (a)), so
+    its turns add up to less than every turn's: no cap is needed."""
     card = testkit.test_card("Sylvan Advocate")
     link = next(lk for lk in bo.card_boost_links(card) if lk.asks)
     always = bi.link_boosted(qp.lifted(link), card, board).value
     got = bi.link_boosted(link, card, board)
-    assert got.value == pytest.approx(always)
-    assert bi.CAPPED in got.marks
+    assert 0 < got.value < always
 
 
-def test_the_cap_leaves_a_negative_step_to_its_own_turns():
-    """Heartlash Cinder on Brawl: a level whose always-held figure is below 0 keeps
+# invariant: a level keeps its own turns; guards the removal of the cap
+def test_a_level_keeps_its_own_turns_of_a_count():
+    """Heartlash Cinder on Brawl: each level of a count keeps
     its share of turns, never the whole stay's."""
     card = testkit.test_card("Heartlash Cinder")
     assert ab.ability_boosts(card, BRAWL).yours == pytest.approx(0.218, abs=5e-4)

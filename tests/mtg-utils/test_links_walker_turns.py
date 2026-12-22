@@ -102,7 +102,7 @@ BEFORE_THE_SHARES = [
     ("Chandra, Pyromaster", "life theirs", 1.8567006, 1.2731295),
     ("Chandra, Torch of Defiance", "cards gained", 0.9283503, 0.6365647),
     # the 0's +1/+1 counter on each creature you control (the boost number)
-    ("Elspeth, Storm Slayer", "boost points", 9.9034916, 4.5719460),
+    ("Elspeth, Storm Slayer", "boost points", 9.9034916, 4.5719507),
     ("Elspeth, Storm Slayer", "counters placed", 5.2206995, 2.2486816),
 ]
 FIGURES = {

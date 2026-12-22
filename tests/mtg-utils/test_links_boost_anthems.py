@@ -37,7 +37,8 @@ def _sized(name: str, board) -> bi.Part:
 # repinned: hold's level (slice H): the BRAWL and COMMANDER hand values below are the code's after the
 # hold's level (decision 45); the LIMITED values are the work order's hand values, unchanged.
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 6.7865), (BRAWL, 3.8946), (COMMANDER, 7.3174)]
+    ("board", "hand"),
+    [(LIMITED, 7.4751), (BRAWL, 4.2717), (COMMANDER, 7.8377)],  # own-turns
 )
 def test_a_plain_anthem_reads_your_creatures_rent_difference_while_it_stays(
     board, hand
@@ -59,7 +60,9 @@ def test_a_plain_anthem_reads_your_creatures_rent_difference_while_it_stays(
     assert (bi.COUNT, bi.MEASURED if board is LIMITED else bi.STATED) in part.inputs
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 4.0801), (COMMANDER, 4.4972)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 4.5278), (COMMANDER, 4.8077)]
+)  # own-turns
 def test_a_keyword_static_reads_the_printed_keywords_rent_on_creatures_without_it(
     board, hand
 ):
@@ -78,7 +81,9 @@ def test_a_keyword_static_reads_the_printed_keywords_rent_on_creatures_without_i
     assert (bi.RENT_BAND, bi.STATED) not in part.inputs
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 1.2291), (COMMANDER, 1.6079)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 1.3260), (COMMANDER, 1.7005)]
+)  # own-turns
 def test_a_narrowed_anthem_reads_its_groups_share_and_own_mix(board, hand):
     """Intangible Virtue ("Creature tokens you control get +1/+1 and have
     vigilance."): the token cell's share of your creatures and its own mix; the
@@ -93,10 +98,10 @@ def test_a_narrowed_anthem_reads_its_groups_share_and_own_mix(board, hand):
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Elvish Archdruid", LIMITED, 0.0950),
-        ("Elvish Archdruid", COMMANDER, 0.0888),
-        ("Elesh Norn, Grand Cenobite", LIMITED, 5.6789),
-        ("Elesh Norn, Grand Cenobite", COMMANDER, 5.9377),
+        ("Elvish Archdruid", LIMITED, 0.1121),  # own-turns
+        ("Elvish Archdruid", COMMANDER, 0.1013),  # own-turns
+        ("Elesh Norn, Grand Cenobite", LIMITED, 7.3712),  # own-turns
+        ("Elesh Norn, Grand Cenobite", COMMANDER, 7.2126),  # own-turns
     ],
 )
 def test_a_lord_reads_the_other_creatures_of_yours(name, board, hand):
@@ -117,7 +122,9 @@ def test_a_lords_shrink_of_their_creatures_is_left_unsized():
     assert [p.word for p in theirs] == [bo.SHRINK_WORD]
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 10.3567), (COMMANDER, 14.4190)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 11.7417), (COMMANDER, 15.5572)]
+)  # own-turns
 def test_a_flying_grant_moves_a_body_to_the_flying_kind(board, hand):
     """Eldrazi Monument (+1/+1, flying, indestructible): every creature of yours
     read as a flier of its grown band (flying is a kind, not a column; a flier
@@ -127,7 +134,9 @@ def test_a_flying_grant_moves_a_body_to_the_flying_kind(board, hand):
     assert bi.UNREAD_PROTECTION in part.marks
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 11.7435), (COMMANDER, 19.6184)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 13.7005), (COMMANDER, 21.7109)]
+)  # own-turns
 def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand):
     """Akroma's Memorial (flying, first strike, vigilance, trample, haste,
     protection): the columns first strike (on the share that strikes first
@@ -140,7 +149,9 @@ def test_many_keywords_read_each_column_on_the_body_after_the_grant(board, hand)
     assert {bi.UNREAD_PROTECTION, bi.UNREAD_HASTE} <= set(part.marks)
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 0.2002), (COMMANDER, 0.1931)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 0.2285), (COMMANDER, 0.2168)]
+)  # own-turns
 def test_the_arms_of_one_static_add(board, hand):
     """Death Baron ("Skeletons you control and other Zombies you control get +1/+1
     and have deathtouch."): one static, two arms (two links of one unit), each
@@ -152,7 +163,8 @@ def test_the_arms_of_one_static_add(board, hand):
 
 
 @pytest.mark.parametrize(
-    ("board", "anthem"), [(LIMITED, 2.8793), (BRAWL, 2.2726), (COMMANDER, 3.1225)]
+    ("board", "anthem"),
+    [(LIMITED, 3.6529), (BRAWL, 2.6521), (COMMANDER, 3.6493)],  # own-turns
 )
 def test_an_anthem_and_counters_on_one_card_add_and_never_count_twice(board, anthem):
     """Angel of Invention: fabricate's counters on itself (slice B1's part, its own

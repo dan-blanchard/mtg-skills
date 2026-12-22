@@ -120,10 +120,10 @@ def test_a_one_turn_link_carries_its_units_facts(name, field, value):
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
-        ("Knight of Dusk's Shadow", LIMITED, 0.450954, 0.729701),
-        ("Knight of Dusk's Shadow", BRAWL, 0.405726, 0.695183),
-        ("Knight of Dusk's Shadow", COMMANDER, 0.383923, 0.608381),
-        ("Heir to Dragonfire", LIMITED, 0.344921, 0.318238),
+        ("Knight of Dusk's Shadow", LIMITED, 0.545709, 0.729701),  # own-turns
+        ("Knight of Dusk's Shadow", BRAWL, 0.501670, 0.695183),  # own-turns
+        ("Knight of Dusk's Shadow", COMMANDER, 0.465865, 0.608381),  # own-turns
+        ("Heir to Dragonfire", LIMITED, 0.361675, 0.318238),  # own-turns
     ],
 )
 def test_a_self_pump_stacks_its_uses_in_its_band(name, board, hand, mana):
@@ -141,12 +141,12 @@ def test_a_self_pump_stacks_its_uses_in_its_band(name, board, hand, mana):
 @pytest.mark.parametrize(
     ("name", "board", "hand", "mana"),
     [
-        ("Zookeeper Mechan", LIMITED, 0.263578, 1.382939),
-        ("Purphoros, God of the Forge", LIMITED, 0.203902, 0.328613),
-        ("Purphoros, God of the Forge", BRAWL, 0.171048, 0.305024),
-        ("Purphoros, God of the Forge", COMMANDER, 0.191922, 0.304284),
-        ("Poison Dart Frog", LIMITED, 0.074772, 0.272607),
-        ("Psychic Frog", LIMITED, 0.074204, 0.0),
+        ("Zookeeper Mechan", LIMITED, 0.380777, 1.382939),  # own-turns
+        ("Purphoros, God of the Forge", LIMITED, 0.199781, 0.328613),  # own-turns
+        ("Purphoros, God of the Forge", BRAWL, 0.164603, 0.305024),  # own-turns
+        ("Purphoros, God of the Forge", COMMANDER, 0.187643, 0.304284),  # own-turns
+        ("Poison Dart Frog", LIMITED, 0.089451, 0.272607),  # own-turns
+        ("Psychic Frog", LIMITED, 0.148547, 0.0),  # own-turns
     ],
 )
 def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
@@ -164,10 +164,10 @@ def test_an_activated_boost_reads_its_rows_rate(name, board, hand, mana):
 @pytest.mark.parametrize(
     ("name", "board", "hand"),
     [
-        ("Dauntless Veteran", LIMITED, 1.220457),
-        ("Dauntless Veteran", BRAWL, 1.038282),
-        ("Dauntless Veteran", COMMANDER, 1.081133),
-        ("Oliphaunt", LIMITED, 0.517070),
+        ("Dauntless Veteran", LIMITED, 1.101051),  # own-turns
+        ("Dauntless Veteran", BRAWL, 0.968519),  # own-turns
+        ("Dauntless Veteran", COMMANDER, 0.997841),  # own-turns
+        ("Oliphaunt", LIMITED, 0.386009),  # own-turns
     ],
 )
 def test_an_attack_trigger_reads_its_fire_rate(name, board, hand):
@@ -185,7 +185,7 @@ def test_a_mill_beside_the_boost_leaves_the_boost_its_figure():
     of turn. Mill two cards."): since the count of mills (ADR-0070, "the mill events")
     its attack trigger holds another family's link beside the boost; row B6.6 reads
     the boost alone again, at the figure it had before that slice (quick pass)."""
-    for board, was in ((LIMITED, 0.3287), (BRAWL, 0.2828), (COMMANDER, 0.2987)):
+    for board, was in ((LIMITED, 0.2820), (BRAWL, 0.2511), (COMMANDER, 0.2636)):
         got = _read("Kagha, Shadow Archdruid", board)
         assert got.yours == pytest.approx(was, abs=1e-4)
         assert got.status == "quick pass"
@@ -243,7 +243,7 @@ def test_the_readout_adds_the_ability_part_to_the_counters_and_keeps_its_mana_ap
     family's alone: the mana family's own figure (its mana ability) does not hold
     it."""
     frog = _figures("Psychic Frog", LIMITED)
-    assert _between(frog["yours"].value, 2.431028 + 0.074204)
+    assert _between(frog["yours"].value, 2.431028 + 0.148547)
     assert frog["abilities' mana"].value == 0.0
     mech = _figures("Zookeeper Mechan", LIMITED)
     assert _between(mech["abilities' mana"].value, -1.382939)
@@ -261,7 +261,7 @@ def test_the_registry_counts_an_ability_link_and_says_its_inputs():
     (link,) = [lk for lk in bo.card_boost_links(card) if ab.ability_link(lk, card)]
     noted: list[str] = []
     value = BOOST.value(card, link, None, LIMITED, noted.append)
-    assert _between(value, 0.450954)
+    assert _between(value, 0.545709)  # own-turns
     assert noted == ["stated"]
     assert BOOST.why(card, link, LIMITED) == ""
     assert "measured: the ability's use-turns per round out" in BOOST.note(
@@ -338,14 +338,16 @@ def test_an_ability_that_sets_base_power_is_an_animation():
         assert all(lk.sets_base for lk in links)
     cobra = testkit.test_card("Narnam Cobra")
     assert not any(lk.sets_base for lk in bo.card_boost_links(cobra))
-    assert _read("Narnam Cobra", LIMITED).yours == pytest.approx(0.079808, rel=0.005)
+    assert _read("Narnam Cobra", LIMITED).yours == pytest.approx(
+        0.091670, rel=0.005
+    )  # own-turns
 
 
 @pytest.mark.parametrize(
     ("name", "hand", "mana"),
     [
         ("Blazing Rootwalla", 0.0, 0.0),
-        ("Snarling Wolf", 0.296680, 0.616187),
+        ("Snarling Wolf", 0.424244, 0.616187),  # own-turns
     ],
 )
 def test_activate_only_once_each_turn_reads_one_use_a_turn(name, hand, mana):

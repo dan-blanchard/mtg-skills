@@ -15,7 +15,7 @@ the opponent's whole turn, a whole round): over the round ``u`` (the opponent's 
 ``u`` and your turn ``u + 1``, the two turns that start with the card out)::
 
     B = sum_u w(u) c [f_own s_own G_own(u) + f_opp s_opp G_opp(u)]
-        + sum_a A(a) f_own s_arr G_arr(a)
+        + sum_a A(a) f_own s_arr G_arr(a - 1)
 
 ``w(u)`` the card out at the end of own turn ``u`` (``impact.turn_weights``); ``s_own``,
 ``s_opp`` the use-turns per round out on your turn and the opponent's (the measured
@@ -23,7 +23,10 @@ rate, ``data/ability_boost_rates.json``; ``s_opp`` 0 for a sorcery-speed ability
 602.5d); ``c = min(1, 1 / (f_own s_own + f_opp s_opp))`` caps a round at the lasting
 reading; ``A(a)`` the copy's arrival on own turn ``a``
 (``arrivals_impact.arrival_rows``) and ``s_arr`` its row's uses on the arrival turn
-per arrival (the check's change 4).
+per arrival (the check's change 4): that turn's combat is the second half of round
+``a - 1``, fought by the creatures there as it began (:func:`_on_arrival`), so the
+card's own body has none without haste, nor has a use that waits out summoning
+sickness (its own attack, its own {T}: CR 302.6).
 ``G`` reads the uses of one turn: several activations of a P/T pump stack on the same
 creature or group (CR 613.4c, the band read at the summed amount; ``k`` at the share
 of use-turns with ``k`` uses, the 4+ share at its mean, a fraction read between its
@@ -72,10 +75,9 @@ module holds no number but 0 and 1: every value comes from
 
 from __future__ import annotations
 
-import functools
 import math
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from mtg_utils._analysis.card_reads import whole
 from mtg_utils._analysis.links import body_presence as bp
@@ -97,6 +99,7 @@ from mtg_utils._analysis.links.boost_impact import (
     _static_rows,
     _to_kind,
     _turn_key,
+    ability_boost_rates,
 )
 from mtg_utils._analysis.links.boosts import (
     ENLISTED,
@@ -348,20 +351,6 @@ _ANIMATES: frozenset[str] = frozenset(
 )
 
 
-@functools.cache
-def ability_boost_rates() -> Mapping[str, Any]:
-    """The use rates (``data/ability_boost_rates.json``, written by
-    ``~/mtg/tuner-work/cause-graph/impact/boost-number-b5/plan/make_inputs.py`` from
-    the M-T2 rates run, each source named with its sha256): per cell the use-turns per
-    round out on each side and their ``k`` shares, the arrival-turn uses per row, the
-    half round; measured on limited, carried to Brawl and Commander."""
-    import json
-    from importlib.resources import files
-
-    path = files("mtg_utils").joinpath("data/ability_boost_rates.json")
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 @dataclass(frozen=True)
 class AbilityBoosts:
     """A card's one-turn boosts by abilities: ``yours`` (points of win chance, each
@@ -463,6 +452,13 @@ def _sick(card: dict, unit: BoostLink) -> bool:
     return stays_as(card) == _STAYS_CREATURE and bp.HASTE not in (
         card_body(card).keywords | folded_keywords(unit)
     )
+
+
+def _own_attack(link: BoostLink, card: dict) -> BoostLink:
+    """The half of ``link`` that is the card's own attack, read as an attack trigger:
+    it waits out summoning sickness (CR 302.6) unless the card prints haste."""
+    waits = bp.HASTE not in card_body(card).keywords
+    return replace(link, delivery=_ATTACKS, sick=waits)
 
 
 def _pt(link: BoostLink) -> bool:
@@ -726,8 +722,9 @@ def _quick_word(link: BoostLink, unit: BoostLink, rule: str) -> str:
 
 def _self_gain(unit: BoostLink, card: dict, turn: int, k: int) -> float:
     """``g(u; k d)`` on the card's own body: its rent band difference grown by ``k``
-    uses (a flying grant to the flying kind) and each granted measured keyword it
-    does not print, at its rent on the kind after (the design's 2.1)."""
+    uses (a flying grant to the flying kind) with each granted measured keyword it
+    does not print, at its rent on that kind, taken together over the kinds on the
+    way (:func:`~.boost_impact.risen`; the design's 2.1)."""
     body = card_body(card)
     d = (unit.power or 0, unit.toughness or 0)
     if unit.base_set:
@@ -735,15 +732,18 @@ def _self_gain(unit: BoostLink, card: dict, turn: int, k: int) -> float:
         now = (body.power or 0, body.toughness or 0)
         rise = tuple(s - b for s, b in zip(unit.base_set, now, strict=True))
         d = (d[0] + rise[0], d[1] + rise[1]) if sum(rise) > 0 else d
-    to_kind = _to_kind(unit)
     printed = set(bp.keyword_columns(body))
-    granted = folded_keywords(unit) | body.keywords
-    after = cast("str", bp.kind_of(bi.grown_body(body, k, d, to_kind)))
-    return bi.stock_gain(body, turn, 0, k, d, worth=_rent, to_kind=to_kind) + sum(
-        bp.keyword_rent(bi.SIDE, column, after, turn)
-        for column in bp.columns_of(granted)
-        if column not in printed
+    granted = tuple(
+        c
+        for c in bp.columns_of(folded_keywords(unit) | body.keywords)
+        if c not in printed
     )
+
+    def keywords(kind: str) -> float:
+        return sum(bi.keyword_step(bi.keyword_rent, {}, c, kind, turn) for c in granted)
+
+    to_kind = _to_kind(unit) if k else ""
+    return bi.body_risen(body, k * sum(d), to_kind, turn, _rent, keywords)
 
 
 def _gain(unit: BoostLink, card: dict, board: Board, turn: int, k: int) -> float:
@@ -843,6 +843,37 @@ def _turn_worth(
     if unit.delivery == _ATTACKS and unit.who == _ONE:
         return sum(k * share for k, share in shares) * g(1)
     return sum(share * _at(g, k) for k, share in shares)
+
+
+def _on_arrival(
+    unit: BoostLink,
+    card: dict,
+    board: Board,
+    turn: int,
+    shares: tuple[tuple[float, float], ...],
+    *,
+    sick: bool,
+) -> float:
+    """A use on the own turn ``turn`` its card arrives on (a Saga's chapter: its own),
+    its half of a round counted in. The rate's rounds and the rents' are the same: the
+    opponent's turn ``u``, then your turn ``u + 1``. So your turn ``turn``'s combat is
+    the second half of round ``turn - 1``, fought by the creatures you had as that round
+    began (CR 302.6): never the card itself where it is ``sick``, and on turn 1 none.
+    A boost until your next turn lasts the opponent's turn after it too, in round
+    ``turn``."""
+    f = ability_boost_rates()["read"]["half_round"]
+    half = f[_TURN][_OWN]
+    before, worth = turn - 1, 0.0
+    fights = unit
+    if sick:
+        # the card is not among them: read as a spell's, which is no creature of yours
+        fights = replace(unit, cast=True)
+    if before and not (sick and unit.who == _SELF):
+        worth = half * _turn_worth(fights, card, board, before, shares)
+    after = f[unit.held][_OWN] - half
+    return worth + (
+        after * _turn_worth(unit, card, board, turn, shares) if after else 0
+    )
 
 
 def _kbar(shares: tuple[tuple[float, float], ...]) -> float:
@@ -1071,7 +1102,12 @@ def _rated(
     c = min(1.0, 1 / denom) if denom else 1.0
     mv, stays = printed_value(card), stays_as(card)
     out = bi.weighed(turn_weights(mv, board, stays), when)
-    arrived = bi.weighed(arrival_rows(card, board), when)
+    # a use that waits out summoning sickness (its own attack, its own {T}) has none
+    # on the turn it arrives (CR 302.6). The other uses read the row's arrival rate,
+    # which POOLS cards that cannot attack or tap the turn they come with cards that
+    # can: LOW for exalted, "whenever you attack" and haste
+    came = () if link.sick else arrival_rows(card, board)
+    arrived = bi.weighed(came, when)
     value = sum(
         w
         * c
@@ -1081,7 +1117,8 @@ def _rated(
         )
         for u, w in out
     ) + sum(
-        a * f[_OWN] * s_arr * _turn_worth(unit, card, board, t, arr) for t, a in arrived
+        a * s_arr * _on_arrival(unit, card, board, t, arr, sick=_sick(card, unit))
+        for t, a in arrived
     )
     used = sum(w * (s_own * _kbar(own) + s_opp * _kbar(opp)) for _u, w in out) + sum(
         a * s_arr * _kbar(arr) for _t, a in arrived
@@ -1136,7 +1173,7 @@ def _by_rule(
     uses after (slice B6); ``stacked``, a prowess cast at :func:`_stack_worth`."""
     if rule == ENTERS_ATTACKS:
         came = _by_rule(link, card, board, unit, ARRIVAL, when=when)
-        attack, unit = (replace(x, delivery=_ATTACKS) for x in (link, unit))
+        attack, unit = _own_attack(link, card), _own_attack(unit, card)
         went = _rated(attack, card, board, unit, (unit,), thin=True, when=when)
         return replace(
             came,
@@ -1145,8 +1182,8 @@ def _by_rule(
             marks=tuple(dict.fromkeys((*came.marks, *went.marks))),
         )
     if rule == ENLIST_ROW:
-        attack = replace(link, delivery=_ATTACKS)
-        one = replace(unit, delivery=_ATTACKS, verb=ENLIST_ROW)
+        attack = _own_attack(link, card)
+        one = replace(_own_attack(unit, card), verb=ENLIST_ROW)
         return _rated(attack, card, board, one, (one,), thin=True, when=when)
     f = ability_boost_rates()["read"]["half_round"][link.held]
     used = 0.0
@@ -1172,8 +1209,8 @@ def _by_rule(
         )
     elif rule in (ARRIVAL, CHAPTER, FACE_UP):
         lag = max(link.chapter - 1, 0)
-        if rule != CHAPTER and _sick(card, unit):
-            unit = replace(unit, others=True)
+        sick = not lag and _sick(card, unit)
+        if sick:
             marks.append(ARRIVAL_OTHERS)
         if rule == CHAPTER:
             marks.append(CHAPTER_KEPT)
@@ -1181,34 +1218,39 @@ def _by_rule(
             tuple((t + lag, a) for t, a in arrival_rows(card, board)), when
         )
         value = sum(
-            a * f[_OWN] * _turn_worth(unit, card, board, t, _ONCE) for t, a in turns
+            a * _on_arrival(unit, card, board, t, _ONCE, sick=sick) for t, a in turns
         )
         used = sum(a for _t, a in turns)
     else:
-        each = {
-            u: (1.0, 0.0)
-            if rule == STEP
-            else bi.event_uses(link, board, u, stacks=_pt(unit))
-            for u, _w in turn_weights(printed_value(card), board, stays_as(card))
-        }
         if link.turns == _EACH:
             marks.append(EACH_STEP)
         turns = turn_weights(printed_value(card), board, stays_as(card))
-        # an event starts on the turn after the card arrives, as growth's counters
-        # do (only the opponent's turn counts on that one); a step keeps it
-        value = sum(
-            w
-            * (
-                f[_OWN] * (each[u][0] if u > came or rule == STEP else 0)
-                + f[_OPP] * each[u][1]
-            )
-            * _turn_worth(unit, card, board, u, _ONCE)
-            for came, out in arrival_profiles(
-                printed_value(card), board, stays_as(card)
-            )
-            for u, w in bi.weighed(out, when)
-        )
-        used = sum(w * sum(each[u]) for u, w in bi.weighed(turns, when))
+        worth = {u: _turn_worth(unit, card, board, u, _ONCE) for u, _w in turns}
+
+        def uses_on(came: int, u: int) -> tuple[float, float]:
+            """The uses of own turn ``u`` and of the opponent's after it: a step's one;
+            an event's as counted, your own turn's from the turn after the card
+            arrives."""
+            if rule == STEP:
+                return 1.0, 0.0
+            own, after = bi.event_uses(link, board, u, stacks=_pt(unit))
+            return (own if u > came else 0.0), after
+
+        def on(u: int, own: float, after: float) -> float:
+            """The worth of those uses. A round is the opponent's turn ``u``, then your
+            turn ``u + 1``: a step's use is that round's; an event is counted a turn at
+            a time, so your own turn ``u``'s are round ``u - 1``'s."""
+            if rule == STEP:
+                return f[_OWN] * own * worth[u]
+            before = f[_OWN] * own * worth[u - 1] if own else 0.0
+            return before + f[_OPP] * after * worth[u]
+
+        value = used = 0.0
+        for came, out in arrival_profiles(printed_value(card), board, stays_as(card)):
+            for u, w in bi.weighed(out, when):
+                own, after = uses_on(came, u)
+                value += w * on(u, own, after)
+                used += w * (own + after)
     here = MEASURED if _measured(board) else CARRIED
     inputs: list[tuple[str, str]] = [
         (RULE_USES, qp.QUICK),

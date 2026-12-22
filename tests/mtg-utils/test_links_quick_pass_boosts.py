@@ -36,19 +36,19 @@ def _between(value: float, hand: float) -> bool:
 POINTS = {
     # Q2.1, the card's own entering, one use an arrival, on your OTHER creatures (CR
     # 302.6): excludes the reading on every creature, 0.1714 / 0.1217 / 0.1543
-    ("Daybreak Charger", ab.ARRIVAL): (0.183455, 0.108731, 0.142593),
+    ("Daybreak Charger", ab.ARRIVAL): (0.202429, 0.108731, 0.163064),
     # Q2.3, a step's trigger, one use an own turn out: excludes the event rate, x 0.5
     ("Kamahl, Heart of Krosa", ab.STEP): (7.062737, 4.124157, 7.058859),
     # Q2.4, a cast trigger at Board.event_rate: excludes one use a turn, x 2
-    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (1.058596, 0.920696, 0.929453),
+    ("Balmor, Battlemage Captain", ab.EVENT_RULE): (0.984374, 0.872190, 0.860853),
     # Q2.4, another creature entering, at its counted rate
     ("Ogre Battledriver", ab.EVENT_RULE): (0.466702, 0.465973, 0.467892),
     # Q2.2, chapter III on turn a + 2: excludes it read on the arrival turn, 0.0574 /
     # 0.0307 / 0.0434
-    ("History of Benalia", ab.CHAPTER): (0.074215, 0.044801, 0.062838),
+    ("History of Benalia", ab.CHAPTER): (0.068534, 0.040457, 0.054163),
     # Q2.5, a thin cell read anyway: T1 (an attack trigger on itself) and A2 (an
     # activation on one creature); excludes 0, the word
-    ("Lightfoot Rogue", ab.THIN_ROW): (1.606338, 1.451465, 1.355525),
+    ("Lightfoot Rogue", ab.THIN_ROW): (1.721990, 1.578792, 1.480641),
     ("Wildheart Invoker", ab.THIN_ROW): (0.188696, 0.161035, 0.164329),
 }
 #: (card, its row) -> per board the hand's (kills, kept, damage) per seen copy
@@ -293,7 +293,7 @@ def test_a_progress_toward_a_count_on_its_own_card_is_out():
         assert got.value == 0.0
         assert got.word == ab.CONDITIONAL
     near = ab.ability_boosts(testkit.test_card("Akoum Hellhound"), BOARDS["limited"])
-    assert _between(near.yours, 0.877977)
+    assert _between(near.yours, 0.794586)  # own-turns
     assert ab.EVENT_RULE in _rows_of(near.parts)
 
 

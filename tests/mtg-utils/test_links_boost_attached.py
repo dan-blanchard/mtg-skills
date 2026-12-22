@@ -39,7 +39,11 @@ def _parts(name: str, board) -> tuple[bi.Boosted, list[bi.Part], list[bi.Part]]:
 # hold's level (decision 45); the LIMITED values are the work order's hand values, unchanged.
 @pytest.mark.parametrize(
     ("board", "hand", "asked"),
-    [(LIMITED, 1.9573, 0.5553), (BRAWL, 1.5927, 0.3416), (COMMANDER, 2.5836, 0.4874)],
+    [
+        (LIMITED, 2.3206, 0.5553),
+        (BRAWL, 1.8460, 0.3416),
+        (COMMANDER, 2.8280, 0.4874),
+    ],  # own-turns
 )
 def test_an_equipment_reads_rents_on_your_average_creature_while_it_is_out(
     board, hand, asked
@@ -70,7 +74,7 @@ def test_an_equipment_reads_rents_on_your_average_creature_while_it_is_out(
 
 @pytest.mark.parametrize(
     ("board", "hand", "asked"),
-    [(LIMITED, 2.4734, 1.1107), (COMMANDER, 3.7601, 0.9749)],
+    [(LIMITED, 2.9415, 1.1107), (COMMANDER, 4.0920, 0.9749)],  # own-turns
 )
 def test_an_equipment_granting_keywords_reads_their_rents_on_creatures_without_them(
     board, hand, asked
@@ -89,7 +93,8 @@ def test_an_equipment_granting_keywords_reads_their_rents_on_creatures_without_t
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 2.4684), (BRAWL, 1.6198), (COMMANDER, 1.7744)]
+    ("board", "hand"),
+    [(LIMITED, 2.8549), (BRAWL, 1.8433), (COMMANDER, 2.0601)],  # own-turns
 )
 def test_an_aura_reads_stocks_from_its_cast_turn_on_your_average_creature(board, hand):
     """Rancor: "Enchant creature / Enchanted creature gets +2/+0 and has trample."
@@ -112,7 +117,9 @@ def test_an_aura_reads_stocks_from_its_cast_turn_on_your_average_creature(board,
     assert bi.KEYWORD_STOCKS in inputs
 
 
-@pytest.mark.parametrize(("board", "hand"), [(LIMITED, 6.4523), (COMMANDER, 5.3351)])
+@pytest.mark.parametrize(
+    ("board", "hand"), [(LIMITED, 7.6241), (COMMANDER, 6.2748)]
+)  # own-turns
 def test_a_flying_aura_moves_its_creature_to_the_flying_kind(board, hand):
     """Angelic Destiny: "Enchanted creature gets +4/+4, has flying and first
     strike". The body grown by 8 P+T and moved to the flying kind (CR 702.9c),
@@ -127,7 +134,7 @@ def test_a_flying_aura_moves_its_creature_to_the_flying_kind(board, hand):
 
 @pytest.mark.parametrize(
     ("board", "hand", "asked"),
-    [(LIMITED, 6.3198, 0.3839), (COMMANDER, 6.5793, 0.3930)],
+    [(LIMITED, 7.3551, 0.3839), (COMMANDER, 7.4046, 0.3930)],  # own-turns
 )
 def test_an_equipment_attaching_itself_on_arrival_asks_no_first_equip(
     board, hand, asked
@@ -154,7 +161,7 @@ def test_an_equip_reads_its_statics_never_its_own_copy_of_them():
     got, statics, (mirror,) = _parts("Eater of Virtue", LIMITED)
     (static,) = statics
     assert static.status == bi.STATED
-    assert _between(static.value, 1.9573)
+    assert _between(static.value, 2.3206)  # own-turns
     rest = [p for p in got.parts if p.kind in (bi.AURA, bi.EQUIPMENT) and not p.value]
     assert bi.CONDITIONAL_STATIC in {p.word for p in rest}
     assert all(p.status != qp.QUICK for p in got.parts)

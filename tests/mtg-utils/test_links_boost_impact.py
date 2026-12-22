@@ -58,8 +58,8 @@ def test_a_counter_on_target_creature_you_control_lands_on_an_average_creature(
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 1.1869, 0.5638),
-        (COMMANDER, 0.8089, 0.3864),
+        (LIMITED, 1.4799, 0.5638),  # own-turns
+        (COMMANDER, 1.0118, 0.3864),  # own-turns
     ],  # repinned: hold's level (slice H)
 )
 def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
@@ -81,8 +81,8 @@ def test_a_counter_on_another_target_creature_reads_the_chance_there_is_another(
 @pytest.mark.parametrize(
     ("board", "hand", "events"),
     [
-        (LIMITED, 0.5757, 0.2241),
-        (COMMANDER, 0.4991, 0.20432),
+        (LIMITED, 0.7190, 0.2241),  # own-turns
+        (COMMANDER, 0.6208, 0.20432),  # own-turns
     ],  # repinned: hold's level (slice H)
 )
 def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events):
@@ -101,7 +101,8 @@ def test_a_narrowed_group_reads_its_own_cells_share_and_mix(board, hand, events)
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 3.7967), (COMMANDER, 3.0533)]
+    ("board", "hand"),
+    [(LIMITED, 4.4631), (COMMANDER, 3.6141)],  # own-turns
 )  # repinned: hold's level (slice H)
 def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mix(
     board, hand
@@ -114,7 +115,8 @@ def test_a_counter_on_each_creature_you_control_reads_the_count_and_the_entry_mi
 
 
 @pytest.mark.parametrize(
-    ("board", "hand"), [(LIMITED, 3.2408), (COMMANDER, 2.2295)]
+    ("board", "hand"),
+    [(LIMITED, 3.2408), (COMMANDER, 2.4041)],  # own-turns
 )  # repinned: hold's level (slice H)
 def test_a_creature_entering_with_counters_moves_its_own_body_up_its_bands(board, hand):
     """Gruul Spellbreaker: riot read as its counter (G210): a 3/3 entering with a

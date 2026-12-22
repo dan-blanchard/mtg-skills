@@ -28,7 +28,7 @@ def _lasting(name: str, verb: str) -> float:
     [
         ("Foot Elite", 0.4418, 0.3342),
         ("Rampaging Spiketail", 0.2961, 0.2149),
-        ("Patriot, Shield Wielder", 0.5597, 0.4232),
+        ("Patriot, Shield Wielder", 0.4245, 0.3275),
         ("Kin-Tree Warden", 0.9685, 0.9762),
         ("Bark-Knuckle Boxer", 0.6461, 0.5939),
         ("Dapper Shieldmate", 1.795, 1.4742),
