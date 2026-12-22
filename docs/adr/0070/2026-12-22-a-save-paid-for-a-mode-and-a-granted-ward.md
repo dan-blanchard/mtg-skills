@@ -20,7 +20,8 @@ All QUICK PASS, points of win chance, rows B9.7 to B9.11 of `data/quick_pass.jso
   family's cost (creatures of yours, cards given up) and is never taken off here; "yours, kept by a save" beside
   the points says how many uses the figure stands for. Such a save never reads more than the same one free. HIGH where
   the cost names a token or a Food (Prosperity Tycoon, Wicked Wolf, Gyome), read as "another creature"; LOW for a
-  free save on the round its creature arrives, which reads nothing (no mana went anywhere: the slice `own-turns`).
+  free save of the card ITSELF (Yahenni, Undying Partisan) on the round it arrives, which reads nothing (no mana went
+  anywhere: the slice `own-turns`); a free save of another creature (Sylvan Safekeeper) reads that round.
 - **A mode (B9.8).** The instant that has the mode alone, at its full number (CR 700.2a; decision 122: an option
   is never divided). Two options of one choice are never added: the larger counts (Restoration Magic).
 - **A save of all your creatures (B9.9)** reads the one-creature instant's figure, as a pump of all reads one.
@@ -49,7 +50,9 @@ Read by the lasting keyword's own readings (slices P1 and P2), stated or measure
   aimed and sweep damage causes.
 - **Umbra armor on an Aura's creature** (CR 702.89a; Lion Umbra): the Aura's grant, spent by the first destruction
   it stops. The bearer is the board's average creature, though Lion Umbra asks a modified one (HIGH), as the boost
-  number reads it.
+  number reads it. LOW: an Aura is read as lost, not held, when no creature is out (Lion Umbra 2.50 to 2.12 on
+  limited, before the share of grants delivered). A second hand agrees on both Umbras it worked, Crystal Barricade,
+  Tajic and the Safekeeper (within 2%).
 
 ### BEFORE ANYTHING READS THIS NUMBER
 
