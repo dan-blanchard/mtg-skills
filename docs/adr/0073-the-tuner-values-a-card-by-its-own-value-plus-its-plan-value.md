@@ -63,6 +63,7 @@ amendment is a new file there, named `YYYY-MM-DD-<title>.md` and opening with it
 - 2026-12-20: [the payoff waits: deaths](0073/2026-12-20-the-payoff-waits-deaths.md)
 - 2026-12-20: [a plan part carries its side](0073/2026-12-20-a-plan-part-carries-its-side.md)
 - 2026-12-21: [limited switches first](0073/2026-12-21-limited-switches-first.md)
+- 2026-12-22: [limited's coverage goes to 100%, and the refit starts at 95%](0073/2026-12-22-limited-coverage-to-100-the-refit-at-95.md)
 
 **Consequences.** The remaining ADR-0070 work is ordered by coverage, not by lane family. The
 parser pin bump is reconsidered when the census shows how much of the gap is the parser's.

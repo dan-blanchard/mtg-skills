@@ -1,5 +1,7 @@
 ## Amendment, 2026-12-21: limited switches first
 
+**Changed on 2026-12-22:** the 90% below is now 95% for the refit and 100% for the goal ([decisions 157 and 158](2026-12-22-limited-coverage-to-100-the-refit-at-95.md)).
+
 The owner's decisions 130 to 152 (grilled in five rounds, the whole confirmed the same day). They amend points 2, 4 and 6 of
 this ADR. What it left open was WHEN the numbers built since ADR-0070 start to order cards: today the tuner reads two of the nineteen
 number families (creature removal, creature tokens); everything else is printed on request or read by nothing.
