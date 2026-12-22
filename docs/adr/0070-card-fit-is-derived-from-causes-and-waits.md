@@ -359,6 +359,8 @@ unchanged (joined in order they are byte for byte the old section).
 - 2026-12-22: [cards the link code read wrongly](0070/2026-12-22-misread-links.md)
 - 2026-12-22: [hard to block, and slow to untap](0070/2026-12-22-hard-to-block-and-slow-to-untap.md)
 - 2026-12-22: [whom a boost reaches and when it holds: saddled, kinds that enter, lands by number](0070/2026-12-22-whom-a-boost-reaches-second-half.md)
+- 2026-12-22: [sentences the parser parks, typed in the tree](0070/2026-12-22-sentences-the-parser-parks.md)
+- 2026-12-22: [sentences the parser parks, the second half; damage by several creatures](0070/2026-12-22-sentences-the-parser-parks-second-half.md)
 
 ## Consequences
 
