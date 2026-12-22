@@ -1,0 +1,306 @@
+{
+ "meta": {
+  "what": "by own turn 1 to 12, the share of your own turns' starts on which the payment can be made",
+  "population": "limited, the average deck of the payment's home set, one game in six; tokens at power 1",
+  "source": "impact/ways-give/counts.py",
+  "sha256": "0059f83088e18f685806c63b9b63c850af5db1548e087dfa56289373d505f8bb",
+  "status": "counted; re-derived blind by the slice's review (drafts/review-ways-give.md)",
+  "paid_when_it_can": {
+   "what": "of the casts of a casualty card that could be paid, the share that paid (the copy's own trigger is logged)",
+   "population": "SNC, the user's single casts, a creature of the asked power at the turn's start; strict games",
+   "status": "measured on limited for the cards listed; carried for the others and off limited",
+   "source": "impact/ways-give/fix/casualty_count.py",
+   "sha256": "db092620ce30cc06657c453ed380f4b3e9d22375c1106ab3e5ac102af630497a"
+  }
+ },
+ "rows": {
+  "Behold:Dragon": {
+   "set": "TDM",
+   "turns_counted": 816559,
+   "by_turn": [
+    0.4031,
+    0.4285,
+    0.4475,
+    0.4648,
+    0.4783,
+    0.4823,
+    0.4882,
+    0.4911,
+    0.4936,
+    0.4901,
+    0.4897,
+    0.4228
+   ]
+  },
+  "CollectEvidence:6": {
+   "set": "MKM",
+   "turns_counted": 1434201,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0036,
+    0.0213,
+    0.1247,
+    0.3564,
+    0.634,
+    0.828,
+    0.9244,
+    0.9667,
+    0.9847,
+    0.9951
+   ]
+  },
+  "CollectEvidence:8": {
+   "set": "MKM",
+   "turns_counted": 1434201,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0035,
+    0.0086,
+    0.0464,
+    0.1902,
+    0.4404,
+    0.6893,
+    0.8458,
+    0.9263,
+    0.9638,
+    0.9882
+   ]
+  },
+  "Reveal:Dragon": {
+   "set": "AFR",
+   "turns_counted": 373170,
+   "by_turn": [
+    0.1487,
+    0.1678,
+    0.1878,
+    0.2071,
+    0.2207,
+    0.2326,
+    0.2358,
+    0.2318,
+    0.2243,
+    0.2198,
+    0.2098,
+    0.1767
+   ]
+  },
+  "Sacrifice:Artifact+Creature": {
+   "set": "TMT",
+   "turns_counted": 274235,
+   "by_turn": [
+    0.0,
+    0.1548,
+    0.7204,
+    0.8611,
+    0.9126,
+    0.9412,
+    0.9472,
+    0.9516,
+    0.9538,
+    0.9526,
+    0.9534,
+    0.9515
+   ]
+  },
+  "Sacrifice:Artifact+Enchantment+Permanent": {
+   "set": "WOE",
+   "turns_counted": 1488403,
+   "by_turn": [
+    0.0002,
+    0.1491,
+    0.3677,
+    0.6156,
+    0.7189,
+    0.7714,
+    0.7965,
+    0.8066,
+    0.8135,
+    0.8167,
+    0.8193,
+    0.8287
+   ]
+  },
+  "Sacrifice:Creature": {
+   "set": "SNC",
+   "turns_counted": 1243507,
+   "by_turn": [
+    0.0,
+    0.0866,
+    0.6251,
+    0.8085,
+    0.871,
+    0.8978,
+    0.9101,
+    0.9147,
+    0.9156,
+    0.9187,
+    0.9198,
+    0.9165
+   ]
+  },
+  "Sacrifice:Creature:1": {
+   "set": "SNC",
+   "turns_counted": 1243507,
+   "by_turn": [
+    0.0,
+    0.0761,
+    0.6155,
+    0.7994,
+    0.8647,
+    0.893,
+    0.9056,
+    0.9102,
+    0.9114,
+    0.9144,
+    0.915,
+    0.9127
+   ]
+  },
+  "Sacrifice:Creature:2": {
+   "set": "SNC",
+   "turns_counted": 1243507,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.3594,
+    0.6074,
+    0.712,
+    0.7733,
+    0.8049,
+    0.8197,
+    0.8258,
+    0.8321,
+    0.8376,
+    0.8404
+   ]
+  },
+  "Sacrifice:Creature:3": {
+   "set": "SNC",
+   "turns_counted": 1243507,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0768,
+    0.2278,
+    0.3171,
+    0.4158,
+    0.4838,
+    0.5266,
+    0.5553,
+    0.574,
+    0.591,
+    0.6136
+   ]
+  },
+  "TapCreatures:1": {
+   "set": "MSH",
+   "turns_counted": 562885,
+   "by_turn": [
+    0.0009,
+    0.1651,
+    0.5877,
+    0.8072,
+    0.8823,
+    0.9153,
+    0.9308,
+    0.9386,
+    0.9408,
+    0.9421,
+    0.9414,
+    0.9469
+   ]
+  },
+  "TapCreatures:2": {
+   "set": "MSH",
+   "turns_counted": 562885,
+   "by_turn": [
+    0.0,
+    0.0332,
+    0.3036,
+    0.6529,
+    0.7815,
+    0.8452,
+    0.8712,
+    0.8843,
+    0.8884,
+    0.8956,
+    0.8968,
+    0.906
+   ]
+  },
+  "TapCreatures:3": {
+   "set": "MSH",
+   "turns_counted": 562885,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0431,
+    0.389,
+    0.5995,
+    0.7118,
+    0.7653,
+    0.7919,
+    0.8039,
+    0.8153,
+    0.8216,
+    0.84
+   ]
+  },
+  "TapCreatures:4": {
+   "set": "MSH",
+   "turns_counted": 562885,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0081,
+    0.1941,
+    0.4238,
+    0.5713,
+    0.6486,
+    0.6874,
+    0.7116,
+    0.7314,
+    0.7413,
+    0.7693
+   ]
+  },
+  "TapCreatures:5": {
+   "set": "MSH",
+   "turns_counted": 562885,
+   "by_turn": [
+    0.0,
+    0.0,
+    0.0001,
+    0.0733,
+    0.2666,
+    0.4202,
+    0.5184,
+    0.5714,
+    0.6102,
+    0.635,
+    0.6515,
+    0.6901
+   ]
+  }
+ },
+ "paid_when_it_can": {
+  "casualty": {
+   "cards": {
+    "1167fe30-32b8-4381-8067-a05cd345977b": 0.6326,
+    "144e3d90-8ed8-4c21-941d-fc59cec042a2": 0.6276,
+    "b9d9d118-a073-4e73-90fe-026462d1d895": 0.5122,
+    "849a7ae8-2b4e-4fa5-9607-2bfc961fee40": 0.6562,
+    "c6932bcf-d66b-42c1-8ca4-6a4573e0f6bf": 0.3204,
+    "5f12f665-f083-48ae-b61a-541051c996ec": 0.1787,
+    "8843faa9-0cd5-4ef3-8e7b-b8833db9dc84": 0.5266
+   },
+   "pooled": {
+    "Sacrifice:Creature:1": 0.4217,
+    "Sacrifice:Creature:2": 0.4774,
+    "Sacrifice:Creature:3": 0.3934
+   }
+  }
+ }
+}

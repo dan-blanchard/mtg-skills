@@ -178,7 +178,9 @@ def test_fix_1_the_otherwise_arm_is_a_link_of_its_own():
     board = BOARDS["commander"]
     # the 3 damage at 0.70, main's reading (0.5065 (before the hold's level; repinned after slice H)), plus the 1 damage, the number's
     # own reading of the arm (0.4987 (before the hold's level; repinned after slice H) an unconditioned use), at 1 - 0.70
-    hand = 0.554  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+    one = 0.554  # repinned: hold's level (slice H): a hand product before; back-solved, no derivation
+    # casualty (W-D): of its .723 casts, .582 can pay and .5122 of those do: twice
+    hand = one * (1 + 0.5122 * 0.5821 / 0.7229)
     got = impact(card, board, "theirs")[0]
     assert hand * 0.995 < got < hand * 1.005
 

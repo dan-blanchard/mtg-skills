@@ -564,7 +564,7 @@ def test_the_records_hold_no_field_that_sums():
         "family", "figures", "left",
     ]  # fmt: skip
     assert [f.name for f in dataclasses.fields(vr.CardReadout)] == [
-        "name", "board", "families", "coverage", "not_read", "errors",
+        "name", "board", "families", "coverage", "not_read", "errors", "gift",
     ]  # fmt: skip
 
 

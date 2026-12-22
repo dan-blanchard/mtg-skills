@@ -2165,7 +2165,8 @@ def classify(card: dict, rules: Rules = DEFAULT) -> list[Ability]:
     if not rules.owner_list:  # the census's C is the corrected reading's N
         out = [replace(a, cls=N) if a.cls == "C" else a for a in out]
     if card.get("extra_read"):
-        out = [replace(a, **_AT_ITS_CASTS) if a.key == "N2" else a for a in out]
+        read = {"N2", "N8"} if card.get("cut_paid") else {"N2"}
+        out = [replace(a, **_AT_ITS_CASTS) if a.key in read else a for a in out]
     if (
         rules.attach_carried
         and any(a.key == ATTACH_CARRIED for a in out)

@@ -241,7 +241,9 @@ def _bodies_without(
         # creature" (Coiling Rebirth, a sorcery of mana value 5, 0.817
         # before): the gift is the controller's own condition, the check of
         # their own returned card none: 0.81727 x 0.70
-        ("Coiling Rebirth", 0.3874),  # repinned: hold's level (slice H)
+        # W-D (G550): the gift is promised on every cast, a counted 1 in the
+        # value's place; the legendary check is still none: 0.3874 / 0.70
+        ("Coiling Rebirth", 0.5534),
         # held behind L1cn by the coordinator's G103: "{T}: Put a card exiled
         # with this artifact into its owner's graveyard. If it's a land card,
         # create a Treasure token. If it's a nonland card, create a 2/2 black

@@ -22,4 +22,24 @@ def table() -> Mapping[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-__all__ = ["table"]
+@cache
+def _given_file() -> Mapping[str, Any]:
+    path = resources.files("mtg_utils.data").joinpath("ways_given.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def given() -> Mapping[str, Any]:
+    """The payments that are no mana, by phase's cost type and what it asks for
+    (``data/ways_given.json``; ``impact/ways-give/make_data.py`` writes it)."""
+    return _given_file()["rows"]
+
+
+def casualty_taken(oracle_id: str, row: str) -> float:
+    """Of the casts of a casualty card that could be paid, the share that pay: the
+    card's own count, else the pooled one of its ``row`` (the power it asks for)."""
+    held = _given_file()["paid_when_it_can"]["casualty"]
+    own = held["cards"].get(oracle_id)
+    return held["pooled"][row] if own is None else own
+
+
+__all__ = ["given", "table"]

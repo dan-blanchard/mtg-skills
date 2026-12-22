@@ -53,6 +53,8 @@ MODES = "modes"
 KICKS = "kicks"
 TIMES = "times"
 EACH = "each"
+#: Which arm of "sacrifice a creature or pay {3}{B}" is paid ("arm:1").
+ARMS = "arm"
 #: phase's names of a card's two kickers, in printed order.
 _KICKER = {"First": 0, "Second": 1}
 #: phase's counts of the payments made (CR 702.33c, 702.157a, 702.56a).
@@ -71,10 +73,14 @@ _ON_EACH: dict[str, tuple[str, tuple[str, ...]]] = {
 _OVERLOAD = "Overload"
 #: Between a card's oracle id and the way it is read on (:func:`way_id`).
 _MARK = "#way:"
+#: phase's count of a cost that takes any number (its u32 maximum).
+ANY_NUMBER = 0xFFFF_FFFF
 
 _ASKED = frozenset({"AdditionalCostPaid", "CastViaKicker"})
 _INSTEAD = "AdditionalCostPaidInstead"
 _NEXT = "SequentialSibling"
+#: phase's name of a static that changes a cost.
+_CUT = "ModifyCost"
 _NOTHING: dict[str, Any] = {"type": "NoOp"}
 #: An instruction phase holds with nothing it does.
 _LEFT = frozenset({"NoOp", "Unimplemented"})
@@ -198,7 +204,11 @@ def _asks_instead(node: dict, way: str) -> bool:
         return cond.get("type") == "ConditionInstead" and _asks_the_yard(
             cond.get("inner")
         )
-    return cond.get("type") == _INSTEAD
+    inner = cond.get("inner") or {}
+    # "instead, if ...": phase's own type for the payment's, or its general one
+    return cond.get("type") == _INSTEAD or (
+        cond.get("type") == "ConditionInstead" and inner.get("type") in _ASKED
+    )
 
 
 def _unread(node: dict) -> bool:
@@ -229,7 +239,12 @@ def _in_place(above: dict, node: dict) -> dict:
     it is aimed by it."""
     out = {**above, **_bare(node, "condition", "else_ability", "sub_link")}
     effect, was = node.get("effect") or {}, above.get("effect") or {}
-    if (effect.get("target") or {}).get("type") == "ParentTarget" and "target" in was:
+    aim = (effect.get("target") or {}).get("type")
+    # a spell has no source that triggered it: "that creature" is the one it aims at
+    same = aim == "ParentTarget" or (
+        aim == "TriggeringSource" and above.get("kind") == "Spell"
+    )
+    if same and "target" in was:
         out["effect"] = {**effect, "target": was["target"]}
     out["sub_ability"] = node.get("sub_ability")
     return out
@@ -427,6 +442,8 @@ def settled(rec: dict, way: str) -> dict:
     kind, taken = picks_of(way)
     if kind == MODES:
         return _only_modes(rec, taken) if rec.get("modal") else rec
+    if kind == ARMS:
+        return rec  # the arms do the same: only what they are paid with differs
     if kind == EACH:
         return _no_overload((on_each(rec) if sum(taken) else None) or rec)
     if kind == TIMES:
@@ -454,6 +471,8 @@ def still_asks(rec: object) -> bool:
     if isinstance(rec, dict):
         if rec.get("type") in _ASKED or rec.get("type") == _INSTEAD:
             return True
+        if _CUT in str(rec.get("mode")):
+            return False  # the mana it takes off is the way's own (``ways.Price.cut``)
         return any(
             still_asks(v)
             for k, v in rec.items()
@@ -463,6 +482,7 @@ def still_asks(rec: object) -> bool:
 
 
 __all__ = [
+    "ARMS",
     "EACH",
     "FROM_THE_YARD",
     "KICKS",

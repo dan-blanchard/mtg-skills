@@ -199,6 +199,8 @@ Shared machinery (each the ONE place):
   A card cast for more: `ways.card_ways(card, board)` (each way as a card and its board), `extra_cost`, `paid_shares`; its record on a way
   `_card_ir/paid_costs.py` (`settled`, `way_id`), built by `trees.trees_for`; summed by `families.rows_by_way`, `figures_by_way`; tests
   `tests/mtg-utils/test_links_ways_paid.py`.
+  A card paid for by giving something up: `ways.other_payment`, `mana_arm`, `given_ways` (the two policies, `Given`), `families.price_paid`
+  (`yours: paid`), `value_readout.way_readouts`, `ways.is_price` / `price_share` (the price's sacrifice, once), data `data/ways_given.json`; tests `tests/mtg-utils/test_links_ways_given.py`.
   More ways than two: `ways.card_casts`, `best_ways`, `option_ways`; the floor over a card's ways, removal family only, `ways.alone_above` by `impact.whole_way`; summed by `families.rows_of`, `figures_of`; tests `tests/mtg-utils/test_links_ways_modes.py`.
 - The quick pass's counters (Q5a): `links/counter_impact.py` `plain_parts`, `arm_shares` (rows Q5.1, Q5.2 of
   `data/quick_pass.json`); `link_inferred` and `families._counter_value` (a quick reading's sized inferred

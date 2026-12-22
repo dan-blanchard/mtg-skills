@@ -46,9 +46,13 @@ from mtg_utils._analysis.links.impact import (
     Again,
     Arrival,
     Board,
+    arrival_class,
+    stays_as,
 )
-from mtg_utils._analysis.links.ways_inputs import table
+from mtg_utils._analysis.links.ways_inputs import casualty_taken, given, table
 from mtg_utils._card_ir.paid_costs import (
+    ANY_NUMBER,
+    ARMS,
     EACH,
     KICKS,
     MODES,
@@ -66,6 +70,8 @@ from mtg_utils._card_ir.trees import phase_records_for
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
+
+    from mtg_utils._analysis.links.deaths import DeathLink
 
 #: The counts a cut reads, each a table of ``data/ways_to_cast.json``.
 CREATURES = "creatures"
@@ -509,6 +515,11 @@ def card_ways(card: dict, board: Board) -> tuple[tuple[dict, Board], ...]:
     and for a card already read on one, so a number and the numbers it calls split a
     cast once."""
     oid = str(card.get("oracle_id") or "")
+    if board.arrival.rows and not split_id(oid)[1] and not is_read(board.arrival):
+        if (arm := mana_arm(card)) is not None:
+            return (cast_on(card, board, arm, arm),)
+        if (price := other_payment(card)) is not None:
+            return _two_ways(card, board, price)
     if not board.arrival.rows or split_id(oid)[1] or extra_cost(card) is None:
         return ((card, as_cast(card, board)),)
     ways = ({**card, "oracle_id": way_id(oid, way)} for way in WAYS)
@@ -721,6 +732,9 @@ def alone_above(
     casts = card_casts(card)
     if not casts and (extra := extra_cost(card)) is not None:
         casts = (Cast(PLAIN, Extra(0, ())), Cast(PAID, extra))
+    price = None if casts else other_payment(card)
+    if price is not None and (price.gives or not price.cut):
+        casts = (Cast(PLAIN, Extra(0, ())),)
     oid = str(card.get("oracle_id") or "")
     if not casts or split_id(oid)[1] or not board.arrival.rows:
         return None
@@ -755,11 +769,302 @@ def option_ways(
     return (cast_on(card, board, taken, taken),)
 
 
+# ── a card paid for in something that is no mana ───────────────────────────────────
+class Price(NamedTuple):
+    """What a way is paid with that is no mana."""
+
+    #: phase's cost type and what it asks for, a row of ``data/ways_given.json``; one of
+    #: :data:`_ALWAYS` where nothing can be missing.
+    row: str
+    #: Whether something is GIVEN UP (a permanent, a gift to an opponent): whether to
+    #: is then a matter of worth, so both policies are handed out (:func:`given_ways`).
+    #: Creatures tapped, a graveyard's cards and a card shown are in no figure.
+    gives: bool
+    #: How many of it one cast gives up.
+    count: int = 1
+    #: The mana the payment takes off the card's own cost ("costs {2} less").
+    cut: int = 0
+    #: Whether the payment copies the spell (casualty, CR 702.153a).
+    copies: bool = False
+    #: Of the casts that can pay it, the share that do (casualty's is counted).
+    taken: float = 1.0
+
+    def chance(self, turn: int) -> float:
+        """The share of own turns ``turn`` on which it can be paid."""
+        if self.row in _ALWAYS:
+            return 1.0
+        return _on_turn(given()[self.row]["by_turn"], turn)
+
+
+#: A land of yours is there on every turn a spell is cast; a gift costs you nothing on
+#: the board (CR 702.174a).
+_GIFT = "Gift"
+_ALWAYS = frozenset({_GIFT, "ReturnToHand:Land"})
+_CASUALTY = "Casualty"
+_GIVES = frozenset({"Sacrifice", "ReturnToHand"})
+
+
+def _asked_types(filt: dict) -> str:
+    """The types a cost's filter names, "" for a narrowing no count holds."""
+    arms = filt.get("filters") if filt.get("type") == "Or" else [filt]
+    types, least = set(), ""
+    for arm in arms or ():
+        for kind in arm.get("type_filters") or ():
+            types.add(kind if isinstance(kind, str) else str(kind.get("Subtype")))
+        for prop in arm.get("properties") or ():
+            value = prop.get("value") or {}
+            if prop.get("type") == "Token":
+                continue
+            if prop.get("stat") != "Power" or value.get("type") != "Fixed":
+                return ""
+            least = f":{value['value']}"
+    return "+".join(sorted(types)) + least
+
+
+def _price_row(cost: dict) -> str:
+    kind = str(cost.get("type"))
+    if kind == "CollectEvidence":
+        return f"{kind}:{cost.get('amount')}"
+    if kind == "TapCreatures":
+        return f"{kind}:{(cost.get('requirement') or {}).get('value')}"
+    return f"{kind}:{_asked_types(cost.get('target') or cost.get('filter') or {})}"
+
+
+def _price(cost: object) -> Price | None:
+    """A cost that is no mana, ``None`` for one whose chance nobody has counted."""
+    if not isinstance(cost, dict):
+        return None
+    row = _price_row(cost)
+    if row not in _ALWAYS and row not in given():
+        return None
+    many = cost.get("count")
+    if many == ANY_NUMBER:  # "sacrifice any number of creatures": nobody counts it
+        return None
+    gives = cost.get("type") in _GIVES
+    return Price(row, gives, many if gives and isinstance(many, int) else 1)
+
+
+def other_payment(card: dict) -> Price | None:
+    """The one optional payment of ``card`` that is no mana, off its front face's typed
+    record: a permanent (bargain, CR 702.166a; casualty, CR 702.153a; a kicker), a gift
+    (CR 702.174a), creatures tapped (teamwork, CR 702.194a), evidence (CR 701.59a) or a
+    card shown. ``None``: none, one nobody has counted, or a modal card's."""
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    front = next(iter(phase_records_for(oid)), {})
+    root = front.get("additional_cost") or {}
+    data = root.get("data")
+    if root.get("type") not in ("Kicker", "Optional") or not isinstance(data, dict):
+        return None
+    if front.get("modal") or data.get("repeatable"):
+        return None
+    costs, names = data.get("costs") or [data.get("cost")], front.get("keywords") or ()
+    if _GIFT in _names(names):
+        price: Price | None = Price(_GIFT, gives=True)
+    else:
+        price = _price(costs[0]) if len(costs) == 1 else None
+    if price is None:
+        return None
+    cut = sum(
+        link.amount or 0
+        for link in card_cost_links(card)
+        if link.what == "itself"
+        and link.direction == "reduce"
+        and link.amount_kind == "fixed"
+        and link.condition == "AdditionalCostPaid"
+    )
+    copies = _CASUALTY in _names(names)
+    # a permanent's copy is a token with terms of its own ("starting loyalty X", X the
+    # creature's power, which phase writes as casualty 1): nobody has counted it
+    if copies and arrival_class(stays_as(card)) != "instant or sorcery":
+        return None
+    taken = casualty_taken(oid, price.row) if copies else 1.0
+    return price._replace(cut=cut, copies=copies, taken=taken)
+
+
+def _arms(card: dict) -> list[dict]:
+    oid = split_id(str(card.get("oracle_id") or ""))[0]
+    front = next(iter(phase_records_for(oid)), {})
+    root = front.get("additional_cost") or {}
+    return list(root.get("data") or ()) if root.get("type") == "Choice" else []
+
+
+def mana_arm(card: dict) -> Cast | None:
+    """The way that pays mana alone of a card with "sacrifice a creature or pay {4}": it
+    has no plain way, and this one gives nothing up. ``None``: no such arm, or one of a
+    colour outside the card's own."""
+    arms = _arms(card)
+    # "reveal a Kithkin card or pay {3}", "discard a card or pay {5}": how often it is
+    # shown or discarded is not counted, and the arm of mana alone reads far too low: as
+    # the card stands
+    if not all(arm.get("type") in ("Mana", *_GIVES) for arm in arms):
+        return None
+    for i, cost in enumerate(arms):
+        extra = _extra(card, _in_mana(cost))
+        if extra is not None and not extra.colours:
+            return Cast(cast_way(ARMS, (i,)), extra)
+    return None
+
+
+def _took_the_cut(
+    card: dict, board: Board, value: float, less: float, there: tuple[float, ...]
+) -> tuple[float, ...]:
+    """By own turn, of the casts of a card whose payment takes mana off, the share made
+    with the thing there: it is cast on more of those turns than on the others."""
+    from mtg_utils._analysis.links.cast_turn import card_pips
+
+    cls = arrival_class(stays_as(card))
+    full = board.arrival._row(value, cls)  # noqa: SLF001
+    if full is None:
+        return there
+    low = max(card_pips(card), less)
+    cut = board.arrival._row(low, cls) or full  # noqa: SLF001
+    out = [0.0]
+    for turn, share in enumerate(there[1:], 1):
+        plain, sooner = (_chances(row)[min(turn, len(row) - 1)] for row in (full, cut))
+        early = share * max(plain, sooner)
+        casts = early + (1 - share) * plain
+        out.append(early / casts if casts > 0 else share)
+    return tuple(out)
+
+
+def _two_ways(
+    card: dict, board: Board, price: Price
+) -> tuple[tuple[dict, Board], tuple[dict, Board]]:
+    """``card`` plain and with ``price`` paid, sharing out one cast as kicker's ways do
+    (the owner's digest G548, G550): the paid way on the casts that can pay it, the
+    plain way on the rest of that turn's casts. A cut the payment brings is ONE cast
+    for less mana on the turns it can be paid, so never later than the printed card
+    (``as_cast``'s rule). A payment that copies the spell (casualty, CR 702.153a) has
+    the paid way's casts read twice."""
+    from mtg_utils._analysis.links.cast_turn import card_pips
+
+    oid = str(card["oracle_id"])
+    value = float(card.get("cmc") or 0)
+    turns = range(1, len(board.reaches))
+    paid = (0.0, *(price.chance(turn) * price.taken for turn in turns))
+    off: tuple[Spread, ...] = ()
+    less = max(0.0, value - price.cut)
+    if price.cut:
+        off = tuple(((0, 1 - s), (price.cut, s)) for s in paid)
+        less = value
+        paid = _took_the_cut(card, board, value, less - price.cut, paid)
+    twice = 1 + int(price.copies)
+    plain = tuple(1 - s for s in paid)
+    out = []
+    for way, share in ((PLAIN, plain), (PAID, tuple(twice * s for s in paid))):
+        asked = value if way == PLAIN else less
+        arrival = AsCast(
+            name=f"cast {way} {price.row}: {board.arrival.name}",
+            rows=board.arrival.rows,
+            first_cast=board.arrival,
+            printed=asked,
+            floor=card_pips(card),
+            off=off,
+            share=share,
+        )
+        mine = {**card, "oracle_id": way_id(oid, way), "cmc": asked}
+        out.append((mine, replace(board, arrival=arrival)))
+    return out[0], out[1]
+
+
+def _price_taken(card: dict, link: DeathLink) -> tuple[bool, float]:
+    """``(is the price, share of the way's casts that make it)`` for ``link``."""
+    own, way = split_id(str(card.get("oracle_id") or ""))
+    # a cost of the spell itself, off its additional cost ("|spell")
+    if not way or (link.route, link.role) != ("sacrifice", "cost"):
+        return False, 1.0
+    if link.whose != "yours" or not link.ability.endswith("|spell"):
+        return False, 1.0
+    printed = {**card, "oracle_id": own}
+    kind, picks = picks_of(way)
+    if way in (PLAIN, PAID):
+        price = other_payment(printed)
+        if price is None or not price.gives:
+            return False, 1.0
+        # a paid way's casts are read twice for its copy, which is not cast (CR
+        # 707.10) and so pays nothing
+        return True, 1 / (1 + int(price.copies)) if way == PAID else 0.0
+    if kind != ARMS or mana_arm(printed) is None:
+        return False, 1.0
+    arm = _arms(printed)[picks[0]]
+    return True, 1.0 if arm.get("type") in _GIVES else 0.0
+
+
+def is_price(card: dict, link: DeathLink) -> bool:
+    """Whether ``link`` is the sacrifice a way of ``card`` gives up as its optional
+    price or as the arm of "sacrifice a creature or pay {4}", off the link's typed
+    shape: a sacrifice of yours that is a cost of the spell."""
+    return _price_taken(card, link)[0]
+
+
+def price_share(card: dict, link: DeathLink) -> float:
+    """Of the casts a way of ``card`` is read on, the share that make ``link``: all
+    but for a price (:func:`is_price`), which the way that gives nothing never pays
+    and a copied spell pays once."""
+    return _price_taken(card, link)[1]
+
+
+class Given(NamedTuple):
+    """The two policies on a card one of whose ways gives something up."""
+
+    #: The card on the way that gives nothing, on every cast.
+    never: tuple[tuple[dict, Board], ...]
+    #: The giving way on the casts that can pay it, the other on the rest.
+    always: tuple[tuple[dict, Board], ...]
+    #: What the giving way is paid with.
+    price: Price
+
+    def paying(self) -> tuple[dict, Board]:
+        """Of :attr:`always`, the way that pays."""
+        return self.always[-1]
+
+
+def given_ways(card: dict, board: Board) -> Given | None:
+    """The two policies on a card one of whose ways GIVES SOMETHING UP, "never give"
+    and "give whenever you can", for a reader that has points to weigh them by
+    (G472 (a), G489): ALTERNATIVES, never added. ``None`` for any other card."""
+    oid = str(card.get("oracle_id") or "")
+    if not board.arrival.rows or split_id(oid)[1] or is_read(board.arrival):
+        return None
+    price = other_payment(card)
+    if price is not None:
+        if not price.gives:
+            return None
+        plain = Cast(PLAIN, Extra(0, ()))
+        return Given(
+            (cast_on(card, board, plain, plain),),
+            _two_ways(card, board, price),
+            price,
+        )
+    arm = mana_arm(card)
+    if arm is None:
+        return None
+    for i, cost in enumerate(_arms(card)):
+        price = _price(cost)
+        if price is None or not price.gives:
+            continue
+        turns = range(1, len(board.reaches))
+        share = (0.0, *(price.chance(turn) for turn in turns))
+        free = Cast(cast_way(ARMS, (i,)), Extra(0, ()))
+        rest = tuple(1 - s for s in share)
+        return Given(
+            (cast_on(card, board, arm, arm),),
+            (
+                cast_on(card, board, arm, arm, rest),
+                cast_on(card, board, free, free, share),
+            ),
+            price,
+        )
+    return None
+
+
 __all__ = [
     "AsCast",
     "Cast",
     "Cut",
     "Extra",
+    "Given",
+    "Price",
     "alone_above",
     "as_cast",
     "best_ways",
@@ -769,10 +1074,15 @@ __all__ = [
     "cast_on",
     "count_spread",
     "extra_cost",
+    "given_ways",
+    "is_price",
     "is_read",
     "lands_at_least",
     "link_cut",
+    "mana_arm",
     "option_ways",
+    "other_payment",
     "paid_shares",
+    "price_share",
     "printed_mana",
 ]

@@ -65,6 +65,8 @@ def show(name, board, family):
             f"  {fr.family}: {figs}"
             + (f"  left at 0: {'; '.join(fr.left)}" if fr.left else "")
         )
+    if getattr(r, "gift", ""):  # a tree before this field has none
+        print(f"  {r.gift}")
     for n in r.not_read:
         print(f"  not read: {n.face} {n.ability}: {n.why}")
     for e in r.errors:

@@ -17,7 +17,7 @@ from mtg_utils._analysis import value_readout as vr
 from mtg_utils._analysis.links import families as fm
 from mtg_utils._analysis.links import impact as im
 from mtg_utils._analysis.links import labels as lb
-from mtg_utils._analysis.links import paid
+from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import terms as tm
 from mtg_utils._analysis.links.deaths import card_leave_links
 from mtg_utils._analysis.links.impact import BRAWL, LIMITED
@@ -94,12 +94,15 @@ def _removal(name: str, board=LIMITED) -> tuple:
 )
 def test_what_you_choose_is_no_loss(name):
     own = _own(_removal(name))
-    assert set(own) == {AIMED}
+    # a price given up (Torch the Tower's bargain, ``yours: paid``) is its own part
+    assert set(own) == ({AIMED, pa.PAID} if name == "Torch the Tower" else {AIMED})
     # findable still, at the removal number's own reading of your side
     card = testkit.test_card(name)
-    whole = im.impact(card, LIMITED, "yours")[0]
+    # Torch the Tower's sacrifice is its price, ``yours: paid`` alone
+    aimed = (lambda lk: lk.route != "sacrifice") if pa.PAID in own else None
+    whole = im.impact(card, LIMITED, "yours", accepts=aimed)[0]
     # a price of three creatures (Delraich) is three (``paid.price``)
-    several = max(map(paid.price, im.counted_links(card, share=im.side_share("yours"))))
+    several = max(map(pa.price, im.counted_links(card, share=im.side_share("yours"))))
     assert own[AIMED] == pytest.approx(whole * several)
     assert whole > 0
 

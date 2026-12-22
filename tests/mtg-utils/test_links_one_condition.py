@@ -149,9 +149,10 @@ def test_a_kicked_kill(board):
 def test_a_bargained_enters_fight(board):
     """Agatha's Champion: "When this creature enters, if it was bargained, it
     fights up to one target creature you don't control." An enters fight
-    keeps its own reading (``timed_fight`` 0.867, no level) times the one
-    value: 0.867 x 0.70 x 0.7298 = 0.4429 on limited."""
-    hand = COND * board.timed_fight * cast_by(5, board, "creature")
+    keeps its own reading (``timed_fight`` 0.867, no level) on the casts that
+    can bargain, a counted chance in the condition value's place (G550; was
+    0.4429 on limited)."""
+    hand = {"limited": 0.4807, "brawl": 0.3272, "commander": 0.3790}[board.name]
     assert _theirs("Agatha's Champion", board) == pytest.approx(hand, rel=WITHIN)
 
 

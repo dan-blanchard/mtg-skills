@@ -32,6 +32,7 @@ from mtg_utils._analysis.card_reads import part_of
 from mtg_utils._analysis.links import ability_classes as ac
 from mtg_utils._analysis.links import choices as ch
 from mtg_utils._analysis.links import families as fm
+from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links.face_down import turning
 from mtg_utils._analysis.links.impact import BOARDS, Board
@@ -39,6 +40,8 @@ from mtg_utils._analysis.links.ways import (
     card_casts,
     card_ways,
     cast_on,
+    given_ways,
+    mana_arm,
     option_ways,
 )
 
@@ -89,6 +92,8 @@ class CardReadout:
     coverage: str
     not_read: tuple[NotRead, ...]
     errors: tuple[str, ...] = ()
+    #: The word of a gift the card may promise (``families.gift_word``), "" for none.
+    gift: str = ""
 
 
 def _label(fam: fm.Family | fm.CardFamily) -> str:
@@ -147,7 +152,8 @@ def card_readout(
     errors: list[str] = []
     try:
         ways = card_ways(card, board)
-        if len(ways) == 1:
+        # an arm of mana's card is read at that arm's mana by the registry itself
+        if len(ways) == 1 and mana_arm(card) is None:
             board = ways[0][1]
         casts = card_casts(card)
         read_on = cast_on(card, board, casts[0], casts[0])[1] if casts else ways[0][1]
@@ -166,7 +172,9 @@ def card_readout(
     out: list[FamilyReadout] = []
     for fam in fm.FAMILIES:
         rows = _family_rows(row, fam.name)
-        if not rows:
+        # a price given up is printed in the removal family, lines or none
+        priced = fam.units[0] == fm.CREATURES_REMOVED and fm.price_paid(card, board)
+        if not (rows or priced):
             continue
         if fam.read is None:
             out.append(FamilyReadout(_label(fam), (), (NO_NUMBER,)))
@@ -195,6 +203,7 @@ def card_readout(
         ac.card_class(abilities),
         _not_read(abilities),
         tuple(errors),
+        gift=fm.gift_word(card),
     )
 
 
@@ -296,6 +305,56 @@ def _part_readout(
     return OptionReadout(option, tuple(out), tuple(uses), tuple(errors))
 
 
+@dataclass(frozen=True)
+class WayReadout:
+    """One policy on a card that may give something up (:func:`way_readouts`)."""
+
+    way: str
+    families: tuple[FamilyReadout, ...]
+    #: What the policy gives up over a seen copy (``paid.PAID``); ``None``: nothing.
+    gives: fm.Figure | None
+    #: The word of the gift the policy promises, "" for none.
+    gift: str = ""
+
+
+#: The two policies, in the order :func:`way_readouts` hands them out.
+NEVER_GIVE = "never give"
+GIVE = "give whenever you can"
+
+
+def way_readouts(
+    card: dict, board: Board, deck: Sequence[dict] | None = None
+) -> tuple[WayReadout, ...]:
+    """``card``'s figures on ``board`` under each of two policies, where one of its ways
+    GIVES SOMETHING UP (``ways.given_ways``): bargain, casualty, a gift, "sacrifice a
+    creature or pay {4}". "never give" is the way that gives nothing on every cast,
+    "give whenever you can" the giving way on the casts that can pay it and the other on
+    the rest, with its price. ALTERNATIVES: which is better is a matter of worth, so
+    nothing here adds or picks them. The registry's own figure is the second's, or the
+    first for an arm of mana. ``()`` for a card with no such way."""
+    given = given_ways(card, board)
+    if given is None:
+        return ()
+    out = []
+    for name, ways in ((NEVER_GIVE, given.never), (GIVE, given.always)):
+        read: list[FamilyReadout] = []
+        for fam in (*fm.FAMILIES, *fm.CARD_FAMILIES):
+            if fam.read is None:
+                continue
+            figures = tuple(f for f in fm.figures_by_way(fam, ways, deck) if f.value)
+            if figures:
+                read.append(FamilyReadout(_label(fam), figures))
+        gives = None
+        if name == GIVE:
+            unit = fm.price_unit(given.price)
+            if unit:
+                casts = fm.paid_casts(card, given)
+                gives = fm.Figure(pa.PAID, casts * given.price.count, unit, fm.QUICK)
+        word = fm.gift_word(card) if name == GIVE else ""
+        out.append(WayReadout(name, tuple(read), gives, word))
+    return tuple(out)
+
+
 def _option_uses(
     fam: fm.Family, part: dict, rows: Sequence[tuple[Any, dict]], board: Board
 ) -> list[OptionUse]:
@@ -374,6 +433,7 @@ def readout_json(r: CardReadout) -> dict:
             {"face": n.face, "ability": n.ability, "why": n.why} for n in r.not_read
         ],
         "errors": list(r.errors),
+        "gift": r.gift,
     }
 
 

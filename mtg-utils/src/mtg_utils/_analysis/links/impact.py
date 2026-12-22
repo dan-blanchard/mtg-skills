@@ -5213,10 +5213,14 @@ def counted_links(
         and (blinks or link.back != "blink" or kept_by_you(link))
         and not link.tokens_only
     ]
+    from mtg_utils._analysis.links.ways import price_share
+
     return [
         link
         for link in arms_held(counted, leave_arms_read(card))
-        if not (dies and link.to != "graveyard") and (accepts is None or accepts(link))
+        if not (dies and link.to != "graveyard")
+        and (accepts is None or accepts(link))
+        and price_share(card, link)
     ]
 
 
@@ -5292,8 +5296,11 @@ def card_link_impact(
     :func:`per_use`'s; ``leaves_once``: :func:`link_impact`'s. Kept per card
     (:func:`card_value`). Read for one option of a choice (``card_reads.part_of``) the
     link is that option's (:func:`as_chosen`), its facts the whole card's."""
+    from mtg_utils._analysis.links.ways import price_share
+
+    paid = price_share(card, link)
     link, card = as_chosen(card, link), whole(card)
-    return card_value(
+    return paid * card_value(
         card,
         ("card_link_impact", link, board, side, yours_to_pick, leaves_once),
         lambda: sum(

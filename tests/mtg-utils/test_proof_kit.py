@@ -577,7 +577,8 @@ def test_the_values_worker_writes_a_word_row_for_a_family_with_no_figure():
         # Arni Slays the Troll (the review's first) is not in the snapshot either:
         # Ardent Electromancer shows the same one-shot-mana word beside a figure
         ("Ardent Electromancer", "mana", "unsized: one-shot mana a permanent adds"),
-        ("Ice Out", "removal", "0"),
+        # its plain way counts no sacrifice; the paid way's is ``yours: paid``
+        ("Ice Out", "removal", "not counted: a permanent of yours given up"),
         # Restless Cottage (the review's third) is not in the snapshot and
         # build-card-snapshot needs the bulk and phase data: Abandoned Campground
         # shows the same "the land drop" word beside a mana figure

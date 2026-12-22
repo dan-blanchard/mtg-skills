@@ -151,7 +151,8 @@ def test_firebending_is_a_learned_benefit_of_events():
 @pytest.mark.parametrize(
     ("name", "why"),
     [
-        ("Agatha's Champion", "the extra cost"),
+        # a kicker of {C}, which nobody counts (a bargain is read since W-D)
+        ("Sowing Mycospawn", "the extra cost"),
         ("Elder Deep-Fiend", "the earlier cast"),
     ],
 )
@@ -184,7 +185,7 @@ def test_a_creature_put_into_play_is_owed_its_body_and_stands_in_no_group():
 def test_the_meter_prints_owed_apart():
     pool = {}
     rows = {}
-    for name in ("Agatha's Champion", "Celestial Regulator"):
+    for name in ("Sowing Mycospawn", "Celestial Regulator"):
         rows[name] = fm.card_row(test_card(name), im.BOARDS["limited"])
         pool[name] = cv.PoolCard(0.5, land=False)
     cen = cv.Census.of(rows, pool)

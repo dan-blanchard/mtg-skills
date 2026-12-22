@@ -153,12 +153,18 @@ from mtg_utils._analysis.links.protection import ProtectionLink
 from mtg_utils._analysis.links.supplies import Refill
 from mtg_utils._analysis.links.taps import TapLink
 from mtg_utils._analysis.links.ways import (
+    Given,
+    Price,
     as_cast,
     best_ways,
     card_casts,
     card_ways,
     cast_on,
+    given_ways,
+    is_price,
     is_read,
+    mana_arm,
+    other_payment,
 )
 from mtg_utils._card_ir import unit_text
 from mtg_utils._card_ir.crosswalk.core import AbilityUnit, ConceptTree, tag_of
@@ -176,6 +182,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
 from mtg_utils._card_ir.mirror.runtime import MISSING
 from mtg_utils._card_ir.paid_costs import (
     FROM_THE_YARD,
+    PAID,
     asks_the_yard,
     split_id,
     still_asks,
@@ -1018,8 +1025,12 @@ def _leave_read(
     sides = _your_side(card, own)
 
     def taken(accepts: Accepts) -> float:
+        def mine(link: DeathLink) -> bool:
+            # what a way's price gives up is ``yours: paid`` alone (:func:`price_paid`)
+            return not is_price(card, link) and (accepts is None or accepts(link))
+
         paid = pa.counted(card, board)
-        return im.impact(card, board, "yours", accepts=accepts, counted=paid)[0]
+        return im.impact(card, board, "yours", accepts=mine, counted=paid)[0]
 
     lost = {part: taken(accepts) for part, accepts in sides}
     itself = any(link.whose == "self" for link in own if pa.is_payment(link))
@@ -3503,6 +3514,13 @@ def rows_of(
 ) -> tuple[list[tuple[Any, dict]], list[str]]:
     """:func:`rows_by_way` of ``card``, each row on the ways that are best for it where
     the card has more than two."""
+    if mana_arm(card) is not None and (given := given_ways(card, board)):
+        # a line only the way that gives something up holds is read there
+        # (``value_readout.way_readouts``); every other is the arm of mana's
+        both: dict[tuple, tuple[Any, dict]] = {}
+        for way, on in (*reversed(given.always), *given.never):
+            both |= _keyed(fam, way, on, parts=parts)
+        return list(both.values()), [key[0] for key in both]
     if not card_casts(card):
         return rows_by_way(fam, card_ways(card, board), parts=parts)
     rows = _over_casts(
@@ -3526,8 +3544,66 @@ def _read_way(
     """``fam``'s figures of one way to cast a card: a family's a face at a time
     (:func:`read_by_face`), a card family's of the card whole."""
     if isinstance(fam, Family):
-        return read_by_face(fam, card, board, deck)
-    return cast("Read", fam.read)(card, board, deck)
+        figures = read_by_face(fam, card, board, deck)
+    else:
+        figures = cast("Read", fam.read)(card, board, deck)
+    own, way = split_id(str(card.get("oracle_id") or ""))
+    # casualty's copy is in the paid way's figures already (``ways._two_ways``)
+    price = other_payment({**card, "oracle_id": own}) if way == PAID else None
+    if price is not None and price.copies:
+        figures = tuple(f for f in figures if not f.part.startswith(_COPY))
+    return figures
+
+
+#: phase's effect of a spell's copy.
+_COPY = "CopySpell"
+#: The unit of what a way gives up, by phase's cost type. A gift is none of yours
+#: (:func:`gift_word`).
+_GIVEN_UP = {
+    "Sacrifice": "permanents of yours",
+    "ReturnToHand": "lands returned to your hand",
+}
+
+
+def price_unit(price: Price) -> str:
+    """The unit of what ``price`` gives up, "" for nothing of yours."""
+    return _GIVEN_UP.get(price.row.partition(":")[0], "")
+
+
+def price_paid(card: dict, board: Board) -> Figure | None:
+    """What ``card`` gives up where it gives whenever it can (``ways.given_ways``), once
+    a cast that pays, under ``paid.PAID``. An arm of mana's card is read on that arm,
+    so it pays nothing here."""
+    given = given_ways(card, board)
+    if given is None or mana_arm(card) is not None:
+        return None
+    unit = price_unit(given.price)
+    if not unit:
+        return None
+    return Figure(pa.PAID, paid_casts(card, given) * given.price.count, unit, QUICK)
+
+
+def paid_casts(card: dict, given: Given) -> float:
+    """The casts a seen copy makes on the way that pays."""
+    way, on = given.paying()
+    cls = im.arrival_class(im.stays_as(card))
+    turns = on.arrival.turns(way["cmc"], on.reaches, cls)
+    casts = sum(n * on.reaches[turn] for turn, n in turns)
+    # a copied spell's casts are doubled for its figures, not for its price
+    return casts / (1 + int(given.price.copies))
+
+
+def gift_word(card: dict) -> str:
+    """The word of the gift ``card`` may promise (CR 702.174a), "" for none: what the
+    opponent gets is no family's figure."""
+    records = phase_records_for(split_id(str(card.get("oracle_id") or ""))[0])
+    for held in next(iter(records), {}).get("keywords") or ():
+        if isinstance(held, dict) and (gift := held.get("Gift")):
+            return (
+                f"theirs: a gift ({gift.get('type')}) on every cast, "
+                "which no family reads"
+            )
+    return ""
 
 
 def figures_of(
@@ -3542,7 +3618,10 @@ def figures_of(
     if removes and (whole := im.whole_way(card, board)) is not None:
         return _read_way(fam, *whole, deck)
     if not card_casts(card):
-        return figures_by_way(fam, card_ways(card, board), deck)
+        figures = figures_by_way(fam, card_ways(card, board), deck)
+        if removes and (paid := price_paid(card, board)) is not None:
+            figures = (*figures, paid)
+        return figures
     found = _over_casts(
         card,
         board,
@@ -3780,8 +3859,10 @@ def card_row(
         ),
         "land": "Land" in front.split(),
         # its optional extra mana is read: the ways to cast it, each on its casts
-        "extra_read": len(ways) > 1
+        "extra_read": bool(len(ways) > 1 or other_payment(card) or mana_arm(card))
         and not any(map(still_asks, phase_records_for(str(ways[-1][0]["oracle_id"])))),
+        # "costs {2} less if it's bargained": the mana of the way that pays
+        "cut_paid": bool((price := other_payment(card)) and price.cut),
         "back_unread": bf.unread_back(card),
         "trees": face_trees,
         "units": units,
