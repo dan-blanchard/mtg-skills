@@ -155,6 +155,8 @@ Shared machinery (each the ONE place):
 - Cast face down (batch B5): `links/face_down.py` (`presence(card, board)`, the registry's body: the better of a morph's two castings,
   `Presence.castings`; `turning`, `turned_up`), row B5.1; the castings as options `choices.CASTINGS`, `turning_cost`, `_cast_options`; a creature that
   enters tapped `body_presence._entered_tapped` (row B5.2); tests `tests/mtg-utils/test_links_face_down.py`.
+- A size by the cards in graveyards (batch BB, second part): `creature_body._buried` (the key `grave:<whose>:<kind>`), `_laid` (Toph's own
+  counters); `body_presence.buried` reads `data/graveyard_counts.json`; rows BD.1, BD.2; tests `tests/mtg-utils/test_links_body_counts.py`.
 - The creature on the back face (batch BB): `links/back_face.py` (`presence(card, board)`, the registry's body: the card's two faces as one
   permanent; `turning` what turns it, `turned` the share of copies turned over, `back`), rows BB.1 to BB.7, the counted shares `data/back_faces.json`;
   its size `creature_body.back_body`; tests `tests/mtg-utils/test_links_back_face.py`.

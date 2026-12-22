@@ -77,14 +77,18 @@ number but 0 and 1: every value comes from ``data/body_presence.json``
 from __future__ import annotations
 
 import functools
+import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from importlib.resources import files
 from typing import Any
 
 from mtg_utils._analysis.costs import X_COST_VALUE
 from mtg_utils._analysis.links import quick_pass as qp
 from mtg_utils._analysis.links.creature_body import (
+    GRAVE,
+    LAID,
     NOT_A_CREATURE,
     SACRIFICED_AS_IT_ENTERS,
     SACRIFICED_ON_ITS_ATTACK,
@@ -182,6 +186,8 @@ TAPPED_SOURCE = "the creatures tapped for it"
 #: The quick pass's rows of the bodies that are not the creature printed.
 COUNTERS_ROW = "B1.1"
 COUNTED_ROW = "B1.2"
+GRAVE_ROW = "BD.1"
+LAID_ROW = "BD.2"
 CREW_ROW = "B1.3"
 STATION_ROW = "B1.4"
 UNLESS_ROW = "B1.5"
@@ -257,7 +263,10 @@ def quick_rows(body: CreatureBody) -> tuple[str, ...]:
         row
         for row, reads in (
             (COUNTERS_ROW, body.from_counters),
-            (COUNTED_ROW, body.counted is not None and not body.counted.entering),
+            (
+                _counted_row(body.counted),
+                body.counted is not None and not body.counted.entering,
+            ),
             (CREW_ROW, body.crew is not None),
             (STATION_ROW, body.station is not None),
             (UNLESS_ROW, body.unless is not None),
@@ -267,6 +276,14 @@ def quick_rows(body: CreatureBody) -> tuple[str, ...]:
         )
         if reads
     )
+
+
+def _counted_row(count: SizeCount | None) -> str:
+    """The row that reads a size counted on every turn, by what it counts."""
+    key = "" if count is None else count.key
+    if key.startswith(LAID):
+        return LAID_ROW
+    return GRAVE_ROW if key.startswith(GRAVE) else COUNTED_ROW
 
 
 def evasion_share(body: CreatureBody, condition: float) -> float:
@@ -340,6 +357,27 @@ def levels_on(
     return split_levels(count_on(key, board, turn, card))
 
 
+@functools.lru_cache(maxsize=1)
+def graveyard_counts_input() -> Mapping[str, Any]:
+    """``data/graveyard_counts.json``: the mean cards of a kind in each side's graveyard
+    at the end of an own turn (``impact/bodies-2/make_counts.py``)."""
+    path = files("mtg_utils").joinpath("data", "graveyard_counts.json")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def buried(key: str, board: Board, turn: int) -> float:
+    """The cards a :data:`creature_body.GRAVE` key counts at the end of own turn
+    ``turn``: yours, every opponent's (``Board.opponents``), or all of them."""
+    whose, kind = key.removeprefix(GRAVE).split(":")
+    means = graveyard_counts_input()["means"]
+    graves = {SIDES[0]: 1, SIDES[1]: board.opponents}
+    return sum(
+        number * means[side][kind][min(turn, len(means[side][kind])) - 1]
+        for side, number in graves.items()
+        if whose in (side, "every")
+    )
+
+
 def _size_levels(
     count: SizeCount, board: Board, turn: int
 ) -> tuple[tuple[int, float], ...]:
@@ -351,6 +389,10 @@ def _size_levels(
     if count.key == X_PAID:
         spare = board.on_turn(board.your_mana, turn) - count.mana_value
         return split_levels(max(0.0, spare) / count.x_symbols)
+    if count.key.startswith(LAID):
+        return ((int(count.key.removeprefix(LAID)), 1),)
+    if count.key.startswith(GRAVE):
+        return split_levels(buried(count.key, board, turn))
     if count.key == _COLOURS:
         return split_levels(qp.factor(qp.row(COUNTED_ROW)))
     card = {"color_identity": count.colours}

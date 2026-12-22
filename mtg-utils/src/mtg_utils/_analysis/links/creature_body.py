@@ -58,6 +58,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     OwnEvasion,
     OwnHandicap,
     condition_reads,
+    earthbend_effects,
     entering_puts,
     enters_tapped_itself,
     entry_condition,
@@ -74,6 +75,7 @@ from mtg_utils._card_ir.crosswalk.reads import (
     taps_itself_entering,
     untaps_each_step,
 )
+from mtg_utils._card_ir.mirror.runtime import MirrorVariant
 from mtg_utils._card_ir.trees import trees_for
 
 if TYPE_CHECKING:
@@ -104,6 +106,19 @@ _SIZE_COUNTS = frozenset(
     {"lands", "creatures", "creatures:others", "devotion", "colours"}
 )
 _BASIC = "basic:"
+#: The cards in graveyards (``data/graveyard_counts.json``): this, whose and which kind.
+GRAVE = "grave:"
+_WHOSE = {"Controller": "yours", "Opponents": "theirs", "All": "every"}
+_BURIED = {
+    frozenset({"Creature"}): "creature",
+    frozenset({"Land"}): "land",
+    frozenset({"Instant", "Sorcery"}): "spells",
+    frozenset({"Permanent"}): "permanent",
+    frozenset(): "all",
+}
+#: The counters its own enters trigger lays on a land (its earthbend's): this and how
+#: many (Toph, the Blind Bandit).
+LAID = "laid:"
 
 
 @dataclass(frozen=True)
@@ -111,7 +126,8 @@ class SizeCount:
     """What a body's size counts beyond its fixed part, as facts: each one counted
     adds ``power`` / ``toughness`` ("twice the number of basic land types": 2 / 2)."""
 
-    #: One of :data:`_SIZE_COUNTS`, ``basic:Island`` and kin, or :data:`X_PAID`.
+    #: One of :data:`_SIZE_COUNTS`, ``basic:Island`` and kin, :data:`X_PAID`, or a key
+    #: that starts with :data:`GRAVE` or :data:`LAID`.
     key: str
     power: int
     toughness: int
@@ -380,6 +396,53 @@ class _Size:
     units: tuple[int, ...] = ()
 
 
+def _buried(qty: object) -> str:
+    """A count of the cards in graveyards as its key, ``""`` for any other count or a
+    kind no file holds."""
+    if tag_of(qty) == "ZoneCardCount" and getattr(qty, "zone", None) == "Graveyard":
+        if present(getattr(qty, "filter", MISSING)):  # a narrowing no file holds
+            return ""
+        whose = _WHOSE.get(str(getattr(qty, "scope", None)))
+        kind = _BURIED.get(frozenset(map(str, list_field(qty, "card_types"))))
+        return f"{GRAVE}{whose}:{kind}" if whose and kind else ""
+    filt = getattr(qty, "filter", None) if tag_of(qty) == "ObjectCount" else None
+    zones = [getattr(p, "zone", None) for p in list_field(filt, "properties")]
+    words = list_field(filt, "type_filters")
+    without = {str(w.inner) for w in words if isinstance(w, MirrorVariant)}
+    if (
+        zones == ["Graveyard"]
+        and getattr(filt, "controller", None) == "You"
+        and [w for w in words if not isinstance(w, MirrorVariant)] == ["Card"]
+        and all(w.key == "Non" for w in words if isinstance(w, MirrorVariant))
+        and without == {"Creature", "Land"}
+    ):
+        return f"{GRAVE}yours:noncreature"
+    return ""
+
+
+def _laid(tree: ConceptTree, value: object) -> tuple[int, int, str] | None:
+    """The +1/+1 counters on your lands, as :func:`_quantity` gives a count: those the
+    card's own enters trigger lays there, ``None`` where it lays none."""
+    qty = getattr(value, "qty", None)
+    filt = getattr(qty, "filter", None)
+    if (
+        tag_of(qty) != "CountersOnObjects"
+        or getattr(qty, "counter_type", None) != _PLUS_COUNTER
+        or getattr(filt, "controller", None) != "You"
+        or list_field(filt, "type_filters") != ["Land"]
+        or list_field(filt, "properties")
+    ):
+        return None
+    laid = sum(
+        int(getattr(getattr(c.node, "count", None), "value", 0))
+        for unit in tree.units
+        if unit.trigger_event in ENTERS_EVENTS
+        for c in unit.effects
+        if tag_of(c.node) == "PutCounter" and id(c.node) in earthbend_effects(unit)
+    )
+    return (1, 0, f"{LAID}{laid}") if laid else None
+
+
 def _quantity(value: object) -> tuple[int, int, str] | None:
     """(for each one counted, the fixed part, the count's key) of a phase quantity
     ("twice the number of basic land types", "that number plus 1"), ``None`` where
@@ -398,8 +461,8 @@ def _quantity(value: object) -> tuple[int, int, str] | None:
         return each * factor, fixed * factor, key
     if tag_of(getattr(value, "qty", None)) == "CostXPaid":
         return 1, 0, X_PAID
-    key = _counts(value, others=True)
-    read = key in _SIZE_COUNTS or key.startswith(_BASIC)
+    key = _buried(getattr(value, "qty", None)) or _counts(value, others=True)
+    read = key in _SIZE_COUNTS or key.startswith((_BASIC, GRAVE))
     return (1, 0, key) if read else None
 
 
@@ -426,9 +489,16 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
     units: list[int] = []
     for index, unit in enumerate(tree.units):
         node = unit.node
+        affected = getattr(node, "affected", None)
+        alone = tag_of(affected) == "SelfRef"
+        # "this creature and enchanted creature each get …" (a bestow's): the other arm
+        # is the boost's, so the unit is not the body's to read whole
+        among = bare and any(
+            tag_of(arm) == "SelfRef" for arm in list_field(affected, "filters")
+        )
         if (
             unit.origin != "static"
-            or tag_of(getattr(node, "affected", None)) != "SelfRef"
+            or not (alone or among)
             or present(getattr(node, "condition", MISSING))
         ):
             continue
@@ -436,7 +506,8 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
         if not mods or not all(tag_of(mod) in stats for mod in mods):
             continue
         for mod in mods:
-            read = _quantity(getattr(mod, "value", None))
+            value = getattr(mod, "value", None)
+            read = _quantity(value) or _laid(tree, value)
             if read is None:
                 return printed
             per_one, part, key = read
@@ -444,7 +515,8 @@ def _own_size(card: dict, tree: ConceptTree) -> _Size:
             fixed[stat] = (0 if tag_of(mod) in _SETS else fixed[stat] or 0) + part
             each[stat] += per_one
             kinds.add((key, False))
-        units.append(index)
+        if alone:
+            units.append(index)
     from_counters = False
     x_symbols = _front_cost(card).count("{X}")
     for index, put in entering_puts(tree, _PLUS_COUNTER):

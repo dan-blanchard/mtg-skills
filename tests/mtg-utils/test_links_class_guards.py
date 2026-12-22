@@ -183,6 +183,7 @@ _READ_WITHOUT_A_LINK = frozenset(
         "Q6.1",
         # the bodies' rows, found by id (``body_presence.quick_rows``)
         *("B1.1", "B1.2", "B1.3", "B1.4", "B1.5"),
+        *("BD.1", "BD.2"),
         # the made bodies' and the locks' rows of batch B3, read by id as A5's are
         *(f"B3.{i}" for i in range(1, 7)),
         "B10.1",

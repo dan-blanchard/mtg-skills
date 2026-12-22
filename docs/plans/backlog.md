@@ -7705,6 +7705,12 @@ from Open)**
   counts alone). Ruled (G448): the design's stated line, batch B5b (`drafts/work-order-face-down-evasion.md`). (5) Bubble
   Smuggler's four counters, put as it is turned face up, stand beside its face-down casting as the boost family's and are not in that casting's body
   (as megamorph's one is): joined, the body is 6/5 and face down the better (G461).
+- Bodies still unread (ADR-0070's amendment "a size by the cards in graveyards"), what it left, with
+  hand figures in `~/mtg/tuner-work/cause-graph/drafts/work-order-bodies-2.md`: a permanent that
+  becomes a creature for good for mana (Rangers' Refueler, Invasion Submersible, Ride the Shoopuf);
+  one that is a creature on some turns (Midnight Mangler, Grond); a clone; a size by the artifacts
+  you control (Mendicant Core: `having.levels`); crafted backs; a noncreature animated for a turn
+  (Tough Cookie, Tatyova); a size chosen as it enters (Corrupted Shapeshifter); Hooded Hydra's morph.
 - Bodies with no number (ADR-0070's amendment of that name): phase writes "a +1/+1 counter on it for each different mana cost among nonland cards in your graveyard" (Embodiment of Agonies) as a fixed 1, so the card reads a 1/1 flier where it should keep "toughness 0" (a graveyard count is not read). One card's misparse: a bridge-ledger row or a `misparsed_shapes` row with its canary.
 
 - **No line is worth nothing by decree: what is left (ADR-0073's amendments of 2026-12-22).** The classes and the

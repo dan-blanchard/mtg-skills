@@ -680,7 +680,7 @@
    },
    "status": "quick pass",
    "direction": "low",
-   "why": "a size a characteristic-defining ability counts (CR 604.3), or a printed toughness of 0 raised for each of something: your lands, creatures, a basic land type, devotion or the basic land types among your lands, by own turn off the board (mana_impact.count_on, Board.spread), the band read at each level of the count. LOW in a deck built on the count (domain, tokens), HIGH for one basic land type of a one-colour card (its lands read as all of that type). A graveyard, a hand, a type of permanent, a life total and an opponent's count keep the word",
+   "why": "a size a characteristic-defining ability counts (CR 604.3), or a printed toughness of 0 raised for each of something: your lands, creatures, a basic land type, devotion or the basic land types among your lands, by own turn off the board (mana_impact.count_on, Board.spread), the band read at each level of the count. LOW in a deck built on the count (domain, tokens), HIGH for one basic land type of a one-colour card (its lands read as all of that type). A graveyard's cards read row BD.1; a hand, a type of permanent, a life total and an opponent's count keep the word",
    "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
    "example": "Harmonious Grovestrider",
    "mark": "quick pass B1.2: its size counted by turn"
@@ -1257,7 +1257,7 @@
    },
    "status": "quick pass",
    "direction": "high",
-   "why": "morph, megamorph and disguise (CR 702.37a, 702.37b, 702.168a): the better of the printed body at its mana value and a 2/2 for {3} that takes the printed body from the turn the turning cost fits the mana you have (Board.your_mana by own turn, split between the two whole amounts around its mean; less {3} on the turn it is cast); disguise's ward {2} at decision 87's figure while it is face down; megamorph's counter from then on. HIGH: the mana that turns it up is not charged. A turning cost that is no mana, a printed body with no presence and one that enters with counters keep the keyword unread",
+   "why": "morph, megamorph and disguise (CR 702.37a, 702.37b, 702.168a): the better of the printed body at its mana value and a 2/2 for {3} that takes the printed body from the turn the turning cost fits the mana you have (Board.your_mana by own turn, split between the two whole amounts around its mean; less {3} on the turn it is cast); disguise's ward {2} at decision 87's figure while it is face down; megamorph's counter from then on. HIGH: the mana that turns it up is not charged. A turning cost that shows a card of a colour from your hand (Ruthless Ripper) asks no mana and is met at the board's one condition value on every turn (stated). Any other cost that is no mana, a printed body with no presence and one that enters with counters keep the keyword unread",
    "decision": "decisions 14, 25, 74, 75, 87, 88, 125 and 156; the road's class 27 for B5.2",
    "example": "Abzan Guide",
    "mark": "quick pass B5.1: the better of two castings, face up or face down"
@@ -1734,6 +1734,40 @@
    "decision": "decisions 14, 74, 75, 154, 156, 159 and 161; G470, G473, G477",
    "example": "Dion, Bahamut's Dominant",
    "mark": "quick pass BB.7: a back that is a Saga: its rents for the front's on the counted share of turns"
+  },
+  {
+   "id": "BD.1",
+   "word": "creature_body.STAR_SIZE",
+   "family": "presence",
+   "formula": "counted size",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counts and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "high",
+   "why": "a size that counts the cards in a graveyard (CR 604.3; a printed toughness of 0 raised for each: CR 704.5f): yours, your opponents' or all, every card or the creature, land, instant and sorcery, permanent, or noncreature and nonland cards, at the mean by own turn of data/graveyard_counts.json split between the two whole counts around it, the band read at each. A mean, not the spread: HIGH where the size falls inside a band's middle; LOW for a card that fills its own graveyard (mill, surveil) and in a deck built on it. Exile from the graveyard is not taken off. On Commander every opponent's graveyard counts, carried. The greatest mana value there and the number of card types keep the word",
+   "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
+   "example": "Haughty Djinn",
+   "mark": "QUICK PASS BD.1: its size by the cards in graveyards, at limited's mean by own turn; fit and its own mill unread"
+  },
+  {
+   "id": "BD.2",
+   "word": "creature_body.STAR_SIZE",
+   "family": "presence",
+   "formula": "counted size",
+   "lift": null,
+   "factor": {
+    "value": 1,
+    "what": "none: the counts and the body presence's own rents"
+   },
+   "status": "quick pass",
+   "direction": "low",
+   "why": "a size that counts the +1/+1 counters on your lands, on a card whose own enters trigger earthbends (CR 701.66a): the counters that trigger lays, on every turn it is out. LOW: the deck's other earthbends are fit; HIGH where the land has died",
+   "decision": "decisions 14, 74, 75, 88 and 156; G258, G291.7, G434 (5)",
+   "example": "Toph, the Blind Bandit",
+   "mark": "QUICK PASS BD.2: its size by the counters its own earthbend lays; the deck's others unread"
   }
  ]
 }

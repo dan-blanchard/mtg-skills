@@ -41,6 +41,8 @@ DOWN_SOURCE = "while face down"
 WARD_SOURCE = "ward while face down"
 #: The protection inputs' reading of a departure (``protection_impact.shares``).
 _ATTRIBUTED = "attributed"
+#: A turning cost of no mana that shows a card of a colour from your hand.
+SHOWN = 0.0
 _MEGAMORPH = "megamorph"
 _DISGUISE = "disguise"
 
@@ -59,7 +61,7 @@ def turning(card: dict) -> tuple[str, float] | None:
     if bp.unread(body) or body.from_counters or body.counters:
         return None
     keyword, cost = found
-    return keyword, _cost_value(cost)
+    return keyword, _cost_value(cost) if cost else SHOWN
 
 
 def _rule() -> Mapping[str, Any]:
@@ -102,6 +104,8 @@ def _face_down(card: dict, board: Board, keyword: str, cost: float) -> bp.Presen
     down, body = _down()
 
     def share(cast: int, turn: int) -> float:
+        if cost == SHOWN:  # whether you hold a card of the colour: the one condition
+            return board.conditional
         return turned_up(cost, board, turn, arrives=turn == cast)
 
     def on_turn(turn: int, up: float) -> list[tuple[str, str, float]]:

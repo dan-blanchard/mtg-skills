@@ -109,17 +109,24 @@ _TURNING_UP = "TurnFaceUp"
 _UNCOUNTERABLE = "CantBeCountered"
 
 
+#: ``card_alt_costs``' label of a cost that reveals a card from your hand.
+_REVEALS = "Reveal "
+
+
 def turning_cost(tree: ConceptTree) -> tuple[str, str] | None:
     """(its keyword, the mana that turns it face up) of a creature card that can be cast
-    face down, ``None`` for any other card and for one whose turning cost is no mana
-    ("Morph—Pay 5 life")."""
+    face down, ``""`` where it only reveals a card from your hand (Ruthless Ripper);
+    ``None`` for any other card and any other cost ("Morph—Pay 5 life")."""
     if not tree.is_type("Creature"):
         return None
     return next(
         (
-            (alt.kind.removesuffix(_FACE_UP), str(alt.cost))
+            (
+                alt.kind.removesuffix(_FACE_UP),
+                "" if str(alt.cost).startswith(_REVEALS) else str(alt.cost),
+            )
             for alt in tree.card_alt_costs
-            if alt.kind.endswith(_FACE_UP) and str(alt.cost).startswith("{")
+            if alt.kind.endswith(_FACE_UP) and str(alt.cost).startswith(("{", _REVEALS))
         ),
         None,
     )
