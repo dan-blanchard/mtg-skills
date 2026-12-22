@@ -1083,6 +1083,9 @@ def _rated(
     ) + sum(
         a * f[_OWN] * s_arr * _turn_worth(unit, card, board, t, arr) for t, a in arrived
     )
+    used = sum(w * (s_own * _kbar(own) + s_opp * _kbar(opp)) for _u, w in out) + sum(
+        a * s_arr * _kbar(arr) for _t, a in arrived
+    )
     asked = 0.0
     if link.delivery == _ACTIVATED and link.mana_in:
         asked = link.mana_in * (
@@ -1109,6 +1112,7 @@ def _rated(
         + (((THIN_CELL, STATED),) if thin else ()),
         marks=marks,
         asked=asked,
+        uses=used,
     )
 
 
@@ -1145,6 +1149,7 @@ def _by_rule(
         one = replace(unit, delivery=_ATTACKS, verb=ENLIST_ROW)
         return _rated(attack, card, board, one, (one,), thin=True, when=when)
     f = ability_boost_rates()["read"]["half_round"][link.held]
+    used = 0.0
     marks = [CASTS_EACH if rule == PROWESS_RULE else ONE_A_TURN]
     if rule == PROWESS_RULE:
         rates = ci.own_cast_rates_input()["yours"]
@@ -1178,6 +1183,7 @@ def _by_rule(
         value = sum(
             a * f[_OWN] * _turn_worth(unit, card, board, t, _ONCE) for t, a in turns
         )
+        used = sum(a for _t, a in turns)
     else:
         each = {
             u: (1.0, 0.0)
@@ -1202,6 +1208,7 @@ def _by_rule(
             )
             for u, w in bi.weighed(out, when)
         )
+        used = sum(w * sum(each[u]) for u, w in bi.weighed(turns, when))
     here = MEASURED if _measured(board) else CARRIED
     inputs: list[tuple[str, str]] = [
         (RULE_USES, qp.QUICK),
@@ -1240,6 +1247,7 @@ def _by_rule(
         status=STATED,
         inputs=tuple(dict.fromkeys(inputs)),
         marks=tuple(dict.fromkeys(marks)),
+        uses=used,
     )
 
 

@@ -5620,6 +5620,7 @@ def impact(
     dies: bool = False,
     blinks: bool = False,
     accepts: Callable[[DeathLink], bool] | None = None,
+    counted: Callable[[DeathLink, float], float] | None = None,
 ) -> tuple[float, DeathLink | None]:
     """The card's impact on ``side``'s creatures and its largest link: the
     best of its counted links (:func:`counted_links`, each by
@@ -5633,13 +5634,24 @@ def impact(
     sacrifice trigger counts no destroy. The links are built for ``side``'s
     share (:func:`side_share`); on the ``"any"`` side a link each player
     decides for their own permanents is read on each share
-    (:func:`_each_share`)."""
+    (:func:`_each_share`). ``counted``: what one link counts, of its own reading
+    (one side only), a payment's by what it buys and what a use gives up
+    (``paid.counted``: the readout's loss; the readers that want the permanent gone
+    give none)."""
     from mtg_utils._analysis.links.ways import card_ways
 
     ways = card_ways(card, board)
     if len(ways) > 1:  # the ways to cast it share out one cast: they add
         reads = [
-            impact(way, read_on, side, dies=dies, blinks=blinks, accepts=accepts)
+            impact(
+                way,
+                read_on,
+                side,
+                dies=dies,
+                blinks=blinks,
+                accepts=accepts,
+                counted=counted,
+            )
             for way, read_on in ways
         ]
         return sum(got for got, _ in reads), max(reads, key=lambda r: r[0])[1]
@@ -5656,6 +5668,8 @@ def impact(
             (_side_value(card, link, board, side, blinks=blinks), link)
             for link in links
         ]
+        if counted is not None:
+            scored = [(counted(link, got), link) for got, link in scored]
     if not scored:
         return (0.0, None)
     total = sum_by_ability(

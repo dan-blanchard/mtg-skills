@@ -66,13 +66,13 @@ def test_a_removal_spell_reads_the_removal_number_by_side():
         # "Exile target creature.": its own side only if you aim it at your own
         ("Swords to Plowshares", fm.AIMED_AT_YOUR_OWN),
         # "{U}, Sacrifice this creature: ...": a loss of your own creature
-        ("Glen Elendra Archmage", "yours"),
+        ("Glen Elendra Archmage", fm.pa.PAID),
     ],
 )
 def test_the_removal_numbers_own_side_says_whether_it_is_a_loss(name, own):
     parts = _parts(_family(_read(name), "removal"))
     assert own in parts
-    assert {"yours", fm.AIMED_AT_YOUR_OWN} & set(parts) == {own}
+    assert {"yours", fm.pa.PAID, fm.AIMED_AT_YOUR_OWN} & set(parts) == {own}
 
 
 @pytest.mark.parametrize(

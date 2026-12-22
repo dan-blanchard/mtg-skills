@@ -23,6 +23,8 @@ from mtg_utils._analysis.links.impact import BRAWL, LIMITED
 from mtg_utils._card_ir.crosswalk.reads import GIVER_EACH
 
 AIMED = fm.AIMED_AT_YOUR_OWN
+#: A loss that is an ability's price stands apart (``links/paid.py``).
+PAID = fm.pa.PAID
 
 
 def _own(figures) -> dict[str, float]:
@@ -93,7 +95,9 @@ def test_what_you_choose_is_no_loss(name):
     assert set(own) == {AIMED}
     # findable still, at the removal number's own reading of your side
     card = testkit.test_card(name)
-    assert own[AIMED] == im.impact(card, LIMITED, "yours")[0] > 0
+    whole = im.impact(card, LIMITED, "yours")[0]
+    assert own[AIMED] == pytest.approx(whole)
+    assert whole > 0
 
 
 # invariant: each was a loss before the rule and is one after it
@@ -124,9 +128,11 @@ def test_what_you_choose_is_no_loss(name):
 )
 def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
     own = _own(_removal(name))
-    assert set(own) == {"yours"}
+    assert set(own) <= {"yours", PAID}
     card = testkit.test_card(name)
-    assert own["yours"] == im.impact(card, LIMITED, "yours")[0] > 0
+    whole = im.impact(card, LIMITED, "yours")[0]
+    assert sum(own.values()) == pytest.approx(whole)
+    assert whole > 0
 
 
 @pytest.mark.parametrize(
@@ -136,7 +142,7 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
         # cast, a 1-mana spell's casts a seen copy (0.7808 / 0.6484) x 1; its kill aimed
         # at your own, a 1-mana removal spell's casts (0.7905 / 0.6327) x 1
         ("Bone Splinters", LIMITED, 0.7808, 0.7905),
-        ("Bone Splinters", BRAWL, 0.6484, 0.6327),
+        ("Bone Splinters", BRAWL, 0.6327, 0.6327),
         # "you may sacrifice another creature. When you do, ...": the reflexive
         # trigger fires only for that sacrifice (CR 603.12), so it is charged on a
         # 4-mana creature's casts (0.7885 / 0.5785) x 1; the damage "to any target"
@@ -158,8 +164,9 @@ def test_what_is_taken_whatever_you_choose_stays_a_loss(name):
 )
 def test_a_forced_cost_is_charged_alone(name, board, loss, aimed):
     own = _own(_removal(name, board))
-    assert set(own) == {"yours", AIMED}
-    assert loss * 0.995 < own["yours"] < loss * 1.005
+    (price,) = set(own) - {AIMED}  # a price's own part, or another loss
+    assert price in ("yours", PAID)
+    assert loss * 0.995 < own[price] < loss * 1.005
     assert aimed * 0.995 < own[AIMED] < aimed * 1.005
 
 
@@ -193,7 +200,7 @@ def test_an_alternative_reads_the_same_rule():
     cost's."""
     parts = {f.part for f in _removal("Angelic Purge")}
     alternatives = {p for p in parts if p.endswith(fm.ALTERNATIVE)}
-    assert {"yours", AIMED} <= parts
+    assert {PAID, AIMED} <= parts
     assert f"{AIMED}: artifact, {fm.ALTERNATIVE}" in alternatives
     assert not {p for p in alternatives if p.startswith("yours: ")}
 
@@ -306,9 +313,11 @@ def test_the_new_fact_tells_no_two_links_apart(name):
 )
 def test_a_cost_an_if_you_do_waits_on_is_a_loss(name):
     own = _own(_removal(name))
-    assert set(own) == {"yours"}
+    assert set(own) <= {"yours", PAID}
     card = testkit.test_card(name)
-    assert own["yours"] == im.impact(card, LIMITED, "yours")[0] > 0
+    whole = im.impact(card, LIMITED, "yours")[0]
+    assert sum(own.values()) == pytest.approx(whole)
+    assert whole > 0
 
 
 @pytest.mark.parametrize(

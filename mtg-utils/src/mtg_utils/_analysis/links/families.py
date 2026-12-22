@@ -122,10 +122,12 @@ from mtg_utils._analysis.links import mana_use as mu
 from mtg_utils._analysis.links import mill as ml
 from mtg_utils._analysis.links import mill_impact as mm
 from mtg_utils._analysis.links import noncreature_impact as nc
+from mtg_utils._analysis.links import paid as pa
 from mtg_utils._analysis.links import plan_value as pv
 from mtg_utils._analysis.links import protection as pr
 from mtg_utils._analysis.links import protection_impact as pi
 from mtg_utils._analysis.links import quick_pass as qp
+from mtg_utils._analysis.links import save_impact as sv
 from mtg_utils._analysis.links import takes as tks
 from mtg_utils._analysis.links import takes_impact as tki
 from mtg_utils._analysis.links import tap_impact as ta
@@ -451,6 +453,10 @@ class Family:
     #: ``None``: the number holds none it can hand over (a measured figure a cast, a
     #: stock, turns out). Read by ``value_readout.option_readouts`` alone
     turns: Callable[[dict, Any, str | None, Board], tuple[UseTurn, ...]] | None = None
+    #: how many times its number counts a sized link used over a game: (card, link,
+    #: side, board) -> uses, ``None`` where it holds none; ``None``: the sum of its
+    #: ``turns`` (:func:`times_used`, read by ``paid.bought``)
+    used: Callable[[dict, Any, str | None, Board], float | None] | None = None
     #: whether a sized link's figure has a worth: (card, link, side, board) -> bool;
     #: ``None``: read from its ``parts``, else its first unit (:data:`UNPRICED`)
     worth: Callable[[dict, Any, str | None, Board], bool] | None = None
@@ -945,11 +951,27 @@ def _leave_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
     """The opposing creatures it removes, and your own: a loss counted over the links
-    that take one whatever you choose, and :data:`AIMED_AT_YOUR_OWN` over the rest
+    that take one whatever you choose, what an ability gives up as its price apart
+    (``paid.PAID``, with what it was paid for), and :data:`AIMED_AT_YOUR_OWN` over the
+    rest
     (:func:`_your_side`); the count of blinks' three parts in their own two
     units, never added to these (``blink_impact``)."""
     own = im.counted_links(card, share=im.side_share("yours"))
     blinked = bk.permanents_reentered(card, board)
+    sides = _your_side(card, own)
+
+    def taken(accepts: Accepts) -> float:
+        paid = pa.counted(card, board)
+        return im.impact(card, board, "yours", accepts=accepts, counted=paid)[0]
+
+    lost = {part: taken(accepts) for part, accepts in sides}
+    itself = any(link.whose == "self" for link in own if pa.is_payment(link))
+    if itself and {"yours", pa.PAID} <= set(lost):
+        # the card itself leaves once: what is no price is the rest of the two together
+        # (a price of another permanent is a loss of its own, beside a sweep's)
+        aimed = dict(sides).get(AIMED_AT_YOUR_OWN)
+        both = taken(lambda link: aimed is None or not aimed(link))
+        lost["yours"] = max(0.0, both - lost[pa.PAID])
     return (
         # the removal number records no status (the backlog): never the worst
         # input the count of noncreature removals notes on the same family's rows
@@ -962,11 +984,14 @@ def _leave_read(
         *(
             Figure(
                 part,
-                im.impact(card, board, "yours", accepts=accepts)[0],
+                lost[part],
                 CREATURES_REMOVED,
                 UNRECORDED,
+                pa.words(card, [link for link in own if pa.is_payment(link)], board)
+                if part == pa.PAID
+                else (),
             )
-            for part, accepts in _your_side(card, own)
+            for part, _accepts in sides
         ),
         *_noncreature_figures(card, board),
         Figure(
@@ -1004,6 +1029,54 @@ def _machine_turns(
     return tuple(UseTurn(*use) for use in lim.card_use_turns(link, card, board))
 
 
+def by_name(name: str) -> Family:
+    """The registry's row of a family."""
+    return next(fam for fam in FAMILIES if fam.name == name)
+
+
+def times_used(
+    fam: Family,
+    card: dict,
+    link: Any,  # noqa: ANN401 - any family's link
+    side: str | None,
+    board: Board,
+) -> float | None:
+    """How many times ``fam``'s number counts ``link`` used over a game
+    (``Family.used``, else the sum of ``Family.turns``); ``None``: it holds none."""
+    if fam.used is not None:
+        return fam.used(card, link, side, board)
+    if fam.turns is None:
+        return None
+    return sum(turn.uses for turn in fam.turns(card, link, side, board))
+
+
+def _leave_used(card: dict, link: DeathLink, side: str | None, board: Board) -> float:
+    """A removal's uses: a use that takes one noncreature permanent waits for one (the
+    held reading), so it is used no more often than it takes one."""
+    used = sum(
+        use for _t, use, _p in nc.card_use_turns(card, link, board, _sided(side))
+    )
+    if link.creature or link.reach != "one":
+        return used
+    return min(used, _leave_value(card, link, side, board, lambda _status: None))
+
+
+def _boost_used(
+    card: dict, link: BoostLink, _side: str | None, board: Board
+) -> float | None:
+    """The uses of a one-turn boost an ability brings; no other boost counts any."""
+    if not ab.ability_link(link, card):
+        return None
+    return ab.link_ability_boost(link, card, board).uses or None
+
+
+def _saves_used(
+    card: dict, link: ProtectionLink, _side: str | None, board: Board
+) -> float | None:
+    """A save's uses: the answers it stops (G503 (1)); a lasting keyword has none."""
+    return sv.link_save(link, card, board).kept or None
+
+
 #: The links a part counts (``None``: every one the number counts).
 Accepts = Callable[[DeathLink], bool] | None
 
@@ -1012,16 +1085,24 @@ def _your_side(
     card: dict, links: Sequence[DeathLink]
 ) -> tuple[tuple[str, Accepts], ...]:
     """The parts a removal number's own side is read in, each with the links it
-    counts: ``"yours"``, a loss, over the ``links`` that take a permanent of yours
-    whatever you choose, and :data:`AIMED_AT_YOUR_OWN` over the others
-    (``labels.taken_from_you``, one place for every reader). So a sacrifice a spell
-    asks is charged alone, never at what its aimed kill could take of yours. A number
-    that counts none on your side reads ``"yours"``, 0."""
+    counts: ``"yours"`` and, apart, ``paid.PAID`` (what an ability gives up as its
+    price, at most once a use of what it buys), a loss, over the ``links`` that take a
+    permanent of yours whatever you choose, and :data:`AIMED_AT_YOUR_OWN` over the
+    others (``labels.taken_from_you``, one place for every reader). So a sacrifice a
+    spell asks is charged alone, never at what its aimed kill could take of yours. A
+    number that counts none on your side reads ``"yours"``, 0."""
     taken = lb.taken_from_you(card)
-    kinds = {taken(link) for link in links if link.whose != "theirs"}
-    if kinds == {True, False}:
-        return (("yours", taken), (AIMED_AT_YOUR_OWN, lambda link: not taken(link)))
-    return ((AIMED_AT_YOUR_OWN if kinds == {False} else "yours", None),)
+
+    def part_of(link: DeathLink) -> str:
+        if not taken(link):
+            return AIMED_AT_YOUR_OWN
+        return pa.PAID if pa.is_payment(link) else "yours"
+
+    there = {part_of(link) for link in links if link.whose != "theirs"}
+    parts = [p for p in ("yours", pa.PAID, AIMED_AT_YOUR_OWN) if p in there]
+    if len(parts) < 2:
+        return ((parts[0] if parts else "yours", None),)
+    return tuple((p, lambda link, p=p: part_of(link) == p) for p in parts)
 
 
 def _leave_parts(
@@ -1032,6 +1113,7 @@ def _leave_parts(
     part = _sided(side)
     if part == "yours":
         ((part, _accepts),) = _your_side(card, (link,))
+        part = "yours" if part == pa.PAID else part
     value = _leave_value(card, link, side, board, lambda _status: None)
     return ((part, CREATURES_REMOVED, value),)
 
@@ -1608,7 +1690,7 @@ def _effect_events_read(
 def _draw_read(
     card: dict, board: Board, _deck: Sequence[dict] | None
 ) -> tuple[Figure, ...]:
-    lost = di.cards_lost(card, board)
+    lost = di.cards_lost(card, board, paid=pa.of_a_discard(card, board))
     return (
         Figure(YOURS, di.cards_gained(card, board), CARDS, _gained_status(card, board)),
         Figure(
@@ -1910,6 +1992,7 @@ FAMILIES: tuple[Family, ...] = (
             not (bk.is_blink(link) or bk.is_reuse(link))
         ),
         learned=_leave_learned,
+        used=_leave_used,
     ),
     Family(
         "draw",
@@ -2063,6 +2146,7 @@ FAMILIES: tuple[Family, ...] = (
         note=_boost_inputs,
         unit=_own_unit,
         read=_boost_read,
+        used=_boost_used,
     ),
     Family(
         "graveyard",
@@ -2100,6 +2184,7 @@ FAMILIES: tuple[Family, ...] = (
         read=_protection_read,
         worth=lambda _card, link, _side, _board: link.verb != pr.CAST_LOCK,
         learned=lambda _link, _part: "cast lock",
+        used=_saves_used,
     ),
     Family(
         "taps",

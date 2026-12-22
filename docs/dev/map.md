@@ -178,6 +178,7 @@ Shared machinery (each the ONE place):
   `protection_impact.link_protected` (:810), its points added in `protected` (:846, `_with_saves`
   :885); the kept creature's worth `protection_impact.kept_worth` (:584); a board's casts by turn
   `impact.cast_turns` (impact.py:3162).
+- What an ability gives up of yours, once a use (slice paid-uses): `links/paid.py` (`is_payment`, `bought`, `at_most`), read by `families._leave_read` as the part `yours: paid` and by `draw_impact.cards_lost`; how often a family uses a link: `Family.used` / `families.times_used`.
 - "Can't be countered" (slice P4) `links/uncounterable_impact.py`: `kept(card, board)`,
   `link_value`, `own_figures`, words `WORDS`; data `data/countered_share.json`; dispatched from
   `protection_impact.link_protected`. Ward (slice P5): `protection_impact.ward_drop`,

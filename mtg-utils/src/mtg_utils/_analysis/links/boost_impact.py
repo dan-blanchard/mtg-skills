@@ -641,6 +641,9 @@ class Part:
     marks: tuple[str, ...] = ()
     word: str = ""
     asked: float = 0.0
+    #: How many times an ability's boost is used over the game, where its number counts
+    #: them (``ability_boost_impact``); 0: it hands over none (``paid.bought``).
+    uses: float = 0.0
     #: The arrival-turn attack a haste on its own body adds (Q3), in ONE
     #: opponent's life points (``body_presence.ArrivalAttack``), never added.
     life: float = 0.0

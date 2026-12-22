@@ -1,0 +1,137 @@
+"""One use, one payment (``links/paid.py``): what an ability gives up of yours is counted
+as often as what it buys is used, on real cards through the readout, limited and Brawl."""
+
+import pytest
+
+from mtg_utils._analysis import value_readout as vr
+from mtg_utils._analysis.links import paid
+from mtg_utils._analysis.links.impact import BRAWL, LIMITED, impact
+from mtg_utils._analysis.links.labels import makes_you_sacrifice
+from mtg_utils.testkit import test_card
+
+CREATURES = "creatures removed"
+GIVEN_UP = "cards of yours given up"
+
+
+def _figures(name, board, unit):
+    read = vr.card_readout(test_card(name), board)
+    assert not read.errors
+    return {f.part: f for fr in read.families for f in fr.figures if f.unit == unit}
+
+
+@pytest.mark.parametrize(
+    ("name", "limited", "brawl"),
+    [
+        # a save's uses (0.0844 and 0.0622), not the ability's 0.863
+        ("Vanguard of the Rose", 0.0844, 0.0622),
+        # held for an artifact or enchantment to destroy, not sacrificed for nothing
+        ("Cathar Commando", 0.540, 0.228),
+        # "you may sacrifice ... If you do": once, as the cards drawn count it, not 2.27
+        ("Braids, Arisen Nightmare", 0.837, 0.654),
+        # an additional cost of a spell: paid at every cast, as its draw is
+        ("Village Rites", 0.781, 0.648),
+        # an ability used as often as its number says keeps its rate
+        ("Goblin Bombardment", 0.984, 0.711),
+    ],
+)
+def test_a_permanent_given_up_is_paid_once_a_use(name, limited, brawl):
+    for board, want in ((LIMITED, limited), (BRAWL, brawl)):
+        got = _figures(name, board, CREATURES)
+        assert got[paid.PAID].value == pytest.approx(want, rel=0.01)
+        assert not got.get("yours") or got["yours"].value == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "creatures", "want"),
+    [
+        # three other creatures a use, at 0.658 uses (held to the creatures you have)
+        ("Akul the Unrepentant", 3, 1.974),
+        # two a use
+        ("Whisper, Blood Liturgist", 2, 0.694),
+    ],
+)
+def test_a_price_of_n_creatures_is_n_creatures(name, creatures, want):
+    got = _figures(name, LIMITED, CREATURES)[paid.PAID].value
+    assert got == pytest.approx(want, rel=0.01)
+    # what the readers that want the permanent gone read is one a use, as before
+    uses = impact(test_card(name), LIMITED, "yours", accepts=paid.is_payment)[0]
+    assert got == pytest.approx(creatures * uses, rel=0.01)
+
+
+def test_a_card_given_up_for_a_boost_is_paid_on_the_boosts_turns():
+    # Furyblade Vampire: 2.77 combats out, 0.95 with a card to discard, 0.7 taken
+    for board, want in ((LIMITED, 1.842), (BRAWL, 1.720)):
+        got = _figures("Furyblade Vampire", board, GIVEN_UP)
+        assert sum(f.value for f in got.values()) == pytest.approx(want, rel=0.01)
+
+
+def test_the_card_itself_leaves_once_whichever_way():
+    # Dauthi Voidwalker: its own sacrifice is the price, and it dies but once
+    card = test_card("Dauthi Voidwalker")
+    got = _figures("Dauthi Voidwalker", LIMITED, CREATURES)
+    both = sum(f.value for p, f in got.items() if p in ("yours", paid.PAID))
+    assert got[paid.PAID].value > 0
+    assert both <= impact(card, LIMITED, "yours")[0] + 1e-9
+
+
+@pytest.mark.parametrize(
+    "name", ["Ichor Explosion", "Elesh Norn // The Argent Etchings"]
+)
+def test_a_sweep_beside_a_price_keeps_its_own_loss(name):
+    # the creature given up is none of those the sweep takes (Elesh Norn: another face)
+    card = test_card(name)
+    for board in (LIMITED, BRAWL):
+        alone = impact(
+            card, board, "yours", accepts=lambda link: not paid.is_payment(link)
+        )[0]
+        got = _figures(name, board, CREATURES)
+        assert got["yours"].value == pytest.approx(alone)
+        assert got[paid.PAID].value > 0
+
+
+def test_the_figure_says_what_it_was_paid_for():
+    got = _figures("Vanguard of the Rose", LIMITED, CREATURES)[paid.PAID]
+    assert "paid for: protection" in vr_words(got)
+
+
+def test_a_choice_is_paid_for_by_any_of_its_options():
+    # Cankerbloom: "destroy target artifact" or "destroy target enchantment": as often as
+    # either is used, so no less than Cathar Commando's one use for both kinds
+    for board, want in ((LIMITED, 0.658), (BRAWL, 0.250)):
+        got = _figures("Cankerbloom", board, CREATURES)[paid.PAID].value
+        assert got == pytest.approx(want, rel=0.01)
+        assert got >= _figures("Cathar Commando", board, CREATURES)[paid.PAID].value
+
+
+def test_an_effect_that_hands_over_no_uses_keeps_the_abilitys_own_rate():
+    # Undercity Necrolisk: a +1/+1 counter (no uses handed over) beside menace for a turn
+    got = _figures("Undercity Necrolisk", LIMITED, CREATURES)[paid.PAID]
+    assert got.value == pytest.approx(0.543, rel=0.01)
+    assert paid.OWN_RATE in vr_words(got)
+
+
+def vr_words(figure):
+    return " ".join(str(w) for w in figure.words)
+
+
+# invariant: a deck that wants the sacrifice reads how often the outlet can make one
+def test_a_page_that_wants_the_sacrifice_keeps_the_outlets_own_rate():
+    card = test_card("Vanguard of the Rose")
+    got = impact(card, LIMITED, "yours", accepts=makes_you_sacrifice)[0]
+    assert got == pytest.approx(0.863, abs=0.005)
+
+
+def test_a_payment_nobodys_number_uses_keeps_its_own_rate_and_says_so():
+    card = test_card("Vanguard of the Rose")
+    link = next(
+        lk for lk in paid_links(card) if paid.bought(card, lk, LIMITED).uses is not None
+    )
+    assert paid.counted(card, LIMITED)(link, 1.0) == pytest.approx(0.0844, rel=0.01)
+    named = _figures("Dauthi Voidwalker", LIMITED, CREATURES)[paid.PAID]
+    assert paid.OWN_RATE in vr_words(named)
+
+
+def paid_links(card):
+    from mtg_utils._analysis.links.impact import counted_links
+
+    return [lk for lk in counted_links(card, share="you") if paid.is_payment(lk)]

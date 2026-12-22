@@ -1101,9 +1101,21 @@ def price_only(card: dict, link: DrawLink, board: Board) -> bool:
     return got.yours > 0 and not got.theirs
 
 
-def link_lost(card: dict, link: DrawLink, board: Board, *, note: Note = None) -> Lost:
+#: The share of an optional discard's uses that what it pays for counts: (link, its
+#: own uses) -> share (``paid.share``, handed in by the registry).
+Paid = Callable[[DrawLink, float], float]
+
+
+def link_lost(
+    card: dict,
+    link: DrawLink,
+    board: Board,
+    *,
+    note: Note = None,
+    paid: Paid | None = None,
+) -> Lost:
     """The cards ``link`` takes over a game on ``board``, per seen copy (module
-    notes): 0 where :func:`lost_word` names why."""
+    notes): 0 where :func:`lost_word` names why; ``paid``: :data:`Paid`."""
     if lost_word(card, link, board):
         return Lost()
     _note(note, LOST_READING)
@@ -1123,6 +1135,9 @@ def link_lost(card: dict, link: DrawLink, board: Board, *, note: Note = None) ->
     lost_yours = sum(
         count * _taken(link, _hand_at(turn), board, turn) for turn, count in profile
     )
+    if yours and link.declinable and paid is not None:
+        # a card given up for what an "if you do" waits on: one use, one payment
+        lost_yours *= paid(link, sum(n for _t, n in profile))
     return Lost(theirs * lost_theirs * share, yours * lost_yours * share)
 
 
@@ -1138,12 +1153,14 @@ class CardsLost:
     left: tuple[str, ...] = ()
 
 
-def cards_lost(card: dict, board: Board) -> CardsLost:
+def cards_lost(card: dict, board: Board, *, paid: Paid | None = None) -> CardsLost:
     """``card``'s cards an opponent's hand loses and cards of your own hand given
     up over a game on ``board`` (:class:`CardsLost`): each part's links summed as
     the other numbers sum them (``impact.sum_by_ability``: separate abilities
     added, the best within one)."""
-    read = [(link, link_lost(card, link, board)) for link in lost_links(card)]
+    read = [
+        (link, link_lost(card, link, board, paid=paid)) for link in lost_links(card)
+    ]
     theirs = sum_by_ability(
         [(got.theirs, link) for link, got in read if got.theirs],
         event_rate=board.event_rate,

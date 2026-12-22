@@ -101,7 +101,7 @@ _BAR = "threshold_at_least"
 #: A trigger's gate for a clause phase parked in it (``reads.trigger_gates``).
 _RESIDUE = "residue"
 #: The amounts a reading carries, each multiplied by the factor.
-_AMOUNTS = ("value", "events", "asked", "life")
+_AMOUNTS = ("value", "events", "asked", "life", "uses")
 _LINKS = "mtg_utils._analysis.links."
 
 
